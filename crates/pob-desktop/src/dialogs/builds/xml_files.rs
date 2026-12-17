@@ -97,7 +97,7 @@ impl BuildsModal {
     }
 
     fn import_xml_path(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        if self.store.read(cx).is_dirty() {
+        if self.store.read(cx).has_unsaved_work() {
             cx.emit(BuildsModalEvent::GuardedOpenXml(path));
             return;
         }

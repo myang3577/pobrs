@@ -99,6 +99,15 @@ pub enum WorkbenchEvent {
     },
 }
 
+/// Where the active build came from. An imported build without a saved name exists nowhere else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BuildSource {
+    /// A new build, a loaded build, or the build of a game switch.
+    NewOrLoaded,
+    /// An import.
+    Imported,
+}
+
 /// Central GPUI state entity for `pob-desktop`.
 pub struct WorkbenchStore {
     workbench: Workbench,
@@ -107,6 +116,7 @@ pub struct WorkbenchStore {
     ascendancies: Vec<AscendancyEntry>,
     build_revision: u64,
     build_generation: u64,
+    source: BuildSource,
     error: Option<String>,
     notice: Option<String>,
     queue: VecDeque<PendingOp>,
@@ -148,6 +158,7 @@ impl WorkbenchStore {
             ascendancies,
             build_revision: 1,
             build_generation: 0,
+            source: BuildSource::NewOrLoaded,
             error: None,
             notice: None,
             queue: VecDeque::new(),
@@ -221,6 +232,17 @@ impl WorkbenchStore {
         self.has_pending_edits()
             || self.build().is_some_and(|build| build.session.is_dirty)
             || self.workbench.is_dirty()
+    }
+
+    /// Whether replacing or closing the active build loses work: unsaved changes, or an imported
+    /// build without a saved name.
+    #[must_use]
+    pub fn has_unsaved_work(&self) -> bool {
+        let unsaved_import = self.source == BuildSource::Imported
+            && self
+                .build()
+                .is_some_and(|build| build.session.active_build_name.is_none());
+        self.is_dirty() || unsaved_import
     }
 
     /// Whether a build edit runs or waits in the queue.

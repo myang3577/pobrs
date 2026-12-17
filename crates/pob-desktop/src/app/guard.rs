@@ -33,7 +33,7 @@ impl DesktopApp {
                     this.commit_party_draft(cx);
                     if !this
                         .close_guard
-                        .must_prompt_for_dirty(this.store.read(cx).is_dirty())
+                        .must_prompt_for_dirty(this.store.read(cx).has_unsaved_work())
                     {
                         return true;
                     }
@@ -59,7 +59,7 @@ impl DesktopApp {
             return;
         }
         self.commit_party_draft(cx);
-        if self.store.read(cx).is_dirty() {
+        if self.store.read(cx).has_unsaved_work() {
             self.pending_guard = Some(PendingGuard::SwitchGame(game));
             cx.notify();
             return;
@@ -99,7 +99,7 @@ impl DesktopApp {
         self.commit_party_draft(cx);
         if !self
             .close_guard
-            .must_prompt_for_dirty(self.store.read(cx).is_dirty())
+            .must_prompt_for_dirty(self.store.read(cx).has_unsaved_work())
         {
             cx.quit();
             return;
@@ -114,7 +114,7 @@ impl DesktopApp {
     pub fn request_new_build(&mut self, cx: &mut Context<Self>) {
         self.commit_party_draft(cx);
         let game = self.store.read(cx).active_game();
-        if self.store.read(cx).is_dirty() {
+        if self.store.read(cx).has_unsaved_work() {
             self.pending_guard = Some(PendingGuard::NewBuild(game));
             cx.notify();
             return;
@@ -126,7 +126,7 @@ impl DesktopApp {
     pub fn request_close_build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.commit_party_draft(cx);
         let game = self.store.read(cx).active_game();
-        if self.store.read(cx).is_dirty() {
+        if self.store.read(cx).has_unsaved_work() {
             self.pending_guard = Some(PendingGuard::CloseBuild(game));
             cx.notify();
             return;

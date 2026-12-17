@@ -7,6 +7,7 @@ mod regressions;
 mod sets;
 #[path = "../support/mod.rs"]
 mod support;
+mod unsaved_import;
 
 use std::path::Path;
 
