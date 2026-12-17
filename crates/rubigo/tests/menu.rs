@@ -14,19 +14,19 @@ struct Harness {
 }
 
 impl Harness {
-    fn new(cx: &mut Context<Self>) -> Self {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(cx);
+            let mut input = TextInput::new(window, cx);
             input.set_text("hello world", cx);
             input
         });
         let read_only = cx.new(|cx| {
-            let mut input = TextInput::new(cx).read_only();
+            let mut input = TextInput::new(window, cx).read_only();
             input.set_text("locked", cx);
             input
         });
         let disabled = cx.new(|cx| {
-            let mut input = TextInput::new(cx);
+            let mut input = TextInput::new(window, cx);
             input.set_text("off", cx);
             input.set_disabled(true, cx);
             input
@@ -98,7 +98,7 @@ impl Render for Harness {
 
 fn mount_menu_harness(cx: &mut TestAppContext) -> (Entity<Harness>, &mut VisualTestContext) {
     assert!(cx.update(rubigo::init).is_ok());
-    let (view, cx) = cx.add_window_view(|_, cx| Harness::new(cx));
+    let (view, cx) = cx.add_window_view(Harness::new);
     cx.run_until_parked();
     (view, cx)
 }

@@ -22,9 +22,12 @@ reason = "Required by unicode-ident and icu_* transitive dependencies of serde_d
 tool = "cargo-deny"
 key = "advisories.ignore"
 value = [
-  { id = "RUSTSEC-2026-0192", reason = "GPUI 0.3.0 uses the unmaintained ttf-parser 0.25.1 through its font and SVG dependencies." },
+  { id = "RUSTSEC-2026-0192", reason = "GPUI 0.3.0 uses the unmaintained ttf-parser 0.25.1 directly and through gpui_renderer_wgpu and fontdb." },
+  { id = "RUSTSEC-2026-0370", reason = "GPUI 0.3.0 Linux Wayland/X11 backends pull the unmaintained zvariant 5.15.1 through accesskit_unix and ashpd (via zbus 5.19.0)." },
+  { id = "RUSTSEC-2026-0371", reason = "GPUI 0.3.0 Linux Wayland/X11 backends pull the unmaintained zbus_names 4.3.5 through accesskit_unix and ashpd (via zbus 5.19.0)." },
+  { id = "RUSTSEC-2026-0372", reason = "GPUI 0.3.0 Linux Wayland/X11 backends pull the unmaintained zvariant_derive 5.15.1 through zvariant 5.15.1 in accesskit_unix and ashpd." },
 ]
-reason = "The GPUI font and SVG dependencies still require ttf-parser 0.25.1."
+reason = "GPUI 0.3.0 and its Linux Wayland/X11 backends still depend on these unmaintained crates."
 
 [[rules]]
 tool = "cargo-deny"
@@ -41,7 +44,7 @@ value = [
   { crate = "pollster@0.2.5", reason = "GPUI pulls pollster 0.2 through postage alongside its own pollster 0.4." },
   { crate = "quick-error@1.2.3", reason = "GPUI test support pulls quick-error 1 through rusty-fork alongside image-webp and tiff with 2." },
   { crate = "r-efi@5.3.0", reason = "Transitive older major version via getrandom 0.3 in Tauri v2." },
-  { crate = "rand@0.9.5", reason = "GPUI uses rand 0.9 and pulls rand 0.10 through proptest and num-bigint-dig." },
+  { crate = "rand@0.9.5", reason = "GPUI uses rand 0.9.5 (also pulled by num-bigint-dig 0.9.1 via oo7 on Linux) alongside rand 0.10.5 from proptest." },
   { crate = "rand_core@0.9.5", reason = "GPUI uses rand_core 0.9 through rand 0.9 alongside rand_core 0.10 through rand 0.10." },
   { crate = "schemars@0.8.22", reason = "Tauri uses schemars 0.8 alongside GPUI with schemars 1." },
   { crate = "schemars_derive@0.8.22", reason = "Tauri uses schemars_derive 0.8 through schemars 0.8 alongside GPUI with 1." },

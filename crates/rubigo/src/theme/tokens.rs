@@ -1,4 +1,4 @@
-use gpui::{Hsla, Pixels, SharedString};
+use gpui::{FontWeight, Hsla, Pixels, SharedString};
 
 /// Shared colors for surfaces, text, and lines.
 #[derive(Clone, Copy, Debug)]
@@ -107,7 +107,7 @@ pub struct Border {
     pub selection_width: Pixels,
 }
 
-/// Font families and text sizes.
+/// Font families, sizes, and weights.
 #[derive(Clone, Debug)]
 pub struct Text {
     /// Sans-serif family.
@@ -122,7 +122,13 @@ pub struct Text {
     pub section: Pixels,
     /// Modal dialog title text size.
     pub title: Pixels,
-    /// Text field line height relative to the font size.
+    /// Section heading font weight.
+    pub section_weight: FontWeight,
+    /// Idle tab font weight.
+    pub tab_weight: FontWeight,
+    /// Selected tab font weight.
+    pub tab_selected_weight: FontWeight,
+    /// Line height of control text, relative to the font size.
     pub line_height: f32,
 }
 

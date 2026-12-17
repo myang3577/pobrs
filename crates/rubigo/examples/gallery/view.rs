@@ -28,7 +28,7 @@ impl Gallery {
             selected: 0,
             actions: 0,
             inputs: cx.new(|cx| Inputs::new(window, cx)),
-            overlays: cx.new(Overlays::new),
+            overlays: cx.new(|cx| Overlays::new(window, cx)),
             page_scroll: ScrollHandle::new(),
             rows_scroll: ScrollHandle::new(),
             cols_scroll: ScrollHandle::new(),

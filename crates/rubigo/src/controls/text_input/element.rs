@@ -1,13 +1,43 @@
 //! The text line of a [`TextInput`]: shaping, horizontal scroll, selection, and caret.
 
 use gpui::{
-    App, Bounds, ContentMask, Element, ElementId, ElementInputHandler, Entity, GlobalElementId,
-    InspectorElementId, LayoutId, PaintQuad, Pixels, ShapedLine, Style, TextAlign, TextRun,
-    UnderlineStyle, Window, fill, point, px, relative, size,
+    App, Bounds, ContentMask, DispatchPhase, Element, ElementId, ElementInputHandler, Entity, Font,
+    GlobalElementId, Hsla, InspectorElementId, LayoutId, MouseButton, MouseMoveEvent, PaintQuad,
+    Pixels, ShapedLine, SharedString, Style, TextAlign, TextRun, UnderlineStyle, Window, fill,
+    point, px, relative, size,
 };
 
-use super::{Mode, TextInput};
+use super::TextInput;
 use crate::Theme;
+
+/// The line of the last paint, kept for mouse and IME position queries.
+pub(super) struct PaintedLine {
+    pub(super) line: ShapedLine,
+    pub(super) bounds: Bounds<Pixels>,
+    font: Font,
+    font_size: Pixels,
+}
+
+impl TextInput {
+    /// The shaped current text and the bounds of the last paint. The text can change between
+    /// two paints, for example during IME composition; then the text is shaped again.
+    pub(super) fn current_line(&self, window: &Window) -> Option<(ShapedLine, Bounds<Pixels>)> {
+        let painted = self.painted.as_ref()?;
+        let line = if painted.line.text == self.text {
+            painted.line.clone()
+        } else {
+            let run = text_run(
+                self.text.len(),
+                painted.font.clone(),
+                window.text_style().color,
+            );
+            window
+                .text_system()
+                .shape_line(self.text.clone(), painted.font_size, &[run], None)
+        };
+        Some((line, painted.bounds))
+    }
+}
 
 pub(super) struct TextElement {
     input: Entity<TextInput>,
@@ -21,6 +51,8 @@ impl TextElement {
 
 pub(super) struct PrepaintState {
     line: ShapedLine,
+    font: Font,
+    font_size: Pixels,
     scroll_x: Pixels,
     selection: Option<PaintQuad>,
     caret: Option<PaintQuad>,
@@ -63,7 +95,9 @@ impl Element for TextElement {
         let theme = Theme::get(cx);
         let input = self.input.read(cx);
         let focused = input.focus_handle.is_focused(window);
-        let line = shape(input, theme, window);
+        let font = window.text_style().font();
+        let font_size = window.text_style().font_size.to_pixels(window.rem_size());
+        let line = shape(input, theme, font.clone(), font_size, window);
         let caret_width = theme.border.width;
 
         let cursor_x = line.x_for_index(input.cursor_offset());
@@ -88,7 +122,11 @@ impl Element for TextElement {
                 theme.colors.text_selection,
             )
         });
-        let caret = (focused && input.selected_range.is_empty() && input.mode != Mode::ReadOnly)
+        let caret = (focused
+            && window.is_window_active()
+            && input.blink.visible
+            && input.selected_range.is_empty()
+            && !input.access.read_only)
             .then(|| {
                 fill(
                     Bounds::new(
@@ -102,6 +140,8 @@ impl Element for TextElement {
         self.input.update(cx, |input, _| input.scroll_x = scroll_x);
         PrepaintState {
             line,
+            font,
+            font_size,
             scroll_x,
             selection,
             caret,
@@ -127,6 +167,21 @@ impl Element for TextElement {
                 cx,
             );
         }
+        if input.selecting {
+            // A drag selection follows the pointer outside the field, which scrolls the text.
+            let entity = self.input.clone();
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                if phase == DispatchPhase::Bubble {
+                    entity.update(cx, |input, cx| {
+                        if event.pressed_button == Some(MouseButton::Left) {
+                            input.drag_to(event.position, window, cx);
+                        } else {
+                            input.selecting = false;
+                        }
+                    });
+                }
+            });
+        }
         let line_height = window.line_height();
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
             if let Some(selection) = prepaint.selection.take() {
@@ -142,30 +197,42 @@ impl Element for TextElement {
             }
         });
 
-        let line = prepaint.line.clone();
-        self.input.update(cx, |input, _| {
-            input.last_layout = Some(line);
-            input.last_bounds = Some(bounds);
-        });
+        let painted = PaintedLine {
+            line: prepaint.line.clone(),
+            bounds,
+            font: prepaint.font.clone(),
+            font_size: prepaint.font_size,
+        };
+        self.input
+            .update(cx, |input, _| input.painted = Some(painted));
     }
 }
 
-/// Shape the text, or the placeholder when the text is empty. Marked IME text is underlined.
-fn shape(input: &TextInput, theme: &Theme, window: &Window) -> ShapedLine {
-    let style = window.text_style();
-    let (text, color) = if input.text.is_empty() {
-        (input.placeholder.clone(), theme.colors.text_muted)
-    } else {
-        (input.text.clone(), style.color)
-    };
-    let run = TextRun {
-        len: text.len(),
-        font: style.font(),
+fn text_run(len: usize, font: Font, color: Hsla) -> TextRun {
+    TextRun {
+        len,
+        font,
         color,
         background_color: None,
         underline: None,
         strikethrough: None,
+    }
+}
+
+/// Shape the text, or the placeholder when the text is empty. Marked IME text is underlined.
+fn shape(
+    input: &TextInput,
+    theme: &Theme,
+    font: Font,
+    font_size: Pixels,
+    window: &Window,
+) -> ShapedLine {
+    let (text, color): (SharedString, _) = if input.text.is_empty() {
+        (input.placeholder.clone(), theme.colors.text_muted)
+    } else {
+        (input.text.clone(), window.text_style().color)
     };
+    let run = text_run(text.len(), font, color);
     let runs = match &input.marked_range {
         Some(marked) if !input.text.is_empty() => [
             TextRun {
@@ -191,7 +258,6 @@ fn shape(input: &TextInput, theme: &Theme, window: &Window) -> ShapedLine {
         .collect(),
         _ => vec![run],
     };
-    let font_size = style.font_size.to_pixels(window.rem_size());
     window
         .text_system()
         .shape_line(text, font_size, &runs, None)

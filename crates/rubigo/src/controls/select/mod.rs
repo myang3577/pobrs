@@ -257,7 +257,7 @@ impl Select {
                 .scroll_to_item(vis_ix, ScrollStrategy::Nearest);
         }
         if let Some(placeholder) = self.filter_placeholder.clone() {
-            let input = cx.new(|cx| TextInput::new(cx).placeholder(placeholder));
+            let input = cx.new(|cx| TextInput::new(window, cx).placeholder(placeholder));
             let focus = input.focus_handle(cx);
             let sub = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
                 this.on_filter_event(input, *event, window, cx);

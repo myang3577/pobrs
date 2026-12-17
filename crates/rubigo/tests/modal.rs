@@ -17,10 +17,10 @@ struct Harness {
 }
 
 impl Harness {
-    fn new(cx: &mut Context<Self>) -> Self {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
-            outside_input: cx.new(TextInput::new),
-            modal_input: cx.new(TextInput::new),
+            outside_input: cx.new(|cx| TextInput::new(window, cx)),
+            modal_input: cx.new(|cx| TextInput::new(window, cx)),
             modal_select: cx.new(|cx| {
                 Select::new(
                     "inner-select",
@@ -86,7 +86,7 @@ fn open_modal_window(
     cx: &mut TestAppContext,
 ) -> (Entity<Harness>, Entity<TextInput>, &mut VisualTestContext) {
     assert!(cx.update(rubigo::init).is_ok());
-    let (view, cx) = cx.add_window_view(|_, cx| Harness::new(cx));
+    let (view, cx) = cx.add_window_view(Harness::new);
     let outside = view.read_with(cx, |v, _| v.outside_input.clone());
     let handle = outside.read_with(cx, Focusable::focus_handle);
     cx.update(|window, cx| window.focus(&handle, cx));

@@ -1,4 +1,4 @@
-use gpui::{App, IntoElement, SharedString, StyleRefinement, Window, div, prelude::*};
+use gpui::{App, IntoElement, SharedString, StyleRefinement, Window, div, prelude::*, relative};
 
 use crate::Theme;
 
@@ -58,6 +58,7 @@ impl RenderOnce for Label {
         let mut label = div()
             .font_family(family.clone())
             .text_size(theme.text.size)
+            .line_height(relative(theme.text.line_height))
             .text_color(color)
             .child(self.text);
         label.style().refine(&self.style);

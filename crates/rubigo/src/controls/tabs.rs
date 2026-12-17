@@ -1,9 +1,9 @@
 use gpui::{
-    AnyElement, App, BoxShadow, ClickEvent, CursorStyle, ElementId, FontWeight, IntoElement, Role,
-    SharedString, StyleRefinement, Window, div, prelude::*, px,
+    AnyElement, App, BoxShadow, ClickEvent, CursorStyle, ElementId, IntoElement, Role,
+    SharedString, StyleRefinement, Window, div, prelude::*, px, relative,
 };
 
-use super::{ClickListener, focus_ring};
+use super::{ClickListener, accessible_control, focus_ring};
 use crate::Theme;
 
 /// A horizontal tab strip. Add [`Tab`] children and keep selection in the caller's view.
@@ -112,6 +112,11 @@ impl RenderOnce for Tab {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = Theme::get(cx);
         let colors = theme.controls.tab;
+        let weight = if self.selected {
+            theme.text.tab_selected_weight
+        } else {
+            theme.text.tab_weight
+        };
         let mut tab = div()
             .id(self.id)
             .role(Role::Tab)
@@ -124,7 +129,8 @@ impl RenderOnce for Tab {
             .py(theme.space.tab_y)
             .font_family(theme.text.family.clone())
             .text_size(theme.text.size)
-            .font_weight(FontWeight::MEDIUM)
+            .line_height(relative(theme.text.line_height))
+            .font_weight(weight)
             .child(self.label);
 
         let mut shadows = Vec::new();
@@ -137,18 +143,11 @@ impl RenderOnce for Tab {
                 )
                 .inset(),
             );
-            tab = tab
-                .bg(colors.bg.selected)
-                .text_color(colors.text.selected)
-                .font_weight(FontWeight::SEMIBOLD);
+            tab = tab.bg(colors.bg.selected).text_color(colors.text.selected);
         } else if self.disabled {
             tab = tab.bg(colors.bg.disabled).text_color(colors.text.disabled);
         } else {
-            tab = tab
-                .bg(colors.bg.normal)
-                .text_color(colors.text.normal)
-                .hover(|style| style.bg(colors.bg.hover).text_color(colors.text.hover))
-                .active(|style| style.bg(colors.bg.active).text_color(colors.text.active));
+            tab = tab.bg(colors.bg.normal).text_color(colors.text.normal);
         }
 
         if self.disabled {
@@ -156,13 +155,17 @@ impl RenderOnce for Tab {
                 .opacity(theme.controls.disabled_opacity)
                 .cursor(CursorStyle::OperationNotAllowed);
         } else {
-            tab = tab.cursor_pointer().focus_visible(|style| {
-                let mut style = focus_ring(style, theme);
-                if let Some(focus) = &mut style.box_shadow {
-                    focus.extend(shadows.iter().cloned());
-                }
-                style
-            });
+            tab = tab
+                .cursor_pointer()
+                .hover(|style| style.bg(colors.bg.hover).text_color(colors.text.hover))
+                .active(|style| style.bg(colors.bg.active).text_color(colors.text.active))
+                .focus_visible(|style| {
+                    let mut style = focus_ring(style, theme);
+                    if let Some(focus) = &mut style.box_shadow {
+                        focus.extend(shadows.iter().cloned());
+                    }
+                    style
+                });
             if let Some(listener) = self.on_click {
                 tab = tab.focusable().tab_stop(true).on_click(listener);
             }
@@ -170,6 +173,6 @@ impl RenderOnce for Tab {
 
         tab = tab.shadow(shadows);
         tab.style().refine(&self.style);
-        tab
+        accessible_control(tab, self.disabled)
     }
 }

@@ -39,7 +39,7 @@ pub(super) struct Overlays {
 }
 
 impl Overlays {
-    pub(super) fn new(cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let standard_select = Self::build_standard_select(cx);
         let filter_select = Self::build_filter_select(cx);
         let disabled_select = cx.new(|cx| {
@@ -53,7 +53,7 @@ impl Overlays {
             .aria_label("Disabled select")
         });
         let list = Self::build_list(cx);
-        let modal_input = cx.new(|cx| TextInput::new(cx).placeholder("Dialog input"));
+        let modal_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Dialog input"));
         let modal_select = cx.new(|cx| {
             Select::new(
                 "modal-select",
