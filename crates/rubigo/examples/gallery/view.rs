@@ -87,7 +87,11 @@ impl Gallery {
     fn buttons(&self, cx: &Context<Self>) -> Div {
         section("Buttons", cx).child(
             row(cx)
-                .child(Button::new("run", "Run").on_click(cx.listener(Self::count_action)))
+                .child(
+                    Button::new("run", "Run")
+                        .tooltip("Count one action")
+                        .on_click(cx.listener(Self::count_action)),
+                )
                 .child(
                     Button::new("compact", "Compact")
                         .compact()

@@ -1,4 +1,7 @@
-use gpui::{AnyElement, App, IntoElement, StyleRefinement, Window, div, prelude::*, relative};
+use gpui::{
+    AnyElement, AnyView, App, AppContext, Context, IntoElement, Render, SharedString,
+    StyleRefinement, Window, div, prelude::*, relative,
+};
 
 use crate::Theme;
 
@@ -47,4 +50,21 @@ impl RenderOnce for Tooltip {
         tooltip.style().refine(&self.style);
         tooltip
     }
+}
+
+/// A tooltip with one text. Its debug selector is `tooltip-` and the text.
+struct TextTooltip(SharedString);
+
+impl Render for TextTooltip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let text = self.0.clone();
+        div()
+            .debug_selector(move || format!("tooltip-{text}"))
+            .child(Tooltip::new().child(self.0.clone()))
+    }
+}
+
+/// The view of a tooltip with `text`, for GPUI's `tooltip` callback.
+pub(crate) fn text_tooltip(text: SharedString, cx: &mut App) -> AnyView {
+    cx.new(|_| TextTooltip(text)).into()
 }
