@@ -5,9 +5,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
-    KeyBinding, MouseButton, Pixels, Render, ScrollHandle, Task, Window, actions, anchored,
-    deferred, div, point, prelude::*, px, rgb,
+    Anchor, AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    IntoElement, KeyBinding, MouseButton, Pixels, Render, ScrollHandle, Subscription, Task, Window,
+    actions, anchored, deferred, div, point, prelude::*, px, rgb,
 };
 use pob_app::{BreakdownCellTooltip, CellBreakdownView};
 use pob_core::Game;
@@ -16,6 +16,7 @@ use rubigo::{Scrollbar, Theme, layers};
 
 use crate::widgets::breakdown::{BreakdownOptions, CellTooltipHover, render_breakdown_parts};
 use crate::widgets::breakdown_art::{BreakdownArt, render_cell_tooltip};
+use crate::widgets::item_card::{ItemCardView, floating_card};
 use crate::workbench::WorkbenchStore;
 
 actions!(
@@ -71,10 +72,12 @@ pub(super) struct BreakdownPopup {
     pinned: bool,
     art: BreakdownArt,
     hover: Option<CellTooltipHover>,
+    content_version: usize,
     preview: Option<(PreviewKey, Option<NodePreview>)>,
     preview_task: Option<Task<()>>,
     scroll: ScrollHandle,
     focus: FocusHandle,
+    _store_subscription: Subscription,
 }
 
 impl EventEmitter<DismissBreakdown> for BreakdownPopup {}
@@ -87,6 +90,9 @@ impl Focusable for BreakdownPopup {
 
 impl BreakdownPopup {
     pub(super) fn new(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
+        let store_subscription = cx.observe(&store, |this, _, cx| {
+            this.refresh_preview(cx);
+        });
         Self {
             store,
             breakdown: None,
@@ -94,10 +100,12 @@ impl BreakdownPopup {
             pinned: false,
             art: BreakdownArt::default(),
             hover: None,
+            content_version: 0,
             preview: None,
             preview_task: None,
             scroll: ScrollHandle::new(),
             focus: cx.focus_handle(),
+            _store_subscription: store_subscription,
         }
     }
 
@@ -122,6 +130,8 @@ impl BreakdownPopup {
     ) {
         if self.breakdown != breakdown {
             self.hover = None;
+            // Give replacement cells fresh hover state so GPUI checks the stationary pointer.
+            self.content_version = self.content_version.wrapping_add(1);
             self.scroll.set_offset(point(px(0.), px(0.)));
         }
         self.breakdown = breakdown;
@@ -145,15 +155,19 @@ impl BreakdownPopup {
     }
 
     fn set_hover(&mut self, hover: Option<CellTooltipHover>, cx: &mut Context<Self>) {
+        self.hover = hover;
+        self.refresh_preview(cx);
+        cx.notify();
+    }
+
+    fn refresh_preview(&mut self, cx: &mut Context<Self>) {
         if let Some(CellTooltipHover {
             tooltip: BreakdownCellTooltip::PassiveNode { node_id },
             ..
-        }) = &hover
+        }) = &self.hover
         {
             self.load_preview(*node_id, cx);
         }
-        self.hover = hover;
-        cx.notify();
     }
 
     /// The key of the preview of `node_id` in the current build.
@@ -182,6 +196,7 @@ impl BreakdownPopup {
             cx,
         );
         self.preview = Some((key, None));
+        cx.notify();
         self.preview_task = Some(cx.spawn(async move |this, cx| {
             let preview = fetch.await.ok().flatten();
             let _ = this.update(cx, |this, cx| {
@@ -226,10 +241,26 @@ impl BreakdownPopup {
         }
     }
 
-    fn render_tooltip(&self, cx: &App) -> Option<impl IntoElement> {
+    fn render_tooltip(&self, window: &Window, cx: &App) -> Option<AnyElement> {
         let hover = self.hover.as_ref()?;
-        let preview = self.current_preview(cx);
-        render_cell_tooltip(&hover.tooltip, hover.bounds, preview, cx)
+        if let BreakdownCellTooltip::Item { item_id } = hover.tooltip {
+            let store = self.store.read(cx);
+            let build = store.build()?;
+            let item = build.all_items.iter().find(|item| item.id == item_id)?;
+            let manifest = store
+                .workbench()
+                .game_asset_manifest(build.game)
+                .ok()
+                .flatten();
+            let card = ItemCardView::new(item.raw.clone(), build.item_cards.get(&item_id).cloned())
+                .manifest(manifest);
+            let card = div()
+                .debug_selector(|| "calcs-breakdown-item-card".to_owned())
+                .child(card);
+            return Some(floating_card(hover.bounds, card, window));
+        }
+        render_cell_tooltip(&hover.tooltip, hover.bounds, self.current_preview(cx), cx)
+            .map(IntoElement::into_any_element)
     }
 }
 
@@ -241,10 +272,15 @@ impl Render for BreakdownPopup {
         let theme = Theme::get(cx);
         let viewport = window.viewport_size();
         let weak = cx.entity().downgrade();
+        let content_version = self.content_version;
         let options = BreakdownOptions {
             art: self.art.clone(),
             on_cell_tooltip: Some(Rc::new(move |hover, _, cx| {
-                let _ = weak.update(cx, |popup, cx| popup.set_hover(hover, cx));
+                let _ = weak.update(cx, |popup, cx| {
+                    if popup.content_version == content_version {
+                        popup.set_hover(hover, cx);
+                    }
+                });
             })),
         };
         let border = if self.pinned {
@@ -273,7 +309,11 @@ impl Render for BreakdownPopup {
                     .track_scroll(&self.scroll)
                     .px(px(6.))
                     .py(px(4.))
-                    .child(render_breakdown_parts(breakdown, &options, cx)),
+                    .child(
+                        div()
+                            .id(("calcs-breakdown-content", content_version))
+                            .child(render_breakdown_parts(breakdown, &options, cx)),
+                    ),
             )
             .child(Scrollbar::vertical("calcs-cell-breakdown-scrollbar", &self.scroll).overlay())
             .when(self.pinned, |popup| {
@@ -317,7 +357,7 @@ impl Render for BreakdownPopup {
                 )
                 .with_priority(layers::POPOVER),
             )
-            .children(self.render_tooltip(cx))
+            .children(self.render_tooltip(window, cx))
             .into_any_element()
     }
 }

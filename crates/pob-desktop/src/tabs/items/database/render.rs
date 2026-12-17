@@ -16,12 +16,12 @@ use pob_workbench::views::items::pool::resolve_ctrl_click_slot;
 use rubigo::{Tab, Theme};
 
 use super::super::drag::{DraggedItem, drag_ghost};
-use super::super::hover::{floating_card, probe};
+use super::super::hover::probe;
 use super::picker::Picker;
 use super::{DatabaseBrowser, DatabaseEvent, ListState};
 use crate::assets::asset_path;
 use crate::widgets::colors;
-use crate::widgets::item_card::{ItemCardView, PreviewTarget, item_name_color};
+use crate::widgets::item_card::{ItemCardView, PreviewTarget, floating_card, item_name_color};
 
 /// Height of a database row.
 pub(super) const ROW_HEIGHT: f32 = 21.;

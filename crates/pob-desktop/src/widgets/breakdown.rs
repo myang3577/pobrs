@@ -5,8 +5,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, Div, FontWeight, Hsla, Pixels, SharedString, StyledText, TextRun, Window, canvas,
-    div, prelude::*, px, rgb,
+    App, Bounds, Div, FontWeight, HoverListenerMode, Hsla, Pixels, SharedString, StyledText,
+    TextRun, Window, canvas, div, prelude::*, px, rgb,
 };
 use pob_app::{
     BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
@@ -311,9 +311,10 @@ fn interactive_cell(
 ) -> gpui::AnyElement {
     let bounds = Rc::new(Cell::new(Bounds::default()));
     let probe = Rc::clone(&bounds);
-    let group = id.clone();
+    let (selector, group) = (id.to_string(), id.clone());
     content
         .id(id)
+        .debug_selector(|| selector)
         .group(group.clone())
         .relative()
         .child(bounds_probe(move |area, _| probe.set(area)))
@@ -325,6 +326,7 @@ fn interactive_cell(
                 .border_color(gpui::transparent_black())
                 .group_hover(group, |style| style.border_color(rgb(0x40_ff_40))),
         )
+        .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
         .on_hover(move |hovered, window, cx| {
             let hover = hovered.then(|| CellTooltipHover {
                 tooltip: tooltip.clone(),

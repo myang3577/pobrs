@@ -27,7 +27,7 @@ use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
-use crate::tabs::calcs::{CalcsOverlays, CalcsTab};
+use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
 use crate::tabs::config::{ConfigTab, FocusConfigSearch, ToggleConfigDiffs};
 use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
 use crate::tabs::import::{ImportTab, ImportTabEvent};
@@ -117,6 +117,13 @@ impl DesktopApp {
             cx.subscribe_in(&sidebar, window, |this, _, event, window, cx| {
                 this.on_sidebar_event(*event, window, cx);
             }),
+            cx.subscribe_in(
+                &calcs,
+                window,
+                |this, _, event: &OpenMonsterLibrary, window, cx| {
+                    this.open_monster_library(event.0, window, cx);
+                },
+            ),
             cx.subscribe(&tree, |this, _, event, cx| {
                 this.on_tree_event(event, cx);
             }),

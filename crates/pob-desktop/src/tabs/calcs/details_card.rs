@@ -1,14 +1,14 @@
 //! Rows of the `View Skill Details` card, and the socket group tooltip of its Socket Group row.
 
 use gpui::{AnyElement, Context, Div, Entity, IntoElement, Task, deferred, div, prelude::*, px};
-use pob_app::GroupGemStates;
+use pob_app::{GroupGemStates, MinionSource, MonsterLibrary};
+use pob_core::Game;
 use pob_workbench::BuildView;
 use pob_workbench::views::calcs_tab::{
     EFFECT_ROWS, MINION_PREFIX, label_matches_search, section_width_px, socket_group_row_label,
 };
-use rubigo::{Checkbox, Select, Theme, layers};
+use rubigo::{Button, Checkbox, Select, Theme, layers};
 
-use super::CalcsTab;
 use super::card::{
     LABEL_COLUMN_WIDTH, card_frame, card_header, card_title, header_button, row_label, table_cell,
     toggle_label,
@@ -16,6 +16,7 @@ use super::card::{
 use super::cells::{active_outline, breakdown_button, search_match_color};
 use super::details::{mode_control, shows_stat_sets};
 use super::inspection::Inspected;
+use super::{CalcsTab, OpenMonsterLibrary};
 use crate::header::point_summary::TextTooltip;
 use crate::sidebar::group_tooltip::{GroupTooltipLine, group_tooltip_lines, render_group_tooltip};
 use crate::widgets::colors;
@@ -226,6 +227,9 @@ impl CalcsTab {
             return rows;
         };
         rows.push(self.select_row("Minion", &self.details.minion, 160.0, cx));
+        if let Some(row) = self.render_library_row(build.game, minion.source, cx) {
+            rows.push(row);
+        }
         if !minion.skills.is_empty() {
             rows.push(self.select_row("Minion Skill", &self.details.minion_skill, 200.0, cx));
         }
@@ -238,6 +242,35 @@ impl CalcsTab {
             ));
         }
         rows
+    }
+
+    fn render_library_row(
+        &self,
+        game: Game,
+        source: MinionSource,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
+        let (library, label, button) = match source {
+            MinionSource::Spectres if game == Game::Poe1 || !self.options.show_minion => (
+                MonsterLibrary::Spectres,
+                "Spectre Library",
+                "Manage Spectres...",
+            ),
+            MinionSource::Beasts if game == Game::Poe2 && !self.options.show_minion => {
+                (MonsterLibrary::Beasts, "Beast Library", "Manage Beasts...")
+            }
+            _ => return None,
+        };
+        let button = div()
+            .debug_selector(|| "calcs-manage-monsters".to_owned())
+            .child(
+                Button::new("calcs-manage-monsters", button)
+                    .compact()
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(OpenMonsterLibrary(library));
+                    })),
+            );
+        Some(self.detail_row(label, button, cx))
     }
 
     fn render_effect_rows(&self, inspected: &Inspected<'_>, cx: &Context<Self>) -> Vec<Div> {

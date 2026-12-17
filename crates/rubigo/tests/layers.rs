@@ -1,11 +1,56 @@
-//! The paint layers of deferred draws: a popover paints over a floating panel and gets the
-//! pointer first.
+//! Paint order and pointer handling for overlapping deferred draws.
+
+use std::cell::RefCell;
+use std::rc::Rc;
 
 use gpui::{
-    AppContext, Context, Entity, Focusable, IntoElement, Modifiers, MouseButton, Render,
-    TestAppContext, Window, anchored, deferred, div, point, prelude::*, px,
+    AppContext, Context, Deferred, Entity, Focusable, IntoElement, Modifiers, MouseButton, Render,
+    TestAppContext, Window, anchored, canvas, deferred, div, point, prelude::*, px,
 };
 use rubigo::{Select, SelectEntry, Theme, layers};
+
+struct PaintOrder(Rc<RefCell<Vec<&'static str>>>);
+
+impl PaintOrder {
+    fn record(&self, name: &'static str, layer: usize) -> Deferred {
+        let order = Rc::clone(&self.0);
+        deferred(
+            canvas(
+                |_, _, _| (),
+                move |_, (), _, _| order.borrow_mut().push(name),
+            )
+            .absolute()
+            .size(px(40.)),
+        )
+        .with_priority(layer)
+    }
+}
+
+impl Render for PaintOrder {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.0.borrow_mut().clear();
+        div()
+            .child(self.record("tooltip", layers::TOOLTIP))
+            .child(self.record("menu", layers::MENU))
+            .child(
+                deferred(div().child(self.record("popover", layers::POPOVER)))
+                    .with_priority(layers::FLOATING_PANEL),
+            )
+            .child(self.record("panel", layers::FLOATING_PANEL + layers::LAYER_SIZE - 1))
+            .child(self.record("modal", layers::MODAL))
+    }
+}
+
+#[gpui::test]
+fn deferred_draws_paint_in_layer_order_even_when_nested(cx: &mut TestAppContext) {
+    let order = Rc::new(RefCell::new(Vec::new()));
+    let (_, visual) = cx.add_window_view(|_, _| PaintOrder(Rc::clone(&order)));
+    assert!(visual.refresh().is_ok());
+    assert_eq!(
+        *order.borrow(),
+        ["modal", "panel", "popover", "menu", "tooltip"]
+    );
+}
 
 struct Harness {
     select: Entity<Select>,

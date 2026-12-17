@@ -1,54 +1,33 @@
 //! The passive node preview of a breakdown follows the build.
 
-use gpui::{AppContext, Bounds, Entity, TestAppContext};
-use pob_app::BreakdownCellTooltip;
+use gpui::{AppContext, Bounds, Modifiers, TestAppContext, VisualTestContext, point, px, size};
+use pob_app::{
+    BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
+    BreakdownView, CellBreakdownPart, CellBreakdownView, TextSpan,
+};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 use pob_workbench::Workbench;
-use pob_workbench::views::calcs_tab::NodePreview;
 
 use super::BreakdownPopup;
-use crate::widgets::breakdown::CellTooltipHover;
 use crate::workbench::WorkbenchStore;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// The `Brute` notable of the fixture tree.
 const NODE: u32 = 2;
+const ROW: &str = "breakdown-part-0-0-0-0";
 
 const BRUTE_XML: &str = r#"<PathOfBuilding><Build level="1" className="Marauder"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree></PathOfBuilding>"#;
+<Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
+<Items activeItemSet="1">
+<Item id="1">Rarity: NORMAL
+Iron Ring</Item>
+<ItemSet id="1"/>
+</Items></PathOfBuilding>"#;
 
 fn check(result: &TestResult) {
     assert!(result.is_ok(), "{result:?}");
-}
-
-fn hover_node(popup: &Entity<BreakdownPopup>, cx: &mut TestAppContext) {
-    popup.update(cx, |popup, cx| {
-        let hover = CellTooltipHover {
-            tooltip: BreakdownCellTooltip::PassiveNode { node_id: NODE },
-            bounds: Bounds::default(),
-        };
-        popup.set_hover(Some(hover), cx);
-    });
-    cx.run_until_parked();
-}
-
-fn shown(popup: &Entity<BreakdownPopup>, cx: &TestAppContext) -> Option<NodePreview> {
-    popup.read_with(cx, |popup, cx| popup.current_preview(cx).cloned())
-}
-
-/// The preview of the build of `store`, made at once.
-fn expected(
-    store: &Entity<WorkbenchStore>,
-    cx: &TestAppContext,
-) -> Result<Option<NodePreview>, Box<dyn std::error::Error>> {
-    store.read_with(cx, |store, _| {
-        let build = store.build().ok_or("no build")?;
-        Ok(store
-            .workbench()
-            .passive_node_preview(build.game, NODE, &build.allocated_nodes)?)
-    })
 }
 
 /// A workbench with the `PoE` 1 fixture data and a build that allocates the `Brute` notable.
@@ -60,27 +39,101 @@ fn brute_workbench(fixture: &DesktopFixture) -> Result<Workbench, Box<dyn std::e
     Ok(workbench)
 }
 
+fn show(
+    popup: &mut BreakdownPopup,
+    tooltip: BreakdownCellTooltip,
+    text: &str,
+    cx: &mut gpui::Context<BreakdownPopup>,
+) {
+    let table = BreakdownTableView {
+        label: None,
+        footer: None,
+        columns: vec![BreakdownColumnView {
+            label: "Source".to_owned(),
+            right: false,
+        }],
+        rows: vec![vec![BreakdownCellView {
+            spans: vec![TextSpan {
+                text: text.to_owned(),
+                color: None,
+            }],
+            tooltip: Some(tooltip),
+        }]],
+    };
+    let breakdown = CellBreakdownView {
+        label: "Life".to_owned(),
+        parts: vec![CellBreakdownPart {
+            label: None,
+            breakdown: Some(BreakdownView {
+                lines: Vec::new(),
+                tables: vec![table],
+                radius: None,
+            }),
+            mods: Vec::new(),
+            mod_table: None,
+        }],
+    };
+    let anchor = Bounds::new(point(px(40.), px(40.)), size(px(40.), px(20.)));
+    popup.show(Some(breakdown), anchor, cx);
+}
+
+fn hover_row(visual: &mut VisualTestContext) -> TestResult {
+    visual.refresh()?;
+    let position = visual.debug_bounds(ROW).ok_or("no breakdown row")?.center();
+    visual.simulate_mouse_move(position, None, Modifiers::default());
+    visual.run_until_parked();
+    Ok(())
+}
+
 #[gpui::test]
-fn a_new_build_shows_a_new_node_preview(cx: &mut TestAppContext) {
+fn a_passive_edit_refreshes_the_preview_under_the_stationary_pointer(cx: &mut TestAppContext) {
     check(&(|| -> TestResult {
         let fixture = DesktopFixture::new("calcs_node_preview")?;
         let workbench = brute_workbench(&fixture)?;
         let store = cx.new(|_| WorkbenchStore::from_workbench(workbench));
-        let popup = cx.new(|cx| BreakdownPopup::new(store.clone(), cx));
+        cx.update(rubigo::init)?;
+        let (popup, visual) = cx.add_window_view(|_, cx| BreakdownPopup::new(store.clone(), cx));
+        let node = BreakdownCellTooltip::PassiveNode { node_id: NODE };
+        popup.update(visual, |popup, cx| show(popup, node.clone(), "Brute", cx));
+        hover_row(visual)?;
+        let shown = |visual: &VisualTestContext| {
+            popup.read_with(visual, |popup, cx| popup.current_preview(cx).cloned())
+        };
+        let before = shown(visual).ok_or("no preview")?;
+        store.update(visual, |store, cx| {
+            store.run_edit(|workbench| workbench.toggle_passive_node(NODE, 0), cx);
+        });
+        visual.run_until_parked();
+        let after = shown(visual).ok_or("no preview after edit")?;
+        assert_ne!(after, before);
 
-        hover_node(&popup, cx);
-        let allocated = expected(&store, cx)?;
-        assert!(allocated.is_some(), "the tree has the node");
-        assert_eq!(shown(&popup, cx), allocated);
+        popup.update(visual, |popup, cx| show(popup, node, "Brute (updated)", cx));
+        visual.refresh()?;
+        visual.run_until_parked();
+        assert_eq!(shown(visual), Some(after));
+        Ok(())
+    })());
+}
 
-        store.update(cx, |store, cx| store.new_build(Game::Poe1, cx));
-        cx.run_until_parked();
-        assert_eq!(shown(&popup, cx), None, "the old preview does not show");
-
-        hover_node(&popup, cx);
-        let unallocated = expected(&store, cx)?;
-        assert_ne!(unallocated, allocated, "the new build has no Brute");
-        assert_eq!(shown(&popup, cx), unallocated);
+#[gpui::test]
+fn an_item_row_shows_the_build_item_card(cx: &mut TestAppContext) {
+    check(&(|| -> TestResult {
+        let fixture = DesktopFixture::new("calcs_item_card")?;
+        let workbench = brute_workbench(&fixture)?;
+        let store = cx.new(|_| WorkbenchStore::from_workbench(workbench));
+        cx.update(rubigo::init)?;
+        let (popup, visual) = cx.add_window_view(|_, cx| BreakdownPopup::new(store, cx));
+        popup.update(visual, |popup, cx| {
+            show(
+                popup,
+                BreakdownCellTooltip::Item { item_id: 1 },
+                "Iron Ring",
+                cx,
+            );
+        });
+        hover_row(visual)?;
+        visual.refresh()?;
+        assert!(visual.debug_bounds("calcs-breakdown-item-card").is_some());
         Ok(())
     })());
 }

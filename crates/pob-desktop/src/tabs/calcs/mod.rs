@@ -12,9 +12,10 @@ mod overlays;
 mod popup;
 
 use gpui::{
-    App, Context, Entity, Focusable, IntoElement, Render, ScrollHandle, Subscription, Window, div,
-    prelude::*,
+    App, Context, Entity, EventEmitter, Focusable, IntoElement, Render, ScrollHandle, Subscription,
+    Window, div, prelude::*,
 };
+use pob_app::MonsterLibrary;
 use pob_core::Game;
 use pob_workbench::settings::view_state::{CalcsSkillView, ViewStateChange};
 use pob_workbench::views::calcs_tab::{CalcsOptions, CalcsSelection, clamped_group_index};
@@ -34,6 +35,9 @@ use crate::workbench::WorkbenchStore;
 
 /// Most characters of the search (`CalcsTab.lua:41`).
 const SEARCH_MAX_LENGTH: usize = 100;
+
+/// A request to open a monster library from the Calcs tab.
+pub(crate) struct OpenMonsterLibrary(pub(crate) MonsterLibrary);
 
 /// The Calcs tab view.
 pub struct CalcsTab {
@@ -56,6 +60,8 @@ pub struct CalcsTab {
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
+
+impl EventEmitter<OpenMonsterLibrary> for CalcsTab {}
 
 impl CalcsTab {
     /// Creates the tab for the build of `store`. Popped-out sections go to `overlays`.

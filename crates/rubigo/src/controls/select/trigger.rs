@@ -69,9 +69,12 @@ impl Select {
     ) -> Stateful<Div> {
         let theme = Theme::get(cx);
         if self.disabled {
-            return trigger
-                .opacity(self.trigger_opacity(theme))
-                .cursor(CursorStyle::OperationNotAllowed);
+            let cursor = if self.dim_when_disabled {
+                CursorStyle::OperationNotAllowed
+            } else {
+                CursorStyle::Arrow
+            };
+            return trigger.opacity(self.trigger_opacity(theme)).cursor(cursor);
         }
         let hover_line = vec![
             BoxShadow::new(
@@ -217,7 +220,7 @@ fn chevron_down(color: Hsla) -> impl IntoElement {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{AppContext, Entity, TestAppContext};
+    use gpui::{AppContext, CursorStyle, Entity, InteractiveElement, TestAppContext, div};
 
     use crate::{Select, SelectEntry, Theme};
 
@@ -248,5 +251,17 @@ mod tests {
         let enabled = look(&enabled, cx);
         assert_eq!(look(&undimmed, cx), enabled);
         assert_ne!(look(&dimmed, cx), enabled);
+
+        let cursor = |select: &Entity<Select>, cx: &mut TestAppContext| {
+            select.update(cx, |select, cx| {
+                select
+                    .bind_trigger(div().id("trigger"), false, cx)
+                    .interactivity()
+                    .base_style
+                    .mouse_cursor
+            })
+        };
+        assert_eq!(cursor(&undimmed, cx), Some(CursorStyle::Arrow));
+        assert_eq!(cursor(&dimmed, cx), Some(CursorStyle::OperationNotAllowed));
     }
 }

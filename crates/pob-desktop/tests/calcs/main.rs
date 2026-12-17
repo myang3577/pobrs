@@ -1,6 +1,8 @@
 //! GPUI interaction tests for the Calcs tab: skill group and mode selection, search, collapse,
 //! cell breakdowns, and pop-out overlays.
 
+mod library;
+
 use std::path::PathBuf;
 
 use gpui::{
@@ -166,6 +168,13 @@ fn open_calcs<'a>(
     );
     workbench.load_game_data(Game::Poe1, &data)?;
     workbench.import_build(TWO_GROUP_XML)?;
+    open_calcs_shell(workbench, cx)
+}
+
+fn open_calcs_shell(
+    workbench: Workbench,
+    cx: &mut TestAppContext,
+) -> Result<Shell<'_>, Box<dyn std::error::Error>> {
     cx.update(rubigo::init)?;
     cx.update(bind_keys);
     cx.update(register_quit_handler);

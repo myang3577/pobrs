@@ -15,9 +15,10 @@ use rubigo::{Button, Checkbox, Tab, Theme};
 
 use super::super::ItemsTab;
 use super::super::drag::DraggedItem;
-use super::super::hover::{BoundsCell, HoverPlace, floating_card, probe, tagged};
+use super::super::hover::{BoundsCell, HoverPlace, probe, tagged};
 use super::{SlotControl, SocketRow};
 use crate::header::point_summary::TextTooltip;
+use crate::widgets::item_card::floating_card;
 
 /// Minimum width of a slot label.
 const LABEL_MIN_WIDTH: f32 = 100.;

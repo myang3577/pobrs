@@ -208,9 +208,7 @@ fn render_lines_tooltip(lines: &[String], cx: &App) -> Div {
         .children(lines.map(|line| div().child(line.clone())))
 }
 
-/// The tooltip of a pointed breakdown table cell beside `cell`, flipped to its left side when it
-/// does not fit on the right. A passive node tooltip shows `preview` once it loads. An item
-/// tooltip shows nothing.
+/// The text or passive node tooltip of a breakdown table cell, anchored beside the cell.
 #[must_use]
 pub fn render_cell_tooltip(
     tooltip: &BreakdownCellTooltip,
