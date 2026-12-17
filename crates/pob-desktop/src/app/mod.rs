@@ -26,6 +26,7 @@ use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
+use crate::tabs::compare::CompareTab;
 use crate::tabs::config::{ConfigTab, FocusConfigSearch, ToggleConfigDiffs};
 use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
 use crate::tabs::import::{ImportTab, ImportTabEvent};
@@ -72,6 +73,7 @@ pub struct DesktopApp {
     config: Entity<ConfigTab>,
     calcs: Entity<CalcsTab>,
     party: Entity<PartyTab>,
+    compare: Entity<CompareTab>,
     opened_link: Entity<OpenedLinkImport>,
     active_tab: Option<TabId>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
@@ -101,6 +103,7 @@ impl DesktopApp {
         let calcs = cx.new(|cx| CalcsTab::new(store.clone(), calcs_overlays, window, cx));
         let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
         let party = cx.new(|cx| PartyTab::new(store.clone(), window, cx));
+        let compare = cx.new(|cx| CompareTab::new(store.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
@@ -129,6 +132,7 @@ impl DesktopApp {
             }),
             cx.subscribe(&import, |this, _, event: &ImportTabEvent, cx| match event {
                 ImportTabEvent::Import(request) => this.request_import(request.clone(), cx),
+                ImportTabEvent::Compared => this.select_tab(TabId::Compare, cx),
             }),
             cx.subscribe(
                 &opened_link,
@@ -140,6 +144,7 @@ impl DesktopApp {
             cx.observe(&import, |_, _, cx| cx.notify()),
             cx.observe(&skills, |_, _, cx| cx.notify()),
             cx.observe(&items, |_, _, cx| cx.notify()),
+            cx.observe(&compare, |_, _, cx| cx.notify()),
             cx.observe(&opened_link, |_, _, cx| cx.notify()),
             cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
                 if window.focused(cx).is_none() {
@@ -162,6 +167,7 @@ impl DesktopApp {
             config,
             calcs,
             party,
+            compare,
             opened_link,
             active_tab: None,
             tab_focus: None,
@@ -245,6 +251,7 @@ impl DesktopApp {
             || self.skills.read(cx).has_open_modal(cx)
             || self.items.read(cx).has_open_modal(cx)
             || self.import.read(cx).has_dialog(cx)
+            || self.compare.read(cx).has_open_modal()
             || self.opened_link.read(cx).is_open()
     }
 

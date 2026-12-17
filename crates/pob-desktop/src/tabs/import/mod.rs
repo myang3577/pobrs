@@ -10,7 +10,7 @@ pub mod planner;
 
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, IntoElement, Render,
-    ScrollHandle, SharedString, Subscription, WeakEntity, Window, div, prelude::*, px,
+    ScrollHandle, Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use pob_app::ImportTarget;
 use pob_core::Game;
@@ -41,6 +41,8 @@ pub struct ImportRequest {
 pub enum ImportTabEvent {
     /// Import a build. An import to a new build asks about unsaved changes first.
     Import(ImportRequest),
+    /// The import box added a build to the Compare tab. Upstream then opens the Compare tab.
+    Compared,
 }
 
 /// The Import/Export Build tab.
@@ -54,7 +56,6 @@ pub struct ImportTab {
     submitted_mode: Option<ImportMode>,
     mode_entries_saved: Option<bool>,
     confirming: Option<ImportedCode>,
-    sender_notice: Option<SharedString>,
     /// Message of the last failed file dialog. It stays until the next action of the tab, or until
     /// a new build or game replaces the build.
     pick_error: Option<String>,
@@ -110,7 +111,6 @@ impl ImportTab {
             submitted_mode: None,
             mode_entries_saved: None,
             confirming: None,
-            sender_notice: None,
             pick_error: None,
             pick_error_key: key,
             data_dirs,
@@ -161,12 +161,6 @@ impl ImportTab {
         self.pick_error.as_deref()
     }
 
-    /// The result of the last import as comparison.
-    #[must_use]
-    pub fn sender_notice(&self) -> Option<&str> {
-        self.sender_notice.as_deref()
-    }
-
     /// Whether an import to the active build waits for its confirmation.
     #[must_use]
     pub const fn is_confirming(&self) -> bool {
@@ -191,7 +185,6 @@ impl ImportTab {
         self.chosen_mode = None;
         self.submitted_mode = None;
         self.confirming = None;
-        self.sender_notice = None;
         self.sync_mode(cx);
         cx.notify();
     }

@@ -5,6 +5,7 @@ use gpui::{AnyElement, Context, Entity, Focusable, prelude::*};
 use super::{DesktopApp, PendingGuard, status};
 use crate::tabs::TabId;
 use crate::tabs::calcs::CalcsTab;
+use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
 use crate::tabs::import::opened_link::OpenedLinkImport;
 use crate::tabs::import::{ImportRequest, ImportTab};
@@ -53,6 +54,12 @@ impl DesktopApp {
     /// The Party tab.
     pub(crate) const fn party_tab(&self) -> &Entity<PartyTab> {
         &self.party
+    }
+
+    /// The Compare tab.
+    #[must_use]
+    pub const fn compare_tab(&self) -> &Entity<CompareTab> {
+        &self.compare
     }
 
     /// The import of links that the operating system sent to the app.
@@ -107,6 +114,11 @@ impl DesktopApp {
         if self.active_tab == Some(TabId::Party) && tab != TabId::Party {
             self.party_tab().update(cx, PartyTab::leave);
         }
+        if self.active_tab != Some(tab) {
+            let shown = tab == TabId::Compare;
+            self.compare
+                .update(cx, |compare, cx| compare.set_shown(shown, cx));
+        }
         // The focus leaves the previous tab, which is no longer drawn, so that the shell
         // shortcuts keep working. Upstream puts the caret in the notes when the Notes tab opens.
         if self.active_tab != Some(tab) {
@@ -118,7 +130,8 @@ impl DesktopApp {
                 | TabId::Items
                 | TabId::Calcs
                 | TabId::Configuration
-                | TabId::Party => self.focus_handle.clone(),
+                | TabId::Party
+                | TabId::Compare => self.focus_handle.clone(),
             });
         }
         self.active_tab = Some(tab);
@@ -137,6 +150,7 @@ impl DesktopApp {
             Some(TabId::Calcs) => self.calcs.clone().into_any_element(),
             Some(TabId::Configuration) => self.config.clone().into_any_element(),
             Some(TabId::Party) => self.party.clone().into_any_element(),
+            Some(TabId::Compare) => self.compare.clone().into_any_element(),
             None => status::render_status_area(&self.store, cx).into_any_element(),
         }
     }

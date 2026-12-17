@@ -7,6 +7,8 @@ mod stats;
 pub mod breakdown;
 /// Calcs tab layout, search, skill selection, and breakdown pictures.
 pub mod calcs_tab;
+/// Compare tab view models.
+pub mod compare;
 /// Configuration catalog and editor view models.
 pub mod config_tab;
 /// Configuration view types.
@@ -26,8 +28,6 @@ pub mod set_views;
 pub mod skill_views;
 /// Passive tree node, choice, and cluster jewel views.
 pub mod tree;
-#[cfg(test)]
-pub(crate) mod tree_annotations_tests;
 
 pub use build::{BuildPlannerView, BuildView};
 pub use session_view::SessionView;

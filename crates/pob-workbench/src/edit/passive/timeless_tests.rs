@@ -14,7 +14,7 @@ use pob_data_gen::game_data::{
 
 use crate::Workbench;
 use crate::tests::{loaded_state, test_state};
-use crate::views::tree_annotations_tests::positioned_bundle;
+use crate::views::tree::annotation_tests::positioned_bundle;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

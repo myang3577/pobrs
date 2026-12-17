@@ -1,17 +1,13 @@
 //! The import part of upstream "Build Sharing": the import box, the import mode, and Import.
 
-use gpui::{
-    AnyElement, App, Context, Entity, IntoElement, SharedString, WeakEntity, div, prelude::*, px,
-};
+use gpui::{AnyElement, App, Context, Entity, IntoElement, WeakEntity, div, prelude::*, px};
 use pob_app::ImportTarget;
 use rubigo::{Button, Modal, Select, SelectEvent};
 
 use super::mode::ImportMode;
 use super::{ImportRequest, ImportTab, ImportTabEvent};
-use crate::widgets::form::{actions_row, info_banner};
+use crate::widgets::form::actions_row;
 use crate::widgets::import_code::{ImportCodeBox, ImportCodeEvent, ImportedCode};
-
-const COMPARED: &str = "Added the imported build to the Compare tab.";
 
 impl ImportTab {
     /// The mode in effect for the active build.
@@ -91,7 +87,6 @@ impl ImportTab {
 
     /// Sends a pasted or downloaded build to the import mode.
     fn send(&mut self, imported: ImportedCode, mode: ImportMode, cx: &mut Context<Self>) {
-        self.sender_notice = None;
         match mode {
             ImportMode::Active => self.confirming = Some(imported),
             ImportMode::New => cx.emit(ImportTabEvent::Import(ImportRequest {
@@ -106,10 +101,7 @@ impl ImportTab {
                         imported.code,
                         move |ok, cx| {
                             if ok {
-                                let _ = tab.update(cx, |tab, cx| {
-                                    tab.sender_notice = Some(COMPARED.into());
-                                    cx.notify();
-                                });
+                                let _ = tab.update(cx, |_, cx| cx.emit(ImportTabEvent::Compared));
                             }
                         },
                         cx,
@@ -158,9 +150,6 @@ impl ImportTab {
                             .on_click(cx.listener(|this, _, _, cx| this.submit_import(cx))),
                     ),
             )
-            .when_some(self.sender_notice.clone(), |el, notice: SharedString| {
-                el.child(info_banner(notice))
-            })
     }
 
     /// The warning of upstream before an import replaces the data of the build.
