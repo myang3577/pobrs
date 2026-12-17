@@ -23,7 +23,8 @@ const TAB_NON_TEXT: &str = "TreeTab && !TextControl";
 /// The keyboard and mouse help of the passive tree canvas for assistive technology.
 pub(crate) const TREE_KEY_HELP: &str = "Left/Right pan, Up/Down switch the tree, +/- or \
 PageUp/PageDown zoom, Ctrl-click zooms in and Ctrl-right-click out, 0 resets view, / or Ctrl+F \
-searches, P toggles power, Hold Shift to trace a path, Ctrl+C copies hovered node, Esc clears";
+searches, Ctrl+M manages trees, P toggles power, Hold Shift to trace a path, Ctrl+C copies hovered \
+node, Esc clears";
 
 actions!(
     tree,

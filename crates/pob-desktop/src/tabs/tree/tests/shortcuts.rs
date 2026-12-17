@@ -116,3 +116,22 @@ fn tree_keys_work_when_the_startup_tab_opens_without_a_canvas_click(cx: &mut Tes
     })();
     assert!(result.is_ok(), "{result:?}");
 }
+
+#[gpui::test]
+fn ctrl_m_opens_the_tree_manager_and_the_key_help_names_it(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let opened = open_rich(Game::Poe1, cx)?;
+        opened.cx.simulate_keystrokes("ctrl-m");
+        settle(opened.cx);
+        assert!(
+            opened
+                .tab
+                .read_with(opened.cx, |tab, _| tab.spec_manager.is_some())
+        );
+        assert!(
+            crate::tabs::tree::interaction::keys::TREE_KEY_HELP.contains("Ctrl+M manages trees")
+        );
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
