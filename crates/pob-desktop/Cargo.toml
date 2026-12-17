@@ -3,6 +3,20 @@ name = "pob-desktop"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+description = "Unified Path of Building desktop application for Path of Exile 1 and Path of Exile 2"
+
+[package.metadata.packager]
+product-name = "pobrs"
+identifier = "com.myang3577.pobrs"
+out-dir = "../../target/release/bundle"
+before-packaging-command = "cargo build -p pob-desktop --release --locked"
+icons = ["icons/icon.png", "icons/icon.ico"]
+resources = [{ src = "../../data", target = "data" }]
+
+[[package.metadata.packager.deep-link-protocols]]
+name = "com.myang3577.pobrs"
+schemes = ["pob", "pob2"]
+role = "viewer"
 
 [[bin]]
 name = "pobrs"

@@ -21,7 +21,8 @@
     }
   },
   "bundle": {
-    "active": false
+    "active": false,
+    "icon": ["../crates/pob-desktop/icons/icon.png", "../crates/pob-desktop/icons/icon.ico"]
   },
   "plugins": {
     "deep-link": {

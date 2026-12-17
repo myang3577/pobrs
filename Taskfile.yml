@@ -54,6 +54,19 @@ tasks:
     cmds:
       - cargo build --workspace --release --locked
 
+  package:
+    desc: Build the GPUI desktop release package for the current platform
+    preconditions:
+      - sh: test -d data
+        msg: "Missing data/. Run task export:data first."
+    cmds:
+      - platforms: [darwin]
+        cmd: cargo packager --release --formats app,dmg
+      - platforms: [linux]
+        cmd: cargo packager --release --formats deb,appimage
+      - platforms: [windows]
+        cmd: cargo packager --release --formats nsis
+
   export:data:
     desc: Export pinned PoE 1 and PoE 2 game data and visual assets into data
     requires:

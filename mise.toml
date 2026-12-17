@@ -1,4 +1,5 @@
 [tools]
+"cargo:cargo-packager" = { version = "0.11.8", locked = true }
 "github:myang3577/repoctl" = "0.0.49"
 node = "26.14.0"
 pnpm = "12.23.0"
