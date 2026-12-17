@@ -2,11 +2,13 @@
 //! rows of each view, computed from the view of the active build and the compared build.
 
 pub mod calcs;
+pub mod config;
 /// The rows of the Items view.
 pub mod items;
 mod labels;
 mod number;
 pub mod power;
+pub mod skills;
 pub mod summary;
 mod tree;
 

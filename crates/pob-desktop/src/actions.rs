@@ -65,6 +65,7 @@ actions!(
 pub fn bind_keys(cx: &mut App) {
     crate::tabs::tree::bind_keys(cx);
     crate::tabs::config::bind_keys(cx);
+    crate::tabs::compare::config::bind_keys(cx);
     crate::tabs::notes::bind_keys(cx);
     crate::tabs::skills::bind_keys(cx);
     crate::tabs::items::bind_keys(cx);

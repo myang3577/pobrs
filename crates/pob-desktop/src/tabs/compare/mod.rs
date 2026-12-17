@@ -3,7 +3,7 @@
 
 pub(crate) mod bars;
 mod calcs;
-mod config;
+pub(crate) mod config;
 mod import;
 mod items;
 pub(crate) mod model;
@@ -14,7 +14,8 @@ mod tests;
 mod tree;
 
 use gpui::{
-    AnyElement, Context, Entity, IntoElement, Render, Subscription, Window, div, prelude::*, px,
+    AnyElement, App, Context, Entity, FocusHandle, IntoElement, Render, Subscription, Window, div,
+    prelude::*, px,
 };
 use rubigo::{Tab, Tabs, Theme};
 
@@ -103,7 +104,7 @@ impl CompareTab {
         let model = cx.new(|cx| ComparedBuilds::new(store.clone(), cx));
         let summary = cx.new(|cx| CompareSummary::new(model.clone(), window, cx));
         let tree = cx.new(|cx| CompareTree::new(model.clone(), window, cx));
-        let skills = cx.new(|cx| CompareSkills::new(model.clone(), window, cx));
+        let skills = cx.new(|cx| CompareSkills::new(model.clone(), cx));
         let items = cx.new(|cx| CompareItems::new(model.clone(), passive_tree, window, cx));
         let calcs = cx.new(|cx| CompareCalcs::new(model.clone(), window, cx));
         let config = cx.new(|cx| CompareConfig::new(model.clone(), window, cx));
@@ -163,9 +164,15 @@ impl CompareTab {
         self.calcs.update(cx, |view, cx| view.set_active(calcs, cx));
     }
 
+    /// The search of the Config view while it shows, for Ctrl+F.
+    pub(crate) fn config_search(&self, cx: &App) -> Option<FocusHandle> {
+        (self.shown == CompareSubView::Config && self.model.read(cx).compared().is_some())
+            .then(|| self.config.read(cx).search_focus(cx))
+    }
+
     /// Whether a dialog of the tab is open.
     #[must_use]
-    pub fn has_open_modal(&self, cx: &gpui::App) -> bool {
+    pub fn has_open_modal(&self, cx: &App) -> bool {
         self.import.is_some() || self.tree.read(cx).has_open_modal(cx)
     }
 
@@ -199,7 +206,7 @@ impl CompareTab {
     }
 
     /// The passive trees that the tab shows.
-    pub(crate) fn shown_trees(&self, cx: &gpui::App) -> Vec<Entity<TreeTab>> {
+    pub(crate) fn shown_trees(&self, cx: &App) -> Vec<Entity<TreeTab>> {
         if self.shown == CompareSubView::Tree && self.model.read(cx).compared().is_some() {
             self.tree.read(cx).trees()
         } else {

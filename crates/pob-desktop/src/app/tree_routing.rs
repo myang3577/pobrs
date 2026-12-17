@@ -29,7 +29,7 @@ impl DesktopApp {
     }
 
     /// The key context of the shell root. It adds the active tab context while visible.
-    pub(super) fn key_context(&self) -> KeyContext {
+    pub(super) fn key_context(&self, cx: &App) -> KeyContext {
         let mut context = KeyContext::default();
         context.add(SHELL_CONTEXT);
         if self.tree_visible() {
@@ -39,6 +39,11 @@ impl DesktopApp {
         }
         if self.active_tab == Some(TabId::Configuration) {
             context.add(crate::tabs::config::CONFIG_CONTEXT);
+        }
+        if self.active_tab == Some(TabId::Compare)
+            && self.compare_tab().read(cx).config_search(cx).is_some()
+        {
+            context.add(crate::tabs::compare::config::COMPARE_CONFIG_CONTEXT);
         }
         if self.active_tab == Some(TabId::Items) {
             context.add(ITEMS_TAB_CONTEXT);

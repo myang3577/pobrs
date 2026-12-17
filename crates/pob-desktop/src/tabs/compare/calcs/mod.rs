@@ -53,9 +53,9 @@ impl CompareCalcs {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let store = model.read(cx).store().clone();
         let primary = cx.new(|cx| CalcsSide::new(Side::Primary, model.clone(), window, cx));
         let compared = cx.new(|cx| CalcsSide::new(Side::Compared, model.clone(), window, cx));
+        let store = model.read(cx).store().clone();
         let subscriptions = vec![
             cx.subscribe(&primary, |view, _, _: &SideChanged, cx| view.sync(cx)),
             cx.subscribe(&compared, |view, _, _: &SideChanged, cx| view.sync(cx)),

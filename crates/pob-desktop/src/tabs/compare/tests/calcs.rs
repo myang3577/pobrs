@@ -2,12 +2,9 @@
 //! hovered row for both builds, and the pinned row of `PoE` 2.
 
 use gpui::{Modifiers, TestAppContext, point, px};
-use pob_app::ImportTarget;
 use pob_core::CalcMode;
 
 use super::CompareTest;
-use crate::TabId;
-use crate::sidebar::SidebarEvent;
 use crate::tabs::compare::CompareSubView;
 use crate::tabs::compare::calcs::CompareCalcs;
 
@@ -27,17 +24,7 @@ const PANEL: &str = "compare-calcs-breakdown";
 
 /// The Compare tab with `xml` as the active build and as the compared build, on its Calcs view.
 fn open<'a>(name: &str, xml: &str, cx: &'a mut TestAppContext) -> Option<CompareTest<'a>> {
-    let mut test = CompareTest::open(name, None, cx)?;
-    let input = xml.to_owned();
-    test.store.update(test.cx, |store, cx| {
-        store.import_build(input, ImportTarget::New, None, cx);
-    });
-    test.cx.run_until_parked();
-    // A calculated import opens the Tree tab, as upstream does.
-    let sidebar = test.app.read_with(test.cx, |app, _| app.sidebar().clone());
-    sidebar.update(test.cx, |_, cx| {
-        cx.emit(SidebarEvent::SelectTab(TabId::Compare));
-    });
+    let mut test = CompareTest::open(name, Some(xml), cx)?;
     test.compare(xml, "Other");
     test.show(CompareSubView::Calcs);
     settle(&mut test);

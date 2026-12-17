@@ -3,7 +3,9 @@
 
 mod builds;
 mod calcs;
+mod config;
 mod items;
+mod skills;
 mod summary;
 mod tree;
 
