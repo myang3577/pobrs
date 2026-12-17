@@ -1,7 +1,6 @@
 //! Shared fixtures and helpers for passive tree GPUI tests.
 
 mod canvas;
-mod compare;
 mod interactions;
 mod shortcuts;
 mod timeless;
