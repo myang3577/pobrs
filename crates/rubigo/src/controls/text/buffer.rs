@@ -4,7 +4,7 @@ use std::{ops::Range, time::Instant};
 
 use gpui::SharedString;
 
-use super::history::{EditKind, EditRecord, History};
+use super::history::{EditKind, EditRecord, History, HistoryPatch};
 use super::offsets::{clamp_char_boundary, offset_from_utf16, offset_to_utf16};
 
 /// What the user can do with a text control. The two flags are independent, so enabling a
@@ -137,28 +137,24 @@ impl TextBuffer {
         range
     }
 
-    /// Apply the top undo step if available.
-    pub(super) fn undo(&mut self) -> bool {
-        let Some(patch) = self.history.undo() else {
-            return false;
-        };
-        self.apply_replacement(patch.range, &patch.replacement);
-        self.selected_range = patch.selection;
-        self.selection_reversed = patch.selection_reversed;
-        self.marked_range = None;
-        true
+    /// Apply the top undo step if available. Returns the replaced range and the inserted length.
+    pub(super) fn undo(&mut self) -> Option<(Range<usize>, usize)> {
+        let patch = self.history.undo()?;
+        Some(self.apply_patch(patch))
     }
 
-    /// Apply the top redo step if available.
-    pub(super) fn redo(&mut self) -> bool {
-        let Some(patch) = self.history.redo() else {
-            return false;
-        };
-        self.apply_replacement(patch.range, &patch.replacement);
+    /// Apply the top redo step if available. Returns the replaced range and the inserted length.
+    pub(super) fn redo(&mut self) -> Option<(Range<usize>, usize)> {
+        let patch = self.history.redo()?;
+        Some(self.apply_patch(patch))
+    }
+
+    fn apply_patch(&mut self, patch: HistoryPatch) -> (Range<usize>, usize) {
+        self.apply_replacement(patch.range.clone(), &patch.replacement);
         self.selected_range = patch.selection;
         self.selection_reversed = patch.selection_reversed;
         self.marked_range = None;
-        true
+        (patch.range, patch.replacement.len())
     }
 
     fn apply_replacement(&mut self, range: Range<usize>, new_text: &str) {

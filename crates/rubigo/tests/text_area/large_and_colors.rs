@@ -1,7 +1,9 @@
 //! Large 50k-character document responsiveness and per-run [`ColorSpan`] rendering.
 
-use gpui::{Hsla, TestAppContext, px, rgb};
-use rubigo::ColorSpan;
+use std::ops::Range;
+
+use gpui::{Entity, Hsla, TestAppContext, VisualTestContext, px, rgb};
+use rubigo::{ColorSpan, TextArea};
 
 use super::{open_sized, scroll_y, selection, text};
 
@@ -71,9 +73,25 @@ fn color_spans_render_and_survive_edits(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
 
-    // Edit before the second span and ensure repaint succeeds without panicking.
+    // An edit before the second span shifts it. Undo and redo shift it back and forth.
     area.update_in(cx, |area, window, cx| area.set_selection(8..8, window, cx));
     cx.simulate_input("Added ");
     cx.run_until_parked();
     assert_eq!(text(&area, cx), "Heading\nAdded Body text with highlight");
+    assert_eq!(span_ranges(&area, cx), vec![0..7, 29..38]);
+
+    cx.simulate_keystrokes("secondary-z");
+    cx.run_until_parked();
+    assert_eq!(text(&area, cx), sample);
+    assert_eq!(span_ranges(&area, cx), vec![0..7, 23..32]);
+
+    cx.simulate_keystrokes("secondary-shift-z");
+    cx.run_until_parked();
+    assert_eq!(span_ranges(&area, cx), vec![0..7, 29..38]);
+}
+
+fn span_ranges(area: &Entity<TextArea>, cx: &mut VisualTestContext) -> Vec<Range<usize>> {
+    area.read_with(cx, |area, _| {
+        area.spans().iter().map(|span| span.range.clone()).collect()
+    })
 }

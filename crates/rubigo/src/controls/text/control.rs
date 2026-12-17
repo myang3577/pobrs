@@ -69,9 +69,10 @@ pub(super) trait TextControl: Sized + 'static {
     fn normalize_input<'a>(&self, text: &'a str) -> Cow<'a, str>;
     fn on_focus_gained(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn on_selection_updated(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    /// Called after an edit, undo, or redo replaced `applied.0` with `applied.1` bytes.
     fn on_text_updated(
         &mut self,
-        applied: Option<(Range<usize>, usize)>,
+        applied: (Range<usize>, usize),
         window: &mut Window,
         cx: &mut Context<Self>,
     );
@@ -274,7 +275,7 @@ pub(super) fn edit<T: TextControl>(
 ) {
     let at = cx.background_executor().now();
     let applied = this.core_mut().buffer.edit(range, new_text, kind, at);
-    notify_text(this, Some((applied, new_text.len())), window, cx);
+    notify_text(this, (applied, new_text.len()), window, cx);
 }
 
 pub(super) fn delete_to<T: TextControl>(
@@ -299,7 +300,7 @@ pub(super) fn delete_to<T: TextControl>(
 
 fn notify_text<T: TextControl>(
     this: &mut T,
-    applied: Option<(Range<usize>, usize)>,
+    applied: (Range<usize>, usize),
     window: &mut Window,
     cx: &mut Context<T>,
 ) {
@@ -421,13 +422,13 @@ fn paste<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>)
 }
 
 fn undo<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>) {
-    if this.core_mut().buffer.undo() {
-        notify_text(this, None, window, cx);
+    if let Some(applied) = this.core_mut().buffer.undo() {
+        notify_text(this, applied, window, cx);
     }
 }
 
 fn redo<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>) {
-    if this.core_mut().buffer.redo() {
-        notify_text(this, None, window, cx);
+    if let Some(applied) = this.core_mut().buffer.redo() {
+        notify_text(this, applied, window, cx);
     }
 }

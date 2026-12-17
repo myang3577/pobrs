@@ -75,7 +75,7 @@ impl TextControl for TextInput {
 
     fn on_text_updated(
         &mut self,
-        _: Option<(Range<usize>, usize)>,
+        _: (Range<usize>, usize),
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {

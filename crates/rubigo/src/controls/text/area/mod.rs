@@ -98,24 +98,20 @@ impl TextControl for TextArea {
 
     fn on_text_updated(
         &mut self,
-        applied: Option<(Range<usize>, usize)>,
+        (range, inserted_len): (Range<usize>, usize),
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some((range, inserted_len)) = applied {
-            adjust_spans_for_edit(&mut self.color_spans, range.clone(), inserted_len);
-            if let Some(wrap) = &mut self.wrap {
-                let text_system = cx.text_system();
-                wrap.apply_edit(
-                    self.core.buffer.text(),
-                    self.core.buffer.revision(),
-                    range,
-                    inserted_len,
-                    text_system,
-                );
-            }
-        } else {
-            self.wrap = None;
+        adjust_spans_for_edit(&mut self.color_spans, range.clone(), inserted_len);
+        if let Some(wrap) = &mut self.wrap {
+            let text_system = cx.text_system();
+            wrap.apply_edit(
+                self.core.buffer.text(),
+                self.core.buffer.revision(),
+                range,
+                inserted_len,
+                text_system,
+            );
         }
         self.affinity = CaretAffinity::Downstream;
         self.goal_x = None;
@@ -234,6 +230,12 @@ impl TextArea {
     #[must_use]
     pub fn selection(&self) -> Range<usize> {
         self.core.buffer.selected_range.clone()
+    }
+
+    /// The current colour spans, shifted by edits, undo, and redo since the caller set them.
+    #[must_use]
+    pub fn spans(&self) -> &[ColorSpan] {
+        &self.color_spans
     }
 
     /// Whether the area shows the invalid state.
