@@ -20,32 +20,35 @@ impl Inputs {
         let texts = vec![
             (
                 "Empty",
-                cx.new(|cx| TextInput::new(cx).placeholder("Search")),
+                cx.new(|cx| TextInput::new(window, cx).placeholder("Search")),
             ),
-            ("Text", text_input("Selected text", cx, |_, _| {})),
+            ("Text", text_input("Selected text", window, cx, |_, _| {})),
             (
                 "Long text",
                 text_input(
                     "A long line scrolls when the caret moves past the edge",
+                    window,
                     cx,
                     |_, _| {},
                 ),
             ),
             (
                 "Invalid",
-                text_input("12x", cx, |input, cx| input.set_invalid(true, cx)),
+                text_input("12x", window, cx, |input, cx| input.set_invalid(true, cx)),
             ),
             (
                 "Read-only",
                 cx.new(|cx| {
-                    let mut input = TextInput::new(cx).read_only();
+                    let mut input = TextInput::new(window, cx).read_only();
                     input.set_text("Copy only", cx);
                     input
                 }),
             ),
             (
                 "Disabled",
-                text_input("Disabled", cx, |input, cx| input.set_disabled(true, cx)),
+                text_input("Disabled", window, cx, |input, cx| {
+                    input.set_disabled(true, cx);
+                }),
             ),
         ];
         let numbers = vec![
@@ -107,11 +110,12 @@ impl Inputs {
 /// Create an input with `text` and apply `state` to it.
 fn text_input(
     text: &'static str,
+    window: &mut Window,
     cx: &mut Context<Inputs>,
     state: impl FnOnce(&mut TextInput, &mut Context<TextInput>) + 'static,
 ) -> Entity<TextInput> {
     cx.new(|cx| {
-        let mut input = TextInput::new(cx);
+        let mut input = TextInput::new(window, cx);
         input.set_text(text, cx);
         state(&mut input, cx);
         input

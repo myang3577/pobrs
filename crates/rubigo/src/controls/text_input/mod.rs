@@ -1,3 +1,4 @@
+mod blink;
 mod editing;
 mod element;
 mod input_handler;
@@ -8,13 +9,14 @@ use std::ops::Range;
 
 use gpui::{
     App, BoxShadow, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, IntoElement,
-    MouseButton, Pixels, Render, Role, ShapedLine, SharedString, WeakEntity, Window, div,
+    MouseButton, Pixels, Render, Role, SharedString, Subscription, WeakEntity, Window, div,
     prelude::*, px, relative,
 };
 
 use super::{ContextMenu, MenuItem, handle_tab_focus};
 use crate::Theme;
-use element::TextElement;
+use blink::Blink;
+use element::{PaintedLine, TextElement};
 
 pub(super) use keys::bind_keys;
 
@@ -29,12 +31,12 @@ pub enum TextInputEvent {
     Cancel,
 }
 
-/// How the user can interact with a [`TextInput`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Mode {
-    Editable,
-    ReadOnly,
-    Disabled,
+/// What the user can do with a [`TextInput`]. The two flags are independent, so enabling a
+/// read-only field keeps it read-only.
+#[derive(Clone, Copy, Default)]
+struct Access {
+    read_only: bool,
+    disabled: bool,
 }
 
 #[derive(Clone)]
@@ -58,10 +60,12 @@ struct History {
     last_edit: Option<EditKind>,
 }
 
-/// A single-line text field. Create it with `cx.new(TextInput::new)` and render the entity.
+/// A single-line text field. Create it with `cx.new(|cx| TextInput::new(window, cx))` and render
+/// the entity.
 ///
 /// The field fills the width of its parent. It sends [`TextInputEvent`]s; the text itself stays
-/// in the entity, read it with [`TextInput::text`].
+/// in the entity, read it with [`TextInput::text`]. When Tab or Shift-Tab moves the focus into the
+/// field, it selects all text.
 pub struct TextInput {
     focus_handle: FocusHandle,
     text: SharedString,
@@ -70,33 +74,47 @@ pub struct TextInput {
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
     history: History,
-    mode: Mode,
+    access: Access,
     invalid: bool,
     selecting: bool,
     scroll_x: Pixels,
-    last_layout: Option<ShapedLine>,
-    last_bounds: Option<gpui::Bounds<Pixels>>,
+    painted: Option<PaintedLine>,
+    blink: Blink,
+    _subscriptions: [Subscription; 3],
 }
 
 impl EventEmitter<TextInputEvent> for TextInput {}
 
 impl TextInput {
     /// Create an empty, editable field.
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus_handle = cx.focus_handle().tab_stop(true);
+        let subscriptions = [
+            cx.on_focus(&focus_handle, window, Self::on_focus),
+            cx.on_blur(&focus_handle, window, |this, _, cx| this.stop_blinking(cx)),
+            cx.observe_window_activation(window, |this, window, cx| {
+                if window.is_window_active() && this.focus_handle.is_focused(window) {
+                    this.start_blinking(window, cx);
+                } else {
+                    this.stop_blinking(cx);
+                }
+            }),
+        ];
         Self {
-            focus_handle: cx.focus_handle().tab_stop(true),
+            focus_handle,
             text: SharedString::default(),
             placeholder: SharedString::default(),
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
             history: History::default(),
-            mode: Mode::Editable,
+            access: Access::default(),
             invalid: false,
             selecting: false,
             scroll_x: px(0.),
-            last_layout: None,
-            last_bounds: None,
+            painted: None,
+            blink: Blink::default(),
+            _subscriptions: subscriptions,
         }
     }
 
@@ -110,7 +128,14 @@ impl TextInput {
     /// Let the user select and copy the text, but not change it.
     #[must_use]
     pub fn read_only(mut self) -> Self {
-        self.mode = Mode::ReadOnly;
+        self.access.read_only = true;
+        self
+    }
+
+    /// Set whether Tab and Shift-Tab can move the focus to the field. It is a Tab stop by default.
+    #[must_use]
+    pub fn tab_stop(mut self, tab_stop: bool) -> Self {
+        self.focus_handle = self.focus_handle.tab_stop(tab_stop);
         self
     }
 
@@ -134,13 +159,10 @@ impl TextInput {
         cx.notify();
     }
 
-    /// Set whether the field accepts input. A disabled field is not focusable.
+    /// Set whether the field accepts input. A disabled field is not focusable. A read-only field
+    /// stays read-only when it is enabled again.
     pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
-        self.mode = if disabled {
-            Mode::Disabled
-        } else {
-            Mode::Editable
-        };
+        self.access.disabled = disabled;
         cx.notify();
     }
 
@@ -165,33 +187,19 @@ impl TextInput {
     }
 
     fn editable(&self) -> bool {
-        self.mode == Mode::Editable
+        !self.access.read_only && !self.access.disabled
     }
 
-    fn cursor_offset(&self) -> usize {
-        if self.selection_reversed {
-            self.selected_range.start
-        } else {
-            self.selected_range.end
+    fn on_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A native field selects all text when the keyboard moves the focus into it.
+        if window.last_input_was_keyboard() {
+            self.selected_range = 0..self.text.len();
+            self.selection_reversed = false;
+            self.selection_changed(window, cx);
         }
-    }
-
-    fn line_shadow(&self, theme: &Theme, focused: bool) -> Vec<BoxShadow> {
-        let line = theme.controls.input.border;
-        let (color, width) = match (self.invalid, focused) {
-            (true, false) => {
-                return vec![
-                    BoxShadow::new(px(0.), px(0.), theme.colors.danger)
-                        .spread_radius(theme.border.width)
-                        .inset(),
-                ];
-            }
-            (true, true) => (theme.colors.danger, theme.border.selection_width),
-            (false, true) => (line.active, theme.border.selection_width),
-            (false, false) if self.mode == Mode::Disabled => (line.disabled, theme.border.width),
-            (false, false) => (line.normal, theme.border.width),
-        };
-        vec![BoxShadow::new(px(0.), -width, color).inset()]
+        if window.is_window_active() {
+            self.start_blinking(window, cx);
+        }
     }
 
     fn context_menu_items(
@@ -251,6 +259,32 @@ impl TextInput {
             .disabled(!has_text),
         ]
     }
+
+    fn cursor_offset(&self) -> usize {
+        if self.selection_reversed {
+            self.selected_range.start
+        } else {
+            self.selected_range.end
+        }
+    }
+
+    fn line_shadow(&self, theme: &Theme, focused: bool) -> Vec<BoxShadow> {
+        let line = theme.controls.input.border;
+        let (color, width) = match (self.invalid, focused) {
+            (true, false) => {
+                return vec![
+                    BoxShadow::new(px(0.), px(0.), theme.colors.danger)
+                        .spread_radius(theme.border.width)
+                        .inset(),
+                ];
+            }
+            (true, true) => (theme.colors.danger, theme.border.selection_width),
+            (false, true) => (line.active, theme.border.selection_width),
+            (false, false) if self.access.disabled => (line.disabled, theme.border.width),
+            (false, false) => (line.normal, theme.border.width),
+        };
+        vec![BoxShadow::new(px(0.), -width, color).inset()]
+    }
 }
 
 impl Focusable for TextInput {
@@ -282,11 +316,11 @@ impl Render for TextInput {
             .text_color(colors.text.normal)
             .shadow(self.line_shadow(theme, focused))
             .when(
-                !focused && !self.invalid && self.mode != Mode::Disabled,
+                !focused && !self.invalid && !self.access.disabled,
                 |field| field.hover(|style| style.shadow(hover_line)),
             );
 
-        if self.mode == Mode::Disabled {
+        if self.access.disabled {
             field = field
                 .opacity(theme.controls.disabled_opacity)
                 .cursor(CursorStyle::OperationNotAllowed);
@@ -321,7 +355,15 @@ impl Render for TextInput {
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
                     .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
                     .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
-                    .on_mouse_move(cx.listener(Self::on_mouse_move)),
+                    .when(focused, |field| {
+                        // A click outside blurs the field, as on a native input, even where the
+                        // target cannot take the focus.
+                        field.on_mouse_down_out(cx.listener(|this, _, window, cx| {
+                            if this.focus_handle.is_focused(window) {
+                                window.blur(cx);
+                            }
+                        }))
+                    }),
             );
         }
         if self.editable() {
@@ -345,7 +387,7 @@ impl Render for TextInput {
             field.child(TextElement::new(cx.entity())),
             move |window, cx| Self::context_menu_items(&entity, window, cx),
         )
-        .disabled(self.mode == Mode::Disabled)
+        .disabled(self.access.disabled)
         .w_full()
     }
 }

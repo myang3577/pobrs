@@ -10,7 +10,9 @@ use super::Select;
 use super::entries::{SelectEntry, SelectPlacement};
 use super::keys::{self, Close, Confirm, First, Last, Next, PageDown, PageUp, Previous};
 use crate::Theme;
-use crate::controls::{POPOVER_LAYER_PRIORITY, Scrollbar, Tooltip, style_overlay_surface};
+use crate::controls::{
+    FocusNext, FocusPrevious, POPOVER_LAYER_PRIORITY, Scrollbar, Tooltip, style_overlay_surface,
+};
 
 impl Select {
     pub(super) fn render_popover(
@@ -35,7 +37,11 @@ impl Select {
                 .when(!self.aria_label.is_empty(), |el| {
                     el.aria_label(self.aria_label.clone())
                 })
-                .key_context(keys::POPUP_CONTEXT)
+                .key_context(if self.filter_input.is_some() {
+                    keys::FILTER_POPUP_CONTEXT
+                } else {
+                    keys::POPUP_CONTEXT
+                })
                 .track_focus(&self.popup_focus)
                 .occlude()
                 .flex()
@@ -51,6 +57,17 @@ impl Select {
         .on_action(cx.listener(|this, _: &PageDown, _, cx| this.page(1, cx)))
         .on_action(cx.listener(|this, _: &Confirm, window, cx| this.confirm(window, cx)))
         .on_action(cx.listener(|this, _: &Close, window, cx| this.close(window, cx)))
+        // Capture runs before the filter field moves the focus itself.
+        .capture_action(cx.listener(|this, _: &FocusNext, window, cx| {
+            cx.stop_propagation();
+            this.close(window, cx);
+            window.dispatch_action(Box::new(FocusNext), cx);
+        }))
+        .capture_action(cx.listener(|this, _: &FocusPrevious, window, cx| {
+            cx.stop_propagation();
+            this.close(window, cx);
+            window.dispatch_action(Box::new(FocusPrevious), cx);
+        }))
         .on_key_down(cx.listener(Self::on_popup_key_down))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())

@@ -1,9 +1,9 @@
 use gpui::{
     App, ClickEvent, CursorStyle, ElementId, IntoElement, Role, SharedString, StyleRefinement,
-    Window, div, prelude::*,
+    Window, div, prelude::*, relative,
 };
 
-use super::{ClickListener, focus_ring};
+use super::{ClickListener, accessible_control, focus_ring};
 use crate::Theme;
 
 /// A labeled action button. GPUI turns mouse clicks, Enter, and Space into click events.
@@ -93,6 +93,7 @@ impl RenderOnce for Button {
             .rounded(theme.border.radius)
             .font_family(theme.text.family.clone())
             .text_size(theme.text.size)
+            .line_height(relative(theme.text.line_height))
             .child(self.label);
 
         if self.disabled {
@@ -127,6 +128,6 @@ impl RenderOnce for Button {
         }
 
         button.style().refine(&self.style);
-        button
+        accessible_control(button, self.disabled)
     }
 }

@@ -96,6 +96,16 @@ fn focus_within(dialog: &FocusHandle, forward: bool, window: &mut Window, cx: &m
     }
 }
 
+/// After the current action, move the focus back into `dialog` if it moved out.
+fn keep_focus_within(dialog: &FocusHandle, forward: bool, window: &mut Window, cx: &mut App) {
+    let dialog = dialog.clone();
+    window.defer(cx, move |window, cx| {
+        if !dialog.contains_focused(window, cx) {
+            focus_within(&dialog, forward, window, cx);
+        }
+    });
+}
+
 /// A modal dialog overlay with a dimmed backdrop, focus trap, title bar, body, and footer actions.
 ///
 /// The backdrop blocks mouse clicks, hover, and scroll events from reaching the window beneath.
@@ -200,6 +210,8 @@ impl Modal {
     ) -> Stateful<Div> {
         let next_focus = focus_handle.clone();
         let prev_focus = focus_handle.clone();
+        let next_check = focus_handle.clone();
+        let prev_check = focus_handle.clone();
         let header = Self::render_header(
             &self.id,
             self.title.clone(),
@@ -228,12 +240,19 @@ impl Modal {
                 .text_color(theme.colors.text),
             theme,
         )
+        // Controls in the dialog (and open popovers) move the focus on Tab themselves, so the trap
+        // only corrects the focus after the move. A control that does not handle Tab leaves the
+        // action to the dialog.
         .capture_action(move |_: &FocusNext, window, cx| {
-            cx.stop_propagation();
-            focus_within(&next_focus, true, window, cx);
+            keep_focus_within(&next_check, true, window, cx);
         })
         .capture_action(move |_: &FocusPrevious, window, cx| {
-            cx.stop_propagation();
+            keep_focus_within(&prev_check, false, window, cx);
+        })
+        .on_action(move |_: &FocusNext, window, cx| {
+            focus_within(&next_focus, true, window, cx);
+        })
+        .on_action(move |_: &FocusPrevious, window, cx| {
             focus_within(&prev_focus, false, window, cx);
         })
         .on_action(move |_: &Close, window, cx| {

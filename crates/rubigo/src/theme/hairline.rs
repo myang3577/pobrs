@@ -1,4 +1,4 @@
-use gpui::{Hsla, px, rgb, rgba, transparent_black, white};
+use gpui::{FontWeight, Hsla, px, rgb, rgba, transparent_black, white};
 
 use super::{Border, Colors, ControlColors, Controls, Space, StateColors, Text, Theme};
 
@@ -6,9 +6,9 @@ impl Theme {
     /// Create the Hairline 4a preset.
     #[must_use]
     pub fn hairline() -> Self {
-        let colors = palette();
+        let colors = hairline_colors();
         Self {
-            controls: control_colors(&colors),
+            controls: hairline_controls(&colors),
             colors,
             border: Border {
                 width: px(1.),
@@ -16,13 +16,13 @@ impl Theme {
                 focus_width: px(1.),
                 selection_width: px(2.),
             },
-            text: text_sizes(),
-            space: spacing(),
+            text: hairline_text(),
+            space: hairline_space(),
         }
     }
 }
 
-fn palette() -> Colors {
+fn hairline_colors() -> Colors {
     let background = rgb(0x0c_0c_0d).into();
     let text = rgb(0xed_ed_ee).into();
     Colors {
@@ -42,7 +42,7 @@ fn palette() -> Colors {
     }
 }
 
-fn control_colors(colors: &Colors) -> Controls {
+fn hairline_controls(colors: &Colors) -> Controls {
     let hover_fill: Hsla = rgba(0xff_ff_ff_0d).into();
     let clear = StateColors::uniform(transparent_black());
     let fill = StateColors {
@@ -50,6 +50,8 @@ fn control_colors(colors: &Colors) -> Controls {
         active: hover_fill,
         ..clear
     };
+    let checkbox_line = rgb(0x6a_6a_72).into();
+    let danger_hover = rgb(0xff_7b_77).into();
     let field_line = rgb(0x3a_3a_40).into();
     let input_border = StateColors {
         hover: colors.text_muted,
@@ -71,8 +73,8 @@ fn control_colors(colors: &Colors) -> Controls {
             },
         },
         danger_text: StateColors {
-            hover: rgb(0xff_7b_77).into(),
-            active: rgb(0xff_7b_77).into(),
+            hover: danger_hover,
+            active: danger_hover,
             ..StateColors::uniform(colors.danger)
         },
         checkbox: ControlColors {
@@ -82,7 +84,7 @@ fn control_colors(colors: &Colors) -> Controls {
             },
             border: StateColors {
                 selected: colors.text,
-                ..StateColors::uniform(rgb(0x6a_6a_72).into())
+                ..StateColors::uniform(checkbox_line)
             },
             text: StateColors {
                 selected: colors.background,
@@ -168,7 +170,7 @@ fn overlay_control_colors(
     (list_row, menu, scrollbar)
 }
 
-fn text_sizes() -> Text {
+fn hairline_text() -> Text {
     Text {
         family: "Geist".into(),
         mono_family: "Geist Mono".into(),
@@ -176,12 +178,15 @@ fn text_sizes() -> Text {
         small: px(12.),
         section: px(11.52),
         title: px(18.),
+        section_weight: FontWeight::MEDIUM,
+        tab_weight: FontWeight::MEDIUM,
+        tab_selected_weight: FontWeight::SEMIBOLD,
         // Geist ascent plus descent: the CSS `line-height: normal` of the font.
         line_height: 1.3,
     }
 }
 
-fn spacing() -> Space {
+fn hairline_space() -> Space {
     Space {
         xxs: px(2.),
         xs: px(4.),

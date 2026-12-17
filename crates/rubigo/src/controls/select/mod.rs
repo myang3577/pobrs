@@ -47,6 +47,7 @@ pub struct Select {
     closed_tooltip: ClosedTooltip,
     filter_placeholder: Option<SharedString>,
     filter_input: Option<(Entity<TextInput>, Subscription)>,
+    popup_focus_out: Option<Subscription>,
     placeholder: SharedString,
     aria_label: SharedString,
     placement: SelectPlacement,
@@ -81,6 +82,7 @@ impl Select {
             closed_tooltip: ClosedTooltip::Off,
             filter_placeholder: None,
             filter_input: None,
+            popup_focus_out: None,
             placeholder: SharedString::default(),
             aria_label: SharedString::default(),
             placement: SelectPlacement::Below,
@@ -225,6 +227,7 @@ impl Select {
             if disabled {
                 self.open = false;
                 self.highlighted = None;
+                self.popup_focus_out = None;
                 if self.closed_tooltip == ClosedTooltip::Hovered {
                     self.closed_tooltip = ClosedTooltip::Idle;
                 }
@@ -257,7 +260,12 @@ impl Select {
                 .scroll_to_item(vis_ix, ScrollStrategy::Nearest);
         }
         if let Some(placeholder) = self.filter_placeholder.clone() {
-            let input = cx.new(|cx| TextInput::new(cx).placeholder(placeholder));
+            // Tab from the field closes the popover, so the field is not a Tab stop itself.
+            let input = cx.new(|cx| {
+                TextInput::new(window, cx)
+                    .placeholder(placeholder)
+                    .tab_stop(false)
+            });
             let focus = input.focus_handle(cx);
             let sub = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
                 this.on_filter_event(input, *event, window, cx);
@@ -268,6 +276,11 @@ impl Select {
             self.filter_input = None;
             window.focus(&self.popup_focus, cx);
         }
+        self.popup_focus_out = Some(cx.on_focus_out(
+            &self.popup_focus,
+            window,
+            |this, _, window, cx| this.on_popup_focus_out(window, cx),
+        ));
         self.emit_pointed(cx);
         cx.notify();
     }
@@ -277,13 +290,36 @@ impl Select {
         if !self.open {
             return;
         }
+        window.focus(&self.trigger_focus, cx);
+        self.hide_popover(cx);
+    }
+
+    fn hide_popover(&mut self, cx: &mut Context<Self>) {
         self.open = false;
         self.highlighted = None;
         self.filter_input = None;
+        self.popup_focus_out = None;
         self.type_ahead.clear();
-        window.focus(&self.trigger_focus, cx);
         cx.emit(SelectEvent::Point(None));
         cx.notify();
+    }
+
+    /// Close the popover, and leave the focus where it is, when the focus moves to another control.
+    fn on_popup_focus_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.open {
+            return;
+        }
+        if window.focused(cx).is_some() {
+            self.hide_popover(cx);
+            return;
+        }
+        // The filter field blurs on a click in the popover outside the field, such as on the
+        // scrollbar; a click outside the popover closes it before this runs.
+        let focus = match &self.filter_input {
+            Some((input, _)) => input.focus_handle(cx),
+            None => self.popup_focus.clone(),
+        };
+        window.focus(&focus, cx);
     }
 
     fn on_filter_event(

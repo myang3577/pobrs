@@ -70,7 +70,9 @@ impl Select {
         ];
         handle_tab_focus(
             trigger
-                .key_context(keys::TRIGGER_CONTEXT)
+                // The open popover is a child of the trigger, so its keys (such as Space in the
+                // filter field) must not reach the trigger bindings.
+                .when(!self.open, |el| el.key_context(keys::TRIGGER_CONTEXT))
                 .track_focus(&self.trigger_focus)
                 .cursor_pointer()
                 .when(!focused && !self.open, |el| {
