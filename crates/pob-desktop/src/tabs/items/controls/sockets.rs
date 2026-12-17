@@ -16,7 +16,7 @@ use pob_workbench::views::items::crafting::sockets::{
 use rubigo::{Checkbox, NumberField, NumberFieldEvent, Theme};
 
 use super::ItemControls;
-use super::layout::{NUMBER_WIDTH, button, craft_row, select};
+use super::layout::{NUMBER_WIDTH, button, craft_row, select, sync_number};
 use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
 
@@ -44,7 +44,7 @@ fn count_box(
 ) -> Entity<NumberField> {
     let field = cx.new(|cx| {
         NumberField::new(Some(0.), window, cx)
-            .integer()
+            .require_whole_number()
             .range(0., f64::from(MAX_SOCKETS))
             .aria_label(format!("{label} sockets"), cx)
     });
@@ -111,10 +111,7 @@ impl SocketControls {
     fn show(&mut self, item: &DisplayItemView, busy: bool, cx: &mut App) {
         let (runes, jewels) = socket_counts(&item.craft_state.sockets);
         for (field, count) in [(&self.runes, runes), (&self.jewels, jewels)] {
-            field.update(cx, |field, cx| {
-                field.set_value(Some(f64::from(count)), cx);
-                field.set_disabled(busy, cx);
-            });
+            sync_number(field, count, false, busy, cx);
         }
         let options: Vec<(String, String)> = SOCKET_COLORS
             .iter()

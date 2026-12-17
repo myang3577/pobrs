@@ -80,7 +80,7 @@ pub(crate) async fn rank_anoints(
     state: State<'_, Workbench>,
 ) -> Result<AnointRankResult, String> {
     run_blocking(state, move |desktop| {
-        desktop.rank_anoints(stat, anoint, query.as_deref())
+        desktop.rank_anoints(stat, anoint, query.as_deref(), &CancelToken::new())
     })
     .await
 }

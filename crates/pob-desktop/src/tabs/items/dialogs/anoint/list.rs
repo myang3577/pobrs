@@ -2,7 +2,7 @@
 //! ranked notables with their stat changes. Each one is a button that chooses it.
 
 use gpui::{
-    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString,
+    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
     StatefulInteractiveElement, Styled, div, px,
 };
 use pob_workbench::views::DeltaDirection;
@@ -42,6 +42,8 @@ impl AnointDialog {
         let selector = format!("anoint-option-{name}");
         let mut row = div()
             .id(SharedString::from(selector.clone()))
+            .role(Role::Button)
+            .aria_label(name.to_owned())
             .debug_selector(move || selector.clone())
             .w_full()
             .px(px(8.))
@@ -60,8 +62,11 @@ impl AnointDialog {
             row = row.opacity(theme.controls.disabled_opacity);
         } else {
             let hover = theme.controls.button.bg.hover;
+            let focus = theme.colors.accent;
             row = row
+                .tab_index(0)
                 .cursor_pointer()
+                .focus_visible(move |style| style.border_color(focus))
                 .hover(move |style| style.bg(hover).text_color(gpui::white()))
                 .on_click(cx.listener(move |d, _, _, cx| d.select(chosen.clone(), cx)));
         }
@@ -80,24 +85,30 @@ impl AnointDialog {
         let rows = filter_notables(&self.notables, query)
             .into_iter()
             .map(|notable| {
-                let mut head = div().flex().flex_none().items_center().gap(px(4.)).child(
-                    div()
-                        .font_weight(gpui::FontWeight::BOLD)
-                        .child(notable.name.clone()),
-                );
-                if let Some(recipe) = self.recipe(&notable.recipe, cx) {
-                    head = head.child(recipe);
-                }
-                let mut line = div().flex().items_start().gap(px(4.)).child(head);
-                if !notable.stats.is_empty() {
-                    line = line.child(
+                let line = div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_x(Theme::get(cx).space.xxs)
+                    .child(
                         div()
-                            .flex_1()
-                            .min_w_0()
+                            .flex_none()
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .child(notable.name.clone()),
+                    )
+                    .children(self.recipe(&notable.recipe, cx).map(Styled::flex_none));
+                let stats = format!("— {}", notable.stats.join("; "));
+                let line = if notable.stats.is_empty() {
+                    line
+                } else {
+                    line.children(stats.split_whitespace().enumerate().map(|(index, word)| {
+                        div()
+                            .debug_selector(|| format!("anoint-stat-{}-{index}", notable.name))
+                            .flex_none()
                             .text_color(muted)
-                            .child(format!("— {}", notable.stats.join("; "))),
-                    );
-                }
+                            .child(word.to_owned())
+                    }))
+                };
                 self.option(&notable.name, line, cx)
             })
             .collect();

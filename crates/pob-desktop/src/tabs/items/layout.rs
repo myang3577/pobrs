@@ -36,10 +36,13 @@ impl ItemsTab {
         }
         let scroll = self.scroll.clone();
         // The new layout knows the scroll width.
-        window.on_next_frame(move |_, _| {
+        window.on_next_frame(move |window, _| {
             let offset = scroll.offset();
             let x = if open { -scroll.max_offset().x } else { px(0.) };
-            scroll.set_offset(point(x, offset.y));
+            if x != offset.x {
+                scroll.set_offset(point(x, offset.y));
+                window.refresh();
+            }
         });
     }
 
@@ -57,13 +60,6 @@ impl ItemsTab {
             .flex_none()
             .child(self.render_pool(window, cx))
             .child(self.database.clone());
-        let columns = div()
-            .flex()
-            .items_start()
-            .gap(px(COLUMN_GAP))
-            .child(self.render_slots(window, cx))
-            .child(inventory)
-            .child(self.render_details(window, cx));
         let chip = render_diffs_hidden_chip(
             self.show_diffs(cx),
             self.store.clone(),
@@ -89,11 +85,17 @@ impl ItemsTab {
             .child(
                 div()
                     .id("items-scroll")
+                    .debug_selector(|| "items-scroll".to_owned())
                     .size_full()
                     .overflow_scroll()
                     .track_scroll(&self.scroll)
                     .p(px(PADDING))
-                    .child(columns),
+                    .flex()
+                    .items_start()
+                    .gap(px(COLUMN_GAP))
+                    .child(self.render_slots(window, cx))
+                    .child(inventory)
+                    .child(self.render_details(window, cx)),
             )
             .child(
                 Scrollbar::vertical("items-scroll-y", &self.scroll)

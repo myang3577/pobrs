@@ -4,7 +4,7 @@
 
 use gpui::{AppContext, Context, Div, Entity, ParentElement, Subscription};
 use gpui::{Styled, px};
-use pob_app::{FoulbornPatch, ItemCraftPatch};
+use pob_app::{FoulbornPatch, ItemCraftPatch, ItemRollableMod};
 use pob_workbench::views::DisplayItemView;
 use pob_workbench::views::items::crafting::controls::{RangeLine, range_lines, roll_percent};
 use rubigo::{Checkbox, Slider, SliderEvent, Theme};
@@ -21,6 +21,7 @@ pub(super) struct RangeControls {
     chosen: usize,
     lines: Vec<RangeLine>,
     slider: Entity<Slider>,
+    committed: Option<(Option<ItemRollableMod>, f64)>,
 }
 
 impl RangeControls {
@@ -53,6 +54,7 @@ impl RangeControls {
             chosen: 0,
             lines: Vec::new(),
             slider,
+            committed: None,
         }
     }
 
@@ -79,14 +81,9 @@ impl RangeControls {
             .map(|(at, line)| (line.label.clone(), at))
             .collect();
         this.line.set(options, Some(&index), false, cx);
-        let percent = this
-            .current()
-            .and_then(|line| line.roll.as_ref())
-            .map_or(0., |roll| roll_percent(roll.range));
-        this.slider.update(cx, |slider, cx| {
-            slider.set_value(percent, cx);
-            slider.set_disabled(busy, cx);
-        });
+        let target = this.current().and_then(|line| line.roll.clone());
+        let percent = target.as_ref().map_or(0., |roll| roll_percent(roll.range));
+        super::roll::sync(&this.slider, &mut this.committed, target, percent, busy, cx);
     }
 
     /// The row of the section, or nothing for an item without range lines.
