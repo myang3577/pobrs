@@ -13,8 +13,8 @@ and PoE 2 builds inside one application.
 3. **Decoupled game data**: Compile upstream Lua data into a versioned internal schema so the data
    producer (Lua export sync today, direct GGPK extraction if needed later) is replaceable without
    touching the engine or UI.
-4. **Type-safe desktop shell**: Expose a thin Tauri v2 IPC layer over `pob-workbench` for the React,
-   TypeScript, and Vite frontend.
+4. **Native desktop shell**: Render the desktop application in GPUI (`crates/pob-desktop` and
+   `crates/rubigo`) directly over `pob-workbench` and `pob-tree-model`.
 
 ## Crate Workspace Layout
 
@@ -22,9 +22,9 @@ and PoE 2 builds inside one application.
 flowchart TD
     DESKTOP["crates/pob-desktop (GPUI app shell)"] --> WORKBENCH["crates/pob-workbench (desktop state and views)"]
     DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
-    UI["ui/ (React + TypeScript + Vite)"] --> TAURI["src-tauri (Tauri v2 IPC)"]
-    TAURI --> WORKBENCH
-    TAURI --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
+    DESKTOP --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
+    TAURI["src-tauri (Tauri v2 IPC)"] --> WORKBENCH
+    TAURI --> TREEMODEL
     WORKBENCH --> APP["crates/pob-app (unified session + game switcher)"]
     TREEMODEL --> APP
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
@@ -68,7 +68,7 @@ flowchart TD
 - **`crates/rubigo`**: Shared theme, fonts, and generic GPUI controls.
 - **`crates/pob-desktop`**: Native GPUI desktop application (`pobrs` binary) built on `rubigo` and
   `pob-workbench`: window shell, header, sidebar, modals, keyboard actions, and visual assets.
-- **`src-tauri/` + `ui/`**: Tauri v2 shell and React + TypeScript + Vite frontend.
+- **`src-tauri/`**: Tauri v2 shell.
 
 ## Data Strategy
 
@@ -180,13 +180,13 @@ Implemented:
 - **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
   offence and defence calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
-- **Desktop workbench**: Tauri v2 shell with a React, TypeScript, and Vite frontend. It has the
-  Import/Export Build, Notes, Configuration, Tree, Skills, Items, Calcs, Party, and Compare tabs,
-  the sidebar stat list of upstream with its breakdowns, saved builds, and undo and redo.
-- **Passive tree**: Canvas 2D renderer with search and keyboard navigation, PoE 1 cluster jewel
-  subgraphs, PoE 2 weapon-set allocation, a node power heatmap, and anoint and timeless jewel
-  annotations.
-- **UI tests**: Vitest component tests and Playwright end-to-end tests against the mock backend.
+- **Desktop workbench**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-workbench`). It has
+  the Import/Export Build, Notes, Configuration, Tree, Skills, Items, Calcs, Party, and Compare
+  tabs, the sidebar stat list of upstream with its breakdowns, saved builds, and undo and redo.
+- **Passive tree**: `pob-tree-model` geometry and tiled CPU rasterizer in `pob-desktop` with search
+  and keyboard navigation, PoE 1 cluster jewel subgraphs, PoE 2 weapon-set allocation, a node power
+  heatmap, and anoint and timeless jewel annotations.
+- **UI tests**: GPUI interaction and rendering tests in `rubigo` and `pob-desktop`.
 
 Deferred:
 
