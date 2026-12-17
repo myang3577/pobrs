@@ -167,7 +167,7 @@ impl RenderOnce for ItemCardView {
             parts.extend(separator());
             parts.push(block(has_art, color).child(content).into_any_element());
         }
-        if let Some(diffs) = diffs::render(&self.diffs, theme) {
+        if let Some(diffs) = diffs::render(&self.id, &self.diffs, theme) {
             parts.extend(separator());
             parts.push(block(has_art, color).child(diffs).into_any_element());
         }

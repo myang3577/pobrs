@@ -6,7 +6,7 @@ use gpui::{
 };
 use pob_workbench::views::DisplayItemView;
 use pob_workbench::views::items::mod_dialogs::dialog_buttons;
-use rubigo::{Button, Select, Theme};
+use rubigo::{Button, NumberField, Select, Theme};
 
 use super::{ItemControls, ItemControlsEvent};
 use crate::tabs::items::choice;
@@ -134,4 +134,21 @@ impl ItemControls {
             )
         })))
     }
+}
+
+/// Shows the saved number without replacing a draft for the same target.
+pub(super) fn sync_number(
+    field: &Entity<NumberField>,
+    value: u32,
+    target_changed: bool,
+    busy: bool,
+    cx: &mut App,
+) {
+    let value = Some(f64::from(value));
+    field.update(cx, |field, cx| {
+        if target_changed || field.value() != value {
+            field.set_value(value, cx);
+        }
+        field.set_disabled(busy, cx);
+    });
 }

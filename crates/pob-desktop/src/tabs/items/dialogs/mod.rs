@@ -153,11 +153,11 @@ fn card_layout(content: impl IntoElement, card: Option<AnyElement>) -> Div {
         .children(card)
 }
 
-/// Shows the card and the stat changes of item text `raw` in `preview`, which `access` finds in
+/// Shows the card and the stat changes of `target` in `preview`, which `access` finds in
 /// dialog `V`, or no card.
 fn show_preview<V: 'static>(
     preview: &mut ItemPreview,
-    raw: Option<&str>,
+    target: Option<&PreviewTarget>,
     store: &Entity<WorkbenchStore>,
     access: fn(&mut V) -> &mut ItemPreview,
     cx: &mut Context<V>,
@@ -166,8 +166,7 @@ fn show_preview<V: 'static>(
         .read(cx)
         .build()
         .is_none_or(|build| build.view_state.show_item_stat_differences);
-    let target = raw.map(PreviewTarget::text);
-    preview.set(target.as_ref(), show_diffs, store, access, cx);
+    preview.set(target, show_diffs, store, access, cx);
 }
 
 /// Runs read-only `work` and gives its result to `loaded` of dialog `V`.

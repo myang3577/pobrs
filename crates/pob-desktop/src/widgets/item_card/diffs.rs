@@ -1,6 +1,9 @@
 //! The stat changes of an item on its card: one section for each change, as compact badges.
 
-use gpui::{AnyElement, FontWeight, IntoElement, ParentElement, Styled, div, px, rgb};
+use gpui::{
+    AnyElement, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled, div,
+    px, rgb,
+};
 use pob_app::{ItemComparison, StatDelta};
 use pob_workbench::views::items::pool::comparison_heading;
 use rubigo::Theme;
@@ -31,7 +34,11 @@ impl ItemDiffSection {
 }
 
 /// The sections that have stat changes, or `None` when no section has one.
-pub(super) fn render(sections: &[ItemDiffSection], theme: &Theme) -> Option<AnyElement> {
+pub(super) fn render(
+    id: &ElementId,
+    sections: &[ItemDiffSection],
+    theme: &Theme,
+) -> Option<AnyElement> {
     let shown: Vec<_> = sections
         .iter()
         .filter(|section| !section.deltas.is_empty())
@@ -53,6 +60,7 @@ pub(super) fn render(sections: &[ItemDiffSection], theme: &Theme) -> Option<AnyE
                     .gap(px(4.))
                     .child(
                         div()
+                            .debug_selector(|| format!("{id}: {}", section.heading))
                             .text_color(theme.colors.text_muted)
                             .child(format!("{}:", section.heading)),
                     )

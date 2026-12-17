@@ -25,7 +25,7 @@ use super::{
     start_mod_dialog,
 };
 use crate::tabs::items::choice::Choice;
-use crate::widgets::item_card::ItemPreview;
+use crate::widgets::item_card::{ItemPreview, PreviewTarget};
 use crate::workbench::WorkbenchStore;
 
 /// A Roll Ranges slider of an explicit modifier.
@@ -223,7 +223,7 @@ impl CorruptDialog {
                 if d.preview_key.as_ref() == Some(&key) {
                     show_preview(
                         &mut d.preview,
-                        Some(&raw),
+                        Some(&PreviewTarget::text(&raw)),
                         &d.store,
                         |d: &mut Self| &mut d.preview,
                         cx,

@@ -300,14 +300,13 @@ impl Render for Slider {
             )
             .child(
                 div()
+                    .debug_selector(|| format!("{}-thumb", self.id))
                     .absolute()
                     .left(relative(frac))
                     .ml(-thumb / 2.)
                     .size(thumb)
                     .rounded(theme.border.radius)
-                    .bg(knob)
-                    .border(border)
-                    .border_color(colors.border.normal),
+                    .bg(knob),
             );
 
         if self.disabled {

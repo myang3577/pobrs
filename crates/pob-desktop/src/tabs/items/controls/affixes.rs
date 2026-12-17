@@ -25,6 +25,7 @@ use crate::workbench::WorkbenchStore;
 struct AffixRow {
     choice: Choice<Option<String>>,
     slider: Entity<Slider>,
+    committed: Option<(ItemAffixSlot, f64)>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -150,10 +151,14 @@ impl AffixControls {
             let selected = current.map(group_key);
             row.choice.set(options, Some(&selected), busy, cx);
             let position = slot_position(slot, current);
-            row.slider.update(cx, |slider, cx| {
-                slider.set_value(position, cx);
-                slider.set_disabled(busy, cx);
-            });
+            super::roll::sync(
+                &row.slider,
+                &mut row.committed,
+                slot.clone(),
+                position,
+                busy,
+                cx,
+            );
         }
     }
 
@@ -267,6 +272,7 @@ impl AffixControls {
             controls.affixes.rows.push(AffixRow {
                 choice,
                 slider,
+                committed: None,
                 _subscriptions: [choice_sub, slider_sub],
             });
         }
