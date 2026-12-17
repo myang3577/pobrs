@@ -250,6 +250,7 @@ impl Render for GemRowControls {
                     .child(
                         Button::new(SharedString::from(format!("gem-remove-{gi}-{idx}")), "x")
                             .compact()
+                            .tooltip("Remove this gem.")
                             .w(px(20.))
                             .h(px(20.))
                             .disabled(!can_remove)

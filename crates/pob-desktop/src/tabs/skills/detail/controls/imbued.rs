@@ -140,6 +140,7 @@ impl GroupHeaderControls {
             .child(
                 Button::new(SharedString::from(format!("imbued-remove-{gi}")), "x")
                     .compact()
+                    .tooltip("Remove this imbued support.")
                     .w(px(20.))
                     .h(px(20.))
                     .disabled(disabled)

@@ -1,4 +1,7 @@
-//! Unit tests for Skills tab background task cancellation through the desktop shell.
+//! Interaction tests of the Skills tab through the desktop shell: background task cancellation
+//! and the tooltips of the buttons.
+
+mod tooltips;
 
 use gpui::{AppContext, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use pob_core::Game;

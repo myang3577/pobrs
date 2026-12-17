@@ -12,7 +12,7 @@ use pob_core::Game;
 use pob_workbench::views::skill_views::gem_search::{
     GemKindFilter, GemMarkDirection, GemMarkKind, GemSort, gem_mark,
 };
-use rubigo::Theme;
+use rubigo::{TextTooltip, Theme};
 
 use super::super::previews::bounds_probe;
 use super::{GemSelect, GemSelectEvent};
@@ -372,11 +372,18 @@ fn kind_button(
     cx: &Context<GemSelect>,
 ) -> impl IntoElement {
     let theme = Theme::get(cx);
+    let title = match kind {
+        GemKindFilter::Active => "Only show Active gems",
+        GemKindFilter::Support => "Only show Support gems",
+    };
     div()
         .id(SharedString::from(format!(
             "gem-kind-{label}-{group_index}-{gem_index}"
         )))
         .debug_selector(move || format!("gem-kind-{label}-slot-{gem_index}"))
+        .role(Role::Button)
+        .aria_label(title)
+        .tooltip(move |_, cx| cx.new(|_| TextTooltip(title.into())).into())
         .w(px(16.))
         .h_full()
         .flex()

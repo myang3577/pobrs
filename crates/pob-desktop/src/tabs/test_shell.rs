@@ -1,7 +1,9 @@
 //! The shell of the colocated interaction tests of the tabs: game data of both games and a new
 //! `PoE` 1 build.
 
-use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
+use std::time::Duration;
+
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
@@ -35,4 +37,18 @@ pub(crate) fn open_test_shell<'a>(
         store,
         cx,
     })
+}
+
+impl TestShell<'_> {
+    /// Rests the pointer on the element `selector` until its tooltip can show.
+    pub(crate) fn rest_on(&mut self, selector: &'static str) {
+        let bounds = self.cx.debug_bounds(selector);
+        assert!(bounds.is_some(), "{selector} shows");
+        if let Some(bounds) = bounds {
+            self.cx
+                .simulate_mouse_move(bounds.center(), None, Modifiers::none());
+        }
+        self.cx.executor().advance_clock(Duration::from_secs(1));
+        self.cx.run_until_parked();
+    }
 }
