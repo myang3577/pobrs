@@ -46,17 +46,19 @@ actions!(
     ]
 );
 
-/// Binds the search and stat change keys of the tab.
+/// Binds the search and stat change keys of the tab. The search key also works from a text
+/// field, so the user can go to the search while typing a value.
 pub(crate) fn bind_keys(cx: &mut App) {
-    let context = Some("ConfigurationTab && !TextControl");
+    let search = Some(CONFIG_CONTEXT);
+    let diffs = Some("ConfigurationTab && !TextControl");
     cx.bind_keys([
-        KeyBinding::new("ctrl-f", FocusConfigSearch, context),
-        KeyBinding::new("ctrl-d", ToggleConfigDiffs, context),
+        KeyBinding::new("ctrl-f", FocusConfigSearch, search),
+        KeyBinding::new("ctrl-d", ToggleConfigDiffs, diffs),
     ]);
     if cfg!(target_os = "macos") {
         cx.bind_keys([
-            KeyBinding::new("cmd-f", FocusConfigSearch, context),
-            KeyBinding::new("cmd-d", ToggleConfigDiffs, context),
+            KeyBinding::new("cmd-f", FocusConfigSearch, search),
+            KeyBinding::new("cmd-d", ToggleConfigDiffs, diffs),
         ]);
     }
     browser::bind_keys(cx);

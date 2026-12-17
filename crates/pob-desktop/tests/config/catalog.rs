@@ -75,7 +75,7 @@ fn the_search_finds_options_by_label_and_keeps_the_custom_modifiers(cx: &mut Tes
 }
 
 #[gpui::test]
-fn ctrl_f_focuses_the_search(cx: &mut TestAppContext) {
+fn ctrl_f_focuses_the_search_also_from_a_text_field(cx: &mut TestAppContext) {
     let Ok(fixture) = DesktopFixture::new("config_ctrl_f") else {
         return;
     };
@@ -83,11 +83,20 @@ fn ctrl_f_focuses_the_search(cx: &mut TestAppContext) {
     let search = config
         .tab()
         .read_with(config.cx, |tab, _| tab.search().clone());
+    let search_focused = |config: &mut super::Config<'_>| {
+        config
+            .cx
+            .update(|window, cx| search.read(cx).focus_handle(cx).is_focused(window))
+    };
     config.cx.simulate_keystrokes("secondary-f");
-    let focused = config
-        .cx
-        .update(|window, cx| search.read(cx).focus_handle(cx).is_focused(window));
-    assert!(focused);
+    assert!(search_focused(&mut config));
+
+    for field in ["config-control-conditionStationary", "custom-mod-editor-0"] {
+        config.click(field);
+        assert!(!search_focused(&mut config), "{field} has the focus");
+        config.cx.simulate_keystrokes("secondary-f");
+        assert!(search_focused(&mut config), "secondary-f from {field}");
+    }
 }
 
 #[gpui::test]
