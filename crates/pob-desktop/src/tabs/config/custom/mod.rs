@@ -3,17 +3,19 @@
 
 mod lines;
 mod render;
+#[cfg(test)]
+mod tests;
 
 use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, Pixels, Subscription, Window, px,
 };
-use pob_app::CustomModifierInput;
+use pob_app::{AppError, CustomModifierInput};
 use pob_core::Game;
-use pob_workbench::Workbench;
 use pob_workbench::views::config_tab::custom_mods::{
     append_line, default_group, new_group, save_groups,
 };
 use pob_workbench::views::config_views::CustomModBlockView;
+use pob_workbench::{BuildView, Workbench, WorkbenchError};
 use rubigo::{ColorSpan, TextArea, TextAreaEvent, TextInput, TextInputEvent};
 
 use self::lines::LineSupport;
@@ -54,7 +56,7 @@ pub(super) struct CustomMods {
     store: Entity<WorkbenchStore>,
     blocks: Vec<Block>,
     next_key: usize,
-    outbox: Outbox<Vec<CustomModifierInput>>,
+    outbox: Outbox<GroupsSend>,
     /// The build generation and config set that the groups are of.
     scope: Option<(u64, u32)>,
     game: Option<Game>,
@@ -72,6 +74,24 @@ fn shown_groups(saved: &[CustomModBlockView]) -> Vec<CustomModBlockView> {
         vec![default_group()]
     } else {
         saved.to_vec()
+    }
+}
+
+/// The groups that a send writes, and the config set that they are of.
+struct GroupsSend {
+    config_set: u32,
+    groups: Vec<CustomModifierInput>,
+}
+
+/// Writes the groups to the build. A send that waited behind a switch to another config set
+/// changes nothing: the groups are of the set that the switch replaced.
+fn send_groups(workbench: &Workbench, send: GroupsSend) -> Result<BuildView, WorkbenchError> {
+    if workbench.active_config_set()? == Some(send.config_set) {
+        workbench.set_custom_modifier_blocks(send.groups)
+    } else {
+        workbench
+            .build_view()?
+            .ok_or_else(|| AppError::NoActiveBuild.into())
     }
 }
 
@@ -268,13 +288,13 @@ impl CustomMods {
     }
 
     fn commit(&mut self, cx: &mut Context<Self>) {
-        let groups = save_groups(&self.views());
-        self.outbox.send(
-            groups,
-            &self.store,
-            Workbench::set_custom_modifier_blocks,
-            cx,
-        );
+        if let Some((_, config_set)) = self.scope {
+            let send = GroupsSend {
+                config_set,
+                groups: save_groups(&self.views()),
+            };
+            self.outbox.send(send, &self.store, send_groups, cx);
+        }
         self.name_fields(cx);
         self.refresh_preview(cx);
         cx.notify();
