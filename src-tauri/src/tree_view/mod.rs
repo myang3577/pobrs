@@ -1,36 +1,25 @@
-//! Compact passive tree graph for the UI canvas.
+//! The passive tree graph of the UI canvas: the positioned graph of `pob-tree-model` with the
+//! node views of `pob-workbench`.
 
 mod ascendancies;
-mod image_nodes;
-#[cfg(test)]
-mod node_choice_tests;
-mod node_choices;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod viewport_tests;
 
-use std::collections::{HashMap, HashSet};
-
-use pob_app::{expansion_socket_max_size, is_child_expansion_socket, jewel_radii};
+use pob_app::{GameBundle, jewel_radii};
 use pob_core::Game;
 use pob_data_gen::game_data::JewelRadiusDef;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
+use pob_data_gen::tree::PassiveTreeData;
+use pob_tree_model::layout::{ClassBackground, Edge, GroupBackground, ImageNode, TreeGraph};
+use pob_workbench::WorkbenchError;
+use pob_workbench::views::tree::nodes::{AttributeOptionView, TreeNodeView};
+use pob_workbench::views::tree::{TattooView, TreeNodeViews, tree_node_views};
 use serde::Serialize;
 use tauri::State;
 
-use self::ascendancies::{AscendancyView, ascendancy_views};
-use self::image_nodes::{TreeImageNodeView, image_node_views};
-use self::node_choices::TattooView;
-use self::node_choices::add_node_choices;
+use self::ascendancies::AscendancyView;
 use crate::{Workbench, run_blocking};
-use pob_workbench::WorkbenchError;
-#[cfg(test)]
-pub(crate) use pob_workbench::views::passive_nodes::NodeChoice;
-use pob_workbench::views::passive_nodes::{
-    AttributeOptionView, MasteryEffectView, TreeNodeView, add_text_tooltips, node_position,
-    orbit_position, orbit_radius,
-};
 
 /// Decorative background art drawn behind a passive tree group (`PoE` 1).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -43,6 +32,17 @@ pub struct TreeGroupBackgroundView {
     pub image: String,
     /// True when the sprite represents half of a symmetric background that is mirrored.
     pub is_half_image: bool,
+}
+
+impl From<&GroupBackground> for TreeGroupBackgroundView {
+    fn from(background: &GroupBackground) -> Self {
+        Self {
+            x: background.center.x,
+            y: background.center.y,
+            image: background.image.clone(),
+            is_half_image: background.is_half_image,
+        }
+    }
 }
 
 /// Positioned background art for a base class or ascendancy (`PoE` 2).
@@ -65,6 +65,45 @@ pub struct TreeClassBackgroundView {
     pub image: String,
 }
 
+impl From<&ClassBackground> for TreeClassBackgroundView {
+    fn from(background: &ClassBackground) -> Self {
+        Self {
+            class_name: background.class_name.clone(),
+            ascendancy_name: background.ascendancy_name.clone(),
+            x: background.center.x,
+            y: background.center.y,
+            width: background.size.width,
+            height: background.size.height,
+            image: background.image.clone(),
+        }
+    }
+}
+
+/// The art of an image-only node (`PoE` 2), at its position on the tree.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TreeImageNodeView {
+    /// World-space X coordinate on the tree canvas.
+    pub x: f64,
+    /// World-space Y coordinate on the tree canvas.
+    pub y: f64,
+    /// Upstream sprite key of the art.
+    pub image: String,
+    /// Nodes that must all be allocated before the art shows. Empty when it always shows.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unlock_nodes: Vec<u32>,
+}
+
+impl From<&ImageNode> for TreeImageNodeView {
+    fn from(node: &ImageNode) -> Self {
+        Self {
+            x: node.position.x,
+            y: node.position.y,
+            image: node.image.clone(),
+            unlock_nodes: node.unlock_nodes.clone(),
+        }
+    }
+}
+
 /// A circular arc that draws an edge between two nodes of the same group and orbit. The arc
 /// follows the orbit circle, around the group centre, instead of the straight chord.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -79,6 +118,19 @@ pub struct TreeArcView {
     pub y: f64,
     /// Orbit radius in tree units.
     pub radius: f64,
+}
+
+impl TreeArcView {
+    fn of(edge: &Edge) -> Option<Self> {
+        let arc = edge.arc?;
+        Some(Self {
+            from: edge.from,
+            to: edge.to,
+            x: arc.center.x,
+            y: arc.center.y,
+            radius: arc.radius,
+        })
+    }
 }
 
 /// Passive tree graph.
@@ -115,199 +167,34 @@ pub struct TreeGraphView {
     pub attribute_options: Vec<AttributeOptionView>,
 }
 
-/// The arc of an edge, when both nodes share a group and an orbit around it. Upstream draws
-/// those edges along the orbit. Edges that link an ascendancy to the main tree stay straight.
-fn edge_arc(
-    game: Game,
-    groups: &HashMap<u32, &TreeGroup>,
-    first: &TreeNode,
-    second: &TreeNode,
-) -> Option<TreeArcView> {
-    let (group_id, orbit) = (first.group_id?, first.orbit?);
-    if second.group_id != Some(group_id)
-        || second.orbit != Some(orbit)
-        || first.ascendancy_name != second.ascendancy_name
-    {
-        return None;
-    }
-    let radius = orbit_radius(game, orbit);
-    if radius <= 0.0 {
-        return None;
-    }
-    let group = groups.get(&group_id)?;
-    Some(TreeArcView {
-        from: first.id.min(second.id),
-        to: first.id.max(second.id),
-        x: group.x,
-        y: group.y,
-        radius,
-    })
-}
-
-fn collect_class_backgrounds(tree: &PassiveTreeData) -> Vec<TreeClassBackgroundView> {
-    let mut backgrounds = Vec::new();
-    for class in &tree.classes {
-        if let Some(bg) = &class.background {
-            backgrounds.push(TreeClassBackgroundView {
-                class_name: class.name.clone(),
-                ascendancy_name: None,
-                x: bg.x,
-                y: bg.y,
-                width: bg.width,
-                height: bg.height,
-                image: bg.image.clone(),
-            });
-        }
-        for asc in &class.ascendancies {
-            if let Some(bg) = &asc.background {
-                backgrounds.push(TreeClassBackgroundView {
-                    class_name: class.name.clone(),
-                    ascendancy_name: Some(asc.name.clone()),
-                    x: bg.x,
-                    y: bg.y,
-                    width: bg.width,
-                    height: bg.height,
-                    image: bg.image.clone(),
-                });
-            }
-        }
-    }
-    backgrounds
-}
-
-fn collect_group_backgrounds(
-    tree: &PassiveTreeData,
-    visible_groups: &HashSet<u32>,
-) -> Vec<TreeGroupBackgroundView> {
-    tree.groups
-        .iter()
-        .filter(|group| visible_groups.contains(&group.id))
-        .filter_map(|group| {
-            let bg = group.background.as_ref()?;
-            Some(TreeGroupBackgroundView {
-                x: group.x,
-                y: group.y,
-                image: bg.image.clone(),
-                is_half_image: bg.is_half_image,
-            })
-        })
-        .collect()
-}
-
-fn is_class_to_ascendancy_edge(first: &TreeNode, second: &TreeNode) -> bool {
-    (first.kind == NodeKind::ClassStart && second.ascendancy_name.is_some())
-        || (second.kind == NodeKind::ClassStart && first.ascendancy_name.is_some())
-}
-
-/// The view of a positioned node of `group`.
-fn node_view(tree: &PassiveTreeData, group: &TreeGroup, node: &TreeNode) -> TreeNodeView {
-    let (x, y) = node_position(tree.game, group, node);
-    let mastery_effects = node
-        .mastery_effect_ids
-        .iter()
-        .filter_map(|&effect_id| {
-            tree.mastery_effect_stats(effect_id)
-                .map(|stats| MasteryEffectView {
-                    id: effect_id,
-                    stats: stats.to_vec(),
-                    unsupported_lines: Vec::new(),
-                })
-        })
-        .collect();
-    TreeNodeView {
-        id: node.id,
-        name: node.name.clone(),
-        x,
-        y,
-        kind: node.kind.into(),
-        ascendancy: node.ascendancy_name.is_some(),
-        ascendancy_name: node.ascendancy_name.clone(),
-        stats: node.stats.clone(),
-        unsupported_lines: Vec::new(),
-        granted_skills: Vec::new(),
-        mastery_effects,
-        recipe: node.recipe.clone(),
-        icon: node.icon.clone(),
-        inactive_icon: node.inactive_icon.clone(),
-        active_icon: node.active_icon.clone(),
-        active_effect_image: node.active_effect_image.clone(),
-        node_overlay: node.node_overlay.clone(),
-        connection_art: node.connection_art.clone(),
-        reminder_text: node.reminder_text.clone(),
-        flavour_text: node.flavour_text.clone(),
-        unlock_ascendancy: node
-            .unlock_ascendancy
-            .clone()
-            .filter(|_| !node.unlock_nodes.is_empty()),
-        unlock_nodes: node.unlock_nodes.clone(),
-        is_expansion_socket: tree.game == Game::Poe1
-            && expansion_socket_max_size(node.id).is_some(),
-        contain_jewel_socket: node.contain_jewel_socket,
-        variant_requirement: node.variant_requirement,
-        choice: None,
-    }
-}
-
-/// Builds the graph. Nodes without a group (proxy nodes) are left out, with their edges.
-/// Edges from a class start directly into an ascendancy are omitted because ascendancies are
-/// disconnected from the main tree's starting point.
-#[must_use]
-pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
-    let groups: HashMap<u32, &TreeGroup> = tree.groups.iter().map(|g| (g.id, g)).collect();
-    let mut visible_groups: HashSet<u32> = HashSet::new();
-    let nodes: Vec<TreeNodeView> = tree
-        .nodes
-        .iter()
-        .filter_map(|node| {
-            if tree.game == Game::Poe1 && is_child_expansion_socket(node.id) {
-                return None;
-            }
-            let group_id = node.group_id?;
-            let group = groups.get(&group_id)?;
-            visible_groups.insert(group_id);
-            Some(node_view(tree, group, node))
-        })
-        .collect();
-    let positioned: HashSet<u32> = nodes.iter().map(|n| n.id).collect();
-    let by_id: HashMap<u32, &TreeNode> = tree.nodes.iter().map(|n| (n.id, n)).collect();
-    let mut edges: Vec<[u32; 2]> = tree
-        .nodes
-        .iter()
-        .flat_map(|node| {
-            let id = node.id;
-            let outgoing = node.out_edges.iter().map(move |&to| (id, to));
-            let incoming = node.in_edges.iter().map(move |&from| (from, id));
-            outgoing.chain(incoming)
-        })
-        .filter(|(a, b)| positioned.contains(a) && positioned.contains(b))
-        .filter(|(a, b)| {
-            by_id
-                .get(a)
-                .zip(by_id.get(b))
-                .is_some_and(|(first, second)| !is_class_to_ascendancy_edge(first, second))
-        })
-        .map(|(a, b)| [a.min(b), a.max(b)])
-        .collect();
-    edges.sort_unstable();
-    edges.dedup();
-    let arcs = edges
-        .iter()
-        .filter_map(|[a, b]| edge_arc(tree.game, &groups, by_id.get(a)?, by_id.get(b)?))
-        .collect();
-    let group_backgrounds = collect_group_backgrounds(tree, &visible_groups);
-    let class_backgrounds = collect_class_backgrounds(tree);
-    TreeGraphView {
-        version: tree.tree_version.clone(),
+/// The graph of `tree` with the node views of `bundle`.
+fn tree_graph_view(tree: &PassiveTreeData, bundle: &GameBundle) -> TreeGraphView {
+    let graph = TreeGraph::from_tree(tree);
+    let shown = graph.nodes().iter().map(|node| {
+        let at = node.position;
+        (node.id, (at.x, at.y))
+    });
+    let TreeNodeViews {
         nodes,
-        edges,
-        arcs,
-        group_backgrounds,
-        class_backgrounds,
-        image_nodes: image_node_views(tree, &groups),
-        ascendancies: ascendancy_views(tree),
-        tattoo_groups: Vec::new(),
-        jewel_radii: Vec::new(),
-        attribute_options: Vec::new(),
+        tattoo_groups,
+        attribute_options,
+    } = tree_node_views(tree, bundle, shown);
+    TreeGraphView {
+        version: graph.version().to_owned(),
+        nodes,
+        edges: graph
+            .edges()
+            .iter()
+            .map(|edge| [edge.from, edge.to])
+            .collect(),
+        arcs: graph.edges().iter().filter_map(TreeArcView::of).collect(),
+        group_backgrounds: graph.group_backgrounds().iter().map(Into::into).collect(),
+        class_backgrounds: graph.class_backgrounds().iter().map(Into::into).collect(),
+        image_nodes: graph.image_nodes().iter().map(Into::into).collect(),
+        ascendancies: graph.ascendancies().iter().map(Into::into).collect(),
+        tattoo_groups,
+        jewel_radii: jewel_radii(bundle),
+        attribute_options,
     }
 }
 
@@ -315,13 +202,7 @@ fn tree_viewport_data(
     workbench: &Workbench,
     game: Game,
 ) -> Result<Option<TreeGraphView>, WorkbenchError> {
-    workbench.with_game_tree(game, |bundle, tree| {
-        let mut graph = tree_graph_view(tree);
-        graph.jewel_radii = jewel_radii(bundle);
-        add_node_choices(&mut graph, tree, bundle);
-        add_text_tooltips(&mut graph.nodes, bundle);
-        graph
-    })
+    workbench.with_game_tree(game, |bundle, tree| tree_graph_view(tree, bundle))
 }
 
 #[tauri::command]

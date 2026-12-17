@@ -16,11 +16,11 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
 
-use super::cluster_view::{ClusterGraphView, cluster_graph_view};
 use super::config_views::{
     ConfigView, CustomModBlockView, active_config_text, config_placeholders_view, config_view,
     custom_mod_blocks_view,
 };
+use super::tree::cluster::{ClusterGraphView, cluster_graph_view};
 use super::{DisplayItemView, ItemViewCache};
 
 use super::SessionView;

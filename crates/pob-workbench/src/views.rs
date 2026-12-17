@@ -5,8 +5,6 @@ mod stats;
 
 /// Calculation and sidebar stat views.
 pub mod breakdown;
-/// Positioned cluster jewel views.
-pub mod cluster_view;
 /// Configuration view types.
 pub mod config_views;
 /// Item pool and display item views and edits.
@@ -17,13 +15,13 @@ pub mod jewel_views;
 pub mod override_views;
 /// Party views.
 pub mod party_view;
-/// Passive node views and positions.
-pub mod passive_nodes;
 pub(crate) mod session_view;
 /// Set and loadout views.
 pub mod set_views;
 /// Gem and socket group views.
 pub mod skill_views;
+/// Passive tree node, choice, and cluster jewel views.
+pub mod tree;
 #[cfg(test)]
 pub(crate) mod tree_annotations_tests;
 

@@ -16,6 +16,12 @@ fn node(id: u32, group: Option<u32>, orbit: u32, ascendancy: Option<&str>) -> se
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+/// The graph view of `tree` with the node views of the test bundle of its game.
+fn graph_of(tree: &PassiveTreeData) -> Result<TreeGraphView, Box<dyn std::error::Error>> {
+    let bundle = crate::tests::test_bundle_internal(tree.game)?;
+    Ok(tree_graph_view(tree, &bundle))
+}
+
 fn tree_with(
     nodes: &[serde_json::Value],
     edges: &[[u32; 2]],
@@ -44,68 +50,12 @@ fn tree_with(
 }
 
 #[test]
-fn same_group_and_orbit_edges_become_arcs_around_the_group_centre() -> TestResult {
-    let tree = tree_with(
-        &[node(2, Some(7), 2, None), node(1, Some(7), 2, None)],
-        &[[2, 1]],
-    )?;
-    let graph = tree_graph_view(&tree);
-    assert_eq!(graph.edges, vec![[1, 2]]);
-    assert_eq!(
-        graph.arcs,
-        vec![TreeArcView {
-            from: 1,
-            to: 2,
-            x: 100.0,
-            y: 200.0,
-            radius: 162.0
-        }]
-    );
-    Ok(())
-}
-
-#[test]
-fn straight_edges_have_no_arc() -> TestResult {
-    let tree = tree_with(
-        &[
-            node(1, Some(7), 2, None),
-            node(2, Some(8), 2, None),
-            node(3, Some(7), 0, None),
-            node(4, Some(7), 0, None),
-            node(5, Some(7), 2, Some("Juggernaut")),
-        ],
-        &[[1, 2], [3, 4], [1, 5]],
-    )?;
-    let graph = tree_graph_view(&tree);
-    assert_eq!(graph.edges.len(), 3);
-    assert!(graph.arcs.is_empty(), "{:?}", graph.arcs);
-    Ok(())
-}
-
-#[test]
-fn hides_poe1_child_expansion_sockets_from_static_graph() -> TestResult {
-    let tree = tree_with(
-        &[
-            node(1, Some(7), 0, None),
-            node(2491, Some(7), 1, None),
-            node(10532, Some(7), 2, None),
-        ],
-        &[[1, 2491], [2491, 10532]],
-    )?;
-    let graph = tree_graph_view(&tree);
-    let ids: Vec<u32> = graph.nodes.iter().map(|n| n.id).collect();
-    assert_eq!(ids, vec![1, 2491]);
-    assert_eq!(graph.edges, vec![[1, 2491]]);
-    Ok(())
-}
-
-#[test]
 fn flags_only_poe1_outer_expansion_sockets() -> TestResult {
     let mut tree = tree_with(
         &[node(1, Some(7), 0, None), node(2491, Some(7), 1, None)],
         &[[1, 2491]],
     )?;
-    let poe1_json = serde_json::to_value(tree_graph_view(&tree))?;
+    let poe1_json = serde_json::to_value(graph_of(&tree)?)?;
     let poe1_nodes = poe1_json["nodes"].as_array().ok_or("missing nodes")?;
     let flag = |nodes: &[serde_json::Value], id: u32| {
         nodes
@@ -117,7 +67,7 @@ fn flags_only_poe1_outer_expansion_sockets() -> TestResult {
     assert_eq!(flag(poe1_nodes, 1), Some(None));
 
     tree.game = Game::Poe2;
-    let poe2_json = serde_json::to_value(tree_graph_view(&tree))?;
+    let poe2_json = serde_json::to_value(graph_of(&tree)?)?;
     let poe2_nodes = poe2_json["nodes"].as_array().ok_or("missing nodes")?;
     assert_eq!(flag(poe2_nodes, 2491), Some(None));
     Ok(())
@@ -126,7 +76,7 @@ fn flags_only_poe1_outer_expansion_sockets() -> TestResult {
 #[test]
 fn omits_empty_visual_metadata_in_json() -> TestResult {
     let minimal = tree_with(&[node(1, Some(7), 0, None)], &[])?;
-    let minimal_graph = tree_graph_view(&minimal);
+    let minimal_graph = graph_of(&minimal)?;
     let minimal_json = serde_json::to_value(&minimal_graph)?;
     assert!(minimal_json.get("group_backgrounds").is_none());
     assert!(minimal_json.get("class_backgrounds").is_none());
@@ -154,7 +104,7 @@ fn forwards_tooltip_text_and_unlock_constraint() -> TestResult {
     let mut plain = node(2, Some(7), 0, None);
     plain["unlock_nodes"] = json!([5571]);
     let tree = tree_with(&[rich, plain], &[])?;
-    let graph = tree_graph_view(&tree);
+    let graph = graph_of(&tree)?;
     let view = graph.nodes.first().ok_or("missing node")?;
     assert_eq!(
         view.reminder_text,
@@ -174,180 +124,6 @@ fn forwards_tooltip_text_and_unlock_constraint() -> TestResult {
     Ok(())
 }
 
-fn tree_with_visual_metadata() -> Result<PassiveTreeData, serde_json::Error> {
-    serde_json::from_value(json!({
-        "mastery_effects": {},
-        "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
-        "classes": [{
-            "id": 1, "name": "Monk", "base_str": 10, "base_dex": 20, "base_int": 20,
-            "start_node": 1,
-            "background": {
-                "x": 0.0, "y": 0.0, "width": 1500.0, "height": 1500.0, "image": "ClassesMonk"
-            },
-            "ascendancies": [{
-                "id": "Invoker", "name": "Invoker",
-                "background": {
-                    "x": 1200.0, "y": -600.0, "width": 1500.0, "height": 1500.0,
-                    "image": "ClassesInvoker"
-                }
-            }]
-        }],
-        "groups": [
-            {
-                "id": 7, "x": 100.0, "y": 200.0, "orbits": [0, 1], "nodes": [1],
-                "background": { "image": "PSGroupBackground3", "is_half_image": true }
-            },
-            {
-                "id": 99, "x": 500.0, "y": 600.0, "orbits": [0], "nodes": [10532],
-                "background": { "image": "PSGroupBackground1", "is_half_image": false }
-            }
-        ],
-        "nodes": [
-            {
-                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
-                "id": 1, "name": "Life Mastery", "kind": "mastery",
-                "ascendancy_name": "Invoker", "class_start_index": null,
-                "group_id": 7, "orbit": 0, "orbit_index": 0,
-                "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0,
-                "icon": "Art/2DArt/SkillIcons/passives/life.png",
-                "inactive_icon": "Art/2DArt/SkillIcons/passives/life_inactive.png",
-                "active_icon": "Art/2DArt/SkillIcons/passives/life_active.png",
-                "active_effect_image": "Art/2DArt/UIImages/InGame/LifeMasteryEffect.png",
-                "contain_jewel_socket": true,
-                "connection_art": "CharacterPlanned",
-                "node_overlay": {
-                    "alloc": "AscendancyFrameNormalAllocated",
-                    "path": "AscendancyFrameNormalCanAllocate",
-                    "unalloc": "AscendancyFrameNormalUnallocated"
-                }
-            },
-            {
-                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
-                "id": 10532, "name": "Hidden Child Socket", "kind": "jewel_socket",
-                "ascendancy_name": null, "class_start_index": null,
-                "group_id": 99, "orbit": 0, "orbit_index": 0,
-                "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0
-            }
-        ]
-    }))
-}
-
-#[test]
-fn populates_visual_metadata_and_excludes_hidden_group_backgrounds() -> TestResult {
-    let rich = tree_with_visual_metadata()?;
-    let graph = tree_graph_view(&rich);
-    assert_eq!(graph.nodes.len(), 1);
-    let first = &graph.nodes[0];
-    assert_eq!(
-        first.icon.as_deref(),
-        Some("Art/2DArt/SkillIcons/passives/life.png")
-    );
-    assert_eq!(
-        first.inactive_icon.as_deref(),
-        Some("Art/2DArt/SkillIcons/passives/life_inactive.png")
-    );
-    assert_eq!(
-        first.active_icon.as_deref(),
-        Some("Art/2DArt/SkillIcons/passives/life_active.png")
-    );
-    assert_eq!(
-        first.active_effect_image.as_deref(),
-        Some("Art/2DArt/UIImages/InGame/LifeMasteryEffect.png")
-    );
-    assert_eq!(
-        first
-            .node_overlay
-            .as_ref()
-            .map(|overlay| overlay.alloc.as_str()),
-        Some("AscendancyFrameNormalAllocated")
-    );
-    assert!(first.contain_jewel_socket);
-    assert_eq!(first.connection_art.as_deref(), Some("CharacterPlanned"));
-    assert_eq!(first.ascendancy_name.as_deref(), Some("Invoker"));
-    assert_eq!(
-        graph.group_backgrounds,
-        vec![TreeGroupBackgroundView {
-            x: 100.0,
-            y: 200.0,
-            image: "PSGroupBackground3".to_owned(),
-            is_half_image: true,
-        }]
-    );
-    assert_eq!(
-        graph.class_backgrounds,
-        vec![
-            TreeClassBackgroundView {
-                class_name: "Monk".to_owned(),
-                ascendancy_name: None,
-                x: 0.0,
-                y: 0.0,
-                width: 1500.0,
-                height: 1500.0,
-                image: "ClassesMonk".to_owned(),
-            },
-            TreeClassBackgroundView {
-                class_name: "Monk".to_owned(),
-                ascendancy_name: Some("Invoker".to_owned()),
-                x: 1200.0,
-                y: -600.0,
-                width: 1500.0,
-                height: 1500.0,
-                image: "ClassesInvoker".to_owned(),
-            },
-        ]
-    );
-    Ok(())
-}
-
-#[test]
-fn omits_edges_between_class_start_and_ascendancy_nodes() -> Result<(), Box<dyn std::error::Error>>
-{
-    let tree: PassiveTreeData = serde_json::from_value(json!({
-        "mastery_effects": {},
-        "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
-        "classes": [],
-        "groups": [
-            { "id": 1, "x": 0.0, "y": 0.0, "orbits": [0, 1], "nodes": [1, 2] },
-            { "id": 2, "x": 500.0, "y": 0.0, "orbits": [0, 1], "nodes": [3, 4] }
-        ],
-        "nodes": [
-            {
-                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
-                "id": 1, "name": "Marauder", "kind": "class_start",
-                "ascendancy_name": null, "class_start_index": 1,
-                "group_id": 1, "orbit": 0, "orbit_index": 0,
-                "out_edges": [2, 3], "in_edges": [], "stats": [], "grant_passive_points": 0
-            },
-            {
-                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
-                "id": 2, "name": "Life", "kind": "normal",
-                "ascendancy_name": null, "class_start_index": null,
-                "group_id": 1, "orbit": 1, "orbit_index": 0,
-                "out_edges": [], "in_edges": [1, 4], "stats": [], "grant_passive_points": 0
-            },
-            {
-                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
-                "id": 3, "name": "Juggernaut", "kind": "ascendancy_start",
-                "ascendancy_name": "Juggernaut", "class_start_index": null,
-                "group_id": 2, "orbit": 0, "orbit_index": 0,
-                "out_edges": [4], "in_edges": [1], "stats": [], "grant_passive_points": 0
-            },
-            {
-                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
-                "id": 4, "name": "Path of the Marauder", "kind": "notable",
-                "ascendancy_name": "Juggernaut", "class_start_index": null,
-                "group_id": 2, "orbit": 1, "orbit_index": 0,
-                "out_edges": [2], "in_edges": [3], "stats": [], "grant_passive_points": 0
-            }
-        ]
-    }))?;
-    let graph = tree_graph_view(&tree);
-    // ClassStart -> AscendancyStart (1-3) is omitted; main-tree, intra-ascendancy, and
-    // cross-tree notable jump edges remain in the logical graph.
-    assert_eq!(graph.edges, vec![[1, 2], [2, 4], [3, 4]]);
-    Ok(())
-}
-
 #[test]
 fn the_view_marks_unsupported_lines_and_granted_skills() -> TestResult {
     let mut bundle = crate::tests::test_bundle_internal(Game::Poe1)?;
@@ -355,8 +131,7 @@ fn the_view_marks_unsupported_lines_and_granted_skills() -> TestResult {
     nodes[0]["stats"] = json!(["+40 to Intelligence", "Unreadable line of text"]);
     nodes[1]["stats"] = json!(["+1 to Strength"]);
     bundle.tree = tree_with(&nodes, &[])?;
-    let mut graph = tree_graph_view(&bundle.tree);
-    add_text_tooltips(&mut graph.nodes, &bundle);
+    let graph = tree_graph_view(&bundle.tree, &bundle);
     let notable = graph
         .nodes
         .iter()
@@ -364,6 +139,29 @@ fn the_view_marks_unsupported_lines_and_granted_skills() -> TestResult {
         .ok_or("no node 11")?;
     assert_eq!(notable.unsupported_lines, [1]);
     assert_eq!(notable.granted_skills, []);
+    Ok(())
+}
+
+#[test]
+fn sends_the_ascendancies_and_bloodlines() -> TestResult {
+    let mut tree = crate::tests::test_bundle_internal(Game::Poe1)?.tree;
+    tree.alternate_ascendancies = serde_json::from_value(json!([
+        {"id": 5, "upstream_id": "Oshabi", "name": "Oshabi Bloodline", "start_node": 3},
+        {"id": 1, "upstream_id": "Warden", "name": "Warden of the Maji", "start_node": null}
+    ]))?;
+    assert_eq!(
+        serde_json::to_value(&graph_of(&tree)?.ascendancies)?,
+        json!([
+            {"node_name": "Juggernaut", "name": "Juggernaut", "kind": "class",
+             "class_name": "Marauder"},
+            {"node_name": "Berserker", "name": "Berserker", "kind": "class",
+             "class_name": "Marauder"},
+            {"node_name": "Oshabi", "name": "Oshabi Bloodline", "kind": "bloodline", "id": 5,
+             "legacy": false},
+            {"node_name": "Warden", "name": "Warden of the Maji", "kind": "bloodline", "id": 1,
+             "legacy": true}
+        ])
+    );
     Ok(())
 }
 

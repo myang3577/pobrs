@@ -43,6 +43,8 @@ key = "bans.skip"
 value = [
   { crate = "ashpd@0.13.13", reason = "gpui_platform_linux 0.3.0 pulls ashpd 0.13 alongside ashpd 0.14 from oo7." },
   { crate = "base64@0.21.7", reason = "Transitive older major version via swift-rs in Tauri v2." },
+  { crate = "bit-set@0.8.0", reason = "Older major version via fancy-regex; dom_query in Tauri v2 uses bit-set 0.11." },
+  { crate = "bit-vec@0.8.0", reason = "Older major version via bit-set 0.8 in fancy-regex; dom_query in Tauri v2 uses bit-vec 0.10." },
   { crate = "convert_case@0.10.0", reason = "GPUI pulls derive_more with convert_case 0.10 alongside proptest-macro with 0.11." },
   { crate = "core-graphics@0.24.0", reason = "gpui_platform_apple 0.3.0 pulls core-graphics 0.24 alongside 0.25." },
   { crate = "dirs@6.0.0", reason = "gpui_platform 0.3.0 pulls dirs 6 alongside dirs 7 in Tauri v2." },
@@ -95,7 +97,7 @@ value = [
   { crate = "zbus@5.19.0", reason = "gpui_platform_linux 0.3.0 pulls zbus 5 via ashpd 0.13 alongside zbus 6 via oo7." },
   { crate = "zbus_macros@5.19.0", reason = "gpui_platform_linux 0.3.0 pulls zbus_macros 5 via zbus 5 alongside zbus_macros 6." },
 ]
-reason = "Transitive duplicate versions required by Tauri v2, GPUI 0.3.0, and native-tls."
+reason = "Transitive duplicate versions required by Tauri v2, GPUI 0.3.0, native-tls, and fancy-regex."
 
 [[words]]
 word = "implicits"

@@ -24,7 +24,9 @@ flowchart TD
     DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
     UI["ui/ (React + TypeScript + Vite)"] --> TAURI["src-tauri (Tauri v2 IPC)"]
     TAURI --> WORKBENCH
+    TAURI --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
     WORKBENCH --> APP["crates/pob-app (unified session + game switcher)"]
+    TREEMODEL --> APP
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
     APP --> POE2["crates/pob-poe2 (PoE 2 rules + calc engine)"]
@@ -51,6 +53,12 @@ flowchart TD
 - **`crates/pob-workbench`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, and visual assets. It runs on `pob-app` and lets the desktop
   shell choose how to schedule work.
+- **`crates/pob-tree-model`**: The passive tree as data, without a UI toolkit: the positioned
+  graph with orbit arcs and background art, the camera (pan, zoom, fit), the hit test, paths and
+  Shift traces, the search, the art of each node and connector state, and the draw list. The draw
+  list is an ordered list of sprites, connectors, strokes, fills, and labels in view pixels,
+  culled to the view, that a renderer paints. `pob-tree-model` and `pob-workbench` do not depend
+  on each other: the desktop shell gives the tree model the marks of the build.
 - **`crates/pob-data-gen`**: Deterministic offline compiler that reads pinned upstream
   `PathOfBuilding` and `PathOfBuilding-PoE2` Lua `src/Data/` and `src/TreeData/` tables and emits
   versioned internal data bundles.

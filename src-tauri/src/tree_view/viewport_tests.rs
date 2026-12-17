@@ -41,7 +41,9 @@ fn tree_viewport_data_positions_nodes_and_skips_proxy_nodes() -> TestResult {
 
 #[test]
 fn tree_viewport_includes_mastery_effects() -> TestResult {
-    let graph = super::tree_graph_view(&pob_fixtures::desktop_mastery_tree()?);
+    let tree = pob_fixtures::desktop_mastery_tree()?;
+    let bundle = crate::tests::test_bundle_internal(tree.game)?;
+    let graph = super::tree_graph_view(&tree, &bundle);
     let mastery_node = graph
         .nodes
         .iter()
