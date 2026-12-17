@@ -3,8 +3,8 @@
 //! has none.
 
 use gpui::{
-    AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Subscription,
-    Window,
+    AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
+    Subscription, Window, div, px,
 };
 use pob_workbench::views::items::item_text::{RARITIES, dialog_item_text, edited_text, rarity_of};
 use rubigo::{TextArea, TextAreaEvent};
@@ -16,6 +16,8 @@ use super::{
 use crate::tabs::items::choice::{self, Choice};
 use crate::workbench::WorkbenchStore;
 
+/// Width of the rarity drop-down: its longest rarity.
+const RARITY_WIDTH: f32 = 80.;
 /// Rows of the item text.
 const TEXT_ROWS: usize = 24;
 
@@ -64,6 +66,8 @@ impl ItemTextDialog {
         let text = cx.new(|cx| {
             let mut area = TextArea::new(window, cx)
                 .aria_label("Item text")
+                .lined()
+                .mono()
                 .rows(TEXT_ROWS);
             area.set_text(edited_text(raw_text), cx);
             area
@@ -143,7 +147,7 @@ impl Render for ItemTextDialog {
             .close_button(false)
             .child(
                 dialog_body()
-                    .child(self.rarity.tagged(cx))
+                    .child(div().w(px(RARITY_WIDTH)).child(self.rarity.tagged(cx)))
                     .child(self.text.clone()),
             )
             .footer(footer_button(

@@ -105,15 +105,13 @@ impl ItemsTab {
             .flex_1();
         let display = self.build(cx).and_then(|build| build.display_item.clone());
         let Some(item) = display else {
+            // Paragraph margins of 14 px that collapse into one gap.
             let tip = div()
                 .flex()
                 .flex_col()
+                .gap(px(14.))
                 .text_color(theme.colors.text_muted)
-                .children(
-                    DISPLAY_ITEM_TIP
-                        .iter()
-                        .map(|line| div().my(px(14.)).child(*line)),
-                );
+                .children(DISPLAY_ITEM_TIP.iter().map(|line| div().child(*line)));
             column = column
                 .child(self.render_create_row(cx))
                 .child(tip)
