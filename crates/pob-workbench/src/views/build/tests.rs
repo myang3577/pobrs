@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn build_view_preserves_each_non_finite_stat_kind() -> Result<(), Box<dyn std::error::Error>> {
+fn build_view_keeps_non_finite_stats_directly() -> Result<(), Box<dyn std::error::Error>> {
     let doc = BuildDocument::parse(
         "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
     )?;
@@ -21,15 +21,10 @@ fn build_view_preserves_each_non_finite_stat_kind() -> Result<(), Box<dyn std::e
         SessionView::default(),
         &mut ItemViewCache::default(),
     )?;
-    assert_eq!(view.stats, BTreeMap::from([("Life".to_owned(), 100.0)]));
-    assert_eq!(
-        view.non_finite_stats,
-        BTreeMap::from([
-            ("ChaosDotEHP".to_owned(), NonFiniteKind::Inf),
-            ("Down".to_owned(), NonFiniteKind::NegInf),
-            ("SelfStunChance".to_owned(), NonFiniteKind::Nan),
-        ])
-    );
+    assert_eq!(view.stats.get("Life"), Some(&100.0));
+    assert_eq!(view.stats.get("ChaosDotEHP"), Some(&f64::INFINITY));
+    assert_eq!(view.stats.get("Down"), Some(&f64::NEG_INFINITY));
+    assert!(view.stats.get("SelfStunChance").is_some_and(|v| v.is_nan()));
     Ok(())
 }
 

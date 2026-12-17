@@ -6,13 +6,11 @@ mod tests;
 use crate::WorkbenchError;
 
 use pob_core::build_xml::{PartyBox, PartyDestination};
-use serde::Deserialize;
 
 use crate::{BuildView, Workbench};
 
 /// An edit to the active build’s party settings.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PartyEdit {
     /// Replaces the text of the box with the build file name `name`.
     Text {

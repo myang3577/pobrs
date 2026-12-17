@@ -338,8 +338,5 @@ fn sanitize_breakdown_drops_non_finite_totals_and_rows() -> TestResult {
     assert_eq!(clean.override_value, None);
     assert_eq!(clean.entries.len(), 1);
     assert_eq!(clean.entries[0].value, 50.0);
-    let json = serde_json::to_value(&clean)?;
-    assert!(json["final_value"].is_number());
-    assert!(json["override_value"].is_null());
     Ok(())
 }

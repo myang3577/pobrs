@@ -1,9 +1,7 @@
 //! Requests and results of the timeless jewel seed finder.
 
-use serde::{Deserialize, Serialize};
-
 /// One conqueror of a timeless jewel type.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessConquerorOption {
     /// Conqueror name as the item shows it, for example `Doryani`.
     pub name: String,
@@ -16,7 +14,7 @@ pub struct TimelessConquerorOption {
 }
 
 /// One timeless jewel type (`timelessJewelTypes`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessJewelTypeOption {
     /// Jewel type, 1 to 11.
     pub id: u8,
@@ -35,7 +33,7 @@ pub struct TimelessJewelTypeOption {
 }
 
 /// One jewel socket of the passive tree.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessSocketOption {
     /// Socket node id.
     pub node_id: u32,
@@ -54,7 +52,7 @@ pub struct TimelessSocketOption {
 }
 
 /// A passive that the finder can protect.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessNodeOption {
     /// Tree passive id.
     pub node_id: u32,
@@ -63,7 +61,7 @@ pub struct TimelessNodeOption {
 }
 
 /// One Legion passive that a timeless jewel type can give.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessModOption {
     /// Legion passive id (`LegionNodeDef::id`).
     pub id: String,
@@ -76,7 +74,7 @@ pub struct TimelessModOption {
 }
 
 /// Options of the timeless jewel seed finder for the active build.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessFinderCatalog {
     /// All timeless jewel types in jewel type order.
     pub jewel_types: Vec<TimelessJewelTypeOption>,
@@ -90,7 +88,7 @@ pub struct TimelessFinderCatalog {
 }
 
 /// One Legion passive that the search looks for.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TimelessModFilter {
     /// Legion passive id (`LegionNodeDef::id`).
     pub mod_id: String,
@@ -107,7 +105,7 @@ pub struct TimelessModFilter {
 }
 
 /// Search of the seeds of a timeless jewel in one socket.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct TimelessSeedSearchRequest {
     /// Jewel type, 1 to 11.
     pub jewel_type: u8,
@@ -136,7 +134,7 @@ pub struct TimelessSeedSearchRequest {
 
 /// Fallback weights of the searchable Legion passives of a jewel type (`Fallback Weight Mode` and
 /// `Generate`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessFallbackWeightsRequest {
     /// Jewel type with fixed stat values: 2 to 6.
     pub jewel_type: u8,
@@ -145,7 +143,7 @@ pub struct TimelessFallbackWeightsRequest {
 }
 
 /// A tree passive that gets a Legion passive of a filter.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TimelessMatchedNode {
     /// Tree passive id.
     pub node_id: u32,
@@ -167,7 +165,7 @@ pub struct TimelessMatchedNode {
 }
 
 /// One seed that matches the filters.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TimelessSeedMatch {
     /// Item seed.
     pub seed: u32,
@@ -180,7 +178,7 @@ pub struct TimelessSeedMatch {
 }
 
 /// Result of a timeless jewel seed search.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TimelessSeedSearchResult {
     /// Jewel type of the search.
     pub jewel_type: u8,
@@ -195,7 +193,7 @@ pub struct TimelessSeedSearchResult {
 }
 
 /// Puts a timeless jewel with a seed into a socket.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApplyTimelessSeedRequest {
     /// Jewel type, 1 to 11.
     pub jewel_type: u8,
@@ -213,7 +211,7 @@ pub struct ApplyTimelessSeedRequest {
 }
 
 /// Result of putting a timeless jewel into a socket.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TimelessSeedApplied {
     /// Item id of the jewel.
     pub item_id: u32,

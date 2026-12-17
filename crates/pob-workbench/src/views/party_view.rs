@@ -1,10 +1,9 @@
 //! The Party tab of the build view (upstream `PartyTab.lua`).
 
 use pob_core::build_xml::{BuildDocument, PartyBox, PartyBuffs, PartyDestination};
-use serde::Serialize;
 
 /// A text box of the Party tab.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PartyBoxView {
     /// Name of the box in the build file, such as `Warcry Skills`. Edits name the box with it.
     pub name: String,
@@ -17,7 +16,7 @@ pub struct PartyBoxView {
 }
 
 /// The Party tab.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PartyView {
     /// Boxes in the order of upstream.
     pub boxes: Vec<PartyBoxView>,

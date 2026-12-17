@@ -11,7 +11,6 @@ use base64::Engine;
 use base64::alphabet;
 use base64::engine::DecodePaddingMode;
 use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig, URL_SAFE};
-use serde::{Deserialize, Serialize};
 
 use crate::Game;
 use crate::build_xml::TreeSpec;
@@ -48,7 +47,7 @@ const STANDARD_LENIENT: GeneralPurpose = GeneralPurpose::new(
 );
 
 /// Decoded contents of an official Path of Exile passive skill tree URL.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecodedTreeUrl {
     /// Game variant the URL was decoded for.
     pub game: Game,

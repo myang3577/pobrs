@@ -4,13 +4,12 @@ use crate::WorkbenchError;
 
 use pob_app::BuildLink;
 use pob_core::Game;
-use serde::Serialize;
 
 use super::download::{download_text, https_get};
 use crate::Workbench;
 
 /// A link to a build that the user must confirm before the app downloads it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildLinkView {
     /// Name of the build site.
     pub site: &'static str,

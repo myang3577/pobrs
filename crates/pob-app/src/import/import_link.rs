@@ -1,7 +1,6 @@
 //! The `importLink` of the `<Import>` element, as upstream `ImportTab:Save` writes it.
 
 use pob_core::build_xml::BuildDocument;
-use serde::Deserialize;
 
 /// Length from which upstream drops an import link. It drops a whole build code stored as a link.
 const MAX_IMPORT_LINK_LENGTH: usize = 100;
@@ -10,8 +9,7 @@ const IMPORT_LINK: &str = "importLink";
 
 /// Where an import goes: the "Import to this build" and "Import to a new build" choices of
 /// upstream `ImportTab.lua`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportTarget {
     /// Replaces the data of the active build. The build keeps its saved file.
     Active,

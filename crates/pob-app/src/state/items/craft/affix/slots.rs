@@ -4,7 +4,6 @@
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::{AffixType, GameDataBundle, ItemAffixDef};
-use serde::{Deserialize, Serialize};
 
 use super::apply::affix_line_prefix;
 use super::identity::{crafted_slots_per_type, with_affix_identity};
@@ -22,7 +21,7 @@ use crate::{AppError, AppState};
 const DEFAULT_ROLL: f64 = 0.5;
 
 /// An affix slot of a crafted item.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ItemAffixSlot {
     /// `prefix` or `suffix`.
     pub affix_type: AffixType,
@@ -33,8 +32,7 @@ pub struct ItemAffixSlot {
 }
 
 /// A new affix for a slot of a crafted item.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct AffixSlotPatch {
     /// Index in `ItemCraftState::affix_slots`.
     pub slot: usize,

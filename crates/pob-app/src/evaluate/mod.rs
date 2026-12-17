@@ -12,7 +12,6 @@ mod granted_groups;
 mod parallel;
 mod progress;
 mod replaced_jewel;
-mod stat_value;
 #[cfg(test)]
 mod tree_version_tests;
 mod weapon_sets;
@@ -34,7 +33,6 @@ use pob_data_gen::game_data::{ConfigUsage, JewelRadiusDef};
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe1::calc::ReplacedJewel;
 pub use pob_poe2::calc::GroupSpiritReservation;
-use serde::{Deserialize, Serialize};
 
 pub(crate) use allocation::count_nodes;
 pub use allocation::{AllocationCounts, WeaponSetPointCounts, allocation_counts};
@@ -73,15 +71,10 @@ const MINION_DAMAGE_STATS: [&str; 8] = [
     "PoisonDPS",
 ];
 
-const fn default_weapon_set() -> u32 {
-    1
-}
-
 /// Calculated `mainOutput` stats of one build, for either game.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct UnifiedCalcOutput {
     /// Weapon set used by the calculation for the main skill (`1`, `2`, or `3`).
-    #[serde(default = "default_weapon_set")]
     pub weapon_set: u32,
     /// Game the build belongs to.
     pub game: Game,
@@ -94,34 +87,24 @@ pub struct UnifiedCalcOutput {
     /// Messages about input that the calculation could not use.
     pub warnings: Vec<String>,
     /// Per-group `PoE` 2 Spirit reservation in active skill set order. `None` for `PoE` 1.
-    #[serde(default)]
     pub group_spirit_reservations: Option<Vec<GroupSpiritReservation>>,
     /// Contributions of the skills included in Full DPS, with finite values only.
-    #[serde(default)]
     pub full_dps_skills: Vec<FullDpsSkillRow>,
     /// Choices of the main skill, when a gem grants it.
-    #[serde(default)]
     pub skill_choices: Option<SkillChoices>,
     /// Parts of Full DPS with a finite DPS above zero.
-    #[serde(default)]
     pub full_dps_parts: Vec<FullDpsPart>,
     /// State of the main skill of the player.
-    #[serde(default)]
     pub skill: SkillState,
     /// State of the skill of the minion of the main skill.
-    #[serde(default)]
     pub minion_skill: SkillState,
     /// How the build uses the config options. Only [`evaluate_shown_build`] sets it.
-    #[serde(default)]
     pub config_usage: Option<ConfigUsage>,
     /// Breakdowns of the Calcs tab. Only the calculation of the Calcs tab makes them.
-    #[serde(skip)]
     pub breakdowns: Breakdowns,
     /// The buffs that the build exports for party members, with "Export Support" on.
-    #[serde(default)]
     pub party_exports: Option<PartyExports>,
     /// Problems of the build that the sidebar shows.
-    #[serde(default)]
     pub calc_warnings: CalcWarnings,
 }
 
@@ -200,18 +183,15 @@ impl UnifiedCalcOutput {
 }
 
 /// Change in one calculated stat when previewing a passive node toggle.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct StatDelta {
     /// Stat name, for example `Life` or `TotalDPS`.
     pub stat: String,
     /// Value before toggling the node.
-    #[serde(with = "stat_value")]
     pub before: f64,
     /// Value after toggling the node.
-    #[serde(with = "stat_value")]
     pub after: f64,
     /// Difference `after - before`.
-    #[serde(with = "stat_value")]
     pub delta: f64,
     /// The change as text, for example `+33 Total Life (+0.8%)`.
     pub line: String,
@@ -220,7 +200,7 @@ pub struct StatDelta {
 }
 
 /// Non-mutating stat preview for toggling one passive node.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct NodeDiffPreview {
     /// Passive node ID being previewed.
     pub node_id: u32,
@@ -233,7 +213,7 @@ pub struct NodeDiffPreview {
 }
 
 /// Non-mutating stat preview for equipping an item into a slot.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ItemDiffPreview {
     /// Target equipment slot name, for example `Belt` or `Weapon 1 Swap`.
     pub slot: String,
@@ -488,7 +468,7 @@ pub const fn supported_breakdown_stats(game: Game) -> &'static [&'static str] {
     }
 }
 
-/// Drops non-finite breakdowns or rows so JSON IPC never emits `null` for `f64` fields.
+/// Drops non-finite breakdowns or rows.
 pub(crate) fn sanitize_breakdown(mut breakdown: StatBreakdown) -> Option<StatBreakdown> {
     let summary_finite = breakdown.final_value.is_finite()
         && breakdown.base_total.is_finite()

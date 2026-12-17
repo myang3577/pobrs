@@ -16,7 +16,6 @@ mod power_rows;
 use std::sync::Arc;
 
 use pob_core::build_xml::BuildDocument;
-use serde::{Deserialize, Serialize};
 
 use crate::{AppError, AppState, GameBundle, import_build_input};
 
@@ -54,7 +53,7 @@ impl ComparedBuilds {
 }
 
 /// The names of the compared builds and the one that the Compare tab shows.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComparedBuildList {
     /// Names in the order of the "Compare with" list.
     pub labels: Vec<String>,

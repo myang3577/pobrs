@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use pob_workbench::library::build_planner::{
-    BuildPlannerExportError, BuildPlannerResponse, WrittenFile,
+    BuildPlannerExportError, BuildPlannerOutcome, WrittenFile,
 };
 
 /// A popup of upstream about the last action.
@@ -50,16 +50,16 @@ pub(super) fn directory(path: &str) -> &str {
 
 /// The message of the export of the selected sets to `target`.
 pub(super) fn selected_message(
-    result: Result<BuildPlannerResponse, BuildPlannerExportError>,
+    result: Result<BuildPlannerOutcome, BuildPlannerExportError>,
     target: &str,
 ) -> PlannerMessage {
     match result {
-        Ok(BuildPlannerResponse::Existing { .. }) => PlannerMessage {
+        Ok(BuildPlannerOutcome::Existing { .. }) => PlannerMessage {
             title: "Overwrite?",
             text: format!("A file already exists at:\n{target}\n\nOverwrite it?"),
             is_error: false,
         },
-        Ok(BuildPlannerResponse::Written { .. }) => PlannerMessage {
+        Ok(BuildPlannerOutcome::Written { .. }) => PlannerMessage {
             title: "Success",
             text: format!("Build file exported successfully to:\n{target}"),
             is_error: false,
@@ -77,11 +77,11 @@ pub(super) fn selected_message(
 
 /// The message of the export of every loadout.
 pub(super) fn loadouts_message(
-    result: Result<BuildPlannerResponse, BuildPlannerExportError>,
+    result: Result<BuildPlannerOutcome, BuildPlannerExportError>,
     form: PathForm,
 ) -> PlannerMessage {
     match result {
-        Ok(BuildPlannerResponse::Existing { files }) => {
+        Ok(BuildPlannerOutcome::Existing { files }) => {
             let names: Vec<_> = files.iter().map(|file| file_name(&file.path)).collect();
             PlannerMessage {
                 title: "Overwrite?",
@@ -93,7 +93,7 @@ pub(super) fn loadouts_message(
                 is_error: false,
             }
         }
-        Ok(BuildPlannerResponse::Written { files, errors }) => {
+        Ok(BuildPlannerOutcome::Written { files, errors }) => {
             let shown: Vec<_> = files.iter().map(|file| form.shown(file)).collect();
             let mut text = format!("Wrote {} file(s):\n{}", files.len(), shown.join("\n"));
             if !errors.is_empty() {
@@ -135,7 +135,7 @@ pub(super) fn folder_message(dir: &str, err: &str) -> PlannerMessage {
 
 #[cfg(test)]
 mod tests {
-    use pob_workbench::library::build_planner::{BuildPlannerResponse, WrittenFile};
+    use pob_workbench::library::build_planner::{BuildPlannerOutcome, WrittenFile};
 
     use super::{PathForm, directory, folder_message, loadouts_message, selected_message};
 
@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn asks_before_it_overwrites_the_selected_sets_and_reports_success() {
         let existing = selected_message(
-            Ok(BuildPlannerResponse::Existing { files: Vec::new() }),
+            Ok(BuildPlannerOutcome::Existing { files: Vec::new() }),
             ".../a.build",
         );
         assert_eq!(existing.title, "Overwrite?");
@@ -158,7 +158,7 @@ mod tests {
             "A file already exists at:\n.../a.build\n\nOverwrite it?"
         );
         let written = selected_message(
-            Ok(BuildPlannerResponse::Written {
+            Ok(BuildPlannerOutcome::Written {
                 files: Vec::new(),
                 errors: Vec::new(),
             }),
@@ -175,7 +175,7 @@ mod tests {
     #[test]
     fn lists_the_written_loadouts_and_the_failures() {
         let message = loadouts_message(
-            Ok(BuildPlannerResponse::Written {
+            Ok(BuildPlannerOutcome::Written {
                 files: vec![file(
                     "/x/A - Default [0.5].build",
                     ".../A - Default [0.5].build",
@@ -191,7 +191,7 @@ mod tests {
         );
         assert!(message.is_error);
         let existing = loadouts_message(
-            Ok(BuildPlannerResponse::Existing {
+            Ok(BuildPlannerOutcome::Existing {
                 files: vec![file("/x/A.build", ".../A.build")],
             }),
             PathForm::Full,

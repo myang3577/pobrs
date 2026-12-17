@@ -5,12 +5,11 @@ use std::sync::Arc;
 use pob_app::{DisplayItem, GameBundle, ItemControlsMeta, ItemCraftState, ItemReader};
 use pob_core::build_xml::BuildDocument;
 use pob_core::item::card::ItemCard;
-use serde::Serialize;
 
 use super::super::{BuildView, active_by_id};
 
 /// The item that the Items tab shows and edits (upstream `ItemsTab.displayItem`).
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DisplayItemView {
     /// ID of the display item in the item edits.
     pub id: u32,

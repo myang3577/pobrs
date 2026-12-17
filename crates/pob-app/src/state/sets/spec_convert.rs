@@ -6,7 +6,6 @@ use std::sync::Arc;
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass};
-use serde::{Deserialize, Serialize};
 
 use super::{spec_class, start_nodes, sync_active_spec_names};
 use crate::bundle::normalize_version;
@@ -17,7 +16,7 @@ use crate::{AppError, GameBundle};
 
 /// One entry of the tree version drop-down (upstream `treeVersionList` and
 /// `treeVersions[version].display`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeVersionOption {
     /// Version, for example `3_29`.
     pub version: String,
@@ -26,7 +25,7 @@ pub struct TreeVersionOption {
 }
 
 /// The passive tree versions of the game data of a build.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeVersions {
     /// The loaded trees, oldest first.
     pub options: Vec<TreeVersionOption>,

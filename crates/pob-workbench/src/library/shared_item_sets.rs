@@ -21,7 +21,7 @@ struct SavedItemSet {
 }
 
 /// An item set saved in the shared library.
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct SharedItemSetView {
     /// ID of the item set in the shared library.
     pub id: u32,
@@ -32,8 +32,7 @@ pub struct SharedItemSetView {
 }
 
 /// An edit to the shared item set library.
-#[derive(Debug, Deserialize)]
-#[serde(tag = "action", rename_all = "snake_case")]
+#[derive(Debug)]
 pub enum SharedItemSetEdit {
     /// Changes the title of a shared item set.
     Rename {

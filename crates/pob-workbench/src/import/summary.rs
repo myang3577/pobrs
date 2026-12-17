@@ -4,9 +4,6 @@ use std::collections::BTreeMap;
 
 use pob_app::BuildImport;
 use pob_core::Game;
-use serde::Serialize;
-
-use crate::views::split_stats;
 
 /// Stats shown in the build summary after an import.
 const HEADLINE_STATS: [&str; 11] = [
@@ -24,7 +21,7 @@ const HEADLINE_STATS: [&str; 11] = [
 ];
 
 /// Metadata and key stats of an imported build.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BuildImportSummary {
     /// Game of the build. The active game switches to it.
     pub game: Game,
@@ -48,9 +45,13 @@ impl From<BuildImport> for BuildImportSummary {
         let (stats, warnings) = import.output.map_or_else(Default::default, |output| {
             let stats = HEADLINE_STATS
                 .iter()
-                .filter_map(|&name| Some((name.to_owned(), output.stat(name)?)))
+                .filter_map(|&name| {
+                    output
+                        .stat(name)
+                        .filter(|value| value.is_finite())
+                        .map(|value| (name.to_owned(), value))
+                })
                 .collect();
-            let (stats, _) = split_stats(stats);
             (stats, output.warnings)
         });
         Self {

@@ -8,7 +8,7 @@ use pob_app::SidebarRow;
 
 use super::number::{grouped_number, signed_change};
 use crate::BuildView;
-use crate::views::{DeltaDirection, NonFiniteKind};
+use crate::views::DeltaDirection;
 
 /// A signed change of a stat, for example `+124 (+4.2%)`, or a `from → to` move between a finite
 /// and a non-finite value.
@@ -42,24 +42,6 @@ const NO_NUMERIC_VALUE: &str = "0";
 /// The value of a label-only row that a build does not show.
 const NO_LABEL_VALUE: &str = "-";
 
-/// Every numeric stat of a build, with the non-finite stats as infinities and `NaN`.
-fn merged_stats(build: &BuildView) -> BTreeMap<&str, f64> {
-    let mut stats: BTreeMap<&str, f64> = build
-        .stats
-        .iter()
-        .map(|(key, value)| (key.as_str(), *value))
-        .collect();
-    for (key, kind) in &build.non_finite_stats {
-        let value = match kind {
-            NonFiniteKind::Inf => f64::INFINITY,
-            NonFiniteKind::NegInf => f64::NEG_INFINITY,
-            NonFiniteKind::Nan => f64::NAN,
-        };
-        stats.insert(key.as_str(), value);
-    }
-    stats
-}
-
 /// The text of a non-finite value.
 fn non_finite_text(value: f64) -> &'static str {
     if value == f64::INFINITY {
@@ -87,8 +69,8 @@ fn same_non_finite(left: f64, right: f64) -> bool {
 /// stat that the baseline lacks counts as 0 there. A move between a finite and a non-finite value
 /// has no size, so it shows as a neutral `from → to`.
 fn stat_change(
-    stats: &BTreeMap<&str, f64>,
-    baseline: &BTreeMap<&str, f64>,
+    stats: &BTreeMap<String, f64>,
+    baseline: &BTreeMap<String, f64>,
     row: &SidebarRow,
 ) -> Option<StatChange> {
     let current = stats.get(row.key.as_str()).copied();
@@ -143,8 +125,8 @@ fn blocks_of(build: &BuildView, minion: bool) -> Vec<Vec<&SidebarRow>> {
 struct Context<'a> {
     own: BTreeMap<&'a str, &'a SidebarRow>,
     other: BTreeMap<&'a str, &'a SidebarRow>,
-    primary_stats: BTreeMap<&'a str, f64>,
-    compared_stats: BTreeMap<&'a str, f64>,
+    primary_stats: &'a BTreeMap<String, f64>,
+    compared_stats: &'a BTreeMap<String, f64>,
 }
 
 impl Context<'_> {
@@ -173,7 +155,7 @@ impl Context<'_> {
             (
                 text(own),
                 text(other),
-                stat_change(&self.compared_stats, &self.primary_stats, row),
+                stat_change(self.compared_stats, self.primary_stats, row),
             )
         };
         Some(SummaryRow {
@@ -209,8 +191,8 @@ pub fn summary_blocks(primary: &BuildView, compared: &BuildView) -> Vec<Vec<Summ
     let context = Context {
         own: rows_by_key(&own_blocks),
         other: rows_by_key(&other_blocks),
-        primary_stats: merged_stats(primary),
-        compared_stats: merged_stats(compared),
+        primary_stats: &primary.stats,
+        compared_stats: &compared.stats,
     };
     let mut seen = HashSet::new();
     own_blocks

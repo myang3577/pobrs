@@ -11,14 +11,13 @@ pub mod nodes;
 
 use pob_app::GameBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use serde::Serialize;
 
 pub use self::node_choices::TattooView;
 use self::node_choices::add_node_choices;
 use self::nodes::{AttributeOptionView, TreeNodeView, add_text_tooltips, tree_node_view};
 
 /// The tooltip and choice views of the shown nodes of a tree.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct TreeNodeViews {
     /// The node views, in the order of the shown nodes.
     pub nodes: Vec<TreeNodeView>,

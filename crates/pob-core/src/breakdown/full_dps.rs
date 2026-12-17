@@ -1,11 +1,9 @@
 //! Contributions to Full DPS.
 
-use serde::{Deserialize, Serialize};
-
 use crate::build_xml::SkillGroup;
 
 /// Contribution of a skill and its actors to Full DPS.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct FullDpsSkillRow {
     /// Zero-based index in the input active skill set.
     pub group_index: usize,
@@ -27,7 +25,7 @@ pub struct FullDpsSkillRow {
 
 /// A part of Full DPS: the hits of a skill, or an effect of which only the best or the sum counts
 /// (`fullDPS.skills`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct FullDpsPart {
     /// Name of the skill or of the effect.
     pub name: String,

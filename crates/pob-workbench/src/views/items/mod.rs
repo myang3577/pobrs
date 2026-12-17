@@ -28,13 +28,12 @@ use pob_app::{
 };
 use pob_core::build_xml::BuildDocument;
 use pob_core::item::card::ItemCard;
-use serde::Serialize;
 
 use self::cache::ItemMeta;
 use super::active_by_id;
 
 /// An item assigned to a slot of the active item set.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ItemView {
     /// Stable item ID in the build document.
     pub id: u32,
@@ -51,7 +50,7 @@ pub struct ItemView {
 }
 
 /// Any item in the build document, whether equipped in an active slot or unequipped in the pool.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BuildItemView {
     /// Item ID in the build document.
     pub id: u32,
@@ -66,7 +65,6 @@ pub struct BuildItemView {
     /// IDs of all item sets that reference this item in any slot.
     pub used_in_sets: Vec<u32>,
     /// 1-based indices of all tree specs whose socket map holds this item.
-    #[serde(default)]
     pub used_in_specs: Vec<u32>,
     /// First slot that equips the item in any item set or the active tree, in slot list order.
     pub first_equipped: Option<EquippedSlot>,

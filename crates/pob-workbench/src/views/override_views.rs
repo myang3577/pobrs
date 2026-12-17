@@ -3,12 +3,11 @@
 use pob_app::{PassiveAttribute, is_attribute_node};
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec, VariantOverride};
 use pob_data_gen::tree::{PassiveTreeData, TreeNode};
-use serde::Serialize;
 
 use pob_app::active_spec;
 
 /// The text and art that a node shows instead of its own.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeOverrideView {
     /// Replaced passive node ID.
     pub node_id: u32,
@@ -21,7 +20,6 @@ pub struct NodeOverrideView {
     /// Stat lines.
     pub stats: Vec<String>,
     /// Effect ID of the chosen variant of a multiple-choice variant node (`PoE` 2).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant_effect_id: Option<u32>,
 }
 

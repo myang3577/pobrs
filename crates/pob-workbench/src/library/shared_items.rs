@@ -5,13 +5,12 @@ use crate::WorkbenchError;
 use pob_app::AppError;
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
-use serde::Serialize;
 
 use crate::views::items::item_name;
 use crate::{BuildView, Workbench};
 
 /// An item in the shared library.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SharedItemView {
     /// ID of the item in the shared library.
     pub id: u32,

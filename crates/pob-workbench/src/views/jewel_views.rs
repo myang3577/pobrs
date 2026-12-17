@@ -5,7 +5,6 @@ use std::collections::BTreeSet;
 use pob_app::is_jewel_text;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
-use serde::Serialize;
 
 use pob_app::active_spec;
 
@@ -15,7 +14,7 @@ use super::item_title;
 const UNKNOWN_SOCKET_NAME: &str = "Jewel Socket";
 
 /// A jewel socket of the active tree spec and the item in it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeJewelSocketView {
     /// Passive node ID of the socket.
     pub node_id: u32,
@@ -28,7 +27,7 @@ pub struct TreeJewelSocketView {
 }
 
 /// A jewel item of the build.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JewelItemView {
     /// Item ID.
     pub id: u32,

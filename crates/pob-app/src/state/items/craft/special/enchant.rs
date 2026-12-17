@@ -7,7 +7,6 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{EnchantmentSourceDef, GameDataBundle};
 use pob_poe2::item::{LineFlag, parse_mod_line};
-use serde::{Deserialize, Serialize};
 
 use super::{apply_item_edit, build_mod_previews, is_enchant};
 use crate::state::edit::active_skill_set_ref;
@@ -18,7 +17,7 @@ use crate::state::items::craft::text::CraftText;
 use crate::{AppError, AppState};
 
 /// Enchantment lines for one source (`Eternal Labyrinth`, `Harvest`, etc.).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnchantmentSourceEntry {
     /// Source key (for example `ENDGAME` or `HARVEST`).
     pub source_id: String,
@@ -29,7 +28,7 @@ pub struct EnchantmentSourceEntry {
 }
 
 /// Enchantments for one active skill on a `PoE` 1 Helmet.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnchantmentSkillGroup {
     /// Skill name (for example `Fireball`).
     pub skill: String,
@@ -40,7 +39,7 @@ pub struct EnchantmentSkillGroup {
 }
 
 /// Structured enchantments for one `PoE` 1 item.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ItemEnchantmentCatalog {
     /// Non-empty for Helmets (skill-grouped enchantments).
     pub skills: Vec<EnchantmentSkillGroup>,

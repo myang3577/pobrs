@@ -1,7 +1,7 @@
 //! Desktop build and calculation views.
 
 mod build;
-mod stats;
+mod delta;
 
 /// Calculation and sidebar stat views.
 pub mod breakdown;
@@ -30,14 +30,13 @@ pub mod skill_views;
 pub mod tree;
 
 pub use build::{BuildPlannerView, BuildView};
+pub use delta::DeltaDirection;
 pub use session_view::SessionView;
-pub use stats::{DeltaDirection, NonFiniteKind};
 
 pub(crate) use build::build_view;
 pub(crate) use items::cache::ItemViewCache;
 pub use items::display::DisplayItemView;
 use items::item_title;
-pub(crate) use stats::split_stats;
 
 /// Picks the entry with the active id. Falls back to the first entry, as upstream does.
 fn active_by_id<T>(entries: &[T], active: u32, id: impl Fn(&T) -> u32) -> Option<&T> {

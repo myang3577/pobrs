@@ -2,8 +2,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::{Deserialize, Serialize};
-
 /// Sets a stat that can be infinite. A value that is not a number removes the stat.
 pub fn set_unbounded_stat(stats: &mut BTreeMap<String, f64>, name: &str, value: f64) {
     if value.is_nan() {
@@ -14,7 +12,7 @@ pub fn set_unbounded_stat(stats: &mut BTreeMap<String, f64>, name: &str, value: 
 }
 
 /// Skill flags and skill data of the skill that an actor uses.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SkillState {
     /// Skill flags that are set (upstream `skillFlags`), such as `attack` or `showAverage`.
     pub flags: BTreeSet<String>,

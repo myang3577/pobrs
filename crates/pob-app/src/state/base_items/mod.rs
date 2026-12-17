@@ -3,14 +3,13 @@
 use pob_data_gen::game_data::{
     BaseItemDef, GameDataBundle, RareTemplateDef, RuneDef, RuneSlotMods, UniqueItemDef,
 };
-use serde::{Deserialize, Serialize};
 
 use super::AppState;
 use super::items::variant_base_lines;
 use pob_core::Game;
 
 /// A base item that a user can pick to start a new item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BaseItemOption {
     /// Base name, for example `Steel Ring`.
     pub name: String,
@@ -34,10 +33,9 @@ pub struct BaseItemOption {
 }
 
 /// A unique item that a user can pick to equip.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UniqueItemOption {
     /// The unique item.
-    #[serde(flatten)]
     pub item: UniqueItemDef,
     /// The lines of the text that give the base of a variant, when the variants have different
     /// bases.
@@ -47,17 +45,16 @@ pub struct UniqueItemOption {
 }
 
 /// A template of a rare item that a user can pick to equip.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RareItemOption {
     /// The template.
-    #[serde(flatten)]
     pub item: RareTemplateDef,
     /// Primary equipment slot of the item class. Absent for items that have no equipment slot.
     pub default_slot: Option<String>,
 }
 
 /// Modifier lines that one `PoE` 2 rune or soul core grants in one item type slot.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuneSlotOption {
     /// Item type the lines apply to, for example `weapon`, `armour`, `caster`, or `boots`.
     pub slot: String,
@@ -70,7 +67,7 @@ pub struct RuneSlotOption {
 }
 
 /// A `PoE` 2 rune or soul core that a user can socket into compatible gear.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuneOption {
     /// Rune name, for example `Desert Rune`.
     pub name: String,

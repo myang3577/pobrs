@@ -1,10 +1,7 @@
 //! The level and the quality of a gem of a build, and why it does nothing.
 
-use serde::{Deserialize, Serialize};
-
 /// Where a level or quality bonus comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GemBonusSource {
     /// The corruption of the gem (`PoE` 2).
     Corruption,
@@ -19,7 +16,7 @@ pub enum GemBonusSource {
 }
 
 /// A bonus to the level or the quality of a gem. It can be negative.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GemBonus {
     /// Where the bonus comes from.
     pub source: GemBonusSource,
@@ -28,8 +25,7 @@ pub struct GemBonus {
 }
 
 /// Why a gem does nothing (`SkillsTab.lua`, `AddSocketGroupTooltip`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InactiveGem {
     /// The game data does not have the gem.
     Unsupported,
@@ -48,7 +44,7 @@ pub enum InactiveGem {
 }
 
 /// The state of a gem of a skill group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GemState {
     /// Level with the bonuses, inside the levels of the skill.
     pub level: u32,
@@ -76,7 +72,7 @@ pub fn gem_bonuses(amounts: &[(GemBonusSource, i64)]) -> Vec<GemBonus> {
 
 /// An effect of an active skill of a skill group, as the group tooltip shows it (an entry of
 /// `activeSkill.effectList`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkillEffect {
     /// Name of the effect.
     pub name: String,
@@ -96,7 +92,7 @@ pub struct SkillEffect {
 }
 
 /// An active skill of a skill group with the effects that apply to it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActiveSkillEffects {
     /// The active effect, then the supports that apply, in upstream order.
     pub effects: Vec<SkillEffect>,
@@ -106,7 +102,7 @@ pub struct ActiveSkillEffects {
 }
 
 /// The gems of a skill group and its active skills (`AddSocketGroupTooltip`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GroupGemStates {
     /// The state of each gem, in gem order.
     pub gems: Vec<GemState>,
@@ -114,11 +110,9 @@ pub struct GroupGemStates {
     pub active_skills: Vec<ActiveSkillEffects>,
     /// Display names of the sources that grant enemy explosions (`explodeSources`). Non-empty only
     /// for the generated explosion group.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub explode_sources: Vec<String>,
     /// Whether no support applies to the skill that an item grants to the group (`noSupports`,
     /// `PoE` 1).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_supports: bool,
 }
 

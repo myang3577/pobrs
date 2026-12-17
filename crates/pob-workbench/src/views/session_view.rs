@@ -1,10 +1,9 @@
 //! Active build session flags exposed flat on [`crate::BuildView`].
 
 use pob_app::{AppState, PassiveAttribute};
-use serde::Serialize;
 
 /// Undo/redo, unsaved-change, saved-name, attribute choice, and class state of the active build.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SessionView {
     /// Whether an edit can be undone.
     pub can_undo: bool,

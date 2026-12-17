@@ -7,7 +7,6 @@ use pob_core::{Game, GameInfo};
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe1::Poe1Engine;
 use pob_poe2::Poe2Engine;
-use serde::{Deserialize, Serialize};
 
 mod base_items;
 mod character_choices;
@@ -103,7 +102,7 @@ use crate::{
 };
 
 /// Snapshot of application status exposed to the desktop UI and CLI tools.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppStatus {
     /// Currently selected game.
     pub active_game: Game,

@@ -19,12 +19,10 @@ pub use self::chain::{AreaBreakpoints, MultiChain, area, crit_dot, dot, simple};
 pub use self::full_dps::{FullDpsPart, FullDpsSkillRow};
 pub use self::slots::{SlotRow, gear_only, slot_table};
 
-use serde::{Deserialize, Serialize};
-
 use crate::mod_db::{EvalConfig, KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType};
 
 /// Modifier contributors and the calculated value of one output stat.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct StatBreakdown {
     /// Key of the calculated output stat.
     pub stat_key: String,
@@ -43,13 +41,11 @@ pub struct StatBreakdown {
     /// Primary modifiers and inputs to separate calculation steps, such as caps.
     pub entries: Vec<BreakdownEntry>,
     /// Inputs and intermediate values from the stat formula.
-    #[serde(default)]
     pub components: Vec<BreakdownComponent>,
 }
 
 /// Display unit for a formula input.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BreakdownUnit {
     /// Unscaled number.
     Number,
@@ -62,7 +58,7 @@ pub enum BreakdownUnit {
 }
 
 /// One input or intermediate value in a stat formula.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BreakdownComponent {
     /// Display label.
     pub label: String,
@@ -71,12 +67,11 @@ pub struct BreakdownComponent {
     /// Display unit.
     pub unit: BreakdownUnit,
     /// Context for interpreting the value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
 }
 
 /// Modifier flag, tag, and raw-value metadata displayed in Calcs breakdown tables.
-#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ModMetadata {
     /// Required modifier flags (`ModFlag`).
     pub flags: ModFlags,
@@ -108,7 +103,7 @@ impl ModMetadata {
 }
 
 /// One evaluated numeric modifier or inherent base value.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BreakdownEntry {
     /// Name used by the calculator, such as `ElementalResist`.
     pub mod_name: String,
@@ -121,7 +116,6 @@ pub struct BreakdownEntry {
     /// Whether this row contributes to the primary totals or override.
     pub primary: bool,
     /// Optional flag and tag metadata for Calcs breakdown modifier tables.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<ModMetadata>,
 }
 
@@ -459,19 +453,6 @@ fn full_dps_detail(row: &FullDpsSkillRow) -> String {
 #[cfg(test)]
 mod tests {
     use super::{BreakdownUnit::Number, FullDpsSkillRow, StatBreakdown};
-
-    #[test]
-    fn breakdown_decodes_without_components() -> Result<(), serde_json::Error> {
-        let json = r#"{
-            "stat_key": "Life", "final_value": 0.0, "base_total": 0.0, "inc_total": 0.0,
-            "more_mult": 1.0, "post_scaling_total": 0.0, "override_value": null, "entries": []
-        }"#;
-        assert_eq!(
-            serde_json::from_str::<StatBreakdown>(json)?,
-            StatBreakdown::new("Life")
-        );
-        Ok(())
-    }
 
     #[test]
     fn breakdown_components_keep_only_finite_values() {

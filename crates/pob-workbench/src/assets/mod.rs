@@ -188,17 +188,15 @@ impl AssetStore {
     }
 }
 
-/// Returns the MIME content type for a supported asset extension.
-#[must_use]
-pub fn content_type_for_path(path: &Path) -> Option<&'static str> {
-    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
-    match ext.as_str() {
-        "png" => Some("image/png"),
-        "jpg" | "jpeg" => Some("image/jpeg"),
-        "webp" => Some("image/webp"),
-        "json" => Some("application/json"),
-        _ => None,
-    }
+/// Returns whether `path` has a supported asset file extension.
+fn is_supported_asset_extension(path: &Path) -> bool {
+    let Some(ext) = path.extension().and_then(|ext| ext.to_str()) else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "png" | "jpg" | "jpeg" | "webp" | "json"
+    )
 }
 
 fn has_windows_drive_prefix(path: &str) -> bool {
@@ -245,7 +243,7 @@ fn validate_rel_path(rel_path: &str) -> Result<(), AssetError> {
     }
     validate_path_segments(rel_path)?;
     validate_path_components(rel_path)?;
-    if content_type_for_path(Path::new(rel_path)).is_none() {
+    if !is_supported_asset_extension(Path::new(rel_path)) {
         return Err(AssetError::InvalidPath("unsupported asset extension"));
     }
     Ok(())
@@ -278,7 +276,7 @@ pub(crate) fn resolve_asset_file(
     if !canonical_target.starts_with(&canonical_root) {
         return Err(AssetError::PathOutsideRoot("asset path escapes asset root"));
     }
-    if content_type_for_path(&canonical_target).is_none() {
+    if !is_supported_asset_extension(&canonical_target) {
         return Err(AssetError::InvalidPath("unsupported asset extension"));
     }
     if !canonical_target.is_file() {

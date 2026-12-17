@@ -4,7 +4,6 @@ use pob_app::{GameBundle, PassiveAttribute, is_attribute_node, node_tattoos};
 use pob_core::Game;
 use pob_data_gen::game_data::TattooDef;
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
-use serde::Serialize;
 
 use super::TreeNodeViews;
 use super::nodes::{AttributeOptionView, NodeChoice, NodeVariantView};
@@ -23,7 +22,7 @@ fn attribute_options(tree: &PassiveTreeData) -> Vec<AttributeOptionView> {
 }
 
 /// A tattoo or runegraft.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TattooView {
     /// Display name, which is unique.
     pub name: String,

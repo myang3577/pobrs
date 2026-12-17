@@ -10,18 +10,14 @@ use pob_app::{
     GameBundle, SkillChoices, StatBreakdown,
 };
 use pob_core::build_xml::BuildDocument;
-use serde::Serialize;
 
-use super::{NonFiniteKind, split_stats};
 use crate::Workbench;
 
 /// Calculated stats of the active build with the main skill of a [`CalcsSkillTarget`].
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CalcsInspectView {
-    /// Finite numeric stats.
+    /// Calculated numeric stats, including non-finite values such as `f64::INFINITY`.
     pub stats: BTreeMap<String, f64>,
-    /// Stats that are `NaN` or infinite, with the kind of each.
-    pub non_finite_stats: BTreeMap<String, NonFiniteKind>,
     /// Boolean stats.
     pub flags: BTreeMap<String, bool>,
     /// Text stats.
@@ -115,10 +111,8 @@ pub(crate) fn calcs_inspect_view(
 
 fn calcs_inspect_view_from(view: CalcsView) -> CalcsInspectView {
     let out = view.output;
-    let (finite_stats, non_finite_stats) = split_stats(out.stats);
     CalcsInspectView {
-        stats: finite_stats,
-        non_finite_stats,
+        stats: out.stats,
         flags: out.flags,
         strings: out.strings,
         full_dps_skills: out.full_dps_skills,

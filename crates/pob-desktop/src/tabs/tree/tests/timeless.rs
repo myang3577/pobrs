@@ -4,7 +4,6 @@
 use gpui::{Entity, Focusable, Modifiers, TestAppContext};
 use pob_app::TimelessSeedSearchRequest;
 use pob_core::Game;
-use serde_json::json;
 
 use super::{Opened, TestResult, open_rich, settle};
 use crate::app::DesktopApp;
@@ -28,19 +27,19 @@ fn click_finder_button(
 }
 
 /// A searched request of Lethal Pride in the jewel socket of the fixture tree.
-fn searched_request() -> Result<TimelessSeedSearchRequest, serde_json::Error> {
-    serde_json::from_value(json!({
-        "jewel_type": 2, "socket_node_id": 5, "conqueror": "Kaom",
-        "filters": [], "unweighted_desired_ids": [], "fallback_filters": [],
-        "allocated_only": false, "node_distance": 0, "protected_nodes": [],
-        "total_minimum_weight": null,
-    }))
+fn searched_request() -> TimelessSeedSearchRequest {
+    TimelessSeedSearchRequest {
+        jewel_type: 2,
+        socket_node_id: 5,
+        conqueror: "Kaom".to_owned(),
+        ..TimelessSeedSearchRequest::default()
+    }
 }
 
 /// Applies `seed` and closes the Finder before the edit ends.
 fn apply_in_closed_finder(opened: &mut Opened<'_>, seed: u32) -> TestResult {
     let finder = click_finder_button(opened)?;
-    let request = searched_request()?;
+    let request = searched_request();
     finder.update(opened.cx, |f, cx| {
         f.searched = Some(request);
         f.apply_seed(seed, cx);
@@ -152,7 +151,7 @@ fn finder_form_is_locked_while_a_seed_applies(cx: &mut TestAppContext) {
         let finder = click_finder_button(&mut opened)?;
         let input = finder.read_with(opened.cx, |f, _| f.total_min_input.clone());
         let focus = input.read_with(opened.cx, Focusable::focus_handle);
-        let request = searched_request()?;
+        let request = searched_request();
         finder.update(opened.cx, |f, cx| {
             f.searched = Some(request);
             f.apply_seed(10_500, cx);

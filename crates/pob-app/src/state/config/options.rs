@@ -6,12 +6,11 @@ use pob_core::Game;
 use pob_data_gen::game_data::{
     BossSkillDef, ConfigHeading, ConfigOption, ConfigOptionKind, ConfigOptionValue, ConfigSection,
 };
-use serde::Serialize;
 
 use crate::AppState;
 
 /// A section of the Config tab, in upstream order.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ConfigSectionView {
     /// Section heading.
     pub name: String,
@@ -24,7 +23,7 @@ pub struct ConfigSectionView {
 }
 
 /// A label-only row in a configuration section.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ConfigHeadingView {
     /// Position in the upstream list.
     pub id: String,
@@ -37,7 +36,7 @@ pub struct ConfigHeadingView {
 }
 
 /// A control of the Config tab.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ConfigOptionView {
     /// Id of the option. Several options can have the same name.
     pub id: String,
@@ -66,7 +65,7 @@ pub struct ConfigOptionView {
 }
 
 /// An entry of a list control.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ConfigChoiceView {
     /// Display label.
     pub label: String,

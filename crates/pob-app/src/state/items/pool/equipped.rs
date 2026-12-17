@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
-use serde::Serialize;
 
 use super::slots::{equipment_socket, gear_socket_slots};
 use crate::{GameBundle, active_spec};
@@ -213,7 +212,7 @@ pub(super) fn first_equipped(
 }
 
 /// The first slot that equips an item, as the item list delete confirmation names it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EquippedSlot {
     /// Label of the slot in the slot list, for example `Ring 1`, `Abyssal #1`, or `Socket`.
     pub label: String,
