@@ -1,3 +1,4 @@
+mod metrics;
 mod scrollbar;
 
 use gpui::{App, Div, ElementId, Stateful, div, prelude::*};

@@ -38,6 +38,46 @@ pub use tabs::{Tab, Tabs};
 pub use text_input::{TextInput, TextInputEvent};
 pub use tooltip::Tooltip;
 
+/// Sizing variant for controls that support regular and compact toolbar layouts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum ControlSize {
+    #[default]
+    Regular,
+    Compact,
+}
+
+impl ControlSize {
+    pub(super) fn set_compact(&mut self, compact: bool) -> bool {
+        let next = if compact {
+            Self::Compact
+        } else {
+            Self::Regular
+        };
+        let changed = *self != next;
+        *self = next;
+        changed
+    }
+
+    /// Horizontal padding, vertical padding, and text size for a lined field or select trigger.
+    pub(super) fn field_metrics(self, theme: &Theme) -> (Pixels, Pixels, Pixels) {
+        match self {
+            Self::Regular => (theme.space.input_x, theme.space.input_y, theme.text.size),
+            Self::Compact => (
+                theme.space.compact_input_x,
+                theme.space.compact_input_y,
+                theme.text.compact,
+            ),
+        }
+    }
+
+    pub(super) fn text_size(self, theme: &Theme) -> Pixels {
+        match self {
+            Self::Regular => theme.text.size,
+            Self::Compact => theme.text.compact,
+        }
+    }
+}
+
 pub(super) const MODAL_LAYER_PRIORITY: usize = 10;
 pub(super) const POPOVER_LAYER_PRIORITY: usize = 20;
 

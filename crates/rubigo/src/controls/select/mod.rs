@@ -12,7 +12,7 @@ use gpui::{
 };
 
 use super::list::{TypeAhead, next_enabled_row};
-use super::{TextInput, TextInputEvent};
+use super::{ControlSize, TextInput, TextInputEvent};
 use crate::Theme;
 
 pub use entries::{SelectEntry, SelectEvent, SelectOption, SelectPlacement};
@@ -44,6 +44,7 @@ pub struct Select {
     highlighted: Option<usize>,
     open: bool,
     disabled: bool,
+    size: ControlSize,
     closed_tooltip: ClosedTooltip,
     filter_placeholder: Option<SharedString>,
     filter_input: Option<(Entity<TextInput>, Subscription)>,
@@ -79,6 +80,7 @@ impl Select {
             highlighted: None,
             open: false,
             disabled: false,
+            size: ControlSize::Regular,
             closed_tooltip: ClosedTooltip::Off,
             filter_placeholder: None,
             filter_input: None,
@@ -157,6 +159,13 @@ impl Select {
         self
     }
 
+    /// Use compact typography and padding for toolbars and headers.
+    #[must_use]
+    pub fn compact(mut self) -> Self {
+        self.size = ControlSize::Compact;
+        self
+    }
+
     /// Show the selected option's tooltip when hovering the closed trigger field.
     #[must_use]
     pub fn closed_tooltip(mut self, enabled: bool) -> Self {
@@ -217,6 +226,13 @@ impl Select {
         }
         self.rebuild_visible("");
         cx.notify();
+    }
+
+    /// Set whether the select uses compact typography and padding after creation.
+    pub fn set_compact(&mut self, compact: bool, cx: &mut Context<Self>) {
+        if self.size.set_compact(compact) {
+            cx.notify();
+        }
     }
 
     /// Set whether the select accepts input after creation.

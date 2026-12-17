@@ -43,6 +43,7 @@ pub(super) struct MainSkillControls {
     minion_stat_set_select: Entity<Select>,
     minion_stat_set_count: usize,
     hovered_group: bool,
+    tooltip_revision: u64,
     tooltip_cache: Option<TooltipCache>,
     tooltip_task: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -55,28 +56,42 @@ impl MainSkillControls {
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
     ) -> Self {
-        let group_select =
-            cx.new(|cx| Select::new("sidebar-main-skill", Vec::new(), cx).aria_label("Main skill"));
+        let group_select = cx.new(|cx| {
+            Select::new("sidebar-main-skill", Vec::new(), cx)
+                .aria_label("Main skill")
+                .compact()
+        });
         let active_skill_select = cx.new(|cx| {
-            Select::new("sidebar-active-skill", Vec::new(), cx).aria_label("Main active skill")
+            Select::new("sidebar-active-skill", Vec::new(), cx)
+                .aria_label("Main active skill")
+                .compact()
         });
         let stat_set_select = cx.new(|cx| {
-            Select::new("sidebar-stat-set", Vec::new(), cx).aria_label("Main skill stat set")
+            Select::new("sidebar-stat-set", Vec::new(), cx)
+                .aria_label("Main skill stat set")
+                .compact()
         });
-        let part_select =
-            cx.new(|cx| Select::new("sidebar-part", Vec::new(), cx).aria_label("Main skill part"));
+        let part_select = cx.new(|cx| {
+            Select::new("sidebar-part", Vec::new(), cx)
+                .aria_label("Main skill part")
+                .compact()
+        });
         let stages_field = new_count_field(window, cx);
         let mines_field = new_count_field(window, cx);
         let minion_select = cx.new(|cx| {
-            Select::new("sidebar-minion", Vec::new(), cx).aria_label("Main skill minion")
+            Select::new("sidebar-minion", Vec::new(), cx)
+                .aria_label("Main skill minion")
+                .compact()
         });
         let minion_skill_select = cx.new(|cx| {
             Select::new("sidebar-minion-skill", Vec::new(), cx)
                 .aria_label("Main skill minion skill")
+                .compact()
         });
         let minion_stat_set_select = cx.new(|cx| {
             Select::new("sidebar-minion-stat-set", Vec::new(), cx)
                 .aria_label("Main skill minion stat set")
+                .compact()
         });
 
         let subscriptions = subscribe_all(
@@ -114,6 +129,7 @@ impl MainSkillControls {
             minion_stat_set_select,
             minion_stat_set_count: 0,
             hovered_group: false,
+            tooltip_revision: 0,
             tooltip_cache: None,
             tooltip_task: None,
             _subscriptions: subscriptions,
@@ -155,11 +171,8 @@ impl MainSkillControls {
     }
 
     pub(super) fn sync(&mut self, build: Option<&BuildView>, revision: u64, cx: &mut gpui::App) {
-        if self
-            .tooltip_cache
-            .as_ref()
-            .is_some_and(|cache| cache.revision != revision)
-        {
+        if self.tooltip_revision != revision {
+            self.tooltip_revision = revision;
             self.tooltip_cache = None;
             self.tooltip_task = None;
         }
@@ -308,6 +321,7 @@ impl MainSkillControls {
         }
         self.hovered_group = hovered;
         if !hovered {
+            self.tooltip_task = None;
             cx.notify();
             return;
         }
@@ -334,6 +348,7 @@ impl MainSkillControls {
             return;
         }
 
+        self.tooltip_revision = revision;
         let query = self
             .store
             .read(cx)
@@ -342,6 +357,11 @@ impl MainSkillControls {
             let result: Result<GroupGemStates, _> = query.await;
             let _ = this.update(cx, |view, cx| {
                 let controls = get(view);
+                if controls.store.read(cx).build_revision() != revision
+                    || controls.tooltip_revision != revision
+                {
+                    return;
+                }
                 if let Ok(states) = result {
                     let lines = group_tooltip_lines(&group, &states);
                     controls.tooltip_cache = Some(TooltipCache {
@@ -366,10 +386,9 @@ impl MainSkillControls {
         let theme = Theme::get(cx);
         let show_tooltip = self.hovered_group
             && !self.group_select.read(cx).is_open()
-            && self
-                .tooltip_cache
-                .as_ref()
-                .is_some_and(|cache| !cache.lines.is_empty());
+            && self.tooltip_cache.as_ref().is_some_and(|cache| {
+                cache.revision == self.tooltip_revision && !cache.lines.is_empty()
+            });
         let tooltip_lines = show_tooltip
             .then(|| self.tooltip_cache.as_ref().map(|cache| cache.lines.clone()))
             .flatten();
@@ -395,7 +414,7 @@ impl MainSkillControls {
                     }))
                     .child(
                         div()
-                            .text_size(px(12.))
+                            .text_size(theme.text.compact)
                             .text_color(theme.colors.text_muted)
                             .child("Main Skill:"),
                     )
@@ -445,6 +464,7 @@ fn new_count_field<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Enti
             .integer()
             .range(0.0, MAX_COUNT)
             .clearable()
+            .compact(cx)
     })
 }
 
@@ -482,7 +502,7 @@ fn render_count_row(
         .items_center()
         .justify_between()
         .gap(px(6.))
-        .text_size(px(12.))
+        .text_size(theme.text.compact)
         .child(div().text_color(theme.colors.text_muted).child(label))
         .child(div().w(px(72.)).child(field.clone()))
 }

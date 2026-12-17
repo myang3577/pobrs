@@ -7,7 +7,7 @@ use pob_data_gen::tree::PassiveTreeData;
 use pob_workbench::Workbench;
 use pob_workbench::edit::tree_choices::TreeChoice;
 
-use super::{ActionOutcome, AscendancyEntry, AscendancyKind, OpResult, WorkbenchStore};
+use super::{ActionOutcome, AscendancyEntry, AscendancyKind, OpResult, PendingOp, WorkbenchStore};
 
 /// Bloodlines that players cannot obtain any more; upstream lists them only while selected.
 const LEGACY_BLOODLINES: [&str; 3] = ["Warden", "Warlock", "Primalist"];
@@ -18,20 +18,63 @@ impl WorkbenchStore {
         self.run_action(|_| Ok(ActionOutcome::default()), cx);
     }
 
-    /// Undoes the last build edit.
+    /// Undoes the last build edit when history is available; an empty stack is a no-op.
     pub fn undo(&mut self, cx: &mut Context<Self>) {
-        if self.build().is_none_or(|build| !build.session.can_undo) {
-            return;
-        }
-        self.run_edit(Workbench::undo_build, cx);
+        self.enqueue_history_step(Workbench::can_undo, Workbench::undo_build, cx);
     }
 
-    /// Reapplies the last undone build edit.
+    /// Reapplies the last undone build edit when history is available; an empty stack is a no-op.
     pub fn redo(&mut self, cx: &mut Context<Self>) {
-        if self.build().is_none_or(|build| !build.session.can_redo) {
-            return;
-        }
-        self.run_edit(Workbench::redo_build, cx);
+        self.enqueue_history_step(Workbench::can_redo, Workbench::redo_build, cx);
+    }
+
+    fn enqueue_history_step(
+        &mut self,
+        available: fn(&Workbench) -> bool,
+        apply: fn(&Workbench) -> Result<pob_workbench::BuildView, pob_workbench::WorkbenchError>,
+        cx: &mut Context<Self>,
+    ) {
+        let expected_generation = self.build_generation();
+        self.enqueue(
+            PendingOp {
+                work: Box::new(move |workbench| {
+                    if !available(workbench) {
+                        return Ok(None);
+                    }
+                    let build = apply(workbench)?;
+                    let status = workbench.status()?;
+                    let ascendancies = read_ascendancies(workbench, status.status.active_game);
+                    Ok(Some(OpResult {
+                        status,
+                        build: Some(build),
+                        ascendancies,
+                        notice: None,
+                        replaces_build: false,
+                        saved: false,
+                        startup_error: None,
+                    }))
+                }),
+                on_complete: None,
+                clear_error: false,
+                expected_generation: Some(expected_generation),
+            },
+            cx,
+        );
+    }
+
+    /// Starts a new clean build for `game`, replacing the active build.
+    pub fn new_build(&mut self, game: Game, cx: &mut Context<Self>) {
+        self.run_action(
+            move |workbench| {
+                let build = workbench.new_build(game)?;
+                Ok(ActionOutcome {
+                    build: Some(build),
+                    replaces_build: true,
+                    ..ActionOutcome::default()
+                })
+            },
+            cx,
+        );
     }
 
     /// Switches the active game, starting a clean build when the active build belongs to the other
@@ -56,26 +99,30 @@ impl WorkbenchStore {
         on_complete: Option<impl FnOnce(bool, &mut Context<Self>) + 'static>,
         cx: &mut Context<Self>,
     ) {
+        let expected_generation = self.build_generation();
         self.enqueue(
-            Box::new(|workbench| {
-                let saved = workbench.save_active_build()?;
-                let status = workbench.status()?;
-                let build = workbench.build_view()?;
-                let ascendancies = read_ascendancies(workbench, status.status.active_game);
-                Ok(OpResult {
-                    status,
-                    build,
-                    ascendancies,
-                    notice: saved.then(|| "Saved build.".to_owned()),
-                    replaces_build: false,
-                    saved,
-                    startup_error: None,
-                })
-            }),
-            on_complete.map(|cb| -> super::OpCallback {
-                Box::new(move |status, cx| cb(status.ok && status.saved, cx))
-            }),
-            true,
+            PendingOp {
+                work: Box::new(|workbench| {
+                    let saved = workbench.save_active_build()?;
+                    let status = workbench.status()?;
+                    let build = workbench.build_view()?;
+                    let ascendancies = read_ascendancies(workbench, status.status.active_game);
+                    Ok(Some(OpResult {
+                        status,
+                        build,
+                        ascendancies,
+                        notice: saved.then(|| "Saved build.".to_owned()),
+                        replaces_build: false,
+                        saved,
+                        startup_error: None,
+                    }))
+                }),
+                on_complete: on_complete.map(|cb| -> super::OpCallback {
+                    Box::new(move |status, cx| cb(status.ok && status.saved, cx))
+                }),
+                clear_error: true,
+                expected_generation: Some(expected_generation),
+            },
             cx,
         );
     }

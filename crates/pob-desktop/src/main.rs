@@ -8,7 +8,7 @@ use gpui::{
     px, size,
 };
 use gpui_platform::application;
-use pob_desktop::{DesktopApp, WorkbenchAssets, WorkbenchStore, actions};
+use pob_desktop::{DesktopApp, WorkbenchAssets, WorkbenchStore, actions, register_quit_handler};
 use pob_workbench::{Workbench, bundled_data};
 
 const APP_IDENTIFIER: &str = "com.myang3577.pobrs";
@@ -55,6 +55,7 @@ fn init_app(cx: &mut App) {
         std::process::exit(1);
     }
     actions::bind_keys(cx);
+    register_quit_handler(cx);
     cx.set_menus(vec![Menu {
         name: "pobrs".into(),
         items: vec![MenuItem::action("Quit pobrs", actions::Quit)],

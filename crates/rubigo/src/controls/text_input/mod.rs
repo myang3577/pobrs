@@ -13,7 +13,7 @@ use gpui::{
     prelude::*, px, relative,
 };
 
-use super::{ContextMenu, MenuItem, handle_tab_focus};
+use super::{ContextMenu, ControlSize, MenuItem, handle_tab_focus};
 use crate::Theme;
 use blink::Blink;
 use element::{PaintedLine, TextElement};
@@ -75,6 +75,7 @@ pub struct TextInput {
     marked_range: Option<Range<usize>>,
     history: History,
     access: Access,
+    size: ControlSize,
     invalid: bool,
     selecting: bool,
     scroll_x: Pixels,
@@ -109,6 +110,7 @@ impl TextInput {
             marked_range: None,
             history: History::default(),
             access: Access::default(),
+            size: ControlSize::Regular,
             invalid: false,
             selecting: false,
             scroll_x: px(0.),
@@ -139,6 +141,13 @@ impl TextInput {
         self
     }
 
+    /// Use compact typography and padding for toolbars and headers.
+    #[must_use]
+    pub fn compact(mut self) -> Self {
+        self.size = ControlSize::Compact;
+        self
+    }
+
     /// The current text.
     #[must_use]
     pub fn text(&self) -> &SharedString {
@@ -157,6 +166,13 @@ impl TextInput {
         self.marked_range = None;
         self.history = History::default();
         cx.notify();
+    }
+
+    /// Set whether the field uses compact typography and padding after creation.
+    pub fn set_compact(&mut self, compact: bool, cx: &mut Context<Self>) {
+        if self.size.set_compact(compact) {
+            cx.notify();
+        }
     }
 
     /// Set whether the field accepts input. A disabled field is not focusable. A read-only field
@@ -300,6 +316,7 @@ impl Render for TextInput {
         let colors = theme.controls.input;
         let hover_line =
             vec![BoxShadow::new(px(0.), -theme.border.width, colors.border.hover).inset()];
+        let (pad_x, pad_y, text_size) = self.size.field_metrics(theme);
         let mut field = div()
             .id("text-input")
             .role(Role::TextInput)
@@ -307,11 +324,11 @@ impl Render for TextInput {
                 field.aria_label(self.placeholder.clone())
             })
             .w_full()
-            .px(theme.space.input_x)
-            .py(theme.space.input_y)
+            .px(pad_x)
+            .py(pad_y)
             .bg(colors.bg.normal)
             .font_family(theme.text.family.clone())
-            .text_size(theme.text.size)
+            .text_size(text_size)
             .line_height(relative(theme.text.line_height))
             .text_color(colors.text.normal)
             .shadow(self.line_shadow(theme, focused))

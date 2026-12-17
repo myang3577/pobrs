@@ -3,7 +3,7 @@ use gpui::{
     Subscription, Window, actions, div, prelude::*, px,
 };
 
-use super::{Button, TextInput, TextInputEvent};
+use super::{Button, ControlSize, TextInput, TextInputEvent};
 use crate::Theme;
 
 actions!(
@@ -55,6 +55,7 @@ pub struct NumberField {
     step: f64,
     clearable: bool,
     step_buttons: bool,
+    size: ControlSize,
     disabled: bool,
     _subscriptions: [Subscription; 2],
 }
@@ -83,6 +84,7 @@ impl NumberField {
             step: 1.,
             clearable: false,
             step_buttons: false,
+            size: ControlSize::Regular,
             disabled: false,
             _subscriptions: subscriptions,
         }
@@ -121,6 +123,15 @@ impl NumberField {
     #[must_use]
     pub fn step_buttons(mut self) -> Self {
         self.step_buttons = true;
+        self
+    }
+
+    /// Use compact typography and padding for toolbars and headers.
+    #[must_use]
+    pub fn compact(mut self, cx: &mut Context<Self>) -> Self {
+        self.size = ControlSize::Compact;
+        self.input
+            .update(cx, |input, cx| input.set_compact(true, cx));
         self
     }
 
@@ -241,12 +252,14 @@ fn format_value(value: Option<f64>) -> String {
 impl Render for NumberField {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
+        let text_size = self.size.text_size(theme);
         let step_button = |id: &'static str, label: &'static str, direction: f64| {
             Button::new(id, label)
                 .compact()
                 .flex_none()
                 .w(theme.space.step_button)
                 .px(px(0.))
+                .text_size(text_size)
                 .disabled(self.disabled)
                 .on_click(cx.listener(move |this, _, _, cx| this.step_by(direction, cx)))
         };
