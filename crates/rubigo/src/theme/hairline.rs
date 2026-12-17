@@ -133,6 +133,19 @@ fn hairline_controls(colors: &Colors) -> Controls {
         list_row,
         menu,
         scrollbar,
+        slider: slider_colors(colors),
+    }
+}
+
+fn slider_colors(colors: &Colors) -> ControlColors {
+    ControlColors {
+        bg: StateColors::uniform(rgb(0x26_26_2a).into()),
+        border: StateColors::uniform(colors.background),
+        text: StateColors {
+            active: colors.accent,
+            disabled: colors.text_muted,
+            ..StateColors::uniform(colors.accent_line)
+        },
     }
 }
 

@@ -56,6 +56,9 @@ pub struct Controls {
     pub menu: ControlColors,
     /// Scrollbar track (`bg`, `border`) and thumb (`text`).
     pub scrollbar: ControlColors,
+    /// Range slider: track (`bg`), knob outline (`border`), and filled track and knob (`text`).
+    /// The `active` color is the knob of a focused slider.
+    pub slider: ControlColors,
 }
 
 /// Three color channels for a control.

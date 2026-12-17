@@ -3,13 +3,13 @@
 use gpui::{AppContext, Context, Entity, Subscription, Window};
 use pob_workbench::settings::view_state::TimelessFinderView;
 use rubigo::{
-    Select, SelectEntry, SelectEvent, TextArea, TextAreaEvent, TextInput, TextInputEvent,
+    Select, SelectEntry, SelectEvent, Slider, SliderEvent, TextArea, TextAreaEvent, TextInput,
+    TextInputEvent,
 };
 
 use super::saved::DEVOTION_MODIFIERS;
 use super::search_list::REQUIRED_SLIDER;
 use super::state::{SearchListTab, TimelessFinderEntity};
-use crate::widgets::slider::{Slider, SliderEvent};
 
 pub(super) struct FinderControls {
     pub(super) jewel_select: Entity<Select>,
@@ -211,7 +211,9 @@ fn wire_slider_and_input_subscriptions(
 ) -> Vec<Subscription> {
     vec![
         cx.subscribe(&controls.distance_slider, |this, _, event, cx| {
-            let SliderEvent::Change(val) = *event;
+            let SliderEvent::Change(val) = *event else {
+                return;
+            };
             #[expect(
                 clippy::cast_possible_truncation,
                 clippy::cast_sign_loss,
@@ -221,15 +223,21 @@ fn wire_slider_and_input_subscriptions(
             this.set_node_distance(dist, cx);
         }),
         cx.subscribe(&controls.primary_slider, |this, _, event, cx| {
-            let SliderEvent::Change(val) = *event;
+            let SliderEvent::Change(val) = *event else {
+                return;
+            };
             this.set_weight_primary(val, cx);
         }),
         cx.subscribe(&controls.secondary_slider, |this, _, event, cx| {
-            let SliderEvent::Change(val) = *event;
+            let SliderEvent::Change(val) = *event else {
+                return;
+            };
             this.set_weight_secondary(val, cx);
         }),
         cx.subscribe(&controls.minimum_slider, |this, _, event, cx| {
-            let SliderEvent::Change(val) = *event;
+            let SliderEvent::Change(val) = *event else {
+                return;
+            };
             this.set_weight_minimum(val, cx);
         }),
         cx.subscribe(&controls.total_min_input, |this, input, event, cx| {
