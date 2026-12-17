@@ -7,13 +7,12 @@ use gpui::{
     AnyElement, Context, Entity, IntoElement, ParentElement, Styled, Task, div, prelude::*, px,
 };
 use pob_app::NodeDiffPreview;
-use pob_workbench::edit::tree_choices::{TreeChoice, TreeChoicePreview};
+use pob_workbench::edit::tree_choices::TreeChoicePreview;
 use pob_workbench::views::tree::nodes::{MasteryEffectView, TreeNodeView};
 use rubigo::Theme;
 
-use super::super::choices::{
-    ModalContext, allocate_path_or_node, cancel_modal_button, closeable_modal,
-};
+use super::super::choices::{ModalContext, cancel_modal_button, closeable_modal};
+use super::super::role::TreeEdits;
 use crate::widgets::colors;
 use crate::widgets::stat_deltas::render_stat_deltas;
 use crate::workbench::WorkbenchStore;
@@ -46,6 +45,8 @@ pub(crate) struct MasteryTarget {
     pub(crate) path: Vec<u32>,
     /// Allocation mode when opened.
     pub(crate) alloc_mode: u32,
+    /// The build that the choice edits.
+    pub(crate) edits: TreeEdits,
 }
 
 /// Manages the mastery selector modal and its debounced hover stat-diff preview.
@@ -258,7 +259,6 @@ fn render_effect_button<V: 'static>(
     let label = effect.stats.join(" / ");
     let click_entity = cx.entity().downgrade();
     let hover_entity = cx.entity().downgrade();
-    let click_store = store.clone();
     let hover_store = store.clone();
     let target_clone = target.clone();
 
@@ -307,7 +307,12 @@ fn render_effect_button<V: 'static>(
                 access(view).close();
                 cx.notify();
             });
-            apply_mastery_choice(&click_store, &target, effect_id, cx);
+            if !target.allocated {
+                target
+                    .edits
+                    .allocate(target.node_id, target.path.clone(), target.alloc_mode, cx);
+            }
+            target.edits.set_mastery(target.node_id, effect_id, cx);
         })
         .child(label)
 }
@@ -324,28 +329,4 @@ fn render_effect_preview(
         .line_height(gpui::relative(1.25))
         .child(div().text_color(theme.colors.text_muted).child(heading))
         .children(render_stat_deltas(&diff.deltas))
-}
-
-fn apply_mastery_choice(
-    store: &Entity<WorkbenchStore>,
-    target: &MasteryTarget,
-    effect_id: u32,
-    cx: &mut gpui::App,
-) {
-    let node_id = target.node_id;
-    let allocated = target.allocated;
-    let path = target.path.clone();
-    let mode = target.alloc_mode;
-    store.update(cx, |store, cx| {
-        if !allocated {
-            allocate_path_or_node(store, node_id, path, mode, cx);
-        }
-        store.make_tree_choice(
-            TreeChoice::Mastery {
-                node_id,
-                effect_id: Some(effect_id),
-            },
-            cx,
-        );
-    });
 }

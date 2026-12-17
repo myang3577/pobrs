@@ -65,7 +65,7 @@ impl TreeTab {
     ) -> Option<PassiveTooltip> {
         let tree = self.tree.as_ref()?;
         let game = tree.data.game;
-        let build = self.store.read(cx).build().cloned();
+        let build = self.shown_build(cx).cloned();
         let (mastery_effect, compared_mastery_effect, taken_mastery_ids) =
             self.mastery_tooltip_info(build.as_ref(), &node);
         let manifest = self
@@ -98,6 +98,7 @@ impl TreeTab {
         );
         let global_block = finder.global_block(node.id, weapon_set(self.alloc_mode));
         let node_note = node_note_state(game, build.as_ref(), node.id);
+        let compared_socket = self.compared_socket(node.id, cx);
         let gold_per_point = build
             .as_ref()
             .map_or(0, |b| b.allocation_counts.gold_per_point);
@@ -128,8 +129,12 @@ impl TreeTab {
                 .gold_per_point(gold_per_point)
                 .global_block(global_block)
                 .note(node_note)
-                .allocated_socket(is_allocated_socket, build.is_some())
+                .allocated_socket(
+                    is_allocated_socket,
+                    build.is_some() && self.role.shows_active(),
+                )
                 .socketed_jewel(socketed_jewel)
+                .compared_socket(compared_socket)
                 .granted_skills(granted_skills)
                 .max_height(max_height),
         )
@@ -149,7 +154,6 @@ impl TreeTab {
             .and_then(|id| node.mastery_effects.iter().find(|e| e.id == *id))
             .cloned();
         let compared = self
-            .compare
             .compared_mastery(node.id)
             .and_then(|id| node.mastery_effects.iter().find(|e| e.id == id))
             .cloned();

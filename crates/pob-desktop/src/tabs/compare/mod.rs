@@ -133,8 +133,25 @@ impl CompareTab {
 
     /// Whether a dialog of the tab is open.
     #[must_use]
-    pub const fn has_open_modal(&self) -> bool {
-        false
+    pub fn has_open_modal(&self, cx: &gpui::App) -> bool {
+        self.tree.read(cx).has_open_modal(cx)
+    }
+
+    /// The passive trees that the tab shows.
+    pub(crate) fn shown_trees(&self, cx: &gpui::App) -> Vec<Entity<crate::tabs::tree::TreeTab>> {
+        if self.shown == CompareSubView::Tree && self.model.read(cx).compared().is_some() {
+            self.tree.read(cx).trees()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// The open dialogs of the shown Tree view, which the shell draws over the whole window.
+    pub(crate) fn tree_dialogs(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.shown_trees(cx).is_empty() {
+            return Vec::new();
+        }
+        self.tree.update(cx, CompareTree::render_dialogs)
     }
 
     fn render_view_tabs(&self, cx: &Context<Self>) -> impl IntoElement {

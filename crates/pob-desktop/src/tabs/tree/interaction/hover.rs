@@ -61,7 +61,10 @@ impl TreeTab {
         next: &mut PointerMarks,
         cx: &mut Context<Self>,
     ) {
-        let Some((node_id, kind, path_opt)) = hover_meta else {
+        // The tree of a compared build shows no stat changes, as the calculation is of the
+        // active build.
+        let Some((node_id, kind, path_opt)) = hover_meta.filter(|_| self.role.shows_active())
+        else {
             self.diff.clear_preview();
             return;
         };

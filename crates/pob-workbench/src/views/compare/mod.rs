@@ -2,5 +2,7 @@
 //! rows of each view, computed from the view of the active build and the compared build.
 
 mod labels;
+mod tree;
 
 pub use labels::primary_label;
+pub use tree::compare_tree_diff;

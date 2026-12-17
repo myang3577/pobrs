@@ -156,8 +156,7 @@ impl TreeTab {
         if self.search.clear() {
             self.search_input
                 .update(cx, |input, cx| input.set_text("", cx));
-            self.saved_view
-                .schedule_search(self.store.clone(), String::new(), cx);
+            self.save_search(String::new(), cx);
         }
         self.choices.close_all();
         self.socket_popover.close();
@@ -257,7 +256,7 @@ impl TreeTab {
         let tree = self.tree.as_ref()?;
         let hover = self.pointer.hover.as_ref()?;
         let (node, _) = tree.build.effective_node(&tree.data, hover.node)?;
-        let build = self.store.read(cx).build();
+        let build = self.shown_build(cx);
         let mastery_effect = build
             .and_then(|b| b.mastery_effects.get(&node.id))
             .and_then(|id| node.mastery_effects.iter().find(|e| e.id == *id));
