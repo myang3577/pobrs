@@ -9,7 +9,7 @@ use pob_fixtures::write_desktop_asset;
 
 use crate::Workbench;
 
-fn workbench(fixture: &DesktopFixture) -> Workbench {
+pub(super) fn workbench(fixture: &DesktopFixture) -> Workbench {
     let app = fixture.root().join("app");
     Workbench::new(app.join("builds"), app.join("settings.json"))
 }

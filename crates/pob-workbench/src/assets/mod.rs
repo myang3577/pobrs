@@ -6,6 +6,8 @@ mod sprites;
 pub use pob_data_gen::assets::dds::RgbaImage;
 
 #[cfg(test)]
+mod resolve_tests;
+#[cfg(test)]
 mod tests;
 
 use std::io::ErrorKind;
@@ -195,7 +197,7 @@ fn is_supported_asset_extension(path: &Path) -> bool {
     };
     matches!(
         ext.to_ascii_lowercase().as_str(),
-        "png" | "jpg" | "jpeg" | "webp" | "json"
+        "png" | "jpg" | "jpeg" | "webp"
     )
 }
 
