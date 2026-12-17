@@ -114,5 +114,36 @@ fn startup_tab_uses_restored_game_data(cx: &mut TestAppContext) {
     let data_dir = write_both_games(&fixture);
     let (app, store, visual) = open_shell(&fixture, data_dir, cx);
     assert!(store.read_with(visual, |store, _| store.is_data_loaded(store.active_game())));
-    assert_eq!(active_tab(&app, visual), TabId::startup_tab(true));
+    assert_eq!(active_tab(&app, visual), Some(TabId::Tree));
+}
+
+#[gpui::test]
+fn a_calculated_import_opens_the_tree_tab(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("import_opens_tree") else {
+        return;
+    };
+    let (app, _, tab, visual) = open_import(&fixture, cx);
+    enter_code(&tab, OTHER_XML, visual);
+    press_enter(&tab, visual);
+    assert_eq!(active_tab(&app, visual), Some(TabId::Tree));
+
+    // The focus leaves the hidden import box, so that the shell shortcuts keep working.
+    visual.simulate_keystrokes("ctrl-i");
+    visual.run_until_parked();
+    assert_eq!(active_tab(&app, visual), Some(TabId::ImportExport));
+}
+
+#[gpui::test]
+fn an_import_without_game_data_stays_on_the_tab(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("import_without_data") else {
+        return;
+    };
+    let missing = fixture.root().join("missing");
+    let (app, store, visual) = open_shell(&fixture, missing, cx);
+    let tab = app.read_with(visual, |app, _| app.import_tab().clone());
+    enter_code(&tab, OTHER_XML, visual);
+    press_enter(&tab, visual);
+    let level = store.read_with(visual, |store, _| store.build().map(|b| b.level));
+    assert_eq!(level, Some(42), "the build imports without a calculation");
+    assert_eq!(active_tab(&app, visual), Some(TabId::ImportExport));
 }

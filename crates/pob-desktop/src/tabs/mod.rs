@@ -60,11 +60,11 @@ impl TabId {
     /// Chooses the startup tab for the current data load status. Without game data of the active
     /// game, the Import/Export tab opens, so that the user can load it.
     #[must_use]
-    pub const fn startup_tab(active_game_loaded: bool) -> Option<Self> {
+    pub const fn startup_tab(active_game_loaded: bool) -> Self {
         if active_game_loaded {
-            Some(Self::Tree)
+            Self::Tree
         } else {
-            Some(Self::ImportExport)
+            Self::ImportExport
         }
     }
 }

@@ -1,6 +1,6 @@
 //! The workspace tabs of [`DesktopApp`]: selection, the startup tab, and imports.
 
-use gpui::{AnyElement, Context, Entity, prelude::*};
+use gpui::{AnyElement, Context, Entity, Focusable, prelude::*};
 
 use super::{DesktopApp, PendingGuard, status};
 use crate::tabs::TabId;
@@ -56,17 +56,20 @@ impl DesktopApp {
             .loaded_games
             .contains(&status.status.active_game);
         self.startup_tab_pending = false;
-        if let Some(tab) = TabId::startup_tab(loaded) {
-            self.select_tab(tab, cx);
-        }
+        self.select_tab(TabId::startup_tab(loaded), cx);
     }
 
     pub(super) fn select_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
         if self.active_tab == Some(TabId::ImportExport) && tab != TabId::ImportExport {
             self.import.update(cx, ImportTab::leave);
         }
-        if tab == TabId::Notes && self.active_tab != Some(TabId::Notes) {
-            self.notes.update(cx, NotesTab::request_focus);
+        // The focus leaves the previous tab, which is no longer drawn, so that the shell
+        // shortcuts keep working. Upstream puts the caret in the notes when the Notes tab opens.
+        if self.active_tab != Some(tab) {
+            self.tab_focus = Some(match tab {
+                TabId::Notes => self.notes.read(cx).area().read(cx).focus_handle(cx),
+                TabId::ImportExport | TabId::Tree => self.focus_handle.clone(),
+            });
         }
         self.active_tab = Some(tab);
         self.sidebar

@@ -6,7 +6,7 @@ use pob_fixtures::DesktopFixture;
 
 use super::{OTHER_XML, enter_code, notice, open_import, press_enter};
 use pob_desktop::tabs::import::ImportTab;
-use pob_desktop::{DesktopApp, WorkbenchStore};
+use pob_desktop::{DesktopApp, TabId, WorkbenchStore};
 
 #[gpui::test]
 fn imports_to_a_new_build_while_the_build_has_no_saved_file(cx: &mut TestAppContext) {
@@ -68,7 +68,7 @@ fn adds_a_comparison_without_a_change_of_the_build(cx: &mut TestAppContext) {
     let Ok(fixture) = DesktopFixture::new("import_mode_compare") else {
         return;
     };
-    let (_, store, tab, cx) = open_import(&fixture, cx);
+    let (app, store, tab, cx) = open_import(&fixture, cx);
     let before = store.read_with(cx, |store, _| store.build().map(|b| b.level));
     tab.update(cx, |tab, cx| tab.choose_mode(ImportMode::Comparison, cx));
     enter_code(&tab, OTHER_XML, cx);
@@ -86,6 +86,11 @@ fn adds_a_comparison_without_a_change_of_the_build(cx: &mut TestAppContext) {
     assert_eq!(
         store.read_with(cx, |store, _| store.build().map(|b| b.level)),
         before
+    );
+    assert_eq!(
+        app.read_with(cx, |app, _| app.active_tab()),
+        Some(TabId::ImportExport),
+        "a comparison does not open the Tree tab"
     );
 }
 

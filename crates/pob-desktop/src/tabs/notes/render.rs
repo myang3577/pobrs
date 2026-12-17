@@ -3,8 +3,8 @@
 use std::cmp::Ordering;
 
 use gpui::{
-    Context, DispatchPhase, Focusable, IntoElement, Render, ScrollEvent, Window, canvas, div,
-    prelude::*, px, relative, rgb,
+    Context, DispatchPhase, IntoElement, Render, ScrollEvent, Window, canvas, div, prelude::*, px,
+    relative, rgb,
 };
 use pob_workbench::edit::notes::COLOR_BUTTONS;
 use rubigo::{Button, Theme};
@@ -89,12 +89,7 @@ impl NotesTab {
 }
 
 impl Render for NotesTab {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.focus_requested {
-            self.focus_requested = false;
-            let handle = self.area.read(cx).focus_handle(cx);
-            window.defer(cx, move |window, cx| window.focus(&handle, cx));
-        }
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let has_build = self.store.read(cx).build().is_some();
         let theme = Theme::get(cx);
         let panel = div()

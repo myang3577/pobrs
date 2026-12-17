@@ -4,6 +4,7 @@ use std::path::Path;
 
 use gpui::{Entity, Focusable, TestAppContext, VisualTestContext};
 use pob_app::build_planner_default_dir;
+use pob_desktop::actions::OpenImport;
 use pob_desktop::tabs::import::planner::{BuildPlannerDir, ExportKind, PlannerSection};
 use pob_fixtures::DesktopFixture;
 
@@ -20,6 +21,9 @@ fn open_planner<'a>(
     cx.update(|_, cx| cx.set_global(BuildPlannerDir(dir)));
     enter_code(&tab, POE2_XML, cx);
     press_enter(&tab, cx);
+    // The calculated import opens the Tree tab.
+    cx.dispatch_action(OpenImport);
+    cx.run_until_parked();
     let planner = tab.read_with(cx, |tab, _| tab.planner().clone());
     (planner, cx)
 }

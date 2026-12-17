@@ -62,6 +62,8 @@ pub struct DesktopApp {
     notes: Entity<NotesTab>,
     opened_link: Entity<OpenedLinkImport>,
     active_tab: Option<TabId>,
+    /// The focus target of a newly selected tab, applied after the next frame draws the tab.
+    tab_focus: Option<FocusHandle>,
     startup_tab_pending: bool,
     alloc_mode: u32,
     about_open: bool,
@@ -129,6 +131,7 @@ impl DesktopApp {
             notes,
             opened_link,
             active_tab: None,
+            tab_focus: None,
             startup_tab_pending: true,
             alloc_mode: 0,
             about_open: false,
@@ -202,13 +205,8 @@ impl DesktopApp {
     fn on_workbench_event(&mut self, event: WorkbenchEvent, cx: &mut Context<Self>) {
         match event {
             WorkbenchEvent::BuildReplaced => self.set_alloc_mode(0, cx),
-            // Upstream opens the tab of a loaded game (the Tree tab) after an import that it
-            // calculated.
-            WorkbenchEvent::Imported { evaluated: true } => {
-                if let Some(tab) = TabId::startup_tab(true) {
-                    self.select_tab(tab, cx);
-                }
-            }
+            // Upstream opens the Tree tab after an import that it calculated.
+            WorkbenchEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
             WorkbenchEvent::Imported { evaluated: false }
             | WorkbenchEvent::Updated
             | WorkbenchEvent::Saved => {}
@@ -333,13 +331,12 @@ impl DesktopApp {
         }
     }
 
-    fn handle_open_import(&mut self, _: &OpenImport, window: &mut Window, cx: &mut Context<Self>) {
+    fn handle_open_import(&mut self, _: &OpenImport, _: &mut Window, cx: &mut Context<Self>) {
         if !self.has_open_modal(cx)
             && let Some(tab) = TabId::import_tab()
         {
             self.select_tab(tab, cx);
-            let handle = self.import.read(cx).import_focus_handle(cx);
-            window.focus(&handle, cx);
+            self.tab_focus = Some(self.import.read(cx).import_focus_handle(cx));
         }
     }
 
@@ -370,7 +367,10 @@ impl Focusable for DesktopApp {
 }
 
 impl Render for DesktopApp {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(handle) = self.tab_focus.take() {
+            window.defer(cx, move |window, cx| window.focus(&handle, cx));
+        }
         let theme = Theme::get(cx);
         div()
             .id("pobrs-shell")

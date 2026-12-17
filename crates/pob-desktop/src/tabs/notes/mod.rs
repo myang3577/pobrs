@@ -80,7 +80,6 @@ pub struct NotesTab {
     outbox: NotesOutbox,
     size: f32,
     generation: Option<u64>,
-    focus_requested: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -110,7 +109,6 @@ impl NotesTab {
             outbox: NotesOutbox::default(),
             size: DEFAULT_SIZE,
             generation: None,
-            focus_requested: false,
             _subscriptions: subscriptions,
         };
         tab.sync(cx);
@@ -139,12 +137,6 @@ impl NotesTab {
     #[must_use]
     pub const fn text_size(&self) -> f32 {
         self.size
-    }
-
-    /// Puts the focus in the notes at the next frame, as upstream does when the tab opens.
-    pub fn request_focus(&mut self, cx: &mut Context<Self>) {
-        self.focus_requested = true;
-        cx.notify();
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
