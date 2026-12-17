@@ -124,6 +124,7 @@ impl ModBrowser {
                 cx,
             )
             .row_height(px(ROW_HEIGHT))
+            .outline_selected()
             .aria_label("Modifiers")
             .empty_text("No matching modifiers found")
         });

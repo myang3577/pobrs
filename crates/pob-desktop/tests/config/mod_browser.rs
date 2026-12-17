@@ -119,3 +119,20 @@ fn enter_and_a_double_click_add_a_line_on_its_own_line(cx: &mut TestAppContext) 
         Some(format!("{first}\n{first}"))
     );
 }
+
+#[gpui::test]
+fn the_selected_row_has_an_outline(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("config_browser_outline") else {
+        return;
+    };
+    let mut config = open_config(&fixture, cx);
+    config.click("custom-mod-add-0");
+    let outline = config.bounds("list-selected-outline");
+    let row = config.bounds("mod-browser-row-0");
+    assert!(
+        outline
+            .zip(row)
+            .is_some_and(|(outline, row)| outline.contains(&row.center())),
+        "the outline frames the first row, which the browser selects"
+    );
+}
