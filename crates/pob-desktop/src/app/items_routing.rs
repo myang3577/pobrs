@@ -35,7 +35,6 @@ impl DesktopApp {
         root.on_action(forward(ItemsTab::copy_item, cx))
             .on_action(forward(ItemsTab::paste_item, cx))
             .on_action(forward(ItemsTab::open_hovered_item, cx))
-            .on_action(forward(ItemsTab::toggle_item_diffs, cx))
             .on_action(forward(ItemsTab::find_in_database, cx))
     }
 }

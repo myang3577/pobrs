@@ -6,12 +6,19 @@
 //! reports errors via [`crate::WorkbenchStore::set_error`].
 
 pub mod calcs;
+pub mod compare;
 pub mod config;
 pub mod import;
 pub mod items;
 pub mod notes;
 pub mod party;
 pub mod skills;
+#[cfg(test)]
+pub(crate) mod test_shell;
+/// Shell setup of the colocated interaction tests of the tabs.
+#[cfg(test)]
+#[path = "../../tests/support/mod.rs"]
+pub(crate) mod test_support;
 
 /// Identifier of a registered workspace tab.
 ///
@@ -34,6 +41,8 @@ pub enum TabId {
     Calcs,
     /// Buffs and enemy effects from other party members.
     Party,
+    /// Other builds side by side with the active build.
+    Compare,
 }
 
 /// A row of tab buttons in the sidebar navigation strip.
@@ -46,7 +55,7 @@ impl TabId {
         &[
             &[Self::ImportExport, Self::Notes, Self::Configuration],
             &[Self::Tree, Self::Skills, Self::Items, Self::Calcs],
-            &[Self::Party],
+            &[Self::Party, Self::Compare],
         ]
     }
 
@@ -62,6 +71,7 @@ impl TabId {
             Self::Items => "Items",
             Self::Calcs => "Calcs",
             Self::Party => "Party",
+            Self::Compare => "Compare",
         }
     }
 

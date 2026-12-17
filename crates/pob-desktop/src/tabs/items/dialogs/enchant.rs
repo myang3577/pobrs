@@ -20,10 +20,10 @@ use super::{
     control_row, dialog_body, dialog_error, dialog_select, footer_button, item_modal, preview_card,
     show_preview, sort_options, start_mod_dialog,
 };
-use crate::header::point_summary::TextTooltip;
 use crate::tabs::items::choice::Choice;
 use crate::widgets::item_card::{ItemPreview, PreviewTarget};
 use crate::workbench::WorkbenchStore;
+use rubigo::TextTooltip;
 
 /// The drop-downs of the dialog.
 struct Controls {

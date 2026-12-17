@@ -20,9 +20,9 @@ use rubigo::{ColorSpan, TextArea, TextAreaEvent, TextInput, TextInputEvent};
 
 use self::lines::LineSupport;
 use super::browser::{ModBrowser, ModBrowserEvent};
-use super::hover::FocusWithin;
 use super::preview::{Preview, PreviewTarget};
 use crate::widgets::colors;
+use crate::widgets::focus_within::FocusWithin;
 use crate::workbench::WorkbenchStore;
 use crate::workbench::outbox::Outbox;
 

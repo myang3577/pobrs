@@ -16,7 +16,7 @@ use rubigo::{Theme, layers};
 
 use super::card::{CardCells, CardContext, CollapseOverrides, header_button, render_section_card};
 use super::cells::CellFocus;
-use super::inspection::InspectQuery;
+use super::inspection::{CalcsSource, InspectQuery};
 use crate::widgets::breakdown_art::BreakdownArt;
 use crate::widgets::colors;
 use crate::workbench::WorkbenchStore;
@@ -179,6 +179,7 @@ impl CalcsOverlays {
             .build()
             .filter(|build| build.evaluated)
             .map(|_| InspectQuery {
+                source: CalcsSource::Active,
                 target: self.target.clone(),
                 revision: store.build_revision(),
             })

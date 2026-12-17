@@ -7,7 +7,7 @@ use pob_workbench::views::items::clipboard::{
 };
 
 use super::ItemsTab;
-use super::actions::{CopyItem, FindInDatabase, OpenHoveredItem, PasteItem, ToggleItemDiffs};
+use super::actions::{CopyItem, FindInDatabase, OpenHoveredItem, PasteItem};
 use super::hover::HoverPlace;
 use crate::workbench::WorkbenchStore;
 
@@ -73,12 +73,7 @@ impl ItemsTab {
     }
 
     /// Shows or hides the stat changes of the item previews (`Ctrl+D`).
-    pub fn toggle_item_diffs(
-        &mut self,
-        _: &ToggleItemDiffs,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub fn toggle_item_diffs(&mut self, cx: &mut Context<Self>) {
         self.store
             .update(cx, WorkbenchStore::toggle_item_stat_differences);
         self.refresh_previews(cx);

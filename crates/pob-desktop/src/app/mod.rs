@@ -5,18 +5,21 @@ mod guard;
 mod items_routing;
 mod modals;
 mod shortcuts;
+mod stat_diffs;
+#[cfg(test)]
+mod stat_diffs_tests;
 mod status;
 mod tabs;
 mod tree_routing;
 
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Subscription,
-    Window, div, prelude::*,
+    Window, div, prelude::*, px,
 };
 use pob_workbench::settings::CloseGuard;
 
 use guard::PendingGuard;
-use rubigo::{FocusNext, FocusPrevious, Theme};
+use rubigo::{FocusNext, FocusPrevious, Theme, ToastStack, Toasts};
 
 use crate::actions::{
     Quit, SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
@@ -26,7 +29,8 @@ use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
-use crate::tabs::config::{ConfigTab, FocusConfigSearch, ToggleConfigDiffs};
+use crate::tabs::compare::CompareTab;
+use crate::tabs::config::ConfigTab;
 use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
 use crate::tabs::import::{ImportTab, ImportTabEvent};
 use crate::tabs::items::ItemsTab;
@@ -37,6 +41,9 @@ use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::workbench::{WorkbenchEvent, WorkbenchStore};
 
 const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
+
+/// The width of the toasts at the bottom left, as upstream `ToastNotification`.
+const TOAST_WIDTH_PX: f32 = 312.;
 
 /// Registers the global [`Quit`] handler so `Cmd-Q`, `Ctrl-Q`, and the macOS Quit menu item run
 /// the active shell's unsaved-changes guard regardless of keyboard focus.
@@ -72,6 +79,7 @@ pub struct DesktopApp {
     config: Entity<ConfigTab>,
     calcs: Entity<CalcsTab>,
     party: Entity<PartyTab>,
+    compare: Entity<CompareTab>,
     opened_link: Entity<OpenedLinkImport>,
     active_tab: Option<TabId>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
@@ -101,6 +109,7 @@ impl DesktopApp {
         let calcs = cx.new(|cx| CalcsTab::new(store.clone(), calcs_overlays, window, cx));
         let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
         let party = cx.new(|cx| PartyTab::new(store.clone(), window, cx));
+        let compare = cx.new(|cx| CompareTab::new(store.clone(), tree.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
@@ -129,6 +138,7 @@ impl DesktopApp {
             }),
             cx.subscribe(&import, |this, _, event: &ImportTabEvent, cx| match event {
                 ImportTabEvent::Import(request) => this.request_import(request.clone(), cx),
+                ImportTabEvent::Compared => this.select_tab(TabId::Compare, cx),
             }),
             cx.subscribe(
                 &opened_link,
@@ -140,7 +150,9 @@ impl DesktopApp {
             cx.observe(&import, |_, _, cx| cx.notify()),
             cx.observe(&skills, |_, _, cx| cx.notify()),
             cx.observe(&items, |_, _, cx| cx.notify()),
+            cx.observe(&compare, |_, _, cx| cx.notify()),
             cx.observe(&opened_link, |_, _, cx| cx.notify()),
+            cx.observe_global::<Toasts>(|_, cx| cx.notify()),
             cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
                 if window.focused(cx).is_none() {
                     window.focus(&this.focus_handle, cx);
@@ -162,6 +174,7 @@ impl DesktopApp {
             config,
             calcs,
             party,
+            compare,
             opened_link,
             active_tab: None,
             tab_focus: None,
@@ -245,6 +258,7 @@ impl DesktopApp {
             || self.skills.read(cx).has_open_modal(cx)
             || self.items.read(cx).has_open_modal(cx)
             || self.import.read(cx).has_dialog(cx)
+            || self.compare.read(cx).has_open_modal(cx)
             || self.opened_link.read(cx).is_open()
     }
 
@@ -372,7 +386,7 @@ impl Render for DesktopApp {
         tree_dialogs.extend(self.items_dialogs(cx));
         let root = div()
             .id("pobrs-shell")
-            .key_context(self.key_context())
+            .key_context(self.key_context(cx))
             .track_focus(&self.focus_handle);
         let root = self.route_tree_events(root, cx);
         let root = self.route_items_events(root, cx);
@@ -385,17 +399,8 @@ impl Render for DesktopApp {
             .font_family(theme.text.family.clone())
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
             .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
-            .on_action(cx.listener(|this, _: &FocusConfigSearch, window, cx| {
-                if !this.has_open_modal(cx) {
-                    let search = this.config.read(cx).search().focus_handle(cx);
-                    window.focus(&search, cx);
-                }
-            }))
-            .on_action(cx.listener(|this, _: &ToggleConfigDiffs, _, cx| {
-                if !this.has_open_modal(cx) {
-                    this.config.update(cx, ConfigTab::toggle_diffs);
-                }
-            }))
+            .on_action(cx.listener(Self::handle_focus_config_search))
+            .on_action(cx.listener(Self::handle_toggle_stat_diffs))
             .on_action(cx.listener(Self::handle_focus_calcs_search))
             .on_action(cx.listener(Self::handle_undo))
             .on_action(cx.listener(Self::handle_redo))
@@ -443,18 +448,21 @@ impl Render for DesktopApp {
                     .child(self.sidebar.clone())
                     .child(
                         div()
+                            .relative()
                             .flex()
                             .flex_1()
                             .flex_col()
                             .min_w_0()
                             .min_h_0()
                             .child(status::render_banners(&self.store, cx))
-                            .child(self.render_active_tab(cx)),
+                            .child(self.render_active_tab(cx))
+                            .children(self.render_diffs_hidden_chip(cx)),
                     ),
             )
             .when(!self.has_open_modal(cx), |root| {
                 root.child(self.calcs.read(cx).overlays().clone())
             })
+            .child(ToastStack::new("toasts").w(px(TOAST_WIDTH_PX)))
             .child(self.render_modals(cx).children(tree_dialogs))
     }
 }

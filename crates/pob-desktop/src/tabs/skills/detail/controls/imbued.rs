@@ -10,7 +10,7 @@ use rubigo::{Button, TextInput, TextInputEvent, Theme};
 
 use super::super::previews::bounds_probe;
 use super::GroupHeaderControls;
-use crate::header::point_summary::TextTooltip;
+use rubigo::TextTooltip;
 
 const IMBUED_WIDTH_PX: f32 = 250.0;
 
@@ -140,6 +140,7 @@ impl GroupHeaderControls {
             .child(
                 Button::new(SharedString::from(format!("imbued-remove-{gi}")), "x")
                     .compact()
+                    .tooltip("Remove this imbued support.")
                     .w(px(20.))
                     .h(px(20.))
                     .disabled(disabled)

@@ -2,9 +2,10 @@
 //! `Create Custom Loadout`, and `Loadouts` help modal.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
+use pob_desktop::dialogs::loadouts::ManageLoadoutsModal;
 use pob_desktop::{DesktopApp, WorkbenchStore};
-use pob_fixtures::DesktopFixture;
 
+use crate::support::new_fixture;
 use crate::{open_shell, write_both_games};
 
 fn loadout_names(store: &Entity<WorkbenchStore>, visual: &VisualTestContext) -> Vec<String> {
@@ -15,9 +16,21 @@ fn loadout_names(store: &Entity<WorkbenchStore>, visual: &VisualTestContext) -> 
     })
 }
 
+/// Opens `Manage Loadouts`. `None` fails the test.
+fn open_manage_loadouts(
+    app: &Entity<DesktopApp>,
+    visual: &mut VisualTestContext,
+) -> Option<Entity<ManageLoadoutsModal>> {
+    app.update(visual, DesktopApp::open_manage_loadouts);
+    visual.run_until_parked();
+    let modal = app.read_with(visual, |a, _| a.manage_loadouts_modal());
+    assert!(modal.is_some(), "Manage Loadouts opens");
+    modal
+}
+
 #[gpui::test]
 fn loadouts_dropdown_new_copy_rename_and_reorder_work(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("loadouts_crud") else {
+    let Some(fixture) = new_fixture("loadouts_crud") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -42,16 +55,11 @@ fn loadouts_dropdown_new_copy_rename_and_reorder_work(cx: &mut TestAppContext) {
     assert!(!app.read_with(visual, |a, _| a.is_loadouts_help_open()));
 
     // Open Manage Loadouts and verify duplicate validation + New / Copy / Rename / Reorder.
-    app.update(visual, DesktopApp::open_manage_loadouts);
-    visual.run_until_parked();
-    let Some(modal) = app.read_with(visual, |a, _| a.manage_loadouts_modal()) else {
+    let Some(modal) = open_manage_loadouts(&app, visual) else {
         return;
     };
 
-    let initial_rows = modal.read_with(
-        visual,
-        pob_desktop::dialogs::loadouts::ManageLoadoutsModal::formatted_rows,
-    );
+    let initial_rows = modal.read_with(visual, ManageLoadoutsModal::formatted_rows);
     assert_eq!(initial_rows.len(), 1);
     assert!(initial_rows[0].starts_with("Default ("));
     assert!(initial_rows[0].ends_with("  (Current)"));
@@ -60,10 +68,7 @@ fn loadouts_dropdown_new_copy_rename_and_reorder_work(cx: &mut TestAppContext) {
         m.open_new(window, cx);
         m.set_sub_dialog_name("Default", cx);
     });
-    assert!(!modal.read_with(
-        visual,
-        pob_desktop::dialogs::loadouts::ManageLoadoutsModal::is_sub_dialog_valid
-    ));
+    assert!(!modal.read_with(visual, ManageLoadoutsModal::is_sub_dialog_valid));
     modal.update(visual, |m, cx| {
         m.set_sub_dialog_name("Bossing", cx);
         m.submit_sub_dialog(cx);
@@ -100,15 +105,13 @@ fn loadouts_dropdown_new_copy_rename_and_reorder_work(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn loadouts_activate_delete_and_custom_creation_work(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("loadouts_custom") else {
+    let Some(fixture) = new_fixture("loadouts_custom") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
     let (app, store, visual) = open_shell(&fixture, data_dir, cx);
 
-    app.update(visual, DesktopApp::open_manage_loadouts);
-    visual.run_until_parked();
-    let Some(modal) = app.read_with(visual, |a, _| a.manage_loadouts_modal()) else {
+    let Some(modal) = open_manage_loadouts(&app, visual) else {
         return;
     };
 
@@ -119,14 +122,16 @@ fn loadouts_activate_delete_and_custom_creation_work(cx: &mut TestAppContext) {
     });
     visual.run_until_parked();
 
-    let Some(bossing) = store.read_with(visual, |s, _| {
+    let bossing = store.read_with(visual, |s, _| {
         s.build()?
             .sets
             .loadouts
             .iter()
             .find(|l| l.name == "Bossing")
             .cloned()
-    }) else {
+    });
+    assert!(bossing.is_some(), "the Bossing loadout exists");
+    let Some(bossing) = bossing else {
         return;
     };
     modal.update(visual, |m, cx| m.activate(&bossing, cx));

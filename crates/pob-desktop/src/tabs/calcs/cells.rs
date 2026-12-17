@@ -5,8 +5,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, Context, Div, Entity, Pixels, SharedString, Subscription, Task,
-    Window, div, prelude::*, rgb,
+    AnyElement, App, Bounds, Context, Div, Entity, Pixels, SharedString, Stateful, Subscription,
+    Task, Window, div, prelude::*, rgb,
 };
 
 use super::inspection::InspectQuery;
@@ -16,7 +16,7 @@ use crate::widgets::breakdown_art::BreakdownArt;
 use crate::workbench::WorkbenchStore;
 
 /// The cell whose breakdown is open, and the fetch of that breakdown.
-pub(super) struct CellFocus {
+pub(crate) struct CellFocus {
     store: Entity<WorkbenchStore>,
     popup: Entity<BreakdownPopup>,
     hovered: Option<String>,
@@ -29,7 +29,7 @@ pub(super) struct CellFocus {
 }
 
 impl CellFocus {
-    pub(super) fn new<V: 'static>(
+    pub(crate) fn new<V: 'static>(
         store: Entity<WorkbenchStore>,
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
@@ -52,7 +52,7 @@ impl CellFocus {
     }
 
     /// The popup of the open breakdown.
-    pub(super) const fn popup(&self) -> &Entity<BreakdownPopup> {
+    pub(crate) const fn popup(&self) -> &Entity<BreakdownPopup> {
         &self.popup
     }
 
@@ -66,17 +66,17 @@ impl CellFocus {
     }
 
     /// Whether the breakdown of `id` is open: pinned, or pointed while nothing is pinned.
-    pub(super) fn is_active(&self, id: &str) -> bool {
+    pub(crate) fn is_active(&self, id: &str) -> bool {
         self.active() == Some(id)
     }
 
-    pub(super) fn set_art(&self, art: BreakdownArt, cx: &mut App) {
+    pub(crate) fn set_art(&self, art: BreakdownArt, cx: &mut App) {
         self.popup.update(cx, |popup, cx| popup.set_art(art, cx));
     }
 
     /// Sets the calculation whose cells the breakdowns explain, and loads the open breakdown
     /// again when it changed.
-    pub(super) fn set_query<V: 'static>(
+    pub(crate) fn set_query<V: 'static>(
         &mut self,
         query: Option<InspectQuery>,
         cx: &mut Context<V>,
@@ -88,7 +88,7 @@ impl CellFocus {
         }
     }
 
-    pub(super) fn on_hover<V: 'static>(
+    pub(crate) fn on_hover<V: 'static>(
         &mut self,
         id: &str,
         hovered: bool,
@@ -130,7 +130,7 @@ impl CellFocus {
     }
 
     /// Closes the open breakdown.
-    pub(super) fn dismiss(&mut self, cx: &mut App) {
+    pub(crate) fn dismiss(&mut self, cx: &mut App) {
         self.pinned = None;
         self.hovered = None;
         self.loaded = None;
@@ -167,7 +167,7 @@ impl CellFocus {
             .update(cx, |popup, cx| popup.show(None, anchor, cx));
         let (query, cell) = key.clone();
         let fetch = self.store.read(cx).query(
-            move |workbench| workbench.inspect_calcs(&query.target, Some(&cell)),
+            move |workbench| query.source.inspect(workbench, &query.target, Some(&cell)),
             cx,
         );
         self.task = Some(cx.spawn(async move |view, cx| {
@@ -193,6 +193,31 @@ pub(super) fn search_match_color() -> gpui::Hsla {
     rgb(0xff_e0_66).into()
 }
 
+/// The element of `content` that previews the breakdown of `cell` while the pointer is on it,
+/// and its window bounds.
+fn hover_target<V: 'static>(
+    element_id: SharedString,
+    cell: &str,
+    content: impl IntoElement,
+    cx: &Context<V>,
+    get: fn(&mut V) -> &mut CellFocus,
+) -> (Stateful<Div>, Rc<Cell<Bounds<Pixels>>>) {
+    let bounds = Rc::new(Cell::new(Bounds::default()));
+    let (probe, hover_bounds) = (Rc::clone(&bounds), Rc::clone(&bounds));
+    let cell = cell.to_owned();
+    let selector = element_id.to_string();
+    let target = div()
+        .id(element_id)
+        .debug_selector(|| selector)
+        .relative()
+        .child(content)
+        .child(bounds_probe(move |area, _| probe.set(area)))
+        .on_hover(cx.listener(move |view, hovered: &bool, _, cx| {
+            get(view).on_hover(&cell, *hovered, hover_bounds.get(), cx, get);
+        }));
+    (target, bounds)
+}
+
 /// A cell value that opens the breakdown of `cell`: hover previews it, and a click pins it.
 pub(super) fn breakdown_button<V: 'static>(
     element_id: SharedString,
@@ -201,28 +226,31 @@ pub(super) fn breakdown_button<V: 'static>(
     cx: &Context<V>,
     get: fn(&mut V) -> &mut CellFocus,
 ) -> AnyElement {
-    let bounds = Rc::new(Cell::new(Bounds::default()));
-    let (probe, hover_bounds, click_bounds) = (Rc::clone(&bounds), Rc::clone(&bounds), bounds);
-    let (hover_cell, click_cell) = (cell.to_owned(), cell.to_owned());
-    let selector = element_id.to_string();
-    div()
-        .id(element_id)
-        .debug_selector(|| selector)
-        .relative()
+    let (target, bounds) = hover_target(element_id, cell, content, cx, get);
+    let cell = cell.to_owned();
+    target
         .cursor_pointer()
-        .child(content)
-        .child(bounds_probe(move |area, _| probe.set(area)))
-        .on_hover(cx.listener(move |view, hovered: &bool, _, cx| {
-            get(view).on_hover(&hover_cell, *hovered, hover_bounds.get(), cx, get);
-        }))
         .on_click(cx.listener(move |view, _, window, cx| {
-            get(view).on_click(&click_cell, click_bounds.get(), window, cx, get);
+            get(view).on_click(&cell, bounds.get(), window, cx, get);
         }))
         .into_any_element()
 }
 
+/// A text that previews the breakdown of `cell` while the pointer is on it.
+pub(crate) fn hover_breakdown<V: 'static>(
+    element_id: SharedString,
+    cell: &str,
+    content: impl IntoElement,
+    cx: &Context<V>,
+    get: fn(&mut V) -> &mut CellFocus,
+) -> AnyElement {
+    hover_target(element_id, cell, content, cx, get)
+        .0
+        .into_any_element()
+}
+
 /// The green inset outline of a cell whose breakdown is open.
-pub(super) fn active_outline(active: bool) -> Option<Div> {
+pub(crate) fn active_outline(active: bool) -> Option<Div> {
     active.then(|| {
         div()
             .absolute()

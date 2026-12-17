@@ -1,9 +1,9 @@
 //! The names that assistive technology reads for the fields of the Configuration tab.
 
 use gpui::TestAppContext;
-use pob_fixtures::DesktopFixture;
 
 use super::{Config, open_config};
+use crate::support::new_fixture;
 
 fn a11y_tree(config: &mut Config<'_>) -> String {
     assert!(config.cx.refresh().is_ok());
@@ -24,7 +24,7 @@ fn names(tree: &str, label: &str) -> bool {
 
 #[gpui::test]
 fn fields_are_named_after_their_option_and_group(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_a11y") else {
+    let Some(fixture) = new_fixture("config_a11y") else {
         return;
     };
     let mut config = open_config(&fixture, cx);

@@ -9,9 +9,9 @@ use pob_workbench::views::config_tab::layout::{SECTION_GAP, SECTION_WIDTH};
 use pob_workbench::views::config_tab::tooltip::{TooltipLine, TooltipTone};
 use rubigo::{Button, Checkbox, Theme};
 
+use super::ConfigTab;
+use super::catalog::Catalog;
 use super::row::{OptionModel, RowModel, SectionModel, section_models, tooltip_lines};
-use super::{Catalog, ConfigTab};
-use crate::tabs::tree::toolbar::render_diffs_hidden_chip;
 use crate::widgets::colors;
 use crate::widgets::form::muted;
 
@@ -89,6 +89,21 @@ fn tooltip_line(line: &TooltipLine, theme: &Theme) -> Div {
     div().text_color(color).child(line.text.clone())
 }
 
+/// The help of an option below its row (`.config-option-tooltip`).
+pub(crate) fn option_tooltip(lines: &[TooltipLine], theme: &Theme) -> Div {
+    div()
+        .absolute()
+        .min_w(px(TOOLTIP_MIN_WIDTH))
+        .px(px(9.6))
+        .py(px(6.4))
+        .bg(theme.colors.surface)
+        .border_1()
+        .border_color(theme.colors.border_strong)
+        .text_size(px(TOOLTIP_TEXT_SIZE))
+        .line_height(relative(theme.text.line_height))
+        .children(lines.iter().map(|line| tooltip_line(line, theme)))
+}
+
 /// The frame of a section: its border, its padding, and its summary line.
 fn section_frame(id: SharedString, name: &str, theme: &Theme) -> (Div, gpui::Stateful<Div>) {
     let frame = div()
@@ -157,18 +172,7 @@ impl ConfigTab {
         if lines.is_empty() && diff.is_none() {
             return None;
         }
-        let tooltip = div()
-            .absolute()
-            .min_w(px(TOOLTIP_MIN_WIDTH))
-            .px(px(9.6))
-            .py(px(6.4))
-            .bg(theme.colors.surface)
-            .border_1()
-            .border_color(theme.colors.border_strong)
-            .text_size(px(TOOLTIP_TEXT_SIZE))
-            .line_height(relative(theme.text.line_height))
-            .children(lines.iter().map(|line| tooltip_line(line, theme)))
-            .children(diff);
+        let tooltip = option_tooltip(&lines, theme).children(diff);
         // An open list covers the space below the row.
         let tooltip = if self.hover.list_open(id) {
             tooltip.top_0().left(px(ROW_WIDTH + 8.))
@@ -312,16 +316,16 @@ impl ConfigTab {
                 .collect()
         };
         frame
-            .child(self.measure_section(&section.name, cx))
+            .child(
+                self.layout
+                    .measure_section(&section.name, cx, |tab| &mut tab.layout),
+            )
             .child(summary)
             .children(body)
     }
 
     fn render_catalog(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Div> {
-        let Catalog::Ready(sections) = &self.catalog else {
-            return None;
-        };
-        let sections = sections.clone();
+        let sections = self.catalog.sections()?;
         let query = self.query(cx);
         let frame = {
             let store = self.store.read(cx);
@@ -340,14 +344,21 @@ impl ConfigTab {
         }
         self.frame = frame;
         let searching = !query.is_empty();
-        let columns = self.layout.columns(&self.frame);
+        let columns = self.layout.columns(
+            self.frame
+                .iter()
+                .map(|section| (section.column, section.name.as_str())),
+        );
         Some(
             div()
                 .relative()
                 .flex()
                 .items_start()
                 .gap(px(COLUMN_GAP))
-                .child(self.measure_grid(cx))
+                .child(
+                    self.layout
+                        .measure_grid(&self.scroll, cx, |tab| &mut tab.layout),
+                )
                 .children(columns.into_iter().map(|column| {
                     div().flex().flex_col().gap(px(SECTION_GAP)).children(
                         column.into_iter().filter_map(|index| {
@@ -367,12 +378,6 @@ impl Render for ConfigTab {
         let (size, line_height) = (theme.text.size, theme.text.line_height);
         let notice = notice(&self.catalog);
         let catalog = self.render_catalog(window, cx);
-        let chip = render_diffs_hidden_chip(
-            self.shows_diffs(cx),
-            self.store.clone(),
-            |tab: &mut Self, _, cx| tab.toggle_diffs(cx),
-            cx,
-        );
         div()
             .id("config-tab")
             .relative()
@@ -382,7 +387,7 @@ impl Render for ConfigTab {
             .min_h_0()
             .text_size(size)
             .line_height(relative(line_height))
-            .child(self.measure_view(cx))
+            .child(self.layout.measure_view(cx, |tab| &mut tab.layout))
             .child(
                 div()
                     .id("config-tab-scroll")
@@ -401,6 +406,5 @@ impl Render for ConfigTab {
                     })
                     .children(catalog),
             )
-            .children(chip)
     }
 }

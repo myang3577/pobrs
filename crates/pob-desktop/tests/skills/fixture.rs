@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use gpui::{Modifiers, MouseButton, VisualTestContext};
+use gpui::{InputEvent, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, VisualTestContext};
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::{DesktopFixture, complete_game_data, complete_skill, desktop_tree};
@@ -98,7 +98,7 @@ fn skill_json(
     }))
 }
 
-fn skills_game_data(game: Game) -> Option<GameDataBundle> {
+fn skills_game_data(game: Game) -> Result<GameDataBundle, serde_json::Error> {
     let minions = json!({
         "Metadata/Monsters/RaisedSpectre/CarnageChieftain": {
             "name": "Carnage Chieftain",
@@ -108,7 +108,10 @@ fn skills_game_data(game: Game) -> Option<GameDataBundle> {
             "lightning_resist": 0.0,
             "chaos_resist": 0.0,
             "damage": 1.2,
+            "damage_spread": 0.2,
             "attack_time": 1.25,
+            "base_damage_ignores_attack_speed": false,
+            "hostile": false,
             "attack_range": 10.0,
             "accuracy": 1.0,
             "skill_list": [],
@@ -148,25 +151,56 @@ fn skills_game_data(game: Game) -> Option<GameDataBundle> {
         "upstream_commit": "test",
         "game": game,
     })))
-    .ok()
 }
 
-pub(crate) fn write_skills_games(fixture: &DesktopFixture) -> Option<PathBuf> {
-    let dir = fixture.root().join("data");
+/// Writes the Skills game data of both games.
+///
+/// # Errors
+///
+/// Returns an error if a tree or the game data fails to build or to write.
+pub(crate) fn write_skills_games(
+    fixture: &DesktopFixture,
+) -> Result<PathBuf, Box<dyn std::error::Error>> {
     for game in [Game::Poe1, Game::Poe2] {
-        let tree = desktop_tree(game).ok()?;
-        let data = skills_game_data(game)?;
-        fixture.write_bundle("data", &tree, &data).ok()?;
+        fixture.write_bundle("data", &desktop_tree(game)?, &skills_game_data(game)?)?;
     }
-    Some(dir)
+    Ok(fixture.root().join("data"))
 }
 
 pub(crate) fn click_selector(selector: &'static str, visual: &mut VisualTestContext) {
     click_selector_with(selector, MouseButton::Left, Modifiers::none(), visual);
 }
 
+/// Clicks `selector` without running the executor, so that the next frame paints before the
+/// background tasks of the click finish. `simulate_mouse_*` would run them.
 pub(crate) fn press_selector_now(selector: &'static str, visual: &mut VisualTestContext) {
-    press_selector_with(selector, MouseButton::Left, Modifiers::none(), visual);
+    let _ = visual.refresh();
+    let bounds = visual.debug_bounds(selector);
+    assert!(
+        bounds.is_some(),
+        "expected debug selector `{selector}` to be painted"
+    );
+    let Some(bounds) = bounds else {
+        return;
+    };
+    let position = bounds.center();
+    visual.update(|window, cx| {
+        let down = MouseDownEvent {
+            button: MouseButton::Left,
+            position,
+            modifiers: Modifiers::none(),
+            click_count: 1,
+            first_mouse: false,
+        };
+        window.dispatch_event(down.to_platform_input(), cx);
+        let up = MouseUpEvent {
+            button: MouseButton::Left,
+            position,
+            modifiers: Modifiers::none(),
+            click_count: 1,
+        };
+        window.dispatch_event(up.to_platform_input(), cx);
+    });
 }
 
 pub(crate) fn click_selector_with(

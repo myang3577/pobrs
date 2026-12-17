@@ -31,7 +31,12 @@ fn unique(name: &str, base: &str, item_type: &str, req_level: u32) -> UniqueItem
 /// Game data with 3 uniques for `PoE` 1.
 fn with_uniques(fixture: &DesktopFixture) -> PathBuf {
     let dir = fixture.root().join("data");
-    let (Ok(tree), Ok(mut data)) = (desktop_tree(Game::Poe1), desktop_game_data(Game::Poe1)) else {
+    let (tree, data) = (desktop_tree(Game::Poe1), desktop_game_data(Game::Poe1));
+    assert!(
+        tree.is_ok() && data.is_ok(),
+        "the test tree and game data load"
+    );
+    let (Ok(tree), Ok(mut data)) = (tree, data) else {
         return write_both_games(fixture);
     };
     data.uniques = vec![

@@ -2,8 +2,8 @@
 //! dialogs that the shell mounts over the whole window.
 
 use gpui::{
-    AnyElement, Context, IntoElement, ParentElement, Render, Role, Styled, Window, canvas, div,
-    prelude::*,
+    AnyElement, Context, Div, IntoElement, ParentElement, Render, Role, Stateful, Styled, Window,
+    canvas, div, prelude::*,
 };
 use pob_core::Game;
 use pob_tree_model::search::MatchStep;
@@ -13,8 +13,7 @@ use super::alloc_mode_band::render_alloc_mode_band;
 use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::choices::{ChoiceModalAccess, ModalContext};
 use crate::tabs::tree::interaction::keys::{TREE_CONTEXT, TREE_KEY_HELP};
-use crate::tabs::tree::toolbar::power::render_power_report_toast;
-use crate::tabs::tree::toolbar::{ToolbarControls, render_diffs_hidden_chip, render_toolbar};
+use crate::tabs::tree::toolbar::{ToolbarControls, render_search_footer, render_toolbar};
 use crate::tabs::tree::{EMPTY_TEXT, TreeTab, frame};
 
 impl TreeTab {
@@ -22,7 +21,7 @@ impl TreeTab {
     /// blocks the header and the sidebar too.
     pub(crate) fn render_dialogs(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let mut out = Vec::new();
-        let build = self.store.read(cx).build();
+        let build = self.shown_build(cx);
         let game = self.store.read(cx).active_game();
 
         if let Some(target) = self.mastery.target()
@@ -36,7 +35,7 @@ impl TreeTab {
                 &node,
                 active_effect,
                 &taken,
-                self.diff.show_diffs(),
+                self.diff.show_diffs() && self.role.shows_active(),
                 ModalContext {
                     store: &self.store,
                     access: |t: &mut Self| &mut t.mastery,
@@ -187,7 +186,11 @@ impl TreeTab {
         }
         let this = cx.entity();
         let paint_this = this.clone();
-        let socket_popover = self.store.read(cx).build().and_then(|build| {
+        let editable = self
+            .role
+            .shows_active()
+            .then(|| self.store.read(cx).build());
+        let socket_popover = editable.flatten().and_then(|build| {
             self.socket_popover.render(
                 build,
                 ModalContext {
@@ -215,6 +218,7 @@ impl TreeTab {
             .on_action(cx.listener(Self::pan_left))
             .on_action(cx.listener(Self::pan_right))
             .on_action(cx.listener(Self::clear_pointer))
+            .on_action(cx.listener(Self::focus_search))
             .child(
                 canvas(
                     move |bounds, window, cx| {
@@ -241,6 +245,17 @@ impl Render for TreeTab {
         } else {
             None
         };
+        if !self.role.is_tab() {
+            let stage = self.render_stage(has_tree, tooltip, cx);
+            let footer = has_tree.then(|| {
+                render_search_footer(
+                    &self.search_input,
+                    |t: &mut Self, cx| t.step_search(MatchStep::Previous, cx),
+                    cx,
+                )
+            });
+            return tab_frame().child(stage).children(footer).into_any_element();
+        }
         let game = self.store.read(cx).active_game();
         let has_build = self.store.read(cx).build().is_some();
         let toolbar_el = self.render_toolbar_bar(game, has_build, has_tree, cx);
@@ -255,33 +270,25 @@ impl Render for TreeTab {
             .flatten();
         let report_drawer = self.render_report_drawer(game, cx);
         let stage = self.render_stage(has_tree, tooltip, cx);
-        let toast = render_power_report_toast(game, self.power.loading(), cx);
-        let diffs_chip = render_diffs_hidden_chip(
-            self.diff.show_diffs(),
-            self.store.clone(),
-            |t: &mut Self, store, cx| {
-                t.diff.toggle_show_diffs(store, cx);
-                t.refresh_hover(cx);
-                cx.notify();
-            },
-            cx,
-        );
 
-        div()
-            .id("tree-tab")
-            .relative()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .size_full()
-            .min_h_0()
-            .overflow_hidden()
+        tab_frame()
             .child(stage)
             .children(convert_bar)
             .child(toolbar_el)
             .children(report_drawer)
-            .children(toast)
-            .children(diffs_chip)
             .into_any_element()
     }
+}
+
+/// The frame of the stage and the bars under it.
+fn tab_frame() -> Stateful<Div> {
+    div()
+        .id("tree-tab")
+        .relative()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .size_full()
+        .min_h_0()
+        .overflow_hidden()
 }

@@ -2,12 +2,10 @@
 
 use std::fmt::Write as _;
 
-use gpui::{
-    App, Context, IntoElement, MouseButton, Render, SharedString, Window, div, prelude::*, px,
-};
+use gpui::{App, IntoElement, MouseButton, SharedString, Window, div, prelude::*, px};
 use pob_app::{AllocationCounts, Labyrinth, PlayerProgress};
 use pob_core::Game;
-use rubigo::{Theme, Tooltip};
+use rubigo::{TextTooltip, Theme};
 
 use crate::widgets::colors;
 
@@ -137,13 +135,4 @@ pub fn render_point_summary(
     }
 
     pill
-}
-
-/// Simple multi-line plain-text tooltip view.
-pub(crate) struct TextTooltip(pub(crate) SharedString);
-
-impl Render for TextTooltip {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        Tooltip::new().child(self.0.clone())
-    }
 }

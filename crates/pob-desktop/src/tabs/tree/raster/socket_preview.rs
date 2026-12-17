@@ -1,17 +1,17 @@
-//! The passive tree of the build around a jewel socket, as upstream `DrawViewer` of a socket
-//! slot shows it.
+//! The passive tree of the active build around a jewel socket, as upstream `DrawViewer` of a
+//! socket slot shows it. The Items tab and the Items view of the Compare tab show it.
 
 use std::sync::Arc;
 
-use gpui::{AnyElement, Context, IntoElement, RenderImage, Styled, Task, img, px};
+use gpui::{AnyElement, Context, Entity, IntoElement, RenderImage, Styled, Task, img, px};
 use pob_tree_model::camera::Camera;
 use pob_tree_model::draw::DrawList;
 use pob_tree_model::geometry::{Point, Size};
 use pob_tree_model::scene::{PointerMarks, TreeScene};
 use tiny_skia::{Pixmap, Transform};
 
-use super::super::ItemsTab;
-use crate::tabs::tree::raster::paint;
+use super::paint;
+use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::tiles::job::render_image;
 
 /// Side of the view, in pixels.
@@ -21,24 +21,25 @@ const SCALE: f64 = 0.1;
 /// Device pixels for each view pixel.
 const DEVICE: f32 = 2.;
 
-/// The last drawn view: its socket, build revision, and image.
+/// The last drawn view of a view `V`: its socket, build revision, and image.
 #[derive(Default)]
-pub(in super::super) struct SocketPreview {
+pub(crate) struct SocketPreview {
     image: Option<(u32, u64, Arc<RenderImage>)>,
     task: Option<(u32, u64, Task<()>)>,
 }
 
-impl ItemsTab {
-    /// The view of the tree around socket `node_id`. `None` until it is drawn, and without a
-    /// loaded tree.
-    pub(in super::super) fn socket_preview_image(
+impl SocketPreview {
+    /// The view of the tree of `tree` around socket `node_id` at build `revision`. `None` until
+    /// it is drawn, and without a loaded tree. `get` finds the preview in the view `V`.
+    pub(crate) fn image<V: 'static>(
         &self,
+        tree: &Entity<TreeTab>,
         node_id: u32,
-        cx: &mut Context<Self>,
+        revision: u64,
+        cx: &mut Context<V>,
+        get: fn(&mut V) -> &mut Self,
     ) -> Option<AnyElement> {
-        let revision = self.revision;
-        let preview = &self.slots.preview;
-        if let Some((node, at, image)) = &preview.image
+        if let Some((node, at, image)) = &self.image
             && *node == node_id
             && *at == revision
         {
@@ -49,40 +50,47 @@ impl ItemsTab {
                     .into_any_element(),
             );
         }
-        let pending = preview
+        let pending = self
             .task
             .as_ref()
             .is_some_and(|(node, at, _)| *node == node_id && *at == revision);
         if !pending {
             let entity = cx.entity();
+            let tree = tree.clone();
             cx.defer(move |cx| {
-                entity.update(cx, |tab, cx| {
-                    tab.start_socket_preview(node_id, revision, cx);
+                entity.update(cx, |view, cx| {
+                    get(view).start(&tree, node_id, revision, cx, get);
                 });
             });
         }
         None
     }
 
-    fn start_socket_preview(&mut self, node_id: u32, revision: u64, cx: &mut Context<Self>) {
+    fn start<V: 'static>(
+        &mut self,
+        tree: &Entity<TreeTab>,
+        node_id: u32,
+        revision: u64,
+        cx: &mut Context<V>,
+        get: fn(&mut V) -> &mut Self,
+    ) {
         if self
-            .slots
-            .preview
             .task
             .as_ref()
             .is_some_and(|(n, r, _)| *n == node_id && *r == revision)
         {
             return;
         }
-        let Some(loaded) = self.tree.read(cx).tree.as_ref() else {
+        let Some(loaded) = tree.read(cx).tree.as_ref() else {
             return;
         };
         let data = Arc::clone(&loaded.data);
         let graph = Arc::clone(&loaded.build.graph);
         let marks = Arc::clone(&loaded.build.marks);
-        let Some(center) = graph.node(node_id).map(|node| node.position) else {
-            return;
-        };
+        // A socket without a place in the tree shows the middle of the tree.
+        let center = graph
+            .node(node_id)
+            .map_or_else(Point::default, |node| node.position);
         let entity = cx.entity().downgrade();
         let task = cx.spawn(async move |_, cx| {
             let image = cx
@@ -124,15 +132,16 @@ impl ItemsTab {
                     Some(render_image(pixmap, false))
                 })
                 .await;
-            let _ = entity.update(cx, |tab, cx| {
+            let _ = entity.update(cx, |view, cx| {
+                let preview = get(view);
                 if let Some(image) = image {
-                    tab.slots.preview.image = Some((node_id, revision, image));
+                    preview.image = Some((node_id, revision, image));
                 }
-                tab.slots.preview.task = None;
+                preview.task = None;
                 cx.notify();
             });
         });
         // A newer request replaces the task, which stops the delivery of the older view.
-        self.slots.preview.task = Some((node_id, revision, task));
+        self.task = Some((node_id, revision, task));
     }
 }

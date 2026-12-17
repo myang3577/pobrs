@@ -4,15 +4,15 @@ use std::path::PathBuf;
 
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use pob_core::Game;
-use pob_fixtures::DesktopFixture;
 use rubigo::TextInput;
 
 use super::{notice, open_import, write_both_games};
+use crate::support::new_fixture;
 use pob_desktop::tabs::import::ImportTab;
 
 #[gpui::test]
 fn generates_a_code_that_copy_takes_and_a_change_makes_stale(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_share_code") else {
+    let Some(fixture) = new_fixture("import_share_code") else {
         return;
     };
     let (_, store, tab, cx) = open_import(&fixture, cx);
@@ -49,7 +49,7 @@ fn generates_a_code_that_copy_takes_and_a_change_makes_stale(cx: &mut TestAppCon
 
 #[gpui::test]
 fn export_support_is_a_setting_of_the_build(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_export_support") else {
+    let Some(fixture) = new_fixture("import_export_support") else {
         return;
     };
     let (_, store, _, cx) = open_import(&fixture, cx);
@@ -79,7 +79,7 @@ fn poe1_dir_input(
 
 #[gpui::test]
 fn browse_fills_the_data_directory_without_a_load_and_ignores_cancel(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_browse") else {
+    let Some(fixture) = new_fixture("import_browse") else {
         return;
     };
     let (_, store, tab, cx) = open_import(&fixture, cx);
@@ -109,7 +109,7 @@ fn browse_fills_the_data_directory_without_a_load_and_ignores_cancel(cx: &mut Te
 
 #[gpui::test]
 fn load_reads_the_typed_directory(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_load_data") else {
+    let Some(fixture) = new_fixture("import_load_data") else {
         return;
     };
     let (_, store, tab, cx) = open_import(&fixture, cx);

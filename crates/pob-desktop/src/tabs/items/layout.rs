@@ -6,11 +6,9 @@
 use gpui::{
     AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, point, prelude::*, px,
 };
-use pob_workbench::settings::view_state::ViewStateChange;
 use rubigo::{Scrollbar, Theme};
 
 use super::ItemsTab;
-use crate::tabs::tree::toolbar::render_diffs_hidden_chip;
 
 /// Width of the item list column.
 const INVENTORY_WIDTH: f32 = 360.;
@@ -60,17 +58,6 @@ impl ItemsTab {
             .flex_none()
             .child(self.render_pool(window, cx))
             .child(self.database.clone());
-        let chip = render_diffs_hidden_chip(
-            self.show_diffs(cx),
-            self.store.clone(),
-            |tab: &mut Self, store, cx| {
-                store.update(cx, |store, cx| {
-                    store.set_view_state(ViewStateChange::ItemStatDifferences { show: true }, cx);
-                });
-                tab.refresh_previews(cx);
-            },
-            cx,
-        );
         div()
             .id("items-tab")
             .key_context("ItemsPanel")
@@ -107,7 +94,6 @@ impl ItemsTab {
                     .overlay()
                     .auto_hide(),
             )
-            .children(chip)
             .into_any_element()
     }
 }

@@ -204,6 +204,7 @@ fn hairline_text() -> Text {
         small: px(12.),
         section: px(11.52),
         title: px(18.),
+        toast_title: px(17.6),
         section_weight: FontWeight::MEDIUM,
         tab_weight: FontWeight::MEDIUM,
         tab_selected_weight: FontWeight::SEMIBOLD,

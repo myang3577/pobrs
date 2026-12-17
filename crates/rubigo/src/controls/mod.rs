@@ -5,15 +5,14 @@ mod checkbox;
 mod label;
 mod list;
 mod menu;
-mod modal;
 mod number_field;
+mod overlay;
 mod scroll;
 mod section_header;
 mod select;
 mod slider;
 mod tabs;
 mod text;
-mod tooltip;
 
 use std::{cell::Cell, panic::Location, rc::Rc};
 
@@ -30,15 +29,14 @@ pub use checkbox::Checkbox;
 pub use label::Label;
 pub use list::{List, ListEvent, ListRowState};
 pub use menu::{ContextMenu, Menu, MenuAction, MenuItem};
-pub use modal::Modal;
 pub use number_field::{NumberField, NumberFieldEvent};
+pub use overlay::{Modal, TextTooltip, ToastId, ToastStack, Toasts, Tooltip};
 pub use scroll::{ScrollAxis, Scrollbar, ScrollbarHandle, scroll_x, scroll_y};
 pub use section_header::SectionHeader;
 pub use select::{Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement};
 pub use slider::{Slider, SliderEvent};
 pub use tabs::{Tab, Tabs};
 pub use text::{ColorSpan, TextArea, TextAreaEvent, TextInput, TextInputEvent};
-pub use tooltip::Tooltip;
 
 /// Sizing variant for controls that support regular and compact toolbar layouts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -104,10 +102,12 @@ pub(crate) fn bind_keys(cx: &mut App) {
     list::bind_keys(cx);
     menu::bind_keys(cx);
     select::bind_keys(cx);
-    modal::bind_keys(cx);
+    overlay::bind_keys(cx);
 }
 
-fn focus_ring(style: StyleRefinement, theme: &Theme) -> StyleRefinement {
+/// Add the accent focus ring of the controls to `style`, for example in `focus_visible`.
+#[must_use]
+pub fn focus_ring(style: StyleRefinement, theme: &Theme) -> StyleRefinement {
     style.shadow(vec![
         BoxShadow::new(px(0.), px(0.), theme.colors.accent)
             .spread_radius(theme.border.focus_width)

@@ -9,6 +9,7 @@ pub(crate) mod model;
 pub(crate) mod overlay;
 pub(crate) mod raster;
 mod recipe;
+pub(crate) mod role;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]
@@ -35,8 +36,8 @@ use self::interaction::PointerState;
 use self::interaction::diff::DiffState;
 pub use self::interaction::keys::{
     ClearPointer, CopyNode, FocusSearch, ManageTrees, NextSpec, PanLeft, PanRight, PrevSpec,
-    ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, TREE_TAB_CONTEXT, ToggleDiffs,
-    TogglePower, ZoomIn, ZoomOut, bind_keys,
+    ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, TREE_TAB_CONTEXT, TogglePower, ZoomIn,
+    ZoomOut, bind_keys,
 };
 use self::interaction::saved_view::SavedViewSync;
 use self::interaction::search::SearchState;
@@ -45,6 +46,7 @@ use self::overlay::mastery::MasterySelectorState;
 use self::overlay::power_report::PowerReportState;
 use self::overlay::socket_popover::SocketPopoverState;
 use self::recipe::EmotionIcons;
+use self::role::{ComparedMarks, TreeRole};
 use self::tiles::layer::LayerSlot;
 use self::timeless::TimelessFinderHost;
 use self::toolbar::power::NodePowerState;
@@ -77,6 +79,8 @@ pub(crate) struct LoadedTree {
 /// The Tree tab view.
 pub struct TreeTab {
     pub(crate) store: Entity<WorkbenchStore>,
+    pub(crate) role: TreeRole,
+    compared_marks: Option<ComparedMarks>,
     pub(crate) tree: Option<LoadedTree>,
     wanted: Option<(Game, Option<String>)>,
     pub(crate) loading: Option<Task<()>>,
@@ -120,6 +124,15 @@ impl EventEmitter<TreeTabEvent> for TreeTab {}
 impl TreeTab {
     /// The Tree tab of `store`.
     pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::with_role(store, TreeRole::Tab, window, cx)
+    }
+
+    pub(crate) fn with_role(
+        store: Entity<WorkbenchStore>,
+        role: TreeRole,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let initial_game = store.read(cx).active_game();
         let search_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Search").compact());
         let specs = SpecSelectState::new(&store, Self::open_spec_manager, cx);
@@ -145,10 +158,18 @@ impl TreeTab {
             window,
             cx,
         );
-        let subscriptions = wire_tab_subscriptions(&store, &search_input, window, cx);
+        let mut subscriptions = wire_tab_subscriptions(&store, &search_input, window, cx);
+        if let TreeRole::Compare { compared, .. } | TreeRole::Compared(compared) = &role {
+            subscriptions.push(cx.observe(compared, |tab, _, cx| {
+                tab.sync_compared_marks(cx);
+                tab.sync(cx);
+            }));
+        }
 
         let mut tab = Self {
             store,
+            role,
+            compared_marks: None,
             tree: None,
             wanted: None,
             loading: None,
@@ -247,7 +268,8 @@ impl TreeTab {
     }
 
     pub(crate) fn on_camera_changed(&mut self, cx: &mut Context<Self>) {
-        if let Some(tree) = &self.tree
+        if self.role.shows_active()
+            && let Some(tree) = &self.tree
             && let Some(saved) = self.view.saved(&tree.build.graph)
         {
             self.saved_view
@@ -258,8 +280,7 @@ impl TreeTab {
     pub(crate) fn on_search_query_changed(&mut self, query: String, cx: &mut Context<Self>) {
         let build = self.tree.as_ref().map(|t| &t.build);
         self.search.set_query(query.clone(), build);
-        self.saved_view
-            .schedule_search(self.store.clone(), query, cx);
+        self.save_search(query, cx);
         self.refresh_overlay_marks();
         cx.notify();
     }
@@ -293,7 +314,7 @@ impl TreeTab {
     }
 
     pub(crate) fn set_power_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
-        self.power.set_shown(shown);
+        self.power.set_shown(shown, cx);
         self.refresh_power(cx);
         self.refresh_overlay_marks();
         cx.notify();
@@ -312,15 +333,15 @@ impl TreeTab {
     /// Reapplies search, spec-compare, power heatmap, and power-report focus marks onto
     /// `tree.build.marks` and bumps `base_revision` when anything changed.
     pub(crate) fn refresh_overlay_marks(&mut self) {
-        let Some(tree) = &mut self.tree else {
-            return;
-        };
         let overlay = OverlayMarks {
-            spec_compare: self.compare.overlay().cloned(),
+            spec_compare: self.spec_compare_marks(),
             power: self.power.colors().to_vec(),
             focused: self.power_report.focused_node(),
             matches: self.search.matches().to_vec(),
             current_match: self.search.current(),
+        };
+        let Some(tree) = &mut self.tree else {
+            return;
         };
         if tree.build.apply_overlay(&overlay) {
             self.bump_base();
@@ -328,21 +349,20 @@ impl TreeTab {
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let (game, loaded, version, revision, generation, build) = {
+        let (game, loaded, version, generation) = {
             let store = self.store.read(cx);
             let game = store.active_game();
-            let loaded = store.is_data_loaded(game);
-            let build = store.build().cloned();
-            let version = build.as_ref().and_then(|b| b.tree_version.clone());
+            // A compared build shows on the tree of the active build.
+            let version = store.build().and_then(|b| b.tree_version.clone());
             (
                 game,
-                loaded,
+                store.is_data_loaded(game),
                 version,
-                store.build_revision(),
                 store.build_generation(),
-                build,
             )
         };
+        let revision = self.shown_revision(cx);
+        let build = self.shown_build(cx).cloned();
 
         self.power.sync_game(game, cx);
         self.specs.sync(build.as_ref(), generation, revision, cx);
@@ -416,15 +436,15 @@ impl TreeTab {
                 match result {
                     Ok(Some(data)) => {
                         let data = Arc::new(data);
-                        let build = BuildTree::new(&data, tab.store.read(cx).build());
+                        let build = BuildTree::new(&data, tab.shown_build(cx));
                         tab.tree = Some(LoadedTree { data, build });
-                        tab.build_revision = tab.store.read(cx).build_revision();
+                        tab.build_revision = tab.shown_revision(cx);
                         tab.shown_generation = None;
                         if let Some(tree) = &tab.tree {
                             tab.search.recompute(Some(&tree.build));
                         }
                         tab.refresh_power(cx);
-                        tab.refresh_overlay_marks();
+                        tab.sync_compared_marks(cx);
                         tab.bump_base();
                     }
                     Ok(None) => {}
@@ -438,10 +458,10 @@ impl TreeTab {
     }
 
     fn read_build(&mut self, cx: &mut Context<Self>) {
-        let store = self.store.read(cx);
-        self.build_revision = store.build_revision();
+        self.build_revision = self.shown_revision(cx);
+        let build = self.shown_build(cx).cloned();
         if let Some(tree) = &mut self.tree {
-            tree.build = BuildTree::new(&tree.data, store.build());
+            tree.build = BuildTree::new(&tree.data, build.as_ref());
             self.search.recompute(Some(&tree.build));
         }
         self.refresh_power(cx);
@@ -509,8 +529,7 @@ fn wire_tab_subscriptions(
                 TextInputEvent::Cancel => {
                     if this.search.clear() {
                         input.update(cx, |field, cx| field.set_text("", cx));
-                        this.saved_view
-                            .schedule_search(this.store.clone(), String::new(), cx);
+                        this.save_search(String::new(), cx);
                         this.refresh_overlay_marks();
                     }
                     window.focus(&this.focus_handle, cx);

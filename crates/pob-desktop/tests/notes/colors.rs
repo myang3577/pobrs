@@ -1,9 +1,9 @@
 //! Colour buttons, hidden colour codes, and the undo history of the notes editor.
 
 use gpui::{Hsla, TestAppContext, rgb};
-use pob_fixtures::DesktopFixture;
 
 use super::{Notes, open_notes};
+use crate::support::new_fixture;
 use pob_desktop::tabs::notes::NotesTab;
 
 const FIRE: &str = "^xB97123";
@@ -24,7 +24,7 @@ fn color_fire(notes: &mut Notes<'_>) {
 
 #[gpui::test]
 fn a_button_colors_the_selected_text(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("notes_color_button") else {
+    let Some(fixture) = new_fixture("notes_color_button") else {
         return;
     };
     let mut notes = open_notes(&fixture, cx);
@@ -45,7 +45,7 @@ fn a_button_colors_the_selected_text(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn codes_are_hidden_at_first_and_show_on_request(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("notes_hidden_codes") else {
+    let Some(fixture) = new_fixture("notes_hidden_codes") else {
         return;
     };
     let mut notes = open_notes(&fixture, cx);
@@ -66,7 +66,7 @@ fn codes_are_hidden_at_first_and_show_on_request(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn edits_without_the_codes_keep_them(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("notes_keep_codes") else {
+    let Some(fixture) = new_fixture("notes_keep_codes") else {
         return;
     };
     let mut notes = open_notes(&fixture, cx);
@@ -85,7 +85,7 @@ fn edits_without_the_codes_keep_them(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn undo_and_redo_restore_each_change_also_a_color(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("notes_history") else {
+    let Some(fixture) = new_fixture("notes_history") else {
         return;
     };
     let mut notes = open_notes(&fixture, cx);

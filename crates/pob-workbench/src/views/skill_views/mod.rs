@@ -223,8 +223,27 @@ pub(super) fn skills_view(
     })
 }
 
+/// A level 20 gem of `color` without quality, for tests.
 #[cfg(test)]
-pub(super) fn test_skill_group(
+pub(crate) fn test_gem(name: &str, color: &str, is_support: bool) -> GemView {
+    GemView {
+        name_spec: name.to_owned(),
+        level: Some(20),
+        quality: Some(0),
+        enabled: true,
+        count: 1,
+        is_support,
+        skill_id: None,
+        color: Some(color.to_owned()),
+        vaal_skills: Vec::new(),
+        corruption: None,
+        is_granted: false,
+        err_msg: None,
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn test_skill_group(
     slot: Option<&str>,
     label: Option<&str>,
     gems: Vec<GemView>,

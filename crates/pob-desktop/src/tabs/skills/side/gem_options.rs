@@ -13,9 +13,9 @@ use rubigo::{
     Checkbox, NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, SelectOption, Theme,
 };
 
-use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
 use crate::workbench::WorkbenchStore;
+use rubigo::TextTooltip;
 
 const LABEL_COL_WIDTH_PX: f32 = 148.0;
 

@@ -6,6 +6,7 @@ use pob_fixtures::DesktopFixture;
 use pob_workbench::import::OpenedLinks;
 
 use super::{open_shell, write_both_games};
+use crate::support::new_fixture;
 use pob_desktop::DesktopApp;
 
 fn queue(links: &[&str], cx: &mut TestAppContext) -> OpenedLinks {
@@ -34,7 +35,7 @@ fn open_with_empty_queue<'a>(
 
 #[gpui::test]
 fn asks_before_it_downloads_the_build_of_a_link_that_opened_the_app(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_opened_link") else {
+    let Some(fixture) = new_fixture("import_opened_link") else {
         return;
     };
     let queue = queue(&["pob://pobbin/old", "pob://pobbin/abc"], cx);
@@ -48,7 +49,7 @@ fn asks_before_it_downloads_the_build_of_a_link_that_opened_the_app(cx: &mut Tes
 
 #[gpui::test]
 fn reads_a_later_link_when_the_window_gets_the_focus(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_opened_link_later") else {
+    let Some(fixture) = new_fixture("import_opened_link_later") else {
         return;
     };
     let (queue, link, visual) = open_with_empty_queue(&fixture, cx);
@@ -65,7 +66,7 @@ fn reads_a_later_link_when_the_window_gets_the_focus(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn delivery_while_active_opens_the_link_dialog(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_opened_link_active") else {
+    let Some(fixture) = new_fixture("import_opened_link_active") else {
         return;
     };
     let (queue, link, visual) = open_with_empty_queue(&fixture, cx);

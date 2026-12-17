@@ -7,7 +7,8 @@ use pob_workbench::settings::DesktopStatus;
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
 
 use super::{
-    ActionOutcome, AscendancyEntry, EditOutcome, WorkbenchEvent, WorkbenchStore, read_ascendancies,
+    ActionOutcome, AscendancyEntry, BuildSource, EditOutcome, WorkbenchEvent, WorkbenchStore,
+    read_ascendancies,
 };
 
 /// Fresh status and views of an operation.
@@ -235,6 +236,11 @@ impl WorkbenchStore {
         self.build_revision = self.build_revision.saturating_add(1);
         if outcome.replaces_build {
             self.build_generation = self.build_generation.saturating_add(1);
+            self.source = if outcome.imported.is_some() {
+                BuildSource::Imported
+            } else {
+                BuildSource::NewOrLoaded
+            };
         }
         self.error = outcome.startup_error;
         self.notice = outcome.notice;

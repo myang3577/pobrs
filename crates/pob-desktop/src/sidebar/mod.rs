@@ -3,28 +3,25 @@
 
 mod breakdown_popover;
 pub mod group_tooltip;
-mod main_skill;
+pub(crate) mod main_skill;
+mod stats;
+#[cfg(test)]
+mod tests;
 mod warnings;
 
-use std::cell::Cell;
-use std::rc::Rc;
-
 use gpui::{
-    Bounds, Context, Div, Entity, EventEmitter, IntoElement, MouseButton, Render, ScrollHandle,
-    SharedString, Subscription, Window, canvas, div, prelude::*, px, relative,
+    Context, Entity, EventEmitter, IntoElement, Render, ScrollHandle, Subscription, Window, div,
+    prelude::*, px, relative,
 };
-use pob_app::{MonsterLibrary, SidebarBlocks, SidebarRow};
-use pob_core::Game;
-use pob_workbench::BuildView;
-use rubigo::{Button, Scrollbar, Tab, Tabs, Theme};
+use pob_app::MonsterLibrary;
+use rubigo::{Button, Tab, Tabs, Theme};
 
 use breakdown_popover::SidebarBreakdownState;
-use main_skill::MainSkillControls;
+use main_skill::{MainSkillControls, MainSkillNames, MainSkillTarget};
 use warnings::render_warnings;
 
-use crate::header::game_metadata::game_label;
 use crate::tabs::TabId;
-use crate::widgets::colors;
+use crate::widgets::focus_within::{FocusTargets, FocusWithin};
 use crate::workbench::WorkbenchStore;
 
 /// Fixed width of the left sidebar, matching upstream `Build.lua`.
@@ -48,7 +45,11 @@ pub struct SidebarView {
     main_skill: MainSkillControls,
     breakdown: SidebarBreakdownState,
     stats_scroll: ScrollHandle,
+    /// The stat rows with a breakdown, whose keyboard focus shows it, by breakdown key.
+    stat_focus: FocusTargets<String>,
     warnings_open: bool,
+    /// The keyboard focus of the warnings line, which shows the warnings as a hover does.
+    warnings_focus: FocusWithin,
     _subscription: Subscription,
 }
 
@@ -57,8 +58,13 @@ impl EventEmitter<SidebarEvent> for SidebarView {}
 impl SidebarView {
     /// Creates the sidebar bound to `store`.
     pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let main_skill =
-            MainSkillControls::new(store.clone(), window, cx, |view| &mut view.main_skill);
+        let main_skill = MainSkillControls::new(
+            MainSkillTarget::Active(store.clone()),
+            MainSkillNames::SIDEBAR,
+            window,
+            cx,
+            |view| &mut view.main_skill,
+        );
         let breakdown = SidebarBreakdownState::new(store.clone());
         let subscription = cx.observe(&store, |this, _, cx| this.sync_from_store(cx));
         let mut view = Self {
@@ -67,7 +73,13 @@ impl SidebarView {
             main_skill,
             breakdown,
             stats_scroll: ScrollHandle::new(),
+            stat_focus: FocusTargets::default(),
             warnings_open: false,
+            warnings_focus: FocusWithin::new(window, cx, |view: &mut Self, focused, cx| {
+                view.warnings_open = focused;
+                cx.notify();
+            })
+            .tab_stop(true),
             _subscription: subscription,
         };
         view.sync_from_store(cx);
@@ -153,199 +165,6 @@ impl SidebarView {
         )
     }
 
-    fn render_stats_area(&self, game: Game, build: Option<&BuildView>, cx: &Context<Self>) -> Div {
-        let theme = Theme::get(cx);
-        let empty = build.is_none_or(|b| b.sidebar.player.is_empty());
-        let pinned_key = self.breakdown.pinned_key();
-
-        let mut content = div()
-            .id("sidebar-stats-scroll")
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.stats_scroll)
-            .px(px(12.))
-            .pb(px(12.))
-            .pt(px(6.))
-            .flex()
-            .flex_col();
-
-        if empty {
-            let msg = match build {
-                None => format!("No {} build imported.", game_label(game)),
-                Some(_) => "Load game data for this game to calculate stats.".to_owned(),
-            };
-            content = content.child(
-                div()
-                    .pt(px(4.))
-                    .text_size(px(13.))
-                    .text_color(theme.colors.text_muted)
-                    .child(msg),
-            );
-        } else if let Some(build) = build {
-            let breakdowns_enabled = build.evaluated;
-            let mut row_counter = 0_usize;
-            if let Some(minion) = &build.sidebar.minion {
-                content = content
-                    .child(actor_title("Minion:", theme))
-                    .child(Self::render_blocks(
-                        minion,
-                        breakdowns_enabled,
-                        pinned_key,
-                        &mut row_counter,
-                        cx,
-                    ));
-            }
-            if build.sidebar.minion.is_some() {
-                content = content.child(actor_title("Player:", theme));
-            }
-            if build.sidebar.skill_disabled {
-                content = content.child(actor_title("Skill disabled:", theme));
-            }
-            content = content.child(Self::render_blocks(
-                &build.sidebar.player,
-                breakdowns_enabled,
-                pinned_key,
-                &mut row_counter,
-                cx,
-            ));
-        }
-
-        div()
-            .relative()
-            .flex()
-            .flex_1()
-            .min_h_0()
-            .child(content)
-            .child(
-                Scrollbar::vertical("sidebar-stats-scrollbar", &self.stats_scroll)
-                    .overlay()
-                    .auto_hide(),
-            )
-    }
-
-    fn render_blocks(
-        blocks: &SidebarBlocks,
-        breakdowns_enabled: bool,
-        pinned_key: Option<&str>,
-        row_counter: &mut usize,
-        cx: &Context<Self>,
-    ) -> Div {
-        let mut list = div().flex().flex_col().gap(px(6.));
-        for block in blocks {
-            let mut block_div = div().flex().flex_col();
-            for row in block {
-                let row_id = *row_counter;
-                *row_counter += 1;
-                block_div = block_div.child(Self::render_stat_row(
-                    row_id,
-                    row,
-                    breakdowns_enabled,
-                    pinned_key,
-                    cx,
-                ));
-            }
-            list = list.child(block_div);
-        }
-        list
-    }
-
-    fn render_stat_row(
-        row_id: usize,
-        row: &SidebarRow,
-        breakdowns_enabled: bool,
-        pinned_key: Option<&str>,
-        cx: &Context<Self>,
-    ) -> impl IntoElement {
-        let theme = Theme::get(cx);
-        let breakdown_key = breakdowns_enabled.then(|| row.breakdown.clone()).flatten();
-        let is_pinned = breakdown_key
-            .as_deref()
-            .is_some_and(|key| pinned_key == Some(key));
-        let label_color = colors::tone_color(row.color.as_deref(), theme.colors.text_muted);
-        let value_row = render_stat_value(row, is_pinned, theme);
-
-        let mut item = div()
-            .id(SharedString::from(format!("stat-row-{row_id}")))
-            .relative()
-            .flex()
-            .flex_col()
-            .py(px(1.))
-            .px(px(2.))
-            .when(is_pinned, |el| el.bg(theme.colors.selection_fill))
-            .child(
-                div()
-                    .flex()
-                    .items_baseline()
-                    .justify_between()
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .text_size(px(12.5))
-                            .text_color(label_color)
-                            .child(format!("{}:", row.label)),
-                    )
-                    .child(value_row),
-            )
-            .when_some(row.skill_part.as_ref(), |el, part| {
-                el.child(
-                    div()
-                        .flex()
-                        .justify_center()
-                        .text_size(px(11.5))
-                        .text_color(theme.colors.text_muted)
-                        .child(part.clone()),
-                )
-            })
-            .when_some(row.source.as_ref(), |el, source| {
-                el.child(
-                    div()
-                        .flex()
-                        .justify_center()
-                        .text_size(px(11.5))
-                        .text_color(colors::warn())
-                        .child(format!("from {source}")),
-                )
-            });
-
-        if let Some(key) = breakdown_key {
-            let row_bounds = Rc::new(Cell::new(Bounds::default()));
-            let probe_bounds = Rc::clone(&row_bounds);
-            let hover_bounds = Rc::clone(&row_bounds);
-            let click_bounds = row_bounds;
-            let hover_key = key.clone();
-            let debug_key = key.clone();
-            item = item
-                .debug_selector(move || format!("sidebar-stat-{debug_key}"))
-                .cursor_pointer()
-                .hover(|style| style.bg(theme.controls.button.bg.hover))
-                .child(
-                    canvas(
-                        move |bounds, _, _| probe_bounds.set(bounds),
-                        |_, (), _, _| {},
-                    )
-                    .absolute()
-                    .inset_0(),
-                )
-                .on_hover(cx.listener(move |view, hovered, _, cx| {
-                    let top = hover_bounds.get().top();
-                    view.breakdown
-                        .on_row_hover(hover_key.clone(), top, *hovered, cx, |v| &mut v.breakdown);
-                }))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |view, _, _, cx| {
-                        cx.stop_propagation();
-                        let top = click_bounds.get().top();
-                        view.breakdown
-                            .on_row_click(key.clone(), top, cx, |v| &mut v.breakdown);
-                    }),
-                );
-        }
-
-        item
-    }
-
     fn render_footer(app_version: Option<&str>, cx: &Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         div()
@@ -361,6 +180,7 @@ impl SidebarView {
             .child(
                 Button::new("sidebar-about", "About")
                     .compact()
+                    .tooltip("About and keyboard shortcuts (F1)")
                     .text_size(px(12.))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(SidebarEvent::ToggleAbout))),
             )
@@ -383,7 +203,6 @@ impl SidebarView {
 
 impl Render for SidebarView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::get(cx);
         let (game, app_version, build) = {
             let store = self.store.read(cx);
             (
@@ -396,6 +215,8 @@ impl Render for SidebarView {
             .as_ref()
             .map_or(&[][..], |b| b.sidebar.warnings.as_slice());
 
+        self.sync_stat_focus(build.as_ref(), window, cx);
+        let theme = Theme::get(cx);
         let tab_strip = self.render_tab_strip(cx);
         let has_nav = tab_strip.is_some() || build.is_some();
 
@@ -442,6 +263,7 @@ impl Render for SidebarView {
                 render_warnings(
                     warnings_list,
                     self.warnings_open,
+                    &self.warnings_focus.handle,
                     cx.listener(|view, hovered, _, cx| {
                         view.warnings_open = *hovered;
                         cx.notify();
@@ -453,38 +275,4 @@ impl Render for SidebarView {
             .child(Self::render_footer(app_version.as_deref(), cx))
             .when_some(popover, ParentElement::child)
     }
-}
-
-fn render_stat_value(row: &SidebarRow, is_pinned: bool, theme: &Theme) -> Div {
-    let value_color = if is_pinned {
-        gpui::white()
-    } else if row.negative {
-        colors::stat_negative()
-    } else {
-        colors::stat_value()
-    };
-    div()
-        .flex()
-        .items_baseline()
-        .gap(px(3.))
-        .font_family(theme.text.mono_family.clone())
-        .text_size(px(12.))
-        .text_color(value_color)
-        .child(row.text.clone())
-        .when_some(row.note.as_ref(), |el, note| {
-            el.child(
-                div()
-                    .text_color(theme.colors.text_muted)
-                    .child(format!("({note})")),
-            )
-        })
-}
-
-fn actor_title(title: &'static str, theme: &Theme) -> impl IntoElement {
-    div()
-        .mt(px(6.))
-        .mb(px(3.))
-        .text_size(px(13.))
-        .text_color(theme.colors.text)
-        .child(title)
 }

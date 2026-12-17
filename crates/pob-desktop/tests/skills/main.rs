@@ -10,12 +10,12 @@ use pob_app::MonsterLibrary;
 use pob_core::Game;
 use pob_desktop::actions::{SelectTab2, Undo};
 use pob_desktop::tabs::TabId;
-use pob_desktop::tabs::skills::{PasteSkillGroup, ToggleSkillDiffs};
+use pob_desktop::tabs::skills::PasteSkillGroup;
 use pob_desktop::{DesktopApp, WorkbenchStore};
 use pob_fixtures::DesktopFixture;
 
 use fixture::{click_row, click_selector, click_selector_with, write_skills_games};
-use support::{open_shell, write_both_games};
+use support::{new_fixture, open_shell, write_both_games};
 
 fn last_group_label(store: &Entity<WorkbenchStore>, visual: &VisualTestContext) -> Option<String> {
     store.read_with(visual, |s, _| {
@@ -34,8 +34,14 @@ fn open_skills_tab<'a>(
     Entity<WorkbenchStore>,
     &'a mut VisualTestContext,
 )> {
-    let fixture = DesktopFixture::new(name).ok()?;
-    let data_dir = write_skills_games(&fixture)?;
+    let fixture = new_fixture(name)?;
+    let data_dir = write_skills_games(&fixture);
+    assert!(
+        data_dir.is_ok(),
+        "write the Skills game data: {:?}",
+        data_dir.as_ref().err()
+    );
+    let data_dir = data_dir.ok()?;
     let (app, store, visual) = open_shell(&fixture, data_dir, cx);
     visual.dispatch_action(SelectTab2);
     visual.run_until_parked();
@@ -191,12 +197,12 @@ fn copy_paste_and_diff_toggle_respect_text_controls_and_modals(cx: &mut TestAppC
     assert_eq!(count_after, count_before + 1);
     assert_eq!(last_group_label(&store, visual).as_deref(), Some("Pasted"));
 
-    // Toggle stat diff visibility via ToggleSkillDiffs (`Ctrl+D`).
+    // Ctrl+D toggles the stat diff visibility.
     let diffs_before = store.read_with(visual, |s, _| {
         s.build()
             .is_some_and(|b| b.view_state.show_item_stat_differences)
     });
-    visual.dispatch_action(ToggleSkillDiffs);
+    visual.simulate_keystrokes("ctrl-d");
     visual.run_until_parked();
     let diffs_after = store.read_with(visual, |s, _| {
         s.build()
@@ -304,7 +310,7 @@ fn poe2_shift_right_click_opens_planner_note_and_empty_data_stays_safe(cx: &mut 
     assert!(app.read_with(visual, DesktopApp::has_open_modal));
 
     // Also verify empty baseline game data opens Skills cleanly.
-    let Ok(empty_fixture) = DesktopFixture::new("skills_empty_data") else {
+    let Some(empty_fixture) = new_fixture("skills_empty_data") else {
         return;
     };
     let data_dir = write_both_games(&empty_fixture);

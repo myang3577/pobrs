@@ -230,7 +230,10 @@ fn is_known_enabled(gem: &GemView) -> bool {
     gem.enabled && gem.err_msg.is_none()
 }
 
-fn active_supports_map(states: &GroupGemStates) -> HashMap<usize, HashSet<usize>> {
+/// The indices of the support gems that apply to each active gem of a group, from the effects of
+/// its active skills (upstream `supportEffect.isSupporting`).
+#[must_use]
+pub fn supports_by_active(states: &GroupGemStates) -> HashMap<usize, HashSet<usize>> {
     let mut by_active: HashMap<usize, HashSet<usize>> = HashMap::new();
     for skill in &states.active_skills {
         let Some((first, rest)) = skill.effects.split_first() else {
@@ -263,7 +266,7 @@ pub fn support_highlight(
     if !gems.get(hovered).is_some_and(is_known_enabled) {
         return HashSet::new();
     }
-    let by_active = active_supports_map(states);
+    let by_active = supports_by_active(states);
     let is_linked = |sup_idx: usize, act_idx: usize| -> bool {
         gems.get(sup_idx).is_some_and(|g| g.is_support)
             && gems.get(act_idx).is_some_and(|g| !g.is_support)
@@ -341,24 +344,7 @@ mod tests {
         format_socket_group_row, group_source_note, has_imbued_elsewhere, is_slot_enabled,
         shows_gem_count, support_highlight,
     };
-    use crate::views::skill_views::{GemView, SkillGroupView, VaalSkillView};
-
-    fn gem(name: &str, color: &str, is_support: bool) -> GemView {
-        GemView {
-            name_spec: name.to_owned(),
-            level: Some(20),
-            quality: Some(0),
-            enabled: true,
-            count: 1,
-            is_support,
-            skill_id: None,
-            color: Some(color.to_owned()),
-            vaal_skills: Vec::new(),
-            corruption: None,
-            is_granted: false,
-            err_msg: None,
-        }
-    }
+    use crate::views::skill_views::{GemView, SkillGroupView, VaalSkillView, test_gem as gem};
 
     fn group_with_gems(gems: Vec<GemView>) -> SkillGroupView {
         crate::views::skill_views::test_skill_group(Some("Weapon 1"), None, gems)

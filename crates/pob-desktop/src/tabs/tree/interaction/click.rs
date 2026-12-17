@@ -2,7 +2,7 @@
 
 use gpui::{Context, Pixels};
 use pob_core::Game;
-use pob_tree_model::path::{NodeClick, PathFinder, accepts_trace_click};
+use pob_tree_model::path::{PathFinder, accepts_trace_click};
 use pob_workbench::edit::tree_choices::TreeChoice;
 use pob_workbench::views::tree::nodes::{NodeChoice, TreeNodeKind, TreeNodeView};
 
@@ -57,7 +57,7 @@ impl TreeTab {
     }
 
     fn try_handle_class_click(&mut self, id: u32, cx: &mut Context<Self>) -> bool {
-        let Some(tree) = &self.tree else {
+        let Some(tree) = self.tree.as_ref().filter(|_| self.role.shows_active()) else {
             return false;
         };
         if tree.build.marks.allocated.contains(&id) {
@@ -142,7 +142,7 @@ impl TreeTab {
         if node.kind == TreeNodeKind::Mastery && !info.allocated {
             if let Some(path) = info.path_opt.clone()
                 && !info.blocked
-                && self.store.read(cx).build().is_some()
+                && self.shown_build(cx).is_some()
             {
                 self.mastery.open(MasteryTarget {
                     node_id: info.id,
@@ -150,10 +150,15 @@ impl TreeTab {
                     generation: info.generation,
                     path,
                     alloc_mode: mode,
+                    edits: self.edits(),
                 });
                 cx.notify();
             }
             return true;
+        }
+        // The tree of a compared build has no node choices but the masteries.
+        if !self.role.shows_active() {
+            return false;
         }
         if !info.allocated
             && let Some(NodeChoice::Variant { variants }) = node.choice.clone()
@@ -249,9 +254,7 @@ impl TreeTab {
         let Some(click) = finder.click(id, weapon_set(mode), trace_nodes) else {
             return;
         };
-        self.store.update(cx, |store, cx| {
-            run_node_click(store, click, mode, cx);
-        });
+        self.edits().node_click(click, mode, cx);
     }
 
     /// Routes a right-click on node `id` to node notes, attribute cycling, variant picker,
@@ -276,6 +279,11 @@ impl TreeTab {
         };
         let generation = self.store.read(cx).build_generation();
 
+        if !self.role.shows_active() {
+            let mastery = (game == Game::Poe1 && !replaced).then_some(node.kind);
+            self.compared_context_menu(id, mastery, allocated, generation, cx);
+            return;
+        }
         if shift && game == Game::Poe2 {
             self.open_note_modal(id, node.name, generation, cx);
             return;
@@ -381,9 +389,36 @@ impl TreeTab {
             self.choices.attribute.set_path_attribute(attr);
             self.store.update(cx, |store, cx| {
                 store.make_tree_choice(TreeChoice::PathAttribute { attribute: attr }, cx);
-                run_node_click(store, click, mode, cx);
             });
+            self.edits().node_click(click, mode, cx);
         }
+    }
+
+    /// The tree of a compared build has no node choices but the allocated masteries of `PoE` 1:
+    /// `kind` is the kind of an unreplaced `PoE` 1 node.
+    fn compared_context_menu(
+        &mut self,
+        id: u32,
+        kind: Option<TreeNodeKind>,
+        allocated: bool,
+        generation: u64,
+        cx: &mut Context<Self>,
+    ) {
+        if allocated && kind == Some(TreeNodeKind::Mastery) {
+            self.open_allocated_mastery(id, generation, cx);
+        }
+    }
+
+    fn open_allocated_mastery(&mut self, node_id: u32, generation: u64, cx: &mut Context<Self>) {
+        self.mastery.open(MasteryTarget {
+            node_id,
+            allocated: true,
+            generation,
+            path: Vec::new(),
+            alloc_mode: 0,
+            edits: self.edits(),
+        });
+        cx.notify();
     }
 
     fn handle_poe1_right_click(
@@ -396,14 +431,7 @@ impl TreeTab {
         cx: &mut Context<Self>,
     ) {
         if !replaced && node.kind == TreeNodeKind::Mastery && allocated {
-            self.mastery.open(MasteryTarget {
-                node_id: id,
-                allocated: true,
-                generation,
-                path: Vec::new(),
-                alloc_mode: 0,
-            });
-            cx.notify();
+            self.open_allocated_mastery(id, generation, cx);
             return;
         }
         let Some(tree) = &self.tree else {
@@ -442,18 +470,4 @@ struct ClickTargetInfo {
     path_opt: Option<Vec<u32>>,
     blocked: bool,
     node: Option<TreeNodeView>,
-}
-
-fn run_node_click(
-    store: &mut crate::workbench::WorkbenchStore,
-    click: NodeClick,
-    mode: u32,
-    cx: &mut Context<crate::workbench::WorkbenchStore>,
-) {
-    match click {
-        NodeClick::Toggle(id) => store.run_edit(move |wb| wb.toggle_passive_node(id, mode), cx),
-        NodeClick::AllocatePath(path) => {
-            store.run_edit(move |wb| wb.allocate_passive_nodes(&path, mode), cx);
-        }
-    }
 }

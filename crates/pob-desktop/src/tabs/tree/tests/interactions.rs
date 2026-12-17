@@ -10,7 +10,7 @@ use super::{
     TestResult, allocated, click_node, focus_tab, hover_node, node_position, open_rich, settle,
 };
 use crate::tabs::tree::choices::note::wrap_selection;
-use crate::tabs::tree::{ClearPointer, CopyNode, ToggleDiffs};
+use crate::tabs::tree::{ClearPointer, CopyNode};
 
 #[gpui::test]
 fn hover_loads_stat_diffs_refund_marks_and_ctrl_d_toggles_visibility(cx: &mut TestAppContext) {
@@ -40,7 +40,7 @@ fn hover_loads_stat_diffs_refund_marks_and_ctrl_d_toggles_visibility(cx: &mut Te
         assert!(refund_len >= 2);
 
         focus_tab(&mut opened);
-        opened.cx.dispatch_action(ToggleDiffs);
+        opened.cx.simulate_keystrokes("ctrl-d");
         settle(opened.cx);
         assert!(
             !opened

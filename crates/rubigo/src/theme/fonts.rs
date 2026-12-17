@@ -41,6 +41,7 @@ pub fn init(cx: &mut App) -> Result<(), FontRegistrationError> {
         .add_fonts(fonts.into_iter().map(Cow::Borrowed).collect())
         .map_err(|error| FontRegistrationError(error.into_boxed_dyn_error()))?;
     cx.set_global(Theme::hairline());
+    cx.set_global(crate::Toasts::default());
     crate::controls::bind_keys(cx);
     Ok(())
 }

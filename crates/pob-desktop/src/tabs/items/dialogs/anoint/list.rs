@@ -5,8 +5,9 @@ use gpui::{
     AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
     StatefulInteractiveElement, Styled, div, px,
 };
+use pob_workbench::views::DeltaDirection;
 use pob_workbench::views::items::crafting::anoint::{
-    DeltaDirection, MAX_ANOINT_RESULTS, delta_badge, filter_notables,
+    MAX_ANOINT_RESULTS, delta_badge, filter_notables,
 };
 use rubigo::Theme;
 

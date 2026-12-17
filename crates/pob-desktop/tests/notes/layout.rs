@@ -1,13 +1,13 @@
 //! Notes text geometry.
 
 use gpui::{Bounds, EntityInputHandler, TestAppContext, point, px, size};
-use pob_fixtures::DesktopFixture;
 
 use super::open_notes;
+use crate::support::new_fixture;
 
 #[gpui::test]
 fn notes_use_one_point_four_times_the_font_size_for_line_spacing(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("notes_line_height") else {
+    let Some(fixture) = new_fixture("notes_line_height") else {
         return;
     };
     let notes = open_notes(&fixture, cx);

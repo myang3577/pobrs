@@ -1,9 +1,9 @@
 //! The Mod Browser: search, keyboard selection, add, and cancel.
 
 use gpui::{Modifiers, TestAppContext};
-use pob_fixtures::DesktopFixture;
 
 use super::{Config, open_config};
+use crate::support::new_fixture;
 
 /// The modifier lines of the custom modifier group at `index`.
 fn group_text(config: &mut Config<'_>, index: usize) -> Option<String> {
@@ -16,7 +16,7 @@ fn group_text(config: &mut Config<'_>, index: usize) -> Option<String> {
 
 #[gpui::test]
 fn add_mod_opens_the_browser_with_the_focus_in_its_search(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_browser_focus") else {
+    let Some(fixture) = new_fixture("config_browser_focus") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -41,7 +41,7 @@ fn add_mod_opens_the_browser_with_the_focus_in_its_search(cx: &mut TestAppContex
 
 #[gpui::test]
 fn the_browser_adds_the_selected_line_and_cancel_adds_nothing(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_browser_add") else {
+    let Some(fixture) = new_fixture("config_browser_add") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -79,7 +79,7 @@ fn the_browser_adds_the_selected_line_and_cancel_adds_nothing(cx: &mut TestAppCo
 
 #[gpui::test]
 fn enter_and_a_double_click_add_a_line_on_its_own_line(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_browser_enter") else {
+    let Some(fixture) = new_fixture("config_browser_enter") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -122,7 +122,7 @@ fn enter_and_a_double_click_add_a_line_on_its_own_line(cx: &mut TestAppContext) 
 
 #[gpui::test]
 fn the_selected_row_has_an_outline(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_browser_outline") else {
+    let Some(fixture) = new_fixture("config_browser_outline") else {
         return;
     };
     let mut config = open_config(&fixture, cx);

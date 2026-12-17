@@ -6,8 +6,8 @@ use pob_app::SavedKind;
 use pob_desktop::actions::Save;
 use pob_desktop::dialogs::builds::rules::SelectedRow;
 use pob_desktop::{DesktopApp, WorkbenchStore};
-use pob_fixtures::DesktopFixture;
 
+use crate::support::new_fixture;
 use crate::{open_shell, write_both_games};
 
 fn active_build_name(store: &Entity<WorkbenchStore>, visual: &VisualTestContext) -> Option<String> {
@@ -39,7 +39,9 @@ fn expect_builds_modal(
 ) -> Option<Entity<pob_desktop::dialogs::builds::BuildsModal>> {
     visual.run_until_parked();
     assert!(app.read_with(visual, |a, _| a.is_builds_open()));
-    app.read_with(visual, |a, _| a.builds_modal())
+    let modal = app.read_with(visual, |a, _| a.builds_modal());
+    assert!(modal.is_some(), "the Builds dialog opens");
+    modal
 }
 
 fn open_builds_modal(
@@ -54,7 +56,7 @@ fn open_builds_modal(
 
 #[gpui::test]
 fn builds_dialog_folders_search_and_active_rename_work(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("builds_folders_flow") else {
+    let Some(fixture) = new_fixture("builds_folders_flow") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -146,7 +148,7 @@ fn builds_dialog_folders_search_and_active_rename_work(cx: &mut TestAppContext) 
 
 #[gpui::test]
 fn builds_dialog_clipboard_and_folder_delete_rules_work(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("builds_clip_delete") else {
+    let Some(fixture) = new_fixture("builds_clip_delete") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -227,7 +229,7 @@ fn builds_dialog_clipboard_and_folder_delete_rules_work(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn paste_in_builds_search_types_text_and_keeps_the_cut_build(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("builds_search_paste") else {
+    let Some(fixture) = new_fixture("builds_search_paste") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -281,7 +283,7 @@ fn paste_in_builds_search_types_text_and_keeps_the_cut_build(cx: &mut TestAppCon
 
 #[gpui::test]
 fn save_as_modal_validates_duplicates_and_creates_folders(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("save_as_flow") else {
+    let Some(fixture) = new_fixture("save_as_flow") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -294,7 +296,9 @@ fn save_as_modal_validates_duplicates_and_creates_folders(cx: &mut TestAppContex
 
     app.update_in(visual, DesktopApp::open_save_as_dialog);
     visual.run_until_parked();
-    let Some(modal) = app.read_with(visual, |a, _| a.save_as_modal()) else {
+    let modal = app.read_with(visual, |a, _| a.save_as_modal());
+    assert!(modal.is_some(), "the Save As dialog opens");
+    let Some(modal) = modal else {
         return;
     };
 
@@ -343,7 +347,7 @@ fn save_as_modal_validates_duplicates_and_creates_folders(cx: &mut TestAppContex
 
 #[gpui::test]
 fn xml_file_export_import_and_dirty_guard_reopen_builds_with_banner(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("xml_files_flow") else {
+    let Some(fixture) = new_fixture("xml_files_flow") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -388,7 +392,9 @@ fn xml_file_export_import_and_dirty_guard_reopen_builds_with_banner(cx: &mut Tes
     });
     visual.run_until_parked();
     assert!(app.read_with(visual, |a, _| a.is_builds_open()));
-    let Some(reopened) = app.read_with(visual, |a, _| a.builds_modal()) else {
+    let reopened = app.read_with(visual, |a, _| a.builds_modal());
+    assert!(reopened.is_some(), "the Builds dialog opens again");
+    let Some(reopened) = reopened else {
         return;
     };
     assert!(reopened.read_with(visual, |m, _| {
@@ -399,7 +405,7 @@ fn xml_file_export_import_and_dirty_guard_reopen_builds_with_banner(cx: &mut Tes
 
 #[gpui::test]
 fn unsaved_guard_saves_unnamed_build_via_builds_dialog_before_continuing(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("guard_unnamed_save") else {
+    let Some(fixture) = new_fixture("guard_unnamed_save") else {
         return;
     };
     let data_dir = write_both_games(&fixture);

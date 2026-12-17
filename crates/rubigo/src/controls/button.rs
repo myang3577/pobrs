@@ -3,7 +3,7 @@ use gpui::{
     Window, div, prelude::*, relative,
 };
 
-use super::{ClickListener, accessible_control, focus_ring};
+use super::{ClickListener, TextTooltip, accessible_control, focus_ring};
 use crate::Theme;
 
 /// A labeled action button. GPUI turns mouse clicks, Enter, and Space into click events.
@@ -15,6 +15,7 @@ pub struct Button {
     disabled: bool,
     danger: bool,
     compact: bool,
+    tooltip: Option<SharedString>,
     on_click: Option<ClickListener>,
     style: StyleRefinement,
 }
@@ -28,6 +29,7 @@ impl Button {
             disabled: false,
             danger: false,
             compact: false,
+            tooltip: None,
             on_click: None,
             style: StyleRefinement::default(),
         }
@@ -48,6 +50,12 @@ impl Button {
     /// Reduce vertical padding for toolbars.
     pub fn compact(mut self) -> Self {
         self.compact = true;
+        self
+    }
+
+    /// Show `text` while the pointer is on the button.
+    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(text.into());
         self
     }
 
@@ -81,8 +89,10 @@ impl RenderOnce for Button {
         } else {
             theme.space.button_y
         };
+        let selector = self.id.clone();
         let mut button = div()
             .id(self.id)
+            .debug_selector(move || selector.to_string())
             .role(Role::Button)
             .aria_label(self.label.clone())
             .flex()
@@ -94,7 +104,10 @@ impl RenderOnce for Button {
             .font_family(theme.text.family.clone())
             .text_size(theme.text.size)
             .line_height(relative(theme.text.line_height))
-            .child(self.label);
+            .child(self.label)
+            .when_some(self.tooltip, |button, text| {
+                button.tooltip(move |_, cx| cx.new(|_| TextTooltip(text.clone())).into())
+            });
 
         if self.disabled {
             button = button

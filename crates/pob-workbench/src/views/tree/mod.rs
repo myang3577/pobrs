@@ -1,6 +1,8 @@
 //! The views of the passive tree nodes: their tooltips, the choices that they offer, and the
 //! nodes of mounted cluster jewels.
 
+#[cfg(test)]
+pub(crate) mod annotation_tests;
 pub mod cluster;
 #[cfg(test)]
 mod node_choice_tests;

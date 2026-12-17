@@ -4,7 +4,7 @@ use pob_core::Game;
 use pob_data_gen::game_data::{ConfigOption, ConfigOptionValue};
 
 use crate::tests::bundle;
-use crate::{AppState, ComparePowerCategories, ComparePowerCategory};
+use crate::{AppState, CancelToken, ComparePowerCategories, ComparePowerCategory};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -46,9 +46,10 @@ fn rows(
     state.load_bundle(bundle);
     state.import_build(&build_xml(own))?;
     state.add_compared_build(&build_xml(other), "Other")?;
-    let report = state
-        .compare_power_snapshot(0)?
-        .compute("PowerCharges", CONFIG)?;
+    let report =
+        state
+            .compare_power_snapshot(0)?
+            .compute("PowerCharges", CONFIG, &CancelToken::new())?;
     assert!(
         report
             .rows

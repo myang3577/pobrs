@@ -2,9 +2,11 @@
 
 mod render;
 mod subscriptions;
+mod target;
 
 use gpui::{
-    Context, Entity, IntoElement, Subscription, Task, Window, deferred, div, prelude::*, px,
+    Context, Entity, IntoElement, SharedString, Subscription, Task, Window, deferred, div,
+    prelude::*, px,
 };
 use pob_app::{
     GroupGemStates, MinionChoices, MinionSource, MonsterLibrary, SkillChoices, SkillChoicesUpdate,
@@ -15,8 +17,9 @@ use rubigo::{NumberField, Select, SelectEntry, Theme, layers};
 use render::render_minion_section;
 use subscriptions::{SkillControlRefs, subscribe_all};
 
+pub(crate) use target::{MainSkillNames, MainSkillTarget};
+
 use super::group_tooltip::{GroupTooltipLine, group_tooltip_lines, render_group_tooltip};
-use crate::workbench::WorkbenchStore;
 
 pub(super) const MAX_COUNT: f64 = 999.0;
 
@@ -28,24 +31,24 @@ struct TooltipCache {
 
 /// Manages the main skill drop-down and its skill-choice controls (active skill, stat set, part,
 /// stages, mines, and minion choices).
-pub(super) struct MainSkillControls {
-    pub(super) store: Entity<WorkbenchStore>,
-    group_select: Entity<Select>,
-    pub(super) group_count: usize,
-    active_skill_select: Entity<Select>,
-    active_skill_count: usize,
-    stat_set_select: Entity<Select>,
-    stat_set_count: usize,
-    part_select: Entity<Select>,
-    part_count: usize,
-    stages_field: Entity<NumberField>,
-    mines_field: Entity<NumberField>,
-    pub(super) minion_select: Entity<Select>,
+pub(crate) struct MainSkillControls {
+    pub(super) target: MainSkillTarget,
+    pub(crate) group_select: Entity<Select>,
+    pub(crate) group_count: usize,
+    pub(crate) active_skill_select: Entity<Select>,
+    pub(crate) active_skill_count: usize,
+    pub(crate) stat_set_select: Entity<Select>,
+    pub(crate) stat_set_count: usize,
+    pub(crate) part_select: Entity<Select>,
+    pub(crate) part_count: usize,
+    pub(crate) stages_field: Entity<NumberField>,
+    pub(crate) mines_field: Entity<NumberField>,
+    pub(crate) minion_select: Entity<Select>,
     minion_ids: Vec<String>,
-    pub(super) minion_skill_select: Entity<Select>,
-    pub(super) minion_skill_count: usize,
-    pub(super) minion_stat_set_select: Entity<Select>,
-    pub(super) minion_stat_set_count: usize,
+    pub(crate) minion_skill_select: Entity<Select>,
+    pub(crate) minion_skill_count: usize,
+    pub(crate) minion_stat_set_select: Entity<Select>,
+    pub(crate) minion_stat_set_count: usize,
     hovered_group: bool,
     tooltip_revision: u64,
     tooltip_cache: Option<TooltipCache>,
@@ -54,49 +57,35 @@ pub(super) struct MainSkillControls {
 }
 
 impl MainSkillControls {
-    pub(super) fn new<V: 'static>(
-        store: Entity<WorkbenchStore>,
+    /// The controls of the main skill of `target`, with the IDs and the accessible names of
+    /// `names`.
+    pub(crate) fn new<V: 'static>(
+        target: MainSkillTarget,
+        names: MainSkillNames,
         window: &mut Window,
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
     ) -> Self {
-        let group_select = cx.new(|cx| {
-            Select::new("sidebar-main-skill", Vec::new(), cx)
-                .aria_label("Main skill")
-                .compact()
-        });
-        let active_skill_select = cx.new(|cx| {
-            Select::new("sidebar-active-skill", Vec::new(), cx)
-                .aria_label("Main active skill")
-                .compact()
-        });
-        let stat_set_select = cx.new(|cx| {
-            Select::new("sidebar-stat-set", Vec::new(), cx)
-                .aria_label("Main skill stat set")
-                .compact()
-        });
-        let part_select = cx.new(|cx| {
-            Select::new("sidebar-part", Vec::new(), cx)
-                .aria_label("Main skill part")
-                .compact()
-        });
+        let select = |suffix: &str, label: String, cx: &mut Context<V>| {
+            let id = SharedString::from(format!("{}-{suffix}", names.id));
+            cx.new(|cx| {
+                let select = Select::new(id, Vec::new(), cx).aria_label(label).compact();
+                match names.fit_lists {
+                    Some(max) => select.fit_widest_option(px(max)),
+                    None => select,
+                }
+            })
+        };
+        let choice = |suffix: &str| format!("{} {suffix}", names.choices);
+        let group_select = select("main-skill", names.group.to_owned(), cx);
+        let active_skill_select = select("active-skill", names.active_skill.to_owned(), cx);
+        let stat_set_select = select("stat-set", choice("stat set"), cx);
+        let part_select = select("part", choice("part"), cx);
         let stages_field = new_count_field(window, cx);
         let mines_field = new_count_field(window, cx);
-        let minion_select = cx.new(|cx| {
-            Select::new("sidebar-minion", Vec::new(), cx)
-                .aria_label("Main skill minion")
-                .compact()
-        });
-        let minion_skill_select = cx.new(|cx| {
-            Select::new("sidebar-minion-skill", Vec::new(), cx)
-                .aria_label("Main skill minion skill")
-                .compact()
-        });
-        let minion_stat_set_select = cx.new(|cx| {
-            Select::new("sidebar-minion-stat-set", Vec::new(), cx)
-                .aria_label("Main skill minion stat set")
-                .compact()
-        });
+        let minion_select = select("minion", choice("minion"), cx);
+        let minion_skill_select = select("minion-skill", choice("minion skill"), cx);
+        let minion_stat_set_select = select("minion-stat-set", choice("minion stat set"), cx);
 
         let subscriptions = subscribe_all(
             &SkillControlRefs {
@@ -115,7 +104,7 @@ impl MainSkillControls {
         );
 
         Self {
-            store,
+            target,
             group_select,
             group_count: 0,
             active_skill_select,
@@ -140,10 +129,13 @@ impl MainSkillControls {
         }
     }
 
+    /// The build whose main skill the controls show.
+    pub(crate) fn target_build<'a>(&self, cx: &'a gpui::App) -> Option<&'a BuildView> {
+        self.target.build(cx)
+    }
+
     pub(super) fn update_choices(&self, choices: SkillChoicesUpdate, cx: &mut gpui::App) {
-        self.store.update(cx, |store, cx| {
-            store.update_main_skill_choices(choices, cx);
-        });
+        self.target.update_choices(choices, cx);
     }
 
     pub(super) fn select_minion(&self, index: usize, cx: &mut gpui::App) {
@@ -151,9 +143,8 @@ impl MainSkillControls {
             return;
         };
         let is_item_sets = self
-            .store
-            .read(cx)
-            .build()
+            .target
+            .build(cx)
             .and_then(|b| b.skill_choices.as_ref())
             .and_then(|c| c.minion.as_ref())
             .is_some_and(|m| m.source == MinionSource::ItemSets);
@@ -174,7 +165,7 @@ impl MainSkillControls {
         self.update_choices(update, cx);
     }
 
-    pub(super) fn sync(&mut self, build: Option<&BuildView>, revision: u64, cx: &mut gpui::App) {
+    pub(crate) fn sync(&mut self, build: Option<&BuildView>, revision: u64, cx: &mut gpui::App) {
         if self.tooltip_revision != revision {
             self.tooltip_revision = revision;
             self.tooltip_cache = None;
@@ -329,8 +320,12 @@ impl MainSkillControls {
             cx.notify();
             return;
         }
+        // Only the sidebar shows the tooltip of the main skill group.
+        let MainSkillTarget::Active(store) = self.target.clone() else {
+            return;
+        };
         let (group_index, group, revision) = {
-            let store = self.store.read(cx);
+            let store = store.read(cx);
             let Some(build) = store.build() else {
                 return;
             };
@@ -353,15 +348,14 @@ impl MainSkillControls {
         }
 
         self.tooltip_revision = revision;
-        let query = self
-            .store
+        let query = store
             .read(cx)
             .query(move |wb| wb.skill_group_gem_states(group_index), cx);
         let task = cx.spawn(async move |this, cx| {
             let result: Result<GroupGemStates, _> = query.await;
             let _ = this.update(cx, |view, cx| {
                 let controls = get(view);
-                if controls.store.read(cx).build_revision() != revision
+                if store.read(cx).build_revision() != revision
                     || controls.tooltip_revision != revision
                 {
                     return;
@@ -504,11 +498,7 @@ fn render_count_row(
         .child(div().w(px(72.)).child(field.clone()))
 }
 
-pub(super) fn main_group_index_of(build: Option<&BuildView>) -> Option<usize> {
-    build.and_then(main_group_index)
-}
-
-fn main_group_index(build: &BuildView) -> Option<usize> {
+pub(crate) fn main_group_index(build: &BuildView) -> Option<usize> {
     if build.skills.is_empty() {
         return None;
     }

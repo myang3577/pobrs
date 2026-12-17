@@ -32,7 +32,7 @@ impl BuildsModal {
                 cx.notify();
             }
             SavedKind::Build => {
-                if self.store.read(cx).is_dirty() {
+                if self.store.read(cx).has_unsaved_work() {
                     cx.emit(BuildsModalEvent::GuardedLoad(row.path));
                     return;
                 }

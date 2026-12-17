@@ -1,45 +1,12 @@
 //! The hovered row and the pointed list entry of the tab, which choose the tooltip and the stat
 //! change to calculate. The keyboard focus in a row counts as a hover.
 
-use gpui::{Context, FocusHandle, Subscription, Window};
+use gpui::{Context, Window};
 
 use super::ConfigTab;
 use super::preview::PreviewTarget;
 use super::row::find_option;
-
-/// Reports when the focus enters or leaves an element and its children. Give the element the
-/// handle with `track_focus`.
-pub(super) struct FocusWithin {
-    pub(super) handle: FocusHandle,
-    _subscriptions: [Subscription; 2],
-}
-
-impl FocusWithin {
-    pub(super) fn new<T: 'static>(
-        window: &mut Window,
-        cx: &mut Context<T>,
-        on_change: impl Fn(&mut T, bool, &mut Context<T>) + Clone + 'static,
-    ) -> Self {
-        let handle = cx.focus_handle();
-        let on_enter = on_change.clone();
-        // Focus listeners run while the window draws, which ignores a redraw request; deferring
-        // the change lets it redraw.
-        let subscriptions = [
-            cx.on_focus_in(&handle, window, move |_, window, cx| {
-                let on_change = on_enter.clone();
-                cx.defer_in(window, move |view, _, cx| on_change(view, true, cx));
-            }),
-            cx.on_focus_out(&handle, window, move |_, _, window, cx| {
-                let on_change = on_change.clone();
-                cx.defer_in(window, move |view, _, cx| on_change(view, false, cx));
-            }),
-        ];
-        Self {
-            handle,
-            _subscriptions: subscriptions,
-        }
-    }
-}
+use crate::widgets::focus_within::FocusWithin;
 
 /// The row under the pointer and the list entry that an open list points at.
 #[derive(Default)]

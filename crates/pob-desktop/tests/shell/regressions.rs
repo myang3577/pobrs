@@ -5,9 +5,9 @@ use gpui::{Entity, Focusable, Modifiers, TestAppContext, VisualTestContext, Wind
 use pob_core::Game;
 use pob_desktop::actions::{CloseBuild, Quit, Redo, Undo};
 use pob_desktop::{DesktopApp, WorkbenchStore};
-use pob_fixtures::DesktopFixture;
 
 use super::{level_and_history, open_shell, seed_saved_build, write_both_games};
+use crate::support::new_fixture;
 
 fn game_and_level(
     store: &Entity<WorkbenchStore>,
@@ -18,7 +18,7 @@ fn game_and_level(
 
 #[gpui::test]
 fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("focus_quit") else {
+    let Some(fixture) = new_fixture("focus_quit") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -83,7 +83,7 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
 
 #[gpui::test]
 fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("close_build") else {
+    let Some(fixture) = new_fixture("close_build") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -160,7 +160,7 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
 fn pinned_breakdown_refetches_on_edit_unpins_on_escape_and_clears_on_replace(
     cx: &mut TestAppContext,
 ) {
-    let Ok(fixture) = DesktopFixture::new("breakdown_pin") else {
+    let Some(fixture) = new_fixture("breakdown_pin") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -256,7 +256,7 @@ fn pinned_breakdown_refetches_on_edit_unpins_on_escape_and_clears_on_replace(
 
 #[gpui::test]
 fn queued_edit_from_stale_generation_is_dropped(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("stale_gen") else {
+    let Some(fixture) = new_fixture("stale_gen") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -284,7 +284,7 @@ fn queued_edit_from_stale_generation_is_dropped(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn rapid_undo_and_redo_ignore_empty_stack_without_error(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("rapid_history") else {
+    let Some(fixture) = new_fixture("rapid_history") else {
         return;
     };
     let data_dir = write_both_games(&fixture);

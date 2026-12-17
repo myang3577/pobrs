@@ -2,9 +2,12 @@
 //! `:45-188`): the socket group and its skill choices, the minion rows, the calculation mode, and
 //! the effects that apply in that mode.
 
-use gpui::{AnyElement, Context, Entity, SharedString, Subscription, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Context, ElementId, Entity, SharedString, Subscription, Window, div,
+    prelude::*, px,
+};
 use pob_app::{MinionChoices, PatchField, SkillChoices, SkillChoicesUpdate};
-use pob_core::Game;
+use pob_core::{CalcMode, Game};
 use pob_workbench::BuildView;
 use pob_workbench::views::calcs_tab::{CALC_MODE_HELP, CALC_MODES, CalcsOptions};
 use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent};
@@ -17,9 +20,36 @@ const MAX_COUNT: f64 = 999.0;
 /// Text shown by a minion list without spectres.
 const NO_SPECTRES: &str = "<No spectres in build>";
 
+/// A view that shows a [`SkillDetails`] and applies what the user picks in it.
+pub(crate) trait SkillDetailsHost: Sized + 'static {
+    /// Shows the 0-based group `index` without a change of the build.
+    fn pick_group(&mut self, index: usize, cx: &mut Context<Self>);
+    /// Changes the active skill of the shown group, or a choice of its skill.
+    fn edit_skill(
+        &mut self,
+        active_skill: Option<u32>,
+        update: SkillChoicesUpdate,
+        cx: &mut Context<Self>,
+    );
+    /// The controls that the view shows.
+    fn skill_details(&self) -> &SkillDetails;
+    /// Whether the minion list of the shown skill names item sets.
+    fn minion_lists_item_sets(&self, cx: &App) -> bool;
+
+    /// Picks the minion at `index` of the minion list.
+    fn pick_minion(&mut self, index: usize, cx: &mut Context<Self>) {
+        let item_sets = self.minion_lists_item_sets(cx);
+        if let Some(update) = self.skill_details().minion_update(index, item_sets) {
+            self.edit_skill(None, update, cx);
+        }
+    }
+    /// Calculates in `mode`.
+    fn set_mode(&mut self, mode: CalcMode, cx: &mut Context<Self>);
+}
+
 /// The skill groups of the build and the shown group, for the Socket Group and Active Skill
 /// lists.
-pub(super) struct GroupSummary {
+pub(crate) struct GroupSummary {
     labels: Vec<SharedString>,
     index: Option<usize>,
     active_skills: Vec<SharedString>,
@@ -27,7 +57,7 @@ pub(super) struct GroupSummary {
 }
 
 impl GroupSummary {
-    pub(super) fn of(build: &BuildView, index: Option<usize>) -> Self {
+    pub(crate) fn of(build: &BuildView, index: Option<usize>) -> Self {
         let group = index.and_then(|index| build.skills.get(index));
         Self {
             labels: build
@@ -49,21 +79,27 @@ impl GroupSummary {
 }
 
 /// The stateful controls of the card.
-pub(super) struct SkillDetails {
-    pub(super) group: Entity<Select>,
-    pub(super) active_skill: Entity<Select>,
-    pub(super) stat_set: Entity<Select>,
-    pub(super) part: Entity<Select>,
-    pub(super) stages: Entity<NumberField>,
-    pub(super) mines: Entity<NumberField>,
-    pub(super) minion: Entity<Select>,
-    pub(super) minion_skill: Entity<Select>,
-    pub(super) minion_stat_set: Entity<Select>,
-    pub(super) mode: Entity<Select>,
+pub(crate) struct SkillDetails {
+    pub(crate) group: Entity<Select>,
+    pub(crate) active_skill: Entity<Select>,
+    pub(crate) stat_set: Entity<Select>,
+    pub(crate) part: Entity<Select>,
+    pub(crate) stages: Entity<NumberField>,
+    pub(crate) mines: Entity<NumberField>,
+    pub(crate) minion: Entity<Select>,
+    pub(crate) minion_skill: Entity<Select>,
+    pub(crate) minion_stat_set: Entity<Select>,
+    pub(crate) mode: Entity<Select>,
     minion_ids: Vec<String>,
 }
 
-fn select(id: &'static str, label: &'static str, cx: &mut Context<CalcsTab>) -> Entity<Select> {
+fn select<V: 'static>(
+    prefix: &str,
+    id: &str,
+    label: &'static str,
+    cx: &mut Context<V>,
+) -> Entity<Select> {
+    let id = ElementId::Name(format!("{prefix}-{id}").into());
     cx.new(|cx| {
         Select::new(id, Vec::new(), cx)
             .aria_label(label)
@@ -72,7 +108,7 @@ fn select(id: &'static str, label: &'static str, cx: &mut Context<CalcsTab>) -> 
     })
 }
 
-fn count_field(window: &mut Window, cx: &mut Context<CalcsTab>) -> Entity<NumberField> {
+fn count_field<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Entity<NumberField> {
     cx.new(|cx| {
         NumberField::new(None, window, cx)
             .integer()
@@ -100,29 +136,34 @@ fn count_patch(value: Option<f64>) -> PatchField<u32> {
 }
 
 impl SkillDetails {
-    pub(super) fn new(
+    /// The controls of a view `V`, with element ids that start with `prefix` and the accessible
+    /// name `mode_label` of the mode list.
+    pub(crate) fn new<V: SkillDetailsHost>(
+        prefix: &str,
+        mode_label: &'static str,
         window: &mut Window,
-        cx: &mut Context<CalcsTab>,
+        cx: &mut Context<V>,
     ) -> (Self, Vec<Subscription>) {
+        let mode_id = ElementId::Name(format!("{prefix}-mode").into());
         let mode = cx.new(|cx| {
             let entries = CALC_MODES
                 .iter()
                 .map(|(_, label)| SelectEntry::option(*label))
                 .collect();
-            Select::new("calcs-mode", entries, cx)
-                .aria_label("Calculation Mode")
+            Select::new(mode_id, entries, cx)
+                .aria_label(mode_label)
                 .compact()
         });
         let details = Self {
-            group: select("calcs-socket-group", "Socket Group", cx),
-            active_skill: select("calcs-active-skill", "Active Skill", cx),
-            stat_set: select("calcs-stat-set", "Stat Set", cx),
-            part: select("calcs-skill-part", "Skill Part", cx),
+            group: select(prefix, "socket-group", "Socket Group", cx),
+            active_skill: select(prefix, "active-skill", "Active Skill", cx),
+            stat_set: select(prefix, "stat-set", "Stat Set", cx),
+            part: select(prefix, "skill-part", "Skill Part", cx),
             stages: count_field(window, cx),
             mines: count_field(window, cx),
-            minion: select("calcs-minion", "Minion", cx),
-            minion_skill: select("calcs-minion-skill", "Minion Skill", cx),
-            minion_stat_set: select("calcs-minion-stat-set", "Minion Skill Stat Set", cx),
+            minion: select(prefix, "minion", "Minion", cx),
+            minion_skill: select(prefix, "minion-skill", "Minion Skill", cx),
+            minion_stat_set: select(prefix, "minion-stat-set", "Minion Skill Stat Set", cx),
             mode,
             minion_ids: Vec::new(),
         };
@@ -130,33 +171,34 @@ impl SkillDetails {
         (details, subscriptions)
     }
 
-    fn subscribe(&self, cx: &mut Context<CalcsTab>) -> Vec<Subscription> {
+    fn subscribe<V: SkillDetailsHost>(&self, cx: &mut Context<V>) -> Vec<Subscription> {
         let choice = |select: &Entity<Select>,
-                      cx: &mut Context<CalcsTab>,
+                      cx: &mut Context<V>,
                       update: fn(u32) -> SkillChoicesUpdate| {
-            cx.subscribe(select, move |tab, _, event, cx| {
+            cx.subscribe(select, move |view, _, event, cx| {
                 if let SelectEvent::Change(index) = *event {
-                    tab.update_choices(update(one_based(index)), cx);
+                    view.edit_skill(None, update(one_based(index)), cx);
                 }
             })
         };
         let count = |field: &Entity<NumberField>,
-                     cx: &mut Context<CalcsTab>,
+                     cx: &mut Context<V>,
                      update: fn(PatchField<u32>) -> SkillChoicesUpdate| {
-            cx.subscribe(field, move |tab, _, event, cx| {
+            cx.subscribe(field, move |view, _, event, cx| {
                 let NumberFieldEvent::Commit(value) = *event;
-                tab.update_choices(update(count_patch(value)), cx);
+                view.edit_skill(None, update(count_patch(value)), cx);
             })
         };
         vec![
-            cx.subscribe(&self.group, |tab, _, event, cx| {
+            cx.subscribe(&self.group, |view, _, event, cx| {
                 if let SelectEvent::Change(index) = *event {
-                    tab.pick_group(index, cx);
+                    view.pick_group(index, cx);
                 }
             }),
-            cx.subscribe(&self.active_skill, |tab, _, event, cx| {
+            cx.subscribe(&self.active_skill, |view, _, event, cx| {
                 if let SelectEvent::Change(index) = *event {
-                    tab.set_active_skill(one_based(index), cx);
+                    let update = SkillChoicesUpdate::default();
+                    view.edit_skill(Some(one_based(index)), update, cx);
                 }
             }),
             choice(&self.stat_set, cx, |stat_set| SkillChoicesUpdate {
@@ -175,9 +217,9 @@ impl SkillDetails {
                 mines,
                 ..SkillChoicesUpdate::default()
             }),
-            cx.subscribe(&self.minion, |tab, _, event, cx| {
+            cx.subscribe(&self.minion, |view, _, event, cx| {
                 if let SelectEvent::Change(index) = *event {
-                    tab.pick_minion(index, cx);
+                    view.pick_minion(index, cx);
                 }
             }),
             choice(&self.minion_skill, cx, |minion_skill| SkillChoicesUpdate {
@@ -190,32 +232,44 @@ impl SkillDetails {
                     ..SkillChoicesUpdate::default()
                 }
             }),
-            cx.subscribe(&self.mode, |tab, _, event, cx| {
+            cx.subscribe(&self.mode, |view, _, event, cx| {
                 if let SelectEvent::Change(index) = *event
                     && let Some(&(mode, _)) = CALC_MODES.get(index)
                 {
-                    let options = CalcsOptions {
-                        mode,
-                        ..tab.options
-                    };
-                    tab.set_options(options, cx);
+                    view.set_mode(mode, cx);
                 }
             }),
         ]
     }
 
-    /// The id of the minion at `index` in the minion list. `None` for the empty list.
-    pub(super) fn minion_id(&self, index: usize) -> Option<&str> {
-        self.minion_ids.get(index).map(String::as_str)
+    /// The change of the choices that picks the minion at `index` of the minion list. `None` for
+    /// the empty list. `item_sets` tells whether the list names item sets.
+    pub(crate) fn minion_update(
+        &self,
+        index: usize,
+        item_sets: bool,
+    ) -> Option<SkillChoicesUpdate> {
+        let id = self.minion_ids.get(index)?.clone();
+        Some(if item_sets {
+            SkillChoicesUpdate {
+                minion_item_set: Some(id.parse().ok()?),
+                ..SkillChoicesUpdate::default()
+            }
+        } else {
+            SkillChoicesUpdate {
+                minion: Some(id),
+                ..SkillChoicesUpdate::default()
+            }
+        })
     }
 
     /// Shows the groups, the shown group, its `choices`, and `options` in the controls.
-    pub(super) fn sync(
+    pub(crate) fn sync(
         &mut self,
         groups: &GroupSummary,
         choices: Option<&SkillChoices>,
         options: CalcsOptions,
-        cx: &mut gpui::App,
+        cx: &mut App,
     ) {
         let labels: Vec<SharedString> = if groups.labels.is_empty() {
             vec!["<No skills added yet>".into()]
@@ -263,7 +317,7 @@ impl SkillDetails {
         }
     }
 
-    fn sync_minion(&mut self, minion: &MinionChoices, cx: &mut gpui::App) {
+    fn sync_minion(&mut self, minion: &MinionChoices, cx: &mut App) {
         self.minion_ids = minion
             .options
             .iter()
@@ -316,7 +370,7 @@ fn set_select(
     labels: &[SharedString],
     selected: Option<usize>,
     disabled: bool,
-    cx: &mut gpui::App,
+    cx: &mut App,
 ) {
     let entries: Vec<SelectEntry> = labels.iter().cloned().map(SelectEntry::option).collect();
     select.update(cx, |select, cx| {
@@ -331,30 +385,24 @@ fn set_indexed(
     labels: &[String],
     one_based: u32,
     disabled: bool,
-    cx: &mut gpui::App,
+    cx: &mut App,
 ) {
     let labels: Vec<SharedString> = labels.iter().map(|label| label.clone().into()).collect();
     let selected = clamped_choice(one_based, labels.len());
     set_select(select, &labels, selected, disabled, cx);
 }
 
-fn set_count(field: &Entity<NumberField>, value: Option<f64>, cx: &mut gpui::App) {
+fn set_count(field: &Entity<NumberField>, value: Option<f64>, cx: &mut App) {
     if field.read(cx).value() != value {
         field.update(cx, |field, cx| field.set_value(value, cx));
     }
 }
 
-impl CalcsTab {
-    /// Changes a choice of the skill of the shown group.
-    pub(super) fn update_choices(&mut self, update: SkillChoicesUpdate, cx: &mut Context<Self>) {
-        self.edit_skill(None, update, cx);
+impl SkillDetailsHost for CalcsTab {
+    fn pick_group(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.show_group(index, cx);
     }
 
-    fn set_active_skill(&mut self, active_skill: u32, cx: &mut Context<Self>) {
-        self.edit_skill(Some(active_skill), SkillChoicesUpdate::default(), cx);
-    }
-
-    /// Changes the active skill of the shown group, or a choice of its skill.
     fn edit_skill(
         &mut self,
         active_skill: Option<u32>,
@@ -374,41 +422,35 @@ impl CalcsTab {
         });
     }
 
-    fn pick_minion(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(id) = self.details.minion_id(index).map(str::to_owned) else {
-            return;
+    fn skill_details(&self) -> &SkillDetails {
+        &self.details
+    }
+
+    fn minion_lists_item_sets(&self, cx: &App) -> bool {
+        self.minion_uses_item_sets(cx)
+    }
+
+    fn set_mode(&mut self, mode: CalcMode, cx: &mut Context<Self>) {
+        let options = CalcsOptions {
+            mode,
+            ..self.options
         };
-        let item_sets = self.minion_uses_item_sets(cx);
-        let update = if item_sets {
-            let Ok(set) = id.parse() else {
-                return;
-            };
-            SkillChoicesUpdate {
-                minion_item_set: Some(set),
-                ..SkillChoicesUpdate::default()
-            }
-        } else {
-            SkillChoicesUpdate {
-                minion: Some(id),
-                ..SkillChoicesUpdate::default()
-            }
-        };
-        self.update_choices(update, cx);
+        self.set_options(options, cx);
     }
 }
 
 /// Whether the `PoE` 2 rows of a stat set list show.
-pub(super) fn shows_stat_sets(game: Game, sets: &[String]) -> bool {
+pub(crate) fn shows_stat_sets(game: Game, sets: &[String]) -> bool {
     game == Game::Poe2 && !sets.is_empty()
 }
 
 /// The mode drop-down with its help as a tooltip.
-pub(super) fn mode_control(mode: &Entity<Select>) -> AnyElement {
+pub(crate) fn mode_control(mode: &Entity<Select>) -> AnyElement {
     div()
         .id("calcs-mode-help")
         .w(px(120.))
         .tooltip(|_, cx| {
-            cx.new(|_| crate::header::point_summary::TextTooltip(CALC_MODE_HELP.into()))
+            cx.new(|_| rubigo::TextTooltip(CALC_MODE_HELP.into()))
                 .into()
         })
         .child(mode.clone())

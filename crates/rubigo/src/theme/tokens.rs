@@ -129,6 +129,8 @@ pub struct Text {
     pub section: Pixels,
     /// Modal dialog title text size.
     pub title: Pixels,
+    /// Toast title text size.
+    pub toast_title: Pixels,
     /// Section heading font weight.
     pub section_weight: FontWeight,
     /// Idle tab font weight.

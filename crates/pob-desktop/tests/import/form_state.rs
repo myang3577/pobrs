@@ -5,13 +5,13 @@ use pob_desktop::actions::{OpenImport, SelectTab6};
 use pob_desktop::tabs::import::ImportTab;
 use pob_desktop::tabs::import::mode::ImportMode;
 use pob_desktop::widgets::import_code::{ImportCodeBox, ImportCodeEvent, ImportedCode};
-use pob_fixtures::DesktopFixture;
 
 use super::{OTHER_XML, code_state, enter_code, open_import};
+use crate::support::new_fixture;
 
 #[gpui::test]
 fn leaving_the_tab_resets_the_import_form(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_form_reset") else {
+    let Some(fixture) = new_fixture("import_form_reset") else {
         return;
     };
     let (_, _, tab, cx) = open_import(&fixture, cx);
@@ -30,7 +30,7 @@ fn leaving_the_tab_resets_the_import_form(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn link_completion_uses_the_mode_at_submit(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_link_mode") else {
+    let Some(fixture) = new_fixture("import_link_mode") else {
         return;
     };
     let (_, store, tab, cx) = open_import(&fixture, cx);
@@ -67,7 +67,7 @@ fn link_completion_uses_the_mode_at_submit(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn leaving_the_tab_cancels_a_link_download(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_link_leave") else {
+    let Some(fixture) = new_fixture("import_link_leave") else {
         return;
     };
     let (_, _, tab, cx) = open_import(&fixture, cx);

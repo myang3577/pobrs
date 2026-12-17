@@ -9,8 +9,8 @@ use rubigo::{Scrollbar, Theme};
 
 use super::results::{result_label, result_tooltip, search_order};
 use super::state::{SearchListTab, TimelessFinderEntity};
-use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
+use rubigo::TextTooltip;
 
 const DESIRED_TIP: &str = "This contains a list of your desired nodes along with their primary, secondary, and minimum weights.\n\
 This list can be updated manually or by selecting the node you want to update via the search dropdown list and then moving the node weight sliders.";

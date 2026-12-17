@@ -23,7 +23,8 @@ const TAB_NON_TEXT: &str = "TreeTab && !TextControl";
 /// The keyboard and mouse help of the passive tree canvas for assistive technology.
 pub(crate) const TREE_KEY_HELP: &str = "Left/Right pan, Up/Down switch the tree, +/- or \
 PageUp/PageDown zoom, Ctrl-click zooms in and Ctrl-right-click out, 0 resets view, / or Ctrl+F \
-searches, P toggles power, Hold Shift to trace a path, Ctrl+C copies hovered node, Esc clears";
+searches, Ctrl+M manages trees, P toggles power, Hold Shift to trace a path, Ctrl+C copies hovered \
+node, Esc clears";
 
 actions!(
     tree,
@@ -52,8 +53,6 @@ actions!(
         NextSpec,
         /// Copy the hovered passive node's text (`Ctrl/Cmd+C`).
         CopyNode,
-        /// Toggle stat difference display (`Ctrl/Cmd+D`).
-        ToggleDiffs,
         /// Open the `Manage Passive Trees` dialog (`Ctrl/Cmd+M`).
         ManageTrees,
     ]
@@ -84,7 +83,6 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("down", NextSpec, tab_non_text),
         KeyBinding::new("ctrl-f", FocusSearch, tab_non_text),
         KeyBinding::new("ctrl-c", CopyNode, tab_non_text),
-        KeyBinding::new("ctrl-d", ToggleDiffs, tab_non_text),
         KeyBinding::new("ctrl-m", ManageTrees, tab_non_text),
     ]);
 
@@ -92,7 +90,6 @@ pub fn bind_keys(cx: &mut App) {
         cx.bind_keys([
             KeyBinding::new("cmd-f", FocusSearch, tab_non_text),
             KeyBinding::new("cmd-c", CopyNode, tab_non_text),
-            KeyBinding::new("cmd-d", ToggleDiffs, tab_non_text),
             KeyBinding::new("cmd-m", ManageTrees, tab_non_text),
         ]);
     }
@@ -156,8 +153,7 @@ impl TreeTab {
         if self.search.clear() {
             self.search_input
                 .update(cx, |input, cx| input.set_text("", cx));
-            self.saved_view
-                .schedule_search(self.store.clone(), String::new(), cx);
+            self.save_search(String::new(), cx);
         }
         self.choices.close_all();
         self.socket_popover.close();
@@ -257,7 +253,7 @@ impl TreeTab {
         let tree = self.tree.as_ref()?;
         let hover = self.pointer.hover.as_ref()?;
         let (node, _) = tree.build.effective_node(&tree.data, hover.node)?;
-        let build = self.store.read(cx).build();
+        let build = self.shown_build(cx);
         let mastery_effect = build
             .and_then(|b| b.mastery_effects.get(&node.id))
             .and_then(|id| node.mastery_effects.iter().find(|e| e.id == *id));
@@ -265,15 +261,8 @@ impl TreeTab {
         format_node_copy(&node, mastery_effect, timeless)
     }
 
-    pub(crate) fn toggle_diffs_key(
-        &mut self,
-        _: &ToggleDiffs,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.has_open_modal() {
-            return;
-        }
+    /// Shows or hides the stat changes of the node previews (Ctrl/Cmd+D).
+    pub(crate) fn toggle_show_diffs(&mut self, cx: &mut Context<Self>) {
         self.diff.toggle_show_diffs(&self.store, cx);
         self.refresh_hover(cx);
         cx.notify();

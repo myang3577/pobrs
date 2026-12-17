@@ -29,8 +29,7 @@ use pob_workbench::views::items::crafting::anoint::AnointRankSettings;
 use pob_workbench::views::items::crafting::craft_item::CraftChoice;
 
 pub use self::actions::{
-    CopyItem, FindInDatabase, ITEMS_TAB_CONTEXT, OpenHoveredItem, PasteItem, ToggleItemDiffs,
-    bind_keys,
+    CopyItem, FindInDatabase, ITEMS_TAB_CONTEXT, OpenHoveredItem, PasteItem, bind_keys,
 };
 use self::confirm::ConfirmState;
 use self::database::{DatabaseBrowser, DatabaseEvent};

@@ -18,7 +18,9 @@ fn select_first_result(shell: &mut ItemsShell<'_>) {
     let tabbed = shell.cx.update(|window, cx| window.focused(cx));
     assert_ne!(search, tabbed, "Tab moves focus from the anoint search");
     shell.keys("enter");
-    if let Ok(keystroke) = Keystroke::parse("enter") {
+    let keystroke = Keystroke::parse("enter");
+    assert!(keystroke.is_ok(), "parse enter");
+    if let Ok(keystroke) = keystroke {
         shell.cx.simulate_event(KeyUpEvent { keystroke });
     }
 }
@@ -75,7 +77,9 @@ fn wrapping_notable(fixture: &DesktopFixture) -> PathBuf {
     let Ok(mut tree) = tree else {
         return data;
     };
-    if let Some(notable) = tree.nodes.iter_mut().find(|node| node.name == "Brute") {
+    let notable = tree.nodes.iter_mut().find(|node| node.name == "Brute");
+    assert!(notable.is_some(), "the test tree has the Brute notable");
+    if let Some(notable) = notable {
         notable.recipe = ["Clear Oil", "Golden Oil", "Silver Oil"]
             .map(str::to_owned)
             .to_vec();

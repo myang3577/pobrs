@@ -6,8 +6,8 @@ use gpui::{
 };
 use rubigo::Theme;
 
-use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
+use rubigo::TextTooltip;
 
 /// Width of a text field without a set width (an HTML input of 20 characters).
 pub const FIELD_WIDTH: f32 = 183.;

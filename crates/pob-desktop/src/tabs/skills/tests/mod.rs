@@ -1,11 +1,14 @@
-//! Unit tests for Skills tab background task cancellation through the desktop shell.
+//! Interaction tests of the Skills tab through the desktop shell: background task cancellation
+//! and the tooltips of the buttons.
+
+mod tooltips;
 
 use gpui::{AppContext, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use pob_core::Game;
-use pob_fixtures::DesktopFixture;
 use pob_workbench::Workbench;
 
 use crate::actions::{self, SelectTab2};
+use crate::tabs::test_support::new_fixture;
 use crate::{DesktopApp, WorkbenchStore, register_quit_handler};
 
 fn press_selector(selector: &'static str, visual: &mut VisualTestContext) {
@@ -21,7 +24,7 @@ fn press_selector(selector: &'static str, visual: &mut VisualTestContext) {
 
 #[gpui::test]
 fn closing_gem_picker_and_switching_groups_cancel_running_ranking(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("skills_cancel_ranking") else {
+    let Some(fixture) = new_fixture("skills_cancel_ranking") else {
         return;
     };
     let data_dir = fixture.root().join("data");

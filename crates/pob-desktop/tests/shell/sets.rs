@@ -8,8 +8,8 @@ use pob_desktop::dialogs::sets::{ItemSetManagerModal, SetManagerModal, TreeSpecM
 use pob_desktop::tabs::tree::ManageTrees;
 use pob_desktop::widgets::sets::BuildSetSelector;
 use pob_desktop::{DesktopApp, WorkbenchStore};
-use pob_fixtures::DesktopFixture;
 
+use crate::support::new_fixture;
 use crate::{open_shell, write_both_games};
 
 fn skill_set_titles(store: &Entity<WorkbenchStore>, visual: &VisualTestContext) -> Vec<String> {
@@ -53,7 +53,7 @@ fn formats_tree_spec_manager_rows_with_and_without_older_version() {
 
 #[gpui::test]
 fn set_selector_disables_single_set_and_manages_skill_set_lifecycle(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("sets_skill_lifecycle") else {
+    let Some(fixture) = new_fixture("sets_skill_lifecycle") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -81,9 +81,11 @@ fn set_selector_disables_single_set_and_manages_skill_set_lifecycle(cx: &mut Tes
     visual.run_until_parked();
     assert_eq!(skill_set_titles(&store, visual), vec!["Default", "Bossing"]);
 
-    let Some(second_id) = store.read_with(visual, |s, _| {
+    let second_id = store.read_with(visual, |s, _| {
         s.build()?.sets.skill_sets.get(1).map(|set| set.id)
-    }) else {
+    });
+    assert!(second_id.is_some(), "the second skill set exists");
+    let Some(second_id) = second_id else {
         return;
     };
     modal.update_in(visual, |m, window, cx| {
@@ -95,9 +97,11 @@ fn set_selector_disables_single_set_and_manages_skill_set_lifecycle(cx: &mut Tes
     });
     visual.run_until_parked();
 
-    let Some(third_id) = store.read_with(visual, |s, _| {
+    let third_id = store.read_with(visual, |s, _| {
         s.build()?.sets.skill_sets.get(2).map(|set| set.id)
-    }) else {
+    });
+    assert!(third_id.is_some(), "the third skill set exists");
+    let Some(third_id) = third_id else {
         return;
     };
     modal.update_in(visual, |m, window, cx| {
@@ -136,7 +140,7 @@ fn set_selector_disables_single_set_and_manages_skill_set_lifecycle(cx: &mut Tes
 
 #[gpui::test]
 fn item_set_manager_shares_and_restores_sets_across_panes(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("sets_shared_items") else {
+    let Some(fixture) = new_fixture("sets_shared_items") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -150,9 +154,11 @@ fn item_set_manager_shares_and_restores_sets_across_panes(cx: &mut TestAppContex
         Some(0)
     );
 
-    let Some(build_set_id) = store.read_with(visual, |s, _| {
+    let build_set_id = store.read_with(visual, |s, _| {
         s.build()?.sets.item_sets.first().map(|set| set.id)
-    }) else {
+    });
+    assert!(build_set_id.is_some(), "the build has an item set");
+    let Some(build_set_id) = build_set_id else {
         return;
     };
     modal.update(visual, |m, cx| m.share_from_build(build_set_id, 1, cx));
@@ -162,11 +168,13 @@ fn item_set_manager_shares_and_restores_sets_across_panes(cx: &mut TestAppContex
         Some(1)
     );
 
-    let Some(shared_id) = modal.read_with(visual, |m, _| {
+    let shared_id = modal.read_with(visual, |m, _| {
         m.shared_sets()
             .and_then(|list| list.first())
             .map(|set| set.id)
-    }) else {
+    });
+    assert!(shared_id.is_some(), "the shared item set exists");
+    let Some(shared_id) = shared_id else {
         return;
     };
     modal.update(visual, |m, cx| m.add_to_build(shared_id, 2, cx));
@@ -193,7 +201,7 @@ fn item_set_manager_shares_and_restores_sets_across_panes(cx: &mut TestAppContex
 
 #[gpui::test]
 fn tree_spec_manager_handles_ctrl_m_copy_export_and_import_url(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("sets_tree_specs") else {
+    let Some(fixture) = new_fixture("sets_tree_specs") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -230,7 +238,9 @@ fn tree_spec_manager_handles_ctrl_m_copy_export_and_import_url(cx: &mut TestAppC
 
     modal.update_in(visual, TreeSpecManagerModal::open_export_url);
     visual.run_until_parked();
-    let Some(export_dialog) = modal.read_with(visual, |m, _| m.export_dialog()) else {
+    let export_dialog = modal.read_with(visual, |m, _| m.export_dialog());
+    assert!(export_dialog.is_some(), "the export dialog opens");
+    let Some(export_dialog) = export_dialog else {
         return;
     };
     let exported_url = export_dialog.read_with(visual, |d, _| d.url().to_owned());
@@ -243,7 +253,9 @@ fn tree_spec_manager_handles_ctrl_m_copy_export_and_import_url(cx: &mut TestAppC
 
     modal.update_in(visual, TreeSpecManagerModal::open_import_url);
     visual.run_until_parked();
-    let Some(import_dialog) = modal.read_with(visual, |m, _| m.import_dialog()) else {
+    let import_dialog = modal.read_with(visual, |m, _| m.import_dialog());
+    assert!(import_dialog.is_some(), "the import dialog opens");
+    let Some(import_dialog) = import_dialog else {
         return;
     };
     import_dialog.update(visual, |d, cx| {
@@ -269,7 +281,7 @@ fn tree_spec_manager_handles_ctrl_m_copy_export_and_import_url(cx: &mut TestAppC
 
 #[gpui::test]
 fn a_queued_set_edit_makes_new_build_ask_to_save(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("sets_queued_edit_guard") else {
+    let Some(fixture) = new_fixture("sets_queued_edit_guard") else {
         return;
     };
     let data_dir = write_both_games(&fixture);

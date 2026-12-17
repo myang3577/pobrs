@@ -9,8 +9,8 @@ use rubigo::{Button, Checkbox, Theme};
 use super::saved::{MILITANT_FAITH, RECLAIMED_MALEVOLENCE};
 use super::search_list::REQUIRED_SLIDER;
 use super::state::TimelessFinderEntity;
-use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
+use rubigo::TextTooltip;
 
 const FILTER_NODES_TIP: &str = "Enable this option to exclude nodes that you do not have allocated on your active passive skill tree.\n\
 This can be useful if you're never going to path towards those excluded nodes and don't care what happens to them.";

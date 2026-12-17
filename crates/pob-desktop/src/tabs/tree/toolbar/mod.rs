@@ -9,8 +9,8 @@ pub(crate) mod spec_select;
 pub(crate) mod version;
 
 use gpui::{
-    AnyElement, App, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
-    div, prelude::*, px,
+    AnyElement, App, Context, Div, Entity, IntoElement, ParentElement, SharedString, Stateful,
+    Styled, Window, div, prelude::*, px,
 };
 use pob_core::Game;
 use rubigo::{Button, Select, SelectEntry, SelectPlacement, TextInput, Theme};
@@ -64,8 +64,7 @@ use self::spec_select::SpecSelectState;
 use self::version::TreeVersionState;
 use super::interaction::keys::{SEARCH_CONTEXT, SearchPrev};
 use super::interaction::search::SEARCH_HELP;
-use crate::header::point_summary::TextTooltip;
-use crate::workbench::WorkbenchStore;
+use rubigo::TextTooltip;
 
 /// All toolbar controls owned by [`super::TreeTab`].
 pub(crate) struct ToolbarControls<'a> {
@@ -96,22 +95,8 @@ pub(crate) fn render_toolbar<V: 'static>(
 ) -> AnyElement {
     let theme = Theme::get(cx);
     let timeless_entity = cx.entity().downgrade();
-    let search_prev_entity = cx.entity().downgrade();
 
-    div()
-        .id("tree-toolbar")
-        .flex()
-        .flex_wrap()
-        .items_center()
-        .gap_x(px(8.))
-        .gap_y(px(5.))
-        .px(px(8.))
-        .py(px(5.))
-        .bg(theme.colors.surface)
-        .border_t_1()
-        .border_color(theme.colors.hairline)
-        .text_size(theme.text.compact)
-        .text_color(theme.colors.text)
+    toolbar_bar("tree-toolbar", theme)
         .when(controls.has_build, |bar| {
             bar.child(
                 div()
@@ -133,20 +118,7 @@ pub(crate) fn render_toolbar<V: 'static>(
             .children(controls.version.render_select(cx))
         })
         .when(controls.has_tree, |bar| {
-            bar.child(
-                div()
-                    .id("tree-search-wrap")
-                    .key_context(SEARCH_CONTEXT)
-                    .w(px(170.))
-                    .tooltip(|_, cx| {
-                        cx.new(|_| TextTooltip(SharedString::from(SEARCH_HELP)))
-                            .into()
-                    })
-                    .on_action(move |_: &SearchPrev, _, cx| {
-                        let _ = search_prev_entity.update(cx, |view, cx| on_search_prev(view, cx));
-                    })
-                    .child(controls.search_input.clone()),
-            )
+            bar.child(search_field(controls.search_input, on_search_prev, cx).w(px(170.)))
         })
         .when(
             controls.has_build && controls.has_tree && controls.game == Game::Poe1,
@@ -173,37 +145,51 @@ pub(crate) fn render_toolbar<V: 'static>(
         .into_any_element()
 }
 
-/// Renders the `Diffs hidden (Ctrl+D)` floating chip in the bottom-right when stat diffs are off.
-pub(crate) fn render_diffs_hidden_chip<V: 'static>(
-    show_diffs: bool,
-    store: Entity<WorkbenchStore>,
-    on_restore: impl Fn(&mut V, &Entity<WorkbenchStore>, &mut Context<V>) + 'static,
+/// The bar under the tree: one row of controls that wraps.
+fn toolbar_bar(id: &'static str, theme: &Theme) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap_x(px(8.))
+        .gap_y(px(5.))
+        .px(px(8.))
+        .py(px(5.))
+        .bg(theme.colors.surface)
+        .border_t_1()
+        .border_color(theme.colors.hairline)
+        .text_size(theme.text.compact)
+        .text_color(theme.colors.text)
+}
+
+/// The node search of the bar, with its help and `Shift+Enter` for the previous match.
+fn search_field<V: 'static>(
+    input: &Entity<TextInput>,
+    on_search_prev: impl Fn(&mut V, &mut Context<V>) + 'static,
     cx: &Context<V>,
-) -> Option<AnyElement> {
-    if show_diffs {
-        return None;
-    }
-    let theme = Theme::get(cx);
+) -> Stateful<Div> {
     let entity = cx.entity().downgrade();
-    Some(
-        div()
-            .id("diffs-hidden-chip")
-            .debug_selector(|| "diffs-hidden-chip".to_owned())
-            .absolute()
-            .right(px(12.))
-            .bottom(px(12.))
-            .px(px(8.))
-            .py(px(3.))
-            .bg(theme.colors.surface)
-            .border_1()
-            .border_color(crate::widgets::colors::warn())
-            .text_color(crate::widgets::colors::warn())
-            .text_size(px(11.))
-            .cursor_pointer()
-            .on_click(move |_, _, cx| {
-                let _ = entity.update(cx, |view, cx| on_restore(view, &store, cx));
-            })
-            .child("Diffs hidden (Ctrl+D)")
-            .into_any_element(),
-    )
+    div()
+        .id("tree-search-wrap")
+        .key_context(SEARCH_CONTEXT)
+        .tooltip(|_, cx| {
+            cx.new(|_| TextTooltip(SharedString::from(SEARCH_HELP)))
+                .into()
+        })
+        .on_action(move |_: &SearchPrev, _, cx| {
+            let _ = entity.update(cx, |view, cx| on_search_prev(view, cx));
+        })
+        .child(input.clone())
+}
+
+/// The bar under a tree of the Compare tab, which has the node search only.
+pub(crate) fn render_search_footer<V: 'static>(
+    input: &Entity<TextInput>,
+    on_search_prev: impl Fn(&mut V, &mut Context<V>) + 'static,
+    cx: &Context<V>,
+) -> AnyElement {
+    toolbar_bar("compare-tree-footer", Theme::get(cx))
+        .child(search_field(input, on_search_prev, cx).flex_1())
+        .into_any_element()
 }

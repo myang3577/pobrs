@@ -8,8 +8,8 @@ use gpui::{
 };
 use rubigo::{TextArea, Theme};
 
-use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
+use rubigo::TextTooltip;
 
 /// Tooltip shown on `BuildPlanner` markup buttons.
 pub(crate) const MARKUP_TIP: &str = "Click to insert tag, then type inside the curly braces.";

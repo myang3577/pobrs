@@ -20,6 +20,18 @@ pub fn danger() -> Hsla {
     rgb(0xd9_53_4f).into()
 }
 
+/// Color of what only one build of the Compare tab has, and of the active build there.
+#[must_use]
+pub fn compare_added() -> Hsla {
+    rgb(0x003f_d07a).into()
+}
+
+/// Color of what the other build of the Compare tab lacks.
+#[must_use]
+pub fn compare_removed() -> Hsla {
+    rgb(0x00f9_7316).into()
+}
+
 /// Border color for framed header pills (`--border`).
 #[must_use]
 pub fn border() -> Hsla {

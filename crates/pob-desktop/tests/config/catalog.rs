@@ -3,13 +3,13 @@
 
 use gpui::{Focusable, TestAppContext};
 use pob_desktop::actions::{SelectTab5, SelectTab6};
-use pob_fixtures::DesktopFixture;
 
 use super::open_config;
+use crate::support::new_fixture;
 
 #[gpui::test]
 fn saves_a_check_box_and_restores_the_default(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_check") else {
+    let Some(fixture) = new_fixture("config_check") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -22,7 +22,7 @@ fn saves_a_check_box_and_restores_the_default(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn saves_and_clears_a_number(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_number") else {
+    let Some(fixture) = new_fixture("config_number") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -39,7 +39,7 @@ fn saves_and_clears_a_number(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn saves_a_list_choice_and_restores_the_default(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_list") else {
+    let Some(fixture) = new_fixture("config_list") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -55,7 +55,7 @@ fn saves_a_list_choice_and_restores_the_default(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_search_finds_options_by_label_and_keeps_the_custom_modifiers(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_search") else {
+    let Some(fixture) = new_fixture("config_search") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -76,7 +76,7 @@ fn the_search_finds_options_by_label_and_keeps_the_custom_modifiers(cx: &mut Tes
 
 #[gpui::test]
 fn ctrl_f_focuses_the_search_also_from_a_text_field(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_ctrl_f") else {
+    let Some(fixture) = new_fixture("config_ctrl_f") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -101,7 +101,7 @@ fn ctrl_f_focuses_the_search_also_from_a_text_field(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn show_all_switches_its_label(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_show_all") else {
+    let Some(fixture) = new_fixture("config_show_all") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -117,7 +117,7 @@ fn show_all_switches_its_label(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_search_opens_a_collapsed_section_until_it_ends(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_collapse") else {
+    let Some(fixture) = new_fixture("config_collapse") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -131,7 +131,7 @@ fn a_search_opens_a_collapsed_section_until_it_ends(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_toggle_during_a_search_stays_for_when_the_search_ends(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_collapse_search") else {
+    let Some(fixture) = new_fixture("config_collapse_search") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -151,7 +151,7 @@ fn a_toggle_during_a_search_stays_for_when_the_search_ends(cx: &mut TestAppConte
 
 #[gpui::test]
 fn ctrl_d_hides_the_stat_changes_and_the_build_keeps_it(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_ctrl_d") else {
+    let Some(fixture) = new_fixture("config_ctrl_d") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -174,7 +174,7 @@ fn ctrl_d_hides_the_stat_changes_and_the_build_keeps_it(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn another_tab_resets_the_search_show_all_and_collapsed_sections(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_leave") else {
+    let Some(fixture) = new_fixture("config_leave") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -192,7 +192,7 @@ fn another_tab_resets_the_search_show_all_and_collapsed_sections(cx: &mut TestAp
 
 #[gpui::test]
 fn keyboard_focus_in_a_row_shows_its_tooltip(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_focus_tooltip") else {
+    let Some(fixture) = new_fixture("config_focus_tooltip") else {
         return;
     };
     let mut config = open_config(&fixture, cx);

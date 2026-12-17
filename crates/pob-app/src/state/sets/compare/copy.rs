@@ -11,7 +11,7 @@ use crate::state::items::{active_item_set_ref, assign_item_slot, next_item_id};
 use crate::{AppError, AppState};
 
 /// Where an item of the compared build is.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ComparedItemPlace {
     /// An equipment slot of the active item set, for example `Ring 1`.

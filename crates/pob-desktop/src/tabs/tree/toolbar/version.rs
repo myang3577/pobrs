@@ -1,5 +1,7 @@
 //! Tree version selector, older-version convert banner, and conversion confirmation/result modals.
 
+use std::rc::Rc;
+
 use gpui::{
     App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, WeakEntity, div,
     prelude::*, px,
@@ -25,9 +27,32 @@ pub(crate) struct TreeVersionState {
 }
 
 impl TreeVersionState {
-    /// Creates the tree version controls.
+    /// Creates the tree version controls of the bar under the tree.
     pub(crate) fn new<V: 'static>(access: fn(&mut V) -> &mut Self, cx: &mut Context<V>) -> Self {
         let select = compact_above_select("tree-version-select", "Tree version", cx);
+        Self::with_select(select, access, cx)
+    }
+
+    /// Creates a tree version drop-down that opens below, as the Compare tab header has it.
+    pub(crate) fn header<V: 'static>(
+        id: &'static str,
+        aria_label: &'static str,
+        access: fn(&mut V) -> &mut Self,
+        cx: &mut Context<V>,
+    ) -> Self {
+        let select = cx.new(|cx| {
+            Select::new(id, Vec::new(), cx)
+                .aria_label(aria_label)
+                .compact()
+        });
+        Self::with_select(select, access, cx)
+    }
+
+    fn with_select<V: 'static>(
+        select: Entity<Select>,
+        access: fn(&mut V) -> &mut Self,
+        cx: &mut Context<V>,
+    ) -> Self {
         let subscription = cx.subscribe(&select, move |view, _, event, cx| {
             if let SelectEvent::Change(index) = *event {
                 let state = access(view);
@@ -68,6 +93,11 @@ impl TreeVersionState {
     #[must_use]
     pub(crate) const fn has_open_modal(&self) -> bool {
         self.pending_convert.is_some() || self.confirm_convert_all || self.converted_label.is_some()
+    }
+
+    /// The drop-down, when the build has tree versions.
+    pub(crate) fn select(&self) -> Option<&Entity<Select>> {
+        self.versions.as_ref().map(|_| &self.select)
     }
 
     /// Synchronizes available tree versions from the active build.
@@ -183,8 +213,8 @@ impl TreeVersionState {
         access: fn(&mut V) -> &mut Self,
         cx: &Context<V>,
     ) -> Option<gpui::AnyElement> {
-        if let Some(target) = &self.pending_convert {
-            return Some(render_convert_modal(target, store, access, cx));
+        if let Some(modal) = self.render_convert_modal(convert_in(store), access, cx) {
+            return Some(modal);
         }
         if self.confirm_convert_all
             && let Some((target_version, label)) = self.target_label()
@@ -202,6 +232,16 @@ impl TreeVersionState {
         }
         None
     }
+}
+
+/// The conversion of the active spec of the active build of `store`.
+fn convert_in(store: &Entity<WorkbenchStore>) -> ConvertSpec {
+    let store = store.clone();
+    Rc::new(move |version, keep_original, cx| {
+        store.update(cx, |store, cx| {
+            store.run_edit(move |wb| wb.convert_tree_spec(&version, keep_original), cx);
+        });
+    })
 }
 
 /// Copies the active spec and converts the copy to `version`. `Tree Converted` opens only after
@@ -232,9 +272,26 @@ pub(crate) fn copy_and_convert<V: 'static>(
     });
 }
 
+impl TreeVersionState {
+    /// The `Convert to Version` question after a pick of another version. `convert` converts the
+    /// active spec of the build of the drop-down.
+    pub(crate) fn render_convert_modal<V: 'static>(
+        &self,
+        convert: ConvertSpec,
+        access: fn(&mut V) -> &mut Self,
+        cx: &Context<V>,
+    ) -> Option<gpui::AnyElement> {
+        let target = self.pending_convert.as_ref()?;
+        Some(render_convert_modal(target, convert, access, cx))
+    }
+}
+
+/// Converts the active spec of a build to a tree version: `(version, keep_original)`.
+pub(crate) type ConvertSpec = Rc<dyn Fn(String, bool, &mut App)>;
+
 fn render_convert_modal<V: 'static>(
     target: &TreeVersionOption,
-    store: &Entity<WorkbenchStore>,
+    convert: ConvertSpec,
     access: fn(&mut V) -> &mut TreeVersionState,
     cx: &Context<V>,
 ) -> gpui::AnyElement {
@@ -245,8 +302,7 @@ fn render_convert_modal<V: 'static>(
     let cancel_entity = cx.entity().downgrade();
     let replace_entity = cx.entity().downgrade();
     let copy_entity = cx.entity().downgrade();
-    let replace_store = store.clone();
-    let copy_store = store.clone();
+    let convert_copy = Rc::clone(&convert);
 
     Modal::new(
         "convert-version-modal",
@@ -269,10 +325,7 @@ fn render_convert_modal<V: 'static>(
     )
     .footer(
         Button::new("convert-replace", "Convert").on_click(move |_, _, cx| {
-            let version = version_replace.clone();
-            replace_store.update(cx, |store, cx| {
-                store.run_edit(move |wb| wb.convert_tree_spec(&version, false), cx);
-            });
+            convert(version_replace.clone(), false, cx);
             let _ = replace_entity.update(cx, |view, cx| {
                 access(view).pending_convert = None;
                 cx.notify();
@@ -281,10 +334,7 @@ fn render_convert_modal<V: 'static>(
     )
     .footer(
         Button::new("convert-copy", "Copy + Convert").on_click(move |_, _, cx| {
-            let version = version_copy.clone();
-            copy_store.update(cx, |store, cx| {
-                store.run_edit(move |wb| wb.convert_tree_spec(&version, true), cx);
-            });
+            convert_copy(version_copy.clone(), true, cx);
             let _ = copy_entity.update(cx, |view, cx| {
                 access(view).pending_convert = None;
                 cx.notify();
