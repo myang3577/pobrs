@@ -5,8 +5,8 @@ mod status;
 use std::sync::Arc;
 
 use gpui::{
-    App, Context, Div, Entity, FocusHandle, Focusable, IntoElement, Render, Subscription, Window,
-    div, prelude::*,
+    AnyElement, App, Context, Div, Entity, FocusHandle, Focusable, IntoElement, Render,
+    Subscription, Window, div, prelude::*,
 };
 use pob_core::Game;
 use pob_workbench::settings::{CloseGuard, ClosePrompt};
@@ -24,6 +24,7 @@ use crate::dialogs::unsaved_changes::{
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
+use crate::tabs::tree::TreeTab;
 use crate::workbench::{WorkbenchEvent, WorkbenchStore};
 
 const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
@@ -39,6 +40,7 @@ pub struct DesktopApp {
     store: Entity<WorkbenchStore>,
     header: Entity<HeaderView>,
     sidebar: Entity<SidebarView>,
+    tree: Entity<TreeTab>,
     active_tab: Option<TabId>,
     alloc_mode: u32,
     about_open: bool,
@@ -54,6 +56,7 @@ impl DesktopApp {
     pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let header = cx.new(|cx| HeaderView::new(store.clone(), window, cx));
         let sidebar = cx.new(|cx| SidebarView::new(store.clone(), window, cx));
+        let tree = cx.new(|cx| TreeTab::new(store.clone(), cx));
         let close_guard = Arc::new(CloseGuard::default());
         let focus_handle = cx.focus_handle();
 
@@ -93,6 +96,7 @@ impl DesktopApp {
             store,
             header,
             sidebar,
+            tree,
             active_tab: None,
             alloc_mode: 0,
             about_open: false,
@@ -255,7 +259,7 @@ impl DesktopApp {
 
     fn on_workbench_event(&mut self, event: WorkbenchEvent, cx: &mut Context<Self>) {
         if event == WorkbenchEvent::BuildReplaced {
-            self.alloc_mode = 0;
+            self.set_alloc_mode(0, cx);
         }
         cx.notify();
     }
@@ -301,8 +305,21 @@ impl DesktopApp {
                 u32::try_from(ws.count).unwrap_or(DEFAULT_WEAPON_SET_COUNT)
             });
         let limit = set_count.max(self.alloc_mode) + 1;
-        self.alloc_mode = (self.alloc_mode + 1) % limit;
+        self.set_alloc_mode((self.alloc_mode + 1) % limit, cx);
+    }
+
+    fn set_alloc_mode(&mut self, mode: u32, cx: &mut Context<Self>) {
+        self.alloc_mode = mode;
+        self.tree
+            .update(cx, |tree, cx| tree.set_alloc_mode(mode, cx));
         cx.notify();
+    }
+
+    fn render_workspace(&self, cx: &Context<Self>) -> AnyElement {
+        match self.active_tab {
+            Some(TabId::Tree) => self.tree.clone().into_any_element(),
+            None => status::render_status_area(&self.store, cx).into_any_element(),
+        }
     }
 
     fn confirm_class_change(&mut self, connect: bool, cx: &mut Context<Self>) {
@@ -531,7 +548,7 @@ impl Render for DesktopApp {
                             .min_w_0()
                             .min_h_0()
                             .child(status::render_banners(&self.store, cx))
-                            .child(status::render_status_area(&self.store, cx)),
+                            .child(self.render_workspace(cx)),
                     ),
             )
             .child(self.render_modals(cx))

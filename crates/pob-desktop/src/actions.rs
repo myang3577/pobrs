@@ -43,6 +43,7 @@ actions!(
 
 /// Register all desktop shell keyboard bindings.
 pub fn bind_keys(cx: &mut App) {
+    crate::tabs::tree::bind_keys(cx);
     let shell = Some(SHELL_CONTEXT);
     let non_text = Some(NON_TEXT_CONTEXT);
 

@@ -11,11 +11,16 @@ path = "src/main.rs"
 [dependencies]
 gpui.workspace = true
 gpui_platform.workspace = true
+image.workspace = true
 pob-app.workspace = true
 pob-core.workspace = true
 pob-data-gen.workspace = true
+pob-tree-model.workspace = true
 pob-workbench.workspace = true
 rubigo.workspace = true
+rustc-hash.workspace = true
+tiny-skia.workspace = true
+ttf-parser.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
