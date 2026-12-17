@@ -2,6 +2,8 @@
 //! view share.
 
 mod builds;
+mod config;
+mod skills;
 
 use gpui::{Bounds, ClipboardItem, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext};
 use pob_fixtures::DesktopFixture;
