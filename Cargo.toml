@@ -8,6 +8,7 @@ members = [
   "crates/pob-parity",
   "crates/pob-poe1",
   "crates/pob-poe2",
+  "crates/rubigo",
   "src-tauri",
 ]
 
@@ -26,6 +27,11 @@ pob-poe2 = { version = "0.1.0", path = "crates/pob-poe2" }
 base64 = "0.23.1"
 bcn-decode = "0.1.0"
 flate2 = "1.1.11"
+gpui = { version = "0.3.0", default-features = false }
+gpui_platform = { version = "0.3.0", default-features = false, features = [
+  "font-kit",
+  "runtime_shaders",
+] }
 image-webp = "0.2.5"
 png = "0.18.1"
 roxmltree = "0.21.2"
