@@ -9,9 +9,9 @@ use pob_workbench::views::items::mod_dialogs::corrupt::{
 use pob_workbench::views::items::mod_dialogs::sort_by_score;
 use rubigo::Theme;
 
-use super::super::{control_group, control_row, muted, sort_options};
+use super::super::{control_group, control_row, dialog_select, muted, sort_options};
 use super::CorruptDialog;
-use crate::tabs::items::choice::{self, Choice};
+use crate::tabs::items::choice::Choice;
 
 /// Width of a Roll Ranges slider.
 const SLIDER_WIDTH: f32 = 130.;
@@ -22,7 +22,11 @@ impl CorruptDialog {
         while self.slots.len() < count {
             let index = self.slots.len();
             let (choice, subscription) = Choice::new(
-                choice::select(format!("corrupt-slot-{index}"), slot_label(self.game, index, count), cx),
+                dialog_select(
+                    format!("corrupt-slot-{index}"),
+                    slot_label(self.game, index, count),
+                    cx,
+                ),
                 move |d: &Self| d.slots.get(index).map(|(choice, _)| choice),
                 move |d: &mut Self, value, cx| d.set_slot(index, value, cx),
                 cx,

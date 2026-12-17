@@ -17,11 +17,11 @@ use rubigo::Checkbox;
 use super::ranking::ModRanking;
 use super::{
     EditingDialog, ItemDialogEvent, apply_edit, cancel_button, card_layout, control_group,
-    control_row, dialog_body, dialog_error, footer_button, item_modal, preview_card, show_preview,
-    sort_options, start_mod_dialog,
+    control_row, dialog_body, dialog_error, dialog_select, footer_button, item_modal, preview_card,
+    show_preview, sort_options, start_mod_dialog,
 };
 use crate::header::point_summary::TextTooltip;
-use crate::tabs::items::choice::{self, Choice};
+use crate::tabs::items::choice::Choice;
 use crate::widgets::item_card::ItemPreview;
 use crate::workbench::WorkbenchStore;
 
@@ -69,7 +69,7 @@ fn choice(
     cx: &mut Context<EnchantDialog>,
 ) -> Choice<String> {
     let (choice, subscription) = Choice::new(
-        choice::select(id, label, cx),
+        dialog_select(id, label, cx),
         move |dialog: &EnchantDialog| Some(field(&dialog.controls)),
         move |dialog: &mut EnchantDialog, value, cx| {
             apply(dialog, value, cx);

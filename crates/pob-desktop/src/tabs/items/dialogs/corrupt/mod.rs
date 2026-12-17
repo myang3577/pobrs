@@ -21,9 +21,10 @@ use rubigo::{Tab, Tabs};
 use super::ranking::ModRanking;
 use super::{
     EditingDialog, ItemDialogEvent, apply_edit, cancel_button, card_layout, dialog_body,
-    dialog_error, footer_button, item_modal, preview_card, show_preview, start_mod_dialog,
+    dialog_error, dialog_select, footer_button, item_modal, preview_card, show_preview,
+    start_mod_dialog,
 };
-use crate::tabs::items::choice::{self, Choice};
+use crate::tabs::items::choice::Choice;
 use crate::widgets::item_card::ItemPreview;
 use crate::widgets::slider::{Slider, SliderEvent};
 use crate::workbench::WorkbenchStore;
@@ -77,7 +78,7 @@ impl CorruptDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let (source, source_sub) = Choice::new(
-            choice::select("corrupt-source", "Source", cx),
+            dialog_select("corrupt-source", "Source", cx),
             |d: &Self| Some(&d.source),
             |d: &mut Self, value, cx| {
                 d.chosen_source = value;
@@ -87,7 +88,7 @@ impl CorruptDialog {
             cx,
         );
         let (sort, sort_sub) = Choice::new(
-            choice::select("corrupt-sort", "Sort by", cx),
+            dialog_select("corrupt-sort", "Sort by", cx),
             |d: &Self| Some(&d.sort),
             |d: &mut Self, value, cx| {
                 d.ranking.set_stat(value, cx);

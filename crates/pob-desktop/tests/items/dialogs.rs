@@ -183,3 +183,37 @@ fn escape_closes_a_modifier_dialog_without_a_change(cx: &mut TestAppContext) {
     assert!(!has_dialog(&mut shell));
     assert_eq!(display_raw(&mut shell), before);
 }
+
+/// A drop-down is as wide as its widest option whatever it shows, so Sort by moves below Source,
+/// and the custom implicit field is 20 characters wide.
+#[gpui::test]
+fn the_modifier_dialogs_size_their_controls_as_native_controls(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items_with("items_dialog_widths", HELMET_XML, helmet_data, cx)
+    else {
+        return;
+    };
+    open_dialog(&mut shell, "Corrupt...");
+    let source = shell.bounds("corrupt-source");
+    let sort = shell.bounds("corrupt-sort");
+    assert!(sort.top() >= source.bottom(), "Sort by wraps below Source");
+    let default_width = f32::from(sort.size.width);
+    assert!(
+        default_width > 150.,
+        "Sort by fits its widest stat: {default_width}"
+    );
+    pick(&mut shell, "corrupt-sort", "l");
+    let width = f32::from(shell.bounds("corrupt-sort").size.width);
+    assert!(
+        (width - default_width).abs() < 1.,
+        "{width} != {default_width}"
+    );
+    shell.keys("escape");
+
+    shell.click("display-dialog-Add Implicit...");
+    pick(&mut shell, "implicit-source", "cus");
+    let field = f32::from(shell.bounds("implicit-custom").size.width);
+    assert!(
+        (field - 180.).abs() < 1.,
+        "custom implicit field width {field}"
+    );
+}

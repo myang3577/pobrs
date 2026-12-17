@@ -20,10 +20,10 @@ use rubigo::{TextInput, TextInputEvent};
 use super::ranking::ModRanking;
 use super::{
     EditingDialog, ItemDialogEvent, apply_edit, cancel_button, card_layout, control_group,
-    control_row, dialog_body, dialog_error, footer_button, item_modal, muted, preview_card,
-    show_preview, sort_options, start_mod_dialog,
+    control_row, dialog_body, dialog_error, dialog_select, footer_button, item_modal, muted,
+    preview_card, show_preview, sort_options, start_mod_dialog, text_field_row,
 };
-use crate::tabs::items::choice::{self, Choice};
+use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
 use crate::widgets::item_card::ItemPreview;
 use crate::workbench::WorkbenchStore;
@@ -73,7 +73,7 @@ fn choice<T: Clone + PartialEq + 'static>(
     cx: &mut Context<ImplicitDialog>,
 ) -> Choice<T> {
     let (choice, subscription) = Choice::new(
-        choice::select(id, label, cx),
+        dialog_select(id, label, cx),
         move |dialog: &ImplicitDialog| Some(field(&dialog.controls)),
         move |dialog: &mut ImplicitDialog, value, cx| {
             apply(dialog, value, cx);
@@ -296,7 +296,7 @@ impl Render for ImplicitDialog {
         }
         let mut body = dialog_body().child(header);
         if custom {
-            body = body.child(control_row(
+            body = body.child(text_field_row(
                 "Modifier:",
                 tagged("implicit-custom".to_owned(), self.controls.custom.clone()),
                 cx,

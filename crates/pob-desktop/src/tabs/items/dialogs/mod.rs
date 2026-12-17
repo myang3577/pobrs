@@ -13,7 +13,7 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
-use rubigo::{Button, Modal, Theme};
+use rubigo::{Button, Modal, Select, Theme};
 
 pub use self::corrupt::CorruptDialog;
 pub use self::enchant::EnchantDialog;
@@ -21,6 +21,7 @@ pub use self::implicit::ImplicitDialog;
 pub use self::item_text::ItemTextDialog;
 use self::ranking::ModRanking;
 use super::ItemsTab;
+use super::choice;
 use super::hover::tagged;
 use crate::tabs::tree::toolbar::power_stats::item_sort_stats;
 use crate::widgets::colors;
@@ -31,6 +32,10 @@ use crate::workbench::{EditOutcome, WorkbenchStore};
 const DIALOG_WIDTH: f32 = 720.;
 /// Space between the rows of a dialog.
 const ROW_GAP: f32 = 10.;
+/// The widest a drop-down of a dialog grows.
+const SELECT_MAX_WIDTH: f32 = 384.;
+/// Width of a text field of a dialog: 20 characters, as a native text field.
+const TEXT_FIELD_WIDTH: f32 = 180.;
 
 /// How an item dialog ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,8 +87,28 @@ fn control_group() -> Div {
     div().flex().flex_wrap().items_center().gap(px(7.))
 }
 
-/// A control with its label before it.
+/// A drop-down of a dialog. It is at least as wide as its widest option, as a native drop-down.
+fn dialog_select(
+    id: impl Into<SharedString>,
+    aria_label: impl Into<SharedString>,
+    cx: &mut App,
+) -> Entity<Select> {
+    let fit = |select: Select| select.fit_widest_option(px(SELECT_MAX_WIDTH));
+    choice::select_with(id, aria_label, fit, cx)
+}
+
+/// A drop-down with its label before it.
 fn control_row(label: impl Into<SharedString>, control: impl IntoElement, cx: &App) -> Div {
+    labeled(label, cx).child(div().flex_1().max_w(px(SELECT_MAX_WIDTH)).child(control))
+}
+
+/// A text field with its label before it.
+fn text_field_row(label: impl Into<SharedString>, field: impl IntoElement, cx: &App) -> Div {
+    labeled(label, cx).child(div().flex_none().w(px(TEXT_FIELD_WIDTH)).child(field))
+}
+
+/// A row of `label`, with the control after it at the end of the row.
+fn labeled(label: impl Into<SharedString>, cx: &App) -> Div {
     let theme = Theme::get(cx);
     div()
         .flex()
@@ -92,7 +117,6 @@ fn control_row(label: impl Into<SharedString>, control: impl IntoElement, cx: &A
         .gap(px(8.))
         .text_size(theme.text.compact)
         .child(label.into())
-        .child(div().flex_1().max_w(px(384.)).child(control))
 }
 
 /// The controls of a dialog with the card of the chosen item text beside them.

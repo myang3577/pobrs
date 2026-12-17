@@ -18,9 +18,19 @@ pub(crate) fn select(
     aria_label: impl Into<SharedString>,
     cx: &mut App,
 ) -> Entity<Select> {
+    select_with(id, aria_label, |select| select, cx)
+}
+
+/// Creates a [`Select`] entity for a [`Choice`] with the options of `configure`.
+pub(crate) fn select_with(
+    id: impl Into<SharedString>,
+    aria_label: impl Into<SharedString>,
+    configure: impl FnOnce(Select) -> Select,
+    cx: &mut App,
+) -> Entity<Select> {
     let id = id.into();
     let aria_label = aria_label.into();
-    cx.new(|cx| Select::new(id, Vec::new(), cx).aria_label(aria_label))
+    cx.new(|cx| configure(Select::new(id, Vec::new(), cx).aria_label(aria_label)))
 }
 
 impl<T: Clone + PartialEq + 'static> Choice<T> {
