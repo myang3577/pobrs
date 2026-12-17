@@ -42,6 +42,7 @@ pub enum TextInputEvent {
 pub struct TextInput {
     core: TextCore,
     placeholder: SharedString,
+    max_chars: Option<usize>,
     size: ControlSize,
     invalid: bool,
     scroll_x: Pixels,
@@ -59,8 +60,18 @@ impl TextControl for TextInput {
         &mut self.core
     }
 
-    fn normalize_input<'a>(&self, text: &'a str) -> Cow<'a, str> {
-        single_line(text)
+    fn normalize_input<'a>(&self, text: &'a str, replaced: Range<usize>) -> Cow<'a, str> {
+        let line = single_line(text);
+        let Some(max) = self.max_chars else {
+            return line;
+        };
+        let current = self.core.buffer.text();
+        let kept = current.chars().count() - current[replaced].chars().count();
+        let room = max.saturating_sub(kept);
+        match line.char_indices().nth(room) {
+            Some((end, _)) => Cow::Owned(line[..end].to_owned()),
+            None => line,
+        }
     }
 
     fn on_focus_gained(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -96,6 +107,7 @@ impl TextInput {
         Self {
             core: TextCore::new(window, cx),
             placeholder: SharedString::default(),
+            max_chars: None,
             size: ControlSize::Regular,
             invalid: false,
             scroll_x: px(0.),
@@ -107,6 +119,13 @@ impl TextInput {
     #[must_use]
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = placeholder.into();
+        self
+    }
+
+    /// Keep the text at most `max` characters long. Typed or pasted text that does not fit is cut.
+    #[must_use]
+    pub fn max_chars(mut self, max: usize) -> Self {
+        self.max_chars = Some(max);
         self
     }
 
@@ -140,6 +159,19 @@ impl TextInput {
     /// Replace the text and put the caret at its end. Sends no event and clears the undo step.
     pub fn set_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         if self.core.buffer.set_text(text.into()) {
+            cx.notify();
+        }
+    }
+
+    /// Show this text while the field is empty.
+    pub fn set_placeholder(
+        &mut self,
+        placeholder: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        let placeholder = placeholder.into();
+        if self.placeholder != placeholder {
+            self.placeholder = placeholder;
             cx.notify();
         }
     }
@@ -349,6 +381,25 @@ mod tests {
 
     fn visible(input: &Entity<TextInput>, cx: &mut VisualTestContext) -> bool {
         input.read_with(cx, |input, _| input.core.blink.visible)
+    }
+
+    #[gpui::test]
+    fn max_chars_cuts_typed_and_pasted_text(cx: &mut TestAppContext) {
+        let (input, cx) = open(cx);
+        input.update(cx, |input, _| input.max_chars = Some(5));
+
+        cx.simulate_input("abcdefg");
+        assert_eq!(
+            input.read_with(cx, |input, _| input.text().clone()),
+            "abcde"
+        );
+        cx.simulate_keystrokes("left left shift-left");
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string("xyz".to_owned()));
+        cx.simulate_keystrokes("secondary-v");
+        assert_eq!(
+            input.read_with(cx, |input, _| input.text().clone()),
+            "abxde"
+        );
     }
 
     #[gpui::test]

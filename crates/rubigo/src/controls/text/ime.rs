@@ -112,7 +112,7 @@ fn prepare_edit<T: TextControl>(
         return None;
     }
     let range = this.core().buffer.input_range(range_utf16);
-    let normalized = this.normalize_input(new_text).into_owned();
+    let normalized = this.normalize_input(new_text, range.clone()).into_owned();
     Some((range, normalized))
 }
 

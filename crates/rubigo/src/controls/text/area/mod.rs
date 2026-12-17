@@ -119,7 +119,7 @@ impl TextControl for TextArea {
         &mut self.core
     }
 
-    fn normalize_input<'a>(&self, text: &'a str) -> Cow<'a, str> {
+    fn normalize_input<'a>(&self, text: &'a str, _: Range<usize>) -> Cow<'a, str> {
         normalize_newlines(text)
     }
 

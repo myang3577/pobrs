@@ -66,7 +66,8 @@ impl TextCore {
 pub(super) trait TextControl: Sized + 'static {
     fn core(&self) -> &TextCore;
     fn core_mut(&mut self) -> &mut TextCore;
-    fn normalize_input<'a>(&self, text: &'a str) -> Cow<'a, str>;
+    /// The text that an edit inserts in place of `replaced` when the user enters `text`.
+    fn normalize_input<'a>(&self, text: &'a str, replaced: Range<usize>) -> Cow<'a, str>;
     fn on_focus_gained(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn on_selection_updated(&mut self, window: &mut Window, cx: &mut Context<Self>);
     /// Called after an edit, undo, or redo replaced `applied.0` with `applied.1` bytes.
@@ -421,8 +422,8 @@ fn cut<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>) {
 
 fn paste<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>) {
     if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-        let normalized = this.normalize_input(&text).into_owned();
         let range = this.core().buffer.selected_range.clone();
+        let normalized = this.normalize_input(&text, range.clone()).into_owned();
         edit(this, range, &normalized, EditKind::Other, window, cx);
     }
 }
