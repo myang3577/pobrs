@@ -16,7 +16,7 @@ use rubigo::{Checkbox, Theme};
 
 use super::stats::{LINE_HEIGHT, TEXT_SIZE, cell, change_color, header_row};
 use super::{CompareSummary, HoveredRow, ReportState};
-use crate::tabs::compare::bars::{bar, field, probe};
+use crate::tabs::compare::bars::{bar, field, field_checkbox, probe};
 use crate::widgets::item_card::item_name_color;
 use crate::widgets::{colors, form};
 
@@ -111,17 +111,20 @@ impl CompareSummary {
                     category.tooltip,
                     probe(
                         category.id,
-                        Checkbox::new(
-                            category.id,
-                            category.label,
-                            (category.get)(&self.categories),
-                        )
-                        .label_before()
-                        .on_change(cx.listener(
-                            move |summary, on: &bool, _, cx| {
-                                summary.set_category(set, *on, cx);
-                            },
-                        )),
+                        field_checkbox(
+                            Checkbox::new(
+                                category.id,
+                                category.label,
+                                (category.get)(&self.categories),
+                            )
+                            .label_before()
+                            .on_change(cx.listener(
+                                move |summary, on: &bool, _, cx| {
+                                    summary.set_category(set, *on, cx);
+                                },
+                            )),
+                            cx,
+                        ),
                     ),
                 )
             }))

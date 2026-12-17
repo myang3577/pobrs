@@ -59,7 +59,11 @@ impl CompareConfig {
             .items_center()
             .gap(px(4.9))
             .text_size(theme.text.compact)
-            .child("Config set:")
+            .child(
+                div()
+                    .text_color(theme.colors.text_muted)
+                    .child("Config set:"),
+            )
             .child(
                 div()
                     .min_w(px(140.))

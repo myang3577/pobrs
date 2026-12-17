@@ -178,6 +178,34 @@ fn shows_the_sets_and_the_main_skill_of_the_compared_build(cx: &mut TestAppConte
 }
 
 #[gpui::test]
+fn the_main_skill_list_of_the_compared_build_fits_its_widest_option(cx: &mut TestAppContext) {
+    let Some(mut test) = CompareTest::open("compare_builds_skill_width", None, cx) else {
+        return;
+    };
+    test.compare(SETS_XML, "One group");
+    test.show(CompareSubView::Summary);
+    let one = test.bounds("compare-skill-bar-group");
+    // A second group with a longer label, after the selected group "Main".
+    let two = SETS_XML.replace(
+        "</Skill></SkillSet>",
+        "</Skill><Skill enabled=\"true\" label=\"A long label of the second socket group\">\
+         <Gem nameSpec=\"Cleave\" level=\"1\" quality=\"0\" enabled=\"true\"/></Skill></SkillSet>",
+    );
+    test.compare(&two, "Two groups");
+    let label = test.tab.read_with(test.cx, |tab, cx| {
+        let select = tab.bars.skill.group_select.read(cx);
+        select.selected_label().map(str::to_owned)
+    });
+    assert_eq!(label.as_deref(), Some("Main"));
+    let two = test.bounds("compare-skill-bar-group");
+    assert!(
+        one.zip(two)
+            .is_some_and(|(one, two)| two.size.width > one.size.width),
+        "the list is as wide as its widest option: {one:?}, {two:?}"
+    );
+}
+
+#[gpui::test]
 fn each_view_keeps_its_state_while_another_view_shows(cx: &mut TestAppContext) {
     let Some(mut test) = CompareTest::open("compare_builds_view_state", None, cx) else {
         return;

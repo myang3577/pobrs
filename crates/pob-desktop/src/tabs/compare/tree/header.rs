@@ -10,6 +10,7 @@ use pob_workbench::views::compare::primary_label;
 use rubigo::{Button, Checkbox, Select, Theme};
 
 use super::{CompareTree, SpecSelect};
+use crate::tabs::compare::bars::field_checkbox;
 use crate::tabs::tree::toolbar::version::TreeVersionState;
 use crate::widgets::colors;
 
@@ -136,7 +137,7 @@ impl CompareTree {
                     div()
                         .flex_none()
                         .debug_selector(|| "compare-tree-overlay".to_owned())
-                        .child(
+                        .child(field_checkbox(
                             Checkbox::new(
                                 "compare-tree-overlay",
                                 "Overlay comparison",
@@ -148,7 +149,8 @@ impl CompareTree {
                                     view.set_overlay(*checked, cx);
                                 },
                             )),
-                        ),
+                            cx,
+                        )),
                 ),
             )
             .into_any_element()

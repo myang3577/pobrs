@@ -33,7 +33,7 @@ fn mod_line(line: &str, other: &BTreeMap<String, String>) -> Div {
     let mark = mod_mark(line, other);
     let row = div().child(format!("{}{line}", mark.prefix()));
     match mark {
-        ModMark::Added | ModMark::Higher => row.text_color(colors::compare_added()),
+        ModMark::Added | ModMark::Higher => row.text_color(colors::ok()),
         ModMark::Lower => row.text_color(colors::danger()),
         ModMark::None => row,
     }

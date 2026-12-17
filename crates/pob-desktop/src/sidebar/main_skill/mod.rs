@@ -68,7 +68,13 @@ impl MainSkillControls {
     ) -> Self {
         let select = |suffix: &str, label: String, cx: &mut Context<V>| {
             let id = SharedString::from(format!("{}-{suffix}", names.id));
-            cx.new(|cx| Select::new(id, Vec::new(), cx).aria_label(label).compact())
+            cx.new(|cx| {
+                let select = Select::new(id, Vec::new(), cx).aria_label(label).compact();
+                match names.fit_lists {
+                    Some(max) => select.fit_widest_option(px(max)),
+                    None => select,
+                }
+            })
         };
         let choice = |suffix: &str| format!("{} {suffix}", names.choices);
         let group_select = select("main-skill", names.group.to_owned(), cx);

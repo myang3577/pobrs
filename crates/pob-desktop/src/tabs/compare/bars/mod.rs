@@ -8,14 +8,14 @@ use gpui::{
     AnyElement, App, Context, Div, Entity, IntoElement, SharedString, Subscription, Window, div,
     prelude::*, px,
 };
-use rubigo::{Button, Select, SelectEntry, SelectEvent, Theme};
+use rubigo::{Button, Checkbox, Select, SelectEntry, SelectEvent, Theme};
 
 use self::sets::SetSelects;
 use super::{CompareTab, ComparedBuilds};
 use crate::sidebar::main_skill::{MainSkillControls, MainSkillNames, MainSkillTarget};
 
 /// Most width of a list of the bars, as a native drop-down that fits its widest option.
-pub(super) const LIST_MAX_WIDTH: f32 = 360.;
+pub(crate) const LIST_MAX_WIDTH: f32 = 360.;
 
 /// A row of labelled controls with the hairline under it (`.compare-bar`).
 pub(super) fn bar(cx: &App) -> Div {
@@ -48,6 +48,14 @@ pub(in crate::tabs::compare) fn field(
                 .child(label.into()),
         )
         .child(control)
+}
+
+/// `checkbox` with the label of a `.header-field`: muted and compact.
+pub(in crate::tabs::compare) fn field_checkbox(checkbox: Checkbox, cx: &App) -> Checkbox {
+    let theme = Theme::get(cx);
+    checkbox
+        .text_color(theme.colors.text_muted)
+        .text_size(theme.text.compact)
 }
 
 /// `child` with a debug selector, so that tests find it.

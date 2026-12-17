@@ -97,7 +97,7 @@ fn lists_the_differing_options_first_and_equal_no_input_values_do_not_differ() -
         rows(&shown),
         [("power".to_owned(), true), ("level".to_owned(), false)]
     );
-    assert_eq!(shown[0].title(), "Combat  (1 diff)");
+    assert_eq!(shown[0].title(), "Combat (1 diff)");
     Ok(())
 }
 
