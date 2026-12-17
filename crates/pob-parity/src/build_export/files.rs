@@ -33,6 +33,7 @@ pub(super) struct CaseFiles {
 /// The JSON of a file with its passives and item slots sorted. Upstream lists them in hash order.
 fn normalized(text: &str) -> Result<Value, serde_json::Error> {
     let mut value: Value = serde_json::from_str(text)?;
+    value.sort_all_objects();
     for key in ["passives", "inventory_slots"] {
         if let Some(entries) = value[key].as_array_mut() {
             entries.sort_by_key(ToString::to_string);
