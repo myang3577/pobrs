@@ -114,7 +114,7 @@ pub struct Text {
     pub tab_weight: FontWeight,
     /// Selected tab font weight.
     pub tab_selected_weight: FontWeight,
-    /// Line height of single-line control text, relative to the font size.
+    /// Line height of control text, relative to the font size.
     pub line_height: f32,
 }
 

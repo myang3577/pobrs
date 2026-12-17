@@ -1,6 +1,6 @@
 use gpui::{
     App, CursorStyle, ElementId, Hsla, IntoElement, PathBuilder, Pixels, Role, SharedString,
-    StyleRefinement, Toggled, Window, canvas, div, point, prelude::*, px,
+    StyleRefinement, Toggled, Window, canvas, div, point, prelude::*, px, relative,
 };
 
 use super::{Listener, accessible_control, focus_ring};
@@ -70,6 +70,7 @@ impl RenderOnce for Checkbox {
             .gap(theme.space.sm)
             .font_family(theme.text.family.clone())
             .text_size(theme.text.size)
+            .line_height(relative(theme.text.line_height))
             .text_color(theme.colors.text)
             .child(indicator)
             .child(self.label);
