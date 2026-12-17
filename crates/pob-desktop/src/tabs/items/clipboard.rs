@@ -2,7 +2,6 @@
 //! `Ctrl+F`. The shell sends them here while the tab shows.
 
 use gpui::{ClipboardItem, Context, Window};
-use pob_workbench::settings::view_state::ViewStateChange;
 use pob_workbench::views::items::clipboard::{
     item_display_name, looks_like_item_text, normalize_item_text,
 };
@@ -10,6 +9,7 @@ use pob_workbench::views::items::clipboard::{
 use super::ItemsTab;
 use super::actions::{CopyItem, FindInDatabase, OpenHoveredItem, PasteItem, ToggleItemDiffs};
 use super::hover::HoverPlace;
+use crate::workbench::WorkbenchStore;
 
 impl ItemsTab {
     /// Copies the hovered item, else the display item, like the `PoB` item lists.
@@ -79,12 +79,8 @@ impl ItemsTab {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let show = !self.show_diffs(cx);
-        self.store.update(cx, |store, cx| {
-            if store.build().is_some() {
-                store.set_view_state(ViewStateChange::ItemStatDifferences { show }, cx);
-            }
-        });
+        self.store
+            .update(cx, WorkbenchStore::toggle_item_stat_differences);
         self.refresh_previews(cx);
         cx.notify();
     }
