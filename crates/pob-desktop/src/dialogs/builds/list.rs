@@ -34,6 +34,13 @@ pub(crate) type BuildDropCallback = Rc<dyn Fn(SelectedRow, String, &mut Window, 
 pub(crate) struct BuildListHandlers {
     pub(crate) select: BuildRowCallback,
     pub(crate) open: BuildRowCallback,
+    /// The changes of the entries. `None` for a list that only opens builds.
+    pub(crate) edits: Option<BuildListEdits>,
+}
+
+/// Callbacks that change the entries of the builds list: rename, delete, the clipboard, and
+/// moves by drag and drop.
+pub(crate) struct BuildListEdits {
     pub(crate) rename: BuildRowCallback,
     pub(crate) delete: BuildRowCallback,
     pub(crate) copy_clip: BuildRowCallback,
@@ -41,17 +48,17 @@ pub(crate) struct BuildListHandlers {
     pub(crate) drop_to_folder: BuildDropCallback,
 }
 
-/// Renders the clickable breadcrumb bar (`Builds / Boss / Old`) with folder drop targets.
+/// Renders the clickable breadcrumb bar (`Builds / Boss / Old`). With `on_drop`, each folder is a
+/// drop target.
 pub(crate) fn render_folder_path(
     folder: &str,
     on_navigate: impl Fn(String, &mut Window, &mut App) + 'static,
-    on_drop: impl Fn(SelectedRow, String, &mut Window, &mut App) + 'static,
+    on_drop: Option<&BuildDropCallback>,
     cx: &App,
 ) -> Div {
     let theme = Theme::get(cx);
     let crumbs = breadcrumbs(folder);
     let on_navigate = Rc::new(on_navigate);
-    let on_drop = Rc::new(on_drop);
 
     let mut bar = div()
         .flex()
@@ -66,10 +73,7 @@ pub(crate) fn render_folder_path(
         }
         let is_current = path == folder;
         let click_path = path.clone();
-        let drop_check_path = path.clone();
-        let drop_path = path.clone();
         let nav = Rc::clone(&on_navigate);
-        let drop_cb = Rc::clone(&on_drop);
 
         let mut btn = Button::new(
             ElementId::Name(format!("builds-crumb-{index}").into()),
@@ -82,19 +86,25 @@ pub(crate) fn render_folder_path(
             btn = btn.font_weight(FontWeight::BOLD).text_color(white());
         }
 
-        bar = bar.child(
-            div()
-                .id(ElementId::Name(format!("builds-crumb-drop-{index}").into()))
-                .can_drop(move |dragged, _, _| {
-                    dragged
-                        .downcast_ref::<BuildDrag>()
-                        .is_some_and(|drag| can_move_to(&drag.0, &drop_check_path))
-                })
-                .on_drop(move |drag: &BuildDrag, window, cx| {
-                    drop_cb(drag.0.clone(), drop_path.clone(), window, cx);
-                })
-                .child(btn),
-        );
+        let crumb = div().id(ElementId::Name(format!("builds-crumb-drop-{index}").into()));
+        let crumb = match on_drop {
+            Some(on_drop) => {
+                let drop_check_path = path.clone();
+                let drop_path = path.clone();
+                let drop_cb = Rc::clone(on_drop);
+                crumb
+                    .can_drop(move |dragged, _, _| {
+                        dragged
+                            .downcast_ref::<BuildDrag>()
+                            .is_some_and(|drag| can_move_to(&drag.0, &drop_check_path))
+                    })
+                    .on_drop(move |drag: &BuildDrag, window, cx| {
+                        drop_cb(drag.0.clone(), drop_path.clone(), window, cx);
+                    })
+            }
+            None => crumb,
+        };
+        bar = bar.child(crumb.child(btn));
     }
     bar
 }
@@ -123,12 +133,16 @@ pub(crate) fn render_build_list(
     let row_selections: Rc<Vec<SelectedRow>> =
         Rc::new(rows.iter().map(BuildRowEntry::selection).collect());
     let selected_clone = selected.cloned();
-    let key_select = Rc::clone(&handlers.select);
-    let key_open = Rc::clone(&handlers.open);
-    let key_rename = Rc::clone(&handlers.rename);
-    let key_delete = Rc::clone(&handlers.delete);
-    let key_copy = Rc::clone(&handlers.copy_clip);
-    let key_cut = Rc::clone(&handlers.cut_clip);
+    let key_handlers = ListKeyHandlers {
+        select: Rc::clone(&handlers.select),
+        open: Rc::clone(&handlers.open),
+        edits: handlers.edits.as_ref().map(|edits| ListKeyEdits {
+            rename: Rc::clone(&edits.rename),
+            delete: Rc::clone(&edits.delete),
+            copy_clip: Rc::clone(&edits.copy_clip),
+            cut_clip: Rc::clone(&edits.cut_clip),
+        }),
+    };
 
     let mut list = div()
         .id("builds-list")
@@ -147,12 +161,7 @@ pub(crate) fn render_build_list(
                 event,
                 &row_selections,
                 selected_clone.as_ref(),
-                &key_select,
-                &key_open,
-                &key_rename,
-                &key_delete,
-                &key_copy,
-                &key_cut,
+                &key_handlers,
                 window,
                 cx,
             ) {
@@ -212,6 +221,7 @@ fn render_build_row(
     let mut el = style_selectable_row(
         div()
             .id(ElementId::Name(format!("builds-row-{index}").into()))
+            .debug_selector(move || format!("builds-row-{index}"))
             .role(Role::ListBoxOption)
             .flex()
             .items_center()
@@ -232,10 +242,6 @@ fn render_build_row(
             on_open(dbl_sel.clone(), window, cx);
         }
     })
-    .on_drag(BuildDrag(drag_sel), move |_, _, _, cx| {
-        let text = drag_label.clone();
-        cx.new(|_| DragGhost(text))
-    })
     .child(
         div()
             .flex_1()
@@ -254,10 +260,17 @@ fn render_build_row(
             .child(secondary_text),
     );
 
+    let Some(edits) = &handlers.edits else {
+        return el;
+    };
+    el = el.on_drag(BuildDrag(drag_sel), move |_, _, _, cx| {
+        let text = drag_label.clone();
+        cx.new(|_| DragGhost(text))
+    });
     if row.kind == SavedKind::Folder {
         let target_check = row.path.clone();
         let target_drop = row.path.clone();
-        let on_drop = Rc::clone(&handlers.drop_to_folder);
+        let on_drop = Rc::clone(&edits.drop_to_folder);
         el = el
             .can_drop(move |dragged, _, _| {
                 dragged
@@ -272,20 +285,26 @@ fn render_build_row(
     el
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "Keyboard handler routes row navigation, open, rename, delete, copy, and cut."
-)]
+/// The row callbacks of the keyboard of the list.
+struct ListKeyHandlers {
+    select: BuildRowCallback,
+    open: BuildRowCallback,
+    edits: Option<ListKeyEdits>,
+}
+
+/// The entry changes of the keyboard of the list: F2, Delete, and the clipboard.
+struct ListKeyEdits {
+    rename: BuildRowCallback,
+    delete: BuildRowCallback,
+    copy_clip: BuildRowCallback,
+    cut_clip: BuildRowCallback,
+}
+
 fn handle_build_list_key(
     event: &KeyDownEvent,
     rows: &[SelectedRow],
     selected: Option<&SelectedRow>,
-    on_select: &BuildRowCallback,
-    on_open: &BuildRowCallback,
-    on_rename: &BuildRowCallback,
-    on_delete: &BuildRowCallback,
-    on_copy_clip: &BuildRowCallback,
-    on_cut_clip: &BuildRowCallback,
+    handlers: &ListKeyHandlers,
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
@@ -295,20 +314,22 @@ fn handle_build_list_key(
     let mods = event.keystroke.modifiers;
     let is_cmd = (mods.control || mods.platform) && !mods.alt && !mods.shift;
     let plain = !mods.control && !mods.platform && !mods.alt && !mods.shift;
+    let key = event.keystroke.key.as_str();
+    let edit = |pick: fn(&ListKeyEdits) -> &BuildRowCallback, window: &mut Window, cx| match (
+        selected,
+        &handlers.edits,
+    ) {
+        (Some(row), Some(edits)) => {
+            pick(edits)(row.clone(), window, cx);
+            true
+        }
+        _ => false,
+    };
 
     if is_cmd {
-        let Some(row) = selected else {
-            return false;
-        };
-        return match event.keystroke.key.as_str() {
-            "c" => {
-                on_copy_clip(row.clone(), window, cx);
-                true
-            }
-            "x" => {
-                on_cut_clip(row.clone(), window, cx);
-                true
-            }
+        return match key {
+            "c" => edit(|edits| &edits.copy_clip, window, cx),
+            "x" => edit(|edits| &edits.cut_clip, window, cx),
             _ => false,
         };
     }
@@ -317,21 +338,15 @@ fn handle_build_list_key(
         return false;
     }
 
-    match event.keystroke.key.as_str() {
-        "down" => step_selection(rows, selected, 1, on_select, window, cx),
-        "up" => step_selection(rows, selected, -1, on_select, window, cx),
+    match key {
+        "down" => step_selection(rows, selected, 1, &handlers.select, window, cx),
+        "up" => step_selection(rows, selected, -1, &handlers.select, window, cx),
         "enter" => selected.is_some_and(|row| {
-            on_open(row.clone(), window, cx);
+            (handlers.open)(row.clone(), window, cx);
             true
         }),
-        "f2" => selected.is_some_and(|row| {
-            on_rename(row.clone(), window, cx);
-            true
-        }),
-        "delete" => selected.is_some_and(|row| {
-            on_delete(row.clone(), window, cx);
-            true
-        }),
+        "f2" => edit(|edits| &edits.rename, window, cx),
+        "delete" => edit(|edits| &edits.delete, window, cx),
         _ => false,
     }
 }

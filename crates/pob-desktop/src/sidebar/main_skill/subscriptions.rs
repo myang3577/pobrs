@@ -1,10 +1,10 @@
 //! Event subscriptions for the sidebar main-skill selectors and numeric fields.
 
 use gpui::{Context, Entity, Subscription};
-use pob_app::{PatchField, SkillChoicesUpdate, SkillGroupUpdate};
+use pob_app::{PatchField, SkillChoicesUpdate};
 use rubigo::{NumberField, NumberFieldEvent, Select, SelectEvent};
 
-use super::{MAX_COUNT, MainSkillControls, main_group_index_of};
+use super::{MAX_COUNT, MainSkillControls, main_group_index};
 
 pub(super) struct SkillControlRefs<'a> {
     pub(super) group: &'a Entity<Select>,
@@ -29,24 +29,18 @@ pub(super) fn subscribe_all<V: 'static>(
                 let controls = get(view);
                 if controls.group_count > 0 {
                     let group = u32::try_from(index + 1).unwrap_or(1);
-                    controls
-                        .store
-                        .update(cx, |s, cx| s.set_main_socket_group(group, cx));
+                    controls.target.set_main_socket_group(group, cx);
                 }
             }
         }),
         cx.subscribe(refs.active_skill, move |view, _, event, cx| {
             if let SelectEvent::Change(index) = *event {
                 let controls = get(view);
-                if let Some(group_index) = main_group_index_of(controls.store.read(cx).build()) {
+                if let Some(group_index) = controls.target.build(cx).and_then(main_group_index) {
                     let active = u32::try_from(index + 1).unwrap_or(1);
-                    let patch = SkillGroupUpdate {
-                        main_active_skill: Some(active),
-                        ..SkillGroupUpdate::default()
-                    };
                     controls
-                        .store
-                        .update(cx, |s, cx| s.update_skill_group(group_index, patch, cx));
+                        .target
+                        .set_main_active_skill(group_index, active, cx);
                 }
             }
         }),

@@ -3,7 +3,7 @@
 
 mod breakdown_popover;
 pub mod group_tooltip;
-mod main_skill;
+pub(crate) mod main_skill;
 mod warnings;
 
 use std::cell::Cell;
@@ -19,7 +19,7 @@ use pob_workbench::BuildView;
 use rubigo::{Button, Scrollbar, Tab, Tabs, Theme};
 
 use breakdown_popover::SidebarBreakdownState;
-use main_skill::MainSkillControls;
+use main_skill::{MainSkillControls, MainSkillNames, MainSkillTarget};
 use warnings::render_warnings;
 
 use crate::header::game_metadata::game_label;
@@ -57,8 +57,13 @@ impl EventEmitter<SidebarEvent> for SidebarView {}
 impl SidebarView {
     /// Creates the sidebar bound to `store`.
     pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let main_skill =
-            MainSkillControls::new(store.clone(), window, cx, |view| &mut view.main_skill);
+        let main_skill = MainSkillControls::new(
+            MainSkillTarget::Active(store.clone()),
+            MainSkillNames::SIDEBAR,
+            window,
+            cx,
+            |view| &mut view.main_skill,
+        );
         let breakdown = SidebarBreakdownState::new(store.clone());
         let subscription = cx.observe(&store, |this, _, cx| this.sync_from_store(cx));
         let mut view = Self {

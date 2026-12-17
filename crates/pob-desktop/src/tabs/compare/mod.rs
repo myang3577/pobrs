@@ -1,21 +1,29 @@
 //! The Compare tab of upstream `CompareTab.lua`: other builds beside the active build, with their
 //! sets, main skill, and the Summary, Tree, Skills, Items, Calcs, and Config views.
 
+pub(crate) mod bars;
 mod calcs;
 mod config;
+mod import;
 mod items;
 pub(crate) mod model;
 mod skills;
 mod summary;
+#[cfg(test)]
+mod tests;
 mod tree;
 
-use gpui::{AnyElement, Context, Entity, IntoElement, Render, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, Entity, IntoElement, Render, Subscription, Window, div, prelude::*, px,
+};
 use rubigo::{Tab, Tabs, Theme};
 
 pub use model::{ComparedBuilds, ComparedBuildsChanged};
 
+use self::bars::CompareBars;
 use self::calcs::CompareCalcs;
 use self::config::CompareConfig;
+use self::import::{ImportCompare, ImportCompareClosed};
 use self::items::CompareItems;
 use self::skills::CompareSkills;
 use self::summary::CompareSummary;
@@ -70,13 +78,15 @@ pub struct CompareTab {
     store: Entity<WorkbenchStore>,
     model: Entity<ComparedBuilds>,
     shown: CompareSubView,
+    bars: CompareBars,
+    import: Option<(Entity<ImportCompare>, Subscription)>,
     summary: Entity<CompareSummary>,
     tree: Entity<CompareTree>,
     skills: Entity<CompareSkills>,
     items: Entity<CompareItems>,
     calcs: Entity<CompareCalcs>,
     config: Entity<CompareConfig>,
-    _subscriptions: Vec<gpui::Subscription>,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl CompareTab {
@@ -89,14 +99,18 @@ impl CompareTab {
         let items = cx.new(|cx| CompareItems::new(model.clone(), window, cx));
         let calcs = cx.new(|cx| CompareCalcs::new(model.clone(), window, cx));
         let config = cx.new(|cx| CompareConfig::new(model.clone(), window, cx));
-        let subscriptions = vec![
-            cx.observe(&model, |_, _, cx| cx.notify()),
-            cx.observe(&store, |_, _, cx| cx.notify()),
-        ];
+        let (bars, mut subscriptions) = CompareBars::new(&model, window, cx);
+        subscriptions.push(cx.observe(&model, |tab, model, cx| {
+            tab.bars.sync(&model, cx);
+            cx.notify();
+        }));
+        subscriptions.push(cx.observe(&store, |_, _, cx| cx.notify()));
         Self {
             store,
             model,
             shown: CompareSubView::Summary,
+            bars,
+            import: None,
             summary,
             tree,
             skills,
@@ -134,7 +148,36 @@ impl CompareTab {
     /// Whether a dialog of the tab is open.
     #[must_use]
     pub fn has_open_modal(&self, cx: &gpui::App) -> bool {
-        self.tree.read(cx).has_open_modal(cx)
+        self.import.is_some() || self.tree.read(cx).has_open_modal(cx)
+    }
+
+    /// Whether the "Import Comparison Build" popup is open.
+    #[must_use]
+    pub const fn is_import_open(&self) -> bool {
+        self.import.is_some()
+    }
+
+    /// Opens the "Import Comparison Build" popup for the game of the active build.
+    pub fn open_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(game) = self.store.read(cx).build().map(|build| build.game) else {
+            return;
+        };
+        let model = self.model.clone();
+        let popup = cx.new(|cx| ImportCompare::new(model, game, window, cx));
+        let subscription = cx.subscribe(&popup, |tab, _, _: &ImportCompareClosed, cx| {
+            tab.import = None;
+            cx.notify();
+        });
+        self.import = Some((popup, subscription));
+        cx.notify();
+    }
+
+    /// The dialog of the tab, which the shell draws over the whole window.
+    #[must_use]
+    pub fn dialog(&self) -> Option<AnyElement> {
+        self.import
+            .as_ref()
+            .map(|(popup, _)| popup.clone().into_any_element())
     }
 
     /// The passive trees that the tab shows.
@@ -175,7 +218,7 @@ impl CompareTab {
 
     fn render_empty(cx: &Context<Self>) -> impl IntoElement {
         div()
-            .py(px(28.))
+            .py(px(32.))
             .flex()
             .flex_col()
             .items_center()
@@ -192,7 +235,9 @@ impl Render for CompareTab {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let model = self.model.read(cx);
-        let shows = self.store.read(cx).build().is_some() && model.compared().is_some();
+        let has_build = self.store.read(cx).build().is_some();
+        let shows = has_build && model.compared().is_some();
+        let has_compared = model.active().is_some();
         let error = model.error().map(str::to_owned);
         div()
             .id("compare-tab")
@@ -201,20 +246,23 @@ impl Render for CompareTab {
             .flex_1()
             .size_full()
             .min_h_0()
-            .p(px(14.))
-            .gap(px(7.))
+            .p(px(16.))
+            .gap(px(8.))
             .text_color(theme.colors.text)
+            .child(self.bars.render_builds(has_build, has_compared, cx))
             .when_some(error, |tab, error| tab.child(form::error_banner(error)))
             .when(!shows, |tab| tab.child(Self::render_empty(cx)))
             .when(shows, |tab| {
-                tab.child(self.render_view_tabs(cx)).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_h_0()
-                        .child(self.render_view()),
-                )
+                tab.children(self.bars.render_compared(cx))
+                    .child(self.render_view_tabs(cx))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_h_0()
+                            .child(self.render_view()),
+                    )
             })
     }
 }
