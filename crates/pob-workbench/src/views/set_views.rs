@@ -130,7 +130,7 @@ fn item_set_slots(
 }
 
 /// The active ID, or the ID of the first set when no set has the active ID.
-fn resolved<T>(sets: &[T], active: u32, id: impl Fn(&T) -> u32) -> u32 {
+pub(crate) fn resolved<T>(sets: &[T], active: u32, id: impl Fn(&T) -> u32) -> u32 {
     if sets.iter().any(|set| id(set) == active) {
         active
     } else {

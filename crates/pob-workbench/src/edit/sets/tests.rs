@@ -71,7 +71,9 @@ fn switching_sets_changes_view_and_stats_and_can_be_undone() -> TestResult {
     let skills = state.set_active_skill_set(2)?;
     assert_eq!(skills.skills.len(), 1);
 
+    assert_eq!(state.active_config_set()?, Some(1));
     let config = state.set_active_config_set(2)?;
+    assert_eq!(state.active_config_set()?, Some(2));
     assert!(
         config
             .config

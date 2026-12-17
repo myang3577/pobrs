@@ -8,6 +8,7 @@ use crate::WorkbenchError;
 
 use pob_app::{LoadoutEdit, LoadoutSelection, SetKind};
 
+use crate::views::set_views::resolved;
 use crate::{BuildView, Workbench};
 
 impl Workbench {
@@ -54,6 +55,19 @@ impl Workbench {
     /// Returns an error if the active build cannot apply the edit or calculate the result.
     pub fn set_active_config_set(&self, set_id: u32) -> Result<BuildView, WorkbenchError> {
         self.edit(|state| state.set_active_config_set(set_id))
+    }
+
+    /// The ID of the active configuration set, as the build view shows it, without a
+    /// calculation. `None` without an active build.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the session is unavailable.
+    pub fn active_config_set(&self) -> Result<Option<u32>, WorkbenchError> {
+        Ok(self
+            .lock()?
+            .active_build()
+            .map(|doc| resolved(&doc.config_sets, doc.active_config_set, |set| set.id)))
     }
 
     /// Selects the sets of a loadout in one undoable edit.
