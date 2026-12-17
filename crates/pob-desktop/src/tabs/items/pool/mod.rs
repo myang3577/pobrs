@@ -13,7 +13,7 @@ use pob_workbench::views::items::pool::{
 };
 
 use super::ItemsTab;
-use super::choice::Choice;
+use super::choice::{self, Choice};
 use super::confirm::ConfirmAction;
 use super::hover::BoundsCell;
 
@@ -31,8 +31,7 @@ pub(super) struct PoolState {
 impl PoolState {
     pub(super) fn new(cx: &mut Context<ItemsTab>) -> (Self, Vec<Subscription>) {
         let (loadout, subscription) = Choice::new(
-            "pool-loadout",
-            "Filter item pool by loadout",
+            choice::select("pool-loadout", "Filter item pool by loadout", cx),
             |tab: &ItemsTab| Some(&tab.pool.loadout),
             |tab, choice: String, cx| {
                 tab.pool.choice = choice;

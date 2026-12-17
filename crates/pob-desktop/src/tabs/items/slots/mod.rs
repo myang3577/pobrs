@@ -15,10 +15,11 @@ use pob_workbench::views::items::pool::{slot_choices, socket_choices, socketed_i
 use pob_workbench::views::items::slots::{
     EquipmentRow, equipment_rows, rune_slot_label, tree_socket_rows,
 };
+use rubigo::Select;
 
 pub(super) use self::socket_preview::SocketPreview;
 use super::ItemsTab;
-use super::choice::Choice;
+use super::choice::{self, Choice};
 use super::hover::BoundsCell;
 use crate::dialogs::planner_note::{PlannerNoteEvent, PlannerNoteModal};
 
@@ -66,9 +67,15 @@ impl ItemsTab {
         if !self.slots.slots.contains_key(slot) {
             let key = slot.to_owned();
             let edit_slot = slot.to_owned();
+            let id = format!("slot-{slot}");
+            let aria_label = format!("Item in {slot}");
+            let select = cx.new(|cx| {
+                Select::new(id, Vec::new(), cx)
+                    .aria_label(aria_label)
+                    .dim_when_disabled(false)
+            });
             let (choice, subscription) = Choice::new(
-                format!("slot-{slot}"),
-                format!("Item in {slot}"),
+                select,
                 move |tab: &Self| tab.slots.slots.get(&key).map(|control| &control.choice),
                 move |tab, item: Option<u32>, cx| tab.equip_slot(&edit_slot, item, cx),
                 cx,
@@ -93,10 +100,15 @@ impl ItemsTab {
         if let std::collections::btree_map::Entry::Vacant(entry) =
             self.slots.socket_controls.entry(node_id)
         {
+            let id = format!("socket-{node_id}");
             let label = format!("Socket #{}: {}", row.index, row.node_name);
+            let select = cx.new(|cx| {
+                Select::new(id, Vec::new(), cx)
+                    .aria_label(label)
+                    .dim_when_disabled(false)
+            });
             let (choice, subscription) = Choice::new(
-                format!("socket-{node_id}"),
-                label,
+                select,
                 move |tab: &Self| {
                     tab.slots
                         .socket_controls
@@ -127,8 +139,7 @@ impl ItemsTab {
             let key = slot.to_owned();
             let edit_slot = slot.to_owned();
             let (choice, subscription) = Choice::new(
-                format!("rune-{slot}"),
-                rune_slot_label(slot).to_owned(),
+                choice::select(format!("rune-{slot}"), rune_slot_label(slot).to_owned(), cx),
                 move |tab: &Self| {
                     tab.slots
                         .rune_controls

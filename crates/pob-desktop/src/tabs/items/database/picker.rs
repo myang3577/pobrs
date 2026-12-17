@@ -11,7 +11,7 @@ use pob_workbench::views::items::database::{
 use rubigo::{TextInput, TextInputEvent};
 use std::collections::HashMap;
 
-use super::super::choice::Choice;
+use super::super::choice::{self, Choice};
 use super::super::hover::BoundsCell;
 use super::DatabaseBrowser;
 use crate::tabs::tree::toolbar::power_stats::item_sort_stats;
@@ -61,8 +61,7 @@ fn filter_choice<T: Clone + PartialEq + 'static>(
     cx: &mut Context<DatabaseBrowser>,
 ) -> Choice<T> {
     let (choice, sub) = Choice::new(
-        SharedString::from(id),
-        label,
+        choice::select(SharedString::from(id), label, cx),
         move |browser: &DatabaseBrowser| browser.pickers.get(&kind).map(field),
         move |browser: &mut DatabaseBrowser, value, cx| {
             if let Some(picker) = browser.pickers.get_mut(&kind) {

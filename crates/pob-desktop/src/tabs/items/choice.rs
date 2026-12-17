@@ -10,18 +10,25 @@ pub(crate) struct Choice<T> {
     labels: Vec<String>,
 }
 
+/// Creates a standard [`Select`] entity for a [`Choice`].
+pub(crate) fn select(
+    id: impl Into<SharedString>,
+    aria_label: impl Into<SharedString>,
+    cx: &mut App,
+) -> Entity<Select> {
+    let id = id.into();
+    let aria_label = aria_label.into();
+    cx.new(|cx| Select::new(id, Vec::new(), cx).aria_label(aria_label))
+}
+
 impl<T: Clone + PartialEq + 'static> Choice<T> {
-    /// A drop-down named `aria_label`. `on_change` gets the chosen value.
+    /// Binds `select` so `on_change` gets the chosen value.
     pub(crate) fn new<V: 'static>(
-        id: impl Into<SharedString>,
-        aria_label: impl Into<SharedString>,
+        select: Entity<Select>,
         access: impl Fn(&V) -> Option<&Self> + 'static,
         on_change: impl Fn(&mut V, T, &mut Context<V>) + 'static,
         cx: &mut Context<V>,
     ) -> (Self, Subscription) {
-        let id = id.into();
-        let aria_label = aria_label.into();
-        let select = cx.new(|cx| Select::new(id, Vec::new(), cx).aria_label(aria_label));
         let subscription = cx.subscribe(&select, move |view, _, event: &SelectEvent, cx| {
             let SelectEvent::Change(index) = *event else {
                 return;

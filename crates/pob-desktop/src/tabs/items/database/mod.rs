@@ -16,7 +16,7 @@ use pob_workbench::{Workbench, WorkbenchError};
 use rubigo::TextInput;
 
 use self::picker::Picker;
-use super::choice::Choice;
+use super::choice::{self, Choice};
 use crate::widgets::item_card::ItemPreview;
 use crate::workbench::{CancellableTask, WorkbenchEvent, WorkbenchStore};
 
@@ -68,8 +68,7 @@ impl DatabaseBrowser {
     /// The databases of the active game of `store`.
     pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (kind_choice, kind_sub) = Choice::new(
-            "db-import-from",
-            "Import from",
+            choice::select("db-import-from", "Import from", cx),
             |browser: &Self| Some(&browser.kind_choice),
             Self::select_kind,
             cx,
