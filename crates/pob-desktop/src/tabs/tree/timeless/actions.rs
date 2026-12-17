@@ -19,9 +19,9 @@ impl TimelessFinderEntity {
         });
     }
 
-    pub(crate) fn clear_results(&mut self) {
+    pub(crate) fn clear_results(&mut self, cx: &mut App) {
         self.op_req_id = self.op_req_id.wrapping_add(1);
-        self.op_pending = None;
+        self.set_op_pending(None, cx);
         self.op_error = None;
         self.searched = None;
         self.result = None;
@@ -37,7 +37,7 @@ impl TimelessFinderEntity {
         self.conqueror_pick = None;
         self.protected_nodes.clear();
         self.selected_mod_id = None;
-        self.clear_results();
+        self.clear_results(cx);
         if self.saved.jewel_type != Some(u32::from(id)) {
             self.saved.jewel_type = Some(u32::from(id));
             self.saved.conqueror = Some(1);
@@ -50,7 +50,7 @@ impl TimelessFinderEntity {
 
     pub(super) fn select_conqueror(&mut self, name: &str, cx: &mut Context<Self>) {
         self.conqueror_pick = Some(name.to_owned());
-        self.clear_results();
+        self.clear_results(cx);
         if let Some(jewel) = self.current_jewel() {
             self.saved.conqueror = Some(conqueror_saved_id(jewel, name));
             self.persist_saved(cx);
@@ -61,7 +61,7 @@ impl TimelessFinderEntity {
     pub(super) fn select_socket(&mut self, node_id: u32, cx: &mut Context<Self>) {
         self.socket_pick = Some(node_id);
         self.protected_nodes.clear();
-        self.clear_results();
+        self.clear_results(cx);
         self.saved.socket = Some(i64::from(node_id));
         self.persist_saved(cx);
         cx.notify();
@@ -69,7 +69,7 @@ impl TimelessFinderEntity {
 
     pub(crate) fn toggle_allocated_only(&mut self, checked: bool, cx: &mut Context<Self>) {
         self.allocated_only = checked;
-        self.clear_results();
+        self.clear_results(cx);
         self.saved.socket_filter = checked;
         self.persist_saved(cx);
         cx.notify();
@@ -77,7 +77,7 @@ impl TimelessFinderEntity {
 
     pub(crate) fn set_node_distance(&mut self, dist: u32, cx: &mut Context<Self>) {
         self.node_distance = dist.min(10);
-        self.clear_results();
+        self.clear_results(cx);
         self.saved.socket_filter_distance = self.node_distance;
         self.persist_saved(cx);
         cx.notify();
@@ -102,7 +102,7 @@ impl TimelessFinderEntity {
         } else {
             self.protected_nodes.retain(|&id| id != node_id);
         }
-        self.clear_results();
+        self.clear_results(cx);
         cx.notify();
     }
 
@@ -146,8 +146,7 @@ impl TimelessFinderEntity {
     pub(crate) fn select_node_mod(&mut self, mod_id: Option<String>, cx: &mut Context<Self>) {
         let Some(id) = mod_id else {
             self.selected_mod_id = None;
-            self.secondary_slider
-                .update(cx, |s, cx| s.set_disabled(false, cx));
+            self.sync_form_disabled(cx);
             cx.notify();
             return;
         };
@@ -161,8 +160,7 @@ impl TimelessFinderEntity {
         };
         let second_enabled = has_second_stat(&mod_opt);
         self.selected_mod_id = Some(id.clone());
-        self.secondary_slider
-            .update(cx, |s, cx| s.set_disabled(!second_enabled, cx));
+        self.sync_form_disabled(cx);
         let forced_sec = (!second_enabled).then_some(0.0);
         let text = self.active_list_text().to_owned();
         if let Some(existing) = row_of(&text, &id) {
@@ -228,7 +226,7 @@ impl TimelessFinderEntity {
     pub(crate) fn reset_all(&mut self, cx: &mut Context<Self>) {
         self.protected_nodes.clear();
         self.clear_saved_lists(cx);
-        self.clear_results();
+        self.clear_results(cx);
         self.persist_saved(cx);
         cx.notify();
     }

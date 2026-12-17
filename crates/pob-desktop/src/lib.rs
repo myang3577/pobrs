@@ -21,5 +21,5 @@ pub use header::{HeaderEvent, HeaderView, PendingClassChange};
 pub use sidebar::{SidebarEvent, SidebarView};
 pub use tabs::TabId;
 pub use workbench::{
-    ActionOutcome, AscendancyEntry, AscendancyKind, WorkbenchEvent, WorkbenchStore,
+    ActionOutcome, AscendancyEntry, AscendancyKind, EditOutcome, WorkbenchEvent, WorkbenchStore,
 };

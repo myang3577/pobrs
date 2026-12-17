@@ -174,7 +174,7 @@ impl TreeTab {
             socket_popover: SocketPopoverState::default(),
             choices,
             timeless: TimelessFinderHost::default(),
-            focus_handle: cx.focus_handle(),
+            focus_handle: cx.focus_handle().tab_stop(true),
             _subscriptions: subscriptions,
         };
         tab.sync(cx);
@@ -182,10 +182,13 @@ impl TreeTab {
     }
 
     /// Sets the allocation mode of the clicks: 0 for the main tree, else a weapon set.
+    ///
+    /// Node Power refreshes for the new mode at once, so no marks of the previous mode stay.
     pub fn set_alloc_mode(&mut self, mode: u32, cx: &mut Context<Self>) {
         if self.alloc_mode != mode {
             self.alloc_mode = mode;
             self.refresh_power(cx);
+            self.refresh_overlay_marks();
             self.refresh_hover(cx);
             cx.notify();
         }

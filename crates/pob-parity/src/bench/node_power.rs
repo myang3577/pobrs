@@ -2,7 +2,9 @@
 
 use std::time::Instant;
 
-use pob_app::{AppError, AppState, GameBundle, NodePowerRequest, NodePowerResult, PowerMetric};
+use pob_app::{
+    AppError, AppState, CancelToken, GameBundle, NodePowerRequest, NodePowerResult, PowerMetric,
+};
 
 use super::load::{CorpusBuild, Failed, elapsed_ms};
 use super::summary::{Summary, Workload, measure_passes};
@@ -25,7 +27,9 @@ pub(super) fn run_heatmap(state: &mut AppState, iterations: usize) -> Result<Wor
     let app = |err: AppError| err.to_string();
     let mut compute = || -> Result<usize, String> {
         let snapshot = state.node_power_snapshot().map_err(app)?;
-        let result = snapshot.compute(&request).map_err(app)?;
+        let result = snapshot
+            .compute(&request, &CancelToken::new())
+            .map_err(app)?;
         state.store_node_power(&snapshot, &result).map_err(app)?;
         Ok(result.entries.len())
     };
@@ -100,7 +104,7 @@ fn time_build(
     }
     let snapshot = state.node_power_snapshot().map_err(app)?;
     let warm = (0..iterations)
-        .map(|_| timed(|| snapshot.compute(&request)))
+        .map(|_| timed(|| snapshot.compute(&request, &CancelToken::new())))
         .collect::<Result<_, _>>()
         .map_err(app)?;
     let cached = (0..iterations)

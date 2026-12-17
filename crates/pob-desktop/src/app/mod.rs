@@ -2,8 +2,10 @@
 
 mod guard;
 mod modals;
+mod shortcuts;
 mod status;
 mod tabs;
+mod tree_routing;
 
 use std::sync::Arc;
 
@@ -17,8 +19,7 @@ use guard::PendingGuard;
 use rubigo::{FocusNext, FocusPrevious, Theme};
 
 use crate::actions::{
-    CloseBuild, DismissPopover, OpenImport, Quit, Redo, SHELL_CONTEXT, Save, SelectTab1,
-    SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7, Undo,
+    Quit, SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
 };
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
@@ -198,6 +199,7 @@ impl DesktopApp {
         self.about_open
             || self.pending_class_change.is_some()
             || self.pending_guard.is_some()
+            || self.tree.read(cx).has_open_modal()
             || self.import.read(cx).has_dialog(cx)
             || self.opened_link.read(cx).is_open()
     }
@@ -290,74 +292,6 @@ impl DesktopApp {
         });
         cx.notify();
     }
-
-    fn handle_undo(&mut self, _: &Undo, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.has_open_modal(cx) {
-            self.store.update(cx, WorkbenchStore::undo);
-        }
-    }
-
-    fn handle_redo(&mut self, _: &Redo, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.has_open_modal(cx) {
-            self.store.update(cx, WorkbenchStore::redo);
-        }
-    }
-
-    fn handle_save(&mut self, _: &Save, _: &mut Window, cx: &mut Context<Self>) {
-        if self.has_open_modal(cx) {
-            return;
-        }
-        let can_save = self
-            .store
-            .read(cx)
-            .build()
-            .is_some_and(|b| b.session.active_build_name.is_some() && b.session.is_dirty);
-        if can_save {
-            self.store.update(cx, |store, cx| {
-                store.save_active_build(None::<fn(bool, &mut Context<WorkbenchStore>)>, cx);
-            });
-        }
-    }
-
-    fn handle_quit(&mut self, _: &Quit, _: &mut Window, cx: &mut Context<Self>) {
-        self.request_quit(cx);
-    }
-
-    fn handle_select_tab_number(&mut self, number: u8, cx: &mut Context<Self>) {
-        if !self.has_open_modal(cx)
-            && let Some(tab) = TabId::from_shortcut_number(number)
-        {
-            self.select_tab(tab, cx);
-        }
-    }
-
-    fn handle_open_import(&mut self, _: &OpenImport, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.has_open_modal(cx)
-            && let Some(tab) = TabId::import_tab()
-        {
-            self.select_tab(tab, cx);
-            self.tab_focus = Some(self.import.read(cx).import_focus_handle(cx));
-        }
-    }
-
-    fn handle_close_build(&mut self, _: &CloseBuild, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.has_open_modal(cx) {
-            self.request_close_build(cx);
-        }
-    }
-
-    fn handle_dismiss_popover(
-        &mut self,
-        _: &DismissPopover,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.has_open_modal(cx) {
-            self.sidebar.update(cx, |sidebar, cx| {
-                sidebar.dismiss_popover(cx);
-            });
-        }
-    }
 }
 
 impl Focusable for DesktopApp {
@@ -371,12 +305,14 @@ impl Render for DesktopApp {
         if let Some(handle) = self.tab_focus.take() {
             window.defer(cx, move |window, cx| window.focus(&handle, cx));
         }
-        let theme = Theme::get(cx);
-        div()
+        let tree_dialogs = self.tree_dialogs(cx);
+        let root = div()
             .id("pobrs-shell")
-            .key_context(SHELL_CONTEXT)
-            .track_focus(&self.focus_handle)
-            .flex()
+            .key_context(self.key_context())
+            .track_focus(&self.focus_handle);
+        let root = self.route_tree_events(root, cx);
+        let theme = Theme::get(cx);
+        root.flex()
             .flex_col()
             .size_full()
             .bg(theme.colors.background)
@@ -439,6 +375,6 @@ impl Render for DesktopApp {
                             .child(self.render_active_tab(cx)),
                     ),
             )
-            .child(self.render_modals(cx))
+            .child(self.render_modals(cx).children(tree_dialogs))
     }
 }

@@ -29,8 +29,6 @@ pub mod notes;
 /// Party edits.
 pub mod party;
 pub(crate) mod passive;
-#[cfg(test)]
-mod passive_tests;
 /// Build sets and loadouts.
 pub mod sets;
 pub(crate) mod skills;

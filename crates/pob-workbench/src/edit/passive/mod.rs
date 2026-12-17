@@ -2,14 +2,20 @@
 //! comparison, and timeless jewel search.
 
 use pob_app::{
-    AnointRankResult, ApplyTimelessSeedRequest, NodeDiffPreview, NodePowerRequest, NodePowerResult,
-    PowerStat, TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessModFilter,
-    TimelessSeedSearchRequest, TimelessSeedSearchResult, TimelessSeedSearchSnapshot, TreeSpecDiff,
+    AnointRankResult, ApplyTimelessSeedRequest, CancelToken, NodeDiffPreview, NodePowerRequest,
+    NodePowerResult, PowerStat, TimelessFallbackWeightsRequest, TimelessFinderCatalog,
+    TimelessModFilter, TimelessSeedSearchRequest, TimelessSeedSearchResult,
+    TimelessSeedSearchSnapshot, TreeSpecDiff,
 };
 
 use crate::WorkbenchError;
 
 use crate::{BuildView, Workbench};
+
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod timeless_tests;
 
 impl Workbench {
     /// Allocates or removes a passive node for the specified weapon set.
@@ -69,14 +75,17 @@ impl Workbench {
     }
 
     /// Returns the cached node power heatmap, or computes and caches it. The state lock is held
-    /// only to read the cache, copy the build, and store the result.
+    /// only to read the cache, copy the build, and store the result. The calculation stops
+    /// before the next node when `cancel` is cancelled.
     ///
     /// # Errors
     ///
-    /// Returns an error if the required build data is unavailable or the calculation fails.
+    /// Returns an error if the required build data is unavailable, the calculation fails, or
+    /// `cancel` stops it.
     pub fn compute_node_power(
         &self,
         request: &NodePowerRequest,
+        cancel: &CancelToken,
     ) -> Result<NodePowerResult, WorkbenchError> {
         let snapshot = {
             let mut state = self.lock()?;
@@ -85,7 +94,7 @@ impl Workbench {
             }
             state.node_power_snapshot()?
         };
-        let result = snapshot.compute(request)?;
+        let result = snapshot.compute(request, cancel)?;
         self.lock()?.store_node_power(&snapshot, &result)?;
         Ok(result)
     }
@@ -186,17 +195,20 @@ impl Workbench {
             .map_err(WorkbenchError::from)
     }
 
-    /// Finds Timeless Jewel seeds that match the selected passives and weights.
+    /// Finds Timeless Jewel seeds that match the selected passives and weights. The search stops
+    /// before the next seed when `cancel` is cancelled.
     ///
     /// # Errors
     ///
-    /// Returns an error if the required build data is unavailable or the calculation fails.
+    /// Returns an error if the required build data is unavailable, the calculation fails, or
+    /// `cancel` stops it.
     pub fn find_timeless_seeds(
         &self,
         request: &TimelessSeedSearchRequest,
+        cancel: &CancelToken,
     ) -> Result<TimelessSeedSearchResult, WorkbenchError> {
         let snapshot = self.timeless_search_snapshot(request)?;
-        snapshot.run().map_err(WorkbenchError::from)
+        snapshot.run(cancel).map_err(WorkbenchError::from)
     }
 
     /// Copies the build under the lock and measures the Legion passives outside it.

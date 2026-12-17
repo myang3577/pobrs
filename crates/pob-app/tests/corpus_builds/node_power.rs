@@ -1,6 +1,6 @@
 //! Node power (`CalcsTab:PowerBuilder`) on corpus builds.
 
-use pob_app::{NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric};
+use pob_app::{CancelToken, NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric};
 use pob_core::Game;
 
 use crate::TestResult;
@@ -42,7 +42,7 @@ fn full_dps_without_full_dps_skills_is_the_combined_damage() -> TestResult {
     };
     let result = state
         .node_power_snapshot()?
-        .compute(&request("FullDPS", Some(1)))?;
+        .compute(&request("FullDPS", Some(1)), &CancelToken::new())?;
     // Upstream: "Poison Chance" gives +1,081,167.
     assert_near(power(&result, 1648), 1_081_167.0);
     Ok(())
@@ -56,7 +56,7 @@ fn main_paths_start_from_weapon_set_passives() -> TestResult {
     // Depth 5 is the default of `PoE` 2.
     let result = state
         .node_power_snapshot()?
-        .compute(&request("Life", Some(5)))?;
+        .compute(&request("Life", Some(5)), &CancelToken::new())?;
     // Upstream: node, points, and power. Upstream paths give the attribute nodes no attribute,
     // so the power per point is not compared.
     for (node_id, points, life) in [(8791, 5, 50.0), (56910, 2, 17.0)] {
@@ -75,7 +75,7 @@ fn nodes_behind_a_locked_ascendancy_node_get_no_power() -> TestResult {
     };
     let result = state
         .node_power_snapshot()?
-        .compute(&request("Life", None))?;
+        .compute(&request("Life", None), &CancelToken::new())?;
     // "Strength and Spell Damage": upstream gives them no power.
     for node_id in [35720, 11861, 7258] {
         assert_eq!(entry(&result, node_id), None);
@@ -90,7 +90,7 @@ fn every_depth_measures_the_cluster_notables() -> TestResult {
     };
     let result = state
         .node_power_snapshot()?
-        .compute(&request("Life", Some(1)))?;
+        .compute(&request("Life", Some(1)), &CancelToken::new())?;
     // Upstream lists 308 "Cluster" rows: one for each name of 309 nodes.
     assert_eq!(result.clusters.len(), 308);
     let fettle = result

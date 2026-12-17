@@ -5,7 +5,8 @@ use std::sync::mpsc;
 use gpui::{App, Context};
 use pob_workbench::edit::ExportedBuild;
 
-use super::{PendingOp, WorkbenchStore};
+use super::WorkbenchStore;
+use super::queue::{OpOutput, PendingOp};
 
 impl WorkbenchStore {
     /// Exports the build after earlier edits and returns the revision used for serialization.
@@ -20,14 +21,15 @@ impl WorkbenchStore {
                 work: Box::new(move |workbench| {
                     let exported = workbench.export_build()?;
                     let _ = send.try_send(exported);
-                    Ok(None)
+                    Ok(OpOutput::Unchanged)
                 }),
-                on_complete: Some(Box::new(move |status, cx| {
+                on_complete: Some(Box::new(move |status, _, cx| {
                     if let Ok(exported) = receive.try_recv() {
                         cx.defer(move |cx| complete(status.revision, exported, cx));
                     }
                 })),
                 clear_error: true,
+                error_banner: true,
                 expected_generation: None,
                 build_edit: false,
             },
