@@ -10,15 +10,13 @@ use gpui::{
 };
 
 use super::{focus_ring, track_bounds};
-use crate::Theme;
+use crate::{Theme, layers};
 use popup::{MenuPopup, MenuPopupEvent};
 
 pub(super) use keys::bind_keys;
 pub use popup::{MenuAction, MenuItem};
 
 type ItemBuilder = Box<dyn Fn(&mut Window, &mut App) -> Vec<MenuItem>>;
-
-const MENU_LAYER_PRIORITY: usize = 30;
 
 struct OpenMenu {
     popup: Entity<MenuPopup>,
@@ -156,7 +154,7 @@ impl RenderOnce for ContextMenu {
                             .snap_to_window_with_margin(px(4.))
                             .child(popup),
                     )
-                    .with_priority(MENU_LAYER_PRIORITY),
+                    .with_priority(layers::MENU),
                 )
             });
 
@@ -384,7 +382,7 @@ impl RenderOnce for Menu {
                         .snap_to_window_with_margin(px(4.))
                         .child(popup),
                 )
-                .with_priority(MENU_LAYER_PRIORITY),
+                .with_priority(layers::MENU),
             );
         }
 

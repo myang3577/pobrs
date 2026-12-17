@@ -12,7 +12,7 @@ use gpui::{
 use pob_app::{CalcSectionView, CalcsSkillTarget};
 use pob_workbench::settings::view_state::ViewStateChange;
 use pob_workbench::views::calcs_tab::section_width_px;
-use rubigo::Theme;
+use rubigo::{Theme, layers};
 
 use super::card::{CardCells, CardContext, CollapseOverrides, header_button, render_section_card};
 use super::cells::CellFocus;
@@ -24,7 +24,6 @@ use crate::workbench::WorkbenchStore;
 const BAR_HEIGHT: f32 = 22.0;
 /// Height of the bar that must stay in the window.
 const KEEP_VISIBLE: f32 = 24.0;
-const BASE_PRIORITY: usize = 40;
 
 /// A popped-out section. The id is kept apart from the view, so that a listener of the view can
 /// close or raise it while the view updates.
@@ -271,7 +270,8 @@ impl CalcsOverlays {
 impl Render for CalcsOverlays {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().children(self.entries.iter().enumerate().map(|(index, entry)| {
-            deferred(entry.view.clone()).with_priority(BASE_PRIORITY + index)
+            deferred(entry.view.clone())
+                .with_priority(layers::FLOATING_PANEL + index.min(layers::LAYER_SIZE - 1))
         }))
     }
 }

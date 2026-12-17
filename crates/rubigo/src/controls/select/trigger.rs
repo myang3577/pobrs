@@ -7,8 +7,8 @@ use gpui::{
 use super::entries::SelectPlacement;
 use super::keys;
 use super::{ClosedTooltip, Select};
-use crate::Theme;
-use crate::controls::{POPOVER_LAYER_PRIORITY, handle_tab_focus, track_bounds};
+use crate::controls::{handle_tab_focus, track_bounds};
+use crate::{Theme, layers};
 
 /// Width of the drop-down arrow.
 pub(super) const CHEVRON_WIDTH: Pixels = px(10.);
@@ -126,7 +126,7 @@ impl Select {
                     .snap_to_window_with_margin(px(4.))
                     .child(tip),
             )
-            .with_priority(POPOVER_LAYER_PRIORITY)
+            .with_priority(layers::TOOLTIP)
             .into_any_element(),
         )
     }

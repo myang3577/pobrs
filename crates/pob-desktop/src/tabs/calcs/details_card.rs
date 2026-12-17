@@ -6,7 +6,7 @@ use pob_workbench::BuildView;
 use pob_workbench::views::calcs_tab::{
     EFFECT_ROWS, MINION_PREFIX, label_matches_search, section_width_px, socket_group_row_label,
 };
-use rubigo::{Checkbox, Select, Theme};
+use rubigo::{Checkbox, Select, Theme, layers};
 
 use super::CalcsTab;
 use super::card::{
@@ -161,7 +161,7 @@ impl CalcsTab {
                         .mt(px(2.))
                         .child(tooltip),
                 )
-                .with_priority(30)
+                .with_priority(layers::TOOLTIP)
             }));
         self.detail_row(&label, wrap, cx)
     }

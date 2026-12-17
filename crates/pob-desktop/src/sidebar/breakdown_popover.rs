@@ -9,7 +9,7 @@ use gpui::{
 };
 use pob_app::{CellBreakdownView, SidebarBlocks};
 use pob_workbench::BuildView;
-use rubigo::{Scrollbar, Theme};
+use rubigo::{Scrollbar, Theme, layers};
 
 use super::SIDEBAR_WIDTH_PX;
 use crate::widgets::breakdown::{BreakdownOptions, render_cell_breakdown};
@@ -282,7 +282,7 @@ impl SidebarBreakdownState {
                     .snap_to_window_with_margin(px(WINDOW_GAP_PX))
                     .child(popover),
             )
-            .with_priority(25),
+            .with_priority(layers::POPOVER),
         )
     }
 }

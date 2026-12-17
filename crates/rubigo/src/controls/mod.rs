@@ -80,9 +80,6 @@ impl ControlSize {
     }
 }
 
-pub(super) const MODAL_LAYER_PRIORITY: usize = 10;
-pub(super) const POPOVER_LAYER_PRIORITY: usize = 20;
-
 actions!(
     rubigo,
     [

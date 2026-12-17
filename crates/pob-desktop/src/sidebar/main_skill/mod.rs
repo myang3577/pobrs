@@ -10,7 +10,7 @@ use pob_app::{
     GroupGemStates, MinionChoices, MinionSource, MonsterLibrary, SkillChoices, SkillChoicesUpdate,
 };
 use pob_workbench::BuildView;
-use rubigo::{NumberField, Select, SelectEntry, Theme};
+use rubigo::{NumberField, Select, SelectEntry, Theme, layers};
 
 use render::render_minion_section;
 use subscriptions::{SkillControlRefs, subscribe_all};
@@ -434,7 +434,7 @@ impl MainSkillControls {
                                     .left(px(292.))
                                     .child(render_group_tooltip(&lines, cx)),
                             )
-                            .with_priority(30),
+                            .with_priority(layers::TOOLTIP),
                         )
                     }),
             )

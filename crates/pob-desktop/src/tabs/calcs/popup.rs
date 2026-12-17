@@ -12,7 +12,7 @@ use gpui::{
 use pob_app::{BreakdownCellTooltip, CellBreakdownView};
 use pob_core::Game;
 use pob_workbench::views::calcs_tab::NodePreview;
-use rubigo::{Scrollbar, Theme};
+use rubigo::{Scrollbar, Theme, layers};
 
 use crate::widgets::breakdown::{BreakdownOptions, CellTooltipHover, render_breakdown_parts};
 use crate::widgets::breakdown_art::{BreakdownArt, render_cell_tooltip};
@@ -315,7 +315,7 @@ impl Render for BreakdownPopup {
                         .snap_to_window()
                         .child(popup),
                 )
-                .with_priority(60),
+                .with_priority(layers::POPOVER),
             )
             .children(self.render_tooltip(cx))
             .into_any_element()

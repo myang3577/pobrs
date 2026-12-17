@@ -6,8 +6,8 @@ use gpui::{
     Window, actions, deferred, div, prelude::*, px, relative,
 };
 
-use super::{Button, FocusNext, FocusPrevious, MODAL_LAYER_PRIORITY, style_overlay_surface};
-use crate::Theme;
+use super::{Button, FocusNext, FocusPrevious, style_overlay_surface};
+use crate::{Theme, layers};
 
 actions!(
     modal,
@@ -342,6 +342,6 @@ impl RenderOnce for Modal {
             .on_scroll(|_, _, cx| cx.stop_propagation())
             .child(dialog);
 
-        deferred(backdrop).with_priority(MODAL_LAYER_PRIORITY)
+        deferred(backdrop).with_priority(layers::MODAL)
     }
 }

@@ -13,7 +13,7 @@ use pob_workbench::views::calcs_tab::{
     NODE_PREVIEW_RING_RADIUS, NODE_PREVIEW_SIZE, NodePreview, RADIUS_PICTURE_HEIGHT,
     RADIUS_PICTURE_WIDTH, circle_outline,
 };
-use rubigo::Theme;
+use rubigo::{Theme, layers};
 
 use crate::assets::asset_path;
 
@@ -232,6 +232,6 @@ pub fn render_cell_tooltip(
                 .snap_to_window_with_margin(px(TOOLTIP_EDGE_MARGIN))
                 .child(body),
         )
-        .with_priority(80),
+        .with_priority(layers::TOOLTIP),
     )
 }
