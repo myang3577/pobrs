@@ -110,7 +110,7 @@ Profile the passive tree model (`pob-tree-model`) and GPUI desktop app (`pob-des
    decode latency in `pob-desktop/src/tabs/tree/{raster,tiles}` across pan and zoom changes.
 3. **Hover-only redraws**: Prime the base tile cache, then measure hover/path transitions to verify
    that base tiles stay cached and only the overlay layer repaints.
-4. **Hit-testing**: Time 1,000 `TreeGraph::hit_test` queries across the viewport on the full tree.
+4. **Hit-testing**: Time 1,000 `TreeGraph::node_at` queries across the viewport on the full tree.
 5. **Cleanup**: Delete all temporary scripts and scratch outputs when done.
 
 ### 5. Optional CI Workflow Audit (`ci`)
