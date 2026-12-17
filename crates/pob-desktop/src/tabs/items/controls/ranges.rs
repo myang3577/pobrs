@@ -3,13 +3,14 @@
 //! chosen line, and its roll slider, which applies once it is let go.
 
 use gpui::{AppContext, Context, Div, Entity, ParentElement, Subscription};
+use gpui::{Styled, px};
 use pob_app::{FoulbornPatch, ItemCraftPatch};
 use pob_workbench::views::DisplayItemView;
 use pob_workbench::views::items::crafting::controls::{RangeLine, range_lines, roll_percent};
-use rubigo::{Checkbox, Slider, SliderEvent};
+use rubigo::{Checkbox, Slider, SliderEvent, Theme};
 
 use super::ItemControls;
-use super::layout::{craft_row, select};
+use super::layout::{SLIDER_WIDTH, craft_row, select};
 use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
 
@@ -37,7 +38,9 @@ impl RangeControls {
             cx,
         );
         let slider = cx.new(|cx| {
-            Slider::new("modifier-roll", 0., 100., 1., 0., cx).aria_label("Modifier roll")
+            Slider::new("modifier-roll", 0., 100., 1., 0., cx)
+                .width(px(SLIDER_WIDTH))
+                .aria_label("Modifier roll")
         });
         let slider_sub = cx.subscribe(&slider, |c: &mut ItemControls, _, event, cx| {
             if let SliderEvent::Release(percent) = *event {
@@ -96,6 +99,7 @@ impl RangeControls {
                 "modifier-foulborn".to_owned(),
                 Checkbox::new("modifier-foulborn", "Foulborn", active)
                     .label_before()
+                    .text_color(Theme::get(cx).colors.text_muted)
                     .disabled(busy)
                     .on_change(cx.listener(move |c, _: &bool, _, cx| {
                         c.patch(

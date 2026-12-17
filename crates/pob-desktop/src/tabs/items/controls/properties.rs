@@ -16,7 +16,9 @@ use pob_workbench::views::items::crafting::properties::{
 use rubigo::{NumberField, NumberFieldEvent, Slider, SliderEvent};
 
 use super::ItemControls;
-use super::layout::{NUMBER_WIDTH, control_row, craft_row, select, slider_row, subsection};
+use super::layout::{
+    NUMBER_WIDTH, SLIDER_WIDTH, control_row, craft_row, select, slider_row, subsection,
+};
 use crate::header::point_summary::TextTooltip;
 use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
@@ -268,6 +270,7 @@ impl PropertyControls {
                     f64::from(cluster.passive_count),
                     cx,
                 )
+                .width(px(SLIDER_WIDTH))
                 .aria_label("Added Passives")
             });
             let subscription = cx.subscribe(&slider, |c: &mut ItemControls, _, event, cx| {

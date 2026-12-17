@@ -79,17 +79,20 @@ impl AnointDialog {
         let rows = filter_notables(&self.notables, query)
             .into_iter()
             .map(|notable| {
-                let mut line = div().flex().flex_wrap().items_center().gap(px(4.)).child(
+                let mut head = div().flex().flex_none().items_center().gap(px(4.)).child(
                     div()
                         .font_weight(gpui::FontWeight::BOLD)
                         .child(notable.name.clone()),
                 );
                 if let Some(recipe) = self.recipe(&notable.recipe, cx) {
-                    line = line.child(recipe);
+                    head = head.child(recipe);
                 }
+                let mut line = div().flex().items_start().gap(px(4.)).child(head);
                 if !notable.stats.is_empty() {
                     line = line.child(
                         div()
+                            .flex_1()
+                            .min_w_0()
                             .text_color(muted)
                             .child(format!("— {}", notable.stats.join("; "))),
                     );

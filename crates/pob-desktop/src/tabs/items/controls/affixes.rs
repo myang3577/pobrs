@@ -13,7 +13,7 @@ use pob_workbench::views::items::mod_dialogs::sort_by_score;
 use rubigo::{Slider, SliderEvent};
 
 use super::ItemControls;
-use super::layout::{control_row, select, slider_row, subsection};
+use super::layout::{SLIDER_WIDTH, control_row, select, slider_row, subsection};
 use crate::tabs::items::choice::Choice;
 use crate::tabs::items::dialogs::ranking::ModRanking;
 use crate::tabs::items::dialogs::sort_options;
@@ -256,6 +256,7 @@ impl AffixControls {
                     ROLL_STEPS / 2.,
                     cx,
                 )
+                .width(px(SLIDER_WIDTH))
                 .aria_label(format!("{label} roll"))
             });
             let slider_sub = cx.subscribe(&slider, move |c: &mut ItemControls, _, event, cx| {

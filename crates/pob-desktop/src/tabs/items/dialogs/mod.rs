@@ -44,7 +44,7 @@ const ROW_GAP: f32 = 10.;
 /// The widest a drop-down of a dialog grows.
 const SELECT_MAX_WIDTH: f32 = 384.;
 /// Width of a text field of a dialog: 20 characters, as a native text field.
-const TEXT_FIELD_WIDTH: f32 = 180.;
+pub(super) const TEXT_FIELD_WIDTH: f32 = 180.;
 
 /// How an item dialog ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

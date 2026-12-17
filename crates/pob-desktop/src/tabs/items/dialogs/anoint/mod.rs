@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 use gpui::{
     AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, Task, Window, div,
+    Styled, Subscription, Task, Window, div, px,
 };
 use pob_app::{AnointPatch, ItemCraftPatch, PowerStat};
 use pob_workbench::WorkbenchError;
@@ -23,8 +23,8 @@ use rubigo::{Checkbox, TextInput, TextInputEvent, Theme};
 
 use self::ranking::AnointRanking;
 use super::{
-    EditingDialog, ItemDialogEvent, apply_patch, cancel_button, control_group, dialog_body,
-    dialog_error, dialog_select, item_modal, load, muted,
+    EditingDialog, ItemDialogEvent, TEXT_FIELD_WIDTH, apply_patch, cancel_button, control_group,
+    dialog_body, dialog_error, dialog_select, item_modal, load, muted,
 };
 use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
@@ -265,7 +265,10 @@ impl Render for AnointDialog {
         if self.target.ranked {
             body = body.child(self.render_rank_controls(cx));
         }
-        body = body.child(tagged("anoint-search".to_owned(), self.search.clone()));
+        body = body.child(tagged(
+            "anoint-search".to_owned(),
+            div().w(px(TEXT_FIELD_WIDTH)).child(self.search.clone()),
+        ));
         if self.notables.is_empty() && !self.target.ranked {
             body = body.child(
                 div()
