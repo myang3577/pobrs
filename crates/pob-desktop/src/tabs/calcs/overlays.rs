@@ -86,6 +86,15 @@ impl CalcsOverlays {
         self.entries.is_empty()
     }
 
+    /// The section that the overlay of `id` shows, if it is open.
+    #[must_use]
+    pub fn section(&self, id: &str, cx: &App) -> Option<CalcSectionView> {
+        self.entries
+            .iter()
+            .find(|entry| entry.id == id)
+            .map(|entry| entry.view.read(cx).section.clone())
+    }
+
     /// Collapses or expands a sub-section in the grid and the overlays, and keeps it in the build.
     pub(super) fn set_collapsed(
         &mut self,
@@ -158,6 +167,8 @@ impl CalcsOverlays {
     ) {
         if self.target != target {
             self.target = target;
+            // The tab inspects the new target and gives its sections here.
+            self.refresh = None;
             self.update_queries(cx);
         }
         self.apply_sections(sections, cx);
@@ -239,14 +250,19 @@ impl CalcsOverlays {
             return;
         }
         let target = self.target.clone();
+        let query = target.clone();
         let fetch = self
             .store
             .read(cx)
-            .query(move |workbench| workbench.inspect_calcs(&target, None), cx);
+            .query(move |workbench| workbench.inspect_calcs(&query, None), cx);
         self.refresh = Some(cx.spawn(async move |this, cx| {
             // A failed refresh keeps the last sections.
             if let Ok(view) = fetch.await {
-                let _ = this.update(cx, |this, cx| this.apply_sections(&view.sections, cx));
+                let _ = this.update(cx, |this, cx| {
+                    if this.target == target && this.revision == revision {
+                        this.apply_sections(&view.sections, cx);
+                    }
+                });
             }
         }));
     }

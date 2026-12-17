@@ -4,8 +4,8 @@
 use std::path::PathBuf;
 
 use gpui::{
-    AppContext, Bounds, Entity, Focusable, Modifiers, Pixels, TestAppContext, VisualTestContext,
-    point, px,
+    AppContext, Bounds, Entity, Focusable, Keystroke, Modifiers, Pixels, TestAppContext,
+    VisualTestContext, point, px,
 };
 use pob_core::{CalcMode, Game};
 use pob_data_gen::game_data::GameDataBundle;
@@ -27,6 +27,7 @@ const LIFE_TOTAL: &str = "grid-Life-Life-1-0";
 const LIFE_OVERLAY_TOGGLE: &str = "overlay-Life-Life-Life-toggle";
 const LIFE_OVERLAY_TOTAL: &str = "overlay-Life-Life-Life-1-0";
 const LIFE_OVERLAY_CLOSE: &str = "overlay-Life-close";
+const HIT_DAMAGE_POP_OUT: &str = "grid-HitDamage-SkillHitDamage-pop-out";
 
 fn gem(name: &str) -> Value {
     json!({
@@ -39,6 +40,10 @@ fn gem(name: &str) -> Value {
 
 /// A spell that deals `damage` fire damage.
 fn spell(id: &str, damage: f64) -> Value {
+    let base = |key: &str| {
+        json!({"groups": [], "mods": [{"name": "SkillData", "mod_type": "LIST",
+                "value": {"key": key}, "flags": 0, "keyword_flags": 0, "tags": []}]})
+    };
     level_one_spell_skill(
         id,
         false,
@@ -47,7 +52,10 @@ fn spell(id: &str, damage: f64) -> Value {
             "spell_maximum_base_fire_damage"
         ]),
         &json!([damage, damage]),
-        &json!({}),
+        &json!({
+            "spell_minimum_base_fire_damage": base("FireMin"),
+            "spell_maximum_base_fire_damage": base("FireMax"),
+        }),
     )
 }
 
@@ -60,9 +68,19 @@ fn write_spell_data(fixture: &DesktopFixture) -> Result<PathBuf, Box<dyn std::er
         "gems": [gem("Firebolt"), gem("Blaze")],
         "skills": [spell("Firebolt", 100.0), spell("Blaze", 300.0)],
     })))?;
-    fixture.write_bundle("data", &desktop_tree(Game::Poe1)?, &data)?;
+    let dir = fixture.write_bundle("data", &desktop_tree(Game::Poe1)?, &data)?;
     fixture.write_game_data(Game::Poe2, "data")?;
-    Ok(fixture.root().join("data"))
+    // The hit of each skill, so that each group shows its own `HitDamage` card.
+    let display_file = dir.join("display-poe1.json");
+    let mut display: Value = serde_json::from_slice(&std::fs::read(&display_file)?)?;
+    let hit_rows = display
+        .pointer_mut("/calc_sections/0/sub_sections/0/rows")
+        .and_then(Value::as_array_mut)
+        .ok_or("no HitDamage rows")?;
+    hit_rows.push(json!({"label": "Average Hit",
+                         "cells": [{"format": "{0:output:AverageHit}", "entries": []}]}));
+    std::fs::write(&display_file, serde_json::to_vec(&display)?)?;
+    Ok(dir)
 }
 
 /// A build with a `Firebolt` group (the main group) and a `Blaze` group.
@@ -318,6 +336,65 @@ fn a_build_load_closes_the_overlays(cx: &mut TestAppContext) {
             .update(shell.visual, |store, cx| store.new_build(Game::Poe1, cx));
         shell.settle();
         assert!(overlays.read_with(shell.visual, |o, _| o.is_empty()));
+        Ok(())
+    })());
+}
+
+// A calculation is slower than a view state change, so a refresh of the overlay for the old group
+// can end last. Each seed orders the tasks differently, and some seeds give that order.
+#[gpui::test(iterations = 32)]
+fn an_overlay_keeps_the_new_group_after_a_refresh_of_the_old_group(cx: &mut TestAppContext) {
+    check(&(|| -> TestResult {
+        let fixture = DesktopFixture::new("calcs_overlay_race")?;
+        let mut shell = open_calcs(&fixture, cx)?;
+        shell.click(HIT_DAMAGE_POP_OUT)?;
+        let calcs = shell.calcs();
+        let overlays = calcs.read_with(shell.visual, |tab, _| tab.overlays().clone());
+        let select = calcs.read_with(shell.visual, |tab, _| tab.socket_group().clone());
+        select.update_in(shell.visual, rubigo::Select::open);
+        shell.settle();
+
+        // A refresh of the overlay for group 1 starts, and group 2 is picked before it ends.
+        let revision = shell
+            .store
+            .read_with(shell.visual, |store, _| store.build_revision());
+        shell.store.update(shell.visual, WorkbenchStore::refresh);
+        while shell
+            .store
+            .read_with(shell.visual, |store, _| store.build_revision())
+            == revision
+        {
+            assert!(shell.visual.executor().tick(), "the refresh ends");
+        }
+        let keys = [Keystroke::parse("down")?, Keystroke::parse("enter")?];
+        shell.visual.update(|window, cx| {
+            for key in keys {
+                window.dispatch_keystroke(key, cx);
+            }
+        });
+        let saved = |shell: &Shell<'_>| {
+            shell.store.read_with(shell.visual, |store, _| {
+                store
+                    .build()
+                    .map(|build| build.view_state.calcs.skill_number)
+            })
+        };
+        while saved(&shell) != Some(2) {
+            assert!(shell.visual.executor().tick(), "the build keeps group 2");
+        }
+        shell.settle();
+
+        let target = calcs.read_with(shell.visual, |tab, _| tab.options().target(Some(1)));
+        let expected = shell.store.read_with(shell.visual, |store, _| {
+            store.workbench().inspect_calcs(&target, None)
+        })?;
+        let expected = expected
+            .sections
+            .into_iter()
+            .find(|section| section.id == "HitDamage");
+        let shown = overlays.read_with(shell.visual, |o, cx| o.section("HitDamage", cx));
+        assert!(expected.is_some(), "group 2 has hit damage");
+        assert_eq!(shown, expected, "the overlay shows group 2");
         Ok(())
     })());
 }
