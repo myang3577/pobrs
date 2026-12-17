@@ -9,8 +9,6 @@ mod status;
 mod tabs;
 mod tree_routing;
 
-use std::sync::Arc;
-
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Subscription,
     Window, div, prelude::*,
@@ -33,6 +31,7 @@ use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
 use crate::tabs::import::{ImportTab, ImportTabEvent};
 use crate::tabs::items::ItemsTab;
 use crate::tabs::notes::NotesTab;
+use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::workbench::{WorkbenchEvent, WorkbenchStore};
@@ -72,6 +71,7 @@ pub struct DesktopApp {
     notes: Entity<NotesTab>,
     config: Entity<ConfigTab>,
     calcs: Entity<CalcsTab>,
+    party: Entity<PartyTab>,
     opened_link: Entity<OpenedLinkImport>,
     active_tab: Option<TabId>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
@@ -82,7 +82,7 @@ pub struct DesktopApp {
     pending_class_change: Option<PendingClassChange>,
     pending_guard: Option<PendingGuard>,
     dialogs: DialogHost,
-    close_guard: Arc<CloseGuard>,
+    close_guard: CloseGuard,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -100,8 +100,8 @@ impl DesktopApp {
         let calcs_overlays = cx.new(|cx| CalcsOverlays::new(store.clone(), cx));
         let calcs = cx.new(|cx| CalcsTab::new(store.clone(), calcs_overlays, window, cx));
         let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
+        let party = cx.new(|cx| PartyTab::new(store.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
-        let close_guard = Arc::new(CloseGuard::default());
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
 
@@ -148,7 +148,7 @@ impl DesktopApp {
             }),
         ];
 
-        Self::guard_window_close(&store, &close_guard, window, cx);
+        Self::guard_window_close(window, cx);
 
         let mut app = Self {
             store,
@@ -161,6 +161,7 @@ impl DesktopApp {
             notes,
             config,
             calcs,
+            party,
             opened_link,
             active_tab: None,
             tab_focus: None,
@@ -170,7 +171,7 @@ impl DesktopApp {
             pending_class_change: None,
             pending_guard: None,
             dialogs: DialogHost::default(),
-            close_guard,
+            close_guard: CloseGuard::default(),
             focus_handle,
             _subscriptions: subscriptions,
         };

@@ -2,15 +2,15 @@
 //! saved build, and imports.
 
 use std::path::PathBuf;
-use std::sync::Arc;
 
-use gpui::{App, Context, Entity, Window};
+use gpui::{App, Context, Window};
 use pob_core::Game;
-use pob_workbench::settings::{CloseGuard, ClosePrompt};
+use pob_workbench::settings::ClosePrompt;
 
 use super::DesktopApp;
 use crate::dialogs::builds::DialogBanner;
 use crate::tabs::import::ImportRequest;
+use crate::tabs::party::PartyTab;
 use crate::workbench::WorkbenchStore;
 
 pub(super) enum PendingGuard {
@@ -25,28 +25,32 @@ pub(super) enum PendingGuard {
 }
 
 impl DesktopApp {
-    pub(super) fn guard_window_close(
-        store: &Entity<WorkbenchStore>,
-        close_guard: &Arc<CloseGuard>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        // Intercept native window close button when the active build has unsaved changes.
+    pub(super) fn guard_window_close(window: &Window, cx: &Context<Self>) {
         let app_weak = cx.entity().downgrade();
-        let guard_ref = Arc::clone(close_guard);
-        let store_ref = store.clone();
         window.on_window_should_close(cx, move |_, cx| {
-            if !guard_ref.must_prompt_for_dirty(store_ref.read(cx).is_dirty()) {
-                return true;
-            }
-            if let Some(prompt) = guard_ref.open_prompt() {
-                let _ = app_weak.update(cx, |this, cx| {
-                    this.pending_guard = Some(PendingGuard::CloseWindow(prompt));
-                    cx.notify();
-                });
-            }
-            false
+            app_weak
+                .update(cx, |this, cx| {
+                    this.commit_party_draft(cx);
+                    if !this
+                        .close_guard
+                        .must_prompt_for_dirty(this.store.read(cx).is_dirty())
+                    {
+                        return true;
+                    }
+                    if let Some(prompt) = this.close_guard.open_prompt() {
+                        this.pending_guard = Some(PendingGuard::CloseWindow(prompt));
+                        cx.notify();
+                    }
+                    false
+                })
+                .unwrap_or(true)
         });
+    }
+
+    /// Queues the edit of the focused Party editor, so that the dirty check and a save include it.
+    /// Shortcuts and the window close do not move the focus, so the editor does not save on blur.
+    pub(super) fn commit_party_draft(&self, cx: &mut Context<Self>) {
+        self.party_tab().update(cx, PartyTab::commit_draft);
     }
 
     /// Requests a guarded game switch (matching clicking the other game button in the header).
@@ -54,6 +58,7 @@ impl DesktopApp {
         if self.store.read(cx).active_game() == game {
             return;
         }
+        self.commit_party_draft(cx);
         if self.store.read(cx).is_dirty() {
             self.pending_guard = Some(PendingGuard::SwitchGame(game));
             cx.notify();
@@ -91,6 +96,7 @@ impl DesktopApp {
 
     /// Requests a guarded application quit, prompting when the active build has unsaved changes.
     pub fn request_quit(&mut self, cx: &mut Context<Self>) {
+        self.commit_party_draft(cx);
         if !self
             .close_guard
             .must_prompt_for_dirty(self.store.read(cx).is_dirty())
@@ -106,6 +112,7 @@ impl DesktopApp {
 
     /// Requests starting a fresh clean build for the active game (guarded when dirty).
     pub fn request_new_build(&mut self, cx: &mut Context<Self>) {
+        self.commit_party_draft(cx);
         let game = self.store.read(cx).active_game();
         if self.store.read(cx).is_dirty() {
             self.pending_guard = Some(PendingGuard::NewBuild(game));
@@ -117,6 +124,7 @@ impl DesktopApp {
 
     /// Requests closing the active build, starting a clean build, and opening `Saved builds`.
     pub fn request_close_build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.commit_party_draft(cx);
         let game = self.store.read(cx).active_game();
         if self.store.read(cx).is_dirty() {
             self.pending_guard = Some(PendingGuard::CloseBuild(game));

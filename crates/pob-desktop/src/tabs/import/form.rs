@@ -13,15 +13,6 @@ use crate::widgets::import_code::{ImportCodeBox, ImportCodeEvent, ImportedCode};
 
 const COMPARED: &str = "Added the imported build to the Compare tab.";
 
-/// The label of the Import button, which upstream changes while it downloads a build.
-const fn import_label(fetching: bool) -> &'static str {
-    if fetching {
-        "Retrieving paste.."
-    } else {
-        "Import"
-    }
-}
-
 impl ImportTab {
     /// The mode in effect for the active build.
     #[must_use]
@@ -152,7 +143,6 @@ impl ImportTab {
 
     pub(super) fn render_import_form(&self, cx: &Context<Self>) -> impl IntoElement {
         let code = self.code_box.read(cx);
-        let fetching = code.fetching();
         let can_import = code.can_import();
         div()
             .flex()
@@ -163,7 +153,7 @@ impl ImportTab {
                 actions_row()
                     .child(div().w(px(168.)).child(self.mode_select.clone()))
                     .child(
-                        Button::new("import-submit", import_label(fetching))
+                        Button::new("import-submit", code.import_label())
                             .disabled(!can_import)
                             .on_click(cx.listener(|this, _, _, cx| this.submit_import(cx))),
                     ),

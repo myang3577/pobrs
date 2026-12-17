@@ -6,6 +6,7 @@ use gpui::{
     SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_app::BuildInputKind;
+use pob_workbench::{Workbench, WorkbenchError};
 use rubigo::{TextArea, TextAreaEvent, Theme};
 
 use crate::widgets::colors;
@@ -148,6 +149,16 @@ impl ImportCodeBox {
         self.fetching
     }
 
+    /// The Import button label, including its state during a link download.
+    #[must_use]
+    pub const fn import_label(&self) -> &'static str {
+        if self.fetching {
+            "Retrieving paste.."
+        } else {
+            "Import"
+        }
+    }
+
     /// Whether the text is valid and no download runs.
     #[must_use]
     pub fn can_import(&self) -> bool {
@@ -170,6 +181,14 @@ impl ImportCodeBox {
     /// Reads the build of a valid text, as upstream "Import": a link downloads it first. Sends
     /// [`ImportCodeEvent::Read`] when the build is there.
     pub fn read(&mut self, cx: &mut Context<Self>) {
+        self.read_with(Workbench::download_build_link, cx);
+    }
+
+    pub(crate) fn read_with(
+        &mut self,
+        download: impl FnOnce(&Workbench, &str) -> Result<String, WorkbenchError> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
         if !self.can_import() {
             return;
         }
@@ -177,7 +196,7 @@ impl ImportCodeBox {
             return;
         };
         if let BuildInputKind::Link { link, .. } = &result.kind {
-            self.start_download(link.clone(), cx);
+            self.start_download(link.clone(), download, cx);
         } else {
             cx.emit(ImportCodeEvent::Read(ImportedCode {
                 code: self.input.clone(),
@@ -225,13 +244,18 @@ impl ImportCodeBox {
         cx.notify();
     }
 
-    fn start_download(&mut self, link: String, cx: &mut Context<Self>) {
+    fn start_download(
+        &mut self,
+        link: String,
+        download: impl FnOnce(&Workbench, &str) -> Result<String, WorkbenchError> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
         let input = self.input.clone();
         let query = {
             let input = input.clone();
             self.store
                 .read(cx)
-                .query(move |workbench| workbench.download_build_link(&input), cx)
+                .query(move |workbench| download(workbench, &input), cx)
         };
         self.fetching = true;
         self.download = Some(cx.spawn(async move |this, cx| {

@@ -10,6 +10,7 @@ pub mod config;
 pub mod import;
 pub mod items;
 pub mod notes;
+pub mod party;
 pub mod skills;
 
 /// Identifier of a registered workspace tab.
@@ -31,6 +32,8 @@ pub enum TabId {
     Skills,
     /// Calculation sections and their breakdowns.
     Calcs,
+    /// Buffs and enemy effects from other party members.
+    Party,
 }
 
 /// A row of tab buttons in the sidebar navigation strip.
@@ -42,8 +45,8 @@ impl TabId {
     pub const fn rows() -> &'static [TabRow] {
         &[
             &[Self::ImportExport, Self::Notes, Self::Configuration],
-            &[Self::Tree, Self::Skills, Self::Items],
-            &[Self::Calcs],
+            &[Self::Tree, Self::Skills, Self::Items, Self::Calcs],
+            &[Self::Party],
         ]
     }
 
@@ -58,6 +61,7 @@ impl TabId {
             Self::Skills => "Skills",
             Self::Items => "Items",
             Self::Calcs => "Calcs",
+            Self::Party => "Party",
         }
     }
 
@@ -71,6 +75,7 @@ impl TabId {
             4 => Some(Self::Calcs),
             5 => Some(Self::Configuration),
             6 => Some(Self::Notes),
+            7 => Some(Self::Party),
             _ => None,
         }
     }
