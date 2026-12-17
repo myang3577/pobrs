@@ -27,6 +27,9 @@ impl GroupHeaderControls {
         }
         match event {
             TextInputEvent::Change => {
+                if !self.is_imbued_disabled() {
+                    self.imbued_open = true;
+                }
                 if self.imbued_edit.is_none()
                     && let Some(id) = self.identity
                 {
@@ -127,6 +130,7 @@ impl GroupHeaderControls {
             .child(super::render::stacked_label_field(
                 "Imbued Support:",
                 div()
+                    .debug_selector(|| "skills-imbued-input".to_owned())
                     .relative()
                     .w(px(IMBUED_WIDTH_PX))
                     .child(bounds_probe(Rc::clone(&self.imbued_bounds)))
@@ -141,6 +145,8 @@ impl GroupHeaderControls {
                     .h(px(20.))
                     .disabled(disabled)
                     .on_click(cx.listener(move |this, _, _, cx| {
+                        this.imbued_open = false;
+                        this.imbued_edit = None;
                         this.store
                             .update(cx, |store, cx| store.set_imbued_support(gi, None, cx));
                     })),
@@ -195,6 +201,7 @@ impl GroupHeaderControls {
                                 let pick_name = name.clone();
                                 div()
                                     .id(SharedString::from(format!("imbued-opt-{gi}-{i}")))
+                                    .debug_selector(move || format!("skills-imbued-opt-{i}"))
                                     .px(px(6.))
                                     .py(px(2.))
                                     .text_size(theme.text.compact)
@@ -205,10 +212,17 @@ impl GroupHeaderControls {
                                         cx.listener(move |this, _, _, cx| {
                                             cx.stop_propagation();
                                             this.imbued_open = false;
+                                            this.imbued_edit = None;
                                             let chosen = pick_name.clone();
+                                            this.suppress_input = true;
+                                            this.imbued_input.update(cx, |input, cx| {
+                                                input.set_text(chosen.clone(), cx);
+                                            });
+                                            this.suppress_input = false;
                                             this.store.update(cx, |store, cx| {
                                                 store.set_imbued_support(gi, Some(chosen), cx);
                                             });
+                                            cx.notify();
                                         }),
                                     )
                                     .child(name)

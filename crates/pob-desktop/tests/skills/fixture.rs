@@ -28,13 +28,42 @@ fn gem_json(name: &str, is_support: bool, tags: &[&str]) -> serde_json::Value {
     })
 }
 
-fn skill_json(id: &str, is_support: bool) -> serde_json::Value {
+fn skill_json(
+    id: &str,
+    is_support: bool,
+    base_damage: f64,
+    support_more: Option<f64>,
+) -> serde_json::Value {
     let active_types = if is_support {
         vec![]
     } else {
         vec!["Spell", "Damage", "Hit"]
     };
     let required_types = if is_support { vec!["Spell"] } else { vec![] };
+    let (stat_keys, stat_values, stat_map) = if let Some(more) = support_more {
+        let more_mod = json!({
+            "name": "Damage",
+            "mod_type": "MORE",
+            "value": null,
+            "flags": 0,
+            "keyword_flags": 0,
+            "tags": [],
+        });
+        (
+            json!(["support_more_damage"]),
+            json!([more]),
+            json!({"support_more_damage": {"groups": [], "mods": [more_mod]}}),
+        )
+    } else {
+        (
+            json!([
+                "spell_minimum_base_fire_damage",
+                "spell_maximum_base_fire_damage"
+            ]),
+            json!([base_damage, base_damage]),
+            json!({}),
+        )
+    };
     complete_skill(json!({
         "id": id,
         "name": id,
@@ -63,12 +92,12 @@ fn skill_json(id: &str, is_support: bool) -> serde_json::Value {
         "stat_sets": [{
             "label": null,
             "base_flags": [],
-            "stat_keys": [],
-            "stat_map": {},
+            "stat_keys": stat_keys,
+            "stat_map": stat_map,
             "constant_stats": [],
             "base_effectiveness": null,
             "incremental_effectiveness": null,
-            "levels": [{"level": 1, "values": [], "stat_interpolation": []}],
+            "levels": [{"level": 1, "values": stat_values, "stat_interpolation": []}],
         }],
     }))
 }
@@ -107,13 +136,15 @@ fn skills_game_data(game: Game) -> Option<GameDataBundle> {
         "bases": [],
         "gems": [
             gem_json("Arc", false, &["grants_active_skill", "lightning"]),
+            gem_json("Controlled Destruction Support", true, &["support", "spell"]),
             gem_json("Fireball", false, &["grants_active_skill", "fire", "area"]),
             gem_json("Spell Echo Support", true, &["support", "spell"]),
         ],
         "skills": [
-            skill_json("Arc", false),
-            skill_json("Fireball", false),
-            skill_json("Spell Echo Support", true),
+            skill_json("Arc", false, 100.0, None),
+            skill_json("Controlled Destruction Support", true, 0.0, Some(50.0)),
+            skill_json("Fireball", false, 120.0, None),
+            skill_json("Spell Echo Support", true, 0.0, Some(20.0)),
         ],
         "minions": minions,
         "upstream_commit": "test",

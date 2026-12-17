@@ -42,7 +42,7 @@ pub(crate) struct GroupHeaderControls {
     pub(super) imbued_open: bool,
     pub(super) imbued_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) enabled_hover: HoverDiffState,
-    suppress_input: bool,
+    pub(super) suppress_input: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -109,8 +109,10 @@ impl GroupHeaderControls {
                 }
             }),
             cx.on_blur(&imbued_focus, window, |this, _, cx| {
-                this.imbued_open = false;
-                this.commit_imbued(cx);
+                if this.imbued_open {
+                    this.imbued_open = false;
+                    this.commit_imbued(cx);
+                }
                 cx.notify();
             }),
         ];
