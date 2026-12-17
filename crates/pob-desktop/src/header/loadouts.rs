@@ -1,4 +1,4 @@
-//! Header Loadouts dropdown matching `LoadoutsDropdown.tsx`.
+//! Header Loadouts drop-down: switches loadouts and opens `Manage Loadouts`.
 
 use gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div, px,

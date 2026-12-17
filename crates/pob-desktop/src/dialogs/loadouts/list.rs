@@ -15,7 +15,7 @@ use crate::header::loadouts::is_active_loadout;
 use crate::widgets::colors;
 use crate::widgets::sets::DragGhost;
 
-/// Formats a loadout row label matching `LoadoutManageList.tsx`.
+/// Formats a loadout row label for the `Manage Loadouts` list.
 #[must_use]
 pub fn format_loadout_row(build: &BuildView, loadout: &NamedLoadoutView) -> String {
     let summary = if loadout.class_label.is_empty() {

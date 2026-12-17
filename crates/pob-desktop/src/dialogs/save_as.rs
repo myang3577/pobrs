@@ -32,7 +32,7 @@ enum FolderSort {
     Edited,
 }
 
-/// The `Save` / `Save As` modal dialog matching `SaveAsModal.tsx` and `SaveAsFolderBrowser.tsx`.
+/// The `Save` / `Save As` dialog: a build name and a folder of the saved-builds library.
 pub struct SaveAsModal {
     store: Entity<WorkbenchStore>,
     title: &'static str,
