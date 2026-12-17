@@ -54,6 +54,8 @@ actions!(
         CopyNode,
         /// Toggle stat difference display (`Ctrl/Cmd+D`).
         ToggleDiffs,
+        /// Open the `Manage Passive Trees` dialog (`Ctrl/Cmd+M`).
+        ManageTrees,
     ]
 );
 
@@ -83,6 +85,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-f", FocusSearch, tab_non_text),
         KeyBinding::new("ctrl-c", CopyNode, tab_non_text),
         KeyBinding::new("ctrl-d", ToggleDiffs, tab_non_text),
+        KeyBinding::new("ctrl-m", ManageTrees, tab_non_text),
     ]);
 
     if cfg!(target_os = "macos") {
@@ -90,6 +93,7 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-f", FocusSearch, tab_non_text),
             KeyBinding::new("cmd-c", CopyNode, tab_non_text),
             KeyBinding::new("cmd-d", ToggleDiffs, tab_non_text),
+            KeyBinding::new("cmd-m", ManageTrees, tab_non_text),
         ]);
     }
 }
@@ -273,5 +277,17 @@ impl TreeTab {
         self.diff.toggle_show_diffs(&self.store, cx);
         self.refresh_hover(cx);
         cx.notify();
+    }
+
+    pub(crate) fn manage_trees_key(
+        &mut self,
+        _: &ManageTrees,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.has_open_modal() {
+            return;
+        }
+        self.open_spec_manager(cx);
     }
 }

@@ -1,12 +1,15 @@
-//! Unsaved-build confirmation for window close, quit, and build replacement.
+//! Unsaved-build confirmation for window close, quit, game switch, new or closed build, loading a
+//! saved build, and imports.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
-use gpui::{Context, Entity, Window};
+use gpui::{App, Context, Entity, Window};
 use pob_core::Game;
 use pob_workbench::settings::{CloseGuard, ClosePrompt};
 
 use super::DesktopApp;
+use crate::dialogs::builds::DialogBanner;
 use crate::tabs::import::ImportRequest;
 use crate::workbench::WorkbenchStore;
 
@@ -15,6 +18,9 @@ pub(super) enum PendingGuard {
     QuitApp(ClosePrompt),
     SwitchGame(Game),
     NewBuild(Game),
+    CloseBuild(Game),
+    LoadSaved(String),
+    ImportFile(PathBuf),
     Import(ImportRequest),
 }
 
@@ -74,6 +80,9 @@ impl DesktopApp {
                 }
                 PendingGuard::SwitchGame(_)
                 | PendingGuard::NewBuild(_)
+                | PendingGuard::CloseBuild(_)
+                | PendingGuard::LoadSaved(_)
+                | PendingGuard::ImportFile(_)
                 | PendingGuard::Import(_) => {}
             }
             cx.notify();
@@ -95,8 +104,8 @@ impl DesktopApp {
         }
     }
 
-    /// Requests closing the active build and starting a fresh clean build for the active game.
-    pub fn request_close_build(&mut self, cx: &mut Context<Self>) {
+    /// Requests starting a fresh clean build for the active game (guarded when dirty).
+    pub fn request_new_build(&mut self, cx: &mut Context<Self>) {
         let game = self.store.read(cx).active_game();
         if self.store.read(cx).is_dirty() {
             self.pending_guard = Some(PendingGuard::NewBuild(game));
@@ -106,8 +115,36 @@ impl DesktopApp {
         self.store.update(cx, |store, cx| store.new_build(game, cx));
     }
 
-    /// Saves the active build, then completes the pending operation on success.
+    /// Requests closing the active build, starting a clean build, and opening `Saved builds`.
+    pub fn request_close_build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let game = self.store.read(cx).active_game();
+        if self.store.read(cx).is_dirty() {
+            self.pending_guard = Some(PendingGuard::CloseBuild(game));
+            cx.notify();
+            return;
+        }
+        self.store.update(cx, |store, cx| store.new_build(game, cx));
+        self.open_builds_dialog(None, window, cx);
+    }
+
+    /// Saves the active build, then completes the pending operation on success. An unnamed build
+    /// opens `Saved builds` to name it first.
     pub fn save_and_complete_guard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let is_named = self
+            .store
+            .read(cx)
+            .build()
+            .is_some_and(|b| b.session.active_build_name.is_some());
+        if !is_named {
+            self.dialogs.open_builds_for_guard(
+                self.store.clone(),
+                |this: &mut Self| &mut this.dialogs,
+                Self::dialog_callbacks(),
+                window,
+                cx,
+            );
+            return;
+        }
         let window_handle = window.window_handle();
         let app_weak = cx.entity().downgrade();
         self.store.update(cx, |store, cx| {
@@ -132,7 +169,7 @@ impl DesktopApp {
         });
     }
 
-    fn complete_guard(
+    pub(super) fn complete_guard(
         &mut self,
         pending: PendingGuard,
         window: &mut Window,
@@ -154,6 +191,16 @@ impl DesktopApp {
             PendingGuard::NewBuild(game) => {
                 self.store.update(cx, |store, cx| store.new_build(game, cx));
             }
+            PendingGuard::CloseBuild(game) => {
+                self.store.update(cx, |store, cx| store.new_build(game, cx));
+                self.open_builds_dialog(None, window, cx);
+            }
+            PendingGuard::LoadSaved(path) => {
+                self.store.update(cx, |store, cx| {
+                    store.load_saved_build(path, true, |_, _| {}, cx);
+                });
+            }
+            PendingGuard::ImportFile(path) => self.import_guarded_file(path, window, cx),
             PendingGuard::Import(request) => {
                 self.store.update(cx, |store, cx| {
                     store.import_build(request.code, request.target, request.import_link, cx);
@@ -161,5 +208,35 @@ impl DesktopApp {
             }
         }
         cx.notify();
+    }
+
+    /// Imports a build file after the guard and reopens `Saved builds` with the result banner.
+    fn import_guarded_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let window_handle = window.window_handle();
+        let app_weak = cx.entity().downgrade();
+        self.store.update(cx, |store, cx| {
+            store.import_build_file(
+                path,
+                false,
+                move |result, cx: &mut App| {
+                    let banner = match result {
+                        Ok(message) => DialogBanner {
+                            is_error: false,
+                            message,
+                        },
+                        Err(message) => DialogBanner {
+                            is_error: true,
+                            message,
+                        },
+                    };
+                    let _ = window_handle.update(cx, |_, window, cx| {
+                        let _ = app_weak.update(cx, |this, cx| {
+                            this.open_builds_dialog(Some(banner), window, cx);
+                        });
+                    });
+                },
+                cx,
+            );
+        });
     }
 }

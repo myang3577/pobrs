@@ -6,6 +6,7 @@
 mod cancel;
 mod commands;
 mod imports;
+mod library;
 mod queue;
 mod sharing;
 mod view_state;
@@ -365,28 +366,7 @@ impl WorkbenchStore {
         on_complete: Option<OpCallback>,
     ) -> PendingOp {
         PendingOp {
-            work: Box::new(move |workbench| {
-                let outcome = work(workbench)?;
-                let status = match outcome.status {
-                    Some(status) => status,
-                    None => workbench.status()?,
-                };
-                let build = match outcome.build {
-                    Some(build) => Some(build),
-                    None => workbench.build_view()?,
-                };
-                let ascendancies = read_ascendancies(workbench, status.status.active_game);
-                Ok(OpOutput::views(OpResult {
-                    status,
-                    build,
-                    ascendancies,
-                    notice: outcome.notice,
-                    replaces_build: outcome.replaces_build,
-                    saved: outcome.saved,
-                    imported: outcome.imported,
-                    startup_error: None,
-                }))
-            }),
+            work: Box::new(move |workbench| OpOutput::action(workbench, work(workbench)?)),
             on_complete,
             clear_error: true,
             error_banner: true,

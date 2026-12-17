@@ -10,12 +10,9 @@ use gpui::{
 };
 
 use super::DesktopApp;
-use crate::actions::SHELL_CONTEXT;
+use crate::actions::{SHELL_CONTEXT, in_text_control};
 use crate::tabs::TabId;
 use crate::tabs::tree::{TREE_TAB_CONTEXT, TreeTab};
-
-/// The key context of every rubigo text control. Their keys stay text editing.
-const TEXT_CONTROL_CONTEXT: &str = "TextControl";
 
 type TreeHandler<A> = fn(&mut TreeTab, &A, &mut Window, &mut Context<TreeTab>);
 
@@ -73,6 +70,7 @@ impl DesktopApp {
         .on_action(forward(TreeTab::next_spec, cx))
         .on_action(forward(TreeTab::copy_hovered_node, cx))
         .on_action(forward(TreeTab::toggle_diffs_key, cx))
+        .on_action(forward(TreeTab::manage_trees_key, cx))
     }
 }
 
@@ -88,11 +86,4 @@ fn forward<A: Action>(
         this.tree
             .update(cx, |tree, cx| handler(tree, action, window, cx));
     })
-}
-
-fn in_text_control(window: &Window) -> bool {
-    window
-        .context_stack()
-        .iter()
-        .any(|context| context.contains(TEXT_CONTROL_CONTEXT))
 }

@@ -21,19 +21,28 @@ impl DesktopApp {
         }
     }
 
-    pub(super) fn handle_save(&mut self, _: &Save, _: &mut Window, cx: &mut Context<Self>) {
-        if self.has_open_modal(cx) {
-            return;
+    pub(super) fn handle_save(&mut self, _: &Save, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.has_open_modal(cx) {
+            self.quick_save(window, cx);
         }
-        let can_save = self
+    }
+
+    /// Saves a named build. An unnamed build opens `Saved builds` to name it.
+    pub(super) fn quick_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(is_named) = self
             .store
             .read(cx)
             .build()
-            .is_some_and(|b| b.session.active_build_name.is_some() && b.session.is_dirty);
-        if can_save {
+            .map(|b| b.session.active_build_name.is_some())
+        else {
+            return;
+        };
+        if is_named {
             self.store.update(cx, |store, cx| {
                 store.save_active_build(None::<fn(bool, &mut Context<WorkbenchStore>)>, cx);
             });
+        } else {
+            self.open_builds_dialog(None, window, cx);
         }
     }
 
@@ -64,11 +73,11 @@ impl DesktopApp {
     pub(super) fn handle_close_build(
         &mut self,
         _: &CloseBuild,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if !self.has_open_modal(cx) {
-            self.request_close_build(cx);
+            self.request_close_build(window, cx);
         }
     }
 

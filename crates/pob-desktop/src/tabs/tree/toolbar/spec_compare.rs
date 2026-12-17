@@ -11,7 +11,7 @@ use pob_workbench::BuildView;
 use rubigo::{Checkbox, Select, SelectEvent, Theme};
 use rustc_hash::FxHashMap;
 
-use super::spec_select::spec_list_text;
+use super::spec_select::{MANAGE_TREES_LABEL, spec_list_text};
 use super::{compact_above_select, sync_select_labels};
 use crate::workbench::WorkbenchStore;
 
@@ -82,13 +82,22 @@ impl SpecCompareState {
     pub(crate) fn new<V: 'static>(
         access: fn(&mut V) -> &mut Self,
         on_changed: fn(&mut V, &mut Context<V>),
+        on_manage: fn(&mut V, &mut Context<V>),
         cx: &mut Context<V>,
     ) -> Self {
         let select = compact_above_select("tree-spec-compare-select", "Compared tree", cx);
+        let select_ref = select.clone();
         let subscription = cx.subscribe(&select, move |view, _, event, cx| {
             if let SelectEvent::Change(index) = *event {
                 let state = access(view);
-                if let Some(&id) = state.spec_ids.get(index) {
+                if index == state.spec_ids.len() {
+                    let current_ix = state
+                        .spec_ids
+                        .iter()
+                        .position(|&id| id == state.compare_spec);
+                    select_ref.update(cx, |s, cx| s.set_selected(current_ix, cx));
+                    on_manage(view, cx);
+                } else if let Some(&id) = state.spec_ids.get(index) {
                     state.compare_spec = id;
                     on_changed(view, cx);
                 }
@@ -222,7 +231,8 @@ impl SpecCompareState {
             .max(1);
         self.compare_spec = self.compare_spec.clamp(1, max_spec);
         let ids: Vec<u32> = build.sets.tree_specs.iter().map(|s| s.id).collect();
-        let labels: Vec<String> = build.sets.tree_specs.iter().map(spec_list_text).collect();
+        let mut labels: Vec<String> = build.sets.tree_specs.iter().map(spec_list_text).collect();
+        labels.push(MANAGE_TREES_LABEL.to_owned());
         let selected = ids.iter().position(|&id| id == self.compare_spec);
         self.spec_ids = ids;
         sync_select_labels(&self.select, &mut self.last_labels, labels, selected, cx);

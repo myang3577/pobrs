@@ -6,7 +6,9 @@ use gpui::Context;
 use pob_workbench::settings::DesktopStatus;
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
 
-use super::{AscendancyEntry, EditOutcome, WorkbenchEvent, WorkbenchStore, read_ascendancies};
+use super::{
+    ActionOutcome, AscendancyEntry, EditOutcome, WorkbenchEvent, WorkbenchStore, read_ascendancies,
+};
 
 /// Fresh status and views of an operation.
 pub(super) struct OpResult {
@@ -53,6 +55,33 @@ impl OpOutput {
             replaces_build,
             saved: false,
             imported: None,
+            startup_error: None,
+        }))
+    }
+
+    /// The views after `outcome`, the result of an action. Reads the status and build that the
+    /// action did not produce.
+    pub(super) fn action(
+        workbench: &Workbench,
+        outcome: ActionOutcome,
+    ) -> Result<Self, WorkbenchError> {
+        let status = match outcome.status {
+            Some(status) => status,
+            None => workbench.status()?,
+        };
+        let build = match outcome.build {
+            Some(build) => Some(build),
+            None => workbench.build_view()?,
+        };
+        let ascendancies = read_ascendancies(workbench, status.status.active_game);
+        Ok(Self::views(OpResult {
+            status,
+            build,
+            ascendancies,
+            notice: outcome.notice,
+            replaces_build: outcome.replaces_build,
+            saved: outcome.saved,
+            imported: outcome.imported,
             startup_error: None,
         }))
     }

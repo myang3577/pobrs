@@ -1,5 +1,6 @@
 //! Root desktop shell view: header, sidebar, active workspace area, shortcuts, and close guard.
 
+mod dialogs;
 mod guard;
 mod modals;
 mod shortcuts;
@@ -21,6 +22,7 @@ use rubigo::{FocusNext, FocusPrevious, Theme};
 use crate::actions::{
     Quit, SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
 };
+use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
@@ -70,6 +72,7 @@ pub struct DesktopApp {
     about_open: bool,
     pending_class_change: Option<PendingClassChange>,
     pending_guard: Option<PendingGuard>,
+    dialogs: DialogHost,
     close_guard: Arc<CloseGuard>,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -96,7 +99,7 @@ impl DesktopApp {
                 this.sync_startup_tab(cx);
                 cx.notify();
             }),
-            cx.subscribe(&header, Self::on_header_event),
+            cx.subscribe_in(&header, window, Self::on_header_event),
             cx.subscribe(&sidebar, |this, _, event, cx| {
                 this.on_sidebar_event(*event, cx);
             }),
@@ -138,6 +141,7 @@ impl DesktopApp {
             about_open: false,
             pending_class_change: None,
             pending_guard: None,
+            dialogs: DialogHost::default(),
             close_guard,
             focus_handle,
             _subscriptions: subscriptions,
@@ -158,6 +162,18 @@ impl DesktopApp {
         &self.sidebar
     }
 
+    /// Top header view entity.
+    #[must_use]
+    pub const fn header(&self) -> &Entity<HeaderView> {
+        &self.header
+    }
+
+    /// Tree tab view entity.
+    #[must_use]
+    pub const fn tree_tab(&self) -> &Entity<TreeTab> {
+        &self.tree
+    }
+
     /// Currently active workspace tab, if any tab is registered.
     #[must_use]
     pub const fn active_tab(&self) -> Option<TabId> {
@@ -168,11 +184,6 @@ impl DesktopApp {
     #[must_use]
     pub const fn alloc_mode(&self) -> u32 {
         self.alloc_mode
-    }
-
-    #[cfg(test)]
-    pub(crate) const fn tree(&self) -> &Entity<TreeTab> {
-        &self.tree
     }
 
     /// Whether the unsaved-changes confirmation modal is currently open.
@@ -199,6 +210,7 @@ impl DesktopApp {
         self.about_open
             || self.pending_class_change.is_some()
             || self.pending_guard.is_some()
+            || self.dialogs.is_open()
             || self.tree.read(cx).has_open_modal()
             || self.import.read(cx).has_dialog(cx)
             || self.opened_link.read(cx).is_open()
@@ -218,8 +230,9 @@ impl DesktopApp {
 
     fn on_header_event(
         &mut self,
-        _: Entity<HeaderView>,
+        _: &Entity<HeaderView>,
         event: &HeaderEvent,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         match event {
@@ -230,6 +243,11 @@ impl DesktopApp {
                 cx.notify();
             }
             HeaderEvent::OpenImport => self.select_tab(TabId::import_tab(), cx),
+            HeaderEvent::OpenBuilds => self.open_builds_dialog(None, window, cx),
+            HeaderEvent::Save => self.quick_save(window, cx),
+            HeaderEvent::OpenSaveAs => self.open_save_as_dialog(window, cx),
+            HeaderEvent::OpenManageLoadouts => self.open_manage_loadouts(cx),
+            HeaderEvent::OpenLoadoutsHelp => self.open_loadouts_help(cx),
         }
     }
 

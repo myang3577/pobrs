@@ -59,6 +59,12 @@ impl Workbench {
         }
     }
 
+    /// Directory where saved builds and folders live on disk.
+    #[must_use]
+    pub fn builds_dir(&self) -> &std::path::Path {
+        self.builds.dir()
+    }
+
     fn lock(&self) -> Result<MutexGuard<'_, AppState>, WorkbenchError> {
         self.session
             .lock()

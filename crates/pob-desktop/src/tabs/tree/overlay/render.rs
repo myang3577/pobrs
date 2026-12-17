@@ -71,6 +71,9 @@ impl TreeTab {
         if let Some(modal) = self.timeless.render(|t: &mut Self| &mut t.timeless, cx) {
             out.push(modal);
         }
+        if let Some((modal, _)) = &self.spec_manager {
+            out.push(modal.clone().into_any_element());
+        }
         out
     }
 

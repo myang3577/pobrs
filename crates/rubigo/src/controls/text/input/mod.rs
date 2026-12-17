@@ -144,6 +144,13 @@ impl TextInput {
         }
     }
 
+    /// Select all text in the field.
+    pub fn select_all_text(&mut self, cx: &mut Context<Self>) {
+        let len = self.core.buffer.text().len();
+        self.core.buffer.select_range(0..len);
+        cx.notify();
+    }
+
     /// Set whether the field uses compact typography and padding after creation.
     pub fn set_compact(&mut self, compact: bool, cx: &mut Context<Self>) {
         if self.size.set_compact(compact) {
