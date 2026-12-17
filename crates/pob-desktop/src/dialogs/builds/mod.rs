@@ -3,7 +3,7 @@
 
 mod actions;
 mod forms;
-mod list;
+pub(crate) mod list;
 pub mod rules;
 #[cfg(test)]
 mod rules_tests;
@@ -27,7 +27,9 @@ use crate::actions::in_text_control;
 use crate::widgets::colors;
 use crate::workbench::WorkbenchStore;
 use forms::PendingAction;
-use list::{BuildListHandlers, render_build_list, render_folder_path};
+use list::{
+    BuildDropCallback, BuildListEdits, BuildListHandlers, render_build_list, render_folder_path,
+};
 use rules::{
     BuildQuery, BuildRowEntry, BuildSort, SelectedRow, folder_of, join_path, name_of,
     search_placeholder, visible_rows,
@@ -283,13 +285,7 @@ impl BuildsModal {
         let cut_v = cx.entity().downgrade();
         let drop_v = cx.entity().downgrade();
 
-        BuildListHandlers {
-            select: Rc::new(move |row, _, cx| {
-                let _ = sel_v.update(cx, |this, cx| this.select_row(row, cx));
-            }),
-            open: Rc::new(move |row, _, cx| {
-                let _ = open_v.update(cx, |this, cx| this.open_row(row, cx));
-            }),
+        let edits = BuildListEdits {
             rename: Rc::new(move |row, window, cx| {
                 let _ = ren_v.update(cx, |this, cx| {
                     this.start_row_action(row, "rename", window, cx);
@@ -311,6 +307,15 @@ impl BuildsModal {
                     this.move_row_to_folder(row, &target, window, cx);
                 });
             }),
+        };
+        BuildListHandlers {
+            select: Rc::new(move |row, _, cx| {
+                let _ = sel_v.update(cx, |this, cx| this.select_row(row, cx));
+            }),
+            open: Rc::new(move |row, _, cx| {
+                let _ = open_v.update(cx, |this, cx| this.open_row(row, cx));
+            }),
+            edits: Some(edits),
         }
     }
 }
@@ -412,16 +417,17 @@ impl Render for BuildsModal {
 
         let nav_v = cx.entity().downgrade();
         let drop_crumb_v = cx.entity().downgrade();
+        let drop_on_crumb: BuildDropCallback = Rc::new(move |row, target, window, cx| {
+            let _ = drop_crumb_v.update(cx, |this, cx| {
+                this.move_row_to_folder(row, &target, window, cx);
+            });
+        });
         let path_bar = render_folder_path(
             &self.query.folder,
             move |folder, _, cx| {
                 let _ = nav_v.update(cx, |this, cx| this.navigate_breadcrumb(folder, cx));
             },
-            move |row, target, window, cx| {
-                let _ = drop_crumb_v.update(cx, |this, cx| {
-                    this.move_row_to_folder(row, &target, window, cx);
-                });
-            },
+            Some(&drop_on_crumb),
             cx,
         );
 

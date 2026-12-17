@@ -107,6 +107,9 @@ impl DesktopApp {
         if let Some(dialog) = self.import.read(cx).dialog(&self.import.downgrade(), cx) {
             layer = layer.child(dialog);
         }
+        if let Some(dialog) = self.compare.read(cx).dialog() {
+            layer = layer.child(dialog);
+        }
         if let Some(dialog) = self
             .opened_link
             .read(cx)
