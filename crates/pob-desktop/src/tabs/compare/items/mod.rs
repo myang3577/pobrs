@@ -1,28 +1,303 @@
-//! The items view of the Compare tab.
+//! The Items view of the Compare tab (upstream `CompareTab:DrawItems`): the items of each slot of
+//! both builds, the item and tree sets of each build, the tree jewels, and the copies of compared
+//! items to the active build.
 
-use gpui::{Context, Entity, IntoElement, Render, Window, div};
+mod expanded;
+mod previews;
+mod rows;
+mod sets;
 
+use std::cell::Cell;
+use std::rc::Rc;
+
+use gpui::{
+    AnyElement, App, Bounds, Context, Div, ElementId, Entity, FontWeight, Hsla, IntoElement,
+    Pixels, Render, ScrollHandle, SharedString, Stateful, Subscription, Window, div, prelude::*,
+    px, rgb,
+};
+use pob_app::ComparedItemPlace;
+use pob_workbench::BuildView;
+use pob_workbench::views::compare::items::{ItemRow, SlotDiff, equipment_rows, jewel_rows};
+use pob_workbench::views::compare::primary_label;
+use rubigo::{Checkbox, Scrollbar, Theme};
+
+use self::previews::EquipPreview;
+use self::sets::{SetKind, SideSets};
 use super::ComparedBuilds;
+use crate::tabs::tree::TreeTab;
+use crate::tabs::tree::raster::SocketPreview;
+use crate::widgets::breakdown::bounds_probe;
+use crate::widgets::colors;
+use crate::workbench::WorkbenchStore;
 
-/// The items view of the Compare tab.
+/// Text colour of the name of the active build, and of a modifier or a value that only one item
+/// has or that is higher.
+fn added_color() -> Hsla {
+    rgb(0x3f_d0_7a).into()
+}
+
+/// Text colour of a flag such as `Corrupted`.
+fn removed_color() -> Hsla {
+    rgb(0x00f9_7316).into()
+}
+
+/// The colour of the mark between the items of a row.
+fn diff_color(diff: SlotDiff, cx: &App) -> Hsla {
+    match diff {
+        SlotDiff::Match => colors::ok(),
+        SlotDiff::Missing => colors::danger(),
+        SlotDiff::Extra => rgb(0x93_c5_fd).into(),
+        SlotDiff::Different => rgb(0xf0_e6_8c).into(),
+        SlotDiff::Empty => Theme::get(cx).colors.text_muted,
+    }
+}
+
+/// Two columns of the same width: the active build left, the compared build right.
+fn columns() -> Div {
+    div().grid().grid_cols(2).gap(px(16.))
+}
+
+/// A heading of a part of the view (`h4`).
+fn heading(text: impl Into<SharedString>) -> Div {
+    div()
+        .my(px(18.6))
+        .font_weight(FontWeight::BOLD)
+        .child(text.into())
+}
+
+/// The part of `place` in the selectors of the tests, for example `ring-1` or `socket-26196`.
+fn place_key(place: &ComparedItemPlace) -> String {
+    match place {
+        ComparedItemPlace::Slot(slot) => slot.to_lowercase().replace([' ', '\''], "-"),
+        ComparedItemPlace::Socket(node) => format!("socket-{node}"),
+    }
+}
+
+/// What the pointer is over.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum HoverTarget {
+    /// The name of an item: its row and whether it is the item of the active build.
+    Item {
+        place: ComparedItemPlace,
+        primary: bool,
+    },
+    /// The `Equip` button of a row.
+    Equip(ComparedItemPlace),
+    /// The label of a jewel socket.
+    Socket(u32),
+}
+
+/// The bounds of an element, measured when it paints.
+type BoundsCell = Rc<Cell<Bounds<Pixels>>>;
+
+/// The view.
 pub(crate) struct CompareItems {
     model: Entity<ComparedBuilds>,
+    passive_tree: Entity<TreeTab>,
+    expanded: bool,
+    sets: SideSets,
+    hover: Option<(HoverTarget, BoundsCell)>,
+    equip: EquipPreview,
+    socket_preview: SocketPreview,
+    scroll: ScrollHandle,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl CompareItems {
-    /// The view of the builds of `model`.
+    /// The view of the builds of `model`. `passive_tree` draws the tree around a jewel socket.
     pub(crate) fn new(
         model: Entity<ComparedBuilds>,
+        passive_tree: Entity<TreeTab>,
         _: &mut Window,
-        _: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) -> Self {
-        Self { model }
+        let (sets, mut subscriptions) = SideSets::new(cx);
+        let store = model.read(cx).store().clone();
+        subscriptions.push(cx.observe(&model, |view, _, cx| view.sync(cx)));
+        subscriptions.push(cx.observe(&store, |view, _, cx| view.sync(cx)));
+        let mut view = Self {
+            model,
+            passive_tree,
+            expanded: false,
+            sets,
+            hover: None,
+            equip: EquipPreview::default(),
+            socket_preview: SocketPreview::default(),
+            scroll: ScrollHandle::new(),
+            _subscriptions: subscriptions,
+        };
+        view.sync(cx);
+        view
+    }
+
+    fn store(&self, cx: &App) -> Entity<WorkbenchStore> {
+        self.model.read(cx).store().clone()
+    }
+
+    /// The active build and the compared build, when both show.
+    fn builds(&self, cx: &App) -> Option<(BuildView, BuildView)> {
+        let primary = self.model.read(cx).store().read(cx).build()?.clone();
+        Some((primary, self.model.read(cx).compared()?.clone()))
+    }
+
+    /// Shows the sets of the builds, and drops the stat changes of an older build.
+    fn sync(&mut self, cx: &mut Context<Self>) {
+        self.equip.clear();
+        if let Some((primary, compared)) = self.builds(cx) {
+            self.sets.sync(&primary, &compared, cx);
+        }
+        cx.notify();
+    }
+
+    fn set_expanded(&mut self, expanded: bool, cx: &mut Context<Self>) {
+        self.expanded = expanded;
+        self.hover = None;
+        cx.notify();
+    }
+
+    /// Starts or ends the hover of `target`, whose bounds `anchor` measures.
+    fn set_hover(
+        &mut self,
+        target: HoverTarget,
+        hovered: bool,
+        anchor: BoundsCell,
+        cx: &mut Context<Self>,
+    ) {
+        if hovered {
+            if let HoverTarget::Equip(place) = &target {
+                self.load_equip_preview(place.clone(), cx);
+            }
+            self.hover = Some((target, anchor));
+        } else if self.hover.as_ref().is_some_and(|(at, _)| *at == target) {
+            self.hover = None;
+        }
+        cx.notify();
+    }
+
+    /// `child` in an element whose hover shows the preview of `target`.
+    fn hover_area(
+        id: impl Into<ElementId>,
+        target: HoverTarget,
+        child: impl IntoElement,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let anchor = BoundsCell::default();
+        let probe = Rc::clone(&anchor);
+        div()
+            .id(id)
+            .relative()
+            .child(bounds_probe(move |bounds, _| probe.set(bounds)))
+            .child(child)
+            .on_hover(cx.listener(move |view, hovered: &bool, _, cx| {
+                view.set_hover(target.clone(), *hovered, Rc::clone(&anchor), cx);
+            }))
+    }
+
+    /// Copies the compared item of `place` to the active build. `equip` also equips it.
+    fn copy(&self, place: ComparedItemPlace, equip: bool, cx: &mut Context<Self>) {
+        let Some(index) = self.model.read(cx).active() else {
+            return;
+        };
+        self.store(cx).update(cx, |store, cx| {
+            store.run_edit(move |wb| wb.copy_compared_item(index, &place, equip), cx);
+        });
+    }
+
+    fn render_heads(primary: &BuildView, compared: Option<&str>) -> Div {
+        let head = |text: String| {
+            div()
+                .my(px(16.4))
+                .text_size(px(16.4))
+                .font_weight(FontWeight::BOLD)
+                .child(text)
+        };
+        columns()
+            .child(head(primary_label(primary)).text_color(added_color()))
+            .child(head(compared.unwrap_or_default().to_owned()))
+    }
+
+    fn render_rows(
+        &self,
+        rows: &[ItemRow],
+        label: &'static str,
+        builds: (&BuildView, &BuildView),
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let list = div()
+            .flex()
+            .flex_col()
+            .debug_selector(move || format!("compare-items-{}", label.to_lowercase()));
+        if self.expanded {
+            list.children(rows.iter().map(|row| Self::render_block(row, builds, cx)))
+                .into_any_element()
+        } else {
+            list.children(rows.iter().map(|row| Self::render_row(row, cx)))
+                .into_any_element()
+        }
+    }
+
+    fn render_body(
+        &self,
+        primary: &BuildView,
+        compared: &BuildView,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let builds = (primary, compared);
+        let equipment = equipment_rows(primary, compared);
+        let jewels = jewel_rows(primary, compared);
+        let label = self.model.read(cx).active_label().map(str::to_owned);
+        let previews = self.render_previews(primary, (&equipment, &jewels), window, cx);
+        div()
+            .flex()
+            .flex_col()
+            .child(
+                div().flex().child(
+                    div()
+                        .debug_selector(|| "compare-items-expanded".to_owned())
+                        .child(
+                            Checkbox::new("compare-items-expanded", "Expanded mode", self.expanded)
+                                .label_before()
+                                .on_change(cx.listener(|view, checked: &bool, _, cx| {
+                                    view.set_expanded(*checked, cx);
+                                })),
+                        ),
+                ),
+            )
+            .child(Self::render_heads(primary, label.as_deref()))
+            .child(self.sets.render_row(SetKind::Item, cx))
+            .child(self.render_rows(&equipment, "Equipment", builds, cx))
+            .child(self.sets.render_row(SetKind::Tree, cx))
+            .when(!jewels.is_empty(), |body| {
+                body.child(heading("-- Jewels --"))
+                    .child(self.render_rows(&jewels, "Jewels", builds, cx))
+            })
+            .children(previews)
     }
 }
 
 impl Render for CompareItems {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let _ = self.model.read(cx);
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let Some((primary, compared)) = self.builds(cx) else {
+            return div().into_any_element();
+        };
+        let body = self.render_body(&primary, &compared, window, cx);
         div()
+            .relative()
+            .size_full()
+            .child(
+                div()
+                    .id("compare-items")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .child(body),
+            )
+            .child(
+                Scrollbar::vertical("compare-items-scrollbar", &self.scroll)
+                    .overlay()
+                    .auto_hide(),
+            )
+            .into_any_element()
     }
 }

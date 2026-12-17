@@ -103,7 +103,7 @@ impl DesktopApp {
         let calcs = cx.new(|cx| CalcsTab::new(store.clone(), calcs_overlays, window, cx));
         let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
         let party = cx.new(|cx| PartyTab::new(store.clone(), window, cx));
-        let compare = cx.new(|cx| CompareTab::new(store.clone(), window, cx));
+        let compare = cx.new(|cx| CompareTab::new(store.clone(), tree.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);

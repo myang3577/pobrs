@@ -5,6 +5,7 @@ mod art;
 mod bounds;
 mod glow;
 mod path;
+mod socket_preview;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -24,6 +25,7 @@ pub(crate) use self::art::ArtPixmaps;
 pub(crate) use self::bounds::item_bounds;
 pub(crate) use self::path::f as view_f32;
 use self::path::{f, side};
+pub(crate) use self::socket_preview::SocketPreview;
 
 /// Paints `items` in order onto `target`. `transform` maps view pixels to the pixels of
 /// `target`; its scale picks the copies of the art.
