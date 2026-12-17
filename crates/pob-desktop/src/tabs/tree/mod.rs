@@ -36,8 +36,8 @@ use self::interaction::PointerState;
 use self::interaction::diff::DiffState;
 pub use self::interaction::keys::{
     ClearPointer, CopyNode, FocusSearch, ManageTrees, NextSpec, PanLeft, PanRight, PrevSpec,
-    ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, TREE_TAB_CONTEXT, ToggleDiffs,
-    TogglePower, ZoomIn, ZoomOut, bind_keys,
+    ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, TREE_TAB_CONTEXT, TogglePower, ZoomIn,
+    ZoomOut, bind_keys,
 };
 use self::interaction::saved_view::SavedViewSync;
 use self::interaction::search::SearchState;

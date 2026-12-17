@@ -52,8 +52,6 @@ actions!(
         NextSpec,
         /// Copy the hovered passive node's text (`Ctrl/Cmd+C`).
         CopyNode,
-        /// Toggle stat difference display (`Ctrl/Cmd+D`).
-        ToggleDiffs,
         /// Open the `Manage Passive Trees` dialog (`Ctrl/Cmd+M`).
         ManageTrees,
     ]
@@ -84,7 +82,6 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("down", NextSpec, tab_non_text),
         KeyBinding::new("ctrl-f", FocusSearch, tab_non_text),
         KeyBinding::new("ctrl-c", CopyNode, tab_non_text),
-        KeyBinding::new("ctrl-d", ToggleDiffs, tab_non_text),
         KeyBinding::new("ctrl-m", ManageTrees, tab_non_text),
     ]);
 
@@ -92,7 +89,6 @@ pub fn bind_keys(cx: &mut App) {
         cx.bind_keys([
             KeyBinding::new("cmd-f", FocusSearch, tab_non_text),
             KeyBinding::new("cmd-c", CopyNode, tab_non_text),
-            KeyBinding::new("cmd-d", ToggleDiffs, tab_non_text),
             KeyBinding::new("cmd-m", ManageTrees, tab_non_text),
         ]);
     }
@@ -264,15 +260,8 @@ impl TreeTab {
         format_node_copy(&node, mastery_effect, timeless)
     }
 
-    pub(crate) fn toggle_diffs_key(
-        &mut self,
-        _: &ToggleDiffs,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.has_open_modal() {
-            return;
-        }
+    /// Shows or hides the stat changes of the node previews (Ctrl/Cmd+D).
+    pub(crate) fn toggle_show_diffs(&mut self, cx: &mut Context<Self>) {
         self.diff.toggle_show_diffs(&self.store, cx);
         self.refresh_hover(cx);
         cx.notify();

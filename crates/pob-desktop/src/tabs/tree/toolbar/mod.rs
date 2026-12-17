@@ -65,7 +65,6 @@ use self::version::TreeVersionState;
 use super::interaction::keys::{SEARCH_CONTEXT, SearchPrev};
 use super::interaction::search::SEARCH_HELP;
 use crate::header::point_summary::TextTooltip;
-use crate::workbench::WorkbenchStore;
 
 /// All toolbar controls owned by [`super::TreeTab`].
 pub(crate) struct ToolbarControls<'a> {
@@ -193,39 +192,4 @@ pub(crate) fn render_search_footer<V: 'static>(
     toolbar_bar("compare-tree-footer", Theme::get(cx))
         .child(search_field(input, on_search_prev, cx).flex_1())
         .into_any_element()
-}
-
-/// Renders the `Diffs hidden (Ctrl+D)` floating chip in the bottom-right when stat diffs are off.
-pub(crate) fn render_diffs_hidden_chip<V: 'static>(
-    show_diffs: bool,
-    store: Entity<WorkbenchStore>,
-    on_restore: impl Fn(&mut V, &Entity<WorkbenchStore>, &mut Context<V>) + 'static,
-    cx: &Context<V>,
-) -> Option<AnyElement> {
-    if show_diffs {
-        return None;
-    }
-    let theme = Theme::get(cx);
-    let entity = cx.entity().downgrade();
-    Some(
-        div()
-            .id("diffs-hidden-chip")
-            .debug_selector(|| "diffs-hidden-chip".to_owned())
-            .absolute()
-            .right(px(12.))
-            .bottom(px(12.))
-            .px(px(8.))
-            .py(px(3.))
-            .bg(theme.colors.surface)
-            .border_1()
-            .border_color(crate::widgets::colors::warn())
-            .text_color(crate::widgets::colors::warn())
-            .text_size(px(11.))
-            .cursor_pointer()
-            .on_click(move |_, _, cx| {
-                let _ = entity.update(cx, |view, cx| on_restore(view, &store, cx));
-            })
-            .child("Diffs hidden (Ctrl+D)")
-            .into_any_element(),
-    )
 }

@@ -14,7 +14,7 @@ use crate::actions::{SHELL_CONTEXT, in_text_control};
 use crate::tabs::TabId;
 use crate::tabs::compare::CompareTab;
 use crate::tabs::items::ITEMS_TAB_CONTEXT;
-use crate::tabs::skills::{PasteSkillGroup, SKILLS_TAB_CONTEXT, ToggleSkillDiffs};
+use crate::tabs::skills::{PasteSkillGroup, SKILLS_TAB_CONTEXT};
 use crate::tabs::tree::{TREE_TAB_CONTEXT, TreeTab};
 
 type TreeHandler<A> = fn(&mut TreeTab, &A, &mut Window, &mut Context<TreeTab>);
@@ -103,21 +103,14 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         if self.skills_visible() {
-            return root
-                .on_action(cx.listener(|this, _: &PasteSkillGroup, window, cx| {
-                    if !this.has_open_modal(cx) && !in_text_control(window) {
-                        this.skills.update(
-                            cx,
-                            super::super::tabs::skills::SkillsTab::paste_from_clipboard,
-                        );
-                    }
-                }))
-                .on_action(cx.listener(|this, _: &ToggleSkillDiffs, window, cx| {
-                    if !this.has_open_modal(cx) && !in_text_control(window) {
-                        this.skills
-                            .update(cx, super::super::tabs::skills::SkillsTab::toggle_show_diffs);
-                    }
-                }));
+            return root.on_action(cx.listener(|this, _: &PasteSkillGroup, window, cx| {
+                if !this.has_open_modal(cx) && !in_text_control(window) {
+                    this.skills.update(
+                        cx,
+                        super::super::tabs::skills::SkillsTab::paste_from_clipboard,
+                    );
+                }
+            }));
         }
         if self.active_tab == Some(TabId::Compare) {
             return Self::route_compare_tree_events(root, cx);
@@ -145,7 +138,6 @@ impl DesktopApp {
         .on_action(forward(TreeTab::prev_spec, cx))
         .on_action(forward(TreeTab::next_spec, cx))
         .on_action(forward(TreeTab::copy_hovered_node, cx))
-        .on_action(forward(TreeTab::toggle_diffs_key, cx))
         .on_action(forward(TreeTab::manage_trees_key, cx))
     }
 }

@@ -10,7 +10,7 @@ use pob_app::MonsterLibrary;
 use pob_core::Game;
 use pob_desktop::actions::{SelectTab2, Undo};
 use pob_desktop::tabs::TabId;
-use pob_desktop::tabs::skills::{PasteSkillGroup, ToggleSkillDiffs};
+use pob_desktop::tabs::skills::PasteSkillGroup;
 use pob_desktop::{DesktopApp, WorkbenchStore};
 use pob_fixtures::DesktopFixture;
 
@@ -191,12 +191,12 @@ fn copy_paste_and_diff_toggle_respect_text_controls_and_modals(cx: &mut TestAppC
     assert_eq!(count_after, count_before + 1);
     assert_eq!(last_group_label(&store, visual).as_deref(), Some("Pasted"));
 
-    // Toggle stat diff visibility via ToggleSkillDiffs (`Ctrl+D`).
+    // Ctrl+D toggles the stat diff visibility.
     let diffs_before = store.read_with(visual, |s, _| {
         s.build()
             .is_some_and(|b| b.view_state.show_item_stat_differences)
     });
-    visual.dispatch_action(ToggleSkillDiffs);
+    visual.simulate_keystrokes("ctrl-d");
     visual.run_until_parked();
     let diffs_after = store.read_with(visual, |s, _| {
         s.build()

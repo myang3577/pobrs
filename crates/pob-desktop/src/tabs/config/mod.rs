@@ -41,25 +41,16 @@ actions!(
     [
         /// Focus the search of the Configuration tab.
         FocusConfigSearch,
-        /// Show or hide the stat changes in the tooltips of the Configuration tab.
-        ToggleConfigDiffs,
     ]
 );
 
-/// Binds the search and stat change keys of the tab. The search key also works from a text
-/// field, so the user can go to the search while typing a value.
+/// Binds the search key of the tab. It also works from a text field, so the user can go to the
+/// search while typing a value.
 pub(crate) fn bind_keys(cx: &mut App) {
     let search = Some(CONFIG_CONTEXT);
-    let diffs = Some("ConfigurationTab && !TextControl");
-    cx.bind_keys([
-        KeyBinding::new("ctrl-f", FocusConfigSearch, search),
-        KeyBinding::new("ctrl-d", ToggleConfigDiffs, diffs),
-    ]);
+    cx.bind_keys([KeyBinding::new("ctrl-f", FocusConfigSearch, search)]);
     if cfg!(target_os = "macos") {
-        cx.bind_keys([
-            KeyBinding::new("cmd-f", FocusConfigSearch, search),
-            KeyBinding::new("cmd-d", ToggleConfigDiffs, diffs),
-        ]);
+        cx.bind_keys([KeyBinding::new("cmd-f", FocusConfigSearch, search)]);
     }
     browser::bind_keys(cx);
 }

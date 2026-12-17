@@ -12,7 +12,6 @@ use rubigo::{Button, Checkbox, Theme};
 use super::ConfigTab;
 use super::catalog::Catalog;
 use super::row::{OptionModel, RowModel, SectionModel, section_models, tooltip_lines};
-use crate::tabs::tree::toolbar::render_diffs_hidden_chip;
 use crate::widgets::colors;
 use crate::widgets::form::muted;
 
@@ -379,12 +378,6 @@ impl Render for ConfigTab {
         let (size, line_height) = (theme.text.size, theme.text.line_height);
         let notice = notice(&self.catalog);
         let catalog = self.render_catalog(window, cx);
-        let chip = render_diffs_hidden_chip(
-            self.shows_diffs(cx),
-            self.store.clone(),
-            |tab: &mut Self, _, cx| tab.toggle_diffs(cx),
-            cx,
-        );
         div()
             .id("config-tab")
             .relative()
@@ -413,6 +406,5 @@ impl Render for ConfigTab {
                     })
                     .children(catalog),
             )
-            .children(chip)
     }
 }

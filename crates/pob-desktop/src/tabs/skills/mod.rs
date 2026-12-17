@@ -13,7 +13,6 @@ use gpui::{
 };
 use pob_app::PlannerNoteTarget;
 use pob_core::Game;
-use pob_workbench::settings::view_state::ViewStateChange;
 use pob_workbench::views::skill_views::clipboard::parse_skill_group_text;
 use pob_workbench::views::skill_views::display::socket_group_display_label;
 use rubigo::Scrollbar;
@@ -37,22 +36,22 @@ actions!(
     [
         /// Paste a socket group from the clipboard into the active skill set.
         PasteSkillGroup,
-        /// Toggle hover stat difference previews (`Ctrl+D`).
-        ToggleSkillDiffs,
     ]
 );
 
 /// Registers Skills-tab keyboard bindings.
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("ctrl-v", PasteSkillGroup, Some(SKILLS_NON_TEXT_CONTEXT)),
-        KeyBinding::new("ctrl-d", ToggleSkillDiffs, Some(SKILLS_NON_TEXT_CONTEXT)),
-    ]);
+    cx.bind_keys([KeyBinding::new(
+        "ctrl-v",
+        PasteSkillGroup,
+        Some(SKILLS_NON_TEXT_CONTEXT),
+    )]);
     if cfg!(target_os = "macos") {
-        cx.bind_keys([
-            KeyBinding::new("cmd-v", PasteSkillGroup, Some(SKILLS_NON_TEXT_CONTEXT)),
-            KeyBinding::new("cmd-d", ToggleSkillDiffs, Some(SKILLS_NON_TEXT_CONTEXT)),
-        ]);
+        cx.bind_keys([KeyBinding::new(
+            "cmd-v",
+            PasteSkillGroup,
+            Some(SKILLS_NON_TEXT_CONTEXT),
+        )]);
     }
 }
 
@@ -188,24 +187,6 @@ impl SkillsTab {
             select_after_edit(cx.entity().downgrade(), Some(SelectionTarget::Last), false);
         self.store
             .update(cx, |store, cx| store.paste_skill_group(paste, on_done, cx));
-    }
-
-    /// Toggles hover stat difference previews (`Ctrl+D`) in build view state.
-    pub fn toggle_show_diffs(&mut self, cx: &mut Context<Self>) {
-        if self.has_open_modal(cx) {
-            return;
-        }
-        let Some(current) = self
-            .store
-            .read(cx)
-            .build()
-            .map(|b| b.view_state.show_item_stat_differences)
-        else {
-            return;
-        };
-        self.store.update(cx, |store, cx| {
-            store.set_view_state(ViewStateChange::ItemStatDifferences { show: !current }, cx);
-        });
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {

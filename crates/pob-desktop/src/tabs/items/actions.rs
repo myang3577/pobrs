@@ -20,8 +20,6 @@ actions!(
         PasteItem,
         /// Focus the search field of the item database.
         FindInDatabase,
-        /// Show or hide the stat changes of the item previews.
-        ToggleItemDiffs,
     ]
 );
 
@@ -33,14 +31,12 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-c", CopyItem, items),
         KeyBinding::new("ctrl-v", PasteItem, items),
         KeyBinding::new("ctrl-f", FindInDatabase, Some(ITEMS_TAB_CONTEXT)),
-        KeyBinding::new("ctrl-d", ToggleItemDiffs, items),
     ]);
     if cfg!(target_os = "macos") {
         cx.bind_keys([
             KeyBinding::new("cmd-c", CopyItem, items),
             KeyBinding::new("cmd-v", PasteItem, items),
             KeyBinding::new("cmd-f", FindInDatabase, Some(ITEMS_TAB_CONTEXT)),
-            KeyBinding::new("cmd-d", ToggleItemDiffs, items),
         ]);
     }
 }

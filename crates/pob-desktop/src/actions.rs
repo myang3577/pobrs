@@ -58,6 +58,8 @@ actions!(
         SelectTab7,
         /// Focus the Calcs search field.
         FocusSearch,
+        /// Show or hide the stat changes of the previews of the active tab.
+        ToggleStatDiffs,
     ]
 );
 
@@ -78,6 +80,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-y", Redo, non_text),
         KeyBinding::new("ctrl-s", Save, shell),
         KeyBinding::new("ctrl-w", CloseBuild, shell),
+        KeyBinding::new("ctrl-d", ToggleStatDiffs, non_text),
         KeyBinding::new("escape", DismissPopover, shell),
         KeyBinding::new("ctrl-i", OpenImport, shell),
         KeyBinding::new("f1", ToggleAbout, shell),
@@ -99,6 +102,7 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-shift-z", Redo, non_text),
             KeyBinding::new("cmd-s", Save, shell),
             KeyBinding::new("cmd-i", OpenImport, shell),
+            KeyBinding::new("cmd-d", ToggleStatDiffs, non_text),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-1", SelectTab1, shell),
             KeyBinding::new("cmd-2", SelectTab2, shell),

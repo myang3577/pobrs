@@ -14,9 +14,7 @@ use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::choices::{ChoiceModalAccess, ModalContext};
 use crate::tabs::tree::interaction::keys::{TREE_CONTEXT, TREE_KEY_HELP};
 use crate::tabs::tree::toolbar::power::render_power_report_toast;
-use crate::tabs::tree::toolbar::{
-    ToolbarControls, render_diffs_hidden_chip, render_search_footer, render_toolbar,
-};
+use crate::tabs::tree::toolbar::{ToolbarControls, render_search_footer, render_toolbar};
 use crate::tabs::tree::{EMPTY_TEXT, TreeTab, frame};
 
 impl TreeTab {
@@ -274,16 +272,6 @@ impl Render for TreeTab {
         let report_drawer = self.render_report_drawer(game, cx);
         let stage = self.render_stage(has_tree, tooltip, cx);
         let toast = render_power_report_toast(game, self.power.loading(), cx);
-        let diffs_chip = render_diffs_hidden_chip(
-            self.diff.show_diffs(),
-            self.store.clone(),
-            |t: &mut Self, store, cx| {
-                t.diff.toggle_show_diffs(store, cx);
-                t.refresh_hover(cx);
-                cx.notify();
-            },
-            cx,
-        );
 
         tab_frame()
             .child(stage)
@@ -291,7 +279,6 @@ impl Render for TreeTab {
             .child(toolbar_el)
             .children(report_drawer)
             .children(toast)
-            .children(diffs_chip)
             .into_any_element()
     }
 }

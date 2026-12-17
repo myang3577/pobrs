@@ -5,6 +5,9 @@ mod guard;
 mod items_routing;
 mod modals;
 mod shortcuts;
+mod stat_diffs;
+#[cfg(test)]
+mod stat_diffs_tests;
 mod status;
 mod tabs;
 mod tree_routing;
@@ -27,7 +30,7 @@ use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
 use crate::tabs::compare::CompareTab;
-use crate::tabs::config::{ConfigTab, ToggleConfigDiffs};
+use crate::tabs::config::ConfigTab;
 use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
 use crate::tabs::import::{ImportTab, ImportTabEvent};
 use crate::tabs::items::ItemsTab;
@@ -393,11 +396,7 @@ impl Render for DesktopApp {
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
             .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
             .on_action(cx.listener(Self::handle_focus_config_search))
-            .on_action(cx.listener(|this, _: &ToggleConfigDiffs, _, cx| {
-                if !this.has_open_modal(cx) {
-                    this.config.update(cx, ConfigTab::toggle_diffs);
-                }
-            }))
+            .on_action(cx.listener(Self::handle_toggle_stat_diffs))
             .on_action(cx.listener(Self::handle_focus_calcs_search))
             .on_action(cx.listener(Self::handle_undo))
             .on_action(cx.listener(Self::handle_redo))
@@ -445,13 +444,15 @@ impl Render for DesktopApp {
                     .child(self.sidebar.clone())
                     .child(
                         div()
+                            .relative()
                             .flex()
                             .flex_1()
                             .flex_col()
                             .min_w_0()
                             .min_h_0()
                             .child(status::render_banners(&self.store, cx))
-                            .child(self.render_active_tab(cx)),
+                            .child(self.render_active_tab(cx))
+                            .children(self.render_diffs_hidden_chip(cx)),
                     ),
             )
             .when(!self.has_open_modal(cx), |root| {
