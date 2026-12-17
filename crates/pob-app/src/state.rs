@@ -65,8 +65,9 @@ pub use items::{
     ItemCorruptOptions, ItemCraftPatch, ItemCraftState, ItemEnchantmentCatalog,
     ItemImplicitOptions, ItemRankingSnapshot, ItemReader, ItemRollableMod, SocketLimits,
     TaggedModLine, VariantSlot, character_rune_slots, compatible_build_item_slots,
-    compatible_item_slots, equipment_slots, first_equipped_slots, item_controls_meta,
-    item_craft_state, item_craft_state_with_data,
+    compatible_item_slots, equip_slots, equipment_slots, first_equipped_slots,
+    is_toggleable_consumable_slot, item_controls_meta, item_craft_state,
+    item_craft_state_with_data,
 };
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackSnapshot,

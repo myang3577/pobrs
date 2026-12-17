@@ -112,3 +112,17 @@ fn desktop_toggle_flask_recalculates_stats_and_undoes() -> TestResult {
     assert!(state.toggle_flask("Flask 2").is_err());
     Ok(())
 }
+
+#[test]
+fn item_text_slots_lists_only_the_given_slots_that_accept_the_item() -> TestResult {
+    let state = loaded_state()?;
+    let slots = ["Ring 1".to_owned(), "Ring 2".to_owned(), "Belt".to_owned()];
+    let fits = state.item_text_slots(
+        "Rarity: RARE\nDoom Bite\nSteel Ring\n+20 to Strength",
+        &slots,
+    )?;
+    assert_ne!(fits, [] as [String; 0]);
+    assert!(fits.iter().all(|slot| slots.contains(slot)));
+
+    Ok(())
+}

@@ -121,7 +121,8 @@ const POE2_EQUIP_SLOTS: [&str; 26] = [
 ];
 
 /// The equipment slots of a game, ordered like the UI slot list.
-pub(super) const fn equip_slots(game: Game) -> &'static [&'static str] {
+#[must_use]
+pub const fn equip_slots(game: Game) -> &'static [&'static str] {
     match game {
         Game::Poe1 => &POE1_EQUIP_SLOTS,
         Game::Poe2 => &POE2_EQUIP_SLOTS,
