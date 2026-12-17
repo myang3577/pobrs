@@ -71,6 +71,11 @@ impl<V: 'static> ModRanking<V> {
         self.previews.text(key)
     }
 
+    /// The slot used to compare the candidate item texts.
+    pub(super) fn slot(&self) -> Option<&str> {
+        self.previews.slot.as_deref()
+    }
+
     /// The change of the sort stat after candidate `key`. Candidates without one sort last.
     pub(in crate::tabs::items) fn score(&self, key: &str) -> f64 {
         self.previews.score(key, &self.changes)

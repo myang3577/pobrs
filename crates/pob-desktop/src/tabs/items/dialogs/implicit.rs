@@ -25,7 +25,7 @@ use super::{
 };
 use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
-use crate::widgets::item_card::ItemPreview;
+use crate::widgets::item_card::{ItemPreview, PreviewTarget};
 use crate::workbench::WorkbenchStore;
 
 /// The drop-downs and the text field of the dialog.
@@ -245,14 +245,14 @@ impl ImplicitDialog {
         self.controls
             .modifier
             .set(mod_entries, current_mod.as_ref(), no_mods, cx);
-        let raw = modifier
+        let target = modifier
             .as_ref()
             .filter(|_| source.id != ImplicitSourceId::Custom)
             .and_then(|entry| self.ranking.text(&entry.id))
-            .map(str::to_owned);
+            .map(PreviewTarget::text);
         show_preview(
             &mut self.preview,
-            raw.as_deref(),
+            target.as_ref(),
             &self.store,
             |d: &mut Self| &mut d.preview,
             cx,

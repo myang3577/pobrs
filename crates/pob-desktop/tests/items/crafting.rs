@@ -2,13 +2,18 @@
 //! property controls, the custom modifiers, Add modifier..., Anoint..., the modifier range, and
 //! the variants.
 
+mod anoint;
+mod crucible;
+mod drafts;
+mod sockets;
+
 use std::path::PathBuf;
+use std::time::Duration;
 
 use gpui::{Modifiers, TestAppContext, point};
 
-use pob_desktop::tabs::items::dialogs::{
-    AddModifierDialog, AnointDialog, CraftItemDialog, ItemTextDialog,
-};
+use pob_core::Game;
+use pob_desktop::tabs::items::dialogs::{AddModifierDialog, CraftItemDialog, ItemTextDialog};
 use pob_fixtures::DesktopFixture;
 use serde_json::{Value, json};
 
@@ -48,6 +53,23 @@ Implicits: 0
     </ItemSet>
   </Items>
 </PathOfBuilding>"#;
+
+fn item_build(game: Game, slot: &str, raw: &str) -> String {
+    let (root, class) = match game {
+        Game::Poe1 => ("PathOfBuilding", "Marauder"),
+        Game::Poe2 => ("PathOfBuilding2", "Sorceress"),
+    };
+    format!(
+        r#"<{root}>
+  <Build level="85" className="{class}"/>
+  <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+  <Items activeItemSet="1">
+    <Item id="1">{raw}</Item>
+    <ItemSet id="1"><Slot name="{slot}" itemId="1"/></ItemSet>
+  </Items>
+</{root}>"#
+    )
+}
 
 fn base(name: &str, item_type: &str, tag: &str) -> Value {
     json!({
@@ -148,9 +170,18 @@ fn craft_item_creates_a_rare_with_affix_slots_and_keeps_the_choice(cx: &mut Test
     assert!(shell.display_raw().contains("to maximum Life"));
     let before = shell.display_raw();
     slide(&mut shell, "affix-Prefix-1-roll", 0.98);
-    let after = shell.display_raw();
-    assert_ne!(after, before, "the Roll: slider sets the tier and roll");
-    assert!(after.contains("+(100-109) to maximum Life") || after.contains("to maximum Life"));
+    assert_ne!(
+        shell.display_raw(),
+        before,
+        "the Roll: slider edits the item"
+    );
+    let prefix = shell
+        .build()
+        .and_then(|build| build.display_item)
+        .and_then(|item| item.craft_state.affix_slots.into_iter().next());
+    assert!(prefix.is_some_and(|slot| {
+        slot.affix_id.as_deref() == Some("Life2") && (slot.range - 0.96).abs() < 0.001
+    }));
 
     shell.click("display-cancel");
     shell.click("display-craft");
@@ -185,9 +216,19 @@ fn the_quality_and_influence_controls_edit_the_item(cx: &mut TestAppContext) {
     };
     open_slot(&mut shell, "Ring 1");
     shell.click("item-quality");
-    shell.keys("cmd-a 2 0 enter");
+    shell.keys("cmd-a");
+    shell.cx.simulate_input("12.8");
+    shell.keys("enter");
     let raw = shell.display_raw();
-    assert!(raw.contains("Quality: +20%"), "{raw}");
+    assert!(raw.contains("Quality: +12%"), "{raw}");
+
+    shell.pick("item-catalyst", "fertile");
+    shell.click("catalyst-quality");
+    shell.keys("cmd-a");
+    shell.cx.simulate_input("12.8");
+    shell.keys("enter");
+    let craft = shell.build().and_then(|build| build.display_item);
+    assert!(craft.is_some_and(|item| item.craft_state.catalyst_quality == Some(12)));
 
     shell.pick("item-influence-0", "s");
     assert!(shell.display_raw().contains("Shaper Item"));
@@ -229,28 +270,6 @@ fn the_custom_modifiers_remove_and_add_modifier_adds(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn anoint_anoints_the_amulet_and_removes_the_anoint(cx: &mut TestAppContext) {
-    let Some(mut shell) = open("items_craft_anoint", cx) else {
-        return;
-    };
-    open_slot(&mut shell, "Amulet");
-    shell.click("display-dialog-Anoint...");
-    assert!(dialog_is::<AnointDialog>(&mut shell));
-    assert!(
-        painted(&mut shell, "anoint-rank"),
-        "the equipped amulet ranks anoints"
-    );
-    shell.click("anoint-option-Brute");
-    shell.click("anoint-apply");
-    assert!(!dialog_is::<AnointDialog>(&mut shell));
-    assert!(shell.display_raw().contains("Allocates Brute"));
-
-    shell.click("display-dialog-Anoint...");
-    shell.click("anoint-apply");
-    assert!(!shell.display_raw().contains("Allocates Brute"));
-}
-
-#[gpui::test]
 fn the_roll_slider_applies_once_when_let_go(cx: &mut TestAppContext) {
     let Some(mut shell) = open("items_craft_roll", cx) else {
         return;
@@ -281,4 +300,25 @@ fn the_variant_drop_down_switches_the_variant(cx: &mut TestAppContext) {
     open_slot(&mut shell, "Ring 2");
     shell.pick("item-variant-0", "n");
     assert!(shell.display_raw().contains("Selected Variant: 2"));
+}
+
+#[gpui::test]
+fn add_modifier_compares_only_the_edited_ring_slot(cx: &mut TestAppContext) {
+    let Some(mut shell) = open("items_craft_preview_slot", cx) else {
+        return;
+    };
+    open_slot(&mut shell, "Ring 1");
+    shell.click("add-modifier");
+    shell
+        .cx
+        .executor()
+        .advance_clock(Duration::from_millis(200));
+    assert!(painted(
+        &mut shell,
+        "item-dialog-card: Equip in Ring 1 (replacing Doom Bite)"
+    ));
+    assert!(!painted(
+        &mut shell,
+        "item-dialog-card: Equip in Ring 2 (replacing Ring of Tests)"
+    ));
 }

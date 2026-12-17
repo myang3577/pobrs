@@ -66,6 +66,16 @@ fn commits(form: &Entity<Form>, cx: &mut VisualTestContext) -> Vec<Option<f64>> 
     form.read_with(cx, |form, _| form.commits.clone())
 }
 
+fn is_invalid(field: &Entity<NumberField>, cx: &mut VisualTestContext) -> bool {
+    field.read_with(cx, |field, cx| field.input().read(cx).is_invalid())
+}
+
+fn enter_value(cx: &mut VisualTestContext, value: &str) {
+    cx.simulate_keystrokes("secondary-a");
+    cx.simulate_input(value);
+    cx.simulate_keystrokes("enter");
+}
+
 #[gpui::test]
 fn enter_commits_a_rounded_clamped_value(cx: &mut TestAppContext) {
     let (form, field, cx) = open(cx, bounded);
@@ -101,17 +111,12 @@ fn arrow_keys_and_buttons_step_within_the_range(cx: &mut TestAppContext) {
 #[gpui::test]
 fn invalid_text_shows_the_invalid_state_and_does_not_commit(cx: &mut TestAppContext) {
     let (form, field, cx) = open(cx, bounded);
-    let invalid = |cx: &mut VisualTestContext| {
-        field.read_with(cx, |field, cx| field.input().read(cx).is_invalid())
-    };
 
-    cx.simulate_keystrokes("secondary-a");
-    cx.simulate_input("abc");
-    cx.simulate_keystrokes("enter");
-    assert!(invalid(cx));
+    enter_value(cx, "abc");
+    assert!(is_invalid(&field, cx));
     assert_eq!(text(&field, cx), "abc");
     cx.simulate_keystrokes("escape");
-    assert!(!invalid(cx));
+    assert!(!is_invalid(&field, cx));
     assert_eq!(text(&field, cx), "5");
     assert_eq!(commits(&form, cx), []);
 }
@@ -167,4 +172,33 @@ fn commit_flushes_pending_text_immediately(cx: &mut TestAppContext) {
     let repeat = field.update(cx, NumberField::commit);
     assert!(!repeat);
     assert_eq!(commits(&form, cx), [Some(42.)]);
+}
+
+#[gpui::test]
+fn truncated_field_truncates_decimals_before_clamping(cx: &mut TestAppContext) {
+    let (form, field, cx) = open(cx, |field| field.truncate_to_integer().range(0., 30.));
+
+    enter_value(cx, "12.8");
+    assert_eq!(text(&field, cx), "12");
+    enter_value(cx, "-2.9");
+    assert_eq!(text(&field, cx), "0");
+    assert_eq!(commits(&form, cx), [Some(12.), Some(0.)]);
+}
+
+#[gpui::test]
+fn whole_number_field_rejects_fractions_and_negatives(cx: &mut TestAppContext) {
+    let (form, field, cx) = open(cx, |field| field.require_whole_number().range(0., 6.));
+
+    enter_value(cx, "2.8");
+    assert!(is_invalid(&field, cx));
+    assert_eq!(commits(&form, cx), []);
+
+    enter_value(cx, "-1");
+    assert!(is_invalid(&field, cx));
+    assert_eq!(commits(&form, cx), []);
+
+    enter_value(cx, "9");
+    assert!(!is_invalid(&field, cx));
+    assert_eq!(text(&field, cx), "6");
+    assert_eq!(commits(&form, cx), [Some(6.)]);
 }

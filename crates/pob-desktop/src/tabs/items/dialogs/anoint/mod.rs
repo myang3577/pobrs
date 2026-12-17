@@ -265,10 +265,8 @@ impl Render for AnointDialog {
         if self.target.ranked {
             body = body.child(self.render_rank_controls(cx));
         }
-        body = body.child(tagged(
-            "anoint-search".to_owned(),
-            div().w(px(TEXT_FIELD_WIDTH)).child(self.search.clone()),
-        ));
+        body = body
+            .child(tagged("anoint-search".to_owned(), self.search.clone()).w(px(TEXT_FIELD_WIDTH)));
         if self.notables.is_empty() && !self.target.ranked {
             body = body.child(
                 div()
