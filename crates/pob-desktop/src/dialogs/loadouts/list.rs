@@ -9,6 +9,7 @@ use pob_workbench::views::set_views::NamedLoadoutView;
 use rubigo::{Button, Modal, Theme};
 
 use super::{LoadoutDrag, ManageLoadoutsModal};
+use crate::actions::in_text_control;
 use crate::dialogs::sets::render_error_box;
 use crate::header::loadouts::is_active_loadout;
 use crate::widgets::colors;
@@ -133,7 +134,7 @@ impl ManageLoadoutsModal {
                     cx.notify();
                 }))
                 .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
-                    if event.keystroke.key == "f2" {
+                    if event.keystroke.key == "f2" && !in_text_control(window) {
                         cx.stop_propagation();
                         this.selected_name = Some(name_for_key.clone());
                         this.open_rename(window, cx);

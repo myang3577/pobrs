@@ -1,12 +1,24 @@
 //! Application actions and keyboard bindings for `pob-desktop`.
 
-use gpui::{App, KeyBinding, actions};
+use gpui::{App, KeyBinding, Window, actions};
 
 /// Key context attached to the desktop shell root element.
 pub const SHELL_CONTEXT: &str = "DesktopShell";
 
+/// The key context of every rubigo text control. Their keys stay text editing.
+const TEXT_CONTROL_CONTEXT: &str = "TextControl";
+
 /// The shell outside text controls, which have their own undo and their own `?`.
 const NON_TEXT_CONTEXT: &str = "DesktopShell && !TextControl";
+
+/// Whether the focus is in a rubigo text control. Key handlers of shortcuts skip these keys.
+#[must_use]
+pub fn in_text_control(window: &Window) -> bool {
+    window
+        .context_stack()
+        .iter()
+        .any(|context| context.contains(TEXT_CONTROL_CONTEXT))
+}
 
 actions!(
     pob_desktop,

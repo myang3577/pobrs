@@ -94,7 +94,12 @@ impl BuildsModal {
                             .text_color(theme.colors.text_muted)
                             .child("Search"),
                     )
-                    .child(div().flex_1().child(self.search_input.clone())),
+                    .child(
+                        div()
+                            .debug_selector(|| "builds-search".to_owned())
+                            .flex_1()
+                            .child(self.search_input.clone()),
+                    ),
             )
     }
 

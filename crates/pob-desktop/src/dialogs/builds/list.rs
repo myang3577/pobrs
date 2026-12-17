@@ -12,6 +12,7 @@ use rubigo::{Button, Theme};
 use super::rules::{
     BuildRowEntry, SelectedRow, breadcrumbs, can_move_to, character_text, join_path,
 };
+use crate::actions::in_text_control;
 use crate::dialogs::form_helpers::style_selectable_row;
 use crate::widgets::colors;
 use crate::widgets::sets::DragGhost;
@@ -288,6 +289,9 @@ fn handle_build_list_key(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
+    if in_text_control(window) {
+        return false;
+    }
     let mods = event.keystroke.modifiers;
     let is_cmd = (mods.control || mods.platform) && !mods.alt && !mods.shift;
     let plain = !mods.control && !mods.platform && !mods.alt && !mods.shift;

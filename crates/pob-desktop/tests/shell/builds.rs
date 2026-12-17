@@ -1,7 +1,7 @@
 //! GPUI interaction tests for `BuildsModal`, `SaveAsModal`, XML file prompts, unnamed build
 //! quick-save (`Ctrl/Cmd+S`), and guarded unnamed-build saving (`UnsavedChanges` / `SaveAndClose`).
 
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{ClipboardItem, Entity, Modifiers, TestAppContext, VisualTestContext};
 use pob_app::SavedKind;
 use pob_desktop::actions::Save;
 use pob_desktop::dialogs::builds::rules::SelectedRow;
@@ -14,6 +14,23 @@ fn active_build_name(store: &Entity<WorkbenchStore>, visual: &VisualTestContext)
     store.read_with(visual, |s, _| {
         s.build().and_then(|b| b.session.active_build_name.clone())
     })
+}
+
+/// Creates saved-build `folders`, then saves the active build as each of `builds`.
+fn save_library(
+    store: &Entity<WorkbenchStore>,
+    visual: &mut VisualTestContext,
+    folders: &[&str],
+    builds: &[&str],
+) {
+    store.update(visual, |s, cx| {
+        for folder in folders {
+            s.create_saved_folder((*folder).to_owned(), |_, _| {}, cx);
+        }
+        for build in builds {
+            s.save_build((*build).to_owned(), |_, _| {}, cx);
+        }
+    });
 }
 
 fn expect_builds_modal(
@@ -135,11 +152,7 @@ fn builds_dialog_clipboard_and_folder_delete_rules_work(cx: &mut TestAppContext)
     let data_dir = write_both_games(&fixture);
     let (app, store, visual) = open_shell(&fixture, data_dir, cx);
 
-    store.update(visual, |s, cx| {
-        s.create_saved_folder("Boss".to_owned(), |_, _| {}, cx);
-        s.create_saved_folder("EmptyDir".to_owned(), |_, _| {}, cx);
-        s.save_build("Boss/Pinnacle".to_owned(), |_, _| {}, cx);
-    });
+    save_library(&store, visual, &["Boss", "EmptyDir"], &["Boss/Pinnacle"]);
     visual.run_until_parked();
 
     let Some(modal) = open_builds_modal(&app, visual) else {
@@ -210,6 +223,60 @@ fn builds_dialog_clipboard_and_folder_delete_rules_work(cx: &mut TestAppContext)
     visual.run_until_parked();
     assert_eq!(active_build_name(&store, visual), None);
     assert!(store.read_with(visual, |s, _| s.is_dirty()));
+}
+
+#[gpui::test]
+fn paste_in_builds_search_types_text_and_keeps_the_cut_build(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("builds_search_paste") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+
+    save_library(&store, visual, &["Acts"], &["Pinnacle"]);
+    visual.run_until_parked();
+    let Some(modal) = open_builds_modal(&app, visual) else {
+        return;
+    };
+    let pinnacle = SelectedRow {
+        kind: SavedKind::Build,
+        path: "Pinnacle".to_owned(),
+    };
+    let acts = SelectedRow {
+        kind: SavedKind::Folder,
+        path: "Acts".to_owned(),
+    };
+    modal.update(visual, |m, cx| {
+        m.set_clipboard(true, pinnacle, cx);
+        m.open_row(acts, cx);
+    });
+    visual.run_until_parked();
+
+    let bounds = visual.debug_bounds("builds-search");
+    assert!(
+        bounds.is_some(),
+        "the search field should have painted bounds"
+    );
+    let Some(search) = bounds else {
+        return;
+    };
+    visual.simulate_click(search.center(), Modifiers::default());
+    visual.write_to_clipboard(ClipboardItem::new_string("Pinnacle".to_owned()));
+    let paste = if cfg!(target_os = "macos") {
+        "cmd-v"
+    } else {
+        "ctrl-v"
+    };
+    visual.simulate_keystrokes(paste);
+    visual.run_until_parked();
+
+    // The text field takes the paste, so the cut build stays in the root folder, and the search
+    // hides the folder.
+    modal.update(visual, |m, cx| m.navigate_breadcrumb(String::new(), cx));
+    let paths: Vec<String> = modal.read_with(visual, |m, _| {
+        m.visible_rows().into_iter().map(|row| row.path).collect()
+    });
+    assert_eq!(paths, vec!["Pinnacle".to_owned()]);
 }
 
 #[gpui::test]

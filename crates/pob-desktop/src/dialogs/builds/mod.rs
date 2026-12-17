@@ -14,9 +14,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui::{
-    App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
-    IntoElement, KeyDownEvent, ParentElement, Render, SharedString, Styled, Subscription, Task,
-    Window, div, px,
+    App, AppContext, Context, Entity, EventEmitter, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div, px,
 };
 use pob_app::{SavedBuildList, SavedKind};
 use pob_core::Game;
@@ -24,6 +23,7 @@ use rubigo::{
     Modal, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent, Theme,
 };
 
+use crate::actions::in_text_control;
 use crate::widgets::colors;
 use crate::workbench::WorkbenchStore;
 use forms::PendingAction;
@@ -249,24 +249,6 @@ impl BuildsModal {
         if is_save_as { "Save As" } else { "Save" }
     }
 
-    fn is_text_focused(&self, window: &Window, cx: &App) -> bool {
-        if self
-            .search_input
-            .read(cx)
-            .focus_handle(cx)
-            .is_focused(window)
-            || self.save_input.read(cx).focus_handle(cx).is_focused(window)
-        {
-            return true;
-        }
-        match &self.pending {
-            Some(PendingAction::NewFolder { input, .. } | PendingAction::Entry { input, .. }) => {
-                input.read(cx).focus_handle(cx).is_focused(window)
-            }
-            _ => false,
-        }
-    }
-
     fn on_dialog_key_down(
         &mut self,
         event: &KeyDownEvent,
@@ -279,11 +261,12 @@ impl BuildsModal {
             return;
         }
         match event.keystroke.key.as_str() {
+            // As in upstream, Ctrl+N starts a new build also from the text fields.
             "n" if self.options.allow_new_build => {
                 cx.stop_propagation();
                 cx.emit(BuildsModalEvent::NewBuild);
             }
-            "v" if !self.is_text_focused(window, cx) => {
+            "v" if !in_text_control(window) => {
                 cx.stop_propagation();
                 self.paste_clipboard(window, cx);
             }

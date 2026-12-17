@@ -9,6 +9,7 @@ use gpui::{
 use rubigo::{Button, Theme};
 
 use super::{SetDrag, SetListRow, SetSource};
+use crate::actions::in_text_control;
 use crate::dialogs::form_helpers::style_selectable_row;
 use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
@@ -149,7 +150,7 @@ pub(crate) fn handle_pane_key(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
-    if !has_selection || has_modifiers(event) {
+    if !has_selection || has_modifiers(event) || in_text_control(window) {
         return false;
     }
     match event.keystroke.key.as_str() {
@@ -322,7 +323,7 @@ fn handle_list_key(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
-    if has_modifiers(event) {
+    if has_modifiers(event) || in_text_control(window) {
         return false;
     }
     match event.keystroke.key.as_str() {
