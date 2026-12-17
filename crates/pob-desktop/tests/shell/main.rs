@@ -1,17 +1,19 @@
 //! GPUI interaction tests for the `pob-desktop` shell, actions, close guard, game switching,
 //! background evaluation, startup build restore, and asset loading.
 
-use std::path::PathBuf;
+mod regressions;
 
-use gpui::{AppContext, AssetSource, Entity, Focusable, TestAppContext, VisualTestContext};
+use std::path::{Path, PathBuf};
+
+use gpui::{AppContext, AssetSource, Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::actions::{Redo, Save, ToggleAbout, Undo};
 use pob_desktop::assets::asset_path;
-use pob_desktop::{DesktopApp, WorkbenchAssets, WorkbenchStore, actions};
+use pob_desktop::{DesktopApp, WorkbenchAssets, WorkbenchStore, actions, register_quit_handler};
 use pob_fixtures::{DesktopFixture, write_desktop_asset};
 use pob_workbench::Workbench;
 
-fn write_both_games(fixture: &DesktopFixture) -> PathBuf {
+pub(crate) fn write_both_games(fixture: &DesktopFixture) -> PathBuf {
     let dir = fixture.root().join("data");
     let poe1 = fixture.write_game_data(Game::Poe1, "data");
     assert!(poe1.is_ok(), "write poe1 fixture data");
@@ -20,7 +22,7 @@ fn write_both_games(fixture: &DesktopFixture) -> PathBuf {
     dir
 }
 
-fn open_shell<'a>(
+pub(crate) fn open_shell<'a>(
     fixture: &DesktopFixture,
     data_dir: PathBuf,
     cx: &'a mut TestAppContext,
@@ -31,6 +33,7 @@ fn open_shell<'a>(
 ) {
     assert!(cx.update(rubigo::init).is_ok());
     cx.update(actions::bind_keys);
+    cx.update(register_quit_handler);
     let workbench = Workbench::new(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
@@ -39,14 +42,41 @@ fn open_shell<'a>(
     let store_for_window = store.clone();
     let (app, visual) =
         cx.add_window_view(move |window, cx| DesktopApp::new(store_for_window, window, cx));
-    visual.run_until_parked();
-    let focus = app.read_with(visual, Focusable::focus_handle);
-    visual.update(|window, cx| {
-        window.activate_window();
-        window.focus(&focus, cx);
-    });
+    visual.update(|window, _| window.activate_window());
     visual.run_until_parked();
     (app, store, visual)
+}
+
+pub(crate) fn seed_saved_build(
+    fixture: &DesktopFixture,
+    data_dir: &Path,
+    game: Game,
+    level: Option<u32>,
+    name: &str,
+) {
+    let seed = Workbench::new(
+        fixture.root().join("builds"),
+        fixture.root().join("settings.json"),
+    );
+    seed.restore_data_dirs(&Ok(data_dir.to_path_buf()));
+    if game != Game::Poe1 {
+        assert!(seed.switch_game(game).is_ok());
+    }
+    if level.is_some() {
+        assert!(seed.set_build_header(level, "Marauder", None, None).is_ok());
+    }
+    assert!(seed.save_build(name).is_ok());
+}
+
+pub(crate) fn level_and_history(
+    store: &Entity<WorkbenchStore>,
+    visual: &VisualTestContext,
+) -> (u32, bool, bool) {
+    store.read_with(visual, |s, _| {
+        s.build().map_or((0, false, false), |b| {
+            (b.level, b.session.can_undo, b.session.can_redo)
+        })
+    })
 }
 
 #[gpui::test]
@@ -70,17 +100,6 @@ fn background_evaluate_updates_sidebar(cx: &mut TestAppContext) {
         player_blocks > 0,
         "sidebar should receive evaluated stat blocks"
     );
-}
-
-fn level_and_history(
-    store: &Entity<WorkbenchStore>,
-    visual: &VisualTestContext,
-) -> (u32, bool, bool) {
-    store.read_with(visual, |s, _| {
-        s.build().map_or((0, false, false), |b| {
-            (b.level, b.session.can_undo, b.session.can_redo)
-        })
-    })
 }
 
 #[gpui::test]
@@ -207,19 +226,7 @@ fn last_saved_build_reopens_at_launch(cx: &mut TestAppContext) {
     let data_dir = write_both_games(&fixture);
 
     // First session: create a PoE 2 build at level 77 and save it.
-    let first = Workbench::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    );
-    first.restore_data_dirs(&Ok(data_dir.clone()));
-    assert!(first.switch_game(Game::Poe2).is_ok());
-    assert!(
-        first
-            .set_build_header(Some(77), "Marauder", None, None)
-            .is_ok()
-    );
-    assert!(first.save_build("Saved Witch").is_ok());
-    drop(first);
+    seed_saved_build(&fixture, &data_dir, Game::Poe2, Some(77), "Saved Witch");
 
     // Second session: launching DesktopApp reopens "Saved Witch" automatically.
     let (_app, store, visual) = open_shell(&fixture, data_dir, cx);
@@ -307,13 +314,7 @@ fn save_action_saves_named_build_and_clears_dirty(cx: &mut TestAppContext) {
     let data_dir = write_both_games(&fixture);
 
     // Seed a named build so Save writes directly to its file.
-    let seed = Workbench::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    );
-    seed.restore_data_dirs(&Ok(data_dir.clone()));
-    assert!(seed.save_build("Named Build").is_ok());
-    drop(seed);
+    seed_saved_build(&fixture, &data_dir, Game::Poe1, None, "Named Build");
 
     let (_app, store, visual) = open_shell(&fixture, data_dir, cx);
     assert!(!store.read_with(visual, |s, _| s.is_dirty()));

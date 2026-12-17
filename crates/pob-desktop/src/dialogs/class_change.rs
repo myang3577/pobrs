@@ -1,4 +1,4 @@
-//! Class change confirmation modal (`ClassChangeModal.tsx`).
+//! Class change confirmation modal.
 
 use gpui::{App, IntoElement, Window, div, prelude::*, px};
 use rubigo::{Button, Modal};

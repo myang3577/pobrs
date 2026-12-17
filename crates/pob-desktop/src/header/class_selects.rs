@@ -47,12 +47,21 @@ impl ClassSelects {
         on_ascendancy: impl Fn(&mut V, usize, &mut Context<V>) + 'static,
         on_bloodline: impl Fn(&mut V, usize, &mut Context<V>) + 'static,
     ) -> Self {
-        let class_select =
-            cx.new(|cx| Select::new("header-class", Vec::new(), cx).aria_label("Character class"));
-        let ascendancy_select =
-            cx.new(|cx| Select::new("header-ascendancy", Vec::new(), cx).aria_label("Ascendancy"));
-        let bloodline_select =
-            cx.new(|cx| Select::new("header-bloodline", Vec::new(), cx).aria_label("Bloodline"));
+        let class_select = cx.new(|cx| {
+            Select::new("header-class", Vec::new(), cx)
+                .aria_label("Character class")
+                .compact()
+        });
+        let ascendancy_select = cx.new(|cx| {
+            Select::new("header-ascendancy", Vec::new(), cx)
+                .aria_label("Ascendancy")
+                .compact()
+        });
+        let bloodline_select = cx.new(|cx| {
+            Select::new("header-bloodline", Vec::new(), cx)
+                .aria_label("Bloodline")
+                .compact()
+        });
 
         let subscriptions = [
             cx.subscribe(&class_select, move |this, _, event, cx| {
@@ -186,14 +195,14 @@ impl ClassSelects {
             .gap(px(4.))
             .child(
                 div()
-                    .w(px(95.))
+                    .w(px(85.))
                     .flex_shrink(1.0)
                     .min_w(px(64.))
                     .child(self.class_select.clone()),
             )
             .child(
                 div()
-                    .w(px(128.))
+                    .w(px(120.))
                     .flex_shrink(1.0)
                     .min_w(px(72.))
                     .child(self.ascendancy_select.clone()),

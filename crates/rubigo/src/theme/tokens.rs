@@ -116,6 +116,8 @@ pub struct Text {
     pub mono_family: SharedString,
     /// Body and control text size.
     pub size: Pixels,
+    /// Compact toolbar and header control text size.
+    pub compact: Pixels,
     /// Tooltip text size.
     pub small: Pixels,
     /// Section heading text size.
@@ -163,6 +165,10 @@ pub struct Space {
     pub input_x: Pixels,
     /// Text field vertical padding.
     pub input_y: Pixels,
+    /// Compact text field and select horizontal padding.
+    pub compact_input_x: Pixels,
+    /// Compact text field and select vertical padding.
+    pub compact_input_y: Pixels,
     /// Width of a number field step button.
     pub step_button: Pixels,
     /// Scrollbar track thickness.

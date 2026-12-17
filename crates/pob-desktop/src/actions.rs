@@ -20,6 +20,8 @@ actions!(
         Quit,
         /// Close the active build.
         CloseBuild,
+        /// Dismiss an open sidebar breakdown popover.
+        DismissPopover,
         /// Show or hide the About and keyboard shortcuts dialog.
         ToggleAbout,
         /// Open the Import/Export tab.
@@ -53,6 +55,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-y", Redo, non_text),
         KeyBinding::new("ctrl-s", Save, shell),
         KeyBinding::new("ctrl-w", CloseBuild, shell),
+        KeyBinding::new("escape", DismissPopover, shell),
         KeyBinding::new("ctrl-i", OpenImport, shell),
         KeyBinding::new("f1", ToggleAbout, shell),
         KeyBinding::new("?", ToggleAbout, non_text),

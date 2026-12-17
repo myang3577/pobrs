@@ -1,11 +1,12 @@
 //! Root desktop shell view: header, sidebar, active workspace area, shortcuts, and close guard.
 
+mod modals;
 mod status;
 
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, FocusHandle, Focusable, IntoElement, Render,
+    AnyElement, App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render,
     Subscription, Window, div, prelude::*,
 };
 use pob_core::Game;
@@ -13,13 +14,8 @@ use pob_workbench::settings::{CloseGuard, ClosePrompt};
 use rubigo::{FocusNext, FocusPrevious, Theme};
 
 use crate::actions::{
-    CloseBuild, OpenImport, Quit, Redo, SHELL_CONTEXT, Save, SelectTab1, SelectTab2, SelectTab3,
-    SelectTab4, SelectTab5, SelectTab6, SelectTab7, ToggleAbout, Undo,
-};
-use crate::dialogs::about::render_about_modal;
-use crate::dialogs::class_change::render_class_change_modal;
-use crate::dialogs::unsaved_changes::{
-    ModalCallback, UnsavedModalActions, render_unsaved_changes_modal,
+    CloseBuild, DismissPopover, OpenImport, Quit, Redo, SHELL_CONTEXT, Save, SelectTab1,
+    SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7, ToggleAbout, Undo,
 };
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
@@ -33,6 +29,28 @@ enum PendingGuard {
     CloseWindow(ClosePrompt),
     QuitApp(ClosePrompt),
     SwitchGame(Game),
+    NewBuild(Game),
+}
+
+/// Registers the global [`Quit`] handler so `Cmd-Q`, `Ctrl-Q`, and the macOS Quit menu item run
+/// the active shell's unsaved-changes guard regardless of keyboard focus.
+pub fn register_quit_handler(cx: &mut App) {
+    cx.on_action(|_: &Quit, cx| {
+        let desktop_windows: Vec<_> = cx
+            .windows()
+            .into_iter()
+            .filter_map(|handle| handle.downcast::<DesktopApp>())
+            .collect();
+        if desktop_windows.is_empty() {
+            cx.quit();
+            return;
+        }
+        for handle in desktop_windows {
+            let _ = handle.update(cx, |app, _, cx| {
+                app.request_quit(cx);
+            });
+        }
+    });
 }
 
 /// Root view of the `pobrs` GPUI desktop application.
@@ -59,6 +77,7 @@ impl DesktopApp {
         let tree = cx.new(|cx| TreeTab::new(store.clone(), cx));
         let close_guard = Arc::new(CloseGuard::default());
         let focus_handle = cx.focus_handle();
+        window.focus(&focus_handle, cx);
 
         let subscriptions = vec![
             cx.subscribe(&store, |this, _, event, cx| {
@@ -71,6 +90,11 @@ impl DesktopApp {
             cx.subscribe(&header, Self::on_header_event),
             cx.subscribe(&sidebar, |this, _, event, cx| {
                 this.on_sidebar_event(*event, cx);
+            }),
+            cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
+                if window.focused(cx).is_none() {
+                    window.focus(&this.focus_handle, cx);
+                }
             }),
         ];
 
@@ -114,6 +138,12 @@ impl DesktopApp {
     #[must_use]
     pub const fn store(&self) -> &Entity<WorkbenchStore> {
         &self.store
+    }
+
+    /// Left sidebar view entity.
+    #[must_use]
+    pub const fn sidebar(&self) -> &Entity<SidebarView> {
+        &self.sidebar
     }
 
     /// Currently active workspace tab, if any tab is registered.
@@ -181,13 +211,37 @@ impl DesktopApp {
                 PendingGuard::CloseWindow(prompt) | PendingGuard::QuitApp(prompt) => {
                     prompt.close(false);
                 }
-                PendingGuard::SwitchGame(_) => {}
+                PendingGuard::SwitchGame(_) | PendingGuard::NewBuild(_) => {}
             }
             cx.notify();
         }
     }
 
-    fn save_and_complete_guard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Requests a guarded application quit, prompting when the active build has unsaved changes.
+    pub fn request_quit(&mut self, cx: &mut Context<Self>) {
+        let workbench = self.store.read(cx).workbench().clone();
+        if !self.close_guard.must_prompt(Some(&workbench)) {
+            cx.quit();
+            return;
+        }
+        if let Some(prompt) = self.close_guard.open_prompt() {
+            self.pending_guard = Some(PendingGuard::QuitApp(prompt));
+            cx.notify();
+        }
+    }
+
+    /// Requests closing the active build and starting a fresh clean build for the active game.
+    pub fn request_close_build(&mut self, cx: &mut Context<Self>) {
+        let game = self.store.read(cx).active_game();
+        if self.store.read(cx).is_dirty() {
+            self.pending_guard = Some(PendingGuard::NewBuild(game));
+            cx.notify();
+            return;
+        }
+        self.store.update(cx, |store, cx| store.new_build(game, cx));
+    }
+
+    pub(super) fn save_and_complete_guard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let window_handle = window.window_handle();
         let app_weak = cx.entity().downgrade();
         self.store.update(cx, |store, cx| {
@@ -228,6 +282,9 @@ impl DesktopApp {
             PendingGuard::SwitchGame(game) => {
                 self.store
                     .update(cx, |store, cx| store.switch_game(game, cx));
+            }
+            PendingGuard::NewBuild(game) => {
+                self.store.update(cx, |store, cx| store.new_build(game, cx));
             }
         }
         cx.notify();
@@ -322,7 +379,7 @@ impl DesktopApp {
         }
     }
 
-    fn confirm_class_change(&mut self, connect: bool, cx: &mut Context<Self>) {
+    pub(super) fn confirm_class_change(&mut self, connect: bool, cx: &mut Context<Self>) {
         let Some(pending) = self.pending_class_change.take() else {
             return;
         };
@@ -361,15 +418,7 @@ impl DesktopApp {
     }
 
     fn handle_quit(&mut self, _: &Quit, _: &mut Window, cx: &mut Context<Self>) {
-        let workbench = self.store.read(cx).workbench().clone();
-        if !self.close_guard.must_prompt(Some(&workbench)) {
-            cx.quit();
-            return;
-        }
-        if let Some(prompt) = self.close_guard.open_prompt() {
-            self.pending_guard = Some(PendingGuard::QuitApp(prompt));
-            cx.notify();
-        }
+        self.request_quit(cx);
     }
 
     fn handle_toggle_about(&mut self, _: &ToggleAbout, _: &mut Window, cx: &mut Context<Self>) {
@@ -400,87 +449,21 @@ impl DesktopApp {
 
     fn handle_close_build(&mut self, _: &CloseBuild, _: &mut Window, cx: &mut Context<Self>) {
         if !self.has_open_modal() {
-            let game = self.store.read(cx).active_game();
-            self.request_switch_game(game, cx);
+            self.request_close_build(cx);
         }
     }
 
-    fn render_modals(&self, cx: &Context<Self>) -> Div {
-        let mut layer = div();
-        if self.about_open {
-            let version = self.store.read(cx).status().map(|s| s.app_version.clone());
-            let app = cx.entity().downgrade();
-            layer = layer.child(render_about_modal(
-                version.as_deref(),
-                move |_, cx| {
-                    let _ = app.update(cx, |this, cx| {
-                        this.about_open = false;
-                        cx.notify();
-                    });
-                },
-                cx,
-            ));
-        }
-
-        if let Some(pending) = &self.pending_class_change {
-            let reset_app = cx.entity().downgrade();
-            let connect_app = cx.entity().downgrade();
-            let cancel_app = cx.entity().downgrade();
-            layer = layer.child(render_class_change_modal(
-                &pending.class_name,
-                move |_, cx| {
-                    let _ = reset_app.update(cx, |this, cx| this.confirm_class_change(false, cx));
-                },
-                move |_, cx| {
-                    let _ = connect_app.update(cx, |this, cx| this.confirm_class_change(true, cx));
-                },
-                move |_, cx| {
-                    let _ = cancel_app.update(cx, |this, cx| {
-                        this.pending_class_change = None;
-                        cx.notify();
-                    });
-                },
-            ));
-        }
-
-        if self.pending_guard.is_some() {
-            let (build_name, busy) = {
-                let store = self.store.read(cx);
-                (
-                    store
-                        .build()
-                        .and_then(|b| b.session.active_build_name.clone()),
-                    store.is_busy(),
-                )
-            };
-            let app_save = cx.entity().downgrade();
-            let app_discard = cx.entity().downgrade();
-            let app_cancel = cx.entity().downgrade();
-            let on_save = build_name.is_some().then(|| -> ModalCallback {
-                Box::new(move |window, cx| {
-                    let _ = app_save.update(cx, |this, cx| {
-                        this.save_and_complete_guard(window, cx);
-                    });
-                })
+    fn handle_dismiss_popover(
+        &mut self,
+        _: &DismissPopover,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.has_open_modal() {
+            self.sidebar.update(cx, |sidebar, cx| {
+                sidebar.dismiss_popover(cx);
             });
-            layer = layer.child(render_unsaved_changes_modal(
-                build_name.as_deref(),
-                busy,
-                UnsavedModalActions {
-                    on_save,
-                    on_discard: Box::new(move |window, cx| {
-                        let _ = app_discard.update(cx, |this, cx| {
-                            this.discard_pending_guard(window, cx);
-                        });
-                    }),
-                    on_cancel: Box::new(move |_, cx| {
-                        let _ = app_cancel.update(cx, Self::cancel_pending_guard);
-                    }),
-                },
-            ));
         }
-
-        layer
     }
 }
 
@@ -510,8 +493,17 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_save))
             .on_action(cx.listener(Self::handle_quit))
             .on_action(cx.listener(Self::handle_close_build))
+            .on_action(cx.listener(Self::handle_dismiss_popover))
             .on_action(cx.listener(Self::handle_toggle_about))
             .on_action(cx.listener(Self::handle_open_import))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    if window.focused(cx).is_none() {
+                        window.focus(&this.focus_handle, cx);
+                    }
+                }),
+            )
             .on_action(
                 cx.listener(|this, _: &SelectTab1, _, cx| this.handle_select_tab_number(1, cx)),
             )

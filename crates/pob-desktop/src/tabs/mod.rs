@@ -1,6 +1,6 @@
 //! Workspace tab registry for `pob-desktop`.
 //!
-//! A tab PR adds a [`TabId`] variant, creates `tabs/<tab>/mod.rs` taking
+//! Each workspace tab adds a [`TabId`] variant, provides `tabs/<tab>/mod.rs` taking
 //! `Entity<WorkbenchStore>`, reads views synchronously, runs edits via
 //! [`crate::WorkbenchStore::run_edit`], queries via [`crate::WorkbenchStore::query`], and
 //! reports errors via [`crate::WorkbenchStore::set_error`].

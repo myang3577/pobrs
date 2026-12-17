@@ -4,11 +4,14 @@ use gpui::{
     AppContext, Context, Entity, IntoElement, Pixels, Render, TestAppContext, VisualTestContext,
     Window, div, prelude::*, px,
 };
-use rubigo::{Button, Checkbox, Menu, Select, SelectEntry, Tab, Tabs, TextInput};
+use rubigo::{Button, Checkbox, Menu, NumberField, Select, SelectEntry, Tab, Tabs, TextInput};
 
 struct Controls {
     input: Entity<TextInput>,
     select: Entity<Select>,
+    compact_input: Entity<TextInput>,
+    compact_number: Entity<NumberField>,
+    compact_select: Entity<Select>,
 }
 
 impl Render for Controls {
@@ -40,6 +43,18 @@ impl Render for Controls {
             .child(measured("input", self.input.clone().into_any_element()))
             .child(measured("select", self.select.clone().into_any_element()))
             .child(measured(
+                "compact-input",
+                self.compact_input.clone().into_any_element(),
+            ))
+            .child(measured(
+                "compact-number",
+                self.compact_number.clone().into_any_element(),
+            ))
+            .child(measured(
+                "compact-select",
+                self.compact_select.clone().into_any_element(),
+            ))
+            .child(measured(
                 "menu",
                 Menu::new("menu", "Menu", |_, _| Vec::new()).into_any_element(),
             ))
@@ -62,6 +77,13 @@ fn controls_use_the_theme_line_height(cx: &mut TestAppContext) {
         select: cx.new(|cx| {
             Select::new("select", vec![SelectEntry::option("Option")], cx).selected(Some(0))
         }),
+        compact_input: cx.new(|cx| TextInput::new(window, cx).compact()),
+        compact_number: cx.new(|cx| NumberField::new(Some(100.), window, cx).compact(cx)),
+        compact_select: cx.new(|cx| {
+            Select::new("compact-select", vec![SelectEntry::option("Option")], cx)
+                .selected(Some(0))
+                .compact()
+        }),
     });
     cx.run_until_parked();
 
@@ -71,6 +93,9 @@ fn controls_use_the_theme_line_height(cx: &mut TestAppContext) {
         ("checkbox", 18.2),
         ("input", 18.2 + 2. * 4.),
         ("select", 18.2 + 2. * 4.),
+        ("compact-input", 13. * 1.3 + 2. * 2.4),
+        ("compact-number", 13. * 1.3 + 2. * 2.4),
+        ("compact-select", 13. * 1.3 + 2. * 2.4),
         ("menu", 18.2 + 2. * 4.8),
     ];
     for (selector, expected) in expected {

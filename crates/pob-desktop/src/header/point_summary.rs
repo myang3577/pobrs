@@ -82,8 +82,7 @@ pub fn render_point_summary(
         .bg(theme.colors.background)
         .border_1()
         .border_color(colors::border())
-        .font_family(theme.text.mono_family.clone())
-        .text_size(px(12.))
+        .text_size(theme.text.compact)
         .text_color(theme.colors.text)
         .tooltip(move |_, cx| {
             let text = tooltip_text.clone();
