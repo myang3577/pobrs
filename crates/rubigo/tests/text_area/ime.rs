@@ -2,7 +2,7 @@
 
 use gpui::{Bounds, EntityInputHandler, TestAppContext, point, px, size};
 
-use super::open_sized;
+use super::{open_sized, text};
 
 #[gpui::test]
 fn ime_commit_replaces_marked_text_on_second_line(cx: &mut TestAppContext) {
@@ -22,6 +22,12 @@ fn ime_commit_replaces_marked_text_on_second_line(cx: &mut TestAppContext) {
         assert_eq!(area.text().as_ref(), "line1\na化");
         assert_eq!(area.marked_text_range(window, cx), None);
     });
+
+    // The composition joins the typing group, so undo leaves no uncommitted "k".
+    cx.simulate_keystrokes("secondary-z");
+    assert_eq!(text(&area, cx), "line1\n");
+    cx.simulate_keystrokes("secondary-shift-z");
+    assert_eq!(text(&area, cx), "line1\na化");
 }
 
 #[gpui::test]

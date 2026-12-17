@@ -154,22 +154,20 @@ impl History {
         };
         match edit.kind {
             EditKind::Typing => {
+                // Typing appends at the end of the group. IME composition replaces a tail of the
+                // text this group inserted, so undo never restores uncommitted marked text.
                 let prev_end = prev.start + prev.inserted.len();
-                if edit.removed.is_empty() && edit.start == prev_end {
-                    prev.inserted.push_str(edit.inserted);
-                    prev.after_selection = edit.after_selection.clone();
-                    prev.after_reversed = edit.after_reversed;
-                    return true;
+                if edit.start < prev.start
+                    || edit.start + edit.removed.len() != prev_end
+                    || !prev.inserted.ends_with(edit.removed)
+                {
+                    return false;
                 }
-                // IME composition replaces the range it just inserted in the same typing burst.
-                if edit.start == prev.start && edit.removed.len() == prev.inserted.len() {
-                    prev.inserted.clear();
-                    prev.inserted.push_str(edit.inserted);
-                    prev.after_selection = edit.after_selection.clone();
-                    prev.after_reversed = edit.after_reversed;
-                    return true;
-                }
-                false
+                prev.inserted.truncate(edit.start - prev.start);
+                prev.inserted.push_str(edit.inserted);
+                prev.after_selection = edit.after_selection.clone();
+                prev.after_reversed = edit.after_reversed;
+                true
             }
             EditKind::Deleting if edit.inserted.is_empty() && prev.inserted.is_empty() => {
                 if edit.start + edit.removed.len() == prev.start {
@@ -252,6 +250,31 @@ mod tests {
             apply_patch(&mut text, &patch);
         }
         assert_eq!(text, "abc\nd");
+    }
+
+    #[test]
+    fn groups_ime_composition_after_committed_text() {
+        let mut history = History::default();
+        let mut text = "x".to_owned();
+        let t0 = Instant::now();
+
+        record_edit(&mut history, &mut text, 1..1, "你好", EditKind::Typing, t0);
+        // The next composition marks "s", grows to "sh", and commits "是".
+        record_edit(&mut history, &mut text, 7..7, "s", EditKind::Typing, t0);
+        record_edit(&mut history, &mut text, 7..8, "sh", EditKind::Typing, t0);
+        record_edit(&mut history, &mut text, 7..9, "是", EditKind::Typing, t0);
+        assert_eq!(text, "x你好是");
+
+        if let Some(patch) = history.undo() {
+            apply_patch(&mut text, &patch);
+        }
+        assert_eq!(text, "x");
+        assert!(history.undo().is_none());
+
+        if let Some(patch) = history.redo() {
+            apply_patch(&mut text, &patch);
+        }
+        assert_eq!(text, "x你好是");
     }
 
     #[test]
