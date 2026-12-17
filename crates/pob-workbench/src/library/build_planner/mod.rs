@@ -1,6 +1,15 @@
 //! Build planner files of `PoE` 2 (`.build`) and the notes that they contain.
 
 pub(crate) mod notes;
+mod prepared;
+mod response;
+#[cfg(test)]
+mod response_tests;
+
+pub use prepared::PreparedPlannerExport;
+pub use response::{
+    BuildPlannerExportError, BuildPlannerResponse, loadout_response, single_file_response,
+};
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -12,7 +21,7 @@ use pob_app::{
 use pob_data_gen::default_tree_version;
 use serde::Serialize;
 
-use crate::settings::store::write_atomic;
+use crate::settings::store::{write_atomic, write_atomic_new};
 use crate::{Workbench, WorkbenchError};
 
 /// A written file.
@@ -52,33 +61,41 @@ pub struct BuildPlannerWriteError {
     pub source: io::Error,
 }
 
-fn write(path: &str, text: &str) -> io::Result<()> {
+fn write(path: &str, text: &str, replace: bool) -> io::Result<()> {
     let path = Path::new(path);
     // Best effort, as upstream: a missing directory makes the write fail.
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         let _ignored = std::fs::create_dir_all(parent);
     }
-    write_atomic(path, text.as_bytes())
+    if replace {
+        write_atomic(path, text.as_bytes())
+    } else {
+        write_atomic_new(path, text.as_bytes())
+    }
 }
 
-/// Writes `files`, or lists those that exist when `overwrite` is false.
-fn write_files(files: &[BuildPlannerFile], overwrite: bool, dir: &str) -> BuildPlannerWrite {
+/// Writes the files or lists the destinations that still need approval.
+fn write_files(
+    files: &[BuildPlannerFile],
+    approved: impl Fn(&str) -> bool,
+    dir: &str,
+) -> BuildPlannerWrite {
     let shown = |path: &str| WrittenFile {
         path: path.to_owned(),
         display_path: build_planner_display_path(path, dir),
     };
     let existing: Vec<_> = files
         .iter()
-        .filter(|file| Path::new(&file.path).exists())
+        .filter(|file| !approved(&file.path) && std::fs::symlink_metadata(&file.path).is_ok())
         .map(|file| shown(&file.path))
         .collect();
-    if !overwrite && !existing.is_empty() {
+    if !existing.is_empty() {
         return BuildPlannerWrite::Existing { files: existing };
     }
     let mut written = Vec::new();
     let mut errors = Vec::new();
     for file in files {
-        match write(&file.path, &file.text) {
+        match write(&file.path, &file.text, approved(&file.path)) {
             Ok(()) => written.push(shown(&file.path)),
             Err(source) => errors.push(BuildPlannerWriteError {
                 path: PathBuf::from(&file.path),
@@ -132,15 +149,8 @@ impl Workbench {
         sets: BuildPlannerSets,
         overwrite: bool,
     ) -> Result<BuildPlannerWrite, WorkbenchError> {
-        let file = self.lock()?.build_planner_file(text, sets)?;
-        let files = [BuildPlannerFile { path, text: file }];
-        let mut result = write_files(&files, overwrite, dir);
-        if let BuildPlannerWrite::Written { errors, .. } = &mut result
-            && let Some(err) = errors.pop()
-        {
-            return Err(err.into());
-        }
-        Ok(result)
+        self.prepare_planner_file(dir, path, text, sets)?
+            .write_selected(|_| overwrite)
     }
 
     /// Writes the build planner file of each loadout of the active build next to `path`.
@@ -156,8 +166,9 @@ impl Workbench {
         text: &BuildPlannerText,
         overwrite: bool,
     ) -> Result<BuildPlannerWrite, WorkbenchError> {
-        let files = self.lock()?.build_planner_loadout_files(text, path)?;
-        Ok(write_files(&files, overwrite, dir))
+        Ok(self
+            .prepare_planner_loadouts(dir, path, text)?
+            .write(|_| overwrite))
     }
 }
 

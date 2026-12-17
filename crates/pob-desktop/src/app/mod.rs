@@ -1,18 +1,21 @@
 //! Root desktop shell view: header, sidebar, active workspace area, shortcuts, and close guard.
 
+mod guard;
 mod modals;
 mod shortcuts;
 mod status;
+mod tabs;
 mod tree_routing;
 
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render,
-    Subscription, Window, div, prelude::*,
+    App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Subscription,
+    Window, div, prelude::*,
 };
-use pob_core::Game;
-use pob_workbench::settings::{CloseGuard, ClosePrompt};
+use pob_workbench::settings::CloseGuard;
+
+use guard::PendingGuard;
 use rubigo::{FocusNext, FocusPrevious, Theme};
 
 use crate::actions::{
@@ -21,17 +24,13 @@ use crate::actions::{
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
+use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
+use crate::tabs::import::{ImportTab, ImportTabEvent};
+use crate::tabs::notes::NotesTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::workbench::{WorkbenchEvent, WorkbenchStore};
 
 const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
-
-enum PendingGuard {
-    CloseWindow(ClosePrompt),
-    QuitApp(ClosePrompt),
-    SwitchGame(Game),
-    NewBuild(Game),
-}
 
 /// Registers the global [`Quit`] handler so `Cmd-Q`, `Ctrl-Q`, and the macOS Quit menu item run
 /// the active shell's unsaved-changes guard regardless of keyboard focus.
@@ -60,7 +59,13 @@ pub struct DesktopApp {
     header: Entity<HeaderView>,
     sidebar: Entity<SidebarView>,
     tree: Entity<TreeTab>,
+    import: Entity<ImportTab>,
+    notes: Entity<NotesTab>,
+    opened_link: Entity<OpenedLinkImport>,
     active_tab: Option<TabId>,
+    /// The focus target of a newly selected tab, applied after the next frame draws the tab.
+    tab_focus: Option<FocusHandle>,
+    startup_tab_pending: bool,
     alloc_mode: u32,
     about_open: bool,
     pending_class_change: Option<PendingClassChange>,
@@ -76,6 +81,9 @@ impl DesktopApp {
         let header = cx.new(|cx| HeaderView::new(store.clone(), window, cx));
         let sidebar = cx.new(|cx| SidebarView::new(store.clone(), window, cx));
         let tree = cx.new(|cx| TreeTab::new(store.clone(), window, cx));
+        let import = cx.new(|cx| ImportTab::new(store.clone(), window, cx));
+        let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
+        let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
         let close_guard = Arc::new(CloseGuard::default());
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
@@ -95,6 +103,17 @@ impl DesktopApp {
             cx.subscribe(&tree, |this, _, event, cx| {
                 this.on_tree_event(event, cx);
             }),
+            cx.subscribe(&import, |this, _, event: &ImportTabEvent, cx| match event {
+                ImportTabEvent::Import(request) => this.request_import(request.clone(), cx),
+            }),
+            cx.subscribe(
+                &opened_link,
+                |this, _, event: &OpenedLinkEvent, cx| match event {
+                    OpenedLinkEvent::Import(request) => this.request_import(request.clone(), cx),
+                },
+            ),
+            cx.observe(&import, |_, _, cx| cx.notify()),
+            cx.observe(&opened_link, |_, _, cx| cx.notify()),
             cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
                 if window.focused(cx).is_none() {
                     window.focus(&this.focus_handle, cx);
@@ -102,30 +121,19 @@ impl DesktopApp {
             }),
         ];
 
-        // Intercept native window close button when the active build has unsaved changes.
-        let app_weak = cx.entity().downgrade();
-        let guard_ref = Arc::clone(&close_guard);
-        let store_ref = store.clone();
-        window.on_window_should_close(cx, move |_, cx| {
-            let workbench = store_ref.read(cx).workbench().clone();
-            if !guard_ref.must_prompt(Some(&workbench)) {
-                return true;
-            }
-            if let Some(prompt) = guard_ref.open_prompt() {
-                let _ = app_weak.update(cx, |this, cx| {
-                    this.pending_guard = Some(PendingGuard::CloseWindow(prompt));
-                    cx.notify();
-                });
-            }
-            false
-        });
+        Self::guard_window_close(&store, &close_guard, window, cx);
 
         let mut app = Self {
             store,
             header,
             sidebar,
             tree,
+            import,
+            notes,
+            opened_link,
             active_tab: None,
+            tab_focus: None,
+            startup_tab_pending: true,
             alloc_mode: 0,
             about_open: false,
             pending_class_change: None,
@@ -185,150 +193,25 @@ impl DesktopApp {
         self.about_open
     }
 
-    /// Whether any modal dialog is open: a shell dialog or a Tree tab dialog.
+    /// Whether any modal dialog of the shell or a tab is currently open.
     #[must_use]
     pub fn has_open_modal(&self, cx: &App) -> bool {
         self.about_open
             || self.pending_class_change.is_some()
             || self.pending_guard.is_some()
             || self.tree.read(cx).has_open_modal()
-    }
-
-    /// Requests a guarded game switch (matching clicking the other game button in the header).
-    pub fn request_switch_game(&mut self, game: Game, cx: &mut Context<Self>) {
-        if self.store.read(cx).active_game() == game {
-            return;
-        }
-        if self.store.read(cx).is_dirty() {
-            self.pending_guard = Some(PendingGuard::SwitchGame(game));
-            cx.notify();
-            return;
-        }
-        self.store
-            .update(cx, |store, cx| store.switch_game(game, cx));
-    }
-
-    /// Confirms the currently open unsaved-changes dialog with `save = false` (Don't Save).
-    pub fn discard_pending_guard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(pending) = self.pending_guard.take() else {
-            return;
-        };
-        self.complete_guard(pending, window, cx);
-    }
-
-    /// Cancels the currently open unsaved-changes dialog.
-    pub fn cancel_pending_guard(&mut self, cx: &mut Context<Self>) {
-        if let Some(pending) = self.pending_guard.take() {
-            match pending {
-                PendingGuard::CloseWindow(prompt) | PendingGuard::QuitApp(prompt) => {
-                    prompt.close(false);
-                }
-                PendingGuard::SwitchGame(_) | PendingGuard::NewBuild(_) => {}
-            }
-            cx.notify();
-        }
-    }
-
-    /// Requests a guarded application quit, prompting when the active build has unsaved changes.
-    pub fn request_quit(&mut self, cx: &mut Context<Self>) {
-        let workbench = self.store.read(cx).workbench().clone();
-        if !self.close_guard.must_prompt(Some(&workbench)) {
-            cx.quit();
-            return;
-        }
-        if let Some(prompt) = self.close_guard.open_prompt() {
-            self.pending_guard = Some(PendingGuard::QuitApp(prompt));
-            cx.notify();
-        }
-    }
-
-    /// Requests closing the active build and starting a fresh clean build for the active game.
-    pub fn request_close_build(&mut self, cx: &mut Context<Self>) {
-        let game = self.store.read(cx).active_game();
-        if self.store.read(cx).is_dirty() {
-            self.pending_guard = Some(PendingGuard::NewBuild(game));
-            cx.notify();
-            return;
-        }
-        self.store.update(cx, |store, cx| store.new_build(game, cx));
-    }
-
-    pub(super) fn save_and_complete_guard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let window_handle = window.window_handle();
-        let app_weak = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.save_active_build(
-                Some(move |saved: bool, cx: &mut Context<WorkbenchStore>| {
-                    let _ = window_handle.update(cx, |_, window, cx| {
-                        let _ = app_weak.update(cx, |this, cx| {
-                            if saved {
-                                if let Some(pending) = this.pending_guard.take() {
-                                    this.complete_guard(pending, window, cx);
-                                }
-                            } else {
-                                this.cancel_pending_guard(cx);
-                            }
-                        });
-                    });
-                }),
-                cx,
-            );
-        });
-    }
-
-    fn complete_guard(
-        &mut self,
-        pending: PendingGuard,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match pending {
-            PendingGuard::CloseWindow(prompt) => {
-                prompt.close(true);
-                window.remove_window();
-            }
-            PendingGuard::QuitApp(prompt) => {
-                prompt.close(true);
-                cx.quit();
-            }
-            PendingGuard::SwitchGame(game) => {
-                self.store
-                    .update(cx, |store, cx| store.switch_game(game, cx));
-            }
-            PendingGuard::NewBuild(game) => {
-                self.store.update(cx, |store, cx| store.new_build(game, cx));
-            }
-        }
-        cx.notify();
-    }
-
-    fn sync_startup_tab(&mut self, cx: &mut Context<Self>) {
-        if self.active_tab.is_some() {
-            return;
-        }
-        let store = self.store.read(cx);
-        let Some(status) = store.status() else {
-            return;
-        };
-        let loaded = status
-            .status
-            .loaded_games
-            .contains(&status.status.active_game);
-        if let Some(tab) = TabId::startup_tab(loaded) {
-            self.select_tab(tab, cx);
-        }
-    }
-
-    fn select_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
-        self.active_tab = Some(tab);
-        self.sidebar
-            .update(cx, |sidebar, cx| sidebar.set_active_tab(Some(tab), cx));
-        cx.notify();
+            || self.import.read(cx).has_dialog(cx)
+            || self.opened_link.read(cx).is_open()
     }
 
     fn on_workbench_event(&mut self, event: WorkbenchEvent, cx: &mut Context<Self>) {
-        if event == WorkbenchEvent::BuildReplaced {
-            self.set_alloc_mode(0, cx);
+        match event {
+            WorkbenchEvent::BuildReplaced => self.set_alloc_mode(0, cx),
+            // Upstream opens the Tree tab after an import that it calculated.
+            WorkbenchEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
+            WorkbenchEvent::Imported { evaluated: false }
+            | WorkbenchEvent::Updated
+            | WorkbenchEvent::Saved => {}
         }
         cx.notify();
     }
@@ -346,11 +229,7 @@ impl DesktopApp {
                 self.pending_class_change = Some(pending.clone());
                 cx.notify();
             }
-            HeaderEvent::OpenImport => {
-                if let Some(tab) = TabId::import_tab() {
-                    self.select_tab(tab, cx);
-                }
-            }
+            HeaderEvent::OpenImport => self.select_tab(TabId::import_tab(), cx),
         }
     }
 
@@ -394,13 +273,6 @@ impl DesktopApp {
         cx.notify();
     }
 
-    fn render_workspace(&self, cx: &Context<Self>) -> AnyElement {
-        match self.active_tab {
-            Some(TabId::Tree) => self.tree.clone().into_any_element(),
-            None => status::render_status_area(&self.store, cx).into_any_element(),
-        }
-    }
-
     pub(super) fn confirm_class_change(&mut self, connect: bool, cx: &mut Context<Self>) {
         let Some(pending) = self.pending_class_change.take() else {
             return;
@@ -425,7 +297,10 @@ impl Focusable for DesktopApp {
 }
 
 impl Render for DesktopApp {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(handle) = self.tab_focus.take() {
+            window.defer(cx, move |window, cx| window.focus(&handle, cx));
+        }
         let tree_dialogs = self.tree_dialogs(cx);
         let root = div()
             .id("pobrs-shell")
@@ -493,7 +368,7 @@ impl Render for DesktopApp {
                             .min_w_0()
                             .min_h_0()
                             .child(status::render_banners(&self.store, cx))
-                            .child(self.render_workspace(cx)),
+                            .child(self.render_active_tab(cx)),
                     ),
             )
             .child(self.render_modals(cx).children(tree_dialogs))

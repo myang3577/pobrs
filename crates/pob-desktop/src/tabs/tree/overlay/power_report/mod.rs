@@ -9,7 +9,7 @@ use gpui::{
 use pob_app::{NodePowerResult, PowerMetric};
 use pob_core::Game;
 use pob_workbench::views::tree::nodes::TreeNodeView;
-use rubigo::{Scrollbar, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};
+use rubigo::{Checkbox, Scrollbar, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};
 use rustc_hash::FxHashMap;
 
 use self::rows::{
@@ -17,7 +17,7 @@ use self::rows::{
 };
 use crate::header::point_summary::TextTooltip;
 use crate::tabs::tree::toolbar::power_stats::metric_label;
-use crate::widgets::{colors, labeled_checkbox};
+use crate::widgets::colors;
 
 /// Tracks the focused row along with its allocated state when focused so allocation edits clear
 /// focus even after undo.
@@ -259,21 +259,20 @@ impl PowerReportState {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(labeled_checkbox(
-                        "power-report-masteries",
-                        "Show Masteries:",
-                        show_masteries,
-                        move |checked, _, cx| {
-                            let checked = *checked;
-                            let _ = masteries_entity.update(cx, |view, cx| {
-                                let state = access(view);
-                                state.show_masteries = checked;
-                                state.sort = Some(PowerSortColumn::Power);
-                                cx.notify();
-                            });
-                        },
-                        theme,
-                    ))
+                    .child(
+                        Checkbox::new("power-report-masteries", "Show Masteries:", show_masteries)
+                            .label_before()
+                            .text_size(theme.text.compact)
+                            .on_change(move |checked, _, cx| {
+                                let checked = *checked;
+                                let _ = masteries_entity.update(cx, |view, cx| {
+                                    let state = access(view);
+                                    state.show_masteries = checked;
+                                    state.sort = Some(PowerSortColumn::Power);
+                                    cx.notify();
+                                });
+                            }),
+                    )
                     .child(div().w(px(185.)).child(self.filter_select.clone())),
             )
     }

@@ -24,18 +24,16 @@ mod history_tests;
 mod imbued_tests;
 /// Item pool and display item views and edits.
 pub mod items;
+/// The text model of the Notes tab.
+pub mod notes;
 /// Party edits.
 pub mod party;
 pub(crate) mod passive;
-#[cfg(test)]
-mod passive_tests;
 /// Build sets and loadouts.
 pub mod sets;
 pub(crate) mod skills;
 #[cfg(test)]
 mod skills_tests;
-#[cfg(test)]
-mod timeless_tests;
 /// Passive node choices and previews.
 pub mod tree_choices;
 pub(crate) mod tree_specs;

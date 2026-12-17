@@ -84,6 +84,18 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     result
 }
 
+/// Writes `bytes` to a new file at `path`, and fails if `path` exists. It first creates an empty
+/// file, so another program cannot put a file there that the atomic write then replaces.
+pub(crate) fn write_atomic_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    drop(std::fs::File::create_new(path)?);
+    let result = write_atomic(path, bytes);
+    if result.is_err() {
+        // Best effort: the file is the empty one that this function created.
+        let _ = std::fs::remove_file(path);
+    }
+    result
+}
+
 impl SettingsStore {
     /// Reads the settings file. A missing or invalid file gives the default settings, so a
     /// damaged file never stops the app from starting.

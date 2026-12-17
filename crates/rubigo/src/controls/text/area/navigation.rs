@@ -6,8 +6,8 @@ use gpui::{
     App, Context, Div, MouseDownEvent, Pixels, Point, Stateful, Window, point, prelude::*, px,
 };
 
-use super::TextArea;
 use super::wrap::CaretAffinity;
+use super::{EnterKey, TextArea, TextAreaEvent};
 use crate::Theme;
 use crate::controls::text::control::{
     delete_to, edit, move_to, notify_selection, select_range, select_to,
@@ -16,7 +16,7 @@ use crate::controls::text::history::EditKind;
 use crate::controls::text::keys::{
     DeleteToLineStart, DocumentEnd, DocumentStart, Down, End, Home, Newline, PageDown, PageUp,
     SelectDown, SelectPageDown, SelectPageUp, SelectToDocumentEnd, SelectToDocumentStart,
-    SelectToEnd, SelectToHome, SelectUp, Up,
+    SelectToEnd, SelectToHome, SelectUp, Submit, Up,
 };
 use crate::controls::text::offsets::{line_range_at, segment_at};
 
@@ -46,7 +46,8 @@ impl TextArea {
         if editable {
             el = el
                 .on_action(cx.listener(Self::delete_to_line_start))
-                .on_action(cx.listener(Self::newline));
+                .on_action(cx.listener(Self::newline))
+                .on_action(cx.listener(Self::submit));
         }
         el
     }
@@ -211,6 +212,14 @@ impl TextArea {
     fn newline(&mut self, _: &Newline, window: &mut Window, cx: &mut Context<Self>) {
         let range = self.core.buffer.selected_range.clone();
         edit(self, range, "\n", EditKind::Other, window, cx);
+    }
+
+    fn submit(&mut self, _: &Submit, window: &mut Window, cx: &mut Context<Self>) {
+        if self.enter_key == EnterKey::Submit {
+            cx.emit(TextAreaEvent::Submit);
+        } else {
+            self.newline(&Newline, window, cx);
+        }
     }
 
     pub(super) fn insert_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {

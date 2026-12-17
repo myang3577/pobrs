@@ -102,6 +102,17 @@ impl DesktopApp {
             ));
         }
 
+        if let Some(dialog) = self.import.read(cx).dialog(&self.import.downgrade(), cx) {
+            layer = layer.child(dialog);
+        }
+        if let Some(dialog) = self
+            .opened_link
+            .read(cx)
+            .dialog(&self.opened_link.downgrade(), cx)
+        {
+            layer = layer.child(dialog);
+        }
+
         layer
     }
 }

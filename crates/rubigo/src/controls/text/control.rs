@@ -77,6 +77,12 @@ pub(super) trait TextControl: Sized + 'static {
         cx: &mut Context<Self>,
     );
 
+    /// Lets the control handle Undo (`redo` false) or Redo itself. Returns `false` to apply the
+    /// buffer history.
+    fn take_history_step(&mut self, _redo: bool, _cx: &mut Context<Self>) -> bool {
+        false
+    }
+
     fn start_blinking(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.core_mut()
             .blink
@@ -422,12 +428,18 @@ fn paste<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>)
 }
 
 fn undo<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>) {
+    if this.take_history_step(false, cx) {
+        return;
+    }
     if let Some(applied) = this.core_mut().buffer.undo() {
         notify_text(this, applied, window, cx);
     }
 }
 
 fn redo<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>) {
+    if this.take_history_step(true, cx) {
+        return;
+    }
     if let Some(applied) = this.core_mut().buffer.redo() {
         notify_text(this, applied, window, cx);
     }

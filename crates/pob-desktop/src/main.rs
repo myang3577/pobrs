@@ -1,14 +1,20 @@
 //! Entry point for the `pobrs` GPUI desktop application.
 
+use std::cell::OnceCell;
 use std::io::{self, Write};
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use gpui::{
-    App, AppContext, Bounds, Menu, MenuItem, TaskExt, TitlebarOptions, WindowBounds, WindowOptions,
-    px, size,
+    App, AppContext, AsyncApp, Bounds, Menu, MenuItem, TaskExt, TitlebarOptions, WindowBounds,
+    WindowOptions, px, size,
 };
 use gpui_platform::application;
+use pob_app::build_planner_default_dir;
+use pob_desktop::tabs::import::opened_link::OpenedLinkQueue;
+use pob_desktop::tabs::import::planner::BuildPlannerDir;
 use pob_desktop::{DesktopApp, WorkbenchAssets, WorkbenchStore, actions, register_quit_handler};
+use pob_workbench::import::OpenedLinks;
 use pob_workbench::{Workbench, bundled_data};
 
 const APP_IDENTIFIER: &str = "com.myang3577.pobrs";
@@ -67,32 +73,52 @@ fn main() {
     let data_dir = app_data_dir();
     let workbench = Workbench::new(data_dir.join("builds"), data_dir.join("settings.json"));
     let asset_source = WorkbenchAssets::new(workbench.clone());
+    let opened_links = OpenedLinks::from_args(std::env::args().skip(1));
 
-    application()
-        .with_assets(asset_source)
-        .run(move |cx: &mut App| {
-            init_app(cx);
-            let store = cx.new(|cx| WorkbenchStore::new(workbench, Ok(bundled_data_dir()), cx));
-            let bounds = Bounds::centered(None, size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)), cx);
-            cx.on_window_closed(|cx, _| {
-                if cx.windows().is_empty() {
-                    cx.quit();
-                }
-            })
-            .detach();
+    let app = application().with_assets(asset_source);
+    let received = opened_links.clone();
+    let running_app = Rc::new(OnceCell::<AsyncApp>::new());
+    let callback_app = Rc::clone(&running_app);
+    app.on_open_urls(move |urls| {
+        received.push(urls);
+        if let Some(cx) = callback_app.get() {
+            let app = cx.clone();
+            cx.foreground_executor()
+                .spawn(async move {
+                    app.update(OpenedLinkQueue::notify);
+                })
+                .detach();
+        }
+    });
+    app.run(move |cx: &mut App| {
+        init_app(cx);
+        cx.set_global(OpenedLinkQueue(opened_links));
+        let _ = running_app.set(cx.to_async());
+        if let Some(home) = std::env::home_dir() {
+            let dir = build_planner_default_dir(&home.to_string_lossy());
+            cx.set_global(BuildPlannerDir(dir));
+        }
+        let store = cx.new(|cx| WorkbenchStore::new(workbench, Ok(bundled_data_dir()), cx));
+        let bounds = Bounds::centered(None, size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)), cx);
+        cx.on_window_closed(|cx, _| {
+            if cx.windows().is_empty() {
+                cx.quit();
+            }
+        })
+        .detach();
 
-            cx.open_window(
-                WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    titlebar: Some(TitlebarOptions {
-                        title: Some("pobrs".into()),
-                        ..Default::default()
-                    }),
+        cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("pobrs".into()),
                     ..Default::default()
-                },
-                move |window, cx| cx.new(|cx| DesktopApp::new(store, window, cx)),
-            )
-            .detach_and_log_err(cx);
-            cx.activate(true);
-        });
+                }),
+                ..Default::default()
+            },
+            move |window, cx| cx.new(|cx| DesktopApp::new(store, window, cx)),
+        )
+        .detach_and_log_err(cx);
+        cx.activate(true);
+    });
 }

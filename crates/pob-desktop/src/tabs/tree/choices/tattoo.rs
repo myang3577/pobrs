@@ -10,7 +10,7 @@ use gpui::{
 use pob_workbench::BuildView;
 use pob_workbench::edit::tree_choices::TreeChoice;
 use pob_workbench::views::tree::TattooView;
-use rubigo::{Button, Select, SelectEvent, Theme};
+use rubigo::{Button, Checkbox, Select, SelectEvent, Theme};
 use rustc_hash::FxHashMap;
 
 use super::{
@@ -18,7 +18,7 @@ use super::{
     populate_tooltip_select,
 };
 use crate::header::point_summary::TextTooltip;
-use crate::widgets::{colors, labeled_checkbox};
+use crate::widgets::colors;
 
 /// Maximum number of non-runegraft tattoos allowed on a tree before warning color.
 pub(crate) const MAX_TATTOOS: usize = 50;
@@ -313,22 +313,21 @@ fn render_tattoo_status<V: 'static>(
                 )
                 .child(format!("/{MAX_TATTOOS}")),
         )
-        .child(labeled_checkbox(
-            "tattoo-show-legacy",
-            "Show Legacy Tattoos:",
-            show_legacy,
-            move |checked, _, cx| {
-                let checked = *checked;
-                let _ = legacy_entity.update(cx, |view, cx| {
-                    let state = access(view);
-                    state.show_legacy = checked;
-                    let current = state.selected_name.clone();
-                    state.rebuild_list(current.as_deref(), cx);
-                    cx.notify();
-                });
-            },
-            theme,
-        ))
+        .child(
+            Checkbox::new("tattoo-show-legacy", "Show Legacy Tattoos:", show_legacy)
+                .label_before()
+                .text_size(theme.text.compact)
+                .on_change(move |checked, _, cx| {
+                    let checked = *checked;
+                    let _ = legacy_entity.update(cx, |view, cx| {
+                        let state = access(view);
+                        state.show_legacy = checked;
+                        let current = state.selected_name.clone();
+                        state.rebuild_list(current.as_deref(), cx);
+                        cx.notify();
+                    });
+                }),
+        )
 }
 
 #[cfg(test)]

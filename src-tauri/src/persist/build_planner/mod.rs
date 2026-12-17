@@ -1,17 +1,16 @@
 //! Build planner commands.
 
 pub(crate) mod notes;
-mod response;
-#[cfg(test)]
-mod tests;
 
 use pob_app::{
     BuildPlannerSets, BuildPlannerText, build_planner_default_dir, build_planner_display_path,
 };
 use tauri::{AppHandle, Manager, State};
 
-use self::response::{BuildPlannerResponse, loadout_response, single_file_response};
 use crate::{Workbench, run_blocking};
+use pob_workbench::library::build_planner::{
+    BuildPlannerResponse, loadout_response, single_file_response,
+};
 
 fn default_dir(app: &AppHandle) -> Result<String, String> {
     let home = app
@@ -63,7 +62,7 @@ pub(crate) async fn export_build_planner_file(
         Ok(desktop.export_build_planner_file(&dir, path, &text, sets, overwrite))
     })
     .await?;
-    single_file_response(result)
+    single_file_response(result).map_err(|err| err.to_string())
 }
 
 /// Writes the build planner file of each loadout of the active build next to `path`.
@@ -80,7 +79,7 @@ pub(crate) async fn export_build_planner_loadouts(
         Ok(desktop.export_build_planner_loadouts(&dir, &path, &text, overwrite))
     })
     .await?;
-    loadout_response(result)
+    loadout_response(result).map_err(|err| err.to_string())
 }
 
 /// Opens the directory of `path` in the file manager of the system.

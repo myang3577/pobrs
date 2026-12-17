@@ -34,6 +34,14 @@ pub(super) struct Opened<'a> {
     _fixture: DesktopFixture,
 }
 
+/// A workbench that keeps its builds and settings in `fixture`.
+fn fixture_workbench(fixture: &DesktopFixture) -> Workbench {
+    Workbench::new(
+        fixture.root().join("builds"),
+        fixture.root().join("settings.json"),
+    )
+}
+
 pub(super) fn make_store(
     fixture: &DesktopFixture,
     data: &Path,
@@ -41,10 +49,7 @@ pub(super) fn make_store(
     initial: Game,
     cx: &mut TestAppContext,
 ) -> Result<Entity<WorkbenchStore>, Box<dyn std::error::Error>> {
-    let workbench = Workbench::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    );
+    let workbench = fixture_workbench(fixture);
     for &game in games {
         workbench.load_game_data(game, data)?;
     }
@@ -84,21 +89,35 @@ pub(super) fn open_shell<'a>(
     initial: Game,
     cx: &'a mut TestAppContext,
 ) -> Result<Opened<'a>, Box<dyn std::error::Error>> {
+    init_shell(cx)?;
+    let store = make_store(&fixture, data, games, initial, cx)?;
+    Ok(open_window(fixture, store, cx))
+}
+
+fn init_shell(cx: &mut TestAppContext) -> Result<(), Box<dyn std::error::Error>> {
     cx.update(rubigo::init)?;
     cx.update(crate::actions::bind_keys);
-    let store = make_store(&fixture, data, games, initial, cx)?;
+    Ok(())
+}
+
+/// Opens the desktop shell window on `store`.
+fn open_window(
+    fixture: DesktopFixture,
+    store: Entity<WorkbenchStore>,
+    cx: &mut TestAppContext,
+) -> Opened<'_> {
     let for_app = store.clone();
     let (app, visual) = cx.add_window_view(move |window, cx| DesktopApp::new(for_app, window, cx));
     visual.update(|window, _| window.activate_window());
     settle(visual);
     let tab = app.read_with(visual, |app, _| app.tree().clone());
-    Ok(Opened {
+    Opened {
         app,
         tab,
         store,
         cx: visual,
         _fixture: fixture,
-    })
+    }
 }
 
 pub(super) fn rich_tree(game: Game) -> Result<PassiveTreeData, Box<dyn std::error::Error>> {
@@ -164,6 +183,19 @@ pub(super) fn open_rich(
     let fixture = DesktopFixture::new("tree_tools")?;
     let data = fixture.write_bundle("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
     open_shell(fixture, &data, &[game], game, cx)
+}
+
+/// Opens the desktop shell as the app starts: the store restores the game data on the background
+/// executor, and the shell then opens its startup tab.
+pub(super) fn open_rich_after_startup(
+    game: Game,
+    cx: &mut TestAppContext,
+) -> Result<Opened<'_>, Box<dyn std::error::Error>> {
+    let fixture = DesktopFixture::new("tree_startup")?;
+    let data = fixture.write_bundle("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
+    init_shell(cx)?;
+    let store = cx.new(|cx| WorkbenchStore::new(fixture_workbench(&fixture), Ok(data), cx));
+    Ok(open_window(fixture, store, cx))
 }
 
 pub(super) fn camera(opened: &Opened<'_>) -> Result<Camera, &'static str> {

@@ -7,7 +7,7 @@ use pob_app::{
 };
 use pob_core::Game;
 
-use super::tree_choices::{TreeChoice, TreeChoicePreview};
+use crate::edit::tree_choices::{TreeChoice, TreeChoicePreview};
 use crate::tests::{loaded_state, test_bundle_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

@@ -29,6 +29,7 @@ impl WorkbenchStore {
                 clear_error: false,
                 error_banner: false,
                 expected_generation: Some(self.build_generation),
+                build_edit: false,
             },
             cx,
         );

@@ -55,10 +55,9 @@ impl DesktopApp {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.has_open_modal(cx)
-            && let Some(tab) = TabId::import_tab()
-        {
-            self.select_tab(tab, cx);
+        if !self.has_open_modal(cx) {
+            self.select_tab(TabId::import_tab(), cx);
+            self.tab_focus = Some(self.import.read(cx).import_focus_handle(cx));
         }
     }
 

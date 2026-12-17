@@ -28,14 +28,14 @@ fn existing_files_stop_an_export_that_does_not_overwrite() -> TestResult {
         path: path.clone(),
         text: "{}".to_owned(),
     }];
-    let first = write_files(&files, false, "/none/");
+    let first = write_files(&files, |_| false, "/none/");
     assert!(
         matches!(&first, BuildPlannerWrite::Written { files, errors }
         if files.len() == 1 && errors.is_empty())
     );
-    let second = write_files(&files, false, "/none/");
+    let second = write_files(&files, |_| false, "/none/");
     assert!(matches!(&second, BuildPlannerWrite::Existing { files } if files[0].path == path));
-    let third = write_files(&files, true, "/none/");
+    let third = write_files(&files, |_| true, "/none/");
     assert!(matches!(third, BuildPlannerWrite::Written { .. }));
     Ok(())
 }
@@ -54,7 +54,8 @@ fn batch_writes_keep_the_path_and_io_error_of_each_failed_file() -> TestResult {
         path: path.to_string_lossy().into_owned(),
         text: "{}".to_owned(),
     });
-    let BuildPlannerWrite::Written { files, errors } = write_files(&input, true, "/none/") else {
+    let BuildPlannerWrite::Written { files, errors } = write_files(&input, |_| true, "/none/")
+    else {
         return Err("expected written results".into());
     };
     let [written] = files.as_slice() else {
@@ -124,5 +125,35 @@ fn batch_export_propagates_a_typed_generation_error() -> TestResult {
         ),
         "{result:?}"
     );
+    Ok(())
+}
+
+#[test]
+fn a_new_conflict_after_approval_requires_its_own_confirmation() -> TestResult {
+    let fixture = DesktopFixture::new("build_planner_scope")?;
+    let a = fixture.root().join("a.build");
+    let b = fixture.root().join("b.build");
+    std::fs::write(&a, "original A")?;
+    let files = [&a, &b].map(|path| BuildPlannerFile {
+        path: path.to_string_lossy().into_owned(),
+        text: "{}".to_owned(),
+    });
+    let BuildPlannerWrite::Existing { files: conflicts } = write_files(&files, |_| false, "/none/")
+    else {
+        return Err("expected a conflict for A".into());
+    };
+    assert_eq!(conflicts.len(), 1);
+
+    std::fs::write(&b, "new B")?;
+    let retry = write_files(
+        &files,
+        |path| conflicts.iter().any(|file| file.path == path),
+        "/none/",
+    );
+    assert!(
+        matches!(retry, BuildPlannerWrite::Existing { files } if files.len() == 1 && files[0].path == b.to_string_lossy())
+    );
+    assert_eq!(std::fs::read_to_string(a)?, "original A");
+    assert_eq!(std::fs::read_to_string(b)?, "new B");
     Ok(())
 }

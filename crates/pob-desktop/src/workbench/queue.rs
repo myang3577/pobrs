@@ -16,6 +16,7 @@ pub(super) struct OpResult {
     pub(super) notice: Option<String>,
     pub(super) replaces_build: bool,
     pub(super) saved: bool,
+    pub(super) imported: Option<bool>,
     pub(super) startup_error: Option<String>,
 }
 
@@ -51,6 +52,7 @@ impl OpOutput {
             notice,
             replaces_build,
             saved: false,
+            imported: None,
             startup_error: None,
         }))
     }
@@ -62,14 +64,19 @@ pub(super) struct OpStatus {
     pub(super) saved: bool,
     /// The error message of a failed operation. `None` when it succeeded or was dropped.
     pub(super) error: Option<String>,
+    /// The build revision when the operation ended.
+    pub(super) revision: u64,
 }
 
 impl OpStatus {
-    const DROPPED: Self = Self {
-        ok: false,
-        saved: false,
-        error: None,
-    };
+    const fn dropped(revision: u64) -> Self {
+        Self {
+            ok: false,
+            saved: false,
+            error: None,
+            revision,
+        }
+    }
 
     pub(super) fn edit_outcome(self) -> EditOutcome {
         match (self.ok, self.error) {
@@ -93,6 +100,8 @@ pub(super) struct PendingOp {
     /// The build generation that the operation edits. The queue drops the operation when another
     /// build replaced it first.
     pub(super) expected_generation: Option<u64>,
+    /// Whether the operation edits the active build, which makes it dirty.
+    pub(super) build_edit: bool,
 }
 
 impl WorkbenchStore {
@@ -110,11 +119,12 @@ impl WorkbenchStore {
                 .is_some_and(|expected| expected != self.build_generation)
             {
                 if let Some(callback) = op.on_complete {
-                    callback(OpStatus::DROPPED, self, cx);
+                    callback(OpStatus::dropped(self.build_revision), self, cx);
                 }
                 continue;
             }
             self.running = true;
+            self.running_edit = op.build_edit;
             if op.clear_error {
                 self.error = None;
             }
@@ -135,6 +145,7 @@ impl WorkbenchStore {
             return;
         }
         self.running = false;
+        self.running_edit = false;
         self.loading_startup = false;
         self.active_task = None;
         cx.notify();
@@ -158,12 +169,14 @@ impl WorkbenchStore {
                     ok: true,
                     saved: false,
                     error: None,
+                    revision: self.build_revision,
                 }
             }
             Ok(OpOutput::Unchanged) => OpStatus {
                 ok: true,
                 saved: false,
                 error: None,
+                revision: self.build_revision,
             },
             Err(err) => {
                 let message = err.to_string();
@@ -176,6 +189,7 @@ impl WorkbenchStore {
                     ok: false,
                     saved: false,
                     error: Some(message),
+                    revision: self.build_revision,
                 }
             }
         };
@@ -201,11 +215,15 @@ impl WorkbenchStore {
         if outcome.saved {
             cx.emit(WorkbenchEvent::Saved);
         }
+        if let Some(evaluated) = outcome.imported {
+            cx.emit(WorkbenchEvent::Imported { evaluated });
+        }
         cx.emit(WorkbenchEvent::Updated);
         OpStatus {
             ok: true,
             saved: outcome.saved,
             error: None,
+            revision: self.build_revision,
         }
     }
 }

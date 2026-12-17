@@ -15,6 +15,18 @@ pub(super) struct TextAreas {
     _subscriptions: Vec<Subscription>,
 }
 
+/// A lined one-row code box that submits on Enter.
+fn one_row_area(window: &mut Window, cx: &mut Context<TextArea>) -> TextArea {
+    TextArea::new(window, cx)
+        .aria_label("One-row code")
+        .soft_wrap(false)
+        .rows(1)
+        .submit_on_enter(true)
+        .lined()
+        .mono()
+        .text_content("eNrtXN1v2zYQf8-fYvB7J8mWv-ArAuyhS4G9DNjr3sBQVKyFkhFKmY8F-9eLlEmVImfdvnvWS")
+}
+
 impl TextAreas {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let wrapped = cx.new(|cx| {
@@ -41,16 +53,7 @@ impl TextAreas {
                 )
         });
 
-        let one_row = cx.new(|cx| {
-            TextArea::new(window, cx)
-                .aria_label("One-row code")
-                .soft_wrap(false)
-                .rows(1)
-                .mono()
-                .text_content(
-                    "eNrtXN1v2zYQf8-fYvB7J8mWv-ArAuyhS4G9DNjr3sBQVKyFkhFKmY8F-9eLlEmVImfdvnvWS",
-                )
-        });
+        let one_row = cx.new(|cx| one_row_area(window, cx));
 
         let colored_sample = "# Release checklist\n\
                               ok: All unit checks pass\n\
@@ -134,7 +137,11 @@ impl Render for TextAreas {
                     .flex_wrap()
                     .items_start()
                     .children(self.areas.iter().map(|(name, area)| cell(name, area, cx)))
-                    .child(field("One row (no wrap)", self.one_row.clone(), cx)),
+                    .child(field(
+                        "One row (lined, Enter submits)",
+                        self.one_row.clone(),
+                        cx,
+                    )),
             )
             .child(Label::new(self.last_event.clone()).muted())
     }

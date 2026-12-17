@@ -12,6 +12,11 @@ use crate::WorkbenchError;
 
 use crate::{BuildView, Workbench};
 
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod timeless_tests;
+
 impl Workbench {
     /// Allocates or removes a passive node for the specified weapon set.
     ///

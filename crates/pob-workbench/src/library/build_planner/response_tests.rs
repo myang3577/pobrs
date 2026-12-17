@@ -1,13 +1,11 @@
 use std::io;
 
 use pob_app::AppError;
-use pob_workbench::WorkbenchError;
-use pob_workbench::library::build_planner::{
-    BuildPlannerWrite, BuildPlannerWriteError, WrittenFile,
-};
 use serde_json::json;
 
 use super::response::{loadout_response, single_file_response};
+use super::{BuildPlannerWrite, BuildPlannerWriteError, WrittenFile};
+use crate::WorkbenchError;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -22,11 +20,14 @@ fn write_failure() -> BuildPlannerWriteError {
 fn single_export_rejects_write_and_generation_failures() {
     let write = single_file_response(Err(write_failure().into()));
     assert_eq!(
-        write.err().as_deref(),
+        write.err().map(|err| err.to_string()).as_deref(),
         Some("failed.build: Couldn't open the file for writing.")
     );
     let generation = single_file_response(Err(AppError::NoActiveBuild.into()));
-    assert_eq!(generation.err().as_deref(), Some("no build is imported"));
+    assert_eq!(
+        generation.err().map(|err| err.to_string()).as_deref(),
+        Some("no build is imported")
+    );
 }
 
 #[test]
@@ -58,7 +59,7 @@ fn loadout_export_lists_generation_failures_and_rejects_session_failures() -> Te
     );
     let session = loadout_response(Err(WorkbenchError::SessionUnavailable));
     assert_eq!(
-        session.err().as_deref(),
+        session.err().map(|err| err.to_string()).as_deref(),
         Some("application session lock poisoned")
     );
     Ok(())
