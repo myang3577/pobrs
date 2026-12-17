@@ -4,6 +4,7 @@
 //! amulet's anoint (or attaching a blank amulet with only the candidate anoint when no amulet is
 //! equipped) and ranking candidates by [`PowerStat`] delta.
 
+mod candidates;
 mod power_stat;
 mod types;
 
@@ -25,15 +26,12 @@ use types::{AnointRankSlots, anoint_deltas, matches_query, normalized_query, sor
 pub(in crate::state) use types::{AnointRankingCache, AnointRankingCacheKey};
 
 use super::spec_and_tree;
-use crate::evaluate::{
-    available_workers, evaluate_parallel, evaluate_summary, passive_tree_annotations,
-};
+use crate::evaluate::{available_workers, evaluate_summary, passive_tree_annotations};
 use crate::state::items::{
-    active_item_set_ref, assign_item_slot, item_craft_state, new_raw_item, next_item_id,
-    rewrite_item_anoint,
+    active_item_set_ref, item_craft_state, new_raw_item, next_item_id, rewrite_item_anoint,
 };
-use crate::{AppError, AppState, GameBundle};
-use power_stat::{PowerValues, ResolvedBaselines, normalize_zero, read_resolved};
+use crate::{AppError, AppState, CancelToken, GameBundle};
+use power_stat::{PowerValues, ResolvedBaselines, normalize_zero};
 
 /// Equipment slot modified when ranking anoints.
 const AMULET_SLOT: &str = "Amulet";
@@ -70,13 +68,14 @@ pub struct AnointRankingSnapshot {
 /// # Errors
 ///
 /// Returns an error if the build has no passive spec, no free synthetic item ID exists when the
-/// amulet slot is empty, or the baseline calculation fails.
+/// amulet slot is empty, the baseline calculation fails, or ranking is cancelled.
 pub fn rank_anoints(
     snapshot: &AnointRankingSnapshot,
     stat: PowerStat,
     query: Option<&str>,
+    cancel: &CancelToken,
 ) -> Result<AnointRankResult, AppError> {
-    snapshot.compute(stat, query)
+    snapshot.compute_on(stat, query, anoint_ranking_workers(), cancel)
 }
 
 impl AppState {
@@ -382,30 +381,19 @@ impl AnointRankingSnapshot {
         Ok(candidates.len())
     }
 
-    /// Ranks eligible direct-notable anoints or instills by `stat`, optionally filtered by
-    /// `query`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the build has no passive spec, no free synthetic item ID exists, or
-    /// the baseline calculation fails.
-    pub fn compute(
-        &self,
-        stat: PowerStat,
-        query: Option<&str>,
-    ) -> Result<AnointRankResult, AppError> {
-        self.compute_on(stat, query, anoint_ranking_workers())
-    }
-
     /// Evaluates all eligible notables in one pass and returns results for all [`PowerStat`]
     /// metrics when `stat` has a finite baseline.
     ///
     /// # Errors
     ///
     /// Returns an error if the build has no passive spec, no free synthetic item ID exists, or
-    /// the baseline calculation fails.
-    pub fn compute_batch(&self, stat: PowerStat) -> Result<AnointRankingBatch, AppError> {
-        self.compute_batch_on(stat, anoint_ranking_workers())
+    /// the baseline calculation fails or ranking is cancelled.
+    pub fn compute_batch(
+        &self,
+        stat: PowerStat,
+        cancel: &CancelToken,
+    ) -> Result<AnointRankingBatch, AppError> {
+        self.compute_batch_on(stat, anoint_ranking_workers(), cancel)
     }
 
     pub(super) fn compute_on(
@@ -413,15 +401,20 @@ impl AnointRankingSnapshot {
         stat: PowerStat,
         query: Option<&str>,
         workers: usize,
+        cancel: &CancelToken,
     ) -> Result<AnointRankResult, AppError> {
+        cancel.check()?;
         let Some(needle) = normalized_query(query) else {
-            return Ok(self.compute_batch_on(stat, workers)?.into_result(stat));
+            return Ok(self
+                .compute_batch_on(stat, workers, cancel)?
+                .into_result(stat));
         };
         let (spec, tree) = self.spec_and_tree()?;
         let target = prepare_target(&self.doc, &self.bundle, self.anoint)?;
         let excluded = self.excluded_ids(spec, &target);
         let (used_recipe_filter, candidates) = eligible_notables(tree, &excluded, Some(&needle));
         let baseline = evaluate_summary(&self.doc, &self.bundle)?;
+        cancel.check()?;
         let mut baselines: ResolvedBaselines = [None; PowerStat::ALL.len()];
         baselines[stat.index()] = stat.resolve(&baseline);
         let Some((_, before)) = baselines[stat.index()] else {
@@ -431,7 +424,7 @@ impl AnointRankingSnapshot {
                 used_recipe_filter,
             ));
         };
-        let rows = self.evaluate_rows(&target, &candidates, &baselines, workers);
+        let rows = self.evaluate_rows(&target, &candidates, &baselines, workers, cancel)?;
         Ok(build_result(
             stat,
             Some(before),
@@ -445,7 +438,9 @@ impl AnointRankingSnapshot {
         &self,
         stat: PowerStat,
         workers: usize,
+        cancel: &CancelToken,
     ) -> Result<AnointRankingBatch, AppError> {
+        cancel.check()?;
         let (spec, tree) = self.spec_and_tree()?;
         let key = AnointRankingCacheKey {
             build_generation: self.build_generation,
@@ -457,6 +452,7 @@ impl AnointRankingSnapshot {
         let excluded = self.excluded_ids(spec, &target);
         let (used_recipe_filter, candidates) = eligible_notables(tree, &excluded, None);
         let baseline = evaluate_summary(&self.doc, &self.bundle)?;
+        cancel.check()?;
         let baselines = PowerStat::resolve_all(&baseline);
         let mut results = AnointRankSlots::default();
         if baselines[stat.index()].is_none() {
@@ -472,11 +468,12 @@ impl AnointRankingSnapshot {
                 results,
             });
         }
-        let rows = self.evaluate_rows(&target, &candidates, &baselines, workers);
+        let rows = self.evaluate_rows(&target, &candidates, &baselines, workers, cancel)?;
         for (slot, (each, resolved)) in results
             .iter_mut()
             .zip(PowerStat::ALL.into_iter().zip(baselines))
         {
+            cancel.check()?;
             *slot = Some(build_result(
                 each,
                 resolved.map(|(_, value)| value),
@@ -490,83 +487,6 @@ impl AnointRankingSnapshot {
             current_anoint: target.current_anoint,
             used_recipe_filter,
             results,
-        })
-    }
-
-    fn init_worker_doc(&self, target: &AnointTarget) -> BuildDocument {
-        let mut doc = self.doc.clone();
-        match &target.mode {
-            TargetMode::Template {
-                template_item,
-                item_index,
-                synthetic_slot: true,
-            } => {
-                doc.items.push(template_item.clone());
-                assign_item_slot(&mut doc, AMULET_SLOT, template_item.id);
-                debug_assert_eq!(doc.items.len().saturating_sub(1), *item_index);
-            }
-            TargetMode::Template {
-                template_item,
-                item_index,
-                synthetic_slot: false,
-            } => {
-                doc.items[*item_index] = template_item.clone();
-            }
-            TargetMode::Rewrite { .. } => {}
-        }
-        doc
-    }
-
-    fn evaluate_rows<'a>(
-        &self,
-        target: &AnointTarget,
-        candidates: &[&'a TreeNode],
-        baselines: &ResolvedBaselines,
-        workers: usize,
-    ) -> Vec<CandidateRow<'a>> {
-        evaluate_parallel(
-            candidates,
-            workers,
-            || self.init_worker_doc(target),
-            |doc, &node| self.evaluate_candidate(doc, target, node, baselines),
-        )
-    }
-
-    fn evaluate_candidate<'a>(
-        &self,
-        doc: &mut BuildDocument,
-        target: &AnointTarget,
-        node: &'a TreeNode,
-        baselines: &ResolvedBaselines,
-    ) -> Option<CandidateRow<'a>> {
-        match &target.mode {
-            TargetMode::Template {
-                template_item,
-                item_index,
-                ..
-            } => {
-                doc.items[*item_index].text =
-                    template_item
-                        .text
-                        .replacen(ANOINT_PLACEHOLDER, &node.name, 1);
-            }
-            TargetMode::Rewrite {
-                base_item,
-                item_index,
-            } => {
-                doc.items[*item_index] = rewrite_item_anoint(
-                    doc.game,
-                    base_item,
-                    Some(&self.bundle.data),
-                    self.anoint,
-                    Some(&node.name),
-                );
-            }
-        }
-        let after = evaluate_summary(doc, &self.bundle).ok()?;
-        Some(CandidateRow {
-            node,
-            after: read_resolved(&after, baselines),
         })
     }
 }

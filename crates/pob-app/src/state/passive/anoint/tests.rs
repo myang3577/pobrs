@@ -5,7 +5,7 @@ use super::super::tests::{TestResult, asc_node, test_bundle, test_class, test_no
 use super::power_stat::PowerStat;
 use super::{MAX_ANOINT_WORKERS, rank_anoints};
 use crate::state::gems::edits_tests::{active_gem, spell_skill};
-use crate::{AppState, GameBundle, ItemCraftPatch, evaluate_build};
+use crate::{AppState, CancelToken, GameBundle, ItemCraftPatch, evaluate_build};
 
 fn notable(id: u32, name: &str, stats: &[&str], recipe: &[&str]) -> Value {
     let mut node = test_node(id, name, "notable", &[], stats);
@@ -187,7 +187,7 @@ fn ranks_life_ehp_and_dps_deterministically_for_both_games() -> TestResult {
         let before_doc = state.active_build().cloned();
         let snapshot = state.anoint_ranking_snapshot(0)?;
 
-        let life = rank_anoints(&snapshot, PowerStat::Life, None)?;
+        let life = rank_anoints(&snapshot, PowerStat::Life, None, &CancelToken::new())?;
         assert_eq!(life.stat, PowerStat::Life);
         assert!(life.used_recipe_filter);
         assert_eq!(life.current_anoint, None);
@@ -213,17 +213,22 @@ fn ranks_life_ehp_and_dps_deterministically_for_both_games() -> TestResult {
         assert!((life.entries[3].delta - life.entries[4].delta).abs() < 1e-9);
 
         // Single-worker and parallel runs produce identical results.
-        let single = snapshot.compute_on(PowerStat::Life, None, 1)?;
-        let multi = snapshot.compute_on(PowerStat::Life, None, MAX_ANOINT_WORKERS)?;
+        let single = snapshot.compute_on(PowerStat::Life, None, 1, &CancelToken::new())?;
+        let multi = snapshot.compute_on(
+            PowerStat::Life,
+            None,
+            MAX_ANOINT_WORKERS,
+            &CancelToken::new(),
+        )?;
         assert_eq!(single, multi);
 
         // EHP ranks highest-life notable first with positive delta.
-        let ehp = rank_anoints(&snapshot, PowerStat::Ehp, None)?;
+        let ehp = rank_anoints(&snapshot, PowerStat::Ehp, None, &CancelToken::new())?;
         assert_eq!(ehp.entries[0].name, "Other Gear Notable");
         assert!(ehp.entries[0].delta > 0.0);
 
         // CombinedDps ranks the spell-damage notable first with positive delta.
-        let dps = rank_anoints(&snapshot, PowerStat::CombinedDps, None)?;
+        let dps = rank_anoints(&snapshot, PowerStat::CombinedDps, None, &CancelToken::new())?;
         assert_eq!(dps.entries[0].name, "Blazing Heart");
         assert!(dps.entries[0].delta > 0.0);
 
@@ -241,7 +246,7 @@ fn replacing_existing_amulet_anoint_computes_net_delta_and_matches_craft() -> Te
         let xml = build_xml(game, Some("Titan Blood"), "", "");
         let mut state = state_for(game, true, &xml)?;
         let snapshot = state.anoint_ranking_snapshot(0)?;
-        let result = rank_anoints(&snapshot, PowerStat::Life, None)?;
+        let result = rank_anoints(&snapshot, PowerStat::Life, None, &CancelToken::new())?;
 
         assert_eq!(result.current_anoint.as_deref(), Some("Titan Blood"));
         let by_name = |name: &str| {
@@ -300,6 +305,7 @@ fn excludes_other_item_anoint_and_inactive_weapon_set_stays_eligible() -> TestRe
         &poe1_state.anoint_ranking_snapshot(0)?,
         PowerStat::Life,
         None,
+        &CancelToken::new(),
     )?;
     assert!(
         poe1_res
@@ -322,6 +328,7 @@ fn excludes_other_item_anoint_and_inactive_weapon_set_stays_eligible() -> TestRe
         &poe2_state.anoint_ranking_snapshot(0)?,
         PowerStat::Life,
         None,
+        &CancelToken::new(),
     )?;
     assert!(poe2_res.entries.iter().all(|e| e.node_id != 10));
     assert!(poe2_res.entries.iter().any(|e| e.node_id == 13));
@@ -334,7 +341,7 @@ fn builds_without_equipped_amulet_rank_notables_cleanly() -> TestResult {
         let xml = build_xml(game, None, "", "");
         let state = state_for(game, true, &xml)?;
         let snapshot = state.anoint_ranking_snapshot(0)?;
-        let result = rank_anoints(&snapshot, PowerStat::Life, None)?;
+        let result = rank_anoints(&snapshot, PowerStat::Life, None, &CancelToken::new())?;
 
         assert_eq!(result.current_anoint, None);
         let top = result.entries.first().ok_or("expected ranked notables")?;
@@ -354,6 +361,7 @@ fn recipe_filter_and_legacy_fallback_modes() -> TestResult {
         &with_recipes.anoint_ranking_snapshot(0)?,
         PowerStat::Life,
         None,
+        &CancelToken::new(),
     )?;
     assert!(recipe_res.used_recipe_filter);
     assert!(recipe_res.entries.iter().all(|e| e.node_id != 17));
@@ -379,6 +387,7 @@ fn recipe_filter_and_legacy_fallback_modes() -> TestResult {
         &without_recipes.anoint_ranking_snapshot(0)?,
         PowerStat::Life,
         None,
+        &CancelToken::new(),
     )?;
     assert!(!fallback_res.used_recipe_filter);
     assert!(fallback_res.entries.iter().any(|e| e.node_id == 17));
@@ -392,10 +401,10 @@ fn query_filters_by_name_stats_and_recipe_for_both_games() -> TestResult {
     // PoE 1
     let poe1 = state_for(Game::Poe1, true, &build_xml(Game::Poe1, None, "", ""))?;
     let snap1 = poe1.anoint_ranking_snapshot(0)?;
-    let all1 = rank_anoints(&snap1, PowerStat::Life, Some("   "))?;
+    let all1 = rank_anoints(&snap1, PowerStat::Life, Some("   "), &CancelToken::new())?;
     assert_eq!(all1.entries.len(), snap1.candidate_count(None)?);
 
-    let by_name = rank_anoints(&snap1, PowerStat::Life, Some("tItAn"))?;
+    let by_name = rank_anoints(&snap1, PowerStat::Life, Some("tItAn"), &CancelToken::new())?;
     assert_eq!(
         by_name
             .entries
@@ -404,7 +413,12 @@ fn query_filters_by_name_stats_and_recipe_for_both_games() -> TestResult {
             .collect::<Vec<_>>(),
         ["Titan Blood"]
     );
-    let by_stat = rank_anoints(&snap1, PowerStat::CombinedDps, Some("spell damage"))?;
+    let by_stat = rank_anoints(
+        &snap1,
+        PowerStat::CombinedDps,
+        Some("spell damage"),
+        &CancelToken::new(),
+    )?;
     assert_eq!(
         by_stat
             .entries
@@ -413,7 +427,7 @@ fn query_filters_by_name_stats_and_recipe_for_both_games() -> TestResult {
             .collect::<Vec<_>>(),
         ["Blazing Heart"]
     );
-    let by_oil = rank_anoints(&snap1, PowerStat::Life, Some("golden"))?;
+    let by_oil = rank_anoints(&snap1, PowerStat::Life, Some("golden"), &CancelToken::new())?;
     assert_eq!(
         by_oil
             .entries
@@ -426,7 +440,12 @@ fn query_filters_by_name_stats_and_recipe_for_both_games() -> TestResult {
     // PoE 2: filter by Distilled Emotion name.
     let poe2 = state_for(Game::Poe2, true, &build_xml(Game::Poe2, None, "", ""))?;
     let snap2 = poe2.anoint_ranking_snapshot(0)?;
-    let by_emotion = rank_anoints(&snap2, PowerStat::CombinedDps, Some("pArAnOiA"))?;
+    let by_emotion = rank_anoints(
+        &snap2,
+        PowerStat::CombinedDps,
+        Some("pArAnOiA"),
+        &CancelToken::new(),
+    )?;
     assert_eq!(
         by_emotion
             .entries
@@ -449,7 +468,7 @@ fn batch_cache_serves_all_stats_and_invalidates_on_edit() -> TestResult {
             .is_none()
     );
     let snapshot = state.anoint_ranking_snapshot(0)?;
-    let batch = snapshot.compute_batch(PowerStat::Life)?;
+    let batch = snapshot.compute_batch(PowerStat::Life, &CancelToken::new())?;
     state.store_anoint_ranking(&batch);
 
     // Switching stat hits the cache and query filtering works on cached entries.
@@ -489,7 +508,12 @@ fn ranks_the_candidates_of_a_later_anoint_of_the_amulet() -> TestResult {
          Can have a second Enchantment Modifier",
     );
     let state = state_for(Game::Poe1, true, &xml)?;
-    let result = rank_anoints(&state.anoint_ranking_snapshot(1)?, PowerStat::Life, None)?;
+    let result = rank_anoints(
+        &state.anoint_ranking_snapshot(1)?,
+        PowerStat::Life,
+        None,
+        &CancelToken::new(),
+    )?;
 
     assert_eq!(result.current_anoint.as_deref(), Some("Modest Vigour"));
     let names: Vec<&str> = result.entries.iter().map(|e| e.name.as_str()).collect();
