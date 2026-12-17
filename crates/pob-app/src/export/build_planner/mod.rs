@@ -112,7 +112,7 @@ pub fn build_planner_file(
         "inventory_slots".to_owned(),
         Value::Array(slots.unwrap_or_default()),
     );
-    Ok(json::to_text(&Value::Object(root)))
+    Ok(json::to_text(Value::Object(root)))
 }
 
 /// Whether `id` is the skill set that the calculation uses. An unknown active ID selects the first
