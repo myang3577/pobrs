@@ -13,6 +13,30 @@ use crate::scene::{BuildMarks, NodeSet, TreeScene};
 /// The smallest radius in pixels of a node, a ring, or a halo.
 pub(crate) const MIN_DRAW_RADIUS: f64 = 1.5;
 
+/// The marks of the pointer that the base layer reads. A renderer that keeps the base layer
+/// across hovers draws it again when this changes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct BasePointer {
+    /// The pointer is on the unallocated Unseen Path, which shows the nodes that it unlocks.
+    pub unseen_path_hover: bool,
+    /// The pointer is on the unallocated Unseen Path and a path reaches it, which draws green
+    /// the nodes and connectors that it unlocks.
+    pub unseen_path_tint: bool,
+}
+
+impl BasePointer {
+    /// The marks of the pointer of `scene` that the base layer reads.
+    #[must_use]
+    pub fn of(scene: &TreeScene<'_>) -> Self {
+        let marks = scene.pointer;
+        let unseen_path_hover = is_unseen_path_hover(marks.hover, &scene.build.allocated);
+        Self {
+            unseen_path_hover,
+            unseen_path_tint: is_unseen_path_tint(unseen_path_hover, &marks.path, marks.tracing),
+        }
+    }
+}
+
 /// What the passes of one drawing read: the scene and the state derived from it.
 pub(crate) struct Frame<'a> {
     pub(crate) graph: &'a TreeGraph,
@@ -43,15 +67,16 @@ pub(crate) struct Frame<'a> {
 }
 
 impl<'a> Frame<'a> {
-    /// The frame of `scene`. `pointer` false leaves out the marks of the pointer, the search,
-    /// and the power focus, as the base layer does.
+    /// The frame of `scene`. `pointer` false leaves out the hover, the path, the refund, the
+    /// search, and the power focus, as the base layer does. The nodes that the hovered Unseen
+    /// Path shows stay, as they are part of the base layer.
     pub(crate) fn new(scene: &TreeScene<'a>, pointer: bool) -> Self {
         static NO_NODES: std::sync::LazyLock<NodeSet> = std::sync::LazyLock::new(NodeSet::default);
         let build = scene.build;
         let marks = scene.pointer;
         let hover = marks.hover.filter(|_| pointer);
         let path: &[u32] = if pointer { &marks.path } else { &[] };
-        let unseen_path_hover = is_unseen_path_hover(hover, &build.allocated);
+        let base = BasePointer::of(scene);
         let art = scene.art.filter(|art| art.game() == scene.graph.game());
         Self {
             graph: scene.graph,
@@ -63,9 +88,9 @@ impl<'a> Frame<'a> {
             path: path.iter().copied().collect(),
             path_start: path.first().copied(),
             refund: if pointer { &marks.refund } else { &NO_NODES },
-            locked: locked_nodes(scene.graph, &build.allocated, unseen_path_hover),
-            unseen_path_hover,
-            unseen_path_tint: is_unseen_path_tint(unseen_path_hover, path, marks.tracing),
+            locked: locked_nodes(scene.graph, &build.allocated, base.unseen_path_hover),
+            unseen_path_hover: base.unseen_path_hover,
+            unseen_path_tint: base.unseen_path_tint,
             radii: art.map_or(NodeRadii::PLAIN, |art| NodeRadii::sprites(art.game())),
             ring_clock: scene.ring_clock,
             marks: pointer,

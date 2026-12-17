@@ -1,6 +1,8 @@
 //! Tests of the layers of the draw list: what the base layer leaves out, what the overlay adds,
 //! their order, and the nodes that an unmet unlock constraint hides.
 
+mod layering;
+
 use std::error::Error;
 
 use pob_core::Game;

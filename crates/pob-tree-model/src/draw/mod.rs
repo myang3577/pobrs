@@ -15,6 +15,7 @@ mod tests;
 
 use rustc_hash::FxHashSet;
 
+pub use self::frame::BasePointer;
 use self::frame::Frame;
 pub use self::items::{
     DrawItem, Fill, Glow, OrbitConnector, Segment, Shape, SpriteDraw, StraightConnector, Stroke,
@@ -42,9 +43,10 @@ impl DrawList {
         list
     }
 
-    /// The base layer: the tree without the jewel rings, which turn, and without the marks of
-    /// the pointer, the search, and the power focus. It changes only with the tree, the build,
-    /// and the camera, so a renderer can keep it across hovers.
+    /// The base layer: the tree without the jewel rings, which turn, and without the hover,
+    /// the path, the refund, the search, and the power focus. It changes only with the tree,
+    /// the build, the camera, the loaded art, and the [`BasePointer`] of the scene, so a
+    /// renderer can keep it across hovers that keep the same [`BasePointer`].
     #[must_use]
     pub fn base(scene: &TreeScene<'_>) -> Self {
         let mut list = Self::default();
