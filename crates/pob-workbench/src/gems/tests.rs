@@ -74,22 +74,7 @@ pub(crate) fn skill(id: &str, damage: f64, support_more: Option<f64>) -> serde_j
             )
         },
     );
-    let is_support = support_more.is_some();
-    let level = json!({"stat_interpolation": [], "cost": {}, "reservation": {}, "level": 1, "level_requirement": 1,
-                       "cooldown": null, "stored_uses": null, "crit_chance": 0.0,
-                       "base_multiplier": null, "attack_speed_multiplier": null,
-                       "damage_effectiveness": 1.0});
-    let stat_set = json!({"base_flags": [], "stat_keys": keys, "stat_map": stat_map, "constant_stats": [],
-                          "levels": [{"stat_interpolation": [], "level": 1, "values": values}], "label": null,
-                          "base_effectiveness": null, "incremental_effectiveness": null});
-    pob_fixtures::complete_skill(json!({
-        "quality_stats": [], "alt_quality_stats": [],
-        "id": id, "name": id, "is_support": is_support, "cast_time": 1.0,
-        "skill_types": if is_support { json!([]) } else { json!(["Spell", "Damage", "Hit"]) },
-        "require_skill_types": if is_support { json!(["Spell"]) } else { json!([]) },
-        "base_mods": [], "exclude_skill_types": [], "add_skill_types": [],
-        "levels": [level], "stat_sets": [stat_set],
-    }))
+    pob_fixtures::level_one_spell_skill(id, support_more.is_some(), &keys, &values, &stat_map)
 }
 
 pub(crate) fn ranking_gem(name: &str, is_support: bool) -> serde_json::Value {
