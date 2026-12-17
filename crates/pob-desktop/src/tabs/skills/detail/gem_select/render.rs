@@ -62,10 +62,8 @@ impl GemSelect {
                 cx.processor(|this, range: std::ops::Range<usize>, _window, cx| {
                     let theme = Theme::get(cx);
                     let visibility = this.visibility(cx);
-                    let sort = GemSort::from_entries(
-                        &this.ranking.entries,
-                        visibility.options.sort_gems_by_dps,
-                    );
+                    let entries = this.ranking.entries_for(this.current_ranking_key(cx));
+                    let sort = GemSort::from_entries(entries, visibility.options.sort_gems_by_dps);
                     range
                         .map(|list_idx| this.render_option_row(list_idx, &sort, theme, cx))
                         .collect()
@@ -148,6 +146,10 @@ impl GemSelect {
             )
             .child(
                 div()
+                    .debug_selector({
+                        let name = opt.name.clone();
+                        move || format!("gem-option-name-{list_idx}-{name}")
+                    })
                     .min_w_0()
                     .flex_1()
                     .overflow_hidden()
@@ -165,7 +167,14 @@ impl GemSelect {
                     GemMarkDirection::Negative => colors::danger(),
                     GemMarkDirection::Neutral => colors::warn(),
                 };
-                row.child(div().flex_none().text_color(color).child(glyph))
+                let name = opt.name.clone();
+                row.child(
+                    div()
+                        .debug_selector(move || format!("gem-option-mark-{list_idx}-{name}"))
+                        .flex_none()
+                        .text_color(color)
+                        .child(glyph),
+                )
             })
             .into_any_element()
     }

@@ -5,7 +5,7 @@ use pob_app::{PatchField, SkillGroupUpdate};
 use pob_desktop::WorkbenchStore;
 use pob_workbench::views::skill_views::SkillGroupView;
 
-use crate::fixture::{click_row, click_selector};
+use crate::fixture::{click_row, click_selector, press_selector_now};
 use crate::open_skills_tab;
 
 fn add_new_group(visual: &mut VisualTestContext, first_gem_keys: Option<&str>) {
@@ -163,4 +163,69 @@ fn picking_imbued_support_after_clearing_filter_replaces_existing_support(cx: &m
     visual.run_until_parked();
     click_selector("skills-group-label", visual);
     assert_imbued(None, visual);
+}
+
+#[gpui::test]
+fn gem_picker_clears_stale_dps_marks_and_order_after_build_edit(cx: &mut TestAppContext) {
+    let Some((_fixture, _app, _store, visual)) = open_skills_tab("skills_stale_ranking", cx) else {
+        return;
+    };
+
+    // Group with Arc (Lightning spell): Controlled Destruction (+50%) ranks first,
+    // Spell Echo (+20%) second.
+    add_new_group(visual, Some("a r c enter"));
+    click_selector("gem-select-slot-1", visual);
+    let _ = visual.refresh();
+    visual.run_until_parked();
+    let _ = visual.refresh();
+
+    assert!(
+        visual
+            .debug_bounds("gem-option-mark-0-Controlled Destruction Support")
+            .is_some(),
+        "expected Controlled Destruction Support ranked first with mark for Arc"
+    );
+    assert!(
+        visual
+            .debug_bounds("gem-option-mark-1-Spell Echo Support")
+            .is_some(),
+        "expected Spell Echo Support ranked second with mark for Arc"
+    );
+
+    // Close the picker, then replace slot 0 with Fireball (same slot (0, 1), new build revision).
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    click_selector("gem-select-slot-0", visual);
+    visual.simulate_keystrokes("f i r e enter");
+    visual.run_until_parked();
+
+    // Open slot 1 again and paint the very first frame BEFORE background ranking completes.
+    press_selector_now("gem-select-slot-1", visual);
+    let _ = visual.refresh();
+    assert!(
+        visual
+            .debug_bounds("gem-option-mark-0-Controlled Destruction Support")
+            .is_none(),
+        "stale DPS mark from previous build revision must not appear before fresh ranking completes"
+    );
+    assert!(
+        visual.debug_bounds("gem-option-name-0-Arc").is_some(),
+        "unranked order must start alphabetically while fresh ranking loads"
+    );
+
+    // Once fresh ranking completes for Fireball, Wildfire Support (+80%) ranks first.
+    visual.run_until_parked();
+    let _ = visual.refresh();
+    assert!(
+        visual
+            .debug_bounds("gem-option-mark-0-Wildfire Support")
+            .is_some(),
+        "expected Wildfire Support ranked first with mark for Fireball"
+    );
+    assert!(
+        visual
+            .debug_bounds("gem-option-mark-1-Controlled Destruction Support")
+            .is_some(),
+        "expected Controlled Destruction Support ranked second with mark for Fireball"
+    );
 }

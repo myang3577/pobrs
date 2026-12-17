@@ -4,6 +4,8 @@
 mod confirm_modal;
 mod detail;
 mod side;
+#[cfg(test)]
+mod tests;
 
 use gpui::{
     AnyElement, App, Context, Entity, IntoElement, KeyBinding, ParentElement, Render, ScrollHandle,
@@ -159,6 +161,17 @@ impl SkillsTab {
     pub fn selected_group_index(&self, cx: &App) -> Option<usize> {
         let count = self.store.read(cx).build().map_or(0, |b| b.skills.len());
         resolve_selection(self.selection, count)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn running_ranking_cancel_token(
+        &self,
+        gem_index: usize,
+        cx: &App,
+    ) -> Option<pob_app::CancelToken> {
+        self.detail
+            .read(cx)
+            .running_ranking_cancel_token(gem_index, cx)
     }
 
     /// Pastes a skill group from the system clipboard when no modal is open.

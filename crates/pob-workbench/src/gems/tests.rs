@@ -1,6 +1,8 @@
 //! Tests for the gem list and support gem ranking commands.
 
-use pob_app::{AppError, GemLineStyle, GemPick, GemRankStat, GemRankingResult, GemTextColor};
+use pob_app::{
+    AppError, CancelToken, GemLineStyle, GemPick, GemRankStat, GemRankingResult, GemTextColor,
+};
 use pob_core::Game;
 use serde_json::json;
 
@@ -161,7 +163,7 @@ fn cached(
 #[test]
 fn gem_ranking_orders_entries_by_descending_delta() -> TestResult {
     let state = ranking_state()?;
-    let result = state.rank_gems(0, 1, GemRankStat::CombinedDps)?;
+    let result = state.rank_gems(0, 1, GemRankStat::CombinedDps, &CancelToken::new())?;
 
     assert_eq!((result.group_index, result.gem_index), (0, 1));
     assert_eq!(result.stat, GemRankStat::CombinedDps);
@@ -173,8 +175,16 @@ fn gem_ranking_orders_entries_by_descending_delta() -> TestResult {
     assert!(first.delta.is_some_and(|delta| delta > 0.0));
     assert!(result.entries[2].delta.is_some_and(|delta| delta < 0.0));
 
-    assert!(state.rank_gems(1, 0, GemRankStat::Ehp).is_err());
-    assert!(state.rank_gems(0, 2, GemRankStat::Ehp).is_err());
+    assert!(
+        state
+            .rank_gems(1, 0, GemRankStat::Ehp, &CancelToken::new())
+            .is_err()
+    );
+    assert!(
+        state
+            .rank_gems(0, 2, GemRankStat::Ehp, &CancelToken::new())
+            .is_err()
+    );
     Ok(())
 }
 
@@ -188,7 +198,7 @@ fn gem_ranking_needs_the_game_data_of_the_build() -> TestResult {
     )?;
     assert_eq!(
         state
-            .rank_gems(0, 0, GemRankStat::CombinedDps)
+            .rank_gems(0, 0, GemRankStat::CombinedDps, &CancelToken::new())
             .map_err(|err| err.to_string()),
         Err(AppError::BundleNotLoaded(Game::Poe1).to_string())
     );
@@ -199,10 +209,10 @@ fn gem_ranking_needs_the_game_data_of_the_build() -> TestResult {
 fn gem_ranking_of_an_older_build_state_is_not_cached() -> TestResult {
     let state = ranking_state()?;
     let snapshot = state.lock()?.gem_ranking_snapshot(0, 1)?;
-    let batch = snapshot.compute_batch(GemRankStat::CombinedDps)?;
+    let batch = snapshot.compute_batch(GemRankStat::CombinedDps, &CancelToken::new())?;
 
     state.add_gem(0, &GemPick::named("Controlled"))?;
-    let current = state.rank_gems(0, 1, GemRankStat::CombinedDps)?;
+    let current = state.rank_gems(0, 1, GemRankStat::CombinedDps, &CancelToken::new())?;
     state.lock()?.store_gem_ranking(&batch);
     assert_eq!(
         cached(&state, GemRankStat::CombinedDps)?,
@@ -217,15 +227,21 @@ fn gem_ranking_is_cached_for_every_stat_until_a_skill_edit() -> TestResult {
     let state = ranking_state()?;
     assert_eq!(cached(&state, GemRankStat::CombinedDps)?, None);
 
-    let dps = state.rank_gems(0, 1, GemRankStat::CombinedDps)?;
+    let dps = state.rank_gems(0, 1, GemRankStat::CombinedDps, &CancelToken::new())?;
     assert_eq!(cached(&state, GemRankStat::CombinedDps)?, Some(dps.clone()));
-    assert_eq!(state.rank_gems(0, 1, GemRankStat::CombinedDps)?, dps);
+    assert_eq!(
+        state.rank_gems(0, 1, GemRankStat::CombinedDps, &CancelToken::new())?,
+        dps
+    );
     let hit = cached(&state, GemRankStat::HitDps)?.ok_or("hit DPS is not cached")?;
-    assert_eq!(state.rank_gems(0, 1, GemRankStat::HitDps)?, hit);
+    assert_eq!(
+        state.rank_gems(0, 1, GemRankStat::HitDps, &CancelToken::new())?,
+        hit
+    );
 
     state.add_gem(0, &GemPick::named("Controlled"))?;
     assert_eq!(cached(&state, GemRankStat::CombinedDps)?, None);
-    let after = state.rank_gems(0, 1, GemRankStat::CombinedDps)?;
+    let after = state.rank_gems(0, 1, GemRankStat::CombinedDps, &CancelToken::new())?;
     let names: Vec<&str> = after.entries.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(
         names,
@@ -233,6 +249,23 @@ fn gem_ranking_is_cached_for_every_stat_until_a_skill_edit() -> TestResult {
         "a socketed support is no candidate"
     );
     assert_eq!(cached(&state, GemRankStat::CombinedDps)?, Some(after));
+    Ok(())
+}
+
+#[test]
+fn cancelled_gem_ranking_stops_without_caching() -> TestResult {
+    let state = ranking_state()?;
+    let cancel = CancelToken::new();
+    cancel.cancel();
+    let result = state.rank_gems(0, 1, GemRankStat::CombinedDps, &cancel);
+    assert!(
+        matches!(
+            result,
+            Err(crate::WorkbenchError::Application(AppError::Cancelled))
+        ),
+        "{result:?}"
+    );
+    assert_eq!(cached(&state, GemRankStat::CombinedDps)?, None);
     Ok(())
 }
 

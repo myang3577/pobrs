@@ -31,15 +31,11 @@ fn gem_json(name: &str, is_support: bool, tags: &[&str]) -> serde_json::Value {
 fn skill_json(
     id: &str,
     is_support: bool,
+    skill_types: &[&str],
+    require_skill_types: &[&str],
     base_damage: f64,
     support_more: Option<f64>,
 ) -> serde_json::Value {
-    let active_types = if is_support {
-        vec![]
-    } else {
-        vec!["Spell", "Damage", "Hit"]
-    };
-    let required_types = if is_support { vec!["Spell"] } else { vec![] };
     let (stat_keys, stat_values, stat_map) = if let Some(more) = support_more {
         let more_mod = json!({
             "name": "Damage",
@@ -69,8 +65,8 @@ fn skill_json(
         "name": id,
         "is_support": is_support,
         "cast_time": 1.0,
-        "skill_types": active_types,
-        "require_skill_types": required_types,
+        "skill_types": skill_types,
+        "require_skill_types": require_skill_types,
         "exclude_skill_types": [],
         "add_skill_types": [],
         "base_mods": [],
@@ -139,12 +135,14 @@ fn skills_game_data(game: Game) -> Option<GameDataBundle> {
             gem_json("Controlled Destruction Support", true, &["support", "spell"]),
             gem_json("Fireball", false, &["grants_active_skill", "fire", "area"]),
             gem_json("Spell Echo Support", true, &["support", "spell"]),
+            gem_json("Wildfire Support", true, &["support", "fire"]),
         ],
         "skills": [
-            skill_json("Arc", false, 100.0, None),
-            skill_json("Controlled Destruction Support", true, 0.0, Some(50.0)),
-            skill_json("Fireball", false, 120.0, None),
-            skill_json("Spell Echo Support", true, 0.0, Some(20.0)),
+            skill_json("Arc", false, &["Spell", "Damage", "Hit", "Lightning"], &[], 100.0, None),
+            skill_json("Controlled Destruction Support", true, &[], &["Spell"], 0.0, Some(50.0)),
+            skill_json("Fireball", false, &["Spell", "Damage", "Hit", "Fire"], &[], 120.0, None),
+            skill_json("Spell Echo Support", true, &[], &["Spell"], 0.0, Some(20.0)),
+            skill_json("Wildfire Support", true, &[], &["Fire"], 0.0, Some(80.0)),
         ],
         "minions": minions,
         "upstream_commit": "test",
@@ -167,7 +165,21 @@ pub(crate) fn click_selector(selector: &'static str, visual: &mut VisualTestCont
     click_selector_with(selector, MouseButton::Left, Modifiers::none(), visual);
 }
 
+pub(crate) fn press_selector_now(selector: &'static str, visual: &mut VisualTestContext) {
+    press_selector_with(selector, MouseButton::Left, Modifiers::none(), visual);
+}
+
 pub(crate) fn click_selector_with(
+    selector: &'static str,
+    button: MouseButton,
+    modifiers: Modifiers,
+    visual: &mut VisualTestContext,
+) {
+    press_selector_with(selector, button, modifiers, visual);
+    visual.run_until_parked();
+}
+
+fn press_selector_with(
     selector: &'static str,
     button: MouseButton,
     modifiers: Modifiers,
@@ -179,13 +191,11 @@ pub(crate) fn click_selector_with(
         bounds.is_some(),
         "expected debug selector `{selector}` to be painted"
     );
-    let Some(bounds) = bounds else {
-        return;
-    };
-    let pos = bounds.center();
-    visual.simulate_mouse_down(pos, button, modifiers);
-    visual.simulate_mouse_up(pos, button, modifiers);
-    visual.run_until_parked();
+    if let Some(bounds) = bounds {
+        let pos = bounds.center();
+        visual.simulate_mouse_down(pos, button, modifiers);
+        visual.simulate_mouse_up(pos, button, modifiers);
+    }
 }
 
 const fn row_selector(index: usize) -> &'static str {

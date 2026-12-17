@@ -2,6 +2,7 @@
 //! virtualized dropdown, keyboard navigation, and hover/choice tooltips.
 
 mod previews;
+mod ranking;
 mod render;
 
 use std::cell::Cell;
@@ -12,18 +13,18 @@ use gpui::{
     App, Bounds, Context, Entity, EventEmitter, Focusable, KeyDownEvent, Pixels, ScrollStrategy,
     Subscription, Task, UniformListScrollHandle, Window, prelude::*,
 };
-use pob_app::{GemOption, GemRankEntry};
+use pob_app::GemOption;
 use pob_core::build_xml::GemOptions;
 use pob_workbench::views::skill_views::GemView;
 use pob_workbench::views::skill_views::gem_search::{
     GemKindFilter, GemSort, GemVisibility, offered_gems, order_gems,
 };
-use pob_workbench::views::skill_views::options::sort_field_rank_stat;
 use rubigo::{TextInput, TextInputEvent, Theme};
 
 use super::previews::{LoadedChoicePreview, LoadedGemTooltip, SharedGemCatalog};
 use crate::widgets::colors;
 use crate::workbench::{OwnedGemPick, WorkbenchStore};
+use ranking::GemRankingState;
 
 /// Events emitted by [`GemSelect`] to its owning row and detail pane.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,13 +37,6 @@ pub(crate) enum GemSelectEvent {
     OpenPlannerNote,
     /// Hover or focus changed on this gem row (drives support highlighting).
     RowActive(bool),
-}
-
-#[derive(Default)]
-pub(super) struct GemRankingState {
-    pub(super) entries: Vec<GemRankEntry>,
-    pub(super) loading: bool,
-    pub(super) task: Option<Task<()>>,
 }
 
 /// Interactive gem combobox for one row of the gem table.
@@ -60,7 +54,7 @@ pub(crate) struct GemSelect {
     pub(super) selected_idx: Option<usize>,
     pub(super) hovered_option: Option<usize>,
     pub(super) filtered_indices: Vec<usize>,
-    pub(super) ranking: GemRankingState,
+    ranking: GemRankingState,
     pub(super) scroll_handle: UniformListScrollHandle,
     pub(super) box_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) closed_tooltip: Option<LoadedGemTooltip>,
@@ -157,11 +151,15 @@ impl GemSelect {
         }
         if slot_changed {
             self.open = false;
-            self.ranking.entries.clear();
-            self.ranking.task = None;
+            self.ranking.clear();
             self.choice_preview = None;
             self.choice_preview_id = None;
             self.choice_preview_task = None;
+        }
+        let ranking_key = self.current_ranking_key(cx);
+        let ranking_stale = self.ranking.key.is_some() && self.ranking.key != ranking_key;
+        if ranking_stale {
+            self.ranking.clear();
         }
         if gem_changed || slot_changed {
             self.current_gem = gem;
@@ -169,8 +167,11 @@ impl GemSelect {
                 self.restore_closed_input(cx);
             }
         }
-        if self.open && (catalog_changed || slot_changed) {
+        if self.open && (catalog_changed || slot_changed || ranking_stale) {
             self.rebuild_filtered(cx);
+            if ranking_stale {
+                self.start_ranking(cx);
+            }
         }
     }
 
@@ -226,8 +227,7 @@ impl GemSelect {
         self.open = false;
         self.hovered_option = None;
         self.selected_idx = None;
-        self.ranking.task = None;
-        self.ranking.loading = false;
+        self.ranking.clear();
         self.choice_preview_task = None;
         self.choice_preview = None;
         self.choice_preview_id = None;
@@ -236,7 +236,7 @@ impl GemSelect {
         cx.notify();
     }
 
-    fn select_current_gem(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn select_current_gem(&mut self, cx: &mut Context<Self>) {
         let Some(current) = &self.current_gem else {
             self.selected_idx = None;
             return;
@@ -268,11 +268,11 @@ impl GemSelect {
         }
     }
 
-    fn rebuild_filtered(&mut self, cx: &App) {
+    pub(super) fn rebuild_filtered(&mut self, cx: &App) {
         let visibility = self.visibility(cx);
         let offered = offered_gems(&self.catalog, self.kind_filter, visibility);
-        let sort =
-            GemSort::from_entries(&self.ranking.entries, visibility.options.sort_gems_by_dps);
+        let entries = self.ranking.entries_for(self.current_ranking_key(cx));
+        let sort = GemSort::from_entries(entries, visibility.options.sort_gems_by_dps);
         let ordered = order_gems(&offered, &self.query, &sort);
         let base_ptr = self.catalog.as_ptr() as usize;
         let stride = size_of::<GemOption>();
@@ -283,43 +283,6 @@ impl GemSelect {
                 (stride > 0).then_some(offset / stride)
             })
             .collect();
-    }
-
-    fn start_ranking(&mut self, cx: &mut Context<Self>) {
-        let (revision, stat) = {
-            let store = self.store.read(cx);
-            let Some(build) = store.build() else {
-                return;
-            };
-            (
-                store.build_revision(),
-                sort_field_rank_stat(build.gem_options.sort_gems_by_dps_field),
-            )
-        };
-        let (group_index, gem_index) = (self.group_index, self.gem_index);
-        self.ranking.loading = true;
-        let query = self
-            .store
-            .read(cx)
-            .query(move |wb| wb.rank_gems(group_index, gem_index, stat), cx);
-        self.ranking.task = Some(cx.spawn(async move |this, cx| {
-            let result = query.await;
-            let _ = this.update(cx, |select, cx| {
-                select.ranking.loading = false;
-                if !select.open || select.store.read(cx).build_revision() != revision {
-                    return;
-                }
-                if let Ok(ranking) = result {
-                    select.ranking.entries = ranking.entries;
-                    select.rebuild_filtered(cx);
-                    if select.query.is_empty() && select.hovered_option.is_none() {
-                        select.select_current_gem(cx);
-                    }
-                    select.refresh_choice_preview(cx);
-                }
-                cx.notify();
-            });
-        }));
     }
 
     fn on_input_focus(&mut self, _window: &mut Window, cx: &mut Context<Self>) {

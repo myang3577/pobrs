@@ -157,6 +157,20 @@ impl SkillGroupDetail {
         cx.notify();
     }
 
+    #[cfg(test)]
+    pub(crate) fn running_ranking_cancel_token(
+        &self,
+        gem_index: usize,
+        cx: &App,
+    ) -> Option<pob_app::CancelToken> {
+        self.rows.get(gem_index).and_then(|(row, _)| {
+            row.read(cx)
+                .gem_select()
+                .read(cx)
+                .running_ranking_cancel_token()
+        })
+    }
+
     fn sync_catalog(&mut self, cx: &mut Context<Self>) {
         let (game, loaded) = {
             let store = self.store.read(cx);

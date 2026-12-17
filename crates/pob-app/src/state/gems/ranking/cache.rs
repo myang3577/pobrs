@@ -2,7 +2,7 @@
 
 use super::{GemRankingBatch, GemRankingCacheKey, RANK_STAT_COUNT};
 use crate::state::EvalCache;
-use crate::{AppError, AppState, GemRankStat, GemRankingResult};
+use crate::{AppError, AppState, CancelToken, GemRankStat, GemRankingResult};
 
 /// Gem rankings by key, least recently used first.
 pub(in crate::state) type GemRankingCache =
@@ -39,19 +39,20 @@ impl AppState {
     /// # Errors
     ///
     /// Returns an error if no build is imported, its game data is not loaded, the skill group or
-    /// the gem slot does not exist, or the baseline calculation fails.
+    /// the gem slot does not exist, the baseline calculation fails, or `cancel` stops it.
     pub fn rank_gems(
         &mut self,
         group_index: usize,
         gem_index: usize,
         stat: GemRankStat,
+        cancel: &CancelToken,
     ) -> Result<GemRankingResult, AppError> {
         if let Some(hit) = self.cached_gem_ranking(group_index, gem_index, stat)? {
             return Ok(hit);
         }
         let batch = self
             .gem_ranking_snapshot(group_index, gem_index)?
-            .compute_batch(stat)?;
+            .compute_batch(stat, cancel)?;
         self.store_gem_ranking(&batch);
         Ok(batch.into_result(stat))
     }

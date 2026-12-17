@@ -6,6 +6,8 @@
 //! is added in the slot after the last gem (`GemSelectControl:CalcOutputWithThisGem`).
 
 mod cache;
+#[cfg(test)]
+mod cancel_tests;
 mod stat;
 #[cfg(test)]
 mod stat_tests;
@@ -25,7 +27,7 @@ use self::stat::{RANK_STAT_COUNT, ResolvedBaselines, normalize_zero, read_resolv
 use super::{chosen_gem_spec, place_gem, unplace_gem};
 use crate::evaluate::{available_workers, evaluate_parallel};
 use crate::state::edit::{active_skill_set_ref, not_found, skill_group_mut};
-use crate::{AppError, AppState, GameBundle, evaluate_build};
+use crate::{AppError, AppState, CancelToken, GameBundle, evaluate_build};
 
 /// Most worker threads that one request uses.
 pub(super) const MAX_GEM_WORKERS: usize = 16;
@@ -246,9 +248,14 @@ impl GemRankingSnapshot {
     ///
     /// # Errors
     ///
-    /// Returns an error if the baseline calculation fails.
-    pub fn compute(&self, stat: GemRankStat) -> Result<GemRankingResult, AppError> {
-        Ok(self.compute_batch(stat)?.into_result(stat))
+    /// Returns an error if the baseline calculation fails or `cancel` is cancelled (stopping
+    /// before the next candidate).
+    pub fn compute(
+        &self,
+        stat: GemRankStat,
+        cancel: &CancelToken,
+    ) -> Result<GemRankingResult, AppError> {
+        Ok(self.compute_batch(stat, cancel)?.into_result(stat))
     }
 
     /// Like [`GemRankingSnapshot::compute`], but when the baseline of `stat` is finite it
@@ -256,9 +263,14 @@ impl GemRankingSnapshot {
     ///
     /// # Errors
     ///
-    /// Returns an error if the baseline calculation fails.
-    pub fn compute_batch(&self, stat: GemRankStat) -> Result<GemRankingBatch, AppError> {
-        self.compute_batch_on(stat, gem_ranking_workers())
+    /// Returns an error if the baseline calculation fails or `cancel` is cancelled (stopping
+    /// before the next candidate).
+    pub fn compute_batch(
+        &self,
+        stat: GemRankStat,
+        cancel: &CancelToken,
+    ) -> Result<GemRankingBatch, AppError> {
+        self.compute_batch_on(stat, gem_ranking_workers(), cancel)
     }
 
     /// [`GemRankingSnapshot::compute_batch`] on at most `workers` threads.
@@ -266,11 +278,14 @@ impl GemRankingSnapshot {
         &self,
         stat: GemRankStat,
         workers: usize,
+        cancel: &CancelToken,
     ) -> Result<GemRankingBatch, AppError> {
         let key = self.key.clone();
+        cancel.check()?;
         let baseline = evaluate_build(&self.doc, &self.bundle)?;
         let baselines = GemRankStat::ALL.map(|each| each.resolve(&baseline));
         let candidates = self.candidates();
+        cancel.check()?;
         let mut results = GemRankSlots::default();
         if baselines[stat.index()].is_none() {
             // Without a baseline no gem has a delta, and the other stats stay uncalculated.
@@ -288,8 +303,12 @@ impl GemRankingSnapshot {
             &candidates,
             workers,
             || self.doc.clone(),
-            |doc, candidate| Some(self.evaluate_candidate(doc, candidate, &baselines)),
+            |doc, candidate| {
+                (!cancel.is_cancelled())
+                    .then(|| self.evaluate_candidate(doc, candidate, &baselines))
+            },
         );
+        cancel.check()?;
         for (each, resolved) in GemRankStat::ALL.into_iter().zip(baselines) {
             let before = resolved.map(|(_, value)| value);
             results[each.index()] = Some(self.ranking(each, before, &rows));
