@@ -9,8 +9,9 @@ use rubigo::Theme;
 
 use crate::widgets::colors;
 
-/// Widths of the Stat, the two build, and the Difference columns.
-const COLUMNS: [f32; 4] = [190., 130., 130., 170.];
+/// Text size and line height of the tables (`14px`).
+pub(super) const TEXT_SIZE: f32 = 14.;
+pub(super) const LINE_HEIGHT: f32 = 16.;
 /// Padding of a cell (`0.1rem 0.6rem`).
 const CELL_X: f32 = 9.6;
 const CELL_Y: f32 = 1.6;
@@ -48,23 +49,49 @@ pub(super) fn change_color(direction: DeltaDirection, theme: &Theme) -> Hsla {
     }
 }
 
-fn render_row(row: &SummaryRow, first_of_block: bool, theme: &Theme) -> Div {
-    let [stat, own, other, change] = COLUMNS;
-    let (change_text, change_color) = row.change.as_ref().map_or_else(
-        || (String::new(), theme.colors.text),
-        |delta| (delta.text.clone(), change_color(delta.direction, theme)),
-    );
+/// One cell of a column of the table: the text, its colour, and whether a block starts there.
+struct Cell {
+    text: SharedString,
+    color: Hsla,
+    block_start: bool,
+}
+
+/// A column of the table. A browser sizes a column to its widest cell; laying out the table by
+/// columns does the same, and every row has the same height.
+fn column(header: Div, cells: Vec<Cell>, right: bool, bold: bool) -> Div {
     div()
         .flex()
-        .when(first_of_block, |row| row.pt(px(BLOCK_GAP)))
-        .child(
-            cell(stat, row.label.clone(), false)
-                .font_weight(FontWeight::BOLD)
-                .text_color(colors::tone_color(row.color.as_deref(), theme.colors.text)),
-        )
-        .child(cell(own, row.primary_text.clone(), true))
-        .child(cell(other, row.compared_text.clone(), true).text_color(theme.colors.accent))
-        .child(cell(change, change_text, false).text_color(change_color))
+        .flex_col()
+        .flex_none()
+        .child(header)
+        .children(cells.into_iter().map(|cell| {
+            div()
+                .when(cell.block_start, |gap| gap.pt(px(BLOCK_GAP)))
+                .child(
+                    div()
+                        .px(px(CELL_X))
+                        .py(px(CELL_Y))
+                        .border_b_1()
+                        .border_color(colors::border())
+                        .whitespace_nowrap()
+                        .when(right, |cell| cell.flex().justify_end())
+                        .when(bold, |cell| cell.font_weight(FontWeight::BOLD))
+                        .text_color(cell.color)
+                        .child(cell.text),
+                )
+        }))
+}
+
+fn header(text: impl Into<SharedString>, color: Hsla) -> Div {
+    div()
+        .px(px(CELL_X))
+        .py(px(CELL_Y))
+        .border_b_1()
+        .border_color(colors::border())
+        .whitespace_nowrap()
+        .font_weight(FontWeight::BOLD)
+        .text_color(color)
+        .child(text.into())
 }
 
 /// The table of the stats of both builds.
@@ -75,26 +102,72 @@ pub(super) fn render(
     cx: &App,
 ) -> impl IntoElement {
     let theme = Theme::get(cx);
-    let [stat, own, other, change] = COLUMNS;
     let blocks = summary_blocks(primary, compared);
-    div()
-        .flex()
-        .flex_col()
-        .flex_none()
-        .debug_selector(|| "compare-stats".to_owned())
-        .child(
-            header_row()
-                .child(cell(stat, "Stat", false))
-                .child(cell(own, primary_label(primary), false).text_color(colors::ok()))
-                .child(
-                    cell(other, compared_label.to_owned(), false).text_color(theme.colors.accent),
-                )
-                .child(cell(change, "Difference", false)),
-        )
-        .children(blocks.iter().enumerate().flat_map(|(index, block)| {
+    let rows: Vec<(bool, &SummaryRow)> = blocks
+        .iter()
+        .enumerate()
+        .flat_map(|(index, block)| {
             block
                 .iter()
                 .enumerate()
-                .map(move |(row_index, row)| render_row(row, index > 0 && row_index == 0, theme))
-        }))
+                .map(move |(row_index, row)| (index > 0 && row_index == 0, row))
+        })
+        .collect();
+    let cells = |pick: &dyn Fn(&SummaryRow) -> (SharedString, Hsla)| {
+        rows.iter()
+            .map(|(block_start, row)| {
+                let (text, color) = pick(row);
+                Cell {
+                    text,
+                    color,
+                    block_start: *block_start,
+                }
+            })
+            .collect::<Vec<_>>()
+    };
+    let text = theme.colors.text;
+    let accent = theme.colors.accent;
+    div()
+        .flex()
+        .flex_none()
+        .text_size(px(TEXT_SIZE))
+        .line_height(px(LINE_HEIGHT))
+        .debug_selector(|| "compare-stats".to_owned())
+        .child(column(
+            header("Stat", text),
+            cells(&|row| {
+                let color = colors::tone_color(row.color.as_deref(), text);
+                (row.label.clone().into(), color)
+            }),
+            false,
+            true,
+        ))
+        .child(column(
+            header(primary_label(primary), colors::ok()),
+            cells(&|row| (row.primary_text.clone().into(), text)),
+            true,
+            false,
+        ))
+        .child(column(
+            header(compared_label.to_owned(), accent),
+            cells(&|row| (row.compared_text.clone().into(), accent)),
+            true,
+            false,
+        ))
+        .child(column(
+            header("Difference", text),
+            cells(&|row| {
+                row.change.as_ref().map_or_else(
+                    || (SharedString::default(), text),
+                    |change| {
+                        (
+                            change.text.clone().into(),
+                            change_color(change.direction, theme),
+                        )
+                    },
+                )
+            }),
+            true,
+            false,
+        ))
 }

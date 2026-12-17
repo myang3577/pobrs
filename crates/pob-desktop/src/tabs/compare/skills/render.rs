@@ -55,7 +55,6 @@ impl CompareSkills {
         (index, entry): (usize, &GemEntry),
         cx: &Context<Self>,
     ) -> AnyElement {
-        let theme = Theme::get(cx);
         let side = if column.primary {
             "primary"
         } else {
@@ -110,10 +109,6 @@ impl CompareSkills {
                         column.pair
                     )))
                     .debug_selector(move || name_selector)
-                    .text_color(colors::gem_color(
-                        gem.and_then(|gem| gem.color.as_deref()),
-                        theme.colors.text,
-                    ))
                     .on_hover(cx.listener(move |view, over: &bool, _, cx| {
                         if *over {
                             view.hover(hovered, cx);

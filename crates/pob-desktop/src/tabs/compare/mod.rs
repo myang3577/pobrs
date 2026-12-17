@@ -33,6 +33,9 @@ use crate::tabs::tree::TreeTab;
 use crate::widgets::form;
 use crate::workbench::WorkbenchStore;
 
+/// Side padding of a view button (`0.5rem`).
+const TAB_X: f32 = 8.;
+
 /// A view of the Compare tab, in the order of upstream's buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompareSubView {
@@ -225,6 +228,7 @@ impl CompareTab {
     fn render_view_tabs(&self, cx: &Context<Self>) -> impl IntoElement {
         Tabs::new("compare-views").children(CompareSubView::ALL.into_iter().map(|view| {
             Tab::new(("compare-view", view as usize), view.label())
+                .px(px(TAB_X))
                 .selected(self.shown == view)
                 .on_click(cx.listener(move |tab, _, _, cx| tab.show(view, cx)))
         }))

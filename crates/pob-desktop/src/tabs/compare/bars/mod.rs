@@ -42,7 +42,11 @@ pub(in crate::tabs::compare) fn field(
         .items_center()
         .gap(px(5.6))
         .text_size(theme.text.compact)
-        .child(label.into())
+        .child(
+            div()
+                .text_color(theme.colors.text_muted)
+                .child(label.into()),
+        )
         .child(control)
 }
 

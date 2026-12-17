@@ -46,6 +46,9 @@ pub(crate) struct CompareCalcs {
     _subscriptions: Vec<Subscription>,
 }
 
+/// Text size of the buff and curse lines (`14px`).
+const EFFECT_TEXT_SIZE: f32 = 14.;
+
 impl CompareCalcs {
     /// The view of the builds of `model`.
     pub(crate) fn new(
@@ -186,6 +189,8 @@ impl CompareCalcs {
         div()
             .flex()
             .flex_col()
+            .gap(px(16.))
+            .text_size(px(EFFECT_TEXT_SIZE))
             .children(lines.into_iter().map(|line| {
                 div()
                     .flex()

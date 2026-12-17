@@ -319,11 +319,16 @@ pub(crate) fn table_cell(width: f32) -> Div {
 
 /// The label cell of a row, right-aligned in `color`.
 pub(crate) fn row_label(label: &str, color: Hsla, width: f32) -> Div {
+    row_heading(format!("{label}:"), color, width)
+}
+
+/// The right-aligned heading cell of a row with the text `text` as it is.
+pub(crate) fn row_heading(text: impl Into<SharedString>, color: Hsla, width: f32) -> Div {
     table_cell(width)
         .flex()
         .justify_end()
         .text_color(color)
-        .child(format!("{label}:"))
+        .child(text.into())
 }
 
 fn render_table<V: 'static>(

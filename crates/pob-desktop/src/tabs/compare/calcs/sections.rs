@@ -10,7 +10,7 @@ use rubigo::Theme;
 
 use super::CompareCalcs;
 use crate::tabs::calcs::card::{
-    LABEL_COLUMN_WIDTH, TABLE_TEXT_SIZE, card_title, row_label, table_cell,
+    LABEL_COLUMN_WIDTH, TABLE_TEXT_SIZE, card_title, row_heading, table_cell,
 };
 use crate::tabs::calcs::cells::active_outline;
 use crate::widgets::breakdown::render_text_spans;
@@ -106,7 +106,7 @@ impl CompareCalcs {
             .debug_selector(|| selector)
             .relative()
             .flex()
-            .child(row_label(&row.label, color, LABEL_COLUMN_WIDTH))
+            .child(row_heading(row.label.clone(), color, LABEL_COLUMN_WIDTH))
             .child(value_cell(row.primary.as_ref(), theme))
             .child(value_cell(row.compared.as_ref(), theme))
             .children(active_outline(pinned))

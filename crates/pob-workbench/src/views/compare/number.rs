@@ -6,17 +6,28 @@ use crate::views::DeltaDirection;
 /// From this size a change shows as a whole number.
 const WHOLE_NUMBER_FROM: f64 = 100.0;
 
+/// `value` (not negative) with `digits` fraction digits, rounded on its exact decimal value as
+/// browsers round. A value exactly halfway rounds away from zero.
+fn rounded_text(value: f64, digits: usize) -> String {
+    let factor = 10_f64.powi(i32::try_from(digits).unwrap_or(0));
+    let scaled = value * factor;
+    if (scaled - scaled.trunc() - 0.5).abs() < f64::EPSILON {
+        format!("{:.digits$}", scaled.round() / factor)
+    } else {
+        format!("{value:.digits$}")
+    }
+}
+
 /// `value` with at most `digits` fraction digits, without trailing zeros, and with commas between
 /// the thousands of its whole part, for example `-12,345.5`. Halves round away from zero.
 #[must_use]
 pub fn grouped_number(value: f64, digits: usize) -> String {
-    let factor = 10_f64.powi(i32::try_from(digits).unwrap_or(0));
-    let rounded = (value.abs() * factor).round() / factor;
-    let fixed = format!("{rounded:.digits$}");
+    let fixed = rounded_text(value.abs(), digits);
+    let rounded_to_zero = fixed.trim_matches(|c| c == '0' || c == '.').is_empty();
     let (whole, fraction) = fixed.split_once('.').unwrap_or((&fixed, ""));
     let fraction = fraction.trim_end_matches('0');
     let mut text = String::with_capacity(fixed.len() + whole.len() / 3 + 1);
-    if value < 0.0 && rounded != 0.0 {
+    if value < 0.0 && !rounded_to_zero {
         text.push('-');
     }
     for (index, digit) in whole.chars().enumerate() {
@@ -87,6 +98,7 @@ mod tests {
         assert_eq!(grouped_number(0.125, 2), "0.13");
         assert_eq!(grouped_number(999.996, 2), "1,000");
         assert_eq!(grouped_number(-0.001, 2), "0");
+        assert_eq!(grouped_number(121.649_999, 1), "121.6");
     }
 
     #[test]

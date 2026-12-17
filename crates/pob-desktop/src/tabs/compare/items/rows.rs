@@ -131,12 +131,18 @@ impl CompareItems {
                     .font_weight(gpui::FontWeight::BOLD)
                     .child(Self::render_label(row, cx)),
             )
-            .child(cell().flex_1().min_w_0().child(Self::render_name(
-                row.primary.as_ref(),
-                &row.place,
-                true,
-                cx,
-            )))
+            .child(
+                cell()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .child(Self::render_name(
+                        row.primary.as_ref(),
+                        &row.place,
+                        true,
+                        cx,
+                    )),
+            )
             .child(
                 cell()
                     .w(px(104.))
@@ -144,12 +150,18 @@ impl CompareItems {
                     .text_color(diff_color(diff, cx))
                     .child(diff.text()),
             )
-            .child(cell().flex_1().min_w_0().child(Self::render_name(
-                row.compared.as_ref(),
-                &row.place,
-                false,
-                cx,
-            )))
+            .child(
+                cell()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .child(Self::render_name(
+                        row.compared.as_ref(),
+                        &row.place,
+                        false,
+                        cx,
+                    )),
+            )
             .child(
                 cell()
                     .w(px(176.))

@@ -14,11 +14,11 @@ use pob_workbench::views::compare::power::{
 };
 use rubigo::{Checkbox, Theme};
 
-use super::stats::{cell, change_color, header_row};
+use super::stats::{LINE_HEIGHT, TEXT_SIZE, cell, change_color, header_row};
 use super::{CompareSummary, HoveredRow, ReportState};
 use crate::tabs::compare::bars::{bar, field, probe};
-use crate::widgets::form;
 use crate::widgets::item_card::item_name_color;
+use crate::widgets::{colors, form};
 
 /// Widths of the Category, Name, impact, Points, and Per Point columns.
 const COLUMNS: [f32; 5] = [110., 320., 190., 70., 110.];
@@ -200,6 +200,8 @@ impl CompareSummary {
                     .id(("compare-power-row", index))
                     .debug_selector(move || format!("compare-power-row-{index}"))
                     .flex()
+                    .border_b_1()
+                    .border_color(colors::border())
                     .when(interactive, |line| {
                         line.on_mouse_move(cx.listener(
                             move |summary, event: &gpui::MouseMoveEvent, _, cx| {
@@ -283,6 +285,8 @@ impl CompareSummary {
                 div()
                     .flex()
                     .flex_col()
+                    .text_size(px(TEXT_SIZE))
+                    .line_height(px(LINE_HEIGHT))
                     .debug_selector(|| "compare-power".to_owned())
                     .child(self.render_header(cx))
                     .when(rows.is_empty(), |table| {

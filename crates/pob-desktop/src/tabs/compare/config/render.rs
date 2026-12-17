@@ -30,9 +30,6 @@ const COLUMN_GAP: f32 = 10.;
 /// Padding of a section box (0.5rem 0.75rem).
 const SECTION_PADDING_X: f32 = 12.;
 const SECTION_PADDING_Y: f32 = 8.;
-/// Gaps between the rows of a section box (0.5rem 1rem).
-const SECTION_ROW_GAP: f32 = 8.;
-const SECTION_COLUMN_GAP: f32 = 16.;
 /// Width of the control of each build (10rem).
 const CONTROL_WIDTH: f32 = 160.;
 /// Gap between the cells of a row (0.5rem).
@@ -150,6 +147,7 @@ impl CompareConfig {
         div()
             .debug_selector(move || selector)
             .w(px(CONTROL_WIDTH))
+            .flex_none()
             .flex()
             .items_center()
             .children(control)
@@ -207,7 +205,12 @@ impl CompareConfig {
                     .gap(px(CELL_GAP))
                     .when(row.differs, |cells| cells.bg(colors::panel_raised()))
                     .children(marked)
-                    .child(row.primary.option.label.clone())
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(row.primary.option.label.clone()),
+                    )
                     .children(Side::BOTH.map(|side| self.render_cell(row, side, cx))),
             )
             .children(self.render_tooltip(row, cx))
@@ -225,9 +228,7 @@ impl CompareConfig {
             .border_1()
             .border_color(colors::border())
             .flex()
-            .flex_wrap()
-            .gap_x(px(SECTION_COLUMN_GAP))
-            .gap_y(px(SECTION_ROW_GAP))
+            .flex_col()
             .child(
                 self.layout
                     .measure_section(&section.name, cx, |view| &mut view.layout),
