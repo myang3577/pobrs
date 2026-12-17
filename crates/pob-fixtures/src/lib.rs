@@ -1,5 +1,11 @@
 //! Test data that the tests of several crates share.
 
+mod desktop_files;
+mod desktop_tree;
+
+pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
+pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
+
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;

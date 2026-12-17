@@ -1,177 +1,24 @@
-//! The item sets that all builds of a game share.
+use pob_workbench::{BuildView, Workbench};
 
-use std::io;
-use std::path::Path;
-use std::sync::MutexGuard;
-
-use pob_app::{AppError, AppState, SharedItemSet};
+use crate::run_blocking;
 use pob_core::Game;
-use serde::{Deserialize, Serialize};
+use pob_workbench::library::shared_item_sets::SharedItemSetEdit;
+use pob_workbench::library::shared_item_sets::SharedItemSetView;
 use tauri::State;
-
-use super::settings::write_atomic;
-use crate::build_view::items::item_title;
-use crate::{BuildView, DesktopState, run_blocking};
-
-#[derive(Debug, Serialize, Deserialize)]
-struct SavedItemSet {
-    id: u32,
-    set: SharedItemSet,
-}
-
-#[derive(Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct SharedItemSetView {
-    id: u32,
-    title: String,
-    slots: Vec<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(tag = "action", rename_all = "snake_case")]
-pub(crate) enum SharedItemSetEdit {
-    Rename { id: u32, title: String },
-    Delete { id: u32 },
-    Move { id: u32, position: usize },
-}
-
-fn read(path: &Path) -> Result<Vec<SavedItemSet>, AppError> {
-    match std::fs::read(path) {
-        Ok(bytes) => serde_json::from_slice(&bytes),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(AppError::Storage(error.to_string())),
-    }
-    .map_err(|error| AppError::Storage(error.to_string()))
-}
-
-fn write(path: &Path, sets: &[SavedItemSet]) -> Result<(), AppError> {
-    let bytes = serde_json::to_vec(&sets).map_err(|error| AppError::Storage(error.to_string()))?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|error| AppError::Storage(error.to_string()))?;
-    }
-    write_atomic(path, &bytes).map_err(|error| AppError::Storage(error.to_string()))
-}
-
-fn position_of(sets: &[SavedItemSet], id: u32) -> Result<usize, AppError> {
-    sets.iter()
-        .position(|entry| entry.id == id)
-        .ok_or_else(|| AppError::InvalidInput(format!("shared item set {id} not found")))
-}
-
-fn checked_position(position: usize, limit: usize) -> Result<usize, AppError> {
-    position
-        .checked_sub(1)
-        .filter(|&index| index < limit)
-        .ok_or_else(|| AppError::InvalidInput("invalid shared item set position".to_owned()))
-}
-
-fn views(sets: Vec<SavedItemSet>) -> Vec<SharedItemSetView> {
-    sets.into_iter()
-        .map(|entry| SharedItemSetView {
-            id: entry.id,
-            title: entry.set.title,
-            slots: entry
-                .set
-                .slots
-                .iter()
-                .map(|(slot, item)| format!("{}: {}", slot.name, item_title(&item.text)))
-                .collect(),
-        })
-        .collect()
-}
-
-fn edit_set(sets: &mut Vec<SavedItemSet>, edit: SharedItemSetEdit) -> Result<(), AppError> {
-    match edit {
-        SharedItemSetEdit::Rename { id, title } => {
-            let position = position_of(sets, id)?;
-            let title = title.trim();
-            if title.is_empty() {
-                return Err(AppError::InvalidInput("set title is empty".to_owned()));
-            }
-            title.clone_into(&mut sets[position].set.title);
-        }
-        SharedItemSetEdit::Delete { id } => {
-            sets.remove(position_of(sets, id)?);
-        }
-        SharedItemSetEdit::Move { id, position } => {
-            let target = checked_position(position, sets.len())?;
-            let set = sets.remove(position_of(sets, id)?);
-            sets.insert(target, set);
-        }
-    }
-    Ok(())
-}
-
-impl DesktopState {
-    fn shared_set_path(&self, game: Game) -> std::path::PathBuf {
-        self.shared_item_sets.join(format!("{game}.json"))
-    }
-
-    fn read_shared_item_sets(&self, game: Game) -> Result<Vec<SharedItemSetView>, String> {
-        read(&self.shared_set_path(game))
-            .map(views)
-            .map_err(|error| error.to_string())
-    }
-
-    // Keep the active build and library stable throughout a read-modify-write.
-    fn change_shared_item_sets(
-        &self,
-        change: impl FnOnce(&AppState, &mut Vec<SavedItemSet>) -> Result<(), AppError>,
-    ) -> Result<Vec<SharedItemSetView>, String> {
-        let state: MutexGuard<'_, AppState> = self.lock()?;
-        let game = state
-            .active_build()
-            .ok_or(AppError::NoActiveBuild)
-            .map_err(|error| error.to_string())?
-            .game;
-        let path = self.shared_set_path(game);
-        let mut sets = read(&path).map_err(|error| error.to_string())?;
-        change(&state, &mut sets).map_err(|error| error.to_string())?;
-        write(&path, &sets).map_err(|error| error.to_string())?;
-        Ok(views(sets))
-    }
-
-    fn share_item_set(&self, id: u32, position: usize) -> Result<Vec<SharedItemSetView>, String> {
-        self.change_shared_item_sets(|state, sets| {
-            let target = checked_position(position, sets.len() + 1)?;
-            let set = state.snapshot_item_set(id)?;
-            let id = sets
-                .iter()
-                .map(|entry| entry.id)
-                .max()
-                .unwrap_or(0)
-                .checked_add(1)
-                .ok_or_else(|| AppError::InvalidInput("shared item set ID overflow".to_owned()))?;
-            sets.insert(target, SavedItemSet { id, set });
-            Ok(())
-        })
-    }
-
-    fn add_shared_item_set(&self, id: u32, position: usize) -> Result<BuildView, String> {
-        self.edit(|state| {
-            let game = state.active_build().ok_or(AppError::NoActiveBuild)?.game;
-            let mut sets = read(&self.shared_set_path(game))?;
-            let snapshot = sets.remove(position_of(&sets, id)?).set;
-            let index = position
-                .checked_sub(1)
-                .ok_or_else(|| AppError::InvalidInput("invalid item set position".to_owned()))?;
-            state.insert_shared_item_set(snapshot, index)
-        })
-    }
-}
 
 #[tauri::command]
 pub(crate) async fn list_shared_item_sets(
     game: Game,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<Vec<SharedItemSetView>, String> {
-    run_blocking(state, move |desktop| desktop.read_shared_item_sets(game)).await
+    run_blocking(state, move |desktop| desktop.list_shared_item_sets(game)).await
 }
 
 #[tauri::command]
 pub(crate) async fn share_item_set(
     id: u32,
     position: usize,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<Vec<SharedItemSetView>, String> {
     run_blocking(state, move |desktop| desktop.share_item_set(id, position)).await
 }
@@ -180,7 +27,7 @@ pub(crate) async fn share_item_set(
 pub(crate) async fn add_shared_item_set(
     id: u32,
     position: usize,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.add_shared_item_set(id, position)
@@ -191,13 +38,7 @@ pub(crate) async fn add_shared_item_set(
 #[tauri::command]
 pub(crate) async fn edit_shared_item_set(
     edit: SharedItemSetEdit,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<Vec<SharedItemSetView>, String> {
-    run_blocking(state, move |desktop| {
-        desktop.change_shared_item_sets(|_, sets| edit_set(sets, edit))
-    })
-    .await
+    run_blocking(state, move |desktop| desktop.edit_shared_item_set(edit)).await
 }
-
-#[cfg(test)]
-mod tests;

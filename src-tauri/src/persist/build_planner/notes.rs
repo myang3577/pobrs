@@ -1,23 +1,16 @@
-//! Tauri commands of the notes and the setting that the build planner file of `PoE` 2 reads.
+use pob_workbench::{BuildView, Workbench};
 
+use crate::run_blocking;
 use pob_app::{PlannerNote, PlannerNoteTarget};
 use tauri::State;
-
-use crate::{BuildView, DesktopState, run_blocking};
 
 /// The note of `target`, with the generated text of the item in a slot.
 #[tauri::command]
 pub(crate) async fn build_planner_note(
     target: PlannerNoteTarget,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<PlannerNote, String> {
-    run_blocking(state, move |desktop| {
-        desktop
-            .lock()?
-            .build_planner_note(&target)
-            .map_err(|err| err.to_string())
-    })
-    .await
+    run_blocking(state, move |desktop| desktop.build_planner_note(&target)).await
 }
 
 /// Sets the note of `target`. An empty note removes it.
@@ -25,10 +18,10 @@ pub(crate) async fn build_planner_note(
 pub(crate) async fn set_build_planner_note(
     target: PlannerNoteTarget,
     note: String,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
-        desktop.edit(|app| app.set_build_planner_note(&target, note))
+        desktop.set_build_planner_note(&target, note)
     })
     .await
 }
@@ -37,10 +30,10 @@ pub(crate) async fn set_build_planner_note(
 #[tauri::command]
 pub(crate) async fn set_build_planner_generated_item_text(
     on: bool,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
-        desktop.edit(|app| app.set_build_planner_generated_item_text(on))
+        desktop.set_build_planner_generated_item_text(on)
     })
     .await
 }
