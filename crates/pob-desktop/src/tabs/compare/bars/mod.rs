@@ -31,7 +31,11 @@ pub(super) fn bar(cx: &App) -> Div {
 }
 
 /// A label before its control (`.header-field`).
-pub(super) fn field(label: impl Into<SharedString>, control: impl IntoElement, cx: &App) -> Div {
+pub(in crate::tabs::compare) fn field(
+    label: impl Into<SharedString>,
+    control: impl IntoElement,
+    cx: &App,
+) -> Div {
     let theme = Theme::get(cx);
     div()
         .flex()

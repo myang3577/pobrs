@@ -22,8 +22,9 @@ use pob_workbench::views::compare::primary_label;
 use rubigo::{Checkbox, Scrollbar, Theme};
 
 use self::previews::EquipPreview;
-use self::sets::{SetKind, SideSets};
+use self::sets::SideSets;
 use super::ComparedBuilds;
+use super::bars::sets::SetKind;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::raster::SocketPreview;
 use crate::widgets::breakdown::bounds_probe;
