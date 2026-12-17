@@ -2,6 +2,7 @@
 //! background evaluation, startup build restore, and asset loading.
 
 mod builds;
+mod help;
 mod loadouts;
 mod regressions;
 mod sets;

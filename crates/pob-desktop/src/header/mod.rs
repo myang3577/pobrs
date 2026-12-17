@@ -285,6 +285,7 @@ impl HeaderView {
             .child(
                 Button::new("header-builds", "Builds")
                     .compact()
+                    .tooltip("Saved builds")
                     .text_size(px(13.))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenBuilds))),
             )
@@ -292,6 +293,7 @@ impl HeaderView {
             .child(
                 Button::new("header-save", "Save")
                     .compact()
+                    .tooltip("Save build (Ctrl/Cmd+S)")
                     .text_size(px(13.))
                     .disabled(save_disabled)
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::Save))),
@@ -308,6 +310,7 @@ impl HeaderView {
             .child(
                 Button::new("header-undo", "Undo")
                     .compact()
+                    .tooltip("Undo (Ctrl/Cmd+Z)")
                     .text_size(px(13.))
                     .disabled(!can_undo)
                     .on_click(move |_, _, cx| {
@@ -318,6 +321,7 @@ impl HeaderView {
             .child(
                 Button::new("header-redo", "Redo")
                     .compact()
+                    .tooltip("Redo (Ctrl/Cmd+Shift+Z)")
                     .text_size(px(13.))
                     .disabled(!can_redo)
                     .on_click(move |_, _, cx| {
@@ -391,6 +395,7 @@ impl HeaderView {
             .child(
                 Button::new("header-level-mode", mode_label)
                     .compact()
+                    .tooltip("In Auto, the level follows the allocated passive points.")
                     .text_size(theme.text.compact)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_level_mode(cx))),
             )

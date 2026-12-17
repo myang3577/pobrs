@@ -366,6 +366,7 @@ impl SidebarView {
             .child(
                 Button::new("sidebar-about", "About")
                     .compact()
+                    .tooltip("About and keyboard shortcuts (F1)")
                     .text_size(px(12.))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(SidebarEvent::ToggleAbout))),
             )
