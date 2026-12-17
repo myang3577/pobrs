@@ -5,15 +5,16 @@ mod element;
 use std::{borrow::Cow, ops::Range};
 
 use gpui::{
-    App, BoxShadow, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, IntoElement,
-    MouseButton, MouseDownEvent, Pixels, Point, Render, Role, SharedString, Window, div,
-    prelude::*, px, relative,
+    App, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, IntoElement, MouseButton,
+    MouseDownEvent, Pixels, Point, Render, Role, SharedString, Window, div, prelude::*, px,
+    relative,
 };
 
 use super::control::{
     TextControl, TextCore, attach_shared_handlers, move_to, notify_selection, select_range,
     select_to, shared_context_menu, stop_selecting,
 };
+use super::field_line::{LineState, field_line};
 use super::ime::impl_text_input_handler;
 use super::keys::{Cancel, End, Home, INPUT_CONTEXT, SelectToEnd, SelectToHome, Submit};
 use super::offsets::{segment_at, single_line};
@@ -214,22 +215,8 @@ impl TextInput {
         select_to(self, offset, window, cx);
     }
 
-    fn line_shadow(&self, theme: &Theme, focused: bool) -> Vec<BoxShadow> {
-        let line = theme.controls.input.border;
-        let (color, width) = match (self.invalid, focused) {
-            (true, false) => {
-                return vec![
-                    BoxShadow::new(px(0.), px(0.), theme.colors.danger)
-                        .spread_radius(theme.border.width)
-                        .inset(),
-                ];
-            }
-            (true, true) => (theme.colors.danger, theme.border.selection_width),
-            (false, true) => (line.active, theme.border.selection_width),
-            (false, false) if self.core.access.disabled => (line.disabled, theme.border.width),
-            (false, false) => (line.normal, theme.border.width),
-        };
-        vec![BoxShadow::new(px(0.), -width, color).inset()]
+    fn line_state(&self, focused: bool) -> LineState {
+        LineState::of(self.invalid, focused, self.core.access.disabled)
     }
 }
 
@@ -244,8 +231,7 @@ impl Render for TextInput {
         let theme = Theme::get(cx);
         let focused = self.core.focus_handle.is_focused(window);
         let colors = theme.controls.input;
-        let hover_line =
-            vec![BoxShadow::new(px(0.), -theme.border.width, colors.border.hover).inset()];
+        let hover_line = field_line(theme, LineState::Hovered);
         let (pad_x, pad_y, text_size) = self.size.field_metrics(theme);
         let mut field = div()
             .id("text-input")
@@ -261,7 +247,7 @@ impl Render for TextInput {
             .text_size(text_size)
             .line_height(relative(theme.text.line_height))
             .text_color(colors.text.normal)
-            .shadow(self.line_shadow(theme, focused))
+            .shadow(field_line(theme, self.line_state(focused)))
             .when(
                 !focused && !self.invalid && !self.core.access.disabled,
                 |field| field.hover(|style| style.shadow(hover_line)),

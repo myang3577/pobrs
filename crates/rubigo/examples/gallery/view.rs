@@ -123,6 +123,7 @@ impl Gallery {
                         },
                     )),
                 )
+                .child(Checkbox::new("label-first", "Label first", self.checked).label_before())
                 .child(Checkbox::new("off", "Disabled", false).disabled(true))
                 .child(Checkbox::new("on", "Disabled checked", true).disabled(true)),
         )

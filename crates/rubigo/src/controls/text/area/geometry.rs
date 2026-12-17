@@ -126,19 +126,21 @@ impl TextArea {
         let row = wrap.rows().get(row_ix)?;
 
         let theme = Theme::get(cx);
-        let (viewport, pad_x, pad_y, line_height) = match &self.painted {
-            Some(painted) => (
+        let (viewport, pad_x, pad_y, line_height) = if let Some(painted) = &self.painted {
+            (
                 painted.viewport_bounds,
                 painted.pad_x,
                 painted.pad_y,
                 painted.line_height,
-            ),
-            None => (
+            )
+        } else {
+            let (pad_x, pad_y) = self.padding(theme);
+            (
                 fallback_bounds,
-                theme.space.md,
-                theme.space.md,
+                pad_x,
+                pad_y,
                 self.resolved_line_height(theme),
-            ),
+            )
         };
         let start_x = self.x_for_offset(row_ix, range.start, window, cx);
         let end_in_row = range.end.min(row.range.end);

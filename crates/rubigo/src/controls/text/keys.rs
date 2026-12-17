@@ -75,7 +75,7 @@ actions!(
         Undo,
         /// Re-apply the last undone edit group.
         Redo,
-        /// Submit a single-line input.
+        /// Submit a single-line input, or a text area that submits on Enter.
         Submit,
         /// Cancel a single-line input.
         Cancel,
@@ -164,7 +164,7 @@ fn bind_input_keys(cx: &mut App) {
 fn bind_area_keys(cx: &mut App) {
     let area = Some("TextArea");
     cx.bind_keys([
-        KeyBinding::new("enter", Newline, area),
+        KeyBinding::new("enter", Submit, area),
         KeyBinding::new("shift-enter", Newline, area),
         KeyBinding::new("up", Up, area),
         KeyBinding::new("down", Down, area),

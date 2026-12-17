@@ -60,8 +60,7 @@ impl TextSurface for AreaSurface {
         cx: &mut App,
     ) -> Self::Prepaint {
         let theme = Theme::get(cx);
-        let pad_x = theme.space.md;
-        let pad_y = theme.space.md;
+        let (pad_x, pad_y) = self.area.read(cx).padding(theme);
         let (font, font_size, line_height, wrap_width) = {
             let area = self.area.read(cx);
             (
@@ -198,8 +197,7 @@ fn measure_area(
     cx: &mut App,
 ) -> Size<Pixels> {
     let theme = Theme::get(cx);
-    let pad_x = theme.space.md;
-    let pad_y = theme.space.md;
+    let (pad_x, pad_y) = area.read(cx).padding(theme);
     let width = known_width.unwrap_or(match available_width {
         AvailableSpace::Definite(w) => w,
         AvailableSpace::MinContent | AvailableSpace::MaxContent => px(200.),
@@ -234,7 +232,7 @@ fn unwrapped_min_width(area: &Entity<TextArea>, cx: &mut App) -> Option<Pixels> 
         let theme = Theme::get(cx);
         let font = area.resolved_font(theme);
         let font_size = area.resolved_text_size(theme);
-        let pad_x = theme.space.md;
+        let (pad_x, _) = area.padding(theme);
         let caret_width = theme.border.width;
         area.ensure_wrap(&font, font_size, None, cx);
         let content = area.wrap.as_ref()?.content_width()?;

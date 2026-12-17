@@ -4,6 +4,7 @@ mod area;
 mod blink;
 mod buffer;
 mod control;
+mod field_line;
 mod history;
 mod ime;
 mod input;

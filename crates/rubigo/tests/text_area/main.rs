@@ -6,6 +6,7 @@ mod large_and_colors;
 mod mouse;
 mod navigation;
 mod no_wrap;
+mod owner;
 
 use std::ops::Range;
 

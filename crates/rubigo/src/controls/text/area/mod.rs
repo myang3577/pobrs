@@ -5,26 +5,23 @@ mod element;
 mod geometry;
 mod measure;
 mod navigation;
+mod render;
 mod wrap;
 
 use std::{borrow::Cow, ops::Range};
 
 use gpui::{
-    App, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, Font, IntoElement,
-    MouseButton, Pixels, Render, Role, ScrollHandle, SharedString, Window, div, font, point,
-    prelude::*, px, relative,
+    App, Context, EventEmitter, FocusHandle, Focusable, Font, Pixels, ScrollHandle, SharedString,
+    Window, font, point, prelude::*, px,
 };
 
-use super::control::{
-    TextControl, TextCore, attach_shared_handlers, shared_context_menu, stop_selecting,
-};
+use super::control::{TextControl, TextCore, attach_shared_handlers};
 use super::ime::impl_text_input_handler;
 use super::keys::AREA_CONTEXT;
 use super::offsets::normalize_newlines;
 use crate::Theme;
-use crate::controls::{ContextMenu, FocusNext, FocusPrevious, Scrollbar, handle_tab_focus};
+use crate::controls::{FocusNext, FocusPrevious, handle_tab_focus};
 use colors::{adjust_spans_for_edit, normalize_spans};
-use element::text_area_element;
 use geometry::PaintedArea;
 use wrap::{CaretAffinity, WrapLayout};
 
@@ -35,6 +32,12 @@ pub use colors::ColorSpan;
 pub enum TextAreaEvent {
     /// The user changed the text.
     Change,
+    /// The user pressed Enter in an area that submits on Enter.
+    Submit,
+    /// The user asked to undo in an area whose owner keeps the undo history.
+    Undo,
+    /// The user asked to redo in an area whose owner keeps the undo history.
+    Redo,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -49,6 +52,30 @@ enum TabBehavior {
     #[default]
     MoveFocus,
     InsertTab,
+}
+
+/// What Enter does.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum EnterKey {
+    #[default]
+    Newline,
+    Submit,
+}
+
+/// Who keeps the undo history.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum UndoHistory {
+    #[default]
+    Area,
+    Owner,
+}
+
+/// How the field is drawn.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum FieldLook {
+    #[default]
+    Boxed,
+    Lined,
 }
 
 /// A multi-line text area with soft wrap, scrollbars, multi-step undo/redo, IME, and optional
@@ -68,6 +95,9 @@ pub struct TextArea {
     text_size: Option<Pixels>,
     tab_behavior: TabBehavior,
     soft_wrap: bool,
+    enter_key: EnterKey,
+    undo_history: UndoHistory,
+    look: FieldLook,
     rows: Option<usize>,
     invalid: bool,
     affinity: CaretAffinity,
@@ -93,6 +123,18 @@ impl TextControl for TextArea {
     }
 
     fn on_focus_gained(&mut self, _: &mut Window, _: &mut Context<Self>) {}
+
+    fn take_history_step(&mut self, redo: bool, cx: &mut Context<Self>) -> bool {
+        if self.undo_history == UndoHistory::Area {
+            return false;
+        }
+        cx.emit(if redo {
+            TextAreaEvent::Redo
+        } else {
+            TextAreaEvent::Undo
+        });
+        true
+    }
 
     fn on_selection_updated(&mut self, _: &mut Window, _: &mut Context<Self>) {
         self.affinity = CaretAffinity::Downstream;
@@ -143,6 +185,9 @@ impl TextArea {
             text_size: None,
             tab_behavior: TabBehavior::MoveFocus,
             soft_wrap: true,
+            enter_key: EnterKey::Newline,
+            undo_history: UndoHistory::Area,
+            look: FieldLook::Boxed,
             rows: None,
             invalid: false,
             affinity: CaretAffinity::Downstream,
@@ -194,6 +239,39 @@ impl TextArea {
     #[must_use]
     pub fn soft_wrap(mut self, soft_wrap: bool) -> Self {
         self.soft_wrap = soft_wrap;
+        self
+    }
+
+    /// Set whether Enter sends [`TextAreaEvent::Submit`] (`true`) or inserts a line break
+    /// (`false`, the default). Shift-Enter always inserts a line break.
+    #[must_use]
+    pub fn submit_on_enter(mut self, submit: bool) -> Self {
+        self.enter_key = if submit {
+            EnterKey::Submit
+        } else {
+            EnterKey::Newline
+        };
+        self
+    }
+
+    /// Let the owner keep the undo history. Undo and Redo then send [`TextAreaEvent::Undo`] and
+    /// [`TextAreaEvent::Redo`] and leave the text as it is; the owner restores it with
+    /// [`TextArea::set_text`] and [`TextArea::set_selection`].
+    #[must_use]
+    pub fn external_undo(mut self, external: bool) -> Self {
+        self.undo_history = if external {
+            UndoHistory::Owner
+        } else {
+            UndoHistory::Area
+        };
+        self
+    }
+
+    /// Draw the area as a [`super::TextInput`] field: no box, a line under the text, and the
+    /// padding of an input.
+    #[must_use]
+    pub fn lined(mut self) -> Self {
+        self.look = FieldLook::Lined;
         self
     }
 
@@ -387,17 +465,6 @@ impl TextArea {
         self.resolved_text_size(theme) * theme.text.line_height
     }
 
-    /// Outer height of an area that shows `rows` text rows.
-    fn rows_height(&self, rows: usize, theme: &Theme) -> Pixels {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "A visible row count fits in f32 for the area height."
-        )]
-        let text_height = self.resolved_line_height(theme) * rows as f32;
-        // Layout rounds the viewport to whole pixels. Round up so the rows never overflow it.
-        (text_height + theme.space.md * 2.).ceil() + theme.border.width * 2.
-    }
-
     /// The wrap width for a text column `width` wide, or `None` when soft wrap is off.
     pub(super) fn wrap_width_for(&self, width: Pixels) -> Option<Pixels> {
         self.soft_wrap.then_some(width)
@@ -486,114 +553,5 @@ fn normalize_shared(raw: SharedString) -> SharedString {
 impl Focusable for TextArea {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.core.focus_handle.clone()
-    }
-}
-
-impl Render for TextArea {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::get(cx);
-        let focused = self.core.focus_handle.is_focused(window);
-        let colors = theme.controls.text_area;
-        let font_family = match self.font_kind {
-            FontFamilyKind::Sans => theme.text.family.clone(),
-            FontFamilyKind::Mono => theme.text.mono_family.clone(),
-        };
-        let border_color = match (self.invalid, focused) {
-            (true, _) => theme.colors.danger,
-            (false, true) => colors.border.active,
-            (false, false) if self.core.access.disabled => colors.border.disabled,
-            (false, false) => colors.border.normal,
-        };
-        let hover_border = colors.border.hover;
-        let height = self.rows.map(|rows| self.rows_height(rows, theme));
-        let label = if self.aria_label.is_empty() {
-            self.placeholder.clone()
-        } else {
-            self.aria_label.clone()
-        };
-
-        let mut container = div()
-            .id("text-area")
-            .role(Role::TextInput)
-            .when(!label.is_empty(), |el| el.aria_label(label))
-            .flex()
-            .size_full()
-            .min_w_0()
-            .min_h_0()
-            .bg(colors.bg.normal)
-            .border(theme.border.width)
-            .border_color(border_color)
-            .font_family(font_family)
-            .text_size(self.resolved_text_size(theme))
-            .line_height(relative(theme.text.line_height))
-            .text_color(colors.text.normal)
-            .when(
-                !focused && !self.invalid && !self.core.access.disabled,
-                |el| el.hover(move |style| style.border_color(hover_border)),
-            );
-
-        container = if self.core.access.disabled {
-            container
-                .opacity(theme.controls.disabled_opacity)
-                .cursor(CursorStyle::OperationNotAllowed)
-        } else {
-            self.attach_handlers(container, focused, cx)
-        };
-
-        let mut viewport = div()
-            .id("text-area-viewport")
-            .flex_1()
-            .h_full()
-            .min_w_0()
-            .min_h_0()
-            .track_scroll(&self.scroll_handle)
-            .child(text_area_element(cx.entity()));
-        viewport = if self.soft_wrap {
-            viewport.overflow_y_scroll()
-        } else {
-            viewport.overflow_scroll()
-        };
-
-        if !self.core.access.disabled {
-            viewport = viewport
-                .cursor(CursorStyle::IBeam)
-                .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
-                .on_mouse_up(MouseButton::Left, cx.listener(stop_selecting))
-                .on_mouse_up_out(MouseButton::Left, cx.listener(stop_selecting));
-        }
-
-        let scrollbar_id = ("text-area-scrollbar", cx.entity_id());
-        let body = if self.soft_wrap {
-            container.child(viewport)
-        } else {
-            // The horizontal bar floats over the bottom padding so a one-row area keeps its height.
-            let h_scrollbar_id = ("text-area-h-scrollbar", cx.entity_id());
-            container.child(
-                div()
-                    .relative()
-                    .flex()
-                    .flex_1()
-                    .h_full()
-                    .min_w_0()
-                    .min_h_0()
-                    .child(viewport)
-                    .child(
-                        Scrollbar::horizontal(h_scrollbar_id, &self.scroll_handle)
-                            .overlay()
-                            .auto_hide(),
-                    ),
-            )
-        };
-        let body = body.child(Scrollbar::vertical(scrollbar_id, &self.scroll_handle));
-
-        let entity = cx.weak_entity();
-        let menu = ContextMenu::new("text-area-context-menu", body, move |window, cx| {
-            shared_context_menu(&entity, window, cx)
-        })
-        .disabled(self.core.access.disabled);
-        match height {
-            Some(height) => menu.w_full().h(height),
-            None => menu.size_full(),
-        }
     }
 }

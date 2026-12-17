@@ -14,6 +14,7 @@ pub struct Checkbox {
     label: SharedString,
     checked: bool,
     disabled: bool,
+    label_before: bool,
     on_change: Option<Listener<bool>>,
     style: StyleRefinement,
 }
@@ -26,6 +27,7 @@ impl Checkbox {
             label: label.into(),
             checked,
             disabled: false,
+            label_before: false,
             on_change: None,
             style: StyleRefinement::default(),
         }
@@ -34,6 +36,12 @@ impl Checkbox {
     /// Set whether the check box accepts input.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Put the label before the box instead of after it.
+    pub fn label_before(mut self) -> Self {
+        self.label_before = true;
         self
     }
 
@@ -71,9 +79,12 @@ impl RenderOnce for Checkbox {
             .font_family(theme.text.family.clone())
             .text_size(theme.text.size)
             .line_height(relative(theme.text.line_height))
-            .text_color(theme.colors.text)
-            .child(indicator)
-            .child(self.label);
+            .text_color(theme.colors.text);
+        checkbox = if self.label_before {
+            checkbox.child(self.label).child(indicator)
+        } else {
+            checkbox.child(indicator).child(self.label)
+        };
 
         if self.disabled {
             checkbox = checkbox.cursor(CursorStyle::OperationNotAllowed);
