@@ -1,15 +1,18 @@
 //! Interaction tests of the Tree tab on the small fixture tree, without art.
 
+use std::path::Path;
+
 use gpui::{
     AppContext, Entity, Modifiers, MouseButton, Pixels, Point as GpuiPoint, ScrollDelta,
     ScrollEvent, TestAppContext, VisualTestContext, point, px,
 };
 use pob_core::Game;
-use pob_fixtures::DesktopFixture;
+use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
 use pob_tree_model::camera::Camera;
 use pob_workbench::Workbench;
 
 use super::TreeTab;
+use crate::app::DesktopApp;
 use crate::workbench::WorkbenchStore;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -21,23 +24,43 @@ struct Opened<'a> {
     _fixture: DesktopFixture,
 }
 
+fn make_store(
+    fixture: &DesktopFixture,
+    data: &Path,
+    games: &[Game],
+    initial: Game,
+    cx: &mut TestAppContext,
+) -> Result<Entity<WorkbenchStore>, Box<dyn std::error::Error>> {
+    let workbench = Workbench::new(
+        fixture.root().join("builds"),
+        fixture.root().join("settings.json"),
+    );
+    for &game in games {
+        workbench.load_game_data(game, data)?;
+    }
+    if initial == Game::Poe1 {
+        workbench.new_build(initial)?;
+    } else {
+        workbench.switch_game(initial)?;
+    }
+    Ok(cx.new(|_| WorkbenchStore::from_workbench(workbench)))
+}
+
+fn settle(cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+}
+
 fn open(cx: &mut TestAppContext) -> Result<Opened<'_>, Box<dyn std::error::Error>> {
     cx.update(rubigo::init)?;
     cx.update(super::bind_keys);
     let fixture = DesktopFixture::new("tree_tab")?;
     let data = fixture.write_game_data(Game::Poe1, "data")?;
-    let workbench = Workbench::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    );
-    workbench.load_game_data(Game::Poe1, &data)?;
-    workbench.new_build(Game::Poe1)?;
-    let store = cx.new(|_| WorkbenchStore::from_workbench(workbench));
+    let store = make_store(&fixture, &data, &[Game::Poe1], Game::Poe1, cx)?;
     let for_tab = store.clone();
     let (tab, cx) = cx.add_window_view(move |_, cx| TreeTab::new(for_tab, cx));
-    cx.run_until_parked();
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
+    settle(cx);
     Ok(Opened {
         tab,
         store,
@@ -190,5 +213,147 @@ fn check_the_wheel_and_the_keys_zoom(cx: &mut TestAppContext) -> TestResult {
         Some(reset),
         opened.tab.read_with(opened.cx, |tab, _| tab.view.fit)
     );
+    Ok(())
+}
+
+#[gpui::test]
+fn switching_games_at_the_same_view_size_recomputes_fit_and_reset_view(cx: &mut TestAppContext) {
+    let result = check_switching_games_at_the_same_view_size_recomputes_fit_and_reset_view(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_switching_games_at_the_same_view_size_recomputes_fit_and_reset_view(
+    cx: &mut TestAppContext,
+) -> TestResult {
+    cx.update(rubigo::init)?;
+    cx.update(super::bind_keys);
+    let fixture = DesktopFixture::new("tree_tab_switch_game")?;
+    let data = fixture.write_game_data(Game::Poe1, "data")?;
+    let mut poe2_tree = desktop_tree(Game::Poe2)?;
+    for group in &mut poe2_tree.groups {
+        group.x = -3000.0;
+        group.y = 5000.0;
+    }
+    fixture.write_bundle("data", &poe2_tree, &desktop_game_data(Game::Poe2)?)?;
+    let store = make_store(&fixture, &data, &[Game::Poe1, Game::Poe2], Game::Poe1, cx)?;
+    let for_tab = store.clone();
+    let (tab, visual) = cx.add_window_view(move |_, cx| TreeTab::new(for_tab, cx));
+    settle(visual);
+
+    let (view_size, poe1_fit) = tab.read_with(visual, |tab, _| (tab.view.size, tab.view.fit));
+    let poe1_fit = poe1_fit.ok_or("no PoE 1 fit")?;
+    // Move away from the fit camera before switching games.
+    let from = tab.read_with(visual, |tab, _| tab.pointer.origin) + point(px(10.), px(10.));
+    let to = from + point(px(40.), px(25.));
+    visual.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
+    assert!(tab.read_with(visual, |tab, _| tab.view.custom.is_some()));
+
+    // Switch to PoE 2 without resizing the window.
+    store.update(visual, |store, cx| store.switch_game(Game::Poe2, cx));
+    settle(visual);
+
+    let (same_size, poe2_fit, shown, expected_poe2_fit) = tab.read_with(visual, |tab, _| {
+        let expected = tab.tree.as_ref().map(|tree| {
+            Camera::fit(
+                tree.build.graph.nodes().iter().map(|node| node.position),
+                tab.view.size,
+                0.0,
+            )
+        });
+        (tab.view.size, tab.view.fit, tab.view.camera(), expected)
+    });
+    assert_eq!(same_size, view_size);
+    let poe2_fit = poe2_fit.ok_or("no PoE 2 fit")?;
+    assert_eq!(Some(poe2_fit), expected_poe2_fit);
+    assert_ne!(poe2_fit, poe1_fit);
+    assert_eq!(shown, Some(poe2_fit));
+
+    // Zoom away and press `0` (ResetView): it must reset to the PoE 2 fit, not PoE 1's.
+    let focus = tab.read_with(visual, |tab, _| tab.focus_handle.clone());
+    visual.update(|window, cx| window.focus(&focus, cx));
+    visual.simulate_keystrokes("-");
+    assert_ne!(
+        tab.read_with(visual, |tab, _| tab.view.camera()),
+        Some(poe2_fit)
+    );
+    visual.simulate_keystrokes("0");
+    assert_eq!(
+        tab.read_with(visual, |tab, _| tab.view.camera()),
+        Some(poe2_fit)
+    );
+    Ok(())
+}
+
+#[gpui::test]
+fn alt_wheel_steps_poe2_alloc_mode_and_notifies_desktop_app(cx: &mut TestAppContext) {
+    let result = check_alt_wheel_steps_poe2_alloc_mode_and_notifies_desktop_app(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_alt_wheel_steps_poe2_alloc_mode_and_notifies_desktop_app(
+    cx: &mut TestAppContext,
+) -> TestResult {
+    cx.update(rubigo::init)?;
+    cx.update(crate::actions::bind_keys);
+    let fixture = DesktopFixture::new("tree_tab_alt_wheel")?;
+    let data = fixture.write_game_data(Game::Poe1, "data")?;
+    fixture.write_game_data(Game::Poe2, "data")?;
+    let store = make_store(&fixture, &data, &[Game::Poe1, Game::Poe2], Game::Poe2, cx)?;
+    let for_app = store.clone();
+    let (app, visual) = cx.add_window_view(move |window, cx| DesktopApp::new(for_app, window, cx));
+    settle(visual);
+
+    let tree = app.read_with(visual, |app, _| app.tree().clone());
+    let at = tree.read_with(visual, |tab, _| tab.pointer.origin) + point(px(40.), px(40.));
+    let before = tree
+        .read_with(visual, |tab, _| tab.view.camera())
+        .ok_or("no PoE 2 camera")?;
+    let alt = Modifiers {
+        alt: true,
+        ..Modifiers::default()
+    };
+    let scroll = |visual: &mut VisualTestContext, dy: f32| {
+        visual.simulate_mouse_move(at, None, alt);
+        visual.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+            modifiers: alt,
+            ..ScrollEvent::default()
+        });
+    };
+
+    // Wheel up steps Main (0) -> Set 1 (1) -> Set 2 (2), clamped at weapon_set_count (2).
+    for expected in [1, 2, 2] {
+        scroll(visual, 100.0);
+        assert_eq!(app.read_with(visual, |app, _| app.alloc_mode()), expected);
+        assert_eq!(tree.read_with(visual, |tab, _| tab.alloc_mode), expected);
+    }
+    // Wheel down steps back to 1 -> 0 -> 0.
+    for expected in [1, 0, 0] {
+        scroll(visual, -100.0);
+        assert_eq!(app.read_with(visual, |app, _| app.alloc_mode()), expected);
+        assert_eq!(tree.read_with(visual, |tab, _| tab.alloc_mode), expected);
+    }
+    // Alt+wheel in PoE 2 must not zoom the tree.
+    assert_eq!(
+        tree.read_with(visual, |tab, _| tab.view.camera()),
+        Some(before)
+    );
+
+    // In PoE 1, Alt+wheel zooms as normal and leaves alloc_mode at 0.
+    store.update(visual, |store, cx| store.switch_game(Game::Poe1, cx));
+    settle(visual);
+    let poe1_before = tree
+        .read_with(visual, |tab, _| tab.view.camera())
+        .ok_or("no PoE 1 camera")?;
+    scroll(visual, -100.0);
+    let poe1_after = tree
+        .read_with(visual, |tab, _| tab.view.camera())
+        .ok_or("no PoE 1 camera after scroll")?;
+    assert!(poe1_after.scale < poe1_before.scale);
+    assert_eq!(app.read_with(visual, |app, _| app.alloc_mode()), 0);
+    assert_eq!(tree.read_with(visual, |tab, _| tab.alloc_mode), 0);
     Ok(())
 }

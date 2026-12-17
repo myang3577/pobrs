@@ -20,7 +20,7 @@ use crate::actions::{
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
-use crate::tabs::tree::TreeTab;
+use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::workbench::{WorkbenchEvent, WorkbenchStore};
 
 const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
@@ -91,6 +91,9 @@ impl DesktopApp {
             cx.subscribe(&sidebar, |this, _, event, cx| {
                 this.on_sidebar_event(*event, cx);
             }),
+            cx.subscribe(&tree, |this, _, event, cx| {
+                this.on_tree_event(*event, cx);
+            }),
             cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
                 if window.focused(cx).is_none() {
                     window.focus(&this.focus_handle, cx);
@@ -156,6 +159,11 @@ impl DesktopApp {
     #[must_use]
     pub const fn alloc_mode(&self) -> u32 {
         self.alloc_mode
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn tree(&self) -> &Entity<TreeTab> {
+        &self.tree
     }
 
     /// Whether the unsaved-changes confirmation modal is currently open.
@@ -349,6 +357,12 @@ impl DesktopApp {
                 self.about_open = !self.about_open;
                 cx.notify();
             }
+        }
+    }
+
+    fn on_tree_event(&mut self, event: TreeTabEvent, cx: &mut Context<Self>) {
+        match event {
+            TreeTabEvent::AllocModeChanged(mode) => self.set_alloc_mode(mode, cx),
         }
     }
 

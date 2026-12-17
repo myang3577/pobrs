@@ -26,8 +26,8 @@ actions!(
     ]
 );
 
-/// Binds the keys of the tree canvas, as the current app: `+`, `=`, and Page Up zoom in; `-`
-/// and Page Down zoom out; `0` fits the tree; the left and right arrows pan.
+/// Binds the keys of the tree canvas: `+`, `=`, and Page Up zoom in; `-` and Page Down zoom
+/// out; `0` fits the tree; the left and right arrows pan.
 pub fn bind_keys(cx: &mut App) {
     let context = Some(TREE_CONTEXT);
     cx.bind_keys([

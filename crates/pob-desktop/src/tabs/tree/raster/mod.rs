@@ -1,5 +1,5 @@
-//! Paints the draw list of the tree into pixmaps on the CPU, with the art as the current app
-//! draws it: sprites, tiled and orbit connectors, strokes with dashes and glows, fills, and text.
+//! Paints the draw list of the tree into pixmaps on the CPU with the in-game art: sprites,
+//! tiled and orbit connectors, strokes with dashes and glows, fills, and text.
 
 mod art;
 mod bounds;

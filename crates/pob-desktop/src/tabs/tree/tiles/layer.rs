@@ -32,6 +32,8 @@ pub(crate) struct TileDraw {
 struct Layer {
     key: LayerKey,
     tiles: FxHashMap<TileIndex, Option<Arc<RenderImage>>>,
+    /// Whether this layer covered a non-empty view on its own grid.
+    covered: bool,
 }
 
 impl Layer {
@@ -45,10 +47,13 @@ impl Layer {
 }
 
 /// The tiles of one layer.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct LayerSlot {
+    transparent: bool,
     current: Option<Layer>,
-    /// The last layer that covered the view. It shows where the current layer has no tile yet.
+    /// The last layer that covered the view. For an opaque layer it shows where the current
+    /// layer has no tile yet; for a transparent layer it shows alone until the current layer
+    /// covers the view.
     previous: Option<Layer>,
     /// The key of the running job.
     job: Option<LayerKey>,
@@ -57,6 +62,25 @@ pub(crate) struct LayerSlot {
 }
 
 impl LayerSlot {
+    /// A slot for an opaque layer.
+    pub(crate) fn opaque() -> Self {
+        Self::new(false)
+    }
+
+    /// A slot for a transparent layer.
+    pub(crate) fn transparent() -> Self {
+        Self::new(true)
+    }
+
+    fn new(transparent: bool) -> Self {
+        Self {
+            transparent,
+            current: None,
+            previous: None,
+            job: None,
+            retired: Vec::new(),
+        }
+    }
     /// Shows the layer `key`. Returns the tiles that a new job must paint: the `visible` tiles
     /// first, then the `prefetch` tiles. `None` while a job runs or when nothing is missing.
     /// Tiles outside `keep` are dropped.
@@ -76,9 +100,9 @@ impl LayerSlot {
             }
             kept
         });
-        if current.covers(visible)
-            && let Some(previous) = self.previous.take()
-        {
+        let covers_visible = current.covers(visible);
+        current.covered = !visible.is_empty() && covers_visible;
+        if covers_visible && let Some(previous) = self.previous.take() {
             self.retired.extend(previous.images());
         }
         if self.job.is_some() {
@@ -102,16 +126,22 @@ impl LayerSlot {
     }
 
     /// Makes an empty layer of `key` current. The old current layer becomes the fallback if
-    /// it covered the view; else the older fallback stays.
+    /// it covered the view on its grid; else the older fallback stays.
     fn replace(&mut self, key: LayerKey, visible: &[TileIndex]) {
         let fresh = Layer {
             key,
             tiles: FxHashMap::default(),
+            covered: false,
         };
         let Some(old) = self.current.replace(fresh) else {
             return;
         };
-        if old.covers(visible) || self.previous.is_none() {
+        let old_covers = if old.key.grid == key.grid {
+            !visible.is_empty() && old.covers(visible)
+        } else {
+            old.covered
+        };
+        if old_covers || (self.previous.is_none() && !old.tiles.is_empty()) {
             if let Some(previous) = self.previous.replace(old) {
                 self.retired.extend(previous.images());
             }
@@ -140,11 +170,17 @@ impl LayerSlot {
         }
     }
 
-    /// The tiles to paint under `camera`, in painting order: the fallback tiles, then the
-    /// current tiles.
+    /// The tiles to paint under `camera`, in painting order. An opaque layer paints the
+    /// fallback under the current tiles; a transparent layer paints only the fallback while it
+    /// is kept, then switches cleanly to the current layer.
     pub(crate) fn draws(&self, camera: Camera) -> Vec<TileDraw> {
         let mut draws = Vec::new();
-        for layer in self.previous.iter().chain(&self.current) {
+        let layers = if self.transparent {
+            [self.previous.as_ref().or(self.current.as_ref()), None]
+        } else {
+            [self.previous.as_ref(), self.current.as_ref()]
+        };
+        for layer in layers.into_iter().flatten() {
             let grid = layer.key.grid;
             let zoom = camera.scale / grid.scale;
             let side = grid.tile_side() * zoom;

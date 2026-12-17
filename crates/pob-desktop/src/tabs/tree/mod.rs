@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    App, Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement, Pixels,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, ParentElement, Pixels,
     Point as GpuiPoint, Render, Styled, Subscription, Task, Window, anchored, canvas, deferred,
     div, point, prelude::*, px,
 };
@@ -43,9 +43,16 @@ use crate::workbench::WorkbenchStore;
 
 const EMPTY_TEXT: &str =
     "Load game data for the active game (Import/Export tab) to view its passive tree.";
-/// The gap between the pointer and the tooltip, as in the current app.
+/// The gap between the pointer and the tooltip, in pixels.
 const TOOLTIP_OFFSET: f32 = 14.0;
 const TOOLTIP_MARGIN: f32 = 8.0;
+
+/// Events emitted by [`TreeTab`] to the root shell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TreeTabEvent {
+    /// User stepped the `PoE` 2 passive allocation mode with `Alt+wheel`.
+    AllocModeChanged(u32),
+}
 
 /// The tree of the active game, as the tab loaded it.
 struct LoadedTree {
@@ -84,6 +91,8 @@ pub struct TreeTab {
     _subscriptions: Vec<Subscription>,
 }
 
+impl EventEmitter<TreeTabEvent> for TreeTab {}
+
 impl TreeTab {
     /// The Tree tab of `store`.
     pub fn new(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
@@ -100,8 +109,8 @@ impl TreeTab {
             marks: Arc::default(),
             base_revision: 0,
             overlay_revision: 0,
-            base: LayerSlot::default(),
-            overlay: LayerSlot::default(),
+            base: LayerSlot::opaque(),
+            overlay: LayerSlot::transparent(),
             clock_start: Instant::now(),
             ring_clock: 0.0,
             ring_timer: None,
@@ -152,6 +161,8 @@ impl TreeTab {
 
     fn load(&mut self, game: Option<Game>, cx: &mut Context<Self>) {
         self.tree = None;
+        self.shown_generation = None;
+        self.view.clear_tree();
         self.base.clear();
         self.overlay.clear();
         self.pointer = PointerState::default();

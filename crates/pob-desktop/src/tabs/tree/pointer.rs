@@ -16,13 +16,15 @@ use pob_tree_model::path::{NodeClick, PathFinder, count_unallocated_nodes};
 use pob_tree_model::radii::NodeRadii;
 use pob_tree_model::scene::PointerMarks;
 
-use super::TreeTab;
 use super::view::{CLICK_ZOOM, wheel_zoom_factor};
+use super::{TreeTab, TreeTabEvent};
 
 /// A press that moves less than this many pixels is a click.
 const CLICK_SLOP: f64 = 4.0;
 /// The pixels of one line of a line-based wheel.
 const WHEEL_LINE: f32 = 24.0;
+const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
+const MAX_ALLOC_MODE: u32 = 3;
 
 /// A mouse press on the canvas.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -51,6 +53,17 @@ pub(super) struct PointerState {
     pub(super) origin: gpui::Point<Pixels>,
     pub(super) press: Option<Press>,
     pub(super) hover: Option<Hover>,
+}
+
+/// Steps the `PoE` 2 allocation mode up or down by one, clamped to `0..=weapon_set_count`
+/// (and at most [`MAX_ALLOC_MODE`]).
+pub(super) fn step_alloc_mode(mode: u32, step_up: bool, weapon_set_count: u32) -> u32 {
+    let max_mode = weapon_set_count.min(MAX_ALLOC_MODE);
+    if step_up {
+        mode.saturating_add(1).min(max_mode)
+    } else {
+        mode.saturating_sub(1).min(max_mode)
+    }
 }
 
 /// The weapon set of allocation mode `mode`: `None` for the main tree.
@@ -144,9 +157,29 @@ impl TreeTab {
         if delta.y == px(0.0) {
             return;
         }
+        if event.modifiers.alt
+            && self
+                .tree
+                .as_ref()
+                .is_some_and(|tree| tree.data.game == Game::Poe2)
+        {
+            let weapon_set_count = self
+                .store
+                .read(cx)
+                .build()
+                .map_or(DEFAULT_WEAPON_SET_COUNT, |build| {
+                    build.sets.weapon_set_count
+                });
+            let next = step_alloc_mode(self.alloc_mode, delta.y > px(0.0), weapon_set_count);
+            if next != self.alloc_mode {
+                self.alloc_mode = next;
+                self.refresh_hover(cx);
+                cx.emit(TreeTabEvent::AllocModeChanged(next));
+            }
+            return;
+        }
         let at = self.local(event.position);
-        // A wheel move toward the user zooms out, as a browser wheel event with a positive
-        // `deltaY`.
+        // A wheel move toward the user (negative `delta.y`) zooms out.
         let factor = wheel_zoom_factor(-f64::from(delta.y));
         self.view.update(|camera| camera.zoom_at(factor, at));
         self.set_hover(None, cx);
@@ -248,5 +281,28 @@ impl TreeTab {
                 cx,
             ),
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::step_alloc_mode;
+
+    #[test]
+    fn steps_alloc_mode_within_available_weapon_sets() {
+        assert_eq!(
+            [
+                step_alloc_mode(0, true, 2),
+                step_alloc_mode(1, true, 2),
+                step_alloc_mode(2, true, 2),
+            ],
+            [1, 2, 2]
+        );
+        assert_eq!(step_alloc_mode(2, true, 3), 3);
+        assert_eq!(step_alloc_mode(3, true, 3), 3);
+        assert_eq!(
+            [step_alloc_mode(1, false, 2), step_alloc_mode(0, false, 2)],
+            [0, 0]
+        );
     }
 }

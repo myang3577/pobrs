@@ -1,5 +1,8 @@
 //! Tests of the tile grid and of the tiles of a layer.
 
+use std::sync::Arc;
+
+use gpui::RenderImage;
 use pob_tree_model::camera::Camera;
 use pob_tree_model::color::Rgba;
 use pob_tree_model::draw::{DrawItem, Fill, Glow, Segment, Shape, Stroke};
@@ -136,9 +139,15 @@ fn key(revision: u64, scale: f64) -> LayerKey {
     }
 }
 
+fn dummy_image() -> Arc<RenderImage> {
+    Arc::new(RenderImage::new(vec![image::Frame::new(
+        image::RgbaImage::new(1, 1),
+    )]))
+}
+
 #[test]
 fn asks_for_missing_tiles_once_while_a_job_runs() {
-    let mut slot = LayerSlot::default();
+    let mut slot = LayerSlot::opaque();
     let visible = [(0, 0), (1, 0)];
     let prefetch = [(0, 0), (1, 0), (2, 0)];
     let first = slot.want(key(1, 1.0), (&visible, &prefetch, &prefetch));
@@ -161,7 +170,7 @@ fn asks_for_missing_tiles_once_while_a_job_runs() {
 
 #[test]
 fn drops_the_tiles_of_a_layer_that_is_no_longer_shown() {
-    let mut slot = LayerSlot::default();
+    let mut slot = LayerSlot::opaque();
     let visible = [(0, 0)];
     let _ = slot.want(key(1, 1.0), (&visible, &visible, &visible));
     // The content changes before the job ends: its tiles are stale.
@@ -174,4 +183,77 @@ fn drops_the_tiles_of_a_layer_that_is_no_longer_shown() {
         "the new revision paints its own tiles"
     );
     assert!(slot.draws(camera(0.0, 0.0)).is_empty());
+}
+
+fn assert_draws_only(slot: &LayerSlot, allowed: &[&Arc<RenderImage>]) {
+    let draws = slot.draws(camera(0.0, 0.0));
+    assert_eq!(draws.len(), allowed.len());
+    assert!(
+        draws
+            .iter()
+            .all(|draw| allowed.iter().any(|img| Arc::ptr_eq(&draw.image, img)))
+    );
+}
+
+#[test]
+fn transparent_layer_never_draws_previous_and_current_together() {
+    let mut slot = LayerSlot::transparent();
+    let visible = [(0, 0), (1, 0)];
+    let prev_a = dummy_image();
+    let prev_b = dummy_image();
+    let _ = slot.want(key(1, 1.0), (&visible, &visible, &visible));
+    slot.finish(
+        key(1, 1.0),
+        vec![
+            ((0, 0), Some(Arc::clone(&prev_a))),
+            ((1, 0), Some(Arc::clone(&prev_b))),
+        ],
+    );
+    let _ = slot.want(key(1, 1.0), (&visible, &visible, &visible));
+
+    // A new overlay revision paints only one of the two visible tiles (as after a pan).
+    let next_a = dummy_image();
+    let next_b = dummy_image();
+    let _ = slot.want(key(2, 1.0), (&visible, &visible, &visible));
+    slot.finish(key(2, 1.0), vec![((0, 0), Some(Arc::clone(&next_a)))]);
+    let missing = slot.want(key(2, 1.0), (&visible, &visible, &visible));
+    assert_eq!(missing, Some(vec![(1, 0)]));
+
+    // While current is partial, only previous draws so the two revisions never alpha-blend.
+    assert_draws_only(&slot, &[&prev_a, &prev_b]);
+
+    // Once current covers the visible tiles, previous retires and only current draws.
+    slot.finish(key(2, 1.0), vec![((1, 0), Some(Arc::clone(&next_b)))]);
+    let _ = slot.want(key(2, 1.0), (&visible, &visible, &visible));
+    assert_draws_only(&slot, &[&next_a, &next_b]);
+}
+
+#[test]
+fn replace_compares_coverage_only_within_the_same_zoom_grid() {
+    let mut slot = LayerSlot::opaque();
+    let img_g1 = dummy_image();
+    let img_g2 = dummy_image();
+
+    // Grid 1 (scale 0.5) covers the view completely.
+    let vis_g1 = [(0, 0)];
+    let _ = slot.want(key(1, 0.5), (&vis_g1, &vis_g1, &vis_g1));
+    slot.finish(key(1, 0.5), vec![((0, 0), Some(Arc::clone(&img_g1)))]);
+    let _ = slot.want(key(1, 0.5), (&vis_g1, &vis_g1, &vis_g1));
+
+    // Zoom to Grid 2 (scale 1.0), which only finishes one of two visible tiles.
+    let vis_g2 = [(0, 0), (1, 0)];
+    let _ = slot.want(key(1, 1.0), (&vis_g2, &vis_g2, &vis_g2));
+    slot.finish(key(1, 1.0), vec![((0, 0), Some(Arc::clone(&img_g2)))]);
+    let _ = slot.want(key(1, 1.0), (&vis_g2, &vis_g2, &vis_g2));
+
+    // Zoom to Grid 3 (scale 0.25) where visible happens to be [(0, 0)].
+    // Partial Grid 2 must not replace complete Grid 1 as the fallback.
+    let vis_g3 = [(0, 0)];
+    let _ = slot.want(key(1, 0.25), (&vis_g3, &vis_g3, &vis_g3));
+    let draws = slot.draws(camera(0.0, 0.0));
+    assert_eq!(draws.len(), 1);
+    assert!(Arc::ptr_eq(&draws[0].image, &img_g1));
+    let retired = slot.take_retired();
+    assert!(retired.iter().any(|img| Arc::ptr_eq(img, &img_g2)));
+    assert!(!retired.iter().any(|img| Arc::ptr_eq(img, &img_g1)));
 }

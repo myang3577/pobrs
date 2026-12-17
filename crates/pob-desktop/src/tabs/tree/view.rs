@@ -84,6 +84,12 @@ impl TreeView {
         self.custom = None;
     }
 
+    /// Clears the cached fit and custom camera when the tree changes.
+    pub(crate) fn clear_tree(&mut self) {
+        self.fit = None;
+        self.custom = None;
+    }
+
     /// Shows the camera `(zoom_level, zoom_x, zoom_y)` that a build saved, or the fit for the
     /// default camera.
     pub(crate) fn restore(&mut self, saved: (f64, f64, f64), graph: &TreeGraph) {
@@ -213,5 +219,29 @@ mod tests {
         assert!(wheel_zoom_factor(100.0) < 1.0);
         assert!(wheel_zoom_factor(-100.0) > 1.0);
         assert!((wheel_zoom_factor(1e6) - wheel_zoom_factor(240.0)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn recomputes_the_fit_after_clearing_the_tree_at_the_same_size() -> TestResult {
+        let mut view = view();
+        let first_fit = view.fit.ok_or("no fit")?;
+        view.pan(25.0, -15.0);
+        assert!(view.custom.is_some());
+
+        let node = |id, x, y| GraphNode::new(id, NodeKind::Normal, Point::new(x, y));
+        let other = TreeGraph::from_parts(
+            Game::Poe2,
+            vec![node(1, -5000.0, -3000.0), node(2, 15000.0, 9000.0)],
+            Vec::new(),
+        );
+        view.clear_tree();
+        view.resize(view.size, &other);
+        let second_fit = view.fit.ok_or("no second fit")?;
+        assert_ne!(second_fit, first_fit);
+        assert_eq!(view.camera(), Some(second_fit));
+        view.pan(10.0, 10.0);
+        view.reset();
+        assert_eq!(view.camera(), Some(second_fit));
+        Ok(())
     }
 }
