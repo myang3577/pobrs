@@ -1,4 +1,4 @@
-//! The passive node preview of a breakdown follows the build.
+//! Cell tooltips in a Calcs breakdown.
 
 use gpui::{AppContext, Bounds, Modifiers, TestAppContext, VisualTestContext, point, px, size};
 use pob_app::{
@@ -17,6 +17,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 /// The `Brute` notable of the fixture tree.
 const NODE: u32 = 2;
 const ROW: &str = "breakdown-part-0-0-0-0";
+const ITEM_CARD: &str = "calcs-breakdown-item-card";
 
 const BRUTE_XML: &str = r#"<PathOfBuilding><Build level="1" className="Marauder"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
@@ -73,7 +74,7 @@ fn show(
             mod_table: None,
         }],
     };
-    let anchor = Bounds::new(point(px(40.), px(40.)), size(px(40.), px(20.)));
+    let anchor = Bounds::new(point(px(190.), px(40.)), size(px(40.), px(20.)));
     popup.show(Some(breakdown), anchor, cx);
 }
 
@@ -116,9 +117,9 @@ fn a_passive_edit_refreshes_the_preview_under_the_stationary_pointer(cx: &mut Te
 }
 
 #[gpui::test]
-fn an_item_row_shows_the_build_item_card(cx: &mut TestAppContext) {
+fn a_breakdown_item_card_stays_visible_over_its_source(cx: &mut TestAppContext) {
     check(&(|| -> TestResult {
-        let fixture = DesktopFixture::new("calcs_item_card")?;
+        let fixture = DesktopFixture::new("calcs_item_card_overlap")?;
         let workbench = brute_workbench(&fixture)?;
         let store = cx.new(|_| WorkbenchStore::from_workbench(workbench));
         cx.update(rubigo::init)?;
@@ -131,9 +132,32 @@ fn an_item_row_shows_the_build_item_card(cx: &mut TestAppContext) {
                 cx,
             );
         });
+        visual.simulate_resize(size(px(640.), px(480.)));
         hover_row(visual)?;
+        let cell = visual.debug_bounds(ROW).ok_or("no breakdown cell")?;
+        let card = visual.debug_bounds(ITEM_CARD).ok_or("no item card")?;
+        assert!(card.left() > cell.right(), "the card fits to the right");
+
+        visual.simulate_resize(size(px(470.), px(480.)));
         visual.refresh()?;
-        assert!(visual.debug_bounds("calcs-breakdown-item-card").is_some());
+        visual.run_until_parked();
+        let cell = visual.debug_bounds(ROW).ok_or("no cell in narrow window")?;
+        let position = point(cell.left() + px(2.), cell.center().y);
+        // Fail on the first hover loss so a redraw loop cannot hang the test.
+        let _hover = visual.update(|_, cx| {
+            cx.observe(&popup, |popup, cx| {
+                assert!(popup.read(cx).hover.is_some(), "the card cleared its hover");
+            })
+        });
+        visual.simulate_mouse_move(position, None, Modifiers::default());
+        for _ in 0..3 {
+            visual.refresh()?;
+            visual.run_until_parked();
+            let card = visual
+                .debug_bounds(ITEM_CARD)
+                .ok_or("item card flickered")?;
+            assert!(card.contains(&position), "the card overlaps the pointer");
+        }
         Ok(())
     })());
 }

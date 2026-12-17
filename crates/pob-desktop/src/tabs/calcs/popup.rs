@@ -16,7 +16,7 @@ use rubigo::{Scrollbar, Theme, layers};
 
 use crate::widgets::breakdown::{BreakdownOptions, CellTooltipHover, render_breakdown_parts};
 use crate::widgets::breakdown_art::{BreakdownArt, render_cell_tooltip};
-use crate::widgets::item_card::{ItemCardView, floating_card};
+use crate::widgets::item_card::ItemCardView;
 use crate::workbench::WorkbenchStore;
 
 actions!(
@@ -241,7 +241,7 @@ impl BreakdownPopup {
         }
     }
 
-    fn render_tooltip(&self, window: &Window, cx: &App) -> Option<AnyElement> {
+    fn render_tooltip(&self, cx: &App) -> Option<AnyElement> {
         let hover = self.hover.as_ref()?;
         if let BreakdownCellTooltip::Item { item_id } = hover.tooltip {
             let store = self.store.read(cx);
@@ -257,7 +257,18 @@ impl BreakdownPopup {
             let card = div()
                 .debug_selector(|| "calcs-breakdown-item-card".to_owned())
                 .child(card);
-            return Some(floating_card(hover.bounds, card, window));
+            return Some(
+                deferred(
+                    anchored()
+                        .attach(hover.bounds, Anchor::TopRight)
+                        .anchor(Anchor::TopLeft)
+                        .offset(point(px(ANCHOR_GAP), px(0.)))
+                        .snap_to_window_with_margin(px(4.))
+                        .child(card),
+                )
+                .with_priority(layers::TOOLTIP)
+                .into_any_element(),
+            );
         }
         render_cell_tooltip(&hover.tooltip, hover.bounds, self.current_preview(cx), cx)
             .map(IntoElement::into_any_element)
@@ -358,7 +369,7 @@ impl Render for BreakdownPopup {
                 )
                 .with_priority(layers::POPOVER),
             )
-            .children(self.render_tooltip(window, cx))
+            .children(self.render_tooltip(cx))
             .into_any_element()
     }
 }
