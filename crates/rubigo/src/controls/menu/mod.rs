@@ -1,0 +1,394 @@
+mod keys;
+mod popup;
+
+use std::{cell::Cell, rc::Rc};
+
+use gpui::{
+    Anchor, AnyElement, App, Bounds, Context, CursorStyle, Div, ElementId, Entity, FocusHandle,
+    Focusable, IntoElement, KeyDownEvent, MouseButton, Pixels, Point, Role, SharedString, Stateful,
+    StyleRefinement, Subscription, Window, anchored, deferred, div, prelude::*, px, relative,
+};
+
+use super::{focus_ring, track_bounds};
+use crate::Theme;
+use popup::{MenuPopup, MenuPopupEvent};
+
+pub(super) use keys::bind_keys;
+pub use popup::{MenuAction, MenuItem};
+
+type ItemBuilder = Box<dyn Fn(&mut Window, &mut App) -> Vec<MenuItem>>;
+
+const MENU_LAYER_PRIORITY: usize = 30;
+
+struct OpenMenu {
+    popup: Entity<MenuPopup>,
+    _subscriptions: [Subscription; 2],
+}
+
+impl OpenMenu {
+    /// Focus `popup` and call `on_dismiss` when it is dismissed or when the focus moves out of it.
+    fn open<T: 'static>(
+        popup: Entity<MenuPopup>,
+        on_dismiss: impl Fn(&mut T, &mut Context<T>) + Copy + 'static,
+        window: &mut Window,
+        cx: &mut Context<T>,
+    ) -> Self {
+        let focus = popup.read(cx).focus_handle(cx);
+        let subscriptions = [
+            cx.subscribe(&popup, move |this, _, MenuPopupEvent::Dismiss, cx| {
+                on_dismiss(this, cx);
+                cx.notify();
+            }),
+            cx.on_focus_out(&focus, window, move |this, _, _, cx| {
+                on_dismiss(this, cx);
+                cx.notify();
+            }),
+        ];
+        window.focus(&focus, cx);
+        cx.notify();
+        Self {
+            popup,
+            _subscriptions: subscriptions,
+        }
+    }
+}
+
+#[derive(Default)]
+struct ContextMenuState {
+    open: Option<(Point<Pixels>, OpenMenu)>,
+}
+
+impl ContextMenuState {
+    fn open_at(
+        &mut self,
+        position: Point<Pixels>,
+        items: Vec<MenuItem>,
+        previous_focus: Option<FocusHandle>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let popup = cx.new(|cx| MenuPopup::new(items, previous_focus, false, None, cx));
+        let entry = OpenMenu::open(popup, |this: &mut Self, _| this.open = None, window, cx);
+        self.open = Some((position, entry));
+    }
+}
+
+/// Wraps an element so right-clicking opens a themed menu at the pointer position.
+///
+/// The menu items are built on demand when the user right-clicks. Keyboard navigation, Escape
+/// dismissal, click-outside dismissal, and focus restoration are built in.
+#[derive(IntoElement)]
+#[must_use]
+pub struct ContextMenu {
+    id: ElementId,
+    child: AnyElement,
+    build_items: ItemBuilder,
+    disabled: bool,
+    style: StyleRefinement,
+}
+
+impl ContextMenu {
+    /// Wrap `child` with a right-click menu built by `build_items`.
+    pub fn new(
+        id: impl Into<ElementId>,
+        child: impl IntoElement,
+        build_items: impl Fn(&mut Window, &mut App) -> Vec<MenuItem> + 'static,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            child: child.into_any_element(),
+            build_items: Box::new(build_items),
+            disabled: false,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// Prevent the context menu from opening while `disabled` is true.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+}
+
+impl Styled for ContextMenu {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl RenderOnce for ContextMenu {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let state = window.use_keyed_state(
+            ElementId::Name(format!("{}-ctx-menu-state", self.id).into()),
+            cx,
+            |_, _| ContextMenuState::default(),
+        );
+        let open = state
+            .read(cx)
+            .open
+            .as_ref()
+            .map(|(position, entry)| (*position, entry.popup.clone()));
+        let build_items = self.build_items;
+        let disabled = self.disabled;
+
+        let mut wrapper = div()
+            .id(self.id)
+            .when(!disabled, |el| {
+                el.on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                    cx.stop_propagation();
+                    let items = build_items(window, cx);
+                    if items.is_empty() {
+                        return;
+                    }
+                    let previous_focus = window.focused(cx);
+                    state.update(cx, |state, cx| {
+                        state.open_at(event.position, items, previous_focus, window, cx);
+                    });
+                })
+            })
+            .child(self.child)
+            .when_some(open, |el, (position, popup)| {
+                el.child(
+                    deferred(
+                        anchored()
+                            .position(position)
+                            .anchor(Anchor::TopLeft)
+                            .snap_to_window_with_margin(px(4.))
+                            .child(popup),
+                    )
+                    .with_priority(MENU_LAYER_PRIORITY),
+                )
+            });
+
+        wrapper.style().refine(&self.style);
+        wrapper
+    }
+}
+
+struct ButtonMenuState {
+    focus_handle: FocusHandle,
+    trigger_bounds: Rc<Cell<Bounds<Pixels>>>,
+    open: Option<OpenMenu>,
+}
+
+impl ButtonMenuState {
+    fn new(cx: &mut Context<Self>) -> Self {
+        Self {
+            focus_handle: cx.focus_handle().tab_stop(true),
+            trigger_bounds: Rc::new(Cell::new(Bounds::default())),
+            open: None,
+        }
+    }
+
+    fn open(
+        &mut self,
+        items: Vec<MenuItem>,
+        highlight_first: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if items.is_empty() {
+            return;
+        }
+        let trigger_focus = self.focus_handle.clone();
+        let trigger_bounds = self.trigger_bounds.clone();
+        let popup = cx.new(|cx| {
+            MenuPopup::new(
+                items,
+                Some(trigger_focus),
+                highlight_first,
+                Some(trigger_bounds),
+                cx,
+            )
+        });
+        self.open = Some(OpenMenu::open(
+            popup,
+            |this: &mut Self, _| this.open = None,
+            window,
+            cx,
+        ));
+    }
+
+    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(entry) = self.open.take() {
+            entry
+                .popup
+                .update(cx, |popup, cx| popup.restore_focus(window, cx));
+            cx.notify();
+        }
+    }
+}
+
+/// A button that opens an anchored menu when clicked or activated from the keyboard.
+#[derive(IntoElement)]
+#[must_use]
+pub struct Menu {
+    id: ElementId,
+    label: SharedString,
+    build_items: ItemBuilder,
+    disabled: bool,
+    compact: bool,
+    style: StyleRefinement,
+}
+
+impl Menu {
+    /// Create a button menu whose items are built when the user opens it.
+    pub fn new(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        build_items: impl Fn(&mut Window, &mut App) -> Vec<MenuItem> + 'static,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            build_items: Box::new(build_items),
+            disabled: false,
+            compact: false,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// Set whether the menu button accepts input.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Reduce vertical padding for toolbars.
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
+        self
+    }
+
+    fn bind_trigger(
+        button: Stateful<Div>,
+        state: Entity<ButtonMenuState>,
+        focus: &FocusHandle,
+        is_open: bool,
+        build_items: ItemBuilder,
+        theme: &Theme,
+    ) -> Stateful<Div> {
+        let colors = theme.controls.button;
+        let build_items = Rc::new(build_items);
+        let mouse_state = state.clone();
+        let mouse_build = build_items.clone();
+        button
+            .track_focus(focus)
+            .bg(if is_open {
+                colors.bg.active
+            } else {
+                colors.bg.normal
+            })
+            .text_color(if is_open {
+                colors.text.active
+            } else {
+                colors.text.normal
+            })
+            .cursor_pointer()
+            .hover(|style| style.bg(colors.bg.hover).text_color(colors.text.hover))
+            .active(|style| style.bg(colors.bg.active).text_color(colors.text.active))
+            .focus_visible(|style| focus_ring(style, theme))
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                cx.stop_propagation();
+                if mouse_state.read(cx).open.is_some() {
+                    mouse_state.update(cx, |s, cx| s.close(window, cx));
+                } else {
+                    let items = mouse_build(window, cx);
+                    mouse_state.update(cx, |s, cx| s.open(items, false, window, cx));
+                }
+            })
+            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                let key = event.keystroke.key.as_str();
+                if matches!(key, "enter" | "space" | "down")
+                    && !event.keystroke.modifiers.modified()
+                {
+                    cx.stop_propagation();
+                    let items = build_items(window, cx);
+                    state.update(cx, |s, cx| s.open(items, true, window, cx));
+                }
+            })
+    }
+}
+
+impl Styled for Menu {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl RenderOnce for Menu {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let state = window.use_keyed_state(
+            ElementId::Name(format!("{}-menu-state", self.id).into()),
+            cx,
+            |_, cx| ButtonMenuState::new(cx),
+        );
+        let (focus_handle, trigger_bounds, popup) = {
+            let guard = state.read(cx);
+            (
+                guard.focus_handle.clone(),
+                guard.trigger_bounds.clone(),
+                guard.open.as_ref().map(|entry| entry.popup.clone()),
+            )
+        };
+        let theme = Theme::get(cx);
+        let colors = theme.controls.button;
+        let vertical_padding = if self.compact {
+            theme.space.compact_button_y
+        } else {
+            theme.space.button_y
+        };
+
+        let mut button = div()
+            .id(self.id)
+            .relative()
+            .role(Role::Button)
+            .aria_label(self.label.clone())
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(theme.space.sm)
+            .px(theme.space.md)
+            .py(vertical_padding)
+            .rounded(theme.border.radius)
+            .font_family(theme.text.family.clone())
+            .text_size(theme.text.size)
+            .line_height(relative(theme.text.line_height))
+            .child(track_bounds(trigger_bounds.clone()))
+            .child(self.label)
+            .child(div().text_color(theme.colors.text_muted).child("▾"));
+
+        button = if self.disabled {
+            button
+                .bg(colors.bg.disabled)
+                .text_color(colors.text.disabled)
+                .opacity(theme.controls.disabled_opacity)
+                .cursor(CursorStyle::OperationNotAllowed)
+        } else {
+            Self::bind_trigger(
+                button,
+                state,
+                &focus_handle,
+                popup.is_some(),
+                self.build_items,
+                theme,
+            )
+        };
+
+        if let Some(popup) = popup {
+            button = button.child(
+                deferred(
+                    anchored()
+                        .attach(trigger_bounds.get(), Anchor::BottomLeft)
+                        .anchor(Anchor::TopLeft)
+                        .snap_to_window_with_margin(px(4.))
+                        .child(popup),
+                )
+                .with_priority(MENU_LAYER_PRIORITY),
+            );
+        }
+
+        button.style().refine(&self.style);
+        button
+    }
+}

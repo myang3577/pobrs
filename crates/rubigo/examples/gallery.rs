@@ -2,6 +2,8 @@
 
 #[path = "gallery/inputs.rs"]
 mod inputs;
+#[path = "gallery/overlays.rs"]
+mod overlays;
 #[path = "gallery/view.rs"]
 mod view;
 

@@ -1,0 +1,183 @@
+use gpui::{
+    Anchor, AnyElement, App, BoxShadow, Context, CursorStyle, Div, IntoElement, MouseButton,
+    Render, Role, SharedString, Stateful, Window, anchored, deferred, div, prelude::*, px,
+    relative,
+};
+
+use super::entries::SelectPlacement;
+use super::keys;
+use super::{ClosedTooltip, Select};
+use crate::Theme;
+use crate::controls::{POPOVER_LAYER_PRIORITY, handle_tab_focus, track_bounds};
+
+impl Select {
+    fn line_shadow(&self, theme: &Theme, focused: bool) -> Vec<BoxShadow> {
+        let line = theme.controls.select.border;
+        let (color, width) = if self.disabled {
+            (line.disabled, theme.border.width)
+        } else if focused || self.open {
+            (line.active, theme.border.selection_width)
+        } else {
+            (line.normal, theme.border.width)
+        };
+        vec![BoxShadow::new(px(0.), -width, color).inset()]
+    }
+
+    fn set_closed_hover(&mut self, hovered: bool, cx: &mut Context<Self>) {
+        if self.closed_tooltip == ClosedTooltip::Off {
+            return;
+        }
+        let next = if hovered {
+            ClosedTooltip::Hovered
+        } else {
+            ClosedTooltip::Idle
+        };
+        if self.closed_tooltip != next {
+            self.closed_tooltip = next;
+            if !self.open {
+                cx.notify();
+            }
+        }
+    }
+
+    fn toggle_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.open {
+            self.close(window, cx);
+        } else {
+            self.open(window, cx);
+        }
+    }
+
+    fn bind_trigger(
+        &self,
+        trigger: Stateful<Div>,
+        focused: bool,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let theme = Theme::get(cx);
+        if self.disabled {
+            return trigger
+                .opacity(theme.controls.disabled_opacity)
+                .cursor(CursorStyle::OperationNotAllowed);
+        }
+        let hover_line = vec![
+            BoxShadow::new(
+                px(0.),
+                -theme.border.width,
+                theme.controls.select.border.hover,
+            )
+            .inset(),
+        ];
+        handle_tab_focus(
+            trigger
+                // The open popover is a child of the trigger, so its keys (such as Space in the
+                // filter field) must not reach the trigger bindings.
+                .when(!self.open, |el| el.key_context(keys::TRIGGER_CONTEXT))
+                .track_focus(&self.trigger_focus)
+                .cursor_pointer()
+                .when(!focused && !self.open, |el| {
+                    el.hover(|style| style.shadow(hover_line))
+                })
+                .on_hover(cx.listener(|this, hovered, _, cx| {
+                    this.set_closed_hover(*hovered, cx);
+                }))
+                .on_action(cx.listener(|this, _: &keys::Open, window, cx| {
+                    this.open(window, cx);
+                }))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.toggle_open(window, cx);
+                    }),
+                ),
+        )
+    }
+
+    fn closed_tooltip_overlay(&self, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+        if self.open || self.disabled || self.closed_tooltip != ClosedTooltip::Hovered {
+            return None;
+        }
+        let tip = self
+            .selected
+            .and_then(|ix| self.tooltip_for_entry(ix, window, cx))?;
+        let (target_corner, anchor) = match self.placement {
+            SelectPlacement::Below => (Anchor::BottomLeft, Anchor::TopLeft),
+            SelectPlacement::Above => (Anchor::TopLeft, Anchor::BottomLeft),
+        };
+        Some(
+            deferred(
+                anchored()
+                    .attach(self.trigger_bounds.get(), target_corner)
+                    .anchor(anchor)
+                    .snap_to_window_with_margin(px(4.))
+                    .child(tip),
+            )
+            .with_priority(POPOVER_LAYER_PRIORITY)
+            .into_any_element(),
+        )
+    }
+}
+
+impl Render for Select {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let closed_tip = self.closed_tooltip_overlay(window, cx);
+        let theme = Theme::get(cx);
+        let focused = self.trigger_focus.is_focused(window);
+        let (display, muted) = match self.selected_label() {
+            Some(label) => (SharedString::from(label.to_owned()), false),
+            None => (self.placeholder.clone(), true),
+        };
+        let text_color = if muted {
+            theme.colors.text_muted
+        } else {
+            theme.controls.select.text.normal
+        };
+
+        let base = div()
+            .id(self.id.clone())
+            .role(Role::ComboBox)
+            .when(!self.aria_label.is_empty(), |el| {
+                el.aria_label(self.aria_label.clone())
+            })
+            .relative()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(theme.space.sm)
+            .w_full()
+            .px(theme.space.input_x)
+            .py(theme.space.input_y)
+            .bg(theme.controls.select.bg.normal)
+            .font_family(theme.text.family.clone())
+            .text_size(theme.text.size)
+            .line_height(relative(theme.text.line_height))
+            .text_color(text_color)
+            .shadow(self.line_shadow(theme, focused))
+            .child(track_bounds(self.trigger_bounds.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(display),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(theme.colors.text_muted)
+                    .child("▾"),
+            );
+
+        let trigger = self.bind_trigger(base, focused, cx);
+        if self.open {
+            trigger.child(self.render_popover(window, cx))
+        } else if let Some(tip) = closed_tip {
+            trigger.child(tip)
+        } else {
+            trigger
+        }
+    }
+}

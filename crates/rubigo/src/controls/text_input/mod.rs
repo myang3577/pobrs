@@ -9,11 +9,11 @@ use std::ops::Range;
 
 use gpui::{
     App, BoxShadow, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, IntoElement,
-    MouseButton, Pixels, Render, Role, SharedString, Subscription, Window, div, prelude::*, px,
-    relative,
+    MouseButton, Pixels, Render, Role, SharedString, Subscription, WeakEntity, Window, div,
+    prelude::*, px, relative,
 };
 
-use super::{FocusNext, FocusPrevious};
+use super::{ContextMenu, MenuItem, handle_tab_focus};
 use crate::Theme;
 use blink::Blink;
 use element::{PaintedLine, TextElement};
@@ -132,6 +132,13 @@ impl TextInput {
         self
     }
 
+    /// Set whether Tab and Shift-Tab can move the focus to the field. It is a Tab stop by default.
+    #[must_use]
+    pub fn tab_stop(mut self, tab_stop: bool) -> Self {
+        self.focus_handle = self.focus_handle.tab_stop(tab_stop);
+        self
+    }
+
     /// The current text.
     #[must_use]
     pub fn text(&self) -> &SharedString {
@@ -193,6 +200,64 @@ impl TextInput {
         if window.is_window_active() {
             self.start_blinking(window, cx);
         }
+    }
+
+    fn context_menu_items(
+        entity: &WeakEntity<Self>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<MenuItem> {
+        let Some(strong) = entity.upgrade() else {
+            return Vec::new();
+        };
+        let (focus_handle, editable, has_selection, has_text) = {
+            let input = strong.read(cx);
+            (
+                input.focus_handle.clone(),
+                input.editable(),
+                !input.selected_range.is_empty(),
+                !input.text.is_empty(),
+            )
+        };
+        window.focus(&focus_handle, cx);
+        let has_clipboard = cx
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .is_some();
+        let (cut_key, copy_key, paste_key, select_all_key) = if cfg!(target_os = "macos") {
+            ("⌘X", "⌘C", "⌘V", "⌘A")
+        } else {
+            ("Ctrl+X", "Ctrl+C", "Ctrl+V", "Ctrl+A")
+        };
+        let cut_entity = entity.clone();
+        let copy_entity = entity.clone();
+        let paste_entity = entity.clone();
+        let select_all_entity = entity.clone();
+        vec![
+            MenuItem::action("Cut", move |window, cx| {
+                let _ = cut_entity.update(cx, |input, cx| input.cut(&keys::Cut, window, cx));
+            })
+            .shortcut(cut_key)
+            .disabled(!editable || !has_selection),
+            MenuItem::action("Copy", move |window, cx| {
+                let _ = copy_entity.update(cx, |input, cx| input.copy(&keys::Copy, window, cx));
+            })
+            .shortcut(copy_key)
+            .disabled(!has_selection),
+            MenuItem::action("Paste", move |window, cx| {
+                let _ = paste_entity.update(cx, |input, cx| input.paste(&keys::Paste, window, cx));
+            })
+            .shortcut(paste_key)
+            .disabled(!editable || !has_clipboard),
+            MenuItem::separator(),
+            MenuItem::action("Select All", move |window, cx| {
+                let _ = select_all_entity.update(cx, |input, cx| {
+                    input.select_all(&keys::SelectAll, window, cx);
+                });
+            })
+            .shortcut(select_all_key)
+            .disabled(!has_text),
+        ]
     }
 
     fn cursor_offset(&self) -> usize {
@@ -260,46 +325,46 @@ impl Render for TextInput {
                 .opacity(theme.controls.disabled_opacity)
                 .cursor(CursorStyle::OperationNotAllowed);
         } else {
-            field = field
-                .key_context(keys::CONTEXT)
-                .track_focus(&self.focus_handle)
-                .cursor(CursorStyle::IBeam)
-                .on_action(cx.listener(Self::left))
-                .on_action(cx.listener(Self::right))
-                .on_action(cx.listener(Self::word_left))
-                .on_action(cx.listener(Self::word_right))
-                .on_action(cx.listener(Self::select_left))
-                .on_action(cx.listener(Self::select_right))
-                .on_action(cx.listener(Self::select_word_left))
-                .on_action(cx.listener(Self::select_word_right))
-                .on_action(cx.listener(Self::home))
-                .on_action(cx.listener(Self::end))
-                .on_action(cx.listener(Self::select_to_home))
-                .on_action(cx.listener(Self::select_to_end))
-                .on_action(cx.listener(Self::select_all))
-                .on_action(cx.listener(Self::copy))
-                .on_action(cx.listener(|_, _: &keys::Submit, _, cx| {
-                    cx.emit(TextInputEvent::Submit);
-                }))
-                .on_action(cx.listener(|_, _: &keys::Cancel, _, cx| {
-                    cx.emit(TextInputEvent::Cancel);
-                    // Let a parent such as a dialog close on Escape too.
-                    cx.propagate();
-                }))
-                .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
-                .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
-                .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
-                .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
-                .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
-                .when(focused, |field| {
-                    // A click outside blurs the field, as on a native input, even where the
-                    // target cannot take the focus.
-                    field.on_mouse_down_out(cx.listener(|this, _, window, cx| {
-                        if this.focus_handle.is_focused(window) {
-                            window.blur(cx);
-                        }
+            field = handle_tab_focus(
+                field
+                    .key_context(keys::CONTEXT)
+                    .track_focus(&self.focus_handle)
+                    .cursor(CursorStyle::IBeam)
+                    .on_action(cx.listener(Self::left))
+                    .on_action(cx.listener(Self::right))
+                    .on_action(cx.listener(Self::word_left))
+                    .on_action(cx.listener(Self::word_right))
+                    .on_action(cx.listener(Self::select_left))
+                    .on_action(cx.listener(Self::select_right))
+                    .on_action(cx.listener(Self::select_word_left))
+                    .on_action(cx.listener(Self::select_word_right))
+                    .on_action(cx.listener(Self::home))
+                    .on_action(cx.listener(Self::end))
+                    .on_action(cx.listener(Self::select_to_home))
+                    .on_action(cx.listener(Self::select_to_end))
+                    .on_action(cx.listener(Self::select_all))
+                    .on_action(cx.listener(Self::copy))
+                    .on_action(cx.listener(|_, _: &keys::Submit, _, cx| {
+                        cx.emit(TextInputEvent::Submit);
                     }))
-                });
+                    .on_action(cx.listener(|_, _: &keys::Cancel, _, cx| {
+                        cx.emit(TextInputEvent::Cancel);
+                        // Let a parent such as a dialog close on Escape too.
+                        cx.propagate();
+                    }))
+                    .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
+                    .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
+                    .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
+                    .when(focused, |field| {
+                        // A click outside blurs the field, as on a native input, even where the
+                        // target cannot take the focus.
+                        field.on_mouse_down_out(cx.listener(|this, _, window, cx| {
+                            if this.focus_handle.is_focused(window) {
+                                window.blur(cx);
+                            }
+                        }))
+                    }),
+            );
         }
         if self.editable() {
             field = field
@@ -316,6 +381,13 @@ impl Render for TextInput {
                 });
         }
 
-        field.child(TextElement::new(cx.entity()))
+        let entity = cx.weak_entity();
+        ContextMenu::new(
+            "text-input-context-menu",
+            field.child(TextElement::new(cx.entity())),
+            move |window, cx| Self::context_menu_items(&entity, window, cx),
+        )
+        .disabled(self.access.disabled)
+        .w_full()
     }
 }

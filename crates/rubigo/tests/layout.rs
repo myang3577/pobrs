@@ -4,10 +4,11 @@ use gpui::{
     AppContext, Context, Entity, IntoElement, Pixels, Render, TestAppContext, VisualTestContext,
     Window, div, prelude::*, px,
 };
-use rubigo::{Button, Checkbox, Tab, Tabs, TextInput};
+use rubigo::{Button, Checkbox, Menu, Select, SelectEntry, Tab, Tabs, TextInput};
 
 struct Controls {
     input: Entity<TextInput>,
+    select: Entity<Select>,
 }
 
 impl Render for Controls {
@@ -37,6 +38,11 @@ impl Render for Controls {
                 Checkbox::new("checkbox", "Check box", false).into_any_element(),
             ))
             .child(measured("input", self.input.clone().into_any_element()))
+            .child(measured("select", self.select.clone().into_any_element()))
+            .child(measured(
+                "menu",
+                Menu::new("menu", "Menu", |_, _| Vec::new()).into_any_element(),
+            ))
     }
 }
 
@@ -53,6 +59,9 @@ fn controls_use_the_theme_line_height(cx: &mut TestAppContext) {
     assert!(cx.update(rubigo::init).is_ok());
     let (_, cx) = cx.add_window_view(|window, cx| Controls {
         input: cx.new(|cx| TextInput::new(window, cx)),
+        select: cx.new(|cx| {
+            Select::new("select", vec![SelectEntry::option("Option")], cx).selected(Some(0))
+        }),
     });
     cx.run_until_parked();
 
@@ -61,6 +70,8 @@ fn controls_use_the_theme_line_height(cx: &mut TestAppContext) {
         ("tabs", 18.2 + 2. * 7.2),
         ("checkbox", 18.2),
         ("input", 18.2 + 2. * 4.),
+        ("select", 18.2 + 2. * 4.),
+        ("menu", 18.2 + 2. * 4.8),
     ];
     for (selector, expected) in expected {
         let height = f32::from(height(selector, cx));

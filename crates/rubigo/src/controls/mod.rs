@@ -3,19 +3,23 @@
 mod button;
 mod checkbox;
 mod label;
+mod list;
+mod menu;
+mod modal;
 mod number_field;
 mod scroll;
 mod section_header;
+mod select;
 mod tabs;
 mod text_input;
 mod tooltip;
 
-use std::panic::Location;
+use std::{cell::Cell, panic::Location, rc::Rc};
 
 use gpui::{
-    A11ySubtreeBuilder, App, Bounds, BoxShadow, ClickEvent, Element, ElementId, GlobalElementId,
-    InspectorElementId, IntoElement, KeyBinding, LayoutId, Pixels, StyleRefinement, Styled, Window,
-    accesskit, actions, px,
+    A11ySubtreeBuilder, App, Bounds, BoxShadow, ClickEvent, Div, Element, ElementId,
+    GlobalElementId, InspectorElementId, IntoElement, KeyBinding, LayoutId, Pixels, Stateful,
+    StyleRefinement, Styled, Window, accesskit, actions, canvas, prelude::*, px, relative,
 };
 
 use crate::Theme;
@@ -23,12 +27,19 @@ use crate::Theme;
 pub use button::Button;
 pub use checkbox::Checkbox;
 pub use label::Label;
+pub use list::{List, ListEvent, ListRowState};
+pub use menu::{ContextMenu, Menu, MenuAction, MenuItem};
+pub use modal::Modal;
 pub use number_field::{NumberField, NumberFieldEvent};
-pub use scroll::{scroll_x, scroll_y};
+pub use scroll::{ScrollAxis, Scrollbar, ScrollbarHandle, scroll_x, scroll_y};
 pub use section_header::SectionHeader;
+pub use select::{Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement};
 pub use tabs::{Tab, Tabs};
 pub use text_input::{TextInput, TextInputEvent};
 pub use tooltip::Tooltip;
+
+pub(super) const MODAL_LAYER_PRIORITY: usize = 10;
+pub(super) const POPOVER_LAYER_PRIORITY: usize = 20;
 
 actions!(
     rubigo,
@@ -51,6 +62,10 @@ pub(crate) fn bind_keys(cx: &mut App) {
     ]);
     text_input::bind_keys(cx);
     number_field::bind_keys(cx);
+    list::bind_keys(cx);
+    menu::bind_keys(cx);
+    select::bind_keys(cx);
+    modal::bind_keys(cx);
 }
 
 fn focus_ring(style: StyleRefinement, theme: &Theme) -> StyleRefinement {
@@ -59,6 +74,32 @@ fn focus_ring(style: StyleRefinement, theme: &Theme) -> StyleRefinement {
             .spread_radius(theme.border.focus_width)
             .inset(),
     ])
+}
+
+/// Apply the Hairline overlay surface (background, strong border, radius, and body typography).
+pub(super) fn style_overlay_surface(element: Stateful<Div>, theme: &Theme) -> Stateful<Div> {
+    element
+        .bg(theme.colors.surface)
+        .border(theme.border.width)
+        .border_color(theme.colors.border_strong)
+        .rounded(theme.border.radius)
+        .font_family(theme.text.family.clone())
+        .text_size(theme.text.size)
+        .line_height(relative(theme.text.line_height))
+}
+
+/// Attach `FocusNext` and `FocusPrevious` action handlers to a focusable control element.
+pub(super) fn handle_tab_focus(element: Stateful<Div>) -> Stateful<Div> {
+    element
+        .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
+        .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
+}
+
+/// Invisible full-size canvas that records its parent's laid-out bounds during prepaint.
+pub(super) fn track_bounds(target: Rc<Cell<Bounds<Pixels>>>) -> impl IntoElement {
+    canvas(move |bounds, _, _| target.set(bounds), |_, (), _, _| {})
+        .absolute()
+        .inset_0()
 }
 
 fn accessible_control<E: Element>(inner: E, disabled: bool) -> impl IntoElement {

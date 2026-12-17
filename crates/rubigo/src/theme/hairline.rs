@@ -1,4 +1,4 @@
-use gpui::{FontWeight, px, rgb, rgba, transparent_black, white};
+use gpui::{FontWeight, Hsla, px, rgb, rgba, transparent_black, white};
 
 use super::{Border, Colors, ControlColors, Controls, Space, StateColors, Text, Theme};
 
@@ -37,11 +37,13 @@ fn hairline_colors() -> Colors {
         border_strong: rgb(0x2e_2e_33).into(),
         danger: rgb(0xd9_53_4f).into(),
         text_selection: rgba(0xff_ff_ff_38).into(),
+        selection_fill: rgba(0xff_ff_ff_18).into(),
+        backdrop: rgba(0x00_00_00_99).into(),
     }
 }
 
 fn hairline_controls(colors: &Colors) -> Controls {
-    let hover_fill = rgba(0xff_ff_ff_0d).into();
+    let hover_fill: Hsla = rgba(0xff_ff_ff_0d).into();
     let clear = StateColors::uniform(transparent_black());
     let fill = StateColors {
         hover: hover_fill,
@@ -51,6 +53,13 @@ fn hairline_controls(colors: &Colors) -> Controls {
     let checkbox_line = rgb(0x6a_6a_72).into();
     let danger_hover = rgb(0xff_7b_77).into();
     let field_line = rgb(0x3a_3a_40).into();
+    let input_border = StateColors {
+        hover: colors.text_muted,
+        active: colors.text,
+        selected: colors.text,
+        ..StateColors::uniform(field_line)
+    };
+    let (list_row, menu, scrollbar) = overlay_control_colors(colors, hover_fill, clear, fill);
 
     Controls {
         disabled_opacity: 0.5,
@@ -97,15 +106,68 @@ fn hairline_controls(colors: &Colors) -> Controls {
         },
         input: ControlColors {
             bg: clear,
-            border: StateColors {
-                hover: colors.text_muted,
-                active: colors.text,
-                selected: colors.text,
-                ..StateColors::uniform(field_line)
-            },
+            border: input_border,
             text: StateColors::uniform(colors.text),
         },
+        select: ControlColors {
+            bg: clear,
+            border: input_border,
+            text: StateColors {
+                hover: white(),
+                disabled: colors.text_dim,
+                ..StateColors::uniform(colors.text)
+            },
+        },
+        list_row,
+        menu,
+        scrollbar,
     }
+}
+
+fn overlay_control_colors(
+    colors: &Colors,
+    hover_fill: Hsla,
+    clear: StateColors,
+    fill: StateColors,
+) -> (ControlColors, ControlColors, ControlColors) {
+    let row_text = StateColors {
+        hover: white(),
+        active: white(),
+        selected: white(),
+        disabled: colors.text_dim,
+        ..StateColors::uniform(colors.text)
+    };
+    let selection_bg = StateColors {
+        hover: colors.selection_fill,
+        active: colors.selection_fill,
+        selected: colors.selection_fill,
+        ..clear
+    };
+    let list_row = ControlColors {
+        bg: StateColors {
+            hover: hover_fill,
+            ..selection_bg
+        },
+        border: clear,
+        text: row_text,
+    };
+    let menu = ControlColors {
+        bg: selection_bg,
+        border: clear,
+        text: row_text,
+    };
+    let scrollbar = ControlColors {
+        bg: fill,
+        border: StateColors::uniform(colors.hairline),
+        text: StateColors {
+            normal: colors.border_strong,
+            hover: colors.text_dim,
+            active: colors.text_muted,
+            selected: colors.text_muted,
+            disabled: transparent_black(),
+        },
+    };
+    (list_row, menu, scrollbar)
 }
 
 fn hairline_text() -> Text {
@@ -115,6 +177,7 @@ fn hairline_text() -> Text {
         size: px(14.),
         small: px(12.),
         section: px(11.52),
+        title: px(18.),
         section_weight: FontWeight::MEDIUM,
         tab_weight: FontWeight::MEDIUM,
         tab_selected_weight: FontWeight::SEMIBOLD,
@@ -140,5 +203,9 @@ fn hairline_space() -> Space {
         input_x: px(7.2),
         input_y: px(4.),
         step_button: px(16.),
+        scrollbar: px(10.),
+        scrollbar_thumb_min: px(24.),
+        row_height: px(24.),
+        popover_max_height: px(280.),
     }
 }
