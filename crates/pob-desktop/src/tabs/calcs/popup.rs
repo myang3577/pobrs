@@ -65,7 +65,7 @@ struct PreviewKey {
 }
 
 /// The popup of the breakdown of one cell.
-pub(super) struct BreakdownPopup {
+pub(crate) struct BreakdownPopup {
     store: Entity<WorkbenchStore>,
     breakdown: Option<CellBreakdownView>,
     anchor: Bounds<Pixels>,
@@ -110,7 +110,7 @@ impl BreakdownPopup {
     }
 
     /// The breakdown that the popup shows, if any.
-    pub(super) const fn breakdown(&self) -> Option<&CellBreakdownView> {
+    pub(crate) const fn breakdown(&self) -> Option<&CellBreakdownView> {
         self.breakdown.as_ref()
     }
 

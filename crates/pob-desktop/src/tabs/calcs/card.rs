@@ -19,9 +19,9 @@ use crate::widgets::breakdown::{bounds_probe, render_text_spans};
 use crate::widgets::colors;
 
 /// Width in pixels of the label column.
-pub(super) const LABEL_COLUMN_WIDTH: f32 = 134.0;
+pub(crate) const LABEL_COLUMN_WIDTH: f32 = 134.0;
 /// Text size of the tables.
-pub(super) const TABLE_TEXT_SIZE: f32 = 12.8;
+pub(crate) const TABLE_TEXT_SIZE: f32 = 12.8;
 const HEADING_TEXT_SIZE: f32 = 13.6;
 const MIN_VALUE_COLUMN: f32 = 60.0;
 const BORDER_PAD: f32 = 136.0;
@@ -129,7 +129,7 @@ pub(super) fn card_header(heading: Div, actions: Vec<AnyElement>) -> Div {
 }
 
 /// The bold title of a card part, in `color`. Card titles keep their color on a search match.
-pub(super) fn card_title(label: &str, color: Hsla) -> Div {
+pub(crate) fn card_title(label: &str, color: Hsla) -> Div {
     div()
         .text_size(px(HEADING_TEXT_SIZE))
         .font_weight(FontWeight::BOLD)
@@ -139,7 +139,7 @@ pub(super) fn card_title(label: &str, color: Hsla) -> Div {
 }
 
 /// The frame of a card.
-pub(super) fn card_frame(width: Pixels, theme: &Theme) -> Div {
+pub(crate) fn card_frame(width: Pixels, theme: &Theme) -> Div {
     div()
         .flex()
         .flex_col()
@@ -305,7 +305,7 @@ impl TableStyle {
 }
 
 /// A table cell: 1 px by 4 px padding and a bottom line.
-pub(super) fn table_cell(width: f32) -> Div {
+pub(crate) fn table_cell(width: f32) -> Div {
     div()
         .relative()
         .flex_none()
@@ -318,7 +318,7 @@ pub(super) fn table_cell(width: f32) -> Div {
 }
 
 /// The label cell of a row, right-aligned in `color`.
-pub(super) fn row_label(label: &str, color: Hsla, width: f32) -> Div {
+pub(crate) fn row_label(label: &str, color: Hsla, width: f32) -> Div {
     table_cell(width)
         .flex()
         .justify_end()

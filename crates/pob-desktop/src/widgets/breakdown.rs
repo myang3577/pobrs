@@ -110,7 +110,9 @@ fn render_part(
     section
 }
 
-fn render_breakdown_view(
+/// Renders the text lines, the area picture, and the tables of one breakdown.
+#[must_use]
+pub fn render_breakdown_view(
     id: &str,
     breakdown: &BreakdownView,
     options: &BreakdownOptions,

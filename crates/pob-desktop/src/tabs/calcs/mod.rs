@@ -2,14 +2,14 @@
 //! columns, with a Lua pattern search, pop-out overlays, and cell breakdowns
 //! (`CalcsTab.lua`, `CalcSectionControl.lua`, `CalcBreakdownControl.lua`).
 
-mod card;
-mod cells;
-mod details;
-mod details_card;
+pub(crate) mod card;
+pub(crate) mod cells;
+pub(crate) mod details;
+pub(crate) mod details_card;
 mod grid;
-mod inspection;
+pub(crate) mod inspection;
 mod overlays;
-mod popup;
+pub(crate) mod popup;
 
 use gpui::{
     App, Context, Entity, EventEmitter, Focusable, IntoElement, Render, ScrollHandle, Subscription,
@@ -28,7 +28,7 @@ use cells::CellFocus;
 use details::{GroupSummary, SkillDetails};
 use details_card::GroupTooltip;
 use grid::GridMeasure;
-use inspection::{InspectQuery, Inspection};
+use inspection::{CalcsSource, InspectQuery, Inspection};
 
 use crate::widgets::breakdown_art::BreakdownArt;
 use crate::workbench::WorkbenchStore;
@@ -72,7 +72,8 @@ impl CalcsTab {
         cx: &mut Context<Self>,
     ) -> Self {
         let search = cx.new(|cx| TextInput::new(window, cx).placeholder("Search").compact());
-        let (details, mut subscriptions) = SkillDetails::new(window, cx);
+        let (details, mut subscriptions) =
+            SkillDetails::new("calcs", "Calculation Mode", window, cx);
         subscriptions.push(cx.observe(&store, |tab, _, cx| tab.sync(cx)));
         subscriptions.push(cx.observe(&overlays, |_, _, cx| cx.notify()));
         subscriptions.push(cx.subscribe(&search, |_, input, event, cx| {
@@ -222,7 +223,7 @@ impl CalcsTab {
     }
 
     /// Shows the group at `index` without changing the build.
-    fn pick_group(&mut self, index: usize, cx: &mut Context<Self>) {
+    fn show_group(&mut self, index: usize, cx: &mut Context<Self>) {
         let selection = self
             .store
             .read(cx)
@@ -320,6 +321,7 @@ impl CalcsTab {
         self.save_skill(cx);
         let group_index = self.group_index(cx);
         self.query = evaluated.then(|| InspectQuery {
+            source: CalcsSource::Active,
             target: self.options.target(group_index),
             revision,
         });

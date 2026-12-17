@@ -78,6 +78,7 @@ pub struct CompareTab {
     store: Entity<WorkbenchStore>,
     model: Entity<ComparedBuilds>,
     shown: CompareSubView,
+    visible: bool,
     bars: CompareBars,
     import: Option<(Entity<ImportCompare>, Subscription)>,
     summary: Entity<CompareSummary>,
@@ -109,6 +110,7 @@ impl CompareTab {
             store,
             model,
             shown: CompareSubView::Summary,
+            visible: false,
             bars,
             import: None,
             summary,
@@ -136,13 +138,22 @@ impl CompareTab {
     /// Shows `view`.
     pub fn show(&mut self, view: CompareSubView, cx: &mut Context<Self>) {
         self.shown = view;
+        self.sync_views(cx);
         cx.notify();
     }
 
     /// Sets whether the tab shows, so that the compared builds load while it shows.
     pub fn set_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
+        self.visible = shown;
         self.model
             .update(cx, |model, cx| model.set_shown(shown, cx));
+        self.sync_views(cx);
+    }
+
+    /// Lets the shown view calculate what it shows.
+    fn sync_views(&self, cx: &mut Context<Self>) {
+        let calcs = self.visible && self.shown == CompareSubView::Calcs;
+        self.calcs.update(cx, |view, cx| view.set_active(calcs, cx));
     }
 
     /// Whether a dialog of the tab is open.
