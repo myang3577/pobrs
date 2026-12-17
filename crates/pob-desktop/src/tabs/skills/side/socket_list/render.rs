@@ -8,7 +8,6 @@ use gpui::{
     SharedString, Styled, Window, anchored, canvas, deferred, div, point, prelude::*, px,
 };
 use pob_workbench::BuildView;
-use pob_workbench::assets::resolvers::SlotItemHint;
 use pob_workbench::views::skill_views::SkillGroupView;
 use pob_workbench::views::skill_views::display::{SocketGroupRowDisplay, format_socket_group_row};
 use rubigo::{Button, Theme};
@@ -17,7 +16,7 @@ use super::{SocketGroupsEvent, SocketGroupsList};
 use crate::sidebar::group_tooltip::render_group_tooltip;
 use crate::widgets::colors;
 use crate::widgets::sets::DragGhost;
-use crate::widgets::slot_icon::render_slot_icon;
+use crate::widgets::slot_icon::{equipped_item_hint, render_slot_icon};
 
 const LIST_HEIGHT_PX: f32 = 300.0;
 
@@ -321,12 +320,4 @@ fn render_list_header(
                         ),
                 ),
         )
-}
-
-fn equipped_item_hint<'a>(build: &'a BuildView, slot: &str) -> Option<SlotItemHint<'a>> {
-    let item = build.items.iter().find(|item| item.slot == slot)?;
-    Some(SlotItemHint {
-        title: Some(item.title.as_str()),
-        raw: Some(item.raw.as_str()),
-    })
 }

@@ -2,27 +2,26 @@
 //! their sections with the search and Show All, and the custom modifiers.
 
 mod browser;
-mod catalog;
+pub(crate) mod catalog;
 mod custom;
-mod hover;
-mod option;
+pub(crate) mod hover;
+pub(crate) mod option;
 mod preview;
-mod render;
-mod row;
+pub(crate) mod render;
+pub(crate) mod row;
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, Focusable, KeyBinding, ScrollHandle,
-    Subscription, Task, Window, actions, point, px,
+    Subscription, Window, actions, point, px,
 };
-use pob_app::ConfigSectionView;
 use pob_core::Game;
 use pob_workbench::settings::view_state::ViewStateChange;
+use pob_workbench::views::config_tab::layout::{SECTION_GAP, SECTION_WIDTH};
 use rubigo::{TextInput, TextInputEvent};
 
-use self::catalog::CatalogLayout;
+use self::catalog::{Catalog, CatalogLayout};
 use self::custom::CustomMods;
 use self::hover::{FocusWithin, Hover};
 use self::option::OptionControl;
@@ -68,17 +67,6 @@ pub(crate) fn bind_keys(cx: &mut App) {
 fn clear_search_field(search: &Entity<TextInput>, window: &mut Window, cx: &mut App) {
     search.update(cx, |search, cx| search.set_text("", cx));
     window.focus(&search.focus_handle(cx), cx);
-}
-
-/// The config options of a game, as the tab loads them.
-enum Catalog {
-    /// The game data of the build is not loaded.
-    Unloaded,
-    Loading {
-        _task: Task<()>,
-    },
-    Ready(Arc<[ConfigSectionView]>),
-    Failed(String),
 }
 
 /// The Configuration tab of the active build.
@@ -141,7 +129,7 @@ impl ConfigTab {
             hover: Hover::default(),
             row_focus: HashMap::new(),
             scroll: ScrollHandle::new(),
-            layout: CatalogLayout::default(),
+            layout: CatalogLayout::new(SECTION_WIDTH, SECTION_GAP),
             _subscriptions: subscriptions,
         };
         tab.sync(cx);
@@ -172,28 +160,9 @@ impl ConfigTab {
         self.row_focus.clear();
         self.frame.clear();
         self.hover = Hover::default();
-        let Some(game) = game else {
-            self.catalog = Catalog::Unloaded;
-            return;
-        };
-        let request = self
-            .store
-            .read(cx)
-            .query(move |workbench| workbench.list_config_options(game), cx);
-        self.catalog = Catalog::Loading {
-            _task: cx.spawn(async move |tab, cx| {
-                let result = request.await;
-                let _ = tab.update(cx, |tab, cx| {
-                    if tab.catalog_game == Some(game) {
-                        tab.catalog = match result {
-                            Ok(sections) => Catalog::Ready(sections.into()),
-                            Err(error) => Catalog::Failed(error.to_string()),
-                        };
-                        cx.notify();
-                    }
-                });
-            }),
-        };
+        self.catalog = Catalog::load(&self.store, game, cx, |tab| {
+            (&mut tab.catalog, tab.catalog_game)
+        });
     }
 
     /// The search text, without the spaces around it.

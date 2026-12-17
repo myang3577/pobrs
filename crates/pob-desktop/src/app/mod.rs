@@ -27,7 +27,7 @@ use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
 use crate::tabs::compare::CompareTab;
-use crate::tabs::config::{ConfigTab, FocusConfigSearch, ToggleConfigDiffs};
+use crate::tabs::config::{ConfigTab, ToggleConfigDiffs};
 use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
 use crate::tabs::import::{ImportTab, ImportTabEvent};
 use crate::tabs::items::ItemsTab;
@@ -379,7 +379,7 @@ impl Render for DesktopApp {
         tree_dialogs.extend(self.items_dialogs(cx));
         let root = div()
             .id("pobrs-shell")
-            .key_context(self.key_context())
+            .key_context(self.key_context(cx))
             .track_focus(&self.focus_handle);
         let root = self.route_tree_events(root, cx);
         let root = self.route_items_events(root, cx);
@@ -392,12 +392,7 @@ impl Render for DesktopApp {
             .font_family(theme.text.family.clone())
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
             .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
-            .on_action(cx.listener(|this, _: &FocusConfigSearch, window, cx| {
-                if !this.has_open_modal(cx) {
-                    let search = this.config.read(cx).search().focus_handle(cx);
-                    window.focus(&search, cx);
-                }
-            }))
+            .on_action(cx.listener(Self::handle_focus_config_search))
             .on_action(cx.listener(|this, _: &ToggleConfigDiffs, _, cx| {
                 if !this.has_open_modal(cx) {
                     this.config.update(cx, ConfigTab::toggle_diffs);

@@ -2,6 +2,7 @@
 
 use gpui::{AnyElement, IntoElement, ObjectFit, SharedString, Styled, StyledImage, img, px};
 use pob_data_gen::assets::GameAssetManifest;
+use pob_workbench::BuildView;
 use pob_workbench::assets::resolvers::{SlotItemHint, resolve_slot_icon_path};
 
 use crate::assets::asset_path;
@@ -26,4 +27,14 @@ pub fn render_slot_icon(
             .object_fit(ObjectFit::Contain)
             .into_any_element(),
     )
+}
+
+/// The item that `build` equips in `slot`, which picks the icon of a weapon or an off-hand slot.
+#[must_use]
+pub fn equipped_item_hint<'a>(build: &'a BuildView, slot: &str) -> Option<SlotItemHint<'a>> {
+    let item = build.items.iter().find(|item| item.slot == slot)?;
+    Some(SlotItemHint {
+        title: Some(item.title.as_str()),
+        raw: Some(item.raw.as_str()),
+    })
 }

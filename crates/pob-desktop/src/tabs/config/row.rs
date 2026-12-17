@@ -12,20 +12,20 @@ use pob_workbench::views::config_tab::{
 };
 
 /// An option row with everything that its control and tooltip need.
-pub(super) struct OptionModel {
-    pub(super) option: ConfigOptionView,
-    pub(super) value: OptionValue,
+pub(crate) struct OptionModel {
+    pub(crate) option: ConfigOptionView,
+    pub(crate) value: OptionValue,
     /// The value that the control shows: the damage type of a boss skill preset replaces the
     /// saved one.
-    pub(super) shown: String,
+    pub(crate) shown: String,
     /// Whether a boss skill preset locks the list.
-    pub(super) locked: bool,
+    pub(crate) locked: bool,
     /// Whether the build has a changed value but does not use the option.
-    pub(super) invalid: bool,
+    pub(crate) invalid: bool,
     /// Whether a source of the build already grants the condition of the option.
-    pub(super) active_source: bool,
+    pub(crate) active_source: bool,
     /// The entries of a list.
-    pub(super) choices: Vec<ConfigChoiceView>,
+    pub(crate) choices: Vec<ConfigChoiceView>,
 }
 
 impl OptionModel {
@@ -48,8 +48,20 @@ impl OptionModel {
         }
     }
 
+    /// The model of `row` of `build` without a boss skill preset, as the Compare tab shows it.
+    pub(crate) fn plain(row: OptionRow<'_>, build: &BuildView) -> Self {
+        Self::new(
+            &VisibleOption {
+                row,
+                invalid: false,
+            },
+            None,
+            build,
+        )
+    }
+
     /// The row in the form that the edits take.
-    pub(super) fn row(&self) -> OptionRow<'_> {
+    pub(crate) fn row(&self) -> OptionRow<'_> {
         OptionRow {
             option: &self.option,
             value: self.value.clone(),
@@ -57,7 +69,7 @@ impl OptionModel {
     }
 
     /// The index of the shown entry of a list.
-    pub(super) fn selected_choice(&self) -> Option<usize> {
+    pub(crate) fn selected_choice(&self) -> Option<usize> {
         self.choices
             .iter()
             .position(|choice| value_text(&choice.value) == self.shown)
@@ -156,7 +168,7 @@ pub(super) fn find_option<'a>(sections: &'a [SectionModel], id: &str) -> Option<
 }
 
 /// The tooltip lines of `option`, with the help of the list entry under the pointer.
-pub(super) fn tooltip_lines(
+pub(crate) fn tooltip_lines(
     option: &OptionModel,
     pointed: Option<usize>,
     build: &BuildView,

@@ -9,13 +9,13 @@ use super::row::find_option;
 
 /// Reports when the focus enters or leaves an element and its children. Give the element the
 /// handle with `track_focus`.
-pub(super) struct FocusWithin {
-    pub(super) handle: FocusHandle,
+pub(crate) struct FocusWithin {
+    pub(crate) handle: FocusHandle,
     _subscriptions: [Subscription; 2],
 }
 
 impl FocusWithin {
-    pub(super) fn new<T: 'static>(
+    pub(crate) fn new<T: 'static>(
         window: &mut Window,
         cx: &mut Context<T>,
         on_change: impl Fn(&mut T, bool, &mut Context<T>) + Clone + 'static,

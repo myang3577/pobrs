@@ -2,14 +2,16 @@
 //! sets, main skill, and the Summary, Tree, Skills, Items, Calcs, and Config views.
 
 mod calcs;
-mod config;
+pub(crate) mod config;
 mod items;
 pub(crate) mod model;
 mod skills;
 mod summary;
 mod tree;
 
-use gpui::{AnyElement, Context, Entity, IntoElement, Render, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Context, Entity, FocusHandle, IntoElement, Render, Window, div, prelude::*, px,
+};
 use rubigo::{Tab, Tabs, Theme};
 
 pub use model::{ComparedBuilds, ComparedBuildsChanged};
@@ -129,6 +131,12 @@ impl CompareTab {
     pub fn set_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
         self.model
             .update(cx, |model, cx| model.set_shown(shown, cx));
+    }
+
+    /// The search of the Config view while it shows, for Ctrl+F.
+    pub(crate) fn config_search(&self, cx: &App) -> Option<FocusHandle> {
+        (self.shown == CompareSubView::Config && self.model.read(cx).compared().is_some())
+            .then(|| self.config.read(cx).search_focus(cx))
     }
 
     /// Whether a dialog of the tab is open.
