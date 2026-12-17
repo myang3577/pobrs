@@ -385,7 +385,8 @@ impl TextArea {
             reason = "A visible row count fits in f32 for the area height."
         )]
         let text_height = self.resolved_line_height(theme) * rows as f32;
-        text_height + theme.space.md * 2. + theme.border.width * 2.
+        // Layout rounds the viewport to whole pixels. Round up so the rows never overflow it.
+        (text_height + theme.space.md * 2.).ceil() + theme.border.width * 2.
     }
 
     /// The wrap width for a text column `width` wide, or `None` when soft wrap is off.

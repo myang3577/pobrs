@@ -82,16 +82,21 @@ fn one_row_area_keeps_its_height_and_scrolls_pasted_lines(cx: &mut TestAppContex
 
     let expected_height = cx.update(|_, cx| {
         let theme = Theme::get(cx);
-        theme.text.size * theme.text.line_height + theme.space.md * 2.
+        (theme.text.size * theme.text.line_height + theme.space.md * 2.).ceil()
     });
 
+    // One line fits without a vertical scroll range.
     cx.simulate_input("<Document>");
+    cx.run_until_parked();
+    let max_offset = area.read_with(cx, |area, _| area.scroll_handle().max_offset());
+    assert_eq!(max_offset.y, px(0.));
+
     cx.simulate_keystrokes("enter");
     cx.simulate_input("<Entry name=\"alpha\" kind=\"sample\" value=\"42\" note=\"long line\"/>");
     cx.run_until_parked();
 
     let viewport = area.read_with(cx, |area, _| area.scroll_handle().bounds());
-    assert!((viewport.size.height - expected_height).abs() < px(0.5));
+    assert_eq!(viewport.size.height, expected_height);
     assert!(scroll_y(&area, cx) > px(0.));
     assert!(scroll_x(&area, cx) > px(0.));
 }
