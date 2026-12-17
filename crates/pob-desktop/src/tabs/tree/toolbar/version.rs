@@ -1,13 +1,14 @@
 //! Tree version selector, older-version convert banner, and conversion confirmation/result modals.
 
 use gpui::{
-    App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div, prelude::*, px,
+    App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, WeakEntity, div,
+    prelude::*, px,
 };
 use pob_app::{TreeVersionOption, TreeVersions};
 use rubigo::{Button, Modal, Select, SelectEvent, Theme};
 
 use super::{clear_select_labels, compact_above_select, sync_select_labels};
-use crate::workbench::WorkbenchStore;
+use crate::workbench::{EditOutcome, WorkbenchStore};
 
 const CONVERT_WARNING: &str =
     "Warning: some or all of the passives may be de-allocated due to changes in the tree.";
@@ -56,6 +57,12 @@ impl TreeVersionState {
             converted_label: None,
             _subscription: subscription,
         }
+    }
+
+    /// The label of the version in the open `Tree Converted` dialog.
+    #[cfg(test)]
+    pub(crate) fn converted_label(&self) -> Option<&str> {
+        self.converted_label.as_deref()
     }
 
     #[must_use]
@@ -121,7 +128,6 @@ impl TreeVersionState {
         let theme = Theme::get(cx);
         let convert_entity = cx.entity().downgrade();
         let all_entity = cx.entity().downgrade();
-        let convert_store = store;
         let label_for_btn = label.clone();
         let label_for_modal = label.clone();
 
@@ -145,19 +151,14 @@ impl TreeVersionState {
                         .compact()
                         .text_size(theme.text.compact)
                         .on_click(move |_, _, cx| {
-                            let version = target_version.clone();
-                            let modal_label = label_for_modal.clone();
-                            let entity = convert_entity.clone();
-                            convert_store.update(cx, |store, cx| {
-                                store.run_edit(
-                                    move |wb| wb.convert_tree_spec(&version, true),
-                                    cx,
-                                );
-                            });
-                            let _ = entity.update(cx, |view, cx| {
-                                access(view).converted_label = Some(modal_label);
-                                cx.notify();
-                            });
+                            copy_and_convert(
+                                &store,
+                                target_version.clone(),
+                                label_for_modal.clone(),
+                                convert_entity.clone(),
+                                access,
+                                cx,
+                            );
                         }),
                 )
                 .child(
@@ -201,6 +202,34 @@ impl TreeVersionState {
         }
         None
     }
+}
+
+/// Copies the active spec and converts the copy to `version`. `Tree Converted` opens only after
+/// the store applied the edit; a failure shows the error banner.
+pub(crate) fn copy_and_convert<V: 'static>(
+    store: &Entity<WorkbenchStore>,
+    version: String,
+    label: String,
+    owner: WeakEntity<V>,
+    access: fn(&mut V) -> &mut TreeVersionState,
+    cx: &mut App,
+) {
+    store.update(cx, |store, cx| {
+        store.run_edit_then(
+            move |wb| wb.convert_tree_spec(&version, true),
+            move |outcome, store, cx| match outcome {
+                EditOutcome::Applied => {
+                    let _ = owner.update(cx, |view, cx| {
+                        access(view).converted_label = Some(label);
+                        cx.notify();
+                    });
+                }
+                EditOutcome::Failed(message) => store.set_error(message, cx),
+                EditOutcome::Dropped => {}
+            },
+            cx,
+        );
+    });
 }
 
 fn render_convert_modal<V: 'static>(

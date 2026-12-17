@@ -196,6 +196,7 @@ impl HeaderView {
                 let selected = candidate == active_game;
                 let mut button = div()
                     .id(SharedString::from(format!("game-{candidate}")))
+                    .debug_selector(move || format!("game-{candidate}"))
                     .flex()
                     .items_center()
                     .justify_center()

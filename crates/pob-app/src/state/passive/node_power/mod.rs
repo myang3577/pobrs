@@ -39,7 +39,7 @@ use crate::evaluate::{
     available_workers, evaluate_parallel, evaluate_summary, passive_tree_annotations,
 };
 use crate::state::edit::active_spec_mut;
-use crate::{AppError, AppState, GameBundle, UnifiedCalcOutput, evaluate_build};
+use crate::{AppError, AppState, CancelToken, GameBundle, UnifiedCalcOutput, evaluate_build};
 pub(in crate::state) use cache::NodePowerCache;
 use candidates::{Candidate, CandidateSource};
 pub(in crate::state) use metric::stat_value;
@@ -160,7 +160,20 @@ impl NodePowerSnapshot {
     /// Returns an error if the weapon set is invalid, the build has no passive spec, or the
     /// baseline calculation fails.
     pub fn compute(&self, request: &NodePowerRequest) -> Result<NodePowerResult, AppError> {
-        self.compute_on(request, node_power_workers())
+        self.compute_cancellable(request, &CancelToken::new())
+    }
+
+    /// [`NodePowerSnapshot::compute`] that stops before the next node when `cancel` is cancelled.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`NodePowerSnapshot::compute`], and [`AppError::Cancelled`].
+    pub fn compute_cancellable(
+        &self,
+        request: &NodePowerRequest,
+        cancel: &CancelToken,
+    ) -> Result<NodePowerResult, AppError> {
+        self.compute_on(request, node_power_workers(), cancel)
     }
 
     /// [`NodePowerSnapshot::compute`] on at most `workers` threads.
@@ -168,6 +181,7 @@ impl NodePowerSnapshot {
         &self,
         request: &NodePowerRequest,
         workers: usize,
+        cancel: &CancelToken,
     ) -> Result<NodePowerResult, AppError> {
         validate_weapon_set(self.doc.game, request.weapon_set)?;
         let (spec, tree) = self.spec_and_tree()?;
@@ -195,6 +209,7 @@ impl NodePowerSnapshot {
         if stat.is_some() {
             candidates.extend(source.cluster_candidates());
         }
+        cancel.check()?;
         let base = evaluate_for_stat(&self.doc, &self.bundle, stat)?;
         let measure = Measure {
             snapshot: self,
@@ -203,8 +218,10 @@ impl NodePowerSnapshot {
             base: &base,
             stat,
             weapon_set: request.weapon_set,
+            cancel,
         };
         let singles = measure.singles(&candidates, workers);
+        cancel.check()?;
         let format = stat.map(|stat| StatFormat::of(&self.bundle.display, stat));
         let (entries, clusters) = match (&format, stat) {
             (Some(format), Some(_)) => (
@@ -213,6 +230,7 @@ impl NodePowerSnapshot {
             ),
             _ => (offence_defence_entries(&candidates, &singles), Vec::new()),
         };
+        cancel.check()?;
         Ok(NodePowerResult {
             request: request.clone(),
             lower_is_better: format.is_some_and(|format| format.lower_is_better),
@@ -231,6 +249,8 @@ struct Measure<'a> {
     /// The measured stat. `None` measures the offence and defence.
     stat: Option<&'a str>,
     weapon_set: u32,
+    /// Skips the remaining jobs when cancelled.
+    cancel: &'a CancelToken,
 }
 
 impl Measure<'_> {
@@ -263,7 +283,10 @@ impl Measure<'_> {
             &indexed,
             workers,
             || self.snapshot.doc.clone(),
-            |doc, &(index, job)| Some((index, self.one(doc, job.candidate, job.change))),
+            |doc, &(index, job)| {
+                (!self.cancel.is_cancelled())
+                    .then(|| (index, self.one(doc, job.candidate, job.change)))
+            },
         );
         let mut powers = vec![None; jobs.len()];
         for (index, power) in rows {

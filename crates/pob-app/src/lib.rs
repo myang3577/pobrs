@@ -14,7 +14,7 @@ pub use error::AppError;
 pub use evaluate::{
     AllocationCounts, BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView,
     BreakdownTableView, BreakdownView, CalcCellView, CalcRowView, CalcSectionView,
-    CalcSubSectionView, CalcsSide, CalcsSkillTarget, CalcsView, CellBreakdownPart,
+    CalcSubSectionView, CalcsSide, CalcsSkillTarget, CalcsView, CancelToken, CellBreakdownPart,
     CellBreakdownView, FixedWeaponSets, GroupSpiritReservation, GroupWeaponSets, ItemDiffPreview,
     Labyrinth, NodeDiffPreview, PlayerProgress, SidebarBlocks, SidebarRow, SidebarView, StatDelta,
     TextSpan, UnifiedCalcOutput, WeaponSetPointCounts, active_spec, active_spec_index,

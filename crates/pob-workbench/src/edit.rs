@@ -34,6 +34,8 @@ pub mod sets;
 pub(crate) mod skills;
 #[cfg(test)]
 mod skills_tests;
+#[cfg(test)]
+mod timeless_tests;
 /// Passive node choices and previews.
 pub mod tree_choices;
 pub(crate) mod tree_specs;

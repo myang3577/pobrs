@@ -1,8 +1,9 @@
-//! Root GPUI `Render` implementation and stage/drawer/modal composition for [`TreeTab`].
+//! Root GPUI `Render` implementation of [`TreeTab`]: the stage, drawer, and toolbar, and the
+//! dialogs that the shell mounts over the whole window.
 
 use gpui::{
-    AnyElement, Context, IntoElement, ModifiersChangedEvent, ParentElement, Render, Styled, Window,
-    canvas, div, prelude::*,
+    AnyElement, Context, IntoElement, ParentElement, Render, Role, Styled, Window, canvas, div,
+    prelude::*,
 };
 use pob_core::Game;
 use pob_tree_model::search::MatchStep;
@@ -11,13 +12,15 @@ use rubigo::Theme;
 use super::alloc_mode_band::render_alloc_mode_band;
 use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::choices::{ChoiceModalAccess, ModalContext};
-use crate::tabs::tree::interaction::keys::{NextSpec, PrevSpec, TREE_CONTEXT, TREE_TAB_CONTEXT};
+use crate::tabs::tree::interaction::keys::{TREE_CONTEXT, TREE_KEY_HELP};
 use crate::tabs::tree::toolbar::power::render_power_report_toast;
 use crate::tabs::tree::toolbar::{ToolbarControls, render_diffs_hidden_chip, render_toolbar};
 use crate::tabs::tree::{EMPTY_TEXT, TreeTab, frame};
 
 impl TreeTab {
-    fn render_modals(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+    /// The open Tree dialogs. The shell mounts them over the whole window, so their backdrop
+    /// blocks the header and the sidebar too.
+    pub(crate) fn render_dialogs(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let mut out = Vec::new();
         let build = self.store.read(cx).build();
         let game = self.store.read(cx).active_game();
@@ -76,10 +79,8 @@ impl TreeTab {
         game: Game,
         has_build: bool,
         has_tree: bool,
-        window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let window_handle = window.window_handle();
         render_toolbar(
             &ToolbarControls {
                 game,
@@ -97,15 +98,9 @@ impl TreeTab {
                 t.on_compare_changed(cx);
             },
             |t: &mut Self, cx| t.step_search(MatchStep::Previous, cx),
-            move |t: &mut Self, cx| {
-                let store = t.store.clone();
-                let entity = cx.entity().downgrade();
-                let _ = window_handle.update(cx, |_, window, cx| {
-                    let _ = entity.update(cx, |tab, cx| {
-                        tab.timeless.open(store, window, cx);
-                        cx.notify();
-                    });
-                });
+            |t: &mut Self, window, cx| {
+                t.timeless.open(t.store.clone(), window, cx);
+                cx.notify();
             },
             |t: &mut Self, checked, cx| t.set_power_shown(checked, cx),
             Self::toggle_power_report,
@@ -204,6 +199,9 @@ impl TreeTab {
             .id("tree-stage")
             .key_context(TREE_CONTEXT)
             .track_focus(&self.focus_handle)
+            .role(Role::Canvas)
+            .aria_label("Passive tree")
+            .aria_description(TREE_KEY_HELP)
             .relative()
             .flex_1()
             .min_h_0()
@@ -233,7 +231,7 @@ impl TreeTab {
 }
 
 impl Render for TreeTab {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let has_tree = self.tree.is_some();
         let tooltip = if has_tree {
             self.render_tooltip(cx)
@@ -242,7 +240,7 @@ impl Render for TreeTab {
         };
         let game = self.store.read(cx).active_game();
         let has_build = self.store.read(cx).build().is_some();
-        let toolbar_el = self.render_toolbar_bar(game, has_build, has_tree, window, cx);
+        let toolbar_el = self.render_toolbar_bar(game, has_build, has_tree, cx);
         let convert_bar = has_tree
             .then(|| {
                 self.version.render_convert_bar(
@@ -265,11 +263,9 @@ impl Render for TreeTab {
             },
             cx,
         );
-        let modals = self.render_modals(cx);
 
         div()
             .id("tree-tab")
-            .key_context(TREE_TAB_CONTEXT)
             .relative()
             .flex()
             .flex_col()
@@ -277,24 +273,12 @@ impl Render for TreeTab {
             .size_full()
             .min_h_0()
             .overflow_hidden()
-            .on_modifiers_changed(cx.listener(|this, event: &ModifiersChangedEvent, _, cx| {
-                this.update_modifiers(event.modifiers, cx);
-            }))
-            .on_key_down(cx.listener(Self::on_tab_key_down))
-            .on_key_up(cx.listener(Self::on_tab_key_up))
-            .on_action(cx.listener(Self::focus_search))
-            .on_action(cx.listener(Self::toggle_power_key))
-            .on_action(cx.listener(|this, _: &PrevSpec, _, cx| this.step_spec(-1, cx)))
-            .on_action(cx.listener(|this, _: &NextSpec, _, cx| this.step_spec(1, cx)))
-            .on_action(cx.listener(Self::copy_hovered_node))
-            .on_action(cx.listener(Self::toggle_diffs_key))
             .child(stage)
             .children(convert_bar)
             .child(toolbar_el)
             .children(report_drawer)
             .children(toast)
             .children(diffs_chip)
-            .children(modals)
             .into_any_element()
     }
 }

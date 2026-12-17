@@ -7,8 +7,8 @@ use super::super::tests::{
 };
 use super::MAX_POWER_WORKERS;
 use crate::{
-    AppState, GameBundle, NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot,
-    PowerMetric,
+    AppError, AppState, CancelToken, GameBundle, NodePowerEntry, NodePowerRequest, NodePowerResult,
+    NodePowerSnapshot, PowerMetric,
 };
 
 /// `PoE` 1 tree: 1 (start) - 2 (+10 life) - 3 (+30 life notable), 1 - 4 (keystone without
@@ -366,8 +366,8 @@ fn parallel_power_matches_sequential_evaluation() -> TestResult {
                 max_depth: None,
                 weapon_set,
             };
-            let sequential = snapshot.compute_on(&request, 1)?;
-            let parallel = snapshot.compute_on(&request, MAX_POWER_WORKERS)?;
+            let sequential = snapshot.compute_on(&request, 1, &CancelToken::new())?;
+            let parallel = snapshot.compute_on(&request, MAX_POWER_WORKERS, &CancelToken::new())?;
             assert_eq!(sequential, parallel, "{request:?}");
         }
     }
@@ -398,5 +398,20 @@ fn poe2_max_hit_power_stats_compute_ehp() -> TestResult {
             "expected positive {stat} power for +50 Life node"
         );
     }
+    Ok(())
+}
+
+#[test]
+fn cancelled_power_stops_with_an_error() -> TestResult {
+    let snapshot = poe1_state_with("1,2")?.node_power_snapshot()?;
+    let cancel = CancelToken::new();
+    cancel.cancel();
+    let result = snapshot.compute_cancellable(&life(None), &cancel);
+    assert!(matches!(result, Err(AppError::Cancelled)), "{result:?}");
+    assert!(
+        snapshot
+            .compute_cancellable(&life(None), &CancelToken::new())
+            .is_ok()
+    );
     Ok(())
 }

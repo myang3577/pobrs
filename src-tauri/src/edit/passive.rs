@@ -2,9 +2,9 @@ use pob_workbench::{BuildView, Workbench};
 
 use crate::run_blocking;
 use pob_app::{
-    AnointRankResult, ApplyTimelessSeedRequest, NodeDiffPreview, NodePowerRequest, NodePowerResult,
-    PowerStat, TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessModFilter,
-    TimelessSeedSearchRequest, TimelessSeedSearchResult, TreeSpecDiff,
+    AnointRankResult, ApplyTimelessSeedRequest, CancelToken, NodeDiffPreview, NodePowerRequest,
+    NodePowerResult, PowerStat, TimelessFallbackWeightsRequest, TimelessFinderCatalog,
+    TimelessModFilter, TimelessSeedSearchRequest, TimelessSeedSearchResult, TreeSpecDiff,
 };
 use tauri::State;
 
@@ -61,7 +61,10 @@ pub(crate) async fn compute_node_power(
     request: NodePowerRequest,
     state: State<'_, Workbench>,
 ) -> Result<NodePowerResult, String> {
-    run_blocking(state, move |desktop| desktop.compute_node_power(&request)).await
+    run_blocking(state, move |desktop| {
+        desktop.compute_node_power(&request, &CancelToken::new())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -124,7 +127,10 @@ pub(crate) async fn find_timeless_seeds(
     request: TimelessSeedSearchRequest,
     state: State<'_, Workbench>,
 ) -> Result<TimelessSeedSearchResult, String> {
-    run_blocking(state, move |desktop| desktop.find_timeless_seeds(&request)).await
+    run_blocking(state, move |desktop| {
+        desktop.find_timeless_seeds(&request, &CancelToken::new())
+    })
+    .await
 }
 
 #[tauri::command]

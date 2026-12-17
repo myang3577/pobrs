@@ -275,8 +275,7 @@ impl TreeTab {
             let weapon_set_count = self.weapon_set_count(cx);
             let next = step_alloc_mode(self.alloc_mode, delta.y > px(0.0), weapon_set_count);
             if next != self.alloc_mode {
-                self.alloc_mode = next;
-                self.refresh_hover(cx);
+                self.set_alloc_mode(next, cx);
                 cx.emit(TreeTabEvent::AllocModeChanged(next));
             }
             return;

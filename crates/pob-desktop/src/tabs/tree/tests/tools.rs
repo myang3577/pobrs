@@ -1,17 +1,18 @@
 //! GPUI interaction tests for Tree toolbar search, Node Power, Power Report, specs, spec compare,
-//! reset tree, class click, and the Timeless Jewel Finder.
+//! reset tree, tree conversion, and class click.
 
 use std::time::Duration;
 
-use gpui::{Modifiers, MouseButton, TestAppContext};
+use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, point, px};
 use pob_app::{PowerMetric, SetKind};
 use pob_core::Game;
 use pob_tree_model::search::MatchStep;
+use pob_workbench::settings::view_state::ViewStateChange;
 
 use super::{TestResult, active_spec, click_node, focus_tab, open_rich, settle};
 use crate::tabs::tree::overlay::power_report::rows::PowerReportFilter;
-use crate::tabs::tree::timeless::state::SearchListTab;
-use crate::tabs::tree::{NextSpec, PrevSpec, TogglePower, TreeTabEvent};
+use crate::tabs::tree::toolbar::version::copy_and_convert;
+use crate::tabs::tree::{NextSpec, PrevSpec, TogglePower, TreeTab, TreeTabEvent};
 
 #[gpui::test]
 fn search_highlights_steps_centers_and_persists_with_escape_clear(cx: &mut TestAppContext) {
@@ -179,56 +180,6 @@ fn spec_stepping_spec_compare_and_class_click_work(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn timeless_finder_persists_lists_resets_and_closes_on_new_build(cx: &mut TestAppContext) {
-    let result: TestResult = (|| {
-        let opened = open_rich(Game::Poe1, cx)?;
-        let store = opened.store.clone();
-        opened.cx.update(|window, cx| {
-            opened.tab.update(cx, |tab, cx| {
-                tab.timeless.open(store, window, cx);
-                cx.notify();
-            });
-        });
-        settle(opened.cx);
-        assert!(
-            opened
-                .tab
-                .read_with(opened.cx, |tab, _| tab.timeless.is_open())
-        );
-
-        let finder = opened
-            .tab
-            .read_with(opened.cx, |tab, _| tab.timeless.entity().cloned())
-            .ok_or("finder not open")?;
-        finder.update(opened.cx, |f, cx| {
-            f.toggle_allocated_only(true, cx);
-            f.set_node_distance(3, cx);
-            f.select_tab(SearchListTab::Fallback, cx);
-            f.reset_all(cx);
-        });
-        settle(opened.cx);
-        let saved = opened.store.read_with(opened.cx, |store, _| {
-            store.build().map(|b| b.view_state.timeless.clone())
-        });
-        let saved = saved.ok_or("no build")?;
-        assert!(saved.socket_filter);
-        assert_eq!(saved.socket_filter_distance, 3);
-
-        opened.store.update(opened.cx, |store, cx| {
-            store.new_build(Game::Poe1, cx);
-        });
-        settle(opened.cx);
-        assert!(
-            !opened
-                .tab
-                .read_with(opened.cx, |tab, _| tab.timeless.is_open())
-        );
-        Ok(())
-    })();
-    assert!(result.is_ok(), "{result:?}");
-}
-
-#[gpui::test]
 fn reset_tree_modal_dismisses_on_spec_switch(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let opened = open_rich(Game::Poe1, cx)?;
@@ -268,4 +219,151 @@ fn toggle_node(opened: &mut super::Opened<'_>, node_id: u32) {
         store.run_edit(move |wb| wb.toggle_passive_node(node_id, 0), cx);
     });
     settle(opened.cx);
+}
+
+#[gpui::test]
+fn alt_wheel_refreshes_node_power_for_the_new_weapon_set(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let opened = open_rich(Game::Poe2, cx)?;
+        opened.cx.simulate_keystrokes("p");
+        settle(opened.cx);
+        let weapon_set = |opened: &super::Opened<'_>| {
+            opened.tab.read_with(opened.cx, |tab, _| {
+                tab.power.result().map(|result| result.request.weapon_set)
+            })
+        };
+        assert_eq!(weapon_set(&opened), Some(0));
+
+        let at =
+            opened.tab.read_with(opened.cx, |tab, _| tab.pointer.origin) + point(px(40.), px(40.));
+        let alt = Modifiers {
+            alt: true,
+            ..Modifiers::default()
+        };
+        opened.cx.simulate_mouse_move(at, None, alt);
+        opened.cx.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(0.), px(100.))),
+            modifiers: alt,
+            ..ScrollEvent::default()
+        });
+        // No result of the previous set stays.
+        assert_eq!(opened.tab.read_with(opened.cx, |tab, _| tab.alloc_mode), 1);
+        assert_ne!(weapon_set(&opened), Some(0));
+        settle(opened.cx);
+        assert_eq!(weapon_set(&opened), Some(1));
+        assert_eq!(
+            opened.app.read_with(opened.cx, |app, _| app.alloc_mode()),
+            1
+        );
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn a_new_power_request_cancels_the_running_calculation(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let opened = open_rich(Game::Poe1, cx)?;
+        opened.cx.simulate_keystrokes("p");
+        let running = opened
+            .tab
+            .read_with(opened.cx, |tab, _| tab.power.running_cancel_token())
+            .ok_or("no running power calculation")?;
+        assert!(!running.is_cancelled());
+
+        opened.tab.update(opened.cx, |tab, cx| {
+            tab.power
+                .select_metric(PowerMetric::Stat("Life".to_owned()), cx);
+            tab.on_power_settings_changed(cx);
+        });
+        assert!(running.is_cancelled());
+        opened.cx.simulate_keystrokes("p");
+        assert!(!opened.tab.read_with(opened.cx, |tab, _| tab.power.shown()));
+        let latest = opened
+            .tab
+            .read_with(opened.cx, |tab, _| tab.power.running_cancel_token());
+        assert!(latest.is_none());
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn tree_converted_shows_only_after_the_conversion_succeeds(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let opened = open_rich(Game::Poe1, cx)?;
+        let version = opened
+            .store
+            .read_with(opened.cx, |store, _| {
+                store.build().and_then(|b| b.tree_version.clone())
+            })
+            .ok_or("the build has no tree version")?;
+        let convert = |opened: &mut super::Opened<'_>, version: &str| {
+            let store = opened.store.clone();
+            let owner = opened.tab.downgrade();
+            let version = version.to_owned();
+            opened.cx.update(|_, cx| {
+                copy_and_convert(
+                    &store,
+                    version,
+                    "Target".to_owned(),
+                    owner,
+                    |tab: &mut TreeTab| &mut tab.version,
+                    cx,
+                );
+            });
+        };
+        let label = |opened: &super::Opened<'_>| {
+            opened.tab.read_with(opened.cx, |tab, _| {
+                tab.version.converted_label().map(str::to_owned)
+            })
+        };
+
+        let mut opened = opened;
+        convert(&mut opened, "0_1");
+        assert_eq!(label(&opened), None);
+        settle(opened.cx);
+        assert_eq!(label(&opened), None);
+        assert!(
+            opened
+                .store
+                .read_with(opened.cx, |store, _| store.error().is_some())
+        );
+
+        convert(&mut opened, &version);
+        assert_eq!(label(&opened), None);
+        settle(opened.cx);
+        assert_eq!(label(&opened).as_deref(), Some("Target"));
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn view_state_writes_never_reach_a_replacement_build(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let opened = open_rich(Game::Poe1, cx)?;
+        opened.store.update(opened.cx, |store, cx| {
+            store.new_build(Game::Poe1, cx);
+            store.set_view_state(
+                ViewStateChange::TreeSearch {
+                    search: "life".to_owned(),
+                },
+                cx,
+            );
+        });
+        settle(opened.cx);
+        let saved = opened.store.read_with(opened.cx, |store, _| {
+            store
+                .workbench()
+                .build_view()
+                .ok()
+                .flatten()
+                .map(|build| build.view_state.tree_view.search)
+        });
+        assert_eq!(saved.as_deref(), Some(""));
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
 }

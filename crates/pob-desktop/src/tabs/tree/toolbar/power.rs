@@ -2,10 +2,10 @@
 //! and background computation.
 
 use gpui::{
-    App, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Subscription, Task,
-    Window, div, prelude::*, px,
+    App, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Subscription, Window,
+    div, prelude::*, px,
 };
-use pob_app::{NodePowerRequest, NodePowerResult, PowerMetric};
+use pob_app::{CancelToken, NodePowerRequest, NodePowerResult, PowerMetric};
 use pob_core::Game;
 use pob_tree_model::color::Rgba;
 use pob_tree_model::overlay::heatmap_colors;
@@ -17,7 +17,7 @@ use rubigo::{
 use super::power_stats::{PowerStatOption, power_stat_options};
 use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
+use crate::workbench::{CancellableTask, WorkbenchStore};
 
 /// Help tooltip for the `Show Node Power:` checkbox.
 pub(crate) const SHOW_POWER_HELP: &str = "When enabled, an estimate of the offensive and defensive strength of\n\
@@ -98,7 +98,7 @@ pub(crate) struct NodePowerState {
     result: Option<NodePowerResult>,
     colors: Vec<(u32, Rgba)>,
     key: Option<PowerKey>,
-    task: Option<Task<()>>,
+    task: Option<CancellableTask>,
     stat_options: Vec<PowerStatOption>,
     depth_select: Entity<Select>,
     custom_depth_input: Entity<TextInput>,
@@ -309,8 +309,10 @@ impl NodePowerState {
         self.error = None;
         self.result = None;
         self.colors.clear();
-        let query = store_ref.query(move |wb| wb.compute_node_power(&request), cx);
-        self.task = Some(cx.spawn(async move |this, cx| {
+        let cancel = CancelToken::new();
+        let token = cancel.clone();
+        let query = store_ref.query(move |wb| wb.compute_node_power(&request, &token), cx);
+        let task = cx.spawn(async move |this, cx| {
             let computed = query.await;
             let _ = this.update(cx, |view, cx| {
                 let state = access(view);
@@ -332,7 +334,14 @@ impl NodePowerState {
                 }
                 on_done(view, cx);
             });
-        }));
+        });
+        self.task = Some(CancellableTask::new(cancel, task));
+    }
+
+    /// The cancel token of the running calculation.
+    #[cfg(test)]
+    pub(crate) fn running_cancel_token(&self) -> Option<CancelToken> {
+        self.task.as_ref().map(|task| task.cancel_token().clone())
     }
 
     /// Renders the node power control group inside `.tree-toolbar`.
