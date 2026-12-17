@@ -1,13 +1,13 @@
 //! The Calcs minion library buttons open the shared monster library modal.
 
-use gpui::TestAppContext;
+use gpui::{Modifiers, MouseButton, TestAppContext};
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree};
 use pob_workbench::Workbench;
 use serde_json::json;
 
-use super::{TestResult, check, gem, open_calcs_shell, spell};
+use super::{LIFE_OVERLAY_TOTAL, TestResult, check, gem, open_calcs_shell, spell};
 
 fn monster_workbench(
     fixture: &DesktopFixture,
@@ -70,6 +70,47 @@ fn calcs_minion_buttons_open_the_monster_library(cx: &mut TestAppContext) {
                     .read_with(shell.visual, |app, _| app.is_monster_library_open())
             );
         }
+        Ok(())
+    })());
+}
+
+#[gpui::test]
+fn the_monster_library_takes_input_over_a_floating_calcs_panel(cx: &mut TestAppContext) {
+    check(&(|| -> TestResult {
+        let fixture = DesktopFixture::new("calcs_library_overlap")?;
+        let mut shell = open_calcs_shell(monster_workbench(&fixture, Game::Poe1)?, cx)?;
+        let save_button = "monster-library-save-btn";
+        shell.click("calcs-manage-monsters")?;
+        let save = shell.bounds(save_button).ok_or("no Save button")?.center();
+        shell.visual.simulate_keystrokes("escape");
+        shell.settle();
+
+        shell.pop_out_life()?;
+        let grip = shell.bounds("overlay-Life-grip").ok_or("no grip")?.center();
+        let cell = shell.bounds(LIFE_OVERLAY_TOTAL).ok_or("no Life cell")?;
+        let target = grip + (save - cell.center());
+        let button = MouseButton::Left;
+        let modifiers = Modifiers::default();
+        shell.visual.simulate_mouse_down(grip, button, modifiers);
+        shell.visual.simulate_mouse_move(target, button, modifiers);
+        shell.visual.simulate_mouse_up(target, button, modifiers);
+        shell.settle();
+        let overlap = shell
+            .bounds(LIFE_OVERLAY_TOTAL)
+            .ok_or("no moved Life cell")?;
+        assert!(overlap.contains(&save));
+
+        shell.click("calcs-manage-monsters")?;
+        shell.click(save_button)?;
+        assert!(
+            !shell
+                .app
+                .read_with(shell.visual, |app, _| app.is_monster_library_open()),
+            "Save receives the click at the overlap"
+        );
+        assert_eq!(shell.bounds(LIFE_OVERLAY_TOTAL), Some(overlap));
+        shell.click(LIFE_OVERLAY_TOTAL)?;
+        assert!(shell.bounds("calcs-cell-breakdown").is_some());
         Ok(())
     })());
 }

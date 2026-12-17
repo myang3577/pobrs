@@ -396,6 +396,7 @@ impl Render for CalcSectionOverlay {
             .child(
                 div()
                     .id(format!("{id_prefix}-grip"))
+                    .debug_selector(|| format!("{id_prefix}-grip"))
                     .role(Role::Button)
                     .aria_label(format!("Move {} overlay", self.title()))
                     .flex_1()

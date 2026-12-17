@@ -21,6 +21,8 @@ const CONTEXT: &str = "NumberField";
 #[derive(Clone, Copy)]
 enum Kind {
     Integer,
+    Truncated,
+    Whole,
     Decimal,
 }
 
@@ -43,9 +45,8 @@ pub enum NumberFieldEvent {
 /// `cx.new(|cx| NumberField::new(Some(value), window, cx))` and render the entity.
 ///
 /// Typed text commits on Enter or when the field loses focus. Up and Down, and the optional step
-/// buttons, commit at once. A committed value is rounded for an integer field and clamped to the
-/// range. Text that is not a number shows the invalid state and does not commit; Escape restores
-/// the committed value.
+/// buttons, commit at once. The number format is applied before clamping to the range. Invalid
+/// text does not commit, and Escape restores the committed value.
 pub struct NumberField {
     input: Entity<TextInput>,
     value: Option<f64>,
@@ -96,6 +97,20 @@ impl NumberField {
     #[must_use]
     pub fn integer(mut self) -> Self {
         self.kind = Kind::Integer;
+        self
+    }
+
+    /// Truncate committed values toward zero.
+    #[must_use]
+    pub fn truncate_to_integer(mut self) -> Self {
+        self.kind = Kind::Truncated;
+        self
+    }
+
+    /// Reject fractions and negative values before clamping.
+    #[must_use]
+    pub fn require_whole_number(mut self) -> Self {
+        self.kind = Kind::Whole;
         self
     }
 
@@ -203,29 +218,35 @@ impl NumberField {
             self.show_value(cx);
             return false;
         }
-        if let Some(number) = parse_number(text) {
-            self.commit_value(Some(self.normalize(number)), cx)
-        } else {
-            self.input
-                .update(cx, |input, cx| input.set_invalid(true, cx));
-            false
+        if let Some(number) = parse_number(text).and_then(|number| self.normalize(number)) {
+            return self.commit_value(Some(number), cx);
         }
+        self.input
+            .update(cx, |input, cx| input.set_invalid(true, cx));
+        false
     }
 
     fn step_by(&mut self, direction: f64, cx: &mut Context<Self>) {
         let typed = parse_number(self.input.read(cx).text().trim());
-        let base = typed.or(self.value).unwrap_or(0.);
+        let base = typed
+            .filter(|number| self.normalize(*number).is_some())
+            .or(self.value)
+            .unwrap_or(0.);
         let stepped = round_like(base + direction * self.step, self.step);
-        self.commit_value(Some(self.normalize(stepped)), cx);
+        if let Some(number) = self.normalize(stepped.max(self.min)) {
+            self.commit_value(Some(number), cx);
+        }
     }
 
-    fn normalize(&self, number: f64) -> f64 {
+    fn normalize(&self, number: f64) -> Option<f64> {
         let number = match self.kind {
             Kind::Integer => number.round(),
-            Kind::Decimal => number,
+            Kind::Truncated => number.trunc(),
+            Kind::Whole if number < 0. || number.fract() != 0. => return None,
+            Kind::Whole | Kind::Decimal => number,
         };
         // Adding zero turns -0 into 0, so the field never shows "-0".
-        number.clamp(self.min, self.max) + 0.
+        Some(number.clamp(self.min, self.max) + 0.)
     }
 
     fn commit_value(&mut self, value: Option<f64>, cx: &mut Context<Self>) -> bool {

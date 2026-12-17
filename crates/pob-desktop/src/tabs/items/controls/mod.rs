@@ -7,6 +7,7 @@ mod custom;
 mod layout;
 mod properties;
 mod ranges;
+mod roll;
 mod runes;
 mod sockets;
 mod variants;

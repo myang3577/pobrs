@@ -15,7 +15,7 @@ use super::{
     show_preview,
 };
 use crate::tabs::items::choice::Choice;
-use crate::widgets::item_card::{ItemCardView, ItemPreview};
+use crate::widgets::item_card::{ItemCardView, ItemPreview, PreviewTarget};
 use crate::workbench::WorkbenchStore;
 
 /// The number of Crucible nodes.
@@ -113,10 +113,10 @@ impl CrucibleDialog {
                     slot.clone_from(&node.selected);
                 }
                 self.nodes = nodes;
+                self.refresh(cx);
             }
             Err(error) => self.load_error = Some(error.to_string()),
         }
-        self.refresh(cx);
     }
 
     /// Shows the choices and asks for the item with the chosen modifiers.
@@ -137,12 +137,12 @@ impl CrucibleDialog {
             .read(cx)
             .query(move |wb| wb.crucible_preview(item_id, &selections), cx);
         self.preview_task = Some(cx.spawn(async move |dialog, cx| {
-            let raw = task.await.ok();
+            let target = task.await.ok().as_deref().map(PreviewTarget::text);
             let _ = dialog.update(cx, |dialog, cx| {
                 let store = dialog.store.clone();
                 show_preview(
                     &mut dialog.preview,
-                    raw.as_deref(),
+                    target.as_ref(),
                     &store,
                     |d: &mut Self| &mut d.preview,
                     cx,
@@ -176,15 +176,17 @@ impl CrucibleDialog {
             .read(cx)
             .query(move |wb| wb.crucible_mod_previews(item_id, &[mod_id]), cx);
         self.hover_task = Some(cx.spawn(async move |dialog, cx| {
-            let raw = task
-                .await
-                .ok()
-                .and_then(|previews| previews.texts.into_iter().flatten().next());
+            let target = task.await.ok().and_then(|previews| {
+                let raw = previews.texts.into_iter().flatten().next()?;
+                let mut target = PreviewTarget::text(&raw);
+                target.slot = previews.slot;
+                Some(target)
+            });
             let _ = dialog.update(cx, |dialog, cx| {
                 let store = dialog.store.clone();
                 show_preview(
                     &mut dialog.hover_preview,
-                    raw.as_deref(),
+                    target.as_ref(),
                     &store,
                     |d: &mut Self| &mut d.hover_preview,
                     cx,
@@ -193,7 +195,14 @@ impl CrucibleDialog {
         }));
     }
 
+    fn can_add(&self) -> bool {
+        !self.nodes.is_empty() && !self.saving
+    }
+
     fn add(&mut self, cx: &mut Context<Self>) {
+        if !self.can_add() {
+            return;
+        }
         let (item_id, crucible) = (self.item_id, self.draft.clone());
         let patch = ItemCraftPatch {
             crucible: Some(crucible),
@@ -210,8 +219,10 @@ impl Render for CrucibleDialog {
             dialog_body().children(self.fields.iter().take(self.nodes.len()).enumerate().map(
                 |(index, field)| {
                     let chosen = self.draft.get(index).cloned().unwrap_or_default();
+                    let id = format!("crucible-node-row-{index}");
                     div()
-                        .id(SharedString::from(format!("crucible-node-row-{index}")))
+                        .id(SharedString::from(id.clone()))
+                        .debug_selector(move || id.clone())
                         .on_hover(cx.listener(move |d, hovered: &bool, _, cx| {
                             let shown = (*hovered && !chosen.is_empty()).then(|| chosen.clone());
                             d.hover(shown, cx);
@@ -246,7 +257,7 @@ impl Render for CrucibleDialog {
             .footer(footer_button(
                 "crucible-add",
                 "Add",
-                self.saving,
+                !self.can_add(),
                 move |_, cx| {
                     let _ = dialog.update(cx, Self::add);
                 },

@@ -1,6 +1,6 @@
 //! The display item: Create custom..., Edit..., Add to build or Save, and Cancel.
 
-use gpui::{Entity, TestAppContext};
+use gpui::{Entity, TestAppContext, Window, px, size};
 use pob_desktop::tabs::items::dialogs::ItemTextDialog;
 use rubigo::TextArea;
 
@@ -146,4 +146,27 @@ fn cancel_and_escape_close_the_item_text_dialog_without_a_change(cx: &mut TestAp
     shell.keys("escape");
     assert!(text_area(&mut shell).is_none());
     assert!(display_raw(&mut shell).is_none());
+}
+
+#[gpui::test]
+fn opening_and_closing_the_display_item_snaps_the_visible_columns(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_display_snap", ITEMS_XML, cx) else {
+        return;
+    };
+    shell.cx.simulate_resize(size(px(1150.), px(827.)));
+    let initial_left = shell.bounds("slot-select-Ring 1").left();
+    shell.hover("slot-select-Ring 1");
+    shell.keys("e");
+    assert!(shell.cx.update(Window::simulate_next_frame) > 0);
+    let viewport = shell.bounds("items-scroll");
+    let controls = shell.bounds("item-controls");
+    assert!(
+        shell.bounds("slot-select-Ring 1").left() < initial_left,
+        "viewport {viewport:?}, controls {controls:?}, initial slot left {initial_left:?}"
+    );
+    assert!(controls.right() <= viewport.right());
+    shell.click("display-cancel");
+    assert!(shell.cx.update(Window::simulate_next_frame) > 0);
+    assert_eq!(shell.bounds("slot-select-Ring 1").left(), initial_left);
+    assert!(painted(&mut shell, "display-craft"));
 }

@@ -21,7 +21,7 @@ use super::ranking::ModRanking;
 use super::{EditingDialog, ItemDialogEvent, apply_edit, apply_patch, sort_options};
 use super::{cancel_button, card_layout, control_group, control_row, dialog_body, dialog_error};
 use super::{dialog_select, footer_button, item_modal, preview_card, show_preview, text_field_row};
-use crate::widgets::item_card::ItemPreview;
+use crate::widgets::item_card::{ItemPreview, PreviewTarget};
 use crate::workbench::WorkbenchStore;
 
 /// The Add Modifier to Item dialog of an item.
@@ -245,14 +245,18 @@ impl AddModifierDialog {
         let selected = self.selected().map(|entry| entry.tier.id.clone());
         let none = options.is_empty();
         self.modifier.set(options, selected.as_ref(), none, cx);
-        let raw = selected
+        let target = selected
             .filter(|_| source != Some(ModifierSourceId::Custom))
             .and_then(|id| self.ranking.text(&id))
-            .map(str::to_owned);
+            .map(|text| {
+                let mut target = PreviewTarget::text(text);
+                target.slot = self.ranking.slot().map(str::to_owned);
+                target
+            });
         let store = self.store.clone();
         show_preview(
             &mut self.preview,
-            raw.as_deref(),
+            target.as_ref(),
             &store,
             |d: &mut Self| &mut d.preview,
             cx,

@@ -17,7 +17,7 @@ use rubigo::{NumberField, NumberFieldEvent, Slider, SliderEvent};
 
 use super::ItemControls;
 use super::layout::{
-    NUMBER_WIDTH, SLIDER_WIDTH, control_row, craft_row, select, slider_row, subsection,
+    NUMBER_WIDTH, SLIDER_WIDTH, control_row, craft_row, select, slider_row, subsection, sync_number,
 };
 use crate::header::point_summary::TextTooltip;
 use crate::tabs::items::choice::Choice;
@@ -27,6 +27,7 @@ use crate::tabs::items::hover::tagged;
 struct PassiveSlider {
     slider: Entity<Slider>,
     range: (u8, u8),
+    committed: Option<(Option<String>, f64)>,
     _subscription: Subscription,
 }
 
@@ -36,6 +37,7 @@ pub(super) struct PropertyControls {
     quality: Entity<NumberField>,
     catalyst: Choice<String>,
     catalyst_quality: Entity<NumberField>,
+    catalyst_name: Option<String>,
     cluster_skill: Choice<String>,
     passives: Option<PassiveSlider>,
 }
@@ -62,7 +64,7 @@ fn number_box(
 ) -> Entity<NumberField> {
     cx.new(|cx| {
         NumberField::new(Some(0.), window, cx)
-            .integer()
+            .truncate_to_integer()
             .range(0., f64::from(max))
             .aria_label(label, cx)
     })
@@ -181,6 +183,7 @@ impl PropertyControls {
             quality,
             catalyst,
             catalyst_quality,
+            catalyst_name: None,
             cluster_skill,
             passives: None,
         }
@@ -211,19 +214,15 @@ impl PropertyControls {
             choice.set(options.clone(), Some(&shown), busy, cx);
         }
         let full = full_catalyst_quality(game, &state.base_name);
-        let quality = [
-            (&this.quality, state.quality.unwrap_or(0)),
-            (
-                &this.catalyst_quality,
-                state.catalyst_quality.unwrap_or(full),
-            ),
-        ];
-        for (field, value) in quality {
-            field.update(cx, |field, cx| {
-                field.set_value(Some(f64::from(value)), cx);
-                field.set_disabled(busy, cx);
-            });
-        }
+        sync_number(&this.quality, state.quality.unwrap_or(0), false, busy, cx);
+        sync_number(
+            &this.catalyst_quality,
+            state.catalyst_quality.unwrap_or(full),
+            this.catalyst_name != state.catalyst,
+            busy,
+            cx,
+        );
+        this.catalyst_name.clone_from(&state.catalyst);
         let catalysts: Vec<(String, String)> =
             std::iter::once(("Catalyst".to_owned(), String::new()))
                 .chain(
@@ -281,15 +280,20 @@ impl PropertyControls {
             controls.properties.passives = Some(PassiveSlider {
                 slider,
                 range,
+                committed: None,
                 _subscription: subscription,
             });
         }
-        if let Some(passives) = &controls.properties.passives {
+        if let Some(passives) = &mut controls.properties.passives {
             let disabled = busy || cluster.skill_id.is_none();
-            passives.slider.update(cx, |slider, cx| {
-                slider.set_value(f64::from(cluster.passive_count), cx);
-                slider.set_disabled(disabled, cx);
-            });
+            super::roll::sync(
+                &passives.slider,
+                &mut passives.committed,
+                cluster.skill_id.clone(),
+                f64::from(cluster.passive_count),
+                disabled,
+                cx,
+            );
         }
     }
 
