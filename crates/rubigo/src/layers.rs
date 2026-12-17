@@ -1,8 +1,7 @@
 //! Paint layers of deferred draws, for `gpui::deferred(..).with_priority(..)`.
 //!
-//! gpui paints deferred draws after the rest of the window, in the order of their priority. A draw
-//! with a higher priority paints over a draw with a lower priority and gets the pointer first.
-//! Draws with the same priority paint in the order of the element tree. A layer has
+//! GPUI paints deferred draws after the rest of the window, with higher priorities on top.
+//! Draws with the same priority paint in the order they were queued. A layer has
 //! [`LAYER_SIZE`] priorities: stack the items of one layer as `layer + n`, with `n` less than
 //! [`LAYER_SIZE`].
 //!
