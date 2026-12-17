@@ -1,3 +1,4 @@
+mod drafts;
 mod imports;
 mod layout;
 #[path = "../../../../tests/support/mod.rs"]
@@ -11,14 +12,15 @@ use pob_fixtures::DesktopFixture;
 use pob_workbench::views::party_view::PartyView;
 
 use super::PartyTab;
-use crate::{TabId, WorkbenchStore};
+use crate::{DesktopApp, TabId, WorkbenchStore};
 use support::{open_shell, write_both_games};
 
 struct PartyTest<'a> {
+    app: Entity<DesktopApp>,
     tab: Entity<PartyTab>,
     store: Entity<WorkbenchStore>,
     cx: &'a mut VisualTestContext,
-    _fixture: DesktopFixture,
+    fixture: DesktopFixture,
 }
 
 impl<'a> PartyTest<'a> {
@@ -43,10 +45,11 @@ impl<'a> PartyTest<'a> {
         );
         let tab = app.read_with(cx, |app, _| app.party_tab().clone());
         Some(Self {
+            app,
             tab,
             store,
             cx,
-            _fixture: fixture,
+            fixture,
         })
     }
 

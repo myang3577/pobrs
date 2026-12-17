@@ -30,6 +30,7 @@ impl DesktopApp {
 
     /// Saves a named build. An unnamed build opens `Saved builds` to name it.
     pub(super) fn quick_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.commit_party_draft(cx);
         let Some(is_named) = self
             .store
             .read(cx)

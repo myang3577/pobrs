@@ -9,8 +9,6 @@ mod status;
 mod tabs;
 mod tree_routing;
 
-use std::sync::Arc;
-
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Subscription,
     Window, div, prelude::*,
@@ -84,7 +82,7 @@ pub struct DesktopApp {
     pending_class_change: Option<PendingClassChange>,
     pending_guard: Option<PendingGuard>,
     dialogs: DialogHost,
-    close_guard: Arc<CloseGuard>,
+    close_guard: CloseGuard,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -104,7 +102,6 @@ impl DesktopApp {
         let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
         let party = cx.new(|cx| PartyTab::new(store.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
-        let close_guard = Arc::new(CloseGuard::default());
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
 
@@ -151,7 +148,7 @@ impl DesktopApp {
             }),
         ];
 
-        Self::guard_window_close(&store, &close_guard, window, cx);
+        Self::guard_window_close(window, cx);
 
         let mut app = Self {
             store,
@@ -174,7 +171,7 @@ impl DesktopApp {
             pending_class_change: None,
             pending_guard: None,
             dialogs: DialogHost::default(),
-            close_guard,
+            close_guard: CloseGuard::default(),
             focus_handle,
             _subscriptions: subscriptions,
         };

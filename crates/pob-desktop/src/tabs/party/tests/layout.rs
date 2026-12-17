@@ -2,6 +2,30 @@ use gpui::{TestAppContext, px};
 use pob_core::build_xml::PartyBox;
 
 use super::PartyTest;
+use crate::TabId;
+
+#[gpui::test]
+fn advanced_editors_grow_again_after_returning_to_the_tab(cx: &mut TestAppContext) {
+    let Some(mut test) = PartyTest::open("party_reopen_advanced", cx) else {
+        return;
+    };
+    test.click("party-advanced");
+    test.click("Warcry Skills");
+    test.cx.simulate_keystrokes("ctrl-6");
+    assert_eq!(
+        test.app.read_with(test.cx, |app, _| app.active_tab()),
+        Some(TabId::Notes)
+    );
+    test.cx.simulate_keystrokes("ctrl-7");
+    assert_eq!(
+        test.app.read_with(test.cx, |app, _| app.active_tab()),
+        Some(TabId::Party)
+    );
+    assert!(
+        test.bounds("Aura")
+            .is_some_and(|bounds| bounds.size.height > px(106.))
+    );
+}
 
 #[gpui::test]
 fn the_boxes_are_in_two_columns_and_focus_grows_the_editor(cx: &mut TestAppContext) {

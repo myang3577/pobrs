@@ -63,11 +63,9 @@ impl PartyTab {
     }
 
     pub(crate) fn leave(&mut self, cx: &mut Context<Self>) {
-        if let Some(name) = self.focused {
-            self.blur_editor(name, cx);
-        }
+        self.commit_draft(cx);
+        self.focused = None;
         self.reset_form(cx);
-        self.editors = PartyEditors::default();
         cx.notify();
     }
 

@@ -1,4 +1,4 @@
-//! Draft text for the advanced Party boxes. A draft applies when its editor loses focus.
+//! Draft text for the advanced Party boxes.
 
 use std::collections::BTreeMap;
 
@@ -80,6 +80,12 @@ impl Editor {
 }
 
 impl PartyTab {
+    pub(crate) fn commit_draft(&mut self, cx: &mut Context<Self>) {
+        if let Some(name) = self.focused {
+            self.commit_editor(name, cx);
+        }
+    }
+
     pub(super) fn sync_editors(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let store = self.store.read(cx);
         let pending = store.has_pending_edits();
@@ -104,10 +110,15 @@ impl PartyTab {
         }
     }
 
-    pub(super) fn blur_editor(&mut self, name: PartyBox, cx: &mut Context<Self>) {
+    fn blur_editor(&mut self, name: PartyBox, cx: &mut Context<Self>) {
         if self.focused == Some(name) {
             self.focused = None;
         }
+        self.commit_editor(name, cx);
+        cx.notify();
+    }
+
+    fn commit_editor(&mut self, name: PartyBox, cx: &mut Context<Self>) {
         let store = self.store.read(cx);
         if self.generation == store.build_generation()
             && let Some(text) = self
@@ -124,6 +135,5 @@ impl PartyTab {
                 cx,
             );
         }
-        cx.notify();
     }
 }

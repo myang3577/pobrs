@@ -64,6 +64,7 @@ impl DesktopApp {
     /// Imports a build. An import to a new build asks about unsaved changes first; upstream asks
     /// its own question before an import to the active build.
     pub fn request_import(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
+        self.commit_party_draft(cx);
         if request.target == pob_app::ImportTarget::New && self.store.read(cx).is_dirty() {
             self.pending_guard = Some(PendingGuard::Import(request));
             cx.notify();
