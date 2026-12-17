@@ -314,7 +314,7 @@ impl TreeTab {
     }
 
     pub(crate) fn set_power_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
-        self.power.set_shown(shown);
+        self.power.set_shown(shown, cx);
         self.refresh_power(cx);
         self.refresh_overlay_marks();
         cx.notify();

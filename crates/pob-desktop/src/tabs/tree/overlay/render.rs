@@ -13,7 +13,6 @@ use super::alloc_mode_band::render_alloc_mode_band;
 use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::choices::{ChoiceModalAccess, ModalContext};
 use crate::tabs::tree::interaction::keys::{TREE_CONTEXT, TREE_KEY_HELP};
-use crate::tabs::tree::toolbar::power::render_power_report_toast;
 use crate::tabs::tree::toolbar::{ToolbarControls, render_search_footer, render_toolbar};
 use crate::tabs::tree::{EMPTY_TEXT, TreeTab, frame};
 
@@ -271,14 +270,12 @@ impl Render for TreeTab {
             .flatten();
         let report_drawer = self.render_report_drawer(game, cx);
         let stage = self.render_stage(has_tree, tooltip, cx);
-        let toast = render_power_report_toast(game, self.power.loading(), cx);
 
         tab_frame()
             .child(stage)
             .children(convert_bar)
             .child(toolbar_el)
             .children(report_drawer)
-            .children(toast)
             .into_any_element()
     }
 }

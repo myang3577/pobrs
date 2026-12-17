@@ -11,13 +11,17 @@ use pob_tree_model::color::Rgba;
 use pob_tree_model::overlay::heatmap_colors;
 use rubigo::{
     Button, Checkbox, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent,
-    Theme,
+    Theme, ToastId, Toasts,
 };
 
 use super::power_stats::{PowerStatOption, power_stat_options};
 use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
 use crate::workbench::{CancellableTask, WorkbenchStore};
+
+/// The toast while the power report builds. The calculation reports no progress, so it has no
+/// percent.
+const BUILDING_MESSAGE: &str = "Building Power Report...";
 
 /// Help tooltip for the `Show Node Power:` checkbox.
 pub(crate) const SHOW_POWER_HELP: &str = "When enabled, an estimate of the offensive and defensive strength of\n\
@@ -94,6 +98,8 @@ pub(crate) struct NodePowerState {
     metric: PowerMetric,
     report_open: bool,
     loading: bool,
+    /// The toast while the report builds.
+    toast: Option<ToastId>,
     error: Option<String>,
     result: Option<NodePowerResult>,
     colors: Vec<(u32, Rgba)>,
@@ -164,6 +170,7 @@ impl NodePowerState {
             metric: PowerMetric::OffenceDefence,
             report_open: false,
             loading: false,
+            toast: None,
             error: None,
             result: None,
             colors: Vec::new(),
@@ -233,16 +240,16 @@ impl NodePowerState {
             select.set_entries(entries, cx);
             select.set_selected(Some(0), cx);
         });
-        self.clear_result();
+        self.clear_result(cx);
     }
 
     /// Toggles whether node power is shown. Hiding closes the power report and clears errors.
-    pub(crate) fn set_shown(&mut self, shown: bool) {
+    pub(crate) fn set_shown(&mut self, shown: bool, cx: &mut App) {
         self.shown = shown;
         if !shown {
             self.report_open = false;
             self.error = None;
-            self.clear_result();
+            self.clear_result(cx);
         }
     }
 
@@ -264,12 +271,26 @@ impl NodePowerState {
         }
     }
 
-    fn clear_result(&mut self) {
+    fn clear_result(&mut self, cx: &mut App) {
         self.key = None;
         self.task = None;
         self.loading = false;
         self.result = None;
         self.colors.clear();
+        self.sync_toast(cx);
+    }
+
+    /// Shows a toast while the report builds. Upstream `PoE` 2 shows none.
+    fn sync_toast(&mut self, cx: &mut App) {
+        let building = self.loading && self.game == Game::Poe1;
+        match self.toast {
+            None if building => self.toast = Some(Toasts::add(BUILDING_MESSAGE, cx)),
+            Some(id) if !building => {
+                Toasts::remove(id, cx);
+                self.toast = None;
+            }
+            _ => {}
+        }
     }
 
     /// Ensures the node power result matches the current build, alloc mode, depth, and metric.
@@ -283,11 +304,11 @@ impl NodePowerState {
     ) {
         let store_ref = store.read(cx);
         let Some(build) = store_ref.build() else {
-            self.clear_result();
+            self.clear_result(cx);
             return;
         };
         if !self.shown || !build.evaluated {
-            self.clear_result();
+            self.clear_result(cx);
             return;
         }
         let request = NodePowerRequest {
@@ -312,6 +333,7 @@ impl NodePowerState {
         let cancel = CancelToken::new();
         let token = cancel.clone();
         let query = store_ref.query(move |wb| wb.compute_node_power(&request, &token), cx);
+        self.sync_toast(cx);
         let task = cx.spawn(async move |this, cx| {
             let computed = query.await;
             let _ = this.update(cx, |view, cx| {
@@ -320,6 +342,7 @@ impl NodePowerState {
                     return;
                 }
                 state.loading = false;
+                state.sync_toast(cx);
                 match computed {
                     Ok(result) => {
                         state.colors = heatmap_colors(&result);
@@ -430,35 +453,6 @@ impl NodePowerState {
                 )
             })
     }
-}
-
-/// Renders the `PoE` 1 `"Building Power Report..."` floating toast at the bottom-left while
-/// loading.
-pub(crate) fn render_power_report_toast(
-    game: Game,
-    loading: bool,
-    cx: &App,
-) -> Option<impl IntoElement> {
-    if game != Game::Poe1 || !loading {
-        return None;
-    }
-    let theme = Theme::get(cx);
-    Some(
-        div()
-            .id("power-report-toast")
-            .absolute()
-            .left_0()
-            .bottom(px(8.))
-            .w(px(312.))
-            .p(px(8.))
-            .bg(theme.colors.surface)
-            .border_t_1()
-            .border_r_1()
-            .border_color(theme.colors.border_strong)
-            .text_size(theme.text.size)
-            .text_color(theme.colors.text)
-            .child("Building Power Report..."),
-    )
 }
 
 fn wire_power_subscriptions<V: 'static>(

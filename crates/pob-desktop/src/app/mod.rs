@@ -14,12 +14,12 @@ mod tree_routing;
 
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Subscription,
-    Window, div, prelude::*,
+    Window, div, prelude::*, px,
 };
 use pob_workbench::settings::CloseGuard;
 
 use guard::PendingGuard;
-use rubigo::{FocusNext, FocusPrevious, Theme};
+use rubigo::{FocusNext, FocusPrevious, Theme, ToastStack, Toasts};
 
 use crate::actions::{
     Quit, SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
@@ -41,6 +41,9 @@ use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::workbench::{WorkbenchEvent, WorkbenchStore};
 
 const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
+
+/// The width of the toasts at the bottom left, as upstream `ToastNotification`.
+const TOAST_WIDTH_PX: f32 = 312.;
 
 /// Registers the global [`Quit`] handler so `Cmd-Q`, `Ctrl-Q`, and the macOS Quit menu item run
 /// the active shell's unsaved-changes guard regardless of keyboard focus.
@@ -149,6 +152,7 @@ impl DesktopApp {
             cx.observe(&items, |_, _, cx| cx.notify()),
             cx.observe(&compare, |_, _, cx| cx.notify()),
             cx.observe(&opened_link, |_, _, cx| cx.notify()),
+            cx.observe_global::<Toasts>(|_, cx| cx.notify()),
             cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
                 if window.focused(cx).is_none() {
                     window.focus(&this.focus_handle, cx);
@@ -458,6 +462,7 @@ impl Render for DesktopApp {
             .when(!self.has_open_modal(cx), |root| {
                 root.child(self.calcs.read(cx).overlays().clone())
             })
+            .child(ToastStack::new("toasts").w(px(TOAST_WIDTH_PX)))
             .child(self.render_modals(cx).children(tree_dialogs))
     }
 }

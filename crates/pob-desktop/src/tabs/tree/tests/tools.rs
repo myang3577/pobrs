@@ -289,6 +289,54 @@ fn a_new_power_request_cancels_the_running_calculation(cx: &mut TestAppContext) 
     assert!(result.is_ok(), "{result:?}");
 }
 
+/// The toasts of the shell.
+fn toasts(opened: &mut super::Opened<'_>) -> Vec<String> {
+    opened
+        .cx
+        .update(|_, cx| rubigo::Toasts::messages(cx))
+        .into_iter()
+        .map(|message| message.to_string())
+        .collect()
+}
+
+#[gpui::test]
+fn a_poe_1_power_report_shows_a_toast_while_it_builds(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe1, cx)?;
+        // A key press runs until the report is ready; the toggle starts it.
+        opened
+            .tab
+            .update(opened.cx, |tab, cx| tab.set_power_shown(true, cx));
+        assert_eq!(toasts(&mut opened), ["Building Power Report..."]);
+        opened.cx.update(|window, _| window.refresh());
+        opened.cx.run_until_parked();
+        assert_eq!(
+            toasts(&mut opened),
+            Vec::<String>::new(),
+            "the report is ready"
+        );
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn a_poe_2_power_report_shows_no_toast(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe2, cx)?;
+        opened
+            .tab
+            .update(opened.cx, |tab, cx| tab.set_power_shown(true, cx));
+        let running = opened
+            .tab
+            .read_with(opened.cx, |tab, _| tab.power.loading());
+        assert!(running, "the report builds");
+        assert_eq!(toasts(&mut opened), Vec::<String>::new());
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
 #[gpui::test]
 fn tree_converted_shows_only_after_the_conversion_succeeds(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
