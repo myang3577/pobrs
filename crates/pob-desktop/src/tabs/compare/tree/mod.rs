@@ -67,7 +67,7 @@ struct Trees {
 pub(crate) struct CompareTree {
     model: Entity<ComparedBuilds>,
     store: Entity<WorkbenchStore>,
-    overlay: bool,
+    pub(in crate::tabs::compare) overlay: bool,
     trees: Option<Trees>,
     primary_spec: SpecSelect,
     compared_spec: SpecSelect,

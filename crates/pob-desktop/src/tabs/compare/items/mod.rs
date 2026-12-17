@@ -31,17 +31,6 @@ use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::colors;
 use crate::workbench::WorkbenchStore;
 
-/// Text colour of the name of the active build, and of a modifier or a value that only one item
-/// has or that is higher.
-fn added_color() -> Hsla {
-    rgb(0x3f_d0_7a).into()
-}
-
-/// Text colour of a flag such as `Corrupted`.
-fn removed_color() -> Hsla {
-    rgb(0x00f9_7316).into()
-}
-
 /// The colour of the mark between the items of a row.
 fn diff_color(diff: SlotDiff, cx: &App) -> Hsla {
     match diff {
@@ -95,7 +84,7 @@ type BoundsCell = Rc<Cell<Bounds<Pixels>>>;
 pub(crate) struct CompareItems {
     model: Entity<ComparedBuilds>,
     passive_tree: Entity<TreeTab>,
-    expanded: bool,
+    pub(in crate::tabs::compare) expanded: bool,
     sets: SideSets,
     hover: Option<(HoverTarget, BoundsCell)>,
     equip: EquipPreview,
@@ -213,7 +202,7 @@ impl CompareItems {
                 .child(text)
         };
         columns()
-            .child(head(primary_label(primary)).text_color(added_color()))
+            .child(head(primary_label(primary)).text_color(colors::compare_added()))
             .child(head(compared.unwrap_or_default().to_owned()))
     }
 

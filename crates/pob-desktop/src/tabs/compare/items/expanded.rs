@@ -13,7 +13,7 @@ use pob_workbench::views::compare::items::{
 };
 use rubigo::Theme;
 
-use super::{CompareItems, added_color, columns, diff_color, place_key, removed_color};
+use super::{CompareItems, columns, diff_color, place_key};
 use crate::widgets::colors;
 use crate::widgets::item_card::item_name_color;
 
@@ -33,7 +33,7 @@ fn mod_line(line: &str, other: &BTreeMap<String, String>) -> Div {
     let mark = mod_mark(line, other);
     let row = div().child(format!("{}{line}", mark.prefix()));
     match mark {
-        ModMark::Added | ModMark::Higher => row.text_color(added_color()),
+        ModMark::Added | ModMark::Higher => row.text_color(colors::compare_added()),
         ModMark::Lower => row.text_color(colors::danger()),
         ModMark::None => row,
     }
@@ -84,12 +84,11 @@ fn expanded_item(
                 .debug_selector(move || selector.clone())
                 .children(sections),
         )
-        .children(
-            details
-                .flags
-                .iter()
-                .map(|flag| div().text_color(removed_color()).child(flag.clone())),
-        )
+        .children(details.flags.iter().map(|flag| {
+            div()
+                .text_color(colors::compare_removed())
+                .child(flag.clone())
+        }))
         .into_any_element()
 }
 

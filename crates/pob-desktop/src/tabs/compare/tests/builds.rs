@@ -176,3 +176,59 @@ fn shows_the_sets_and_the_main_skill_of_the_compared_build(cx: &mut TestAppConte
     assert_eq!(own, Some(1), "the active build keeps its tree");
     assert!(test.fixture.root().exists());
 }
+
+#[gpui::test]
+fn each_view_keeps_its_state_while_another_view_shows(cx: &mut TestAppContext) {
+    let Some(mut test) = CompareTest::open("compare_builds_view_state", None, cx) else {
+        return;
+    };
+    test.compare(OTHER_XML, "Rival");
+    test.show(CompareSubView::Summary);
+    let summary = test.tab.read_with(test.cx, |tab, _| tab.summary.clone());
+    let (metric, life) = summary.read_with(test.cx, |summary, _| {
+        (summary.metric.clone(), summary.metric_index("Life"))
+    });
+    if let Some(life) = life {
+        metric.update(test.cx, |_, cx| cx.emit(SelectEvent::Change(life)));
+    }
+    test.click("compare-power-tree");
+    test.show(CompareSubView::Tree);
+    test.click("compare-tree-overlay");
+    test.show(CompareSubView::Items);
+    test.click("compare-items-expanded");
+    test.show(CompareSubView::Calcs);
+    test.click("compare-calcs-only-differences");
+    test.show(CompareSubView::Config);
+    test.cx.simulate_keystrokes("secondary-f");
+    test.type_text("boss");
+    test.click("compare-config-show-all");
+
+    for view in CompareSubView::ALL {
+        test.show(view);
+    }
+    let state = test.tab.read_with(test.cx, |tab, cx| {
+        let summary = tab.summary.read(cx);
+        let config = tab.config.read(cx);
+        (
+            summary.stat().to_owned(),
+            summary.categories().tree,
+            tab.tree.read(cx).overlay,
+            tab.items.read(cx).expanded,
+            tab.calcs.read(cx).only_differences,
+            config.search.read(cx).text().to_string(),
+            config.show_all,
+        )
+    });
+    assert_eq!(
+        state,
+        (
+            "Life".to_owned(),
+            false,
+            false,
+            true,
+            false,
+            "boss".to_owned(),
+            true
+        )
+    );
+}

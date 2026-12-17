@@ -44,8 +44,8 @@ pub(crate) fn bind_keys(cx: &mut App) {
 pub(crate) struct CompareConfig {
     model: Entity<ComparedBuilds>,
     selector: Entity<BuildSetSelector>,
-    search: Entity<TextInput>,
-    show_all: bool,
+    pub(in crate::tabs::compare) search: Entity<TextInput>,
+    pub(in crate::tabs::compare) show_all: bool,
     catalog: Catalog,
     catalog_game: Option<Game>,
     /// The controls of the number and list options of each side, by side and option id.
