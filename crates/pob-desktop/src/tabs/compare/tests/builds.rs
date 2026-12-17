@@ -216,6 +216,7 @@ fn each_view_keeps_its_state_while_another_view_shows(cx: &mut TestAppContext) {
     let (metric, life) = summary.read_with(test.cx, |summary, _| {
         (summary.metric.clone(), summary.metric_index("Life"))
     });
+    assert!(life.is_some(), "the metric list has Life");
     if let Some(life) = life {
         metric.update(test.cx, |_, cx| cx.emit(SelectEvent::Change(life)));
     }

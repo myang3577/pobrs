@@ -39,7 +39,9 @@ fn expect_builds_modal(
 ) -> Option<Entity<pob_desktop::dialogs::builds::BuildsModal>> {
     visual.run_until_parked();
     assert!(app.read_with(visual, |a, _| a.is_builds_open()));
-    app.read_with(visual, |a, _| a.builds_modal())
+    let modal = app.read_with(visual, |a, _| a.builds_modal());
+    assert!(modal.is_some(), "the Builds dialog opens");
+    modal
 }
 
 fn open_builds_modal(
@@ -294,7 +296,9 @@ fn save_as_modal_validates_duplicates_and_creates_folders(cx: &mut TestAppContex
 
     app.update_in(visual, DesktopApp::open_save_as_dialog);
     visual.run_until_parked();
-    let Some(modal) = app.read_with(visual, |a, _| a.save_as_modal()) else {
+    let modal = app.read_with(visual, |a, _| a.save_as_modal());
+    assert!(modal.is_some(), "the Save As dialog opens");
+    let Some(modal) = modal else {
         return;
     };
 
@@ -388,7 +392,9 @@ fn xml_file_export_import_and_dirty_guard_reopen_builds_with_banner(cx: &mut Tes
     });
     visual.run_until_parked();
     assert!(app.read_with(visual, |a, _| a.is_builds_open()));
-    let Some(reopened) = app.read_with(visual, |a, _| a.builds_modal()) else {
+    let reopened = app.read_with(visual, |a, _| a.builds_modal());
+    assert!(reopened.is_some(), "the Builds dialog opens again");
+    let Some(reopened) = reopened else {
         return;
     };
     assert!(reopened.read_with(visual, |m, _| {

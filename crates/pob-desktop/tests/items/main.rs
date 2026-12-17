@@ -188,7 +188,14 @@ pub(crate) fn write_poe1_data(fixture: &DesktopFixture, tables: Value) -> std::p
         raw.extend(tables);
     }
     let data = complete_game_data(raw);
-    let (Ok(tree), Ok(data)) = (desktop_tree(Game::Poe1), serde_json::from_value(data)) else {
+    let (tree, data) = (desktop_tree(Game::Poe1), serde_json::from_value(data));
+    assert!(tree.is_ok(), "the test tree loads");
+    assert!(
+        data.is_ok(),
+        "the test game data parses: {:?}",
+        data.as_ref().err()
+    );
+    let (Ok(tree), Ok(data)) = (tree, data) else {
         return write_both_games(fixture);
     };
     assert!(fixture.write_bundle("data", &tree, &data).is_ok());
