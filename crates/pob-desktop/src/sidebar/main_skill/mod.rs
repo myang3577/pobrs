@@ -1,14 +1,18 @@
 //! Main skill group and active-skill choice controls at the top of the sidebar.
 
+mod render;
 mod subscriptions;
 
 use gpui::{
     Context, Entity, IntoElement, Subscription, Task, Window, deferred, div, prelude::*, px,
 };
-use pob_app::{GroupGemStates, MinionChoices, MinionSource, SkillChoices, SkillChoicesUpdate};
+use pob_app::{
+    GroupGemStates, MinionChoices, MinionSource, MonsterLibrary, SkillChoices, SkillChoicesUpdate,
+};
 use pob_workbench::BuildView;
 use rubigo::{NumberField, Select, SelectEntry, Theme};
 
+use render::render_minion_section;
 use subscriptions::{SkillControlRefs, subscribe_all};
 
 use super::group_tooltip::{GroupTooltipLine, group_tooltip_lines, render_group_tooltip};
@@ -36,12 +40,12 @@ pub(super) struct MainSkillControls {
     part_count: usize,
     stages_field: Entity<NumberField>,
     mines_field: Entity<NumberField>,
-    minion_select: Entity<Select>,
+    pub(super) minion_select: Entity<Select>,
     minion_ids: Vec<String>,
-    minion_skill_select: Entity<Select>,
-    minion_skill_count: usize,
-    minion_stat_set_select: Entity<Select>,
-    minion_stat_set_count: usize,
+    pub(super) minion_skill_select: Entity<Select>,
+    pub(super) minion_skill_count: usize,
+    pub(super) minion_stat_set_select: Entity<Select>,
+    pub(super) minion_stat_set_count: usize,
     hovered_group: bool,
     tooltip_revision: u64,
     tooltip_cache: Option<TooltipCache>,
@@ -382,6 +386,7 @@ impl MainSkillControls {
         build: &BuildView,
         cx: &Context<V>,
         get: fn(&mut V) -> &mut Self,
+        on_open_library: fn(MonsterLibrary, &mut Context<V>),
     ) -> impl IntoElement {
         let theme = Theme::get(cx);
         let show_tooltip = self.hovered_group
@@ -396,7 +401,8 @@ impl MainSkillControls {
         let choices = build.skill_choices.as_ref();
         let show_stages = choices.is_some_and(|c| c.stages.is_some());
         let show_mines = choices.is_some_and(|c| c.mines.is_some());
-        let show_minion = choices.is_some_and(|c| c.minion.is_some());
+        let minion_section =
+            choices.and_then(|c| render_minion_section(self, c, cx, on_open_library));
 
         div()
             .flex()
@@ -445,16 +451,7 @@ impl MainSkillControls {
             .when(show_mines, |el| {
                 el.child(render_count_row("Active Mines:", &self.mines_field, theme))
             })
-            .when(show_minion, |el| {
-                el.child(self.minion_select.clone())
-                    .when(self.minion_skill_count > 0, |el| {
-                        el.child(self.minion_skill_select.clone())
-                    })
-                    .when(
-                        self.minion_skill_count > 0 && self.minion_stat_set_count > 0,
-                        |el| el.child(self.minion_stat_set_select.clone()),
-                    )
-            })
+            .when_some(minion_section, ParentElement::child)
     }
 }
 

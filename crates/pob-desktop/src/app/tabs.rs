@@ -8,6 +8,7 @@ use crate::tabs::config::ConfigTab;
 use crate::tabs::import::opened_link::OpenedLinkImport;
 use crate::tabs::import::{ImportRequest, ImportTab};
 use crate::tabs::notes::NotesTab;
+use crate::tabs::skills::SkillsTab;
 
 impl DesktopApp {
     /// The Import/Export Build tab.
@@ -26,6 +27,12 @@ impl DesktopApp {
     #[must_use]
     pub const fn config_tab(&self) -> &Entity<ConfigTab> {
         &self.config
+    }
+
+    /// The Skills tab.
+    #[must_use]
+    pub const fn skills_tab(&self) -> &Entity<SkillsTab> {
+        &self.skills
     }
 
     /// The import of links that the operating system sent to the app.
@@ -78,7 +85,7 @@ impl DesktopApp {
         if self.active_tab != Some(tab) {
             self.tab_focus = Some(match tab {
                 TabId::Notes => self.notes.read(cx).area().read(cx).focus_handle(cx),
-                TabId::ImportExport | TabId::Tree | TabId::Configuration => {
+                TabId::ImportExport | TabId::Tree | TabId::Skills | TabId::Configuration => {
                     self.focus_handle.clone()
                 }
             });
@@ -92,6 +99,7 @@ impl DesktopApp {
     pub(super) fn render_active_tab(&self, cx: &Context<Self>) -> AnyElement {
         match self.active_tab {
             Some(TabId::Tree) => self.tree.clone().into_any_element(),
+            Some(TabId::Skills) => self.skills.clone().into_any_element(),
             Some(TabId::ImportExport) => self.import.clone().into_any_element(),
             Some(TabId::Notes) => self.notes.clone().into_any_element(),
             Some(TabId::Configuration) => self.config.clone().into_any_element(),

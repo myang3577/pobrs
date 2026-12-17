@@ -2,12 +2,14 @@
 //! `Loadouts` help.
 
 use gpui::{Context, Entity, Window};
+use pob_app::MonsterLibrary;
 
 use super::DesktopApp;
 use super::guard::PendingGuard;
 use crate::dialogs::builds::{BuildsModal, DialogBanner};
 use crate::dialogs::host::ShellDialogCallbacks;
 use crate::dialogs::loadouts::ManageLoadoutsModal;
+use crate::dialogs::monster_library::MonsterLibraryModal;
 use crate::dialogs::save_as::SaveAsModal;
 
 impl DesktopApp {
@@ -35,6 +37,12 @@ impl DesktopApp {
         self.dialogs.is_loadouts_help_open()
     }
 
+    /// Whether the Spectre or Beast Library modal is currently open.
+    #[must_use]
+    pub const fn is_monster_library_open(&self) -> bool {
+        self.dialogs.is_monster_library_open()
+    }
+
     /// Active `Saved builds` modal entity when open.
     #[must_use]
     pub fn builds_modal(&self) -> Option<Entity<BuildsModal>> {
@@ -51,6 +59,12 @@ impl DesktopApp {
     #[must_use]
     pub fn manage_loadouts_modal(&self) -> Option<Entity<ManageLoadoutsModal>> {
         self.dialogs.manage_loadouts_modal()
+    }
+
+    /// Active Monster Library modal entity when open.
+    #[must_use]
+    pub fn monster_library_modal(&self) -> Option<Entity<MonsterLibraryModal>> {
+        self.dialogs.monster_library_modal()
     }
 
     /// Opens the `Saved builds` dialog.
@@ -85,6 +99,22 @@ impl DesktopApp {
         self.dialogs.open_manage_loadouts(
             self.store.clone(),
             |this: &mut Self| &mut this.dialogs,
+            cx,
+        );
+    }
+
+    /// Opens the Spectre or Beast Library modal.
+    pub fn open_monster_library(
+        &mut self,
+        library: MonsterLibrary,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.dialogs.open_monster_library(
+            self.store.clone(),
+            library,
+            |this: &mut Self| &mut this.dialogs,
+            window,
             cx,
         );
     }

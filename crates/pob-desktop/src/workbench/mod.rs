@@ -10,7 +10,10 @@ mod library;
 pub(crate) mod outbox;
 mod queue;
 mod sharing;
+mod skills;
 mod view_state;
+
+pub use skills::OwnedGemPick;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;

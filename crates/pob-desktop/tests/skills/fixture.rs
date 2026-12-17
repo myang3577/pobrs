@@ -1,0 +1,176 @@
+//! Synthetic game data fixture with active/support gems and recommended monsters for Skills tests.
+
+use std::path::PathBuf;
+
+use gpui::{Modifiers, MouseButton, VisualTestContext};
+use pob_core::Game;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_fixtures::{DesktopFixture, complete_game_data, complete_skill, desktop_tree};
+use serde_json::json;
+
+fn gem_json(name: &str, is_support: bool, tags: &[&str]) -> serde_json::Value {
+    json!({
+        "additional_granted_effect_ids": [],
+        "granted_effect_display_order": [],
+        "listing": "listed",
+        "id": format!("Gems/{name}"),
+        "game_id": format!("Gems/{name}"),
+        "name": name,
+        "granted_effect_id": name,
+        "tags": tags,
+        "req_str": 0,
+        "req_dex": 0,
+        "req_int": 100,
+        "natural_max_level": 20,
+        "tag_string": "",
+        "is_lineage": false,
+        "is_support": is_support,
+    })
+}
+
+fn skill_json(id: &str, is_support: bool) -> serde_json::Value {
+    let active_types = if is_support {
+        vec![]
+    } else {
+        vec!["Spell", "Damage", "Hit"]
+    };
+    let required_types = if is_support { vec!["Spell"] } else { vec![] };
+    complete_skill(json!({
+        "id": id,
+        "name": id,
+        "is_support": is_support,
+        "cast_time": 1.0,
+        "skill_types": active_types,
+        "require_skill_types": required_types,
+        "exclude_skill_types": [],
+        "add_skill_types": [],
+        "base_mods": [],
+        "quality_stats": [],
+        "alt_quality_stats": [],
+        "levels": [{
+            "level": 1,
+            "level_requirement": 1,
+            "crit_chance": 0.0,
+            "damage_effectiveness": 1.0,
+            "cost": {},
+            "reservation": {},
+            "stat_interpolation": [],
+            "cooldown": null,
+            "stored_uses": null,
+            "base_multiplier": null,
+            "attack_speed_multiplier": null,
+        }],
+        "stat_sets": [{
+            "label": null,
+            "base_flags": [],
+            "stat_keys": [],
+            "stat_map": {},
+            "constant_stats": [],
+            "base_effectiveness": null,
+            "incremental_effectiveness": null,
+            "levels": [{"level": 1, "values": [], "stat_interpolation": []}],
+        }],
+    }))
+}
+
+fn skills_game_data(game: Game) -> Option<GameDataBundle> {
+    let minions = json!({
+        "Metadata/Monsters/RaisedSpectre/CarnageChieftain": {
+            "name": "Carnage Chieftain",
+            "life": 2.4,
+            "fire_resist": 40.0,
+            "cold_resist": 20.0,
+            "lightning_resist": 0.0,
+            "chaos_resist": 0.0,
+            "damage": 1.2,
+            "attack_time": 1.25,
+            "attack_range": 10.0,
+            "accuracy": 1.0,
+            "skill_list": [],
+            "mod_list": [],
+            "monster": {
+                "category": "Beast",
+                "spawn_locations": ["Act 2 - The Old Fields"],
+                "recommended_spectre": true,
+                "recommended_beast": true,
+                "itemised_corpse": false,
+            }
+        }
+    });
+    serde_json::from_value(complete_game_data(json!({
+        "timeless_index": {
+            "size": 0,
+            "size_notable": 0,
+            "local_to_global": [],
+            "nodes": [{"id": 1, "index": 0, "size": 0}],
+        },
+        "bases": [],
+        "gems": [
+            gem_json("Arc", false, &["grants_active_skill", "lightning"]),
+            gem_json("Fireball", false, &["grants_active_skill", "fire", "area"]),
+            gem_json("Spell Echo Support", true, &["support", "spell"]),
+        ],
+        "skills": [
+            skill_json("Arc", false),
+            skill_json("Fireball", false),
+            skill_json("Spell Echo Support", true),
+        ],
+        "minions": minions,
+        "upstream_commit": "test",
+        "game": game,
+    })))
+    .ok()
+}
+
+pub(crate) fn write_skills_games(fixture: &DesktopFixture) -> Option<PathBuf> {
+    let dir = fixture.root().join("data");
+    for game in [Game::Poe1, Game::Poe2] {
+        let tree = desktop_tree(game).ok()?;
+        let data = skills_game_data(game)?;
+        fixture.write_bundle("data", &tree, &data).ok()?;
+    }
+    Some(dir)
+}
+
+pub(crate) fn click_selector(selector: &'static str, visual: &mut VisualTestContext) {
+    click_selector_with(selector, MouseButton::Left, Modifiers::none(), visual);
+}
+
+pub(crate) fn click_selector_with(
+    selector: &'static str,
+    button: MouseButton,
+    modifiers: Modifiers,
+    visual: &mut VisualTestContext,
+) {
+    let _ = visual.refresh();
+    let bounds = visual.debug_bounds(selector);
+    assert!(
+        bounds.is_some(),
+        "expected debug selector `{selector}` to be painted"
+    );
+    let Some(bounds) = bounds else {
+        return;
+    };
+    let pos = bounds.center();
+    visual.simulate_mouse_down(pos, button, modifiers);
+    visual.simulate_mouse_up(pos, button, modifiers);
+    visual.run_until_parked();
+}
+
+const fn row_selector(index: usize) -> &'static str {
+    match index {
+        0 => "socket-group-row-0",
+        1 => "socket-group-row-1",
+        2 => "socket-group-row-2",
+        _ => "socket-group-row-3",
+    }
+}
+
+pub(crate) fn click_row(
+    index: usize,
+    button: MouseButton,
+    modifiers: Modifiers,
+    visual: &mut VisualTestContext,
+) {
+    click_selector_with(row_selector(index), button, modifiers, visual);
+}
