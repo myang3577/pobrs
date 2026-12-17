@@ -1,7 +1,9 @@
 //! A drop-down whose options stand for typed values.
 
-use gpui::{App, AppContext, Context, Entity, SharedString, Subscription};
+use gpui::{App, AppContext, Context, Div, Entity, SharedString, Subscription};
 use rubigo::{Select, SelectEntry, SelectEvent};
+
+use super::hover::tagged;
 
 /// A [`Select`] and the value of each of its options.
 pub(crate) struct Choice<T> {
@@ -52,6 +54,11 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
     /// The drop-down.
     pub(crate) const fn select(&self) -> &Entity<Select> {
         &self.select
+    }
+
+    /// The drop-down with a debug selector of its ID.
+    pub(crate) fn tagged(&self, cx: &App) -> Div {
+        tagged(self.select.read(cx).id().to_string(), self.select.clone())
     }
 
     /// Shows `options` with `selected` chosen. A drop-down without options or with `disabled` is

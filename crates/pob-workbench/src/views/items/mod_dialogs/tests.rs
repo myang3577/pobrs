@@ -5,15 +5,17 @@ use pob_app::{
     CorruptRollRangeEdit, CorruptRollRangeLine, CorruptSourceOptions, EnchantmentSkillGroup,
     EnchantmentSourceEntry, ImplicitGroupOption, ImplicitModOption, ImplicitSourceId,
     ImplicitSourceOptions, ItemAffixPreviews, ItemCorruptOptions, ItemEnchantmentCatalog,
+    TaggedModLine, item_craft_state,
 };
 use pob_core::Game;
+use pob_core::build_xml::RawItem;
 
 use super::corrupt::{
     active_source, corrupt_request, roll_label, roll_step, slot_label, slot_options, takes_downside,
 };
 use super::enchant::{EnchantChoice, EnchantSelection, pick_line, preview_lines};
 use super::implicit::{group_key, implicit_request, pick_group, preview_ids, sort_groups};
-use super::{ModPreviews, sort_by_score};
+use super::{ItemDialogButton, ModPreviews, dialog_buttons, sort_by_score};
 
 fn strings(values: &[&str]) -> Vec<String> {
     values.iter().map(|&value| value.to_owned()).collect()
@@ -377,4 +379,39 @@ fn previews_score_each_candidate_by_the_change_of_its_text() {
     let mut sorted = strings(&["b", "a", "c"]);
     sort_by_score(&mut sorted, |key| previews.score(key, &changes));
     assert_eq!(sorted, ["a", "c", "b"]);
+}
+
+#[test]
+fn the_dialog_row_follows_the_item_capabilities() {
+    let raw = RawItem {
+        text: "Rarity: RARE\nDoom Crown\nHubris Circlet".to_owned(),
+        ..RawItem::default()
+    };
+    let mut state = item_craft_state(Game::Poe1, &raw);
+    state.enchant_slots = 2;
+    state.can_corrupt = true;
+    state.can_add_implicit = false;
+    state.mods.clear();
+    assert_eq!(
+        dialog_buttons(&state),
+        [ItemDialogButton::Enchant(0), ItemDialogButton::Corrupt]
+    );
+    state.mods.push(TaggedModLine {
+        tag: "enchant".to_owned(),
+        text: "40% increased Fireball Damage".to_owned(),
+    });
+    state.can_corrupt = false;
+    state.can_add_implicit = true;
+    let buttons = dialog_buttons(&state);
+    assert_eq!(
+        buttons.iter().map(|b| b.label()).collect::<Vec<_>>(),
+        [
+            "Change Enchantment...",
+            "Change Enchantment 2...",
+            "Add Implicit..."
+        ]
+    );
+    state.enchant_slots = 0;
+    state.can_add_implicit = false;
+    assert_eq!(dialog_buttons(&state), Vec::<ItemDialogButton>::new());
 }

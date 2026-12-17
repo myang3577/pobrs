@@ -198,6 +198,12 @@ impl Select {
         self
     }
 
+    /// The element ID of the trigger.
+    #[must_use]
+    pub const fn id(&self) -> &ElementId {
+        &self.id
+    }
+
     /// Index of the currently selected entry, if any.
     #[must_use]
     pub fn selected_index(&self) -> Option<usize> {

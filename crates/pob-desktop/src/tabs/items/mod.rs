@@ -7,6 +7,7 @@ mod choice;
 mod clipboard;
 mod confirm;
 pub mod database;
+pub mod dialogs;
 mod display;
 mod drag;
 mod hover;
@@ -16,8 +17,8 @@ mod shared;
 mod slots;
 
 use gpui::{
-    AnyElement, App, Context, Entity, FocusHandle, Focusable, Render, ScrollHandle, Subscription,
-    Window, prelude::*,
+    AnyElement, AnyView, App, Context, Entity, FocusHandle, Focusable, Render, ScrollHandle,
+    Subscription, Window, prelude::*,
 };
 use pob_workbench::BuildView;
 
@@ -52,6 +53,8 @@ pub struct ItemsTab {
     display_preview: ItemPreview,
     confirm: Option<ConfirmState>,
     note: Option<(Entity<PlannerNoteModal>, Subscription)>,
+    /// The open dialog of the display item.
+    dialog: Option<(AnyView, Subscription)>,
     /// Feedback of the last copy or paste shortcut.
     clipboard_status: Option<String>,
     /// Counts up each time an item opens as the display item.
@@ -104,6 +107,7 @@ impl ItemsTab {
             display_preview: ItemPreview::default(),
             confirm: None,
             note: None,
+            dialog: None,
             clipboard_status: None,
             open_count: 0,
             snapped: (0, false),
@@ -144,6 +148,12 @@ impl ItemsTab {
         self.shared_names()
     }
 
+    /// The open dialog of the display item.
+    #[must_use]
+    pub fn dialog(&self) -> Option<&AnyView> {
+        self.dialog.as_ref().map(|(dialog, _)| dialog)
+    }
+
     /// Stops the background work that only the shown tab needs.
     pub fn leave(&mut self, cx: &mut Context<Self>) {
         self.database.update(cx, DatabaseBrowser::hide);
@@ -154,6 +164,7 @@ impl ItemsTab {
     pub fn has_open_modal(&self, cx: &App) -> bool {
         self.confirm.is_some()
             || self.note.is_some()
+            || self.dialog.is_some()
             || self.item_set.read(cx).is_manager_open()
             || self.passive_tree.read(cx).is_manager_open()
     }
@@ -168,6 +179,9 @@ impl ItemsTab {
         }
         if let Some((note, _)) = &self.note {
             dialogs.push(note.clone().into_any_element());
+        }
+        if let Some((dialog, _)) = &self.dialog {
+            dialogs.push(dialog.clone().into_any_element());
         }
         dialogs
     }
@@ -196,6 +210,7 @@ impl ItemsTab {
     fn on_build_replaced(&mut self, cx: &mut Context<Self>) {
         self.confirm = None;
         self.note = None;
+        self.dialog = None;
         self.hover = HoverState::default();
         self.pool.clear_selection();
         self.reload_shared(cx);
