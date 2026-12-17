@@ -10,21 +10,15 @@ tasks:
   install:
     aliases:
       - i
-    desc: Fetch Cargo and frontend dependencies, then install the repoctl pre-commit hook
+    desc: Fetch Cargo dependencies, then install the repoctl pre-commit hook
     cmds:
       - task: install:deps
       - task: hooks:install
 
   install:deps:
-    desc: Fetch Cargo and UI deps without changing Git hooks
+    desc: Fetch Cargo dependencies without changing Git hooks
     cmds:
       - cargo fetch --locked
-      - pnpm --dir ui install --frozen-lockfile
-
-  dev:ui:
-    desc: Start the React/Vite UI development server
-    cmds:
-      - pnpm --dir ui dev
 
   dev:desktop:
     desc: Launch the GPUI desktop app
@@ -32,25 +26,12 @@ tasks:
       - cargo run -p pob-desktop --release --locked
 
   dev:tauri:
-    desc: Build the UI bundle and launch the native Tauri desktop app
+    desc: Launch the native Tauri desktop app
     cmds:
-      - task: build:ui
       - cargo run -p pobrs-desktop --release --locked
 
-  build:ui:
-    desc: Build the React/Vite frontend bundle
-    cmds:
-      - pnpm --dir ui build
-
   build:
-    desc: Build the React frontend and Rust workspace in release mode
-    cmds:
-      - task: build:ui
-      - task: build:rust
-
-  build:rust:
-    desc: Build the Rust workspace in release mode (assumes ui/dist is already built)
-    internal: true
+    desc: Build the Rust workspace in release mode
     cmds:
       - cargo build --workspace --release --locked
 
@@ -180,52 +161,29 @@ tasks:
       - ./tools/data-gen/export_assets.sh poe2 "{{.POB2_DIR}}" data
 
   clean:
-    desc: Remove Cargo and frontend build artifacts
+    desc: Remove Cargo build artifacts
     cmds:
       - cargo clean
-      - rm -rf ui/dist
 
   lint:
-    desc: Build UI dist for Tauri codegen and run repoctl checks
+    desc: Run repoctl checks
     cmds:
-      - task: build:ui
       - repoctl check
 
   test:
-    desc: Run frontend and Rust workspace tests, then the parity check
+    desc: Run Rust workspace tests, then the parity check
     cmds:
-      - task: build:ui
-      - task: test:run
-      - ./tools/parity/check.sh optional
-
-  test:run:
-    desc: Run frontend and Rust workspace tests without rebuilding the UI
-    internal: true
-    cmds:
-      - pnpm --dir ui test
       - cargo test --workspace --locked
+      - ./tools/parity/check.sh optional
 
   parity:
     desc: Compare the engines with upstream on the parity corpus and its ledger of known gaps
     cmds:
       - ./tools/parity/check.sh required
 
-  test:e2e:
-    desc: Run Playwright smoke tests against the built UI (mock backend)
-    cmds:
-      - task: build:ui
-      - task: test:e2e:run
-
-  test:e2e:run:
-    desc: Run Playwright smoke tests without rebuilding the UI
-    internal: true
-    cmds:
-      - pnpm --dir ui e2e
-
   format:
-    desc: Build UI dist for Tauri codegen and apply repoctl fixes
+    desc: Apply repoctl fixes
     cmds:
-      - task: build:ui
       - repoctl fix
 
   update:

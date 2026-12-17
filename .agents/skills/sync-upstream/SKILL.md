@@ -58,7 +58,6 @@ compiled game data (`data/`), and never merge a pull request automatically.
    `docs/upstream-pins.toml`. `trees` must have every tree version that a `../pobrs-parity` build
    uses. A build of another version does not load. Then update:
    - `crates/pob-data-gen/src/lib.rs` (`default_tree_version`; a test compares it with the pins)
-   - `ui/src/backend/mock-demo.ts` (`TREE_VERSIONS`) and matching unit test assertions
 
 ### 3. Re-export game data and verify exporters
 
@@ -136,7 +135,6 @@ compiled game data (`data/`), and never merge a pull request automatically.
    ```sh
    mise exec -- task lint
    mise exec -- task test
-   mise exec -- task test:e2e
    ```
 
 2. Optionally refresh LuaJIT vs `pobrs` benchmarks with `tools/bench/compare_luajit.sh` and update

@@ -59,12 +59,11 @@ mise install
 task install
 ```
 
-## Desktop app and UI
+## Desktop app
 
 ```bash
 task dev:desktop   # launch the GPUI desktop app
-task dev:tauri     # build the UI bundle and launch the native Tauri app
-task dev:ui        # start the Vite dev server with the mock backend in a browser
+task dev:tauri     # launch the native Tauri app
 task i             # alias of task install
 ```
 
@@ -76,9 +75,8 @@ From repo root:
 task install    # fetch Cargo dependencies and install the staged pre-commit hook
 task build      # build the release binary
 task package    # build the GPUI desktop release package for the current platform
-task test       # run Rust and Vitest tests
+task test       # run Rust workspace tests
 task parity     # compare the engines with upstream on the parity corpus
-task test:e2e   # run Playwright end-to-end tests against the mock backend
 task lint       # repoctl checks
 task format     # repoctl fixes
 task update     # update Cargo.lock
@@ -88,8 +86,8 @@ task clean      # remove build artifacts
 ## CI overview
 
 - CI: `.github/workflows/ci.yml`
-  - `Check and test` runs `repoctl check`, the unit tests, and `task test:e2e`. It runs
-    `task build` on pushes to `main` and on manual runs.
+  - `Check and test` runs `repoctl check` and `task test`. It runs `task build` on pushes to `main`
+    and on manual runs.
 - Release: `.github/workflows/release.yml`
   - `Export bundled game data` exports the pinned PoE 1 and PoE 2 game data into `data/`.
   - `Build desktop bundle` packages the GPUI `pobrs` app with `cargo-packager` (`task package`) on

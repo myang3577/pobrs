@@ -8,8 +8,7 @@ details, and `docs/upstream-pins.toml` for pinned upstream PoB 1 and PoE 2 commi
 
 Tooling snapshot:
 
-- Rust workspace: edition 2024 (`crates/*` and `src-tauri`), strict `[workspace.lints]` tables.
-- Frontend: React + TypeScript + Vite in `ui/` managed with `pnpm`.
+- Rust workspace: edition 2024 (`crates/*`), strict `[workspace.lints]` tables.
 - Canonical task runner: root `Taskfile.yml`.
 - Pinned local toolchain: see `mise.toml` (including the pinned `github:myang3577/repoctl`
   release). After a `repoctl` release, update the pin, run `task format`, and commit the generated
@@ -23,9 +22,8 @@ Tooling snapshot:
 ## Canonical Commands
 
 Use the root `Taskfile.yml` (`task --list`) as the canonical command interface instead of ad hoc
-Cargo or pnpm commands. Key entrypoints: `mise install`, `task install`, `task dev:desktop`,
-`task export:data`, `task build`, `task test`, `task parity`, `task test:e2e`, `task lint`, and
-`task format`.
+Cargo commands. Key entrypoints: `mise install`, `task install`, `task dev:desktop`,
+`task export:data`, `task build`, `task test`, `task parity`, `task lint`, and `task format`.
 
 Rules:
 
