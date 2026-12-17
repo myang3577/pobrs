@@ -4,19 +4,21 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use gpui::{
-    Context, Entity, IntoElement, MouseButton, Pixels, ScrollHandle, Task, deferred, div,
-    prelude::*, px,
+    Anchor, Context, Entity, IntoElement, MouseButton, Pixels, ScrollHandle, Task, anchored,
+    deferred, div, point, prelude::*, px,
 };
-use pob_app::CellBreakdownView;
+use pob_app::{CellBreakdownView, SidebarBlocks};
+use pob_workbench::BuildView;
 use rubigo::{Scrollbar, Theme};
 
+use super::SIDEBAR_WIDTH_PX;
 use crate::widgets::breakdown::render_cell_breakdown;
 use crate::workbench::WorkbenchStore;
 
-/// Hover delay before requesting a sidebar stat breakdown, matching `use-sidebar-breakdown.ts`.
+/// Hover delay before requesting a sidebar stat breakdown.
 const HOVER_DELAY_MS: u64 = 180;
-/// Left X offset right beside the 300 px sidebar.
-const POPOVER_LEFT_PX: f32 = 304.0;
+/// Left X offset right beside the sidebar.
+const POPOVER_LEFT_PX: f32 = SIDEBAR_WIDTH_PX + 8.0;
 /// Gap from window edges.
 const WINDOW_GAP_PX: f32 = 8.0;
 
@@ -30,6 +32,7 @@ struct Target {
 pub(super) struct SidebarBreakdownState {
     store: Entity<WorkbenchStore>,
     cache_revision: u64,
+    cache_generation: u64,
     cache: HashMap<String, Option<CellBreakdownView>>,
     hovered: Option<Target>,
     pinned: Option<Target>,
@@ -42,6 +45,7 @@ impl SidebarBreakdownState {
         Self {
             store,
             cache_revision: 0,
+            cache_generation: 0,
             cache: HashMap::new(),
             hovered: None,
             pinned: None,
@@ -50,11 +54,38 @@ impl SidebarBreakdownState {
         }
     }
 
-    pub(super) fn sync_revision(&mut self, revision: u64) {
-        if self.cache_revision != revision {
-            self.cache_revision = revision;
-            self.cache.clear();
-            self.fetch_task = None;
+    pub(super) fn sync_revision<V: 'static>(
+        &mut self,
+        revision: u64,
+        generation: u64,
+        build: Option<&BuildView>,
+        cx: &mut Context<V>,
+        get: fn(&mut V) -> &mut Self,
+    ) {
+        if self.cache_generation != generation {
+            self.cache_generation = generation;
+            self.pinned = None;
+            self.hovered = None;
+        }
+        if self.cache_revision == revision {
+            return;
+        }
+        self.cache_revision = revision;
+        self.cache.clear();
+        self.fetch_task = None;
+
+        if let Some(pinned_key) = self.pinned.as_ref().map(|target| target.key.clone()) {
+            if build.is_some_and(|b| b.evaluated && build_has_breakdown_key(b, &pinned_key)) {
+                self.schedule_fetch(pinned_key, true, cx, get);
+            } else {
+                self.pinned = None;
+            }
+        } else if let Some(hovered_key) = self.hovered.as_ref().map(|target| target.key.clone()) {
+            if build.is_some_and(|b| b.evaluated && build_has_breakdown_key(b, &hovered_key)) {
+                self.schedule_fetch(hovered_key, false, cx, get);
+            } else {
+                self.hovered = None;
+            }
         }
     }
 
@@ -64,6 +95,10 @@ impl SidebarBreakdownState {
 
     pub(super) fn is_pinned(&self) -> bool {
         self.pinned.is_some()
+    }
+
+    pub(super) fn has_loaded(&self, key: &str) -> bool {
+        self.cache.get(key).is_some_and(Option::is_some)
     }
 
     pub(super) fn unpin(&mut self) -> bool {
@@ -130,7 +165,11 @@ impl SidebarBreakdownState {
         get: fn(&mut V) -> &mut Self,
     ) {
         let revision = self.store.read(cx).build_revision();
-        self.sync_revision(revision);
+        if self.cache_revision != revision {
+            self.cache_revision = revision;
+            self.cache.clear();
+            self.fetch_task = None;
+        }
         if self.cache.contains_key(&key) {
             return;
         }
@@ -147,7 +186,17 @@ impl SidebarBreakdownState {
             let loaded = query_task.await.ok().flatten();
             let _ = this.update(cx, |view, cx| {
                 let state = get(view);
-                if state.cache_revision == revision {
+                if state.cache_revision == revision
+                    && state.store.read(cx).build_revision() == revision
+                {
+                    if loaded.is_none()
+                        && state
+                            .pinned
+                            .as_ref()
+                            .is_some_and(|target| target.key == key)
+                    {
+                        state.pinned = None;
+                    }
                     state.cache.insert(key, loaded);
                     cx.notify();
                 }
@@ -171,10 +220,6 @@ impl SidebarBreakdownState {
         let theme = Theme::get(cx);
         let max_width = (window_size.width - px(POPOVER_LEFT_PX + WINDOW_GAP_PX)).max(px(280.));
         let max_height = (window_size.height - px(WINDOW_GAP_PX * 2.0)).max(px(160.));
-        let top = target
-            .top
-            .max(px(WINDOW_GAP_PX))
-            .min((window_size.height - px(240.)).max(px(WINDOW_GAP_PX)));
 
         let border_color = if pinned {
             theme.colors.accent
@@ -184,9 +229,6 @@ impl SidebarBreakdownState {
 
         let mut popover = div()
             .id("sidebar-breakdown-popover")
-            .absolute()
-            .left(px(POPOVER_LEFT_PX))
-            .top(top)
             .max_w(max_width)
             .max_h(max_height)
             .flex()
@@ -226,6 +268,31 @@ impl SidebarBreakdownState {
             popover = popover.on_mouse_down(MouseButton::Left, |_, _, _| {});
         }
 
-        Some(deferred(popover).with_priority(25))
+        Some(
+            deferred(
+                anchored()
+                    .position(point(px(POPOVER_LEFT_PX), target.top))
+                    .anchor(Anchor::TopLeft)
+                    .snap_to_window_with_margin(px(WINDOW_GAP_PX))
+                    .child(popover),
+            )
+            .with_priority(25),
+        )
     }
+}
+
+fn blocks_have_breakdown_key(blocks: &SidebarBlocks, key: &str) -> bool {
+    blocks
+        .iter()
+        .flatten()
+        .any(|row| row.breakdown.as_deref() == Some(key))
+}
+
+fn build_has_breakdown_key(build: &BuildView, key: &str) -> bool {
+    blocks_have_breakdown_key(&build.sidebar.player, key)
+        || build
+            .sidebar
+            .minion
+            .as_ref()
+            .is_some_and(|minion| blocks_have_breakdown_key(minion, key))
 }

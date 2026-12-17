@@ -82,13 +82,15 @@ pub(super) struct OpStatus {
     pub(super) saved: bool,
 }
 
-pub(super) type OpWork = Box<dyn FnOnce(&Workbench) -> Result<OpResult, WorkbenchError> + Send>;
+pub(super) type OpWork =
+    Box<dyn FnOnce(&Workbench) -> Result<Option<OpResult>, WorkbenchError> + Send>;
 pub(super) type OpCallback = Box<dyn FnOnce(OpStatus, &mut Context<WorkbenchStore>)>;
 
-struct PendingOp {
-    work: OpWork,
-    on_complete: Option<OpCallback>,
-    clear_error: bool,
+pub(super) struct PendingOp {
+    pub(super) work: OpWork,
+    pub(super) on_complete: Option<OpCallback>,
+    pub(super) clear_error: bool,
+    pub(super) expected_generation: Option<u64>,
 }
 
 /// Central GPUI state entity for `pob-desktop`.
@@ -286,15 +288,26 @@ impl WorkbenchStore {
         work: impl FnOnce(&Workbench) -> Result<BuildView, WorkbenchError> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.run_action(
-            move |workbench| {
-                let build = work(workbench)?;
-                Ok(ActionOutcome {
-                    build: Some(build),
-                    notice,
-                    replaces_build,
-                    ..ActionOutcome::default()
-                })
+        let expected_generation = (!replaces_build).then_some(self.build_generation);
+        self.enqueue(
+            PendingOp {
+                work: Box::new(move |workbench| {
+                    let build = work(workbench)?;
+                    let status = workbench.status()?;
+                    let ascendancies = read_ascendancies(workbench, status.status.active_game);
+                    Ok(Some(OpResult {
+                        status,
+                        build: Some(build),
+                        ascendancies,
+                        notice,
+                        replaces_build,
+                        saved: false,
+                        startup_error: None,
+                    }))
+                }),
+                on_complete: None,
+                clear_error: true,
+                expected_generation,
             },
             cx,
         );
@@ -307,29 +320,32 @@ impl WorkbenchStore {
         cx: &mut Context<Self>,
     ) {
         self.enqueue(
-            Box::new(move |workbench| {
-                let outcome = work(workbench)?;
-                let status = match outcome.status {
-                    Some(status) => status,
-                    None => workbench.status()?,
-                };
-                let build = match outcome.build {
-                    Some(build) => Some(build),
-                    None => workbench.build_view()?,
-                };
-                let ascendancies = read_ascendancies(workbench, status.status.active_game);
-                Ok(OpResult {
-                    status,
-                    build,
-                    ascendancies,
-                    notice: outcome.notice,
-                    replaces_build: outcome.replaces_build,
-                    saved: outcome.saved,
-                    startup_error: None,
-                })
-            }),
-            None,
-            true,
+            PendingOp {
+                work: Box::new(move |workbench| {
+                    let outcome = work(workbench)?;
+                    let status = match outcome.status {
+                        Some(status) => status,
+                        None => workbench.status()?,
+                    };
+                    let build = match outcome.build {
+                        Some(build) => Some(build),
+                        None => workbench.build_view()?,
+                    };
+                    let ascendancies = read_ascendancies(workbench, status.status.active_game);
+                    Ok(Some(OpResult {
+                        status,
+                        build,
+                        ascendancies,
+                        notice: outcome.notice,
+                        replaces_build: outcome.replaces_build,
+                        saved: outcome.saved,
+                        startup_error: None,
+                    }))
+                }),
+                on_complete: None,
+                clear_error: true,
+                expected_generation: None,
+            },
             cx,
         );
     }
@@ -342,82 +358,90 @@ impl WorkbenchStore {
     ) {
         self.loading_startup = true;
         self.enqueue(
-            Box::new(move |workbench| {
-                workbench.restore_data_dirs(&bundled_data_dir);
-                workbench.reopen_last_build();
-                let status = workbench.status()?;
-                let build = workbench.build_view()?;
-                let ascendancies = read_ascendancies(workbench, status.status.active_game);
-                let startup_error = status.last_build_error.clone();
-                Ok(OpResult {
-                    status,
-                    build,
-                    ascendancies,
-                    notice: None,
-                    replaces_build: true,
-                    saved: false,
-                    startup_error,
-                })
-            }),
-            Some(Box::new(|_, cx| cx.notify())),
-            false,
+            PendingOp {
+                work: Box::new(move |workbench| {
+                    workbench.restore_data_dirs(&bundled_data_dir);
+                    workbench.reopen_last_build();
+                    let status = workbench.status()?;
+                    let build = workbench.build_view()?;
+                    let ascendancies = read_ascendancies(workbench, status.status.active_game);
+                    let startup_error = status.last_build_error.clone();
+                    Ok(Some(OpResult {
+                        status,
+                        build,
+                        ascendancies,
+                        notice: None,
+                        replaces_build: true,
+                        saved: false,
+                        startup_error,
+                    }))
+                }),
+                on_complete: Some(Box::new(|_, cx| cx.notify())),
+                clear_error: false,
+                expected_generation: None,
+            },
             cx,
         );
     }
 
-    pub(super) fn enqueue(
-        &mut self,
-        work: OpWork,
-        on_complete: Option<OpCallback>,
-        clear_error: bool,
-        cx: &mut Context<Self>,
-    ) {
-        self.queue.push_back(PendingOp {
-            work,
-            on_complete,
-            clear_error,
-        });
+    pub(super) fn enqueue(&mut self, op: PendingOp, cx: &mut Context<Self>) {
+        self.queue.push_back(op);
         if !self.running {
             self.start_next(cx);
         }
     }
 
     fn start_next(&mut self, cx: &mut Context<Self>) {
-        let Some(op) = self.queue.pop_front() else {
-            self.running = false;
-            self.loading_startup = false;
-            self.active_task = None;
+        while let Some(op) = self.queue.pop_front() {
+            if op
+                .expected_generation
+                .is_some_and(|expected| expected != self.build_generation)
+            {
+                if let Some(callback) = op.on_complete {
+                    callback(
+                        OpStatus {
+                            ok: false,
+                            saved: false,
+                        },
+                        cx,
+                    );
+                }
+                continue;
+            }
+            self.running = true;
+            if op.clear_error {
+                self.error = None;
+            }
+            let workbench = self.workbench.clone();
+            let bg = cx
+                .background_executor()
+                .spawn(async move { (op.work)(&workbench) });
+            let on_complete = op.on_complete;
+            let task = cx.spawn(async move |this, cx| {
+                let result = bg.await;
+                let _ = this.update(cx, |store, cx| {
+                    store.finish_op(result, on_complete, cx);
+                });
+            });
+            self.active_task = Some(task);
             cx.notify();
             return;
-        };
-        self.running = true;
-        if op.clear_error {
-            self.error = None;
         }
-        let workbench = self.workbench.clone();
-        let bg = cx
-            .background_executor()
-            .spawn(async move { (op.work)(&workbench) });
-        let on_complete = op.on_complete;
-        let task = cx.spawn(async move |this, cx| {
-            let result = bg.await;
-            let _ = this.update(cx, |store, cx| {
-                store.finish_op(result, on_complete, cx);
-            });
-        });
-        self.active_task = Some(task);
+        self.running = false;
+        self.loading_startup = false;
+        self.active_task = None;
         cx.notify();
     }
 
     fn finish_op(
         &mut self,
-        result: Result<OpResult, WorkbenchError>,
+        result: Result<Option<OpResult>, WorkbenchError>,
         on_complete: Option<OpCallback>,
         cx: &mut Context<Self>,
     ) {
         self.loading_startup = false;
         let status = match result {
-            Ok(outcome) => {
+            Ok(Some(outcome)) => {
                 self.status = Some(outcome.status);
                 self.build = outcome.build;
                 self.ascendancies = outcome.ascendancies;
@@ -425,9 +449,7 @@ impl WorkbenchStore {
                 if outcome.replaces_build {
                     self.build_generation = self.build_generation.saturating_add(1);
                 }
-                if let Some(startup_error) = outcome.startup_error {
-                    self.error = Some(startup_error);
-                }
+                self.error = outcome.startup_error;
                 self.notice = outcome.notice;
                 if outcome.replaces_build {
                     cx.emit(WorkbenchEvent::BuildReplaced);
@@ -441,6 +463,10 @@ impl WorkbenchStore {
                     saved: outcome.saved,
                 }
             }
+            Ok(None) => OpStatus {
+                ok: true,
+                saved: false,
+            },
             Err(err) => {
                 self.notice = None;
                 self.error = Some(err.to_string());

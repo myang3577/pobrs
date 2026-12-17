@@ -6,9 +6,12 @@ pub mod group_tooltip;
 mod main_skill;
 mod warnings;
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui::{
-    Context, Div, Entity, EventEmitter, IntoElement, MouseButton, Render, ScrollHandle,
-    SharedString, Subscription, Window, div, prelude::*, px, relative,
+    Bounds, Context, Div, Entity, EventEmitter, IntoElement, MouseButton, Render, ScrollHandle,
+    SharedString, Subscription, Window, canvas, div, prelude::*, px, relative,
 };
 use pob_app::{SidebarBlocks, SidebarRow};
 use pob_core::Game;
@@ -24,7 +27,7 @@ use crate::tabs::TabId;
 use crate::widgets::colors;
 use crate::workbench::WorkbenchStore;
 
-/// Fixed width of the left sidebar, matching upstream `Build.lua` and `ui/src/styles.css`.
+/// Fixed width of the left sidebar, matching upstream `Build.lua`.
 pub const SIDEBAR_WIDTH_PX: f32 = 300.0;
 
 /// Events emitted by [`SidebarView`] to the root shell.
@@ -93,12 +96,31 @@ impl SidebarView {
         self.breakdown.is_pinned()
     }
 
+    /// Breakdown key of the currently pinned sidebar stat row, if any.
+    #[must_use]
+    pub fn pinned_breakdown_key(&self) -> Option<&str> {
+        self.breakdown.pinned_key()
+    }
+
+    /// Whether a non-empty breakdown for `key` is loaded in the current build revision cache.
+    #[must_use]
+    pub fn has_loaded_breakdown(&self, key: &str) -> bool {
+        self.breakdown.has_loaded(key)
+    }
+
     fn sync_from_store(&mut self, cx: &mut Context<Self>) {
-        let (build, revision) = {
+        let (build, revision, generation) = {
             let store = self.store.read(cx);
-            (store.build().cloned(), store.build_revision())
+            (
+                store.build().cloned(),
+                store.build_revision(),
+                store.build_generation(),
+            )
         };
-        self.breakdown.sync_revision(revision);
+        self.breakdown
+            .sync_revision(revision, generation, build.as_ref(), cx, |v| {
+                &mut v.breakdown
+            });
         self.main_skill.sync(build.as_ref(), revision, cx);
         cx.notify();
     }
@@ -188,14 +210,16 @@ impl SidebarView {
         }
 
         div()
+            .relative()
             .flex()
             .flex_1()
             .min_h_0()
             .child(content)
-            .child(Scrollbar::vertical(
-                "sidebar-stats-scrollbar",
-                &self.stats_scroll,
-            ))
+            .child(
+                Scrollbar::vertical("sidebar-stats-scrollbar", &self.stats_scroll)
+                    .overlay()
+                    .auto_hide(),
+            )
     }
 
     fn render_blocks(
@@ -237,15 +261,11 @@ impl SidebarView {
             .as_deref()
             .is_some_and(|key| pinned_key == Some(key));
         let label_color = colors::tone_color(row.color.as_deref(), theme.colors.text_muted);
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "Row index is small (< 200) and fits exactly in f32."
-        )]
-        let approx_top = px(150.0 + (row_id as f32) * 20.0);
         let value_row = render_stat_value(row, is_pinned, theme);
 
         let mut item = div()
             .id(SharedString::from(format!("stat-row-{row_id}")))
+            .relative()
             .flex()
             .flex_col()
             .py(px(1.))
@@ -287,22 +307,36 @@ impl SidebarView {
             });
 
         if let Some(key) = breakdown_key {
+            let row_bounds = Rc::new(Cell::new(Bounds::default()));
+            let probe_bounds = Rc::clone(&row_bounds);
+            let hover_bounds = Rc::clone(&row_bounds);
+            let click_bounds = row_bounds;
             let hover_key = key.clone();
+            let debug_key = key.clone();
             item = item
+                .debug_selector(move || format!("sidebar-stat-{debug_key}"))
                 .cursor_pointer()
                 .hover(|style| style.bg(theme.controls.button.bg.hover))
+                .child(
+                    canvas(
+                        move |bounds, _, _| probe_bounds.set(bounds),
+                        |_, (), _, _| {},
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
                 .on_hover(cx.listener(move |view, hovered, _, cx| {
+                    let top = hover_bounds.get().top();
                     view.breakdown
-                        .on_row_hover(hover_key.clone(), approx_top, *hovered, cx, |v| {
-                            &mut v.breakdown
-                        });
+                        .on_row_hover(hover_key.clone(), top, *hovered, cx, |v| &mut v.breakdown);
                 }))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |view, _, _, cx| {
                         cx.stop_propagation();
+                        let top = click_bounds.get().top();
                         view.breakdown
-                            .on_row_click(key.clone(), approx_top, cx, |v| &mut v.breakdown);
+                            .on_row_click(key.clone(), top, cx, |v| &mut v.breakdown);
                     }),
                 );
         }

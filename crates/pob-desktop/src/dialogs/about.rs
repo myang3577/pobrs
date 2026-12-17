@@ -1,4 +1,4 @@
-//! About and keyboard shortcuts modal (`AboutFooter.tsx`).
+//! About and keyboard shortcuts modal.
 
 use gpui::{App, FontWeight, IntoElement, Window, div, prelude::*, px};
 use rubigo::{Modal, SectionHeader, Theme};

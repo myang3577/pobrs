@@ -1,4 +1,4 @@
-//! Unsaved changes confirmation modal (`UnsavedChangesModal.tsx`).
+//! Unsaved changes confirmation modal.
 
 use gpui::{App, IntoElement, Window, div, prelude::*, px};
 use rubigo::{Button, Modal};

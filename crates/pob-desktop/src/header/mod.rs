@@ -60,6 +60,7 @@ impl HeaderView {
             NumberField::new(Some(initial_level), window, cx)
                 .integer()
                 .range(MIN_LEVEL, MAX_LEVEL)
+                .compact(cx)
         });
 
         let class_selects = ClassSelects::new(
@@ -303,7 +304,7 @@ impl HeaderView {
             .gap(px(4.))
             .min_w(px(120.))
             .flex_shrink(1.0)
-            .text_size(px(12.))
+            .text_size(theme.text.compact)
             .tooltip(move |_, cx| {
                 let text = tooltip_path.clone();
                 cx.new(|_| TextTooltip(text)).into()
@@ -342,18 +343,18 @@ impl HeaderView {
             .flex_none()
             .items_center()
             .gap(px(5.))
-            .text_size(px(12.))
+            .text_size(theme.text.compact)
             .child(
                 Button::new("header-level-mode", mode_label)
                     .compact()
-                    .text_size(px(12.))
+                    .text_size(theme.text.compact)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_level_mode(cx))),
             )
             .child(div().text_color(theme.colors.text_muted).child("Level"))
             .child(
                 div()
                     .id("header-level-field")
-                    .w(px(56.))
+                    .w(px(58.))
                     .tooltip(move |_, cx| {
                         let text = xp_tooltip.clone();
                         cx.new(|_| TextTooltip(text)).into()
@@ -421,7 +422,7 @@ impl Render for HeaderView {
                             .border_1()
                             .border_color(colors::warn())
                             .text_color(colors::warn())
-                            .text_size(px(12.))
+                            .text_size(theme.text.compact)
                             .cursor_pointer()
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenImport)))
                             .child("Game data: Not Loaded"),
