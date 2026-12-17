@@ -1,19 +1,15 @@
 mod drafts;
 mod imports;
 mod layout;
-#[path = "../../../../tests/support/mod.rs"]
-mod support;
 
-use gpui::{
-    Bounds, ClipboardItem, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext, px, size,
-};
-use pob_core::{Game, build_xml::PartyBox};
+use gpui::{Bounds, ClipboardItem, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext};
+use pob_core::build_xml::PartyBox;
 use pob_fixtures::DesktopFixture;
 use pob_workbench::views::party_view::PartyView;
 
 use super::PartyTab;
+use crate::tabs::test_shell::{TestShell, open_test_shell};
 use crate::{DesktopApp, TabId, WorkbenchStore};
-use support::{open_shell, write_both_games};
 
 struct PartyTest<'a> {
     app: Entity<DesktopApp>,
@@ -25,13 +21,12 @@ struct PartyTest<'a> {
 
 impl<'a> PartyTest<'a> {
     fn open(name: &str, cx: &'a mut TestAppContext) -> Option<Self> {
-        let fixture = DesktopFixture::new(name);
-        assert!(fixture.is_ok(), "create the {name} build fixture");
-        let fixture = fixture.ok()?;
-        let (app, store, cx) = open_shell(&fixture, write_both_games(&fixture), cx);
-        cx.simulate_resize(size(px(1300.), px(900.)));
-        store.update(cx, |store, cx| store.new_build(Game::Poe1, cx));
-        cx.run_until_parked();
+        let TestShell {
+            fixture,
+            app,
+            store,
+            cx,
+        } = open_test_shell(name, (1300., 900.), cx)?;
         let shortcut = if cfg!(target_os = "macos") {
             "cmd-7"
         } else {
