@@ -3,6 +3,7 @@
 
 mod builds;
 mod summary;
+mod tree;
 
 use gpui::{Bounds, ClipboardItem, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext};
 use pob_fixtures::DesktopFixture;

@@ -75,7 +75,9 @@ impl TreeTab {
         if self.shown_generation != Some(generation) && !view.is_empty() {
             self.shown_generation = Some(generation);
             self.saved_view.clear();
-            if let Some(build) = self.store.read(cx).build().cloned() {
+            if self.role.shows_active()
+                && let Some(build) = self.store.read(cx).build().cloned()
+            {
                 let saved = &build.view_state.tree_view;
                 self.view
                     .restore((saved.zoom_level, saved.zoom_x, saved.zoom_y), &graph);

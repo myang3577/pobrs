@@ -251,7 +251,7 @@ impl DesktopApp {
             || self.skills.read(cx).has_open_modal(cx)
             || self.items.read(cx).has_open_modal(cx)
             || self.import.read(cx).has_dialog(cx)
-            || self.compare.read(cx).has_open_modal()
+            || self.compare.read(cx).has_open_modal(cx)
             || self.opened_link.read(cx).is_open()
     }
 

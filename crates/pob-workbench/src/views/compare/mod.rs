@@ -5,6 +5,8 @@ mod labels;
 mod number;
 pub mod power;
 pub mod summary;
+mod tree;
 
 pub use labels::primary_label;
 pub use number::{grouped_number, signed_change};
+pub use tree::compare_tree_diff;
