@@ -126,7 +126,7 @@ fn anoint_bundle(game: Game, with_recipes: bool) -> Result<GameBundle, Box<dyn s
     Ok(bundle)
 }
 
-fn build_xml(
+pub(super) fn build_xml(
     game: Game,
     amulet_anoint: Option<&str>,
     extra_items: &str,
@@ -168,7 +168,7 @@ fn build_xml(
     )
 }
 
-fn state_for(
+pub(super) fn state_for(
     game: Game,
     with_recipes: bool,
     xml: &str,

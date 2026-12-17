@@ -9,6 +9,8 @@ mod power_stat;
 mod types;
 
 #[cfg(test)]
+mod cancel_tests;
+#[cfg(test)]
 mod numeric_tests;
 #[cfg(test)]
 mod tests;

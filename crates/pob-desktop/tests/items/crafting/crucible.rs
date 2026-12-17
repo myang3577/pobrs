@@ -22,17 +22,35 @@ Implicits: 0
 {crucible}+20 to maximum Life
 {crucible}+2% Chance to Block";
 
+const SWORD_ONE: &str = "Rarity: RARE
+Blade One
+Rusted Sword
+Implicits: 0
++10 to maximum Life";
+
+const SWORD_TWO: &str = "Rarity: RARE
+Blade Two
+Rusted Sword
+Implicits: 0
++50 to maximum Life";
+
 fn data(fixture: &DesktopFixture) -> PathBuf {
+    let mut sword = base("Rusted Sword", "One Handed Sword", "sword");
+    sword["weapon"] = json!({
+        "phys_min": 10, "phys_max": 20, "fire_min": 0, "fire_max": 0, "cold_min": 0, "cold_max": 0,
+        "lightning_min": 0, "lightning_max": 0, "chaos_min": 0, "chaos_max": 0,
+        "crit_chance_base": 5.0, "attack_rate_base": 1.2, "range": 11, "reload_time_base": null,
+    });
     write_poe1_data(
         fixture,
         json!({
-            "bases": [base("Splintered Tower Shield", "Shield", "shield")],
+            "bases": [base("Splintered Tower Shield", "Shield", "shield"), sword],
             "crucible": {
                 "caster_uniques": [], "minion_uniques": [],
                 "mods": [{
                     "id": "WeaponTreeLocalArmourLocalBlock1", "tier": 1, "locations": [1],
                     "lines": ["+20 to maximum Life", "+2% Chance to Block"], "tags": [],
-                    "weights": [["shield", 500], ["default", 0]],
+                    "weights": [["shield", 500], ["sword", 500], ["default", 0]],
                 }],
             },
         }),
@@ -111,26 +129,41 @@ fn crucible_waits_for_saved_nodes_before_allowing_add(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn crucible_hover_compares_the_edited_slot(cx: &mut TestAppContext) {
-    let xml = item_build(Game::Poe1, "Weapon 2", SHIELD);
+    let xml = format!(
+        r#"<PathOfBuilding>
+  <Build level="85" className="Marauder"/>
+  <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+  <Items activeItemSet="1">
+    <Item id="1">{SWORD_ONE}</Item>
+    <Item id="2">{SWORD_TWO}</Item>
+    <ItemSet id="1">
+      <Slot name="Weapon 1" itemId="1"/>
+      <Slot name="Weapon 2" itemId="2"/>
+    </ItemSet>
+  </Items>
+</PathOfBuilding>"#
+    );
     let Some(mut shell) = open_items_with("items_crucible_preview", &xml, data, cx) else {
         return;
     };
-    open_slot(&mut shell, "Weapon 2");
+    open_slot(&mut shell, "Weapon 1");
     shell.click("add-crucible");
     shell
         .cx
         .executor()
         .advance_clock(Duration::from_millis(200));
     shell.cx.run_until_parked();
-    let row = shell.bounds("crucible-node-row-0");
-    let label = gpui::point(row.left() + gpui::px(10.), row.center().y);
-    shell.cx.simulate_mouse_move(label, None, Modifiers::none());
+    shell.pick("crucible-node-0", "+20");
     shell
         .cx
         .executor()
         .advance_clock(Duration::from_millis(200));
     assert!(painted(
         &mut shell,
-        "item-dialog-card: Equip in Weapon 2 (replacing Stone Wall)"
+        "item-dialog-card: Equip in Weapon 1 (replacing Blade One)"
+    ));
+    assert!(!painted(
+        &mut shell,
+        "item-dialog-card: Equip in Weapon 2 (replacing Blade Two)"
     ));
 }
