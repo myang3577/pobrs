@@ -24,6 +24,8 @@ mod history_tests;
 mod imbued_tests;
 /// Item pool and display item views and edits.
 pub mod items;
+/// The text model of the Notes tab.
+pub mod notes;
 /// Party edits.
 pub mod party;
 pub(crate) mod passive;

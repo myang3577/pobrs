@@ -1,6 +1,13 @@
 //! Build planner files of `PoE` 2 (`.build`) and the notes that they contain.
 
 pub(crate) mod notes;
+mod response;
+#[cfg(test)]
+mod response_tests;
+
+pub use response::{
+    BuildPlannerExportError, BuildPlannerResponse, loadout_response, single_file_response,
+};
 
 use std::io;
 use std::path::{Path, PathBuf};
