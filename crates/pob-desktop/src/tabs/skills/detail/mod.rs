@@ -28,6 +28,33 @@ use previews::SharedGemCatalog;
 use crate::widgets::colors;
 use crate::workbench::WorkbenchStore;
 
+/// Stable identity of a socket group within its active build and skill set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct GroupIdentity {
+    pub(super) generation: u64,
+    pub(super) game: Game,
+    pub(super) skill_set: Option<u32>,
+    pub(super) group_index: usize,
+}
+
+impl GroupIdentity {
+    /// Captures the identity of `group_index` in `store`'s active build.
+    pub(super) fn from_store(store: &WorkbenchStore, group_index: usize) -> Option<Self> {
+        let build = store.build()?;
+        (group_index < build.skills.len()).then_some(Self {
+            generation: store.build_generation(),
+            game: store.active_game(),
+            skill_set: Some(build.sets.active_skill_set),
+            group_index,
+        })
+    }
+
+    /// Whether `store` still points at the same build, game, skill set, and group slot.
+    pub(super) fn is_current_in(self, store: &WorkbenchStore) -> bool {
+        Self::from_store(store, self.group_index) == Some(self)
+    }
+}
+
 /// Events emitted by [`SkillGroupDetail`] to [`crate::tabs::skills::SkillsTab`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SkillGroupDetailEvent {
@@ -97,6 +124,7 @@ impl SkillGroupDetail {
     /// Sets the selected socket group index (`None` hides the card).
     pub(crate) fn set_selected(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
         if self.selected_index != index {
+            self.flush_pending(cx);
             self.selected_index = index;
             self.hovered_gem = None;
             self.states_key = None;
@@ -104,6 +132,22 @@ impl SkillGroupDetail {
             self.states_task = None;
             self.sync_states(cx);
             cx.notify();
+        }
+    }
+
+    /// Commits any pending text or numeric edits against their bound socket group identity.
+    pub(crate) fn flush_pending(&mut self, cx: &mut Context<Self>) {
+        self.header.update(cx, GroupHeaderControls::flush_pending);
+        for (row, _) in &self.rows {
+            row.update(cx, GemRowControls::flush_pending);
+        }
+    }
+
+    /// Discards pending text or numeric edits without applying them.
+    pub(crate) fn discard_pending(&mut self, cx: &mut Context<Self>) {
+        self.header.update(cx, |header, _| header.discard_pending());
+        for (row, _) in &self.rows {
+            row.update(cx, |row, _| row.discard_pending());
         }
     }
 

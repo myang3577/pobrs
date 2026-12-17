@@ -1,5 +1,6 @@
 //! One stateful row of the Skills tab gem table (existing gem or trailing empty add-gem slot).
 
+mod numeric;
 mod render;
 
 use std::cell::Cell;
@@ -13,14 +14,18 @@ use pob_app::{GemTooltip, GemUpdate, SkillEditPreview, StatDelta};
 use pob_workbench::gems::GemSocket;
 use pob_workbench::views::skill_views::GemView;
 use pob_workbench::views::skill_views::display::CORRUPTION_OPTIONS;
-use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent};
+use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, TextInputEvent};
 
+use super::GroupIdentity;
 use super::gem_select::{GemSelect, GemSelectEvent};
 use super::previews::{
     HoverDiffState, SharedGemCatalog, query_skill_edit_preview, query_socketed_tooltip,
     show_skill_diffs,
 };
 use crate::workbench::{OwnedGemPick, WorkbenchStore};
+use numeric::{
+    COUNT_SPEC, LEVEL_SPEC, NumericEdit, QUALITY_SPEC, int_number_field, sync_num_field,
+};
 
 pub(crate) const REMOVE_COL_W: f32 = 24.0;
 pub(crate) const NAME_COL_W: f32 = 304.0;
@@ -42,13 +47,17 @@ pub(crate) struct GemRowControls {
     pub(super) store: Entity<WorkbenchStore>,
     pub(super) group_index: usize,
     pub(super) gem_index: usize,
+    pub(super) identity: Option<GroupIdentity>,
     pub(super) gem: Option<GemView>,
     pub(super) matches_socket: bool,
     pub(super) highlighted: bool,
     pub(super) select: Entity<GemSelect>,
     pub(super) level_field: Entity<NumberField>,
+    level_edit: Option<NumericEdit>,
     pub(super) quality_field: Entity<NumberField>,
+    quality_edit: Option<NumericEdit>,
     pub(super) count_field: Entity<NumberField>,
+    count_edit: Option<NumericEdit>,
     pub(super) corruption_select: Entity<Select>,
     pub(super) hovered_quality: bool,
     pub(super) quality_bounds: Rc<Cell<Bounds<Pixels>>>,
@@ -90,65 +99,48 @@ impl GemRowControls {
             .compact()
         });
 
-        let subscriptions = vec![
+        let mut subscriptions = vec![
             cx.subscribe(&select, |this, _, event: &GemSelectEvent, cx| {
                 this.on_select_event(event, cx);
-            }),
-            cx.subscribe(&level_field, |this, _, event: &NumberFieldEvent, cx| {
-                this.commit_numeric_field(
-                    *event,
-                    1,
-                    40,
-                    |gem| gem.level,
-                    |val| GemUpdate {
-                        level: Some(val),
-                        ..GemUpdate::default()
-                    },
-                    cx,
-                );
-            }),
-            cx.subscribe(&quality_field, |this, _, event: &NumberFieldEvent, cx| {
-                this.commit_numeric_field(
-                    *event,
-                    0,
-                    100,
-                    |gem| gem.quality,
-                    |val| GemUpdate {
-                        quality: Some(val),
-                        ..GemUpdate::default()
-                    },
-                    cx,
-                );
-            }),
-            cx.subscribe(&count_field, |this, _, event: &NumberFieldEvent, cx| {
-                this.commit_numeric_field(
-                    *event,
-                    0,
-                    999,
-                    |gem| Some(gem.count),
-                    |val| GemUpdate {
-                        count: Some(val),
-                        ..GemUpdate::default()
-                    },
-                    cx,
-                );
             }),
             cx.subscribe(&corruption_select, |this, _, event: &SelectEvent, cx| {
                 this.on_corruption_change(*event, cx);
             }),
         ];
+        for (field, spec) in [
+            (&level_field, &LEVEL_SPEC),
+            (&quality_field, &QUALITY_SPEC),
+            (&count_field, &COUNT_SPEC),
+        ] {
+            let input = field.read(cx).input().clone();
+            subscriptions.push(
+                cx.subscribe(&input, move |this, _, event: &TextInputEvent, _| {
+                    this.on_numeric_input(*event, spec);
+                }),
+            );
+            subscriptions.push(cx.subscribe(
+                field,
+                move |this, _, event: &NumberFieldEvent, cx| {
+                    this.commit_numeric_field(*event, spec, cx);
+                },
+            ));
+        }
 
         Self {
             store,
             group_index,
             gem_index,
+            identity: None,
             gem: None,
             matches_socket: false,
             highlighted: false,
             select,
             level_field,
+            level_edit: None,
             quality_field,
+            quality_edit: None,
             count_field,
+            count_edit: None,
             corruption_select,
             hovered_quality: false,
             quality_bounds: Rc::new(Cell::new(Bounds::default())),
@@ -181,10 +173,12 @@ impl GemRowControls {
         catalog: SharedGemCatalog,
         cx: &mut Context<Self>,
     ) {
-        let changed =
-            self.group_index != group_index || self.gem_index != gem_index || self.gem != gem;
+        let next_id = GroupIdentity::from_store(self.store.read(cx), group_index);
+        let slot_changed = self.identity != next_id || self.gem_index != gem_index;
+        let gem_changed = self.gem != gem;
         self.group_index = group_index;
         self.gem_index = gem_index;
+        self.identity = next_id;
         self.matches_socket = matches_socket;
         self.highlighted = highlighted;
 
@@ -192,37 +186,46 @@ impl GemRowControls {
             sel.sync(group_index, gem_index, gem.clone(), catalog, cx);
         });
 
-        if changed {
+        if slot_changed || gem_changed {
             self.quality_tooltip = None;
             self.quality_deltas.clear();
             self.quality_task = None;
             self.enabled_hover.clear_cached();
-            self.sync_fields(gem.as_ref(), cx);
+            self.sync_fields(gem.as_ref(), slot_changed, cx);
             self.gem = gem;
         }
         cx.notify();
     }
 
-    fn sync_fields(&self, gem: Option<&GemView>, cx: &mut Context<Self>) {
+    fn sync_fields(&self, gem: Option<&GemView>, reset_all: bool, cx: &mut Context<Self>) {
         let disabled = gem.is_none_or(|g| g.is_granted);
-        sync_num_field(
-            &self.level_field,
-            gem.and_then(|g| g.level).map(f64::from),
-            disabled,
-            cx,
-        );
-        sync_num_field(
-            &self.quality_field,
-            gem.and_then(|g| g.quality).map(f64::from),
-            disabled,
-            cx,
-        );
-        sync_num_field(
-            &self.count_field,
-            gem.map(|g| f64::from(g.count)),
-            disabled,
-            cx,
-        );
+        if reset_all || self.level_edit.is_none() {
+            sync_num_field(
+                &self.level_field,
+                gem.and_then(|g| g.level).map(f64::from),
+                disabled,
+                reset_all,
+                cx,
+            );
+        }
+        if reset_all || self.quality_edit.is_none() {
+            sync_num_field(
+                &self.quality_field,
+                gem.and_then(|g| g.quality).map(f64::from),
+                disabled,
+                reset_all,
+                cx,
+            );
+        }
+        if reset_all || self.count_edit.is_none() {
+            sync_num_field(
+                &self.count_field,
+                gem.map(|g| f64::from(g.count)),
+                disabled,
+                reset_all,
+                cx,
+            );
+        }
         if let Some(corr) = gem.and_then(|g| g.corruption) {
             let idx = CORRUPTION_OPTIONS
                 .iter()
@@ -269,31 +272,6 @@ impl GemRowControls {
                 });
             }
         }
-    }
-
-    fn commit_numeric_field(
-        &self,
-        event: NumberFieldEvent,
-        min: u32,
-        max: u32,
-        current: fn(&GemView) -> Option<u32>,
-        build_patch: fn(u32) -> GemUpdate,
-        cx: &mut Context<Self>,
-    ) {
-        let NumberFieldEvent::Commit(Some(val)) = event else {
-            return;
-        };
-        let Some(gem) = &self.gem else {
-            return;
-        };
-        let next = clamp_u32(val, min, max);
-        if current(gem) == Some(next) {
-            return;
-        }
-        let (gi, idx) = (self.group_index, self.gem_index);
-        self.store.update(cx, |store, cx| {
-            store.update_gem(gi, idx, build_patch(next), cx);
-        });
     }
 
     fn on_corruption_change(&self, event: SelectEvent, cx: &mut Context<Self>) {
@@ -389,44 +367,4 @@ impl GemRowControls {
             cx,
         );
     }
-}
-
-fn int_number_field(
-    min: f64,
-    max: f64,
-    window: &mut Window,
-    cx: &mut Context<GemRowControls>,
-) -> Entity<NumberField> {
-    cx.new(|cx| {
-        NumberField::new(None, window, cx)
-            .integer()
-            .range(min, max)
-            .compact(cx)
-    })
-}
-
-fn sync_num_field(
-    field: &Entity<NumberField>,
-    value: Option<f64>,
-    disabled: bool,
-    cx: &mut Context<GemRowControls>,
-) {
-    field.update(cx, |f, cx| {
-        if f.value() != value {
-            f.set_value(value, cx);
-        }
-        f.set_disabled(disabled, cx);
-    });
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "Clamped non-negative integer within min..=max."
-)]
-fn clamp_u32(val: f64, min: u32, max: u32) -> u32 {
-    if !val.is_finite() {
-        return min;
-    }
-    val.round().clamp(f64::from(min), f64::from(max)) as u32
 }

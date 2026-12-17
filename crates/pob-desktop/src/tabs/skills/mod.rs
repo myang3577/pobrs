@@ -339,12 +339,14 @@ impl SkillsTab {
     }
 
     fn delete_group(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.detail.update(cx, SkillGroupDetail::discard_pending);
         let on_done = select_after_edit(cx.entity().downgrade(), None, false);
         self.store
             .update(cx, |store, cx| store.remove_skill_group(index, on_done, cx));
     }
 
     fn delete_all_groups(&mut self, cx: &mut Context<Self>) {
+        self.detail.update(cx, SkillGroupDetail::discard_pending);
         let on_done = select_after_edit(cx.entity().downgrade(), None, false);
         self.store
             .update(cx, |store, cx| store.remove_all_skill_groups(on_done, cx));

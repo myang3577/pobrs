@@ -16,6 +16,7 @@ use rubigo::{
     NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, TextInput, TextInputEvent,
 };
 
+use super::GroupIdentity;
 use super::previews::{HoverDiffState, SharedGemCatalog};
 use crate::workbench::{EditOutcome, WorkbenchStore};
 
@@ -25,15 +26,19 @@ const LABEL_MAX_CHARS: usize = 50;
 pub(crate) struct GroupHeaderControls {
     pub(super) store: Entity<WorkbenchStore>,
     pub(super) group_index: usize,
+    pub(super) identity: Option<GroupIdentity>,
     pub(super) group: Option<SkillGroupView>,
     pub(super) slot_imbued_elsewhere: bool,
     pub(super) catalog: SharedGemCatalog,
     pub(super) states: Option<GroupGemStates>,
     pub(super) label_input: Entity<TextInput>,
+    label_edit: Option<(GroupIdentity, Option<String>)>,
     pub(super) slot_select: Entity<Select>,
     slot_values: Vec<String>,
     pub(super) group_count_field: Entity<NumberField>,
+    group_count_edit: Option<GroupIdentity>,
     pub(super) imbued_input: Entity<TextInput>,
+    pub(super) imbued_edit: Option<(GroupIdentity, Option<String>)>,
     pub(super) imbued_open: bool,
     pub(super) imbued_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) enabled_hover: HoverDiffState,
@@ -71,6 +76,7 @@ impl GroupHeaderControls {
                 .clearable()
                 .compact(cx)
         });
+        let group_count_input = group_count_field.read(cx).input().clone();
         let imbued_input = cx.new(|cx| TextInput::new(window, cx).compact());
         let imbued_focus = imbued_input.read(cx).focus_handle(cx);
 
@@ -83,6 +89,9 @@ impl GroupHeaderControls {
             }),
             cx.subscribe(&slot_select, |this, _, event: &SelectEvent, cx| {
                 this.on_slot_change(*event, cx);
+            }),
+            cx.subscribe(&group_count_input, |this, _, event: &TextInputEvent, _| {
+                this.on_group_count_input(*event);
             }),
             cx.subscribe(
                 &group_count_field,
@@ -109,21 +118,47 @@ impl GroupHeaderControls {
         Self {
             store,
             group_index: 0,
+            identity: None,
             group: None,
             slot_imbued_elsewhere: false,
             catalog,
             states: None,
             label_input,
+            label_edit: None,
             slot_select,
             slot_values,
             group_count_field,
+            group_count_edit: None,
             imbued_input,
+            imbued_edit: None,
             imbued_open: false,
             imbued_bounds: Rc::new(Cell::new(Bounds::default())),
             enabled_hover: HoverDiffState::default(),
             suppress_input: false,
             _subscriptions: subscriptions,
         }
+    }
+
+    /// Commits pending label, count, and imbued-support edits to their bound group identity.
+    pub(crate) fn flush_pending(&mut self, cx: &mut Context<Self>) {
+        self.commit_label(cx);
+        if self.group_count_edit.is_some()
+            && !self.group_count_field.update(cx, NumberField::commit)
+        {
+            self.group_count_edit = None;
+        }
+        if self.imbued_open {
+            self.imbued_open = false;
+            self.commit_imbued(cx);
+        }
+    }
+
+    /// Discards pending edits without committing them.
+    pub(crate) fn discard_pending(&mut self) {
+        self.label_edit = None;
+        self.group_count_edit = None;
+        self.imbued_edit = None;
+        self.imbued_open = false;
     }
 
     /// Synchronizes header fields from the selected socket group.
@@ -136,29 +171,52 @@ impl GroupHeaderControls {
         catalog: SharedGemCatalog,
         cx: &mut Context<Self>,
     ) {
-        let switched = self.group_index != group_index || self.group.as_ref() != Some(group);
+        let next_id = GroupIdentity::from_store(self.store.read(cx), group_index);
+        let group_changed = self.identity != next_id;
+        let data_changed = self.group.as_ref() != Some(group);
         self.group_index = group_index;
+        self.identity = next_id;
         self.slot_imbued_elsewhere = slot_imbued_elsewhere;
         self.states = states;
         self.catalog = catalog;
 
-        if switched {
+        if group_changed || data_changed {
             self.group = Some(group.clone());
             self.enabled_hover.clear_cached();
-            self.sync_inputs(group, cx);
+            self.sync_inputs(group, group_changed, cx);
         }
         cx.notify();
     }
 
-    pub(super) fn sync_inputs(&mut self, group: &SkillGroupView, cx: &mut Context<Self>) {
+    pub(super) fn sync_inputs(
+        &mut self,
+        group: &SkillGroupView,
+        reset_all: bool,
+        cx: &mut Context<Self>,
+    ) {
         self.suppress_input = true;
-        let label = group.label.clone().unwrap_or_default();
-        self.label_input.update(cx, |input, cx| {
-            if input.text().as_ref() != label {
-                input.set_text(label, cx);
-            }
-        });
+        if reset_all || self.label_edit.is_none() {
+            let label = group.label.clone().unwrap_or_default();
+            self.label_input.update(cx, |input, cx| {
+                if reset_all || input.text().as_ref() != label {
+                    input.set_text(label, cx);
+                }
+            });
+        }
+        self.sync_slot_select(group, cx);
+        if reset_all || self.group_count_edit.is_none() {
+            let count_val = Some(f64::from(group.group_count.unwrap_or(1)));
+            self.group_count_field.update(cx, |f, cx| {
+                if reset_all || f.value() != count_val {
+                    f.set_value(count_val, cx);
+                }
+            });
+        }
+        self.sync_imbued_input(group, reset_all, cx);
+        self.suppress_input = false;
+    }
 
+    fn sync_slot_select(&mut self, group: &SkillGroupView, cx: &mut Context<Self>) {
         let current_slot = group.slot.as_deref().unwrap_or("");
         let mut values: Vec<String> = POE1_GROUP_SLOTS
             .iter()
@@ -183,23 +241,26 @@ impl GroupHeaderControls {
             s.set_selected(Some(selected_slot), cx);
             s.set_disabled(slot_disabled, cx);
         });
+    }
 
-        let count_val = Some(f64::from(group.group_count.unwrap_or(1)));
-        self.group_count_field.update(cx, |f, cx| {
-            if f.value() != count_val {
-                f.set_value(count_val, cx);
-            }
-        });
-
-        let imbued_text = group.imbued_support.clone().unwrap_or_default();
+    fn sync_imbued_input(
+        &mut self,
+        group: &SkillGroupView,
+        reset_all: bool,
+        cx: &mut Context<Self>,
+    ) {
         let imbued_disabled = self.is_imbued_disabled();
+        if reset_all {
+            self.imbued_open = false;
+        }
+        let should_sync_text = reset_all || (!self.imbued_open && self.imbued_edit.is_none());
+        let imbued_text = group.imbued_support.clone().unwrap_or_default();
         self.imbued_input.update(cx, |input, cx| {
-            if input.text().as_ref() != imbued_text {
+            if should_sync_text && (reset_all || input.text().as_ref() != imbued_text) {
                 input.set_text(imbued_text, cx);
             }
             input.set_disabled(imbued_disabled, cx);
         });
-        self.suppress_input = false;
     }
 
     pub(super) fn is_imbued_disabled(&self) -> bool {
@@ -220,6 +281,12 @@ impl GroupHeaderControls {
         }
         match event {
             TextInputEvent::Change => {
+                if self.label_edit.is_none()
+                    && let Some(id) = self.identity
+                {
+                    let original = self.group.as_ref().and_then(|g| g.label.clone());
+                    self.label_edit = Some((id, original));
+                }
                 let text = input.read(cx).text().to_string();
                 if text.chars().count() > LABEL_MAX_CHARS {
                     let clamped: String = text.chars().take(LABEL_MAX_CHARS).collect();
@@ -230,23 +297,27 @@ impl GroupHeaderControls {
             }
             TextInputEvent::Submit => self.commit_label(cx),
             TextInputEvent::Cancel => {
+                self.label_edit = None;
                 if let Some(group) = self.group.clone() {
-                    self.sync_inputs(&group, cx);
+                    self.sync_inputs(&group, true, cx);
                 }
             }
         }
     }
 
     fn commit_label(&mut self, cx: &mut Context<Self>) {
-        let Some(group) = &self.group else {
+        let Some((target, original)) = self.label_edit.take() else {
             return;
         };
-        let trimmed = self.label_input.read(cx).text().trim().to_owned();
-        let next = (!trimmed.is_empty()).then_some(trimmed);
-        if group.label == next {
+        if !target.is_current_in(self.store.read(cx)) {
             return;
         }
-        let gi = self.group_index;
+        let trimmed = self.label_input.read(cx).text().trim().to_owned();
+        let next = (!trimmed.is_empty()).then_some(trimmed);
+        if original == next {
+            return;
+        }
+        let gi = target.group_index;
         let patch = SkillGroupUpdate {
             label: next.map_or(PatchField::Clear, PatchField::Set),
             ..SkillGroupUpdate::default()
@@ -261,7 +332,7 @@ impl GroupHeaderControls {
                         cx.defer(move |cx| {
                             let _ = entity.update(cx, |this, cx| {
                                 if let Some(group) = this.group.clone() {
-                                    this.sync_inputs(&group, cx);
+                                    this.sync_inputs(&group, true, cx);
                                 }
                             });
                         });
@@ -292,8 +363,29 @@ impl GroupHeaderControls {
             .update(cx, |store, cx| store.update_skill_group(gi, patch, cx));
     }
 
-    fn on_group_count_commit(&self, event: NumberFieldEvent, cx: &mut Context<Self>) {
+    fn on_group_count_input(&mut self, event: TextInputEvent) {
+        if self.suppress_input {
+            return;
+        }
+        match event {
+            TextInputEvent::Change => {
+                if self.group_count_edit.is_none() {
+                    self.group_count_edit = self.identity;
+                }
+            }
+            TextInputEvent::Cancel => self.group_count_edit = None,
+            TextInputEvent::Submit => {}
+        }
+    }
+
+    fn on_group_count_commit(&mut self, event: NumberFieldEvent, cx: &mut Context<Self>) {
         let NumberFieldEvent::Commit(val) = event;
+        let Some(target) = self.group_count_edit.take().or(self.identity) else {
+            return;
+        };
+        if !target.is_current_in(self.store.read(cx)) {
+            return;
+        }
         let patch_count = match val {
             Some(num) if num.is_finite() => {
                 #[expect(
@@ -306,7 +398,7 @@ impl GroupHeaderControls {
             }
             _ => PatchField::Clear,
         };
-        let gi = self.group_index;
+        let gi = target.group_index;
         self.store.update(cx, |store, cx| {
             store.update_skill_group(
                 gi,

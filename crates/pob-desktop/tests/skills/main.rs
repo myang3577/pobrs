@@ -1,6 +1,7 @@
 //! GPUI shell interaction tests for the Skills tab and Monster Library dialog.
 
 mod fixture;
+mod regressions;
 #[path = "../support/mod.rs"]
 mod support;
 

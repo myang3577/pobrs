@@ -27,6 +27,12 @@ impl GroupHeaderControls {
         }
         match event {
             TextInputEvent::Change => {
+                if self.imbued_edit.is_none()
+                    && let Some(id) = self.identity
+                {
+                    let original = self.group.as_ref().and_then(|g| g.imbued_support.clone());
+                    self.imbued_edit = Some((id, original));
+                }
                 let raw = input.read(cx).text().trim().to_owned();
                 if let Some(matched) = self.find_imbued_match(&raw) {
                     self.apply_imbued_if_changed(Some(matched), cx);
@@ -40,8 +46,9 @@ impl GroupHeaderControls {
             }
             TextInputEvent::Cancel => {
                 self.imbued_open = false;
+                self.imbued_edit = None;
                 if let Some(group) = self.group.clone() {
-                    self.sync_inputs(&group, cx);
+                    self.sync_inputs(&group, true, cx);
                 }
                 cx.notify();
             }
@@ -49,16 +56,28 @@ impl GroupHeaderControls {
     }
 
     pub(super) fn commit_imbued(&mut self, cx: &mut Context<Self>) {
-        let Some(group) = self.group.clone() else {
+        let Some((target, original)) = self.imbued_edit.take() else {
             return;
         };
+        if !target.is_current_in(self.store.read(cx)) {
+            return;
+        }
         let trimmed = self.imbued_input.read(cx).text().trim().to_owned();
         if trimmed.is_empty() {
-            self.apply_imbued_if_changed(None, cx);
+            if original.is_some() {
+                let gi = target.group_index;
+                self.store
+                    .update(cx, |store, cx| store.set_imbued_support(gi, None, cx));
+            }
         } else if let Some(matched) = self.find_imbued_match(&trimmed) {
-            self.apply_imbued_if_changed(Some(matched), cx);
-        } else {
-            self.sync_inputs(&group, cx);
+            if original.as_deref() != Some(matched.as_str()) {
+                let gi = target.group_index;
+                self.store.update(cx, |store, cx| {
+                    store.set_imbued_support(gi, Some(matched), cx);
+                });
+            }
+        } else if let Some(group) = self.group.clone() {
+            self.sync_inputs(&group, true, cx);
         }
     }
 
