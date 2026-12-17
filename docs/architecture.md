@@ -51,6 +51,7 @@ flowchart TD
 - **`crates/pob-fixtures`**: Test data that the tests of several crates share.
 - **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
   stat snapshots, runs `pob-app`, compares outputs under tolerance rules, and produces scorecards.
+- **`crates/rubigo`**: Shared theme, fonts, and generic GPUI controls.
 - **`src-tauri/` + `ui/`**: Tauri v2 shell and React + TypeScript + Vite frontend.
 
 ## Data Strategy

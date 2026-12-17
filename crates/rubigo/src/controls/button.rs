@@ -1,0 +1,132 @@
+use gpui::{
+    App, ClickEvent, CursorStyle, ElementId, IntoElement, Role, SharedString, StyleRefinement,
+    Window, div, prelude::*,
+};
+
+use super::{ClickListener, accessible_control, focus_ring};
+use crate::Theme;
+
+/// A labeled action button. GPUI turns mouse clicks, Enter, and Space into click events.
+#[derive(IntoElement)]
+#[must_use]
+pub struct Button {
+    id: ElementId,
+    label: SharedString,
+    disabled: bool,
+    danger: bool,
+    compact: bool,
+    on_click: Option<ClickListener>,
+    style: StyleRefinement,
+}
+
+impl Button {
+    /// Create a button with an element ID unique within its parent.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            disabled: false,
+            danger: false,
+            compact: false,
+            on_click: None,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// Set whether the button accepts input.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Use the destructive action text colors.
+    pub fn danger(mut self) -> Self {
+        self.danger = true;
+        self
+    }
+
+    /// Reduce vertical padding for toolbars.
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
+        self
+    }
+
+    /// Run a GPUI listener when the user activates the button.
+    pub fn on_click(
+        mut self,
+        listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_click = Some(Box::new(listener));
+        self
+    }
+}
+
+impl Styled for Button {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl RenderOnce for Button {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = Theme::get(cx);
+        let colors = theme.controls.button;
+        let text = if self.danger {
+            theme.controls.danger_text
+        } else {
+            colors.text
+        };
+        let padding = if self.compact {
+            theme.space.compact_button_y
+        } else {
+            theme.space.button_y
+        };
+        let mut button = div()
+            .id(self.id)
+            .role(Role::Button)
+            .aria_label(self.label.clone())
+            .flex()
+            .justify_center()
+            .items_center()
+            .px(theme.space.md)
+            .py(padding)
+            .rounded(theme.border.radius)
+            .font_family(theme.text.family.clone())
+            .text_size(theme.text.size)
+            .child(self.label);
+
+        if self.disabled {
+            button = button
+                .bg(colors.bg.disabled)
+                .border_color(colors.border.disabled)
+                .text_color(text.disabled)
+                .opacity(theme.controls.disabled_opacity)
+                .cursor(CursorStyle::OperationNotAllowed);
+        } else {
+            button = button
+                .bg(colors.bg.normal)
+                .border_color(colors.border.normal)
+                .text_color(text.normal)
+                .cursor_pointer()
+                .hover(|style| {
+                    style
+                        .bg(colors.bg.hover)
+                        .border_color(colors.border.hover)
+                        .text_color(text.hover)
+                })
+                .active(|style| {
+                    style
+                        .bg(colors.bg.active)
+                        .border_color(colors.border.active)
+                        .text_color(text.active)
+                })
+                .focus_visible(|style| focus_ring(style, theme));
+            if let Some(listener) = self.on_click {
+                button = button.focusable().tab_stop(true).on_click(listener);
+            }
+        }
+
+        button.style().refine(&self.style);
+        accessible_control(button, self.disabled)
+    }
+}

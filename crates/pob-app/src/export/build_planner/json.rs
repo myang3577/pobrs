@@ -81,9 +81,10 @@ fn push_value(out: &mut String, value: &Value, level: usize) {
 }
 
 /// The text of `value`.
-pub(super) fn to_text(value: &Value) -> String {
+pub(super) fn to_text(mut value: Value) -> String {
+    value.sort_all_objects();
     let mut out = String::new();
-    push_value(&mut out, value, 0);
+    push_value(&mut out, &value, 0);
     out
 }
 
@@ -99,7 +100,7 @@ mod tests {
         let value = json!({"name": "A \"b\"\n\u{7f}\u{2028}é", "list": [{"y": 0, "x": "s"}, "t"],
             "empty": []});
         assert_eq!(
-            to_text(&value),
+            to_text(value),
             "{\n  \"empty\":[],\n  \"list\":[{\n      \"x\":\"s\",\n      \"y\":0\n    },\"t\"],\
              \n  \"name\":\"A \\\"b\\\"\\n\\u007f\\u2028é\"\n}"
         );
