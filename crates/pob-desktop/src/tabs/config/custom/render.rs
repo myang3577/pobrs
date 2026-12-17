@@ -9,7 +9,7 @@ use gpui::{
 };
 use rubigo::{Button, Checkbox, Theme};
 
-use super::{Block, CustomMods};
+use super::{Block, CustomMods, group_label};
 use crate::widgets::resize_grip::resize_grip_lines;
 
 /// The drag of the corner grip of an editor.
@@ -17,16 +17,6 @@ struct EditorResize {
     key: usize,
     start: Cell<Pixels>,
     initial: Cell<Option<Pixels>>,
-}
-
-/// The name of a group: its title, or its number without one.
-fn group_label(block: &Block, index: usize) -> String {
-    let title = block.view.title.trim();
-    if title.is_empty() {
-        format!("Group {}", index + 1)
-    } else {
-        title.to_owned()
-    }
 }
 
 impl CustomMods {
@@ -60,7 +50,7 @@ impl CustomMods {
                     SharedString::default(),
                     enabled,
                 )
-                .aria_label(format!("Enable {}", group_label(block, index)))
+                .aria_label(format!("Enable {}", group_label(&block.view, index)))
                 .on_change(move |enabled, _, cx| {
                     let _ = tab.update(cx, |this, cx| this.set_enabled(key, *enabled, cx));
                 }),

@@ -1,6 +1,7 @@
 //! GPUI interaction tests of the Configuration tab: the options, the search and Show All, the
 //! custom modifiers, and the Mod Browser.
 
+mod a11y;
 mod catalog;
 mod custom_mods;
 mod mod_browser;

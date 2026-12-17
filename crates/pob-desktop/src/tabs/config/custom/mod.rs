@@ -72,6 +72,16 @@ fn shown_groups(saved: &[CustomModBlockView]) -> Vec<CustomModBlockView> {
     }
 }
 
+/// The name of a group: its title, or its number without one.
+fn group_label(view: &CustomModBlockView, index: usize) -> String {
+    let title = view.title.trim();
+    if title.is_empty() {
+        format!("Group {}", index + 1)
+    } else {
+        title.to_owned()
+    }
+}
+
 fn inputs(saved: &[CustomModBlockView]) -> Vec<CustomModifierInput> {
     saved
         .iter()
@@ -172,6 +182,20 @@ impl CustomMods {
             }
         }
         self.color_lines(cx);
+        self.name_fields(cx);
+    }
+
+    /// Names the fields of each group for assistive technology after its title and place.
+    fn name_fields(&self, cx: &mut Context<Self>) {
+        for (index, block) in self.blocks.iter().enumerate() {
+            let label = group_label(&block.view, index);
+            block.title.update(cx, |input, cx| {
+                input.set_aria_label(format!("Group {} title", index + 1), cx);
+            });
+            block.area.update(cx, |area, cx| {
+                area.set_aria_label(format!("{label} modifiers"), cx);
+            });
+        }
     }
 
     fn new_block(
@@ -244,6 +268,7 @@ impl CustomMods {
             Workbench::set_custom_modifier_blocks,
             cx,
         );
+        self.name_fields(cx);
         self.refresh_preview(cx);
         cx.notify();
     }

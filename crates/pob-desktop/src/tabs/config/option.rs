@@ -43,8 +43,11 @@ fn new_number_field(
     cx: &mut Context<ConfigTab>,
 ) -> Entity<NumberField> {
     let kind = option.option.kind;
+    let label = option.option.label.clone();
     cx.new(|cx| {
-        let mut field = NumberField::new(number_of(&option.shown), window, cx).clearable();
+        let mut field = NumberField::new(number_of(&option.shown), window, cx)
+            .clearable()
+            .aria_label(label, cx);
         if kind != ConfigOptionKind::Float {
             field = field.integer();
         }
