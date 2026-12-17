@@ -1,17 +1,19 @@
 //! Export of a `PoE` 2 build to the build planner of the game (upstream `ImportTab.lua`).
 
+mod description;
+mod export;
 mod folder;
 mod messages;
 mod render;
 
-use gpui::{App, AppContext, Context, Entity, Global, Subscription, Task, Window};
-use pob_app::{BuildPlannerSets, BuildPlannerText, build_planner_display_path};
+use gpui::{App, AppContext, Context, Entity, Global, Pixels, Size, Subscription, Task, Window};
+use pob_app::{BuildPlannerSets, build_planner_display_path};
 use pob_workbench::BuildView;
-use pob_workbench::library::build_planner::{loadout_response, single_file_response};
 use rubigo::{Select, SelectEntry, SelectEvent, TextArea, TextInput, TextInputEvent};
 
 use crate::workbench::WorkbenchStore;
-pub use messages::Overwrite;
+pub use export::ExportKind;
+use export::PendingExport;
 use messages::{PathForm, PlannerMessage, directory, folder_message};
 
 const NAME_PLACEHOLDER: &str = "Unnamed Build";
@@ -62,6 +64,7 @@ pub struct PlannerSection {
     name: Entity<TextInput>,
     author: Entity<TextInput>,
     description: Entity<TextArea>,
+    description_size: Option<Size<Pixels>>,
     path_input: Entity<TextInput>,
     set_selects: [Entity<Select>; 3],
     sets: BuildPlannerSets,
@@ -72,6 +75,7 @@ pub struct PlannerSection {
     path_source: Option<(String, u32)>,
     show_full_path: bool,
     message: Option<PlannerMessage>,
+    pending_export: Option<PendingExport>,
     path_task: Option<Task<()>>,
     action_task: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -85,7 +89,6 @@ impl PlannerSection {
         let description = cx.new(|cx| {
             TextArea::new(window, cx)
                 .aria_label("Description:")
-                .rows(4)
                 .lined()
                 .mono()
         });
@@ -117,6 +120,7 @@ impl PlannerSection {
             name,
             author,
             description,
+            description_size: None,
             path_input,
             set_selects,
             sets: BuildPlannerSets {
@@ -130,6 +134,7 @@ impl PlannerSection {
             path_source: None,
             show_full_path: false,
             message: None,
+            pending_export: None,
             path_task: None,
             action_task: None,
             _subscriptions: subscriptions,
@@ -198,6 +203,8 @@ impl PlannerSection {
         self.path_source = None;
         self.show_full_path = false;
         self.message = None;
+        self.pending_export = None;
+        self.action_task = None;
         self.sets_key = None;
     }
 
@@ -280,14 +287,20 @@ impl PlannerSection {
     }
 
     fn edit_path(&mut self, input: &Entity<TextInput>, cx: &mut Context<Self>) {
-        let text = input.read(cx).text().to_string();
-        if text.chars().count() > MAX_PATH_LENGTH {
-            let limited: String = text.chars().take(MAX_PATH_LENGTH).collect();
-            input.update(cx, |input, cx| input.set_text(limited, cx));
-            return;
-        }
-        self.path = text;
-        cx.notify();
+        let path = input
+            .read(cx)
+            .text()
+            .chars()
+            .take(MAX_PATH_LENGTH)
+            .collect();
+        self.path_task = None;
+        self.set_path(path, cx);
+    }
+
+    /// The editable full path field.
+    #[must_use]
+    pub const fn path_input(&self) -> &Entity<TextInput> {
+        &self.path_input
     }
 
     /// Shows the editable full path instead of the save location.
@@ -296,65 +309,12 @@ impl PlannerSection {
         cx.notify();
     }
 
-    fn planner_text(&self, cx: &App) -> BuildPlannerText {
-        let generated_item_text = self
-            .store
-            .read(cx)
-            .build()
-            .is_some_and(|b| b.build_planner.generated_item_text);
-        BuildPlannerText {
-            name: or_placeholder(self.name.read(cx).text(), NAME_PLACEHOLDER),
-            author: or_placeholder(self.author.read(cx).text(), AUTHOR_PLACEHOLDER),
-            description: self.description.read(cx).text().to_string(),
-            generated_item_text,
-        }
-    }
-
     /// The path as messages show it.
     fn shown_path(&self, cx: &App) -> String {
         match PathForm::of(self.show_full_path) {
             PathForm::Full => self.path.clone(),
             PathForm::Short => self.display_path(cx),
         }
-    }
-
-    /// Exports the selected sets (`Selected`) or every loadout, overwriting existing files when
-    /// `overwrite` is set.
-    pub fn export(&mut self, what: Overwrite, overwrite: bool, cx: &mut Context<Self>) {
-        let Some(dir) = Self::dir(cx) else {
-            return;
-        };
-        let text = self.planner_text(cx);
-        let path = self.path.clone();
-        let sets = self.sets;
-        let target = self.shown_path(cx);
-        let form = PathForm::of(self.show_full_path);
-        let query = self.store.read(cx).query(
-            move |workbench| {
-                Ok(match what {
-                    Overwrite::Selected => single_file_response(
-                        workbench.export_build_planner_file(&dir, path, &text, sets, overwrite),
-                    ),
-                    Overwrite::Loadouts => loadout_response(
-                        workbench.export_build_planner_loadouts(&dir, &path, &text, overwrite),
-                    ),
-                })
-            },
-            cx,
-        );
-        self.action_task = Some(cx.spawn(async move |this, cx| {
-            let Ok(result) = query.await else {
-                return;
-            };
-            let message = match what {
-                Overwrite::Selected => messages::selected_message(result, &target),
-                Overwrite::Loadouts => messages::loadouts_message(result, form),
-            };
-            let _ = this.update(cx, |this, cx| {
-                this.message = Some(message);
-                cx.notify();
-            });
-        }));
     }
 
     /// Opens the folder of the save path in the file manager.
@@ -377,14 +337,7 @@ impl PlannerSection {
     /// Closes the popup of the last action.
     pub fn close_message(&mut self, cx: &mut Context<Self>) {
         self.message = None;
-        cx.notify();
-    }
-
-    /// Runs the export of the popup again and overwrites the files.
-    pub fn overwrite(&mut self, cx: &mut Context<Self>) {
-        if let Some(what) = self.message.take().and_then(|m| m.overwrite) {
-            self.export(what, true, cx);
-        }
+        self.pending_export = None;
         cx.notify();
     }
 }

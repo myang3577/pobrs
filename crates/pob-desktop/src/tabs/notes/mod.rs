@@ -93,6 +93,7 @@ impl NotesTab {
                 .soft_wrap(false)
                 .external_undo(true)
                 .text_size(px(DEFAULT_SIZE))
+                .line_height(1.4)
         });
         let subscriptions = vec![
             cx.observe(&store, |this, _, cx| this.sync(cx)),

@@ -93,6 +93,7 @@ pub struct TextArea {
     color_spans: Vec<ColorSpan>,
     font_kind: FontFamilyKind,
     text_size: Option<Pixels>,
+    line_height: Option<f32>,
     tab_behavior: TabBehavior,
     soft_wrap: bool,
     enter_key: EnterKey,
@@ -183,6 +184,7 @@ impl TextArea {
             color_spans: Vec::new(),
             font_kind: FontFamilyKind::Sans,
             text_size: None,
+            line_height: None,
             tab_behavior: TabBehavior::MoveFocus,
             soft_wrap: true,
             enter_key: EnterKey::Newline,
@@ -272,6 +274,13 @@ impl TextArea {
     #[must_use]
     pub fn lined(mut self) -> Self {
         self.look = FieldLook::Lined;
+        self
+    }
+
+    /// Set the line height as a multiple of the font size.
+    #[must_use]
+    pub fn line_height(mut self, multiplier: f32) -> Self {
+        self.line_height = (multiplier.is_finite() && multiplier > 0.).then_some(multiplier);
         self
     }
 
@@ -461,8 +470,12 @@ impl TextArea {
         self.text_size.unwrap_or(theme.text.size)
     }
 
+    pub(super) fn line_height_multiplier(&self, theme: &Theme) -> f32 {
+        self.line_height.unwrap_or(theme.text.line_height)
+    }
+
     pub(super) fn resolved_line_height(&self, theme: &Theme) -> Pixels {
-        self.resolved_text_size(theme) * theme.text.line_height
+        self.resolved_text_size(theme) * self.line_height_multiplier(theme)
     }
 
     /// The wrap width for a text column `width` wide, or `None` when soft wrap is off.

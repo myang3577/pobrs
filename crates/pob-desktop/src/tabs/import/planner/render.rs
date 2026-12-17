@@ -1,7 +1,10 @@
 //! The controls of the build planner section and its popup.
 
-use gpui::{AnyElement, Context, IntoElement, Render, WeakEntity, Window, div, prelude::*, px};
-use rubigo::{Button, Checkbox, Modal};
+use gpui::{
+    AnyElement, Context, Font, IntoElement, Pixels, Render, TextRun, WeakEntity, Window, div,
+    prelude::*, px,
+};
+use rubigo::{Button, Checkbox, Modal, Theme};
 
 use super::PlannerSection;
 use super::messages::PlannerMessage;
@@ -14,8 +17,6 @@ const SET_TIPS: [(&str, &str); 3] = [
     ("Skill", "Which skill set to export"),
     ("Item", "Which item set to export"),
 ];
-/// Width of a set list, which fits a short set title.
-const SET_WIDTH: f32 = 110.;
 const GENERATED_TIP: &str = "For items without a note, generate a note that contains the current mods, item name and item base";
 const SELECTED_TIP: &str = "Writes a single file containing the three sets picked above.";
 const LOADOUTS_TIP: &str =
@@ -37,13 +38,18 @@ impl PlannerSection {
             ))
     }
 
-    fn render_sets(&self, cx: &Context<Self>) -> impl IntoElement {
-        actions_row().children(self.set_selects.iter().zip(SET_TIPS).map(
-            |(select, (label, tip))| {
+    fn render_sets(&self, window: &Window, cx: &Context<Self>) -> impl IntoElement {
+        let widths = self.sets_key.as_ref().map_or([px(46.); 3], |sets| {
+            sets.each_ref().map(|entries| {
+                select_width(entries.iter().map(|(_, name)| name.as_str()), window, cx)
+            })
+        });
+        actions_row().children(self.set_selects.iter().zip(SET_TIPS).zip(widths).map(
+            |((select, (label, tip)), width)| {
                 with_tooltip(
                     ("planner-set-tip", label.len()),
                     tip,
-                    labeled(label, div().w(px(SET_WIDTH)).child(select.clone()), cx),
+                    labeled(label, div().w(width).child(select.clone()), cx),
                 )
             },
         ))
@@ -84,7 +90,7 @@ impl PlannerSection {
                 Button::new("planner-export-selected", "Export Selected Sets")
                     .disabled(cannot_export)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.export(super::Overwrite::Selected, false, cx);
+                        this.export(super::ExportKind::Selected, cx);
                     })),
             ))
             .child(with_tooltip(
@@ -93,7 +99,7 @@ impl PlannerSection {
                 Button::new("planner-export-loadouts", "Export All Loadouts")
                     .disabled(cannot_export)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.export(super::Overwrite::Loadouts, false, cx);
+                        this.export(super::ExportKind::Loadouts, cx);
                     })),
             ))
     }
@@ -106,7 +112,6 @@ impl PlannerSection {
             title,
             text,
             is_error,
-            overwrite,
         } = self.message.as_ref()?;
         let close = this.clone();
         let mut modal = Modal::new("planner-message", *title)
@@ -126,7 +131,7 @@ impl PlannerSection {
                             .map(|line| div().min_h(px(18.)).child(line.to_owned())),
                     ),
             );
-        if overwrite.is_some() {
+        if self.pending_export.is_some() {
             let confirm = this.clone();
             let cancel = this.clone();
             modal = modal
@@ -151,7 +156,7 @@ impl PlannerSection {
 }
 
 impl Render for PlannerSection {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let generated = self
             .store
             .read(cx)
@@ -160,17 +165,18 @@ impl Render for PlannerSection {
         div()
             .flex()
             .flex_col()
-            .gap(px(12.))
             .child(heading("Export to in-game build planner"))
             .child(
-                div().child("Save this build as a .build file the in-game build planner can load."),
+                div()
+                    .my(px(PARAGRAPH_MARGIN))
+                    .child("Save this build as a .build file the in-game build planner can load."),
             )
             .child(muted(
                 "Each file holds one passive tree, one skill set and one item set.",
                 cx,
             ))
             .child(self.render_names(cx))
-            .child(self.render_sets(cx))
+            .child(self.render_sets(window, cx))
             .child(with_tooltip(
                 "planner-generated-tip",
                 GENERATED_TIP,
@@ -186,8 +192,38 @@ impl Render for PlannerSection {
                     });
                 })),
             ))
-            .child(labeled("Description:", self.description.clone(), cx))
+            .child(labeled("Description:", self.render_description(cx), cx))
             .child(self.render_path(cx))
             .child(self.render_exports(cx))
     }
+}
+
+fn select_width<'a>(
+    names: impl Iterator<Item = &'a str>,
+    window: &Window,
+    cx: &Context<PlannerSection>,
+) -> Pixels {
+    let theme = Theme::get(cx);
+    let font = Font {
+        family: theme.text.family.clone(),
+        ..Font::default()
+    };
+    let text_width = names
+        .flat_map(str::lines)
+        .map(|name| {
+            let run = TextRun {
+                len: name.len(),
+                font: font.clone(),
+                color: theme.colors.text,
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            window
+                .text_system()
+                .shape_line(name.to_owned().into(), theme.text.size, &[run], None)
+                .width
+        })
+        .fold(px(16.), Pixels::max);
+    (text_width + theme.space.input_x * 2. + theme.space.sm + px(10.)).ceil()
 }

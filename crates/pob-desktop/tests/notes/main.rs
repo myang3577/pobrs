@@ -2,6 +2,7 @@
 //! zoom.
 
 mod colors;
+mod layout;
 #[path = "../support/mod.rs"]
 mod support;
 

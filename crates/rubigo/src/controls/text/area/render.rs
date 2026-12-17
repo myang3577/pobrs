@@ -76,7 +76,7 @@ impl TextArea {
             .border_color(border_color)
             .font_family(font_family)
             .text_size(self.resolved_text_size(theme))
-            .line_height(relative(theme.text.line_height))
+            .line_height(relative(self.line_height_multiplier(theme)))
             .text_color(colors.text.normal);
         match self.look {
             FieldLook::Boxed => {

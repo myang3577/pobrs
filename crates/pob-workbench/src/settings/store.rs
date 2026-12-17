@@ -84,6 +84,21 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     result
 }
 
+/// Installs a fully written file only if the destination does not exist.
+pub(crate) fn write_atomic_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
+    let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
+    let tmp = path.with_file_name(format!(".pobrs-{}-{id}.tmp", std::process::id()));
+    let mut file = std::fs::File::create_new(&tmp)?;
+    let result = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    let result = result.and_then(|()| std::fs::hard_link(&tmp, path));
+    let _ = std::fs::remove_file(tmp);
+    result
+}
+
 impl SettingsStore {
     /// Reads the settings file. A missing or invalid file gives the default settings, so a
     /// damaged file never stops the app from starting.
