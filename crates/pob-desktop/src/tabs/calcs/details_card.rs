@@ -21,7 +21,7 @@ use crate::header::point_summary::TextTooltip;
 use crate::sidebar::group_tooltip::{GroupTooltipLine, group_tooltip_lines, render_group_tooltip};
 use crate::widgets::colors;
 
-const SHOW_MINION_HELP: &str = "Show stats for the minion instead of the player.";
+pub(crate) const SHOW_MINION_HELP: &str = "Show stats for the minion instead of the player.";
 const DETAILS_WIDTH_COLUMNS: u32 = 3;
 
 /// The socket group tooltip of the Socket Group row, loaded on hover.
@@ -109,21 +109,7 @@ impl CalcsTab {
         active: bool,
         cx: &Context<Self>,
     ) -> Div {
-        div()
-            .flex()
-            .child(self.label_cell(label, cx).items_center())
-            .child(
-                table_cell(0.0)
-                    .flex_1()
-                    .w_auto()
-                    .min_w_0()
-                    .flex()
-                    .items_center()
-                    .border_l_1()
-                    .border_color(colors::border())
-                    .child(div().flex_1().min_w_0().child(value))
-                    .children(active_outline(active)),
-            )
+        detail_row(self.label_cell(label, cx), value, active)
     }
 
     fn select_row(
@@ -357,6 +343,24 @@ impl CalcsTab {
     }
 }
 
-fn count_box(field: &Entity<rubigo::NumberField>) -> Div {
+/// The box of a count field of a skill details table.
+pub(crate) fn count_box(field: &Entity<rubigo::NumberField>) -> Div {
     div().w(px(84.)).child(field.clone())
+}
+
+/// A row of a skill details table: the `label` cell and the cell of `value`, which has the green
+/// outline of an open breakdown when `active`.
+pub(crate) fn detail_row(label: Div, value: impl IntoElement, active: bool) -> Div {
+    div().flex().child(label.items_center()).child(
+        table_cell(0.0)
+            .flex_1()
+            .w_auto()
+            .min_w_0()
+            .flex()
+            .items_center()
+            .border_l_1()
+            .border_color(colors::border())
+            .child(div().flex_1().min_w_0().child(value))
+            .children(active_outline(active)),
+    )
 }

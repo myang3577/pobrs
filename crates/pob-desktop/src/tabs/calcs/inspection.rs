@@ -1,45 +1,83 @@
-//! The calculation of the build for the Calcs tab with its skill group and options. The build
-//! stays unchanged. A response for an older query never replaces a newer one.
+//! The calculation of a build for the Calcs tab or the Compare tab with its skill group and
+//! options. The build stays unchanged. A response for an older query never replaces a newer one.
 
 use std::collections::BTreeMap;
 
 use gpui::{Context, Entity, Task};
 use pob_app::{CalcSectionView, CalcsSkillTarget, SkillChoices};
-use pob_workbench::BuildView;
 use pob_workbench::views::breakdown::CalcsInspectView;
+use pob_workbench::{BuildView, Workbench, WorkbenchError};
 
 use crate::workbench::WorkbenchStore;
 
-/// What the tab calculates: a target at a build revision.
+/// The build that a query calculates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CalcsSource {
+    /// The active build.
+    Active,
+    /// The compared build at this 0-based position of the Compare tab.
+    Compared(usize),
+}
+
+impl CalcsSource {
+    /// Calculates the build with `target`, with the breakdown of `cell`.
+    pub(crate) fn inspect(
+        self,
+        workbench: &Workbench,
+        target: &CalcsSkillTarget,
+        cell: Option<&str>,
+    ) -> Result<CalcsInspectView, WorkbenchError> {
+        match self {
+            Self::Active => workbench.inspect_calcs(target, cell),
+            Self::Compared(index) => workbench.inspect_compared_calcs(index, target, cell),
+        }
+    }
+}
+
+/// What a view calculates: a target of a build at a revision of that build.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct InspectQuery {
+pub(crate) struct InspectQuery {
+    /// The calculated build.
+    pub(crate) source: CalcsSource,
     /// Skill group and options.
-    pub(super) target: CalcsSkillTarget,
-    /// Build revision.
-    pub(super) revision: u64,
+    pub(crate) target: CalcsSkillTarget,
+    /// Revision of the build.
+    pub(crate) revision: u64,
 }
 
 struct Loaded {
     query: InspectQuery,
     view: Option<CalcsInspectView>,
+    error: Option<String>,
     has_minion: bool,
 }
 
 /// What the tab shows of the calculation.
-pub(super) struct Inspected<'a> {
+pub(crate) struct Inspected<'a> {
     /// Sections with at least one row.
-    pub(super) sections: &'a [CalcSectionView],
+    pub(crate) sections: &'a [CalcSectionView],
     /// Whether the skill has a minion to show.
-    pub(super) has_minion: bool,
+    pub(crate) has_minion: bool,
     /// Choices of the skill of the group.
-    pub(super) choices: Option<&'a SkillChoices>,
+    pub(crate) choices: Option<&'a SkillChoices>,
     /// Text outputs (the effect lists).
-    pub(super) strings: Option<&'a BTreeMap<String, String>>,
+    pub(crate) strings: Option<&'a BTreeMap<String, String>>,
+}
+
+/// How far the calculation of a query is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum InspectStatus<'a> {
+    /// The response has not come yet.
+    Loading,
+    /// The response came, or nothing is calculated.
+    Ready,
+    /// The calculation failed with this message.
+    Failed(&'a str),
 }
 
 /// The sections fetch of the tab.
 #[derive(Default)]
-pub(super) struct Inspection {
+pub(crate) struct Inspection {
     loaded: Option<Loaded>,
     requested: Option<InspectQuery>,
     task: Option<Task<()>>,
@@ -47,7 +85,7 @@ pub(super) struct Inspection {
 
 impl Inspection {
     /// Fetches `query` unless it is the last requested one.
-    pub(super) fn request<V: 'static>(
+    pub(crate) fn request<V: 'static>(
         &mut self,
         store: &Entity<WorkbenchStore>,
         query: Option<InspectQuery>,
@@ -63,12 +101,16 @@ impl Inspection {
             self.task = None;
             return;
         };
-        let target = query.target.clone();
-        let fetch = store
-            .read(cx)
-            .query(move |workbench| workbench.inspect_calcs(&target, None), cx);
+        let (source, target) = (query.source, query.target.clone());
+        let fetch = store.read(cx).query(
+            move |workbench| source.inspect(workbench, &target, None),
+            cx,
+        );
         self.task = Some(cx.spawn(async move |view, cx| {
-            let result = fetch.await.ok();
+            let (result, error) = match fetch.await {
+                Ok(view) => (Some(view), None),
+                Err(err) => (None, Some(err.to_string())),
+            };
             let _ = view.update(cx, |view, cx| {
                 let inspection = get(view);
                 if inspection.requested.as_ref() != Some(&query) {
@@ -80,11 +122,24 @@ impl Inspection {
                 inspection.loaded = Some(Loaded {
                     query,
                     view: result,
+                    error,
                     has_minion,
                 });
                 on_loaded(view, cx);
             });
         }));
+    }
+
+    /// Whether the response of `query` came, and the message of its failure, if it failed.
+    pub(crate) fn status(&self, query: Option<&InspectQuery>) -> InspectStatus<'_> {
+        match &self.loaded {
+            Some(loaded) if Some(&loaded.query) == query => loaded
+                .error
+                .as_deref()
+                .map_or(InspectStatus::Ready, InspectStatus::Failed),
+            _ if query.is_none() => InspectStatus::Ready,
+            _ => InspectStatus::Loading,
+        }
     }
 
     /// Whether the last response is for the same skill group and has a minion, so that the minion
@@ -98,7 +153,7 @@ impl Inspection {
     /// What the tab shows for `query`: its response, else the last response of the same target
     /// while the new revision loads. The main skill with the default options shows the choices of
     /// the build at once.
-    pub(super) fn inspected<'a>(
+    pub(crate) fn inspected<'a>(
         &'a self,
         query: Option<&InspectQuery>,
         build: &'a BuildView,

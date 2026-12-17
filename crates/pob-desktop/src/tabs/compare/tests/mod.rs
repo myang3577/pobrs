@@ -2,6 +2,7 @@
 //! view share.
 
 mod builds;
+mod calcs;
 mod items;
 mod summary;
 mod tree;
