@@ -64,7 +64,7 @@ use self::spec_select::SpecSelectState;
 use self::version::TreeVersionState;
 use super::interaction::keys::{SEARCH_CONTEXT, SearchPrev};
 use super::interaction::search::SEARCH_HELP;
-use crate::header::point_summary::TextTooltip;
+use rubigo::TextTooltip;
 
 /// All toolbar controls owned by [`super::TreeTab`].
 pub(crate) struct ToolbarControls<'a> {

@@ -19,7 +19,8 @@ pub use class_selects::{PendingClassChange, current_class_name, keeps_nodes};
 use experience_multiplier::experience_multiplier_tooltip;
 use game_metadata::{GAMES, display_build_name, game_label};
 use loadouts::{LoadoutsAction, LoadoutsDropdown};
-use point_summary::{TextTooltip, render_point_summary};
+use point_summary::render_point_summary;
+use rubigo::TextTooltip;
 
 use crate::widgets::colors;
 use crate::workbench::WorkbenchStore;

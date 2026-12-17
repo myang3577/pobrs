@@ -15,9 +15,9 @@ use rustc_hash::FxHashMap;
 use self::rows::{
     PowerReportFilter, PowerReportRow, PowerSortColumn, PowerTone, power_report_rows,
 };
-use crate::header::point_summary::TextTooltip;
 use crate::tabs::tree::toolbar::power_stats::metric_label;
 use crate::widgets::colors;
+use rubigo::TextTooltip;
 
 /// Tracks the focused row along with its allocated state when focused so allocation edits clear
 /// focus even after undo.

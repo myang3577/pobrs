@@ -13,8 +13,8 @@ use pob_workbench::views::items::card::{DisplayMod, ItemDisplay};
 use rubigo::Theme;
 
 use super::LineToggle;
-use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
+use rubigo::TextTooltip;
 
 /// Colour of a modified value and of an explicit modifier.
 const VALUE: u32 = 0x88_88_ff;

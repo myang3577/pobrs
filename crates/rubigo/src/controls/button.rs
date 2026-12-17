@@ -3,7 +3,7 @@ use gpui::{
     Window, div, prelude::*, relative,
 };
 
-use super::{ClickListener, accessible_control, focus_ring, text_tooltip};
+use super::{ClickListener, TextTooltip, accessible_control, focus_ring};
 use crate::Theme;
 
 /// A labeled action button. GPUI turns mouse clicks, Enter, and Space into click events.
@@ -106,7 +106,7 @@ impl RenderOnce for Button {
             .line_height(relative(theme.text.line_height))
             .child(self.label)
             .when_some(self.tooltip, |button, text| {
-                button.tooltip(move |_, cx| text_tooltip(text.clone(), cx))
+                button.tooltip(move |_, cx| cx.new(|_| TextTooltip(text.clone())).into())
             });
 
         if self.disabled {

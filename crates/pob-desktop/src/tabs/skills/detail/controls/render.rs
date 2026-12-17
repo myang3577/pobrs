@@ -13,8 +13,8 @@ use rubigo::{Button, Checkbox, Theme};
 
 use super::super::previews::show_skill_diffs;
 use super::GroupHeaderControls;
-use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
+use rubigo::TextTooltip;
 
 const LABEL_WIDTH_PX: f32 = 380.0;
 

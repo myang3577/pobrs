@@ -10,7 +10,7 @@ use rubigo::{Button, TextInput, TextInputEvent, Theme};
 
 use super::super::previews::bounds_probe;
 use super::GroupHeaderControls;
-use crate::header::point_summary::TextTooltip;
+use rubigo::TextTooltip;
 
 const IMBUED_WIDTH_PX: f32 = 250.0;
 

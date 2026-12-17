@@ -17,8 +17,8 @@ use super::{
     GenerationScoped, ModalContext, TargetSlot, cancel_modal_button, closeable_modal,
     populate_tooltip_select,
 };
-use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
+use rubigo::TextTooltip;
 
 /// Maximum number of non-runegraft tattoos allowed on a tree before warning color.
 pub(crate) const MAX_TATTOOS: usize = 50;

@@ -15,9 +15,9 @@ use rubigo::{
 };
 
 use super::power_stats::{PowerStatOption, power_stat_options};
-use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
 use crate::workbench::{CancellableTask, WorkbenchStore};
+use rubigo::TextTooltip;
 
 /// The toast while the power report builds. The calculation reports no progress, so it has no
 /// percent.

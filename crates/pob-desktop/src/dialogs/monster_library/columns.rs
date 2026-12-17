@@ -14,8 +14,8 @@ use super::MonsterLibraryModal;
 use super::tooltip::render_monster_tooltip;
 use crate::actions::in_text_control;
 use crate::dialogs::form_helpers::style_selectable_row;
-use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
+use rubigo::TextTooltip;
 
 const LIST_HEIGHT_PX: f32 = 216.0;
 

@@ -17,9 +17,9 @@ use super::cells::{active_outline, breakdown_button, search_match_color};
 use super::details::{mode_control, shows_stat_sets};
 use super::inspection::Inspected;
 use super::{CalcsTab, OpenMonsterLibrary};
-use crate::header::point_summary::TextTooltip;
 use crate::sidebar::group_tooltip::{GroupTooltipLine, group_tooltip_lines, render_group_tooltip};
 use crate::widgets::colors;
+use rubigo::TextTooltip;
 
 pub(crate) const SHOW_MINION_HELP: &str = "Show stats for the minion instead of the player.";
 const DETAILS_WIDTH_COLUMNS: u32 = 3;

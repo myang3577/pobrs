@@ -10,8 +10,8 @@ use rubigo::{Button, Modal, TextArea, Theme};
 use super::note_markup::{
     insert_text_at_selection, render_colour_markup_row, render_font_markup_row,
 };
-use crate::header::point_summary::TextTooltip;
 use crate::workbench::WorkbenchStore;
+use rubigo::TextTooltip;
 
 /// Events emitted by [`PlannerNoteModal`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

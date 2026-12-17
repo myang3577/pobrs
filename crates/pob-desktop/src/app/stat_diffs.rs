@@ -7,13 +7,13 @@ use rubigo::Theme;
 
 use super::DesktopApp;
 use crate::actions::ToggleStatDiffs;
-use crate::header::point_summary::TextTooltip;
 use crate::tabs::TabId;
 use crate::tabs::config::ConfigTab;
 use crate::tabs::items::ItemsTab;
 use crate::tabs::tree::TreeTab;
 use crate::widgets::colors;
 use crate::workbench::WorkbenchStore;
+use rubigo::TextTooltip;
 
 const CHIP_TOOLTIP: &str = "Show stat diffs again";
 

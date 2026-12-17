@@ -14,9 +14,9 @@ use rubigo::{Button, Checkbox, Theme};
 
 use super::super::previews::{bounds_probe, show_skill_diffs};
 use super::{CORRUPT_COL_W, ENABLED_COL_W, GemRowControls, NAME_COL_W, NUM_COL_W, REMOVE_COL_W};
-use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
+use rubigo::TextTooltip;
 
 impl GemRowControls {
     fn render_vaal_rows(&self, gem: &GemView, cx: &Context<Self>) -> Option<Div> {

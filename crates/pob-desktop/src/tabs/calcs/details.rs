@@ -450,7 +450,7 @@ pub(crate) fn mode_control(mode: &Entity<Select>) -> AnyElement {
         .id("calcs-mode-help")
         .w(px(120.))
         .tooltip(|_, cx| {
-            cx.new(|_| crate::header::point_summary::TextTooltip(CALC_MODE_HELP.into()))
+            cx.new(|_| rubigo::TextTooltip(CALC_MODE_HELP.into()))
                 .into()
         })
         .child(mode.clone())
