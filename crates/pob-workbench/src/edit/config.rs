@@ -4,13 +4,11 @@ use crate::WorkbenchError;
 
 use pob_app::{CustomModifierInput, StatDelta};
 use pob_data_gen::game_data::ConfigOptionValue;
-use serde::Deserialize;
 
 use crate::{BuildView, Workbench};
 
 /// A value of a build configuration option.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ConfigValue {
     /// A boolean option.
     Bool {

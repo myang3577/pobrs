@@ -2,14 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
-
 use super::reader::Reader;
 use super::unmodelled::{Unmodelled, part_key};
 use super::{BuildXmlError, GemSpec};
 
 /// The minion of a skill, and the skill of the minion.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MinionChoice {
     /// Minion type ID (`skillMinion`). Absent for the first minion of the skill.
     pub minion: Option<String>,

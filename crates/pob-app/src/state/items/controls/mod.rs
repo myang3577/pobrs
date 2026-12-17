@@ -13,7 +13,6 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemBases, ParsedItem};
 use pob_poe2::calc::{compatible_runes, resolved_runes};
 use pob_poe2::item::Item as Poe2Item;
-use serde::{Deserialize, Serialize};
 
 use self::rewrite::{
     apply_text_mod_range, rewrite_alt_selection, rewrite_rune_lines, rewrite_selected_variant_lines,
@@ -25,7 +24,7 @@ use crate::state::AppState;
 use crate::state::edit::not_found;
 
 /// Effective roll of an active item modifier with a numeric range.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ItemRollableMod {
     /// One-based ID in `<ModRange>` order, matching the game's item parser.
     pub line_id: usize,
@@ -40,7 +39,7 @@ pub struct ItemRollableMod {
 }
 
 /// One alternate, base, or version selector.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AltVariantControl {
     /// Alternate slot (1 to 5), or 0 for the base and version selectors.
     pub slot: u8,
@@ -51,8 +50,7 @@ pub struct AltVariantControl {
 }
 
 /// Item variant selector to edit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VariantSlot {
     /// Primary variant.
     Primary,
@@ -107,7 +105,7 @@ fn version_control(
 }
 
 /// Variant selections, rollable modifier lines, and `PoE` 2 rune socket state for one item.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ItemControlsMeta {
     /// Available primary variant options (1-based IDs).
     pub variant_options: Vec<VariantOption>,
@@ -120,10 +118,8 @@ pub struct ItemControlsMeta {
     /// Whether the item defines `PoE` 2 base variants (`Base Variant:`).
     pub has_base_variants: bool,
     /// Available alternate selectors and variant groups.
-    #[serde(default)]
     pub alt_variants: Vec<AltVariantControl>,
     /// Independent base selector, when defined on a `PoE` 2 item.
-    #[serde(default)]
     pub base_variant: Option<AltVariantControl>,
     /// Version selector, when the item has more than one version.
     pub version: Option<AltVariantControl>,

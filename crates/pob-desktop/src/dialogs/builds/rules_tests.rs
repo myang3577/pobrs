@@ -232,7 +232,7 @@ fn move_rules_and_destination_suffixes_match_upstream_rules() {
     assert!(!can_move_to(&build("Acts/A"), "Acts"));
     assert!(!can_move_to(&folder("Acts"), "Acts"));
     assert!(!can_move_to(&folder("Acts"), "Acts/Boss"));
-    assert!(can_move_to(&folder("Acts"), "Actsx"));
+    assert!(can_move_to(&folder("Acts"), "ActsMore"));
 
     let list = SavedBuildList {
         folders: vec![

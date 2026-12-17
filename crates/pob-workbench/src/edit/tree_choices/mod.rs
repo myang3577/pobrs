@@ -8,13 +8,11 @@ mod tests;
 use crate::WorkbenchError;
 
 use pob_app::{ClassChange, NodeDiffPreview, PassiveAttribute};
-use serde::Deserialize;
 
 use crate::{BuildView, Workbench};
 
 /// A choice on the active passive tree.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug, Clone)]
 pub enum TreeChoice {
     /// Effect of an allocated mastery. `None` clears it.
     Mastery {
@@ -91,8 +89,7 @@ pub enum TreeChoice {
 }
 
 /// A choice whose stat change the UI shows before the user makes it.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug, Clone)]
 pub enum TreeChoicePreview {
     /// Effect of a mastery.
     Mastery {

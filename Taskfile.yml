@@ -25,11 +25,6 @@ tasks:
     cmds:
       - cargo run -p pob-desktop --release --locked
 
-  dev:tauri:
-    desc: Launch the native Tauri desktop app
-    cmds:
-      - cargo run -p pobrs-desktop --release --locked
-
   build:
     desc: Build the Rust workspace in release mode
     cmds:

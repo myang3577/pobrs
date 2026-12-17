@@ -20,7 +20,6 @@ use pob_data_gen::game_data::{
     CostDef, GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatSetDef,
 };
 use pob_data_gen::stat_descriptions::StatLine;
-use serde::{Deserialize, Serialize};
 
 pub use self::lines::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltipLine};
 use self::lines::{Lines, span};
@@ -31,7 +30,7 @@ use crate::state::edit::{active_skill_set_ref, not_found};
 use crate::{AppError, GameBundle};
 
 /// A gem hover tooltip.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GemTooltip {
     /// Gem display name, or the skill name of a skill without a gem.
     pub name: String,

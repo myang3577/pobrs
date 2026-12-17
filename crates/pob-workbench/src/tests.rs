@@ -62,8 +62,6 @@ fn import_build_switches_game_and_reports_metadata() {
             ascend_class_name: Some("Stormweaver".to_owned()),
             level: 12,
             evaluated: false,
-            stats: BTreeMap::new(),
-            warnings: Vec::new(),
         })
     );
     assert_eq!(

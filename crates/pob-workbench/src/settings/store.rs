@@ -39,7 +39,7 @@ impl Settings {
 }
 
 /// A data directory that did not load at startup.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestoreError {
     /// Game of the data directory.
     pub game: Game,
@@ -167,10 +167,9 @@ impl SettingsStore {
 }
 
 /// App status and the game data directories remembered across launches.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DesktopStatus {
     /// Status of the engines and the active build.
-    #[serde(flatten)]
     pub status: AppStatus,
     /// Desktop application version (`CARGO_PKG_VERSION`).
     pub app_version: String,

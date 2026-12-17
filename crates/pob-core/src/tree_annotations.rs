@@ -1,12 +1,10 @@
 //! Passive tree annotations that items and jewels add to the tree view of both games.
 
-use serde::{Deserialize, Serialize};
-
 use crate::mod_db::{Mod, ModType};
 
 /// A notable or keystone that an item allocates by name (`Allocates <name>`): a `PoE` 1 anoint,
 /// Forbidden Flame and Flesh pair, or a `PoE` 2 instilled amulet.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnointedNode {
     /// Id of the allocated node.
     pub node_id: u32,
@@ -17,7 +15,7 @@ pub struct AnointedNode {
 }
 
 /// A passive node that a timeless jewel in range changes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessNodeAnnotation {
     /// Id of the changed node.
     pub node_id: u32,
@@ -34,7 +32,7 @@ pub struct TimelessNodeAnnotation {
 }
 
 /// The radius of a jewel in an allocated tree socket.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct JewelRadiusHighlight {
     /// Node id of the jewel socket.
     pub socket_id: u32,
@@ -52,7 +50,7 @@ pub struct JewelRadiusHighlight {
 }
 
 /// The shortest allocated path from a `PoE` 1 jewel socket to the class start.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClassStartPath {
     /// Node id of the jewel socket.
     pub socket_id: u32,
@@ -65,7 +63,7 @@ pub struct ClassStartPath {
 }
 
 /// All annotations of the active passive tree of a build.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct PassiveTreeAnnotations {
     /// Nodes that items allocate by name.
     pub anointed_nodes: Vec<AnointedNode>,
@@ -80,8 +78,7 @@ pub struct PassiveTreeAnnotations {
 }
 
 /// An attribute of a threshold jewel that a socket can support.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThresholdAttribute {
     /// Strength (`Str`).
     Strength,
@@ -101,7 +98,7 @@ impl ThresholdAttribute {
 }
 
 /// A jewel socket and the threshold jewel attributes that the nodes in its medium radius support.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThresholdSocket {
     /// Node id of the jewel socket.
     pub socket_id: u32,
@@ -110,7 +107,7 @@ pub struct ThresholdSocket {
 }
 
 /// A skill that a passive node grants, for the skill tooltip next to the node tooltip.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeGrantedSkill {
     /// Id of the granted effect.
     pub skill_id: String,

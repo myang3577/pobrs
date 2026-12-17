@@ -5,7 +5,6 @@ use std::collections::HashSet;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
-use serde::{Deserialize, Serialize};
 
 use super::{spec_class_names, spec_pos};
 use crate::evaluate::{CLUSTER_NODE_ID_MIN, StatDelta, count_nodes, stat_deltas};
@@ -17,7 +16,7 @@ use crate::{AppError, GameBundle, evaluate_build};
 const ASCENDANCY_REFUND_FACTOR: u64 = 5;
 
 /// One row of the tree spec list. It needs no calculation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeSpecRow {
     /// 1-based position of the spec.
     pub id: u32,
@@ -37,7 +36,7 @@ pub struct TreeSpecRow {
 }
 
 /// The gold and nodes that a switch to another spec of the same class refunds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpecRefund {
     /// Gold at the character level of the build.
     pub gold: u64,
@@ -48,7 +47,7 @@ pub struct SpecRefund {
 }
 
 /// What a switch from the active spec to another spec changes.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SpecSwitch {
     /// Stat changes of the build with the other spec active.
     pub deltas: Vec<StatDelta>,
@@ -57,7 +56,7 @@ pub struct SpecSwitch {
 }
 
 /// Tooltip of a tree spec in the spec selector.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TreeSpecTooltip {
     /// The row of the spec.
     pub row: TreeSpecRow,

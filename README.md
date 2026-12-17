@@ -1,10 +1,10 @@
 # pobrs
 
-Unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1 and Path of Exile 2.
+Unified Rust and GPUI desktop rewrite of Path of Building for Path of Exile 1 and Path of Exile 2.
 
 ## Capabilities
 
-`pobrs` is one Tauri desktop app for both games. It switches between PoE 1 and PoE 2 in place.
+`pobrs` is one native GPUI desktop app for both games. It switches between PoE 1 and PoE 2 in place.
 
 - Import and export of builds (share codes, links to build sites, and XML), with undo and redo,
   and saved builds in folders.
@@ -62,8 +62,7 @@ task install
 ## Desktop app
 
 ```bash
-task dev:desktop   # launch the GPUI desktop app
-task dev:tauri     # launch the native Tauri app
+task dev:desktop   # launch the desktop app
 task i             # alias of task install
 ```
 
@@ -74,7 +73,7 @@ From repo root:
 ```bash
 task install    # fetch Cargo dependencies and install the staged pre-commit hook
 task build      # build the release binary
-task package    # build the GPUI desktop release package for the current platform
+task package    # build the desktop release package for the current platform
 task test       # run Rust workspace tests
 task parity     # compare the engines with upstream on the parity corpus
 task lint       # repoctl checks
@@ -90,7 +89,7 @@ task clean      # remove build artifacts
     and on manual runs.
 - Release: `.github/workflows/release.yml`
   - `Export bundled game data` exports the pinned PoE 1 and PoE 2 game data into `data/`.
-  - `Build desktop bundle` packages the GPUI `pobrs` app with `cargo-packager` (`task package`) on
+  - `Build desktop bundle` packages the `pobrs` desktop app with `cargo-packager` (`task package`) on
     macOS (`.app` and `.dmg`), Windows (NSIS installer), and Linux (`.deb` and `.AppImage`),
     bundling `data/` and registering the `pob://` and `pob2://` URL schemes.
 

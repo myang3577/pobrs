@@ -1,15 +1,15 @@
 //! Build planner files of `PoE` 2 (`.build`) and the notes that they contain.
 
 pub(crate) mod notes;
-mod prepared;
-mod response;
+mod outcome;
 #[cfg(test)]
-mod response_tests;
+mod outcome_tests;
+mod prepared;
 
-pub use prepared::PreparedPlannerExport;
-pub use response::{
-    BuildPlannerExportError, BuildPlannerResponse, loadout_response, single_file_response,
+pub use outcome::{
+    BuildPlannerExportError, BuildPlannerOutcome, loadout_outcome, single_file_outcome,
 };
+pub use prepared::PreparedPlannerExport;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -19,13 +19,12 @@ use pob_app::{
     build_planner_path,
 };
 use pob_data_gen::default_tree_version;
-use serde::Serialize;
 
 use crate::settings::store::{write_atomic, write_atomic_new};
 use crate::{Workbench, WorkbenchError};
 
 /// A written file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WrittenFile {
     /// Full path of the file.
     pub path: String,

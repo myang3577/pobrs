@@ -4,17 +4,16 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{
-    AllocationCounts, AppError, CharacterRuneSlot, FullDpsSkillRow, GameBundle,
-    PassiveTreeAnnotations, SidebarView, SkillChoices, UnifiedCalcOutput, active_spec,
-    build_planner_generated_item_text, character_rune_slots, equipment_slots,
-    passive_tree_annotations, sidebar_view, skill_group_weapon_sets, supported_breakdown_stats,
+    AllocationCounts, AppError, CharacterRuneSlot, GameBundle, PassiveTreeAnnotations, SidebarView,
+    SkillChoices, UnifiedCalcOutput, active_spec, build_planner_generated_item_text,
+    character_rune_slots, equipment_slots, passive_tree_annotations, sidebar_view,
+    skill_group_weapon_sets,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemOptions};
 use pob_core::item::card::ItemCard;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use serde::Serialize;
 
 use super::config_views::{
     ConfigView, CustomModBlockView, active_config_text, config_placeholders_view, config_view,
@@ -34,10 +33,8 @@ use super::set_views::{SetViews, set_views};
 use super::skill_views::{SkillGroupView, skills_view};
 use crate::settings::view_state::ViewStateView;
 
-use super::{NonFiniteKind, split_stats};
-
 /// The setting of the build planner files of `PoE` 2 that a build keeps (`<Import>`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildPlannerView {
     /// Whether an item slot without a note gets generated text.
     pub generated_item_text: bool,
@@ -52,7 +49,7 @@ impl BuildPlannerView {
 }
 
 /// Everything the UI shows about the active build.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BuildView {
     /// Game of the build.
     pub game: Game,
@@ -80,21 +77,10 @@ pub struct BuildView {
     pub export_party: bool,
     /// The view state that a save writes.
     pub view_state: ViewStateView,
-    /// Messages about input that the calculation could not use.
-    pub warnings: Vec<String>,
-    /// Finite numeric stats.
+    /// Calculated numeric stats, including non-finite values such as `f64::INFINITY`.
     pub stats: BTreeMap<String, f64>,
-    /// Stats that are `NaN` or infinite, sorted by name, with the kind of each. JSON has no form
-    /// for them, so they are not in `stats`.
-    pub non_finite_stats: BTreeMap<String, NonFiniteKind>,
-    /// Boolean stats.
-    pub flags: BTreeMap<String, bool>,
     /// Text stats.
     pub strings: BTreeMap<String, String>,
-    /// Calculated output stat keys that support modifier breakdowns for this game.
-    pub supported_breakdown_stats: Vec<String>,
-    /// Contributions of the skills included in Full DPS.
-    pub full_dps_skills: Vec<FullDpsSkillRow>,
     /// Choices of the main skill. `None` when no gem grants it or the build was not calculated.
     pub skill_choices: Option<SkillChoices>,
     /// Minion types of the spectres of the build.
@@ -162,10 +148,8 @@ pub struct BuildView {
     /// Empty when no game data is loaded.
     pub tree_annotations: PassiveTreeAnnotations,
     /// Tree specs, item sets, skill sets, config sets, and their active IDs.
-    #[serde(flatten)]
     pub sets: SetViews,
     /// Undo/redo, dirty state, and saved build name.
-    #[serde(flatten)]
     pub session: SessionView,
 }
 
@@ -248,7 +232,6 @@ pub(crate) fn build_view(
     let item_metas = item_cache.item_metas(doc, bundle);
     let output = output.unwrap_or_else(|| UnifiedCalcOutput::empty(doc.game));
     let equipment_slots = equipment_slots(doc, bundle.map(Arc::as_ref), &output);
-    let (stats, non_finite_stats) = split_stats(output.stats);
     let config_usage = output.config_usage.unwrap_or_default();
     let sets = set_views(doc, bundle, &output.flags, &item_metas, &equipment_slots);
     let weapon_sets = bundle
@@ -277,17 +260,9 @@ pub(crate) fn build_view(
         evaluated,
         export_party: doc.export_party(),
         view_state: ViewStateView::of(doc),
-        warnings: output.warnings,
-        stats,
-        non_finite_stats,
+        stats: output.stats,
         character_runes: character_runes(doc, data, &output.flags),
-        flags: output.flags,
         strings: output.strings,
-        supported_breakdown_stats: supported_breakdown_stats(doc.game)
-            .iter()
-            .map(|&stat| stat.to_owned())
-            .collect(),
-        full_dps_skills: output.full_dps_skills,
         skill_choices: output.skill_choices,
         spectres: doc.meta.spectres.clone(),
         beast_companions: doc.meta.beast_companions.clone(),

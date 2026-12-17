@@ -10,13 +10,12 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::default_tree_version;
-use serde::Serialize;
 
 /// Title of a set that has none.
 const DEFAULT_TITLE: &str = "Default";
 
 /// A loadout of the active build.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamedLoadout {
     /// Name, for example `Bossing {2}`.
     pub name: String,

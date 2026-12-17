@@ -7,12 +7,11 @@ use crate::WorkbenchError;
 use pob_app::AppError;
 use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, TimelessFinderState, TreeViewState};
-use serde::{Deserialize, Serialize};
 
 use crate::Workbench;
 
 /// The view of the passive tree (`<TreeView>`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TreeViewportView {
     /// Zoom step: the zoom is `1.2 ^ zoom_level`.
     pub zoom_level: f64,
@@ -27,7 +26,7 @@ pub struct TreeViewportView {
 }
 
 /// The skill and the options of the Calcs tab (`<Calcs>`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalcsSkillView {
     /// 1-based skill group.
     pub skill_number: u32,
@@ -36,12 +35,11 @@ pub struct CalcsSkillView {
     /// Whether the tab shows the minion of the skill.
     pub show_minion: bool,
     /// Whether `View Skill Details` (`SkillSelect` / `ViewSkillDetails`) is collapsed.
-    #[serde(default)]
     pub skill_select_collapsed: bool,
 }
 
 /// The state of the timeless jewel seed finder (`<TimelessData>`), with upstream's numbers.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessFinderView {
     /// Jewel type, 1 to 11. `None` until the finder opens.
     pub jewel_type: Option<u32>,
@@ -102,7 +100,7 @@ impl TimelessFinderView {
 }
 
 /// The view state of a build.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ViewStateView {
     /// Passive tree viewport and display settings.
     pub tree_view: TreeViewportView,
@@ -180,8 +178,7 @@ impl ViewStateView {
 }
 
 /// A change of the view state.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ViewStateChange {
     /// The zoom and the position of the tree.
     TreeCamera {
@@ -223,7 +220,7 @@ pub enum ViewStateChange {
 }
 
 /// The state of the active build after a change of its view state.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ViewStateChanged {
     /// Whether the build differs from its saved file. A change of the search of the tree or of
     /// the skill of the Calcs tab makes it unsaved.

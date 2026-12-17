@@ -1,6 +1,6 @@
 # Architecture
 
-`pobrs` is a unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1
+`pobrs` is a unified Rust and GPUI desktop rewrite of Path of Building for Path of Exile 1
 (`PathOfBuilding`) and Path of Exile 2 (`PathOfBuilding-PoE2`). Users can switch between PoE 1
 and PoE 2 builds inside one application.
 
@@ -23,8 +23,6 @@ flowchart TD
     DESKTOP["crates/pob-desktop (GPUI app shell)"] --> WORKBENCH["crates/pob-workbench (desktop state and views)"]
     DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
     DESKTOP --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
-    TAURI["src-tauri (Tauri v2 IPC)"] --> WORKBENCH
-    TAURI --> TREEMODEL
     WORKBENCH --> APP["crates/pob-app (unified session + game switcher)"]
     TREEMODEL --> APP
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
@@ -66,9 +64,9 @@ flowchart TD
 - **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
   stat snapshots, runs `pob-app`, compares outputs under tolerance rules, and produces scorecards.
 - **`crates/rubigo`**: Shared theme, fonts, and generic GPUI controls.
-- **`crates/pob-desktop`**: Native GPUI desktop application (`pobrs` binary) built on `rubigo` and
-  `pob-workbench`: window shell, header, sidebar, modals, keyboard actions, and visual assets.
-- **`src-tauri/`**: Tauri v2 shell.
+- **`crates/pob-desktop`**: Native GPUI desktop application (`pobrs` binary) built on `rubigo`,
+  `pob-workbench`, and `pob-tree-model`: window shell, header, sidebar, tabs, modals, keyboard
+  actions, and visual assets.
 
 ## Data Strategy
 

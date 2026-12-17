@@ -4,7 +4,6 @@ use pob_core::{FullDpsPart, Game};
 use pob_data_gen::display::{
     DisplayData, DisplayLine, DisplayNote, DisplayStat, NumberFormat, StatSuffix, group_thousands,
 };
-use serde::Serialize;
 
 use super::actor::Actor;
 use super::breakdown_index::breakdown_cell;
@@ -46,7 +45,7 @@ const FLAG_WARNINGS: &[(&str, &str)] = &[
 pub type SidebarBlocks = Vec<Vec<SidebarRow>>;
 
 /// The sidebar of a build.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct SidebarView {
     /// Rows of the minion of the main skill. `None` without a minion.
     pub minion: Option<SidebarBlocks>,
@@ -59,7 +58,7 @@ pub struct SidebarView {
 }
 
 /// A row of the sidebar.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SidebarRow {
     /// Output name, such as `Life` or `Minion.Life`.
     pub key: String,

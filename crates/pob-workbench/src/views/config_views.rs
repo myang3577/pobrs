@@ -7,7 +7,6 @@ use std::collections::BTreeMap;
 use pob_app::{ConfigSectionView, ModBrowserEntry};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
-use serde::Serialize;
 
 use super::active_by_id;
 use crate::Workbench;
@@ -16,8 +15,7 @@ use crate::Workbench;
 const CUSTOM_MODS: &str = "customMods";
 
 /// Value type of a config input.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigKind {
     /// A boolean option.
     Bool,
@@ -28,7 +26,7 @@ pub enum ConfigKind {
 }
 
 /// A saved config input of the active config set.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigView {
     /// Option name.
     pub name: String,
@@ -39,7 +37,7 @@ pub struct ConfigView {
 }
 
 /// A custom modifier block of the active config set.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CustomModBlockView {
     /// Block title.
     pub title: String,

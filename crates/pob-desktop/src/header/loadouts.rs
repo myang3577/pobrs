@@ -81,7 +81,7 @@ impl LoadoutsDropdown {
                 } else if index == help_ix {
                     on_action(view, LoadoutsAction::Help, cx);
                 } else if index == sync_ix {
-                    // Loadouts list is reactive from BuildView; Sync keeps the active selection.
+                    // Loadouts list updates from BuildView; Sync keeps the active selection.
                 }
             }
         });

@@ -1,11 +1,9 @@
-use std::collections::BTreeMap;
-
 use pob_app::SidebarRow;
 
 use super::{SummaryRow, summary_blocks};
 use crate::BuildView;
 use crate::tests::loaded_state;
-use crate::views::{DeltaDirection, NonFiniteKind};
+use crate::views::DeltaDirection;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -37,7 +35,6 @@ fn build(
         .iter()
         .map(|(key, value)| ((*key).to_owned(), *value))
         .collect();
-    build.non_finite_stats = BTreeMap::new();
     Ok(build)
 }
 
@@ -91,9 +88,7 @@ fn a_lower_stat_that_is_better_and_a_non_finite_stat_show_their_change() -> Test
     let rows = vec![vec![taken, sidebar_row("Speed", "Speed", "1")]];
     let primary = build(rows.clone(), &[("PhysicalTakenHit", 100.0), ("Speed", 2.0)])?;
     let mut compared = build(rows, &[("PhysicalTakenHit", 90.0)])?;
-    compared
-        .non_finite_stats
-        .insert("Speed".to_owned(), NonFiniteKind::Inf);
+    compared.stats.insert("Speed".to_owned(), f64::INFINITY);
     let blocks = summary_blocks(&primary, &compared);
     let changes: Vec<_> = blocks[0]
         .iter()

@@ -1,7 +1,7 @@
-//! Tests for the desktop stat breakdown command and `BuildView.supported_breakdown_stats`.
+//! Tests for the sidebar breakdowns and the Calcs inspection of other skills.
 
 use pob_app::{CalcsSkillTarget, SkillChoicesUpdate};
-use pob_core::{CalcMode, Game};
+use pob_core::Game;
 use serde_json::json;
 
 use crate::Workbench;
@@ -9,81 +9,6 @@ use crate::gems::tests::{ranking_gem, skill, spell_state};
 use crate::tests::{loaded_state, test_bundle_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
-
-fn assert_game_breakdown(
-    state: &Workbench,
-    expected_stat: &str,
-    absent_stat: &str,
-    expect_item_source: bool,
-) -> TestResult {
-    let view = state.build_view()?.ok_or("missing build view")?;
-    let supported = &view.supported_breakdown_stats;
-    assert!(supported.iter().any(|s| s == expected_stat));
-    assert!(!supported.iter().any(|s| s == absent_stat));
-
-    let breakdown = state
-        .stat_breakdown("Str", &CalcsSkillTarget::default())?
-        .ok_or("missing Str breakdown")?;
-    assert_eq!(breakdown.stat_key, "Str");
-    assert_eq!(Some(breakdown.final_value), view.stats.get("Str").copied());
-    assert!(
-        breakdown
-            .entries
-            .iter()
-            .any(|e| e.source.starts_with("Tree:"))
-    );
-    assert_eq!(
-        breakdown
-            .entries
-            .iter()
-            .any(|e| e.source.starts_with("Item:")),
-        expect_item_source
-    );
-    Ok(())
-}
-
-#[test]
-fn stat_breakdown_returns_none_without_build_or_bundle() -> TestResult {
-    let state = test_state();
-    assert_eq!(
-        state.stat_breakdown("Life", &CalcsSkillTarget::default())?,
-        None
-    );
-
-    state.import_build(
-        "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
-    )?;
-    assert_eq!(
-        state.stat_breakdown("Life", &CalcsSkillTarget::default())?,
-        None
-    );
-    Ok(())
-}
-
-#[test]
-fn stat_breakdown_reads_poe1_sources_and_reports_supported_stats() -> TestResult {
-    let state = loaded_state()?;
-    assert_game_breakdown(&state, "SpellBlockChance", "Spirit", true)?;
-    assert_eq!(
-        state.stat_breakdown("NotAStat", &CalcsSkillTarget::default())?,
-        None
-    );
-    Ok(())
-}
-
-#[test]
-fn stat_breakdown_reads_poe2_sources_and_reports_poe2_supported_stats() -> TestResult {
-    let state = test_state();
-    let mut bundle = test_bundle_internal(Game::Poe2)?;
-    bundle.tree.classes[0].name = "Sorceress".to_owned();
-    state.lock()?.load_bundle(bundle);
-    state.import_build(
-        "<PathOfBuilding2><Build level=\"12\" className=\"Sorceress\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\"/></Tree>\
-         </PathOfBuilding2>",
-    )?;
-    assert_game_breakdown(&state, "Spirit", "ImpaleDPS", false)
-}
 
 #[test]
 fn sidebar_breakdown_shows_the_calcs_cell_of_the_stat() -> TestResult {
@@ -132,89 +57,20 @@ fn group_target(group_index: usize) -> CalcsSkillTarget {
 fn inspect_calcs_of_another_group_keeps_the_build_unchanged() -> TestResult {
     let state = two_spell_state()?;
     let before = state.build_view()?.ok_or("missing build view")?;
-    let main_dps = before
-        .stats
-        .get("TotalDPS")
-        .copied()
-        .ok_or("missing TotalDPS")?;
-
-    let inspected = state.inspect_calcs(&group_target(1), None)?;
-    let other_dps = inspected
-        .stats
-        .get("TotalDPS")
-        .copied()
-        .ok_or("missing TotalDPS")?;
+    let total_dps = |group| -> Result<f64, Box<dyn std::error::Error>> {
+        let view = state.lock()?.calcs_view(&group_target(group), None)?;
+        Ok(view.output.stat("TotalDPS").ok_or("missing TotalDPS")?)
+    };
+    let main_dps = total_dps(0)?;
+    let other_dps = total_dps(1)?;
+    assert_eq!(Some(main_dps), before.stats.get("TotalDPS").copied());
     assert!(other_dps > main_dps, "{other_dps} <= {main_dps}");
-    assert_eq!(
-        state.inspect_calcs(&group_target(0), None)?.stats,
-        before.stats
-    );
-
-    let breakdown = state
-        .stat_breakdown("TotalDPS", &group_target(1))?
-        .ok_or("missing TotalDPS breakdown")?;
-    assert_eq!(breakdown.final_value, other_dps);
+    state.inspect_calcs(&group_target(1), None)?;
 
     let after = state.build_view()?.ok_or("missing build view")?;
     assert_eq!(after.main_socket_group, 1);
     assert_eq!(after.stats, before.stats);
     assert!(!state.is_dirty());
-    Ok(())
-}
-
-#[test]
-fn the_breakdown_of_a_stat_has_the_calculation_mode() -> TestResult {
-    let state = two_spell_state()?;
-    state
-        .lock()?
-        .set_config_number("enemyFireResist".to_owned(), 50.0)?;
-    let total_dps = |mode| {
-        let target = CalcsSkillTarget {
-            mode,
-            ..CalcsSkillTarget::default()
-        };
-        let breakdown = state
-            .stat_breakdown("TotalDPS", &target)?
-            .ok_or("missing TotalDPS breakdown")?;
-        let view = state.inspect_calcs(&target, None)?;
-        assert_eq!(Some(&breakdown.final_value), view.stats.get("TotalDPS"));
-        Ok::<_, Box<dyn std::error::Error>>(breakdown.final_value)
-    };
-    // Only Effective DPS includes the resistance of the enemy.
-    assert!(total_dps(CalcMode::Effective)? < total_dps(CalcMode::Unbuffed)?);
-    Ok(())
-}
-
-#[test]
-fn full_dps_skill_rows_reach_the_build_view_and_inspection() -> TestResult {
-    let state = two_spell_state()?;
-    let view = state.build_view()?.ok_or("missing build view")?;
-    let names: Vec<_> = view
-        .full_dps_skills
-        .iter()
-        .map(|row| (row.group_index, row.skill_name.as_str()))
-        .collect();
-    assert_eq!(names, [(0, "Firebolt"), (1, "Blaze")]);
-    let combined: f64 = view
-        .full_dps_skills
-        .iter()
-        .map(|row| row.combined_dps)
-        .sum();
-    let full_dps = view
-        .stats
-        .get("FullDPS")
-        .copied()
-        .ok_or("missing FullDPS")?;
-    assert!(
-        (combined - full_dps).abs() < 1e-6,
-        "{combined} != {full_dps}"
-    );
-
-    assert_eq!(view.skills[1].active_skill_gems, [0]);
-    assert_eq!(
-        state.inspect_calcs(&group_target(1), None)?.full_dps_skills,
-        view.full_dps_skills
-    );
     Ok(())
 }
 
@@ -283,11 +139,6 @@ fn dual_skill_gem_exposes_and_validates_per_skill_part_counts() -> TestResult {
     assert_eq!(view.skills[0].active_skill_part_counts, vec![0, 2]);
 
     state.update_calcs_skill_choices(0, Some(2), &part(2))?;
-    assert!(
-        state
-            .stat_breakdown("TotalDPS", &group_target(0))?
-            .is_some()
-    );
     let inspected = state.inspect_calcs(&group_target(0), None)?.skill_choices;
     assert_eq!(inspected.map(|choices| choices.part), Some(2));
     let view = state.build_view()?.ok_or("missing build view")?;

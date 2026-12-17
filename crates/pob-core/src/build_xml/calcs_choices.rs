@@ -3,13 +3,11 @@
 use std::collections::BTreeMap;
 use std::mem::swap;
 
-use serde::{Deserialize, Serialize};
-
 use super::{BuildDocument, GemSpec, MinionChoice, SkillGroup};
 
 /// The choices of the Calcs tab about the skill of a gem. Each field is the Calcs counterpart of
 /// the field of [`GemSpec`] with the same name.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CalcsChoices {
     /// Selected part (`skillPartCalcs`).
     pub skill_part: Option<u32>,

@@ -10,15 +10,13 @@ use pob_app::{
     import_build_input,
 };
 
-use serde::{Deserialize, Serialize};
-
 use crate::edit::config::ConfigValue;
 use crate::library::saved_builds::evaluated_view;
 use crate::views::breakdown::{CalcsInspectView, calcs_inspect_view};
 use crate::{BuildView, Workbench};
 
 /// The compared builds and the calculated view of the one that the Compare tab shows.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CompareView {
     /// Names of the compared builds, in the order of the "Compare with" list.
     pub labels: Vec<String>,
@@ -31,8 +29,7 @@ pub struct CompareView {
 }
 
 /// An edit of a compared build. The same edits of the active build have their own commands.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ComparedEdit {
     /// Selects the tree spec, item set, skill set, or config set.
     Sets {

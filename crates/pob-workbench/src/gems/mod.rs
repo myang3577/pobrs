@@ -11,12 +11,11 @@ use pob_app::{
 };
 
 use pob_core::Game;
-use serde::Deserialize;
 
 use crate::Workbench;
 
 /// Position of a gem in the active skill set.
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy)]
 pub struct GemSocket {
     /// Socket group index.
     pub group_index: usize,

@@ -2,15 +2,12 @@
 
 use std::path::Path;
 
-use serde::Serialize;
-
 use super::{BuildPlannerWrite, WrittenFile};
 use crate::WorkbenchError;
 
 /// The result of an export for the Import/Export tab.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum BuildPlannerResponse {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BuildPlannerOutcome {
     /// Nothing was written, because these files exist and the export does not overwrite.
     Existing {
         /// The files that exist.
@@ -36,7 +33,7 @@ fn write_error_message(path: &Path) -> String {
     format!("{name}: Couldn't open the file for writing.")
 }
 
-impl From<BuildPlannerWrite> for BuildPlannerResponse {
+impl From<BuildPlannerWrite> for BuildPlannerOutcome {
     fn from(result: BuildPlannerWrite) -> Self {
         match result {
             BuildPlannerWrite::Existing { files } => Self::Existing { files },
@@ -51,14 +48,14 @@ impl From<BuildPlannerWrite> for BuildPlannerResponse {
     }
 }
 
-/// The response of the export of the selected sets. A failed write is an error.
+/// The outcome of the export of the selected sets. A failed write is an error.
 ///
 /// # Errors
 ///
 /// Returns the message of a failed generation or write.
-pub fn single_file_response(
+pub fn single_file_outcome(
     result: Result<BuildPlannerWrite, WorkbenchError>,
-) -> Result<BuildPlannerResponse, BuildPlannerExportError> {
+) -> Result<BuildPlannerOutcome, BuildPlannerExportError> {
     result
         .map(Into::into)
         .map_err(|err| match err {
@@ -68,17 +65,17 @@ pub fn single_file_response(
         .map_err(BuildPlannerExportError)
 }
 
-/// The response of the export of all loadouts. A failed generation is one of the listed failures.
+/// The outcome of the export of all loadouts. A failed generation is one of the listed failures.
 ///
 /// # Errors
 ///
 /// Returns the message of a session failure.
-pub fn loadout_response(
+pub fn loadout_outcome(
     result: Result<BuildPlannerWrite, WorkbenchError>,
-) -> Result<BuildPlannerResponse, BuildPlannerExportError> {
+) -> Result<BuildPlannerOutcome, BuildPlannerExportError> {
     match result {
         Ok(result) => Ok(result.into()),
-        Err(WorkbenchError::Application(err)) => Ok(BuildPlannerResponse::Written {
+        Err(WorkbenchError::Application(err)) => Ok(BuildPlannerOutcome::Written {
             files: Vec::new(),
             errors: vec![err.to_string()],
         }),

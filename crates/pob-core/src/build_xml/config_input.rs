@@ -1,10 +1,7 @@
 //! A typed value of an `<Input>` or a `<Placeholder>`.
 
-use serde::{Deserialize, Serialize};
-
 /// A typed config value from an `<Input>` or `<Placeholder>`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ConfigInput {
     /// A `boolean` value.
     Bool {

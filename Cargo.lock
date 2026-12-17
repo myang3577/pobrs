@@ -4280,7 +4280,6 @@ dependencies = [
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
- "serde",
  "serde_json",
 ]
 

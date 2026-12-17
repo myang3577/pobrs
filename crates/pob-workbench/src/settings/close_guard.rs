@@ -3,8 +3,6 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::Workbench;
-
 #[derive(Debug, Default)]
 struct GuardFlags {
     close_confirmed: AtomicBool,
@@ -54,12 +52,6 @@ impl CloseGuard {
             })
     }
 
-    /// Returns whether closing or quitting must ask the user first.
-    #[must_use]
-    pub fn must_prompt(&self, state: Option<&Workbench>) -> bool {
-        self.must_prompt_for_dirty(state.is_some_and(Workbench::is_dirty))
-    }
-
     /// Returns whether the current dirty state requires confirmation.
     #[must_use]
     pub fn must_prompt_for_dirty(&self, dirty: bool) -> bool {
@@ -72,26 +64,20 @@ mod tests {
     use std::sync::atomic::Ordering;
 
     use super::CloseGuard;
-    use crate::tests::loaded_state;
 
     #[test]
     fn prompts_only_for_a_dirty_build_until_the_close_is_confirmed()
     -> Result<(), Box<dyn std::error::Error>> {
         let guard = CloseGuard::default();
-        assert!(!guard.must_prompt(None), "no state means nothing to lose");
-
-        let state = loaded_state().map_err(|err| err.to_string())?;
         assert!(
-            !guard.must_prompt(Some(&state)),
+            !guard.must_prompt_for_dirty(false),
             "a clean build closes at once"
         );
-
-        state.update_notes("Unsaved".to_owned())?;
-        assert!(guard.must_prompt(Some(&state)));
+        assert!(guard.must_prompt_for_dirty(true));
 
         guard.open_prompt().ok_or("prompt open")?.close(true);
         assert!(
-            !guard.must_prompt(Some(&state)),
+            !guard.must_prompt_for_dirty(true),
             "the confirmed exit does not prompt again"
         );
         Ok(())
@@ -110,7 +96,7 @@ mod tests {
         assert!(!guard.flags.prompt_open.load(Ordering::SeqCst));
         let lease = guard.open_prompt().ok_or("prompt after cancel")?;
         lease.close(true);
-        assert!(!guard.must_prompt(None));
+        assert!(!guard.must_prompt_for_dirty(true));
         assert!(guard.flags.close_confirmed.load(Ordering::SeqCst));
         assert!(!guard.flags.prompt_open.load(Ordering::SeqCst));
         Ok(())

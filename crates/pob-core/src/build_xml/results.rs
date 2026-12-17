@@ -1,12 +1,10 @@
 //! The results of a calculation that a save writes in `<Build>` for other tools
 //! (`Build.lua` `buildMode:Save`). Upstream does not read them when it loads a build.
 
-use serde::{Deserialize, Serialize};
-
 use super::reader::Reader;
 
 /// A `<PlayerStat>` or a `<MinionStat>`: an output and its value as Lua `tostring` writes it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SavedStat {
     /// Output name (`stat`), with the child name of a child stat, such as `MainHandAccuracy`.
     pub stat: String,
@@ -15,7 +13,7 @@ pub struct SavedStat {
 }
 
 /// A `<FullDPSSkill>`: a part of Full DPS.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SavedFullDpsSkill {
     /// The count of two or more and the name, such as `2x Arc` (`stat`).
     pub stat: String,
@@ -28,7 +26,7 @@ pub struct SavedFullDpsSkill {
 }
 
 /// The `<Buffs>` lists of the Calcs tab. `PoE` 2 only.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SavedBuffs {
     /// Buffs (`buffList`).
     pub buff_list: Option<String>,
@@ -39,7 +37,7 @@ pub struct SavedBuffs {
 }
 
 /// The calculated results in `<Build>`. A save writes them from the calculation of the build.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CalculatedResults {
     /// `<PlayerStat>` elements in file order.
     pub player_stats: Vec<SavedStat>,

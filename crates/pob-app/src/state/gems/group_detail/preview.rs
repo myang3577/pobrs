@@ -3,7 +3,6 @@
 //! `GemSelectControl.lua`).
 
 use pob_core::build_xml::GemSpec;
-use serde::{Deserialize, Serialize};
 
 use super::place_gem;
 use crate::state::AppState;
@@ -15,8 +14,7 @@ use crate::{AppError, StatDelta};
 const PREVIEW_GEM_QUALITY: u32 = 20;
 
 /// An edit of the active skill set to compare with the build.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SkillEditPreview {
     /// Enable or disable a skill group.
     ToggleGroup {

@@ -4,7 +4,7 @@ use gpui::{App, Context, Task};
 use pob_app::BuildPlannerText;
 use pob_workbench::WorkbenchError;
 use pob_workbench::library::build_planner::{
-    BuildPlannerWrite, PreparedPlannerExport, WrittenFile, loadout_response, single_file_response,
+    BuildPlannerWrite, PreparedPlannerExport, WrittenFile, loadout_outcome, single_file_outcome,
 };
 
 use super::messages::{self, PathForm};
@@ -133,10 +133,10 @@ impl PlannerSection {
             let conflicts = matches!(&result, Ok(BuildPlannerWrite::Existing { .. }));
             let message = match destination.kind {
                 ExportKind::Selected => {
-                    messages::selected_message(single_file_response(result), &destination.target)
+                    messages::selected_message(single_file_outcome(result), &destination.target)
                 }
                 ExportKind::Loadouts => {
-                    messages::loadouts_message(loadout_response(result), destination.form)
+                    messages::loadouts_message(loadout_outcome(result), destination.form)
                 }
             };
             let _ = this.update(cx, |this, cx| {

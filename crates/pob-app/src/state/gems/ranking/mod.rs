@@ -19,7 +19,6 @@ use std::sync::Arc;
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef};
-use serde::{Deserialize, Serialize};
 
 pub(in crate::state) use self::cache::GemRankingCache;
 pub use self::stat::GemRankStat;
@@ -45,7 +44,7 @@ pub(super) fn finite_delta(before: f64, after: f64) -> Option<f64> {
 }
 
 /// Stat change of choosing one gem in the gem slot.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GemRankEntry {
     /// Upstream gem id.
     pub gem_id: String,
@@ -60,7 +59,7 @@ pub struct GemRankEntry {
 }
 
 /// Ranking of the gems of one gem slot for one stat.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GemRankingResult {
     /// Index of the skill group in the active skill set.
     pub group_index: usize,

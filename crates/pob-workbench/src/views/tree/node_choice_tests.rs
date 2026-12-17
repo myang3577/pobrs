@@ -225,23 +225,37 @@ fn the_view_offers_the_variants_and_shows_the_chosen_one() -> TestResult {
          <Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
     )?;
     let graph = node_views(&state, Game::Poe2)?;
-    let json = serde_json::to_value(&graph)?;
-    let nodes = json["nodes"].as_array().ok_or("no nodes")?;
-    let node = |id: u32| nodes.iter().find(|node| node["id"] == id);
+    let node = |id: u32| graph.nodes.iter().find(|node| node.id == id);
     assert_eq!(
-        node(2).map(|node| &node["choice"]),
-        Some(&json!({"kind": "variant", "variants": [
-            {"effect_id": 21, "name": "Redblade", "stats": ["+20 to Strength"]},
-            {"effect_id": 22, "name": "Brinerot", "stats": ["+20 to Dexterity"]}
-        ]}))
+        node(2).and_then(|node| node.choice.as_ref()),
+        Some(&NodeChoice::Variant {
+            variants: vec![
+                crate::views::tree::nodes::NodeVariantView {
+                    effect_id: 21,
+                    name: "Redblade".to_owned(),
+                    stats: vec!["+20 to Strength".to_owned()],
+                },
+                crate::views::tree::nodes::NodeVariantView {
+                    effect_id: 22,
+                    name: "Brinerot".to_owned(),
+                    stats: vec!["+20 to Dexterity".to_owned()],
+                },
+            ],
+        })
     );
     assert_eq!(
-        node(3).map(|node| &node["variant_requirement"]),
-        Some(&json!({"node_id": 2, "effect_id": 22}))
+        node(3).and_then(|node| node.variant_requirement.as_ref()),
+        Some(&pob_data_gen::tree::VariantRequirement {
+            node_id: 2,
+            effect_id: Some(22),
+        })
     );
     assert_eq!(
-        json["attribute_options"][3],
-        json!({"attribute": "damage", "unlocked_by": [46454]})
+        graph.attribute_options[3],
+        crate::views::tree::nodes::AttributeOptionView {
+            attribute: PassiveAttribute::Damage,
+            unlocked_by: vec![46454],
+        }
     );
 
     let view = state.make_tree_choice(&TreeChoice::NodeVariant {

@@ -1,11 +1,9 @@
 //! Problems of a build that a calculation finds.
 
-use serde::{Deserialize, Serialize};
-
 /// Problems of a build that a calculation finds: those of its items and gems (upstream
 /// `env.itemWarnings`), and the Aspect skills. The sidebar shows them as warnings (`Build.lua`
 /// `InsertItemWarnings` and `AddDisplayStatList`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CalcWarnings {
     /// The limit key of each jewel that is over its `Limited to` count, such as `Historic`
     /// (`jewelLimitWarning`).
@@ -29,7 +27,7 @@ pub struct CalcWarnings {
 }
 
 /// A lineage support gem in more groups than the limit.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LineageLimit {
     /// Gem name.
     pub gem: String,
@@ -40,7 +38,7 @@ pub struct LineageLimit {
 }
 
 /// More gem groups than skill slots.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GemGroupCount {
     /// Skill slots.
     pub max: u32,

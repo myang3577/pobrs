@@ -6,7 +6,6 @@ use crate::WorkbenchError;
 
 use pob_app::{AppError, AppState, GemPick};
 use pob_core::Game;
-use serde::Serialize;
 
 use crate::{BuildView, Workbench};
 
@@ -41,7 +40,7 @@ pub(crate) mod tree_specs;
 pub use config::ConfigValue;
 
 /// The active build in both export formats.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportedBuild {
     /// `PoB` build XML.
     pub xml: String,

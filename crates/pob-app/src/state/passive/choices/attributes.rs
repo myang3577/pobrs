@@ -2,7 +2,6 @@
 
 use pob_core::build_xml::{AttributeOverride, OtherAttribute, TreeSpec, Unmodelled};
 use pob_data_gen::tree::{PassiveTreeData, TreeNode};
-use serde::{Deserialize, Serialize};
 
 use crate::evaluate::active_spec;
 use crate::state::edit::{active_spec_mut, not_found};
@@ -12,8 +11,7 @@ use crate::{AppError, AppState};
 const ANY_ATTRIBUTE: &str = "to any Attribute";
 
 /// Attribute option that a `PoE` 2 `+N to any Attribute` node gives.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum PassiveAttribute {
     /// Strength. New nodes give it until the user chooses another attribute, as in upstream.
     #[default]

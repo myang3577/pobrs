@@ -7,7 +7,6 @@ use std::sync::Arc;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::BaseItemDef;
 use pob_data_gen::tree::NodeKind;
-use serde::{Deserialize, Serialize};
 
 use super::slot_fit::{active_set_slots, is_unique};
 use crate::evaluate::{available_workers, evaluate_parallel, stat_deltas};
@@ -26,8 +25,7 @@ const MAX_WORKERS: usize = 8;
 const EXTRA_SLOT: u32 = 9;
 
 /// The item of a comparison.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ComparedItem {
     /// An item of the build, by ID.
     Id(u32),
@@ -36,8 +34,7 @@ pub enum ComparedItem {
 }
 
 /// What the player does with the item.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemChange {
     /// Puts the item in a slot.
     Equip,
@@ -50,7 +47,7 @@ pub enum ItemChange {
 }
 
 /// Stat changes of one change of an item.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ItemComparison {
     /// What the player does with the item.
     pub change: ItemChange,

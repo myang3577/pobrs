@@ -8,12 +8,11 @@ use pob_app::{
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet};
-use serde::Serialize;
 
 use super::items::cache::ItemMeta;
 
 /// One selectable loadout in the Loadouts dropdown and Manage Loadouts popup.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamedLoadoutView {
     /// Name, for example `Bossing {2}`.
     pub name: String,
@@ -34,7 +33,7 @@ pub struct NamedLoadoutView {
 }
 
 /// One selectable set of a build.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamedSetSummary {
     /// Set ID. For tree specs, the 1-based position.
     pub id: u32,
@@ -43,7 +42,7 @@ pub struct NamedSetSummary {
 }
 
 /// One passive tree spec of a build, as upstream `TreeTab:GetSpecList` lists it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeSpecSummary {
     /// 1-based position of the spec.
     pub id: u32,
@@ -55,7 +54,7 @@ pub struct TreeSpecSummary {
 }
 
 /// One selectable item set of a build, with its equipped slot lines for tooltips.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemSetSummary {
     /// Set ID.
     pub id: u32,
@@ -66,7 +65,7 @@ pub struct ItemSetSummary {
 }
 
 /// The sets of a build and the active ID of each kind.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetViews {
     /// Passive tree specs.
     pub tree_specs: Vec<TreeSpecSummary>,

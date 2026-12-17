@@ -8,36 +8,6 @@ use super::*;
 use crate::tests::bundle_with_tree;
 
 #[test]
-fn finder_requests_require_fields() -> TestResult {
-    let search = serde_json::to_value(request(vec![filter("karui_notable_strength", 0.0)], false))?;
-    for field in ["conqueror", "allocated_only"] {
-        let mut missing = search.clone();
-        missing
-            .as_object_mut()
-            .ok_or("not an object")?
-            .remove(field);
-        assert!(
-            serde_json::from_value::<TimelessSeedSearchRequest>(missing).is_err(),
-            "{field}"
-        );
-    }
-    for field in ["weight", "min_weight"] {
-        let mut missing = search.clone();
-        missing["filters"][0]
-            .as_object_mut()
-            .ok_or("not an object")?
-            .remove(field);
-        assert!(
-            serde_json::from_value::<TimelessSeedSearchRequest>(missing).is_err(),
-            "{field}"
-        );
-    }
-    let apply = json!({"jewel_type": 2, "socket_node_id": 10, "seed": 10000, "conqueror": "Kaom"});
-    assert!(serde_json::from_value::<ApplyTimelessSeedRequest>(apply).is_err());
-    Ok(())
-}
-
-#[test]
 fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
     let state = finder_state("invalid")?;
     let invalid = |change: &dyn Fn(&mut TimelessSeedSearchRequest)| {

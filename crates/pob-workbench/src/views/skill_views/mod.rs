@@ -16,12 +16,11 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use serde::Serialize;
 
 use super::active_by_id;
 
 /// A skill of a Vaal gem, which the user can disable.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VaalSkillView {
     /// Display name.
     pub name: String,
@@ -30,7 +29,7 @@ pub struct VaalSkillView {
 }
 
 /// A gem in a skill group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GemView {
     /// Display name.
     pub name_spec: String,
@@ -46,11 +45,9 @@ pub struct GemView {
     pub is_support: bool,
     /// Granted effect id of the resolved skill (for example `"FireballPlayer"`). `None` when the
     /// game data is not loaded or does not contain the skill.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill_id: Option<String>,
     /// Gem color from the game data: `str`, `dex`, `int`, or `none`, as `GemOption::color`.
     /// `None` when the game data is not loaded or no gem matches, for example an item skill.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
     /// The skills of a Vaal gem. Empty for other gems.
     pub vaal_skills: Vec<VaalSkillView>,
@@ -64,7 +61,7 @@ pub struct GemView {
 }
 
 /// A skill group of the active skill set.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SkillGroupView {
     /// Whether the group is enabled.
     pub enabled: bool,

@@ -365,9 +365,6 @@ pub(crate) fn test_tree_node(id: u32, kind: TreeNodeKind, name: &str) -> TreeNod
     TreeNodeView {
         choice: None,
         variant_requirement: None,
-        contain_jewel_socket: false,
-        is_expansion_socket: false,
-        unlock_nodes: Vec::new(),
         unlock_ascendancy: None,
         flavour_text: Vec::new(),
         reminder_text: Vec::new(),

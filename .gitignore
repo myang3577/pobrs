@@ -1,6 +1,5 @@
 # Cargo build output
 /target/
-/src-tauri/gen/
 /data/
 
 # Local environment overrides

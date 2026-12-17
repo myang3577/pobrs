@@ -6,32 +6,20 @@ use crate::WorkbenchError;
 use std::collections::BTreeMap;
 
 use pob_app::{
-    AppError, CalcSectionView, CalcsSkillTarget, CalcsView, CellBreakdownView, FullDpsSkillRow,
-    GameBundle, SkillChoices, StatBreakdown,
+    AppError, CalcSectionView, CalcsSkillTarget, CalcsView, CellBreakdownView, GameBundle,
+    SkillChoices,
 };
 use pob_core::build_xml::BuildDocument;
-use serde::Serialize;
 
-use super::{NonFiniteKind, split_stats};
 use crate::Workbench;
 
 /// Calculated stats of the active build with the main skill of a [`CalcsSkillTarget`].
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CalcsInspectView {
-    /// Finite numeric stats.
-    pub stats: BTreeMap<String, f64>,
-    /// Stats that are `NaN` or infinite, with the kind of each.
-    pub non_finite_stats: BTreeMap<String, NonFiniteKind>,
-    /// Boolean stats.
-    pub flags: BTreeMap<String, bool>,
     /// Text stats.
     pub strings: BTreeMap<String, String>,
-    /// Contributions of the skills included in Full DPS.
-    pub full_dps_skills: Vec<FullDpsSkillRow>,
     /// Choices of the skill, when a gem grants it.
     pub skill_choices: Option<SkillChoices>,
-    /// Messages about input that the calculation could not use.
-    pub warnings: Vec<String>,
     /// Sections of the actor that the tab shows.
     pub sections: Vec<CalcSectionView>,
     /// Whether the skill has a minion to show.
@@ -54,21 +42,6 @@ impl Workbench {
             return Ok(None);
         };
         read(doc, bundle).map_err(WorkbenchError::from)
-    }
-
-    /// Returns the modifier breakdown for a calculation stat.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the required build data is unavailable or the calculation fails.
-    pub fn stat_breakdown(
-        &self,
-        stat: &str,
-        target: &CalcsSkillTarget,
-    ) -> Result<Option<StatBreakdown>, WorkbenchError> {
-        self.read_active_build(|doc, bundle| {
-            pob_app::stat_breakdown_for_target(doc, bundle, stat, target)
-        })
     }
 
     /// The breakdown that the sidebar shows for the stat with the breakdown `key`. `None` without
@@ -115,15 +88,9 @@ pub(crate) fn calcs_inspect_view(
 
 fn calcs_inspect_view_from(view: CalcsView) -> CalcsInspectView {
     let out = view.output;
-    let (finite_stats, non_finite_stats) = split_stats(out.stats);
     CalcsInspectView {
-        stats: finite_stats,
-        non_finite_stats,
-        flags: out.flags,
         strings: out.strings,
-        full_dps_skills: out.full_dps_skills,
         skill_choices: out.skill_choices,
-        warnings: out.warnings,
         sections: view.sections,
         has_minion: view.has_minion,
         cell_breakdown: view.cell_breakdown,

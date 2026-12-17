@@ -9,7 +9,6 @@ use pob_core::build_xml::{BuildDocument, ConfigInput, RawItem};
 use pob_core::compare::item_identity;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe1::calc::ReplacedJewel;
-use serde::{Deserialize, Serialize};
 
 use super::power_config::config_changes;
 use super::power_gems::gem_changes;
@@ -29,7 +28,7 @@ const CLUSTER_NODE_OFFSET: u32 = 65_536;
 const MAX_WORKERS: usize = 16;
 
 /// The changes that the report tests. Upstream shows a check box for each.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "one flag for each check box of upstream"

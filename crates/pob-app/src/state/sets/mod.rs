@@ -4,7 +4,6 @@
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillSet, TreeSpec, Unmodelled};
 use pob_data_gen::tree::PassiveTreeData;
-use serde::{Deserialize, Serialize};
 
 use super::AppState;
 use super::edit::{not_found, trim_non_empty};
@@ -47,8 +46,7 @@ pub use spec_convert::{TreeVersionOption, TreeVersions, tree_versions};
 pub use spec_rows::{SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, older_tree_version};
 
 /// Which set collection of a build a set-management operation targets.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SetKind {
     /// Passive tree specs (`<Spec>`).
     TreeSpec,
