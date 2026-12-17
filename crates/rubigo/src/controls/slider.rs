@@ -1,25 +1,35 @@
-//! Hairline 4a horizontal range slider control.
+//! Horizontal range slider.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, Context, CursorStyle, ElementId, EventEmitter, FocusHandle, Focusable,
-    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    Render, Role, SharedString, Window, canvas, div, prelude::*, px,
+    App, Bounds, Context, CursorStyle, DispatchPhase, ElementId, EventEmitter, FocusHandle,
+    Focusable, IntoElement, KeyDownEvent, KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Pixels, Render, Role, SharedString, Subscription, Window, canvas, div,
+    prelude::*, px, relative,
 };
-use rubigo::Theme;
 
-use super::colors;
+use super::{accessible_control, track_bounds};
+use crate::Theme;
 
-/// Event emitted when the user changes a [`Slider`]'s value.
+/// Default width of a slider.
+const DEFAULT_WIDTH: f32 = 140.;
+
+/// Event emitted by a [`Slider`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SliderEvent {
-    /// The slider value changed to the new snapped value.
+    /// The user moved the slider to a new snapped value.
     Change(f64),
+    /// The user let go of the slider: the pointer went up after a press, a key went up, or the
+    /// slider lost focus. It carries the current value, which may be unchanged.
+    Release(f64),
 }
 
 /// A focusable horizontal range slider with click, drag, and keyboard stepping.
+///
+/// Use [`SliderEvent::Change`] to follow the value as it moves, and [`SliderEvent::Release`] to
+/// apply it once when the user lets go.
 pub struct Slider {
     id: ElementId,
     aria_label: SharedString,
@@ -27,10 +37,12 @@ pub struct Slider {
     max: f64,
     step: f64,
     value: f64,
+    width: Pixels,
     disabled: bool,
     dragging: bool,
     track_bounds: Rc<Cell<Bounds<Pixels>>>,
     focus_handle: FocusHandle,
+    blur: Option<Subscription>,
 }
 
 impl EventEmitter<SliderEvent> for Slider {}
@@ -52,10 +64,12 @@ impl Slider {
             max: max.max(min),
             step: step.max(f64::EPSILON),
             value: 0.0,
+            width: px(DEFAULT_WIDTH),
             disabled: false,
             dragging: false,
             track_bounds: Rc::new(Cell::new(Bounds::default())),
             focus_handle: cx.focus_handle().tab_stop(true),
+            blur: None,
         };
         slider.value = slider.snap(value);
         slider
@@ -68,13 +82,26 @@ impl Slider {
         self
     }
 
+    /// Sets the width of the slider.
+    #[must_use]
+    pub const fn width(mut self, width: Pixels) -> Self {
+        self.width = width;
+        self
+    }
+
     /// Current snapped value.
     #[must_use]
     pub const fn value(&self) -> f64 {
         self.value
     }
 
-    /// Updates the slider value without emitting [`SliderEvent::Change`].
+    /// Whether the slider ignores the user.
+    #[must_use]
+    pub const fn is_disabled(&self) -> bool {
+        self.disabled
+    }
+
+    /// Updates the slider value without emitting an event.
     pub fn set_value(&mut self, value: f64, cx: &mut Context<Self>) {
         let snapped = self.snap(value);
         if (snapped - self.value).abs() > f64::EPSILON {
@@ -123,6 +150,12 @@ impl Slider {
         }
     }
 
+    fn release(&mut self, cx: &mut Context<Self>) {
+        if !self.disabled {
+            cx.emit(SliderEvent::Release(self.value));
+        }
+    }
+
     fn set_from_position(&mut self, x: Pixels, cx: &mut Context<Self>) {
         let bounds = self.track_bounds.get();
         let width = f64::from(bounds.size.width);
@@ -156,8 +189,34 @@ impl Slider {
         self.set_from_position(event.position.x, cx);
     }
 
-    fn on_mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
-        self.dragging = false;
+    fn on_mouse_up(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if event.button == MouseButton::Left && std::mem::take(&mut self.dragging) {
+            self.set_from_position(event.position.x, cx);
+            self.release(cx);
+        }
+    }
+
+    // Keep tracking a drag after the pointer leaves the slider's hitbox.
+    fn drag_listener(cx: &Context<Self>) -> impl IntoElement {
+        let moved = cx.listener(Self::on_mouse_move);
+        let released = cx.listener(Self::on_mouse_up);
+        canvas(
+            |_, _, _| (),
+            move |_, (), window, _| {
+                window.on_mouse_event(move |event, phase, window, cx| {
+                    if phase == DispatchPhase::Capture {
+                        moved(event, window, cx);
+                    }
+                });
+                window.on_mouse_event(move |event, phase, window, cx| {
+                    if phase == DispatchPhase::Capture {
+                        released(event, window, cx);
+                    }
+                });
+            },
+        )
+        .absolute()
+        .inset_0()
     }
 
     fn on_key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -181,6 +240,10 @@ impl Slider {
             self.apply_user_value(target, cx);
         }
     }
+
+    fn on_key_up(&mut self, _: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        self.release(cx);
+    }
 }
 
 impl Focusable for Slider {
@@ -191,14 +254,25 @@ impl Focusable for Slider {
 
 impl Render for Slider {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.blur.is_none() {
+            self.blur = Some(cx.on_blur(&self.focus_handle, window, |slider, _, cx| {
+                slider.dragging = false;
+                slider.release(cx);
+            }));
+        }
         let theme = Theme::get(cx);
+        let colors = theme.controls.slider;
+        let thumb = theme.space.slider_thumb;
+        let track = theme.space.slider_track;
+        let border = theme.border.width;
         let focused = self.focus_handle.is_focused(window);
         let frac = self.fraction();
-        let bounds_cell = self.track_bounds.clone();
-        let fill_color = if self.disabled {
-            theme.colors.text_muted
+        let (fill, knob) = if self.disabled {
+            (colors.text.disabled, colors.text.disabled)
+        } else if focused {
+            (colors.text.normal, colors.text.active)
         } else {
-            theme.colors.accent_line
+            (colors.text.normal, colors.text.normal)
         };
 
         let mut root = div()
@@ -209,39 +283,30 @@ impl Render for Slider {
             })
             .relative()
             .flex()
+            .flex_none()
             .items_center()
-            .w(px(140.))
-            .h(px(18.))
-            .child(
-                canvas(
-                    move |bounds, _, _| bounds_cell.set(bounds),
-                    |_, (), _, _| {},
-                )
-                .absolute()
-                .inset_0(),
-            )
+            .w(self.width)
+            .h(thumb)
+            .child(track_bounds(self.track_bounds.clone()))
             .child(
                 div()
                     .relative()
                     .w_full()
-                    .h(px(3.))
-                    .bg(colors::border())
-                    .child(div().h_full().w(gpui::relative(frac)).bg(fill_color)),
+                    .h(track)
+                    .bg(colors.bg.normal)
+                    .child(div().h_full().w(relative(frac)).bg(fill))
+                    .border(border)
+                    .border_color(colors.border.normal),
             )
             .child(
                 div()
+                    .debug_selector(|| format!("{}-thumb", self.id))
                     .absolute()
-                    .left(gpui::relative(frac))
-                    .ml(px(-5.))
-                    .size(px(10.))
-                    .rounded(px(5.))
-                    .bg(if focused {
-                        theme.colors.accent
-                    } else {
-                        fill_color
-                    })
-                    .border_1()
-                    .border_color(theme.colors.background),
+                    .left(relative(frac))
+                    .ml(-thumb / 2.)
+                    .size(thumb)
+                    .rounded(theme.border.radius)
+                    .bg(knob),
             );
 
         if self.disabled {
@@ -253,11 +318,10 @@ impl Render for Slider {
                 .track_focus(&self.focus_handle)
                 .cursor_pointer()
                 .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
-                .on_mouse_move(cx.listener(Self::on_mouse_move))
-                .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
-                .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
-                .on_key_down(cx.listener(Self::on_key_down));
+                .child(Self::drag_listener(cx))
+                .on_key_down(cx.listener(Self::on_key_down))
+                .on_key_up(cx.listener(Self::on_key_up));
         }
-        root
+        accessible_control(root, self.disabled)
     }
 }

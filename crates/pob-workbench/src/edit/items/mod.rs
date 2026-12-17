@@ -4,6 +4,7 @@
 pub mod affixes;
 #[cfg(test)]
 mod affixes_tests;
+mod anoint;
 pub(crate) mod display;
 #[cfg(test)]
 mod display_tests;

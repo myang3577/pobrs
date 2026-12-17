@@ -56,6 +56,9 @@ pub struct Controls {
     pub menu: ControlColors,
     /// Scrollbar track (`bg`, `border`) and thumb (`text`).
     pub scrollbar: ControlColors,
+    /// Range slider: track (`bg`), outline (`border`), and filled track and knob (`text`).
+    /// The `active` color is the knob of a focused slider.
+    pub slider: ControlColors,
 }
 
 /// Three color channels for a control.
@@ -173,6 +176,10 @@ pub struct Space {
     pub compact_input_y: Pixels,
     /// Width of a number field step button.
     pub step_button: Pixels,
+    /// Height of the slider track.
+    pub slider_track: Pixels,
+    /// Size of the slider thumb.
+    pub slider_thumb: Pixels,
     /// Scrollbar track thickness.
     pub scrollbar: Pixels,
     /// Minimum length of a scrollbar thumb.

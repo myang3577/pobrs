@@ -25,7 +25,7 @@ type PreviewKey = (u64, Vec<String>);
 type RankKey = (u64, String, Option<String>);
 
 /// The previews of the candidates of dialog `V` and the changes of the sort stat of their texts.
-pub(super) struct ModRanking<V> {
+pub(in crate::tabs::items) struct ModRanking<V> {
     store: Entity<WorkbenchStore>,
     /// Finds the ranking in the dialog.
     access: fn(&mut V) -> &mut Self,
@@ -45,7 +45,7 @@ pub(super) struct ModRanking<V> {
 impl<V: 'static> ModRanking<V> {
     /// The ranking of the dialog that `access` finds it in. `changed` runs when previews or
     /// changes come.
-    pub(super) fn new(
+    pub(in crate::tabs::items) fn new(
         store: Entity<WorkbenchStore>,
         access: fn(&mut V) -> &mut Self,
         changed: fn(&mut V, &mut Context<V>),
@@ -67,33 +67,38 @@ impl<V: 'static> ModRanking<V> {
     }
 
     /// The item text after candidate `key`, once its preview is there.
-    pub(super) fn text(&self, key: &str) -> Option<&str> {
+    pub(in crate::tabs::items) fn text(&self, key: &str) -> Option<&str> {
         self.previews.text(key)
     }
 
+    /// The slot used to compare the candidate item texts.
+    pub(super) fn slot(&self) -> Option<&str> {
+        self.previews.slot.as_deref()
+    }
+
     /// The change of the sort stat after candidate `key`. Candidates without one sort last.
-    pub(super) fn score(&self, key: &str) -> f64 {
+    pub(in crate::tabs::items) fn score(&self, key: &str) -> f64 {
         self.previews.score(key, &self.changes)
     }
 
     /// The sort stat. Empty keeps the order of the candidates.
-    pub(super) fn stat(&self) -> &str {
+    pub(in crate::tabs::items) fn stat(&self) -> &str {
         &self.stat
     }
 
     /// Whether the dialog sorts by a stat.
-    pub(super) const fn sorting(&self) -> bool {
+    pub(in crate::tabs::items) const fn sorting(&self) -> bool {
         !self.stat.is_empty()
     }
 
     /// The error of the last ranking request.
-    pub(super) fn error(&self) -> Option<&str> {
+    pub(in crate::tabs::items) fn error(&self) -> Option<&str> {
         self.error.as_deref()
     }
 
     /// Asks for the item text after each of `keys` with `query`, unless the texts of the same keys
     /// at the same build revision are there or on the way.
-    pub(super) fn request(
+    pub(in crate::tabs::items) fn request(
         &mut self,
         keys: Vec<String>,
         query: impl FnOnce(&Workbench, &[String]) -> Result<ItemAffixPreviews, WorkbenchError>
@@ -136,7 +141,7 @@ impl<V: 'static> ModRanking<V> {
     }
 
     /// Sorts the candidates by the change of `stat`, or keeps their order for an empty stat.
-    pub(super) fn set_stat(&mut self, stat: String, cx: &mut Context<V>) {
+    pub(in crate::tabs::items) fn set_stat(&mut self, stat: String, cx: &mut Context<V>) {
         if self.stat != stat {
             self.stat = stat;
             self.rank(cx);

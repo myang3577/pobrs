@@ -113,22 +113,31 @@ impl Workbench {
     ///
     /// # Errors
     ///
-    /// Returns an error if the required build data is unavailable or the calculation fails.
+    /// Returns an error if build data is unavailable, calculation fails, or ranking is cancelled.
     pub fn rank_anoints(
         &self,
         stat: PowerStat,
         anoint: usize,
         query: Option<&str>,
+        cancel: &CancelToken,
     ) -> Result<AnointRankResult, WorkbenchError> {
         let snapshot = {
+            if cancel.is_cancelled() {
+                return Err(pob_app::AppError::Cancelled.into());
+            }
             let mut state = self.lock()?;
             if let Some(hit) = state.cached_anoint_ranking(stat, anoint, query)? {
                 return Ok(hit);
             }
             state.anoint_ranking_snapshot(anoint)?
         };
-        let batch = snapshot.compute_batch(stat)?;
-        self.lock()?.store_anoint_ranking(&batch);
+        let batch = snapshot.compute_batch(stat, cancel)?;
+        let mut state = self.lock()?;
+        if cancel.is_cancelled() {
+            return Err(pob_app::AppError::Cancelled.into());
+        }
+        state.store_anoint_ranking(&batch);
+        drop(state);
         Ok(batch.into_result(stat).filtered(query))
     }
 

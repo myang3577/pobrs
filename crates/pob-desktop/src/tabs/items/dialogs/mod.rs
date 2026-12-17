@@ -1,11 +1,16 @@
-//! The dialogs of the display item of upstream `ItemsTab`: the item text dialog (Create custom...
-//! and Edit...), and the Enchant Item, Corrupt Item, and Add Implicit dialogs.
+//! The dialogs of the display item of upstream `ItemsTab`: Craft Item, the item text dialog
+//! (Create custom... and Edit...), and the Enchant Item, Anoint Item, Corrupt Item, Add Implicit,
+//! Add Modifier, and Add Crucible Modifier dialogs.
 
+mod add_modifier;
+mod anoint;
 mod corrupt;
+mod craft_item;
+mod crucible;
 mod enchant;
 mod implicit;
 mod item_text;
-mod ranking;
+pub(super) mod ranking;
 
 use gpui::{
     AnyElement, App, Context, Div, Entity, EventEmitter, IntoElement, ParentElement, Render,
@@ -15,7 +20,11 @@ use pob_core::Game;
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
 use rubigo::{Button, Modal, Select, Theme};
 
+pub use self::add_modifier::AddModifierDialog;
+pub use self::anoint::{AnointDialog, AnointTarget};
 pub use self::corrupt::CorruptDialog;
+pub use self::craft_item::CraftItemDialog;
+pub use self::crucible::CrucibleDialog;
 pub use self::enchant::EnchantDialog;
 pub use self::implicit::ImplicitDialog;
 pub use self::item_text::ItemTextDialog;
@@ -35,7 +44,7 @@ const ROW_GAP: f32 = 10.;
 /// The widest a drop-down of a dialog grows.
 const SELECT_MAX_WIDTH: f32 = 384.;
 /// Width of a text field of a dialog: 20 characters, as a native text field.
-const TEXT_FIELD_WIDTH: f32 = 180.;
+pub(super) const TEXT_FIELD_WIDTH: f32 = 180.;
 
 /// How an item dialog ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,19 +53,26 @@ pub enum ItemDialogEvent {
     Closed,
     /// The dialog closed after it opened a new display item.
     Opened,
+    /// The dialog closed after it opened a new display item whose text needs an edit.
+    OpenedForTextEdit,
 }
 
 impl ItemsTab {
-    /// Shows `dialog` until it closes.
+    /// Shows `dialog` until it closes. A new item whose text needs an edit opens in the item text
+    /// dialog.
     pub(super) fn open_dialog<D: Render + EventEmitter<ItemDialogEvent>>(
         &mut self,
         dialog: Entity<D>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let subscription = cx.subscribe(&dialog, |tab, _, event: &ItemDialogEvent, cx| {
+        let subscription = cx.subscribe_in(&dialog, window, |tab, _, event, window, cx| {
             tab.dialog = None;
-            if *event == ItemDialogEvent::Opened {
+            if *event != ItemDialogEvent::Closed {
                 tab.open_count += 1;
+            }
+            if *event == ItemDialogEvent::OpenedForTextEdit {
+                tab.edit_display_text(window, cx);
             }
             cx.notify();
         });
@@ -67,7 +83,7 @@ impl ItemsTab {
 
 /// The choices of the Sort by drop-down of a modifier dialog: `Default`, then the stats of
 /// upstream `buildModSortList`.
-fn sort_options(game: Game) -> Vec<(String, String)> {
+pub(super) fn sort_options(game: Game) -> Vec<(String, String)> {
     std::iter::once(("Default".to_owned(), String::new()))
         .chain(
             item_sort_stats(game)
@@ -137,11 +153,11 @@ fn card_layout(content: impl IntoElement, card: Option<AnyElement>) -> Div {
         .children(card)
 }
 
-/// Shows the card and the stat changes of item text `raw` in `preview`, which `access` finds in
+/// Shows the card and the stat changes of `target` in `preview`, which `access` finds in
 /// dialog `V`, or no card.
 fn show_preview<V: 'static>(
     preview: &mut ItemPreview,
-    raw: Option<&str>,
+    target: Option<&PreviewTarget>,
     store: &Entity<WorkbenchStore>,
     access: fn(&mut V) -> &mut ItemPreview,
     cx: &mut Context<V>,
@@ -150,8 +166,7 @@ fn show_preview<V: 'static>(
         .read(cx)
         .build()
         .is_none_or(|build| build.view_state.show_item_stat_differences);
-    let target = raw.map(PreviewTarget::text);
-    preview.set(target.as_ref(), show_diffs, store, access, cx);
+    preview.set(target, show_diffs, store, access, cx);
 }
 
 /// Runs read-only `work` and gives its result to `loaded` of dialog `V`.
@@ -280,6 +295,46 @@ fn apply_edit<D: EditingDialog>(
 ) {
     set_saving(dialog, true, cx);
     let dialog = cx.weak_entity();
+    run_item_edit(
+        store,
+        work,
+        move |outcome, cx| {
+            let _ = dialog.update(cx, |dialog, cx| {
+                set_saving(dialog, false, cx);
+                if outcome == EditOutcome::Applied {
+                    cx.emit(done);
+                }
+            });
+        },
+        cx,
+    );
+}
+
+/// Applies crafting `patch` to item `item_id`, as [`apply_edit`] does, and closes the dialog.
+fn apply_patch<D: EditingDialog>(
+    dialog: &mut D,
+    store: &Entity<WorkbenchStore>,
+    item_id: u32,
+    patch: pob_app::ItemCraftPatch,
+    cx: &mut Context<D>,
+) {
+    apply_edit(
+        dialog,
+        store,
+        move |wb| wb.update_item_craft(item_id, patch),
+        ItemDialogEvent::Closed,
+        cx,
+    );
+}
+
+/// Applies `work` to the build of `store`. A failed edit shows its error. `done` gets the
+/// outcome after the store took it.
+pub(super) fn run_item_edit(
+    store: &Entity<WorkbenchStore>,
+    work: impl FnOnce(&Workbench) -> Result<BuildView, WorkbenchError> + Send + 'static,
+    done: impl FnOnce(EditOutcome, &mut App) + 'static,
+    cx: &mut App,
+) {
     store.update(cx, |store, cx| {
         store.run_edit_then(
             work,
@@ -287,12 +342,7 @@ fn apply_edit<D: EditingDialog>(
                 if let EditOutcome::Failed(message) = &outcome {
                     store.set_error(message.clone(), cx);
                 }
-                let _ = dialog.update(cx, |dialog, cx| {
-                    set_saving(dialog, false, cx);
-                    if outcome == EditOutcome::Applied {
-                        cx.emit(done);
-                    }
-                });
+                cx.defer(move |cx| done(outcome, cx));
             },
             cx,
         );

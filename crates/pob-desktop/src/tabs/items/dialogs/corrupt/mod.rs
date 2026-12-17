@@ -16,7 +16,7 @@ use pob_workbench::WorkbenchError;
 use pob_workbench::views::items::mod_dialogs::corrupt::{
     active_source, corrupt_labels, corrupt_request,
 };
-use rubigo::{Tab, Tabs};
+use rubigo::{Slider, SliderEvent, Tab, Tabs};
 
 use super::ranking::ModRanking;
 use super::{
@@ -25,8 +25,7 @@ use super::{
     start_mod_dialog,
 };
 use crate::tabs::items::choice::Choice;
-use crate::widgets::item_card::ItemPreview;
-use crate::widgets::slider::{Slider, SliderEvent};
+use crate::widgets::item_card::{ItemPreview, PreviewTarget};
 use crate::workbench::WorkbenchStore;
 
 /// A Roll Ranges slider of an explicit modifier.
@@ -153,7 +152,9 @@ impl CorruptDialog {
                 .aria_label("Roll range")
         });
         let subscription = cx.subscribe(&slider, move |d: &mut Self, _, event, cx| {
-            let SliderEvent::Change(value) = *event;
+            let SliderEvent::Change(value) = *event else {
+                return;
+            };
             d.roll_values.insert(explicit_index, value / 100.0);
             d.refresh(cx);
         });
@@ -222,7 +223,7 @@ impl CorruptDialog {
                 if d.preview_key.as_ref() == Some(&key) {
                     show_preview(
                         &mut d.preview,
-                        Some(&raw),
+                        Some(&PreviewTarget::text(&raw)),
                         &d.store,
                         |d: &mut Self| &mut d.preview,
                         cx,

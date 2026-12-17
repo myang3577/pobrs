@@ -6,6 +6,7 @@ mod actions;
 mod choice;
 mod clipboard;
 mod confirm;
+mod controls;
 pub mod database;
 pub mod dialogs;
 mod display;
@@ -20,7 +21,12 @@ use gpui::{
     AnyElement, AnyView, App, Context, Entity, FocusHandle, Focusable, Render, ScrollHandle,
     Subscription, Window, prelude::*,
 };
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
 use pob_workbench::BuildView;
+use pob_workbench::views::items::crafting::anoint::AnointRankSettings;
+use pob_workbench::views::items::crafting::craft_item::CraftChoice;
 
 pub use self::actions::{
     CopyItem, FindInDatabase, ITEMS_TAB_CONTEXT, OpenHoveredItem, PasteItem, ToggleItemDiffs,
@@ -28,6 +34,7 @@ pub use self::actions::{
 };
 use self::confirm::ConfirmState;
 use self::database::{DatabaseBrowser, DatabaseEvent};
+use self::display::OpenControls;
 use self::hover::HoverState;
 use self::pool::PoolState;
 use self::shared::SharedState;
@@ -55,6 +62,12 @@ pub struct ItemsTab {
     note: Option<(Entity<PlannerNoteModal>, Subscription)>,
     /// The open dialog of the display item.
     dialog: Option<(AnyView, Subscription)>,
+    /// The controls of the open display item.
+    controls: Option<OpenControls>,
+    /// The choices of the Craft Item dialog, kept for the next item.
+    craft_choice: Rc<RefCell<CraftChoice>>,
+    /// The settings of the anoint ranking, kept for the next Anoint Item dialog.
+    anoint_settings: Rc<Cell<AnointRankSettings>>,
     /// Feedback of the last copy or paste shortcut.
     clipboard_status: Option<String>,
     /// Counts up each time an item opens as the display item.
@@ -108,6 +121,9 @@ impl ItemsTab {
             confirm: None,
             note: None,
             dialog: None,
+            controls: None,
+            craft_choice: Rc::default(),
+            anoint_settings: Rc::default(),
             clipboard_status: None,
             open_count: 0,
             snapped: (0, false),
@@ -235,6 +251,7 @@ impl Focusable for ItemsTab {
 
 impl Render for ItemsTab {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_controls(window, cx);
         self.render_layout(window, cx)
     }
 }

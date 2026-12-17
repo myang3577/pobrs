@@ -7,13 +7,17 @@ mod buttons;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui::{AnyElement, App, Context, Entity, IntoElement, ParentElement, Styled, Window, div, px};
+use gpui::{
+    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription,
+    Window, div, px,
+};
 use pob_app::ComparedItem;
 use pob_data_gen::assets::GameAssetManifest;
 use pob_workbench::views::items::pool::DISPLAY_ITEM_TIP;
 use rubigo::Theme;
 
 use super::ItemsTab;
+use super::controls::ItemControls;
 use crate::widgets::item_card::{ItemCardView, PreviewTarget};
 use crate::workbench::{EditOutcome, WorkbenchStore};
 
@@ -30,7 +34,46 @@ pub(super) fn game_manifest(
         .flatten()
 }
 
+/// The controls of the open display item, which last until another item opens.
+pub(super) struct OpenControls {
+    /// The `open_count` of the item.
+    open_count: u64,
+    item_id: u32,
+    view: Entity<ItemControls>,
+    _subscription: Subscription,
+}
+
 impl ItemsTab {
+    /// Makes the controls of the open display item, or drops them when no item is open.
+    pub(super) fn sync_controls(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let item_id = self
+            .build(cx)
+            .and_then(|build| build.display_item.as_ref())
+            .map(|item| item.id);
+        let Some(item_id) = item_id else {
+            self.controls = None;
+            return;
+        };
+        let current = self
+            .controls
+            .as_ref()
+            .is_some_and(|open| open.item_id == item_id && open.open_count == self.open_count);
+        if current {
+            return;
+        }
+        let store = self.store.clone();
+        let view = cx.new(|cx| ItemControls::new(store, item_id, window, cx));
+        let subscription = cx.subscribe_in(&view, window, |tab, _, event, window, cx| {
+            tab.on_controls_event(event, window, cx);
+        });
+        self.controls = Some(OpenControls {
+            open_count: self.open_count,
+            item_id,
+            view,
+            _subscription: subscription,
+        });
+    }
+
     /// The asset manifest of the active game.
     pub(super) fn manifest(&self, cx: &App) -> Option<Arc<GameAssetManifest>> {
         game_manifest(&self.store, cx)
@@ -123,7 +166,11 @@ impl ItemsTab {
         };
         let busy = self.store.read(cx).has_pending_edits();
         let buttons = Self::render_display_buttons(&item, busy, cx);
-        let controls = self.render_item_controls(&item, busy, cx);
+        let controls = self
+            .controls
+            .as_ref()
+            .filter(|controls| controls.item_id == item.id)
+            .map(|controls| controls.view.clone());
         let store = self.store.clone();
         let item_id = item.id;
         let toggle = Rc::new(move |line: usize, _: &mut Window, cx: &mut App| {

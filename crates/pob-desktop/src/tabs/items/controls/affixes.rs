@@ -1,0 +1,392 @@
+//! "Modifier sorting:" and the "Prefix:" and "Suffix:" drop-downs of a crafted item, each with
+//! its "Roll:" slider (upstream `craftingSorting`, `displayItemAffix`, and
+//! `displayItemAffixRange`).
+
+use gpui::{AppContext, Context, Div, Entity, ParentElement, Styled, Subscription, Task, div, px};
+use pob_app::{AffixGroupOption, AffixQuery, AffixType, ItemAffixSlot};
+use pob_workbench::views::DisplayItemView;
+use pob_workbench::views::items::crafting::affixes::{
+    ROLL_STEPS, affix_type_label, group_key, group_label, group_of_tier, has_roll, middle_tier_id,
+    slot_groups, slot_keys, slot_number, slot_patch, slot_position, taken_keys,
+};
+use pob_workbench::views::items::mod_dialogs::sort_by_score;
+use rubigo::{Slider, SliderEvent};
+
+use super::ItemControls;
+use super::layout::{SLIDER_WIDTH, control_row, select, slider_row, subsection};
+use crate::tabs::items::choice::Choice;
+use crate::tabs::items::dialogs::ranking::ModRanking;
+use crate::tabs::items::dialogs::sort_options;
+use crate::tabs::items::hover::tagged;
+use crate::widgets::colors;
+use crate::workbench::WorkbenchStore;
+
+/// The drop-down and the "Roll:" slider of an affix slot.
+struct AffixRow {
+    choice: Choice<Option<String>>,
+    slider: Entity<Slider>,
+    committed: Option<(ItemAffixSlot, f64)>,
+    _subscriptions: [Subscription; 2],
+}
+
+/// The prefix and suffix pools of the item at a build revision.
+struct Pools {
+    revision: u64,
+    prefixes: Vec<AffixGroupOption>,
+    suffixes: Vec<AffixGroupOption>,
+}
+
+/// The affix slot controls of a crafted item.
+pub(super) struct AffixControls {
+    sort: Choice<String>,
+    ranking: ModRanking<ItemControls>,
+    pools: Option<Pools>,
+    error: Option<String>,
+    load: Option<(u64, Task<()>)>,
+    rows: Vec<AffixRow>,
+}
+
+impl AffixControls {
+    pub(super) fn new(
+        store: &Entity<WorkbenchStore>,
+        subscriptions: &mut Vec<Subscription>,
+        cx: &mut Context<ItemControls>,
+    ) -> Self {
+        let (sort, subscription) = Choice::new(
+            select("affix-sort", "Modifier sorting", "", cx),
+            |c: &ItemControls| Some(&c.affixes.sort),
+            |c: &mut ItemControls, stat, cx| {
+                c.affixes.ranking.set_stat(stat, cx);
+                c.resync(cx);
+            },
+            cx,
+        );
+        subscriptions.push(subscription);
+        Self {
+            sort,
+            ranking: ModRanking::new(
+                store.clone(),
+                |c: &mut ItemControls| &mut c.affixes.ranking,
+                ItemControls::resync,
+            ),
+            pools: None,
+            error: None,
+            load: None,
+            rows: Vec::new(),
+        }
+    }
+
+    /// The groups of `affix_type`, sorted by the change of the sort stat when the middle tier of
+    /// each group is added.
+    fn sorted(&self, affix_type: AffixType) -> Vec<AffixGroupOption> {
+        let Some(pools) = &self.pools else {
+            return Vec::new();
+        };
+        let mut groups = if affix_type == AffixType::Prefix {
+            pools.prefixes.clone()
+        } else {
+            pools.suffixes.clone()
+        };
+        if self.ranking.sorting() {
+            sort_by_score(&mut groups, |group| {
+                middle_tier_id(group).map_or(f64::NEG_INFINITY, |id| self.ranking.score(id))
+            });
+        }
+        groups
+    }
+
+    /// Shows the affix slots of `item`, and loads its pools at a new build revision.
+    pub(super) fn sync(
+        controls: &mut ItemControls,
+        item: &DisplayItemView,
+        busy: bool,
+        cx: &mut Context<ItemControls>,
+    ) {
+        let slots = &item.craft_state.affix_slots;
+        if slots.is_empty() || !controls.loaded(cx) {
+            controls.affixes.rows.clear();
+            return;
+        }
+        let stat = controls.affixes.ranking.stat().to_owned();
+        controls
+            .affixes
+            .sort
+            .set(sort_options(controls.game), Some(&stat), false, cx);
+        Self::load_pools(controls, cx);
+        Self::request_previews(controls, cx);
+        Self::ensure_rows(controls, slots, cx);
+        let this = &mut controls.affixes;
+        let all: Vec<AffixGroupOption> = this
+            .pools
+            .iter()
+            .flat_map(|pools| pools.prefixes.iter().chain(&pools.suffixes))
+            .cloned()
+            .collect();
+        let keys = slot_keys(slots, &all);
+        let (prefixes, suffixes) = (
+            this.sorted(AffixType::Prefix),
+            this.sorted(AffixType::Suffix),
+        );
+        for (index, (row, slot)) in this.rows.iter_mut().zip(slots).enumerate() {
+            let groups = if slot.affix_type == AffixType::Prefix {
+                &prefixes
+            } else {
+                &suffixes
+            };
+            let current = slot
+                .affix_id
+                .as_deref()
+                .and_then(|id| group_of_tier(groups, id));
+            let taken = taken_keys(&keys, index);
+            let options: Vec<(String, Option<String>)> = std::iter::once(("None".to_owned(), None))
+                .chain(
+                    groups
+                        .iter()
+                        .filter(|group| {
+                            Some(*group) == current || !taken.contains(&group_key(group))
+                        })
+                        .map(|group| (group_label(group), Some(group_key(group)))),
+                )
+                .collect();
+            let selected = current.map(group_key);
+            row.choice.set(options, Some(&selected), busy, cx);
+            let position = slot_position(slot, current);
+            super::roll::sync(
+                &row.slider,
+                &mut row.committed,
+                slot.clone(),
+                position,
+                busy,
+                cx,
+            );
+        }
+    }
+
+    /// Loads the prefix and suffix pools of the item once per build revision.
+    fn load_pools(controls: &mut ItemControls, cx: &mut Context<ItemControls>) {
+        let revision = controls.store.read(cx).build_revision();
+        let this = &controls.affixes;
+        if this
+            .pools
+            .as_ref()
+            .is_some_and(|pools| pools.revision == revision)
+            || this.load.as_ref().is_some_and(|(at, _)| *at == revision)
+        {
+            return;
+        }
+        let item_id = controls.item_id;
+        let query = |affix_type| AffixQuery {
+            affix_type: Some(affix_type),
+            ..AffixQuery::default()
+        };
+        let task = controls.store.read(cx).query(
+            move |wb| {
+                let prefixes = wb.available_item_affixes(item_id, &query(AffixType::Prefix))?;
+                let suffixes = wb.available_item_affixes(item_id, &query(AffixType::Suffix))?;
+                Ok((prefixes, suffixes))
+            },
+            cx,
+        );
+        let task = cx.spawn(async move |controls, cx| {
+            let result = task.await;
+            let _ = controls.update(cx, |controls, cx| {
+                let this = &mut controls.affixes;
+                this.load = None;
+                match result {
+                    Ok((prefixes, suffixes)) => {
+                        this.error = None;
+                        this.pools = Some(Pools {
+                            revision,
+                            prefixes: slot_groups(&prefixes.groups, AffixType::Prefix),
+                            suffixes: slot_groups(&suffixes.groups, AffixType::Suffix),
+                        });
+                    }
+                    Err(error) => this.error = Some(error.to_string()),
+                }
+                controls.resync(cx);
+            });
+        });
+        controls.affixes.load = Some((revision, task));
+    }
+
+    /// Asks for the item texts after the middle tier of each group, which the sort ranks.
+    fn request_previews(controls: &mut ItemControls, cx: &mut Context<ItemControls>) {
+        let this = &mut controls.affixes;
+        let keys: Vec<String> = if this.ranking.sorting() {
+            this.pools
+                .iter()
+                .flat_map(|pools| pools.prefixes.iter().chain(&pools.suffixes))
+                .filter_map(middle_tier_id)
+                .map(str::to_owned)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let item_id = controls.item_id;
+        this.ranking.request(
+            keys,
+            move |wb, ids| wb.item_affix_previews(item_id, ids),
+            cx,
+        );
+    }
+
+    /// Makes a drop-down and a slider for each of `slots`.
+    fn ensure_rows(
+        controls: &mut ItemControls,
+        slots: &[ItemAffixSlot],
+        cx: &mut Context<ItemControls>,
+    ) {
+        controls.affixes.rows.truncate(slots.len());
+        while controls.affixes.rows.len() < slots.len() {
+            let index = controls.affixes.rows.len();
+            let label = format!(
+                "{} {}",
+                affix_type_label(slots[index].affix_type),
+                slot_number(slots, index)
+            );
+            let (choice, choice_sub) = Choice::new(
+                select(format!("affix-slot-{index}"), label.clone(), "None", cx),
+                move |c: &ItemControls| c.affixes.rows.get(index).map(|row| &row.choice),
+                move |c: &mut ItemControls, key: Option<String>, cx| {
+                    c.set_affix(index, key, None, cx);
+                },
+                cx,
+            );
+            let slider = cx.new(|cx| {
+                Slider::new(
+                    format!("affix-roll-{index}"),
+                    0.,
+                    ROLL_STEPS,
+                    1.,
+                    ROLL_STEPS / 2.,
+                    cx,
+                )
+                .width(px(SLIDER_WIDTH))
+                .aria_label(format!("{label} roll"))
+            });
+            let slider_sub = cx.subscribe(&slider, move |c: &mut ItemControls, _, event, cx| {
+                if let SliderEvent::Release(position) = *event {
+                    c.commit_affix_roll(index, position, cx);
+                }
+            });
+            controls.affixes.rows.push(AffixRow {
+                choice,
+                slider,
+                committed: None,
+                _subscriptions: [choice_sub, slider_sub],
+            });
+        }
+    }
+
+    /// The sorting and the affix slots, or nothing for an item that is not crafted.
+    pub(super) fn render(
+        &self,
+        item: &DisplayItemView,
+        cx: &mut Context<ItemControls>,
+    ) -> Option<Div> {
+        let slots = &item.craft_state.affix_slots;
+        if self.rows.is_empty() {
+            return None;
+        }
+        let mut section = subsection();
+        if item.craft_state.cluster.is_none() {
+            section = section.child(control_row(
+                "Modifier sorting:",
+                self.sort.tagged(cx),
+                false,
+                cx,
+            ));
+        }
+        let groups: Vec<&AffixGroupOption> = self
+            .pools
+            .iter()
+            .flat_map(|pools| pools.prefixes.iter().chain(&pools.suffixes))
+            .collect();
+        for (index, (row, slot)) in self.rows.iter().zip(slots).enumerate() {
+            let label = affix_type_label(slot.affix_type);
+            let number = slot_number(slots, index);
+            let current = slot.affix_id.as_deref().and_then(|id| {
+                groups
+                    .iter()
+                    .find(|group| group.tiers.iter().any(|tier| tier.id == id))
+            });
+            let mut affix = div().flex().flex_col().gap(px(3.)).child(control_row(
+                format!("{label}:"),
+                tagged(
+                    format!("affix-{label}-{number}"),
+                    row.choice.select().clone(),
+                ),
+                true,
+                cx,
+            ));
+            if current.is_some_and(|group| has_roll(group)) {
+                affix = affix.child(slider_row(
+                    "Roll:",
+                    tagged(format!("affix-{label}-{number}-roll"), row.slider.clone()),
+                    cx,
+                ));
+            }
+            section = section.child(affix);
+        }
+        Some(
+            section.children(
+                self.error
+                    .clone()
+                    .map(|error| div().text_color(colors::danger()).child(error)),
+            ),
+        )
+    }
+}
+
+impl ItemControls {
+    /// Puts the affix of group `key` at slider position `position` (the slider of the slot when
+    /// `None`) in slot `index`, or empties the slot.
+    fn set_affix(
+        &mut self,
+        index: usize,
+        key: Option<String>,
+        position: Option<f64>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(row) = self.affixes.rows.get(index) else {
+            return;
+        };
+        let position = position.unwrap_or_else(|| row.slider.read(cx).value());
+        let group = key.and_then(|key| {
+            let pools = self.affixes.pools.as_ref()?;
+            pools
+                .prefixes
+                .iter()
+                .chain(&pools.suffixes)
+                .find(|group| group_key(group) == key)
+                .cloned()
+        });
+        let patch = slot_patch(index, group.as_ref(), position);
+        let item_id = self.item_id;
+        self.edit(move |wb| wb.set_item_affix_slot(item_id, &patch), cx);
+    }
+
+    /// Applies the "Roll:" slider of slot `index` once it is let go at a new position.
+    fn commit_affix_roll(&mut self, index: usize, position: f64, cx: &mut Context<Self>) {
+        let Some(slot) = self
+            .item(cx)
+            .and_then(|item| item.craft_state.affix_slots.get(index).cloned())
+        else {
+            return;
+        };
+        let key = self.affixes.pools.as_ref().and_then(|pools| {
+            let id = slot.affix_id.as_deref()?;
+            pools
+                .prefixes
+                .iter()
+                .chain(&pools.suffixes)
+                .find(|group| group.tiers.iter().any(|tier| tier.id == id))
+                .map(|group| (group_key(group), slot_position(&slot, Some(group))))
+        });
+        if let Some((key, _)) =
+            key.filter(|(_, committed)| (committed - position).abs() > f64::EPSILON)
+        {
+            self.set_affix(index, Some(key), Some(position), cx);
+        }
+    }
+}

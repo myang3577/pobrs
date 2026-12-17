@@ -6,7 +6,7 @@ use pob_app::{
     TimelessNodeOption, TimelessSeedSearchRequest, TimelessSeedSearchResult, TimelessSocketOption,
 };
 use pob_workbench::settings::view_state::TimelessFinderView;
-use rubigo::{Select, SelectEntry, SelectOption, TextArea, TextInput};
+use rubigo::{Select, SelectEntry, SelectOption, Slider, TextArea, TextInput};
 use rustc_hash::FxHashSet;
 
 use super::controls::{build_controls, wire_subscriptions};
@@ -15,7 +15,6 @@ use super::saved::{
 };
 use super::search_list::{NodeWeights, ascendancy_outcome, has_second_stat, is_ascendancy_outcome};
 use crate::tabs::tree::toolbar::power_stats::timeless_fallback_stats;
-use crate::widgets::slider::Slider;
 use crate::workbench::{CancellableTask, WorkbenchStore};
 
 /// Active list tab in the lower-left pane.
