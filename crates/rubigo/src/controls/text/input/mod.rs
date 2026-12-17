@@ -18,6 +18,7 @@ use super::field_line::{LineState, field_line};
 use super::ime::impl_text_input_handler;
 use super::keys::{Cancel, End, Home, INPUT_CONTEXT, SelectToEnd, SelectToHome, Submit};
 use super::offsets::{segment_at, single_line};
+use super::replace_text;
 use crate::Theme;
 use crate::controls::{ContextMenu, ControlSize, handle_tab_focus};
 use element::{PaintedLine, text_input_element};
@@ -42,6 +43,7 @@ pub enum TextInputEvent {
 pub struct TextInput {
     core: TextCore,
     placeholder: SharedString,
+    aria_label: SharedString,
     max_chars: Option<usize>,
     size: ControlSize,
     invalid: bool,
@@ -107,6 +109,7 @@ impl TextInput {
         Self {
             core: TextCore::new(window, cx),
             placeholder: SharedString::default(),
+            aria_label: SharedString::default(),
             max_chars: None,
             size: ControlSize::Regular,
             invalid: false,
@@ -119,6 +122,13 @@ impl TextInput {
     #[must_use]
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = placeholder.into();
+        self
+    }
+
+    /// Name the field for assistive technology. Without a name, the placeholder names the field.
+    #[must_use]
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.aria_label = label.into();
         self
     }
 
@@ -169,11 +179,12 @@ impl TextInput {
         placeholder: impl Into<SharedString>,
         cx: &mut Context<Self>,
     ) {
-        let placeholder = placeholder.into();
-        if self.placeholder != placeholder {
-            self.placeholder = placeholder;
-            cx.notify();
-        }
+        replace_text(&mut self.placeholder, placeholder.into(), cx);
+    }
+
+    /// Name the field for assistive technology. Without a name, the placeholder names the field.
+    pub fn set_aria_label(&mut self, label: impl Into<SharedString>, cx: &mut Context<Self>) {
+        replace_text(&mut self.aria_label, label.into(), cx);
     }
 
     /// Select all text in the field.
@@ -272,12 +283,15 @@ impl Render for TextInput {
         let colors = theme.controls.input;
         let hover_line = field_line(theme, LineState::Hovered);
         let (pad_x, pad_y, text_size) = self.size.field_metrics(theme);
+        let label = if self.aria_label.is_empty() {
+            self.placeholder.clone()
+        } else {
+            self.aria_label.clone()
+        };
         let mut field = div()
             .id("text-input")
             .role(Role::TextInput)
-            .when(!self.placeholder.is_empty(), |field| {
-                field.aria_label(self.placeholder.clone())
-            })
+            .when(!label.is_empty(), |field| field.aria_label(label))
             .w_full()
             .px(pad_x)
             .py(pad_y)

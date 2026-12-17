@@ -19,6 +19,7 @@ use super::control::{TextControl, TextCore, attach_shared_handlers};
 use super::ime::impl_text_input_handler;
 use super::keys::AREA_CONTEXT;
 use super::offsets::normalize_newlines;
+use super::replace_text;
 use crate::Theme;
 use crate::controls::{FocusNext, FocusPrevious, handle_tab_focus};
 use colors::{adjust_spans_for_edit, normalize_spans};
@@ -385,11 +386,7 @@ impl TextArea {
 
     /// Update the accessible label announced for the text area.
     pub fn set_aria_label(&mut self, label: impl Into<SharedString>, cx: &mut Context<Self>) {
-        let label = label.into();
-        if self.aria_label != label {
-            self.aria_label = label;
-            cx.notify();
-        }
+        replace_text(&mut self.aria_label, label.into(), cx);
     }
 
     /// Replace the per-run foreground colour spans.
