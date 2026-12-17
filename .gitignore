@@ -1,7 +1,7 @@
 # Cargo build output
 /target/
 /src-tauri/gen/
-/src-tauri/resources/data/
+/data/
 
 # Frontend dependencies and build artifacts
 /ui/node_modules/

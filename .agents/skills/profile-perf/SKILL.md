@@ -12,12 +12,12 @@ argument-hint: "<all | build | export | backend | frontend | ci>"
 Argument: target area (`all`, `build`, `export`, `backend`, `frontend`, or `ci`; required).
 
 Follow `AGENTS.md`: run profiling in an isolated worktree or temporary scratch directory, never
-commit temporary benchmarks or compiled game data (`src-tauri/resources/data/`), and always verify
+commit temporary benchmarks or compiled game data (`data/`), and always verify
 correctness and parity before claiming a speedup.
 
 ## Prerequisites
 
-- Exported local game data in `src-tauri/resources/data/` (run `task export:data` if absent).
+- Exported local game data in `data/` (run `task export:data` if absent).
 - For `export`: sibling `../PathOfBuilding` and `../PathOfBuilding-PoE2` checkouts and Docker
   Desktop running.
 - For `backend`: representative PoE 1 and PoE 2 build XMLs in `../pobrs-parity/{poe1,poe2}/builds/`.
@@ -59,7 +59,7 @@ Measure each development loop separately:
 
 ### 2. Data Export (`export`)
 
-1. Benchmark `task export:data`. It writes to `src-tauri/resources/data`. To keep an existing
+1. Benchmark `task export:data`. It writes to `data`. To keep an existing
    export, move that directory aside first and restore it afterward.
 2. Measure both:
    - First run after a workspace build (catches Cargo feature-unification recompiles between
@@ -67,12 +67,12 @@ Measure each development loop separately:
    - Second consecutive warm run (measures steady-state parallel export time).
 3. Time each of the 8 `tools/data-gen/export_*.sh` scripts individually (build
    `pob-data-gen --release` first) to find the critical-path straggler.
-4. Record `export_hash` from `src-tauri/resources/data/assets/{poe1,poe2}/manifest.json`. Any
+4. Record `export_hash` from `data/assets/{poe1,poe2}/manifest.json`. Any
    export optimization must keep both hashes byte-for-byte identical.
 
 ### 3. Rust Backend and Desktop IPC (`backend`)
 
-Profile in `--release --locked` mode against real exported bundles in `src-tauri/resources/data/`
+Profile in `--release --locked` mode against real exported bundles in `data/`
 and real endgame builds from `../pobrs-parity/{poe1,poe2}/builds/` (one large, one medium per
 game). Measure:
 
@@ -89,7 +89,7 @@ game). Measure:
      ```sh
      cargo run --release --locked -p pob-parity -- bench \
        --corpus ../pobrs-parity \
-       --data src-tauri/resources/data \
+       --data data \
        --game <poe1|poe2>
      ```
 
@@ -110,7 +110,7 @@ runs inside WKWebView (CoreGraphics Canvas 2D), where `canvas.width` resizes, `c
 `ctx.createPattern()`, and synchronous image decode behave very differently from Chromium.
 
 Using a temporary local Vite harness serving real exported `TreeGraphView` JSON and sprite sheets
-from `src-tauri/resources/data/assets/`:
+from `data/assets/`:
 
 1. **Tree payload validation**: Time `parseOptionalTreeGraphView(rawGraph)` on full PoE 1 and PoE 2
    graphs.
