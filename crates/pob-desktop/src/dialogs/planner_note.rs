@@ -42,8 +42,6 @@ impl PlannerNoteModal {
         cx: &mut Context<Self>,
     ) -> Self {
         let input = cx.new(|cx| TextArea::new(window, cx).aria_label("Note").mono().rows(12));
-        let focus = input.read(cx).focus_handle(cx);
-        window.focus(&focus, cx);
         let target_query = target.clone();
         let query = store
             .read(cx)
@@ -117,6 +115,7 @@ impl Render for PlannerNoteModal {
 
         Modal::new("planner-note-modal", self.title.clone())
             .w(px(640.))
+            .initial_focus(self.input.focus_handle(cx))
             .on_close(move |_, cx| {
                 let _ = modal_close.update(cx, |_, cx| cx.emit(PlannerNoteEvent::Close));
             })

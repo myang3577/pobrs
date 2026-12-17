@@ -2,6 +2,8 @@
 //! shared items, the display item, and the shortcuts of the tab.
 
 mod database;
+mod dialogs;
+mod display;
 mod hover;
 mod pool;
 mod shared;

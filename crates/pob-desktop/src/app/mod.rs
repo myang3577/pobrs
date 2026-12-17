@@ -345,6 +345,15 @@ impl Render for DesktopApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(handle) = self.tab_focus.take() {
             window.defer(cx, move |window, cx| window.focus(&handle, cx));
+        } else if window.focused(cx).is_none() {
+            // A focused control that goes away, such as the Cancel button of the display item,
+            // leaves no focus and no focus-out event; the shell shortcuts need the root focus.
+            let root = self.focus_handle.clone();
+            window.defer(cx, move |window, cx| {
+                if window.focused(cx).is_none() {
+                    window.focus(&root, cx);
+                }
+            });
         }
         let mut tree_dialogs = self.tree_dialogs(cx);
         tree_dialogs.extend(self.items_dialogs(cx));

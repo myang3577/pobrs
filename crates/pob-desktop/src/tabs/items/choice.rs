@@ -1,7 +1,9 @@
 //! A drop-down whose options stand for typed values.
 
-use gpui::{App, AppContext, Context, Entity, SharedString, Subscription};
+use gpui::{App, AppContext, Context, Div, Entity, SharedString, Subscription};
 use rubigo::{Select, SelectEntry, SelectEvent};
+
+use super::hover::tagged;
 
 /// A [`Select`] and the value of each of its options.
 pub(crate) struct Choice<T> {
@@ -16,9 +18,19 @@ pub(crate) fn select(
     aria_label: impl Into<SharedString>,
     cx: &mut App,
 ) -> Entity<Select> {
+    select_with(id, aria_label, |select| select, cx)
+}
+
+/// Creates a [`Select`] entity for a [`Choice`] with the options of `configure`.
+pub(crate) fn select_with(
+    id: impl Into<SharedString>,
+    aria_label: impl Into<SharedString>,
+    configure: impl FnOnce(Select) -> Select,
+    cx: &mut App,
+) -> Entity<Select> {
     let id = id.into();
     let aria_label = aria_label.into();
-    cx.new(|cx| Select::new(id, Vec::new(), cx).aria_label(aria_label))
+    cx.new(|cx| configure(Select::new(id, Vec::new(), cx).aria_label(aria_label)))
 }
 
 impl<T: Clone + PartialEq + 'static> Choice<T> {
@@ -52,6 +64,11 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
     /// The drop-down.
     pub(crate) const fn select(&self) -> &Entity<Select> {
         &self.select
+    }
+
+    /// The drop-down with a debug selector of its ID.
+    pub(crate) fn tagged(&self, cx: &App) -> Div {
+        tagged(self.select.read(cx).id().to_string(), self.select.clone())
     }
 
     /// Shows `options` with `selected` chosen. A drop-down without options or with `disabled` is
