@@ -27,6 +27,11 @@ tasks:
       - pnpm --dir ui dev
 
   dev:desktop:
+    desc: Launch the GPUI desktop app
+    cmds:
+      - cargo run -p pob-desktop --release --locked
+
+  dev:tauri:
     desc: Build the UI bundle and launch the native Tauri desktop app
     cmds:
       - task: build:ui

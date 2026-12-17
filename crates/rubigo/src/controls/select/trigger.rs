@@ -1,7 +1,7 @@
 use gpui::{
-    Anchor, AnyElement, App, BoxShadow, Context, CursorStyle, Div, IntoElement, MouseButton,
-    Render, Role, SharedString, Stateful, Window, anchored, deferred, div, prelude::*, px,
-    relative,
+    Anchor, AnyElement, App, BoxShadow, Context, CursorStyle, Div, Hsla, IntoElement, MouseButton,
+    PathBuilder, Render, Role, SharedString, Stateful, Window, anchored, canvas, deferred, div,
+    point, prelude::*, px, relative,
 };
 
 use super::entries::SelectPlacement;
@@ -134,6 +134,8 @@ impl Render for Select {
             theme.controls.select.text.normal
         };
 
+        let (pad_x, pad_y, text_size) = self.size.field_metrics(theme);
+
         let base = div()
             .id(self.id.clone())
             .role(Role::ComboBox)
@@ -146,11 +148,11 @@ impl Render for Select {
             .justify_between()
             .gap(theme.space.sm)
             .w_full()
-            .px(theme.space.input_x)
-            .py(theme.space.input_y)
+            .px(pad_x)
+            .py(pad_y)
             .bg(theme.controls.select.bg.normal)
             .font_family(theme.text.family.clone())
-            .text_size(theme.text.size)
+            .text_size(text_size)
             .line_height(relative(theme.text.line_height))
             .text_color(text_color)
             .shadow(self.line_shadow(theme, focused))
@@ -164,12 +166,7 @@ impl Render for Select {
                     .text_ellipsis()
                     .child(display),
             )
-            .child(
-                div()
-                    .flex_none()
-                    .text_color(theme.colors.text_muted)
-                    .child("▾"),
-            );
+            .child(chevron_down(theme.colors.text_muted));
 
         let trigger = self.bind_trigger(base, focused, cx);
         if self.open {
@@ -180,4 +177,25 @@ impl Render for Select {
             trigger
         }
     }
+}
+
+fn chevron_down(color: Hsla) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let center = bounds.center();
+            let half_w = px(3.5);
+            let half_h = px(2.0);
+            let mut path = PathBuilder::stroke(px(1.25));
+            path.move_to(point(center.x - half_w, center.y - half_h));
+            path.line_to(point(center.x, center.y + half_h));
+            path.line_to(point(center.x + half_w, center.y - half_h));
+            if let Ok(built) = path.build() {
+                window.paint_path(built, color);
+            }
+        },
+    )
+    .flex_none()
+    .w(px(10.))
+    .h(px(10.))
 }

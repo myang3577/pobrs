@@ -5379,6 +5379,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "pob-desktop"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "gpui_platform",
+ "pob-app",
+ "pob-core",
+ "pob-data-gen",
+ "pob-fixtures",
+ "pob-workbench",
+ "rubigo",
+ "serde_json",
+]
+
+[[package]]
 name = "pob-fixtures"
 version = "0.1.0"
 dependencies = [

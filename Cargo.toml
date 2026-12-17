@@ -4,6 +4,7 @@ members = [
   "crates/pob-app",
   "crates/pob-core",
   "crates/pob-data-gen",
+  "crates/pob-desktop",
   "crates/pob-fixtures",
   "crates/pob-parity",
   "crates/pob-poe1",
@@ -26,6 +27,7 @@ pob-fixtures = { version = "0.1.0", path = "crates/pob-fixtures" }
 pob-poe1 = { version = "0.1.0", path = "crates/pob-poe1" }
 pob-poe2 = { version = "0.1.0", path = "crates/pob-poe2" }
 pob-workbench = { version = "0.1.0", path = "crates/pob-workbench" }
+rubigo = { version = "0.1.0", path = "crates/rubigo" }
 base64 = "0.23.1"
 bcn-decode = "0.1.0"
 flate2 = "1.1.11"

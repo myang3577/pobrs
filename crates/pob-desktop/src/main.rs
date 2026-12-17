@@ -1,0 +1,98 @@
+//! Entry point for the `pobrs` GPUI desktop application.
+
+use std::io::{self, Write};
+use std::path::PathBuf;
+
+use gpui::{
+    App, AppContext, Bounds, Menu, MenuItem, TaskExt, TitlebarOptions, WindowBounds, WindowOptions,
+    px, size,
+};
+use gpui_platform::application;
+use pob_desktop::{DesktopApp, WorkbenchAssets, WorkbenchStore, actions, register_quit_handler};
+use pob_workbench::{Workbench, bundled_data};
+
+const APP_IDENTIFIER: &str = "com.myang3577.pobrs";
+const WINDOW_WIDTH: f32 = 1280.0;
+const WINDOW_HEIGHT: f32 = 800.0;
+
+fn app_data_dir() -> PathBuf {
+    #[cfg(target_os = "macos")]
+    if let Some(home) = std::env::var_os("HOME") {
+        return PathBuf::from(home)
+            .join("Library")
+            .join("Application Support")
+            .join(APP_IDENTIFIER);
+    }
+
+    #[cfg(target_os = "windows")]
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        return PathBuf::from(appdata).join(APP_IDENTIFIER);
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        if let Some(xdg) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
+            return PathBuf::from(xdg).join(APP_IDENTIFIER);
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            return PathBuf::from(home)
+                .join(".local")
+                .join("share")
+                .join(APP_IDENTIFIER);
+        }
+    }
+
+    std::env::temp_dir().join("pobrs")
+}
+
+fn bundled_data_dir() -> PathBuf {
+    bundled_data::development_data_dir()
+}
+
+fn init_app(cx: &mut App) {
+    if let Err(err) = rubigo::init(cx) {
+        let _ = writeln!(io::stderr(), "failed to initialize theme: {err}");
+        std::process::exit(1);
+    }
+    actions::bind_keys(cx);
+    register_quit_handler(cx);
+    cx.set_menus(vec![Menu {
+        name: "pobrs".into(),
+        items: vec![MenuItem::action("Quit pobrs", actions::Quit)],
+        disabled: false,
+    }]);
+}
+
+fn main() {
+    let data_dir = app_data_dir();
+    let workbench = Workbench::new(data_dir.join("builds"), data_dir.join("settings.json"));
+    let asset_source = WorkbenchAssets::new(workbench.clone());
+
+    application()
+        .with_assets(asset_source)
+        .run(move |cx: &mut App| {
+            init_app(cx);
+            let store = cx.new(|cx| WorkbenchStore::new(workbench, Ok(bundled_data_dir()), cx));
+            let bounds = Bounds::centered(None, size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)), cx);
+            cx.on_window_closed(|cx, _| {
+                if cx.windows().is_empty() {
+                    cx.quit();
+                }
+            })
+            .detach();
+
+            cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some("pobrs".into()),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+                move |window, cx| cx.new(|cx| DesktopApp::new(store, window, cx)),
+            )
+            .detach_and_log_err(cx);
+            cx.activate(true);
+        });
+}

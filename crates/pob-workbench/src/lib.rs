@@ -155,6 +155,18 @@ impl Workbench {
     pub fn is_dirty(&self) -> bool {
         self.lock().is_ok_and(|state| state.is_dirty())
     }
+
+    /// Returns whether the active build has an undo step available.
+    #[must_use]
+    pub fn can_undo(&self) -> bool {
+        self.lock().is_ok_and(|state| state.can_undo())
+    }
+
+    /// Returns whether the active build has a redo step available.
+    #[must_use]
+    pub fn can_redo(&self) -> bool {
+        self.lock().is_ok_and(|state| state.can_redo())
+    }
 }
 
 #[cfg(test)]

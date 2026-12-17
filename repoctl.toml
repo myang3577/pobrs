@@ -11,6 +11,14 @@ license = "BSD-3-Clause"
 reason = "Required by brotli and alloc-stdlib transitive dependencies of Tauri v2."
 
 [[licenses]]
+license = "CC0-1.0"
+reason = "Required by tiny-keccak (via const-random and zed-xim in gpui_platform_linux 0.3.0)."
+
+[[licenses]]
+license = "ISC"
+reason = "Required by libloading (via zed-font-kit, wayland-sys, and wgpu-hal in gpui_platform 0.3.0)."
+
+[[licenses]]
 license = "MPL-2.0"
 reason = "Required by cssparser (transitive dependency of tauri-utils via dom_query)."
 
@@ -33,30 +41,59 @@ reason = "GPUI 0.3.0 and its Linux Wayland/X11 backends still depend on these un
 tool = "cargo-deny"
 key = "bans.skip"
 value = [
+  { crate = "ashpd@0.13.13", reason = "gpui_platform_linux 0.3.0 pulls ashpd 0.13 alongside ashpd 0.14 from oo7." },
   { crate = "base64@0.21.7", reason = "Transitive older major version via swift-rs in Tauri v2." },
   { crate = "convert_case@0.10.0", reason = "GPUI pulls derive_more with convert_case 0.10 alongside proptest-macro with 0.11." },
-  { crate = "foreign-types-shared@0.1.1", reason = "Transitive older major version via openssl in native-tls." },
-  { crate = "foreign-types@0.3.2", reason = "Transitive older major version via openssl in native-tls." },
-  { crate = "getrandom@0.3.4", reason = "Transitive older major version via tauri in Tauri v2." },
+  { crate = "core-graphics@0.24.0", reason = "gpui_platform_apple 0.3.0 pulls core-graphics 0.24 alongside 0.25." },
+  { crate = "dirs@6.0.0", reason = "gpui_platform 0.3.0 pulls dirs 6 alongside dirs 7 in Tauri v2." },
+  { crate = "font-types@0.11.3", reason = "GPUI 0.3.0 text crates pull font-types 0.11 alongside 0.12." },
+  { crate = "fontdb@0.23.0", reason = "cosmic-text in GPUI 0.3.0 pulls fontdb 0.23 alongside 0.24." },
+  { crate = "foreign-types-shared@0.1.1", reason = "Transitive older major version via openssl in native-tls and gpui_platform_apple." },
+  { crate = "foreign-types@0.3.2", reason = "Transitive older major version via openssl in native-tls and gpui_platform_apple." },
+  { crate = "getrandom@0.3.4", reason = "Transitive older major version via tauri in Tauri v2 and GPUI 0.3.0." },
+  { crate = "harfrust@0.5.2", reason = "GPUI 0.3.0 text crates pull harfrust 0.5 alongside 0.12." },
   { crate = "hashbrown@0.12.3", reason = "Transitive older major version via indexmap 1 / schemars 0.8 in tauri-plugin." },
+  { crate = "hashbrown@0.14.5", reason = "gpui_platform 0.3.0 transitive dependencies pull hashbrown 0.14 alongside 0.17." },
+  { crate = "hashbrown@0.16.1", reason = "GPUI 0.3.0 pulls hashbrown 0.16 alongside 0.17." },
+  { crate = "heck@0.4.1", reason = "GPUI 0.3.0 macro crates pull heck 0.4 alongside 0.5." },
   { crate = "indexmap@1.9.3", reason = "Transitive older major version via schemars 0.8 in tauri-plugin." },
   { crate = "miniz_oxide@0.8.9", reason = "Transitive older major version via png/flate2 in Tauri v2." },
+  { crate = "objc2@0.5.3", reason = "gpui_platform_macos 0.3.0 pulls objc2 0.5 alongside 0.6." },
+  { crate = "objc2-app-kit@0.2.2", reason = "gpui_platform_macos 0.3.0 pulls objc2-app-kit 0.2 alongside 0.3." },
+  { crate = "objc2-foundation@0.2.2", reason = "gpui_platform_macos 0.3.0 pulls objc2-foundation 0.2 alongside 0.3." },
+  { crate = "phf@0.13.1", reason = "gpui_platform_linux 0.3.0 pulls phf 0.13 alongside phf 0.14 in Tauri v2." },
+  { crate = "phf_generator@0.13.1", reason = "gpui_platform_linux 0.3.0 pulls phf_generator 0.13 alongside 0.14." },
+  { crate = "phf_macros@0.13.1", reason = "gpui_platform_linux 0.3.0 pulls phf_macros 0.13 alongside 0.14." },
+  { crate = "phf_shared@0.13.1", reason = "gpui_platform_linux 0.3.0 pulls phf_shared 0.13 alongside 0.14." },
   { crate = "pollster@0.2.5", reason = "GPUI pulls pollster 0.2 through postage alongside its own pollster 0.4." },
   { crate = "quick-error@1.2.3", reason = "GPUI test support pulls quick-error 1 through rusty-fork alongside image-webp and tiff with 2." },
+  { crate = "quick-xml@0.41.0", reason = "gpui_platform_linux 0.3.0 pulls quick-xml 0.41 alongside 0.42." },
   { crate = "r-efi@5.3.0", reason = "Transitive older major version via getrandom 0.3 in Tauri v2." },
   { crate = "rand@0.9.5", reason = "GPUI uses rand 0.9.5 (also pulled by num-bigint-dig 0.9.1 via oo7 on Linux) alongside rand 0.10.5 from proptest." },
   { crate = "rand_core@0.9.5", reason = "GPUI uses rand_core 0.9 through rand 0.9 alongside rand_core 0.10 through rand 0.10." },
+  { crate = "read-fonts@0.37.0", reason = "GPUI 0.3.0 text crates pull read-fonts 0.37 alongside 0.47." },
+  { crate = "read-fonts@0.41.0", reason = "GPUI 0.3.0 text crates pull read-fonts 0.41 alongside 0.47." },
+  { crate = "rustc-hash@1.1.0", reason = "GPUI 0.3.0 pulls rustc-hash 1.1 alongside 2.1." },
   { crate = "schemars@0.8.22", reason = "Tauri uses schemars 0.8 alongside GPUI with schemars 1." },
   { crate = "schemars_derive@0.8.22", reason = "Tauri uses schemars_derive 0.8 through schemars 0.8 alongside GPUI with 1." },
   { crate = "serde_derive_internals@0.29.1", reason = "Tauri uses serde_derive_internals 0.29 through schemars_derive 0.8 alongside GPUI with 0.30." },
+  { crate = "serde_spanned@0.6.9", reason = "toml 0.8 in gpui_platform_apple 0.3.0 build pulls serde_spanned 0.6 alongside 1.1." },
+  { crate = "skrifa@0.40.0", reason = "GPUI 0.3.0 text crates pull skrifa 0.40 alongside 0.50." },
+  { crate = "skrifa@0.44.0", reason = "GPUI 0.3.0 text crates pull skrifa 0.44 alongside 0.50." },
   { crate = "spin@0.9.9", reason = "GPUI pulls spin 0.9 through flume alongside its own spin 0.10." },
   { crate = "syn@2.0.119", reason = "Transitive older major version via Tauri v2 proc-macros." },
   { crate = "system-deps@7.0.8", reason = "Transitive older major version via GTK/WebKit bindings in Tauri v2." },
-  { crate = "thiserror@1.0.69", reason = "Transitive older major version via Tauri v2 dependencies." },
-  { crate = "thiserror-impl@1.0.69", reason = "Transitive older major version via thiserror 1.0 in Tauri v2." },
-  { crate = "windows-link@0.2.1", reason = "Transitive older major version via Windows bindings in Tauri v2." },
+  { crate = "thiserror@1.0.69", reason = "Transitive older major version via Tauri v2 and GPUI 0.3.0 dependencies." },
+  { crate = "thiserror-impl@1.0.69", reason = "Transitive older major version via thiserror 1.0 in Tauri v2 and GPUI 0.3.0." },
+  { crate = "toml@0.8.23", reason = "cbindgen in gpui_platform_apple 0.3.0 pulls toml 0.8 alongside 1.2." },
+  { crate = "toml_datetime@0.6.11", reason = "toml 0.8 in gpui_platform_apple 0.3.0 build pulls toml_datetime 0.6 alongside 1.1." },
+  { crate = "toml_edit@0.22.27", reason = "toml 0.8 in gpui_platform_apple 0.3.0 build pulls toml_edit 0.22 alongside 0.25." },
+  { crate = "windows-link@0.2.1", reason = "Transitive older major version via Windows bindings in Tauri v2 and GPUI 0.3.0." },
   { crate = "windows-sys@0.45.0", reason = "Transitive older major version via Windows bindings in Tauri v2." },
-  { crate = "windows-sys@0.61.2", reason = "Transitive older major version via Windows bindings in Tauri v2." },
+  { crate = "windows-sys@0.61.2", reason = "Transitive older major version via Windows bindings in Tauri v2 and GPUI 0.3.0." },
+  { crate = "winnow@0.7.15", reason = "toml 0.8 in gpui_platform_apple 0.3.0 build pulls winnow 0.7 alongside 1.0." },
+  { crate = "zbus@5.19.0", reason = "gpui_platform_linux 0.3.0 pulls zbus 5 via ashpd 0.13 alongside zbus 6 via oo7." },
+  { crate = "zbus_macros@5.19.0", reason = "gpui_platform_linux 0.3.0 pulls zbus_macros 5 via zbus 5 alongside zbus_macros 6." },
 ]
 reason = "Transitive duplicate versions required by Tauri v2, GPUI 0.3.0, and native-tls."
 

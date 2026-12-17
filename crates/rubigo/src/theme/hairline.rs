@@ -51,6 +51,7 @@ fn hairline_controls(colors: &Colors) -> Controls {
         ..clear
     };
     let checkbox_line = rgb(0x6a_6a_72).into();
+    let control_text: Hsla = rgb(0xbd_bd_c3).into();
     let danger_hover = rgb(0xff_7b_77).into();
     let field_line = rgb(0x3a_3a_40).into();
     let input_border = StateColors {
@@ -69,7 +70,7 @@ fn hairline_controls(colors: &Colors) -> Controls {
             text: StateColors {
                 hover: white(),
                 active: white(),
-                ..StateColors::uniform(rgb(0xbd_bd_c3).into())
+                ..StateColors::uniform(control_text)
             },
         },
         danger_text: StateColors {
@@ -115,7 +116,7 @@ fn hairline_controls(colors: &Colors) -> Controls {
             text: StateColors {
                 hover: white(),
                 disabled: colors.text_dim,
-                ..StateColors::uniform(colors.text)
+                ..StateColors::uniform(control_text)
             },
         },
         list_row,
@@ -175,6 +176,7 @@ fn hairline_text() -> Text {
         family: "Geist".into(),
         mono_family: "Geist Mono".into(),
         size: px(14.),
+        compact: px(13.),
         small: px(12.),
         section: px(11.52),
         title: px(18.),
@@ -202,6 +204,8 @@ fn hairline_space() -> Space {
         tooltip_x: px(9.6),
         input_x: px(7.2),
         input_y: px(4.),
+        compact_input_x: px(4.8),
+        compact_input_y: px(2.4),
         step_button: px(16.),
         scrollbar: px(10.),
         scrollbar_thumb_min: px(24.),

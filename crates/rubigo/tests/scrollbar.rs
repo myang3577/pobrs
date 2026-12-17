@@ -11,6 +11,7 @@ struct ScrollShowcase {
     vertical: ScrollHandle,
     horizontal: ScrollHandle,
     list: UniformListScrollHandle,
+    overlay: ScrollHandle,
 }
 
 impl ScrollShowcase {
@@ -19,6 +20,7 @@ impl ScrollShowcase {
             vertical: ScrollHandle::new(),
             horizontal: ScrollHandle::new(),
             list: UniformListScrollHandle::new(),
+            overlay: ScrollHandle::new(),
         }
     }
 }
@@ -86,6 +88,31 @@ impl Render for ScrollShowcase {
                         .h_full(),
                     )
                     .child(Scrollbar::vertical("ul-bar", &self.list)),
+            )
+            .child(
+                // y: 260..360, width 200 -> overlay scrollbar floats over x: 190..200 without
+                // reducing the viewport width below 200.
+                div()
+                    .relative()
+                    .flex()
+                    .w(px(200.))
+                    .h(px(100.))
+                    .child(
+                        scroll_y("overlay-pane", cx)
+                            .debug_selector(|| "overlay-viewport".to_owned())
+                            .track_scroll(&self.overlay)
+                            .flex_1()
+                            .h_full()
+                            .border_0()
+                            .children((0..20).map(|ix| {
+                                div().h(px(25.)).flex_none().child(format!("Overlay {ix}"))
+                            })),
+                    )
+                    .child(
+                        Scrollbar::vertical("overlay-bar", &self.overlay)
+                            .overlay()
+                            .auto_hide(),
+                    ),
             )
     }
 }
@@ -156,5 +183,21 @@ fn uniform_list_scrollbar_pages_and_drags(cx: &mut TestAppContext) {
 
     // Click near bottom of uniform_list scrollbar track (x=195, y=245).
     cx.simulate_click(point(px(195.), px(245.)), Modifiers::default());
+    assert_eq!(offset_y(cx), px(-100.));
+}
+
+#[gpui::test]
+fn overlay_auto_hide_scrollbar_preserves_viewport_width_and_scrolls(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    let viewport = cx.debug_bounds("overlay-viewport");
+    assert_eq!(viewport.map(|b| b.size.width), Some(px(200.)));
+
+    let offset_y =
+        |cx: &mut gpui::VisualTestContext| view.read_with(cx, |view, _| view.overlay.offset().y);
+    assert_eq!(offset_y(cx), px(0.));
+
+    // Hover and click along the overlaid right edge (x=195, y=345) to page down.
+    cx.simulate_mouse_move(point(px(195.), px(345.)), None, Modifiers::default());
+    cx.simulate_click(point(px(195.), px(345.)), Modifiers::default());
     assert_eq!(offset_y(cx), px(-100.));
 }

@@ -1,0 +1,88 @@
+//! Application actions and keyboard bindings for `pob-desktop`.
+
+use gpui::{App, KeyBinding, actions};
+
+/// Key context attached to the desktop shell root element.
+pub const SHELL_CONTEXT: &str = "DesktopShell";
+
+const NON_TEXT_CONTEXT: &str = "DesktopShell && !TextInput";
+
+actions!(
+    pob_desktop,
+    [
+        /// Undo the last build edit.
+        Undo,
+        /// Redo the last undone build edit.
+        Redo,
+        /// Save the active build.
+        Save,
+        /// Quit the application, prompting if the active build has unsaved changes.
+        Quit,
+        /// Close the active build.
+        CloseBuild,
+        /// Dismiss an open sidebar breakdown popover.
+        DismissPopover,
+        /// Show or hide the About and keyboard shortcuts dialog.
+        ToggleAbout,
+        /// Open the Import/Export tab.
+        OpenImport,
+        /// Open workspace tab 1 (`Tree`).
+        SelectTab1,
+        /// Open workspace tab 2 (`Skills`).
+        SelectTab2,
+        /// Open workspace tab 3 (`Items`).
+        SelectTab3,
+        /// Open workspace tab 4 (`Calcs`).
+        SelectTab4,
+        /// Open workspace tab 5 (`Configuration`).
+        SelectTab5,
+        /// Open workspace tab 6 (`Notes`).
+        SelectTab6,
+        /// Open workspace tab 7 (`Party`).
+        SelectTab7,
+    ]
+);
+
+/// Register all desktop shell keyboard bindings.
+pub fn bind_keys(cx: &mut App) {
+    let shell = Some(SHELL_CONTEXT);
+    let non_text = Some(NON_TEXT_CONTEXT);
+
+    cx.bind_keys([
+        KeyBinding::new("ctrl-z", Undo, non_text),
+        KeyBinding::new("ctrl-shift-z", Redo, non_text),
+        KeyBinding::new("ctrl-y", Redo, non_text),
+        KeyBinding::new("ctrl-s", Save, shell),
+        KeyBinding::new("ctrl-w", CloseBuild, shell),
+        KeyBinding::new("escape", DismissPopover, shell),
+        KeyBinding::new("ctrl-i", OpenImport, shell),
+        KeyBinding::new("f1", ToggleAbout, shell),
+        KeyBinding::new("?", ToggleAbout, non_text),
+        KeyBinding::new("ctrl-1", SelectTab1, shell),
+        KeyBinding::new("ctrl-2", SelectTab2, shell),
+        KeyBinding::new("ctrl-3", SelectTab3, shell),
+        KeyBinding::new("ctrl-4", SelectTab4, shell),
+        KeyBinding::new("ctrl-5", SelectTab5, shell),
+        KeyBinding::new("ctrl-6", SelectTab6, shell),
+        KeyBinding::new("ctrl-7", SelectTab7, shell),
+    ]);
+
+    if cfg!(target_os = "macos") {
+        cx.bind_keys([
+            KeyBinding::new("cmd-z", Undo, non_text),
+            KeyBinding::new("cmd-shift-z", Redo, non_text),
+            KeyBinding::new("cmd-s", Save, shell),
+            KeyBinding::new("cmd-i", OpenImport, shell),
+            KeyBinding::new("cmd-q", Quit, None),
+            KeyBinding::new("cmd-1", SelectTab1, shell),
+            KeyBinding::new("cmd-2", SelectTab2, shell),
+            KeyBinding::new("cmd-3", SelectTab3, shell),
+            KeyBinding::new("cmd-4", SelectTab4, shell),
+            KeyBinding::new("cmd-5", SelectTab5, shell),
+            KeyBinding::new("cmd-6", SelectTab6, shell),
+            KeyBinding::new("cmd-7", SelectTab7, shell),
+        ]);
+    } else {
+        cx.bind_keys([KeyBinding::new("ctrl-q", Quit, None)]);
+    }
+}
