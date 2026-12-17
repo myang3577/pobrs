@@ -106,3 +106,69 @@ fn controls_use_the_theme_line_height(cx: &mut TestAppContext) {
         );
     }
 }
+
+struct FitSelects {
+    selects: Vec<(&'static str, Entity<Select>)>,
+}
+
+impl Render for FitSelects {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .children(self.selects.iter().map(|(name, select)| {
+                let name = *name;
+                div()
+                    .flex()
+                    .debug_selector(move || name.to_owned())
+                    .child(select.clone())
+            }))
+    }
+}
+
+fn width(selector: &'static str, cx: &mut VisualTestContext) -> f32 {
+    cx.debug_bounds(selector)
+        .map_or(0., |bounds| f32::from(bounds.size.width))
+}
+
+/// A select that fits its widest option is as wide as a select that shows that option, whatever
+/// option it shows, up to its maximum width.
+#[gpui::test]
+fn a_select_that_fits_its_widest_option_keeps_that_width(cx: &mut TestAppContext) {
+    assert!(cx.update(rubigo::init).is_ok());
+    let entries = || {
+        vec![
+            SelectEntry::option("A"),
+            SelectEntry::option("A much longer option"),
+        ]
+    };
+    let (_, cx) = cx.add_window_view(|_, cx| {
+        let mut select = |name: &'static str, selected: usize, fit: Option<f32>| {
+            let select = cx.new(|cx| {
+                let select = Select::new(name, entries(), cx).selected(Some(selected));
+                match fit {
+                    Some(max) => select.fit_widest_option(px(max)),
+                    None => select,
+                }
+            });
+            (name, select)
+        };
+        FitSelects {
+            selects: vec![
+                select("short", 0, None),
+                select("long", 1, None),
+                select("fit", 0, Some(400.)),
+                select("capped", 0, Some(60.)),
+            ],
+        }
+    });
+    cx.run_until_parked();
+
+    let (short, long) = (width("short", cx), width("long", cx));
+    assert!(long > short + 50., "long {long}, short {short}");
+    let fit = width("fit", cx);
+    assert!((fit - long).abs() < 1., "fit {fit}, long {long}");
+    let capped = width("capped", cx);
+    assert!((capped - 60.).abs() < 1., "capped {capped}");
+}

@@ -1,7 +1,7 @@
 use gpui::{
     Anchor, AnyElement, App, BoxShadow, Context, CursorStyle, Div, Hsla, IntoElement, MouseButton,
-    PathBuilder, Render, Role, SharedString, Stateful, Window, anchored, canvas, deferred, div,
-    point, prelude::*, px, relative,
+    PathBuilder, Pixels, Render, Role, SharedString, Stateful, Window, anchored, canvas, deferred,
+    div, point, prelude::*, px, relative,
 };
 
 use super::entries::SelectPlacement;
@@ -9,6 +9,9 @@ use super::keys;
 use super::{ClosedTooltip, Select};
 use crate::Theme;
 use crate::controls::{POPOVER_LAYER_PRIORITY, handle_tab_focus, track_bounds};
+
+/// Width of the drop-down arrow.
+pub(super) const CHEVRON_WIDTH: Pixels = px(10.);
 
 impl Select {
     fn line_shadow(&self, theme: &Theme, focused: bool) -> Vec<BoxShadow> {
@@ -132,6 +135,7 @@ impl Select {
 impl Render for Select {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let closed_tip = self.closed_tooltip_overlay(window, cx);
+        let min_width = self.fit_min_width(window, cx);
         let theme = Theme::get(cx);
         let focused = self.trigger_focus.is_focused(window);
         let (display, muted) = match self.selected_label() {
@@ -158,6 +162,7 @@ impl Render for Select {
             .justify_between()
             .gap(theme.space.sm)
             .w_full()
+            .when_some(min_width, Styled::min_w)
             .px(pad_x)
             .py(pad_y)
             .bg(theme.controls.select.bg.normal)
@@ -206,7 +211,7 @@ fn chevron_down(color: Hsla) -> impl IntoElement {
         },
     )
     .flex_none()
-    .w(px(10.))
+    .w(CHEVRON_WIDTH)
     .h(px(10.))
 }
 

@@ -2,6 +2,7 @@ mod entries;
 mod keys;
 mod popover;
 mod trigger;
+mod width;
 
 use std::{cell::Cell, rc::Rc, time::Instant};
 
@@ -46,6 +47,7 @@ pub struct Select {
     disabled: bool,
     dim_when_disabled: bool,
     size: ControlSize,
+    fit_width: Option<width::FitWidth>,
     closed_tooltip: ClosedTooltip,
     filter_placeholder: Option<SharedString>,
     filter_input: Option<(Entity<TextInput>, Subscription)>,
@@ -83,6 +85,7 @@ impl Select {
             disabled: false,
             dim_when_disabled: true,
             size: ControlSize::Regular,
+            fit_width: None,
             closed_tooltip: ClosedTooltip::Off,
             filter_placeholder: None,
             filter_input: None,
@@ -236,6 +239,7 @@ impl Select {
     /// Replace the entries list. Clears selection if it no longer points to a selectable option.
     pub fn set_entries(&mut self, entries: Vec<SelectEntry>, cx: &mut Context<Self>) {
         self.entries = entries;
+        self.reset_fit_width();
         if let Some(ix) = self.selected
             && !self.entries.get(ix).is_some_and(SelectEntry::is_selectable)
         {
@@ -248,6 +252,7 @@ impl Select {
     /// Set whether the select uses compact typography and padding after creation.
     pub fn set_compact(&mut self, compact: bool, cx: &mut Context<Self>) {
         if self.size.set_compact(compact) {
+            self.reset_fit_width();
             cx.notify();
         }
     }
