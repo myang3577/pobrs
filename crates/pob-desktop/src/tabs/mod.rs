@@ -5,6 +5,7 @@
 //! [`crate::WorkbenchStore::run_edit`], queries via [`crate::WorkbenchStore::query`], and
 //! reports errors via [`crate::WorkbenchStore::set_error`].
 
+pub mod calcs;
 pub mod config;
 pub mod import;
 pub mod items;
@@ -28,6 +29,8 @@ pub enum TabId {
     Tree,
     /// Socket groups, gems, and Gem Options.
     Skills,
+    /// Calculation sections and their breakdowns.
+    Calcs,
 }
 
 /// A row of tab buttons in the sidebar navigation strip.
@@ -40,6 +43,7 @@ impl TabId {
         &[
             &[Self::ImportExport, Self::Notes, Self::Configuration],
             &[Self::Tree, Self::Skills, Self::Items],
+            &[Self::Calcs],
         ]
     }
 
@@ -53,6 +57,7 @@ impl TabId {
             Self::Tree => "Tree",
             Self::Skills => "Skills",
             Self::Items => "Items",
+            Self::Calcs => "Calcs",
         }
     }
 
@@ -63,6 +68,7 @@ impl TabId {
             1 => Some(Self::Tree),
             2 => Some(Self::Skills),
             3 => Some(Self::Items),
+            4 => Some(Self::Calcs),
             5 => Some(Self::Configuration),
             6 => Some(Self::Notes),
             _ => None,

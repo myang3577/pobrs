@@ -27,6 +27,7 @@ use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
+use crate::tabs::calcs::{CalcsOverlays, CalcsTab};
 use crate::tabs::config::{ConfigTab, FocusConfigSearch, ToggleConfigDiffs};
 use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
 use crate::tabs::import::{ImportTab, ImportTabEvent};
@@ -70,6 +71,7 @@ pub struct DesktopApp {
     import: Entity<ImportTab>,
     notes: Entity<NotesTab>,
     config: Entity<ConfigTab>,
+    calcs: Entity<CalcsTab>,
     opened_link: Entity<OpenedLinkImport>,
     active_tab: Option<TabId>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
@@ -95,6 +97,8 @@ impl DesktopApp {
         let items = cx.new(|cx| ItemsTab::new(store.clone(), tree.clone(), window, cx));
         let import = cx.new(|cx| ImportTab::new(store.clone(), window, cx));
         let config = cx.new(|cx| ConfigTab::new(store.clone(), window, cx));
+        let calcs_overlays = cx.new(|cx| CalcsOverlays::new(store.clone(), cx));
+        let calcs = cx.new(|cx| CalcsTab::new(store.clone(), calcs_overlays, window, cx));
         let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
         let close_guard = Arc::new(CloseGuard::default());
@@ -149,6 +153,7 @@ impl DesktopApp {
             import,
             notes,
             config,
+            calcs,
             opened_link,
             active_tab: None,
             tab_focus: None,
@@ -383,6 +388,7 @@ impl Render for DesktopApp {
                     this.config.update(cx, ConfigTab::toggle_diffs);
                 }
             }))
+            .on_action(cx.listener(Self::handle_focus_calcs_search))
             .on_action(cx.listener(Self::handle_undo))
             .on_action(cx.listener(Self::handle_redo))
             .on_action(cx.listener(Self::handle_save))
@@ -438,6 +444,7 @@ impl Render for DesktopApp {
                             .child(self.render_active_tab(cx)),
                     ),
             )
+            .child(self.calcs.read(cx).overlays().clone())
             .child(self.render_modals(cx).children(tree_dialogs))
     }
 }

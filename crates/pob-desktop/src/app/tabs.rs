@@ -4,6 +4,7 @@ use gpui::{AnyElement, Context, Entity, Focusable, prelude::*};
 
 use super::{DesktopApp, PendingGuard, status};
 use crate::tabs::TabId;
+use crate::tabs::calcs::CalcsTab;
 use crate::tabs::config::ConfigTab;
 use crate::tabs::import::opened_link::OpenedLinkImport;
 use crate::tabs::import::{ImportRequest, ImportTab};
@@ -22,6 +23,12 @@ impl DesktopApp {
     #[must_use]
     pub const fn items_tab(&self) -> &Entity<ItemsTab> {
         &self.items
+    }
+
+    /// The Calcs tab.
+    #[must_use]
+    pub const fn calcs(&self) -> &Entity<CalcsTab> {
+        &self.calcs
     }
 
     /// The Notes tab.
@@ -99,6 +106,7 @@ impl DesktopApp {
                 | TabId::Tree
                 | TabId::Skills
                 | TabId::Items
+                | TabId::Calcs
                 | TabId::Configuration => self.focus_handle.clone(),
             });
         }
@@ -115,6 +123,7 @@ impl DesktopApp {
             Some(TabId::ImportExport) => self.import.clone().into_any_element(),
             Some(TabId::Notes) => self.notes.clone().into_any_element(),
             Some(TabId::Items) => self.items.clone().into_any_element(),
+            Some(TabId::Calcs) => self.calcs.clone().into_any_element(),
             Some(TabId::Configuration) => self.config.clone().into_any_element(),
             None => status::render_status_area(&self.store, cx).into_any_element(),
         }

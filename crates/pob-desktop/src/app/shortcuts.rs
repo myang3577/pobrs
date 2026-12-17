@@ -4,6 +4,7 @@
 use gpui::{Context, Window};
 
 use super::DesktopApp;
+use crate::actions::FocusSearch;
 use crate::actions::{CloseBuild, DismissPopover, OpenImport, Quit, Redo, Save, Undo};
 use crate::tabs::TabId;
 use crate::workbench::WorkbenchStore;
@@ -78,6 +79,18 @@ impl DesktopApp {
     ) {
         if !self.has_open_modal(cx) {
             self.request_close_build(window, cx);
+        }
+    }
+
+    pub(super) fn handle_focus_calcs_search(
+        &mut self,
+        _: &FocusSearch,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.has_open_modal(cx) && self.active_tab == Some(TabId::Calcs) {
+            self.calcs
+                .update(cx, |calcs, cx| calcs.focus_search(window, cx));
         }
     }
 
