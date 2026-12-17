@@ -2,9 +2,7 @@
 
 use std::ops::Range;
 
-use gpui::{
-    ClipboardItem, Context, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Window,
-};
+use gpui::{ClipboardItem, Context, MouseDownEvent, MouseUpEvent, Pixels, Point, Window};
 
 use super::keys::{
     Backspace, Copy, Cut, Delete, DeleteWordLeft, DeleteWordRight, End, Home, Left, Paste, Redo,
@@ -204,14 +202,20 @@ impl TextInput {
         cx: &mut Context<Self>,
     ) {
         window.focus(&self.focus_handle, cx);
-        let offset = self.index_for_position(event.position);
         match event.click_count {
-            0 | 1 if event.modifiers.shift => self.select_to(offset, window, cx),
             0 | 1 => {
-                self.selecting = true;
-                self.move_to(offset, window, cx);
+                let offset = self.caret_for_position(event.position, window);
+                if event.modifiers.shift {
+                    self.select_to(offset, window, cx);
+                } else {
+                    self.selecting = true;
+                    self.move_to(offset, window, cx);
+                }
             }
-            2 => self.select_range(segment_at(&self.text, offset), window, cx),
+            2 => {
+                let offset = self.character_for_position(event.position, window);
+                self.select_range(segment_at(&self.text, offset), window, cx);
+            }
             _ => self.select_range(0..self.text.len(), window, cx),
         }
     }
@@ -220,25 +224,30 @@ impl TextInput {
         self.selecting = false;
     }
 
-    pub(super) fn on_mouse_move(
+    /// Extend the drag selection to `position`, which can be outside the field.
+    pub(super) fn drag_to(
         &mut self,
-        event: &MouseMoveEvent,
+        position: Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.selecting {
-            self.select_to(self.index_for_position(event.position), window, cx);
-        }
+        let offset = self.caret_for_position(position, window);
+        self.select_to(offset, window, cx);
     }
 
-    fn index_for_position(&self, position: Point<Pixels>) -> usize {
-        let (Some(bounds), Some(line)) = (self.last_bounds, self.last_layout.as_ref()) else {
-            return 0;
-        };
-        if self.text.is_empty() {
-            return 0;
-        }
-        line.closest_index_for_x(position.x - bounds.left() + self.scroll_x)
+    /// The caret offset closest to `position`.
+    pub(super) fn caret_for_position(&self, position: Point<Pixels>, window: &Window) -> usize {
+        self.current_line(window).map_or(0, |(line, bounds)| {
+            line.closest_index_for_x(position.x - bounds.left() + self.scroll_x)
+        })
+    }
+
+    /// The offset of the character under `position`, or the text end after the last character.
+    fn character_for_position(&self, position: Point<Pixels>, window: &Window) -> usize {
+        self.current_line(window).map_or(0, |(line, bounds)| {
+            line.index_for_x(position.x - bounds.left() + self.scroll_x)
+                .unwrap_or(self.text.len())
+        })
     }
 
     pub(super) fn move_to(&mut self, offset: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -267,6 +276,7 @@ impl TextInput {
     pub(super) fn selection_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.history.last_edit = None;
         window.notify_text_selection_changed(&self.focus_handle);
+        self.pause_blinking(window, cx);
         cx.notify();
     }
 
@@ -329,6 +339,7 @@ impl TextInput {
 
     pub(super) fn text_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         window.notify_text_input_changed(&self.focus_handle);
+        self.pause_blinking(window, cx);
         cx.emit(TextInputEvent::Change);
         cx.notify();
     }

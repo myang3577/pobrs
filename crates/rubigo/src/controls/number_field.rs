@@ -65,7 +65,7 @@ impl NumberField {
     /// Create a decimal field without bounds that shows `value`.
     pub fn new(value: Option<f64>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(cx);
+            let mut input = TextInput::new(window, cx);
             input.set_text(format_value(value), cx);
             input
         });

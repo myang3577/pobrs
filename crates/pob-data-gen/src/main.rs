@@ -19,8 +19,9 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::Deserialize;
 use serde_json::json;
 
-fn write_json(summary: &serde_json::Value, out: &mut impl Write) -> Result<(), String> {
-    let text = serde_json::to_string_pretty(summary)
+fn write_json(mut summary: serde_json::Value, out: &mut impl Write) -> Result<(), String> {
+    summary.sort_all_objects();
+    let text = serde_json::to_string_pretty(&summary)
         .map_err(|err| format!("failed to serialize summary: {err}"))?;
     writeln!(out, "{text}").map_err(|err| format!("failed to write output: {err}"))
 }
@@ -120,7 +121,7 @@ fn inspect_game_data(path: &Path, out: &mut impl Write) -> Result<(), String> {
             .filter(|b| !b.implicit_mod_types.is_empty())
             .count(),
     });
-    write_json(&summary, out)
+    write_json(summary, out)
 }
 
 /// The parts of a constants file that the summary counts.
@@ -165,7 +166,7 @@ fn inspect_constants(path: &Path, out: &mut impl Write) -> Result<(), String> {
         "skill_stat_count": data.skill_stat_map.len(),
         "skill_stat_mod_count": mods + group_mods,
     });
-    write_json(&summary, out)
+    write_json(summary, out)
 }
 
 fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
@@ -182,7 +183,7 @@ fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
         "mastery_node_count": tree.count_kind(NodeKind::Mastery),
         "mastery_effect_count": tree.mastery_effects.len(),
     });
-    write_json(&summary, out)
+    write_json(summary, out)
 }
 
 /// Replaces one top-level table of a game data file.
@@ -198,6 +199,7 @@ fn replace_table(data_path: &Path, key: &str, table: &impl serde::Serialize) -> 
         key.to_owned(),
         serde_json::to_value(table).map_err(|err| format!("failed to encode {key}: {err}"))?,
     );
+    data.sort_all_objects();
     let text = serde_json::to_string(&data)
         .map_err(|err| format!("failed to serialize game data: {err}"))?;
     replace_file_atomic(data_path, &text)
@@ -279,14 +281,14 @@ fn inspect_display(path: &Path, out: &mut impl Write) -> Result<(), String> {
         "minion_sidebar_lines": data.minion_sidebar.len(),
         "calc_sections": data.calc_sections.len(),
     });
-    write_json(&summary, out)
+    write_json(summary, out)
 }
 
 fn inspect_assets(path: &Path, out: &mut impl Write) -> Result<(), String> {
     let manifest = GameAssetManifest::from_path(path)?;
     let summary = serde_json::to_value(summarize_manifest(&manifest))
         .map_err(|err| format!("failed to encode summary: {err}"))?;
-    write_json(&summary, out)
+    write_json(summary, out)
 }
 
 fn run_export_assets(
@@ -304,7 +306,7 @@ fn run_export_assets(
     })?;
     let val =
         serde_json::to_value(summary).map_err(|err| format!("failed to encode summary: {err}"))?;
-    write_json(&val, out)
+    write_json(val, out)
 }
 
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
@@ -319,7 +321,7 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         }
         [cmd, data, uniques] if cmd == "merge-uniques" => {
             let count = merge_uniques(Path::new(data), Path::new(uniques))?;
-            write_json(&json!({ "unique_count": count }), out)
+            write_json(json!({ "unique_count": count }), out)
         }
         [cmd, game, pob_src, raw_json, out_dir] if cmd == "export-assets" => {
             run_export_assets(game, pob_src, raw_json, out_dir, out)
@@ -398,5 +400,58 @@ mod tests {
                 .is_err_and(|error| error.contains("Item Class: Jewels"))
         );
         assert!(check_unique_texts(&[good, wrong_base]).is_err());
+    }
+
+    #[test]
+    fn write_json_sorts_object_keys_recursively() -> Result<(), Box<dyn std::error::Error>> {
+        let mut out = Vec::new();
+        write_json(
+            json!({
+                "game": "poe1",
+                "upstream_commit": "abc",
+                "character_constant_count": 3,
+                "nested": { "zeta": 1, "alpha": 2 },
+            }),
+            &mut out,
+        )?;
+        let text = String::from_utf8(out)?;
+        assert_eq!(
+            text,
+            "{\n  \"character_constant_count\": 3,\n  \"game\": \"poe1\",\n  \"nested\": {\n    \"alpha\": 2,\n    \"zeta\": 1\n  },\n  \"upstream_commit\": \"abc\"\n}\n"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn replace_table_sorts_object_keys_recursively() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = env::temp_dir().join(format!("pob-data-gen-sorted-{}", std::process::id()));
+        fs::create_dir_all(&dir)?;
+        let target = dir.join("game-data-poe1.json");
+        fs::write(&target, r#"{"zeta":1,"game":"poe1"}"#)?;
+
+        let uniques = vec![UniqueItemDef {
+            name: "That Which Was Taken".to_owned(),
+            base_name: "Crimson Jewel".to_owned(),
+            item_type: "Jewel".to_owned(),
+            raw: "Rarity: UNIQUE\nThat Which Was Taken\nCrimson Jewel".to_owned(),
+            league: None,
+            source: None,
+            req_level: 0,
+            req_str: 0,
+            req_dex: 0,
+            req_int: 0,
+        }];
+        replace_table(&target, "uniques", &uniques)?;
+
+        let written = fs::read_to_string(&target)?;
+        let _ = fs::remove_dir_all(&dir);
+        let game_pos = written.find("\"game\"");
+        let uniques_pos = written.find("\"uniques\"");
+        let zeta_pos = written.find("\"zeta\"");
+        assert!(game_pos < uniques_pos && uniques_pos < zeta_pos);
+        let base_pos = written.find("\"base_name\"");
+        let name_pos = written.find("\"name\"");
+        assert!(base_pos.is_some() && base_pos < name_pos);
+        Ok(())
     }
 }

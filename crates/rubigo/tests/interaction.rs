@@ -1,8 +1,9 @@
 //! Interaction tests for the themed controls.
 
 use gpui::{
-    Context, IntoElement, KeyUpEvent, Keystroke, Modifiers, Render, TestAppContext, Window, div,
-    point, prelude::*, px,
+    AccessibleAction, App, Context, Element, FontWeight, IntoElement, KeyUpEvent, Keystroke,
+    Modifiers, Render, RenderOnce, Role, TestAppContext, Toggled, Window, accesskit, div, point,
+    prelude::*, px,
 };
 use rubigo::{Button, Checkbox, Tab, Tabs, Theme};
 
@@ -14,6 +15,9 @@ fn initialization_installs_hairline(cx: &mut TestAppContext) {
         let theme = Theme::get(cx);
         assert_eq!(theme.text.family.as_ref(), "Geist");
         assert_eq!(theme.text.mono_family.as_ref(), "Geist Mono");
+        assert_eq!(theme.text.section_weight, FontWeight::MEDIUM);
+        assert_eq!(theme.text.tab_weight, FontWeight::MEDIUM);
+        assert_eq!(theme.text.tab_selected_weight, FontWeight::SEMIBOLD);
     });
 }
 
@@ -66,6 +70,116 @@ fn focused_checkbox_responds_to_space(cx: &mut TestAppContext) {
         },
     });
     assert!(view.read_with(cx, |view, _| view.checked));
+}
+
+#[gpui::test]
+fn disabled_controls_expose_accesskit_disabled_state(cx: &mut TestAppContext) {
+    assert!(cx.update(rubigo::init).is_ok());
+    let (_, cx) = cx.add_window_view(|_, _| Controls::default());
+
+    cx.update(|window, cx| {
+        let enabled_button = a11y_node(
+            Button::new("enabled-btn", "Run").on_click(|_, _, _| {}),
+            Role::Button,
+            window,
+            cx,
+        );
+        assert!(!enabled_button.is_disabled());
+        assert!(enabled_button.supports_action(AccessibleAction::Click));
+        assert!(enabled_button.supports_action(AccessibleAction::Focus));
+
+        let disabled_button = a11y_node(
+            Button::new("disabled-btn", "Disabled")
+                .disabled(true)
+                .on_click(|_, _, _| {}),
+            Role::Button,
+            window,
+            cx,
+        );
+        assert!(disabled_button.is_disabled());
+        assert!(!disabled_button.supports_action(AccessibleAction::Click));
+        assert!(!disabled_button.supports_action(AccessibleAction::Focus));
+
+        let enabled_checkbox = a11y_node(
+            Checkbox::new("enabled-cb", "Show details", true).on_change(|_, _, _| {}),
+            Role::CheckBox,
+            window,
+            cx,
+        );
+        assert!(!enabled_checkbox.is_disabled());
+        assert_eq!(enabled_checkbox.toggled(), Some(Toggled::True));
+        assert!(enabled_checkbox.supports_action(AccessibleAction::Click));
+        assert!(enabled_checkbox.supports_action(AccessibleAction::Focus));
+
+        let disabled_checkbox = a11y_node(
+            Checkbox::new("disabled-cb", "Disabled", false)
+                .disabled(true)
+                .on_change(|_, _, _| {}),
+            Role::CheckBox,
+            window,
+            cx,
+        );
+        assert!(disabled_checkbox.is_disabled());
+        assert_eq!(disabled_checkbox.toggled(), Some(Toggled::False));
+        assert!(!disabled_checkbox.supports_action(AccessibleAction::Click));
+        assert!(!disabled_checkbox.supports_action(AccessibleAction::Focus));
+
+        let enabled_tab = a11y_node(
+            Tab::new("enabled-tab", "Overview")
+                .selected(true)
+                .on_click(|_, _, _| {}),
+            Role::Tab,
+            window,
+            cx,
+        );
+        assert!(!enabled_tab.is_disabled());
+        assert_eq!(enabled_tab.is_selected(), Some(true));
+        assert!(enabled_tab.supports_action(AccessibleAction::Click));
+        assert!(enabled_tab.supports_action(AccessibleAction::Focus));
+
+        let disabled_tab = a11y_node(
+            Tab::new("disabled-tab", "History")
+                .disabled(true)
+                .on_click(|_, _, _| {}),
+            Role::Tab,
+            window,
+            cx,
+        );
+        assert!(disabled_tab.is_disabled());
+        assert_eq!(disabled_tab.is_selected(), Some(false));
+        assert!(!disabled_tab.supports_action(AccessibleAction::Click));
+        assert!(!disabled_tab.supports_action(AccessibleAction::Focus));
+    });
+}
+
+#[gpui::test]
+fn wrapped_controls_register_in_window_a11y_tree(cx: &mut TestAppContext) {
+    assert!(cx.update(rubigo::init).is_ok());
+    let (_, cx) = cx.add_window_view(|_, _| Controls::default());
+
+    cx.simulate_accessibility_activation();
+    assert!(cx.refresh().is_ok());
+    let tree = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .unwrap_or_default();
+    assert!(tree.contains("\"role\": \"CheckBox\""));
+    assert!(tree.contains("\"role\": \"Tab\""));
+    assert!(tree.contains("\"role\": \"Button\""));
+    assert!(tree.contains("\"label\": \"Disabled\""));
+    assert!(tree.contains("\"label\": \"Third\""));
+}
+
+fn a11y_node(
+    control: impl RenderOnce,
+    expected_role: Role,
+    window: &mut Window,
+    cx: &mut App,
+) -> accesskit::Node {
+    let element = control.render(window, cx).into_element();
+    assert_eq!(element.a11y_role(), Some(expected_role));
+    let mut node = accesskit::Node::new(expected_role);
+    element.write_a11y_info(&mut node);
+    node
 }
 
 #[derive(Default)]

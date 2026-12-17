@@ -8,7 +8,7 @@ use gpui::{
 
 use super::keys::{self, Confirm, Dismiss, First, Last, Next, Previous};
 use crate::Theme;
-use crate::controls::{list::next_enabled_row, style_overlay_surface};
+use crate::controls::{FocusNext, FocusPrevious, list::next_enabled_row, style_overlay_surface};
 
 type SelectCallback = Box<dyn Fn(&mut Window, &mut App)>;
 
@@ -186,6 +186,26 @@ impl MenuPopup {
     fn on_dismiss(&mut self, _: &Dismiss, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss(window, cx);
     }
+
+    fn on_dismiss_and_focus_next(
+        &mut self,
+        _: &FocusNext,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.dismiss(window, cx);
+        window.dispatch_action(Box::new(FocusNext), cx);
+    }
+
+    fn on_dismiss_and_focus_previous(
+        &mut self,
+        _: &FocusPrevious,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.dismiss(window, cx);
+        window.dispatch_action(Box::new(FocusPrevious), cx);
+    }
 }
 
 impl Focusable for MenuPopup {
@@ -298,6 +318,8 @@ impl Render for MenuPopup {
         .on_action(cx.listener(Self::on_last))
         .on_action(cx.listener(Self::on_confirm))
         .on_action(cx.listener(Self::on_dismiss))
+        .on_action(cx.listener(Self::on_dismiss_and_focus_next))
+        .on_action(cx.listener(Self::on_dismiss_and_focus_previous))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
         .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, window, cx| {
