@@ -7,6 +7,7 @@ mod cancel;
 mod commands;
 mod imports;
 mod library;
+pub(crate) mod outbox;
 mod queue;
 mod sharing;
 mod view_state;

@@ -188,6 +188,7 @@ pub(crate) fn render_diffs_hidden_chip<V: 'static>(
     Some(
         div()
             .id("diffs-hidden-chip")
+            .debug_selector(|| "diffs-hidden-chip".to_owned())
             .absolute()
             .right(px(12.))
             .bottom(px(12.))

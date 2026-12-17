@@ -26,6 +26,7 @@ use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
+use crate::tabs::config::{ConfigTab, FocusConfigSearch, ToggleConfigDiffs};
 use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
 use crate::tabs::import::{ImportTab, ImportTabEvent};
 use crate::tabs::notes::NotesTab;
@@ -63,6 +64,7 @@ pub struct DesktopApp {
     tree: Entity<TreeTab>,
     import: Entity<ImportTab>,
     notes: Entity<NotesTab>,
+    config: Entity<ConfigTab>,
     opened_link: Entity<OpenedLinkImport>,
     active_tab: Option<TabId>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
@@ -85,6 +87,7 @@ impl DesktopApp {
         let sidebar = cx.new(|cx| SidebarView::new(store.clone(), window, cx));
         let tree = cx.new(|cx| TreeTab::new(store.clone(), window, cx));
         let import = cx.new(|cx| ImportTab::new(store.clone(), window, cx));
+        let config = cx.new(|cx| ConfigTab::new(store.clone(), window, cx));
         let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
         let close_guard = Arc::new(CloseGuard::default());
@@ -115,6 +118,7 @@ impl DesktopApp {
                     OpenedLinkEvent::Import(request) => this.request_import(request.clone(), cx),
                 },
             ),
+            cx.observe(&config, |_, _, cx| cx.notify()),
             cx.observe(&import, |_, _, cx| cx.notify()),
             cx.observe(&opened_link, |_, _, cx| cx.notify()),
             cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
@@ -133,6 +137,7 @@ impl DesktopApp {
             tree,
             import,
             notes,
+            config,
             opened_link,
             active_tab: None,
             tab_focus: None,
@@ -212,6 +217,7 @@ impl DesktopApp {
             || self.pending_guard.is_some()
             || self.dialogs.is_open()
             || self.tree.read(cx).has_open_modal()
+            || self.config.read(cx).has_open_modal(cx)
             || self.import.read(cx).has_dialog(cx)
             || self.opened_link.read(cx).is_open()
     }
@@ -334,6 +340,17 @@ impl Render for DesktopApp {
             .font_family(theme.text.family.clone())
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
             .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
+            .on_action(cx.listener(|this, _: &FocusConfigSearch, window, cx| {
+                if !this.has_open_modal(cx) {
+                    let search = this.config.read(cx).search().focus_handle(cx);
+                    window.focus(&search, cx);
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ToggleConfigDiffs, _, cx| {
+                if !this.has_open_modal(cx) {
+                    this.config.update(cx, ConfigTab::toggle_diffs);
+                }
+            }))
             .on_action(cx.listener(Self::handle_undo))
             .on_action(cx.listener(Self::handle_redo))
             .on_action(cx.listener(Self::handle_save))

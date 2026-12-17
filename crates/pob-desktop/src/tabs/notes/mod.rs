@@ -1,7 +1,6 @@
 //! The Notes tab: the notes of the build with upstream colour codes, colour buttons, zoom, and
 //! the undo history of the notes editor (upstream `NotesTab.lua`).
 
-mod live;
 mod render;
 mod zoom;
 
@@ -9,7 +8,7 @@ use gpui::{
     App, AppContext, Context, Entity, Focusable, Hsla, KeyBinding, Subscription, Window, actions,
     px, rgb,
 };
-use pob_app::AppError;
+use pob_workbench::Workbench;
 use pob_workbench::edit::notes::{
     NotesHistory, NotesText, apply_visible_edit, colored_parts, colored_text, find_edit,
     text_range, visible_index, visible_text,
@@ -17,7 +16,7 @@ use pob_workbench::edit::notes::{
 use rubigo::{ColorSpan, TextArea, TextAreaEvent};
 
 use crate::workbench::WorkbenchStore;
-use live::NotesOutbox;
+use crate::workbench::outbox::Outbox;
 use zoom::{DEFAULT_SIZE, Zoom, zoomed};
 
 /// Key context of the notes editor.
@@ -77,7 +76,7 @@ pub struct NotesTab {
     text: String,
     show_codes: bool,
     history: NotesHistory,
-    outbox: NotesOutbox,
+    outbox: Outbox<String>,
     size: f32,
     generation: Option<u64>,
     _subscriptions: Vec<Subscription>,
@@ -106,7 +105,7 @@ impl NotesTab {
             text: String::new(),
             show_codes: false,
             history: NotesHistory::new(""),
-            outbox: NotesOutbox::default(),
+            outbox: Outbox::default(),
             size: DEFAULT_SIZE,
             generation: None,
             _subscriptions: subscriptions,
@@ -232,25 +231,8 @@ impl NotesTab {
     }
 
     fn send(&self, cx: &mut Context<Self>) {
-        if !self.outbox.put(self.text.clone()) {
-            return;
-        }
-        let outbox = self.outbox.clone();
-        self.store.update(cx, |store, cx| {
-            store.run_edit(
-                move |workbench| {
-                    let sent = match outbox.take() {
-                        Some(text) => workbench.update_notes(text),
-                        None => workbench
-                            .build_view()?
-                            .ok_or_else(|| AppError::NoActiveBuild.into()),
-                    };
-                    outbox.finish();
-                    sent
-                },
-                cx,
-            );
-        });
+        self.outbox
+            .send(self.text.clone(), &self.store, Workbench::update_notes, cx);
     }
 
     fn on_area_event(

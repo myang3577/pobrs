@@ -1,0 +1,404 @@
+//! Drawing of the tab: the config set, the search row, and the sections in their columns.
+
+use gpui::{
+    AnyElement, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Render, SharedString,
+    Styled, Window, deferred, div, prelude::*, px, relative,
+};
+use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
+use pob_workbench::views::config_tab::layout::{SECTION_GAP, SECTION_WIDTH};
+use pob_workbench::views::config_tab::tooltip::{TooltipLine, TooltipTone};
+use rubigo::{Button, Checkbox, Theme};
+
+use super::row::{OptionModel, RowModel, SectionModel, section_models, tooltip_lines};
+use super::{Catalog, ConfigTab};
+use crate::tabs::tree::toolbar::render_diffs_hidden_chip;
+use crate::widgets::colors;
+use crate::widgets::form::muted;
+
+/// Padding of the tab.
+const PANEL_PADDING: f32 = 16.;
+/// Gap between the rows of the tab.
+const PANEL_GAP: f32 = 12.;
+/// Gap between the columns of sections.
+const COLUMN_GAP: f32 = 10.;
+/// Padding of a section box.
+const SECTION_PADDING_X: f32 = 12.;
+const SECTION_PADDING_Y: f32 = 8.;
+/// Gap between the label and the control of a row.
+const ROW_GAP: f32 = 8.;
+/// Width of the rows: the section without its border and padding.
+const ROW_WIDTH: f32 = SECTION_WIDTH - 2. - 2. * SECTION_PADDING_X;
+/// Width of the label column (2fr of the row).
+const LABEL_WIDTH: f32 = (ROW_WIDTH - ROW_GAP) * 2. / 3.;
+/// Width of the control column (1fr of the row).
+const CONTROL_WIDTH: f32 = ROW_WIDTH - ROW_GAP - LABEL_WIDTH;
+/// Width of the search field.
+const SEARCH_WIDTH: f32 = 360.;
+/// Least width of an option tooltip (18rem).
+pub(super) const TOOLTIP_MIN_WIDTH: f32 = 288.;
+/// Text size of an option tooltip (0.85rem).
+pub(super) const TOOLTIP_TEXT_SIZE: f32 = 13.6;
+/// Paint order of a tooltip: above the sections, below the drop-down lists.
+const TOOLTIP_PRIORITY: usize = 5;
+
+/// The notice of the catalog, if any.
+fn notice(catalog: &Catalog) -> Option<String> {
+    match catalog {
+        Catalog::Unloaded => Some("Load game data to list config options.".to_owned()),
+        Catalog::Loading { .. } => Some("Loading config options...".to_owned()),
+        Catalog::Failed(error) => Some(format!("Could not load config options: {error}")),
+        Catalog::Ready(sections) if sections.is_empty() => {
+            Some("No config options found.".to_owned())
+        }
+        Catalog::Ready(_) => None,
+    }
+}
+
+/// The colour of a label: green when a source grants the condition, red when invalid.
+fn label_color(option: &OptionModel, normal: Hsla) -> Hsla {
+    if option.invalid {
+        colors::danger()
+    } else if option.active_source {
+        colors::ok()
+    } else {
+        normal
+    }
+}
+
+/// A frame around a control whose value is not the default (red when invalid). It takes no
+/// space, as a CSS outline.
+fn changed_outline(option: &OptionModel, theme: &Theme) -> Option<Div> {
+    option.value.changed.then(|| {
+        let color = if option.invalid {
+            colors::danger()
+        } else {
+            theme.colors.accent
+        };
+        div()
+            .absolute()
+            .inset(px(-1.))
+            .border_1()
+            .border_color(color)
+    })
+}
+
+fn tooltip_line(line: &TooltipLine, theme: &Theme) -> Div {
+    let color = match line.tone {
+        TooltipTone::Plain => theme.colors.text,
+        TooltipTone::Tip => colors::ok(),
+        TooltipTone::Danger => colors::danger(),
+    };
+    div().text_color(color).child(line.text.clone())
+}
+
+/// The frame of a section: its border, its padding, and its summary line.
+fn section_frame(id: SharedString, name: &str, theme: &Theme) -> (Div, gpui::Stateful<Div>) {
+    let frame = div()
+        .relative()
+        .w(px(SECTION_WIDTH))
+        .px(px(SECTION_PADDING_X))
+        .py(px(SECTION_PADDING_Y))
+        .border_1()
+        .border_color(colors::border());
+    let summary = div()
+        .id(id)
+        .cursor_pointer()
+        .text_color(theme.colors.accent)
+        .child(name.to_owned());
+    (frame, summary)
+}
+
+impl ConfigTab {
+    fn render_search_row(&self, cx: &mut Context<Self>) -> Div {
+        let searching = !self.search.read(cx).text().is_empty();
+        let label = if self.show_all {
+            "Hide Ineligible Configurations"
+        } else {
+            "Show All Configurations"
+        };
+        div()
+            .flex()
+            .items_end()
+            .gap(px(PANEL_GAP))
+            .child(
+                div()
+                    .relative()
+                    .w(px(SEARCH_WIDTH))
+                    .child(self.search.clone())
+                    .when(searching, |field| {
+                        field.child(
+                            div()
+                                .debug_selector(|| "config-search-clear".to_owned())
+                                .absolute()
+                                .top_0()
+                                .bottom_0()
+                                .right_0()
+                                .child(Button::new("config-search-clear", "×").on_click(
+                                    cx.listener(|tab, _, window, cx| tab.clear_search(window, cx)),
+                                )),
+                        )
+                    }),
+            )
+            .child(
+                div().debug_selector(|| "config-show-all".to_owned()).child(
+                    Button::new("config-show-all", label)
+                        .on_click(cx.listener(|tab, _, _, cx| tab.toggle_show_all(cx))),
+                ),
+            )
+    }
+
+    fn render_tooltip(&self, option: &OptionModel, cx: &Context<Self>) -> Option<AnyElement> {
+        let id = &option.option.id;
+        if !self.hover.shows(id) {
+            return None;
+        }
+        let build = self.store.read(cx).build()?;
+        let theme = Theme::get(cx);
+        let lines = tooltip_lines(option, self.hover.pointed(id), build);
+        let diff = self.preview.read(cx).diff(option.diff_heading(), cx);
+        if lines.is_empty() && diff.is_none() {
+            return None;
+        }
+        let tooltip = div()
+            .absolute()
+            .min_w(px(TOOLTIP_MIN_WIDTH))
+            .px(px(9.6))
+            .py(px(6.4))
+            .bg(theme.colors.surface)
+            .border_1()
+            .border_color(theme.colors.border_strong)
+            .text_size(px(TOOLTIP_TEXT_SIZE))
+            .line_height(relative(theme.text.line_height))
+            .children(lines.iter().map(|line| tooltip_line(line, theme)))
+            .children(diff);
+        // An open list covers the space below the row.
+        let tooltip = if self.hover.list_open(id) {
+            tooltip.top_0().left(px(ROW_WIDTH + 8.))
+        } else {
+            tooltip.top_full().left_0()
+        };
+        Some(
+            deferred(tooltip.debug_selector(|| "config-option-tooltip".to_owned()))
+                .with_priority(TOOLTIP_PRIORITY)
+                .into_any_element(),
+        )
+    }
+
+    fn render_check(option: &OptionModel, cx: &Context<Self>) -> AnyElement {
+        let theme = Theme::get(cx);
+        let id = option.option.id.clone();
+        let checked = option.shown == "true";
+        let debug_id = id.clone();
+        let toggle = {
+            let (tab, id) = (cx.weak_entity(), id.clone());
+            move |checked: bool, cx: &mut gpui::App| {
+                let _ = tab.update(cx, |tab, cx| {
+                    tab.apply(&id, Some(&ConfigOptionValue::Bool(checked)), cx);
+                });
+            }
+        };
+        let label_toggle = toggle.clone();
+        div()
+            .flex()
+            .items_center()
+            .gap(px(ROW_GAP))
+            .child(
+                div()
+                    .id(SharedString::from(format!("config-check-label-{id}")))
+                    .w(px(LABEL_WIDTH))
+                    .text_right()
+                    .cursor_pointer()
+                    .text_color(label_color(option, theme.colors.text))
+                    .on_click(move |_, _, cx| label_toggle(!checked, cx))
+                    .child(option.option.label.clone()),
+            )
+            .child(
+                div()
+                    .debug_selector(|| format!("config-check-{debug_id}"))
+                    .relative()
+                    .size(theme.space.checkbox)
+                    .child(
+                        Checkbox::new(
+                            SharedString::from(format!("config-check-{id}")),
+                            "",
+                            checked,
+                        )
+                        .aria_label(option.option.label.clone())
+                        .on_change(move |checked, _, cx| toggle(*checked, cx)),
+                    )
+                    .children(changed_outline(option, theme)),
+            )
+            .into_any_element()
+    }
+
+    fn render_field(&self, option: &OptionModel, cx: &Context<Self>) -> AnyElement {
+        let theme = Theme::get(cx);
+        let control = self
+            .controls
+            .get(&option.option.id)
+            .map(super::option::OptionControl::element);
+        let id = option.option.id.clone();
+        div()
+            .flex()
+            .items_center()
+            .gap(px(ROW_GAP))
+            .child(
+                div()
+                    .w(px(LABEL_WIDTH))
+                    .text_right()
+                    .text_color(label_color(option, theme.colors.text_muted))
+                    .child(option.option.label.clone()),
+            )
+            .child(
+                div()
+                    .debug_selector(|| format!("config-control-{id}"))
+                    .relative()
+                    .w(px(CONTROL_WIDTH))
+                    .children(control)
+                    .children(changed_outline(option, theme)),
+            )
+            .into_any_element()
+    }
+
+    fn render_option(&self, option: &OptionModel, cx: &Context<Self>) -> AnyElement {
+        let id = option.option.id.clone();
+        let control = if option.option.kind == ConfigOptionKind::Check {
+            Self::render_check(option, cx)
+        } else {
+            self.render_field(option, cx)
+        };
+        div()
+            .id(SharedString::from(format!("config-option-{id}")))
+            .debug_selector(|| format!("config-option-{id}"))
+            .relative()
+            .py(px(3.2))
+            .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
+                tab.set_hovered(&id, *hovered, cx);
+            }))
+            .child(control)
+            .children(self.render_tooltip(option, cx))
+            .into_any_element()
+    }
+
+    fn render_section(&self, section: &SectionModel, open: bool, cx: &Context<Self>) -> Div {
+        let theme = Theme::get(cx);
+        let name = section.name.clone();
+        let (frame, summary) = section_frame(
+            SharedString::from(format!("config-section-{name}")),
+            &section.name,
+            theme,
+        );
+        let summary = summary
+            .debug_selector(|| format!("config-section-{name}"))
+            .on_click(cx.listener(move |tab, _, _, cx| tab.toggle_section(&name, cx)));
+        let body: Vec<AnyElement> = if !open {
+            Vec::new()
+        } else if section.is_custom() {
+            vec![self.custom.clone().into_any_element()]
+        } else {
+            section
+                .rows
+                .iter()
+                .map(|row| match row {
+                    RowModel::Heading(label) => div()
+                        .mt(px(6.4))
+                        .mb(px(1.6))
+                        .font_weight(FontWeight::BOLD)
+                        .child(label.clone())
+                        .into_any_element(),
+                    RowModel::Option(option) => self.render_option(option, cx),
+                })
+                .collect()
+        };
+        frame
+            .child(self.measure_section(&section.name, cx))
+            .child(summary)
+            .children(body)
+    }
+
+    fn render_catalog(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Div> {
+        let Catalog::Ready(sections) = &self.catalog else {
+            return None;
+        };
+        let sections = sections.clone();
+        let query = self.query(cx);
+        let frame = {
+            let store = self.store.read(cx);
+            let build = store
+                .build()
+                .filter(|build| Some(build.game) == self.catalog_game)?;
+            section_models(&sections, build, &query, self.show_all)
+        };
+        for option in frame.iter().flat_map(|section| &section.rows) {
+            if let RowModel::Option(option) = option
+                && option.option.kind != ConfigOptionKind::Check
+            {
+                self.sync_control(option, window, cx);
+            }
+        }
+        self.frame = frame;
+        let searching = !query.is_empty();
+        let columns = self.layout.columns(&self.frame);
+        Some(
+            div()
+                .relative()
+                .flex()
+                .items_start()
+                .gap(px(COLUMN_GAP))
+                .child(self.measure_grid(cx))
+                .children(columns.into_iter().map(|column| {
+                    div().flex().flex_col().gap(px(SECTION_GAP)).children(
+                        column.into_iter().filter_map(|index| {
+                            let section = self.frame.get(index)?;
+                            let open = self.is_open(&section.name, searching);
+                            Some(self.render_section(section, open, cx))
+                        }),
+                    )
+                })),
+        )
+    }
+}
+
+impl Render for ConfigTab {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::get(cx);
+        let (size, line_height) = (theme.text.size, theme.text.line_height);
+        let notice = notice(&self.catalog);
+        let catalog = self.render_catalog(window, cx);
+        let chip = render_diffs_hidden_chip(
+            self.shows_diffs(cx),
+            self.store.clone(),
+            |tab: &mut Self, _, cx| tab.toggle_diffs(cx),
+            cx,
+        );
+        div()
+            .id("config-tab")
+            .relative()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .text_size(size)
+            .line_height(relative(line_height))
+            .child(self.measure_view(cx))
+            .child(
+                div()
+                    .id("config-tab-scroll")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .gap(px(PANEL_GAP))
+                    .p(px(PANEL_PADDING))
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .child(self.selector.clone())
+                    .children(notice.map(|notice| muted(notice, cx)))
+                    .when(catalog.is_some(), |panel| {
+                        panel.child(self.render_search_row(cx))
+                    })
+                    .children(catalog),
+            )
+            .children(chip)
+    }
+}

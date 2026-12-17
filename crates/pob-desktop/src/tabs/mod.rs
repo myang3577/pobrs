@@ -5,6 +5,7 @@
 //! [`crate::WorkbenchStore::run_edit`], queries via [`crate::WorkbenchStore::query`], and
 //! reports errors via [`crate::WorkbenchStore::set_error`].
 
+pub mod config;
 pub mod import;
 pub mod notes;
 
@@ -15,6 +16,8 @@ pub mod notes;
 pub enum TabId {
     /// Import/Export Build: build sharing, the build planner export, and game data.
     ImportExport,
+    /// Configuration options and custom modifiers.
+    Configuration,
     /// Notes of the build.
     Notes,
     /// The passive tree.
@@ -28,7 +31,10 @@ impl TabId {
     /// Tab rows shown in the sidebar tab strip, in upstream `Build.lua` order.
     #[must_use]
     pub const fn rows() -> &'static [TabRow] {
-        &[&[Self::ImportExport, Self::Notes], &[Self::Tree]]
+        &[
+            &[Self::ImportExport, Self::Notes, Self::Configuration],
+            &[Self::Tree],
+        ]
     }
 
     /// Display label of this tab in the sidebar tab strip.
@@ -36,6 +42,7 @@ impl TabId {
     pub const fn label(self) -> &'static str {
         match self {
             Self::ImportExport => "Import/Export Build",
+            Self::Configuration => "Configuration",
             Self::Notes => "Notes",
             Self::Tree => "Tree",
         }
@@ -46,6 +53,7 @@ impl TabId {
     pub const fn from_shortcut_number(number: u8) -> Option<Self> {
         match number {
             1 => Some(Self::Tree),
+            5 => Some(Self::Configuration),
             6 => Some(Self::Notes),
             _ => None,
         }

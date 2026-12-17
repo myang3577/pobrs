@@ -237,7 +237,8 @@ fn plain_choice(label: &str, value: &str) -> ConfigChoiceView {
     ConfigChoiceView {
         label: label.to_owned(),
         value: ConfigOptionValue::Text(value.to_owned()),
-        tooltip: None,
+        // An empty help hides the help of the option while the pointer is on the entry.
+        tooltip: Some(String::new()),
         boss_damage_type: None,
     }
 }
