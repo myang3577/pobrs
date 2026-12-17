@@ -3,13 +3,11 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window,
-    div, px,
+    AnyElement, App, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 use pob_workbench::library::SharedItemView;
 use pob_workbench::views::items::pool::EMPTY_SHARED_TEXT;
-use pob_workbench::{Workbench, WorkbenchError};
 use rubigo::{Button, Theme};
 
 use super::ItemsTab;
@@ -19,7 +17,7 @@ use super::hover::{BoundsCell, HoverPlace, probe};
 use super::pool::{list_row, list_section};
 use crate::widgets::colors;
 use crate::widgets::item_card::{PreviewTarget, item_name_color};
-use crate::workbench::WorkbenchStore;
+use crate::workbench::{SharedItemList, WorkbenchStore};
 
 /// A shared item and the slots of the build that accept it.
 #[derive(Debug, Clone)]
@@ -35,26 +33,6 @@ pub(super) struct SharedState {
     selected: Option<u32>,
     list_bounds: BoundsCell,
     focus: FocusHandle,
-    task: Option<Task<()>>,
-}
-
-type SharedList = Vec<(SharedItemView, Vec<String>)>;
-
-/// Lists the shared items with the slots of the build that accept each.
-fn listed(
-    workbench: &Workbench,
-    change: impl FnOnce(&Workbench) -> Result<Vec<SharedItemView>, WorkbenchError>,
-    slots: &[String],
-) -> Result<SharedList, WorkbenchError> {
-    change(workbench)?
-        .into_iter()
-        .map(|item| {
-            let fits = workbench
-                .item_text_slots(&item.raw, slots)
-                .unwrap_or_default();
-            Ok((item, fits))
-        })
-        .collect()
 }
 
 impl SharedState {
@@ -65,7 +43,6 @@ impl SharedState {
             selected: None,
             list_bounds: BoundsCell::default(),
             focus: cx.focus_handle(),
-            task: None,
         }
     }
 }
@@ -73,42 +50,58 @@ impl SharedState {
 impl ItemsTab {
     /// Reads the shared items again.
     pub(super) fn reload_shared(&mut self, cx: &mut Context<Self>) {
-        self.change_shared(Workbench::list_shared_items, cx);
+        self.change_shared(
+            |store, slots, done, cx| store.list_shared_items(slots, done, cx),
+            cx,
+        );
     }
 
+    /// Runs a queued read or change of the shared items and shows the list that it returns.
     fn change_shared(
         &mut self,
-        change: impl FnOnce(&Workbench) -> Result<Vec<SharedItemView>, WorkbenchError> + Send + 'static,
+        change: impl FnOnce(
+            &mut WorkbenchStore,
+            Vec<String>,
+            Box<dyn FnOnce(Result<SharedItemList, String>, &mut App)>,
+            &mut Context<WorkbenchStore>,
+        ),
         cx: &mut Context<Self>,
     ) {
-        let store: Entity<WorkbenchStore> = self.store.clone();
         let Some(slots) = self.build(cx).map(|build| build.equipment_slots.clone()) else {
             self.shared.items.clear();
             return;
         };
-        let query = store
-            .read(cx)
-            .query(move |workbench| listed(workbench, change, &slots), cx);
-        self.shared.task = Some(cx.spawn(async move |tab, cx| {
-            let result = query.await;
-            let _ = tab.update(cx, |tab, cx| {
-                match result {
-                    Ok(items) => {
-                        tab.shared.items = items
-                            .into_iter()
-                            .map(|(item, slots)| SharedEntry { item, slots })
-                            .collect();
-                        tab.shared.error = None;
-                        let selected = tab.shared.selected;
-                        if !tab.shared.items.iter().any(|e| Some(e.item.id) == selected) {
-                            tab.shared.selected = None;
-                        }
-                    }
-                    Err(error) => tab.shared.error = Some(error.to_string()),
+        let tab = cx.weak_entity();
+        let on_done = Box::new(
+            move |result: Result<SharedItemList, String>, cx: &mut App| {
+                let _ = tab.update(cx, |tab, cx| tab.show_shared(result, cx));
+            },
+        );
+        self.store
+            .update(cx, |store, cx| change(store, slots, on_done, cx));
+    }
+
+    fn show_shared(&mut self, result: Result<SharedItemList, String>, cx: &mut Context<Self>) {
+        match result {
+            Ok(items) => {
+                self.shared.items = items
+                    .into_iter()
+                    .map(|(item, slots)| SharedEntry { item, slots })
+                    .collect();
+                self.shared.error = None;
+                let selected = self.shared.selected;
+                if !self
+                    .shared
+                    .items
+                    .iter()
+                    .any(|e| Some(e.item.id) == selected)
+                {
+                    self.shared.selected = None;
                 }
-                cx.notify();
-            });
-        }));
+            }
+            Err(error) => self.shared.error = Some(error),
+        }
+        cx.notify();
     }
 
     pub(super) fn shared_names(&self) -> Vec<String> {
@@ -121,12 +114,18 @@ impl ItemsTab {
 
     /// Adds a copy of build item `id` to the shared items.
     fn share_item(&mut self, id: u32, cx: &mut Context<Self>) {
-        self.change_shared(move |wb| wb.share_item(id), cx);
+        self.change_shared(
+            move |store, slots, done, cx| store.share_item(id, slots, done, cx),
+            cx,
+        );
     }
 
     /// Adds item text to the shared items.
     fn share_text(&mut self, raw: String, cx: &mut Context<Self>) {
-        self.change_shared(move |wb| wb.share_item_text(&raw), cx);
+        self.change_shared(
+            move |store, slots, done, cx| store.share_item_text(raw, slots, done, cx),
+            cx,
+        );
     }
 
     /// Removes shared item `id`.
@@ -134,7 +133,10 @@ impl ItemsTab {
         if self.shared.selected == Some(id) {
             self.shared.selected = None;
         }
-        self.change_shared(move |wb| wb.delete_shared_item(id), cx);
+        self.change_shared(
+            move |store, slots, done, cx| store.delete_shared_item(id, slots, done, cx),
+            cx,
+        );
     }
 
     /// Asks to remove the selected shared item.

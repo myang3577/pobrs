@@ -3,6 +3,7 @@
 
 mod database;
 mod pool;
+mod shared;
 mod shortcuts;
 mod slots;
 #[path = "../support/mod.rs"]
