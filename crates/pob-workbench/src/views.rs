@@ -17,7 +17,7 @@ pub mod jewel_views;
 pub mod override_views;
 /// Party views.
 pub mod party_view;
-/// Passive node views and positions.
+/// Passive node views.
 pub mod passive_nodes;
 pub(crate) mod session_view;
 /// Set and loadout views.

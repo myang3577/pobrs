@@ -15,7 +15,9 @@ use std::collections::{HashMap, HashSet};
 use pob_app::{expansion_socket_max_size, is_child_expansion_socket, jewel_radii};
 use pob_core::Game;
 use pob_data_gen::game_data::JewelRadiusDef;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
+use pob_data_gen::tree::{
+    NodeKind, PassiveTreeData, TreeGroup, TreeNode, node_position, orbit_radius,
+};
 use serde::Serialize;
 use tauri::State;
 
@@ -28,8 +30,7 @@ use pob_workbench::WorkbenchError;
 #[cfg(test)]
 pub(crate) use pob_workbench::views::passive_nodes::NodeChoice;
 use pob_workbench::views::passive_nodes::{
-    AttributeOptionView, MasteryEffectView, TreeNodeView, add_text_tooltips, node_position,
-    orbit_position, orbit_radius,
+    AttributeOptionView, MasteryEffectView, TreeNodeView, add_text_tooltips,
 };
 
 /// Decorative background art drawn behind a passive tree group (`PoE` 1).

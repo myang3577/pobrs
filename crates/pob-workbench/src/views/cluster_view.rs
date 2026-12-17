@@ -5,10 +5,10 @@ use std::collections::{BTreeMap, HashMap};
 use pob_app::{ClusterNode, GameBundle, cluster_subgraphs};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::tree::{PassiveTreeData, TreeGroup, TreeNode};
+use pob_data_gen::tree::{PassiveTreeData, TreeGroup, TreeNode, node_position};
 use serde::Serialize;
 
-use super::passive_nodes::{TreeNodeView, add_text_tooltips, node_position};
+use super::passive_nodes::{TreeNodeView, add_text_tooltips};
 
 /// Build-specific cluster jewel nodes and edges for the active `PoE` 1 spec.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]

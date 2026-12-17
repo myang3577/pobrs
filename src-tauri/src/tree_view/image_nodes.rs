@@ -2,10 +2,8 @@
 
 use std::collections::HashMap;
 
-use pob_data_gen::tree::{PassiveTreeData, TreeGroup};
+use pob_data_gen::tree::{PassiveTreeData, TreeGroup, orbit_position};
 use serde::Serialize;
-
-use super::orbit_position;
 
 /// The art of an image-only node (`PoE` 2), at its position on the tree.
 #[derive(Debug, Clone, PartialEq, Serialize)]
