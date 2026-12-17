@@ -5,6 +5,7 @@
 //! Run `cargo run -p rubigo --example gallery` to view and interact with the controls.
 
 pub mod controls;
+pub mod layers;
 pub mod theme;
 
 pub use controls::{

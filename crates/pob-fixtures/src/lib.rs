@@ -2,9 +2,11 @@
 
 mod desktop_files;
 mod desktop_tree;
+mod item_bases;
 
 pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
 pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
+pub use item_bases::item_base;
 
 use std::fs;
 use std::io::{self, Write};
@@ -459,6 +461,33 @@ pub fn complete_skill(mut skill: Value) -> Value {
         "flavour_text": [], "legacy": false, "hidden": false});
     add_defaults(&mut skill, defaults);
     skill
+}
+
+/// A level 1 spell skill (or a support skill for spells when `is_support`) whose one stat set
+/// has `stat_keys` with `values` and the stat mods of `stat_map`.
+#[must_use]
+pub fn level_one_spell_skill(
+    id: &str,
+    is_support: bool,
+    stat_keys: &Value,
+    values: &Value,
+    stat_map: &Value,
+) -> Value {
+    let level = json!({"stat_interpolation": [], "cost": {}, "reservation": {}, "level": 1, "level_requirement": 1,
+                       "cooldown": null, "stored_uses": null, "crit_chance": 0.0,
+                       "base_multiplier": null, "attack_speed_multiplier": null,
+                       "damage_effectiveness": 1.0});
+    let stat_set = json!({"base_flags": [], "stat_keys": stat_keys, "stat_map": stat_map, "constant_stats": [],
+                          "levels": [{"stat_interpolation": [], "level": 1, "values": values}], "label": null,
+                          "base_effectiveness": null, "incremental_effectiveness": null});
+    complete_skill(json!({
+        "quality_stats": [], "alt_quality_stats": [],
+        "id": id, "name": id, "is_support": is_support, "cast_time": 1.0,
+        "skill_types": if is_support { json!([]) } else { json!(["Spell", "Damage", "Hit"]) },
+        "require_skill_types": if is_support { json!(["Spell"]) } else { json!([]) },
+        "base_mods": [], "exclude_skill_types": [], "add_skill_types": [],
+        "levels": [level], "stat_sets": [stat_set],
+    }))
 }
 
 /// Writes the data files of `game` that a data directory needs besides its trees and game data.

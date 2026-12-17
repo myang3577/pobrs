@@ -42,6 +42,9 @@ impl DesktopApp {
         if self.active_tab == Some(TabId::Items) {
             context.add(ITEMS_TAB_CONTEXT);
         }
+        if self.active_tab == Some(TabId::Calcs) {
+            context.add(crate::actions::CALCS_CONTEXT);
+        }
         context
     }
 

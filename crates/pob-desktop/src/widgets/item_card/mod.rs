@@ -6,6 +6,7 @@
 //! item on the background executor.
 
 mod diffs;
+mod floating;
 mod header;
 mod preview;
 mod sections;
@@ -23,6 +24,7 @@ use pob_workbench::views::items::card::{ItemArtRarity, ItemDisplay, ItemRarity, 
 use rubigo::Theme;
 
 pub use self::diffs::ItemDiffSection;
+pub(crate) use self::floating::floating_card;
 use self::header::CardArt;
 pub use self::preview::{ItemPreview, PreviewTarget};
 

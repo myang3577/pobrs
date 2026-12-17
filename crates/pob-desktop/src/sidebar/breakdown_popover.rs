@@ -9,10 +9,11 @@ use gpui::{
 };
 use pob_app::{CellBreakdownView, SidebarBlocks};
 use pob_workbench::BuildView;
-use rubigo::{Scrollbar, Theme};
+use rubigo::{Scrollbar, Theme, layers};
 
 use super::SIDEBAR_WIDTH_PX;
-use crate::widgets::breakdown::render_cell_breakdown;
+use crate::widgets::breakdown::{BreakdownOptions, render_cell_breakdown};
+use crate::widgets::breakdown_art::BreakdownArt;
 use crate::workbench::WorkbenchStore;
 
 /// Hover delay before requesting a sidebar stat breakdown.
@@ -218,6 +219,11 @@ impl SidebarBreakdownState {
         };
         let breakdown = self.cache.get(&target.key)?.as_ref()?;
         let theme = Theme::get(cx);
+        let store = self.store.read(cx);
+        let options = BreakdownOptions {
+            art: BreakdownArt::of_game(store.workbench(), store.active_game()),
+            on_cell_tooltip: None,
+        };
         let max_width = (window_size.width - px(POPOVER_LEFT_PX + WINDOW_GAP_PX)).max(px(280.));
         let max_height = (window_size.height - px(WINDOW_GAP_PX * 2.0)).max(px(160.));
 
@@ -247,7 +253,7 @@ impl SidebarBreakdownState {
                     .track_scroll(&self.scroll_handle)
                     .px(px(10.))
                     .py(px(8.))
-                    .child(render_cell_breakdown(breakdown, cx)),
+                    .child(render_cell_breakdown(breakdown, &options, cx)),
             )
             .when(pinned, |el| {
                 el.occlude()
@@ -276,7 +282,7 @@ impl SidebarBreakdownState {
                     .snap_to_window_with_margin(px(WINDOW_GAP_PX))
                     .child(popover),
             )
-            .with_priority(25),
+            .with_priority(layers::POPOVER),
         )
     }
 }

@@ -5,6 +5,9 @@ use gpui::{App, KeyBinding, Window, actions};
 /// Key context attached to the desktop shell root element.
 pub const SHELL_CONTEXT: &str = "DesktopShell";
 
+/// Key context for Calcs tab shortcuts.
+pub(crate) const CALCS_CONTEXT: &str = "CalcsTab";
+
 /// The key context of every rubigo text control. Their keys stay text editing.
 const TEXT_CONTROL_CONTEXT: &str = "TextControl";
 
@@ -53,6 +56,8 @@ actions!(
         SelectTab6,
         /// Open workspace tab 7 (`Party`).
         SelectTab7,
+        /// Focus the Calcs search field.
+        FocusSearch,
     ]
 );
 
@@ -83,7 +88,9 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-5", SelectTab5, shell),
         KeyBinding::new("ctrl-6", SelectTab6, shell),
         KeyBinding::new("ctrl-7", SelectTab7, shell),
+        KeyBinding::new("ctrl-f", FocusSearch, Some(CALCS_CONTEXT)),
     ]);
+    crate::tabs::calcs::bind_keys(cx);
 
     if cfg!(target_os = "macos") {
         cx.bind_keys([
@@ -99,6 +106,7 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-5", SelectTab5, shell),
             KeyBinding::new("cmd-6", SelectTab6, shell),
             KeyBinding::new("cmd-7", SelectTab7, shell),
+            KeyBinding::new("cmd-f", FocusSearch, Some(CALCS_CONTEXT)),
         ]);
     } else {
         cx.bind_keys([KeyBinding::new("ctrl-q", Quit, None)]);

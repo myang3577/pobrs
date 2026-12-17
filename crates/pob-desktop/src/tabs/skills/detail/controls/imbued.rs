@@ -13,7 +13,6 @@ use super::GroupHeaderControls;
 use crate::header::point_summary::TextTooltip;
 
 const IMBUED_WIDTH_PX: f32 = 250.0;
-const DROPDOWN_LAYER_PRIORITY: usize = 20;
 
 impl GroupHeaderControls {
     pub(super) fn on_imbued_event(
@@ -229,7 +228,7 @@ impl GroupHeaderControls {
                             })),
                     ),
             )
-            .with_priority(DROPDOWN_LAYER_PRIORITY)
+            .with_priority(rubigo::layers::POPOVER)
             .into_any_element(),
         )
     }

@@ -10,3 +10,5 @@ pub use store::{DesktopStatus, RestoreError};
 
 #[cfg(test)]
 mod settings_tests;
+#[cfg(test)]
+mod view_state_tests;

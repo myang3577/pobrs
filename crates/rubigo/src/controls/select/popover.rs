@@ -9,10 +9,8 @@ use gpui::{
 use super::Select;
 use super::entries::{SelectEntry, SelectPlacement};
 use super::keys::{self, Close, Confirm, First, Last, Next, PageDown, PageUp, Previous};
-use crate::Theme;
-use crate::controls::{
-    FocusNext, FocusPrevious, POPOVER_LAYER_PRIORITY, Scrollbar, Tooltip, style_overlay_surface,
-};
+use crate::controls::{FocusNext, FocusPrevious, Scrollbar, Tooltip, style_overlay_surface};
+use crate::{Theme, layers};
 
 impl Select {
     pub(super) fn render_popover(
@@ -102,7 +100,7 @@ impl Select {
                 .snap_to_window_with_margin(px(4.))
                 .child(content),
         )
-        .with_priority(POPOVER_LAYER_PRIORITY)
+        .with_priority(layers::POPOVER)
     }
 
     fn render_popover_body(&self, cx: &mut Context<Self>) -> Div {

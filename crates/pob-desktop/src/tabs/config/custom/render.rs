@@ -73,7 +73,7 @@ impl CustomMods {
                             .text_size(px(super::super::render::TOOLTIP_TEXT_SIZE))
                             .child(diff),
                     )
-                    .with_priority(5),
+                    .with_priority(rubigo::layers::TOOLTIP),
                 )
             })
     }

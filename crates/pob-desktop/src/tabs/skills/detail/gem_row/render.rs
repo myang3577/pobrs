@@ -12,7 +12,7 @@ use pob_workbench::views::skill_views::GemView;
 use pob_workbench::views::skill_views::display::{gem_count_tooltip, shows_gem_count};
 use rubigo::{Button, Checkbox, Theme};
 
-use super::super::previews::{TOOLTIP_LAYER_PRIORITY, bounds_probe, show_skill_diffs};
+use super::super::previews::{bounds_probe, show_skill_diffs};
 use super::{CORRUPT_COL_W, ENABLED_COL_W, GemRowControls, NAME_COL_W, NUM_COL_W, REMOVE_COL_W};
 use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
@@ -91,7 +91,7 @@ impl GemRowControls {
                         .snap_to_window_with_margin(px(8.))
                         .child(card),
                 )
-                .with_priority(TOOLTIP_LAYER_PRIORITY)
+                .with_priority(rubigo::layers::TOOLTIP)
                 .into_any_element()
             });
 

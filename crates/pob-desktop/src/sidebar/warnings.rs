@@ -1,7 +1,7 @@
 //! Build warnings line under the sidebar stat list (`SidebarWarnings`).
 
 use gpui::{App, IntoElement, deferred, div, prelude::*, px};
-use rubigo::Theme;
+use rubigo::{Theme, layers};
 
 use crate::widgets::colors;
 
@@ -57,7 +57,7 @@ pub(super) fn render_warnings(
                             .text_color(theme.colors.text)
                             .children(items.into_iter().map(|warning| div().child(warning))),
                     )
-                    .with_priority(30),
+                    .with_priority(layers::TOOLTIP),
                 )
             }),
     )

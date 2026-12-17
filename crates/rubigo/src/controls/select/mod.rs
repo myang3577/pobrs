@@ -164,9 +164,8 @@ impl Select {
         self
     }
 
-    /// Set whether a disabled select looks dimmed, as other disabled controls. Without it, a
-    /// disabled select keeps the look of an enabled one and only ignores input. The default is
-    /// `true`.
+    /// Set whether a disabled select dims and shows the unavailable cursor. With `false`, it
+    /// keeps the normal colours and arrow cursor. The default is `true`.
     #[must_use]
     pub const fn dim_when_disabled(mut self, dim: bool) -> Self {
         self.dim_when_disabled = dim;

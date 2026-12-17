@@ -26,6 +26,12 @@ pub fn border() -> Hsla {
     rgb(0x26_26_2a).into()
 }
 
+/// Background of raised bars, such as the bar of a floating overlay.
+#[must_use]
+pub fn panel_raised() -> Hsla {
+    rgb(0x0014_1416).into()
+}
+
 /// Subtle divider between adjacent header action buttons.
 #[must_use]
 pub fn action_divider() -> Hsla {

@@ -5,6 +5,8 @@ mod stats;
 
 /// Calculation and sidebar stat views.
 pub mod breakdown;
+/// Calcs tab layout, search, skill selection, and breakdown pictures.
+pub mod calcs_tab;
 /// Configuration catalog and editor view models.
 pub mod config_tab;
 /// Configuration view types.

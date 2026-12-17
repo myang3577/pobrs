@@ -1,70 +1,138 @@
-//! Renders [`pob_app::CellBreakdownView`] text lines and modifier tables.
+//! Renders [`pob_app::CellBreakdownView`] text lines, area pictures, and modifier tables
+//! (`CalcBreakdownControl.lua`).
 
-use gpui::{App, Div, FontWeight, Hsla, StyledText, TextRun, div, prelude::*, px};
+use std::cell::Cell;
+use std::rc::Rc;
+
+use gpui::{
+    App, Bounds, Div, FontWeight, HoverListenerMode, Hsla, Pixels, SharedString, StyledText,
+    TextRun, Window, canvas, div, prelude::*, px, rgb,
+};
 use pob_app::{
-    BreakdownCellView, BreakdownColumnView, BreakdownTableView, BreakdownView, CellBreakdownPart,
-    CellBreakdownView, TextSpan,
+    BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
+    BreakdownView, CellBreakdownPart, CellBreakdownView, TextSpan,
 };
 use rubigo::Theme;
 
+use super::breakdown_art::{BreakdownArt, render_radius};
 use super::colors;
 
-/// Renders the parts of a [`CellBreakdownView`] (title, text lines, radius, and modifier tables).
+/// Text size of breakdown lines (the 14 px body text).
+pub const BREAKDOWN_TEXT_SIZE: f32 = 14.0;
+const TABLE_TEXT_SIZE: f32 = 13.6;
+const TABLE_CELL_X: f32 = 7.2;
+const TABLE_CELL_Y: f32 = 3.2;
+
+/// A pointed breakdown table cell that has a tooltip.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CellTooltipHover {
+    /// What the tooltip shows.
+    pub tooltip: BreakdownCellTooltip,
+    /// Window bounds of the cell.
+    pub bounds: Bounds<Pixels>,
+}
+
+/// Called with the pointed table cell that has a tooltip, or `None` when the pointer leaves it.
+pub type CellTooltipListener = Rc<dyn Fn(Option<CellTooltipHover>, &mut Window, &mut App)>;
+
+/// How a breakdown renders: the art of its area pictures, and the listener of its cell tooltips.
+#[derive(Clone, Default)]
+pub struct BreakdownOptions {
+    /// Images of the area picture.
+    pub art: BreakdownArt,
+    /// Listener of the table cells with a tooltip. Without it, cells show no tooltip.
+    pub on_cell_tooltip: Option<CellTooltipListener>,
+}
+
+/// Renders the title and the parts of a [`CellBreakdownView`].
 #[must_use]
-pub fn render_cell_breakdown(breakdown: &CellBreakdownView, cx: &App) -> Div {
+pub fn render_cell_breakdown(
+    breakdown: &CellBreakdownView,
+    options: &BreakdownOptions,
+    cx: &App,
+) -> Div {
     let theme = Theme::get(cx);
-    let mut container = div()
+    div()
         .flex()
         .flex_col()
         .gap(theme.space.sm)
-        .font_family(theme.text.family.clone())
-        .text_size(theme.text.small)
-        .text_color(theme.colors.text)
         .child(
             div()
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme.colors.text)
+                .text_color(theme.colors.accent)
                 .child(breakdown.label.clone()),
-        );
-
-    for part in &breakdown.parts {
-        container = container.child(render_part(part, theme));
-    }
-    container
+        )
+        .child(render_breakdown_parts(breakdown, options, cx))
 }
 
-fn render_part(part: &CellBreakdownPart, theme: &Theme) -> Div {
-    let mut section = div().flex().flex_col().gap(theme.space.xs);
+/// Renders the parts of a [`CellBreakdownView`] without a title: its text lines, area picture,
+/// and tables, 8 px apart.
+#[must_use]
+pub fn render_breakdown_parts(
+    breakdown: &CellBreakdownView,
+    options: &BreakdownOptions,
+    cx: &App,
+) -> Div {
+    let theme = Theme::get(cx);
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .font_family(theme.text.family.clone())
+        .text_size(px(BREAKDOWN_TEXT_SIZE))
+        .line_height(gpui::relative(theme.text.line_height))
+        .text_color(theme.colors.text)
+        .children(
+            breakdown
+                .parts
+                .iter()
+                .enumerate()
+                .map(|(index, part)| render_part(index, part, options, theme)),
+        )
+}
+
+fn render_part(
+    index: usize,
+    part: &CellBreakdownPart,
+    options: &BreakdownOptions,
+    theme: &Theme,
+) -> Div {
+    let id = SharedString::from(format!("breakdown-part-{index}"));
+    let mut section = div().flex().flex_col();
     if let Some(breakdown) = &part.breakdown {
-        section = section.child(render_breakdown_view(breakdown, theme));
+        section = section.child(render_breakdown_view(&id, breakdown, options, theme));
     }
     if let Some(table) = &part.mod_table
-        && let Some(rendered) = render_table(table, theme)
+        && let Some(rendered) = render_table(&format!("{id}-mods"), table, options, theme)
     {
         section = section.child(rendered);
     }
     section
 }
 
-fn render_breakdown_view(breakdown: &BreakdownView, theme: &Theme) -> Div {
-    let mut block = div().flex().flex_col().gap(theme.space.xs);
+fn render_breakdown_view(
+    id: &str,
+    breakdown: &BreakdownView,
+    options: &BreakdownOptions,
+    theme: &Theme,
+) -> Div {
+    let mut block = div().flex().flex_col();
     if !breakdown.lines.is_empty() {
-        let mut lines_div = div().flex().flex_col().gap(px(1.));
-        for line in &breakdown.lines {
-            lines_div = lines_div.child(render_text_spans(line, theme.colors.text, theme));
-        }
-        block = block.child(lines_div);
-    }
-    if let Some(radius) = breakdown.radius {
-        let metres = radius / 10.0;
         block = block.child(
-            div()
-                .text_color(theme.colors.text_muted)
-                .child(format!("Radius: {metres:.1} m")),
+            div().flex().flex_col().mb(px(7.)).children(
+                breakdown
+                    .lines
+                    .iter()
+                    .map(|line| div().child(render_text_spans(line, theme.colors.text, theme))),
+            ),
         );
     }
-    for table in &breakdown.tables {
-        if let Some(rendered) = render_table(table, theme) {
+    if let Some(radius) = breakdown.radius {
+        block = block.child(render_radius(radius, &options.art));
+    }
+    for (table_index, table) in breakdown.tables.iter().enumerate() {
+        if let Some(rendered) = render_table(&format!("{id}-{table_index}"), table, options, theme)
+        {
             block = block.child(rendered);
         }
     }
@@ -94,12 +162,10 @@ pub fn render_text_spans(spans: &[TextSpan], default_color: Hsla, theme: &Theme)
     StyledText::new(full).with_runs(runs)
 }
 
-fn plain_text(spans: &[TextSpan]) -> String {
-    let mut out = String::new();
-    for span in spans {
-        out.push_str(&span.text);
-    }
-    out
+/// The text of `spans` without their colors.
+#[must_use]
+pub fn plain_text(spans: &[TextSpan]) -> String {
+    spans.iter().map(|span| span.text.as_str()).collect()
 }
 
 /// Matches upstream `CalcBreakdownControl.lua` numeric right-alignment heuristic.
@@ -110,7 +176,9 @@ pub fn is_numeric_cell_text(text: &str) -> bool {
     }
     let has_letters = text.chars().any(|ch| ch.is_ascii_alphabetic());
     let has_range = text.contains(" to ");
-    let has_parens = text.contains('(') && text.contains(')');
+    let has_parens = text
+        .find('(')
+        .is_some_and(|open| text[open..].contains(')'));
     !has_letters || has_range || has_parens
 }
 
@@ -125,58 +193,42 @@ fn kept_column_indexes(table: &BreakdownTableView) -> Vec<usize> {
         .collect()
 }
 
-fn render_table(table: &BreakdownTableView, theme: &Theme) -> Option<Div> {
+/// Renders a table, as `CalcBreakdownControl:DrawBreakdownTable`: columns that no row fills are
+/// left out, columns are as wide as their text, and numbers in flagged columns align right.
+fn render_table(
+    id: &str,
+    table: &BreakdownTableView,
+    options: &BreakdownOptions,
+    theme: &Theme,
+) -> Option<Div> {
     let kept = kept_column_indexes(table);
     if kept.is_empty() {
         return None;
     }
-    let columns: Vec<&BreakdownColumnView> = kept
-        .iter()
-        .filter_map(|&idx| table.columns.get(idx))
-        .collect();
-    if columns.is_empty() {
-        return None;
-    }
-
-    let mut group = div().flex().flex_col().gap(px(2.));
+    let mut group = div().flex().flex_col().mt(px(12.));
     if let Some(label) = &table.label {
         group = group.child(
             div()
-                .font_weight(FontWeight::MEDIUM)
+                .mb(px(5.6))
+                .text_size(px(12.))
                 .text_color(theme.colors.text_muted)
-                .child(format!("{label}:")),
+                .child(format!("{label}:").to_uppercase()),
         );
     }
-
-    let mut col_row = div()
-        .flex()
-        .gap(theme.space.md)
-        .border_t_1()
-        .border_b_1()
-        .border_color(theme.colors.hairline)
-        .py(px(2.));
-
-    for (display_idx, &col_idx) in kept.iter().enumerate() {
-        let Some(col) = columns.get(display_idx) else {
-            continue;
-        };
-        let mut column = div().flex().flex_col().gap(px(2.)).child(
-            div()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme.colors.text_muted)
-                .whitespace_nowrap()
-                .child(col.label.clone()),
-        );
-        for row in &table.rows {
-            column = column.child(render_cell(col, row.get(col_idx), theme));
-        }
-        col_row = col_row.child(column);
-    }
-    group = group.child(col_row);
-
+    let columns = kept.iter().filter_map(|&col_idx| {
+        let column = table.columns.get(col_idx)?;
+        Some(render_column(id, col_idx, column, table, options, theme))
+    });
+    group = group.child(
+        div()
+            .flex()
+            .text_size(px(TABLE_TEXT_SIZE))
+            .children(columns),
+    );
     if let Some(footer) = &table.footer {
         group = group.child(
             div()
+                .my(px(BREAKDOWN_TEXT_SIZE))
                 .text_color(theme.colors.text_muted)
                 .child(footer.clone()),
         );
@@ -184,31 +236,174 @@ fn render_table(table: &BreakdownTableView, theme: &Theme) -> Option<Div> {
     Some(group)
 }
 
-fn render_cell(col: &BreakdownColumnView, cell: Option<&BreakdownCellView>, theme: &Theme) -> Div {
-    let Some(cell) = cell else {
-        return div().min_h(px(15.));
-    };
-    let align_right = col.right && is_numeric_cell_text(&plain_text(&cell.spans));
+fn table_cell(theme: &Theme) -> Div {
     div()
         .flex()
-        .min_h(px(15.))
         .whitespace_nowrap()
-        .when(align_right, |el| {
-            el.justify_end().font_family(theme.text.mono_family.clone())
+        .px(px(TABLE_CELL_X))
+        .py(px(TABLE_CELL_Y))
+        .border_b_1()
+        .border_color(colors::border())
+        .line_height(gpui::relative(theme.text.line_height))
+}
+
+fn render_column(
+    table_id: &str,
+    col_idx: usize,
+    column: &BreakdownColumnView,
+    table: &BreakdownTableView,
+    options: &BreakdownOptions,
+    theme: &Theme,
+) -> Div {
+    let header = table_cell(theme)
+        .font_weight(FontWeight::BOLD)
+        .child(column.label.clone());
+    let cells = table.rows.iter().enumerate().map(|(row_idx, row)| {
+        let cell_id = SharedString::from(format!("{table_id}-{row_idx}-{col_idx}"));
+        render_cell(cell_id, column, row.get(col_idx), options, theme)
+    });
+    div().flex().flex_col().child(header).children(cells)
+}
+
+fn render_cell(
+    id: SharedString,
+    column: &BreakdownColumnView,
+    cell: Option<&BreakdownCellView>,
+    options: &BreakdownOptions,
+    theme: &Theme,
+) -> gpui::AnyElement {
+    let Some(cell) = cell else {
+        return table_cell(theme).child("\u{a0}").into_any_element();
+    };
+    let align_right = column.right && is_numeric_cell_text(&plain_text(&cell.spans));
+    let text = if cell.spans.is_empty() {
+        StyledText::new("\u{a0}")
+    } else {
+        render_text_spans(&cell.spans, theme.colors.text, theme)
+    };
+    let content = table_cell(theme)
+        .when(align_right, Styled::justify_end)
+        .child(text);
+    match (&cell.tooltip, &options.on_cell_tooltip) {
+        (Some(tooltip), Some(listener)) => {
+            interactive_cell(id, content, tooltip.clone(), Rc::clone(listener))
+        }
+        _ => content.into_any_element(),
+    }
+}
+
+/// An element over its parent that calls `on_bounds` with the window bounds of the parent after
+/// each layout.
+pub fn bounds_probe(on_bounds: impl Fn(Bounds<Pixels>, &mut App) + 'static) -> impl IntoElement {
+    canvas(move |bounds, _, cx| on_bounds(bounds, cx), |_, (), _, _| {})
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+}
+
+/// A cell that reports the pointer to `listener` and shows the green hover outline.
+fn interactive_cell(
+    id: SharedString,
+    content: Div,
+    tooltip: BreakdownCellTooltip,
+    listener: CellTooltipListener,
+) -> gpui::AnyElement {
+    let bounds = Rc::new(Cell::new(Bounds::default()));
+    let probe = Rc::clone(&bounds);
+    let (selector, group) = (id.to_string(), id.clone());
+    content
+        .id(id)
+        .debug_selector(|| selector)
+        .group(group.clone())
+        .relative()
+        .child(bounds_probe(move |area, _| probe.set(area)))
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .border_1()
+                .border_color(gpui::transparent_black())
+                .group_hover(group, |style| style.border_color(rgb(0x40_ff_40))),
+        )
+        .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
+        .on_hover(move |hovered, window, cx| {
+            let hover = hovered.then(|| CellTooltipHover {
+                tooltip: tooltip.clone(),
+                bounds: bounds.get(),
+            });
+            listener(hover, window, cx);
         })
-        .child(render_text_spans(&cell.spans, theme.colors.text, theme))
+        .into_any_element()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::is_numeric_cell_text;
+    use gpui::{Context, IntoElement, Render, TestAppContext, Window, div, prelude::*};
+    use pob_app::{BreakdownView, CellBreakdownPart, CellBreakdownView, TextSpan};
+    use rubigo::Theme;
+
+    use super::{
+        BREAKDOWN_TEXT_SIZE, BreakdownOptions, is_numeric_cell_text, render_breakdown_parts,
+    };
+
+    const LINES: usize = 4;
+    /// Margin below the text lines of a breakdown.
+    const LINES_MARGIN: f32 = 7.0;
+
+    struct Lines(CellBreakdownView);
+
+    impl Render for Lines {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div().flex().flex_col().items_start().child(
+                render_breakdown_parts(&self.0, &BreakdownOptions::default(), cx)
+                    .debug_selector(|| "breakdown".to_owned()),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn text_lines_use_the_theme_line_height(cx: &mut TestAppContext) {
+        assert!(cx.update(rubigo::init).is_ok());
+        let line = vec![TextSpan {
+            text: "Total: 408".to_owned(),
+            color: None,
+        }];
+        let breakdown = CellBreakdownView {
+            label: "Life".to_owned(),
+            parts: vec![CellBreakdownPart {
+                label: None,
+                breakdown: Some(BreakdownView {
+                    lines: vec![line; LINES],
+                    tables: Vec::new(),
+                    radius: None,
+                }),
+                mods: Vec::new(),
+                mod_table: None,
+            }],
+        };
+        let (_, visual) = cx.add_window_view(|_, _| Lines(breakdown));
+        visual.run_until_parked();
+        let height = visual
+            .debug_bounds("breakdown")
+            .map(|b| f32::from(b.size.height));
+        let line_height = visual.update(|_, cx| Theme::get(cx).text.line_height);
+        #[expect(clippy::cast_precision_loss, reason = "a few lines")]
+        let expected = LINES as f32 * BREAKDOWN_TEXT_SIZE * line_height + LINES_MARGIN;
+        assert!(
+            height.is_some_and(|height| (height - expected).abs() < 1.0),
+            "{height:?} is not {expected}"
+        );
+    }
 
     #[test]
     fn numeric_alignment_matches_upstream_rules() {
         assert!(is_numeric_cell_text("120.5%"));
         assert!(is_numeric_cell_text("10 to 25"));
         assert!(is_numeric_cell_text("150 (Base)"));
+        assert!(is_numeric_cell_text("+50"));
         assert!(!is_numeric_cell_text(""));
         assert!(!is_numeric_cell_text("Passive Tree"));
+        assert!(!is_numeric_cell_text("Item) x (y"));
     }
 }
