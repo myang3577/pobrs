@@ -132,14 +132,20 @@ fn merge(base: &mut Value, overrides: Value) {
     }
 }
 
-fn load_constants<T: DeserializeOwned>(
-    game: Game,
-    overrides: Value,
-) -> Result<T, serde_json::Error> {
+/// The JSON of all constants of `game`, with the base damage stat map in `PoE` 1.
+fn constants_value(game: Game) -> Result<Value, serde_json::Error> {
     let mut constants: Value = serde_json::from_str(constants_json(game))?;
     if game == Game::Poe1 {
         constants["skill_stat_map"] = base_damage_stat_map();
     }
+    Ok(constants)
+}
+
+fn load_constants<T: DeserializeOwned>(
+    game: Game,
+    overrides: Value,
+) -> Result<T, serde_json::Error> {
+    let mut constants = constants_value(game)?;
     merge(&mut constants, overrides);
     serde_json::from_value(constants)
 }
@@ -498,7 +504,7 @@ pub fn level_one_spell_skill(
 pub fn write_data_files(game: Game, data_dir: &Path) -> io::Result<()> {
     fs::write(
         data_dir.join(format!("constants-{game}.json")),
-        constants_json(game),
+        constants_value(game)?.to_string(),
     )?;
     fs::write(
         data_dir.join(format!("display-{game}.json")),
