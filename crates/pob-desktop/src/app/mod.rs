@@ -451,7 +451,9 @@ impl Render for DesktopApp {
                             .child(self.render_active_tab(cx)),
                     ),
             )
-            .child(self.calcs.read(cx).overlays().clone())
+            .when(!self.has_open_modal(cx), |root| {
+                root.child(self.calcs.read(cx).overlays().clone())
+            })
             .child(self.render_modals(cx).children(tree_dialogs))
     }
 }

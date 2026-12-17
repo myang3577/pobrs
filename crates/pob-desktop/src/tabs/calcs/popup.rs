@@ -291,6 +291,7 @@ impl Render for BreakdownPopup {
         let anchor = self.anchor;
         let popup = div()
             .id("calcs-cell-breakdown")
+            .debug_selector(|| "calcs-cell-breakdown".to_owned())
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .flex()
