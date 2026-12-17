@@ -414,4 +414,13 @@ fn the_dialog_row_follows_the_item_capabilities() {
     state.enchant_slots = 0;
     state.can_add_implicit = false;
     assert_eq!(dialog_buttons(&state), Vec::<ItemDialogButton>::new());
+    state.anoint_slots = 2;
+    state.can_corrupt = true;
+    assert_eq!(
+        dialog_buttons(&state),
+        [ItemDialogButton::Anoint(0), ItemDialogButton::Corrupt]
+    );
+    state.anoints.push("Heart of Ice".to_owned());
+    let labels: Vec<String> = dialog_buttons(&state).iter().map(|b| b.label()).collect();
+    assert_eq!(labels, ["Anoint...", "Anoint 2...", "Corrupt..."]);
 }

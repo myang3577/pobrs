@@ -1,17 +1,21 @@
-//! The buttons of the display item: "Create custom..." while no item is open; Add to build or
-//! Save, Edit..., and Cancel of the open item; and the row of item dialogs (Enchant, Corrupt, and
-//! Add Implicit).
+//! The buttons of the display item: "Craft item..." and "Create custom..." while no item is open;
+//! Add to build or Save, Edit..., and Cancel of the open item; and the dialogs that the controls
+//! of the open item open.
 
 use gpui::{AppContext, Context, Div, ParentElement, Styled, Window, div, px};
 use pob_workbench::Workbench;
 use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::mod_dialogs::{ItemDialogButton, dialog_buttons};
-use rubigo::{Button, Theme};
+use pob_workbench::views::items::crafting::anoint::ranks_anoints;
+use pob_workbench::views::items::mod_dialogs::ItemDialogButton;
+use rubigo::Button;
 
 use super::super::ItemsTab;
-use super::super::dialogs::{CorruptDialog, EnchantDialog, ImplicitDialog, ItemTextDialog};
+use super::super::controls::ItemControlsEvent;
+use super::super::dialogs::{
+    AddModifierDialog, AnointDialog, AnointTarget, CorruptDialog, CraftItemDialog, CrucibleDialog,
+    EnchantDialog, ImplicitDialog, ItemTextDialog,
+};
 use super::super::hover::tagged;
-use crate::widgets::colors;
 
 /// A button with a debug selector of its `id`.
 fn button(
@@ -29,15 +33,30 @@ fn button(
 }
 
 impl ItemsTab {
-    /// "Create custom..." while no item is open.
+    /// "Craft item..." and "Create custom..." while no item is open.
     pub(super) fn render_create_row(&self, cx: &mut Context<Self>) -> Div {
         let no_build = self.build(cx).is_none();
-        div().flex().items_end().gap(px(12.)).child(button(
-            "display-create".to_owned(),
-            "Create custom...",
-            no_build,
-            cx.listener(|tab, _, window, cx| tab.open_text_dialog(None, window, cx)),
-        ))
+        div()
+            .flex()
+            .items_end()
+            .gap(px(12.))
+            .child(button(
+                "display-craft".to_owned(),
+                "Craft item...",
+                no_build,
+                cx.listener(|tab, _, window, cx| {
+                    let store = tab.store.clone();
+                    let kept = tab.craft_choice.clone();
+                    let dialog = cx.new(|cx| CraftItemDialog::new(store, kept, window, cx));
+                    tab.open_dialog(dialog, window, cx);
+                }),
+            ))
+            .child(button(
+                "display-create".to_owned(),
+                "Create custom...",
+                no_build,
+                cx.listener(|tab, _, window, cx| tab.open_text_dialog(None, window, cx)),
+            ))
     }
 
     /// Add to build or Save, Edit..., and Cancel of the open item.
@@ -77,78 +96,89 @@ impl ItemsTab {
             ))
     }
 
-    /// The controls of the open item: the row of item dialogs, when the item has one.
-    pub(super) fn render_item_controls(
-        &self,
-        item: &DisplayItemView,
-        busy: bool,
-        cx: &mut Context<Self>,
-    ) -> Option<Div> {
-        let buttons = dialog_buttons(&item.craft_state);
-        if buttons.is_empty() {
-            return None;
-        }
-        let store = self.store.read(cx);
-        let loaded = store.is_data_loaded(store.active_game());
-        let item_id = item.id;
-        let row = div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap(px(7.))
-            .children(buttons.into_iter().map(|kind| {
-                button(
-                    format!("display-dialog-{}", kind.label()),
-                    kind.label(),
-                    busy || !loaded,
-                    cx.listener(move |tab, _, window, cx| {
-                        tab.open_item_dialog(kind, item_id, window, cx);
-                    }),
-                )
-            }));
-        Some(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(10.))
-                .px(px(12.))
-                .py(px(10.))
-                .border_1()
-                .border_color(colors::border())
-                .bg(Theme::get(cx).colors.surface)
-                .child(row),
-        )
-    }
-
     /// Opens the item text dialog of display item text `raw`, or of a new item.
     fn open_text_dialog(&mut self, raw: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
         let store = self.store.clone();
         let dialog = cx.new(|cx| ItemTextDialog::new(store, raw, window, cx));
-        self.open_dialog(dialog, cx);
+        self.open_dialog(dialog, window, cx);
     }
 
-    /// Opens the dialog of `kind` for display item `item_id`.
+    /// Opens the item text dialog of the display item.
+    pub(in crate::tabs::items) fn edit_display_text(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let raw = self
+            .build(cx)
+            .and_then(|build| build.display_item.as_ref())
+            .map(|item| item.raw.clone());
+        if let Some(raw) = raw {
+            self.open_text_dialog(Some(&raw), window, cx);
+        }
+    }
+
+    /// Opens the dialog that the controls of the display item ask for.
+    pub(super) fn on_controls_event(
+        &mut self,
+        event: &ItemControlsEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(item) = self.build(cx).and_then(|build| build.display_item.clone()) else {
+            return;
+        };
+        let store = self.store.clone();
+        match *event {
+            ItemControlsEvent::Dialog(kind) => self.open_item_dialog(kind, &item, window, cx),
+            ItemControlsEvent::AddModifier { crafted } => {
+                let dialog =
+                    cx.new(|cx| AddModifierDialog::new(store, item.id, crafted, window, cx));
+                self.open_dialog(dialog, window, cx);
+            }
+            ItemControlsEvent::Crucible => {
+                let dialog = cx.new(|cx| CrucibleDialog::new(store, item.id, cx));
+                self.open_dialog(dialog, window, cx);
+            }
+        }
+    }
+
+    /// Opens the dialog of `kind` for display item `item`.
     fn open_item_dialog(
         &mut self,
         kind: ItemDialogButton,
-        item_id: u32,
+        item: &DisplayItemView,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let store = self.store.clone();
+        let item_id = item.id;
         match kind {
             ItemDialogButton::Enchant(slot) => {
                 let dialog = cx.new(|cx| EnchantDialog::new(store, item_id, slot, cx));
-                self.open_dialog(dialog, cx);
+                self.open_dialog(dialog, window, cx);
+            }
+            ItemDialogButton::Anoint(slot) => {
+                let loaded = store.read(cx).is_data_loaded(store.read(cx).active_game());
+                let target = AnointTarget {
+                    item_id,
+                    slot,
+                    current: item.craft_state.anoints.get(slot).cloned(),
+                    ranked: loaded && ranks_anoints(item.equipped_slot.as_deref()),
+                };
+                let (tree, settings) = (self.tree.clone(), self.anoint_settings.clone());
+                let dialog =
+                    cx.new(|cx| AnointDialog::new(store, tree, target, settings, window, cx));
+                self.open_dialog(dialog, window, cx);
             }
             ItemDialogButton::Corrupt => {
                 let game = store.read(cx).active_game();
                 let dialog = cx.new(|cx| CorruptDialog::new(store, item_id, game, cx));
-                self.open_dialog(dialog, cx);
+                self.open_dialog(dialog, window, cx);
             }
             ItemDialogButton::AddImplicit => {
                 let dialog = cx.new(|cx| ImplicitDialog::new(store, item_id, window, cx));
-                self.open_dialog(dialog, cx);
+                self.open_dialog(dialog, window, cx);
             }
         }
     }

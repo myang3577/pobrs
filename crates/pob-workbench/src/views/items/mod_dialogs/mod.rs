@@ -16,12 +16,17 @@ use std::hash::BuildHasher;
 
 use pob_app::{ItemAffixPreviews, ItemCraftState};
 
+use super::crafting::anoint::{anoint_button_count, anoint_button_label};
+
 /// A button of the row of item dialogs of the display item (upstream `ItemsTab.lua` controls
-/// `enchantButton`, `enchantButton2`, `corruptButton`, and `addImplicitButton`).
+/// `enchantButton`, `enchantButton2`, `anointButton`, `anointButton2`, `corruptButton`, and
+/// `addImplicitButton`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemDialogButton {
     /// "Change Enchantment..." (slot 0) or "Change Enchantment 2..." (slot 1).
     Enchant(usize),
+    /// "Anoint..." (slot 0) or "Anoint 2..." (slot 1, and so on).
+    Anoint(usize),
     /// "Corrupt...".
     Corrupt,
     /// "Add Implicit...".
@@ -31,18 +36,26 @@ pub enum ItemDialogButton {
 impl ItemDialogButton {
     /// The label of the button.
     #[must_use]
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Self::Enchant(0) => "Change Enchantment...",
-            Self::Enchant(_) => "Change Enchantment 2...",
-            Self::Corrupt => "Corrupt...",
-            Self::AddImplicit => "Add Implicit...",
+            Self::Enchant(0) => "Change Enchantment...".to_owned(),
+            Self::Enchant(_) => "Change Enchantment 2...".to_owned(),
+            Self::Anoint(slot) => anoint_button_label(slot),
+            Self::Corrupt => "Corrupt...".to_owned(),
+            Self::AddImplicit => "Add Implicit...".to_owned(),
         }
+    }
+
+    /// Whether the dialog of the button needs the game data.
+    #[must_use]
+    pub const fn needs_game_data(self) -> bool {
+        !matches!(self, Self::Anoint(_))
     }
 }
 
 /// The dialog buttons of an item in `state`, in upstream order. The second enchantment button
-/// shows once the item has an enchantment.
+/// shows once the item has an enchantment, and a later anoint button once the item has the
+/// anoints before it.
 #[must_use]
 pub fn dialog_buttons(state: &ItemCraftState) -> Vec<ItemDialogButton> {
     let enchanted = state.mods.iter().any(|line| line.tag == "enchant");
@@ -53,6 +66,10 @@ pub fn dialog_buttons(state: &ItemCraftState) -> Vec<ItemDialogButton> {
     if state.enchant_slots > 1 && enchanted {
         buttons.push(ItemDialogButton::Enchant(1));
     }
+    buttons.extend(
+        (0..anoint_button_count(state.anoint_slots, state.anoints.len()))
+            .map(ItemDialogButton::Anoint),
+    );
     if state.can_corrupt {
         buttons.push(ItemDialogButton::Corrupt);
     }

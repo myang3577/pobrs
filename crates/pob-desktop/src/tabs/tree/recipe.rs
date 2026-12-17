@@ -93,6 +93,31 @@ impl EmotionIcons {
     }
 }
 
+impl super::TreeTab {
+    /// The ingredients of `recipe` with their icons: the oil icons of the game, or the Distilled
+    /// Emotions of the tree art.
+    pub(crate) fn recipe_ingredients(
+        &mut self,
+        recipe: &[String],
+        cx: &gpui::App,
+    ) -> Vec<RecipeIngredient> {
+        let game = self.store.read(cx).active_game();
+        let manifest = self
+            .store
+            .read(cx)
+            .workbench()
+            .game_asset_manifest(game)
+            .ok()
+            .flatten();
+        let art = self
+            .tree
+            .as_ref()
+            .and_then(|tree| Some((tree.data.art.as_deref()?, &*tree.data.pixmaps)));
+        self.emotion_icons
+            .ingredients(recipe, manifest.as_deref(), art)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::short_name;

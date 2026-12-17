@@ -110,6 +110,31 @@ pub struct RecipeIngredient {
     pub icon: Option<ImageSource>,
 }
 
+/// The ingredients of an anoint recipe with their icons, joined by `•`.
+#[must_use]
+pub fn recipe_line(recipe: &[RecipeIngredient], theme: &Theme) -> Div {
+    let mut line = div()
+        .flex()
+        .items_center()
+        .text_size(px(12.8))
+        .text_color(theme.colors.accent);
+    for (index, ingredient) in recipe.iter().enumerate() {
+        if index > 0 {
+            line = line.child(div().px(px(3.)).child("•"));
+        }
+        if let Some(icon) = &ingredient.icon {
+            line = line.child(
+                img(icon.clone())
+                    .size(px(16.))
+                    .object_fit(ObjectFit::Contain)
+                    .mr(px(2.8)),
+            );
+        }
+        line = line.child(ingredient.name.clone());
+    }
+    line
+}
+
 /// A socketed jewel and its optional precomputed [`ItemCard`].
 pub type JewelCardData = (JewelItemView, Option<ItemCard>);
 
@@ -393,26 +418,7 @@ impl PassiveTooltip {
     }
 
     fn render_recipe(&self, theme: &Theme) -> Div {
-        let mut line = div()
-            .flex()
-            .items_center()
-            .text_size(px(12.8))
-            .text_color(theme.colors.accent);
-        for (index, ingredient) in self.recipe.iter().enumerate() {
-            if index > 0 {
-                line = line.child(div().px(px(3.)).child("•"));
-            }
-            if let Some(icon) = &ingredient.icon {
-                line = line.child(
-                    img(icon.clone())
-                        .size(px(16.))
-                        .object_fit(ObjectFit::Contain)
-                        .mr(px(2.8)),
-                );
-            }
-            line = line.child(ingredient.name.clone());
-        }
-        line
+        recipe_line(&self.recipe, theme)
     }
 
     fn render_granted_skills(&self, theme: &Theme) -> Option<Div> {
