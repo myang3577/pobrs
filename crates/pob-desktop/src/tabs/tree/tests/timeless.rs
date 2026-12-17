@@ -32,7 +32,13 @@ fn searched_request() -> TimelessSeedSearchRequest {
         jewel_type: 2,
         socket_node_id: 5,
         conqueror: "Kaom".to_owned(),
-        ..TimelessSeedSearchRequest::default()
+        allocated_only: false,
+        node_distance: 0,
+        protected_nodes: Vec::new(),
+        total_minimum_weight: None,
+        filters: Vec::new(),
+        fallback_filters: Vec::new(),
+        unweighted_desired_ids: Vec::new(),
     }
 }
 

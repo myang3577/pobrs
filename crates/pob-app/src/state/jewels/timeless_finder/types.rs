@@ -105,7 +105,7 @@ pub struct TimelessModFilter {
 }
 
 /// Search of the seeds of a timeless jewel in one socket.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TimelessSeedSearchRequest {
     /// Jewel type, 1 to 11.
     pub jewel_type: u8,
