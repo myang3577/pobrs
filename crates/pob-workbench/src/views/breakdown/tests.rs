@@ -210,9 +210,7 @@ fn full_dps_skill_rows_reach_the_build_view_and_inspection() -> TestResult {
         "{combined} != {full_dps}"
     );
 
-    let json = serde_json::to_value(&view)?;
-    assert_eq!(json["full_dps_skills"][1]["skill_name"], "Blaze");
-    assert_eq!(json["skills"][1]["active_skill_gems"], json!([0]));
+    assert_eq!(view.skills[1].active_skill_gems, [0]);
     assert_eq!(
         state.inspect_calcs(&group_target(1), None)?.full_dps_skills,
         view.full_dps_skills

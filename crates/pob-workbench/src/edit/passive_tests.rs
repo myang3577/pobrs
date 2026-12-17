@@ -5,8 +5,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use pob_app::{
-    AnointRankResult, ApplyTimelessSeedRequest, NodePowerRequest, NodePowerResult, PowerStat,
-    SetKind, TimelessFallbackWeightsRequest, TimelessModFilter, TimelessSeedSearchRequest,
+    AnointRankResult, ApplyTimelessSeedRequest, NodePowerRequest, NodePowerResult, PowerMetric,
+    PowerStat, SetKind, TimelessFallbackWeightsRequest, TimelessModFilter,
+    TimelessSeedSearchRequest,
 };
 use pob_core::Game;
 use pob_data_gen::game_data::{
@@ -122,9 +123,13 @@ fn desktop_poe2_weapon_set_allocation_updates_view() -> TestResult {
     Ok(())
 }
 
-/// The node power request of the life stat, as the UI sends it.
-const LIFE_REQUEST: &str =
-    r#"{"metric":{"kind":"stat","stat":"Life"},"max_depth":null,"weapon_set":0}"#;
+fn life_request() -> NodePowerRequest {
+    NodePowerRequest {
+        metric: PowerMetric::Stat("Life".to_owned()),
+        max_depth: None,
+        weapon_set: 0,
+    }
+}
 
 #[test]
 fn node_power_matches_the_node_preview_without_changing_the_build() -> TestResult {
@@ -132,7 +137,7 @@ fn node_power_matches_the_node_preview_without_changing_the_build() -> TestResul
     state.toggle_passive_node(2, 0)?;
     let before = state.build_view()?;
 
-    let power = state.compute_node_power(&serde_json::from_str(LIFE_REQUEST)?)?;
+    let power = state.compute_node_power(&life_request())?;
 
     let ids: Vec<u32> = power.entries.iter().map(|entry| entry.node_id).collect();
     assert_eq!(ids, vec![2]);
@@ -147,7 +152,7 @@ fn node_power_matches_the_node_preview_without_changing_the_build() -> TestResul
     assert_eq!(state.build_view()?, before);
     let set1 = NodePowerRequest {
         weapon_set: 1,
-        ..serde_json::from_str(LIFE_REQUEST)?
+        ..life_request()
     };
     assert!(state.compute_node_power(&set1).is_err());
     Ok(())
@@ -156,7 +161,7 @@ fn node_power_matches_the_node_preview_without_changing_the_build() -> TestResul
 #[test]
 fn node_power_is_cached_until_the_build_changes() -> TestResult {
     let state = loaded_state()?;
-    let request: NodePowerRequest = serde_json::from_str(LIFE_REQUEST)?;
+    let request = life_request();
     let cached = || -> Result<Option<NodePowerResult>, crate::WorkbenchError> {
         state
             .lock()?

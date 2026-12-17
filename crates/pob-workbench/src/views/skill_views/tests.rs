@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use pob_app::{AllocationCounts, SkillGroupUpdate};
+use pob_app::{AllocationCounts, FixedWeaponSets, GroupWeaponSets, SkillGroupUpdate};
 use pob_core::Game;
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::json;
 
@@ -357,17 +357,6 @@ fn empty_game_data(game: &str) -> Result<GameDataBundle, Box<dyn std::error::Err
 }
 
 #[test]
-fn skill_group_view_omits_removed_persistent_buff_field() -> TestResult {
-    let xml = "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/>\
-         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\">\
-         <Gem nameSpec=\"Arc\" enabled=\"true\"/></Skill></SkillSet></Skills></PathOfBuilding>";
-    let view = view_for_xml(xml, &poe1_vaal_data()?)?;
-    let serialized = serde_json::to_value(&view.skills[0])?;
-    assert!(serialized.get("is_persistent_buff").is_none());
-    Ok(())
-}
-
-#[test]
 fn gem_skill_id_resolves_from_loaded_game_data_only() -> TestResult {
     let xml = "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/>\
          <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\">\
@@ -394,8 +383,6 @@ fn gem_skill_id_resolves_from_loaded_game_data_only() -> TestResult {
     )?;
     let gems = &unloaded.skills[0].gems;
     assert!(gems.iter().all(|gem| gem.skill_id.is_none()));
-    let json = serde_json::to_value(&gems[0])?;
-    assert!(json.get("skill_id").is_none());
     Ok(())
 }
 
@@ -410,23 +397,23 @@ fn poe2_groups_show_the_weapon_sets_that_the_calculation_uses() -> TestResult {
         )
     };
     let poe2 = view_for_xml(&xml("PathOfBuilding2"), &empty_game_data("poe2")?)?;
-    let sets: Vec<_> = poe2.skills.iter().map(|group| &group.weapon_sets).collect();
+    let sets: Vec<_> = poe2.skills.iter().map(|group| group.weapon_sets).collect();
     assert_eq!(
-        serde_json::to_value(sets)?,
-        json!([
-            {
-                "sets": {"set1": false, "set2": true, "set3": false},
-                "count": 2,
-                "valid": [true, true, true],
-                "fixed": null
-            },
-            {
-                "sets": {"set1": true, "set2": false, "set3": false},
-                "count": 2,
-                "valid": [true, false, false],
-                "fixed": "item"
-            }
-        ])
+        sets,
+        [
+            Some(GroupWeaponSets {
+                sets: SkillWeaponSets::only(2),
+                count: 2,
+                valid: [true, true, true],
+                fixed: None,
+            }),
+            Some(GroupWeaponSets {
+                sets: SkillWeaponSets::only(1),
+                count: 2,
+                valid: [true, false, false],
+                fixed: Some(FixedWeaponSets::Item),
+            }),
+        ]
     );
     let poe1 = view_for_xml(&xml("PathOfBuilding"), &empty_game_data("poe1")?)?;
     assert!(poe1.skills.iter().all(|group| group.weapon_sets.is_none()));

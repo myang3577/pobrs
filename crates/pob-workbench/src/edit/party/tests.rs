@@ -1,7 +1,5 @@
 //! Tests for the desktop command of the Party tab.
 
-use serde_json::json;
-
 use crate::edit::party::PartyEdit;
 use crate::tests::loaded_state;
 
@@ -30,27 +28,6 @@ fn an_import_fills_the_boxes_and_raises_the_stats() -> TestResult {
     let view = state.edit_party(PartyEdit::Effects { enabled: false })?;
     assert!(!view.party.effects_enabled);
     assert!(life(&view).ok_or("no Life")? < buffed);
-    Ok(())
-}
-
-#[test]
-fn party_edits_deserialize_from_ui_json() -> TestResult {
-    let edit: PartyEdit =
-        serde_json::from_value(json!({"type": "showAdvancedTools", "value": true}))?;
-    assert_eq!(edit, PartyEdit::ShowAdvancedTools { value: true });
-    let edit: PartyEdit = serde_json::from_value(json!({"type": "exportSupport", "value": true}))?;
-    assert_eq!(edit, PartyEdit::ExportSupport { value: true });
-    let edit: PartyEdit = serde_json::from_value(json!({"type": "clear"}))?;
-    assert_eq!(edit, PartyEdit::Clear);
-    let edit: PartyEdit =
-        serde_json::from_value(json!({"type": "text", "name": "Warcry Skills", "text": "x"}))?;
-    assert_eq!(
-        edit,
-        PartyEdit::Text {
-            name: "Warcry Skills".to_owned(),
-            text: "x".to_owned()
-        }
-    );
     Ok(())
 }
 

@@ -45,20 +45,7 @@ fn build_view_exposes_equipped_and_unequipped_items_in_all_items() -> TestResult
     assert_eq!(jewel.equipped_slot, None);
     assert_eq!(jewel.used_in_sets, [] as [u32; 0]);
     assert!(jewel.is_jewel);
-
-    let json = serde_json::to_value(&view)?;
-    assert_eq!(json["all_items"][0]["equipped_slot"], "Ring 1");
-    assert_eq!(
-        json["all_items"][0]["used_in_sets"],
-        serde_json::json!([1, 2])
-    );
-    assert_eq!(
-        json["all_items"][1]["equipped_slot"],
-        serde_json::Value::Null
-    );
-    assert_eq!(json["all_items"][1]["used_in_sets"], serde_json::json!([]));
-    assert_eq!(json["all_items"][1]["used_in_specs"], serde_json::json!([]));
-    assert_eq!(json["all_items"][1]["is_jewel"], true);
+    assert_eq!(jewel.used_in_specs, [] as [u32; 0]);
     Ok(())
 }
 
@@ -89,11 +76,6 @@ Crimson Jewel
     assert_eq!(view.jewel_sockets.len(), 0);
     let jewel = &view.all_items[0];
     assert_eq!(jewel.used_in_specs, vec![2, 3]);
-    let json = serde_json::to_value(&view)?;
-    assert_eq!(
-        json["all_items"][0]["used_in_specs"],
-        serde_json::json!([2, 3])
-    );
     Ok(())
 }
 

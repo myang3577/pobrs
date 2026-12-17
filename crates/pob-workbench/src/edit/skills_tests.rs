@@ -34,14 +34,13 @@ fn build_view_exposes_gem_and_group_calc_controls() -> TestResult {
     assert_eq!(group.main_active_skill, 1);
     assert_eq!(gem.count, 2);
 
-    let json = serde_json::to_value(group)?;
-    assert_eq!(json["group_count"], serde_json::Value::Null);
-    assert_eq!(json["main_active_skill"], 1);
-    assert_eq!(json["gems"][0]["count"], 2);
     // The test game data has no Cleave.
-    assert_eq!(json["gems"][0]["err_msg"], "Unrecognised gem name 'Cleave'");
-    assert_eq!(json["item_sockets"], serde_json::Value::Null);
-    assert_eq!(json["socket_matches"], serde_json::json!([false, false]));
+    assert_eq!(
+        gem.err_msg.as_deref(),
+        Some("Unrecognised gem name 'Cleave'")
+    );
+    assert_eq!(group.item_sockets, None);
+    assert_eq!(group.socket_matches, [false, false]);
     Ok(())
 }
 

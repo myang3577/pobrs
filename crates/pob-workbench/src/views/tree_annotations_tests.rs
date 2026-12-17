@@ -48,11 +48,6 @@ fn view_lists_anointed_nodes_and_jewel_radii_once_game_data_loads() -> TestResul
         unloaded.tree_annotations,
         pob_app::PassiveTreeAnnotations::default()
     );
-    let json = serde_json::to_value(&unloaded)?;
-    assert_eq!(
-        json["tree_annotations"],
-        json!({"anointed_nodes": [], "timeless_nodes": [], "jewel_radii": [], "class_start_paths": [], "threshold_sockets": []})
-    );
 
     state.lock()?.load_bundle(positioned_bundle()?);
     let view = state.build_view()?.ok_or("missing view")?;

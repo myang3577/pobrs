@@ -80,7 +80,7 @@ fn warm_view_equals_cold_view() -> TestResult {
     state.import_build(ITEMS_XML)?;
     let cold = state.build_view()?.ok_or("missing build view")?;
     let warm = state.build_view()?.ok_or("missing build view")?;
-    assert_eq!(serde_json::to_string(&warm)?, serde_json::to_string(&cold)?);
+    assert_eq!(warm, cold);
 
     let app = state.lock()?;
     let doc = app.active_build().ok_or("missing build")?;

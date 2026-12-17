@@ -1,6 +1,6 @@
 //! Tests for the gem list and support gem ranking commands.
 
-use pob_app::{AppError, GemPick, GemRankStat, GemRankingResult};
+use pob_app::{AppError, GemLineStyle, GemPick, GemRankStat, GemRankingResult, GemTextColor};
 use pob_core::Game;
 use serde_json::json;
 
@@ -159,22 +159,18 @@ fn cached(
 }
 
 #[test]
-fn gem_ranking_serializes_entries_by_descending_delta() -> TestResult {
+fn gem_ranking_orders_entries_by_descending_delta() -> TestResult {
     let state = ranking_state()?;
     let result = state.rank_gems(0, 1, GemRankStat::CombinedDps)?;
 
-    let json = serde_json::to_value(&result)?;
-    assert_eq!(
-        (json["group_index"].as_u64(), json["gem_index"].as_u64()),
-        (Some(0), Some(1))
-    );
-    assert_eq!(json["stat"], "combined_dps");
+    assert_eq!((result.group_index, result.gem_index), (0, 1));
+    assert_eq!(result.stat, GemRankStat::CombinedDps);
     let names: Vec<&str> = result.entries.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(names, ["Controlled", "Added", "Weaken"]);
-    let first = &json["entries"][0];
-    assert_eq!(first["gem_id"], "Gems/Controlled");
-    assert_eq!(first["is_support"], true);
-    assert!(first["delta"].as_f64().is_some_and(|delta| delta > 0.0));
+    let first = &result.entries[0];
+    assert_eq!(first.gem_id, "Gems/Controlled");
+    assert!(first.is_support);
+    assert!(first.delta.is_some_and(|delta| delta > 0.0));
     assert!(result.entries[2].delta.is_some_and(|delta| delta < 0.0));
 
     assert!(state.rank_gems(1, 0, GemRankStat::Ehp).is_err());
@@ -258,11 +254,10 @@ fn gem_tooltip_and_gem_view_color_come_from_the_game_data() -> TestResult {
         (tooltip.name.as_str(), tooltip.color.as_str()),
         ("Fireball", "int")
     );
-    let json = serde_json::to_value(&tooltip)?;
-    assert_eq!(json["lines"][0]["style"], "title");
-    assert_eq!(json["lines"][0]["spans"][0]["color"], "gem");
-    assert_eq!(json["lines"][0]["spans"][0]["text"], "Fireball");
-    assert!(json["quality_lines"].is_array());
+    let title = &tooltip.lines[0];
+    assert_eq!(title.style, GemLineStyle::Title);
+    assert_eq!(title.spans[0].color, GemTextColor::Gem);
+    assert_eq!(title.spans[0].text, "Fireball");
 
     state.import_build(
         r#"<PathOfBuilding><Build level="1" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true"><Gem nameSpec="Fireball" level="1" quality="0" enabled="true" count="1"/><Gem nameSpec="Item Skill" level="1" quality="0" enabled="true" count="1"/></Skill></SkillSet></Skills></PathOfBuilding>"#,
@@ -271,8 +266,6 @@ fn gem_tooltip_and_gem_view_color_come_from_the_game_data() -> TestResult {
     let gems = &view.skills[0].gems;
     assert_eq!(gems[0].color.as_deref(), Some("int"));
     assert_eq!(gems[1].color, None);
-    let json = serde_json::to_value(&gems[1])?;
-    assert!(json.get("color").is_none());
     Ok(())
 }
 

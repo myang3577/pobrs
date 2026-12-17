@@ -1,5 +1,4 @@
 use pob_core::Game;
-use serde_json::json;
 
 use super::TreeChoice;
 use crate::tests::{test_bundle_internal, test_state};
@@ -18,10 +17,7 @@ fn a_node_note_shows_in_the_view_of_a_poe2_build() -> TestResult {
         node_id: 2,
         text: "Take at level 10".to_owned(),
     })?;
-    assert_eq!(
-        serde_json::to_value(&view.node_notes)?,
-        json!({"2": "Take at level 10"})
-    );
+    assert_eq!(view.node_notes, [(2, "Take at level 10".to_owned())].into());
     assert!(view.session.can_undo);
     let cleared = state.make_tree_choice(&TreeChoice::NodeNote {
         node_id: 2,

@@ -1,7 +1,6 @@
 //! Tests for desktop config input and custom modifier block commands.
 
 use pob_app::CustomModifierInput;
-use serde_json::json;
 
 use crate::Workbench;
 use crate::edit::ConfigValue;
@@ -77,22 +76,6 @@ fn set_config_input_updates_and_appends_inputs() -> TestResult {
         state
             .set_config_input("x".to_owned(), ConfigValue::Number { value: f64::NAN })
             .is_err()
-    );
-    Ok(())
-}
-
-#[test]
-fn config_payload_deserializes_from_ui_json() -> TestResult {
-    let bool_value: ConfigValue = serde_json::from_value(json!({"type": "bool", "value": true}))?;
-    let number: ConfigValue = serde_json::from_value(json!({"type": "number", "value": 2.5}))?;
-    let text: ConfigValue = serde_json::from_value(json!({"type": "text", "value": "Uber"}))?;
-    assert_eq!(bool_value, ConfigValue::Bool { value: true });
-    assert_eq!(number, ConfigValue::Number { value: 2.5 });
-    assert_eq!(
-        text,
-        ConfigValue::Text {
-            value: "Uber".to_owned()
-        }
     );
     Ok(())
 }
@@ -204,17 +187,5 @@ fn desktop_set_config_input_sets_text_inputs() -> TestResult {
     );
     assert_eq!(view.level, 30);
     assert!(state.set_config_input(String::new(), text("x")).is_err());
-    Ok(())
-}
-
-#[test]
-fn text_config_value_deserializes() -> TestResult {
-    let text: ConfigValue = serde_json::from_value(json!({"type": "text", "value": "Uber"}))?;
-    assert_eq!(
-        text,
-        ConfigValue::Text {
-            value: "Uber".to_owned()
-        }
-    );
     Ok(())
 }

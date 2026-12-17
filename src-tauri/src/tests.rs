@@ -1,5 +1,9 @@
 //! Session setup for desktop adapter tests.
 
+mod build_view;
+mod edit;
+mod gems;
+
 use pob_app::GameBundle;
 use pob_core::Game;
 
