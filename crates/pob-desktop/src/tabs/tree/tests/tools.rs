@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use gpui::{Modifiers, MouseButton, TestAppContext};
+use gpui::{Focusable, Modifiers, MouseButton, TestAppContext};
 use pob_app::{PowerMetric, SetKind};
 use pob_core::Game;
 use pob_tree_model::search::MatchStep;
@@ -179,7 +179,7 @@ fn spec_stepping_spec_compare_and_class_click_work(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn timeless_finder_persists_lists_resets_and_closes_on_new_build(cx: &mut TestAppContext) {
+fn timeless_finder_persists_typed_lists_resets_and_closes_on_new_build(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let opened = open_rich(Game::Poe1, cx)?;
         let store = opened.store.clone();
@@ -200,10 +200,40 @@ fn timeless_finder_persists_lists_resets_and_closes_on_new_build(cx: &mut TestAp
             .tab
             .read_with(opened.cx, |tab, _| tab.timeless.entity().cloned())
             .ok_or("finder not open")?;
+        let list = finder.read_with(opened.cx, |f, _| f.list_input.clone());
+        opened.cx.update(|window, cx| {
+            window.activate_window();
+            let focus = list.read(cx).focus_handle(cx);
+            window.focus(&focus, cx);
+        });
+        settle(opened.cx);
+        opened.cx.simulate_input("\n12345, 2, 0, 0");
+        settle(opened.cx);
+        let typed = opened.store.read_with(opened.cx, |store, _| {
+            store
+                .build()
+                .and_then(|b| b.view_state.timeless.search_list.clone())
+        });
+        assert!(
+            typed
+                .as_deref()
+                .is_some_and(|list| list.ends_with("\n12345, 2, 0, 0")),
+            "{typed:?}"
+        );
+
         finder.update(opened.cx, |f, cx| {
             f.toggle_allocated_only(true, cx);
             f.set_node_distance(3, cx);
             f.select_tab(SearchListTab::Fallback, cx);
+        });
+        let (shown, fallback) = finder.read_with(opened.cx, |f, cx| {
+            (
+                list.read(cx).text().to_string(),
+                f.fallback_text().to_owned(),
+            )
+        });
+        assert_eq!(shown, fallback);
+        finder.update(opened.cx, |f, cx| {
             f.reset_all(cx);
         });
         settle(opened.cx);
@@ -213,6 +243,8 @@ fn timeless_finder_persists_lists_resets_and_closes_on_new_build(cx: &mut TestAp
         let saved = saved.ok_or("no build")?;
         assert!(saved.socket_filter);
         assert_eq!(saved.socket_filter_distance, 3);
+        assert_eq!(saved.search_list.as_deref(), Some(""));
+        assert!(list.read_with(opened.cx, |area, _| area.text().is_empty()));
 
         opened.store.update(opened.cx, |store, cx| {
             store.new_build(Game::Poe1, cx);

@@ -16,7 +16,7 @@ pub const TREE_TAB_CONTEXT: &str = "TreeTab";
 /// Key context of the search input wrapper.
 pub const SEARCH_CONTEXT: &str = "TreeSearch";
 
-const TAB_NON_TEXT: &str = "TreeTab && !TextInput";
+const TAB_NON_TEXT: &str = "TreeTab && !TextControl";
 
 actions!(
     tree,

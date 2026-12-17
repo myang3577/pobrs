@@ -5,7 +5,7 @@ use gpui::{App, KeyBinding, actions};
 /// Key context attached to the desktop shell root element.
 pub const SHELL_CONTEXT: &str = "DesktopShell";
 
-const NON_TEXT_CONTEXT: &str = "DesktopShell && !TextInput";
+const NON_TEXT_CONTEXT: &str = "DesktopShell && !TextControl";
 
 actions!(
     pob_desktop,

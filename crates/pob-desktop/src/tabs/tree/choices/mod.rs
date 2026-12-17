@@ -7,7 +7,7 @@ pub(crate) mod note;
 pub(crate) mod tattoo;
 pub(crate) mod variant;
 
-use gpui::{AnyElement, App, Context, Entity, SharedString};
+use gpui::{AnyElement, App, Context, Entity, SharedString, Window};
 use pob_workbench::BuildView;
 use rubigo::{Button, Modal, Select, SelectEntry, SelectOption};
 
@@ -175,6 +175,7 @@ impl ChoicesState {
         access_attr: fn(&mut V) -> &mut AttributePickerState,
         access_var: fn(&mut V) -> &mut VariantPickerState,
         access_tat: fn(&mut V) -> &mut TattooPickerState,
+        window: &mut Window,
         cx: &mut Context<V>,
     ) -> Self {
         Self {
@@ -182,7 +183,7 @@ impl ChoicesState {
             held_attributes: HeldAttributeKeys::default(),
             variant: VariantPickerState::new(access_var, cx),
             tattoo: TattooPickerState::new(access_tat, cx),
-            note: NodeNoteState::new(cx),
+            note: NodeNoteState::new(window, cx),
         }
     }
 

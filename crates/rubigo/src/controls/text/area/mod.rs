@@ -296,6 +296,15 @@ impl TextArea {
         self.select_area_range(range, CaretAffinity::Downstream, window, cx);
     }
 
+    /// Update the accessible label announced for the text area.
+    pub fn set_aria_label(&mut self, label: impl Into<SharedString>, cx: &mut Context<Self>) {
+        let label = label.into();
+        if self.aria_label != label {
+            self.aria_label = label;
+            cx.notify();
+        }
+    }
+
     /// Replace the per-run foreground colour spans.
     pub fn set_color_spans(&mut self, spans: Vec<ColorSpan>, cx: &mut Context<Self>) {
         let next = normalize_spans(self.core.buffer.text(), spans);

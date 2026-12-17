@@ -1,17 +1,18 @@
 //! `PoE` 2 node note editor modal (`Shift + Right-Click`) with `BuildPlanner` font and colour
 //! markup buttons.
 
+use std::ops::Range;
+
 use gpui::{
-    AnyElement, Context, Entity, Hsla, IntoElement, ParentElement, SharedString, Styled, div,
-    prelude::*, px, rgb,
+    AnyElement, App, Context, Entity, Focusable, Hsla, IntoElement, ParentElement, SharedString,
+    Styled, Window, div, prelude::*, px, rgb,
 };
 use pob_workbench::edit::tree_choices::TreeChoice;
-use rubigo::{Button, Theme};
+use rubigo::{Button, TextArea, Theme};
 
 use super::{GenerationScoped, ModalContext, TargetSlot, cancel_modal_button, closeable_modal};
 use crate::header::point_summary::TextTooltip;
 use crate::widgets::colors;
-use crate::widgets::multiline_input::MultilineInput;
 
 const MARKUP_TIP: &str = "Click to insert tag, then type inside the curly braces.";
 
@@ -63,16 +64,17 @@ impl GenerationScoped for NodeNoteTarget {
 /// State of the `PoE` 2 node note editor modal.
 pub(crate) struct NodeNoteState {
     pub(crate) target: TargetSlot<NodeNoteTarget>,
-    input: Entity<MultilineInput>,
+    input: Entity<TextArea>,
 }
 
 impl NodeNoteState {
-    /// Creates the note modal state and its multiline input entity.
-    pub(crate) fn new<V: 'static>(cx: &mut Context<V>) -> Self {
+    /// Creates the note modal state and its text area.
+    pub(crate) fn new<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Self {
         let input = cx.new(|cx| {
-            MultilineInput::new("node-note-textarea", "", cx)
+            TextArea::new(window, cx)
                 .aria_label("Node note")
-                .height(px(190.))
+                .mono()
+                .rows(10)
         });
         Self {
             target: TargetSlot::default(),
@@ -81,14 +83,14 @@ impl NodeNoteState {
     }
 
     /// Opens the modal for `target`, prefilled with `existing_text`.
-    pub(crate) fn open(&mut self, target: NodeNoteTarget, existing_text: &str, cx: &mut gpui::App) {
+    pub(crate) fn open(&mut self, target: NodeNoteTarget, existing_text: &str, cx: &mut App) {
         self.input
             .update(cx, |field, cx| field.set_text(existing_text, cx));
         self.target.open(target);
     }
 
     #[cfg(test)]
-    pub(crate) fn input(&self) -> &Entity<MultilineInput> {
+    pub(crate) fn input(&self) -> &Entity<TextArea> {
         &self.input
     }
 
@@ -132,7 +134,7 @@ impl NodeNoteState {
                 .child(render_markup_row(&self.input, &colour_items, theme))
                 .child(self.input.clone())
                 .footer(Button::new("node-note-save", "Save").on_click(move |_, _, cx| {
-                    let text = save_input.read(cx).text().to_owned();
+                    let text = save_input.read(cx).text().to_string();
                     let _ = save_entity.update(cx, |view, cx| {
                         access(view).target.close();
                         cx.notify();
@@ -148,7 +150,7 @@ impl NodeNoteState {
 }
 
 fn render_markup_row(
-    input: &Entity<MultilineInput>,
+    input: &Entity<TextArea>,
     items: &[(&'static str, &'static str, &'static str, Hsla)],
     theme: &Theme,
 ) -> impl IntoElement {
@@ -173,9 +175,75 @@ fn render_markup_row(
                     cx.new(|_| TextTooltip(SharedString::from(MARKUP_TIP)))
                         .into()
                 })
-                .on_click(move |_, _, cx| {
-                    field.update(cx, |f, cx| f.insert_markup(tag, cx));
-                })
+                .on_click(move |_, window, cx| wrap_selection(&field, tag, window, cx))
                 .child(label)
         }))
+}
+
+/// Wraps the selection of `input` in `open_tag` markup and focuses it with the caret placed as
+/// [`insert_markup`] says.
+pub(crate) fn wrap_selection(
+    input: &Entity<TextArea>,
+    open_tag: &str,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    input.update(cx, |area, cx| {
+        let edit = insert_markup(area.text(), area.selection(), open_tag);
+        area.set_text(edit.text, cx);
+        area.set_selection(edit.caret..edit.caret, window, cx);
+    });
+    let focus = input.read(cx).focus_handle(cx);
+    window.focus(&focus, cx);
+}
+
+/// Text and caret after [`insert_markup`].
+#[derive(Debug, PartialEq, Eq)]
+struct MarkupEdit {
+    text: String,
+    caret: usize,
+}
+
+/// Wraps `selection` of `text` in `{open_tag}{{selected}}`. Puts the caret inside the braces when
+/// nothing is selected, else after the closing brace.
+fn insert_markup(text: &str, selection: Range<usize>, open_tag: &str) -> MarkupEdit {
+    let (before, rest) = text.split_at(selection.start);
+    let (selected, after) = rest.split_at(selection.end - selection.start);
+    let wrapped = format!("{open_tag}{{{selected}}}");
+    let caret = if selected.is_empty() {
+        before.len() + wrapped.len() - 1
+    } else {
+        before.len() + wrapped.len()
+    };
+    MarkupEdit {
+        text: format!("{before}{wrapped}{after}"),
+        caret,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MarkupEdit, insert_markup};
+
+    #[test]
+    fn wraps_selected_text_and_puts_caret_after_the_closing_brace() {
+        assert_eq!(
+            insert_markup("hello world", 6..11, "<b>"),
+            MarkupEdit {
+                text: "hello <b>{world}".to_owned(),
+                caret: 16,
+            }
+        );
+    }
+
+    #[test]
+    fn puts_caret_inside_empty_braces_without_a_selection() {
+        assert_eq!(
+            insert_markup("hello <b>{world}", 16..16, "<i>"),
+            MarkupEdit {
+                text: "hello <b>{world}<i>{}".to_owned(),
+                caret: 20,
+            }
+        );
+    }
 }

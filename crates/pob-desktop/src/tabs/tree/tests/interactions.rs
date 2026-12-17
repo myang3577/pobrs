@@ -3,12 +3,13 @@
 
 use std::time::Duration;
 
-use gpui::{Modifiers, MouseButton, TestAppContext};
+use gpui::{Focusable, Modifiers, MouseButton, TestAppContext};
 use pob_core::Game;
 
 use super::{
     TestResult, allocated, click_node, focus_tab, hover_node, node_position, open_rich, settle,
 };
+use crate::tabs::tree::choices::note::wrap_selection;
 use crate::tabs::tree::{ClearPointer, CopyNode, ToggleDiffs};
 
 #[gpui::test]
@@ -219,18 +220,32 @@ fn poe2_attribute_picker_and_node_note_modal_work(cx: &mut TestAppContext) {
                 .tab
                 .read_with(opened.cx, |tab, _| tab.choices.note.target.is_open())
         );
-        opened
+        let input = opened
             .tab
-            .read_with(opened.cx, |tab, _| tab.choices.note.input().clone())
-            .update(opened.cx, |field, cx| {
-                field.set_text("Swap here at level 60", cx);
-                field.set_selection(0..4, cx);
-                field.insert_markup("<b>", cx);
-            });
-        let text = opened.tab.read_with(opened.cx, |tab, cx| {
-            tab.choices.note.input().read(cx).text().to_owned()
+            .read_with(opened.cx, |tab, _| tab.choices.note.input().clone());
+        input.update_in(opened.cx, |field, window, cx| {
+            field.set_text("Swap here at level 60", cx);
+            field.set_selection(0..4, window, cx);
+        });
+        opened
+            .cx
+            .update(|window, cx| wrap_selection(&input, "<b>", window, cx));
+        let (text, selection) = input.read_with(opened.cx, |field, _| {
+            (field.text().to_string(), field.selection())
         });
         assert_eq!(text, "<b>{Swap} here at level 60");
+        assert_eq!(selection, 9..9);
+        assert!(
+            opened
+                .cx
+                .update(|window, cx| { input.read(cx).focus_handle(cx).is_focused(window) })
+        );
+
+        // Tree tab letter shortcuts (`p` toggles Node Power) must not take keys from the note.
+        settle(opened.cx);
+        opened.cx.simulate_keystrokes("p");
+        let text = input.read_with(opened.cx, |field, _| field.text().to_string());
+        assert_eq!(text, "<b>{Swap}p here at level 60");
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

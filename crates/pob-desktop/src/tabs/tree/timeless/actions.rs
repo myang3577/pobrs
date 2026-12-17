@@ -127,8 +127,10 @@ impl TimelessFinderEntity {
         }
         self.active_tab = tab;
         let text = self.active_list_text().to_owned();
-        self.list_input
-            .update(cx, |input, cx| input.set_text(text, cx));
+        self.list_input.update(cx, |input, cx| {
+            input.set_text(text, cx);
+            input.set_aria_label(tab.label(), cx);
+        });
         cx.notify();
     }
 
