@@ -1,0 +1,26 @@
+[package]
+name = "pob-desktop"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "pobrs"
+path = "src/main.rs"
+
+[dependencies]
+gpui.workspace = true
+gpui_platform.workspace = true
+pob-app.workspace = true
+pob-core.workspace = true
+pob-data-gen.workspace = true
+pob-workbench.workspace = true
+rubigo.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+pob-fixtures.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

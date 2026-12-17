@@ -20,8 +20,10 @@ and PoE 2 builds inside one application.
 
 ```mermaid
 flowchart TD
+    DESKTOP["crates/pob-desktop (GPUI app shell)"] --> WORKBENCH["crates/pob-workbench (desktop state and views)"]
+    DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
     UI["ui/ (React + TypeScript + Vite)"] --> TAURI["src-tauri (Tauri v2 IPC)"]
-    TAURI --> WORKBENCH["crates/pob-workbench (desktop state and views)"]
+    TAURI --> WORKBENCH
     WORKBENCH --> APP["crates/pob-app (unified session + game switcher)"]
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
@@ -56,6 +58,8 @@ flowchart TD
 - **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
   stat snapshots, runs `pob-app`, compares outputs under tolerance rules, and produces scorecards.
 - **`crates/rubigo`**: Shared theme, fonts, and generic GPUI controls.
+- **`crates/pob-desktop`**: Native GPUI desktop application (`pobrs` binary) built on `rubigo` and
+  `pob-workbench`: window shell, header, sidebar, modals, keyboard actions, and visual assets.
 - **`src-tauri/` + `ui/`**: Tauri v2 shell and React + TypeScript + Vite frontend.
 
 ## Data Strategy

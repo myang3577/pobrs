@@ -62,7 +62,8 @@ task install
 ## Desktop app and UI
 
 ```bash
-task dev:desktop   # build the UI bundle and launch the native Tauri app
+task dev:desktop   # launch the GPUI desktop app
+task dev:tauri     # build the UI bundle and launch the native Tauri app
 task dev:ui        # start the Vite dev server with the mock backend in a browser
 task i             # alias of task install
 ```

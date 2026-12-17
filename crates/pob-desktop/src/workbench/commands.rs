@@ -1,0 +1,188 @@
+//! Shell build edit commands and passive-tree ascendancy lookup for [`WorkbenchStore`].
+
+use gpui::Context;
+use pob_app::{SkillChoicesUpdate, SkillGroupUpdate};
+use pob_core::Game;
+use pob_data_gen::tree::PassiveTreeData;
+use pob_workbench::Workbench;
+use pob_workbench::edit::tree_choices::TreeChoice;
+
+use super::{ActionOutcome, AscendancyEntry, AscendancyKind, OpResult, WorkbenchStore};
+
+/// Bloodlines that players cannot obtain any more; upstream lists them only while selected.
+const LEGACY_BLOODLINES: [&str; 3] = ["Warden", "Warlock", "Primalist"];
+
+impl WorkbenchStore {
+    /// Re-evaluates the active build and refreshes cached status on the background executor.
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.run_action(|_| Ok(ActionOutcome::default()), cx);
+    }
+
+    /// Undoes the last build edit.
+    pub fn undo(&mut self, cx: &mut Context<Self>) {
+        if self.build().is_none_or(|build| !build.session.can_undo) {
+            return;
+        }
+        self.run_edit(Workbench::undo_build, cx);
+    }
+
+    /// Reapplies the last undone build edit.
+    pub fn redo(&mut self, cx: &mut Context<Self>) {
+        if self.build().is_none_or(|build| !build.session.can_redo) {
+            return;
+        }
+        self.run_edit(Workbench::redo_build, cx);
+    }
+
+    /// Switches the active game, starting a clean build when the active build belongs to the other
+    /// game.
+    pub fn switch_game(&mut self, game: Game, cx: &mut Context<Self>) {
+        self.run_action(
+            move |workbench| {
+                let status = workbench.switch_game(game)?;
+                Ok(ActionOutcome {
+                    status: Some(status),
+                    replaces_build: true,
+                    ..ActionOutcome::default()
+                })
+            },
+            cx,
+        );
+    }
+
+    /// Saves the active build to its existing saved path and invokes `on_complete(saved, cx)`.
+    pub fn save_active_build(
+        &mut self,
+        on_complete: Option<impl FnOnce(bool, &mut Context<Self>) + 'static>,
+        cx: &mut Context<Self>,
+    ) {
+        self.enqueue(
+            Box::new(|workbench| {
+                let saved = workbench.save_active_build()?;
+                let status = workbench.status()?;
+                let build = workbench.build_view()?;
+                let ascendancies = read_ascendancies(workbench, status.status.active_game);
+                Ok(OpResult {
+                    status,
+                    build,
+                    ascendancies,
+                    notice: saved.then(|| "Saved build.".to_owned()),
+                    replaces_build: false,
+                    saved,
+                    startup_error: None,
+                })
+            }),
+            on_complete.map(|cb| -> super::OpCallback {
+                Box::new(move |status, cx| cb(status.ok && status.saved, cx))
+            }),
+            true,
+            cx,
+        );
+    }
+
+    /// Updates character level, class, ascendancy, and bandit.
+    pub fn set_build_header(
+        &mut self,
+        level: Option<u32>,
+        class_name: String,
+        ascendancy_name: Option<String>,
+        bandit: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_edit(
+            move |workbench| {
+                workbench.set_build_header(level, &class_name, ascendancy_name.as_deref(), bandit)
+            },
+            cx,
+        );
+    }
+
+    /// Applies a passive tree class or ascendancy change.
+    pub fn change_class(
+        &mut self,
+        class_name: String,
+        ascendancy_name: Option<String>,
+        connect: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let choice = TreeChoice::Class {
+            class_name,
+            ascendancy_name,
+            connect,
+            node_id: None,
+        };
+        self.run_edit(move |workbench| workbench.make_tree_choice(&choice), cx);
+    }
+
+    /// Selects a `PoE` 1 secondary ascendancy (bloodline). `0` clears it.
+    pub fn set_secondary_ascendancy(&mut self, id: u32, cx: &mut Context<Self>) {
+        let choice = TreeChoice::SecondaryAscendancy { id, node_id: None };
+        self.run_edit(move |workbench| workbench.make_tree_choice(&choice), cx);
+    }
+
+    /// Selects the 1-based main socket group.
+    pub fn set_main_socket_group(&mut self, group: u32, cx: &mut Context<Self>) {
+        self.run_edit(move |workbench| workbench.set_main_socket_group(group), cx);
+    }
+
+    /// Applies a patch to a socket group.
+    pub fn update_skill_group(
+        &mut self,
+        group_index: usize,
+        patch: SkillGroupUpdate,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_edit(
+            move |workbench| workbench.update_skill_group(group_index, patch),
+            cx,
+        );
+    }
+
+    /// Updates the main skill choices (stat set, part, stages, mines, minion).
+    pub fn update_main_skill_choices(
+        &mut self,
+        choices: SkillChoicesUpdate,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_edit(
+            move |workbench| workbench.update_main_skill_choices(&choices),
+            cx,
+        );
+    }
+}
+
+pub(super) fn read_ascendancies(workbench: &Workbench, game: Game) -> Vec<AscendancyEntry> {
+    workbench
+        .with_game_tree(game, |_, tree| ascendancies_from_tree(tree))
+        .ok()
+        .flatten()
+        .unwrap_or_default()
+}
+
+fn ascendancies_from_tree(tree: &PassiveTreeData) -> Vec<AscendancyEntry> {
+    let mut bloodlines: Vec<_> = tree
+        .alternate_ascendancies
+        .iter()
+        .map(|asc| AscendancyEntry {
+            name: asc.name.clone(),
+            kind: AscendancyKind::Bloodline {
+                id: asc.id,
+                legacy: LEGACY_BLOODLINES.contains(&asc.upstream_id.as_str()),
+            },
+        })
+        .collect();
+    bloodlines.sort_by(|left, right| left.name.cmp(&right.name));
+
+    tree.classes
+        .iter()
+        .flat_map(|class| {
+            class.ascendancies.iter().map(|asc| AscendancyEntry {
+                name: asc.name.clone(),
+                kind: AscendancyKind::Class {
+                    class_name: class.name.clone(),
+                },
+            })
+        })
+        .chain(bloodlines)
+        .collect()
+}
