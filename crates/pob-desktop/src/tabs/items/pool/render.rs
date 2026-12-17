@@ -19,7 +19,7 @@ use super::super::ItemsTab;
 use super::super::drag::{DraggedItem, drag_ghost};
 use super::super::hover::{HoverPlace, probe, tagged};
 use crate::assets::asset_path;
-use crate::widgets::item_card::{PreviewTarget, item_name_color};
+use crate::widgets::item_card::item_name_color;
 
 /// Height of the scrolling list.
 const LIST_MAX_HEIGHT: f32 = 308.;
@@ -225,10 +225,6 @@ impl ItemsTab {
         let socketed = socketed_ids(&build.jewel_sockets);
         let suffix = usage_suffix(item, &build.sets, &socketed);
         let id = item.id;
-        let card = build.item_cards.get(&id).cloned();
-        let target = PreviewTarget::build_item(id, &item.raw, card, can_edit)
-            .with_base(&item.craft_state.base_name, &item.craft_state.base_lines);
-        let raw = item.raw.clone();
         let bounds = Rc::clone(&self.pool.list_bounds);
         let click_item = item.clone();
         let can_reorder = self.pool.choice == ANY_LOADOUT;
@@ -255,14 +251,7 @@ impl ItemsTab {
                 .child(suffix)
         }))
         .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
-            tab.set_hover(
-                HoverPlace::Pool(id),
-                *hovered,
-                Some(raw.clone()),
-                Rc::clone(&bounds),
-                Some(&target),
-                cx,
-            );
+            tab.set_hover(HoverPlace::Pool(id), *hovered, Rc::clone(&bounds), cx);
         }))
         .on_click(cx.listener(move |tab, event: &ClickEvent, window, cx| {
             window.focus(&tab.pool.focus, cx);

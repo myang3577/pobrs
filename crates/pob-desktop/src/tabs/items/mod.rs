@@ -129,6 +129,15 @@ impl ItemsTab {
         self.clipboard_status.as_deref()
     }
 
+    /// The item text of the hovered item card.
+    #[must_use]
+    pub fn hovered_item_text(&self) -> Option<&str> {
+        self.hover
+            .preview
+            .target()
+            .map(|target| target.raw.as_str())
+    }
+
     /// The names of the shared items, in list order.
     #[must_use]
     pub fn shared_item_names(&self) -> Vec<String> {

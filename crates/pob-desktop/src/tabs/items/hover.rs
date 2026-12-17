@@ -106,14 +106,12 @@ impl ItemsTab {
         &mut self,
         place: HoverPlace,
         hovered: bool,
-        raw: Option<String>,
         bounds: BoundsCell,
-        target: Option<&PreviewTarget>,
         cx: &mut Context<Self>,
     ) {
         if hovered {
-            self.hover.place = Some((place, raw, bounds));
-            self.set_hover_preview(target, cx);
+            self.hover.place = Some((place, None, bounds));
+            self.refresh_hover(cx);
         } else if self
             .hover
             .place
@@ -124,6 +122,52 @@ impl ItemsTab {
             self.set_hover_preview(None, cx);
         }
         cx.notify();
+    }
+
+    /// Reads the item of the hovered place again from the current views. A row hover event comes
+    /// only when the pointer enters or leaves, so an edit or a removed row does not send one.
+    pub(super) fn refresh_hover(&mut self, cx: &mut Context<Self>) {
+        let Some((place, _, bounds)) = self.hover.place.take() else {
+            return;
+        };
+        let item = self.hovered_item(&place, cx);
+        let (raw, target) = item.unzip();
+        if raw.is_some() || matches!(place, HoverPlace::Slot(_) | HoverPlace::Socket(_)) {
+            self.hover.place = Some((place, raw, bounds));
+        }
+        self.set_hover_preview(target.as_ref(), cx);
+        cx.notify();
+    }
+
+    /// The text and preview target of the item at `place`, when it has one.
+    fn hovered_item(&self, place: &HoverPlace, cx: &App) -> Option<(String, PreviewTarget)> {
+        let build = self.build(cx);
+        // Jewel cards show no base lines.
+        let build_item = |id: u32, compare: bool, base: bool| {
+            let build = build?;
+            let item = build.all_items.iter().find(|item| item.id == id)?;
+            let card = build.item_cards.get(&id).cloned();
+            let mut target = PreviewTarget::build_item(id, &item.raw, card, compare);
+            if base {
+                target =
+                    target.with_base(&item.craft_state.base_name, &item.craft_state.base_lines);
+            }
+            Some((item.raw.clone(), target))
+        };
+        match place {
+            HoverPlace::Slot(slot) => {
+                let id = build?.items.iter().find(|item| item.slot == *slot)?.id;
+                build_item(id, true, true)
+            }
+            HoverPlace::Socket(node) => {
+                let socket = build?.jewel_sockets.iter().find(|s| s.node_id == *node)?;
+                build_item(socket.item_id?, true, false)
+            }
+            HoverPlace::Pool(id) => build_item(*id, self.pool_can_edit(cx), true),
+            HoverPlace::Shared(id) => self
+                .shared_raw(*id)
+                .map(|raw| (raw.to_owned(), PreviewTarget::text(raw))),
+        }
     }
 
     fn set_hover_preview(&mut self, target: Option<&PreviewTarget>, cx: &mut Context<Self>) {
@@ -140,8 +184,7 @@ impl ItemsTab {
 
     /// Calculates the previews again for the current build.
     pub(super) fn refresh_previews(&mut self, cx: &mut Context<Self>) {
-        let target = self.hover.preview.target().cloned();
-        self.set_hover_preview(target.as_ref(), cx);
+        self.refresh_hover(cx);
         self.sync_display_preview(cx);
     }
 

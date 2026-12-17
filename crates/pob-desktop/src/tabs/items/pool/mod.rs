@@ -96,7 +96,7 @@ impl ItemsTab {
     }
 
     /// Whether a pool command can run: a build is open and no build edit waits.
-    fn pool_can_edit(&self, cx: &App) -> bool {
+    pub(super) fn pool_can_edit(&self, cx: &App) -> bool {
         self.build(cx).is_some() && !self.store.read(cx).has_pending_edits()
     }
 

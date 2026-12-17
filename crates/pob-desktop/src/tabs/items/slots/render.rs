@@ -18,7 +18,6 @@ use super::super::drag::DraggedItem;
 use super::super::hover::{BoundsCell, HoverPlace, floating_card, probe, tagged};
 use super::{SlotControl, SocketRow};
 use crate::header::point_summary::TextTooltip;
-use crate::widgets::item_card::PreviewTarget;
 
 /// Minimum width of a slot label.
 const LABEL_MIN_WIDTH: f32 = 100.;
@@ -194,12 +193,11 @@ impl ItemsTab {
     /// A row that shows the card of its item while the pointer is over it.
     fn hover_row(
         id: String,
-        hover: (HoverPlace, Option<String>, Option<PreviewTarget>),
+        place: HoverPlace,
         bounds: &BoundsCell,
         row: Div,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let (place, raw, target) = hover;
         let probe_bounds = Rc::clone(bounds);
         div()
             .id(SharedString::from(id))
@@ -207,14 +205,7 @@ impl ItemsTab {
             .child(probe(bounds))
             .child(row)
             .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
-                tab.set_hover(
-                    place.clone(),
-                    *hovered,
-                    raw.clone(),
-                    Rc::clone(&probe_bounds),
-                    target.as_ref(),
-                    cx,
-                );
+                tab.set_hover(place.clone(), *hovered, Rc::clone(&probe_bounds), cx);
             }))
     }
 
@@ -229,12 +220,6 @@ impl ItemsTab {
     ) -> AnyElement {
         let build = self.build(cx);
         let item = build.and_then(|b| b.items.iter().find(|item| item.slot == slot));
-        let target = item.map(|item| {
-            let card = build.and_then(|b| b.item_cards.get(&item.id).cloned());
-            PreviewTarget::build_item(item.id, &item.raw, card, true)
-                .with_base(&item.craft_state.base_name, &item.craft_state.base_lines)
-        });
-        let raw = item.map(|item| item.raw.clone());
         let active = item.map(|item| item.active);
         let can_add = build.is_some();
         let before = is_toggleable_consumable_slot(game, slot)
@@ -252,23 +237,17 @@ impl ItemsTab {
             .then(|| self.render_hover_card(window, cx))
             .flatten();
         let (drop_slot, check_slot) = (slot.to_owned(), slot.to_owned());
-        Self::hover_row(
-            format!("slot-row-{slot}"),
-            (place, raw, target),
-            &control.bounds,
-            row,
-            cx,
-        )
-        .can_drop(move |dragged, _, _| {
-            dragged
-                .downcast_ref::<DraggedItem>()
-                .is_some_and(|item| item.fits_slot(&check_slot, can_add))
-        })
-        .on_drop(cx.listener(move |tab, dragged: &DraggedItem, _, cx| {
-            tab.drop_on_slot(&drop_slot, dragged, cx);
-        }))
-        .children(card)
-        .into_any_element()
+        Self::hover_row(format!("slot-row-{slot}"), place, &control.bounds, row, cx)
+            .can_drop(move |dragged, _, _| {
+                dragged
+                    .downcast_ref::<DraggedItem>()
+                    .is_some_and(|item| item.fits_slot(&check_slot, can_add))
+            })
+            .on_drop(cx.listener(move |tab, dragged: &DraggedItem, _, cx| {
+                tab.drop_on_slot(&drop_slot, dragged, cx);
+            }))
+            .children(card)
+            .into_any_element()
     }
 
     fn render_runes(&self) -> Div {
@@ -303,17 +282,7 @@ impl ItemsTab {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let build = self.build(cx);
-        let socket = build.and_then(|b| b.jewel_sockets.iter().find(|s| s.node_id == row.node_id));
-        let jewel = socket
-            .and_then(|s| s.item_id)
-            .and_then(|id| build.and_then(|b| b.all_items.iter().find(|item| item.id == id)));
         let place = HoverPlace::Socket(row.node_id);
-        let raw = jewel.map(|item| item.raw.clone());
-        let target = jewel.map(|item| {
-            let card = build.and_then(|b| b.item_cards.get(&item.id).cloned());
-            PreviewTarget::build_item(item.id, &item.raw, card, true)
-        });
         let bounds = Rc::clone(&control.bounds);
         let label = format!("Socket #{}", row.index);
         let select = control.choice.select().clone();
@@ -329,15 +298,9 @@ impl ItemsTab {
             tagged(format!("socket-select-{node_id}"), select).into_any_element(),
             None,
         );
-        Self::hover_row(
-            format!("socket-row-{node_id}"),
-            (place, raw, target),
-            &bounds,
-            row,
-            cx,
-        )
-        .children(tooltip)
-        .into_any_element()
+        Self::hover_row(format!("socket-row-{node_id}"), place, &bounds, row, cx)
+            .children(tooltip)
+            .into_any_element()
     }
 
     fn render_socket_tooltip(

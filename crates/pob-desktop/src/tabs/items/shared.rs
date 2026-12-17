@@ -16,7 +16,7 @@ use super::drag::{DraggedItem, drag_ghost};
 use super::hover::{BoundsCell, HoverPlace, probe};
 use super::pool::{list_row, list_section};
 use crate::widgets::colors;
-use crate::widgets::item_card::{PreviewTarget, item_name_color};
+use crate::widgets::item_card::item_name_color;
 use crate::workbench::{SharedItemList, WorkbenchStore};
 
 /// A shared item and the slots of the build that accept it.
@@ -101,7 +101,19 @@ impl ItemsTab {
             }
             Err(error) => self.shared.error = Some(error),
         }
+        if matches!(self.hover.place, Some((HoverPlace::Shared(_), ..))) {
+            self.refresh_hover(cx);
+        }
         cx.notify();
+    }
+
+    /// The text of shared item `id`.
+    pub(super) fn shared_raw(&self, id: u32) -> Option<&str> {
+        self.shared
+            .items
+            .iter()
+            .find(|entry| entry.item.id == id)
+            .map(|entry| entry.item.raw.as_str())
     }
 
     pub(super) fn shared_names(&self) -> Vec<String> {
@@ -255,14 +267,7 @@ impl ItemsTab {
         .text_color(item_name_color(&raw))
         .child(div().min_w_0().truncate().child(entry.item.name.clone()))
         .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
-            tab.set_hover(
-                HoverPlace::Shared(id),
-                *hovered,
-                Some(raw.clone()),
-                Rc::clone(&bounds),
-                Some(&PreviewTarget::text(&raw)),
-                cx,
-            );
+            tab.set_hover(HoverPlace::Shared(id), *hovered, Rc::clone(&bounds), cx);
         }))
         .on_click(cx.listener(move |tab, event: &ClickEvent, window, cx| {
             window.focus(&tab.shared.focus, cx);
