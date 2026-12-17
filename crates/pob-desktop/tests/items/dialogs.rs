@@ -3,12 +3,12 @@
 use std::path::PathBuf;
 
 use gpui::TestAppContext;
-use pob_core::Game;
+
 use pob_desktop::tabs::items::dialogs::{CorruptDialog, EnchantDialog, ImplicitDialog};
-use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree};
+use pob_fixtures::DesktopFixture;
 use serde_json::{Value, json};
 
-use crate::{ItemsShell, open_items_with, write_both_games};
+use crate::{ItemsShell, open_items_with, write_poe1_data};
 
 /// A rare Searing Exarch helmet in the Helmet slot.
 const HELMET_XML: &str = r#"<PathOfBuilding>
@@ -38,12 +38,10 @@ fn affix(id: &str, kind: (&str, &str), line: &str, group: (&str, &str)) -> Value
 /// `PoE` 1 game data with a helmet base, helmet enchantments, and corrupted and Searing Exarch
 /// modifiers.
 fn helmet_data(fixture: &DesktopFixture) -> PathBuf {
-    let dir = fixture.root().join("data");
-    let data = complete_game_data(json!({
-        "game": "poe1", "upstream_commit": "test", "gems": [], "skills": [],
-        "timeless_index": {"size": 0, "size_notable": 0, "local_to_global": [],
-            "nodes": [{"id": 1, "index": 0, "size": 0}]},
-        "bases": [{
+    write_poe1_data(
+        fixture,
+        json!({
+            "bases": [{
             "name": "Hubris Circlet", "item_type": "Helmet", "sub_type": null,
             "tags": ["helmet", "armour", "default"], "implicit_mod_types": [],
             "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
@@ -71,13 +69,8 @@ fn helmet_data(fixture: &DesktopFixture) -> PathBuf {
             affix("ExarchFire1", ("exarch", "eldritch"), "+(10-12)% to Fire Resistance",
                 ("FireRes", "fire")),
         ]
-    }));
-    let (Ok(tree), Ok(data)) = (desktop_tree(Game::Poe1), serde_json::from_value(data)) else {
-        return write_both_games(fixture);
-    };
-    assert!(fixture.write_bundle("data", &tree, &data).is_ok());
-    assert!(fixture.write_game_data(Game::Poe2, "data").is_ok());
-    dir
+        }),
+    )
 }
 
 /// Opens the helmet as the display item and clicks its dialog button `label`.
@@ -87,23 +80,9 @@ fn open_dialog(shell: &mut ItemsShell<'_>, label: &str) {
     shell.click(&format!("display-dialog-{label}"));
 }
 
-fn display_raw(shell: &mut ItemsShell<'_>) -> String {
-    shell
-        .build()
-        .and_then(|build| build.display_item)
-        .map_or_default(|item| item.raw)
-}
-
 fn has_dialog(shell: &mut ItemsShell<'_>) -> bool {
     let tab = shell.tab();
     tab.read_with(shell.cx, |tab, _| tab.dialog().is_some())
-}
-
-/// Picks the entry of drop-down `selector` that starts with `typed`.
-fn pick(shell: &mut ItemsShell<'_>, selector: &str, typed: &str) {
-    shell.click(selector);
-    let keys: Vec<String> = typed.chars().map(|c| c.to_string()).collect();
-    shell.keys(&format!("{} enter", keys.join(" ")));
 }
 
 #[gpui::test]
@@ -116,16 +95,20 @@ fn the_enchant_dialog_applies_and_removes_a_helmet_enchantment(cx: &mut TestAppC
     let dialog = tab.read_with(shell.cx, |tab, _| tab.dialog().cloned());
     assert!(dialog.is_some_and(|dialog| dialog.downcast::<EnchantDialog>().is_ok()));
 
-    pick(&mut shell, "enchant-skill", "fire");
-    pick(&mut shell, "enchant-source", "merc");
+    shell.pick("enchant-skill", "fire");
+    shell.pick("enchant-source", "merc");
     shell.click("enchant-apply");
     assert!(!has_dialog(&mut shell), "Enchant closes the dialog");
-    assert!(display_raw(&mut shell).contains("25% increased Fireball Damage"));
+    assert!(
+        shell
+            .display_raw()
+            .contains("25% increased Fireball Damage")
+    );
 
     shell.click("display-dialog-Change Enchantment...");
     shell.click("enchant-remove");
     assert!(!has_dialog(&mut shell));
-    assert!(!display_raw(&mut shell).contains("Fireball Damage"));
+    assert!(!shell.display_raw().contains("Fireball Damage"));
 }
 
 #[gpui::test]
@@ -138,10 +121,10 @@ fn the_corrupt_dialog_replaces_the_implicits(cx: &mut TestAppContext) {
     let dialog = tab.read_with(shell.cx, |tab, _| tab.dialog().cloned());
     assert!(dialog.is_some_and(|dialog| dialog.downcast::<CorruptDialog>().is_ok()));
 
-    pick(&mut shell, "corrupt-slot-0", "+(");
+    shell.pick("corrupt-slot-0", "+(");
     shell.click("corrupt-apply");
     assert!(!has_dialog(&mut shell));
-    let raw = display_raw(&mut shell);
+    let raw = shell.display_raw();
     assert!(raw.contains("Corrupted"));
     assert!(raw.contains("+(20-30) to maximum Life"));
     assert!(!raw.contains("+5 to Intelligence"));
@@ -159,15 +142,19 @@ fn the_add_implicit_dialog_adds_an_eldritch_and_a_custom_implicit(cx: &mut TestA
 
     shell.click("implicit-add");
     assert!(!has_dialog(&mut shell));
-    assert!(display_raw(&mut shell).contains("+(10-12)% to Fire Resistance"));
+    assert!(shell.display_raw().contains("+(10-12)% to Fire Resistance"));
 
     shell.click("display-dialog-Add Implicit...");
-    pick(&mut shell, "implicit-source", "cus");
+    shell.pick("implicit-source", "cus");
     shell.click("implicit-custom");
     shell.cx.simulate_input("+10 to all Attributes");
     shell.click("implicit-add");
     assert!(!has_dialog(&mut shell));
-    assert!(display_raw(&mut shell).contains("{custom}+10 to all Attributes"));
+    assert!(
+        shell
+            .display_raw()
+            .contains("{custom}+10 to all Attributes")
+    );
 }
 
 #[gpui::test]
@@ -177,11 +164,11 @@ fn escape_closes_a_modifier_dialog_without_a_change(cx: &mut TestAppContext) {
         return;
     };
     open_dialog(&mut shell, "Corrupt...");
-    let before = display_raw(&mut shell);
+    let before = shell.display_raw();
     assert!(has_dialog(&mut shell));
     shell.keys("escape");
     assert!(!has_dialog(&mut shell));
-    assert_eq!(display_raw(&mut shell), before);
+    assert_eq!(shell.display_raw(), before);
 }
 
 /// A drop-down is as wide as its widest option whatever it shows, so Sort by moves below Source,
@@ -201,7 +188,7 @@ fn the_modifier_dialogs_size_their_controls_as_native_controls(cx: &mut TestAppC
         default_width > 150.,
         "Sort by fits its widest stat: {default_width}"
     );
-    pick(&mut shell, "corrupt-sort", "l");
+    shell.pick("corrupt-sort", "l");
     let width = f32::from(shell.bounds("corrupt-sort").size.width);
     assert!(
         (width - default_width).abs() < 1.,
@@ -210,7 +197,7 @@ fn the_modifier_dialogs_size_their_controls_as_native_controls(cx: &mut TestAppC
     shell.keys("escape");
 
     shell.click("display-dialog-Add Implicit...");
-    pick(&mut shell, "implicit-source", "cus");
+    shell.pick("implicit-source", "cus");
     let field = f32::from(shell.bounds("implicit-custom").size.width);
     assert!(
         (field - 180.).abs() < 1.,

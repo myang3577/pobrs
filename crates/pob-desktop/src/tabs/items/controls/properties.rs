@@ -16,7 +16,7 @@ use pob_workbench::views::items::crafting::properties::{
 use rubigo::{NumberField, NumberFieldEvent, Slider, SliderEvent};
 
 use super::ItemControls;
-use super::layout::{NUMBER_WIDTH, control_row, craft_row, select, subsection};
+use super::layout::{NUMBER_WIDTH, control_row, craft_row, select, slider_row, subsection};
 use crate::header::point_summary::TextTooltip;
 use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
@@ -332,10 +332,9 @@ impl PropertyControls {
         if state.cluster.is_some() {
             let mut section = subsection().child(self.cluster_skill.tagged(cx));
             if let Some(passives) = &self.passives {
-                section = section.child(control_row(
+                section = section.child(slider_row(
                     "Added Passives:",
                     tagged("cluster-passives".to_owned(), passives.slider.clone()),
-                    true,
                     cx,
                 ));
             }

@@ -13,7 +13,7 @@ use pob_workbench::views::items::mod_dialogs::sort_by_score;
 use rubigo::{Slider, SliderEvent};
 
 use super::ItemControls;
-use super::layout::{control_row, select, subsection};
+use super::layout::{control_row, select, slider_row, subsection};
 use crate::tabs::items::choice::Choice;
 use crate::tabs::items::dialogs::ranking::ModRanking;
 use crate::tabs::items::dialogs::sort_options;
@@ -313,10 +313,9 @@ impl AffixControls {
                 cx,
             ));
             if current.is_some_and(|group| has_roll(group)) {
-                affix = affix.child(control_row(
+                affix = affix.child(slider_row(
                     "Roll:",
                     tagged(format!("affix-{label}-{number}-roll"), row.slider.clone()),
-                    true,
                     cx,
                 ));
             }

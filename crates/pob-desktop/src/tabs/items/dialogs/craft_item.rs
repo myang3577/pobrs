@@ -128,6 +128,12 @@ impl CraftItemDialog {
         dialog
     }
 
+    /// The choices that the dialog shows.
+    #[must_use]
+    pub const fn choice(&self) -> &CraftChoice {
+        &self.draft
+    }
+
     fn loaded(
         &mut self,
         result: Result<Vec<BaseItemOption>, WorkbenchError>,

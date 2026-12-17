@@ -1,0 +1,284 @@
+//! The crafting controls and dialogs of the display item: Craft item..., the affix slots, the
+//! property controls, the custom modifiers, Add modifier..., Anoint..., the modifier range, and
+//! the variants.
+
+use std::path::PathBuf;
+
+use gpui::{Modifiers, TestAppContext, point};
+
+use pob_desktop::tabs::items::dialogs::{
+    AddModifierDialog, AnointDialog, CraftItemDialog, ItemTextDialog,
+};
+use pob_fixtures::DesktopFixture;
+use serde_json::{Value, json};
+
+use crate::{ItemsShell, open_items_with, write_poe1_data};
+
+/// A rare ring with a crafted and a custom modifier, a unique ring with variants and a roll, and a
+/// rare amulet.
+const CRAFT_XML: &str = r#"<PathOfBuilding>
+  <Build level="85" className="Marauder"/>
+  <Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
+  <Items activeItemSet="1">
+    <Item id="1">Rarity: RARE
+Doom Bite
+Steel Ring
+Implicits: 0
++10 to Strength
+{crafted}+20 to Dexterity
+{custom}+5% to Fire Resistance</Item>
+    <Item id="2">Rarity: UNIQUE
+Ring of Tests
+Steel Ring
+Variant: Old
+Variant: New
+Selected Variant: 1
+Implicits: 0
+{variant:1}+(10-20) to Strength
+{variant:2}+(30-40) to Strength</Item>
+    <Item id="3">Rarity: RARE
+Glyph Charm
+Onyx Amulet
+Implicits: 0
++10 to Intelligence</Item>
+    <ItemSet id="1">
+      <Slot name="Ring 1" itemId="1"/>
+      <Slot name="Ring 2" itemId="2"/>
+      <Slot name="Amulet" itemId="3"/>
+    </ItemSet>
+  </Items>
+</PathOfBuilding>"#;
+
+fn base(name: &str, item_type: &str, tag: &str) -> Value {
+    json!({
+        "name": name, "item_type": item_type, "sub_type": null,
+        "tags": [tag, "default"], "implicit_mod_types": [],
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
+        "hidden": false, "granted_skills_have_no_reservation": false
+    })
+}
+
+fn affix(id: &str, kind: (&str, &str), line: &str, group: &str, level: u32) -> Value {
+    json!({
+        "id": id, "affix_type": kind.0, "source": kind.1, "affix_name": id, "lines": [line],
+        "level": level, "group": group, "mod_tags": [], "stat_order": [100.0],
+        "weight_keys": ["ring", "amulet", "default"], "weight_vals": [100, 100, 0]
+    })
+}
+
+/// `PoE` 1 game data with ring and amulet bases, life prefixes, a strength suffix, and a bench
+/// craft.
+fn craft_data(fixture: &DesktopFixture) -> PathBuf {
+    write_poe1_data(
+        fixture,
+        json!({
+            "bases": [base("Steel Ring", "Ring", "ring"), base("Onyx Amulet", "Amulet", "amulet")],
+        "item_affixes": [
+            affix("Life1", ("prefix", "explicit"), "+(70-79) to maximum Life", "Life", 1),
+            affix("Life2", ("prefix", "explicit"), "+(100-109) to maximum Life", "Life", 2),
+            affix("Str1", ("suffix", "explicit"), "+(13-17) to Strength", "Strength", 1),
+            affix("BenchLife", ("prefix", "master"), "+(45-55) to maximum Life", "Life", 1),
+        ]
+        }),
+    )
+}
+
+fn open<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<ItemsShell<'a>> {
+    open_items_with(label, CRAFT_XML, craft_data, cx)
+}
+
+/// Opens the item of `slot` as the display item.
+fn open_slot(shell: &mut ItemsShell<'_>, slot: &str) {
+    shell.hover(&format!("slot-select-{slot}"));
+    shell.keys("e");
+}
+
+/// Whether the open dialog is a `D`.
+fn dialog_is<D: 'static>(shell: &mut ItemsShell<'_>) -> bool {
+    let tab = shell.tab();
+    let dialog = tab.read_with(shell.cx, |tab, _| tab.dialog().cloned());
+    dialog.is_some_and(|dialog| dialog.downcast::<D>().is_ok())
+}
+
+fn painted(shell: &mut ItemsShell<'_>, selector: &str) -> bool {
+    shell.cx.run_until_parked();
+    let selector: &'static str = Box::leak(selector.to_owned().into_boxed_str());
+    shell.cx.debug_bounds(selector).is_some()
+}
+
+/// Clicks the slider `selector` at `fraction` of its width.
+fn slide(shell: &mut ItemsShell<'_>, selector: &str, fraction: f32) {
+    let bounds = shell.bounds(selector);
+    let at = point(
+        bounds.left() + bounds.size.width * fraction,
+        bounds.center().y,
+    );
+    shell.cx.simulate_click(at, Modifiers::default());
+    shell.cx.run_until_parked();
+}
+
+fn revision(shell: &mut ItemsShell<'_>) -> u64 {
+    shell
+        .store
+        .read_with(shell.cx, |store, _| store.build_revision())
+}
+
+#[gpui::test]
+fn craft_item_creates_a_rare_with_affix_slots_and_keeps_the_choice(cx: &mut TestAppContext) {
+    let Some(mut shell) = open("items_craft_rare", cx) else {
+        return;
+    };
+    assert!(painted(&mut shell, "display-create"));
+    shell.click("display-craft");
+    assert!(dialog_is::<CraftItemDialog>(&mut shell));
+    assert!(painted(&mut shell, "craft-name"), "a rare item has a name");
+    shell.pick("craft-type", "r");
+    shell.click("craft-create");
+    assert!(!dialog_is::<CraftItemDialog>(&mut shell));
+    assert!(
+        shell
+            .display_raw()
+            .starts_with("Rarity: RARE\nNew Item\nSteel Ring\nCrafted: true")
+    );
+    assert!(painted(&mut shell, "affix-Prefix-1"));
+    assert!(painted(&mut shell, "affix-Suffix-3"));
+    assert!(!painted(&mut shell, "affix-Prefix-1-roll"));
+
+    shell.pick("affix-Prefix-1", "+");
+    assert!(shell.display_raw().contains("to maximum Life"));
+    let before = shell.display_raw();
+    slide(&mut shell, "affix-Prefix-1-roll", 0.98);
+    let after = shell.display_raw();
+    assert_ne!(after, before, "the Roll: slider sets the tier and roll");
+    assert!(after.contains("+(100-109) to maximum Life") || after.contains("to maximum Life"));
+
+    shell.click("display-cancel");
+    shell.click("display-craft");
+    let tab = shell.tab();
+    let dialog = tab.read_with(shell.cx, |tab, _| tab.dialog().cloned());
+    let kept = dialog
+        .and_then(|dialog| dialog.downcast::<CraftItemDialog>().ok())
+        .map(|dialog| dialog.read_with(shell.cx, |dialog, _| dialog.choice().clone()));
+    assert!(kept.is_some_and(|kept| kept.item_type == "Ring" && kept.name.is_empty()));
+}
+
+#[gpui::test]
+fn a_new_unique_opens_its_text_for_an_edit(cx: &mut TestAppContext) {
+    let Some(mut shell) = open("items_craft_unique", cx) else {
+        return;
+    };
+    shell.click("display-craft");
+    shell.pick("craft-rarity", "u");
+    shell.click("craft-create");
+    assert!(
+        shell
+            .display_raw()
+            .starts_with("Rarity: UNIQUE\nNew Item\nOnyx Amulet")
+    );
+    assert!(dialog_is::<ItemTextDialog>(&mut shell));
+}
+
+#[gpui::test]
+fn the_quality_and_influence_controls_edit_the_item(cx: &mut TestAppContext) {
+    let Some(mut shell) = open("items_craft_properties", cx) else {
+        return;
+    };
+    open_slot(&mut shell, "Ring 1");
+    shell.click("item-quality");
+    shell.keys("cmd-a 2 0 enter");
+    let raw = shell.display_raw();
+    assert!(raw.contains("Quality: +20%"), "{raw}");
+
+    shell.pick("item-influence-0", "s");
+    assert!(shell.display_raw().contains("Shaper Item"));
+    shell.click("item-influence-1");
+    shell.keys("down down enter");
+    let raw = shell.display_raw();
+    assert!(
+        raw.contains("Shaper Item") && raw.contains("Elder Item"),
+        "{raw}"
+    );
+}
+
+#[gpui::test]
+fn the_custom_modifiers_remove_and_add_modifier_adds(cx: &mut TestAppContext) {
+    let Some(mut shell) = open("items_craft_custom", cx) else {
+        return;
+    };
+    open_slot(&mut shell, "Ring 1");
+    assert!(painted(&mut shell, "remove-modifier-1"));
+    shell.click("remove-modifier-1");
+    assert!(!shell.display_raw().contains("+20 to Dexterity"));
+
+    shell.click("add-modifier");
+    assert!(dialog_is::<AddModifierDialog>(&mut shell));
+    shell.click("modifier-add");
+    assert!(!dialog_is::<AddModifierDialog>(&mut shell));
+    assert!(
+        shell
+            .display_raw()
+            .contains("{crafted}+(45-55) to maximum Life")
+    );
+
+    shell.click("add-modifier");
+    shell.pick("modifier-source", "cus");
+    shell.click("modifier-custom");
+    shell.cx.simulate_input("+5 to Dexterity");
+    shell.click("modifier-add");
+    assert!(shell.display_raw().contains("{custom}+5 to Dexterity"));
+}
+
+#[gpui::test]
+fn anoint_anoints_the_amulet_and_removes_the_anoint(cx: &mut TestAppContext) {
+    let Some(mut shell) = open("items_craft_anoint", cx) else {
+        return;
+    };
+    open_slot(&mut shell, "Amulet");
+    shell.click("display-dialog-Anoint...");
+    assert!(dialog_is::<AnointDialog>(&mut shell));
+    assert!(
+        painted(&mut shell, "anoint-rank"),
+        "the equipped amulet ranks anoints"
+    );
+    shell.click("anoint-option-Brute");
+    shell.click("anoint-apply");
+    assert!(!dialog_is::<AnointDialog>(&mut shell));
+    assert!(shell.display_raw().contains("Allocates Brute"));
+
+    shell.click("display-dialog-Anoint...");
+    shell.click("anoint-apply");
+    assert!(!shell.display_raw().contains("Allocates Brute"));
+}
+
+#[gpui::test]
+fn the_roll_slider_applies_once_when_let_go(cx: &mut TestAppContext) {
+    let Some(mut shell) = open("items_craft_roll", cx) else {
+        return;
+    };
+    open_slot(&mut shell, "Ring 2");
+    assert!(painted(&mut shell, "modifier-roll"));
+    let before = revision(&mut shell);
+    slide(&mut shell, "modifier-roll", 0.9);
+    assert_eq!(
+        revision(&mut shell),
+        before + 1,
+        "the release applies the roll"
+    );
+    shell.keys("tab");
+    assert_eq!(
+        revision(&mut shell),
+        before + 1,
+        "the blur sends no second edit"
+    );
+    assert_ne!(shell.display_raw(), "");
+}
+
+#[gpui::test]
+fn the_variant_drop_down_switches_the_variant(cx: &mut TestAppContext) {
+    let Some(mut shell) = open("items_craft_variant", cx) else {
+        return;
+    };
+    open_slot(&mut shell, "Ring 2");
+    shell.pick("item-variant-0", "n");
+    assert!(shell.display_raw().contains("Selected Variant: 2"));
+}

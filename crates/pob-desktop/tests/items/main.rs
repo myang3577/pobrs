@@ -1,6 +1,7 @@
 //! GPUI interaction tests of the Items tab: the slots, the item pool, the item databases, the
 //! shared items, the display item, and the shortcuts of the tab.
 
+mod crafting;
 mod database;
 mod dialogs;
 mod display;
@@ -17,11 +18,13 @@ use gpui::{
     VisualTestContext,
 };
 use pob_app::ImportTarget;
+use pob_core::Game;
 use pob_desktop::actions::SelectTab3;
 use pob_desktop::tabs::items::ItemsTab;
 use pob_desktop::{DesktopApp, TabId, WorkbenchStore};
-use pob_fixtures::DesktopFixture;
+use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree};
 use pob_workbench::BuildView;
+use serde_json::{Value, json};
 
 pub(crate) use support::{open_shell, write_both_games};
 
@@ -169,5 +172,42 @@ impl ItemsShell<'_> {
             .iter()
             .find(|item| item.slot == slot)
             .map(|item| item.id)
+    }
+}
+
+/// Writes `PoE` 1 game data with the `bases` and `item_affixes` of `tables`, the desktop test tree,
+/// and `PoE` 2 game data, and returns the data directory.
+pub(crate) fn write_poe1_data(fixture: &DesktopFixture, tables: Value) -> std::path::PathBuf {
+    let dir = fixture.root().join("data");
+    let mut raw = json!({
+        "game": "poe1", "upstream_commit": "test", "gems": [], "skills": [],
+        "timeless_index": {"size": 0, "size_notable": 0, "local_to_global": [],
+            "nodes": [{"id": 1, "index": 0, "size": 0}]}
+    });
+    if let (Some(raw), Value::Object(tables)) = (raw.as_object_mut(), tables) {
+        raw.extend(tables);
+    }
+    let data = complete_game_data(raw);
+    let (Ok(tree), Ok(data)) = (desktop_tree(Game::Poe1), serde_json::from_value(data)) else {
+        return write_both_games(fixture);
+    };
+    assert!(fixture.write_bundle("data", &tree, &data).is_ok());
+    assert!(fixture.write_game_data(Game::Poe2, "data").is_ok());
+    dir
+}
+
+impl ItemsShell<'_> {
+    /// The text of the display item, or empty without one.
+    pub(crate) fn display_raw(&mut self) -> String {
+        self.build()
+            .and_then(|build| build.display_item)
+            .map_or_default(|item| item.raw)
+    }
+
+    /// Picks the entry of drop-down `selector` that starts with `typed`.
+    pub(crate) fn pick(&mut self, selector: &str, typed: &str) {
+        self.click(selector);
+        let keys: Vec<String> = typed.chars().map(|c| c.to_string()).collect();
+        self.keys(&format!("{} enter", keys.join(" ")));
     }
 }

@@ -59,6 +59,25 @@ pub(super) fn control_row(
         .child(div().flex_1().max_w(px(SELECT_MAX_WIDTH)).child(control))
 }
 
+/// A row of field label `label` with `slider` at the end of the row.
+pub(super) fn slider_row(
+    label: impl Into<SharedString>,
+    slider: impl IntoElement,
+    cx: &App,
+) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(8.))
+        .child(
+            div()
+                .text_color(Theme::get(cx).colors.text_muted)
+                .child(label.into()),
+        )
+        .child(slider)
+}
+
 /// A drop-down that is at least as wide as its widest option, as a native drop-down.
 pub(super) fn select(
     id: impl Into<SharedString>,
