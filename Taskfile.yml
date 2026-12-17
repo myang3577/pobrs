@@ -63,7 +63,9 @@ tasks:
       - platforms: [darwin]
         cmd: cargo packager --release --formats app,dmg
       - platforms: [linux]
-        cmd: cargo packager --release --formats deb,appimage
+        cmd: >-
+          APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=true
+          cargo packager --release --formats deb,appimage
       - platforms: [windows]
         cmd: cargo packager --release --formats nsis
 

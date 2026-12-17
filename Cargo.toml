@@ -32,6 +32,7 @@ pob-workbench = { version = "0.1.0", path = "crates/pob-workbench" }
 rubigo = { version = "0.1.0", path = "crates/rubigo" }
 base64 = "0.23.1"
 bcn-decode = "0.1.0"
+embed-resource = "3.0.12"
 fancy-regex = "0.21.0"
 flate2 = "1.1.11"
 gpui = { version = "0.3.0", default-features = false }
