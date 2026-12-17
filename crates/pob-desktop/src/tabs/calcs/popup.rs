@@ -10,6 +10,7 @@ use gpui::{
     deferred, div, point, prelude::*, px, rgb,
 };
 use pob_app::{BreakdownCellTooltip, CellBreakdownView};
+use pob_core::Game;
 use pob_workbench::views::calcs_tab::NodePreview;
 use rubigo::{Scrollbar, Theme};
 
@@ -53,6 +54,15 @@ pub fn bind_keys(cx: &mut App) {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct DismissBreakdown;
 
+/// The build state that a passive node preview shows. The allocation can change on any build
+/// revision, and a game switch can reuse a node id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PreviewKey {
+    game: Game,
+    node_id: u32,
+    revision: u64,
+}
+
 /// The popup of the breakdown of one cell.
 pub(super) struct BreakdownPopup {
     store: Entity<WorkbenchStore>,
@@ -61,7 +71,7 @@ pub(super) struct BreakdownPopup {
     pinned: bool,
     art: BreakdownArt,
     hover: Option<CellTooltipHover>,
-    preview: Option<(u32, Option<NodePreview>)>,
+    preview: Option<(PreviewKey, Option<NodePreview>)>,
     preview_task: Option<Task<()>>,
     scroll: ScrollHandle,
     focus: FocusHandle,
@@ -146,29 +156,57 @@ impl BreakdownPopup {
         cx.notify();
     }
 
-    fn load_preview(&mut self, node_id: u32, cx: &mut Context<Self>) {
-        if self.preview.as_ref().is_some_and(|(id, _)| *id == node_id) {
-            return;
-        }
-        self.preview = Some((node_id, None));
+    /// The key of the preview of `node_id` in the current build.
+    fn preview_key(&self, node_id: u32, cx: &App) -> Option<PreviewKey> {
         let store = self.store.read(cx);
-        let Some(build) = store.build() else {
+        store.build().map(|build| PreviewKey {
+            game: build.game,
+            node_id,
+            revision: store.build_revision(),
+        })
+    }
+
+    fn load_preview(&mut self, node_id: u32, cx: &mut Context<Self>) {
+        let store = self.store.read(cx);
+        let (Some(key), Some(build)) = (self.preview_key(node_id, cx), store.build()) else {
+            self.preview = None;
+            self.preview_task = None;
             return;
         };
-        let (game, allocated) = (build.game, build.allocated_nodes.clone());
+        if self.preview.as_ref().is_some_and(|(at, _)| *at == key) {
+            return;
+        }
+        let allocated = build.allocated_nodes.clone();
         let fetch = store.query(
-            move |workbench| workbench.passive_node_preview(game, node_id, &allocated),
+            move |workbench| workbench.passive_node_preview(key.game, node_id, &allocated),
             cx,
         );
+        self.preview = Some((key, None));
         self.preview_task = Some(cx.spawn(async move |this, cx| {
             let preview = fetch.await.ok().flatten();
             let _ = this.update(cx, |this, cx| {
-                if this.preview.as_ref().is_some_and(|(id, _)| *id == node_id) {
-                    this.preview = Some((node_id, preview));
+                if this.preview.as_ref().is_some_and(|(at, _)| *at == key) {
+                    this.preview = Some((key, preview));
                     cx.notify();
                 }
             });
         }));
+    }
+
+    /// The preview of the hovered passive node, if it was made for the current build.
+    fn current_preview(&self, cx: &App) -> Option<&NodePreview> {
+        let Some(CellTooltipHover {
+            tooltip: BreakdownCellTooltip::PassiveNode { node_id },
+            ..
+        }) = &self.hover
+        else {
+            return None;
+        };
+        let key = self.preview_key(*node_id, cx)?;
+        self.preview
+            .as_ref()
+            .filter(|(at, _)| *at == key)
+            .and_then(|(_, preview)| preview.as_ref())
     }
 
     fn scroll_by(&self, delta: Pixels, cx: &mut Context<Self>) {
@@ -190,10 +228,7 @@ impl BreakdownPopup {
 
     fn render_tooltip(&self, cx: &App) -> Option<impl IntoElement> {
         let hover = self.hover.as_ref()?;
-        let preview = self
-            .preview
-            .as_ref()
-            .and_then(|(_, preview)| preview.as_ref());
+        let preview = self.current_preview(cx);
         render_cell_tooltip(&hover.tooltip, hover.bounds, preview, cx)
     }
 }
@@ -286,3 +321,7 @@ impl Render for BreakdownPopup {
             .into_any_element()
     }
 }
+
+#[cfg(test)]
+#[path = "popup_tests.rs"]
+mod tests;
