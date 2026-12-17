@@ -1,10 +1,11 @@
 use pob_app::AnointRankEntry;
 use pob_data_gen::tree::{NodeKind, TreeNode};
 
+use crate::views::DeltaDirection;
 use crate::views::items::crafting::anoint::{
-    AnointOption, DeltaDirection, MAX_ANOINT_RESULTS, anoint_button_count, anoint_button_label,
-    anoint_notables, apply_label, delta_badge, filter_notables, format_relative_delta,
-    format_signed_delta, ranks_anoints,
+    AnointOption, MAX_ANOINT_RESULTS, anoint_button_count, anoint_button_label, anoint_notables,
+    apply_label, delta_badge, filter_notables, format_relative_delta, format_signed_delta,
+    ranks_anoints,
 };
 
 fn node(id: u32, kind: NodeKind, name: &str, recipe: &[&str]) -> TreeNode {

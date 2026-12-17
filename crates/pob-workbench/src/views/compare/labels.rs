@@ -23,7 +23,18 @@ pub fn primary_label(build: &BuildView) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::short_build_name;
+    use super::{primary_label, short_build_name};
+    use crate::tests::loaded_state;
+
+    #[test]
+    fn the_active_build_is_named_by_its_file_without_the_account()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut build = loaded_state()?.build_view()?.ok_or("no build view")?;
+        assert_eq!(primary_label(&build), "Your Build");
+        build.session.active_build_name = Some("Leagues/MyAccount - Cleave Slayer".to_owned());
+        assert_eq!(primary_label(&build), "Cleave Slayer");
+        Ok(())
+    }
 
     #[test]
     fn a_short_build_name_drops_the_account_name() {

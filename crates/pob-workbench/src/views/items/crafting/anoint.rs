@@ -5,6 +5,8 @@ use pob_app::{AnointRankEntry, PowerStat};
 use pob_core::Game;
 use pob_data_gen::tree::{NodeKind, TreeNode};
 
+use crate::views::DeltaDirection;
+
 /// The most notables that the dialog lists.
 pub const MAX_ANOINT_RESULTS: usize = 25;
 
@@ -180,17 +182,6 @@ pub fn apply_label(selected: Option<&str>, current: Option<&str>) -> String {
         (None, Some(current)) => format!("Remove {current}"),
         (None, None) => "No Anoint".to_owned(),
     }
-}
-
-/// The direction of a stat change, by the sign of its text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DeltaDirection {
-    /// A gain.
-    Positive,
-    /// A loss.
-    Negative,
-    /// No change.
-    Neutral,
 }
 
 /// The text of a stat change that is not finite.

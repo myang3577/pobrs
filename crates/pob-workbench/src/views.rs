@@ -31,7 +31,7 @@ pub mod tree;
 
 pub use build::{BuildPlannerView, BuildView};
 pub use session_view::SessionView;
-pub use stats::NonFiniteKind;
+pub use stats::{DeltaDirection, NonFiniteKind};
 
 pub(crate) use build::build_view;
 pub(crate) use items::cache::ItemViewCache;

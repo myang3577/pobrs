@@ -8,7 +8,7 @@ mod import;
 mod items;
 pub(crate) mod model;
 mod skills;
-mod summary;
+pub(crate) mod summary;
 #[cfg(test)]
 mod tests;
 mod tree;
@@ -80,7 +80,7 @@ pub struct CompareTab {
     shown: CompareSubView,
     bars: CompareBars,
     import: Option<(Entity<ImportCompare>, Subscription)>,
-    summary: Entity<CompareSummary>,
+    pub(crate) summary: Entity<CompareSummary>,
     tree: Entity<CompareTree>,
     skills: Entity<CompareSkills>,
     items: Entity<CompareItems>,

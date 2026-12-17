@@ -2,5 +2,9 @@
 //! rows of each view, computed from the view of the active build and the compared build.
 
 mod labels;
+mod number;
+pub mod power;
+pub mod summary;
 
 pub use labels::primary_label;
+pub use number::{grouped_number, signed_change};
