@@ -3,7 +3,6 @@
 //! with a "Socket #N:" row for each allocated jewel socket.
 
 mod render;
-mod socket_preview;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,11 +16,11 @@ use pob_workbench::views::items::slots::{
 };
 use rubigo::Select;
 
-pub(super) use self::socket_preview::SocketPreview;
 use super::ItemsTab;
 use super::choice::{self, Choice};
 use super::hover::BoundsCell;
 use crate::dialogs::planner_note::{PlannerNoteEvent, PlannerNoteModal};
+use crate::tabs::tree::raster::SocketPreview;
 
 /// The item drop-down of one slot or socket.
 struct SlotControl {

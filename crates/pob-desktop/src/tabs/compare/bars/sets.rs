@@ -10,11 +10,15 @@ use super::{bar, bar_select, field, probe};
 use crate::tabs::compare::CompareTab;
 
 /// A set kind of the row.
-#[derive(Clone, Copy)]
-enum SetKind {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::tabs::compare) enum SetKind {
+    /// Passive tree specs.
     Tree,
+    /// Skill sets.
     Skill,
+    /// Item sets.
     Item,
+    /// Config sets.
     Config,
 }
 
@@ -84,7 +88,7 @@ impl SetKind {
     }
 
     /// The selection of the set `id`, which keeps the other sets.
-    fn selection(self, id: u32) -> LoadoutSelection {
+    pub(in crate::tabs::compare) fn selection(self, id: u32) -> LoadoutSelection {
         let mut selection = LoadoutSelection::default();
         match self {
             Self::Tree => selection.tree_spec = Some(id),
@@ -94,6 +98,27 @@ impl SetKind {
         }
         selection
     }
+}
+
+/// Lists the sets of `kind` of `build` in `select`, with the active set selected. Returns the IDs
+/// of the options.
+pub(in crate::tabs::compare) fn sync_set_list(
+    select: &Entity<Select>,
+    kind: SetKind,
+    build: &BuildView,
+    cx: &mut App,
+) -> Vec<u32> {
+    let (sets, active) = kind.sets(build);
+    let selected = sets.iter().position(|(id, _)| *id == active);
+    let entries = sets
+        .iter()
+        .map(|(_, title)| SelectEntry::option(title.clone()))
+        .collect();
+    select.update(cx, |select, cx| {
+        select.set_entries(entries, cx);
+        select.set_selected(selected, cx);
+    });
+    sets.into_iter().map(|(id, _)| id).collect()
 }
 
 /// A set list and the IDs of its options.
@@ -146,17 +171,7 @@ impl SetSelects {
 
     pub(super) fn sync(&mut self, build: &BuildView, cx: &mut App) {
         for set in &mut self.selects {
-            let (sets, active) = set.kind.sets(build);
-            let selected = sets.iter().position(|(id, _)| *id == active);
-            let entries = sets
-                .iter()
-                .map(|(_, title)| SelectEntry::option(title.clone()))
-                .collect();
-            set.ids = sets.iter().map(|(id, _)| *id).collect();
-            set.select.update(cx, |select, cx| {
-                select.set_entries(entries, cx);
-                select.set_selected(selected, cx);
-            });
+            set.ids = sync_set_list(&set.select, set.kind, build, cx);
         }
     }
 

@@ -314,7 +314,12 @@ impl ItemsTab {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let preview = self.socket_preview_image(node_id, cx);
+        let preview =
+            self.slots
+                .preview
+                .image(&self.tree, node_id, self.revision, cx, |tab: &mut Self| {
+                    &mut tab.slots.preview
+                });
         let card = hovered
             .then(|| self.preview_card(&self.hover.preview, cx))
             .flatten();

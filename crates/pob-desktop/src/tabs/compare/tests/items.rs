@@ -1,0 +1,217 @@
+//! The Items view: the rows of both builds, the copies, the set selects, expanded mode, and the
+//! hover previews of an item card, the stat changes of `Equip`, and the tree around a jewel socket.
+
+use gpui::{Modifiers, TestAppContext, point, px, size};
+use pob_workbench::BuildView;
+
+use super::CompareTest;
+use crate::tabs::compare::CompareSubView;
+
+/// A build with a ring, a second item set, and a jewel in socket 5.
+const PRIMARY_XML: &str = r#"<PathOfBuilding>
+  <Build level="50" className="Marauder" mainSocketGroup="1"/>
+  <Tree activeSpec="1"><Spec classId="1" nodes="1,2,5"><Sockets>
+    <Socket nodeId="5" itemId="2"/></Sockets></Spec></Tree>
+  <Items activeItemSet="1">
+    <Item id="1">Rarity: RARE
+Doom Bite
+Steel Ring
++10 to Strength</Item>
+    <Item id="2">Rarity: RARE
+Ring Eye
+Crimson Jewel
++5 to Strength</Item>
+    <ItemSet id="1"><Slot name="Ring 1" itemId="1"/></ItemSet>
+    <ItemSet id="2" title="Other"/>
+  </Items>
+</PathOfBuilding>"#;
+
+/// The tab on the Items view, with [`PRIMARY_XML`] compared with a copy that has another ring.
+fn open_items<'a>(name: &str, cx: &'a mut TestAppContext) -> Option<CompareTest<'a>> {
+    let mut test = CompareTest::open(name, Some(PRIMARY_XML), cx)?;
+    // Tall enough for the jewel rows below the slots.
+    test.cx.simulate_resize(size(px(1500.), px(1800.)));
+    let compared = PRIMARY_XML.replace(
+        "Doom Bite\nSteel Ring\n+10 to Strength",
+        "Gale Loop\nSteel Ring\n+20 to Strength\n+5 to Dexterity",
+    );
+    test.compare(&compared, "Rival");
+    test.show(CompareSubView::Items);
+    Some(test)
+}
+
+impl CompareTest<'_> {
+    fn build(&mut self) -> Option<BuildView> {
+        self.store
+            .read_with(self.cx, |store, _| store.build().cloned())
+    }
+
+    fn compared(&mut self) -> Option<BuildView> {
+        let model = self.model();
+        model.read_with(self.cx, |model, _| model.compared().cloned())
+    }
+
+    fn ring_title(&mut self) -> Option<String> {
+        self.build()?
+            .items
+            .into_iter()
+            .find(|item| item.slot == "Ring 1")
+            .map(|item| item.title)
+    }
+
+    fn item_count(&mut self) -> usize {
+        self.build().map_or(0, |build| build.all_items.len())
+    }
+
+    fn hover(&mut self, selector: &str) {
+        if let Some(bounds) = self.bounds(selector) {
+            self.cx
+                .simulate_mouse_move(bounds.center(), None, Modifiers::default());
+            self.cx.run_until_parked();
+        }
+    }
+
+    fn leave(&mut self) {
+        self.cx
+            .simulate_mouse_move(point(px(5.), px(1795.)), None, Modifiers::default());
+        self.cx.run_until_parked();
+    }
+
+    /// Picks the next option of the select `selector`.
+    fn pick_next(&mut self, selector: &str) {
+        self.click(selector);
+        self.cx.simulate_keystrokes("down enter");
+        self.cx.run_until_parked();
+    }
+}
+
+#[gpui::test]
+fn each_slot_shows_the_item_of_each_build(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_rows", cx) else {
+        return;
+    };
+    for selector in [
+        "compare-items-equipment",
+        "compare-row-helmet",
+        "compare-item-ring-1-primary",
+        "compare-item-ring-1-compared",
+        "compare-equip-ring-1",
+        "compare-items-jewels",
+        "compare-socket-label-5",
+    ] {
+        assert!(test.shows(selector), "{selector} shows");
+    }
+    let ring = test.bounds("compare-row-ring-1");
+    let copy = test.bounds("compare-copy-ring-1");
+    assert!(
+        ring.zip(copy)
+            .is_some_and(|(ring, copy)| ring.contains(&copy.center())),
+        "the copies sit in the row"
+    );
+}
+
+#[gpui::test]
+fn copies_a_compared_item_and_equips_it_with_equip(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_copy", cx) else {
+        return;
+    };
+    let before = test.item_count();
+    test.click("compare-copy-ring-1");
+    assert_eq!(test.item_count(), before + 1);
+    assert_eq!(test.ring_title().as_deref(), Some("Doom Bite — Steel Ring"));
+    test.click("compare-equip-ring-1");
+    assert_eq!(test.ring_title().as_deref(), Some("Gale Loop — Steel Ring"));
+    assert_eq!(test.item_count(), before + 2);
+}
+
+#[gpui::test]
+fn selects_the_item_set_of_each_build(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_sets", cx) else {
+        return;
+    };
+    assert!(test.shows("compare-items-tree-set-primary"));
+    assert!(test.shows("compare-items-tree-set-compared"));
+    test.pick_next("compare-items-item-set-compared");
+    assert_eq!(test.compared().map(|b| b.sets.active_item_set), Some(2));
+    assert_eq!(test.build().map(|b| b.sets.active_item_set), Some(1));
+    test.pick_next("compare-items-item-set-primary");
+    assert_eq!(test.build().map(|b| b.sets.active_item_set), Some(2));
+}
+
+#[gpui::test]
+fn expanded_mode_shows_the_modifiers_with_the_copies_over_the_compared_item(
+    cx: &mut TestAppContext,
+) {
+    let Some(mut test) = open_items("compare_items_expanded", cx) else {
+        return;
+    };
+    assert!(!test.shows("compare-mods-ring-1-primary"));
+    test.click("compare-items-expanded");
+    let other = test.bounds("compare-mods-ring-1-compared");
+    let copy = test.bounds("compare-copy-ring-1");
+    assert!(test.shows("compare-mods-ring-1-primary"));
+    assert!(
+        other
+            .zip(copy)
+            .is_some_and(|(other, copy)| copy.left() >= other.left()),
+        "Copy sits over the compared item"
+    );
+    assert!(!test.shows("compare-row-ring-1"));
+}
+
+#[gpui::test]
+fn the_card_of_an_item_shows_beside_its_name(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_card", cx) else {
+        return;
+    };
+    test.hover("compare-item-ring-1-compared");
+    let name = test.bounds("compare-item-ring-1-compared");
+    let card = test.bounds("compare-item-preview");
+    assert!(
+        name.zip(card)
+            .is_some_and(|(name, card)| card.left() >= name.right() || card.right() <= name.left()),
+        "the card floats beside the name"
+    );
+    test.leave();
+    assert!(!test.shows("compare-item-preview"));
+}
+
+#[gpui::test]
+fn equip_shows_the_stat_changes_left_of_the_button(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_equip_preview", cx) else {
+        return;
+    };
+    test.hover("compare-equip-ring-1");
+    let equip = test.bounds("compare-equip-ring-1");
+    let preview = test.bounds("compare-equip-preview");
+    assert!(
+        equip
+            .zip(preview)
+            .is_some_and(|(equip, preview)| preview.right() <= equip.left()),
+        "the stat changes float left of Equip"
+    );
+    assert!(
+        !test.shows("compare-equip-calculating"),
+        "the stat changes are calculated"
+    );
+    test.leave();
+    assert!(!test.shows("compare-equip-preview"));
+}
+
+#[gpui::test]
+fn a_jewel_socket_label_shows_the_tree_around_the_socket_above_it(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_socket", cx) else {
+        return;
+    };
+    test.hover("compare-socket-label-5");
+    let label = test.bounds("compare-socket-label-5");
+    let preview = test.bounds("compare-socket-preview");
+    assert!(
+        label
+            .zip(preview)
+            .is_some_and(|(label, preview)| preview.bottom() <= label.top() + px(1.)),
+        "the tree floats above the label"
+    );
+    test.leave();
+    assert!(!test.shows("compare-socket-preview"));
+}

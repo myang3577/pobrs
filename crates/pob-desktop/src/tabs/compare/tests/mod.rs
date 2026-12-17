@@ -2,6 +2,7 @@
 //! view share.
 
 mod builds;
+mod items;
 mod summary;
 mod tree;
 
@@ -26,7 +27,7 @@ pub(super) struct CompareTest<'a> {
 }
 
 impl<'a> CompareTest<'a> {
-    /// Opens the shell with a new `PoE` 1 build, with `xml` imported into it, on the Compare tab.
+    /// Opens the shell on the Compare tab, with `xml` imported as a new build when given.
     pub(super) fn open(name: &str, xml: Option<&str>, cx: &'a mut TestAppContext) -> Option<Self> {
         let TestShell {
             fixture,
@@ -36,7 +37,7 @@ impl<'a> CompareTest<'a> {
         } = open_test_shell(name, (1500., 950.), cx)?;
         if let Some(xml) = xml {
             store.update(cx, |store, cx| {
-                store.import_build(xml.to_owned(), pob_app::ImportTarget::Active, None, cx);
+                store.import_build(xml.to_owned(), pob_app::ImportTarget::New, None, cx);
             });
             cx.run_until_parked();
         }

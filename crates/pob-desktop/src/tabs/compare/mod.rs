@@ -28,6 +28,7 @@ use self::items::CompareItems;
 use self::skills::CompareSkills;
 use self::summary::CompareSummary;
 use self::tree::CompareTree;
+use crate::tabs::tree::TreeTab;
 use crate::widgets::form;
 use crate::workbench::WorkbenchStore;
 
@@ -90,13 +91,19 @@ pub struct CompareTab {
 }
 
 impl CompareTab {
-    /// The Compare tab of the build of `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// The Compare tab of the build of `store`. `passive_tree` draws the tree of the active build
+    /// around a jewel socket.
+    pub fn new(
+        store: Entity<WorkbenchStore>,
+        passive_tree: Entity<TreeTab>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let model = cx.new(|cx| ComparedBuilds::new(store.clone(), cx));
         let summary = cx.new(|cx| CompareSummary::new(model.clone(), window, cx));
         let tree = cx.new(|cx| CompareTree::new(model.clone(), window, cx));
         let skills = cx.new(|cx| CompareSkills::new(model.clone(), window, cx));
-        let items = cx.new(|cx| CompareItems::new(model.clone(), window, cx));
+        let items = cx.new(|cx| CompareItems::new(model.clone(), passive_tree, window, cx));
         let calcs = cx.new(|cx| CompareCalcs::new(model.clone(), window, cx));
         let config = cx.new(|cx| CompareConfig::new(model.clone(), window, cx));
         let (bars, mut subscriptions) = CompareBars::new(&model, window, cx);
@@ -181,7 +188,7 @@ impl CompareTab {
     }
 
     /// The passive trees that the tab shows.
-    pub(crate) fn shown_trees(&self, cx: &gpui::App) -> Vec<Entity<crate::tabs::tree::TreeTab>> {
+    pub(crate) fn shown_trees(&self, cx: &gpui::App) -> Vec<Entity<TreeTab>> {
         if self.shown == CompareSubView::Tree && self.model.read(cx).compared().is_some() {
             self.tree.read(cx).trees()
         } else {
