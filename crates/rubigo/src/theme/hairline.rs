@@ -140,7 +140,7 @@ fn hairline_controls(colors: &Colors) -> Controls {
 fn slider_colors(colors: &Colors) -> ControlColors {
     ControlColors {
         bg: StateColors::uniform(rgb(0x26_26_2a).into()),
-        border: StateColors::uniform(colors.background),
+        border: StateColors::uniform(colors.text_muted),
         text: StateColors {
             active: colors.accent,
             disabled: colors.text_muted,
@@ -231,6 +231,8 @@ fn hairline_space() -> Space {
         compact_input_x: px(4.8),
         compact_input_y: px(2.4),
         step_button: px(16.),
+        slider_track: px(6.),
+        slider_thumb: px(16.),
         scrollbar: px(10.),
         scrollbar_thumb_min: px(24.),
         row_height: px(24.),

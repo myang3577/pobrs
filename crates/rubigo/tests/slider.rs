@@ -71,14 +71,22 @@ fn a_drag_changes_the_value_and_releases_once(cx: &mut TestAppContext) {
         events(&form, cx),
         vec![SliderEvent::Change(20.), SliderEvent::Change(80.)]
     );
-    // A release outside the slider ends the drag too.
-    cx.simulate_mouse_up(
-        point(px(300.), px(9.)),
+    cx.simulate_mouse_move(
+        point(px(300.), px(25.)),
         MouseButton::Left,
         Modifiers::none(),
     );
-    assert_eq!(events(&form, cx), vec![SliderEvent::Release(80.)]);
-    assert!((slider.read_with(cx, |slider, _| slider.value()) - 80.).abs() < f64::EPSILON);
+    assert_eq!(events(&form, cx), vec![SliderEvent::Change(100.)]);
+    cx.simulate_mouse_up(
+        point(px(-5.), px(25.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    assert_eq!(
+        events(&form, cx),
+        vec![SliderEvent::Change(0.), SliderEvent::Release(0.)]
+    );
+    assert!(slider.read_with(cx, |slider, _| slider.value()).abs() < f64::EPSILON);
     cx.simulate_mouse_move(point(px(10.), px(9.)), None, Modifiers::none());
     assert_eq!(events(&form, cx), Vec::new());
 }
