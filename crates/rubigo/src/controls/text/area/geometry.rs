@@ -36,7 +36,7 @@ pub(super) struct PaintedArea {
     pub(super) line_height: Pixels,
     pub(super) font: Font,
     pub(super) font_size: Pixels,
-    pub(super) wrap_width: Pixels,
+    pub(super) wrap_width: Option<Pixels>,
     pub(super) rows: Vec<ShapedRow>,
 }
 
@@ -144,7 +144,7 @@ impl TextArea {
         let end_in_row = range.end.min(row.range.end);
         let end_x = self.x_for_offset(row_ix, end_in_row, window, cx);
 
-        let left = viewport.left() + pad_x;
+        let left = viewport.left() + self.scroll_handle.offset().x + pad_x;
         #[expect(
             clippy::cast_precision_loss,
             reason = "Visual row index fits cleanly in f32 for pixel row coordinates."
@@ -194,7 +194,8 @@ impl TextArea {
             }
             index
         };
-        let rel_x = position.x - (painted.viewport_bounds.left() + painted.pad_x);
+        let content_left = painted.viewport_bounds.left() + self.scroll_handle.offset().x;
+        let rel_x = position.x - (content_left + painted.pad_x);
         HitPosition::Row(row_ix, rel_x)
     }
 
@@ -304,7 +305,7 @@ pub(super) fn shape_visual_row(
 /// Shape wrapped placeholder rows when the buffer is empty.
 pub(super) fn shape_placeholder(
     placeholder: &SharedString,
-    wrap_width: Pixels,
+    wrap_width: Option<Pixels>,
     font: &Font,
     font_size: Pixels,
     color: Hsla,

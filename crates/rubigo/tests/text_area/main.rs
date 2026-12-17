@@ -5,6 +5,7 @@ mod ime;
 mod large_and_colors;
 mod mouse;
 mod navigation;
+mod no_wrap;
 
 use std::ops::Range;
 

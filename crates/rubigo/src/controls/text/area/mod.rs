@@ -1,8 +1,9 @@
-//! Multi-line soft-wrapping text area with vertical scroll, undo grouping, IME, and colour spans.
+//! Multi-line text area with optional soft wrap, scrolling, undo grouping, IME, and colour spans.
 
 mod colors;
 mod element;
 mod geometry;
+mod measure;
 mod navigation;
 mod wrap;
 
@@ -10,8 +11,8 @@ use std::{borrow::Cow, ops::Range};
 
 use gpui::{
     App, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, Font, IntoElement,
-    MouseButton, Pixels, Render, Role, ScrollHandle, SharedString, Window, div, font, prelude::*,
-    relative,
+    MouseButton, Pixels, Render, Role, ScrollHandle, SharedString, Window, div, font, point,
+    prelude::*, px, relative,
 };
 
 use super::control::{
@@ -50,12 +51,13 @@ enum TabBehavior {
     InsertTab,
 }
 
-/// A multi-line text area with soft wrap, vertical scrollbar, multi-step undo/redo, IME, and
-/// optional per-run colouring.
+/// A multi-line text area with soft wrap, scrollbars, multi-step undo/redo, IME, and optional
+/// per-run colouring.
 ///
 /// Create it with `cx.new(|cx| TextArea::new(window, cx))` and place it inside a container with a
-/// bounded height. Only visible visual rows are shaped and painted so large documents stay
-/// responsive.
+/// bounded height, or give it a fixed height with [`TextArea::rows`]. Only visible visual rows are
+/// shaped and painted so large documents stay responsive. With soft wrap off, long lines scroll
+/// horizontally.
 pub struct TextArea {
     core: TextCore,
     scroll_handle: ScrollHandle,
@@ -65,6 +67,8 @@ pub struct TextArea {
     font_kind: FontFamilyKind,
     text_size: Option<Pixels>,
     tab_behavior: TabBehavior,
+    soft_wrap: bool,
+    rows: Option<usize>,
     invalid: bool,
     affinity: CaretAffinity,
     goal_x: Option<Pixels>,
@@ -138,6 +142,8 @@ impl TextArea {
             font_kind: FontFamilyKind::Sans,
             text_size: None,
             tab_behavior: TabBehavior::MoveFocus,
+            soft_wrap: true,
+            rows: None,
             invalid: false,
             affinity: CaretAffinity::Downstream,
             goal_x: None,
@@ -180,6 +186,21 @@ impl TextArea {
     #[must_use]
     pub fn tab_inserts_tab(mut self, insert: bool) -> Self {
         self.tab_behavior = tab_behavior(insert);
+        self
+    }
+
+    /// Set whether long lines wrap at the field width (`true`, the default) or scroll
+    /// horizontally (`false`).
+    #[must_use]
+    pub fn soft_wrap(mut self, soft_wrap: bool) -> Self {
+        self.soft_wrap = soft_wrap;
+        self
+    }
+
+    /// Fix the height to `rows` text rows. Without it, the area fills its container.
+    #[must_use]
+    pub fn rows(mut self, rows: usize) -> Self {
+        self.rows = Some(rows);
         self
     }
 
@@ -284,6 +305,19 @@ impl TextArea {
         }
     }
 
+    /// Update whether long lines wrap at the field width or scroll horizontally.
+    pub fn set_soft_wrap(&mut self, soft_wrap: bool, cx: &mut Context<Self>) {
+        if self.soft_wrap != soft_wrap {
+            self.soft_wrap = soft_wrap;
+            self.wrap = None;
+            self.painted = None;
+            let offset = self.scroll_handle.offset();
+            self.scroll_handle.set_offset(point(px(0.), offset.y));
+            self.scroll_to_caret = true;
+            cx.notify();
+        }
+    }
+
     /// Update the font size after creation.
     pub fn set_text_size(&mut self, size: Pixels, cx: &mut Context<Self>) {
         if self.text_size != Some(size) {
@@ -344,11 +378,26 @@ impl TextArea {
         self.resolved_text_size(theme) * theme.text.line_height
     }
 
+    /// Outer height of an area that shows `rows` text rows.
+    fn rows_height(&self, rows: usize, theme: &Theme) -> Pixels {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "A visible row count fits in f32 for the area height."
+        )]
+        let text_height = self.resolved_line_height(theme) * rows as f32;
+        text_height + theme.space.md * 2. + theme.border.width * 2.
+    }
+
+    /// The wrap width for a text column `width` wide, or `None` when soft wrap is off.
+    pub(super) fn wrap_width_for(&self, width: Pixels) -> Option<Pixels> {
+        self.soft_wrap.then_some(width)
+    }
+
     pub(super) fn ensure_wrap(
         &mut self,
         font: &Font,
         font_size: Pixels,
-        wrap_width: Pixels,
+        wrap_width: Option<Pixels>,
         cx: &App,
     ) {
         let rev = self.core.buffer.revision();
@@ -376,7 +425,7 @@ impl TextArea {
             None => (
                 self.resolved_font(theme),
                 self.resolved_text_size(theme),
-                gpui::px(0.),
+                self.wrap_width_for(px(0.)),
             ),
         };
         self.ensure_wrap(&font, font_size, wrap_width, cx);
@@ -446,6 +495,7 @@ impl Render for TextArea {
             (false, false) => colors.border.normal,
         };
         let hover_border = colors.border.hover;
+        let height = self.rows.map(|rows| self.rows_height(rows, theme));
         let label = if self.aria_label.is_empty() {
             self.placeholder.clone()
         } else {
@@ -486,9 +536,13 @@ impl Render for TextArea {
             .h_full()
             .min_w_0()
             .min_h_0()
-            .overflow_y_scroll()
             .track_scroll(&self.scroll_handle)
             .child(text_area_element(cx.entity()));
+        viewport = if self.soft_wrap {
+            viewport.overflow_y_scroll()
+        } else {
+            viewport.overflow_scroll()
+        };
 
         if !self.core.access.disabled {
             viewport = viewport
@@ -499,15 +553,37 @@ impl Render for TextArea {
         }
 
         let scrollbar_id = ("text-area-scrollbar", cx.entity_id());
-        let body = container
-            .child(viewport)
-            .child(Scrollbar::vertical(scrollbar_id, &self.scroll_handle));
+        let body = if self.soft_wrap {
+            container.child(viewport)
+        } else {
+            // The horizontal bar floats over the bottom padding so a one-row area keeps its height.
+            let h_scrollbar_id = ("text-area-h-scrollbar", cx.entity_id());
+            container.child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_1()
+                    .h_full()
+                    .min_w_0()
+                    .min_h_0()
+                    .child(viewport)
+                    .child(
+                        Scrollbar::horizontal(h_scrollbar_id, &self.scroll_handle)
+                            .overlay()
+                            .auto_hide(),
+                    ),
+            )
+        };
+        let body = body.child(Scrollbar::vertical(scrollbar_id, &self.scroll_handle));
 
         let entity = cx.weak_entity();
-        ContextMenu::new("text-area-context-menu", body, move |window, cx| {
+        let menu = ContextMenu::new("text-area-context-menu", body, move |window, cx| {
             shared_context_menu(&entity, window, cx)
         })
-        .disabled(self.core.access.disabled)
-        .size_full()
+        .disabled(self.core.access.disabled);
+        match height {
+            Some(height) => menu.w_full().h(height),
+            None => menu.size_full(),
+        }
     }
 }

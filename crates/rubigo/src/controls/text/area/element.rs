@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use gpui::{
     App, AvailableSpace, Bounds, Entity, Font, IntoElement, LayoutId, PaintQuad, Pixels, Point,
-    ScrollHandle, ShapedLine, Style, TextAlign, Window, fill, point, px, size,
+    ScrollHandle, ShapedLine, Size, Style, TextAlign, Window, fill, point, px, size,
 };
 
 use super::TextArea;
@@ -36,20 +36,21 @@ struct PrepaintState {
     line_height: Pixels,
     font: Font,
     font_size: Pixels,
-    wrap_width: Pixels,
+    wrap_width: Option<Pixels>,
 }
 
 impl TextSurface for AreaSurface {
     type Prepaint = PrepaintState;
 
-    fn request_layout(&mut self, window: &mut Window, _: &mut App) -> LayoutId {
+    fn request_layout(&mut self, window: &mut Window, cx: &mut App) -> LayoutId {
+        let mut style = Style::default();
+        if let Some(width) = unwrapped_min_width(&self.area, cx) {
+            style.min_size.width = width.into();
+        }
         let area = self.area.clone();
-        window.request_measured_layout(
-            Style::default(),
-            move |known_dimensions, available_space, _, cx| {
-                measure_area(&area, known_dimensions.width, available_space.width, cx)
-            },
-        )
+        window.request_measured_layout(style, move |known_dimensions, available_space, _, cx| {
+            measure_area(&area, known_dimensions.width, available_space.width, cx)
+        })
     }
 
     fn prepaint(
@@ -61,14 +62,13 @@ impl TextSurface for AreaSurface {
         let theme = Theme::get(cx);
         let pad_x = theme.space.md;
         let pad_y = theme.space.md;
-        let wrap_width = (bounds.size.width - pad_x * 2.).max(px(0.));
-
-        let (font, font_size, line_height) = {
+        let (font, font_size, line_height, wrap_width) = {
             let area = self.area.read(cx);
             (
                 area.resolved_font(theme),
                 area.resolved_text_size(theme),
                 area.resolved_line_height(theme),
+                area.wrap_width_for((bounds.size.width - pad_x * 2.).max(px(0.))),
             )
         };
 
@@ -87,18 +87,25 @@ impl TextSurface for AreaSurface {
             bounds
         };
 
-        let (scroll_y, scroll_delta_y) = adjust_scroll_for_caret(
+        let caret_x = (area.scroll_to_caret && !area.soft_wrap)
+            .then(|| caret_x(area, window, cx))
+            .flatten();
+        let (scroll, scroll_delta) = adjust_scroll_for_caret(
             area,
             &scroll_handle,
-            bounds.size.height,
-            viewport_bounds.size.height,
-            pad_y,
-            line_height,
+            CaretScroll {
+                content: bounds.size,
+                viewport: viewport_bounds.size,
+                pad: point(pad_x, pad_y),
+                line_height,
+                caret_width: theme.border.width,
+                caret_x,
+            },
         );
-        let content_origin = point(bounds.origin.x, bounds.origin.y + scroll_delta_y);
+        let content_origin = bounds.origin + scroll_delta;
         let total_rows = area.wrap.as_ref().map_or(0, |wrap| wrap.rows().len());
         let visible_range = visible_row_range(
-            scroll_y,
+            scroll.y,
             viewport_bounds.size.height,
             pad_y,
             line_height,
@@ -189,7 +196,7 @@ fn measure_area(
     known_width: Option<Pixels>,
     available_width: AvailableSpace,
     cx: &mut App,
-) -> gpui::Size<Pixels> {
+) -> Size<Pixels> {
     let theme = Theme::get(cx);
     let pad_x = theme.space.md;
     let pad_y = theme.space.md;
@@ -197,12 +204,12 @@ fn measure_area(
         AvailableSpace::Definite(w) => w,
         AvailableSpace::MinContent | AvailableSpace::MaxContent => px(200.),
     });
-    let wrap_width = (width - pad_x * 2.).max(px(0.));
     let (row_count, line_height) = area.update(cx, |area, cx| {
         let theme = Theme::get(cx);
         let font = area.resolved_font(theme);
         let font_size = area.resolved_text_size(theme);
         let line_height = area.resolved_line_height(theme);
+        let wrap_width = area.wrap_width_for((width - pad_x * 2.).max(px(0.)));
         area.ensure_wrap(&font, font_size, wrap_width, cx);
         let rows = area
             .wrap
@@ -216,6 +223,31 @@ fn measure_area(
     )]
     let height = line_height * row_count as f32 + pad_y * 2.;
     size(width, height)
+}
+
+/// Minimum element width that fits the widest line when soft wrap is off.
+fn unwrapped_min_width(area: &Entity<TextArea>, cx: &mut App) -> Option<Pixels> {
+    area.update(cx, |area, cx| {
+        if area.soft_wrap {
+            return None;
+        }
+        let theme = Theme::get(cx);
+        let font = area.resolved_font(theme);
+        let font_size = area.resolved_text_size(theme);
+        let pad_x = theme.space.md;
+        let caret_width = theme.border.width;
+        area.ensure_wrap(&font, font_size, None, cx);
+        let content = area.wrap.as_ref()?.content_width()?;
+        Some(content + caret_width + pad_x * 2.)
+    })
+}
+
+/// Caret x relative to the text left edge, on the caret's visual row.
+fn caret_x(area: &TextArea, window: &Window, cx: &App) -> Option<Pixels> {
+    let wrap = area.wrap.as_ref()?;
+    let cursor = area.core.buffer.cursor_offset();
+    let row_ix = wrap.row_for_offset(cursor, area.affinity);
+    Some(area.x_for_offset(row_ix, cursor, window, cx))
 }
 
 fn paint_content(prepaint: &mut PrepaintState, window: &mut Window, cx: &mut App) {
@@ -252,17 +284,37 @@ fn paint_content(prepaint: &mut PrepaintState, window: &mut Window, cx: &mut App
     }
 }
 
+/// Content and viewport geometry used to scroll the caret into view.
+#[derive(Clone, Copy)]
+struct CaretScroll {
+    content: Size<Pixels>,
+    viewport: Size<Pixels>,
+    pad: Point<Pixels>,
+    line_height: Pixels,
+    caret_width: Pixels,
+    /// Caret x relative to the text left edge. `None` keeps the horizontal scroll.
+    caret_x: Option<Pixels>,
+}
+
+/// Scroll the caret into view when requested. Returns the scroll position and how far the content
+/// moved since layout.
 fn adjust_scroll_for_caret(
     area: &TextArea,
     scroll_handle: &ScrollHandle,
-    content_height: Pixels,
-    viewport_height: Pixels,
-    pad_y: Pixels,
-    line_height: Pixels,
-) -> (Pixels, Pixels) {
-    let old_scroll_y = (-scroll_handle.offset().y).max(px(0.));
-    let max_scroll_y = (content_height - viewport_height).max(px(0.));
-    let mut scroll_y = old_scroll_y.clamp(px(0.), max_scroll_y);
+    geometry: CaretScroll,
+) -> (Point<Pixels>, Point<Pixels>) {
+    let max_scroll = point(
+        (geometry.content.width - geometry.viewport.width).max(px(0.)),
+        (geometry.content.height - geometry.viewport.height).max(px(0.)),
+    );
+    let old_scroll = point(
+        (-scroll_handle.offset().x).max(px(0.)),
+        (-scroll_handle.offset().y).max(px(0.)),
+    );
+    let mut scroll = point(
+        old_scroll.x.clamp(px(0.), max_scroll.x),
+        old_scroll.y.clamp(px(0.), max_scroll.y),
+    );
 
     if area.scroll_to_caret
         && let Some(wrap) = &area.wrap
@@ -272,19 +324,49 @@ fn adjust_scroll_for_caret(
             clippy::cast_precision_loss,
             reason = "Caret row index fits in f32 for pixel scroll calculation."
         )]
-        let caret_top = pad_y + line_height * caret_row as f32;
-        let caret_bottom = caret_top + line_height;
-        if caret_top < scroll_y + pad_y {
-            scroll_y = (caret_top - pad_y).max(px(0.));
-        } else if caret_bottom + pad_y > scroll_y + viewport_height {
-            scroll_y = (caret_bottom + pad_y - viewport_height).max(px(0.));
+        let caret_top = geometry.pad.y + geometry.line_height * caret_row as f32;
+        scroll.y = reveal(
+            scroll.y,
+            caret_top..caret_top + geometry.line_height,
+            geometry.viewport.height,
+            geometry.pad.y,
+            max_scroll.y,
+        );
+        if let Some(caret_x) = geometry.caret_x {
+            let caret_left = geometry.pad.x + caret_x;
+            scroll.x = reveal(
+                scroll.x,
+                caret_left..caret_left + geometry.caret_width,
+                geometry.viewport.width,
+                geometry.pad.x,
+                max_scroll.x,
+            );
         }
-        scroll_y = scroll_y.clamp(px(0.), max_scroll_y);
-        if (scroll_y - old_scroll_y).abs() > px(0.01) {
-            scroll_handle.set_offset(point(px(0.), -scroll_y));
+        let moved = (scroll.x - old_scroll.x).abs() > px(0.01)
+            || (scroll.y - old_scroll.y).abs() > px(0.01);
+        if moved {
+            scroll_handle.set_offset(point(-scroll.x, -scroll.y));
         }
     }
-    (scroll_y, old_scroll_y - scroll_y)
+    (scroll, old_scroll - scroll)
+}
+
+/// Scroll position on one axis that shows `span` (content coordinates) with `pad` around it.
+fn reveal(
+    scroll: Pixels,
+    span: Range<Pixels>,
+    viewport: Pixels,
+    pad: Pixels,
+    max_scroll: Pixels,
+) -> Pixels {
+    let next = if span.start < scroll + pad {
+        span.start - pad
+    } else if span.end + pad > scroll + viewport {
+        span.end + pad - viewport
+    } else {
+        scroll
+    };
+    next.clamp(px(0.), max_scroll)
 }
 
 #[expect(

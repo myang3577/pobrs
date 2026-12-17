@@ -6,10 +6,11 @@ use rubigo::{ColorSpan, Label, TextArea, Theme};
 
 use super::view::{row, section};
 
-/// Multi-line text areas in every state: wrapped/scrollable, coloured spans, placeholder + tab
-/// insertion, read-only monospace, and disabled.
+/// Multi-line text areas in every state: wrapped/scrollable, no wrap, one row, coloured spans,
+/// placeholder + tab insertion, read-only monospace, and disabled.
 pub(super) struct TextAreas {
     areas: Vec<(&'static str, Entity<TextArea>)>,
+    one_row: Entity<TextArea>,
     last_event: SharedString,
     _subscriptions: Vec<Subscription>,
 }
@@ -25,6 +26,29 @@ impl TextAreas {
                      Use Page Up, Page Down, or the vertical scrollbar to inspect longer documents.\n\
                      Undo groups consecutive typing and splits on newlines, pastes, or pauses.\n\
                      Line six ensures the vertical scrollbar thumb appears.",
+                )
+        });
+
+        let unwrapped = cx.new(|cx| {
+            TextArea::new(window, cx)
+                .aria_label("Unwrapped lines")
+                .soft_wrap(false)
+                .mono()
+                .text_content(
+                    "Without soft wrap, every line stays on one row and the area scrolls sideways.\n\
+                     \tTabs keep their stops: column\tvalue\tunit\n\
+                     The horizontal scrollbar appears while scrolling or on hover.",
+                )
+        });
+
+        let one_row = cx.new(|cx| {
+            TextArea::new(window, cx)
+                .aria_label("One-row code")
+                .soft_wrap(false)
+                .rows(1)
+                .mono()
+                .text_content(
+                    "eNrtXN1v2zYQf8-fYvB7J8mWv-ArAuyhS4G9DNjr3sBQVKyFkhFKmY8F-9eLlEmVImfdvnvWS",
                 )
         });
 
@@ -68,6 +92,7 @@ impl TextAreas {
 
         let areas = vec![
             ("Wrapped & scrollable", wrapped),
+            ("No wrap (scrolls sideways)", unwrapped),
             ("Coloured spans", colored.clone()),
             ("Placeholder (Tab indents)", placeholder),
             ("Read-only (mono)", read_only),
@@ -75,10 +100,10 @@ impl TextAreas {
         ];
 
         let mut subscriptions = Vec::new();
-        for (name, area) in &areas {
-            let name = *name;
-            let is_colored = *area == colored;
-            subscriptions.push(cx.subscribe(area, move |this, area, event, cx| {
+        let named = areas.iter().map(|(name, area)| (*name, area.clone()));
+        for (name, area) in named.chain([("One row", one_row.clone())]) {
+            let is_colored = area == colored;
+            subscriptions.push(cx.subscribe(&area, move |this, area, event, cx| {
                 let text = area.read(cx).text().clone();
                 if is_colored {
                     let spans = highlight_lines(&text);
@@ -93,6 +118,7 @@ impl TextAreas {
 
         Self {
             areas,
+            one_row,
             last_event:
                 "Edit a text area, press Enter for new lines, or drag to select across rows.".into(),
             _subscriptions: subscriptions,
@@ -107,20 +133,25 @@ impl Render for TextAreas {
                 row(cx)
                     .flex_wrap()
                     .items_start()
-                    .children(self.areas.iter().map(|(name, area)| cell(name, area, cx))),
+                    .children(self.areas.iter().map(|(name, area)| cell(name, area, cx)))
+                    .child(field("One row (no wrap)", self.one_row.clone(), cx)),
             )
             .child(Label::new(self.last_event.clone()).muted())
     }
 }
 
 fn cell(name: &'static str, area: &Entity<TextArea>, cx: &Context<TextAreas>) -> Div {
+    field(name, div().w_full().h(px(108.)).child(area.clone()), cx)
+}
+
+fn field(name: &'static str, body: impl IntoElement, cx: &Context<TextAreas>) -> Div {
     div()
         .flex()
         .flex_col()
         .w(px(300.))
         .gap(Theme::get(cx).space.xs)
         .child(Label::new(name).muted())
-        .child(div().w_full().h(px(108.)).child(area.clone()))
+        .child(body)
 }
 
 fn highlight_lines(text: &str) -> Vec<ColorSpan> {
