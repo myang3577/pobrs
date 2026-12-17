@@ -229,11 +229,7 @@ impl DesktopApp {
                 self.pending_class_change = Some(pending.clone());
                 cx.notify();
             }
-            HeaderEvent::OpenImport => {
-                if let Some(tab) = TabId::import_tab() {
-                    self.select_tab(tab, cx);
-                }
-            }
+            HeaderEvent::OpenImport => self.select_tab(TabId::import_tab(), cx),
         }
     }
 

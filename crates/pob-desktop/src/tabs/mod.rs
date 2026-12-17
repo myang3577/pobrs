@@ -51,10 +51,10 @@ impl TabId {
         }
     }
 
-    /// Returns the Import/Export tab when registered.
+    /// The tab that imports builds (`Ctrl+I` and the header import button).
     #[must_use]
-    pub const fn import_tab() -> Option<Self> {
-        Some(Self::ImportExport)
+    pub const fn import_tab() -> Self {
+        Self::ImportExport
     }
 
     /// Chooses the startup tab for the current data load status. Without game data of the active
