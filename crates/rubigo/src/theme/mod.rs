@@ -6,7 +6,7 @@ mod tokens;
 
 use gpui::{App, Global};
 
-pub use fonts::{FontRegistrationError, init};
+pub use fonts::{FontRegistrationError, GEIST_SEMIBOLD, init};
 pub use tokens::{Border, Colors, ControlColors, Controls, Space, StateColors, Text};
 
 /// Application-wide appearance for Rubigo controls.
