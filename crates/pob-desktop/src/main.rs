@@ -1,5 +1,7 @@
 //! Entry point for the `pobrs` GPUI desktop application.
 
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use std::cell::OnceCell;
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -11,11 +13,12 @@ use gpui::{
 };
 use gpui_platform::application;
 use pob_app::build_planner_default_dir;
+use pob_desktop::bundled_data;
 use pob_desktop::tabs::import::opened_link::OpenedLinkQueue;
 use pob_desktop::tabs::import::planner::BuildPlannerDir;
 use pob_desktop::{DesktopApp, WorkbenchAssets, WorkbenchStore, actions, register_quit_handler};
+use pob_workbench::Workbench;
 use pob_workbench::import::OpenedLinks;
-use pob_workbench::{Workbench, bundled_data};
 
 const APP_IDENTIFIER: &str = "com.myang3577.pobrs";
 const WINDOW_WIDTH: f32 = 1280.0;
@@ -49,10 +52,6 @@ fn app_data_dir() -> PathBuf {
     }
 
     std::env::temp_dir().join("pobrs")
-}
-
-fn bundled_data_dir() -> PathBuf {
-    bundled_data::development_data_dir()
 }
 
 fn init_app(cx: &mut App) {
@@ -98,7 +97,7 @@ fn main() {
             let dir = build_planner_default_dir(&home.to_string_lossy());
             cx.set_global(BuildPlannerDir(dir));
         }
-        let store = cx.new(|cx| WorkbenchStore::new(workbench, Ok(bundled_data_dir()), cx));
+        let store = cx.new(|cx| WorkbenchStore::new(workbench, bundled_data::dir(), cx));
         let bounds = Bounds::centered(None, size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)), cx);
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {

@@ -153,6 +153,24 @@ all of its data, also the data that `pobrs` does not use.
 
 `pob-parity verify` checks this for each corpus build. See [Parity Verification](parity.md).
 
+## Packaging and Releases
+
+`crates/pob-desktop` configures `cargo-packager` metadata under `[package.metadata.packager]` to
+build native desktop bundles for product `pobrs` (`com.myang3577.pobrs`) using the workspace
+version, application icons in `crates/pob-desktop/icons/`, the exported `data/` resource tree, and
+the `pob` and `pob2` URL schemes.
+
+- **Package formats**: macOS `.app` and `.dmg`, Windows NSIS installer, and Linux `.deb` and
+  `.AppImage`. Run `task package` to build the packages for the current platform into
+  `target/release/bundle`.
+- **Bundled data resolution**: Development runs load game data from the repository `data/`
+  directory via `pob_workbench::bundled_data::development_data_dir`. Packaged release builds
+  resolve the platform resource directory (`Contents/Resources/data` on macOS,
+  `<install_dir>/data` on Windows, and `usr/lib/pobrs/data` on Linux `.deb` and `.AppImage`) via
+  `pob_workbench::bundled_data::resource_data_dir`.
+- **Release workflow**: `.github/workflows/release.yml` exports pinned PoE 1 and PoE 2 game data
+  and packages the GPUI desktop app on Linux, macOS, and Windows on `v*` tags and manual dispatch.
+
 ## Implementation Status
 
 Implemented:

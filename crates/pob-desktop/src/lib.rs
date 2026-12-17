@@ -11,6 +11,7 @@ extern crate self as pob_desktop;
 pub mod actions;
 pub mod app;
 pub mod assets;
+pub mod bundled_data;
 pub mod dialogs;
 pub mod header;
 pub mod sidebar;
