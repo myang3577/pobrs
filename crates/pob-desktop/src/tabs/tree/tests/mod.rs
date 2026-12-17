@@ -110,7 +110,7 @@ fn open_window(
     let (app, visual) = cx.add_window_view(move |window, cx| DesktopApp::new(for_app, window, cx));
     visual.update(|window, _| window.activate_window());
     settle(visual);
-    let tab = app.read_with(visual, |app, _| app.tree().clone());
+    let tab = app.read_with(visual, |app, _| app.tree_tab().clone());
     Opened {
         app,
         tab,

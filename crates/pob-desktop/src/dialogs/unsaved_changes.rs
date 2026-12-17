@@ -8,8 +8,8 @@ pub type ModalCallback = Box<dyn Fn(&mut Window, &mut App)>;
 
 /// Callbacks for the unsaved-changes confirmation dialog.
 pub struct UnsavedModalActions {
-    /// Save the named build and proceed. Present only when the build has a saved name.
-    pub on_save: Option<ModalCallback>,
+    /// Save the active build (opening `Saved builds` when unnamed) and proceed.
+    pub on_save: ModalCallback,
     /// Discard unsaved changes and proceed.
     pub on_discard: ModalCallback,
     /// Cancel the pending action and keep the build open.
@@ -27,22 +27,18 @@ pub fn render_unsaved_changes_modal(
     let message = format!("\"{label}\" has unsaved changes. Do you want to save them?");
     let on_cancel = std::rc::Rc::new(actions.on_cancel);
     let cancel_close = on_cancel.clone();
+    let on_save = actions.on_save;
     let on_discard = actions.on_discard;
 
-    let mut modal = Modal::new("unsaved-changes-modal", "Save changes")
+    Modal::new("unsaved-changes-modal", "Save changes")
         .w(px(460.))
         .on_close(move |window, cx| cancel_close(window, cx))
-        .child(div().child(message));
-
-    if let Some(on_save) = actions.on_save {
-        modal = modal.footer(
+        .child(div().child(message))
+        .footer(
             Button::new("unsaved-save", "Save")
                 .disabled(busy)
                 .on_click(move |_, window, cx| on_save(window, cx)),
-        );
-    }
-
-    modal
+        )
         .footer(
             Button::new("unsaved-discard", "Don't Save")
                 .danger()

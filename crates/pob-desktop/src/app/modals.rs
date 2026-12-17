@@ -65,7 +65,8 @@ impl DesktopApp {
             ));
         }
 
-        if self.pending_guard.is_some() {
+        // Naming an unsaved build in `Saved builds` hides the prompt until the save ends.
+        if self.pending_guard.is_some() && !self.dialogs.is_builds_open() {
             let (build_name, busy) = {
                 let store = self.store.read(cx);
                 (
@@ -78,12 +79,10 @@ impl DesktopApp {
             let app_save = cx.entity().downgrade();
             let app_discard = cx.entity().downgrade();
             let app_cancel = cx.entity().downgrade();
-            let on_save = build_name.is_some().then(|| -> ModalCallback {
-                Box::new(move |window, cx| {
-                    let _ = app_save.update(cx, |this, cx| {
-                        this.save_and_complete_guard(window, cx);
-                    });
-                })
+            let on_save: ModalCallback = Box::new(move |window, cx| {
+                let _ = app_save.update(cx, |this, cx| {
+                    this.save_and_complete_guard(window, cx);
+                });
             });
             layer = layer.child(render_unsaved_changes_modal(
                 build_name.as_deref(),
@@ -102,6 +101,9 @@ impl DesktopApp {
             ));
         }
 
+        if let Some(dialog) = self.dialogs.render(|this: &mut Self| &mut this.dialogs, cx) {
+            layer = layer.child(dialog);
+        }
         if let Some(dialog) = self.import.read(cx).dialog(&self.import.downgrade(), cx) {
             layer = layer.child(dialog);
         }

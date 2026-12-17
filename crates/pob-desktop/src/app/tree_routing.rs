@@ -73,6 +73,7 @@ impl DesktopApp {
         .on_action(forward(TreeTab::next_spec, cx))
         .on_action(forward(TreeTab::copy_hovered_node, cx))
         .on_action(forward(TreeTab::toggle_diffs_key, cx))
+        .on_action(forward(TreeTab::manage_trees_key, cx))
     }
 }
 

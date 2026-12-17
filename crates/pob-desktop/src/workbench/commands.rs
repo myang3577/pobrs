@@ -100,11 +100,20 @@ impl WorkbenchStore {
                     let status = workbench.status()?;
                     let build = workbench.build_view()?;
                     let ascendancies = read_ascendancies(workbench, status.status.active_game);
+                    let notice = saved.then(|| {
+                        build
+                            .as_ref()
+                            .and_then(|b| b.session.active_build_name.as_deref())
+                            .map_or_else(
+                                || "Saved build.".to_owned(),
+                                |name| format!("Saved build \"{name}\"."),
+                            )
+                    });
                     Ok(OpOutput::views(OpResult {
                         status,
                         build,
                         ascendancies,
-                        notice: saved.then(|| "Saved build.".to_owned()),
+                        notice,
                         replaces_build: false,
                         saved,
                         imported: None,

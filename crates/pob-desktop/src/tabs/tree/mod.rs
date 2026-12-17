@@ -34,9 +34,9 @@ use self::choices::ChoicesState;
 use self::interaction::PointerState;
 use self::interaction::diff::DiffState;
 pub use self::interaction::keys::{
-    ClearPointer, CopyNode, FocusSearch, NextSpec, PanLeft, PanRight, PrevSpec, ResetView,
-    SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, TREE_TAB_CONTEXT, ToggleDiffs, TogglePower, ZoomIn,
-    ZoomOut, bind_keys,
+    ClearPointer, CopyNode, FocusSearch, ManageTrees, NextSpec, PanLeft, PanRight, PrevSpec,
+    ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, TREE_TAB_CONTEXT, ToggleDiffs,
+    TogglePower, ZoomIn, ZoomOut, bind_keys,
 };
 use self::interaction::saved_view::SavedViewSync;
 use self::interaction::search::SearchState;
@@ -53,6 +53,7 @@ use self::toolbar::spec_compare::SpecCompareState;
 use self::toolbar::spec_select::SpecSelectState;
 use self::toolbar::version::TreeVersionState;
 use self::view::TreeView;
+use crate::dialogs::sets::{SetManagerEvent, TreeSpecManagerModal};
 use crate::header::PendingClassChange;
 use crate::workbench::WorkbenchStore;
 
@@ -108,6 +109,7 @@ pub struct TreeTab {
     pub(crate) socket_popover: SocketPopoverState,
     pub(crate) choices: ChoicesState,
     pub(crate) timeless: TimelessFinderHost,
+    pub(crate) spec_manager: Option<(Entity<TreeSpecManagerModal>, Subscription)>,
 
     pub(crate) focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -120,9 +122,13 @@ impl TreeTab {
     pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let initial_game = store.read(cx).active_game();
         let search_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Search").compact());
-        let specs = SpecSelectState::new(&store, cx);
-        let compare =
-            SpecCompareState::new(|t: &mut Self| &mut t.compare, Self::on_compare_changed, cx);
+        let specs = SpecSelectState::new(&store, Self::open_spec_manager, cx);
+        let compare = SpecCompareState::new(
+            |t: &mut Self| &mut t.compare,
+            Self::on_compare_changed,
+            Self::open_spec_manager,
+            cx,
+        );
         let version = TreeVersionState::new(|t: &mut Self| &mut t.version, cx);
         let power = NodePowerState::new(
             initial_game,
@@ -174,6 +180,7 @@ impl TreeTab {
             socket_popover: SocketPopoverState::default(),
             choices,
             timeless: TimelessFinderHost::default(),
+            spec_manager: None,
             focus_handle: cx.focus_handle().tab_stop(true),
             _subscriptions: subscriptions,
         };
@@ -208,6 +215,35 @@ impl TreeTab {
             || self.reset.is_open()
             || self.version.has_open_modal()
             || self.timeless.is_open()
+            || self.spec_manager.is_some()
+    }
+
+    /// Whether the `Manage Passive Trees` dialog is open.
+    #[must_use]
+    pub const fn is_spec_manager_open(&self) -> bool {
+        self.spec_manager.is_some()
+    }
+
+    /// Opens the `Manage Passive Trees` dialog.
+    pub fn open_spec_manager(&mut self, cx: &mut Context<Self>) {
+        if self.spec_manager.is_some() {
+            return;
+        }
+        let store = self.store.clone();
+        let modal = cx.new(|cx| TreeSpecManagerModal::new(store, true, cx));
+        let sub = cx.subscribe(&modal, |this, _, _: &SetManagerEvent, cx| {
+            this.spec_manager = None;
+            cx.notify();
+        });
+        self.spec_manager = Some((modal, sub));
+        cx.notify();
+    }
+
+    /// Closes the `Manage Passive Trees` dialog if open.
+    pub fn close_spec_manager(&mut self, cx: &mut Context<Self>) {
+        if self.spec_manager.take().is_some() {
+            cx.notify();
+        }
     }
 
     pub(crate) fn on_camera_changed(&mut self, cx: &mut Context<Self>) {

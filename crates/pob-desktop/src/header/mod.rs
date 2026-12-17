@@ -3,6 +3,7 @@
 mod class_selects;
 pub mod experience_multiplier;
 pub mod game_metadata;
+pub mod loadouts;
 pub mod point_summary;
 
 use gpui::{
@@ -17,6 +18,7 @@ use class_selects::ClassSelects;
 pub use class_selects::{PendingClassChange, current_class_name, keeps_nodes};
 use experience_multiplier::experience_multiplier_tooltip;
 use game_metadata::{GAMES, display_build_name, game_label};
+use loadouts::{LoadoutsAction, LoadoutsDropdown};
 use point_summary::{TextTooltip, render_point_summary};
 
 use crate::widgets::colors;
@@ -36,6 +38,16 @@ pub enum HeaderEvent {
     RequestClassChange(PendingClassChange),
     /// User clicked the missing game data badge.
     OpenImport,
+    /// User clicked `Builds` in the header.
+    OpenBuilds,
+    /// User clicked `Save` in the header.
+    Save,
+    /// User clicked `Save As` in the header.
+    OpenSaveAs,
+    /// User selected `Manage` in the Loadouts dropdown.
+    OpenManageLoadouts,
+    /// User selected `Help >>` in the Loadouts dropdown.
+    OpenLoadoutsHelp,
 }
 
 /// Top bar with game switcher, file/history actions, build name, point summary, level, and
@@ -44,6 +56,7 @@ pub struct HeaderView {
     store: Entity<WorkbenchStore>,
     level_field: Entity<NumberField>,
     class_selects: ClassSelects,
+    loadouts: LoadoutsDropdown,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -69,6 +82,15 @@ impl HeaderView {
             Self::on_ascendancy_selected,
             Self::on_bloodline_selected,
         );
+        let loadouts = LoadoutsDropdown::new(
+            store.clone(),
+            |this: &mut Self| &mut this.loadouts,
+            |_, action, cx| match action {
+                LoadoutsAction::Manage => cx.emit(HeaderEvent::OpenManageLoadouts),
+                LoadoutsAction::Help => cx.emit(HeaderEvent::OpenLoadoutsHelp),
+            },
+            cx,
+        );
 
         let subscriptions = vec![
             cx.observe(&store, |this, _, cx| this.sync_controls(cx)),
@@ -89,6 +111,7 @@ impl HeaderView {
             store,
             level_field,
             class_selects,
+            loadouts,
             _subscriptions: subscriptions,
         };
         header.sync_controls(cx);
@@ -107,8 +130,15 @@ impl HeaderView {
                     .update(cx, |field, cx| field.set_value(level, cx));
             }
             self.class_selects.sync(build, &ascendancies, cx);
+            self.loadouts.sync(build, cx);
         }
         cx.notify();
+    }
+
+    /// Header Loadouts dropdown controller.
+    #[must_use]
+    pub const fn loadouts(&self) -> &LoadoutsDropdown {
+        &self.loadouts
     }
 
     fn commit_level(&self, level: Option<u32>, cx: &mut Context<Self>) {
@@ -237,12 +267,13 @@ impl HeaderView {
             }))
     }
 
-    fn render_actions(&self, build: Option<&BuildView>) -> impl IntoElement {
+    fn render_actions(&self, build: Option<&BuildView>, cx: &Context<Self>) -> impl IntoElement {
         let can_undo = build.is_some_and(|b| b.session.can_undo);
         let can_redo = build.is_some_and(|b| b.session.can_redo);
-        let can_save =
-            build.is_some_and(|b| b.session.active_build_name.is_some() && b.session.is_dirty);
-        let store = self.store.clone();
+        let is_named = build.is_some_and(|b| b.session.active_build_name.is_some());
+        let save_disabled =
+            build.is_none() || (is_named && build.is_some_and(|b| !b.session.is_dirty));
+        let save_as_disabled = build.is_none() || !is_named;
         let undo_store = self.store.clone();
         let redo_store = self.store.clone();
 
@@ -252,15 +283,26 @@ impl HeaderView {
             .items_center()
             .gap(px(4.))
             .child(
+                Button::new("header-builds", "Builds")
+                    .compact()
+                    .text_size(px(13.))
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenBuilds))),
+            )
+            .child(action_divider())
+            .child(
                 Button::new("header-save", "Save")
                     .compact()
                     .text_size(px(13.))
-                    .disabled(!can_save)
-                    .on_click(move |_, _, cx| {
-                        store.update(cx, |s, cx| {
-                            s.save_active_build(None::<fn(bool, &mut Context<WorkbenchStore>)>, cx);
-                        });
-                    }),
+                    .disabled(save_disabled)
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::Save))),
+            )
+            .child(action_divider())
+            .child(
+                Button::new("header-save-as", "Save As")
+                    .compact()
+                    .text_size(px(13.))
+                    .disabled(save_as_disabled)
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenSaveAs))),
             )
             .child(action_divider())
             .child(
@@ -395,7 +437,7 @@ impl Render for HeaderView {
             .text_size(px(13.))
             .text_color(theme.colors.text)
             .child(Self::render_game_switcher(game, cx))
-            .child(self.render_actions(build.as_ref()))
+            .child(self.render_actions(build.as_ref(), cx))
             .when_some(build.as_ref(), |bar, build| {
                 bar.child(Self::render_build_name(build, cx)).child(
                     div()
@@ -411,7 +453,8 @@ impl Render for HeaderView {
                             cx,
                         ))
                         .child(self.render_level_control(build, cx))
-                        .child(self.class_selects.render(build.game, window)),
+                        .child(self.class_selects.render(build.game, window))
+                        .child(self.loadouts.render()),
                 )
             })
             .when(missing_data, |bar| {

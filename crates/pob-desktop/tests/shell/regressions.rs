@@ -101,7 +101,7 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
     assert_eq!(game_and_level(&store, visual), (Game::Poe1, Some(77)));
     assert!(!store.read_with(visual, |s, _| s.is_dirty()));
 
-    // Ctrl+W on a clean build immediately starts a clean level-1 build of the same game.
+    // Ctrl+W on a clean build starts a clean level-1 build of the same game and opens Saved builds.
     visual.simulate_keystrokes("ctrl-w");
     visual.run_until_parked();
     assert_eq!(game_and_level(&store, visual), (Game::Poe1, Some(1)));
@@ -111,6 +111,12 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
         }),
         None
     );
+    assert!(
+        app.read_with(visual, |view, _| view.is_builds_open()),
+        "Ctrl+W must open Saved builds after closing a clean build"
+    );
+    app.update(visual, DesktopApp::close_shell_dialog);
+    visual.run_until_parked();
 
     // Dirty build: Ctrl+W prompts before replacing the build.
     store.update(visual, |s, cx| {
@@ -122,7 +128,7 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
     assert!(app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
     assert_eq!(game_and_level(&store, visual), (Game::Poe1, Some(42)));
 
-    // Cancelling keeps edits; discarding resets to a clean build of the active game.
+    // Cancelling keeps edits; discarding resets to a clean build and opens Saved builds.
     app.update(visual, DesktopApp::cancel_pending_guard);
     visual.run_until_parked();
     // Flush entities dropped by the test-mode frame redraw so ModalState release restores focus.
@@ -147,6 +153,7 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
     );
     assert_eq!(game_and_level(&store, visual), (Game::Poe1, Some(1)));
     assert!(!store.read_with(visual, |s, _| s.is_dirty()));
+    assert!(app.read_with(visual, |view, _| view.is_builds_open()));
 }
 
 #[gpui::test]

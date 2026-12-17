@@ -17,6 +17,9 @@ use crate::widgets::colors;
 use crate::widgets::stat_deltas::{format_thousands, gold, render_stat_diff_section};
 use crate::workbench::WorkbenchStore;
 
+/// Label of the final entry in passive tree spec dropdowns.
+pub(crate) const MANAGE_TREES_LABEL: &str = "Manage trees... (ctrl-m)";
+
 /// Formats a tree spec label for the spec selector and compare selector.
 #[must_use]
 pub(crate) fn spec_list_text(spec: &TreeSpecSummary) -> String {
@@ -49,7 +52,11 @@ pub(crate) struct SpecSelectState {
 
 impl SpecSelectState {
     /// Creates the spec selector bound to `store`.
-    pub(crate) fn new<V: 'static>(store: &Entity<WorkbenchStore>, cx: &mut Context<V>) -> Self {
+    pub(crate) fn new<V: 'static>(
+        store: &Entity<WorkbenchStore>,
+        on_manage: fn(&mut V, &mut Context<V>),
+        cx: &mut Context<V>,
+    ) -> Self {
         let cache = Rc::new(RefCell::new(SpecTooltipCache::default()));
         let tip_cache = Rc::clone(&cache);
         let tip_store = store.clone();
@@ -68,8 +75,11 @@ impl SpecSelectState {
 
         let select_store = store.clone();
         let select_cache = Rc::clone(&cache);
-        let subscription = cx.subscribe(&select, move |_, _, event, cx| {
-            on_spec_selected(*event, &select_cache, &select_store, cx);
+        let select_ref = select.clone();
+        let subscription = cx.subscribe(&select, move |view, _, event, cx| {
+            if on_spec_selected(*event, &select_cache, &select_store, &select_ref, cx) {
+                on_manage(view, cx);
+            }
         });
 
         Self {
@@ -102,7 +112,8 @@ impl SpecSelectState {
             return;
         };
         let ids: Vec<u32> = build.sets.tree_specs.iter().map(|s| s.id).collect();
-        let labels: Vec<String> = build.sets.tree_specs.iter().map(spec_list_text).collect();
+        let mut labels: Vec<String> = build.sets.tree_specs.iter().map(spec_list_text).collect();
+        labels.push(MANAGE_TREES_LABEL.to_owned());
         let selected = ids.iter().position(|&id| id == build.sets.active_spec);
         cache.spec_ids = ids;
         drop(cache);
@@ -173,13 +184,28 @@ fn on_spec_selected(
     event: SelectEvent,
     cache: &Rc<RefCell<SpecTooltipCache>>,
     store: &Entity<WorkbenchStore>,
+    select: &Entity<Select>,
     cx: &mut App,
-) {
+) -> bool {
     let SelectEvent::Change(index) = event else {
-        return;
+        return false;
     };
-    let Some(spec_id) = cache.borrow().spec_ids.get(index).copied() else {
-        return;
+    let (spec_id, active_ix, is_manage) = {
+        let guard = cache.borrow();
+        let active = store.read(cx).build().map(|build| build.sets.active_spec);
+        let active_ix = active.and_then(|id| guard.spec_ids.iter().position(|&s| s == id));
+        (
+            guard.spec_ids.get(index).copied(),
+            active_ix,
+            index == guard.spec_ids.len(),
+        )
+    };
+    if is_manage {
+        select.update(cx, |s, cx| s.set_selected(active_ix, cx));
+        return true;
+    }
+    let Some(spec_id) = spec_id else {
+        return false;
     };
     let active = store.read(cx).build().map(|build| build.sets.active_spec);
     if active != Some(spec_id) {
@@ -187,6 +213,7 @@ fn on_spec_selected(
             store.run_edit(move |wb| wb.set_active_spec(spec_id), cx);
         });
     }
+    false
 }
 
 /// Renders a [`TreeSpecTooltip`] in the exact format of the spec dropdown tooltip.
@@ -195,16 +222,7 @@ pub(crate) fn render_spec_tooltip(tooltip: &TreeSpecTooltip, cx: &App) -> impl I
     let row = &tooltip.row;
     let ascendancy = row.ascendancy_name.as_deref().unwrap_or("None");
 
-    let mut content = div()
-        .min_w(px(224.))
-        .px(px(9.))
-        .py(px(6.))
-        .bg(theme.colors.surface)
-        .border_1()
-        .border_color(theme.colors.border_strong)
-        .text_size(theme.text.small)
-        .line_height(gpui::relative(1.3))
-        .text_color(theme.colors.text)
+    let mut content = crate::widgets::tooltip_box(cx)
         .child(div().child(format!("Class: {}", row.class_name)))
         .child(div().child(format!("Ascendancy: {ascendancy}")))
         .child(div().child(format!("Points used: {}", row.points_used)))

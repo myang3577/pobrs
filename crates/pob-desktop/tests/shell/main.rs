@@ -1,7 +1,10 @@
 //! GPUI interaction tests for the `pob-desktop` shell, actions, close guard, game switching,
 //! background evaluation, startup build restore, and asset loading.
 
+mod builds;
+mod loadouts;
 mod regressions;
+mod sets;
 #[path = "../support/mod.rs"]
 mod support;
 

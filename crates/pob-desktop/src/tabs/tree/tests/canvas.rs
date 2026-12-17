@@ -214,7 +214,7 @@ fn check_alt_wheel_steps_poe2_alloc_mode_and_notifies_desktop_app(
     let (app, visual) = cx.add_window_view(move |window, cx| DesktopApp::new(for_app, window, cx));
     settle(visual);
 
-    let tree = app.read_with(visual, |app, _| app.tree().clone());
+    let tree = app.read_with(visual, |app, _| app.tree_tab().clone());
     let at = tree.read_with(visual, |tab, _| tab.pointer.origin) + point(px(40.), px(40.));
     let before = tree
         .read_with(visual, |tab, _| tab.view.camera())
