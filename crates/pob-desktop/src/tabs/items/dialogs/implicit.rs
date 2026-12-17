@@ -24,6 +24,7 @@ use super::{
     show_preview, sort_options, start_mod_dialog,
 };
 use crate::tabs::items::choice::{self, Choice};
+use crate::tabs::items::hover::tagged;
 use crate::widgets::item_card::ItemPreview;
 use crate::workbench::WorkbenchStore;
 
@@ -295,7 +296,11 @@ impl Render for ImplicitDialog {
         }
         let mut body = dialog_body().child(header);
         if custom {
-            body = body.child(control_row("Modifier:", self.controls.custom.clone(), cx));
+            body = body.child(control_row(
+                "Modifier:",
+                tagged("implicit-custom".to_owned(), self.controls.custom.clone()),
+                cx,
+            ));
         } else {
             let group_label = if vestigial { "Modifier:" } else { "Type:" };
             let mut fields =
