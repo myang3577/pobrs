@@ -140,6 +140,45 @@ impl ViewStateView {
     }
 }
 
+impl ViewStateView {
+    /// Applies `change`, as a save writes it after [`Workbench::set_view_state`].
+    pub fn apply(&mut self, change: &ViewStateChange) {
+        match change {
+            ViewStateChange::TreeCamera {
+                zoom_level,
+                zoom_x,
+                zoom_y,
+            } => {
+                self.tree_view.zoom_level = *zoom_level;
+                self.tree_view.zoom_x = *zoom_x;
+                self.tree_view.zoom_y = *zoom_y;
+            }
+            ViewStateChange::TreeSearch { search } => self.tree_view.search.clone_from(search),
+            ViewStateChange::TreeStatDifferences { show } => {
+                self.tree_view.show_stat_differences = *show;
+            }
+            ViewStateChange::ItemStatDifferences { show } => {
+                self.show_item_stat_differences = *show;
+            }
+            ViewStateChange::CalcsSkill(calcs) => {
+                self.calcs.skill_number = calcs.skill_number;
+                self.calcs.buff_mode = calcs.buff_mode;
+                self.calcs.show_minion = calcs.show_minion;
+            }
+            ViewStateChange::CalcsSection {
+                id,
+                subsection,
+                collapsed,
+            } => {
+                if id == "SkillSelect" && subsection == "ViewSkillDetails" {
+                    self.calcs.skill_select_collapsed = *collapsed;
+                }
+            }
+            ViewStateChange::TimelessFinder(finder) => self.timeless = finder.clone(),
+        }
+    }
+}
+
 /// A change of the view state.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
