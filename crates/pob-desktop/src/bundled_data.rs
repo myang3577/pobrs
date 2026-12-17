@@ -1,7 +1,8 @@
 //! Resolve the bundled game data directory for `pobrs`.
 //!
-//! Development runs load game data from the repository `data/` directory. Packaged release builds
-//! load game data from the platform resource directory via [`pob_workbench::bundled_data`].
+//! Non-packaged builds always load game data from the repository `data/` directory. Packaged
+//! builds (`cfg(packaged_bundle)`, set by `build.rs` when `CARGO_PACKAGER_FORMATS` is non-empty)
+//! always load game data from the platform resource directory via [`pob_workbench::bundled_data`].
 
 use std::ffi::OsStr;
 use std::fmt::Display;
@@ -19,7 +20,7 @@ pub enum Platform {
     MacOs,
     /// Windows installer directory (`<install_dir>/data`).
     Windows,
-    /// Linux `.deb` or `.AppImage` layout (`usr/lib/pobrs/data`).
+    /// Linux `.deb` or `.AppImage` layout (`<prefix>/lib/pobrs/data`).
     Linux,
 }
 
@@ -46,61 +47,51 @@ impl Platform {
 ///
 /// # Errors
 ///
-/// Returns [`WorkbenchError::ResourceDirectory`] when a release build cannot locate its executable
-/// path or platform resource directory.
+/// Returns [`WorkbenchError::ResourceDirectory`] when a packaged build cannot locate its
+/// executable path or is not running inside the expected platform bundle layout.
 pub fn dir() -> Result<PathBuf, WorkbenchError> {
-    let appdir = std::env::var_os("APPDIR")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from);
     resolve(
         Platform::current(),
-        cfg!(debug_assertions),
+        cfg!(packaged_bundle),
         std::env::current_exe,
-        appdir.as_deref(),
-        Path::is_dir,
     )
 }
 
 fn resolve<E: Display>(
     platform: Platform,
-    debug_build: bool,
+    packaged: bool,
     current_exe: impl FnOnce() -> Result<PathBuf, E>,
-    appdir: Option<&Path>,
-    dir_exists: impl Fn(&Path) -> bool,
 ) -> Result<PathBuf, WorkbenchError> {
-    if debug_build {
+    if !packaged {
         return Ok(development_data_dir());
     }
 
-    if platform == Platform::Linux
-        && let Some(root) = appdir
-    {
-        return Ok(resource_data_dir(&linux_prefix_resource_dir(
-            &root.join("usr"),
-        )));
-    }
-
     let exe = current_exe().map_err(|err| WorkbenchError::ResourceDirectory(err.to_string()))?;
-    match platform {
-        Platform::MacOs => Ok(macos_bundle_resource_dir(&exe)
-            .map_or_else(development_data_dir, |dir| resource_data_dir(&dir))),
-        Platform::Linux => Ok(linux_bundle_resource_dir(&exe)
-            .map_or_else(development_data_dir, |dir| resource_data_dir(&dir))),
-        Platform::Windows => {
-            let exe_dir = exe.parent().ok_or_else(|| {
+    let resource_dir = match platform {
+        Platform::MacOs => macos_bundle_resource_dir(&exe).ok_or_else(|| {
+            WorkbenchError::ResourceDirectory(format!(
+                "packaged macOS executable is not inside Contents/MacOS: {}",
+                exe.display()
+            ))
+        })?,
+        Platform::Linux => linux_bundle_resource_dir(&exe).ok_or_else(|| {
+            WorkbenchError::ResourceDirectory(format!(
+                "packaged Linux executable is not inside <prefix>/bin: {}",
+                exe.display()
+            ))
+        })?,
+        Platform::Windows => exe
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .map(Path::to_path_buf)
+            .ok_or_else(|| {
                 WorkbenchError::ResourceDirectory(format!(
-                    "executable has no parent directory: {}",
+                    "packaged Windows executable has no parent directory: {}",
                     exe.display()
                 ))
-            })?;
-            let bundled = resource_data_dir(exe_dir);
-            if dir_exists(&bundled) || !is_cargo_target_profile_dir(exe_dir) {
-                Ok(bundled)
-            } else {
-                Ok(development_data_dir())
-            }
-        }
-    }
+            })?,
+    };
+    Ok(resource_data_dir(&resource_dir))
 }
 
 /// Returns `<App>.app/Contents/Resources` when `exe` is inside a macOS application bundle.
@@ -123,67 +114,35 @@ fn linux_bundle_resource_dir(exe: &Path) -> Option<PathBuf> {
         return None;
     }
     let prefix = bin_dir.parent()?;
-    Some(linux_prefix_resource_dir(prefix))
-}
-
-fn linux_prefix_resource_dir(prefix: &Path) -> PathBuf {
-    prefix.join("lib").join(BINARY_NAME)
-}
-
-/// Returns `true` when `dir` is a Cargo target profile output directory (`target/<profile>` or
-/// `target/<triple>/<profile>`).
-fn is_cargo_target_profile_dir(dir: &Path) -> bool {
-    let Some(profile) = dir.file_name().and_then(OsStr::to_str) else {
-        return false;
-    };
-    if !matches!(profile, "debug" | "release" | "parity") {
-        return false;
-    }
-    let Some(parent) = dir.parent() else {
-        return false;
-    };
-    parent.file_name() == Some(OsStr::new("target"))
-        || parent
-            .parent()
-            .is_some_and(|grandparent| grandparent.file_name() == Some(OsStr::new("target")))
+    Some(prefix.join("lib").join(BINARY_NAME))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn resolve_release(platform: Platform, exe: &str) -> Result<PathBuf, WorkbenchError> {
-        resolve(
-            platform,
-            false,
-            || Ok::<_, &str>(PathBuf::from(exe)),
-            None,
-            |_| false,
-        )
+    fn resolve_packaged(platform: Platform, exe: &str) -> Result<PathBuf, WorkbenchError> {
+        resolve(platform, true, || Ok::<_, &str>(PathBuf::from(exe)))
     }
 
     #[test]
-    fn debug_build_uses_development_data_dir_without_looking_up_executable()
+    fn non_packaged_builds_use_development_data_dir_without_looking_up_executable()
     -> Result<(), WorkbenchError> {
-        let mut called = false;
-        let dir = resolve(
-            Platform::MacOs,
-            true,
-            || {
+        for platform in [Platform::MacOs, Platform::Linux, Platform::Windows] {
+            let mut called = false;
+            let dir = resolve(platform, false, || {
                 called = true;
                 Err("unused")
-            },
-            None,
-            |_| false,
-        )?;
-        assert_eq!(dir, development_data_dir());
-        assert!(!called);
+            })?;
+            assert_eq!(dir, development_data_dir());
+            assert!(!called);
+        }
         Ok(())
     }
 
     #[test]
-    fn macos_app_bundle_resolves_contents_resources_data() -> Result<(), WorkbenchError> {
-        let dir = resolve_release(
+    fn packaged_macos_app_bundle_resolves_contents_resources_data() -> Result<(), WorkbenchError> {
+        let dir = resolve_packaged(
             Platform::MacOs,
             "/Applications/pobrs.app/Contents/MacOS/pobrs",
         )?;
@@ -195,59 +154,21 @@ mod tests {
     }
 
     #[test]
-    fn macos_release_dev_build_uses_development_data_dir() -> Result<(), WorkbenchError> {
-        let dir = resolve_release(Platform::MacOs, "/work/pobrs/target/release/pobrs")?;
-        assert_eq!(dir, development_data_dir());
+    fn packaged_macos_unexpected_layout_returns_error() {
+        let result = resolve_packaged(Platform::MacOs, "/work/pobrs/target/release/pobrs");
+        assert!(matches!(result, Err(WorkbenchError::ResourceDirectory(_))));
+    }
+
+    #[test]
+    fn packaged_linux_deb_install_resolves_usr_lib_data() -> Result<(), WorkbenchError> {
+        let dir = resolve_packaged(Platform::Linux, "/usr/bin/pobrs")?;
+        assert_eq!(dir, PathBuf::from("/usr/lib/pobrs/data"));
         Ok(())
     }
 
     #[test]
-    fn windows_install_dir_resolves_adjacent_data_dir() -> Result<(), WorkbenchError> {
-        let dir = resolve(
-            Platform::Windows,
-            false,
-            || Ok::<_, &str>(PathBuf::from("/Users/exile/AppData/Local/pobrs/pobrs.exe")),
-            None,
-            |path| path == Path::new("/Users/exile/AppData/Local/pobrs/data"),
-        )?;
-        assert_eq!(dir, PathBuf::from("/Users/exile/AppData/Local/pobrs/data"));
-        Ok(())
-    }
-
-    #[test]
-    fn windows_install_dir_keeps_adjacent_data_dir_when_missing() -> Result<(), WorkbenchError> {
-        let dir = resolve_release(Platform::Windows, "/Program Files/pobrs/pobrs.exe")?;
-        assert_eq!(dir, PathBuf::from("/Program Files/pobrs/data"));
-        Ok(())
-    }
-
-    #[test]
-    fn windows_cargo_release_dev_build_uses_development_data_dir() -> Result<(), WorkbenchError> {
-        let dir = resolve_release(Platform::Windows, "/work/pobrs/target/release/pobrs.exe")?;
-        assert_eq!(dir, development_data_dir());
-        Ok(())
-    }
-
-    #[test]
-    fn windows_cross_target_release_dev_build_uses_development_data_dir()
-    -> Result<(), WorkbenchError> {
-        let dir = resolve_release(
-            Platform::Windows,
-            "/work/pobrs/target/x86_64-pc-windows-msvc/release/pobrs.exe",
-        )?;
-        assert_eq!(dir, development_data_dir());
-        Ok(())
-    }
-
-    #[test]
-    fn linux_appimage_resolves_appdir_usr_lib_data() -> Result<(), WorkbenchError> {
-        let dir = resolve(
-            Platform::Linux,
-            false,
-            || Err("APPDIR avoids exe lookup"),
-            Some(Path::new("/tmp/.mount_pobrs123456")),
-            |_| false,
-        )?;
+    fn packaged_linux_appimage_resolves_mount_usr_lib_data() -> Result<(), WorkbenchError> {
+        let dir = resolve_packaged(Platform::Linux, "/tmp/.mount_pobrs123456/usr/bin/pobrs")?;
         assert_eq!(
             dir,
             PathBuf::from("/tmp/.mount_pobrs123456/usr/lib/pobrs/data")
@@ -256,31 +177,64 @@ mod tests {
     }
 
     #[test]
-    fn linux_deb_install_resolves_usr_lib_data() -> Result<(), WorkbenchError> {
-        let dir = resolve_release(Platform::Linux, "/usr/bin/pobrs")?;
-        assert_eq!(dir, PathBuf::from("/usr/lib/pobrs/data"));
+    fn packaged_linux_unexpected_layout_returns_error() {
+        let result = resolve_packaged(Platform::Linux, "/work/pobrs/target/release/pobrs");
+        assert!(matches!(result, Err(WorkbenchError::ResourceDirectory(_))));
+    }
+
+    #[test]
+    fn packaged_windows_install_dir_resolves_adjacent_data_dir() -> Result<(), WorkbenchError> {
+        let dir = resolve_packaged(
+            Platform::Windows,
+            "/Users/exile/AppData/Local/pobrs/pobrs.exe",
+        )?;
+        assert_eq!(dir, PathBuf::from("/Users/exile/AppData/Local/pobrs/data"));
         Ok(())
     }
 
     #[test]
-    fn linux_release_dev_build_uses_development_data_dir() -> Result<(), WorkbenchError> {
-        let dir = resolve_release(Platform::Linux, "/work/pobrs/target/release/pobrs")?;
-        assert_eq!(dir, development_data_dir());
-        Ok(())
+    fn packaged_windows_missing_parent_returns_error() {
+        let root_result = resolve_packaged(Platform::Windows, "/");
+        assert!(matches!(
+            root_result,
+            Err(WorkbenchError::ResourceDirectory(_))
+        ));
+
+        let bare_result = resolve_packaged(Platform::Windows, "pobrs.exe");
+        assert!(matches!(
+            bare_result,
+            Err(WorkbenchError::ResourceDirectory(_))
+        ));
     }
 
     #[test]
-    fn release_build_reports_current_exe_lookup_failure() {
-        let result = resolve(
-            Platform::MacOs,
-            false,
-            || Err("unknown path"),
-            None,
-            |_| false,
-        );
+    fn packaged_build_reports_current_exe_lookup_failure() {
+        let result = resolve(Platform::MacOs, true, || Err("unknown path"));
         assert!(matches!(
             result,
             Err(WorkbenchError::ResourceDirectory(ref reason)) if reason == "unknown path"
         ));
+    }
+
+    #[test]
+    fn dir_matches_packaged_bundle_cfg() -> Result<(), WorkbenchError> {
+        #[cfg(not(packaged_bundle))]
+        {
+            assert_eq!(dir()?, development_data_dir());
+            Ok(())
+        }
+        #[cfg(all(packaged_bundle, not(target_os = "windows")))]
+        {
+            assert!(matches!(dir(), Err(WorkbenchError::ResourceDirectory(_))));
+            Ok(())
+        }
+        #[cfg(all(packaged_bundle, target_os = "windows"))]
+        {
+            let expected = std::env::current_exe()
+                .ok()
+                .and_then(|exe| exe.parent().map(resource_data_dir));
+            assert_eq!(dir().ok(), expected);
+            Ok(())
+        }
     }
 }
