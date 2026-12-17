@@ -6,10 +6,10 @@ mod stats;
 mod tooltip;
 
 use gpui::{
-    App, AppContext, Context, Entity, IntoElement, Pixels, Point, Render, Subscription, Task,
-    Window, div, prelude::*, px,
+    App, AppContext, Context, Entity, IntoElement, Pixels, Point, Render, Subscription, Window,
+    div, prelude::*, px,
 };
-use pob_app::{ComparePowerCategories, ComparePowerReport};
+use pob_app::{CancelToken, ComparePowerCategories, ComparePowerReport};
 use pob_core::Game;
 use pob_workbench::views::compare::power::PowerColumn;
 use rubigo::{Select, SelectEntry, SelectEvent};
@@ -19,6 +19,7 @@ use super::ComparedBuilds;
 use super::bars::LIST_MAX_WIDTH;
 use crate::tabs::tree::toolbar::power_stats::power_stat_options;
 use crate::widgets::focus_within::FocusTargets;
+use crate::workbench::CancellableTask;
 
 /// The first entry of the metric list, which calculates nothing.
 const NO_METRIC: &str = "-- Select Metric --";
@@ -61,9 +62,11 @@ pub(crate) struct CompareSummary {
     stat: String,
     categories: ComparePowerCategories,
     pub(crate) column: PowerColumn,
+    /// Whether the view shows. Only a shown view calculates the report.
+    active: bool,
     report: ReportState,
     request: Option<ReportRequest>,
-    task: Option<Task<()>>,
+    task: Option<CancellableTask>,
     hovered: Option<HoveredRow>,
     /// The names of the rows with a tooltip, whose focus counts as a hover.
     focus: FocusTargets<usize>,
@@ -108,6 +111,7 @@ impl CompareSummary {
                 config: true,
             },
             column: PowerColumn::Impact,
+            active: false,
             report: ReportState::Idle,
             request: None,
             task: None,
@@ -118,6 +122,36 @@ impl CompareSummary {
         };
         summary.sync(cx);
         summary
+    }
+
+    /// Sets whether the view shows. Hiding the view stops the calculation of the report.
+    pub(crate) fn set_active(&mut self, active: bool, cx: &mut Context<Self>) {
+        if self.active == active {
+            return;
+        }
+        self.active = active;
+        if !active {
+            self.hovered = None;
+            if self.task.take().is_some() {
+                // The report did not finish: calculate it again when the view shows.
+                self.request = None;
+            }
+        }
+        self.sync(cx);
+    }
+
+    /// The token that cancels the report while it calculates.
+    #[cfg(test)]
+    pub(crate) fn report_cancel(&self) -> Option<&CancelToken> {
+        self.task.as_ref().map(CancellableTask::cancel_token)
+    }
+
+    /// The revision of the active build that the report belongs to.
+    #[cfg(test)]
+    pub(crate) fn report_revision(&self) -> Option<u64> {
+        self.request
+            .as_ref()
+            .map(|request| request.primary_revision)
     }
 
     /// The output name of the selected stat. Empty without a metric.
@@ -212,8 +246,11 @@ impl CompareSummary {
     }
 
     /// Calculates the report again after a change of a build, the metric, or the categories, as
-    /// upstream `RunComparePowerReport` does.
+    /// upstream `RunComparePowerReport` does. A hidden view waits until it shows.
     fn sync(&mut self, cx: &mut Context<Self>) {
+        if !self.active {
+            return;
+        }
         let model = self.model.read(cx);
         let store = model.store().read(cx);
         let Some(game) = store.build().map(|build| build.game) else {
@@ -246,23 +283,27 @@ impl CompareSummary {
             index,
             ..
         } = request.clone();
+        let cancel = CancelToken::new();
+        let token = cancel.clone();
         let work = self.model.read(cx).store().read(cx).query(
-            move |workbench| workbench.compare_power_report(index, &stat, categories),
+            move |workbench| workbench.compare_power_report(index, &stat, categories, &token),
             cx,
         );
-        self.task = Some(cx.spawn(async move |summary, cx| {
+        let task = cx.spawn(async move |summary, cx| {
             let result = work.await;
             let _ = summary.update(cx, |summary, cx| {
                 if summary.request.as_ref() != Some(&request) {
                     return;
                 }
+                summary.task = None;
                 summary.report = match result {
                     Ok(report) => ReportState::Ready(report),
                     Err(err) => ReportState::Error(err.to_string()),
                 };
                 cx.notify();
             });
-        }));
+        });
+        self.task = Some(CancellableTask::new(cancel, task));
         cx.notify();
     }
 }

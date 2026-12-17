@@ -4,9 +4,10 @@
 
 use crate::WorkbenchError;
 use pob_app::{
-    AppError, AppState, BuildDiff, CalcsSide, CalcsSkillTarget, ComparePowerCategories,
-    ComparePowerReport, ComparedItemPlace, GroupGemStates, ItemDiffPreview, LoadoutSelection,
-    SkillChoicesUpdate, SkillGroupUpdate, calcs_breakdown_differences, import_build_input,
+    AppError, AppState, BuildDiff, CalcsSide, CalcsSkillTarget, CancelToken,
+    ComparePowerCategories, ComparePowerReport, ComparedItemPlace, GroupGemStates, ItemDiffPreview,
+    LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate, calcs_breakdown_differences,
+    import_build_input,
 };
 
 use serde::{Deserialize, Serialize};
@@ -324,16 +325,18 @@ impl Workbench {
     ///
     /// # Errors
     ///
-    /// Returns an error if the required build data is unavailable or the calculation fails.
+    /// Returns an error if the required build data is unavailable, the calculation fails, or
+    /// `cancel` is cancelled.
     pub fn compare_power_report(
         &self,
         index: usize,
         stat: &str,
         categories: ComparePowerCategories,
+        cancel: &CancelToken,
     ) -> Result<ComparePowerReport, WorkbenchError> {
         let snapshot = self.lock()?.compare_power_snapshot(index)?;
         snapshot
-            .compute(stat, categories)
+            .compute(stat, categories, cancel)
             .map_err(WorkbenchError::from)
     }
 }

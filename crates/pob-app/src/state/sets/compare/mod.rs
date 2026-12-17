@@ -10,6 +10,7 @@ mod copy;
 mod equip_preview;
 mod power;
 mod power_config;
+mod power_gems;
 mod power_rows;
 
 use std::sync::Arc;

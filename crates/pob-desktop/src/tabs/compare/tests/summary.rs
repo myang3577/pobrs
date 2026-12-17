@@ -139,3 +139,68 @@ fn a_focused_row_name_shows_the_card_at_its_bottom_right(cx: &mut TestAppContext
     test.blur();
     assert!(!test.shows("compare-power-tooltip"));
 }
+
+#[gpui::test]
+fn a_hidden_summary_calculates_the_report_only_when_it_shows_again(cx: &mut TestAppContext) {
+    let Some(mut test) = CompareTest::open("compare_summary_hidden", None, cx) else {
+        return;
+    };
+    test.compare(RING_XML, "Rival");
+    test.show(CompareSubView::Summary);
+    test.choose_metric("Str");
+    assert!(test.shows("compare-power-row-0"), "the ring adds Strength");
+
+    test.show(CompareSubView::Items);
+    let ring = pob_app::ComparedItemPlace::Slot("Ring 1".to_owned());
+    test.store.update(test.cx, |store, cx| {
+        store.run_edit(move |wb| wb.copy_compared_item(0, &ring, true), cx);
+    });
+    test.cx.run_until_parked();
+    let summary = test.summary();
+    let revision = test
+        .store
+        .read_with(test.cx, |store, _| store.build_revision());
+    let reported = summary.read_with(test.cx, |summary, _| summary.report_revision());
+    assert_ne!(reported, Some(revision), "the hidden report waits");
+
+    test.show(CompareSubView::Summary);
+    let reported = summary.read_with(test.cx, |summary, _| summary.report_revision());
+    assert_eq!(reported, Some(revision), "the shown report calculates");
+    assert!(
+        !test.shows("compare-power-row-0"),
+        "both builds have the ring"
+    );
+}
+
+#[gpui::test]
+fn hiding_the_summary_cancels_the_report_and_showing_it_calculates_again(cx: &mut TestAppContext) {
+    let Some(mut test) = CompareTest::open("compare_summary_cancel", None, cx) else {
+        return;
+    };
+    test.compare(RING_XML, "Rival");
+    test.show(CompareSubView::Summary);
+    let summary = test.summary();
+    let (metric, index) = summary.read_with(test.cx, |summary, _| {
+        (summary.metric.clone(), summary.metric_index("Str"))
+    });
+    assert!(index.is_some(), "the metric list has Str");
+    let Some(index) = index else {
+        return;
+    };
+    // The report starts, and the view hides before the report finishes.
+    metric.update(test.cx, |_, cx| cx.emit(SelectEvent::Change(index)));
+    let token = summary.read_with(test.cx, |summary, _| summary.report_cancel().cloned());
+    assert!(token.is_some(), "the report calculates");
+    test.tab
+        .update(test.cx, |tab, cx| tab.show(CompareSubView::Items, cx));
+    assert!(
+        token.is_some_and(|token| token.is_cancelled()),
+        "hiding the view cancels the report"
+    );
+
+    test.show(CompareSubView::Summary);
+    assert!(
+        test.shows("compare-power-row-0"),
+        "the report calculates again"
+    );
+}

@@ -1,6 +1,6 @@
 //! The commands of the Compare tab.
 
-use pob_app::{ComparePowerCategories, ComparedItemPlace, LoadoutSelection};
+use pob_app::{CancelToken, ComparePowerCategories, ComparedItemPlace, LoadoutSelection};
 
 use super::{ComparedEdit, saved_label};
 use crate::edit::config::ConfigValue;
@@ -121,7 +121,7 @@ fn the_calcs_and_the_power_report_of_a_compared_build_calculate() -> TestResult 
         support_gems: true,
         config: true,
     };
-    let report = state.compare_power_report(0, "Str", categories)?;
+    let report = state.compare_power_report(0, "Str", categories, &CancelToken::new())?;
     let rows: Vec<_> = report
         .rows
         .iter()

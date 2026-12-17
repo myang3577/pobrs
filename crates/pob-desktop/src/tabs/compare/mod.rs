@@ -165,6 +165,9 @@ impl CompareTab {
     fn sync_views(&self, cx: &mut Context<Self>) {
         let calcs = self.visible && self.shown == CompareSubView::Calcs;
         self.calcs.update(cx, |view, cx| view.set_active(calcs, cx));
+        let summary = self.visible && self.shown == CompareSubView::Summary;
+        self.summary
+            .update(cx, |view, cx| view.set_active(summary, cx));
     }
 
     /// The search of the Config view while it shows, for Ctrl+F.

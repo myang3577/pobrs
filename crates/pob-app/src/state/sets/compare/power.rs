@@ -12,15 +12,13 @@ use pob_poe1::calc::ReplacedJewel;
 use serde::{Deserialize, Serialize};
 
 use super::power_config::config_changes;
-use super::power_rows::{
-    ComparePowerCategory, ComparePowerReport, ComparePowerRow, group_label, group_signature,
-    support_name,
-};
+use super::power_gems::gem_changes;
+use super::power_rows::{ComparePowerCategory, ComparePowerReport, ComparePowerRow};
 use crate::evaluate::{
-    UnifiedCalcOutput, active_spec, available_workers, evaluate_parallel,
+    CancelToken, UnifiedCalcOutput, active_spec, available_workers, evaluate_parallel,
     evaluate_with_replaced_jewel,
 };
-use crate::state::edit::{active_skill_set_mut, active_skill_set_ref, active_spec_mut};
+use crate::state::edit::{active_skill_set_mut, active_spec_mut};
 use crate::state::gems::main_group_index;
 use crate::state::items::{active_item_set_ref, assign_item_slot, next_item_id};
 use crate::state::passive::stat_value;
@@ -60,18 +58,18 @@ pub struct ComparePowerSnapshot {
 
 /// A change to test on a copy of the active build.
 #[derive(Debug, Clone)]
-struct Change {
-    category: ComparePowerCategory,
-    name: String,
-    kind: ChangeKind,
-    points: Option<u32>,
-    node_id: Option<u32>,
-    item_id: Option<u32>,
-    rarity: Option<String>,
+pub(super) struct Change {
+    pub(super) category: ComparePowerCategory,
+    pub(super) name: String,
+    pub(super) kind: ChangeKind,
+    pub(super) points: Option<u32>,
+    pub(super) node_id: Option<u32>,
+    pub(super) item_id: Option<u32>,
+    pub(super) rarity: Option<String>,
 }
 
 #[derive(Debug, Clone)]
-enum ChangeKind {
+pub(super) enum ChangeKind {
     Node(u32),
     Item {
         slot: String,
@@ -287,79 +285,20 @@ impl ComparePowerSnapshot {
         }
     }
 
-    fn gem_changes(&self, categories: ComparePowerCategories, changes: &mut Vec<Change>) {
-        let data = &self.bundle.data;
-        let groups = |doc: &BuildDocument| {
-            active_skill_set_ref(doc).map_or_else(Vec::new, |set| set.groups.clone())
-        };
-        let (own, other) = (groups(&self.primary), groups(&self.compared));
-        if categories.skill_gems {
-            let signatures: HashSet<String> = own
-                .iter()
-                .map(|group| group_signature(data, group))
-                .collect();
-            for group in &other {
-                let signature = group_signature(data, group);
-                if signature.is_empty() || signatures.contains(&signature) {
-                    continue;
-                }
-                changes.push(Change {
-                    category: ComparePowerCategory::SkillGem,
-                    name: group_label(data, group),
-                    kind: ChangeKind::Group(Box::new(group.clone())),
-                    points: None,
-                    node_id: None,
-                    item_id: None,
-                    rarity: None,
-                });
-            }
-        }
-        let main = |doc: &BuildDocument, groups: &[pob_core::build_xml::SkillGroup]| {
-            groups.get(main_group_index(doc)).cloned()
-        };
-        let (Some(own_main), Some(other_main)) =
-            (main(&self.primary, &own), main(&self.compared, &other))
-        else {
-            return;
-        };
-        if !categories.support_gems {
-            return;
-        }
-        let own_supports: HashSet<String> = own_main
-            .gems
-            .iter()
-            .filter_map(|gem| support_name(data, gem))
-            .collect();
-        for gem in &other_main.gems {
-            let Some(name) = support_name(data, gem) else {
-                continue;
-            };
-            if own_supports.contains(&name) {
-                continue;
-            }
-            changes.push(Change {
-                category: ComparePowerCategory::SupportGem,
-                name,
-                kind: ChangeKind::Support(Box::new(gem.clone())),
-                points: None,
-                node_id: None,
-                item_id: None,
-                rarity: None,
-            });
-        }
-    }
-
     /// Calculates the report for `stat`, an output name of upstream `data.powerStatList`. Rows
     /// with no change of the stat are left out.
     ///
     /// # Errors
     ///
-    /// Returns an error if the calculation of the active build fails.
+    /// Returns an error if the calculation of the active build fails, or `cancel` is cancelled
+    /// (the work stops before the next change).
     pub fn compute(
         &self,
         stat: &str,
         categories: ComparePowerCategories,
+        cancel: &CancelToken,
     ) -> Result<ComparePowerReport, AppError> {
+        cancel.check()?;
         let base = evaluate_build(&self.primary, &self.bundle)?;
         let compared = evaluate_build(&self.compared, &self.bundle)?;
         let ring3 = [&base, &compared]
@@ -376,7 +315,8 @@ impl ComparePowerSnapshot {
             self.item_changes(ring3, prosperos_coins, &mut changes);
         }
         if categories.skill_gems || categories.support_gems {
-            self.gem_changes(categories, &mut changes);
+            let data = &self.bundle.data;
+            changes.extend(gem_changes(data, &self.primary, &self.compared, categories));
         }
         if categories.config {
             let sections = &self.bundle.data.config_options;
@@ -402,10 +342,14 @@ impl ComparePowerSnapshot {
             available_workers(MAX_WORKERS),
             || (),
             |(), (index, change)| {
+                if cancel.is_cancelled() {
+                    return None;
+                }
                 let impact = self.impact(change, stat, before)?;
                 (impact.is_finite() && impact != 0.0).then(|| (*index, row(change, impact, before)))
             },
         );
+        cancel.check()?;
         rows.sort_by_key(|(index, _)| *index);
         Ok(ComparePowerReport {
             stat: stat.to_owned(),

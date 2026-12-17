@@ -26,7 +26,7 @@ pub(crate) use with_compare_commands;
 
 use crate::run_blocking;
 use pob_app::{
-    CalcsSkillTarget, ComparePowerCategories, ComparePowerReport, ComparedItemPlace,
+    CalcsSkillTarget, CancelToken, ComparePowerCategories, ComparePowerReport, ComparedItemPlace,
     GroupGemStates, ItemDiffPreview,
 };
 use pob_workbench::edit::sets::compare::CompareView;
@@ -183,7 +183,7 @@ pub(crate) async fn compare_power_report(
     state: State<'_, Workbench>,
 ) -> Result<ComparePowerReport, String> {
     run_blocking(state, move |desktop| {
-        desktop.compare_power_report(index, &stat, categories)
+        desktop.compare_power_report(index, &stat, categories, &CancelToken::new())
     })
     .await
 }
