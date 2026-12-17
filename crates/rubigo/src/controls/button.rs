@@ -3,7 +3,7 @@ use gpui::{
     Window, div, prelude::*,
 };
 
-use super::{ClickListener, focus_ring};
+use super::{ClickListener, accessible_control, focus_ring};
 use crate::Theme;
 
 /// A labeled action button. GPUI turns mouse clicks, Enter, and Space into click events.
@@ -127,6 +127,6 @@ impl RenderOnce for Button {
         }
 
         button.style().refine(&self.style);
-        button
+        accessible_control(button, self.disabled)
     }
 }

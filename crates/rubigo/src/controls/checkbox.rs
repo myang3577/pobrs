@@ -3,7 +3,7 @@ use gpui::{
     StyleRefinement, Toggled, Window, canvas, div, point, prelude::*, px,
 };
 
-use super::{Listener, focus_ring};
+use super::{Listener, accessible_control, focus_ring};
 use crate::Theme;
 
 /// A square check box with a clickable label. The caller owns the checked state.
@@ -75,9 +75,7 @@ impl RenderOnce for Checkbox {
             .child(self.label);
 
         if self.disabled {
-            checkbox = checkbox
-                .opacity(theme.controls.disabled_opacity)
-                .cursor(CursorStyle::OperationNotAllowed);
+            checkbox = checkbox.cursor(CursorStyle::OperationNotAllowed);
         } else {
             checkbox = checkbox
                 .cursor_pointer()
@@ -93,7 +91,7 @@ impl RenderOnce for Checkbox {
         }
 
         checkbox.style().refine(&self.style);
-        checkbox
+        accessible_control(checkbox, self.disabled)
     }
 }
 
@@ -115,6 +113,9 @@ impl Checkbox {
             .border(theme.border.width)
             .bg(background)
             .border_color(border)
+            .when(self.disabled, |indicator| {
+                indicator.opacity(theme.controls.disabled_opacity)
+            })
             .when(self.checked, |indicator| {
                 indicator.child(check_mark(theme.space.checkbox, colors.text.selected))
             })

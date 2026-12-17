@@ -1,4 +1,4 @@
-use gpui::{App, FontWeight, IntoElement, SharedString, StyleRefinement, Window, div, prelude::*};
+use gpui::{App, IntoElement, SharedString, StyleRefinement, Window, div, prelude::*};
 
 use crate::Theme;
 
@@ -35,7 +35,7 @@ impl RenderOnce for SectionHeader {
             .pt(theme.space.lg)
             .pb(theme.space.xs)
             .font_family(theme.text.family.clone())
-            .font_weight(FontWeight::MEDIUM)
+            .font_weight(theme.text.section_weight)
             .text_size(theme.text.section)
             .text_color(theme.colors.text_dim)
             .child(self.title.to_uppercase());
