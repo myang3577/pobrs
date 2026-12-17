@@ -1,6 +1,6 @@
 use gpui::{
     App, ClickEvent, CursorStyle, ElementId, IntoElement, Role, SharedString, StyleRefinement,
-    Window, div, prelude::*,
+    Window, div, prelude::*, relative,
 };
 
 use super::{ClickListener, accessible_control, focus_ring};
@@ -93,6 +93,7 @@ impl RenderOnce for Button {
             .rounded(theme.border.radius)
             .font_family(theme.text.family.clone())
             .text_size(theme.text.size)
+            .line_height(relative(theme.text.line_height))
             .child(self.label);
 
         if self.disabled {

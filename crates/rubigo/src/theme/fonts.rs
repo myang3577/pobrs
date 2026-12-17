@@ -20,7 +20,8 @@ impl Error for FontRegistrationError {
     }
 }
 
-/// Register the bundled fonts and install the default theme. Call once before opening a window.
+/// Register the bundled fonts, install the default theme, and bind the keys of the controls.
+/// Call once before opening a window.
 ///
 /// # Errors
 ///
@@ -37,5 +38,6 @@ pub fn init(cx: &mut App) -> Result<(), FontRegistrationError> {
         .add_fonts(fonts.into_iter().map(Cow::Borrowed).collect())
         .map_err(|error| FontRegistrationError(error.into_boxed_dyn_error()))?;
     cx.set_global(Theme::hairline());
+    crate::controls::bind_keys(cx);
     Ok(())
 }

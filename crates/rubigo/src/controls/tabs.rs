@@ -1,6 +1,6 @@
 use gpui::{
     AnyElement, App, BoxShadow, ClickEvent, CursorStyle, ElementId, IntoElement, Role,
-    SharedString, StyleRefinement, Window, div, prelude::*, px,
+    SharedString, StyleRefinement, Window, div, prelude::*, px, relative,
 };
 
 use super::{ClickListener, accessible_control, focus_ring};
@@ -129,6 +129,7 @@ impl RenderOnce for Tab {
             .py(theme.space.tab_y)
             .font_family(theme.text.family.clone())
             .text_size(theme.text.size)
+            .line_height(relative(theme.text.line_height))
             .font_weight(weight)
             .child(self.label);
 

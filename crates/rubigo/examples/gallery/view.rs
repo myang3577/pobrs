@@ -1,15 +1,29 @@
-use gpui::{App, Context, Div, IntoElement, Render, Window, actions, div, prelude::*, px};
+use gpui::{
+    App, AppContext, Context, Div, Entity, IntoElement, Render, Window, div, prelude::*, px,
+};
 use rubigo::{
-    Button, Checkbox, Label, SectionHeader, Tab, Tabs, Theme, Tooltip, scroll_x, scroll_y,
+    Button, Checkbox, FocusNext, FocusPrevious, Label, SectionHeader, Tab, Tabs, Theme, Tooltip,
+    scroll_x, scroll_y,
 };
 
-actions!(gallery, [NextControl, PreviousControl]);
+use super::inputs::Inputs;
 
-#[derive(Default)]
 pub(super) struct Gallery {
     checked: bool,
     selected: usize,
     actions: u32,
+    inputs: Entity<Inputs>,
+}
+
+impl Gallery {
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self {
+            checked: false,
+            selected: 0,
+            actions: 0,
+            inputs: cx.new(|cx| Inputs::new(window, cx)),
+        }
+    }
 }
 
 impl Render for Gallery {
@@ -24,8 +38,8 @@ impl Render for Gallery {
             .bg(background)
             .p(padding)
             .gap(padding)
-            .on_action(|_: &NextControl, window, cx| window.focus_next(cx))
-            .on_action(|_: &PreviousControl, window, cx| window.focus_prev(cx))
+            .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
+            .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
             .child(
                 Label::new(
                     "Hover or press a control. Tab moves focus, and Enter or Space activates it.",
@@ -35,6 +49,7 @@ impl Render for Gallery {
             .child(self.buttons(cx))
             .child(self.checkboxes(cx))
             .child(self.tabs(cx))
+            .child(self.inputs.clone())
             .child(Self::text_and_tooltip(cx))
             .child(Self::scroll_examples(cx))
     }
@@ -169,7 +184,7 @@ impl Render for ShortcutTooltip {
     }
 }
 
-fn section(title: &str, cx: &App) -> Div {
+pub(super) fn section(title: &str, cx: &App) -> Div {
     div()
         .flex()
         .flex_col()
@@ -177,6 +192,6 @@ fn section(title: &str, cx: &App) -> Div {
         .child(SectionHeader::new(title.to_owned()))
 }
 
-fn row(cx: &App) -> Div {
+pub(super) fn row(cx: &App) -> Div {
     div().flex().items_center().gap(Theme::get(cx).space.xl)
 }

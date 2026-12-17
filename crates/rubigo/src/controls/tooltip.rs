@@ -1,4 +1,4 @@
-use gpui::{AnyElement, App, IntoElement, StyleRefinement, Window, div, prelude::*};
+use gpui::{AnyElement, App, IntoElement, StyleRefinement, Window, div, prelude::*, relative};
 
 use crate::Theme;
 
@@ -41,6 +41,7 @@ impl RenderOnce for Tooltip {
             .py(theme.space.sm)
             .font_family(theme.text.family.clone())
             .text_size(theme.text.small)
+            .line_height(relative(theme.text.line_height))
             .text_color(theme.colors.text)
             .children(self.children);
         tooltip.style().refine(&self.style);
