@@ -56,6 +56,13 @@ Rules:
 - Make code, modules, file names, tests, and comments describe the end-state architecture and
   game domains. Never use orchestration history: batches, wave numbers, phases, task IDs, or PR
   numbers (`wave*`, `phase*`, `pNN_*`, `PR #N`).
+- No backward compatibility unless the owner asks for it. When a change replaces an API, an
+  approach, or a code path, update every caller to the new design and delete the old one. Do not
+  add compatibility shims, deprecated aliases, fallback paths, feature flags, or a second variant of
+  a function (for example `run` and `run_cancellable`) to avoid call-site changes. This rule is
+  about the code: reading upstream PoB build files is a product feature, not compatibility code. If
+  you think compatibility is needed (for example, a format change would lose saved user data), stop
+  and ask the owner before you add it.
 - Put regression tests in domain-named modules (`offence/`, `defence/`, `skills/`, `jewels/`,
   `mod_parser/`) or in colocated UI component tests. Reuse the shared test helpers. Update or
   prune superseded tests instead of adding redundant copies.
