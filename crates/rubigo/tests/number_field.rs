@@ -139,3 +139,15 @@ fn a_clearable_field_commits_none_when_emptied(cx: &mut TestAppContext) {
     assert_eq!(text(&field, cx), "1");
     assert_eq!(commits(&form, cx), [None, Some(1.)]);
 }
+
+#[gpui::test]
+fn a_click_outside_the_field_commits_the_typed_value(cx: &mut TestAppContext) {
+    let (form, field, cx) = open(cx, bounded);
+
+    cx.simulate_keystrokes("secondary-a");
+    cx.simulate_input("80");
+    // Empty space below the fields takes no focus, but a native input loses it there too.
+    cx.simulate_click(point(px(300.), px(300.)), Modifiers::default());
+    assert_eq!(commits(&form, cx), [Some(80.)]);
+    assert_eq!(field.read_with(cx, |field, _| field.value()), Some(80.));
+}

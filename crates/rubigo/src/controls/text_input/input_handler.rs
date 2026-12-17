@@ -123,13 +123,10 @@ impl EntityInputHandler for TextInput {
         &mut self,
         range_utf16: Range<usize>,
         bounds: Bounds<Pixels>,
-        _: &mut Window,
+        window: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
-        let line = self.last_layout.as_ref()?;
-        if line.text != self.text {
-            return None;
-        }
+        let (line, _) = self.current_line(window)?;
         let range = self.range_from_utf16(&range_utf16);
         let left = bounds.left() - self.scroll_x;
         Some(Bounds::from_corners(
@@ -141,15 +138,12 @@ impl EntityInputHandler for TextInput {
     fn character_index_for_point(
         &mut self,
         point: Point<Pixels>,
-        _: &mut Window,
+        window: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<usize> {
-        let local = self.last_bounds?.localize(&point)?;
-        let line = self.last_layout.as_ref()?;
-        if line.text != self.text {
-            return None;
-        }
-        let index = line.closest_index_for_x(local.x + self.scroll_x);
-        Some(offset_to_utf16(&self.text, index))
+        let (_, bounds) = self.current_line(window)?;
+        bounds
+            .contains(&point)
+            .then(|| offset_to_utf16(&self.text, self.caret_for_position(point, window)))
     }
 }
