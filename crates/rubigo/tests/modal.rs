@@ -12,6 +12,7 @@ struct Harness {
     modal_select: Entity<Select>,
     modal_open: bool,
     close_on_escape: bool,
+    focus_modal_input: bool,
     outside_clicks: usize,
     applied: usize,
 }
@@ -31,6 +32,7 @@ impl Harness {
             }),
             modal_open: false,
             close_on_escape: true,
+            focus_modal_input: false,
             outside_clicks: 0,
             applied: 0,
         }
@@ -62,6 +64,9 @@ impl Render for Harness {
                     Modal::new("test-modal", "Confirm")
                         .w(px(320.))
                         .close_on_escape(self.close_on_escape)
+                        .when(self.focus_modal_input, |modal| {
+                            modal.initial_focus(self.modal_input.focus_handle(cx))
+                        })
                         .on_close(move |_, cx| {
                             let _ = close_entity.update(cx, |this, cx| {
                                 this.modal_open = false;
@@ -139,6 +144,19 @@ fn modal_blocks_clicks_underneath_and_restores_focus_on_escape(cx: &mut TestAppC
     // After the modal closes, the outside button receives clicks again.
     cx.simulate_click(point(px(30.), px(15.)), Modifiers::default());
     assert_eq!(view.read_with(cx, |v, _| v.outside_clicks), 1);
+}
+
+#[gpui::test]
+fn modal_focuses_its_initial_focus_and_restores_the_earlier_focus(cx: &mut TestAppContext) {
+    let (view, outside, cx) = open_modal_window(cx);
+    view.update(cx, |this, _| this.focus_modal_input = true);
+    show_modal(&view, true, cx);
+    let modal_input = view.read_with(cx, |v, _| v.modal_input.clone());
+    assert!(is_focused(&modal_input, cx));
+
+    cx.simulate_keystrokes("escape");
+    assert!(!view.read_with(cx, |v, _| v.modal_open));
+    assert!(is_focused(&outside, cx));
 }
 
 #[gpui::test]

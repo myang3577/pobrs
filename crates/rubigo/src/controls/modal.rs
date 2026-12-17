@@ -31,10 +31,14 @@ struct ModalState {
 }
 
 impl ModalState {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(
+        initial_focus: Option<&FocusHandle>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let previous_focus = window.focused(cx);
         let focus_handle = cx.focus_handle().tab_stop(false);
-        window.focus(&focus_handle, cx);
+        window.focus(initial_focus.unwrap_or(&focus_handle), cx);
         let initial_focus = focus_handle.clone();
         window.on_next_frame(move |window, cx| {
             // Focus the first tab stop inside the modal unless the caller focused a specific child.
@@ -121,6 +125,7 @@ pub struct Modal {
     close_button: bool,
     close_on_escape: bool,
     on_close: Option<CloseListener>,
+    initial_focus: Option<FocusHandle>,
     style: StyleRefinement,
 }
 
@@ -135,6 +140,7 @@ impl Modal {
             close_button: true,
             close_on_escape: true,
             on_close: None,
+            initial_focus: None,
             style: StyleRefinement::default(),
         }
     }
@@ -148,6 +154,13 @@ impl Modal {
     /// Set whether pressing Escape invokes the close handler. Defaults to `true`.
     pub fn close_on_escape(mut self, enabled: bool) -> Self {
         self.close_on_escape = enabled;
+        self
+    }
+
+    /// Focus `handle`, an element inside the dialog, when the dialog opens instead of its first
+    /// tab stop. The dialog still returns focus to the element that held it before.
+    pub fn initial_focus(mut self, handle: FocusHandle) -> Self {
+        self.initial_focus = Some(handle);
         self
     }
 
@@ -303,11 +316,12 @@ impl Styled for Modal {
 }
 
 impl RenderOnce for Modal {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let initial_focus = self.initial_focus.take();
         let state = window.use_keyed_state(
             ElementId::Name(format!("{}-modal-state", self.id).into()),
             cx,
-            ModalState::new,
+            |window, cx| ModalState::new(initial_focus.as_ref(), window, cx),
         );
         let focus_handle = state.read(cx).focus_handle.clone();
         let backdrop_id = ElementId::Name(format!("{}-backdrop", self.id).into());
