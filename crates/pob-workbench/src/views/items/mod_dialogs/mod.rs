@@ -1,0 +1,76 @@
+//! The choices of the Enchant Item, Corrupt Item, and Add Implicit dialogs of upstream
+//! `ItemsTab`, and their sort by the change of a stat.
+//!
+//! Each dialog asks for the item text after each candidate modifier ([`ItemAffixPreviews`]); the
+//! text of the chosen candidate shows as a card, and "Sort by" ranks the candidates by the change
+//! of a stat of the texts.
+
+pub mod corrupt;
+pub mod enchant;
+pub mod implicit;
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashMap;
+use std::hash::BuildHasher;
+
+use pob_app::ItemAffixPreviews;
+
+/// The item text after each candidate, by the key of the candidate.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ModPreviews {
+    /// The slot that compares the texts.
+    pub slot: Option<String>,
+    texts: HashMap<String, Option<String>>,
+}
+
+impl ModPreviews {
+    /// The previews of `keys`: `previews.texts` holds the text of each key, in key order.
+    #[must_use]
+    pub fn new(keys: &[String], previews: ItemAffixPreviews) -> Self {
+        let mut texts = previews.texts.into_iter();
+        Self {
+            slot: previews.slot,
+            texts: keys
+                .iter()
+                .map(|key| (key.clone(), texts.next().flatten()))
+                .collect(),
+        }
+    }
+
+    /// The item text after candidate `key`.
+    #[must_use]
+    pub fn text(&self, key: &str) -> Option<&str> {
+        self.texts.get(key)?.as_deref()
+    }
+
+    /// The texts of `keys` that have one, without repeats, in key order.
+    #[must_use]
+    pub fn texts_of(&self, keys: &[String]) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for text in keys.iter().filter_map(|key| self.text(key)) {
+            if !out.iter().any(|seen| seen == text) {
+                out.push(text.to_owned());
+            }
+        }
+        out
+    }
+
+    /// The change of the sort stat after candidate `key`. A candidate without a text or a change
+    /// sorts last.
+    #[must_use]
+    pub fn score<S: BuildHasher>(
+        &self,
+        key: &str,
+        changes: &HashMap<String, Option<f64>, S>,
+    ) -> f64 {
+        self.text(key)
+            .and_then(|text| changes.get(text).copied().flatten())
+            .unwrap_or(f64::NEG_INFINITY)
+    }
+}
+
+/// Sorts `items` by descending `score`, keeping the order of equal scores.
+pub fn sort_by_score<T>(items: &mut [T], score: impl Fn(&T) -> f64) {
+    items.sort_by(|left, right| score(right).total_cmp(&score(left)));
+}
