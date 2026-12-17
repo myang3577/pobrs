@@ -19,7 +19,7 @@ use super::tiles::job::{self, LayerKind, SceneParts};
 use super::tiles::layer::{LayerKey, LayerSlot, TileDraw};
 
 /// What the paint of one frame reads.
-pub(super) struct Frame {
+pub(crate) struct Frame {
     base: Vec<TileDraw>,
     overlay: Vec<TileDraw>,
     retired: Vec<Arc<RenderImage>>,
@@ -50,7 +50,7 @@ fn tile_sets(grid: TileGrid, camera: Camera, view: Size) -> [Vec<TileIndex>; 3] 
 impl TreeTab {
     /// Prepares a frame of the canvas at `bounds`: sizes the view, applies the saved camera of
     /// a new build, turns the rings, and starts the jobs of missing tiles.
-    pub(super) fn prepare_frame(
+    pub(crate) fn prepare_frame(
         &mut self,
         bounds: Bounds<Pixels>,
         window: &mut Window,
@@ -74,10 +74,22 @@ impl TreeTab {
         let generation = self.store.read(cx).build_generation();
         if self.shown_generation != Some(generation) && !view.is_empty() {
             self.shown_generation = Some(generation);
-            if let Some(build) = self.store.read(cx).build() {
+            self.saved_view.clear();
+            if let Some(build) = self.store.read(cx).build().cloned() {
                 let saved = &build.view_state.tree_view;
                 self.view
                     .restore((saved.zoom_level, saved.zoom_x, saved.zoom_y), &graph);
+                let saved_search = saved.search.clone();
+                if self.search.query() != saved_search {
+                    self.search
+                        .set_query(saved_search.clone(), Some(&tree.build));
+                    let input = self.search_input.clone();
+                    cx.defer(move |cx| {
+                        input.update(cx, |field, cx| field.set_text(saved_search, cx));
+                    });
+                }
+                self.diff.sync_from_build(saved.show_stat_differences);
+                self.refresh_overlay_marks();
             }
         }
         let Some(camera) = self.view.camera().map(|camera| snapped(camera, device)) else {
@@ -182,7 +194,7 @@ impl TreeTab {
     }
 
     /// The marks of the base layer that the pointer changes. A change paints the base again.
-    pub(super) fn base_pointer(&self) -> BasePointer {
+    pub(crate) fn base_pointer(&self) -> BasePointer {
         let camera = self.view.camera().unwrap_or(Camera {
             scale: 1.0,
             offset: Point::default(),
@@ -228,7 +240,7 @@ fn paint_tiles(draws: &[TileDraw], origin: gpui::Point<Pixels>, window: &mut Win
 }
 
 /// Paints the tiles of `frame` into `bounds` and listens to the pointer on the canvas.
-pub(super) fn paint(
+pub(crate) fn paint(
     tab: &Entity<TreeTab>,
     bounds: Bounds<Pixels>,
     frame: Frame,

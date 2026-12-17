@@ -150,20 +150,36 @@ impl WorkbenchStore {
         class_name: String,
         ascendancy_name: Option<String>,
         connect: bool,
+        node_id: Option<u32>,
         cx: &mut Context<Self>,
     ) {
         let choice = TreeChoice::Class {
             class_name,
             ascendancy_name,
             connect,
-            node_id: None,
+            node_id,
         };
         self.run_edit(move |workbench| workbench.make_tree_choice(&choice), cx);
     }
 
     /// Selects a `PoE` 1 secondary ascendancy (bloodline). `0` clears it.
     pub fn set_secondary_ascendancy(&mut self, id: u32, cx: &mut Context<Self>) {
-        let choice = TreeChoice::SecondaryAscendancy { id, node_id: None };
+        self.set_secondary_ascendancy_with_node(id, None, cx);
+    }
+
+    /// Selects a `PoE` 1 secondary ascendancy (bloodline) and optionally allocates `node_id`.
+    pub fn set_secondary_ascendancy_with_node(
+        &mut self,
+        id: u32,
+        node_id: Option<u32>,
+        cx: &mut Context<Self>,
+    ) {
+        let choice = TreeChoice::SecondaryAscendancy { id, node_id };
+        self.run_edit(move |workbench| workbench.make_tree_choice(&choice), cx);
+    }
+
+    /// Applies any passive tree choice edit.
+    pub fn make_tree_choice(&mut self, choice: TreeChoice, cx: &mut Context<Self>) {
         self.run_edit(move |workbench| workbench.make_tree_choice(&choice), cx);
     }
 

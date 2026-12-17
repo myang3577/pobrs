@@ -1,0 +1,302 @@
+//! Compare-spec checkbox, dropdown, and diff overlay computation.
+
+use gpui::{
+    App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, Task, div, prelude::*,
+    px,
+};
+use pob_app::TreeSpecDiff;
+use pob_tree_model::overlay::SpecCompare;
+use pob_tree_model::scene::NodeSet;
+use pob_workbench::BuildView;
+use rubigo::{Checkbox, Select, SelectEvent, Theme};
+use rustc_hash::FxHashMap;
+
+use super::spec_select::spec_list_text;
+use super::{compact_above_select, sync_select_labels};
+use crate::workbench::WorkbenchStore;
+
+/// Key identifying a `(base_spec, target_spec)` pair in a build generation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PairKey {
+    generation: u64,
+    active_spec: u32,
+    target_spec: u32,
+}
+
+/// Converts a [`TreeSpecDiff`] into the canvas [`SpecCompare`] marks and mastery diff map.
+#[must_use]
+pub(crate) fn spec_compare_overlay(diff: &TreeSpecDiff) -> (SpecCompare, FxHashMap<u32, u32>) {
+    let added: NodeSet = diff.added_nodes.iter().copied().collect();
+    let removed: NodeSet = diff.removed_nodes.iter().copied().collect();
+    let mut moved: NodeSet = NodeSet::default();
+    for ws in &diff.weapon_set_diffs {
+        for &id in ws.added_nodes.iter().chain(&ws.removed_nodes) {
+            if !added.contains(&id) && !removed.contains(&id) {
+                moved.insert(id);
+            }
+        }
+    }
+    for &id in &diff.changed_overrides {
+        if !added.contains(&id) && !removed.contains(&id) {
+            moved.insert(id);
+        }
+    }
+    let mut changed: NodeSet = diff.changed_jewels.iter().copied().collect();
+    let mut compared_masteries = FxHashMap::default();
+    for &(node_id, effect_id) in &diff.added_masteries {
+        compared_masteries.insert(node_id, effect_id);
+    }
+    for change in &diff.changed_masteries {
+        changed.insert(change.node_id);
+        compared_masteries.insert(change.node_id, change.to_effect);
+    }
+    (
+        SpecCompare {
+            added,
+            removed,
+            moved,
+            changed,
+        },
+        compared_masteries,
+    )
+}
+
+/// State of the `Compare:` spec control and its asynchronously loaded [`TreeSpecDiff`].
+pub(crate) struct SpecCompareState {
+    generation: u64,
+    comparing: bool,
+    compare_spec: u32,
+    spec_ids: Vec<u32>,
+    last_labels: Vec<String>,
+    select: Entity<Select>,
+    pair_key: Option<PairKey>,
+    request_revision: Option<u64>,
+    overlay: Option<SpecCompare>,
+    compared_masteries: FxHashMap<u32, u32>,
+    task: Option<Task<()>>,
+    _subscription: Subscription,
+}
+
+impl SpecCompareState {
+    /// Creates the spec compare control.
+    pub(crate) fn new<V: 'static>(
+        access: fn(&mut V) -> &mut Self,
+        on_changed: fn(&mut V, &mut Context<V>),
+        cx: &mut Context<V>,
+    ) -> Self {
+        let select = compact_above_select("tree-spec-compare-select", "Compared tree", cx);
+        let subscription = cx.subscribe(&select, move |view, _, event, cx| {
+            if let SelectEvent::Change(index) = *event {
+                let state = access(view);
+                if let Some(&id) = state.spec_ids.get(index) {
+                    state.compare_spec = id;
+                    on_changed(view, cx);
+                }
+            }
+        });
+        Self {
+            generation: 0,
+            comparing: false,
+            compare_spec: 1,
+            spec_ids: Vec::new(),
+            last_labels: Vec::new(),
+            select,
+            pair_key: None,
+            request_revision: None,
+            overlay: None,
+            compared_masteries: FxHashMap::default(),
+            task: None,
+            _subscription: subscription,
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn overlay(&self) -> Option<&SpecCompare> {
+        self.overlay.as_ref()
+    }
+
+    #[must_use]
+    pub(crate) fn compared_mastery(&self, node_id: u32) -> Option<u32> {
+        self.compared_masteries.get(&node_id).copied()
+    }
+
+    pub(crate) fn set_comparing(&mut self, comparing: bool) {
+        self.comparing = comparing;
+        if !comparing {
+            self.clear_diff();
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_compare_spec(&mut self, spec: u32) {
+        self.compare_spec = spec;
+    }
+
+    fn clear_diff(&mut self) {
+        self.pair_key = None;
+        self.request_revision = None;
+        self.overlay = None;
+        self.compared_masteries.clear();
+        self.task = None;
+    }
+
+    /// Synchronizes available specs and fetches the spec diff when comparing two distinct specs.
+    pub(crate) fn sync<V: 'static>(
+        &mut self,
+        store: &Entity<WorkbenchStore>,
+        access: fn(&mut V) -> &mut Self,
+        on_done: fn(&mut V, &mut Context<V>),
+        cx: &mut Context<V>,
+    ) {
+        let (generation, revision, build) = {
+            let store = store.read(cx);
+            (
+                store.build_generation(),
+                store.build_revision(),
+                store.build().cloned(),
+            )
+        };
+        if self.generation != generation {
+            self.generation = generation;
+            self.comparing = false;
+            self.compare_spec = 1;
+            self.clear_diff();
+        }
+        let Some(build) = build else {
+            self.spec_ids.clear();
+            self.clear_diff();
+            return;
+        };
+        self.sync_select(&build, cx);
+
+        if !self.comparing || self.compare_spec == build.sets.active_spec {
+            self.clear_diff();
+            return;
+        }
+        let next_pair = PairKey {
+            generation,
+            active_spec: build.sets.active_spec,
+            target_spec: self.compare_spec,
+        };
+        if self.pair_key.as_ref() == Some(&next_pair) && self.request_revision == Some(revision) {
+            return;
+        }
+        // Keep the previous overlay visible while refetching the same pair after a build edit.
+        if self.pair_key.as_ref() != Some(&next_pair) {
+            self.overlay = None;
+            self.compared_masteries.clear();
+        }
+        self.pair_key = Some(next_pair.clone());
+        self.request_revision = Some(revision);
+
+        let base = build.sets.active_spec;
+        let target = self.compare_spec;
+        let query = store
+            .read(cx)
+            .query(move |wb| wb.compare_tree_specs(base, target), cx);
+        self.task = Some(cx.spawn(async move |this, cx| {
+            let diff_result = query.await;
+            let _ = this.update(cx, |view, cx| {
+                let state = access(view);
+                if state.pair_key.as_ref() != Some(&next_pair)
+                    || state.request_revision != Some(revision)
+                {
+                    return;
+                }
+                if let Ok(diff) = diff_result {
+                    let (overlay, masteries) = spec_compare_overlay(&diff);
+                    state.overlay = Some(overlay);
+                    state.compared_masteries = masteries;
+                } else {
+                    state.overlay = None;
+                    state.compared_masteries.clear();
+                }
+                on_done(view, cx);
+            });
+        }));
+    }
+
+    fn sync_select(&mut self, build: &BuildView, cx: &mut App) {
+        let max_spec = u32::try_from(build.sets.tree_specs.len())
+            .unwrap_or(1)
+            .max(1);
+        self.compare_spec = self.compare_spec.clamp(1, max_spec);
+        let ids: Vec<u32> = build.sets.tree_specs.iter().map(|s| s.id).collect();
+        let labels: Vec<String> = build.sets.tree_specs.iter().map(spec_list_text).collect();
+        let selected = ids.iter().position(|&id| id == self.compare_spec);
+        self.spec_ids = ids;
+        sync_select_labels(&self.select, &mut self.last_labels, labels, selected, cx);
+    }
+
+    /// Renders `Compare:` checkbox and conditional compared-spec dropdown.
+    pub(crate) fn render<V: 'static>(
+        &self,
+        on_toggle: impl Fn(&mut V, bool, &mut Context<V>) + 'static,
+        cx: &Context<V>,
+    ) -> impl IntoElement {
+        let theme = Theme::get(cx);
+        let entity = cx.entity().downgrade();
+        div()
+            .flex()
+            .items_center()
+            .gap(px(5.))
+            .child(
+                div()
+                    .text_size(theme.text.compact)
+                    .text_color(theme.colors.text)
+                    .child("Compare:"),
+            )
+            .child(
+                Checkbox::new("tree-spec-compare-toggle", "", self.comparing)
+                    .text_size(theme.text.compact)
+                    .on_change(move |checked, _, cx| {
+                        let checked = *checked;
+                        let _ = entity.update(cx, |view, cx| on_toggle(view, checked, cx));
+                    }),
+            )
+            .when(self.comparing, |el| {
+                el.child(div().min_w(px(120.)).child(self.select.clone()))
+            })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_app::{MasteryChange, TreeSpecDiff, WeaponSetDiff};
+
+    use super::spec_compare_overlay;
+
+    #[test]
+    fn excludes_added_and_removed_nodes_from_moved_set() {
+        let diff = TreeSpecDiff {
+            added_nodes: vec![10],
+            removed_nodes: vec![20],
+            changed_overrides: vec![10, 20, 30],
+            changed_jewels: vec![40],
+            added_masteries: vec![(50, 500)],
+            changed_masteries: vec![MasteryChange {
+                node_id: 60,
+                from_effect: 600,
+                to_effect: 601,
+            }],
+            weapon_set_diffs: vec![WeaponSetDiff {
+                set_number: 1,
+                added_nodes: vec![10, 31],
+                removed_nodes: vec![20, 32],
+            }],
+            ..TreeSpecDiff::default()
+        };
+        let (overlay, masteries) = spec_compare_overlay(&diff);
+        assert!(overlay.added.contains(&10));
+        assert!(overlay.removed.contains(&20));
+        assert!(overlay.moved.contains(&30));
+        assert!(overlay.moved.contains(&31));
+        assert!(overlay.moved.contains(&32));
+        assert!(!overlay.moved.contains(&10));
+        assert!(!overlay.moved.contains(&20));
+        assert!(overlay.changed.contains(&40));
+        assert!(overlay.changed.contains(&60));
+        assert_eq!(masteries.get(&50), Some(&500));
+        assert_eq!(masteries.get(&60), Some(&601));
+    }
+}

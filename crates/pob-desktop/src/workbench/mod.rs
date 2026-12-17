@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use gpui::{App, Context, EventEmitter, Task};
 use pob_core::Game;
 use pob_workbench::settings::DesktopStatus;
+use pob_workbench::settings::view_state::ViewStateChange;
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
 
 use commands::read_ascendancies;
@@ -271,6 +272,35 @@ impl WorkbenchStore {
             .spawn(async move { work(&workbench) })
     }
 
+    /// Persists a non-undoable view state change and updates the cached view state and dirty flag
+    /// without bumping [`Self::build_revision`].
+    pub fn set_view_state(&mut self, change: ViewStateChange, cx: &mut Context<Self>) {
+        if let Some(build) = self.build.as_mut() {
+            apply_view_state_local(build, &change);
+        }
+        let expected_generation = self.build_generation;
+        let workbench = self.workbench.clone();
+        let bg = cx
+            .background_executor()
+            .spawn(async move { workbench.set_view_state(change) });
+        cx.spawn(async move |this, cx| {
+            let result = bg.await;
+            let _ = this.update(cx, |store, cx| {
+                if store.build_generation != expected_generation {
+                    return;
+                }
+                if let Ok(changed) = result
+                    && let Some(build) = store.build.as_mut()
+                {
+                    build.session.is_dirty = changed.is_dirty;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     /// Queues a build edit on the background executor and updates cached view models.
     pub fn run_edit(
         &mut self,
@@ -481,5 +511,35 @@ impl WorkbenchStore {
             callback(status, cx);
         }
         self.start_next(cx);
+    }
+}
+
+fn apply_view_state_local(build: &mut BuildView, change: &ViewStateChange) {
+    match change {
+        ViewStateChange::TreeCamera {
+            zoom_level,
+            zoom_x,
+            zoom_y,
+        } => {
+            build.view_state.tree_view.zoom_level = *zoom_level;
+            build.view_state.tree_view.zoom_x = *zoom_x;
+            build.view_state.tree_view.zoom_y = *zoom_y;
+        }
+        ViewStateChange::TreeSearch { search } => {
+            build.view_state.tree_view.search.clone_from(search);
+        }
+        ViewStateChange::TreeStatDifferences { show } => {
+            build.view_state.tree_view.show_stat_differences = *show;
+        }
+        ViewStateChange::ItemStatDifferences { show } => {
+            build.view_state.show_item_stat_differences = *show;
+        }
+        ViewStateChange::CalcsSkill(calcs) => {
+            build.view_state.calcs = calcs.clone();
+        }
+        ViewStateChange::CalcsSection { .. } => {}
+        ViewStateChange::TimelessFinder(finder) => {
+            build.view_state.timeless = finder.clone();
+        }
     }
 }

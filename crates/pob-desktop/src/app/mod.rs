@@ -15,7 +15,7 @@ use rubigo::{FocusNext, FocusPrevious, Theme};
 
 use crate::actions::{
     CloseBuild, DismissPopover, OpenImport, Quit, Redo, SHELL_CONTEXT, Save, SelectTab1,
-    SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7, ToggleAbout, Undo,
+    SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7, Undo,
 };
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
@@ -74,7 +74,7 @@ impl DesktopApp {
     pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let header = cx.new(|cx| HeaderView::new(store.clone(), window, cx));
         let sidebar = cx.new(|cx| SidebarView::new(store.clone(), window, cx));
-        let tree = cx.new(|cx| TreeTab::new(store.clone(), cx));
+        let tree = cx.new(|cx| TreeTab::new(store.clone(), window, cx));
         let close_guard = Arc::new(CloseGuard::default());
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
@@ -92,7 +92,7 @@ impl DesktopApp {
                 this.on_sidebar_event(*event, cx);
             }),
             cx.subscribe(&tree, |this, _, event, cx| {
-                this.on_tree_event(*event, cx);
+                this.on_tree_event(event, cx);
             }),
             cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
                 if window.focused(cx).is_none() {
@@ -360,9 +360,13 @@ impl DesktopApp {
         }
     }
 
-    fn on_tree_event(&mut self, event: TreeTabEvent, cx: &mut Context<Self>) {
+    fn on_tree_event(&mut self, event: &TreeTabEvent, cx: &mut Context<Self>) {
         match event {
-            TreeTabEvent::AllocModeChanged(mode) => self.set_alloc_mode(mode, cx),
+            TreeTabEvent::AllocModeChanged(mode) => self.set_alloc_mode(*mode, cx),
+            TreeTabEvent::RequestClassChange(pending) => {
+                self.pending_class_change = Some(pending.clone());
+                cx.notify();
+            }
         }
     }
 
@@ -398,7 +402,13 @@ impl DesktopApp {
             return;
         };
         self.store.update(cx, |store, cx| {
-            store.change_class(pending.class_name, pending.ascendancy_name, connect, cx);
+            store.change_class(
+                pending.class_name,
+                pending.ascendancy_name,
+                connect,
+                pending.node_id,
+                cx,
+            );
         });
         cx.notify();
     }
@@ -433,16 +443,6 @@ impl DesktopApp {
 
     fn handle_quit(&mut self, _: &Quit, _: &mut Window, cx: &mut Context<Self>) {
         self.request_quit(cx);
-    }
-
-    fn handle_toggle_about(&mut self, _: &ToggleAbout, _: &mut Window, cx: &mut Context<Self>) {
-        if self.about_open {
-            self.about_open = false;
-            cx.notify();
-        } else if !self.has_open_modal() {
-            self.about_open = true;
-            cx.notify();
-        }
     }
 
     fn handle_select_tab_number(&mut self, number: u8, cx: &mut Context<Self>) {

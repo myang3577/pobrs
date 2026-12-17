@@ -1,14 +1,12 @@
-//! The Tree tab: the passive tree in the in-game art, with pan, zoom, the hover tooltip, and
-//! allocation with a path preview.
-//!
-//! The tree paints on the CPU into tiles that stay fixed in the zoomed tree (see [`tiles`]): a
-//! pan moves the tiles, and only a zoom or a change of the tree paints new ones. The marks of
-//! the pointer paint into a second, transparent layer of tiles.
+//! The Tree tab: the passive tree in the in-game art, with pan, zoom, the hover tooltip,
+//! allocation with path and Shift-trace previews, toolbar tools, overlays, node choice pickers,
+//! Power Report drawer, and the `PoE` 1 Timeless Jewel Finder.
 
+pub(crate) mod choices;
 mod frame;
-mod keys;
+pub(crate) mod interaction;
 pub(crate) mod model;
-mod pointer;
+pub(crate) mod overlay;
 pub(crate) mod raster;
 mod recipe;
 #[cfg(test)]
@@ -16,78 +14,102 @@ pub(crate) mod test_support;
 #[cfg(test)]
 mod tests;
 pub(crate) mod tiles;
+pub(crate) mod timeless;
+pub(crate) mod toolbar;
 mod view;
 
 use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, ParentElement, Pixels,
-    Point as GpuiPoint, Render, Styled, Subscription, Task, Window, anchored, canvas, deferred,
-    div, point, prelude::*, px,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, KeyUpEvent,
+    Subscription, Task, Window, prelude::*,
 };
 use pob_core::Game;
 use pob_tree_model::scene::PointerMarks;
-use rubigo::Theme;
+use pob_tree_model::search::MatchStep;
+use rubigo::{TextInput, TextInputEvent};
 
-pub use self::keys::{
-    ClearPointer, PanLeft, PanRight, ResetView, TREE_CONTEXT, ZoomIn, ZoomOut, bind_keys,
+use self::choices::ChoicesState;
+use self::interaction::PointerState;
+use self::interaction::diff::DiffState;
+pub use self::interaction::keys::{
+    ClearPointer, CopyNode, FocusSearch, NextSpec, PanLeft, PanRight, PrevSpec, ResetView,
+    SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, TREE_TAB_CONTEXT, ToggleDiffs, TogglePower, ZoomIn,
+    ZoomOut, bind_keys,
 };
-use self::model::{BuildTree, TreeData};
-use self::pointer::PointerState;
+use self::interaction::saved_view::SavedViewSync;
+use self::interaction::search::SearchState;
+use self::model::{BuildTree, OverlayMarks, TreeData};
+use self::overlay::mastery::MasterySelectorState;
+use self::overlay::power_report::PowerReportState;
+use self::overlay::socket_popover::SocketPopoverState;
 use self::recipe::EmotionIcons;
 use self::tiles::layer::LayerSlot;
+use self::timeless::TimelessFinderHost;
+use self::toolbar::power::NodePowerState;
+use self::toolbar::reset::ResetTreeState;
+use self::toolbar::spec_compare::SpecCompareState;
+use self::toolbar::spec_select::SpecSelectState;
+use self::toolbar::version::TreeVersionState;
 use self::view::TreeView;
-use crate::widgets::passive_tooltip::{HeaderArt, PassiveTooltip};
+use crate::header::PendingClassChange;
 use crate::workbench::WorkbenchStore;
 
-const EMPTY_TEXT: &str =
+pub(crate) const EMPTY_TEXT: &str =
     "Load game data for the active game (Import/Export tab) to view its passive tree.";
-/// The gap between the pointer and the tooltip, in pixels.
-const TOOLTIP_OFFSET: f32 = 14.0;
-const TOOLTIP_MARGIN: f32 = 8.0;
 
 /// Events emitted by [`TreeTab`] to the root shell.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TreeTabEvent {
     /// User stepped the `PoE` 2 passive allocation mode with `Alt+wheel`.
     AllocModeChanged(u32),
+    /// User clicked a class start or ascendancy node that requires confirmation before switching.
+    RequestClassChange(PendingClassChange),
 }
 
-/// The tree of the active game, as the tab loaded it.
-struct LoadedTree {
-    data: Arc<TreeData>,
-    build: BuildTree,
+pub(crate) struct LoadedTree {
+    pub(crate) data: Arc<TreeData>,
+    pub(crate) build: BuildTree,
 }
 
 /// The Tree tab view.
 pub struct TreeTab {
-    store: Entity<WorkbenchStore>,
-    tree: Option<LoadedTree>,
-    /// The game and tree version that the tab loads or loaded.
+    pub(crate) store: Entity<WorkbenchStore>,
+    pub(crate) tree: Option<LoadedTree>,
     wanted: Option<(Game, Option<String>)>,
-    loading: Option<Task<()>>,
-    /// The build revision of the store that `tree.build` shows.
+    pub(crate) loading: Option<Task<()>>,
     build_revision: u64,
-    /// The build generation whose saved camera the view shows.
     shown_generation: Option<u64>,
-    view: TreeView,
-    pointer: PointerState,
-    marks: Arc<PointerMarks>,
-    /// Changes when the base layer must paint again.
-    base_revision: u64,
-    /// Changes when the overlay layer must paint again.
-    overlay_revision: u64,
+    pub(crate) view: TreeView,
+    pub(crate) saved_view: SavedViewSync,
+    pub(crate) pointer: PointerState,
+    pub(crate) marks: Arc<PointerMarks>,
+    pub(crate) base_revision: u64,
+    pub(crate) overlay_revision: u64,
     base: LayerSlot,
     overlay: LayerSlot,
-    /// The start of the ring turns.
     clock_start: Instant,
     ring_clock: f64,
     ring_timer: Option<Task<()>>,
-    /// The `PoE` 2 allocation mode: 0 for the main tree, else a weapon set.
-    alloc_mode: u32,
-    emotion_icons: EmotionIcons,
-    focus_handle: FocusHandle,
+    pub(crate) alloc_mode: u32,
+    pub(crate) emotion_icons: EmotionIcons,
+
+    pub(crate) search: SearchState,
+    pub(crate) search_input: Entity<TextInput>,
+    pub(crate) diff: DiffState,
+    pub(crate) specs: SpecSelectState,
+    pub(crate) compare: SpecCompareState,
+    pub(crate) reset: ResetTreeState,
+    pub(crate) version: TreeVersionState,
+    pub(crate) power: NodePowerState,
+    pub(crate) power_report: PowerReportState,
+    pub(crate) mastery: MasterySelectorState,
+    pub(crate) socket_popover: SocketPopoverState,
+    pub(crate) choices: ChoicesState,
+    pub(crate) timeless: TimelessFinderHost,
+
+    pub(crate) focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -95,8 +117,29 @@ impl EventEmitter<TreeTabEvent> for TreeTab {}
 
 impl TreeTab {
     /// The Tree tab of `store`.
-    pub fn new(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
-        let subscription = cx.observe(&store, |this, _, cx| this.sync(cx));
+    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let initial_game = store.read(cx).active_game();
+        let search_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Search").compact());
+        let specs = SpecSelectState::new(&store, cx);
+        let compare =
+            SpecCompareState::new(|t: &mut Self| &mut t.compare, Self::on_compare_changed, cx);
+        let version = TreeVersionState::new(|t: &mut Self| &mut t.version, cx);
+        let power = NodePowerState::new(
+            initial_game,
+            window,
+            |t: &mut Self| &mut t.power,
+            Self::on_power_settings_changed,
+            cx,
+        );
+        let power_report = PowerReportState::new(|t: &mut Self| &mut t.power_report, cx);
+        let choices = ChoicesState::new(
+            |t: &mut Self| &mut t.choices.attribute,
+            |t: &mut Self| &mut t.choices.variant,
+            |t: &mut Self| &mut t.choices.tattoo,
+            cx,
+        );
+        let subscriptions = wire_tab_subscriptions(&store, &search_input, window, cx);
+
         let mut tab = Self {
             store,
             tree: None,
@@ -105,6 +148,7 @@ impl TreeTab {
             build_revision: 0,
             shown_generation: None,
             view: TreeView::default(),
+            saved_view: SavedViewSync::default(),
             pointer: PointerState::default(),
             marks: Arc::default(),
             base_revision: 0,
@@ -116,8 +160,21 @@ impl TreeTab {
             ring_timer: None,
             alloc_mode: 0,
             emotion_icons: EmotionIcons::default(),
+            search: SearchState::default(),
+            search_input,
+            diff: DiffState::default(),
+            specs,
+            compare,
+            reset: ResetTreeState::default(),
+            version,
+            power,
+            power_report,
+            mastery: MasterySelectorState::default(),
+            socket_popover: SocketPopoverState::default(),
+            choices,
+            timeless: TimelessFinderHost::default(),
             focus_handle: cx.focus_handle(),
-            _subscriptions: vec![subscription],
+            _subscriptions: subscriptions,
         };
         tab.sync(cx);
         tab
@@ -127,7 +184,9 @@ impl TreeTab {
     pub fn set_alloc_mode(&mut self, mode: u32, cx: &mut Context<Self>) {
         if self.alloc_mode != mode {
             self.alloc_mode = mode;
+            self.refresh_power(cx);
             self.refresh_hover(cx);
+            cx.notify();
         }
     }
 
@@ -137,17 +196,149 @@ impl TreeTab {
         self.tree.is_some()
     }
 
-    /// Loads the tree of the active game when it changes, and reads the build when its revision
-    /// changes.
+    /// Whether any tree-owned modal dialog is open.
+    #[must_use]
+    pub fn has_open_modal(&self) -> bool {
+        self.mastery.is_open()
+            || self.choices.has_open_modal()
+            || self.reset.is_open()
+            || self.version.has_open_modal()
+            || self.timeless.is_open()
+    }
+
+    pub(crate) fn on_camera_changed(&mut self, cx: &mut Context<Self>) {
+        if let Some(tree) = &self.tree
+            && let Some(saved) = self.view.saved(&tree.build.graph)
+        {
+            self.saved_view
+                .schedule_camera(self.store.clone(), saved, cx);
+        }
+    }
+
+    pub(crate) fn on_search_query_changed(&mut self, query: String, cx: &mut Context<Self>) {
+        let build = self.tree.as_ref().map(|t| &t.build);
+        self.search.set_query(query.clone(), build);
+        self.saved_view
+            .schedule_search(self.store.clone(), query, cx);
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
+    pub(crate) fn on_compare_changed(&mut self, cx: &mut Context<Self>) {
+        self.compare.sync(
+            &self.store,
+            |t: &mut Self| &mut t.compare,
+            Self::on_compare_loaded,
+            cx,
+        );
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
+    fn on_compare_loaded(&mut self, cx: &mut Context<Self>) {
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
+    fn on_power_settings_changed(&mut self, cx: &mut Context<Self>) {
+        self.refresh_power(cx);
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
+    fn on_power_loaded(&mut self, cx: &mut Context<Self>) {
+        self.power_report.clear_hover();
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
+    pub(crate) fn set_power_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
+        self.power.set_shown(shown);
+        self.refresh_power(cx);
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
+    fn refresh_power(&mut self, cx: &mut Context<Self>) {
+        self.power.refresh(
+            &self.store,
+            self.alloc_mode,
+            |t: &mut Self| &mut t.power,
+            Self::on_power_loaded,
+            cx,
+        );
+    }
+
+    /// Reapplies search, spec-compare, power heatmap, and power-report focus marks onto
+    /// `tree.build.marks` and bumps `base_revision` when anything changed.
+    pub(crate) fn refresh_overlay_marks(&mut self) {
+        let Some(tree) = &mut self.tree else {
+            return;
+        };
+        let overlay = OverlayMarks {
+            spec_compare: self.compare.overlay().cloned(),
+            power: self.power.colors().to_vec(),
+            focused: self.power_report.focused_node(),
+            matches: self.search.matches().to_vec(),
+            current_match: self.search.current(),
+        };
+        if tree.build.apply_overlay(&overlay) {
+            self.bump_base();
+        }
+    }
+
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let store = self.store.read(cx);
-        let game = store.active_game();
-        let loaded = store.is_data_loaded(game);
-        let version = store
-            .build()
-            .filter(|build| build.game == game)
-            .and_then(|build| build.tree_version.clone());
-        let revision = store.build_revision();
+        let (game, loaded, version, revision, generation, build) = {
+            let store = self.store.read(cx);
+            let game = store.active_game();
+            let loaded = store.is_data_loaded(game);
+            let build = store.build().cloned();
+            let version = build.as_ref().and_then(|b| b.tree_version.clone());
+            (
+                game,
+                loaded,
+                version,
+                store.build_revision(),
+                store.build_generation(),
+                build,
+            )
+        };
+
+        self.power.sync_game(game, cx);
+        self.specs.sync(build.as_ref(), generation, revision, cx);
+        self.version.sync(
+            build.as_ref().and_then(|b| b.sets.tree_versions.as_ref()),
+            cx,
+        );
+        self.reset
+            .sync_scope(generation, build.as_ref().map_or(1, |b| b.sets.active_spec));
+        self.choices.sync_generation(generation);
+        self.timeless.sync_generation(generation, cx);
+        if let Some(build) = &build {
+            self.diff
+                .sync_from_build(build.view_state.tree_view.show_stat_differences);
+        }
+
+        let is_alloc = |id: u32| {
+            build
+                .as_ref()
+                .is_some_and(|b| b.allocated_nodes.contains(&id))
+        };
+        self.mastery.sync(generation, build.is_some(), is_alloc);
+        self.socket_popover.sync(generation, is_alloc);
+        self.power_report.sync(
+            generation,
+            self.power.metric(),
+            self.power.report_open(),
+            is_alloc,
+        );
+        self.compare.sync(
+            &self.store,
+            |t: &mut Self| &mut t.compare,
+            Self::on_compare_loaded,
+            cx,
+        );
+
         let wanted = loaded.then_some((game, version));
         if wanted != self.wanted {
             self.wanted.clone_from(&wanted);
@@ -163,10 +354,12 @@ impl TreeTab {
         self.tree = None;
         self.shown_generation = None;
         self.view.clear_tree();
+        self.saved_view.clear();
         self.base.clear();
         self.overlay.clear();
         self.pointer = PointerState::default();
         self.marks = Arc::default();
+        self.diff.clear_preview();
         let Some(game) = game else {
             self.loading = None;
             cx.notify();
@@ -187,6 +380,11 @@ impl TreeTab {
                         tab.tree = Some(LoadedTree { data, build });
                         tab.build_revision = tab.store.read(cx).build_revision();
                         tab.shown_generation = None;
+                        if let Some(tree) = &tab.tree {
+                            tab.search.recompute(Some(&tree.build));
+                        }
+                        tab.refresh_power(cx);
+                        tab.refresh_overlay_marks();
                         tab.bump_base();
                     }
                     Ok(None) => {}
@@ -204,62 +402,44 @@ impl TreeTab {
         self.build_revision = store.build_revision();
         if let Some(tree) = &mut self.tree {
             tree.build = BuildTree::new(&tree.data, store.build());
+            self.search.recompute(Some(&tree.build));
         }
+        self.refresh_power(cx);
+        self.refresh_overlay_marks();
         self.bump_base();
         self.refresh_hover(cx);
         cx.notify();
     }
 
-    /// Paints the base and the overlay again.
     fn bump_base(&mut self) {
         self.base_revision += 1;
         self.overlay_revision += 1;
     }
 
-    fn render_tooltip(&mut self, cx: &App) -> Option<impl IntoElement> {
-        let tree = self.tree.as_ref()?;
-        let hover = self.pointer.hover.as_ref()?;
-        let node = tree
-            .data
-            .nodes
-            .get(&hover.node)
-            .or_else(|| tree.build.cluster_nodes.get(&hover.node))?;
-        let build = self.store.read(cx).build();
-        let mastery_effect = build
-            .and_then(|build| build.mastery_effects.get(&node.id))
-            .and_then(|id| node.mastery_effects.iter().find(|effect| effect.id == *id))
-            .cloned();
-        let manifest = self
-            .store
-            .read(cx)
-            .workbench()
-            .game_asset_manifest(tree.data.game)
-            .ok()
-            .flatten();
-        let header = manifest
-            .as_ref()
-            .and_then(|manifest| HeaderArt::of(manifest, node, mastery_effect.is_some()));
-        let art = tree
-            .data
-            .art
-            .as_deref()
-            .map(|art| (art, &*tree.data.pixmaps));
-        let recipe = self
-            .emotion_icons
-            .ingredients(&node.recipe, manifest.as_deref(), art);
-        let tooltip = PassiveTooltip::new(node.clone())
-            .header(header)
-            .recipe(recipe)
-            .mastery_effect(mastery_effect)
-            .path_length(hover.path_length);
-        let at: GpuiPoint<Pixels> =
-            hover.window_position + point(px(TOOLTIP_OFFSET), px(TOOLTIP_OFFSET));
-        Some(deferred(
-            anchored()
-                .position(at)
-                .snap_to_window_with_margin(px(TOOLTIP_MARGIN))
-                .child(tooltip),
-        ))
+    pub(crate) fn on_tab_key_down(
+        &mut self,
+        event: &KeyDownEvent,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        let mods = event.keystroke.modifiers;
+        if self.has_open_modal() || mods.control || mods.platform || mods.alt {
+            return;
+        }
+        self.choices
+            .held_attributes
+            .set_key(&event.keystroke.key.to_ascii_lowercase(), true);
+    }
+
+    pub(crate) fn on_tab_key_up(
+        &mut self,
+        event: &KeyUpEvent,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        self.choices
+            .held_attributes
+            .set_key(&event.keystroke.key.to_ascii_lowercase(), false);
     }
 }
 
@@ -269,52 +449,45 @@ impl Focusable for TreeTab {
     }
 }
 
-impl Render for TreeTab {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::get(cx);
-        if self.tree.is_none() {
-            let text = if self.loading.is_some() {
-                ""
-            } else {
-                EMPTY_TEXT
-            };
-            return div()
-                .id("tree-tab")
-                .flex_1()
-                .size_full()
-                .p(theme.space.md)
-                .text_color(theme.colors.text_muted)
-                .child(text)
-                .into_any_element();
-        }
-        let this = cx.entity();
-        let paint_this = this.clone();
-        div()
-            .id("tree-tab")
-            .key_context(TREE_CONTEXT)
-            .track_focus(&self.focus_handle)
-            .relative()
-            .flex_1()
-            .size_full()
-            .overflow_hidden()
-            .on_action(cx.listener(Self::zoom_in))
-            .on_action(cx.listener(Self::zoom_out))
-            .on_action(cx.listener(Self::reset_view))
-            .on_action(cx.listener(Self::pan_left))
-            .on_action(cx.listener(Self::pan_right))
-            .on_action(cx.listener(Self::clear_pointer))
-            .child(
-                canvas(
-                    move |bounds, window, cx| {
-                        this.update(cx, |tab, cx| tab.prepare_frame(bounds, window, cx))
-                    },
-                    move |bounds, frame, window, cx| {
-                        frame::paint(&paint_this, bounds, frame, window, cx);
-                    },
-                )
-                .size_full(),
-            )
-            .children(self.render_tooltip(cx))
-            .into_any_element()
-    }
+fn wire_tab_subscriptions(
+    store: &Entity<WorkbenchStore>,
+    search_input: &Entity<TextInput>,
+    window: &mut Window,
+    cx: &mut Context<TreeTab>,
+) -> Vec<Subscription> {
+    vec![
+        cx.observe(store, |this, _, cx| this.sync(cx)),
+        cx.subscribe_in(
+            search_input,
+            window,
+            |this, input, event, window, cx| match *event {
+                TextInputEvent::Change => {
+                    let query = input.read(cx).text().to_string();
+                    this.on_search_query_changed(query, cx);
+                }
+                TextInputEvent::Submit => this.step_search(MatchStep::Next, cx),
+                TextInputEvent::Cancel => {
+                    if this.search.clear() {
+                        input.update(cx, |field, cx| field.set_text("", cx));
+                        this.saved_view
+                            .schedule_search(this.store.clone(), String::new(), cx);
+                        this.refresh_overlay_marks();
+                    }
+                    window.focus(&this.focus_handle, cx);
+                    cx.notify();
+                }
+            },
+        ),
+        cx.observe_window_activation(window, |this, window, cx| {
+            if !window.is_window_active() {
+                this.pointer.held_ctrl = false;
+                this.pointer.held_shift = false;
+                this.pointer.held_primary_ctrl = false;
+                this.pointer.trace = None;
+                this.choices.held_attributes.clear();
+                this.refresh_hover(cx);
+                cx.notify();
+            }
+        }),
+    ]
 }

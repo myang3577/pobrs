@@ -103,8 +103,13 @@ impl TreeView {
         });
     }
 
+    /// Pans the camera so that `world` sits at the center of the view, keeping the current scale.
+    pub(crate) fn center_on(&mut self, world: Point) {
+        let size = self.size;
+        self.update(|camera| camera.center_on(world, size));
+    }
+
     /// The camera to save in the build: `(zoom_level, zoom_x, zoom_y)`.
-    #[cfg(test)]
     pub(crate) fn saved(&self, graph: &TreeGraph) -> Option<(f64, f64, f64)> {
         let camera = self.camera()?;
         Some((

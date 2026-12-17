@@ -177,11 +177,12 @@ impl HeaderView {
             cx.emit(HeaderEvent::RequestClassChange(PendingClassChange {
                 class_name,
                 ascendancy_name,
+                node_id: None,
             }));
             return;
         }
         self.store.update(cx, |store, cx| {
-            store.change_class(class_name, ascendancy_name, false, cx);
+            store.change_class(class_name, ascendancy_name, false, None, cx);
         });
     }
 
