@@ -151,3 +151,20 @@ fn a_click_outside_the_field_commits_the_typed_value(cx: &mut TestAppContext) {
     assert_eq!(commits(&form, cx), [Some(80.)]);
     assert_eq!(field.read_with(cx, |field, _| field.value()), Some(80.));
 }
+
+#[gpui::test]
+fn commit_flushes_pending_text_immediately(cx: &mut TestAppContext) {
+    let (form, field, cx) = open(cx, bounded);
+
+    cx.simulate_keystrokes("secondary-a");
+    cx.simulate_input("42");
+    assert_eq!(commits(&form, cx), []);
+    let emitted = field.update(cx, NumberField::commit);
+    assert!(emitted);
+    assert_eq!(commits(&form, cx), [Some(42.)]);
+    assert_eq!(field.read_with(cx, |field, _| field.value()), Some(42.));
+
+    let repeat = field.update(cx, NumberField::commit);
+    assert!(!repeat);
+    assert_eq!(commits(&form, cx), [Some(42.)]);
+}

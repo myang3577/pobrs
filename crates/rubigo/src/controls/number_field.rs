@@ -73,7 +73,9 @@ impl NumberField {
         let focus_handle = input.focus_handle(cx);
         let subscriptions = [
             cx.subscribe(&input, |this, _, event, cx| this.on_input_event(*event, cx)),
-            cx.on_blur(&focus_handle, window, |this, _, cx| this.commit_text(cx)),
+            cx.on_blur(&focus_handle, window, |this, _, cx| {
+                this.commit_text(cx);
+            }),
         ];
         Self {
             input,
@@ -162,6 +164,14 @@ impl NumberField {
         self.show_value(cx);
     }
 
+    /// Parse and commit any uncommitted text in the field.
+    ///
+    /// Emits [`NumberFieldEvent::Commit`] if the committed value changed, and returns `true`
+    /// when a commit event was emitted.
+    pub fn commit(&mut self, cx: &mut Context<Self>) -> bool {
+        self.commit_text(cx)
+    }
+
     /// Set whether the field and its step buttons accept input.
     pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
         self.disabled = disabled;
@@ -176,27 +186,29 @@ impl NumberField {
                 self.input
                     .update(cx, |input, cx| input.set_invalid(false, cx));
             }
-            TextInputEvent::Submit => self.commit_text(cx),
+            TextInputEvent::Submit => {
+                self.commit_text(cx);
+            }
             TextInputEvent::Cancel => self.show_value(cx),
         }
     }
 
-    fn commit_text(&mut self, cx: &mut Context<Self>) {
+    fn commit_text(&mut self, cx: &mut Context<Self>) -> bool {
         let text = self.input.read(cx).text().clone();
         let text = text.trim();
         if text.is_empty() {
             if self.clearable {
-                self.commit(None, cx);
-            } else {
-                self.show_value(cx);
+                return self.commit_value(None, cx);
             }
-            return;
+            self.show_value(cx);
+            return false;
         }
-        match parse_number(text) {
-            Some(number) => self.commit(Some(self.normalize(number)), cx),
-            None => self
-                .input
-                .update(cx, |input, cx| input.set_invalid(true, cx)),
+        if let Some(number) = parse_number(text) {
+            self.commit_value(Some(self.normalize(number)), cx)
+        } else {
+            self.input
+                .update(cx, |input, cx| input.set_invalid(true, cx));
+            false
         }
     }
 
@@ -204,7 +216,7 @@ impl NumberField {
         let typed = parse_number(self.input.read(cx).text().trim());
         let base = typed.or(self.value).unwrap_or(0.);
         let stepped = round_like(base + direction * self.step, self.step);
-        self.commit(Some(self.normalize(stepped)), cx);
+        self.commit_value(Some(self.normalize(stepped)), cx);
     }
 
     fn normalize(&self, number: f64) -> f64 {
@@ -216,13 +228,14 @@ impl NumberField {
         number.clamp(self.min, self.max) + 0.
     }
 
-    fn commit(&mut self, value: Option<f64>, cx: &mut Context<Self>) {
+    fn commit_value(&mut self, value: Option<f64>, cx: &mut Context<Self>) -> bool {
         let changed = value != self.value;
         self.value = value;
         self.show_value(cx);
         if changed {
             cx.emit(NumberFieldEvent::Commit(value));
         }
+        changed
     }
 
     fn show_value(&mut self, cx: &mut Context<Self>) {
