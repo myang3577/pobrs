@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, Context, Div, Focusable, IntoElement, ParentElement, SharedString, Stateful,
+    AnyElement, App, Context, Div, Focusable, IntoElement, ParentElement, SharedString, Stateful,
     Styled, Window, div, prelude::*, px,
 };
 use pob_core::Game;
@@ -21,8 +21,6 @@ use crate::header::point_summary::TextTooltip;
 
 /// Minimum width of a slot label.
 const LABEL_MIN_WIDTH: f32 = 100.;
-/// Colour of the slot labels (`--muted`).
-const LABEL_COLOR: u32 = 0x008a_8a91;
 /// Width of the check box column.
 const CHECK_WIDTH: f32 = 17.6;
 /// Widest slot drop-down.
@@ -32,8 +30,10 @@ const NOTE_WIDTH: f32 = 24.;
 /// Labels of the weapon set buttons.
 const WEAPON_SET_LABELS: [&str; 3] = ["I", "II", "III"];
 
-/// A slot row: `Label:`, the check box column, the drop-down, and the note column.
+/// A slot row: `Label:` in the muted text colour, the check box column, the drop-down, and the
+/// note column.
 fn slot_row(
+    cx: &App,
     label: &str,
     before: Option<AnyElement>,
     select: AnyElement,
@@ -50,7 +50,7 @@ fn slot_row(
                 .flex_none()
                 .flex()
                 .justify_end()
-                .text_color(gpui::rgb(LABEL_COLOR))
+                .text_color(Theme::get(cx).colors.text_muted)
                 .child(format!("{label}:")),
         )
         .child(
@@ -77,7 +77,7 @@ impl ItemsTab {
             .child(self.item_set.clone())
             .child(self.render_equipment(window, cx));
         if has_runes {
-            column = column.child(self.render_runes());
+            column = column.child(self.render_runes(cx));
         }
         column.child(self.render_tree_slots(window, cx))
     }
@@ -230,7 +230,7 @@ impl ItemsTab {
             format!("slot-select-{slot}"),
             control.choice.select().clone(),
         );
-        let row = slot_row(label, before, select.into_any_element(), after);
+        let row = slot_row(cx, label, before, select.into_any_element(), after);
         let place = HoverPlace::Slot(slot.to_owned());
         let hovered = self.hover.place.as_ref().is_some_and(|(p, ..)| *p == place);
         let card = hovered
@@ -250,13 +250,14 @@ impl ItemsTab {
             .into_any_element()
     }
 
-    fn render_runes(&self) -> Div {
+    fn render_runes(&self, cx: &App) -> Div {
         div()
             .flex()
             .flex_col()
             .children(self.slots.runes.iter().filter_map(|slot| {
                 let control = self.slots.rune_controls.get(slot)?;
                 Some(slot_row(
+                    cx,
                     rune_slot_label(slot),
                     None,
                     control.choice.select().clone().into_any_element(),
@@ -293,6 +294,7 @@ impl ItemsTab {
             .flatten();
         let node_id = row.node_id;
         let row = slot_row(
+            cx,
             &label,
             None,
             tagged(format!("socket-select-{node_id}"), select).into_any_element(),

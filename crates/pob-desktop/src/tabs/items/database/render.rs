@@ -29,7 +29,7 @@ pub(super) const ROW_HEIGHT: f32 = 21.;
 const IMPORT_FROM_WIDTH: f32 = 110.;
 /// Rows drawn beyond the window edges.
 const OVERSCAN: usize = 8;
-/// Indent of the list, as an HTML list.
+/// Indent of the database list.
 const LIST_INDENT: f32 = 40.;
 
 fn pair(left: impl IntoElement, right: impl IntoElement) -> Div {
