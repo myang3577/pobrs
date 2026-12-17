@@ -13,10 +13,10 @@ use super::controls::{build_controls, wire_subscriptions};
 use super::saved::{
     MILITANT_FAITH, RECLAIMED_MALEVOLENCE, initial_jewel_type, saved_conqueror_name,
 };
-use super::search_list::{NodeWeights, ascendancy_outcome, is_ascendancy_outcome};
+use super::search_list::{NodeWeights, ascendancy_outcome, has_second_stat, is_ascendancy_outcome};
 use crate::tabs::tree::toolbar::power_stats::timeless_fallback_stats;
 use crate::widgets::slider::Slider;
-use crate::workbench::WorkbenchStore;
+use crate::workbench::{CancellableTask, WorkbenchStore};
 
 /// Active list tab in the lower-left pane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,7 +76,7 @@ pub(crate) struct TimelessFinderEntity {
     pub(crate) result: Option<TimelessSeedSearchResult>,
     pub(crate) added_seeds: FxHashSet<u32>,
     pub(super) op_req_id: u64,
-    pub(super) op_task: Option<Task<()>>,
+    pub(super) op_task: Option<CancellableTask>,
 
     pub(crate) jewel_select: Entity<Select>,
     pub(crate) conqueror_select: Entity<Select>,
@@ -321,8 +321,46 @@ impl TimelessFinderEntity {
         self.node_ids = node_ids;
         self.selected_mod_id = None;
         set_select(&self.node_select, node_entries, Some(0), cx);
-        self.secondary_slider
-            .update(cx, |s, cx| s.set_disabled(false, cx));
+        self.sync_form_disabled(cx);
+    }
+
+    pub(super) fn set_op_pending(&mut self, pending: Option<PendingOp>, cx: &mut App) {
+        self.op_pending = pending;
+        self.sync_form_disabled(cx);
+    }
+
+    /// Disables every request input while a search or seed apply runs, so the results always
+    /// belong to the filters on screen. The secondary weight also stays disabled for a node with
+    /// one stat.
+    pub(super) fn sync_form_disabled(&self, cx: &mut App) {
+        let pending = self.op_pending.is_some();
+        for select in [
+            &self.jewel_select,
+            &self.conqueror_select,
+            &self.socket_select,
+            &self.outcome_select,
+            &self.devotion1_select,
+            &self.devotion2_select,
+            &self.node_select,
+            &self.fallback_select,
+        ] {
+            select.update(cx, |select, cx| select.set_disabled(pending, cx));
+        }
+        for slider in [
+            &self.distance_slider,
+            &self.primary_slider,
+            &self.minimum_slider,
+        ] {
+            slider.update(cx, |slider, cx| slider.set_disabled(pending, cx));
+        }
+        let one_stat = self.selected_mod().is_some_and(|m| !has_second_stat(m));
+        self.secondary_slider.update(cx, |slider, cx| {
+            slider.set_disabled(pending || one_stat, cx);
+        });
+        self.total_min_input
+            .update(cx, |input, cx| input.set_disabled(pending, cx));
+        self.list_input
+            .update(cx, |input, cx| input.set_disabled(pending, cx));
     }
 }
 

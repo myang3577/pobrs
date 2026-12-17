@@ -3,13 +3,14 @@
 
 use gpui::Context;
 use pob_app::{
-    ApplyTimelessSeedRequest, TimelessFallbackWeightsRequest, TimelessSeedSearchRequest,
+    ApplyTimelessSeedRequest, CancelToken, TimelessFallbackWeightsRequest,
+    TimelessSeedSearchRequest,
 };
 
 use super::saved::{MILITANT_FAITH, RECLAIMED_MALEVOLENCE};
 use super::search_list::{format_search_list, parse_search_list, valid_filter};
 use super::state::{PendingOp, SearchListTab, TimelessFinderEntity};
-use crate::workbench::WorkbenchStore;
+use crate::workbench::{CancellableTask, EditOutcome};
 
 impl TimelessFinderEntity {
     pub(crate) fn load_catalog(&mut self, cx: &mut Context<Self>) {
@@ -150,29 +151,32 @@ impl TimelessFinderEntity {
         };
         self.op_req_id = self.op_req_id.wrapping_add(1);
         let req_id = self.op_req_id;
-        self.op_pending = Some(PendingOp::Search);
+        self.set_op_pending(Some(PendingOp::Search), cx);
         self.op_error = None;
         self.searched = Some(request.clone());
         self.result = None;
         self.added_seeds.clear();
+        let cancel = CancelToken::new();
+        let token = cancel.clone();
         let query = self
             .store
             .read(cx)
-            .query(move |wb| wb.find_timeless_seeds(&request), cx);
-        self.op_task = Some(cx.spawn(async move |this, cx| {
+            .query(move |wb| wb.find_timeless_seeds(&request, &token), cx);
+        let task = cx.spawn(async move |this, cx| {
             let outcome = query.await;
             let _ = this.update(cx, |state, cx| {
                 if state.op_req_id != req_id {
                     return;
                 }
-                state.op_pending = None;
+                state.set_op_pending(None, cx);
                 match outcome {
                     Ok(res) => state.result = Some(res),
                     Err(err) => state.op_error = Some(err.to_string()),
                 }
                 cx.notify();
             });
-        }));
+        });
+        self.op_task = Some(CancellableTask::new(cancel, task));
         cx.notify();
     }
 
@@ -193,31 +197,49 @@ impl TimelessFinderEntity {
         };
         self.op_req_id = self.op_req_id.wrapping_add(1);
         let req_id = self.op_req_id;
-        self.op_pending = Some(PendingOp::Apply);
+        self.set_op_pending(Some(PendingOp::Apply), cx);
         self.op_error = None;
-        let store = self.store.clone();
-        self.op_task = Some(cx.spawn(async move |this, cx| {
-            let bg = store.read_with(cx, |store, cx| {
-                let wb = store.workbench().clone();
-                cx.background_executor()
-                    .spawn(async move { wb.apply_timeless_seed(&request) })
-            });
-            let outcome = bg.await;
-            let _ = this.update(cx, |state, cx| {
-                if state.op_req_id != req_id {
-                    return;
-                }
-                state.op_pending = None;
-                match outcome {
-                    Ok(_) => {
-                        state.added_seeds.insert(seed);
-                        state.store.update(cx, WorkbenchStore::refresh);
+        self.op_task = None;
+        let finder = cx.entity().downgrade();
+        self.store.update(cx, |store, cx| {
+            store.run_edit_then(
+                move |wb| wb.apply_timeless_seed(&request),
+                move |outcome, store, cx| {
+                    let shown = finder.update(cx, |state, cx| {
+                        state.finish_apply(req_id, seed, &outcome, cx);
+                    });
+                    // A closed Finder cannot show the error, so the banner shows it.
+                    if shown.is_err()
+                        && let EditOutcome::Failed(message) = outcome
+                    {
+                        store.set_error(message, cx);
                     }
-                    Err(err) => state.op_error = Some(err.to_string()),
-                }
-                cx.notify();
-            });
-        }));
+                },
+                cx,
+            );
+        });
+        cx.notify();
+    }
+
+    /// Records the end of the seed apply `req_id`. The store already holds the edited build.
+    fn finish_apply(
+        &mut self,
+        req_id: u64,
+        seed: u32,
+        outcome: &EditOutcome,
+        cx: &mut Context<Self>,
+    ) {
+        if self.op_req_id != req_id {
+            return;
+        }
+        self.set_op_pending(None, cx);
+        match outcome {
+            EditOutcome::Applied => {
+                self.added_seeds.insert(seed);
+            }
+            EditOutcome::Failed(message) => self.op_error = Some(message.clone()),
+            EditOutcome::Dropped => {}
+        }
         cx.notify();
     }
 }

@@ -20,14 +20,15 @@ impl DesktopApp {
         if self.about_open {
             self.about_open = false;
             cx.notify();
-        } else if !self.has_open_modal() {
+        } else if !self.has_open_modal(cx) {
             self.about_open = true;
             cx.notify();
         }
     }
 
+    /// The modal layer. It covers the whole window, so a dialog backdrop blocks every control.
     pub(super) fn render_modals(&self, cx: &Context<Self>) -> Div {
-        let mut layer = div();
+        let mut layer = div().absolute().inset_0();
         if self.about_open {
             let version = self.store.read(cx).status().map(|s| s.app_version.clone());
             let app = cx.entity().downgrade();

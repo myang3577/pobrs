@@ -7,8 +7,8 @@ use super::super::tests::{
 };
 use super::MAX_POWER_WORKERS;
 use crate::{
-    AppState, GameBundle, NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot,
-    PowerMetric,
+    AppError, AppState, CancelToken, GameBundle, NodePowerEntry, NodePowerRequest, NodePowerResult,
+    NodePowerSnapshot, PowerMetric,
 };
 
 /// `PoE` 1 tree: 1 (start) - 2 (+10 life) - 3 (+30 life notable), 1 - 4 (keystone without
@@ -80,7 +80,9 @@ fn each_node_gets_the_power_of_the_node_alone_and_of_its_path_per_point() -> Tes
     let state = poe1_state()?;
     let doc_before = state.active_build().cloned();
 
-    let result = state.node_power_snapshot()?.compute(&life(None))?;
+    let result = state
+        .node_power_snapshot()?
+        .compute(&life(None), &CancelToken::new())?;
 
     // The keystone has no stats (`modKey == ""`), so it has no power.
     assert_eq!(entry_ids(&result), vec![2, 3, 6, 7]);
@@ -114,10 +116,16 @@ fn each_node_gets_the_power_of_the_node_alone_and_of_its_path_per_point() -> Tes
 #[test]
 fn max_depth_leaves_out_deeper_and_unreachable_nodes() -> TestResult {
     let snapshot = poe1_state()?.node_power_snapshot()?;
-    assert_eq!(entry_ids(&snapshot.compute(&life(Some(1)))?), vec![2]);
-    assert_eq!(entry_ids(&snapshot.compute(&life(Some(2)))?), vec![2, 3]);
     assert_eq!(
-        entry_ids(&snapshot.compute(&life(Some(0)))?),
+        entry_ids(&snapshot.compute(&life(Some(1)), &CancelToken::new())?),
+        vec![2]
+    );
+    assert_eq!(
+        entry_ids(&snapshot.compute(&life(Some(2)), &CancelToken::new())?),
+        vec![2, 3]
+    );
+    assert_eq!(
+        entry_ids(&snapshot.compute(&life(Some(0)), &CancelToken::new())?),
         Vec::<u32>::new()
     );
     Ok(())
@@ -127,7 +135,7 @@ fn max_depth_leaves_out_deeper_and_unreachable_nodes() -> TestResult {
 fn allocated_nodes_get_the_power_of_removing_them_and_their_dependents() -> TestResult {
     let snapshot = poe1_state_with("1,2,3")?.node_power_snapshot()?;
 
-    let result = snapshot.compute(&life(None))?;
+    let result = snapshot.compute(&life(None), &CancelToken::new())?;
 
     let path = entry(&result, 2)?;
     assert!(path.allocated);
@@ -152,7 +160,7 @@ fn offence_defence_measures_unallocated_nodes_only() -> TestResult {
         weapon_set: 0,
     };
 
-    let result = snapshot.compute(&request)?;
+    let result = snapshot.compute(&request, &CancelToken::new())?;
 
     assert_eq!(entry_ids(&result), vec![3, 6, 7]);
     let notable = entry(&result, 3)?;
@@ -208,7 +216,9 @@ fn mastery_entry(result: &NodePowerResult, effect: u32) -> Result<&NodePowerEntr
 fn each_free_effect_of_a_mastery_gets_a_power() -> TestResult {
     let state = mastery_state("1,8", "{8,13}")?;
 
-    let result = state.node_power_snapshot()?.compute(&life(None))?;
+    let result = state
+        .node_power_snapshot()?
+        .compute(&life(None), &CancelToken::new())?;
 
     let best = mastery_entry(&result, 11)?;
     assert_close(best.power, 50.0);
@@ -225,7 +235,9 @@ fn each_free_effect_of_a_mastery_gets_a_power() -> TestResult {
 fn an_allocated_mastery_gets_the_power_of_its_selected_effect() -> TestResult {
     let state = mastery_state("1,2,5", "{5,12}")?;
 
-    let result = state.node_power_snapshot()?.compute(&life(None))?;
+    let result = state
+        .node_power_snapshot()?
+        .compute(&life(None), &CancelToken::new())?;
 
     let selected = mastery_entry(&result, 12)?;
     assert!(selected.allocated);
@@ -247,10 +259,10 @@ fn power_needs_loaded_data_and_a_valid_weapon_set() -> TestResult {
         ..life(None)
     };
     assert!(
-        snapshot.compute(&with_set(1)).is_err(),
+        snapshot.compute(&with_set(1), &CancelToken::new()).is_err(),
         "PoE 1 has no weapon sets"
     );
-    assert!(snapshot.compute(&with_set(3)).is_err());
+    assert!(snapshot.compute(&with_set(3), &CancelToken::new()).is_err());
     Ok(())
 }
 
@@ -303,11 +315,11 @@ fn weapon_set_paths_go_around_unallocated_jewel_sockets() -> TestResult {
     let snapshot = poe2_socket_state()?.node_power_snapshot()?;
 
     // The socket must stay on the main tree, so the Set 1 path goes around it.
-    let set1 = snapshot.compute(&in_set(1))?;
+    let set1 = snapshot.compute(&in_set(1), &CancelToken::new())?;
     assert_eq!(entry(&set1, 4)?.points, Some(3));
     // Main mode starts from every allocated node, so its path goes from the Set 1 hub through
     // the socket.
-    let main = snapshot.compute(&in_set(0))?;
+    let main = snapshot.compute(&in_set(0), &CancelToken::new())?;
     assert_eq!(entry(&main, 4)?.points, Some(2));
     Ok(())
 }
@@ -320,8 +332,14 @@ fn weapon_set_paths_do_not_cross_an_unallocated_keystone() -> TestResult {
         test_node(3, "Notable", "notable", &[], &["+5 to Intelligence"]),
     ];
     let snapshot = poe2_state_with(&tree, "1", "")?.node_power_snapshot()?;
-    assert_eq!(entry(&snapshot.compute(&in_set(1))?, 3)?.points, None);
-    assert_eq!(entry(&snapshot.compute(&in_set(0))?, 3)?.points, Some(2));
+    assert_eq!(
+        entry(&snapshot.compute(&in_set(1), &CancelToken::new())?, 3)?.points,
+        None
+    );
+    assert_eq!(
+        entry(&snapshot.compute(&in_set(0), &CancelToken::new())?, 3)?.points,
+        Some(2)
+    );
     Ok(())
 }
 
@@ -338,7 +356,7 @@ fn cluster_snapshot() -> Result<NodePowerSnapshot, Box<dyn std::error::Error>> {
 
 #[test]
 fn cluster_jewel_nodes_have_their_cluster_path() -> TestResult {
-    let result = cluster_snapshot()?.compute(&life(None))?;
+    let result = cluster_snapshot()?.compute(&life(None), &CancelToken::new())?;
     let cluster: Vec<&NodePowerEntry> = result
         .entries
         .iter()
@@ -366,8 +384,8 @@ fn parallel_power_matches_sequential_evaluation() -> TestResult {
                 max_depth: None,
                 weapon_set,
             };
-            let sequential = snapshot.compute_on(&request, 1)?;
-            let parallel = snapshot.compute_on(&request, MAX_POWER_WORKERS)?;
+            let sequential = snapshot.compute_on(&request, 1, &CancelToken::new())?;
+            let parallel = snapshot.compute_on(&request, MAX_POWER_WORKERS, &CancelToken::new())?;
             assert_eq!(sequential, parallel, "{request:?}");
         }
     }
@@ -388,15 +406,29 @@ fn poe2_max_hit_power_stats_compute_ehp() -> TestResult {
         "FireMaximumHitTaken",
         "ChaosMaximumHitTaken",
     ] {
-        let result = snapshot.compute(&NodePowerRequest {
-            metric: PowerMetric::Stat(stat.to_owned()),
-            max_depth: None,
-            weapon_set: 0,
-        })?;
+        let result = snapshot.compute(
+            &NodePowerRequest {
+                metric: PowerMetric::Stat(stat.to_owned()),
+                max_depth: None,
+                weapon_set: 0,
+            },
+            &CancelToken::new(),
+        )?;
         assert!(
             entry(&result, 2)?.power > 0.0,
             "expected positive {stat} power for +50 Life node"
         );
     }
+    Ok(())
+}
+
+#[test]
+fn cancelled_power_stops_with_an_error() -> TestResult {
+    let snapshot = poe1_state_with("1,2")?.node_power_snapshot()?;
+    let cancel = CancelToken::new();
+    cancel.cancel();
+    let result = snapshot.compute(&life(None), &cancel);
+    assert!(matches!(result, Err(AppError::Cancelled)), "{result:?}");
+    assert!(snapshot.compute(&life(None), &CancelToken::new()).is_ok());
     Ok(())
 }

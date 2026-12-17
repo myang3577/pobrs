@@ -11,12 +11,19 @@ use crate::tabs::tree::view::PAN_STEP;
 
 /// Key context of the focused tree canvas.
 pub const TREE_CONTEXT: &str = "TreeCanvas";
-/// Key context of the entire Tree tab container.
+/// Key context that the shell root adds while the Tree tab is visible.
 pub const TREE_TAB_CONTEXT: &str = "TreeTab";
 /// Key context of the search input wrapper.
 pub const SEARCH_CONTEXT: &str = "TreeSearch";
 
+/// Context of the Tree tab shortcuts. The shell root has [`TREE_TAB_CONTEXT`] while the Tree tab
+/// is visible, so the shortcuts work wherever the focus is, except in text controls.
 const TAB_NON_TEXT: &str = "TreeTab && !TextControl";
+
+/// The keyboard and mouse help of the passive tree canvas for assistive technology.
+pub(crate) const TREE_KEY_HELP: &str = "Left/Right pan, Up/Down switch the tree, +/- or \
+PageUp/PageDown zoom, Ctrl-click zooms in and Ctrl-right-click out, 0 resets view, / or Ctrl+F \
+searches, P toggles power, Hold Shift to trace a path, Ctrl+C copies hovered node, Esc clears";
 
 actions!(
     tree,
@@ -198,6 +205,14 @@ impl TreeTab {
         }
         let next = !self.power.shown();
         self.set_power_shown(next, cx);
+    }
+
+    pub(crate) fn prev_spec(&mut self, _: &PrevSpec, _: &mut Window, cx: &mut Context<Self>) {
+        self.step_spec(-1, cx);
+    }
+
+    pub(crate) fn next_spec(&mut self, _: &NextSpec, _: &mut Window, cx: &mut Context<Self>) {
+        self.step_spec(1, cx);
     }
 
     pub(crate) fn step_spec(&mut self, delta: i32, cx: &mut Context<Self>) {

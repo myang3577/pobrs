@@ -2,6 +2,8 @@
 
 mod canvas;
 mod interactions;
+mod shortcuts;
+mod timeless;
 mod tools;
 
 use std::path::Path;
@@ -18,11 +20,14 @@ use pob_workbench::Workbench;
 use serde_json::json;
 
 use super::TreeTab;
+use crate::app::DesktopApp;
 use crate::workbench::WorkbenchStore;
 
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+/// A Tree tab in the desktop shell, as the app shows it.
 pub(super) struct Opened<'a> {
+    pub(super) app: Entity<DesktopApp>,
     pub(super) tab: Entity<TreeTab>,
     pub(super) store: Entity<WorkbenchStore>,
     pub(super) cx: &'a mut VisualTestContext,
@@ -66,18 +71,32 @@ pub(super) fn focus_tab(opened: &mut Opened<'_>) {
 }
 
 pub(super) fn open(cx: &mut TestAppContext) -> Result<Opened<'_>, Box<dyn std::error::Error>> {
-    cx.update(rubigo::init)?;
-    cx.update(super::bind_keys);
     let fixture = DesktopFixture::new("tree_tab")?;
     let data = fixture.write_game_data(Game::Poe1, "data")?;
-    let store = make_store(&fixture, &data, &[Game::Poe1], Game::Poe1, cx)?;
-    let for_tab = store.clone();
-    let (tab, cx) = cx.add_window_view(move |window, cx| TreeTab::new(for_tab, window, cx));
-    settle(cx);
+    open_shell(fixture, &data, &[Game::Poe1], Game::Poe1, cx)
+}
+
+/// Opens the desktop shell on the Tree tab with the focus on the shell root, as at startup.
+pub(super) fn open_shell<'a>(
+    fixture: DesktopFixture,
+    data: &Path,
+    games: &[Game],
+    initial: Game,
+    cx: &'a mut TestAppContext,
+) -> Result<Opened<'a>, Box<dyn std::error::Error>> {
+    cx.update(rubigo::init)?;
+    cx.update(crate::actions::bind_keys);
+    let store = make_store(&fixture, data, games, initial, cx)?;
+    let for_app = store.clone();
+    let (app, visual) = cx.add_window_view(move |window, cx| DesktopApp::new(for_app, window, cx));
+    visual.update(|window, _| window.activate_window());
+    settle(visual);
+    let tab = app.read_with(visual, |app, _| app.tree().clone());
     Ok(Opened {
+        app,
         tab,
         store,
-        cx,
+        cx: visual,
         _fixture: fixture,
     })
 }
@@ -142,20 +161,9 @@ pub(super) fn open_rich(
     game: Game,
     cx: &mut TestAppContext,
 ) -> Result<Opened<'_>, Box<dyn std::error::Error>> {
-    cx.update(rubigo::init)?;
-    cx.update(super::bind_keys);
     let fixture = DesktopFixture::new("tree_tools")?;
     let data = fixture.write_bundle("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
-    let store = make_store(&fixture, &data, &[game], game, cx)?;
-    let for_tab = store.clone();
-    let (tab, visual) = cx.add_window_view(move |window, cx| TreeTab::new(for_tab, window, cx));
-    settle(visual);
-    Ok(Opened {
-        tab,
-        store,
-        cx: visual,
-        _fixture: fixture,
-    })
+    open_shell(fixture, &data, &[game], game, cx)
 }
 
 pub(super) fn camera(opened: &Opened<'_>) -> Result<Camera, &'static str> {

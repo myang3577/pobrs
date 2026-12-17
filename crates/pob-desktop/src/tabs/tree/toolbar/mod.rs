@@ -9,8 +9,8 @@ pub(crate) mod spec_select;
 pub(crate) mod version;
 
 use gpui::{
-    AnyElement, App, Context, Entity, IntoElement, ParentElement, SharedString, Styled, div,
-    prelude::*, px,
+    AnyElement, App, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
+    div, prelude::*, px,
 };
 use pob_core::Game;
 use rubigo::{Button, Select, SelectEntry, SelectPlacement, TextInput, Theme};
@@ -89,7 +89,7 @@ pub(crate) fn render_toolbar<V: 'static>(
     reset_access: fn(&mut V) -> &mut ResetTreeState,
     on_toggle_compare: impl Fn(&mut V, bool, &mut Context<V>) + 'static,
     on_search_prev: impl Fn(&mut V, &mut Context<V>) + 'static,
-    on_open_timeless: impl Fn(&mut V, &mut Context<V>) + 'static,
+    on_open_timeless: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static,
     on_toggle_power: impl Fn(&mut V, bool, &mut Context<V>) + 'static,
     on_toggle_report: impl Fn(&mut V, &mut Context<V>) + 'static,
     cx: &Context<V>,
@@ -152,14 +152,18 @@ pub(crate) fn render_toolbar<V: 'static>(
             controls.has_build && controls.has_tree && controls.game == Game::Poe1,
             |bar| {
                 bar.child(
-                    Button::new("tree-timeless-finder-btn", "Find Timeless Jewel")
-                        .compact()
-                        .text_size(theme.text.compact)
-                        .on_click(move |_, _, cx| {
-                            let _ = timeless_entity.update(cx, |view, cx| {
-                                on_open_timeless(view, cx);
-                            });
-                        }),
+                    div()
+                        .debug_selector(|| "tree-timeless-finder-btn".to_owned())
+                        .child(
+                            Button::new("tree-timeless-finder-btn", "Find Timeless Jewel")
+                                .compact()
+                                .text_size(theme.text.compact)
+                                .on_click(move |_, window, cx| {
+                                    let _ = timeless_entity.update(cx, |view, cx| {
+                                        on_open_timeless(view, window, cx);
+                                    });
+                                }),
+                        ),
                 )
             },
         )
