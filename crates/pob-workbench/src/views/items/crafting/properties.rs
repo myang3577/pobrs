@@ -94,23 +94,6 @@ pub fn chosen_influences(picked: &[String], index: usize, name: &str) -> Vec<Str
     next
 }
 
-/// A quality box text as a quality from 0 to `max`, or `None` when it is not a number.
-#[must_use]
-pub fn clamp_quality(text: &str, max: u32) -> Option<u32> {
-    let value: f64 = text
-        .trim()
-        .parse()
-        .ok()
-        .filter(|value: &f64| value.is_finite())?;
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "the value is clamped to 0..=max first"
-    )]
-    let quality = value.trunc().clamp(0.0, f64::from(max)) as u32;
-    Some(quality)
-}
-
 /// The entry of rune `name` in the Rune drop-down: its name and the first line of its first slot.
 #[must_use]
 pub fn rune_summary(catalog: &[RuneOption], name: &str) -> String {

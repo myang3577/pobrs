@@ -2,7 +2,7 @@ use pob_app::{RuneOption, RuneSlotOption, TaggedModLine};
 use pob_core::Game;
 
 use crate::views::items::crafting::properties::{
-    chosen_influences, clamp_quality, full_catalyst_quality, modifier_rows, rune_entries,
+    chosen_influences, full_catalyst_quality, modifier_rows, rune_entries,
 };
 
 #[test]
@@ -11,15 +11,6 @@ fn keeps_two_different_influences_in_drop_down_order() {
     assert_eq!(chosen_influences(&picked, 1, "Elder"), ["Shaper", "Elder"]);
     assert_eq!(chosen_influences(&picked, 1, "Shaper"), ["Shaper"]);
     assert_eq!(chosen_influences(&picked, 0, ""), Vec::<String>::new());
-}
-
-#[test]
-fn clamps_a_quality_box_to_whole_numbers_in_range() {
-    assert_eq!(clamp_quality("25", 30), Some(25));
-    assert_eq!(clamp_quality("45.7", 30), Some(30));
-    assert_eq!(clamp_quality("-3", 30), Some(0));
-    assert_eq!(clamp_quality(" ", 30), None);
-    assert_eq!(clamp_quality("x", 30), None);
 }
 
 #[test]
