@@ -1,0 +1,296 @@
+//! The left column: the item set, the "Equipped items:" slot list of the active weapon set with
+//! the flask and charm check boxes, the rune slots of a `PoE` 2 character, and the passive tree
+//! with a "Socket #N:" row for each allocated jewel socket.
+
+mod render;
+mod socket_preview;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use gpui::{Context, Subscription};
+use pob_app::PlannerNoteTarget;
+use pob_workbench::BuildView;
+use pob_workbench::edit::tree_choices::TreeChoice;
+use pob_workbench::views::items::pool::{slot_choices, socket_choices, socketed_ids};
+use pob_workbench::views::items::slots::{
+    EquipmentRow, equipment_rows, rune_slot_label, tree_socket_rows,
+};
+
+pub(super) use self::socket_preview::SocketPreview;
+use super::ItemsTab;
+use super::choice::Choice;
+use super::hover::BoundsCell;
+use crate::dialogs::planner_note::{PlannerNoteClosed, open_planner_note};
+
+/// The item drop-down of one slot or socket.
+struct SlotControl {
+    choice: Choice<Option<u32>>,
+    bounds: BoundsCell,
+    _subscription: Subscription,
+}
+
+/// The rune drop-down of one rune slot of the character.
+struct RuneControl {
+    choice: Choice<Option<String>>,
+    _subscription: Subscription,
+}
+
+/// A "Socket #N:" row of the passive tree.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SocketRow {
+    node_id: u32,
+    node_name: String,
+    index: usize,
+}
+
+/// The controls of the slot column.
+#[derive(Default)]
+pub(super) struct SlotsState {
+    rows: Vec<EquipmentRow>,
+    slots: BTreeMap<String, SlotControl>,
+    sockets: Vec<SocketRow>,
+    socket_controls: BTreeMap<u32, SlotControl>,
+    runes: Vec<String>,
+    rune_controls: BTreeMap<String, RuneControl>,
+    pub(super) preview: SocketPreview,
+}
+
+fn none_and<T>(choices: impl IntoIterator<Item = (String, Option<T>)>) -> Vec<(String, Option<T>)> {
+    std::iter::once(("None".to_owned(), None))
+        .chain(choices)
+        .collect()
+}
+
+impl ItemsTab {
+    fn slot_control(&mut self, slot: &str, cx: &mut Context<Self>) -> &mut SlotControl {
+        if !self.slots.slots.contains_key(slot) {
+            let key = slot.to_owned();
+            let edit_slot = slot.to_owned();
+            let (choice, subscription) = Choice::new(
+                format!("slot-{slot}"),
+                format!("Item in {slot}"),
+                move |tab: &Self| tab.slots.slots.get(&key).map(|control| &control.choice),
+                move |tab, item: Option<u32>, cx| tab.equip_slot(&edit_slot, item, cx),
+                cx,
+            );
+            self.slots.slots.insert(
+                slot.to_owned(),
+                SlotControl {
+                    choice,
+                    bounds: BoundsCell::default(),
+                    _subscription: subscription,
+                },
+            );
+        }
+        self.slots
+            .slots
+            .get_mut(slot)
+            .unwrap_or_else(|| unreachable!("the slot control was inserted above"))
+    }
+
+    fn socket_control(&mut self, row: &SocketRow, cx: &mut Context<Self>) -> &mut SlotControl {
+        let node_id = row.node_id;
+        if let std::collections::btree_map::Entry::Vacant(entry) =
+            self.slots.socket_controls.entry(node_id)
+        {
+            let label = format!("Socket #{}: {}", row.index, row.node_name);
+            let (choice, subscription) = Choice::new(
+                format!("socket-{node_id}"),
+                label,
+                move |tab: &Self| {
+                    tab.slots
+                        .socket_controls
+                        .get(&node_id)
+                        .map(|control| &control.choice)
+                },
+                move |tab, item_id: Option<u32>, cx| {
+                    tab.store.update(cx, |store, cx| {
+                        store.make_tree_choice(TreeChoice::Jewel { node_id, item_id }, cx);
+                    });
+                },
+                cx,
+            );
+            entry.insert(SlotControl {
+                choice,
+                bounds: BoundsCell::default(),
+                _subscription: subscription,
+            });
+        }
+        self.slots
+            .socket_controls
+            .get_mut(&node_id)
+            .unwrap_or_else(|| unreachable!("the socket control was inserted above"))
+    }
+
+    fn rune_control(&mut self, slot: &str, cx: &mut Context<Self>) -> &mut RuneControl {
+        if !self.slots.rune_controls.contains_key(slot) {
+            let key = slot.to_owned();
+            let edit_slot = slot.to_owned();
+            let (choice, subscription) = Choice::new(
+                format!("rune-{slot}"),
+                rune_slot_label(slot).to_owned(),
+                move |tab: &Self| {
+                    tab.slots
+                        .rune_controls
+                        .get(&key)
+                        .map(|control| &control.choice)
+                },
+                move |tab, rune: Option<String>, cx| {
+                    let slot = edit_slot.clone();
+                    tab.store.update(cx, |store, cx| {
+                        store.run_edit(move |wb| wb.set_character_rune(&slot, rune.as_deref()), cx);
+                    });
+                },
+                cx,
+            );
+            self.slots.rune_controls.insert(
+                slot.to_owned(),
+                RuneControl {
+                    choice,
+                    _subscription: subscription,
+                },
+            );
+        }
+        self.slots
+            .rune_controls
+            .get_mut(slot)
+            .unwrap_or_else(|| unreachable!("the rune control was inserted above"))
+    }
+
+    /// Updates the slot, rune, and socket drop-downs for the build.
+    pub(super) fn sync_slots(&mut self, cx: &mut Context<Self>) {
+        let build = self.build(cx).cloned();
+        let game = self.store.read(cx).active_game();
+        let Some(build) = build else {
+            self.slots = SlotsState::default();
+            return;
+        };
+        let socketed = socketed_ids(&build.jewel_sockets);
+        self.slots.rows = equipment_rows(game, &build.equipment_slots, build.sets.weapon_set);
+        let rows = self.slots.rows.clone();
+        let shown: BTreeSet<&str> = rows.iter().map(|row| row.slot.as_str()).collect();
+        self.slots
+            .slots
+            .retain(|slot, _| shown.contains(slot.as_str()));
+        for row in &rows {
+            let current = build
+                .items
+                .iter()
+                .find(|item| item.slot == row.slot)
+                .map(|item| item.id);
+            let choices = slot_choices(&row.slot, &build.all_items, current, &socketed);
+            let disabled = choices.is_empty();
+            let options = none_and(choices.into_iter().map(|c| (c.title, Some(c.id))));
+            self.slot_control(&row.slot, cx)
+                .choice
+                .set(options, Some(&current), disabled, cx);
+        }
+        self.sync_sockets(&build, &socketed, cx);
+        self.sync_runes(&build, cx);
+    }
+
+    fn sync_sockets(
+        &mut self,
+        build: &BuildView,
+        socketed: &BTreeSet<u32>,
+        cx: &mut Context<Self>,
+    ) {
+        self.slots.sockets = tree_socket_rows(&build.jewel_sockets)
+            .into_iter()
+            .enumerate()
+            .map(|(index, socket)| SocketRow {
+                node_id: socket.node_id,
+                node_name: socket.node_name.clone(),
+                index: index + 1,
+            })
+            .collect();
+        let rows = self.slots.sockets.clone();
+        self.slots
+            .socket_controls
+            .retain(|node, _| rows.iter().any(|row| row.node_id == *node));
+        for row in &rows {
+            let Some(socket) = build
+                .jewel_sockets
+                .iter()
+                .find(|s| s.node_id == row.node_id)
+            else {
+                continue;
+            };
+            let choices = socket_choices(build, socket, socketed);
+            let disabled = choices.is_empty();
+            let options = none_and(choices.into_iter().map(|c| (c.title, Some(c.id))));
+            self.socket_control(row, cx)
+                .choice
+                .set(options, Some(&socket.item_id), disabled, cx);
+        }
+    }
+
+    fn sync_runes(&mut self, build: &BuildView, cx: &mut Context<Self>) {
+        self.slots.runes = build
+            .character_runes
+            .iter()
+            .map(|slot| slot.slot.clone())
+            .collect();
+        let shown = self.slots.runes.clone();
+        self.slots
+            .rune_controls
+            .retain(|slot, _| shown.contains(slot));
+        for slot in &build.character_runes {
+            let mut options = vec![("None".to_owned(), None)];
+            if let Some(rune) = &slot.rune
+                && slot.options.iter().all(|option| option.name != *rune)
+            {
+                options.push((format!("{rune} (does not fit)"), Some(rune.clone())));
+            }
+            options.extend(slot.options.iter().map(|option| {
+                let lines = option.lines.join(", ");
+                let label = if lines.is_empty() {
+                    option.name.clone()
+                } else {
+                    format!("{} — {lines}", option.name)
+                };
+                (label, Some(option.name.clone()))
+            }));
+            self.rune_control(&slot.slot, cx)
+                .choice
+                .set(options, Some(&slot.rune), false, cx);
+        }
+    }
+
+    /// Equips build item `item` in `slot`, or empties the slot.
+    pub(super) fn equip_slot(&mut self, slot: &str, item: Option<u32>, cx: &mut Context<Self>) {
+        let slot = slot.to_owned();
+        self.store.update(cx, |store, cx| match item {
+            Some(id) => store.run_edit(move |wb| wb.equip_pool_item(id, &slot), cx),
+            None => store.run_edit(move |wb| wb.unequip_slot(&slot), cx),
+        });
+    }
+}
+
+impl ItemsTab {
+    /// Opens the build planner note of item slot `slot` (`PoE` 2).
+    pub(super) fn open_slot_note(
+        &mut self,
+        slot: &str,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        open_planner_note(
+            &self.store,
+            PlannerNoteTarget::Slot {
+                slot: slot.to_owned(),
+            },
+            slot.to_owned(),
+            |tab: &mut Self, dialog, _, cx| {
+                let subscription = cx.subscribe(&dialog, |tab, _, _: &PlannerNoteClosed, cx| {
+                    tab.note = None;
+                    cx.notify();
+                });
+                tab.note = Some((dialog, subscription));
+                cx.notify();
+            },
+            window,
+            cx,
+        );
+    }
+}

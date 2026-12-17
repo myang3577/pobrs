@@ -116,14 +116,10 @@ const POWER_STATS: &[(&str, &str, &str)] = &[
     ("Rarity of Items found", "", "EffectiveLootRarityMod"),
 ];
 
-fn has_minion_copy(stat: &str) -> bool {
-    !stat.contains("DPS") && !NOT_ON_MINIONS.contains(&stat)
-}
-
-/// All node power stat options for `game`, starting with `Offence/Defence`.
-#[must_use]
-pub(crate) fn power_stat_options(game: Game) -> Vec<PowerStatOption> {
-    let known: Vec<(&str, &str)> = POWER_STATS
+/// The `(label, stat)` pairs of `game` in upstream order. The sort drop-down of the unique items
+/// lists them.
+pub(crate) fn item_sort_stats(game: Game) -> Vec<(&'static str, &'static str)> {
+    POWER_STATS
         .iter()
         .filter_map(|&(label, poe1, poe2)| {
             let stat = match game {
@@ -132,7 +128,17 @@ pub(crate) fn power_stat_options(game: Game) -> Vec<PowerStatOption> {
             };
             (!stat.is_empty()).then_some((label, stat))
         })
-        .collect();
+        .collect()
+}
+
+fn has_minion_copy(stat: &str) -> bool {
+    !stat.contains("DPS") && !NOT_ON_MINIONS.contains(&stat)
+}
+
+/// All node power stat options for `game`, starting with `Offence/Defence`.
+#[must_use]
+pub(crate) fn power_stat_options(game: Game) -> Vec<PowerStatOption> {
+    let known = item_sort_stats(game);
     let mut out = Vec::with_capacity(1 + known.len() * 2);
     out.push(PowerStatOption {
         label: "Offence/Defence".to_owned(),

@@ -1,0 +1,310 @@
+//! The item databases below the item pool: the unique items, the rare templates, and the `PoE` 1
+//! viscera. `PoE` 1 picks one with the "Import from:" drop-down; `PoE` 2 with buttons, or shows
+//! both stacked in a window at least 980 pixels high.
+
+mod picker;
+mod ranking;
+mod render;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use gpui::{Context, Entity, EventEmitter, Focusable, Subscription, Task, Window};
+use pob_core::Game;
+use pob_workbench::views::items::database::{CatalogItem, CharacterLimits, DatabaseKind};
+use pob_workbench::{Workbench, WorkbenchError};
+use rubigo::TextInput;
+
+use self::picker::Picker;
+use super::choice::Choice;
+use crate::widgets::item_card::ItemPreview;
+use crate::workbench::WorkbenchStore;
+
+/// Window height from which `PoE` 2 shows both databases (`ItemsTab.lua`).
+const STACKED_MIN_HEIGHT: f32 = 980.;
+
+/// What the database browser asks of the Items tab.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DatabaseEvent {
+    /// Show item text as the display item.
+    Open(String),
+    /// The item text under the pointer changed, for the copy key.
+    Hover(Option<String>),
+}
+
+/// The load state of the list of a database.
+#[derive(Debug, Clone)]
+enum ListState {
+    /// The list is loading.
+    Loading,
+    /// The list failed to load.
+    Failed(String),
+    /// The items of the list.
+    Ready(Arc<Vec<CatalogItem>>),
+}
+
+/// The item databases.
+pub struct DatabaseBrowser {
+    store: Entity<WorkbenchStore>,
+    game: Game,
+    loaded: bool,
+    selected: DatabaseKind,
+    kind_choice: Choice<DatabaseKind>,
+    lists: HashMap<DatabaseKind, ListState>,
+    list_tasks: HashMap<DatabaseKind, Task<()>>,
+    pickers: HashMap<DatabaseKind, Picker>,
+    rank_tasks: HashMap<DatabaseKind, Task<()>>,
+    revision: u64,
+    hovered: Option<(DatabaseKind, usize)>,
+    preview: ItemPreview,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl EventEmitter<DatabaseEvent> for DatabaseBrowser {}
+
+impl DatabaseBrowser {
+    /// The databases of the active game of `store`.
+    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let (kind_choice, kind_sub) = Choice::new(
+            "db-import-from",
+            "Import from",
+            |browser: &Self| Some(&browser.kind_choice),
+            Self::select_kind,
+            cx,
+        );
+        let mut subscriptions = vec![kind_sub, cx.observe(&store, |this, _, cx| this.sync(cx))];
+        let mut pickers = HashMap::new();
+        for kind in [
+            DatabaseKind::Unique,
+            DatabaseKind::Rare,
+            DatabaseKind::Viscera,
+        ] {
+            let (picker, subs) = Picker::new(kind, window, cx);
+            pickers.insert(kind, picker);
+            subscriptions.extend(subs);
+        }
+        let game = store.read(cx).active_game();
+        let mut browser = Self {
+            store,
+            game,
+            loaded: false,
+            selected: DatabaseKind::Unique,
+            kind_choice,
+            lists: HashMap::new(),
+            list_tasks: HashMap::new(),
+            pickers,
+            rank_tasks: HashMap::new(),
+            revision: 0,
+            hovered: None,
+            preview: ItemPreview::default(),
+            _subscriptions: subscriptions,
+        };
+        browser.sync(cx);
+        browser
+    }
+
+    /// The selected database. `PoE` 2 has no viscera.
+    #[must_use]
+    pub fn active_kind(&self) -> DatabaseKind {
+        if self.game == Game::Poe2 && self.selected == DatabaseKind::Viscera {
+            DatabaseKind::Unique
+        } else {
+            self.selected
+        }
+    }
+
+    /// The listed items of `kind`, filtered and sorted.
+    #[must_use]
+    pub fn rows(&self, kind: DatabaseKind) -> Vec<&CatalogItem> {
+        let (Some(ListState::Ready(items)), Some(picker)) =
+            (self.lists.get(&kind), self.pickers.get(&kind))
+        else {
+            return Vec::new();
+        };
+        picker.rows.iter().map(|&row| &items[row]).collect()
+    }
+
+    fn stacked(&self, window: &Window) -> bool {
+        self.game == Game::Poe2 && window.viewport_size().height >= gpui::px(STACKED_MIN_HEIGHT)
+    }
+
+    /// The databases that show.
+    fn shown(&self, window: &Window) -> Vec<DatabaseKind> {
+        if self.stacked(window) {
+            vec![DatabaseKind::Unique, DatabaseKind::Rare]
+        } else {
+            vec![self.active_kind()]
+        }
+    }
+
+    fn select_kind(&mut self, kind: DatabaseKind, cx: &mut Context<Self>) {
+        self.selected = kind;
+        self.kind_choice.set(
+            kind_options(self.game),
+            Some(&self.active_kind()),
+            false,
+            cx,
+        );
+        self.ensure_list(kind, cx);
+        cx.notify();
+    }
+
+    fn sync(&mut self, cx: &mut Context<Self>) {
+        let store = self.store.read(cx);
+        let game = store.active_game();
+        let loaded = store.is_data_loaded(game);
+        let revision = store.build_revision();
+        if game != self.game || loaded != self.loaded {
+            self.game = game;
+            self.loaded = loaded;
+            self.lists.clear();
+            self.list_tasks.clear();
+            for picker in self.pickers.values_mut() {
+                picker.changes.clear();
+                picker.selected = None;
+            }
+        }
+        self.kind_choice
+            .set(kind_options(game), Some(&self.active_kind()), false, cx);
+        let kinds: Vec<DatabaseKind> = if game == Game::Poe2 {
+            vec![DatabaseKind::Unique, DatabaseKind::Rare]
+        } else {
+            vec![self.active_kind()]
+        };
+        for kind in kinds {
+            self.ensure_list(kind, cx);
+        }
+        if revision != self.revision {
+            self.revision = revision;
+            for kind in [
+                DatabaseKind::Unique,
+                DatabaseKind::Rare,
+                DatabaseKind::Viscera,
+            ] {
+                self.refilter(kind, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Loads the list of `kind` when the game data is loaded and the list is not there.
+    fn ensure_list(&mut self, kind: DatabaseKind, cx: &mut Context<Self>) {
+        if !self.loaded || self.lists.contains_key(&kind) {
+            return;
+        }
+        let game = self.game;
+        self.lists.insert(kind, ListState::Loading);
+        let query = self
+            .store
+            .read(cx)
+            .query(move |wb| list_items(wb, kind, game), cx);
+        let task = cx.spawn(async move |this, cx| {
+            let result = query.await;
+            let _ = this.update(cx, |this, cx| {
+                if this.game != game {
+                    return;
+                }
+                let state = match result {
+                    Ok(items) => ListState::Ready(Arc::new(items)),
+                    Err(error) => ListState::Failed(error.to_string()),
+                };
+                this.lists.insert(kind, state);
+                this.refilter(kind, cx);
+                cx.notify();
+            });
+        });
+        self.list_tasks.insert(kind, task);
+    }
+
+    /// The items of the list of `kind`. Empty until the list is loaded.
+    fn items(&self, kind: DatabaseKind) -> Arc<Vec<CatalogItem>> {
+        match self.lists.get(&kind) {
+            Some(ListState::Ready(items)) => Arc::clone(items),
+            _ => Arc::new(Vec::new()),
+        }
+    }
+
+    /// Filters and sorts the items of `kind` again.
+    fn refilter(&mut self, kind: DatabaseKind, cx: &mut Context<Self>) {
+        let limits = CharacterLimits::of(self.store.read(cx).build());
+        let items = self.items(kind);
+        let game = self.game;
+        if let Some(picker) = self.pickers.get_mut(&kind) {
+            picker.refresh(game, &items, &limits, cx);
+        }
+        self.rank(kind, cx);
+        cx.notify();
+    }
+
+    /// Focuses the search field of the database (`Ctrl+F`): `PoE` 1 switches between the uniques
+    /// and the rare templates; `PoE` 2 focuses the search of the selected database.
+    pub fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let target = if self.game == Game::Poe2 {
+            if self.active_kind() == DatabaseKind::Rare {
+                DatabaseKind::Rare
+            } else {
+                DatabaseKind::Unique
+            }
+        } else {
+            let focused = |kind| {
+                self.pickers.get(&kind).is_some_and(|picker| {
+                    picker
+                        .controls
+                        .search
+                        .read(cx)
+                        .focus_handle(cx)
+                        .is_focused(window)
+                })
+            };
+            let in_unique = focused(DatabaseKind::Unique);
+            let in_rare = focused(DatabaseKind::Rare);
+            if in_unique || (!in_rare && self.active_kind() == DatabaseKind::Rare) {
+                DatabaseKind::Rare
+            } else {
+                DatabaseKind::Unique
+            }
+        };
+        if self.game == Game::Poe1 && self.active_kind() != target {
+            self.select_kind(target, cx);
+        }
+        if let Some(picker) = self.pickers.get(&target) {
+            let search = picker.controls.search.clone();
+            search.update(cx, TextInput::select_all_text);
+            let focus = search.read(cx).focus_handle(cx);
+            // A switched database draws its search field in the next frame.
+            window.defer(cx, move |window, cx| window.focus(&focus, cx));
+        }
+        cx.notify();
+    }
+}
+
+fn kind_options(game: Game) -> Vec<(String, DatabaseKind)> {
+    DatabaseKind::for_game(game)
+        .iter()
+        .map(|kind| (kind.label().to_owned(), *kind))
+        .collect()
+}
+
+fn list_items(
+    workbench: &Workbench,
+    kind: DatabaseKind,
+    game: Game,
+) -> Result<Vec<CatalogItem>, WorkbenchError> {
+    Ok(match kind {
+        DatabaseKind::Unique => workbench
+            .list_uniques(game)?
+            .into_iter()
+            .map(CatalogItem::from)
+            .collect(),
+        DatabaseKind::Rare => workbench
+            .list_rares(game)?
+            .into_iter()
+            .map(CatalogItem::from)
+            .collect(),
+        DatabaseKind::Viscera => workbench
+            .list_viscera(game)?
+            .into_iter()
+            .map(CatalogItem::from)
+            .collect(),
+    })
+}

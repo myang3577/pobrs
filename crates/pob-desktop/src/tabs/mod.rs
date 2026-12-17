@@ -7,6 +7,7 @@
 
 pub mod config;
 pub mod import;
+pub mod items;
 pub mod notes;
 pub mod skills;
 
@@ -21,6 +22,8 @@ pub enum TabId {
     Configuration,
     /// Notes of the build.
     Notes,
+    /// The items: equipment slots, the item pool, the item databases, and the display item.
+    Items,
     /// The passive tree.
     Tree,
     /// Socket groups, gems, and Gem Options.
@@ -36,7 +39,7 @@ impl TabId {
     pub const fn rows() -> &'static [TabRow] {
         &[
             &[Self::ImportExport, Self::Notes, Self::Configuration],
-            &[Self::Tree, Self::Skills],
+            &[Self::Tree, Self::Skills, Self::Items],
         ]
     }
 
@@ -49,6 +52,7 @@ impl TabId {
             Self::Notes => "Notes",
             Self::Tree => "Tree",
             Self::Skills => "Skills",
+            Self::Items => "Items",
         }
     }
 
@@ -58,6 +62,7 @@ impl TabId {
         match number {
             1 => Some(Self::Tree),
             2 => Some(Self::Skills),
+            3 => Some(Self::Items),
             5 => Some(Self::Configuration),
             6 => Some(Self::Notes),
             _ => None,

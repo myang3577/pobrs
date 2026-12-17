@@ -1,0 +1,169 @@
+//! GPUI interaction tests of the Items tab: the slots, the item pool, the item databases, the
+//! shared items, the display item, and the shortcuts of the tab.
+
+mod database;
+mod pool;
+mod shortcuts;
+mod slots;
+#[path = "../support/mod.rs"]
+mod support;
+
+use gpui::{
+    Bounds, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, TestAppContext,
+    VisualTestContext,
+};
+use pob_app::ImportTarget;
+use pob_desktop::actions::SelectTab3;
+use pob_desktop::tabs::items::ItemsTab;
+use pob_desktop::{DesktopApp, TabId, WorkbenchStore};
+use pob_fixtures::DesktopFixture;
+use pob_workbench::BuildView;
+
+pub(crate) use support::{open_shell, write_both_games};
+
+/// A build with 2 rings, a flask, and an unused ring.
+pub(crate) const ITEMS_XML: &str = r#"<PathOfBuilding>
+  <Build level="50" className="Marauder" mainSocketGroup="1"/>
+  <Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
+  <Items activeItemSet="1">
+    <Item id="1">Rarity: RARE
+Doom Bite
+Steel Ring
++10 to Strength</Item>
+    <Item id="2">Rarity: MAGIC
+Divine Life Flask of Staunching</Item>
+    <Item id="3">Rarity: RARE
+Gale Coil
+Iron Ring
++20 to Dexterity</Item>
+    <ItemSet id="1">
+      <Slot name="Ring 1" itemId="1"/>
+      <Slot name="Flask 1" itemId="2" active="false"/>
+    </ItemSet>
+  </Items>
+</PathOfBuilding>"#;
+
+/// An open shell on the Items tab with [`ITEMS_XML`].
+pub(crate) struct ItemsShell<'a> {
+    pub(crate) app: Entity<DesktopApp>,
+    pub(crate) store: Entity<WorkbenchStore>,
+    pub(crate) cx: &'a mut VisualTestContext,
+    _fixture: DesktopFixture,
+}
+
+/// Opens the shell with game data, imports `xml`, and shows the Items tab.
+pub(crate) fn open_items<'a>(
+    label: &str,
+    xml: &str,
+    cx: &'a mut TestAppContext,
+) -> Option<ItemsShell<'a>> {
+    open_items_with(label, xml, write_both_games, cx)
+}
+
+/// Opens the shell with the game data that `data` writes, imports `xml`, and shows the Items tab.
+pub(crate) fn open_items_with<'a>(
+    label: &str,
+    xml: &str,
+    data: impl FnOnce(&DesktopFixture) -> std::path::PathBuf,
+    cx: &'a mut TestAppContext,
+) -> Option<ItemsShell<'a>> {
+    let fixture = DesktopFixture::new(label).ok()?;
+    let data_dir = data(&fixture);
+    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let input = xml.to_owned();
+    store.update(visual, |store, cx| {
+        store.import_build(input, ImportTarget::New, None, cx);
+    });
+    visual.run_until_parked();
+    visual.dispatch_action(SelectTab3);
+    visual.run_until_parked();
+    assert_eq!(
+        app.read_with(visual, |app, _| app.active_tab()),
+        Some(TabId::Items)
+    );
+    Some(ItemsShell {
+        app,
+        store,
+        cx: visual,
+        _fixture: fixture,
+    })
+}
+
+impl ItemsShell<'_> {
+    /// The current build.
+    pub(crate) fn build(&mut self) -> Option<BuildView> {
+        self.store
+            .read_with(self.cx, |store, _| store.build().cloned())
+    }
+
+    /// The Items tab.
+    pub(crate) fn tab(&mut self) -> Entity<ItemsTab> {
+        self.app
+            .read_with(self.cx, |app, _| app.items_tab().clone())
+    }
+
+    /// The painted bounds of the element with `selector`.
+    pub(crate) fn bounds(&mut self, selector: &str) -> Bounds<Pixels> {
+        self.cx.run_until_parked();
+        let selector: &'static str = Box::leak(selector.to_owned().into_boxed_str());
+        let bounds = self.cx.debug_bounds(selector);
+        assert!(bounds.is_some(), "{selector} is painted");
+        bounds.unwrap_or_default()
+    }
+
+    /// Clicks the element with `selector` with `modifiers`.
+    pub(crate) fn click_with(&mut self, selector: &str, modifiers: Modifiers) {
+        let center = self.bounds(selector).center();
+        self.cx.simulate_click(center, modifiers);
+        self.cx.run_until_parked();
+    }
+
+    /// Clicks the element with `selector`.
+    pub(crate) fn click(&mut self, selector: &str) {
+        self.click_with(selector, Modifiers::default());
+    }
+
+    /// Double-clicks the element with `selector`.
+    pub(crate) fn double_click(&mut self, selector: &str) {
+        let position = self.bounds(selector).center();
+        for click_count in [1, 2] {
+            self.cx.simulate_event(MouseDownEvent {
+                button: MouseButton::Left,
+                position,
+                modifiers: Modifiers::default(),
+                click_count,
+                first_mouse: false,
+            });
+            self.cx.simulate_event(MouseUpEvent {
+                button: MouseButton::Left,
+                position,
+                modifiers: Modifiers::default(),
+                click_count,
+            });
+        }
+        self.cx.run_until_parked();
+    }
+
+    /// Moves the pointer over the element with `selector`.
+    pub(crate) fn hover(&mut self, selector: &str) {
+        let center = self.bounds(selector).center();
+        self.cx
+            .simulate_mouse_move(center, None, Modifiers::default());
+        self.cx.run_until_parked();
+    }
+
+    /// Types `keys` and lets the edits run.
+    pub(crate) fn keys(&mut self, keys: &str) {
+        self.cx.simulate_keystrokes(keys);
+        self.cx.run_until_parked();
+    }
+
+    /// The item ID in `slot` of the active item set.
+    pub(crate) fn item_in(&mut self, slot: &str) -> Option<u32> {
+        self.build()?
+            .items
+            .iter()
+            .find(|item| item.slot == slot)
+            .map(|item| item.id)
+    }
+}
