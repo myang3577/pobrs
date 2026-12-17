@@ -62,14 +62,14 @@ Measure each development loop separately:
 4. Record `export_hash` from `data/assets/{poe1,poe2}/manifest.json`. Any
    export optimization must keep both hashes byte-for-byte identical.
 
-### 3. Rust Backend and Desktop IPC (`backend`)
+### 3. Rust Engine and Workbench (`backend`)
 
 Profile in `--release --locked` mode against real exported bundles in `data/`
 and real endgame builds from `../pobrs-parity/{poe1,poe2}/builds/` (one large, one medium per
 game). Measure:
 
 1. **Startup / load**: `GameBundle::load_from_dir(game, data_dir)` and
-   `tree_view::tree_graph_view(&bundle.tree)` + `serde_json::to_vec` size and time.
+   `TreeGraph::from_tree(&bundle.tree)` build time.
 2. **Import and calculation**:
    - `import_build_input(&xml)` (XML parse only).
    - `evaluate_build(&doc, &bundle)` — 1st uncached (lazy mod-parser index, regex, and timeless LUT
@@ -85,9 +85,9 @@ game). Measure:
        --game <poe1|poe2>
      ```
 
-3. **Interactive edit, hover, and batch-ranking IPC**:
-   - `build_view::build_view(...)` + `serde_json::to_vec` size and time (this runs on every single
-     user edit; watch for uncached per-item or per-skill work).
+3. **Interactive edit, hover, and batch ranking**:
+   - `Workbench::build_view()` (this runs on every single user edit; watch for uncached per-item or
+     per-skill work).
    - `passive_tree_annotations(doc, bundle)`.
    - `preview_node_toggle` (allocated and unallocated), `preview_equip_item`.
    - Batch evaluation loops: `compute_node_power`, `rank_anoints`, and `rank_uniques_for_slot`

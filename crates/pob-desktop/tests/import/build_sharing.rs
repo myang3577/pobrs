@@ -90,11 +90,11 @@ fn browse_fills_the_data_directory_without_a_load_and_ignores_cancel(cx: &mut Te
 
     tab.update(cx, |tab, cx| tab.browse_data_dir(Game::Poe1, cx));
     assert!(cx.did_prompt_for_paths());
-    cx.simulate_path_prompt_response(|_| Some(vec![PathBuf::from("/mock/poe1-data")]));
+    cx.simulate_path_prompt_response(|_| Some(vec![PathBuf::from("/test/poe1-data")]));
     cx.run_until_parked();
     assert_eq!(
         input.read_with(cx, |input, _| input.text().to_string()),
-        "/mock/poe1-data"
+        "/test/poe1-data"
     );
     assert_eq!(notice(&store, cx), notice_before, "Browse does not load");
 
@@ -103,7 +103,7 @@ fn browse_fills_the_data_directory_without_a_load_and_ignores_cancel(cx: &mut Te
     cx.run_until_parked();
     assert_eq!(
         input.read_with(cx, |input, _| input.text().to_string()),
-        "/mock/poe1-data"
+        "/test/poe1-data"
     );
 }
 
