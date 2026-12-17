@@ -5,6 +5,7 @@ pub(crate) mod cache;
 mod cache_tests;
 pub mod card;
 pub mod clipboard;
+pub mod crafting;
 pub mod database;
 #[cfg(test)]
 mod database_tests;
