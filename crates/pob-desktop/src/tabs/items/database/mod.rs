@@ -18,7 +18,7 @@ use rubigo::TextInput;
 use self::picker::Picker;
 use super::choice::Choice;
 use crate::widgets::item_card::ItemPreview;
-use crate::workbench::WorkbenchStore;
+use crate::workbench::{CancellableTask, WorkbenchEvent, WorkbenchStore};
 
 /// Window height from which `PoE` 2 shows both databases (`ItemsTab.lua`).
 const STACKED_MIN_HEIGHT: f32 = 980.;
@@ -53,7 +53,9 @@ pub struct DatabaseBrowser {
     lists: HashMap<DatabaseKind, ListState>,
     list_tasks: HashMap<DatabaseKind, Task<()>>,
     pickers: HashMap<DatabaseKind, Picker>,
-    rank_tasks: HashMap<DatabaseKind, Task<()>>,
+    rank_tasks: HashMap<DatabaseKind, CancellableTask>,
+    /// The databases that the Items tab draws. Empty while the tab is hidden.
+    shown_kinds: Vec<DatabaseKind>,
     revision: u64,
     hovered: Option<(DatabaseKind, usize)>,
     preview: ItemPreview,
@@ -72,7 +74,15 @@ impl DatabaseBrowser {
             Self::select_kind,
             cx,
         );
-        let mut subscriptions = vec![kind_sub, cx.observe(&store, |this, _, cx| this.sync(cx))];
+        let mut subscriptions = vec![
+            kind_sub,
+            cx.observe(&store, |this, _, cx| this.sync(cx)),
+            cx.subscribe(&store, |this, _, event, cx| {
+                if matches!(event, WorkbenchEvent::BuildReplaced) {
+                    this.reset_sort(cx);
+                }
+            }),
+        ];
         let mut pickers = HashMap::new();
         for kind in [
             DatabaseKind::Unique,
@@ -94,6 +104,7 @@ impl DatabaseBrowser {
             list_tasks: HashMap::new(),
             pickers,
             rank_tasks: HashMap::new(),
+            shown_kinds: Vec::new(),
             revision: 0,
             hovered: None,
             preview: ItemPreview::default(),
@@ -224,16 +235,44 @@ impl DatabaseBrowser {
         }
     }
 
-    /// Filters and sorts the items of `kind` again.
+    /// Filters and sorts the items of `kind` again, and ranks them by the sort stat after a delay.
     fn refilter(&mut self, kind: DatabaseKind, cx: &mut Context<Self>) {
+        self.resort(kind, cx);
+        self.rank(kind, true, cx);
+    }
+
+    /// Filters and sorts the items of `kind` again.
+    fn resort(&mut self, kind: DatabaseKind, cx: &mut Context<Self>) {
         let limits = CharacterLimits::of(self.store.read(cx).build());
         let items = self.items(kind);
         let game = self.game;
         if let Some(picker) = self.pickers.get_mut(&kind) {
             picker.refresh(game, &items, &limits, cx);
         }
-        self.rank(kind, cx);
         cx.notify();
+    }
+
+    /// Sorts the uniques by name again, as a new build does.
+    fn reset_sort(&mut self, cx: &mut Context<Self>) {
+        if let Some(picker) = self.pickers.get_mut(&DatabaseKind::Unique)
+            && !picker.sort_stat.is_empty()
+        {
+            picker.sort_stat.clear();
+            self.refilter(DatabaseKind::Unique, cx);
+        }
+    }
+
+    /// Stops the rankings while the Items tab is hidden.
+    pub fn hide(&mut self, cx: &mut Context<Self>) {
+        self.set_shown(Vec::new(), cx);
+    }
+
+    /// The stat that sorts the uniques. Empty sorts them by name.
+    #[must_use]
+    pub fn unique_sort_stat(&self) -> &str {
+        self.pickers
+            .get(&DatabaseKind::Unique)
+            .map_or("", |picker| picker.sort_stat.as_str())
     }
 
     /// Focuses the search field of the database (`Ctrl+F`): `PoE` 1 switches between the uniques

@@ -3,8 +3,10 @@
 use std::path::PathBuf;
 
 use gpui::{Modifiers, TestAppContext};
+use pob_app::ImportTarget;
 use pob_core::Game;
 use pob_data_gen::game_data::UniqueItemDef;
+use pob_desktop::actions::{SelectTab1, SelectTab3};
 use pob_desktop::tabs::items::database::DatabaseBrowser;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
 use pob_workbench::views::items::database::DatabaseKind;
@@ -91,4 +93,53 @@ fn ctrl_f_focuses_the_search_of_the_database(cx: &mut TestAppContext) {
     shell.keys("ctrl-f");
     shell.keys("a n d");
     assert_eq!(rows(&mut shell), ["Andvarius"]);
+}
+
+fn ranking(shell: &mut ItemsShell<'_>) -> (String, bool) {
+    let tab = shell.tab();
+    let database = tab.read_with(shell.cx, |tab, _| tab.database().clone());
+    database.read_with(shell.cx, |database: &DatabaseBrowser, _| {
+        (
+            database.unique_sort_stat().to_owned(),
+            database.is_ranking(DatabaseKind::Unique),
+        )
+    })
+}
+
+#[gpui::test]
+fn the_unique_ranking_runs_only_while_the_uniques_show(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items_with("items_database_rank", ITEMS_XML, with_uniques, cx)
+    else {
+        return;
+    };
+    shell.click("db-sort-Unique");
+    shell.keys("down enter");
+    assert_eq!(ranking(&mut shell), ("FullDPS".to_owned(), true));
+
+    shell.cx.dispatch_action(SelectTab1);
+    shell.cx.run_until_parked();
+    assert_eq!(ranking(&mut shell), ("FullDPS".to_owned(), false));
+    shell.store.update(shell.cx, |store, cx| {
+        store.run_edit(|wb| wb.equip_pool_item(3, "Ring 2"), cx);
+    });
+    shell.cx.run_until_parked();
+    assert_eq!(
+        ranking(&mut shell),
+        ("FullDPS".to_owned(), false),
+        "a build edit does not rank the hidden uniques"
+    );
+
+    shell.cx.dispatch_action(SelectTab3);
+    shell.cx.run_until_parked();
+    assert_eq!(ranking(&mut shell), ("FullDPS".to_owned(), true));
+
+    shell.store.update(shell.cx, |store, cx| {
+        store.import_build(ITEMS_XML.to_owned(), ImportTarget::New, None, cx);
+    });
+    shell.cx.run_until_parked();
+    assert_eq!(
+        ranking(&mut shell),
+        (String::new(), false),
+        "a new build sorts the uniques by name"
+    );
 }

@@ -98,8 +98,11 @@ impl DatabaseBrowser {
             .gap(px(4.))
             .child(pair(c.slot.select().clone(), c.item_type.select().clone()));
         if picker.kind == DatabaseKind::Unique {
+            let sort = div()
+                .debug_selector(|| "db-sort-Unique".to_owned())
+                .child(c.sort.select().clone());
             filters = filters
-                .child(pair(c.sort.select().clone(), c.league.select().clone()))
+                .child(pair(sort, c.league.select().clone()))
                 .child(pair(
                     c.requirement.select().clone(),
                     c.source.select().clone(),
@@ -404,11 +407,13 @@ impl DatabaseBrowser {
 impl Render for DatabaseBrowser {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let stacked = self.stacked(window);
+        let shown = self.shown(window);
+        self.set_shown(shown.clone(), cx);
         let mut section = div().id("item-database").flex().flex_col().gap(px(8.));
         if !stacked {
             section = section.child(self.render_selector(cx));
         }
-        for kind in self.shown(window) {
+        for kind in shown {
             if stacked {
                 self.ensure_list(kind, cx);
             }

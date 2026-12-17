@@ -87,6 +87,9 @@ impl DesktopApp {
         if self.active_tab == Some(TabId::Configuration) && tab != TabId::Configuration {
             self.config.update(cx, ConfigTab::leave);
         }
+        if self.active_tab == Some(TabId::Items) && tab != TabId::Items {
+            self.items.update(cx, ItemsTab::leave);
+        }
         // The focus leaves the previous tab, which is no longer drawn, so that the shell
         // shortcuts keep working. Upstream puts the caret in the notes when the Notes tab opens.
         if self.active_tab != Some(tab) {

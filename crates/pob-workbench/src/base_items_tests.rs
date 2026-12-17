@@ -1,5 +1,6 @@
 //! Tests for the base item and unique item list commands.
 
+use pob_app::CancelToken;
 use pob_core::Game;
 use serde_json::json;
 
@@ -102,11 +103,11 @@ fn ranks_items_by_the_change_of_a_stat() -> TestResult {
     let belt = |life: u32| format!("Rarity: UNIQUE\nBelt\nLeather Belt\n+{life} to maximum Life");
     let texts = vec![belt(20), belt(100)];
     assert_eq!(
-        state.rank_items("Life", texts.clone(), None)?,
+        state.rank_items("Life", texts.clone(), None, &CancelToken::new())?,
         [Some(20.0), Some(100.0)]
     );
     assert_eq!(
-        state.rank_items("Life", texts, Some("Ring 1"))?,
+        state.rank_items("Life", texts, Some("Ring 1"), &CancelToken::new())?,
         [None, None]
     );
     Ok(())

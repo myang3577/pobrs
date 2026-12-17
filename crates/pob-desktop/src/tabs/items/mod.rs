@@ -144,6 +144,11 @@ impl ItemsTab {
         self.shared_names()
     }
 
+    /// Stops the background work that only the shown tab needs.
+    pub fn leave(&mut self, cx: &mut Context<Self>) {
+        self.database.update(cx, DatabaseBrowser::hide);
+    }
+
     /// Whether a dialog of the tab is open.
     #[must_use]
     pub fn has_open_modal(&self, cx: &App) -> bool {

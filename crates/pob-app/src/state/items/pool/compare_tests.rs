@@ -7,7 +7,7 @@ use super::{ComparedItem, ItemChange};
 use crate::edit_tests::{doc, state_with};
 use crate::state::gems::edits_tests::{active_gem, spell_skill};
 use crate::tests::bundle;
-use crate::{AppError, AppState, CustomModifierInput};
+use crate::{AppError, AppState, CancelToken, CustomModifierInput};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -240,11 +240,11 @@ fn compares_and_ranks_weapons_in_the_set_selected_by_the_main_skill() -> TestRes
     let upgrade = "Rarity: RARE\nUpgrade\nWithered Wand\n+50 to maximum Life".to_owned();
     let ranking = state
         .item_ranking_snapshot("Life", vec![upgrade.clone()], None)?
-        .compute()?;
+        .compute(&CancelToken::new())?;
     assert_eq!(ranking, [Some(21.0)]);
     let inactive = state
         .item_ranking_snapshot("Life", vec![upgrade], Some("Weapon 1"))?
-        .compute()?;
+        .compute(&CancelToken::new())?;
     assert_eq!(inactive, [None]);
     Ok(())
 }
@@ -277,7 +277,7 @@ fn poe2_off_hand_uses_the_same_pairing_for_the_selector_equip_and_comparisons() 
     assert_eq!(
         state
             .item_ranking_snapshot("BlockChance", vec![raw.clone()], None)?
-            .compute()?,
+            .compute(&CancelToken::new())?,
         [None]
     );
     assert!(matches!(
@@ -343,7 +343,7 @@ fn poe2_gear_socket_follows_the_parent_and_keeps_the_saved_jewel() -> TestResult
     assert_eq!(
         state
             .item_ranking_snapshot("Life", vec![format!("Rarity: {emerald}")], Some(socket))?
-            .compute()?,
+            .compute(&CancelToken::new())?,
         [None]
     );
     assert!(matches!(
