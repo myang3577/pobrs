@@ -319,15 +319,17 @@ pub(crate) fn fire_spell(id: &str, min: f64, max: f64) -> Value {
     )
 }
 
+/// A spell whose stat `stat` gives the modifier `target` (name and type) with the value of the
+/// stat, as a global effect.
 pub(crate) fn global_mod_skill(
     id: &str,
     types: &[&str],
     stat: (&str, f64),
-    target: (&str, &str, Option<f64>),
+    target: (&str, &str),
     effect: (&str, &str),
 ) -> Value {
     let tag = json!({ "type": "GlobalEffect", "effectType": effect.0, "effectName": effect.1 });
-    let mods = json!([{ "name": target.0, "mod_type": target.1, "value": target.2,
+    let mods = json!([{ "name": target.0, "mod_type": target.1, "value": null,
         "flags": 0, "keyword_flags": 0, "tags": [tag] }]);
     stat_mods_skill(id, types, stat, &mods)
 }

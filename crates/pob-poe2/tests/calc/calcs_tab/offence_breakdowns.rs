@@ -51,8 +51,8 @@ fn aura_effect_and_projectile_speed_show_their_modifiers() -> Result<(), String>
     let mut aura = global_mod_skill(
         "AuraA",
         &["Spell", "Aura", "Projectile"],
-        ("aura_life", 1.0),
-        ("Life", "INC", Some(10.0)),
+        ("aura_life", 10.0),
+        ("Life", "INC"),
         ("Aura", "Aura A"),
     );
     let more = |name: &str| mod_json(name, "MORE", &json!(10.0), &json!([]));

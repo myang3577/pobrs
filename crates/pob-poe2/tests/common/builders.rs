@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::{CalcPurpose, CalcRequest};
-use pob_data_gen::constants::{Poe2Constants, SkillStatMapping};
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::{CalcOutput, Poe2GameData, calculate_request};
@@ -161,15 +161,33 @@ pub(crate) fn mapped_skill(
     skill_with_stat_map(id, cast_time, types, base_flags, constants, stat_map)
 }
 
-/// Builds a buff skill that activates a single `skill_stat_map` entry.
-pub(crate) fn stat_buff_skill(id: &str, stat_key: &str, entry: &SkillStatMapping) -> Value {
+/// A modifier template of `name` that takes the value of its stat (`mergeLevelMod`).
+pub(crate) fn stat_mod(name: &str, mod_type: &str, tags: &Value) -> Value {
+    mod_json(name, mod_type, &Value::Null, tags)
+}
+
+/// A `skill_stat_map` entry that maps a stat to `template`.
+pub(crate) fn stat_mapping(template: &Value) -> Value {
+    json!({ "mods": [template], "groups": [], "div": null, "mult": null,
+        "value": null, "base": null, "skill_flag": null })
+}
+
+/// A buff skill with a stat for each `(value, template)`. Each stat maps to its template.
+pub(crate) fn stat_buff_skill(id: &str, stats: &[(f64, Value)]) -> Value {
+    let key = |index: usize| format!("{id}_{index}");
+    let constants: Vec<Value> = (stats.iter().enumerate())
+        .map(|(index, (value, _))| json!({ "key": key(index), "value": value }))
+        .collect();
+    let stat_map: serde_json::Map<String, Value> = (stats.iter().enumerate())
+        .map(|(index, (_, template))| (key(index), stat_mapping(template)))
+        .collect();
     mapped_skill(
         id,
         Some(0.5),
         &["Spell", "Buff"],
         &["spell"],
-        &json!([{ "key": stat_key, "value": 1.0 }]),
-        &json!({ stat_key: entry }),
+        &json!(constants),
+        &Value::Object(stat_map),
     )
 }
 

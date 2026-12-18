@@ -1,7 +1,7 @@
 //! Shock, stun recovery, boss tier, charm, and effective hit pool outputs.
 
 use crate::common::builders::{
-    buff_tag, eval_fixture, mod_json, num, stat_buff_skill, tree_and_constants,
+    buff_tag, eval_fixture, num, stat_buff_skill, stat_mod, tree_and_constants,
 };
 use crate::common::{eval_build, gem_slot, skill_def, standard_constants};
 use pob_core::build_xml::BuildDocument;
@@ -10,15 +10,13 @@ use pob_poe2::calc::{CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
 fn buff_fixture(
-    stat_key: &str,
-    mods: Value,
+    stats: &[(f64, Value)],
     items_xml: &str,
     config_xml: &str,
 ) -> Result<CalcOutput, String> {
     let empty = json!([]);
-    let (tree, constants) = tree_and_constants(&[(stat_key, mods)])?;
-    let entry = constants.skill_stat_map[stat_key].clone();
-    let buff = stat_buff_skill("TestBuff", stat_key, &entry);
+    let (tree, constants) = tree_and_constants(&[])?;
+    let buff = stat_buff_skill("TestBuff", stats);
     eval_fixture(
         &tree,
         &constants,
@@ -45,14 +43,13 @@ fn current_shock_filters_non_shock_and_stacks() -> Result<(), String> {
     // ShockCanStack with 3 stacks of 40% Shock (max single stack = 100%) -> 120% CurrentShock.
     let empty = json!([]);
     let tag = buff_tag("ShockStackBuff");
-    let mods = json!([
-        mod_json("ShockCanStack", "FLAG", &json!(true), &tag),
-        mod_json("ShockStacksMax", "OVERRIDE", &json!(3.0), &tag),
-        mod_json("EnemyShockMagnitude", "INC", &json!(100.0), &tag)
-    ]);
+    let stats = [
+        (1.0, stat_mod("ShockCanStack", "FLAG", &tag)),
+        (3.0, stat_mod("ShockStacksMax", "OVERRIDE", &tag)),
+        (100.0, stat_mod("EnemyShockMagnitude", "INC", &tag)),
+    ];
     let stacked = buff_fixture(
-        "shock_stack_mods",
-        mods,
+        &stats,
         "",
         r#"<Input name="conditionEnemyShocked" boolean="true"/>
            <Input name="ShockStacks" number="3"/>"#,
@@ -67,11 +64,10 @@ fn current_shock_filters_non_shock_and_stacks() -> Result<(), String> {
 
     // The stack count is reported whenever shock can stack, also without the Shocked condition.
     let unshocked = buff_fixture(
-        "shock_stack_mods",
-        json!([
-            mod_json("ShockCanStack", "FLAG", &json!(true), &tag),
-            mod_json("ShockStacksMax", "OVERRIDE", &json!(3.0), &tag)
-        ]),
+        &[
+            (1.0, stat_mod("ShockCanStack", "FLAG", &tag)),
+            (3.0, stat_mod("ShockStacksMax", "OVERRIDE", &tag)),
+        ],
         "",
         r#"<Input name="ShockStacks" number="3"/>"#,
     )?;
@@ -128,21 +124,12 @@ fn enemy_stun_duration_with(
 ) -> Result<f64, String> {
     let empty = json!([]);
     let debuff_tag = json!([{ "type": "GlobalEffect", "effectType": effect_type, "effectName": "StunRecovDebuff" }]);
-    let mut debuff_mods = vec![mod_json(
-        "StunRecovery",
-        "INC",
-        &json!(recovery),
-        &debuff_tag,
-    )];
+    let mut stats = vec![(recovery, stat_mod("StunRecovery", "INC", &debuff_tag))];
     for (name, value) in skill_mods {
-        debuff_mods.push(mod_json(name, "INC", &json!(value), &empty));
+        stats.push((*value, stat_mod(name, "INC", &empty)));
     }
-    let (tree, constants) = tree_and_constants(&[("enemy_stun_recov", json!(debuff_mods))])?;
-    let debuff = stat_buff_skill(
-        "StunDebuff",
-        "enemy_stun_recov",
-        &constants.skill_stat_map["enemy_stun_recov"],
-    );
+    let (tree, constants) = tree_and_constants(&[])?;
+    let debuff = stat_buff_skill("StunDebuff", &stats);
     let slots = format!(
         "{}{}",
         gem_slot("HitSpell", false),
@@ -219,11 +206,11 @@ fn boss_tier_trims_whitespace() -> Result<(), String> {
 fn charms_and_warcry_power_shared() -> Result<(), String> {
     let empty = json!([]);
     let tag = buff_tag("CharmWarcryBuff");
-    let mods = json!([
-        mod_json("CharmLimit", "BASE", &json!(2.0), &tag),
-        mod_json("CryWolfMinimumPower", "FLAG", &json!(true), &tag),
-        mod_json("WarcryPower", "BASE", &json!(3.0), &tag)
-    ]);
+    let stats = [
+        (2.0, stat_mod("CharmLimit", "BASE", &tag)),
+        (1.0, stat_mod("CryWolfMinimumPower", "FLAG", &tag)),
+        (3.0, stat_mod("WarcryPower", "BASE", &tag)),
+    ];
     let items_xml = r#"<Items activeItemSet="1">
         <Item id="1">Rarity: MAGIC
 Test Charm
@@ -231,8 +218,7 @@ Charm</Item>
         <ItemSet id="1"><Slot name="Charm 1" itemId="1" active="true"/></ItemSet>
     </Items>"#;
     let out = buff_fixture(
-        "charm_warcry",
-        mods,
+        &stats,
         items_xml,
         r#"<Input name="enemyIsBoss" string="None"/>"#,
     )?;
@@ -240,13 +226,8 @@ Charm</Item>
     assert_eq!(num(&out, "EmptyCharms")?, 1.0);
     assert_eq!(num(&out, "WarcryPower")?, 10.0);
 
-    let inf_mods = json!([mod_json(
-        "WarcriesInfinitePower",
-        "FLAG",
-        &json!(true),
-        &buff_tag("InfWarcry")
-    )]);
-    let inf_out = buff_fixture("inf_warcry", inf_mods, "", "")?;
+    let inf_power = stat_mod("WarcriesInfinitePower", "FLAG", &buff_tag("InfWarcry"));
+    let inf_out = buff_fixture(&[(1.0, inf_power)], "", "")?;
     assert_eq!(num(&inf_out, "WarcryPower")?, 999_999.0);
     let _ = empty;
     Ok(())
@@ -255,17 +236,16 @@ Charm</Item>
 #[test]
 fn total_ehp_aligns_with_configured_damage_chance() -> Result<(), String> {
     let tag = buff_tag("SuppressAndAvoid");
-    let mods = json!([
-        mod_json("SpellSuppressionChance", "BASE", &json!(50.0), &tag),
-        mod_json("AvoidFireDamageChance", "BASE", &json!(20.0), &tag),
-        mod_json("AvoidColdDamageChance", "BASE", &json!(20.0), &tag),
-        mod_json("AvoidLightningDamageChance", "BASE", &json!(20.0), &tag),
-        mod_json("AvoidPhysicalDamageChance", "BASE", &json!(20.0), &tag),
-        mod_json("AvoidChaosDamageChance", "BASE", &json!(20.0), &tag)
-    ]);
+    let stats = [
+        (50.0, stat_mod("SpellSuppressionChance", "BASE", &tag)),
+        (20.0, stat_mod("AvoidFireDamageChance", "BASE", &tag)),
+        (20.0, stat_mod("AvoidColdDamageChance", "BASE", &tag)),
+        (20.0, stat_mod("AvoidLightningDamageChance", "BASE", &tag)),
+        (20.0, stat_mod("AvoidPhysicalDamageChance", "BASE", &tag)),
+        (20.0, stat_mod("AvoidChaosDamageChance", "BASE", &tag)),
+    ];
     let out = buff_fixture(
-        "suppress_avoid",
-        mods,
+        &stats,
         "",
         r#"<Input name="enemyDamageType" string="Spell"/>"#,
     )?;
@@ -350,17 +330,18 @@ fn bonded_item_order_and_anoint() -> Result<(), String> {
 fn split_evade_emits_base_evade_chance() -> Result<(), String> {
     let empty = json!([]);
     let tag = buff_tag("SplitEvadeBuff");
-    let mods = json!([
-        mod_json("Evasion", "BASE", &json!(2000.0), &tag),
-        mod_json("MeleeEvasion", "INC", &json!(200.0), &tag),
-        mod_json("ProjectileEvasion", "INC", &json!(50.0), &tag),
-        mod_json("SpellEvasion", "INC", &json!(20.0), &tag)
-    ]);
-    let (mut tree, mut constants) = tree_and_constants(&[("split_evade", mods)])?;
+    let (mut tree, mut constants) = tree_and_constants(&[])?;
     let _ = &mut tree;
     constants.monster_tables.accuracy = vec![2000.0].try_into()?;
-    let entry = constants.skill_stat_map["split_evade"].clone();
-    let buff = stat_buff_skill("TestBuff", "split_evade", &entry);
+    let buff = stat_buff_skill(
+        "TestBuff",
+        &[
+            (2000.0, stat_mod("Evasion", "BASE", &tag)),
+            (200.0, stat_mod("MeleeEvasion", "INC", &tag)),
+            (50.0, stat_mod("ProjectileEvasion", "INC", &tag)),
+            (20.0, stat_mod("SpellEvasion", "INC", &tag)),
+        ],
+    );
     let out = eval_fixture(
         &tree,
         &constants,

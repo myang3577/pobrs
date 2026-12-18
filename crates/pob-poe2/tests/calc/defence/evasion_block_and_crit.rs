@@ -3,53 +3,34 @@
 use pob_poe2::calc::CalcOutput;
 use serde_json::{Map, Value, json};
 
+use crate::common::map_entry;
+
 fn build_constants(cap: f64) -> Result<pob_data_gen::constants::Poe2Constants, String> {
     let mut sm = Map::new();
-    for (stat, name, kind, key, val) in [
-        ("phys_min", "SkillData", "LIST", Some("PhysicalMin"), None),
-        ("phys_max", "SkillData", "LIST", Some("PhysicalMax"), None),
-        ("cold_min", "SkillData", "LIST", Some("ColdMin"), None),
-        ("cold_max", "SkillData", "LIST", Some("ColdMax"), None),
-        ("fire_min", "SkillData", "LIST", Some("FireMin"), None),
-        ("fire_max", "SkillData", "LIST", Some("FireMax"), None),
-        ("fire_dot", "SkillData", "LIST", Some("FireDot"), None),
-        ("bleed_stack", "BleedCanStack", "FLAG", None, None),
-        ("bleed_max", "BleedStacks", "BASE", None, Some(4.0)),
-        ("poison_stack", "PoisonCanStack", "FLAG", None, None),
-        ("poison_max", "PoisonStacks", "BASE", None, Some(4.0)),
-        ("ignite_stack", "IgniteCanStack", "FLAG", None, None),
-        ("ignite_max", "IgniteStacks", "BASE", None, Some(4.0)),
-        ("bleed_ch", "BleedChance", "BASE", None, Some(100.0)),
-        ("poison_ch", "PoisonChance", "BASE", None, Some(100.0)),
-        ("crit_ov_100", "CritChance", "OVERRIDE", None, Some(100.0)),
-        ("crit_ov_50", "CritChance", "OVERRIDE", None, Some(50.0)),
-        (
-            "crit_base_20",
-            "CritChanceBase",
-            "OVERRIDE",
-            None,
-            Some(20.0),
-        ),
-        ("crit_lucky", "CritChanceLucky", "FLAG", None, None),
-        (
-            "crit_cull_20",
-            "CriticalCullPercent",
-            "OVERRIDE",
-            None,
-            Some(20.0),
-        ),
-        (
-            "chill_dur_50",
-            "EnemyChillDuration",
-            "INC",
-            None,
-            Some(50.0),
-        ),
+    for (stat, name, kind, key) in [
+        ("phys_min", "SkillData", "LIST", Some("PhysicalMin")),
+        ("phys_max", "SkillData", "LIST", Some("PhysicalMax")),
+        ("cold_min", "SkillData", "LIST", Some("ColdMin")),
+        ("cold_max", "SkillData", "LIST", Some("ColdMax")),
+        ("fire_min", "SkillData", "LIST", Some("FireMin")),
+        ("fire_max", "SkillData", "LIST", Some("FireMax")),
+        ("fire_dot", "SkillData", "LIST", Some("FireDot")),
+        ("bleed_stack", "BleedCanStack", "FLAG", None),
+        ("bleed_max", "BleedStacks", "BASE", None),
+        ("poison_stack", "PoisonCanStack", "FLAG", None),
+        ("poison_max", "PoisonStacks", "BASE", None),
+        ("ignite_stack", "IgniteCanStack", "FLAG", None),
+        ("ignite_max", "IgniteStacks", "BASE", None),
+        ("bleed_ch", "BleedChance", "BASE", None),
+        ("poison_ch", "PoisonChance", "BASE", None),
+        ("crit_ov_100", "CritChance", "OVERRIDE", None),
+        ("crit_ov_50", "CritChance", "OVERRIDE", None),
+        ("crit_base_20", "CritChanceBase", "OVERRIDE", None),
+        ("crit_lucky", "CritChanceLucky", "FLAG", None),
+        ("crit_cull_20", "CriticalCullPercent", "OVERRIDE", None),
+        ("chill_dur_50", "EnemyChillDuration", "INC", None),
     ] {
-        let value = key
-            .map(|k| json!({ "key": k }))
-            .or_else(|| val.map(|v| json!(v)))
-            .unwrap_or(Value::Null);
+        let value = key.map_or(Value::Null, |k| json!({ "key": k }));
         let mod_obj = json!({ "name": name, "mod_type": kind, "value": value, "flags": 0, "keyword_flags": 0, "tags": [] });
         sm.insert(stat.to_owned(), json!({ "mods": [mod_obj], "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null }));
     }
@@ -319,7 +300,7 @@ fn crit_override_100_skips_accuracy_while_partial_override_scales() -> Result<()
         Some(1.0),
         &["Attack", "Melee"],
         &["attack", "melee", "hit"],
-        &[("crit_ov_100", 1.0)],
+        &[("crit_ov_100", 100.0)],
     );
     let s50 = sk(
         "Crit50Lucky",
@@ -327,8 +308,8 @@ fn crit_override_100_skips_accuracy_while_partial_override_scales() -> Result<()
         &["Attack", "Melee"],
         &["attack", "melee", "hit"],
         &[
-            ("crit_ov_50", 1.0),
-            ("crit_base_20", 1.0),
+            ("crit_ov_50", 50.0),
+            ("crit_base_20", 20.0),
             ("crit_lucky", 1.0),
         ],
     );
@@ -389,22 +370,19 @@ fn dual_wield_stacking_bleed_ignite_and_chill_outputs() -> Result<(), String> {
             ("bleed_stack", 1.0),
             ("bleed_ch", 100.0),
             ("ignite_stack", 1.0),
-            ("chill_dur_50", 1.0),
+            ("chill_dur_50", 50.0),
         ],
     );
-    let mut sm = Map::new();
-    let tag = json!({ "type": "GlobalEffect", "effectType": "Debuff", "effectName": "ShockDur" });
-    sm.insert("sd".to_owned(), json!({
-        "mods": [{ "name": "SelfShockDuration", "mod_type": "INC", "value": 50.0, "flags": 0, "keyword_flags": 0, "tags": [tag] }],
-        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    }));
+    let mut shock_duration = map_entry("SelfShockDuration", "INC", None, 0);
+    shock_duration["mods"][0]["tags"] =
+        json!([{ "type": "GlobalEffect", "effectType": "Debuff", "effectName": "ShockDur" }]);
     let debuff = mk_skill_map(
         "ShockDurDebuff",
         Some(0.5),
         &["Spell"],
         &["spell"],
-        &[("sd", 1.0)],
-        &Value::Object(sm),
+        &[("sd", 50.0)],
+        &json!({ "sd": shock_duration }),
     );
     let gems = format!("{}{}", mg("DualAil", false), bg("ShockDurDebuff"));
     let cfg = r#"<Input name="enemyIsBoss" string="None"/><Input name="enemyArmour" number="0"/><Input name="enemyFireResist" number="0"/><Input name="enemyEvasion" number="0"/>"#;
@@ -434,8 +412,8 @@ fn full_dps_dot_cap_and_cull_thresholds() -> Result<(), String> {
         &[
             ("cold_min", 100.0),
             ("cold_max", 100.0),
-            ("crit_cull_20", 1.0),
-            ("crit_ov_50", 1.0),
+            ("crit_cull_20", 20.0),
+            ("crit_ov_50", 50.0),
         ],
     );
     let cfg = r#"<Input name="enemyIsBoss" string="None"/><Input name="enemyFireResist" number="0"/><Input name="enemyColdResist" number="0"/>"#;

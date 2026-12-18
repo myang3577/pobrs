@@ -306,3 +306,26 @@ fn saved_item_parry_groups_become_one_parry_group_with_their_supports() -> Resul
     }
     Ok(())
 }
+
+#[test]
+fn the_first_matching_group_becomes_the_default_attack_group() -> Result<(), String> {
+    let data = data()?;
+    // The plain group comes before the saved item group, so upstream gives the default Parry the
+    // plain group and removes the item group in the same pass (`CalcSetup.lua:1956-1978`).
+    let groups = r#"<Skill enabled="true" label="Plain Parry"><Gem skillId="ParryPlayer" level="20"/></Skill>
+        <Skill enabled="true" label="Saved Parry" source="Item:2:Soaring Targe" slot="Weapon 2">
+        <Gem skillId="ParryPlayer" level="20"/></Skill>"#;
+    let doc = build(
+        "",
+        "Soaring Targe\nImplicits: 1\nGrants Skill: Parry",
+        groups,
+    )?;
+    let doc = item_groups(&doc, &data).ok_or("expected migrated group")?;
+    let groups = &doc.skill_sets[0].groups;
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].label.as_deref(), Some("Plain Parry"));
+    assert_eq!(groups[0].source.as_deref(), Some("Default Attack"));
+    assert_eq!(groups[0].slot.as_deref(), Some("Weapon 2"));
+    assert_eq!(ids(groups), ["ParryPlayer"]);
+    Ok(())
+}

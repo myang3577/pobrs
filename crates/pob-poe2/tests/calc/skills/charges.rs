@@ -28,7 +28,7 @@ fn flag_buff(id: &str, stat: &str, flag_name: &str) -> Value {
         id,
         &["Spell", "Buff"],
         (stat, 1.0),
-        (flag_name, "FLAG", None),
+        (flag_name, "FLAG"),
         ("Buff", id),
     )
 }
@@ -38,7 +38,7 @@ fn base_buff(id: &str, stat: &str, mod_name: &str, val: f64) -> Value {
         id,
         &["Spell", "Buff"],
         (stat, val),
-        (mod_name, "BASE", Some(val)),
+        (mod_name, "BASE"),
         ("Buff", id),
     )
 }

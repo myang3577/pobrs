@@ -296,22 +296,25 @@ pub(super) fn add_armour(
     } else {
         1.0 + quality / 100.0
     };
+    let multiplier = |own: &str, pair_a: &str, pair_b: &str| {
+        1.0 + (inc(own) + inc(pair_a) + inc(pair_b) + defences) / 100.0
+    };
+    // Upstream multiplies the increases and the quality before the flat value, except for armour
+    // (`armourData.<name>Scale`). The order changes the rounding of a value such as 202.5.
     let value = |flat: f64, own: &str, pair_a: &str, pair_b: &str, per_level: &str| {
         let level_bonus = (base(per_level) * f64::from(env.level)).floor();
         let total_base = flat + base(own) + base(pair_a) + base(pair_b) + level_bonus;
-        let total_inc = inc(own) + inc(pair_a) + inc(pair_b) + defences;
-        (total_base * (1.0 + total_inc / 100.0) * scale).round()
+        (total_base * (multiplier(own, pair_a, pair_b) * scale)).round()
     };
+    let armour_base =
+        armour + base("Armour") + base("ArmourAndEvasion") + base("ArmourAndEnergyShield");
     let defence = SlotDefence {
         // Upstream keeps swapped weapons in the plain `Weapon 1` and `Weapon 2` slots.
         slot: super::base_weapon_slot_name(slot).to_owned(),
-        armour: value(
-            armour,
-            "Armour",
-            "ArmourAndEvasion",
-            "ArmourAndEnergyShield",
-            "",
-        ),
+        armour: (armour_base
+            * multiplier("Armour", "ArmourAndEvasion", "ArmourAndEnergyShield")
+            * scale)
+            .round(),
         evasion: value(
             evasion,
             "Evasion",
