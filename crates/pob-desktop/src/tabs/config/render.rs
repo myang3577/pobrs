@@ -42,7 +42,7 @@ pub(super) const TOOLTIP_TEXT_SIZE: f32 = 13.6;
 /// The notice of the catalog, if any.
 fn notice(catalog: &Catalog) -> Option<String> {
     match catalog {
-        Catalog::Unloaded => Some("Load game data to list config options.".to_owned()),
+        Catalog::Unloaded => Some("Config options require game data.".to_owned()),
         Catalog::Loading { .. } => Some("Loading config options...".to_owned()),
         Catalog::Failed(error) => Some(format!("Could not load config options: {error}")),
         Catalog::Ready(sections) if sections.is_empty() => {

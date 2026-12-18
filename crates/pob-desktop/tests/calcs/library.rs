@@ -31,7 +31,8 @@ fn monster_workbench(
     let data_dir = fixture.write_bundle("data", &tree, &data)?;
     let root = fixture.root();
     let workbench = Workbench::new(root.join("builds"), root.join("settings.json"));
-    workbench.load_game_data(game, &data_dir)?;
+    workbench.load_startup_data(&Ok(data_dir));
+    assert!(workbench.status()?.status.loaded_games.contains(&game));
     workbench.import_build(&format!(
         r#"<{tag}><Build level="30" className="{class}" mainSocketGroup="1"/>
 <Tree activeSpec="1"><Spec classId="1" treeVersion="{}" nodes="1"/></Tree>

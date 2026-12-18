@@ -161,11 +161,11 @@ the `pob` and `pob2` URL schemes.
 - **Package formats**: macOS `.app` and `.dmg`, Windows NSIS installer, and Linux `.deb` and
   `.AppImage`. Run `task package` to build the packages for the current platform into
   `target/release/bundle`.
-- **Bundled data resolution**: Development runs load game data from the repository `data/`
-  directory via `pob_workbench::bundled_data::development_data_dir`. Packaged release builds
-  resolve the platform resource directory (`Contents/Resources/data` on macOS,
-  `<install_dir>/data` on Windows, and `usr/lib/pobrs/data` on Linux `.deb` and `.AppImage`) via
-  `pob_workbench::bundled_data::resource_data_dir`.
+- **Game data at startup**: `task dev:desktop` loads game data from the workspace `data/`
+  directory. Packaged builds load their bundled data from the platform resource directory
+  (`Contents/Resources/data` on macOS, `<install_dir>/data` on Windows, and
+  `usr/lib/pobrs/data` on Linux `.deb` and `.AppImage`). The Import/Export tab shows the load
+  status and any startup data errors for each game.
 - **Release workflow**: `.github/workflows/release.yml` exports pinned PoE 1 and PoE 2 game data
   and packages the GPUI desktop app on Linux, macOS, and Windows on `v*` tags and manual dispatch.
 

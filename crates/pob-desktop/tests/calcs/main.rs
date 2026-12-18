@@ -166,7 +166,14 @@ fn open_calcs<'a>(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     );
-    workbench.load_game_data(Game::Poe1, &data)?;
+    workbench.load_startup_data(&Ok(data));
+    assert!(
+        workbench
+            .status()?
+            .status
+            .loaded_games
+            .contains(&Game::Poe1)
+    );
     workbench.import_build(TWO_GROUP_XML)?;
     open_calcs_shell(workbench, cx)
 }

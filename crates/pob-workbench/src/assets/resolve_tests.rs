@@ -4,7 +4,7 @@ use pob_core::Game;
 use pob_fixtures::{DesktopFixture, write_desktop_asset};
 
 use super::AssetError;
-use super::tests::workbench;
+use super::tests::{load_poe1_data, workbench};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -21,7 +21,7 @@ fn resolves_png_jpg_and_webp_files_of_the_loaded_game() -> TestResult {
         write_desktop_asset(&data_dir, Game::Poe1, path, bytes)?;
     }
     let state = workbench(&temp);
-    state.load_game_data(Game::Poe1, &data_dir)?;
+    load_poe1_data(&state, data_dir)?;
 
     for (path, bytes) in files {
         let resolved = state.resolve_asset(Game::Poe1, path)?;
@@ -36,7 +36,7 @@ fn rejects_traversal_backslashes_and_drive_prefixes() -> TestResult {
     let data_dir = temp.write_game_data(Game::Poe1, "data")?;
     write_desktop_asset(&data_dir, Game::Poe1, "tree/ok.png", b"OK")?;
     let state = workbench(&temp);
-    state.load_game_data(Game::Poe1, &data_dir)?;
+    load_poe1_data(&state, data_dir)?;
 
     for path in [
         "../secret.png",
@@ -62,7 +62,7 @@ fn rejects_malformed_paths_and_other_file_types() -> TestResult {
     write_desktop_asset(&data_dir, Game::Poe1, "tree/ok.txt", b"OK")?;
     write_desktop_asset(&data_dir, Game::Poe1, "manifest.json", b"{}")?;
     let state = workbench(&temp);
-    state.load_game_data(Game::Poe1, &data_dir)?;
+    load_poe1_data(&state, data_dir)?;
 
     for path in [
         "",
@@ -100,7 +100,7 @@ fn rejects_a_symlink_that_leaves_the_asset_root() -> TestResult {
     std::fs::create_dir_all(&asset_dir)?;
     symlink(&outside, asset_dir.join("escape.png"))?;
     let state = workbench(&temp);
-    state.load_game_data(Game::Poe1, &data_dir)?;
+    load_poe1_data(&state, data_dir)?;
 
     assert_eq!(
         state.resolve_asset(Game::Poe1, "tree/escape.png"),
@@ -117,7 +117,7 @@ fn an_unloaded_game_or_a_missing_file_is_not_found() -> TestResult {
     let missing = |game| state.resolve_asset(game, "tree/missing.png");
 
     assert_eq!(missing(Game::Poe1), Err(AssetError::NotFound));
-    state.load_game_data(Game::Poe1, &data_dir)?;
+    load_poe1_data(&state, data_dir)?;
     assert_eq!(missing(Game::Poe1), Err(AssetError::NotFound));
     assert_eq!(missing(Game::Poe2), Err(AssetError::NotFound));
     Ok(())

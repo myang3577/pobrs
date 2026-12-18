@@ -79,7 +79,6 @@ impl ImportTab {
         if !self.code_box.read(cx).can_import() {
             return;
         }
-        self.pick_error = None;
         self.submitted_mode = Some(self.mode(cx));
         self.code_box.update(cx, ImportCodeBox::read);
         cx.notify();

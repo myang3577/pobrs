@@ -32,7 +32,7 @@ pub(crate) fn seed_saved_build(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     );
-    seed.restore_data_dirs(&Ok(data_dir.to_path_buf()));
+    seed.load_startup_data(&Ok(data_dir.to_path_buf()));
     if game != Game::Poe1 {
         assert!(seed.switch_game(game).is_ok());
     }
@@ -245,7 +245,7 @@ fn workbench_assets_loads_resolved_asset() {
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     );
-    workbench.restore_data_dirs(&Ok(data_dir));
+    workbench.load_startup_data(&Ok(data_dir));
     let source = WorkbenchAssets::new(workbench);
 
     let loaded = source.load(&asset_path(Game::Poe1, "sprites/test.png"));

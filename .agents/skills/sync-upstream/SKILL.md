@@ -66,7 +66,8 @@ compiled game data (`data/`), and never merge a pull request automatically.
    (`assets/<game>/manifest.json` and PNG/atlas sheets, with the tree art of each version in
    `trees`) into the ignored local directory
    `data` (pass absolute paths when working inside an isolated worktree under
-   `~/agent-worktrees/pobrs/`):
+   `~/agent-worktrees/pobrs/`). Development runs load the workspace `data/`. Packaged builds
+   load the exported data from their platform resources.
 
    ```sh
    mise exec -- task export:data \

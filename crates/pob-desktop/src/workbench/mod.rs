@@ -413,7 +413,7 @@ impl WorkbenchStore {
         self.enqueue(
             PendingOp {
                 work: Box::new(move |workbench| {
-                    workbench.restore_data_dirs(&bundled_data_dir);
+                    workbench.load_startup_data(&bundled_data_dir);
                     workbench.reopen_last_build();
                     let status = workbench.status()?;
                     let build = workbench.build_view()?;

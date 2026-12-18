@@ -39,6 +39,8 @@ Rules:
   primitives in `pob-core` and unify game switching in `pob-app`.
 - New builds use the `target_tree` of `docs/upstream-pins.toml`. Its `trees` lists the passive trees
   that exports and releases contain. A build of another tree version is an error.
+- `task dev:desktop` loads game data from the workspace `data/`. Packaged builds load their
+  bundled game data from the platform resource directory.
 - Never commit full compiled upstream game data or bulk parity corpora to `pobrs`. Keep small smoke
   fixtures in-repo and store full parity builds and golden snapshots in `pobrs-parity`.
 - External integrations (GGG OAuth import, live trade search, auto-updater) are deferred until core

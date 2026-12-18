@@ -60,7 +60,7 @@ use crate::header::PendingClassChange;
 use crate::workbench::WorkbenchStore;
 
 pub(crate) const EMPTY_TEXT: &str =
-    "Load game data for the active game (Import/Export tab) to view its passive tree.";
+    "Game data is unavailable for the active game. See Import/Export for details.";
 
 /// Events emitted by [`TreeTab`] to the root shell.
 #[derive(Debug, Clone, PartialEq, Eq)]

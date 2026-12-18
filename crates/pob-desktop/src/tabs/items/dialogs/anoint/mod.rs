@@ -271,7 +271,7 @@ impl Render for AnointDialog {
             body = body.child(
                 div()
                     .text_size(Theme::get(cx).text.small)
-                    .child(muted("Load game data to search passive tree notables.", cx)),
+                    .child(muted("Passive tree search requires game data.", cx)),
             );
         }
         body = body.child(if self.ranking_on() {

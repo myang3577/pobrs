@@ -50,9 +50,8 @@ pub(super) fn make_store(
     cx: &mut TestAppContext,
 ) -> Result<Entity<WorkbenchStore>, Box<dyn std::error::Error>> {
     let workbench = fixture_workbench(fixture);
-    for &game in games {
-        workbench.load_game_data(game, data)?;
-    }
+    workbench.load_startup_data(&Ok(data.to_path_buf()));
+    assert_eq!(workbench.status()?.status.loaded_games, games);
     if initial == Game::Poe1 {
         workbench.new_build(initial)?;
     } else {
