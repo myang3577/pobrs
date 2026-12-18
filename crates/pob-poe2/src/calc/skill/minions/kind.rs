@@ -153,10 +153,8 @@ pub(in crate::calc) fn stat_set_index(
     (index, skill): (usize, &SkillDef),
     choice: Option<&MinionChoice>,
 ) -> usize {
-    u32::try_from(index + 1)
+    let saved = u32::try_from(index + 1)
         .ok()
-        .and_then(|number| choice?.stat_set(&summon.id, number))
-        .and_then(|set| usize::try_from(set.checked_sub(1)?).ok())
-        .filter(|set| *set < skill.stat_sets.len())
-        .unwrap_or(0)
+        .and_then(|number| choice?.stat_set(&summon.id, number));
+    super::super::stats::resolved_index(skill, saved)
 }

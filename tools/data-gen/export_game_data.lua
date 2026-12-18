@@ -317,6 +317,7 @@ local function encode_skill_level(level, row)
 		{ "damage_effectiveness", opt(row.damageEffectiveness, num) },
 		{ "base_multiplier", opt(row.baseMultiplier, num) },
 		{ "attack_speed_multiplier", opt(row.attackSpeedMultiplier, num) },
+		{ "additional_attack_time", opt(row.additionalAttackTime, num) },
 		{ "pvp_damage_multiplier", opt(row.PvPDamageMultiplier, num) },
 		{ "attack_time", row.attackTime ~= nil and num(row.attackTime) or nil },
 		{ "cooldown", opt(row.cooldown, num) },
@@ -404,6 +405,7 @@ end
 
 -- `holder` is a PoE 2 stat set or, for PoE 1, the granted effect itself.
 local function encode_stat_set(holder, skill)
+	local flags = holder.baseFlags or skill.baseFlags
 	return obj({
 		{ "label", opt(holder.label, str) },
 		{
@@ -421,7 +423,8 @@ local function encode_stat_set(holder, skill)
 			"damage_incremental_effectiveness",
 			opt(holder.damageIncrementalEffectiveness or skill.damageIncrementalEffectiveness, num),
 		},
-		{ "base_flags", array(true_keys(holder.baseFlags or skill.baseFlags), str) },
+		{ "base_flags", array(true_keys(flags), str) },
+		{ "cannot_hit", flags and flags.hit == false and "true" or nil },
 		{ "stat_keys", array(holder.stats or {}, str) },
 		{ "constant_stats", array(holder.constantStats or {}, encode_constant_stat) },
 		{ "levels", encode_levels(holder.levels or {}, encode_stat_level, #(holder.stats or {})) },

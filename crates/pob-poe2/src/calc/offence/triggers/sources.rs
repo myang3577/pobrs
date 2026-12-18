@@ -169,7 +169,7 @@ impl SourceRule {
         main: &MainSkill<'_>,
         skill: &PreparedSkill<'_>,
     ) -> bool {
-        let hits = skill.has_type("Attack") || skill.has_type("Damage");
+        let hits = skill.has_flag("hit");
         let used_by_player = !["OtherThingUsesSkill", "UsedByProxy"]
             .iter()
             .any(|kind| skill.has_type(kind))

@@ -87,12 +87,6 @@ fn disambiguate_weapon_range(
 pub(super) fn resolve_skill_flags(setup: &SkillSetup, weapon: Option<&Weapon>) -> BTreeSet<String> {
     let has_type = |name: &str| setup.types.contains(name);
     let mut flags = setup.skill_flags.clone();
-    if has_type("Attack") || has_type("Damage") || has_type("Projectile") {
-        flags.insert("hit".to_owned());
-    }
-    if has_type("Attack") && !flags.contains("nonWeaponAttack") {
-        flags.insert("attack".to_owned());
-    }
     disambiguate_weapon_range(&mut flags, weapon, has_type("Attack"));
     flags
 }
@@ -227,6 +221,12 @@ pub(super) fn skill_cfg(
     cfg
 }
 
+fn uses_proxy(flags: &BTreeSet<String>) -> bool {
+    ["trap", "mine", "totem"]
+        .iter()
+        .any(|&flag| flags.contains(flag))
+}
+
 /// Whether the user of a skill with `flags` uses it in person: it is not triggered, and not a
 /// trap, a mine, or a totem. Only `skillData.triggered` counts. The `Triggered` skill type, which
 /// meta supports add, does not (`CalcPerform.lua:378`). Non-minion on-death skills get the value
@@ -235,7 +235,7 @@ fn used_in_person(setup: &SkillSetup, flags: &BTreeSet<String>) -> bool {
     let has = |flag: &str| flags.contains(flag);
     let set = |key: &str| setup.data.get(key).is_some_and(|v| *v != 0.0);
     let triggered = set("triggered") || (set("triggeredOnDeath") && !has("minion"));
-    !triggered && !has("trap") && !has("mine") && !has("totem")
+    !triggered && !uses_proxy(flags)
 }
 
 /// Sets the conditions that the use of a skill with `setup` gives its user
@@ -253,7 +253,7 @@ pub(super) fn apply_use_conditions(env: &mut Env, setup: &SkillSetup, disabled: 
     };
     let has = |flag: &str| flags.contains(flag);
     let uses = disabled || used_in_person(setup, &flags);
-    let in_person = !has("trap") && !has("mine") && !has("totem");
+    let in_person = !uses_proxy(&flags);
     let hits = has("hit") && !has("fakeHit") && in_person;
     let totem_hits = has("totem") && has("hit");
     let used_type = |skill_type: &str| uses && setup.types.contains(skill_type);
@@ -262,6 +262,10 @@ pub(super) fn apply_use_conditions(env: &mut Env, setup: &SkillSetup, disabled: 
         ("CastSpellRecently", uses && !has("attack") && has("spell")),
         ("Channelling", used_type("Channel")),
         ("UsedMovementSkillRecently", used_type("Movement")),
+        (
+            "UsedMinionSkillRecently",
+            uses && has("minion") && has("duration"),
+        ),
         ("UsedVaalSkillRecently", used_type("Vaal")),
         ("HitRecently", hits),
         ("HitSpellRecently", hits && has("spell")),
@@ -284,7 +288,7 @@ pub(in crate::calc) fn apply_minion_skill_conditions(env: &mut Env, setup: &Skil
     }
     let state = &mut env.db.state;
     // Every skill of a minion is a minion skill (`CalcActiveSkill.lua:1194`).
-    if !setup.skill_flags.contains("duration") {
+    if setup.skill_flags.contains("duration") && used_in_person(setup, &setup.skill_flags) {
         state.set_condition("UsedMinionSkillRecently", true);
     }
 }

@@ -5,6 +5,7 @@ mod curses;
 pub(super) mod effect_lists;
 mod export;
 mod extra_auras;
+mod guards;
 mod minion_casts;
 mod modifier_scaling;
 mod party;
@@ -52,6 +53,9 @@ pub(super) struct SkillPos {
 #[derive(Default)]
 struct BuffCollector {
     by_name: BTreeMap<String, Vec<Mod>>,
+    guards: guards::Guards,
+    can_parry: bool,
+    doom: curses::Doom,
     /// Names of the Herald skills, also of disabled ones (`CalcPerform.lua:2045-2058`).
     heralds: BTreeSet<String>,
     /// Names of the aura skills that can affect the player, also of disabled ones.
@@ -126,6 +130,7 @@ pub(super) fn apply_buffs(
             totems.push((format!("Totem {name}"), mods.clone()));
         }
     }
+    std::mem::take(&mut collector.guards).apply(&mut collector);
     collector.apply_party(env);
     env.party_minion_buffs = party::minion_buffs(env, &collector.party);
     let buffs = collector
@@ -256,6 +261,7 @@ fn collect_skill(
 ) {
     let (mut setup, bonus) = build_skill(envs.skill, main, data, constants, true);
     let effect = main.skill;
+
     let env = envs.apply;
     if env.mode.buffs() {
         count_herald_or_aura(effect, &setup, collector);
@@ -263,11 +269,15 @@ fn collect_skill(
     if offence::skill_disabled(effect, &setup, envs.skill) {
         return;
     }
-    let cfg = skill_cfg(effect, &setup.types);
-    let mut skill_db = ModDB::with_parent(&envs.skill.db);
+    let mut cfg = skill_cfg(effect, &setup.types);
+    cfg.base_flags.clone_from(&setup.skill_flags);
+    let mut skill_db = envs.skill.with_enemy();
     skill_db.add_list(&setup.mods);
+    collector.doom.add(&setup, &mut skill_db);
     let minion = minion_kind(env, effect, main.gem.map(|gem| &gem.minion), data);
     collector.minions.add(&effect.id, &setup.types);
+    collector.can_parry |= skill_db.flag(&["CanParry"], &EvalConfig::default());
+
     if let Some(limit) = minion.and_then(|minion| minion.def.limit.as_deref()) {
         presence::collect_minion_limits(
             &env.db,
@@ -396,6 +406,10 @@ pub(super) fn skill_cfg(skill: &SkillDef, types: &BTreeSet<String>) -> EvalConfi
 }
 
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {
+    collector.doom.apply(env);
+    if collector.can_parry {
+        env.db.add_mod(Mod::flag("CanParry"));
+    }
     env.skill_exposure_effect = collector.exposure_effect;
     env.minion_buffs = collector.minion_buffs;
     env.minion_cast_buffs = collector.minion_cast_buffs;
