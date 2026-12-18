@@ -1,5 +1,7 @@
-//! The Preview tab: a read-only summary of the active build with its share code.
+//! The Preview tab: a read-only summary of the active build with its share code, gear, and gems.
 
+mod gear;
+mod gems;
 mod render;
 #[cfg(test)]
 mod tests;
@@ -8,6 +10,7 @@ use gpui::{AppContext, ClipboardItem, Context, Entity, ScrollHandle, Subscriptio
 use pob_core::Game;
 use rubigo::{TextArea, Theme};
 
+use self::gear::GearHover;
 use crate::tabs::config::catalog::Catalog;
 use crate::workbench::{ExportFeedback, WorkbenchStore};
 
@@ -32,6 +35,8 @@ pub struct PreviewTab {
     /// The config options of the game of the build, whose lists label the bandit and pantheon.
     catalog: Catalog,
     catalog_game: Option<Game>,
+    /// The Gear row whose item card shows.
+    gear_hover: Option<GearHover>,
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -58,6 +63,7 @@ impl PreviewTab {
             shown: false,
             catalog: Catalog::default(),
             catalog_game: None,
+            gear_hover: None,
             scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
@@ -75,6 +81,8 @@ impl PreviewTab {
     pub fn set_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
         if self.shown != shown {
             self.shown = shown;
+            // A hidden row gets no hover end.
+            self.gear_hover = None;
             self.sync(cx);
         }
     }

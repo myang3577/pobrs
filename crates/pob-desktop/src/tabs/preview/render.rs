@@ -1,4 +1,5 @@
-//! Drawing of the Preview tab: the title line, the stat rows, and the share code box.
+//! Drawing of the Preview tab: the title line, the stat rows, the share code box, and the Gear and
+//! Gems sections.
 
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, Render, SharedString, Window, div,
@@ -11,6 +12,7 @@ use pob_workbench::views::preview::{
 use rubigo::{Button, TextTooltip, Theme};
 
 use super::PreviewTab;
+use super::gems::render_gems;
 use crate::header::game_metadata::game_label;
 use crate::widgets::colors;
 use crate::widgets::form::muted;
@@ -22,15 +24,17 @@ const OVERVIEW_MIN_WIDTH: f32 = 448.;
 /// Width of the share code box (`24rem`).
 const SHARE_BOX_WIDTH: f32 = 384.;
 const TITLE_SIZE: f32 = 19.;
+/// Smallest width of the Gear and Gems sections before Gems wraps below Gear.
+const LOADOUT_MIN_WIDTH: f32 = 400.;
 
-fn panel(theme: &Theme) -> Div {
+pub(super) fn panel(theme: &Theme) -> Div {
     div()
         .bg(theme.colors.surface)
         .border_1()
         .border_color(theme.colors.hairline)
 }
 
-fn badge(text: impl Into<SharedString>, theme: &Theme) -> Div {
+pub(super) fn badge(text: impl Into<SharedString>, theme: &Theme) -> Div {
     div()
         .px(px(6.))
         .text_size(theme.text.small)
@@ -38,6 +42,24 @@ fn badge(text: impl Into<SharedString>, theme: &Theme) -> Div {
         .border_color(colors::border())
         .text_color(theme.colors.text_muted)
         .child(text.into())
+}
+
+/// A section of the Gear and Gems row, with its title.
+pub(super) fn section(title: &'static str, selector: &'static str, theme: &Theme) -> Div {
+    div()
+        .debug_selector(move || selector.to_owned())
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w(px(LOADOUT_MIN_WIDTH))
+        .gap(px(10.))
+        .child(
+            div()
+                .text_size(px(16.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme.colors.text)
+                .child(title),
+        )
 }
 
 fn render_header(header: PreviewHeader, theme: &Theme) -> impl IntoElement {
@@ -184,7 +206,7 @@ impl PreviewTab {
 }
 
 impl Render for PreviewTab {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let panel = div()
             .id("preview-tab")
@@ -200,15 +222,31 @@ impl Render for PreviewTab {
         let Some(build) = self.store.read(cx).build() else {
             return panel.child(muted("Import a build to preview it.", cx));
         };
-        panel.child(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_start()
-                .gap(px(20.))
-                .max_w(px(MAX_WIDTH))
-                .child(self.render_overview(build, cx))
-                .child(self.render_share_box(cx)),
-        )
+        let loadout = div()
+            .flex()
+            .flex_wrap()
+            .items_start()
+            .gap(px(20.))
+            .child(Self::render_gear(build, cx))
+            .child(render_gems(build, cx));
+        panel
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(20.))
+                    .max_w(px(MAX_WIDTH))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_start()
+                            .gap(px(20.))
+                            .child(self.render_overview(build, cx))
+                            .child(self.render_share_box(cx)),
+                    )
+                    .child(loadout),
+            )
+            .children(self.render_gear_card(window, cx))
     }
 }

@@ -1,13 +1,21 @@
 //! View models of the Preview tab: a read-only summary of the active build with its title, game,
-//! tree version, and key stats.
+//! tree version, key stats, gear, and gems.
 
+mod gear;
+mod gems;
 mod header;
 mod offence;
 mod stats;
 
 #[cfg(test)]
+mod gear_tests;
+#[cfg(test)]
+mod gems_tests;
+#[cfg(test)]
 mod tests;
 
+pub use gear::{PreviewGearEntry, preview_gear};
+pub use gems::{PreviewGem, PreviewGemGroup, preview_gem_groups};
 pub use header::{PreviewHeader, preview_header};
 pub use stats::preview_stat_groups;
 

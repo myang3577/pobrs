@@ -1,6 +1,6 @@
 //! Interaction tests of the Preview tab through the shell.
 
-use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
 
 use super::PreviewTab;
 use crate::sidebar::SidebarEvent;
@@ -107,4 +107,67 @@ fn a_hidden_tab_exports_again_when_it_shows(cx: &mut TestAppContext) {
     let shown = share_code(&tab, cx);
     assert!(shown.is_some() && shown != first);
     assert_eq!(shown, exported_code(&store, cx));
+}
+
+/// A build with a belt, a flask, a tree jewel, and two socket groups.
+const LOADOUT_XML: &str = r#"<PathOfBuilding>
+  <Build level="64" className="Marauder" mainSocketGroup="2"/>
+  <Tree activeSpec="1"><Spec classId="1" nodes="1,2,5"><Sockets><Socket nodeId="5" itemId="7"/>
+  </Sockets></Spec></Tree>
+  <Skills activeSkillSet="1"><SkillSet id="1">
+    <Skill enabled="false"><Gem nameSpec="Arc" level="12" enabled="true" count="1"/></Skill>
+    <Skill enabled="true" slot="Helmet"><Gem nameSpec="Fireball" level="20" quality="20"
+      enabled="true" count="1"/></Skill>
+  </SkillSet></Skills>
+  <Items activeItemSet="1">
+    <Item id="4">Rarity: MAGIC
+Seething Divine Life Flask of Staunching</Item>
+    <Item id="6">Rarity: RARE
+Gloom Lash
+Leather Belt
++40 to maximum Life</Item>
+    <Item id="7">Rarity: MAGIC
+Cobalt Jewel of Power</Item>
+    <ItemSet id="1"><Slot name="Belt" itemId="6"/><Slot name="Flask 1" itemId="4"/></ItemSet>
+  </Items>
+</PathOfBuilding>"#;
+
+#[gpui::test]
+fn shows_the_gear_with_item_cards_and_the_gem_groups(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_test_shell("preview_loadout", (1400., 1200.), cx) else {
+        return;
+    };
+    let xml = LOADOUT_XML.to_owned();
+    shell.store.update(shell.cx, move |store, cx| {
+        store.import_build(xml, pob_app::ImportTarget::New, None, cx);
+    });
+    shell.cx.run_until_parked();
+    select_tab(&shell.app, TabId::Preview, shell.cx);
+    for selector in [
+        "preview-gear-slot:Belt",
+        "preview-gear-slot:Flask 1",
+        "preview-gear-jewel:5",
+        "preview-gem-group-0",
+        "preview-gem-group-1",
+    ] {
+        assert!(
+            shell.cx.debug_bounds(selector).is_some(),
+            "{selector} shows"
+        );
+    }
+    assert!(shell.cx.debug_bounds("preview-gear-card").is_none());
+
+    shell.rest_on("preview-gear-slot:Belt");
+    assert!(
+        shell.cx.debug_bounds("preview-gear-card").is_some(),
+        "a hovered item shows its card"
+    );
+    shell
+        .cx
+        .simulate_mouse_move(point(px(1.), px(1.)), None, Modifiers::none());
+    shell.cx.run_until_parked();
+    assert!(
+        shell.cx.debug_bounds("preview-gear-card").is_none(),
+        "the card closes when the pointer leaves"
+    );
 }
