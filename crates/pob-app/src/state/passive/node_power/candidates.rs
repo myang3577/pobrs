@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use pob_core::Game;
 use pob_core::build_xml::TreeSpec;
 use pob_data_gen::tree::{NodeKind, TreeNode};
 
@@ -201,6 +202,10 @@ impl CandidateSource<'_> {
         if let Some(depth) = self.max_depth
             && points.is_none_or(|points| points > depth)
         {
+            return None;
+        }
+        // `PoE` 2 gives no power to an unreachable ascendancy node, also at the depth `All`.
+        if points.is_none() && info.ascendancy.is_some() && self.graph.tree.game == Game::Poe2 {
             return None;
         }
         Some(Candidate {

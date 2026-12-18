@@ -234,11 +234,13 @@ fn the_view_offers_the_variants_and_shows_the_chosen_one() -> TestResult {
                     effect_id: 21,
                     name: "Redblade".to_owned(),
                     stats: vec!["+20 to Strength".to_owned()],
+                    unsupported_lines: Vec::new(),
                 },
                 crate::views::tree::nodes::NodeVariantView {
                     effect_id: 22,
                     name: "Brinerot".to_owned(),
                     stats: vec!["+20 to Dexterity".to_owned()],
+                    unsupported_lines: Vec::new(),
                 },
             ],
         })

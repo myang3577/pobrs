@@ -26,6 +26,7 @@ fn overridden(node: &GraphNode, choice: &NodeOverride) -> GraphNode {
     let mut node = node.clone();
     node.name.clone_from(&choice.name);
     node.stats.clone_from(&choice.stats);
+    node.variants.clear();
     if let Some(icon) = &choice.icon {
         node.icon = Some(icon.clone());
         node.active_icon = Some(icon.clone());
