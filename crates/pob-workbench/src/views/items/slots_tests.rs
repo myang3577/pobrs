@@ -7,7 +7,7 @@ use super::slots::{
     is_toggleable_consumable_slot, parse_gear_socket_slot, rune_slot_label, slot_label,
     slots_for_game, tree_socket_rows, weapon_slot_set,
 };
-use crate::views::jewel_views::TreeJewelSocketView;
+use crate::views::tree::jewels::TreeJewelSocketView;
 
 const OPTIONAL_POE1_SLOTS: &[&str] =
     &["Ring 3", "Graft 1", "Graft 2", "Head", "Body", "Arm", "Leg"];

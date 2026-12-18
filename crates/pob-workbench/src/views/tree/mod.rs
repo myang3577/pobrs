@@ -4,10 +4,14 @@
 #[cfg(test)]
 pub(crate) mod annotation_tests;
 pub mod cluster;
+/// Socketed jewel views.
+pub mod jewels;
 #[cfg(test)]
 mod node_choice_tests;
 mod node_choices;
 pub mod nodes;
+/// Passive node overrides.
+pub mod overrides;
 
 use pob_app::GameBundle;
 use pob_data_gen::tree::PassiveTreeData;

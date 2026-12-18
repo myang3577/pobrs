@@ -10,8 +10,8 @@ use super::pool::{
     in_loadout, loadout_options, resolve_ctrl_click_slot, shown_loadout, slot_choices,
     socket_choices, unused_item_ids, usage_suffix,
 };
-use crate::views::jewel_views::{JewelItemView, TreeJewelSocketView};
 use crate::views::set_views::{ItemSetSummary, SetViews, TreeSpecSummary};
+use crate::views::tree::jewels::{JewelItemView, TreeJewelSocketView};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

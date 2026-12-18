@@ -8,14 +8,26 @@ use pob_workbench::edit::ExportedBuild;
 use super::WorkbenchStore;
 use super::queue::{OpOutput, PendingOp};
 
+/// How an export changes the banners of the store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ExportFeedback {
+    /// The export clears the error banner, and a failure shows in it. The user asked for it.
+    Banners,
+    /// The export keeps the banners. A view refreshes its code without a request of the user.
+    Quiet,
+}
+
 impl WorkbenchStore {
-    /// Exports the build after earlier edits and returns the revision used for serialization.
+    /// Exports the build after earlier edits. `complete` gets the build revision that the export
+    /// belongs to, and the export, or `None` when it failed.
     pub(crate) fn export_for_sharing(
         &mut self,
-        complete: impl FnOnce(u64, ExportedBuild, &mut App) + 'static,
+        feedback: ExportFeedback,
+        complete: impl FnOnce(u64, Option<ExportedBuild>, &mut App) + 'static,
         cx: &mut Context<Self>,
     ) {
         let (send, receive) = mpsc::sync_channel(1);
+        let banners = feedback == ExportFeedback::Banners;
         self.enqueue(
             PendingOp {
                 work: Box::new(move |workbench| {
@@ -24,12 +36,11 @@ impl WorkbenchStore {
                     Ok(OpOutput::Unchanged)
                 }),
                 on_complete: Some(Box::new(move |status, _, cx| {
-                    if let Ok(exported) = receive.try_recv() {
-                        cx.defer(move |cx| complete(status.revision, exported, cx));
-                    }
+                    let exported = receive.try_recv().ok();
+                    cx.defer(move |cx| complete(status.revision, exported, cx));
                 })),
-                clear_error: true,
-                error_banner: true,
+                clear_error: banners,
+                error_banner: banners,
                 expected_generation: None,
                 build_edit: false,
             },

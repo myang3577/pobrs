@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 
 use pob_core::Game;
 
-use crate::views::jewel_views::TreeJewelSocketView;
+use crate::views::tree::jewels::TreeJewelSocketView;
 
 /// The first slot under upstream's `Wickerman:` header of `PoE` 1.
 pub const WICKERMAN_FIRST_SLOT: &str = "Head";

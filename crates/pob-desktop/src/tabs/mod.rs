@@ -12,6 +12,7 @@ pub mod import;
 pub mod items;
 pub mod notes;
 pub mod party;
+pub mod preview;
 pub mod skills;
 #[cfg(test)]
 pub(crate) mod test_shell;
@@ -43,6 +44,8 @@ pub enum TabId {
     Party,
     /// Other builds side by side with the active build.
     Compare,
+    /// A read-only summary of the build with its share code.
+    Preview,
 }
 
 /// A row of tab buttons in the sidebar navigation strip.
@@ -55,7 +58,7 @@ impl TabId {
         &[
             &[Self::ImportExport, Self::Notes, Self::Configuration],
             &[Self::Tree, Self::Skills, Self::Items, Self::Calcs],
-            &[Self::Party, Self::Compare],
+            &[Self::Party, Self::Compare, Self::Preview],
         ]
     }
 
@@ -72,6 +75,7 @@ impl TabId {
             Self::Calcs => "Calcs",
             Self::Party => "Party",
             Self::Compare => "Compare",
+            Self::Preview => "Preview",
         }
     }
 

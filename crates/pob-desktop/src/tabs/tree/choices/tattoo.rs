@@ -334,8 +334,8 @@ fn render_tattoo_status<V: 'static>(
 mod tests {
     use pob_core::Game;
     use pob_workbench::Workbench;
-    use pob_workbench::views::override_views::NodeOverrideView;
     use pob_workbench::views::tree::TattooView;
+    use pob_workbench::views::tree::overrides::NodeOverrideView;
 
     use super::{listed_tattoos, tattoo_count_summary};
 

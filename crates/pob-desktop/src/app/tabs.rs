@@ -62,6 +62,12 @@ impl DesktopApp {
         &self.compare
     }
 
+    /// The Preview tab.
+    #[must_use]
+    pub const fn preview_tab(&self) -> &Entity<super::PreviewTab> {
+        &self.preview
+    }
+
     /// The import of links that the operating system sent to the app.
     #[must_use]
     pub const fn opened_link(&self) -> &Entity<OpenedLinkImport> {
@@ -118,6 +124,9 @@ impl DesktopApp {
             let shown = tab == TabId::Compare;
             self.compare
                 .update(cx, |compare, cx| compare.set_shown(shown, cx));
+            let shown = tab == TabId::Preview;
+            self.preview
+                .update(cx, |preview, cx| preview.set_shown(shown, cx));
         }
         // The focus leaves the previous tab, which is no longer drawn, so that the shell
         // shortcuts keep working. Upstream puts the caret in the notes when the Notes tab opens.
@@ -131,7 +140,8 @@ impl DesktopApp {
                 | TabId::Calcs
                 | TabId::Configuration
                 | TabId::Party
-                | TabId::Compare => self.focus_handle.clone(),
+                | TabId::Compare
+                | TabId::Preview => self.focus_handle.clone(),
             });
         }
         self.active_tab = Some(tab);
@@ -151,6 +161,7 @@ impl DesktopApp {
             Some(TabId::Configuration) => self.config.clone().into_any_element(),
             Some(TabId::Party) => self.party.clone().into_any_element(),
             Some(TabId::Compare) => self.compare.clone().into_any_element(),
+            Some(TabId::Preview) => self.preview.clone().into_any_element(),
             None => status::render_status_area(&self.store, cx).into_any_element(),
         }
     }

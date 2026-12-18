@@ -58,6 +58,26 @@ impl CharacterChoice {
         }
     }
 
+    /// The saved value of the choice in `build`, shown with the label of its entry in the list of
+    /// the option in `sections`, or as is when the list has no such entry. `None` when the build
+    /// saves no value.
+    #[must_use]
+    pub fn saved_label(self, sections: &[ConfigSectionView], build: &BuildView) -> Option<String> {
+        let saved = self.saved(build).map(str::trim).filter(|v| !v.is_empty())?;
+        let label = sections
+            .iter()
+            .flat_map(|section| &section.options)
+            .find(|option| option.name == self.name())
+            .and_then(|option| {
+                option
+                    .choices
+                    .iter()
+                    .find(|choice| value_text(&choice.value) == saved)
+            })
+            .map_or(saved, |choice| choice.label.as_str());
+        Some(label.to_owned())
+    }
+
     fn saved(self, build: &BuildView) -> Option<&str> {
         match self {
             Self::Bandit => build.bandit.as_deref(),

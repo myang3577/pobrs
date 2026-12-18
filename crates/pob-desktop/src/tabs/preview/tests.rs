@@ -1,0 +1,110 @@
+//! Interaction tests of the Preview tab through the shell.
+
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+
+use super::PreviewTab;
+use crate::sidebar::SidebarEvent;
+use crate::tabs::test_shell::{TestShell, open_test_shell};
+use crate::{DesktopApp, TabId, WorkbenchStore};
+
+const STARTUP_ERROR: &str = "The last build did not open.";
+
+fn select_tab(app: &Entity<DesktopApp>, tab: TabId, cx: &mut VisualTestContext) {
+    let sidebar = app.read_with(cx, |app, _| app.sidebar().clone());
+    sidebar.update(cx, |_, cx| cx.emit(SidebarEvent::SelectTab(tab)));
+    cx.run_until_parked();
+}
+
+fn share_code(tab: &Entity<PreviewTab>, cx: &mut VisualTestContext) -> Option<String> {
+    tab.read_with(cx, |tab, cx| tab.share_code(cx).map(str::to_owned))
+}
+
+/// The share code of the build of the workbench.
+fn exported_code(store: &Entity<WorkbenchStore>, cx: &mut VisualTestContext) -> Option<String> {
+    store.read_with(cx, |store, _| {
+        store.workbench().export_build().ok().map(|e| e.share_code)
+    })
+}
+
+fn set_level(store: &Entity<WorkbenchStore>, level: u32, cx: &mut VisualTestContext) {
+    store.update(cx, |store, cx| {
+        store.set_build_header(
+            Some(level),
+            "Marauder".to_owned(),
+            None,
+            Some("Alira".to_owned()),
+            cx,
+        );
+    });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn shows_the_share_code_of_each_revision_and_keeps_the_banners(cx: &mut TestAppContext) {
+    let Some(TestShell { app, store, cx, .. }) =
+        open_test_shell("preview_share_code", (1400., 900.), cx)
+    else {
+        return;
+    };
+    let tab = app.read_with(cx, |app, _| app.preview_tab().clone());
+    assert_eq!(share_code(&tab, cx), None, "a hidden tab does not export");
+
+    store.update(cx, |store, cx| store.set_error(STARTUP_ERROR, cx));
+    select_tab(&app, TabId::Preview, cx);
+    let first = share_code(&tab, cx);
+    assert!(first.as_ref().is_some_and(|code| !code.is_empty()));
+    assert_eq!(first, exported_code(&store, cx));
+    let area = tab.read_with(cx, |tab, cx| tab.code_area().read(cx).text().to_string());
+    assert_eq!(Some(area), first, "the box shows the code");
+    assert_eq!(
+        store.read_with(cx, |store, _| store.error().map(str::to_owned)),
+        Some(STARTUP_ERROR.to_owned()),
+        "the export keeps the error banner"
+    );
+    assert!(cx.debug_bounds("preview-title").is_some());
+
+    set_level(&store, 77, cx);
+    let edited = share_code(&tab, cx);
+    assert!(edited.is_some() && edited != first, "an edit exports again");
+    assert_eq!(edited, exported_code(&store, cx));
+    assert!(
+        cx.debug_bounds("preview-stat-Bandit").is_some(),
+        "the saved bandit shows"
+    );
+
+    let copy = cx.debug_bounds("preview-copy");
+    assert!(copy.is_some(), "Copy shows");
+    if let Some(copy) = copy {
+        cx.simulate_click(copy.center(), Modifiers::none());
+    }
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|item| item.text()),
+        edited
+    );
+}
+
+#[gpui::test]
+fn a_hidden_tab_exports_again_when_it_shows(cx: &mut TestAppContext) {
+    let Some(TestShell { app, store, cx, .. }) =
+        open_test_shell("preview_hidden", (1400., 900.), cx)
+    else {
+        return;
+    };
+    let tab = app.read_with(cx, |app, _| app.preview_tab().clone());
+    select_tab(&app, TabId::Preview, cx);
+    let first = share_code(&tab, cx);
+    assert!(first.is_some());
+
+    select_tab(&app, TabId::Tree, cx);
+    set_level(&store, 12, cx);
+    assert_eq!(
+        share_code(&tab, cx),
+        None,
+        "the code of a hidden tab goes stale"
+    );
+
+    select_tab(&app, TabId::Preview, cx);
+    let shown = share_code(&tab, cx);
+    assert!(shown.is_some() && shown != first);
+    assert_eq!(shown, exported_code(&store, cx));
+}

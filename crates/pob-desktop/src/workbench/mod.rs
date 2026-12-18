@@ -28,6 +28,7 @@ pub(crate) use cancel::CancellableTask;
 use commands::read_ascendancies;
 use queue::{OpCallback, OpOutput, OpResult, PendingOp};
 pub use shared_items::SharedItemList;
+pub(crate) use sharing::ExportFeedback;
 
 /// An ascendancy or bloodline read from the active passive tree.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -95,7 +95,12 @@ pub const MINION_PREFIX: &str = "Minion.";
 /// Clamps a 1-based group number into a 0-based index of the skill groups. `None` without groups.
 #[must_use]
 pub fn clamped_group_index(build: &BuildView, one_based: u32) -> Option<usize> {
-    let count = build.skills.len();
+    clamped_index(one_based, build.skills.len())
+}
+
+/// Clamps a 1-based number into a 0-based index of `count` entries. `None` when `count` is 0.
+#[must_use]
+pub fn clamped_index(one_based: u32, count: usize) -> Option<usize> {
     let number = usize::try_from(one_based).unwrap_or(1);
     (count > 0).then(|| number.clamp(1, count) - 1)
 }

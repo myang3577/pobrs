@@ -36,6 +36,7 @@ use crate::tabs::import::{ImportTab, ImportTabEvent};
 use crate::tabs::items::ItemsTab;
 use crate::tabs::notes::NotesTab;
 use crate::tabs::party::PartyTab;
+use crate::tabs::preview::PreviewTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::workbench::{WorkbenchEvent, WorkbenchStore};
@@ -80,6 +81,7 @@ pub struct DesktopApp {
     calcs: Entity<CalcsTab>,
     party: Entity<PartyTab>,
     compare: Entity<CompareTab>,
+    preview: Entity<PreviewTab>,
     opened_link: Entity<OpenedLinkImport>,
     active_tab: Option<TabId>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
@@ -110,6 +112,7 @@ impl DesktopApp {
         let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
         let party = cx.new(|cx| PartyTab::new(store.clone(), window, cx));
         let compare = cx.new(|cx| CompareTab::new(store.clone(), tree.clone(), window, cx));
+        let preview = cx.new(|cx| PreviewTab::new(store.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
@@ -175,6 +178,7 @@ impl DesktopApp {
             calcs,
             party,
             compare,
+            preview,
             opened_link,
             active_tab: None,
             tab_focus: None,

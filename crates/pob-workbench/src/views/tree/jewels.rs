@@ -8,7 +8,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use pob_app::active_spec;
 
-use super::item_title;
+use crate::views::item_title;
 
 /// Name of a socket that the tree data does not list, such as a cluster jewel socket.
 const UNKNOWN_SOCKET_NAME: &str = "Jewel Socket";
@@ -42,7 +42,7 @@ fn item_by_id(doc: &BuildDocument, id: u32) -> Option<&RawItem> {
 }
 
 /// Jewel items of the build in file order.
-pub(super) fn jewel_items(doc: &BuildDocument) -> Vec<JewelItemView> {
+pub(crate) fn jewel_items(doc: &BuildDocument) -> Vec<JewelItemView> {
     doc.items
         .iter()
         .filter(|item| is_jewel_text(&item.text))
@@ -58,7 +58,7 @@ pub(super) fn jewel_items(doc: &BuildDocument) -> Vec<JewelItemView> {
 ///
 /// Without tree data, or for nodes that the tree does not list, only allocated nodes that already
 /// hold a jewel are known as sockets.
-pub(super) fn jewel_sockets(
+pub(crate) fn jewel_sockets(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
 ) -> Vec<TreeJewelSocketView> {
@@ -101,7 +101,7 @@ pub(super) fn jewel_sockets(
 /// Sockets of the active spec that hold a jewel but are not allocated, sorted by node ID.
 ///
 /// The Compare tab lists them with upstream's `(tree missing allocated node)` warning.
-pub(super) fn unallocated_jewel_sockets(
+pub(crate) fn unallocated_jewel_sockets(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
 ) -> Vec<TreeJewelSocketView> {

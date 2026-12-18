@@ -9,7 +9,7 @@ use super::{
 };
 use crate::BuildView;
 use crate::tests::loaded_state;
-use crate::views::jewel_views::{JewelItemView, TreeJewelSocketView};
+use crate::views::tree::jewels::{JewelItemView, TreeJewelSocketView};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

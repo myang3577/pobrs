@@ -74,7 +74,7 @@ fn override_view(node: &NodeOverride) -> NodeOverrideView {
 
 /// The replaced nodes of the active spec: tattoos and runegrafts (`PoE` 1), and attribute and
 /// variant nodes (`PoE` 2).
-pub(super) fn node_overrides(
+pub(crate) fn node_overrides(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
 ) -> Vec<NodeOverrideView> {

@@ -20,5 +20,5 @@ pub use radius::{
 pub use search::{label_matches_search, lua_pattern_match};
 pub use selection::{
     CALC_MODE_HELP, CALC_MODES, CalcsOptions, CalcsSelection, EFFECT_ROWS, EffectRow,
-    MINION_PREFIX, clamped_group_index, socket_group_row_label,
+    MINION_PREFIX, clamped_group_index, clamped_index, socket_group_row_label,
 };

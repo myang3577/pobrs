@@ -6,6 +6,7 @@ use rubigo::{Button, Checkbox};
 
 use super::ImportTab;
 use crate::widgets::form::{FIELD_WIDTH, actions_row, with_tooltip};
+use crate::workbench::ExportFeedback;
 
 const EXPORT_SUPPORT_TIP: &str = "This is for party play, to export support character, it enables \
                                   the exporting of auras, curses and modifiers to the enemy";
@@ -50,7 +51,11 @@ impl ImportTab {
         let tab = cx.weak_entity();
         self.store.update(cx, |store, cx| {
             store.export_for_sharing(
+                ExportFeedback::Banners,
                 move |revision, exported, cx| {
+                    let Some(exported) = exported else {
+                        return;
+                    };
                     let _ = tab.update(cx, |this, cx| {
                         this.export = Some(ExportState {
                             revision,

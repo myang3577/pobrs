@@ -7,7 +7,7 @@ use super::{TreeNodeViews, tree_node_views};
 use crate::Workbench;
 use crate::edit::tree_choices::TreeChoice;
 use crate::tests::{test_bundle_internal, test_state};
-use crate::views::override_views::NodeOverrideView;
+use crate::views::tree::overrides::NodeOverrideView;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

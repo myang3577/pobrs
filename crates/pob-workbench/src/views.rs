@@ -15,12 +15,10 @@ pub mod config_tab;
 pub mod config_views;
 /// Item pool and display item views and edits.
 pub mod items;
-/// Socketed jewel views.
-pub mod jewel_views;
-/// Passive node overrides.
-pub mod override_views;
 /// Party views.
 pub mod party_view;
+/// Preview tab view models.
+pub mod preview;
 pub(crate) mod session_view;
 /// Set and loadout views.
 pub mod set_views;

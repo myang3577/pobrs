@@ -13,8 +13,8 @@ use pob_tree_model::overlay::{
     AnnotationIndex, FixedJewelRadii, SpecCompare, WeaponSetNodes, socket_radii,
 };
 use pob_tree_model::scene::{BuildMarks, NodeSet};
-use pob_workbench::views::override_views::NodeOverrideView;
 use pob_workbench::views::tree::nodes::{AttributeOptionView, TreeNodeKind, TreeNodeView};
+use pob_workbench::views::tree::overrides::NodeOverrideView;
 use pob_workbench::views::tree::{TattooView, TreeNodeViews, tree_node_views};
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
 use rustc_hash::FxHashMap;

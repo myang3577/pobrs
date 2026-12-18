@@ -8,8 +8,8 @@ use pob_core::Game;
 
 use super::BuildItemView;
 use crate::BuildView;
-use crate::views::jewel_views::TreeJewelSocketView;
 use crate::views::set_views::SetViews;
+use crate::views::tree::jewels::TreeJewelSocketView;
 
 /// The loadout filter choice that shows every item.
 pub const ANY_LOADOUT: &str = "Any Loadout";

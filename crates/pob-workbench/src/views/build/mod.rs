@@ -24,13 +24,13 @@ use super::{DisplayItemView, ItemViewCache};
 
 use super::SessionView;
 use super::items::{BuildItemView, ItemView, all_items, item_cards, items_view};
-use super::jewel_views::{
-    JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets, unallocated_jewel_sockets,
-};
-use super::override_views::{NodeOverrideView, node_overrides};
 use super::party_view;
 use super::set_views::{SetViews, set_views};
 use super::skill_views::{SkillGroupView, skills_view};
+use super::tree::jewels::{
+    JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets, unallocated_jewel_sockets,
+};
+use super::tree::overrides::{NodeOverrideView, node_overrides};
 use crate::settings::view_state::ViewStateView;
 
 /// The setting of the build planner files of `PoE` 2 that a build keeps (`<Import>`).
