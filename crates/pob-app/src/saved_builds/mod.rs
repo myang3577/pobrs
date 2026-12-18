@@ -7,8 +7,6 @@ use std::fs;
 use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
-
 use crate::AppError;
 
 mod files;
@@ -28,8 +26,7 @@ use path::StorePath;
 pub use shared_items::SharedItemsStore;
 
 /// The kind of an entry in the list of saved builds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SavedKind {
     /// A saved build.
     Build,

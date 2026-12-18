@@ -37,7 +37,8 @@ pub use display::{DISPLAY_ITEM_ID, DisplayItem};
 pub use item_ranking::ItemRankingSnapshot;
 pub use pool::{
     ComparedItem, EquippedSlot, ItemChange, ItemComparison, ItemComparisonSnapshot,
-    compatible_build_item_slots, compatible_item_slots, equipment_slots, first_equipped_slots,
+    compatible_build_item_slots, compatible_item_slots, equip_slots, equipment_slots,
+    first_equipped_slots,
 };
 pub use reader::ItemReader;
 
@@ -89,7 +90,9 @@ pub(super) fn active_item_set_mut(doc: &mut BuildDocument) -> Option<&mut ItemSe
     doc.item_sets.get_mut(index)
 }
 
-fn is_toggleable_consumable_slot(game: Game, slot: &str) -> bool {
+/// Whether `slot` has the activation check box of a flask or a charm.
+#[must_use]
+pub fn is_toggleable_consumable_slot(game: Game, slot: &str) -> bool {
     match game {
         Game::Poe1 => matches!(
             slot,

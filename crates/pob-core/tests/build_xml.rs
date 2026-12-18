@@ -183,17 +183,6 @@ fn parses_poe2_and_legacy_layouts() -> TestResult {
 }
 
 #[test]
-fn serde_round_trips_the_document() -> TestResult {
-    for xml in [POE1_SMOKE, POE2_LEGACY] {
-        let doc = parse(xml)?;
-        let json = serde_json::to_string(&doc)?;
-        let back: BuildDocument = serde_json::from_str(&json)?;
-        assert_eq!(back, doc);
-    }
-    Ok(())
-}
-
-#[test]
 fn share_code_round_trips_through_the_parser() -> TestResult {
     let code = encode_share_code(POE1_SMOKE)?;
     assert_eq!(decode_share_code(&code)?, POE1_SMOKE);
@@ -391,10 +380,6 @@ fn parses_stat_set_indexes_and_tree_versions() -> TestResult {
     assert_eq!(gems[0].stat_set_indexes.get("SpearfieldPlayer"), Some(&2));
     assert_eq!(gems[0].stat_set_indexes.len(), 2);
     assert!(gems[1].stat_set_indexes.is_empty());
-
-    let json = serde_json::to_string(&doc)?;
-    let round_tripped: BuildDocument = serde_json::from_str(&json)?;
-    assert_eq!(round_tripped, doc);
     Ok(())
 }
 

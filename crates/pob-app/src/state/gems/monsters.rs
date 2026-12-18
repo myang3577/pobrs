@@ -5,7 +5,6 @@ use pob_core::Game;
 use pob_core::build_xml::BuildMeta;
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::{GameDataBundle, MinionDef, MonsterCategory};
-use serde::{Deserialize, Serialize};
 
 use crate::state::AppState;
 use crate::{AppError, GameBundle};
@@ -18,8 +17,7 @@ const POE2_MAX_GEM_LEVEL: u32 = 50;
 const MAX_MONSTER_LEVEL: u32 = 100;
 
 /// A list of monsters of a build.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MonsterLibrary {
     /// Monsters that the player raises as spectres.
     Spectres,
@@ -37,7 +35,7 @@ impl MonsterLibrary {
 }
 
 /// Base monster stats for one gem level in the Monster Library stats panel.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MonsterLevelBase {
     /// Base life (`monsterLifeTable` in `PoE` 1, `monsterAllyLifeTable` in `PoE` 2).
     pub life: f64,
@@ -48,7 +46,7 @@ pub struct MonsterLevelBase {
 }
 
 /// Monsters offered by a library and the per-gem-level base tables for the stats panel.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MonsterLibraryCatalog {
     /// Monsters offered by the library, sorted by name, then id.
     pub monsters: Vec<MonsterOption>,
@@ -59,7 +57,7 @@ pub struct MonsterLibraryCatalog {
 }
 
 /// A monster that a library offers.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MonsterOption {
     /// Minion type ID.
     pub id: String,

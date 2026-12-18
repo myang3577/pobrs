@@ -4,12 +4,11 @@
 use pob_core::Game;
 use pob_poe1::calc::{NotablePlace, cluster_notable_positions};
 use pob_poe1::item::ParsedItem;
-use serde::{Deserialize, Serialize};
 
 use crate::state::items::craft::text::CraftText;
 
 /// Where a cluster notable sits, relative to the entrance of the cluster.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClusterNotablePlace {
     /// Near the entrance.
     Front,
@@ -20,7 +19,7 @@ pub enum ClusterNotablePlace {
 }
 
 /// A notable of a cluster jewel and its place.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClusterNotablePosition {
     /// Name of the notable.
     pub name: String,

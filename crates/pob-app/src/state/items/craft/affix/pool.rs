@@ -8,7 +8,6 @@ use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundl
 use pob_poe1::item::ParsedItem;
 use pob_poe2::calc::rune_influences;
 use pob_poe2::item::parse_item;
-use serde::{Deserialize, Serialize};
 
 use super::matching::{affix_group_key, affix_slot_limits, analyze_existing_mods};
 use crate::state::items::craft::ItemCraftState;
@@ -23,21 +22,18 @@ use crate::{AppError, AppState};
 pub const DEFAULT_AFFIX_GROUP_LIMIT: usize = 200;
 
 /// Filter parameters for [`AppState::available_item_affixes`].
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AffixQuery {
     /// Restrict results to one affix type.
-    #[serde(default)]
     pub affix_type: Option<AffixType>,
     /// Restrict results to one source (defaults to the affix pools of the base when `None`).
-    #[serde(default)]
     pub source: Option<AffixSource>,
     /// Case-insensitive substring matched against affix name, modifier lines, group, or tags.
-    #[serde(default)]
     pub search: Option<String>,
 }
 
 /// One rollable or craftable tier within an affix group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AffixTierOption {
     /// Unique affix identifier in the game data bundle.
     pub id: String,
@@ -52,7 +48,7 @@ pub struct AffixTierOption {
 }
 
 /// Grouped affix tiers sharing a mutual-exclusion modifier group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AffixGroupOption {
     /// Mutual-exclusion group key.
     pub group: String,
@@ -69,7 +65,7 @@ pub struct AffixGroupOption {
 }
 
 /// Available affix pool and current affix slot occupancy for an item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemAffixPool {
     /// Build item ID that was queried.
     pub item_id: u32,

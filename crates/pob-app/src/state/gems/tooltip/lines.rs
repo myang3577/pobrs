@@ -4,11 +4,9 @@ use std::collections::BTreeMap;
 
 use pob_data_gen::constants::SkillStatMapping;
 use pob_data_gen::stat_descriptions::StatLine;
-use serde::{Deserialize, Serialize};
 
 /// The color of tooltip text: an upstream color code.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GemTextColor {
     /// `^7`: values.
     Normal,
@@ -33,7 +31,7 @@ pub enum GemTextColor {
 }
 
 /// Text in one color.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GemTextSpan {
     /// Color of the text.
     pub color: GemTextColor,
@@ -42,8 +40,7 @@ pub struct GemTextSpan {
 }
 
 /// How a tooltip line shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GemLineStyle {
     /// A gem, skill, or stat set name in the title font size.
     Title,
@@ -56,7 +53,7 @@ pub enum GemLineStyle {
 }
 
 /// A line of a gem tooltip.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GemTooltipLine {
     /// How the line shows.
     pub style: GemLineStyle,

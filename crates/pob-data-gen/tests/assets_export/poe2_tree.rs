@@ -57,7 +57,7 @@ fn tree_sheets_export_into_the_categories_of_the_tree_view() -> Result<(), Strin
     assert_eq!(rect(&manifest, "frame", "PSSkillFrame")?.w, 2);
     rect(&manifest, "masteryActiveEffect", "Art/effect.png")?;
 
-    // The webview loads the upstream sheets as they are.
+    // The tree renderer loads the upstream sheets as they are.
     for sheet in ["skills.webp", "background-witch.webp"] {
         let upstream = fs::read(config.pob_src.join("TreeData/1_0").join(sheet));
         let exported = fs::read(out.join("tree/1_0").join(sheet));

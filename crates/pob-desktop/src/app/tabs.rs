@@ -1,0 +1,157 @@
+//! The workspace tabs of [`DesktopApp`]: selection, the startup tab, and imports.
+
+use gpui::{AnyElement, Context, Entity, Focusable, prelude::*};
+
+use super::{DesktopApp, PendingGuard, status};
+use crate::tabs::TabId;
+use crate::tabs::calcs::CalcsTab;
+use crate::tabs::compare::CompareTab;
+use crate::tabs::config::ConfigTab;
+use crate::tabs::import::opened_link::OpenedLinkImport;
+use crate::tabs::import::{ImportRequest, ImportTab};
+use crate::tabs::items::ItemsTab;
+use crate::tabs::notes::NotesTab;
+use crate::tabs::party::PartyTab;
+use crate::tabs::skills::SkillsTab;
+
+impl DesktopApp {
+    /// The Import/Export Build tab.
+    #[must_use]
+    pub const fn import_tab(&self) -> &Entity<ImportTab> {
+        &self.import
+    }
+
+    /// The Items tab.
+    #[must_use]
+    pub const fn items_tab(&self) -> &Entity<ItemsTab> {
+        &self.items
+    }
+
+    /// The Calcs tab.
+    #[must_use]
+    pub const fn calcs(&self) -> &Entity<CalcsTab> {
+        &self.calcs
+    }
+
+    /// The Notes tab.
+    #[must_use]
+    pub const fn notes_tab(&self) -> &Entity<NotesTab> {
+        &self.notes
+    }
+
+    /// The Configuration tab.
+    #[must_use]
+    pub const fn config_tab(&self) -> &Entity<ConfigTab> {
+        &self.config
+    }
+
+    /// The Skills tab.
+    #[must_use]
+    pub const fn skills_tab(&self) -> &Entity<SkillsTab> {
+        &self.skills
+    }
+
+    /// The Party tab.
+    pub(crate) const fn party_tab(&self) -> &Entity<PartyTab> {
+        &self.party
+    }
+
+    /// The Compare tab.
+    #[must_use]
+    pub const fn compare_tab(&self) -> &Entity<CompareTab> {
+        &self.compare
+    }
+
+    /// The import of links that the operating system sent to the app.
+    #[must_use]
+    pub const fn opened_link(&self) -> &Entity<OpenedLinkImport> {
+        &self.opened_link
+    }
+
+    /// Imports a build. An import to a new build asks about unsaved changes first; upstream asks
+    /// its own question before an import to the active build.
+    pub fn request_import(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
+        self.commit_party_draft(cx);
+        if request.target == pob_app::ImportTarget::New && self.store.read(cx).has_unsaved_work() {
+            self.pending_guard = Some(PendingGuard::Import(request));
+            cx.notify();
+            return;
+        }
+        self.store.update(cx, |store, cx| {
+            store.import_build(request.code, request.target, request.import_link, cx);
+        });
+    }
+
+    pub(super) fn sync_startup_tab(&mut self, cx: &mut Context<Self>) {
+        if !self.startup_tab_pending || self.active_tab.is_some() {
+            return;
+        }
+        let store = self.store.read(cx);
+        if store.is_loading_startup() {
+            return;
+        }
+        let Some(status) = store.status() else {
+            return;
+        };
+        let loaded = status
+            .status
+            .loaded_games
+            .contains(&status.status.active_game);
+        self.startup_tab_pending = false;
+        self.select_tab(TabId::startup_tab(loaded), cx);
+    }
+
+    pub(super) fn select_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        if self.active_tab == Some(TabId::ImportExport) && tab != TabId::ImportExport {
+            self.import.update(cx, ImportTab::leave);
+        }
+        if self.active_tab == Some(TabId::Configuration) && tab != TabId::Configuration {
+            self.config.update(cx, ConfigTab::leave);
+        }
+        if self.active_tab == Some(TabId::Items) && tab != TabId::Items {
+            self.items.update(cx, ItemsTab::leave);
+        }
+        if self.active_tab == Some(TabId::Party) && tab != TabId::Party {
+            self.party_tab().update(cx, PartyTab::leave);
+        }
+        if self.active_tab != Some(tab) {
+            let shown = tab == TabId::Compare;
+            self.compare
+                .update(cx, |compare, cx| compare.set_shown(shown, cx));
+        }
+        // The focus leaves the previous tab, which is no longer drawn, so that the shell
+        // shortcuts keep working. Upstream puts the caret in the notes when the Notes tab opens.
+        if self.active_tab != Some(tab) {
+            self.tab_focus = Some(match tab {
+                TabId::Notes => self.notes.read(cx).area().read(cx).focus_handle(cx),
+                TabId::ImportExport
+                | TabId::Tree
+                | TabId::Skills
+                | TabId::Items
+                | TabId::Calcs
+                | TabId::Configuration
+                | TabId::Party
+                | TabId::Compare => self.focus_handle.clone(),
+            });
+        }
+        self.active_tab = Some(tab);
+        self.sidebar
+            .update(cx, |sidebar, cx| sidebar.set_active_tab(Some(tab), cx));
+        cx.notify();
+    }
+
+    pub(super) fn render_active_tab(&self, cx: &Context<Self>) -> AnyElement {
+        match self.active_tab {
+            Some(TabId::Tree) => self.tree.clone().into_any_element(),
+            Some(TabId::Skills) => self.skills.clone().into_any_element(),
+            Some(TabId::ImportExport) => self.import.clone().into_any_element(),
+            Some(TabId::Notes) => self.notes.clone().into_any_element(),
+            Some(TabId::Items) => self.items.clone().into_any_element(),
+            Some(TabId::Calcs) => self.calcs.clone().into_any_element(),
+            Some(TabId::Configuration) => self.config.clone().into_any_element(),
+            Some(TabId::Party) => self.party.clone().into_any_element(),
+            Some(TabId::Compare) => self.compare.clone().into_any_element(),
+            None => status::render_status_area(&self.store, cx).into_any_element(),
+        }
+    }
+}

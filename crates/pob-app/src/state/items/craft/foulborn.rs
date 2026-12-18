@@ -2,7 +2,6 @@
 
 use pob_data_gen::game_data::{FoulbornModDef, GameDataBundle};
 use pob_poe2::item::parse_mod_line;
-use serde::{Deserialize, Serialize};
 
 use super::text::CraftText;
 use super::{ItemCraftPatch, invalid};
@@ -11,7 +10,7 @@ use crate::AppError;
 const PREFIX: &str = "Foulborn ";
 
 /// A modifier of a unique item that has a Foulborn form.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoulbornMod {
     /// Text of the normal modifier.
     pub original: String,
@@ -22,8 +21,7 @@ pub struct FoulbornMod {
 }
 
 /// A change of one modifier of `ItemCraftState::foulborn`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FoulbornPatch {
     /// Zero-based index of the modifier.
     pub index: usize,

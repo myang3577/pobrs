@@ -5,7 +5,6 @@ use std::collections::HashSet;
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
-use serde::{Deserialize, Serialize};
 
 use pob_data_gen::constants::GameConstants;
 
@@ -25,7 +24,7 @@ const POE2_QUEST_POINTS: u32 = 24;
 const MAX_ASCENDANCY_POINTS: u32 = 8;
 
 /// `PoE` 2 weapon set passive point counts and their budget.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct WeaponSetPointCounts {
     /// Allocated nodes of each weapon set (`[set1, set2, set3]`).
     pub used: [usize; 3],
@@ -38,7 +37,7 @@ pub struct WeaponSetPointCounts {
 
 /// Allocated passive and ascendancy point counts of a build's active spec, with the point budgets
 /// that upstream `Build:EstimatePlayerProgress` shows.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AllocationCounts {
     /// Allocated passive points (including synthetic cluster jewel nodes, excluding start nodes).
     /// Without a loaded tree this falls back to `total`, which counts class start and ascendancy
@@ -49,32 +48,25 @@ pub struct AllocationCounts {
     /// secondary ascendancy nodes too, as upstream does.
     pub ascendancy: usize,
     /// Allocated secondary ascendancy (`PoE` 1 bloodline) points. Only the warnings read it.
-    #[serde(skip)]
     pub secondary_ascendancy: usize,
     /// Total allocated nodes (including start nodes and cluster jewel nodes).
     pub total: usize,
     /// Passive points that count toward [`Self::max_points`]. It is [`Self::points`] for `PoE` 1.
     /// For `PoE` 2 it is [`Self::points`] less the smaller weapon set count, because the two sets
     /// share their points (upstream `normalPassives`).
-    #[serde(default)]
     pub budget_points: usize,
     /// Passive point budget: level and quest points plus the calculated `ExtraPoints`. Zero when
     /// no build is open.
-    #[serde(default)]
     pub max_points: u32,
     /// Ascendancy point budget. Zero when no build is open.
-    #[serde(default)]
     pub max_ascendancy: u32,
     /// Weapon set point counts and budget. `PoE` 2 only.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weapon_sets: Option<WeaponSetPointCounts>,
     /// The progress that [`Self::budget_points`] need: the point tooltip of upstream.
-    #[serde(default)]
     pub progress: PlayerProgress,
     /// Gold that the refund of one passive point costs at the character level (upstream
     /// `data.goldRespecPrices`). An ascendancy point costs five times as much. Zero without
     /// game data.
-    #[serde(default)]
     pub gold_per_point: u32,
 }
 

@@ -1,10 +1,8 @@
 //! What a flask, charm, or tincture does when it is used: the lines of its card
 //! (`ItemsTabClass:AddItemTooltip`).
 
-use serde::Serialize;
-
 /// A line of what an item does when it is used, for example `Consumes 10 of 30 Charges on use`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardUsageLine {
     /// The line with its values.
     pub text: String,

@@ -15,7 +15,6 @@ mod paths;
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_poe2::calc::skill_groups_listed;
-use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub use self::edits::{PlannerNote, PlannerNoteTarget};
@@ -31,7 +30,7 @@ pub use self::paths::{
 use crate::{AppError, AppState, GameBundle};
 
 /// The texts of a build planner file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildPlannerText {
     /// Name of the build.
     pub name: String,
@@ -44,7 +43,7 @@ pub struct BuildPlannerText {
 }
 
 /// The sets of a build planner file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BuildPlannerSets {
     /// 1-based position of the passive tree spec.
     pub tree_spec: u32,
@@ -112,7 +111,7 @@ pub fn build_planner_file(
         "inventory_slots".to_owned(),
         Value::Array(slots.unwrap_or_default()),
     );
-    Ok(json::to_text(&Value::Object(root)))
+    Ok(json::to_text(Value::Object(root)))
 }
 
 /// Whether `id` is the skill set that the calculation uses. An unknown active ID selects the first

@@ -6,7 +6,6 @@ use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use pob_core::Game;
-use serde::Serialize;
 
 use super::files::is_regular_file;
 use super::path::{EXTENSION, validate_name};
@@ -16,7 +15,7 @@ use crate::AppError;
 const HEADER_BYTES: u64 = 2048;
 
 /// A saved build in the list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SavedBuildEntry {
     /// Path of the build, for example `Leveling/My build`.
     pub path: String,
@@ -33,7 +32,7 @@ pub struct SavedBuildEntry {
 }
 
 /// A folder of saved builds in the list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SavedFolderEntry {
     /// Path of the folder, for example `Leveling/Acts`.
     pub path: String,
@@ -42,7 +41,7 @@ pub struct SavedFolderEntry {
 }
 
 /// All saved builds and folders. The order is that of the paths.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct SavedBuildList {
     /// The builds of all folders.
     pub builds: Vec<SavedBuildEntry>,

@@ -4,7 +4,6 @@ use std::ops::Range;
 
 use pob_data_gen::game_data::{ClusterJewelDef, ClusterJewelSkillDef, GameDataBundle};
 use pob_poe2::item::{LineFlag, parse_mod_line};
-use serde::{Deserialize, Serialize};
 
 use crate::AppError;
 use crate::state::items::craft::invalid;
@@ -22,7 +21,7 @@ const GRANT_PREFIX: &str = "Added Small Passive Skills grant:";
 const COUNT_PROPERTY: &str = "Cluster Jewel Node Count:";
 
 /// The enchantments of a cluster jewel.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClusterState {
     /// Number of added passive skills.
     pub passive_count: u8,
@@ -37,7 +36,7 @@ pub struct ClusterState {
 }
 
 /// An enchantment skill of a cluster jewel base.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClusterSkillOption {
     /// Enchantment skill ID.
     pub id: String,
@@ -46,8 +45,7 @@ pub struct ClusterSkillOption {
 }
 
 /// New enchantments of a cluster jewel.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClusterPatch {
     /// Enchantment skill ID.
     pub skill_id: String,

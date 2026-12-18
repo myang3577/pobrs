@@ -4,6 +4,7 @@ use pob_core::Game;
 
 use crate::edit_tests::{doc, state_with};
 use crate::tests::bundle;
+use crate::{AppError, CancelToken};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -26,14 +27,22 @@ fn each_item_has_the_change_of_its_best_slot() -> TestResult {
     let before = doc(&state)?.clone();
     let jewel = "Rarity: RARE\nEye\nCobalt Jewel\n+9 to maximum Life".to_owned();
     let texts = vec![ring(60), ring(10), jewel];
-    let rank = |slot| -> Result<_, crate::AppError> {
+    let rank = |slot| -> Result<_, AppError> {
         state
             .item_ranking_snapshot("Life", texts.clone(), slot)?
-            .compute()
+            .compute(&CancelToken::new())
     };
     assert_eq!(rank(None)?, [Some(40.0), Some(-10.0), None]);
     assert_eq!(rank(Some("Ring 1"))?, [Some(10.0), Some(-40.0), None]);
     assert_eq!(doc(&state)?, &before);
     assert!(!state.can_undo());
+
+    let cancel = CancelToken::new();
+    cancel.cancel();
+    let snapshot = state.item_ranking_snapshot("Life", texts.clone(), None)?;
+    assert!(matches!(
+        snapshot.compute(&cancel),
+        Err(AppError::Cancelled)
+    ));
     Ok(())
 }

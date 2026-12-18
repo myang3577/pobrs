@@ -8,7 +8,7 @@ use pob_app::{AppState, GameBundle};
 use pob_core::Game;
 
 /// Data directory relative to a checkout.
-const DATA: &str = "src-tauri/resources/data";
+const DATA: &str = "data";
 
 /// The corpus root and the data directory, or `None` when one of them is missing.
 fn inputs() -> Option<&'static (PathBuf, PathBuf)> {
