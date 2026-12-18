@@ -93,7 +93,7 @@ impl FromStr for Game {
 }
 
 /// Static metadata describing a game engine target.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameInfo {
     /// The game variant.
     pub game: Game,

@@ -4,7 +4,6 @@ use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
-use serde::{Deserialize, Serialize};
 
 use super::identity::{resolve_base, resolve_item_type};
 use super::text::CraftText;
@@ -13,8 +12,7 @@ use crate::AppError;
 use pob_poe2::item::{Item, LineFlag, parse_mod_line};
 
 /// A change of one anoint of an item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnointPatch {
     /// Zero-based number of the anoint.
     pub slot: usize,

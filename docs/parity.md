@@ -69,7 +69,7 @@ The check uses these inputs:
 
 - **Corpus**: `pobrs-parity` next to the main `pobrs` checkout, at the pin of
   `docs/upstream-pins.toml` and without changes.
-- **Data**: `src-tauri/resources/data` of the checkout, or of the main checkout if this one has
+- **Data**: `data` of the checkout, or of the main checkout if this one has
   none. It must come from the pinned upstream commits.
 
 It fails in these conditions:

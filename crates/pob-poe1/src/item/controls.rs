@@ -2,7 +2,6 @@
 
 use pob_core::build_xml::{ModRange, RawItem};
 use pob_core::item::variant::{VariantOption, VariantSelection};
-use serde::{Deserialize, Serialize};
 
 use super::bases::ItemBases;
 use super::parse::Parser;
@@ -12,7 +11,7 @@ use super::store::Target;
 use super::{DEFAULT_ITEM_AFFIX_QUALITY, ParsedItem};
 
 /// Effective roll of an item modifier with a numeric range.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RollableModLine {
     /// One-based ID in `<ModRange>` order, including fixed and inactive lines in the count.
     pub line_id: usize,
@@ -27,7 +26,7 @@ pub struct RollableModLine {
 }
 
 /// Variant selections and rollable modifiers of a parsed `PoE` 1 item.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ItemControlMeta {
     /// Available primary variant options.
     pub variant_options: Vec<VariantOption>,

@@ -1,0 +1,20 @@
+[package]
+name = "pob-tree-model"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+pob-app.workspace = true
+pob-core.workspace = true
+fancy-regex.workspace = true
+pob-data-gen.workspace = true
+rustc-hash.workspace = true
+
+[dev-dependencies]
+image.workspace = true
+pob-fixtures.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -10,47 +10,43 @@ tasks:
   install:
     aliases:
       - i
-    desc: Fetch Cargo and frontend dependencies, then install the repoctl pre-commit hook
+    desc: Fetch Cargo dependencies, then install the repoctl pre-commit hook
     cmds:
       - task: install:deps
       - task: hooks:install
 
   install:deps:
-    desc: Fetch Cargo and UI deps without changing Git hooks
+    desc: Fetch Cargo dependencies without changing Git hooks
     cmds:
       - cargo fetch --locked
-      - pnpm --dir ui install --frozen-lockfile
-
-  dev:ui:
-    desc: Start the React/Vite UI development server
-    cmds:
-      - pnpm --dir ui dev
 
   dev:desktop:
-    desc: Build the UI bundle and launch the native Tauri desktop app
+    desc: Launch the GPUI desktop app
     cmds:
-      - task: build:ui
-      - cargo run -p pobrs-desktop --release --locked
-
-  build:ui:
-    desc: Build the React/Vite frontend bundle
-    cmds:
-      - pnpm --dir ui build
+      - cargo run -p pob-desktop --release --locked
 
   build:
-    desc: Build the React frontend and Rust workspace in release mode
-    cmds:
-      - task: build:ui
-      - task: build:rust
-
-  build:rust:
-    desc: Build the Rust workspace in release mode (assumes ui/dist is already built)
-    internal: true
+    desc: Build the Rust workspace in release mode
     cmds:
       - cargo build --workspace --release --locked
 
+  package:
+    desc: Build the GPUI desktop release package for the current platform
+    preconditions:
+      - sh: test -d data
+        msg: "Missing data/. Run task export:data first."
+    cmds:
+      - platforms: [darwin]
+        cmd: cargo packager --release --formats app,dmg
+      - platforms: [linux]
+        cmd: >-
+          APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=true
+          cargo packager --release --formats deb,appimage
+      - platforms: [windows]
+        cmd: cargo packager --release --formats nsis
+
   export:data:
-    desc: Export pinned PoE 1 and PoE 2 game data and visual assets into src-tauri/resources/data
+    desc: Export pinned PoE 1 and PoE 2 game data and visual assets into data
     requires:
       vars: [POB1_DIR, POB2_DIR]
     cmds:
@@ -66,7 +62,7 @@ tasks:
     desc: Build pob-data-gen once and ensure the parity Docker image exists before export
     internal: true
     cmds:
-      - mkdir -p src-tauri/resources/data/assets
+      - mkdir -p data/assets
       - cargo build --quiet --release --locked -p pob-data-gen --features webp-encoder
       - |
         IMAGE="pobrs-lua-parity:latest"
@@ -112,100 +108,77 @@ tasks:
   export:poe1:constants:
     internal: true
     cmds:
-      - ./tools/data-gen/export_constants.sh poe1 "{{.POB1_DIR}}" src-tauri/resources/data
+      - ./tools/data-gen/export_constants.sh poe1 "{{.POB1_DIR}}" data
 
   export:poe1:display:
     internal: true
     cmds:
-      - ./tools/data-gen/export_display.sh poe1 "{{.POB1_DIR}}" src-tauri/resources/data
+      - ./tools/data-gen/export_display.sh poe1 "{{.POB1_DIR}}" data
 
   export:poe1:tree:
     internal: true
     cmds:
-      - ./tools/data-gen/export_tree.sh poe1 "{{.POB1_DIR}}" src-tauri/resources/data
+      - ./tools/data-gen/export_tree.sh poe1 "{{.POB1_DIR}}" data
 
   export:poe1:game-data:
     internal: true
     cmds:
-      - ./tools/data-gen/export_game_data.sh poe1 "{{.POB1_DIR}}" src-tauri/resources/data
+      - ./tools/data-gen/export_game_data.sh poe1 "{{.POB1_DIR}}" data
 
   export:poe1:assets:
     internal: true
     cmds:
-      - ./tools/data-gen/export_assets.sh poe1 "{{.POB1_DIR}}" src-tauri/resources/data
+      - ./tools/data-gen/export_assets.sh poe1 "{{.POB1_DIR}}" data
 
   export:poe2:constants:
     internal: true
     cmds:
-      - ./tools/data-gen/export_constants.sh poe2 "{{.POB2_DIR}}" src-tauri/resources/data
+      - ./tools/data-gen/export_constants.sh poe2 "{{.POB2_DIR}}" data
 
   export:poe2:display:
     internal: true
     cmds:
-      - ./tools/data-gen/export_display.sh poe2 "{{.POB2_DIR}}" src-tauri/resources/data
+      - ./tools/data-gen/export_display.sh poe2 "{{.POB2_DIR}}" data
 
   export:poe2:tree:
     internal: true
     cmds:
-      - ./tools/data-gen/export_tree.sh poe2 "{{.POB2_DIR}}" src-tauri/resources/data
+      - ./tools/data-gen/export_tree.sh poe2 "{{.POB2_DIR}}" data
 
   export:poe2:game-data:
     internal: true
     cmds:
-      - ./tools/data-gen/export_game_data.sh poe2 "{{.POB2_DIR}}" src-tauri/resources/data
+      - ./tools/data-gen/export_game_data.sh poe2 "{{.POB2_DIR}}" data
 
   export:poe2:assets:
     internal: true
     cmds:
-      - ./tools/data-gen/export_assets.sh poe2 "{{.POB2_DIR}}" src-tauri/resources/data
+      - ./tools/data-gen/export_assets.sh poe2 "{{.POB2_DIR}}" data
 
   clean:
-    desc: Remove Cargo and frontend build artifacts
+    desc: Remove Cargo build artifacts
     cmds:
       - cargo clean
-      - rm -rf ui/dist
 
   lint:
-    desc: Build UI dist for Tauri codegen and run repoctl checks
+    desc: Run repoctl checks
     cmds:
-      - task: build:ui
       - repoctl check
 
   test:
-    desc: Run frontend and Rust workspace tests, then the parity check
+    desc: Run Rust workspace tests, then the parity check
     cmds:
-      - task: build:ui
-      - task: test:run
-      - ./tools/parity/check.sh optional
-
-  test:run:
-    desc: Run frontend and Rust workspace tests without rebuilding the UI
-    internal: true
-    cmds:
-      - pnpm --dir ui test
       - cargo test --workspace --locked
+      - ./tools/parity/check.sh optional
 
   parity:
     desc: Compare the engines with upstream on the parity corpus and its ledger of known gaps
     cmds:
       - ./tools/parity/check.sh required
 
-  test:e2e:
-    desc: Run Playwright smoke tests against the built UI (mock backend)
-    cmds:
-      - task: build:ui
-      - task: test:e2e:run
-
-  test:e2e:run:
-    desc: Run Playwright smoke tests without rebuilding the UI
-    internal: true
-    cmds:
-      - pnpm --dir ui e2e
-
   format:
-    desc: Build UI dist for Tauri codegen and apply repoctl fixes
+    desc: Apply repoctl fixes
     cmds:
-      - task: build:ui
       - repoctl fix
 
   update:

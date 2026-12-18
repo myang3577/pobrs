@@ -9,10 +9,8 @@ use pob_core::skills::choices::SkillChoices;
 use pob_core::{CalcWarnings, FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
 use pob_data_gen::game_data::ConfigUsage;
 
-use serde::{Deserialize, Serialize};
-
 /// Spirit reserved by one skill group in the active skill set.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct GroupSpiritReservation {
     /// Zero-based index in the input active skill set.
     pub group_index: usize,

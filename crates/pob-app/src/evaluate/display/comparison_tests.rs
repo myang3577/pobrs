@@ -1,7 +1,7 @@
 use pob_core::Game;
 
 use super::stat_deltas;
-use crate::evaluate::{StatDelta, UnifiedCalcOutput};
+use crate::evaluate::UnifiedCalcOutput;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -86,18 +86,5 @@ fn a_change_to_or_from_an_infinite_value_shows() -> TestResult {
         want(&[("-inf Total Life", false)])
     );
     assert_eq!(change(infinity, infinity)?, []);
-    Ok(())
-}
-
-#[test]
-fn an_infinite_value_is_text_in_json() -> TestResult {
-    let before = UnifiedCalcOutput::poe1_stats([("Life", 5000.0)]);
-    let after = UnifiedCalcOutput::poe1_stats([("Life", f64::INFINITY)]);
-    let deltas = stat_deltas(&pob_fixtures::display(Game::Poe1)?, &before, &after);
-    let json = serde_json::to_value(&deltas)?;
-    assert_eq!(json[0]["before"], 5000.0);
-    assert_eq!(json[0]["after"], "inf");
-    assert_eq!(json[0]["delta"], "inf");
-    assert_eq!(serde_json::from_value::<Vec<StatDelta>>(json)?, deltas);
     Ok(())
 }

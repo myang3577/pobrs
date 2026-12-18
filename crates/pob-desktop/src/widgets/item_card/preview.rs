@@ -1,0 +1,210 @@
+//! The computed card and the stat changes of a hovered or shown item, fetched on the background
+//! executor after a short delay, so that a pointer that moves over a list does not calculate each
+//! row.
+
+use std::time::Duration;
+
+use gpui::{AsyncApp, Context, Entity, Task};
+use pob_app::ComparedItem;
+use pob_core::item::card::ItemCard;
+use pob_workbench::{Workbench, WorkbenchError};
+
+use super::ItemDiffSection;
+use crate::workbench::WorkbenchStore;
+
+/// Delay before the card of an item outside the build is calculated.
+const CARD_DELAY: Duration = Duration::from_millis(100);
+/// Delay before the stat changes of an item are calculated.
+const COMPARE_DELAY: Duration = Duration::from_millis(150);
+
+/// The item that a preview shows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PreviewTarget {
+    /// Item text.
+    pub raw: String,
+    /// The item, as the comparison takes it.
+    pub item: ComparedItem,
+    /// The card of an item of the build. `None` asks the calculation for the card.
+    pub card: Option<ItemCard>,
+    /// Whether the preview calculates the stat changes of the item.
+    pub compare: bool,
+    /// The slot to compare, or `None` for each place that the item fits.
+    pub slot: Option<String>,
+    /// The resolved base name and base lines of an item whose variants have other bases.
+    pub base: Option<(String, Vec<String>)>,
+}
+
+impl PreviewTarget {
+    /// The target with the resolved base of its item.
+    #[must_use]
+    pub fn with_base(mut self, base_name: &str, base_lines: &[String]) -> Self {
+        self.base = Some((base_name.to_owned(), base_lines.to_vec()));
+        self
+    }
+
+    /// The preview of build item `id`, with its known card.
+    #[must_use]
+    pub fn build_item(id: u32, raw: &str, card: Option<ItemCard>, compare: bool) -> Self {
+        Self {
+            raw: raw.to_owned(),
+            item: ComparedItem::Id(id),
+            card,
+            compare,
+            slot: None,
+            base: None,
+        }
+    }
+
+    /// The preview of item text that is not in the build.
+    #[must_use]
+    pub fn text(raw: &str) -> Self {
+        Self {
+            raw: raw.to_owned(),
+            item: ComparedItem::Text(raw.to_owned()),
+            card: None,
+            compare: true,
+            slot: None,
+            base: None,
+        }
+    }
+}
+
+/// The store of a preview, and the function that finds the preview in the view that owns it.
+type Owner<'a, V> = (&'a Entity<WorkbenchStore>, fn(&mut V) -> &mut ItemPreview);
+
+/// Runs `work` on the background executor after `delay`.
+async fn delayed_query<T: Send + 'static>(
+    store: &Entity<WorkbenchStore>,
+    delay: Duration,
+    work: impl FnOnce(&Workbench) -> Result<T, WorkbenchError> + Send + 'static,
+    cx: &mut AsyncApp,
+) -> Result<T, WorkbenchError> {
+    cx.background_executor().timer(delay).await;
+    store.read_with(cx, |store, cx| store.query(work, cx)).await
+}
+
+/// The fetched card and stat changes of the current [`PreviewTarget`].
+#[derive(Default)]
+pub struct ItemPreview {
+    target: Option<PreviewTarget>,
+    revision: u64,
+    show_diffs: bool,
+    card: Option<ItemCard>,
+    diffs: Vec<ItemDiffSection>,
+    card_task: Option<Task<()>>,
+    diff_task: Option<Task<()>>,
+}
+
+impl ItemPreview {
+    /// The shown item.
+    #[must_use]
+    pub const fn target(&self) -> Option<&PreviewTarget> {
+        self.target.as_ref()
+    }
+
+    /// The card of the shown item: its known card, or the fetched card once it is there.
+    #[must_use]
+    pub fn card(&self) -> Option<&ItemCard> {
+        let target = self.target.as_ref()?;
+        target.card.as_ref().or(self.card.as_ref())
+    }
+
+    /// The stat changes of the shown item. Empty until they are there and while diffs are hidden.
+    #[must_use]
+    pub fn diffs(&self) -> Vec<ItemDiffSection> {
+        if self.show_diffs {
+            self.diffs.clone()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Shows `target`, or nothing. The same target at the same build revision keeps its results;
+    /// a new build revision calculates its stat changes again. `access` finds this preview in the
+    /// view `V` that owns it.
+    pub fn set<V: 'static>(
+        &mut self,
+        target: Option<&PreviewTarget>,
+        show_diffs: bool,
+        store: &Entity<WorkbenchStore>,
+        access: fn(&mut V) -> &mut Self,
+        cx: &mut Context<V>,
+    ) {
+        let revision = store.read(cx).build_revision();
+        let same_item = self.target.as_ref() == target;
+        if same_item && self.revision == revision && self.show_diffs == show_diffs {
+            return;
+        }
+        if !same_item {
+            self.card = None;
+            self.card_task = None;
+            self.diffs.clear();
+            self.target = target.cloned();
+            self.fetch_card((store, access), cx);
+        }
+        self.revision = revision;
+        self.show_diffs = show_diffs;
+        self.diff_task = None;
+        if !same_item || !show_diffs {
+            self.diffs.clear();
+        }
+        if show_diffs {
+            self.fetch_diffs((store, access), cx);
+        }
+    }
+
+    fn fetch_card<V: 'static>(&mut self, (store, access): Owner<'_, V>, cx: &mut Context<V>) {
+        let Some(target) = self.target.as_ref().filter(|target| target.card.is_none()) else {
+            return;
+        };
+        let raw = target.raw.clone();
+        let store = store.clone();
+        self.card_task = Some(cx.spawn(async move |view, cx| {
+            let text = raw.clone();
+            let query = delayed_query(&store, CARD_DELAY, move |wb| wb.item_card(&text), cx);
+            // Without game data the card shows the item text without computed values.
+            let Ok(card) = query.await else {
+                return;
+            };
+            let _ = view.update(cx, |view, cx| {
+                let preview = access(view);
+                if preview
+                    .target
+                    .as_ref()
+                    .is_some_and(|target| target.raw == raw)
+                {
+                    preview.card = Some(card);
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
+    fn fetch_diffs<V: 'static>(&mut self, (store, access): Owner<'_, V>, cx: &mut Context<V>) {
+        let Some(target) = self.target.clone().filter(|target| target.compare) else {
+            return;
+        };
+        let store = store.clone();
+        let revision = self.revision;
+        self.diff_task = Some(cx.spawn(async move |view, cx| {
+            let item = target.item.clone();
+            let slot = target.slot.clone();
+            let query = delayed_query(
+                &store,
+                COMPARE_DELAY,
+                move |wb| wb.compare_item(&item, slot.as_deref()),
+                cx,
+            );
+            let sections = query
+                .await
+                .map_or_default(|comparisons| ItemDiffSection::from_comparisons(&comparisons));
+            let _ = view.update(cx, |view, cx| {
+                let preview = access(view);
+                if preview.target.as_ref() == Some(&target) && preview.revision == revision {
+                    preview.diffs = sections;
+                    cx.notify();
+                }
+            });
+        }));
+    }
+}

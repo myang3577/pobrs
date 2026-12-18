@@ -7,7 +7,6 @@ mod tests;
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
-use serde::Deserialize;
 
 pub(crate) use self::group::ChoiceGroup;
 use super::edits::{PatchField, validate_count};
@@ -16,15 +15,13 @@ use crate::state::edit::{active_skill_set_mut, active_skill_set_ref, not_found, 
 use crate::{AppError, GameBundle};
 
 /// Choices of an active skill to change. A field that is absent keeps its value.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SkillChoicesUpdate {
     /// 1-based part of the skill.
     pub skill_part: Option<u32>,
     /// Number of stages (`0..=999`).
-    #[serde(default)]
     pub stages: PatchField<u32>,
     /// Number of active mines (`0..=999`).
-    #[serde(default)]
     pub mines: PatchField<u32>,
     /// 1-based stat set of the skill (`PoE` 2).
     pub stat_set: Option<u32>,

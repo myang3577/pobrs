@@ -40,7 +40,6 @@ pub use tooltip::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltip, GemToolti
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef};
-use serde::{Deserialize, Serialize};
 
 use super::AppState;
 
@@ -50,7 +49,7 @@ pub(super) const MAX_FORM_LEVEL: u32 = 40;
 pub(super) const MAX_SKILL_COUNT: u32 = 999;
 
 /// A gem that a user can pick to add to a skill group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GemOption {
     /// Display name, for example `Fireball`. It is the name that the add gem command takes.
     pub name: String,

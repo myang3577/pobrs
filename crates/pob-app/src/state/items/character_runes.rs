@@ -4,7 +4,6 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, CharacterRune, Unmodelled};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::character_runes::{CHARACTER_RUNE_SLOTS, character_rune_options};
-use serde::Serialize;
 
 use super::{active_item_set_ref, ensure_active_item_set_mut};
 use crate::AppError;
@@ -14,7 +13,7 @@ use crate::state::AppState;
 const NO_RUNE: &str = "None";
 
 /// A rune that fits a rune slot of the character.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CharacterRuneOption {
     /// Rune name.
     pub name: String,
@@ -23,7 +22,7 @@ pub struct CharacterRuneOption {
 }
 
 /// A rune slot of the character.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CharacterRuneSlot {
     /// Slot name, for example `Body Armour Rune #1`.
     pub slot: String,

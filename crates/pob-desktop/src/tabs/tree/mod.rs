@@ -1,0 +1,552 @@
+//! The Tree tab: the passive tree in the in-game art, with pan, zoom, the hover tooltip,
+//! allocation with path and Shift-trace previews, toolbar tools, overlays, node choice pickers,
+//! Power Report drawer, and the `PoE` 1 Timeless Jewel Finder.
+
+pub(crate) mod choices;
+mod frame;
+pub(crate) mod interaction;
+pub(crate) mod model;
+pub(crate) mod overlay;
+pub(crate) mod raster;
+mod recipe;
+pub(crate) mod role;
+#[cfg(test)]
+pub(crate) mod test_support;
+#[cfg(test)]
+mod tests;
+pub(crate) mod tiles;
+pub(crate) mod timeless;
+pub(crate) mod toolbar;
+mod view;
+
+use std::sync::Arc;
+use std::time::Instant;
+
+use gpui::{
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, KeyUpEvent,
+    Subscription, Task, Window, prelude::*,
+};
+use pob_core::Game;
+use pob_tree_model::scene::PointerMarks;
+use pob_tree_model::search::MatchStep;
+use rubigo::{TextInput, TextInputEvent};
+
+use self::choices::ChoicesState;
+use self::interaction::PointerState;
+use self::interaction::diff::DiffState;
+pub use self::interaction::keys::{
+    ClearPointer, CopyNode, FocusSearch, ManageTrees, NextSpec, PanLeft, PanRight, PrevSpec,
+    ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, TREE_TAB_CONTEXT, TogglePower, ZoomIn,
+    ZoomOut, bind_keys,
+};
+use self::interaction::saved_view::SavedViewSync;
+use self::interaction::search::SearchState;
+use self::model::{BuildTree, OverlayMarks, TreeData};
+use self::overlay::mastery::MasterySelectorState;
+use self::overlay::power_report::PowerReportState;
+use self::overlay::socket_popover::SocketPopoverState;
+use self::recipe::EmotionIcons;
+use self::role::{ComparedMarks, TreeRole};
+use self::tiles::layer::LayerSlot;
+use self::timeless::TimelessFinderHost;
+use self::toolbar::power::NodePowerState;
+use self::toolbar::reset::ResetTreeState;
+use self::toolbar::spec_compare::SpecCompareState;
+use self::toolbar::spec_select::SpecSelectState;
+use self::toolbar::version::TreeVersionState;
+use self::view::TreeView;
+use crate::dialogs::sets::{SetManagerEvent, TreeSpecManagerModal};
+use crate::header::PendingClassChange;
+use crate::workbench::WorkbenchStore;
+
+pub(crate) const EMPTY_TEXT: &str =
+    "Game data is unavailable for the active game. See Import/Export for details.";
+
+/// Events emitted by [`TreeTab`] to the root shell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TreeTabEvent {
+    /// User stepped the `PoE` 2 passive allocation mode with `Alt+wheel`.
+    AllocModeChanged(u32),
+    /// User clicked a class start or ascendancy node that requires confirmation before switching.
+    RequestClassChange(PendingClassChange),
+}
+
+pub(crate) struct LoadedTree {
+    pub(crate) data: Arc<TreeData>,
+    pub(crate) build: BuildTree,
+}
+
+/// The Tree tab view.
+pub struct TreeTab {
+    pub(crate) store: Entity<WorkbenchStore>,
+    pub(crate) role: TreeRole,
+    compared_marks: Option<ComparedMarks>,
+    pub(crate) tree: Option<LoadedTree>,
+    wanted: Option<(Game, Option<String>)>,
+    pub(crate) loading: Option<Task<()>>,
+    build_revision: u64,
+    shown_generation: Option<u64>,
+    pub(crate) view: TreeView,
+    pub(crate) saved_view: SavedViewSync,
+    pub(crate) pointer: PointerState,
+    pub(crate) marks: Arc<PointerMarks>,
+    pub(crate) base_revision: u64,
+    pub(crate) overlay_revision: u64,
+    base: LayerSlot,
+    overlay: LayerSlot,
+    clock_start: Instant,
+    ring_clock: f64,
+    ring_timer: Option<Task<()>>,
+    pub(crate) alloc_mode: u32,
+    pub(crate) emotion_icons: EmotionIcons,
+
+    pub(crate) search: SearchState,
+    pub(crate) search_input: Entity<TextInput>,
+    pub(crate) diff: DiffState,
+    pub(crate) specs: SpecSelectState,
+    pub(crate) compare: SpecCompareState,
+    pub(crate) reset: ResetTreeState,
+    pub(crate) version: TreeVersionState,
+    pub(crate) power: NodePowerState,
+    pub(crate) power_report: PowerReportState,
+    pub(crate) mastery: MasterySelectorState,
+    pub(crate) socket_popover: SocketPopoverState,
+    pub(crate) choices: ChoicesState,
+    pub(crate) timeless: TimelessFinderHost,
+    pub(crate) spec_manager: Option<(Entity<TreeSpecManagerModal>, Subscription)>,
+
+    pub(crate) focus_handle: FocusHandle,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl EventEmitter<TreeTabEvent> for TreeTab {}
+
+impl TreeTab {
+    /// The Tree tab of `store`.
+    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::with_role(store, TreeRole::Tab, window, cx)
+    }
+
+    pub(crate) fn with_role(
+        store: Entity<WorkbenchStore>,
+        role: TreeRole,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let initial_game = store.read(cx).active_game();
+        let search_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Search").compact());
+        let specs = SpecSelectState::new(&store, Self::open_spec_manager, cx);
+        let compare = SpecCompareState::new(
+            |t: &mut Self| &mut t.compare,
+            Self::on_compare_changed,
+            Self::open_spec_manager,
+            cx,
+        );
+        let version = TreeVersionState::new(|t: &mut Self| &mut t.version, cx);
+        let power = NodePowerState::new(
+            initial_game,
+            window,
+            |t: &mut Self| &mut t.power,
+            Self::on_power_settings_changed,
+            cx,
+        );
+        let power_report = PowerReportState::new(|t: &mut Self| &mut t.power_report, cx);
+        let choices = ChoicesState::new(
+            |t: &mut Self| &mut t.choices.attribute,
+            |t: &mut Self| &mut t.choices.variant,
+            |t: &mut Self| &mut t.choices.tattoo,
+            window,
+            cx,
+        );
+        let mut subscriptions = wire_tab_subscriptions(&store, &search_input, window, cx);
+        if let TreeRole::Compare { compared, .. } | TreeRole::Compared(compared) = &role {
+            subscriptions.push(cx.observe(compared, |tab, _, cx| {
+                tab.sync_compared_marks(cx);
+                tab.sync(cx);
+            }));
+        }
+
+        let mut tab = Self {
+            store,
+            role,
+            compared_marks: None,
+            tree: None,
+            wanted: None,
+            loading: None,
+            build_revision: 0,
+            shown_generation: None,
+            view: TreeView::default(),
+            saved_view: SavedViewSync::default(),
+            pointer: PointerState::default(),
+            marks: Arc::default(),
+            base_revision: 0,
+            overlay_revision: 0,
+            base: LayerSlot::opaque(),
+            overlay: LayerSlot::transparent(),
+            clock_start: Instant::now(),
+            ring_clock: 0.0,
+            ring_timer: None,
+            alloc_mode: 0,
+            emotion_icons: EmotionIcons::default(),
+            search: SearchState::default(),
+            search_input,
+            diff: DiffState::default(),
+            specs,
+            compare,
+            reset: ResetTreeState::default(),
+            version,
+            power,
+            power_report,
+            mastery: MasterySelectorState::default(),
+            socket_popover: SocketPopoverState::default(),
+            choices,
+            timeless: TimelessFinderHost::default(),
+            spec_manager: None,
+            focus_handle: cx.focus_handle().tab_stop(true),
+            _subscriptions: subscriptions,
+        };
+        tab.sync(cx);
+        tab
+    }
+
+    /// Sets the allocation mode of the clicks: 0 for the main tree, else a weapon set.
+    ///
+    /// Node Power refreshes for the new mode at once, so no marks of the previous mode stay.
+    pub fn set_alloc_mode(&mut self, mode: u32, cx: &mut Context<Self>) {
+        if self.alloc_mode != mode {
+            self.alloc_mode = mode;
+            self.refresh_power(cx);
+            self.refresh_overlay_marks();
+            self.refresh_hover(cx);
+            cx.notify();
+        }
+    }
+
+    /// Whether the tab shows a tree.
+    #[must_use]
+    pub fn has_tree(&self) -> bool {
+        self.tree.is_some()
+    }
+
+    /// Whether any tree-owned modal dialog is open.
+    #[must_use]
+    pub fn has_open_modal(&self) -> bool {
+        self.mastery.is_open()
+            || self.choices.has_open_modal()
+            || self.reset.is_open()
+            || self.version.has_open_modal()
+            || self.timeless.is_open()
+            || self.spec_manager.is_some()
+    }
+
+    /// Whether the `Manage Passive Trees` dialog is open.
+    #[must_use]
+    pub const fn is_spec_manager_open(&self) -> bool {
+        self.spec_manager.is_some()
+    }
+
+    /// Opens the `Manage Passive Trees` dialog.
+    pub fn open_spec_manager(&mut self, cx: &mut Context<Self>) {
+        if self.spec_manager.is_some() {
+            return;
+        }
+        let store = self.store.clone();
+        let modal = cx.new(|cx| TreeSpecManagerModal::new(store, true, cx));
+        let sub = cx.subscribe(&modal, |this, _, _: &SetManagerEvent, cx| {
+            this.spec_manager = None;
+            cx.notify();
+        });
+        self.spec_manager = Some((modal, sub));
+        cx.notify();
+    }
+
+    /// Closes the `Manage Passive Trees` dialog if open.
+    pub fn close_spec_manager(&mut self, cx: &mut Context<Self>) {
+        if self.spec_manager.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn on_camera_changed(&mut self, cx: &mut Context<Self>) {
+        if self.role.shows_active()
+            && let Some(tree) = &self.tree
+            && let Some(saved) = self.view.saved(&tree.build.graph)
+        {
+            self.saved_view
+                .schedule_camera(self.store.clone(), saved, cx);
+        }
+    }
+
+    pub(crate) fn on_search_query_changed(&mut self, query: String, cx: &mut Context<Self>) {
+        let build = self.tree.as_ref().map(|t| &t.build);
+        self.search.set_query(query.clone(), build);
+        self.save_search(query, cx);
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
+    pub(crate) fn on_compare_changed(&mut self, cx: &mut Context<Self>) {
+        self.compare.sync(
+            &self.store,
+            |t: &mut Self| &mut t.compare,
+            Self::on_compare_loaded,
+            cx,
+        );
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
+    fn on_compare_loaded(&mut self, cx: &mut Context<Self>) {
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
+    fn on_power_settings_changed(&mut self, cx: &mut Context<Self>) {
+        self.refresh_power(cx);
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
+    fn on_power_loaded(&mut self, cx: &mut Context<Self>) {
+        self.power_report.clear_hover();
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
+    pub(crate) fn set_power_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
+        self.power.set_shown(shown, cx);
+        self.refresh_power(cx);
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
+    fn refresh_power(&mut self, cx: &mut Context<Self>) {
+        self.power.refresh(
+            &self.store,
+            self.alloc_mode,
+            |t: &mut Self| &mut t.power,
+            Self::on_power_loaded,
+            cx,
+        );
+    }
+
+    /// Reapplies search, spec-compare, power heatmap, and power-report focus marks onto
+    /// `tree.build.marks` and bumps `base_revision` when anything changed.
+    pub(crate) fn refresh_overlay_marks(&mut self) {
+        let overlay = OverlayMarks {
+            spec_compare: self.spec_compare_marks(),
+            power: self.power.colors().to_vec(),
+            focused: self.power_report.focused_node(),
+            matches: self.search.matches().to_vec(),
+            current_match: self.search.current(),
+        };
+        let Some(tree) = &mut self.tree else {
+            return;
+        };
+        if tree.build.apply_overlay(&overlay) {
+            self.bump_base();
+        }
+    }
+
+    fn sync(&mut self, cx: &mut Context<Self>) {
+        let (game, loaded, version, generation) = {
+            let store = self.store.read(cx);
+            let game = store.active_game();
+            // A compared build shows on the tree of the active build.
+            let version = store.build().and_then(|b| b.tree_version.clone());
+            (
+                game,
+                store.is_data_loaded(game),
+                version,
+                store.build_generation(),
+            )
+        };
+        let revision = self.shown_revision(cx);
+        let build = self.shown_build(cx).cloned();
+
+        self.power.sync_game(game, cx);
+        self.specs.sync(build.as_ref(), generation, revision, cx);
+        self.version.sync(
+            build.as_ref().and_then(|b| b.sets.tree_versions.as_ref()),
+            cx,
+        );
+        self.reset
+            .sync_scope(generation, build.as_ref().map_or(1, |b| b.sets.active_spec));
+        self.choices.sync_generation(generation);
+        self.timeless.sync_generation(generation, cx);
+        if let Some(build) = &build {
+            self.diff
+                .sync_from_build(build.view_state.tree_view.show_stat_differences);
+        }
+
+        let is_alloc = |id: u32| {
+            build
+                .as_ref()
+                .is_some_and(|b| b.allocated_nodes.contains(&id))
+        };
+        self.mastery.sync(generation, build.is_some(), is_alloc);
+        self.socket_popover.sync(generation, is_alloc);
+        self.power_report.sync(
+            generation,
+            self.power.metric(),
+            self.power.report_open(),
+            is_alloc,
+        );
+        self.compare.sync(
+            &self.store,
+            |t: &mut Self| &mut t.compare,
+            Self::on_compare_loaded,
+            cx,
+        );
+
+        let wanted = loaded.then_some((game, version));
+        if wanted != self.wanted {
+            self.wanted.clone_from(&wanted);
+            self.load(wanted.map(|(game, _)| game), cx);
+            return;
+        }
+        if revision != self.build_revision {
+            self.read_build(cx);
+        }
+    }
+
+    fn load(&mut self, game: Option<Game>, cx: &mut Context<Self>) {
+        self.tree = None;
+        self.shown_generation = None;
+        self.view.clear_tree();
+        self.saved_view.clear();
+        self.base.clear();
+        self.overlay.clear();
+        self.pointer = PointerState::default();
+        self.marks = Arc::default();
+        self.diff.clear_preview();
+        let Some(game) = game else {
+            self.loading = None;
+            cx.notify();
+            return;
+        };
+        let task = self
+            .store
+            .read(cx)
+            .query(move |workbench| TreeData::load(workbench, game), cx);
+        self.loading = Some(cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |tab, cx| {
+                tab.loading = None;
+                match result {
+                    Ok(Some(data)) => {
+                        let data = Arc::new(data);
+                        let build = BuildTree::new(&data, tab.shown_build(cx));
+                        tab.tree = Some(LoadedTree { data, build });
+                        tab.build_revision = tab.shown_revision(cx);
+                        tab.shown_generation = None;
+                        if let Some(tree) = &tab.tree {
+                            tab.search.recompute(Some(&tree.build));
+                        }
+                        tab.refresh_power(cx);
+                        tab.sync_compared_marks(cx);
+                        tab.bump_base();
+                    }
+                    Ok(None) => {}
+                    Err(err) => tab.store.update(cx, |store, cx| {
+                        store.set_error(format!("Could not load the passive tree: {err}"), cx);
+                    }),
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    fn read_build(&mut self, cx: &mut Context<Self>) {
+        self.build_revision = self.shown_revision(cx);
+        let build = self.shown_build(cx).cloned();
+        if let Some(tree) = &mut self.tree {
+            tree.build = BuildTree::new(&tree.data, build.as_ref());
+            self.search.recompute(Some(&tree.build));
+        }
+        self.refresh_power(cx);
+        self.refresh_overlay_marks();
+        self.bump_base();
+        self.refresh_hover(cx);
+        cx.notify();
+    }
+
+    fn bump_base(&mut self) {
+        self.base_revision += 1;
+        self.overlay_revision += 1;
+    }
+
+    pub(crate) fn on_tab_key_down(
+        &mut self,
+        event: &KeyDownEvent,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        let mods = event.keystroke.modifiers;
+        if self.has_open_modal() || mods.control || mods.platform || mods.alt {
+            return;
+        }
+        self.choices
+            .held_attributes
+            .set_key(&event.keystroke.key.to_ascii_lowercase(), true);
+    }
+
+    pub(crate) fn on_tab_key_up(
+        &mut self,
+        event: &KeyUpEvent,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        self.choices
+            .held_attributes
+            .set_key(&event.keystroke.key.to_ascii_lowercase(), false);
+    }
+}
+
+impl Focusable for TreeTab {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
+fn wire_tab_subscriptions(
+    store: &Entity<WorkbenchStore>,
+    search_input: &Entity<TextInput>,
+    window: &mut Window,
+    cx: &mut Context<TreeTab>,
+) -> Vec<Subscription> {
+    vec![
+        cx.observe(store, |this, _, cx| this.sync(cx)),
+        cx.subscribe_in(
+            search_input,
+            window,
+            |this, input, event, window, cx| match *event {
+                TextInputEvent::Change => {
+                    let query = input.read(cx).text().to_string();
+                    this.on_search_query_changed(query, cx);
+                }
+                TextInputEvent::Submit => this.step_search(MatchStep::Next, cx),
+                TextInputEvent::Cancel => {
+                    if this.search.clear() {
+                        input.update(cx, |field, cx| field.set_text("", cx));
+                        this.save_search(String::new(), cx);
+                        this.refresh_overlay_marks();
+                    }
+                    window.focus(&this.focus_handle, cx);
+                    cx.notify();
+                }
+            },
+        ),
+        cx.observe_window_activation(window, |this, window, cx| {
+            if !window.is_window_active() {
+                this.pointer.held_ctrl = false;
+                this.pointer.held_shift = false;
+                this.pointer.held_primary_ctrl = false;
+                this.pointer.trace = None;
+                this.choices.held_attributes.clear();
+                this.refresh_hover(cx);
+                cx.notify();
+            }
+        }),
+    ]
+}

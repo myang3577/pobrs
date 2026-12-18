@@ -5,13 +5,12 @@ use std::collections::BTreeMap;
 
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::default_tree_version;
-use serde::{Deserialize, Serialize};
 
 use super::{BuildPlannerSets, BuildPlannerText, build_planner_file, build_planner_loadout_path};
 use crate::{AppError, GameBundle, named_loadouts};
 
 /// A loadout that a build planner file can hold.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildPlannerLoadout {
     /// Name of the loadout without its tag, for example `Bossing`.
     pub name: String,
@@ -22,7 +21,7 @@ pub struct BuildPlannerLoadout {
 }
 
 /// A build planner file to write.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildPlannerFile {
     /// Path of the file.
     pub path: String,

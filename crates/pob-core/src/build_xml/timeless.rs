@@ -3,14 +3,12 @@
 
 use std::str::FromStr;
 
-use serde::{Deserialize, Serialize};
-
 use super::BuildXmlError;
 use super::reader::Reader;
 use super::unmodelled::Unmodelled;
 
 /// The options and the search lists of the timeless jewel seed finder.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimelessFinderState {
     /// Jewel type, 1 to 11, in the order of `timelessJewelTypes` (`jewelTypeId`). `None` until
     /// the finder opens.
@@ -37,7 +35,6 @@ pub struct TimelessFinderState {
     /// Fallback Legion passives in the format of `search_list` (`searchListFallback`).
     pub search_list_fallback: Option<String>,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 

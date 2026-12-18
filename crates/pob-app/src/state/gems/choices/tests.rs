@@ -220,10 +220,16 @@ fn the_calcs_tab_saves_its_choices_apart_from_the_main_choices() -> TestResult {
     let main = choices(&state)?;
     assert_eq!(calcs_choices(&state, 1)?, main);
 
-    let update: SkillChoicesUpdate = serde_json::from_value(json!({
-        "stat_set": 2, "stages": 5, "mines": 3, "minion": "Bear", "minion_skill": 2,
-        "minion_stat_set": 2, "minion_item_set": 4, "skill_part": 1,
-    }))?;
+    let update = SkillChoicesUpdate {
+        stat_set: Some(2),
+        stages: PatchField::Set(5),
+        mines: PatchField::Set(3),
+        minion: Some("Bear".to_owned()),
+        minion_skill: Some(2),
+        minion_stat_set: Some(2),
+        minion_item_set: Some(4),
+        skill_part: Some(1),
+    };
     state.update_calcs_skill_choices(1, Some(1), &update)?;
     // PoE 2 `CalcsTab.lua:110-133`: Calcs minion / item-set selection synchronizes with main,
     // while stat_set, stages, mines, minion_skill, minion_stat_set, and skill_part stay isolated.
@@ -479,10 +485,11 @@ fn poe2_main_minion_choice_syncs_calcs_and_renames_companion_gem() -> TestResult
     state.active_build_mut()?.skill_sets[0].groups[1].gems[0].name_spec =
         "Companion: Wolf".to_owned();
 
-    let update: SkillChoicesUpdate = serde_json::from_value(json!({
-        "minion": "Bear",
-        "minion_item_set": 4,
-    }))?;
+    let update = SkillChoicesUpdate {
+        minion: Some("Bear".to_owned()),
+        minion_item_set: Some(4),
+        ..SkillChoicesUpdate::default()
+    };
     state.update_main_skill_choices(&update)?;
 
     let gem = &doc(&state)?.skill_sets[0].groups[1].gems[0];

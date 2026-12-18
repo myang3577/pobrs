@@ -34,7 +34,6 @@ use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use serde::{Deserialize, Deserializer, Serialize};
 pub use special::{
     AddImplicitRequest, CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit,
     CorruptRollRangeLine, CorruptSourceOptions, EnchantmentSkillGroup, EnchantmentSourceEntry,
@@ -52,7 +51,7 @@ use super::reader::ItemReader;
 use crate::{AppError, AppState};
 
 /// A modifier and its item text tag.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaggedModLine {
     /// One of `explicit`, `crafted`, `fractured`, `custom`, `crucible`, `implicit`, or `enchant`.
     pub tag: String,
@@ -61,7 +60,7 @@ pub struct TaggedModLine {
 }
 
 /// Changes to apply to an item. Omitted fields keep their current values.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ItemCraftPatch {
     /// Item rarity: `NORMAL`, `MAGIC`, `RARE`, or `UNIQUE`, ignoring case.
     pub rarity: Option<String>,
@@ -77,13 +76,8 @@ pub struct ItemCraftPatch {
     pub cluster: Option<ClusterPatch>,
     /// Modifier IDs at the five Crucible nodes. An empty ID clears a node.
     pub crucible: Option<crucible::Selections>,
-    /// Catalyst for a jewellery item or a `PoE` 2 jewel. An explicit null clears the catalyst and
+    /// Catalyst for a jewellery item or a `PoE` 2 jewel. `Some(None)` clears the catalyst and
     /// its quality.
-    #[serde(
-        default,
-        deserialize_with = "nullable",
-        skip_serializing_if = "Option::is_none"
-    )]
     pub catalyst: Option<Option<String>>,
     /// Catalyst quality, from 0 to 20 in `PoE` 1 and to 50 in `PoE` 2.
     pub catalyst_quality: Option<u32>,
@@ -97,13 +91,8 @@ pub struct ItemCraftPatch {
     pub remove_mod_index: Option<usize>,
 }
 
-#[expect(clippy::option_option, reason = "presence and value are independent")]
-fn nullable<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Option<String>>, D::Error> {
-    Option::deserialize(value).map(Some)
-}
-
 /// Current item properties and modifiers for the crafting editor.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 #[expect(clippy::struct_excessive_bools, reason = "independent item flags")]
 pub struct ItemCraftState {
     /// Uppercase rarity name as used in item text.

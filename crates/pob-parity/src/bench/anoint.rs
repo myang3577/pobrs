@@ -1,6 +1,6 @@
 //! Desktop anoint and instill ranking over the recipe-bearing notables of one build.
 
-use pob_app::{AppState, PowerStat};
+use pob_app::{AppState, CancelToken, PowerStat};
 
 use super::summary::{Workload, measure_passes};
 
@@ -13,7 +13,7 @@ pub(super) fn run_anoint(state: &mut AppState, iterations: usize) -> Result<Work
     let mut compute = || {
         let batch = state
             .anoint_ranking_snapshot(0)
-            .and_then(|snapshot| snapshot.compute_batch(stat))
+            .and_then(|snapshot| snapshot.compute_batch(stat, &CancelToken::new()))
             .map_err(|err| err.to_string())?;
         let result = batch
             .result(stat)

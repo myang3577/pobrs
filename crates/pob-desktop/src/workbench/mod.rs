@@ -1,0 +1,443 @@
+//! GPUI entity owning [`pob_workbench::Workbench`] and serializing background work.
+//!
+//! Tabs read cached view models synchronously, dispatch edits through [`WorkbenchStore::run_edit`]
+//! or [`WorkbenchStore::run_action`], and run read-only work through [`WorkbenchStore::query`].
+
+mod cancel;
+mod commands;
+mod imports;
+mod library;
+pub(crate) mod outbox;
+mod queue;
+mod shared_items;
+mod sharing;
+mod skills;
+mod view_state;
+
+pub use skills::OwnedGemPick;
+
+use std::collections::VecDeque;
+use std::path::PathBuf;
+
+use gpui::{App, Context, EventEmitter, Task};
+use pob_core::Game;
+use pob_workbench::settings::DesktopStatus;
+use pob_workbench::{BuildView, Workbench, WorkbenchError};
+
+pub(crate) use cancel::CancellableTask;
+use commands::read_ascendancies;
+use queue::{OpCallback, OpOutput, OpResult, PendingOp};
+pub use shared_items::SharedItemList;
+pub(crate) use sharing::ExportFeedback;
+
+/// An ascendancy or bloodline read from the active passive tree.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AscendancyEntry {
+    /// Display name.
+    pub name: String,
+    /// What selects this ascendancy.
+    pub kind: AscendancyKind,
+}
+
+/// Ownership of an [`AscendancyEntry`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AscendancyKind {
+    /// Standard ascendancy belonging to a character class.
+    Class {
+        /// Display name of the owning class.
+        class_name: String,
+    },
+    /// Secondary ascendancy (`PoE` 1 bloodline) available to every class.
+    Bloodline {
+        /// Secondary ascendancy ID.
+        id: u32,
+        /// Whether players can no longer obtain it.
+        legacy: bool,
+    },
+}
+
+/// Result returned by a queued [`WorkbenchStore::run_action`] operation.
+#[derive(Debug, Default)]
+pub struct ActionOutcome {
+    /// Updated build view, when the action already produced one.
+    pub build: Option<BuildView>,
+    /// Updated desktop status, when the action already produced one.
+    pub status: Option<DesktopStatus>,
+    /// Optional status banner message.
+    pub notice: Option<String>,
+    /// Whether the active build was replaced (new build, game switch, load, or import).
+    pub replaces_build: bool,
+    /// Whether the active build was saved to disk.
+    pub saved: bool,
+    /// Whether the action imported a calculated build. `None` when it imported nothing.
+    pub imported: Option<bool>,
+}
+
+/// How a queued edit of [`WorkbenchStore::run_edit_then`] ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EditOutcome {
+    /// The edit ran, and the store caches its views.
+    Applied,
+    /// The edit failed with this message. The store shows no error banner for it.
+    Failed(String),
+    /// The store dropped the edit because another build replaced the edited build first.
+    Dropped,
+}
+
+/// Events emitted by [`WorkbenchStore`] after background state updates complete.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorkbenchEvent {
+    /// View models or status changed.
+    Updated,
+    /// A new, loaded, or imported build replaced the previous active build.
+    BuildReplaced,
+    /// The active build was saved.
+    Saved,
+    /// An import replaced the active build. `evaluated` tells whether it was calculated.
+    Imported {
+        /// Whether game data calculated the imported build.
+        evaluated: bool,
+    },
+}
+
+/// Where the active build came from. An imported build without a saved name exists nowhere else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BuildSource {
+    /// A new build, a loaded build, or the build of a game switch.
+    NewOrLoaded,
+    /// An import.
+    Imported,
+}
+
+/// Central GPUI state entity for `pob-desktop`.
+pub struct WorkbenchStore {
+    workbench: Workbench,
+    status: Option<DesktopStatus>,
+    build: Option<BuildView>,
+    ascendancies: Vec<AscendancyEntry>,
+    build_revision: u64,
+    build_generation: u64,
+    source: BuildSource,
+    error: Option<String>,
+    notice: Option<String>,
+    queue: VecDeque<PendingOp>,
+    running: bool,
+    running_edit: bool,
+    loading_startup: bool,
+    active_task: Option<Task<()>>,
+}
+
+impl EventEmitter<WorkbenchEvent> for WorkbenchStore {}
+
+impl WorkbenchStore {
+    /// Creates a store wrapping `workbench` and queues startup data loading and last-build
+    /// restoration on the background executor.
+    #[must_use]
+    pub fn new(
+        workbench: Workbench,
+        bundled_data_dir: Result<PathBuf, WorkbenchError>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut store = Self::from_workbench(workbench);
+        store.load_startup(bundled_data_dir, cx);
+        store
+    }
+
+    /// Creates a store wrapping an already-prepared `workbench` without running startup restores.
+    #[must_use]
+    pub fn from_workbench(workbench: Workbench) -> Self {
+        let status = workbench.status().ok();
+        let active_game = status
+            .as_ref()
+            .map_or(Game::Poe1, |entry| entry.status.active_game);
+        let ascendancies = read_ascendancies(&workbench, active_game);
+        let build = workbench.build_view().ok().flatten();
+        Self {
+            workbench,
+            status,
+            build,
+            ascendancies,
+            build_revision: 1,
+            build_generation: 0,
+            source: BuildSource::NewOrLoaded,
+            error: None,
+            notice: None,
+            queue: VecDeque::new(),
+            running: false,
+            running_edit: false,
+            loading_startup: false,
+            active_task: None,
+        }
+    }
+
+    /// Underlying thread-safe [`Workbench`] handle.
+    #[must_use]
+    pub const fn workbench(&self) -> &Workbench {
+        &self.workbench
+    }
+
+    /// Latest desktop status snapshot.
+    #[must_use]
+    pub const fn status(&self) -> Option<&DesktopStatus> {
+        self.status.as_ref()
+    }
+
+    /// Active game (`PoE` 1 by default before status loads).
+    #[must_use]
+    pub fn active_game(&self) -> Game {
+        self.status
+            .as_ref()
+            .map_or(Game::Poe1, |status| status.status.active_game)
+    }
+
+    /// Active build view when it belongs to [`Self::active_game`].
+    #[must_use]
+    pub fn build(&self) -> Option<&BuildView> {
+        let game = self.active_game();
+        self.build.as_ref().filter(|build| build.game == game)
+    }
+
+    /// Ascendancies and bloodlines of the active game's passive tree.
+    #[must_use]
+    pub fn ascendancies(&self) -> &[AscendancyEntry] {
+        &self.ascendancies
+    }
+
+    /// Monotonically increasing revision bumped on every build update.
+    #[must_use]
+    pub const fn build_revision(&self) -> u64 {
+        self.build_revision
+    }
+
+    /// Monotonically increasing counter bumped whenever the active build is replaced.
+    #[must_use]
+    pub const fn build_generation(&self) -> u64 {
+        self.build_generation
+    }
+
+    /// Current error banner message, if any.
+    #[must_use]
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
+    /// Current status notice banner message, if any.
+    #[must_use]
+    pub fn notice(&self) -> Option<&str> {
+        self.notice.as_deref()
+    }
+
+    /// Whether the active build has unsaved changes, including build edits that wait in the queue.
+    #[must_use]
+    pub fn is_dirty(&self) -> bool {
+        self.has_pending_edits()
+            || self.build().is_some_and(|build| build.session.is_dirty)
+            || self.workbench.is_dirty()
+    }
+
+    /// Whether replacing or closing the active build loses work: unsaved changes, or an imported
+    /// build without a saved name.
+    #[must_use]
+    pub fn has_unsaved_work(&self) -> bool {
+        let unsaved_import = self.source == BuildSource::Imported
+            && self
+                .build()
+                .is_some_and(|build| build.session.active_build_name.is_none());
+        self.is_dirty() || unsaved_import
+    }
+
+    /// Whether a build edit runs or waits in the queue.
+    #[must_use]
+    pub fn has_pending_edits(&self) -> bool {
+        self.running_edit || self.queue.iter().any(|op| op.build_edit)
+    }
+
+    /// Whether a queued mutation or startup task is running.
+    #[must_use]
+    pub const fn is_busy(&self) -> bool {
+        self.running
+    }
+
+    /// Whether startup data loading is still in progress.
+    #[must_use]
+    pub const fn is_loading_startup(&self) -> bool {
+        self.loading_startup
+    }
+
+    /// Whether game data is loaded for `game`.
+    #[must_use]
+    pub fn is_data_loaded(&self, game: Game) -> bool {
+        self.status
+            .as_ref()
+            .is_some_and(|status| status.status.loaded_games.contains(&game))
+    }
+
+    /// Sets the error banner message and notifies observers.
+    pub fn set_error(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
+        self.error = Some(message.into());
+        self.notice = None;
+        cx.notify();
+    }
+
+    /// Clears the error banner message and notifies observers.
+    pub fn clear_error(&mut self, cx: &mut Context<Self>) {
+        if self.error.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// Sets the status notice banner message and notifies observers.
+    pub fn set_notice(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
+        self.notice = Some(message.into());
+        cx.notify();
+    }
+
+    /// Clears the status notice banner message and notifies observers.
+    pub fn clear_notice(&mut self, cx: &mut Context<Self>) {
+        if self.notice.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// Runs a read-only calculation on the background executor without blocking the edit queue.
+    pub fn query<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&Workbench) -> Result<T, WorkbenchError> + Send + 'static,
+        cx: &App,
+    ) -> Task<Result<T, WorkbenchError>> {
+        let workbench = self.workbench.clone();
+        cx.background_executor()
+            .spawn(async move { work(&workbench) })
+    }
+
+    /// Queues a build edit on the background executor and updates cached view models.
+    pub fn run_edit(
+        &mut self,
+        work: impl FnOnce(&Workbench) -> Result<BuildView, WorkbenchError> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_edit_with_notice(None, false, work, cx);
+    }
+
+    /// Queues a build edit with an optional notice banner and replacement flag.
+    pub fn run_edit_with_notice(
+        &mut self,
+        notice: Option<String>,
+        replaces_build: bool,
+        work: impl FnOnce(&Workbench) -> Result<BuildView, WorkbenchError> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.enqueue_edit(notice, replaces_build, work, None, cx);
+    }
+
+    /// Queues a build edit and calls `on_complete` when it ends, also when the view that queued it
+    /// is gone. A failure shows no error banner: `on_complete` gets the message.
+    pub fn run_edit_then(
+        &mut self,
+        work: impl FnOnce(&Workbench) -> Result<BuildView, WorkbenchError> + Send + 'static,
+        on_complete: impl FnOnce(EditOutcome, &mut Self, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let callback: OpCallback =
+            Box::new(move |status, store, cx| on_complete(status.edit_outcome(), store, cx));
+        self.enqueue_edit(None, false, work, Some(callback), cx);
+    }
+
+    fn enqueue_edit(
+        &mut self,
+        notice: Option<String>,
+        replaces_build: bool,
+        work: impl FnOnce(&Workbench) -> Result<BuildView, WorkbenchError> + Send + 'static,
+        on_complete: Option<OpCallback>,
+        cx: &mut Context<Self>,
+    ) {
+        let expected_generation = (!replaces_build).then_some(self.build_generation);
+        let error_banner = on_complete.is_none();
+        self.enqueue(
+            PendingOp {
+                work: Box::new(move |workbench| {
+                    let build = work(workbench)?;
+                    OpOutput::edited(workbench, build, notice, replaces_build)
+                }),
+                on_complete,
+                clear_error: true,
+                error_banner,
+                expected_generation,
+                build_edit: !replaces_build,
+            },
+            cx,
+        );
+    }
+
+    /// Queues a workbench action on the background executor and refreshes cached status and build.
+    pub fn run_action(
+        &mut self,
+        work: impl FnOnce(&Workbench) -> Result<ActionOutcome, WorkbenchError> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.enqueue(Self::action_op(work, None), cx);
+    }
+
+    /// Queues a workbench action like [`Self::run_action`] and calls `on_complete(ok, cx)` when it
+    /// ends. The callback runs inside an update of the store, so it must not update the store.
+    pub fn run_action_then(
+        &mut self,
+        work: impl FnOnce(&Workbench) -> Result<ActionOutcome, WorkbenchError> + Send + 'static,
+        on_complete: impl FnOnce(bool, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let callback: OpCallback = Box::new(move |status, _, cx| on_complete(status.ok, cx));
+        self.enqueue(Self::action_op(work, Some(callback)), cx);
+    }
+
+    fn action_op(
+        work: impl FnOnce(&Workbench) -> Result<ActionOutcome, WorkbenchError> + Send + 'static,
+        on_complete: Option<OpCallback>,
+    ) -> PendingOp {
+        PendingOp {
+            work: Box::new(move |workbench| OpOutput::action(workbench, work(workbench)?)),
+            on_complete,
+            clear_error: true,
+            error_banner: true,
+            expected_generation: None,
+            build_edit: false,
+        }
+    }
+
+    /// Queues startup data loading, last-build restoration, and initial evaluation.
+    pub fn load_startup(
+        &mut self,
+        bundled_data_dir: Result<PathBuf, WorkbenchError>,
+        cx: &mut Context<Self>,
+    ) {
+        self.loading_startup = true;
+        self.enqueue(
+            PendingOp {
+                work: Box::new(move |workbench| {
+                    workbench.load_startup_data(&bundled_data_dir);
+                    workbench.reopen_last_build();
+                    let status = workbench.status()?;
+                    let build = workbench.build_view()?;
+                    let ascendancies = read_ascendancies(workbench, status.status.active_game);
+                    let startup_error = status.last_build_error.clone();
+                    Ok(OpOutput::views(OpResult {
+                        status,
+                        build,
+                        ascendancies,
+                        notice: None,
+                        replaces_build: true,
+                        saved: false,
+                        imported: None,
+                        startup_error,
+                    }))
+                }),
+                on_complete: Some(Box::new(|_, _, cx| cx.notify())),
+                clear_error: false,
+                error_banner: true,
+                expected_generation: None,
+                build_edit: false,
+            },
+            cx,
+        );
+    }
+}

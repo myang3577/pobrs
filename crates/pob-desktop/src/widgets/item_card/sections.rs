@@ -1,0 +1,224 @@
+//! The blocks of an item card below the header: stats, runes, enchants, implicits, explicits,
+//! and flags. Each block shows only when it has lines.
+
+use std::ops::Range;
+
+use gpui::{
+    AnyElement, AppContext, ElementId, HighlightStyle, Hsla, InteractiveElement, IntoElement,
+    ParentElement, SharedString, StatefulInteractiveElement, Styled, StyledText, div,
+    prelude::FluentBuilder, px, rgb, rgba,
+};
+use pob_core::item::card::CardLineKind;
+use pob_workbench::views::items::card::{DisplayMod, ItemDisplay};
+use rubigo::Theme;
+
+use super::LineToggle;
+use crate::widgets::colors;
+use rubigo::TextTooltip;
+
+/// Colour of a modified value and of an explicit modifier.
+const VALUE: u32 = 0x88_88_ff;
+
+fn kind_color(kind: CardLineKind) -> Hsla {
+    match kind {
+        CardLineKind::Explicit => rgb(VALUE),
+        CardLineKind::Implicit => rgb(0xa0_a0_ff),
+        CardLineKind::Enchant | CardLineKind::Crafted => rgb(0xb8_da_f2),
+        CardLineKind::Fractured => rgb(0xa2_91_62),
+        CardLineKind::Rune => rgb(0x93_c5_fd),
+    }
+    .into()
+}
+
+fn value_color(modified: bool, theme: &Theme) -> Hsla {
+    if modified {
+        rgb(VALUE).into()
+    } else {
+        theme.colors.text
+    }
+}
+
+/// A centred line of `parts`, each in its own colour.
+fn line(parts: &[(&str, Hsla)], base: Hsla) -> AnyElement {
+    let mut text = String::new();
+    let mut runs: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
+    for (part, color) in parts {
+        let start = text.len();
+        text.push_str(part);
+        runs.push((
+            start..text.len(),
+            HighlightStyle {
+                color: Some(*color),
+                ..HighlightStyle::default()
+            },
+        ));
+    }
+    div()
+        .w_full()
+        .text_color(base)
+        .child(StyledText::new(text).with_highlights(runs))
+        .into_any_element()
+}
+
+fn stats_block(display: &ItemDisplay, theme: &Theme) -> Option<AnyElement> {
+    let muted = theme.colors.text_muted;
+    let mut lines = Vec::new();
+    if let Some(catalyst) = &display.catalyst {
+        lines.push(line(
+            &[("Catalyst: ", muted), (catalyst, rgb(VALUE).into())],
+            theme.colors.text,
+        ));
+    }
+    for property in &display.properties {
+        let label = format!("{}: ", property.label);
+        lines.push(line(
+            &[
+                (&label, muted),
+                (&property.value, value_color(property.modified, theme)),
+            ],
+            theme.colors.text,
+        ));
+    }
+    for usage in &display.usage {
+        lines.push(line(
+            &[(&usage.text, value_color(usage.modified, theme))],
+            theme.colors.text,
+        ));
+    }
+    if !display.requirements.is_empty() {
+        let list = display.requirements.join(", ");
+        lines.push(line(
+            &[("Requires ", muted), (&list, theme.colors.text)],
+            theme.colors.text,
+        ));
+    }
+    column(lines)
+}
+
+fn column(lines: Vec<AnyElement>) -> Option<AnyElement> {
+    (!lines.is_empty()).then(|| {
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .children(lines)
+            .into_any_element()
+    })
+}
+
+fn mod_line(
+    item: &DisplayMod,
+    id: ElementId,
+    toggle: Option<&LineToggle>,
+    theme: &Theme,
+) -> AnyElement {
+    let color = if item.disabled {
+        theme.colors.text_muted
+    } else if !item.supported {
+        colors::stat_negative()
+    } else {
+        kind_color(item.kind)
+    };
+    let text = div()
+        .min_w_0()
+        .when(item.disabled, Styled::line_through)
+        .when(
+            item.kind == CardLineKind::Enchant && item.supported && !item.disabled,
+            Styled::italic,
+        )
+        .child(item.text.clone());
+    let note = (!item.supported).then(|| div().text_size(px(11.52)).child("\u{a0}(not supported)"));
+    let row = div()
+        .id(id)
+        .w_full()
+        .flex()
+        .flex_wrap()
+        .justify_center()
+        .items_baseline()
+        .text_color(color)
+        .child(text)
+        .children(note);
+    match (toggle, item.source) {
+        (Some(toggle), Some(source)) => {
+            let toggle = toggle.clone();
+            let tip: SharedString = if item.disabled {
+                "Click to turn this line on".into()
+            } else {
+                "Click to turn this line off".into()
+            };
+            row.cursor_pointer()
+                .hover(|style| style.bg(rgba(0xff_ff_ff_26)))
+                .tooltip(move |_, cx| cx.new(|_| TextTooltip(tip.clone())).into())
+                .on_click(move |_, window, cx| toggle(source, window, cx))
+                .into_any_element()
+        }
+        _ => row.into_any_element(),
+    }
+}
+
+fn mod_block(
+    mods: &[DisplayMod],
+    prefix: &str,
+    id: &ElementId,
+    toggle: Option<&LineToggle>,
+    theme: &Theme,
+) -> Option<AnyElement> {
+    column(
+        mods.iter()
+            .enumerate()
+            .map(|(index, item)| {
+                let line_id = ElementId::NamedChild(
+                    std::sync::Arc::new(id.clone()),
+                    format!("{prefix}-{index}").into(),
+                );
+                mod_line(item, line_id, toggle, theme)
+            })
+            .collect(),
+    )
+}
+
+/// The contents of the blocks of `display`, in card order.
+pub(super) fn blocks(
+    display: &ItemDisplay,
+    id: &ElementId,
+    toggle: Option<&LineToggle>,
+    theme: &Theme,
+) -> Vec<AnyElement> {
+    let runes = column(
+        display
+            .runes
+            .iter()
+            .map(|rune| {
+                div()
+                    .w_full()
+                    .text_color(kind_color(CardLineKind::Rune))
+                    .child(format!("Rune: {rune}"))
+                    .into_any_element()
+            })
+            .collect(),
+    );
+    let flags = column(
+        display
+            .flags
+            .iter()
+            .map(|flag| {
+                div()
+                    .w_full()
+                    .text_color(rgb(0xd0_20_20))
+                    .child(flag.clone())
+                    .into_any_element()
+            })
+            .collect(),
+    );
+    [
+        stats_block(display, theme),
+        runes,
+        mod_block(&display.enchants, "enchant", id, toggle, theme),
+        mod_block(&display.implicits, "implicit", id, toggle, theme),
+        mod_block(&display.explicits, "explicit", id, toggle, theme),
+        flags,
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}

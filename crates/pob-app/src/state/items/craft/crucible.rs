@@ -5,7 +5,6 @@ use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::{BaseItemDef, CrucibleCatalog, CrucibleMod, GameDataBundle};
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe1::item::ParsedItem;
-use serde::Serialize;
 
 use super::super::controls::poe1_parse_options;
 use super::super::reader::ItemReader;
@@ -22,7 +21,7 @@ const NODE_COUNT: usize = 5;
 pub(super) type Selections = [String; NODE_COUNT];
 
 /// A modifier offered for a Crucible node.
-#[derive(Debug, Serialize)]
+#[derive(Debug)]
 pub struct CrucibleOption {
     /// Upstream modifier ID.
     pub id: String,
@@ -31,7 +30,7 @@ pub struct CrucibleOption {
 }
 
 /// The options and saved choice of one Crucible node.
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Default)]
 pub struct CrucibleNode {
     /// Compatible modifiers in dropdown order.
     pub options: Vec<CrucibleOption>,

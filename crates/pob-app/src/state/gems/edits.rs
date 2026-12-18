@@ -2,7 +2,6 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup, SkillWeaponSets};
-use serde::{Deserialize, Serialize};
 
 use super::super::AppState;
 use super::super::edit::{active_skill_set_ref, not_found, skill_group_mut, trim_non_empty};
@@ -15,14 +14,14 @@ const MAX_GEM_QUALITY: u32 = 100;
 /// Highest gem, mine, stage, or group skill count that edits accept.
 const MAX_SKILL_COUNT: u32 = 999;
 
-/// Patch value for an optional field: omitted leaves it unchanged, `Clear` resets it to `None`,
+/// Patch value for an optional field: `Keep` leaves it unchanged, `Clear` resets it to `None`,
 /// and `Set(value)` replaces it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum PatchField<T> {
-    /// Leave the field unchanged (JSON key omitted).
+    /// Leave the field unchanged.
     #[default]
     Keep,
-    /// Clear the field to `None` (JSON `null`).
+    /// Clear the field to `None`.
     Clear,
     /// Set the field to the provided value.
     Set(T),
@@ -44,18 +43,6 @@ impl<T> PatchField<T> {
     }
 }
 
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for PatchField<T> {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        match Option::<T>::deserialize(deserializer)? {
-            Some(value) => Ok(Self::Set(value)),
-            None => Ok(Self::Clear),
-        }
-    }
-}
-
 pub(super) fn validate_count(label: &str, value: u32) -> Result<(), AppError> {
     if value > MAX_SKILL_COUNT {
         return Err(AppError::InvalidInput(format!(
@@ -66,8 +53,7 @@ pub(super) fn validate_count(label: &str, value: u32) -> Result<(), AppError> {
 }
 
 /// Fields to update on a gem. `None` / [`PatchField::Keep`] leaves a field unchanged.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GemUpdate {
     /// New gem level (`1..=40`).
     pub level: Option<u32>,
@@ -84,8 +70,7 @@ pub struct GemUpdate {
 }
 
 /// Corruption of a gem (`PoE` 2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GemCorruption {
     /// The gem is not corrupted.
     None,
@@ -176,17 +161,13 @@ impl GemUpdate {
 }
 
 /// Fields to update on a skill group. `None` / [`PatchField::Keep`] leaves a field unchanged.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SkillGroupUpdate {
     /// New user label. [`PatchField::Clear`] or blank clears it.
-    #[serde(default)]
     pub label: PatchField<String>,
     /// New socket slot. [`PatchField::Clear`] or blank clears it.
-    #[serde(default)]
     pub slot: PatchField<String>,
     /// New skill count override (`0..=999`). [`PatchField::Clear`] clears it.
-    #[serde(default)]
     pub group_count: PatchField<u32>,
     /// New 1-based main active skill index (must be at least 1). The calculation clamps indexes
     /// above the group's active skill count.

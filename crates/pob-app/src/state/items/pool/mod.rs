@@ -21,7 +21,7 @@ pub use self::equipped::{EquippedSlot, first_equipped_slots};
 pub(super) use self::slot_fit::{active_set_slots, validate_item_slot};
 pub use self::slot_fit::{compatible_build_item_slots, compatible_item_slots};
 use self::slots::checked_slot;
-pub use self::slots::equipment_slots;
+pub use self::slots::{equip_slots, equipment_slots};
 use super::controls::find_item_ref;
 use super::{assign_item_slot, new_raw_item, next_item_id};
 use crate::AppError;

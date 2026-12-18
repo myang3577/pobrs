@@ -13,7 +13,7 @@ Always sync both PoE 1 and PoE 2 to the latest commit of each upstream GitHub de
 sync to release tags or older commits, and do not ask which game or commit to sync.
 
 Follow `AGENTS.md`: work in an isolated worktree, keep PoE 1 and PoE 2 rules separate, never commit
-compiled game data (`src-tauri/resources/data/`), and never merge a pull request automatically.
+compiled game data (`data/`), and never merge a pull request automatically.
 
 ## Prerequisites
 
@@ -58,7 +58,6 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    `docs/upstream-pins.toml`. `trees` must have every tree version that a `../pobrs-parity` build
    uses. A build of another version does not load. Then update:
    - `crates/pob-data-gen/src/lib.rs` (`default_tree_version`; a test compares it with the pins)
-   - `ui/src/backend/mock-demo.ts` (`TREE_VERSIONS`) and matching unit test assertions
 
 ### 3. Re-export game data and verify exporters
 
@@ -66,8 +65,9 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    lists of the sidebar and the Calcs tab (`display-<game>.json`), and visual assets
    (`assets/<game>/manifest.json` and PNG/atlas sheets, with the tree art of each version in
    `trees`) into the ignored local directory
-   `src-tauri/resources/data` (pass absolute paths when working inside an isolated worktree under
-   `~/agent-worktrees/pobrs/`):
+   `data` (pass absolute paths when working inside an isolated worktree under
+   `~/agent-worktrees/pobrs/`). Development runs load the workspace `data/`. Packaged builds
+   load the exported data from their platform resources.
 
    ```sh
    mise exec -- task export:data \
@@ -114,7 +114,7 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    ```sh
    mise exec -- cargo run --release --locked -p pob-parity -- verify \
      --corpus <pobrs-parity-dir> \
-     --data src-tauri/resources/data \
+     --data data \
      --ledger crates/pob-parity/ledger
    ```
 
@@ -136,12 +136,11 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    ```sh
    mise exec -- task lint
    mise exec -- task test
-   mise exec -- task test:e2e
    ```
 
 2. Optionally refresh LuaJIT vs `pobrs` benchmarks with `tools/bench/compare_luajit.sh` and update
    `docs/benchmark.md` and `README.md` if numbers changed meaningfully.
-3. Confirm `src-tauri/resources/data/` is untracked (ignored by `.gitignore`), commit cleanly on
+3. Confirm `data/` is untracked (ignored by `.gitignore`), commit cleanly on
    the worktree branch, and open a ready GitHub PR summarizing the upstream commit range, ported
    changes, parity scorecard, and checks run.
 4. In the PR description and in the final message to the user, list the new ledger entries, grouped

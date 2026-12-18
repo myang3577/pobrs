@@ -3,12 +3,11 @@
 use std::collections::BTreeMap;
 
 use pob_core::mod_scalability::ModScalability;
-use serde::{Deserialize, Serialize};
 
 use pob_core::item::variant::VariantSelection;
 
 /// Item rarity. `Relic` is a foil unique.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum ItemRarity {
     /// White item.
     Normal,
@@ -51,7 +50,7 @@ impl ItemRarity {
 }
 
 /// Socket color. `A` is abyssal and `D` is a delve resonator socket.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SocketColor {
     /// Red (strength).
     R,
@@ -109,14 +108,14 @@ pub(crate) fn default_socket_color(str_req: u32, dex_req: u32, int_req: u32) -> 
 }
 
 /// A group of linked sockets.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ItemSocketGroup {
     /// Socket colors in link order.
     pub sockets: Vec<SocketColor>,
 }
 
 /// Item influence or other item-wide modifier source shown as `<name> Item`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ItemInfluence {
     /// Shaper.
     Shaper,
@@ -172,7 +171,7 @@ impl ItemInfluence {
 }
 
 /// Flags, range, and variant data attached to a mod line by `{...}` prefixes and `(flag)` suffixes.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "mirrors the upstream line flag set"
@@ -235,7 +234,7 @@ pub struct ItemModTags {
 }
 
 /// One modifier line of an item.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ItemModLine {
     /// Line as written in the item text, with any section prefix and suffix applied.
     pub raw: String,
@@ -249,7 +248,7 @@ pub struct ItemModLine {
 }
 
 /// A prefix or suffix entry from `Prefix:` / `Suffix:` spec lines.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ItemAffix {
     /// Mod id (or `None`).
     pub mod_id: String,
@@ -260,14 +259,13 @@ pub struct ItemAffix {
 }
 
 /// Parsed `PoE` 1 item.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "mirrors the upstream item flag set"
 )]
 pub struct ParsedItem {
     /// Rules for the values of modifier lines.
-    #[serde(skip)]
     pub(super) mod_scalability: ModScalability,
     /// Item rarity.
     pub rarity: ItemRarity,

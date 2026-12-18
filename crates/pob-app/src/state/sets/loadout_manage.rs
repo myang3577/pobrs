@@ -2,7 +2,6 @@
 //! (upstream `Build.lua` and `BuildSetListControl.lua`).
 
 use pob_core::build_xml::BuildDocument;
-use serde::{Deserialize, Serialize};
 
 use super::named_loadouts::{NamedLoadout, named_loadouts, spec_title};
 use super::{
@@ -14,8 +13,7 @@ use crate::state::edit::{not_found, trim_non_empty};
 use crate::{AppError, AppState, BuildSummary, GameBundle};
 
 /// One loadout management edit in the Manage Loadouts popup.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LoadoutEdit {
     /// Creates a new tree spec, item set, skill set, and config set with `name` and activates them.
     New {

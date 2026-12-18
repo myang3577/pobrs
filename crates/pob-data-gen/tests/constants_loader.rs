@@ -45,6 +45,10 @@ fn every_constant_is_required() -> TestResult {
                 .remove(section);
             let message = load_error(game, "section", &partial)?.unwrap_or_default();
             assert!(message.contains(section), "{game} {section}: {message}");
+            // The keys of the skill stat map are stats, not constants: the map can lack any.
+            if section == "skill_stat_map" {
+                continue;
+            }
             for name in entries.as_object().into_iter().flat_map(|map| map.keys()) {
                 let mut partial = complete.clone();
                 partial[section]

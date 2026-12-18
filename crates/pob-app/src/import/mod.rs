@@ -14,7 +14,6 @@ mod protocol_link;
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_core::codec::decode_share_code;
-use serde::{Deserialize, Serialize};
 
 use crate::evaluate::{evaluate_with_auto_level, sync_granted_groups};
 use crate::state::drop_disconnected_nodes;
@@ -29,7 +28,7 @@ pub(crate) use legacy_formats::is_url_only;
 pub(crate) use legacy_items::current_item_text;
 
 /// Identifying metadata of an imported build.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildSummary {
     /// Game of the build.
     pub game: Game,

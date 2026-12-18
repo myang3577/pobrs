@@ -1,5 +1,13 @@
 //! Test data that the tests of several crates share.
 
+mod desktop_files;
+mod desktop_tree;
+mod item_bases;
+
+pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
+pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
+pub use item_bases::item_base;
+
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
@@ -124,14 +132,20 @@ fn merge(base: &mut Value, overrides: Value) {
     }
 }
 
-fn load_constants<T: DeserializeOwned>(
-    game: Game,
-    overrides: Value,
-) -> Result<T, serde_json::Error> {
+/// The JSON of all constants of `game`, with the base damage stat map in `PoE` 1.
+fn constants_value(game: Game) -> Result<Value, serde_json::Error> {
     let mut constants: Value = serde_json::from_str(constants_json(game))?;
     if game == Game::Poe1 {
         constants["skill_stat_map"] = base_damage_stat_map();
     }
+    Ok(constants)
+}
+
+fn load_constants<T: DeserializeOwned>(
+    game: Game,
+    overrides: Value,
+) -> Result<T, serde_json::Error> {
+    let mut constants = constants_value(game)?;
     merge(&mut constants, overrides);
     serde_json::from_value(constants)
 }
@@ -455,6 +469,33 @@ pub fn complete_skill(mut skill: Value) -> Value {
     skill
 }
 
+/// A level 1 spell skill (or a support skill for spells when `is_support`) whose one stat set
+/// has `stat_keys` with `values` and the stat mods of `stat_map`.
+#[must_use]
+pub fn level_one_spell_skill(
+    id: &str,
+    is_support: bool,
+    stat_keys: &Value,
+    values: &Value,
+    stat_map: &Value,
+) -> Value {
+    let level = json!({"stat_interpolation": [], "cost": {}, "reservation": {}, "level": 1, "level_requirement": 1,
+                       "cooldown": null, "stored_uses": null, "crit_chance": 0.0,
+                       "base_multiplier": null, "attack_speed_multiplier": null,
+                       "damage_effectiveness": 1.0});
+    let stat_set = json!({"base_flags": [], "stat_keys": stat_keys, "stat_map": stat_map, "constant_stats": [],
+                          "levels": [{"stat_interpolation": [], "level": 1, "values": values}], "label": null,
+                          "base_effectiveness": null, "incremental_effectiveness": null});
+    complete_skill(json!({
+        "quality_stats": [], "alt_quality_stats": [],
+        "id": id, "name": id, "is_support": is_support, "cast_time": 1.0,
+        "skill_types": if is_support { json!([]) } else { json!(["Spell", "Damage", "Hit"]) },
+        "require_skill_types": if is_support { json!(["Spell"]) } else { json!([]) },
+        "base_mods": [], "exclude_skill_types": [], "add_skill_types": [],
+        "levels": [level], "stat_sets": [stat_set],
+    }))
+}
+
 /// Writes the data files of `game` that a data directory needs besides its trees and game data.
 ///
 /// # Errors
@@ -463,7 +504,7 @@ pub fn complete_skill(mut skill: Value) -> Value {
 pub fn write_data_files(game: Game, data_dir: &Path) -> io::Result<()> {
     fs::write(
         data_dir.join(format!("constants-{game}.json")),
-        constants_json(game),
+        constants_value(game)?.to_string(),
     )?;
     fs::write(
         data_dir.join(format!("display-{game}.json")),

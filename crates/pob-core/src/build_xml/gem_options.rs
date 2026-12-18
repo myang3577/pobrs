@@ -1,8 +1,6 @@
 //! The Gem Options of the Skills tab, which upstream saves as attributes of `<Skills>`
 //! (`SkillsTab:Load` and `SkillsTab:Save`).
 
-use serde::{Deserialize, Serialize};
-
 use super::reader::Reader;
 use crate::Game;
 
@@ -10,8 +8,7 @@ use crate::Game;
 pub const MAX_DEFAULT_GEM_QUALITY: u32 = 23;
 
 /// The level that a new gem starts with (`defaultGemLevel`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DefaultGemLevel {
     /// The highest level that the gem reaches without corruption.
     #[default]
@@ -28,39 +25,31 @@ pub enum DefaultGemLevel {
 }
 
 /// The stat that sorts the gem list (`sortGemsByDPSField`), with the output names of upstream.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GemSortField {
     /// Full DPS.
-    #[serde(rename = "FullDPS")]
     FullDps,
     /// Combined DPS.
     #[default]
-    #[serde(rename = "CombinedDPS")]
     CombinedDps,
     /// Hit DPS.
-    #[serde(rename = "TotalDPS")]
     TotalDps,
     /// Average hit.
     AverageDamage,
     /// Damage over time DPS.
     TotalDot,
     /// Bleed DPS.
-    #[serde(rename = "BleedDPS")]
     BleedDps,
     /// Ignite DPS.
-    #[serde(rename = "IgniteDPS")]
     IgniteDps,
     /// Poison DPS.
-    #[serde(rename = "TotalPoisonDPS")]
     TotalPoisonDps,
     /// Effective hit pool.
-    #[serde(rename = "TotalEHP")]
     TotalEhp,
 }
 
 /// Which support gems the gem list shows (`showSupportGemTypes`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "UPPERCASE")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SupportGemTypes {
     /// All support gems.
     #[default]
@@ -74,7 +63,7 @@ pub enum SupportGemTypes {
 }
 
 /// The Gem Options of a build. The default is the state of a new Skills tab.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GemOptions {
     /// The level of a new gem.
     pub default_gem_level: DefaultGemLevel,

@@ -2,12 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
-
 use super::BreakdownEntry;
 
 /// The breakdown of one name, such as `Life` or `MainHand.Physical`.
-#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct CalcBreakdown {
     /// Text lines, with the color escapes of upstream, such as `^8`.
     pub lines: Vec<String>,
@@ -20,7 +18,7 @@ pub struct CalcBreakdown {
 }
 
 /// A table of a breakdown.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BreakdownTable {
     /// Header.
     pub label: Option<String>,
@@ -35,13 +33,10 @@ pub struct BreakdownTable {
     pub gear_rows: Vec<usize>,
     /// Indexes of all rows of a slots table that an armour item gives regardless of base
     /// (`PoE` 2 `gearOnly`).
-    #[serde(default)]
     pub gear_rows_all: Vec<usize>,
     /// Zero-based column indexes whose numeric cells right-align (`col.right`).
-    #[serde(default)]
     pub right_columns: Vec<usize>,
     /// Optional equipment slot name per row for item-backed tooltips.
-    #[serde(default)]
     pub row_slots: Vec<Option<String>>,
 }
 
@@ -138,7 +133,7 @@ impl BreakdownTable {
 }
 
 /// The breakdowns of one calculation, by name.
-#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Breakdowns(BTreeMap<String, CalcBreakdown>);
 
 impl Breakdowns {

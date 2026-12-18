@@ -1,40 +1,39 @@
 ---
 name: profile-perf
 description: >-
-  Profile pobrs performance across build, test, lint, data export, Rust backend calculations and
-  IPC, and desktop UI rendering (WebKit/Chromium). Use when investigating slow builds, slow exports,
-  edit/hover lag, or canvas frame drops, and when verifying before/after speedups.
-argument-hint: "<all | build | export | backend | frontend | ci>"
+  Profile pobrs performance across build, test, lint, data export, Rust backend calculations, and
+  GPUI desktop rendering. Use when investigating slow builds, slow exports, edit/hover lag, or
+  passive tree frame drops, and when verifying before/after speedups.
+argument-hint: "<all | build | export | backend | desktop | ci>"
 ---
 
 # Profile pobrs Performance
 
-Argument: target area (`all`, `build`, `export`, `backend`, `frontend`, or `ci`; required).
+Argument: target area (`all`, `build`, `export`, `backend`, `desktop`, or `ci`; required).
 
 Follow `AGENTS.md`: run profiling in an isolated worktree or temporary scratch directory, never
-commit temporary benchmarks or compiled game data (`src-tauri/resources/data/`), and always verify
+commit temporary benchmarks or compiled game data (`data/`), and always verify
 correctness and parity before claiming a speedup.
 
 ## Prerequisites
 
-- Exported local game data in `src-tauri/resources/data/` (run `task export:data` if absent).
+- `task dev:desktop` loads exported game data from the workspace `data/`. Run
+  `task export:data` if it is absent. Packaged builds load data from their platform resources.
 - For `export`: sibling `../PathOfBuilding` and `../PathOfBuilding-PoE2` checkouts and Docker
   Desktop running.
 - For `backend`: representative PoE 1 and PoE 2 build XMLs in `../pobrs-parity/{poe1,poe2}/builds/`.
-- For `frontend`: Playwright browsers installed (`pnpm --dir ui exec playwright install webkit
-  chromium`).
 
 ## Core Loop
 
-1. **Measure baseline**: Record exact wall-clock, `p50`/`p95`/`max` frame ms, payload KB, and
+1. **Measure baseline**: Record exact wall-clock, `p50`/`p95`/`max` frame ms, memory, and
    `export_hash` values on clean `origin/main` before changing code.
-2. **Isolate the bottleneck**: Inspect timings per crate, per stage, per IPC call, or per render
-   pass before optimizing. Do not guess.
+2. **Isolate the bottleneck**: Inspect timings per crate, per stage, or per render pass before
+   optimizing. Do not guess.
 3. **Apply the smallest clean fix**: Preserve calculation parity, deterministic `export_hash`, and
    visual invariants (for example, always keep passive tree node sprites visible at all zoom
    levels).
 4. **Re-measure and verify**: Capture before/after numbers on the same workload, then run
-   `task lint`, `task test`, and `task test:e2e`.
+   `task lint` and `task test`.
 
 ## Pillars
 
@@ -42,24 +41,18 @@ correctness and parity before claiming a speedup.
 
 Measure each development loop separately:
 
-1. **Frontend build split**:
-   - `pnpm --dir ui exec tsc --noEmit`
-   - `pnpm --dir ui exec vite build` (inspect chunk sizes).
-2. **Rust compile graph**:
+1. **Rust compile graph**:
    - Cold or clean release timings: `cargo build --workspace --release --locked --timings`
    - Inspect `target/cargo-timings/cargo-timing-*.html` (`UNIT_DATA`) for the slowest crates on the
      critical path.
-3. **Test and lint loops**:
-   - `pnpm --dir ui test` — check the Vitest summary line for `environment` (`jsdom` creation cost),
-     `transform`, `import`, and `tests` shares.
-   - `task test:e2e` — check Playwright wall time and worker utilization.
+2. **Test and lint loops**:
    - `cargo test --workspace --locked` (cold debug vs. warm incremental).
-   - `task lint` (builds `ui/dist` then runs `repoctl check`) — note slowest static checks (`clippy`,
-     `jscpd`, `oxlint`, `tsc`, `knip`).
+   - `task lint` (`repoctl check`) — note slowest static checks (`clippy`, `jscpd`, `cargo-deny`,
+     `structlint`).
 
 ### 2. Data Export (`export`)
 
-1. Benchmark `task export:data`. It writes to `src-tauri/resources/data`. To keep an existing
+1. Benchmark `task export:data`. It writes to `data`. To keep an existing
    export, move that directory aside first and restore it afterward.
 2. Measure both:
    - First run after a workspace build (catches Cargo feature-unification recompiles between
@@ -67,17 +60,17 @@ Measure each development loop separately:
    - Second consecutive warm run (measures steady-state parallel export time).
 3. Time each of the 8 `tools/data-gen/export_*.sh` scripts individually (build
    `pob-data-gen --release` first) to find the critical-path straggler.
-4. Record `export_hash` from `src-tauri/resources/data/assets/{poe1,poe2}/manifest.json`. Any
+4. Record `export_hash` from `data/assets/{poe1,poe2}/manifest.json`. Any
    export optimization must keep both hashes byte-for-byte identical.
 
-### 3. Rust Backend and Desktop IPC (`backend`)
+### 3. Rust Engine and Workbench (`backend`)
 
-Profile in `--release --locked` mode against real exported bundles in `src-tauri/resources/data/`
+Profile in `--release --locked` mode against real exported bundles in `data/`
 and real endgame builds from `../pobrs-parity/{poe1,poe2}/builds/` (one large, one medium per
 game). Measure:
 
 1. **Startup / load**: `GameBundle::load_from_dir(game, data_dir)` and
-   `tree_view::tree_graph_view(&bundle.tree)` + `serde_json::to_vec` size and time.
+   `TreeGraph::from_tree(&bundle.tree)` build time.
 2. **Import and calculation**:
    - `import_build_input(&xml)` (XML parse only).
    - `evaluate_build(&doc, &bundle)` — 1st uncached (lazy mod-parser index, regex, and timeless LUT
@@ -89,13 +82,13 @@ game). Measure:
      ```sh
      cargo run --release --locked -p pob-parity -- bench \
        --corpus ../pobrs-parity \
-       --data src-tauri/resources/data \
+       --data data \
        --game <poe1|poe2>
      ```
 
-3. **Interactive edit, hover, and batch-ranking IPC**:
-   - `build_view::build_view(...)` + `serde_json::to_vec` size and time (this runs on every single
-     user edit; watch for uncached per-item or per-skill work).
+3. **Interactive edit, hover, and batch ranking**:
+   - `Workbench::build_view()` (this runs on every single user edit; watch for uncached per-item or
+     per-skill work).
    - `passive_tree_annotations(doc, bundle)`.
    - `preview_node_toggle` (allocated and unallocated), `preview_equip_item`.
    - Batch evaluation loops: `compute_node_power`, `rank_anoints`, and `rank_uniques_for_slot`
@@ -103,37 +96,32 @@ game). Measure:
 4. **CPU sampling (macOS)**: When a Rust function dominates, run `sample <pid> 5` or `xcrun xctrace`
    on a release binary built with `CARGO_PROFILE_RELEASE_DEBUG=true` to inspect hot frames.
 
-### 4. Frontend and Desktop UI Rendering (`frontend`)
+### 4. GPUI Desktop Rendering (`desktop`)
 
-Always profile in **Playwright WebKit** in addition to Chromium, because macOS `task dev:desktop`
-runs inside WKWebView (CoreGraphics Canvas 2D), where `canvas.width` resizes, `ctx.clip()`,
-`ctx.createPattern()`, and synchronous image decode behave very differently from Chromium.
+Profile the passive tree model (`pob-tree-model`) and GPUI desktop app (`pob-desktop`) in
+`--release --locked` mode against real exported bundles and art in `data/`:
 
-Using a temporary local Vite harness serving real exported `TreeGraphView` JSON and sprite sheets
-from `src-tauri/resources/data/assets/`:
-
-1. **Tree payload validation**: Time `parseOptionalTreeGraphView(rawGraph)` on full PoE 1 and PoE 2
-   graphs.
-2. **Pan / zoom base redraws** (`deviceScaleFactor: 2`, `1400x900` viewport): Measure `mean`, `p50`,
-   `p95`, and `max` ms of `drawTreeFrame` across multiple scales:
+1. **Draw list generation**: Time `DrawList::base(&scene)` and `DrawList::overlay(&scene)` across
+   multiple scales:
    - Full fit (`scale ≈ 0.03`),
    - Mid zoom below connector threshold (`scale = 0.15`),
    - Just above connector threshold (`scale = 0.20`),
    - Zoomed in with circular icon clipping (`scale = 0.40`).
-     Watch for frame-1 image decode spikes (`max` >> `p50`).
-3. **Hover-only redraws**: Prime the offscreen base layer, then measure 30 hover/path transitions
-   (`hoverId` + `path` changing with identical `base` reference) to verify the base cache stays hit.
-4. **Hit-testing**: Time 1,000 `findNodeAt` queries across the viewport on the full tree.
-5. **Cleanup**: Delete all temporary scripts and dumped JSON files under `/tmp/` when done.
+2. **Tile rasterization and pan/zoom**: Measure visible-tile repaint time and first-frame sprite
+   decode latency in `pob-desktop/src/tabs/tree/{raster,tiles}` across pan and zoom changes.
+3. **Hover-only redraws**: Prime the base tile cache, then measure hover/path transitions to verify
+   that base tiles stay cached and only the overlay layer repaints.
+4. **Hit-testing**: Time 1,000 `TreeGraph::node_at` queries across the viewport on the full tree.
+5. **Cleanup**: Delete all temporary scripts and scratch outputs when done.
 
 ### 5. Optional CI Workflow Audit (`ci`)
 
 Do **not** add runtime performance benchmark gates to GitHub Actions (shared CI runners have high
 variance and burn Actions minutes). Instead, audit `.github/workflows/ci.yml` statically for:
 
-- Duplicate build steps (for example `task build:ui` running multiple times in one job).
-- Serial steps that can run in parallel jobs (`lint`, `test`, `e2e`).
-- Missing dependency or browser caches (`pnpm` store, Playwright browser binaries, Cargo artifacts).
+- Duplicate build steps running multiple times in one job.
+- Serial steps that can run in parallel jobs (`lint`, `test`, `build`).
+- Missing dependency caches (Cargo artifacts).
 
 ## Output Format
 
