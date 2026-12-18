@@ -263,7 +263,7 @@ impl GroupEvaluation<'_> {
     fn add_skill(&self, totals: &mut FullDpsTotals, rows: &GroupRows<'_>, main: &MainSkill<'_>) {
         let slot = rows.group.slot.as_deref();
         let trigger = self.triggers.resolve(main, slot);
-        let mut summary = self.evaluate(main, slot, trigger.as_ref());
+        let summary = self.evaluate(main, slot, trigger.as_ref());
         // A trigger replaces the name that The Saviour sets before (`CalcTriggers.lua`).
         let trigger_name = trigger
             .as_ref()
@@ -278,12 +278,6 @@ impl GroupEvaluation<'_> {
                 Some(minion.label.as_str()),
             );
             totals.add(part, rows.row(&minion.label, main.gem), &minion.summary);
-        }
-        if main.skill.id.starts_with("TriggeredCorruptingCry") {
-            summary = SkillSummary {
-                corrupting_blood_dps: summary.corrupting_blood_dps,
-                ..SkillSummary::default()
-            };
         }
         if minion.is_some() && !summary.deals_damage() {
             totals.cull = totals.cull.max(summary.cull_multiplier);

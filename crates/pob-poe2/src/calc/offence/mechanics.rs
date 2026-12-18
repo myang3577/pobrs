@@ -57,6 +57,7 @@ pub(super) struct SpeedInput<'a> {
     pub skill: &'a SkillDef,
     pub weapon: Option<&'a Weapon>,
     pub attack_multiplier: Option<f64>,
+    pub additional_attack_time: f64,
     /// Base time that replaces the attack time or the cast time.
     pub cast_time_override: Option<f64>,
     pub action_speed: f64,
@@ -382,12 +383,19 @@ pub(super) fn base_time(
     Some(if let Some(time) = input.cast_time_override {
         time + if is_attack { 0.0 } else { extra_time }
     } else if is_attack {
-        let rate = input.weapon.map_or(UNARMED_ATTACK_RATE, |w| w.attack_rate)
-            * (1.0 + input.attack_multiplier.unwrap_or(0.0) / 100.0);
+        let multiplier = 1.0 + input.attack_multiplier.unwrap_or(0.0) / 100.0;
+        let rate = input.weapon.map_or(UNARMED_ATTACK_RATE, |w| w.attack_rate) * multiplier;
         if rate <= 0.0 {
             return None;
         }
-        1.0 / rate + extra_time
+        let time = 1.0 / rate + input.additional_attack_time / multiplier + extra_time;
+        let skill_time_factor = (1.0 + db.sum(ModType::Inc, &["SkillAttackTime"], cfg) / 100.0)
+            * db.more(&["SkillAttackTime"], cfg);
+        if skill_time_factor > 0.0 {
+            time * skill_time_factor
+        } else {
+            time
+        }
     } else {
         input.skill.cast_time.unwrap_or(1.0) + extra_time
     })

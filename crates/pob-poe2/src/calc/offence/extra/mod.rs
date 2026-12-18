@@ -34,7 +34,7 @@ pub(super) use skill_functions::{
     apply_corpse_explosion, apply_monster_explosion, apply_skill_functions, max_stages,
 };
 pub(super) use warcry::{
-    ExertedAttacks, apply_corrupted_cry_mods, exerted_attacks, shows_max_hit, warcry_cast_time,
+    ExertedAttacks, apply_warcry_damage_mods, exerted_attacks, shows_max_hit, warcry_cast_time,
 };
 pub(in crate::calc) use warcry::{Warcries, warcries};
 pub(super) use weapon::shield_weapon;

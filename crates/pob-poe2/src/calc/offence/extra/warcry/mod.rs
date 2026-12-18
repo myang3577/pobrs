@@ -14,7 +14,6 @@ use super::ancestral_boost::{AncestralBoosts, ancestral_boosts};
 use super::mod_mult_full;
 use crate::calc::breakdown::calcs::offence::warcries;
 use crate::calc::output::CalcOutput;
-use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
 
 /// Skill types of a skill that no warcry exerts (`CalcOffence.lua:3458`).
@@ -336,21 +335,10 @@ impl ExertedAttacks {
 }
 
 /// Copies the warcry `Damage` modifiers to a skill whose stats say that they apply to it
-/// (`CalcOffence.lua:960-967`). It also sets the Corrupted Cry stage multiplier from the
-/// `conditionCorruptingCryStages` config, which needs the effective mode
-/// (`ConfigOptions.lua:338-341`).
-pub(in crate::calc::offence) fn apply_corrupted_cry_mods(
-    env: &Env,
-    db: &mut ModDB<'_>,
-    cfg: &EvalConfig,
-) {
+/// (`CalcOffence.lua:960-967`).
+pub(in crate::calc::offence) fn apply_warcry_damage_mods(db: &mut ModDB<'_>, cfg: &EvalConfig) {
     if !db.flag(&["WarcryDamageAppliesToSkill"], cfg) {
         return;
-    }
-    if env.mode.effective() {
-        let stacks = corrupting_cry_stages(env.config.number("conditionCorruptingCryStages"));
-        db.state
-            .set_multiplier("CorruptingCryStageAfterFirst", (stacks - 1.0).max(0.0));
     }
     let warcry_cfg = EvalConfig {
         keyword_flags: KeywordFlags::WARCRY,
@@ -369,18 +357,9 @@ pub(in crate::calc::offence) fn apply_corrupted_cry_mods(
     }
 }
 
-/// Corrupted Cry stages from the `conditionCorruptingCryStages` config. It is a `count` input,
-/// so 0 also uses the placeholder 10 (`ConfigTab.lua:1184-1188`).
-fn corrupting_cry_stages(config: Option<f64>) -> f64 {
-    config.filter(|&stages| stages != 0.0).unwrap_or(10.0)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{
-        ActiveCry, ExertedAttacks, InfernalCry, WarcryTiming, base_cast_speed,
-        corrupting_cry_stages,
-    };
+    use super::{ActiveCry, ExertedAttacks, InfernalCry, WarcryTiming, base_cast_speed};
     use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType, ModValue};
 
     fn timing() -> WarcryTiming {
@@ -411,13 +390,6 @@ mod tests {
         let speed = base_cast_speed(&db, &EvalConfig::default());
         assert_eq!(speed, 3.075);
         assert_eq!(format!("{speed:.2}"), "3.08");
-    }
-
-    #[test]
-    fn corrupting_cry_stages_use_the_placeholder_when_unset_or_zero() {
-        assert_eq!(corrupting_cry_stages(None), 10.0);
-        assert_eq!(corrupting_cry_stages(Some(0.0)), 10.0);
-        assert_eq!(corrupting_cry_stages(Some(4.0)), 4.0);
     }
 
     #[test]
