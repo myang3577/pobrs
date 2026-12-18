@@ -60,6 +60,9 @@ pub enum WorkbenchError {
     /// The supplied text does not identify a build site link.
     #[error("the text is not a link to a build")]
     NotBuildLink,
+    /// The settings file could not be written.
+    #[error("failed to write the settings: {0}")]
+    WriteSettings(#[source] io::Error),
     /// Download of a build from a supported site failed.
     #[error("{site}: {source}")]
     Download {

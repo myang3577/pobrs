@@ -7,10 +7,10 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::PoeNinjaSearch;
 use super::names::{support_name, unique_item_name};
-use crate::BuildView;
 use crate::views::one_based_index;
 use crate::views::skill_views::{GemView, SkillGroupView};
 use crate::views::tree::nodes::TreeNodeKind;
+use crate::{BuildView, Workbench, WorkbenchError};
 
 /// The XML of a build without an ascendancy has `ascendClassName="None"`.
 const NO_ASCENDANCY: &str = "None";
@@ -37,9 +37,9 @@ pub struct SimilarBuildFilters {
 
 impl SimilarBuildFilters {
     /// The candidate filters of a search for builds like `build`. `tree` is the passive tree of
-    /// its active spec.
+    /// its active spec. Without a tree (no game data), only cluster jewels give keystones.
     #[must_use]
-    pub fn of(build: &BuildView, tree: &PassiveTreeData) -> Self {
+    pub fn of(build: &BuildView, tree: Option<&PassiveTreeData>) -> Self {
         let main_skill = main_skill_name(build);
         let gems = enabled_gems(build);
         let skills = unique(gem_names(&gems, false))
@@ -88,6 +88,24 @@ impl SimilarBuildFilters {
             keystones: self.keystones.clone(),
             items: self.uniques.clone(),
         }
+    }
+}
+
+impl Workbench {
+    /// The candidate filters of a search for builds like `build`, with the passive tree of its
+    /// active spec when the game data is loaded.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the session is unavailable or the tree version of the build is missing.
+    pub fn similar_build_filters(
+        &self,
+        build: &BuildView,
+    ) -> Result<SimilarBuildFilters, WorkbenchError> {
+        let filters = self.with_game_tree(build.game, |_, tree| {
+            SimilarBuildFilters::of(build, Some(tree))
+        })?;
+        Ok(filters.unwrap_or_else(|| SimilarBuildFilters::of(build, None)))
     }
 }
 
@@ -150,7 +168,7 @@ fn gem_names(gems: &[&GemView], is_support: bool) -> Vec<String> {
 
 /// The allocated keystones of the tree, then those of the cluster jewels. Timeless jewels rename
 /// the keystones that they change.
-fn keystone_names(build: &BuildView, tree: &PassiveTreeData) -> Vec<String> {
+fn keystone_names(build: &BuildView, tree: Option<&PassiveTreeData>) -> Vec<String> {
     let allocated: BTreeSet<u32> = build.allocated_nodes.iter().copied().collect();
     let timeless: BTreeMap<u32, &str> = build
         .tree_annotations
@@ -159,8 +177,8 @@ fn keystone_names(build: &BuildView, tree: &PassiveTreeData) -> Vec<String> {
         .map(|node| (node.node_id, node.display_name.as_str()))
         .collect();
     let tree_keystones = tree
-        .nodes
-        .iter()
+        .into_iter()
+        .flat_map(|tree| &tree.nodes)
         .filter(|node| node.kind == NodeKind::Keystone)
         .map(|node| (node.id, &node.name));
     let cluster_keystones = build
