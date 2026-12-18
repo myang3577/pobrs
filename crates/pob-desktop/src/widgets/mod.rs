@@ -1,0 +1,34 @@
+//! PoB-specific widgets shared across the desktop shell and tabs.
+
+pub mod breakdown;
+pub mod breakdown_art;
+pub mod colors;
+pub mod focus_within;
+pub mod form;
+pub mod gem_tooltip;
+pub mod import_code;
+pub mod item_card;
+pub mod passive_tooltip;
+pub mod resize_grip;
+pub mod sets;
+pub mod slot_icon;
+pub mod stat_deltas;
+
+use gpui::{App, Div, Styled, div, px, relative};
+use rubigo::Theme;
+
+/// Renders the framed surface container shared by dropdown and tree spec hover tooltips.
+#[must_use]
+pub fn tooltip_box(cx: &App) -> Div {
+    let theme = Theme::get(cx);
+    div()
+        .min_w(px(224.))
+        .px(px(9.))
+        .py(px(6.))
+        .bg(theme.colors.surface)
+        .border_1()
+        .border_color(theme.colors.border_strong)
+        .text_size(theme.text.small)
+        .line_height(relative(1.3))
+        .text_color(theme.colors.text)
+}

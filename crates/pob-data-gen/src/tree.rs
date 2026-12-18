@@ -11,9 +11,11 @@ use serde::{Deserialize, Serialize};
 
 mod art;
 mod choices;
+mod layout;
 
 pub use art::{NodeOverlay, TreeImageNode};
 pub use choices::{AttributeOption, NodeVariant, VariantRequirement};
+pub use layout::{node_position, orbit_position, orbit_radii, orbit_radius};
 
 /// Classification of a passive tree node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

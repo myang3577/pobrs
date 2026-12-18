@@ -1,7 +1,8 @@
 //! Unique items whose variants have different bases.
 
 use pob_core::Game;
-use serde_json::{Value, json};
+use pob_fixtures::item_base;
+use serde_json::json;
 
 use super::super::affix::load_affix_data;
 use super::super::{TestResult, apply, craft_build, raw};
@@ -10,16 +11,12 @@ use crate::{AppState, ItemCraftState, item_craft_state_with_data};
 const BASES: &str = "{variant:1}Coral Amulet\n{variant:2,3}Marble Amulet\n";
 const VARIANTS: &str = "Variant: Pre 3.0.0\nVariant: Pre 3.12.0\nVariant: Current\n";
 
-fn amulet(name: &str) -> Value {
-    json!({"name": name, "item_type": "Amulet", "tags": ["amulet", "default"],
-        "implicit_mod_types": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
-        "hidden": false, "granted_skills_have_no_reservation": false})
-}
-
 fn bloodgrip(game: Game, body: &str) -> Result<AppState, Box<dyn std::error::Error>> {
     let text = format!("Rarity: UNIQUE\nBloodgrip\nMarble Amulet\n{body}");
     let mut state = craft_build(game, &text)?;
-    let bases = json!([amulet("Coral Amulet"), amulet("Marble Amulet")]);
+    let tags = ["amulet", "default"];
+    let bases =
+        json!(["Coral Amulet", "Marble Amulet"].map(|name| item_base(name, "Amulet", &tags)));
     load_affix_data(&mut state, game, bases, json!([]))?;
     Ok(state)
 }

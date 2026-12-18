@@ -2,7 +2,7 @@ use pob_core::Game;
 
 use super::super::tests::TestResult;
 use super::tests::{life, poe1_bundle, poe1_state, poe1_xml};
-use crate::{AppError, AppState, NodePowerRequest, PowerMetric, SetKind};
+use crate::{AppError, AppState, CancelToken, NodePowerRequest, PowerMetric, SetKind};
 
 #[test]
 fn power_cache_serves_the_same_request() -> TestResult {
@@ -89,7 +89,7 @@ fn unchanged_builds_keep_the_power_cache() -> TestResult {
 fn results_of_an_older_build_state_are_not_cached() -> TestResult {
     let mut state = poe1_state()?;
     let snapshot = state.node_power_snapshot()?;
-    let old = snapshot.compute(&life(None))?;
+    let old = snapshot.compute(&life(None), &CancelToken::new())?;
     state.toggle_passive_node(2, 0)?;
 
     state.store_node_power(&snapshot, &old)?;
@@ -109,7 +109,7 @@ fn results_of_a_replaced_bundle_are_not_cached() -> TestResult {
     state.load_bundle(poe1_bundle()?);
 
     // The result was in flight while the bundle changed.
-    let old = snapshot.compute(&life(None))?;
+    let old = snapshot.compute(&life(None), &CancelToken::new())?;
     state.store_node_power(&snapshot, &old)?;
     assert!(!is_cached(&mut state)?);
     Ok(())

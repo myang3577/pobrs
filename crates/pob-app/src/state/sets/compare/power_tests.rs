@@ -2,7 +2,10 @@
 
 use super::tests::{build_xml, loaded};
 use crate::state::passive::cluster_tests;
-use crate::{ComparePowerCategories, ComparePowerCategory, ComparePowerRow};
+use crate::{
+    AppError, CancelToken, ComparePowerCategories, ComparePowerCategory, ComparePowerRow,
+    ComparePowerSnapshot,
+};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -25,15 +28,31 @@ fn items_xml(ring_text: &str) -> String {
     )
 }
 
-#[test]
-fn nodes_and_items_of_the_compared_build_have_their_change() -> TestResult {
+/// A build with a ring and one passive node, compared with a build with a better ring and two
+/// passive nodes.
+fn ring_snapshot() -> Result<ComparePowerSnapshot, Box<dyn std::error::Error>> {
     let mut state = loaded(&build_xml(10, "1", &items_xml(&ring("Band", 20))))?;
     state.add_compared_build(
         &build_xml(10, "1,2", &items_xml(&ring("Loop", 50))),
         "Other",
     )?;
-    let snapshot = state.compare_power_snapshot(0)?;
-    let strength = snapshot.compute("Str", ALL)?;
+    Ok(state.compare_power_snapshot(0)?)
+}
+
+#[test]
+fn a_cancelled_report_stops_with_an_error() -> TestResult {
+    let snapshot = ring_snapshot()?;
+    let cancel = CancelToken::new();
+    cancel.cancel();
+    let report = snapshot.compute("Life", ALL, &cancel);
+    assert!(matches!(report, Err(AppError::Cancelled)), "{report:?}");
+    Ok(())
+}
+
+#[test]
+fn nodes_and_items_of_the_compared_build_have_their_change() -> TestResult {
+    let snapshot = ring_snapshot()?;
+    let strength = snapshot.compute("Str", ALL, &CancelToken::new())?;
     assert_eq!(
         strength.rows,
         [ComparePowerRow {
@@ -48,7 +67,7 @@ fn nodes_and_items_of_the_compared_build_have_their_change() -> TestResult {
             rarity: None,
         }]
     );
-    let life = snapshot.compute("Life", ALL)?;
+    let life = snapshot.compute("Life", ALL, &CancelToken::new())?;
     let rows: Vec<_> = life
         .rows
         .iter()
@@ -81,7 +100,10 @@ fn nodes_and_items_of_the_compared_build_have_their_change() -> TestResult {
         items: false,
         ..ALL
     };
-    assert_eq!(snapshot.compute("Life", none)?.rows, []);
+    assert_eq!(
+        snapshot.compute("Life", none, &CancelToken::new())?.rows,
+        []
+    );
     Ok(())
 }
 
@@ -89,7 +111,9 @@ fn nodes_and_items_of_the_compared_build_have_their_change() -> TestResult {
 fn an_item_of_the_same_name_is_not_a_change() -> TestResult {
     let mut state = loaded(&build_xml(10, "1", &items_xml(&ring("Band", 20))))?;
     state.add_compared_build(&build_xml(10, "1", &items_xml(&ring("Band", 50))), "Other")?;
-    let report = state.compare_power_snapshot(0)?.compute("Life", ALL)?;
+    let report = state
+        .compare_power_snapshot(0)?
+        .compute("Life", ALL, &CancelToken::new())?;
     assert_eq!(report.rows, []);
     Ok(())
 }
@@ -127,7 +151,9 @@ fn another_cluster_jewel_in_the_socket_keeps_the_subgraph_of_the_active_build() 
         config: false,
         ..ALL
     };
-    let report = state.compare_power_snapshot(0)?.compute("Life", items)?;
+    let report = state
+        .compare_power_snapshot(0)?
+        .compute("Life", items, &CancelToken::new())?;
     let rows: Vec<_> = report
         .rows
         .iter()

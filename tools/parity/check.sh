@@ -18,9 +18,9 @@ source tools/data-gen/pins.sh
 
 main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 corpus="$(dirname "$main")/pobrs-parity"
-data="$PWD/src-tauri/resources/data"
+data="$PWD/data"
 if [[ ! -d "$data" ]]; then
-  data="$main/src-tauri/resources/data"
+  data="$main/data"
 fi
 
 missing=""

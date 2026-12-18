@@ -6,7 +6,6 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
 use pob_poe2::item::parse_mod_line;
-use serde::{Deserialize, Serialize};
 
 use super::{
     SCOURGE, apply_item_edit, build_mod_previews, format_mod_with_tags, is_enchant,
@@ -19,8 +18,7 @@ use crate::state::items::craft::{checked_text, invalid};
 use crate::{AppError, AppState};
 
 /// Source identifier in the `PoE` 1 Add Implicit dialog (`AddImplicitPopup.lua`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImplicitSourceId {
     /// Vestigial unique implicit modifier.
     Vestigial,
@@ -33,7 +31,7 @@ pub enum ImplicitSourceId {
 }
 
 /// One selectable implicit modifier tier.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImplicitModOption {
     /// Modifier ID (affix ID for Exarch/Eater, vestigial mod ID for Vestigial).
     pub id: String,
@@ -42,12 +40,11 @@ pub struct ImplicitModOption {
     /// Modifier text lines.
     pub lines: Vec<String>,
     /// Source unique title for Vestigial implicits.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub unique_title: Option<String>,
 }
 
 /// One group in the `Type:` drop-down (Exarch/Eater) or one ungrouped entry (Vestigial).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImplicitGroupOption {
     /// Group display label (`#` replacing numeric values for Exarch/Eater; full text for
     /// Vestigial).
@@ -57,7 +54,7 @@ pub struct ImplicitGroupOption {
 }
 
 /// One available source in the Add Implicit dialog.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImplicitSourceOptions {
     /// Source identifier.
     pub id: ImplicitSourceId,
@@ -68,15 +65,14 @@ pub struct ImplicitSourceOptions {
 }
 
 /// Complete option data for the `PoE` 1 Add Implicit dialog.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ItemImplicitOptions {
     /// Available sources in upstream order.
     pub sources: Vec<ImplicitSourceOptions>,
 }
 
 /// Request to add an implicit modifier to a `PoE` 1 item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "source", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AddImplicitRequest {
     /// Add or replace a Searing Exarch eldritch implicit.
     Exarch {

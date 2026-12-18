@@ -3,7 +3,6 @@
 use std::collections::{HashMap, VecDeque};
 
 use pob_core::build_xml::{CustomModifierBlock, Unmodelled};
-use serde::Deserialize;
 
 use super::{CUSTOM_MODS_INPUT, active_config_set_mut, existing_active_config_set_mut};
 use crate::AppError;
@@ -11,7 +10,7 @@ use crate::state::AppState;
 
 /// A custom modifier block as the UI edits it. It has no unmodelled XML data: an edit keeps the
 /// data of the old block.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CustomModifierInput {
     /// Block title.
     pub title: String,

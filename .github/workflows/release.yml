@@ -65,7 +65,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: bundled-game-data
-          path: src-tauri/resources/data
+          path: data
           retention-days: 1
 
   build:
@@ -90,37 +90,42 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Tauri Linux system dependencies
+      - name: Install GPUI Linux system dependencies
         if: runner.os == 'Linux'
         shell: bash
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libgtk-3-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
+            desktop-file-utils \
+            file \
+            libfontconfig1-dev \
+            libfreetype-dev \
             libssl-dev \
-            libwebkit2gtk-4.1-dev \
-            patchelf
+            libwayland-dev \
+            libxcb1-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            patchelf \
+            pkg-config
       - name: Install project tools
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           cache: false
-          install_args: rust node pnpm task
+          install_args: rust task
       - name: Download bundled game data
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: bundled-game-data
-          path: src-tauri/resources/data
-      - name: Install project dependencies
+          path: data
+      - name: Fetch Cargo dependencies
         shell: bash
-        run: task install:deps
-      - name: Install Tauri CLI
+        run: cargo fetch --locked
+      - name: Install cargo-packager
         shell: bash
-        run: cargo install tauri-cli --version "=2.13.0" --locked
-      - name: Build Tauri release bundle
+        run: cargo install cargo-packager --version "=0.11.8" --locked
+      - name: Build desktop release package
         shell: bash
-        run: cargo tauri build --config src-tauri/tauri.release.conf.json -- --locked
+        run: task package
       - name: Upload platform release bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

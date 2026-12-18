@@ -1,6 +1,6 @@
 //! Tests for the stats that a gem ranking compares.
 
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::finite_delta;
 use super::stat::read_resolved;
@@ -9,31 +9,6 @@ use crate::state::gems::edits_tests::{active_gem, eval_stat, skill_xml, spell_sk
 use crate::{AppState, GemPick, GemRankStat, UnifiedCalcOutput};
 
 type Failure = Box<dyn std::error::Error>;
-
-#[test]
-fn stats_serialize_in_snake_case() -> Result<(), Failure> {
-    let names: Vec<Value> = GemRankStat::ALL
-        .iter()
-        .map(serde_json::to_value)
-        .collect::<Result<_, _>>()?;
-    assert_eq!(
-        names,
-        [
-            "combined_dps",
-            "hit_dps",
-            "full_dps",
-            "average_hit",
-            "dot",
-            "bleed",
-            "ignite",
-            "poison",
-            "ehp",
-            "max_hit"
-        ]
-        .map(Value::from)
-    );
-    Ok(())
-}
 
 #[test]
 fn zero_subnormal_and_negative_zero_deltas_stay_finite_and_normalized() -> Result<(), Failure> {

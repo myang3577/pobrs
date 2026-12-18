@@ -5,15 +5,13 @@
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SlotAssignment, Unmodelled};
 use pob_poe2::calc::build_planner_item_text;
-use serde::{Deserialize, Serialize};
 
 use super::content::INVENTORY_SLOTS;
 use super::notes::{gem_note, set_gem_note, set_generated_item_text, set_slot_note, slot_note};
 use crate::{AppError, AppState};
 
 /// What a note of the build planner belongs to.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlannerNoteTarget {
     /// A gem of a group of the active skill set.
     Gem {
@@ -30,7 +28,7 @@ pub enum PlannerNoteTarget {
 }
 
 /// A note of the build planner, as its editor shows it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannerNote {
     /// Text of the note. Empty when there is none.
     pub note: String,

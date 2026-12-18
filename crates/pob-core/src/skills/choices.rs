@@ -1,10 +1,8 @@
 //! What the user can choose about the main skill of a build (`Build.lua`,
 //! `RefreshSkillSelectControls`).
 
-use serde::{Deserialize, Serialize};
-
 /// The choices of a skill and their current values. The 1-based indexes are inside their lists.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SkillChoices {
     /// Names of the parts. Empty for a skill without a choice of parts.
     pub parts: Vec<String>,
@@ -23,8 +21,7 @@ pub struct SkillChoices {
 }
 
 /// Where the minions come from that a skill can summon.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MinionSource {
     /// The skill names them.
     Skill,
@@ -37,7 +34,7 @@ pub enum MinionSource {
 }
 
 /// The choices of the minion of a skill.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MinionChoices {
     /// Where the options come from.
     pub source: MinionSource,
@@ -57,7 +54,7 @@ pub struct MinionChoices {
 }
 
 /// A minion or an item set that the user can select.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MinionOption {
     /// Minion type ID, or the number of the item set.
     pub id: String,

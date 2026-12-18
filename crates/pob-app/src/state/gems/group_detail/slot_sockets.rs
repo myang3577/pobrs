@@ -7,15 +7,13 @@ use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemBases, ParsedItem, SocketColor};
-use serde::{Deserialize, Serialize};
 
 use super::super::gem_skill;
 use super::sockets::{colour_always_matches, slot_item, socket_color};
 use crate::state::edit::active_skill_set_ref;
 
 /// The sockets of the item in the slot of a skill group (`Item sockets:`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ItemSockets {
     /// The base of the item cannot have sockets.
     CannotHaveSockets,

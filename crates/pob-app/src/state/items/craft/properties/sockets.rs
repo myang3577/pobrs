@@ -3,10 +3,9 @@
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::item_socket_layout;
 use pob_poe1::item::{ItemSocketGroup, ParsedItem};
-use serde::{Deserialize, Serialize};
 
 /// How many sockets the `PoE` 1 socket controls show and add.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SocketLimits {
     /// Sockets apart from the abyssal ones that the item can have (`selectableSocketCount`).
     pub selectable: u32,

@@ -1,6 +1,6 @@
 //! Jewel comparisons on a refunded socket with an Undying Hate still in the spec.
 
-use pob_app::{ComparePowerCategories, ComparedItemPlace};
+use pob_app::{CancelToken, ComparePowerCategories, ComparedItemPlace};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 
@@ -38,6 +38,7 @@ fn comparing_a_ruby_in_refunded_socket_does_not_add_undying_hate_conquests() -> 
             support_gems: false,
             config: false,
         },
+        &CancelToken::new(),
     )?;
     assert!(
         preview.deltas.iter().all(|delta| delta.stat != "Tribute"),

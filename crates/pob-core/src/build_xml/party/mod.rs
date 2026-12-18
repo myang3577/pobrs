@@ -14,8 +14,6 @@ mod member;
 #[cfg(test)]
 mod tests;
 
-use serde::{Deserialize, Serialize};
-
 pub use self::allies::{AllyBuff, AllyEffects};
 pub use self::buffs::{BuffGroup, BuffList, PartyBuff};
 pub use self::export::{
@@ -29,7 +27,7 @@ use super::reader::Reader;
 use super::{BuildXmlError, Unmodelled};
 
 /// A text box of the Party tab, in the order of upstream `PartyTab:Save`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PartyBox {
     /// Flags and stats of the party members (`PartyMemberStats`).
     PartyMemberStats,
@@ -85,7 +83,7 @@ impl PartyBox {
 }
 
 /// Where an import goes, and which boxes "Clear" empties (upstream `partyDestinations`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum PartyDestination {
     /// All boxes.
     #[default]
@@ -129,7 +127,7 @@ impl PartyDestination {
 }
 
 /// The `<Party>` section.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PartySection {
     /// Text of each box, in [`PartyBox`] order. An empty text is an absent box.
     pub boxes: [String; 7],
@@ -146,7 +144,6 @@ pub struct PartySection {
     /// it for a save, which writes `<ExportedBuffs>`. A load drops `<ExportedBuffs>`.
     pub exported: Vec<(PartyBox, String)>,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 

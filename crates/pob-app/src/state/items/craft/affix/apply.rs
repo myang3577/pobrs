@@ -3,7 +3,6 @@
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
-use serde::{Deserialize, Serialize};
 
 use super::identity::with_affix_identity;
 use super::matching::{
@@ -19,7 +18,7 @@ use crate::state::items::{active_item_set_ref, compatible_item_slots};
 use crate::{AppError, AppState};
 
 /// Request to add a structured affix on an item.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ApplyAffixRequest {
     /// Identifier of the affix tier in `GameDataBundle::item_affixes`.
     pub affix_id: String,
@@ -28,13 +27,12 @@ pub struct ApplyAffixRequest {
     ///
     /// Defaults to `crafted` for crafting-bench (`Master`) affixes, `desecrated` for `Desecrated`
     /// affixes, and `explicit` otherwise. Affixes that are not prefixes or suffixes have no tag.
-    #[serde(default)]
     pub tag: Option<String>,
 }
 
 /// Item texts with one more affix, and the slot that compares them (upstream
 /// `GetComparisonSlotNameForItem`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemAffixPreviews {
     /// The slot of the item in the active item set, or else the first slot that it fits. `None`
     /// for a jewel outside a slot: then each place that it fits compares it.

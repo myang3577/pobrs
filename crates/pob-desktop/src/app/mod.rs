@@ -1,0 +1,472 @@
+//! Root desktop shell view: header, sidebar, active workspace area, shortcuts, and close guard.
+
+mod dialogs;
+mod guard;
+mod items_routing;
+mod modals;
+mod shortcuts;
+mod stat_diffs;
+#[cfg(test)]
+mod stat_diffs_tests;
+mod status;
+mod tabs;
+mod tree_routing;
+
+use gpui::{
+    App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Subscription,
+    Window, div, prelude::*, px,
+};
+use pob_workbench::settings::CloseGuard;
+
+use guard::PendingGuard;
+use rubigo::{FocusNext, FocusPrevious, Theme, ToastStack, Toasts};
+
+use crate::actions::{
+    Quit, SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
+};
+use crate::dialogs::host::DialogHost;
+use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
+use crate::sidebar::{SidebarEvent, SidebarView};
+use crate::tabs::TabId;
+use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
+use crate::tabs::compare::CompareTab;
+use crate::tabs::config::ConfigTab;
+use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
+use crate::tabs::import::{ImportTab, ImportTabEvent};
+use crate::tabs::items::ItemsTab;
+use crate::tabs::notes::NotesTab;
+use crate::tabs::party::PartyTab;
+use crate::tabs::preview::PreviewTab;
+use crate::tabs::skills::SkillsTab;
+use crate::tabs::tree::{TreeTab, TreeTabEvent};
+use crate::workbench::{WorkbenchEvent, WorkbenchStore};
+
+const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
+
+/// The width of the toasts at the bottom left, as upstream `ToastNotification`.
+const TOAST_WIDTH_PX: f32 = 312.;
+
+/// Registers the global [`Quit`] handler so `Cmd-Q`, `Ctrl-Q`, and the macOS Quit menu item run
+/// the active shell's unsaved-changes guard regardless of keyboard focus.
+pub fn register_quit_handler(cx: &mut App) {
+    cx.on_action(|_: &Quit, cx| {
+        let desktop_windows: Vec<_> = cx
+            .windows()
+            .into_iter()
+            .filter_map(|handle| handle.downcast::<DesktopApp>())
+            .collect();
+        if desktop_windows.is_empty() {
+            cx.quit();
+            return;
+        }
+        for handle in desktop_windows {
+            let _ = handle.update(cx, |app, _, cx| {
+                app.request_quit(cx);
+            });
+        }
+    });
+}
+
+/// Root view of the `pobrs` GPUI desktop application.
+pub struct DesktopApp {
+    store: Entity<WorkbenchStore>,
+    header: Entity<HeaderView>,
+    sidebar: Entity<SidebarView>,
+    tree: Entity<TreeTab>,
+    skills: Entity<SkillsTab>,
+    items: Entity<ItemsTab>,
+    import: Entity<ImportTab>,
+    notes: Entity<NotesTab>,
+    config: Entity<ConfigTab>,
+    calcs: Entity<CalcsTab>,
+    party: Entity<PartyTab>,
+    compare: Entity<CompareTab>,
+    preview: Entity<PreviewTab>,
+    opened_link: Entity<OpenedLinkImport>,
+    active_tab: Option<TabId>,
+    /// The focus target of a newly selected tab, applied after the next frame draws the tab.
+    tab_focus: Option<FocusHandle>,
+    startup_tab_pending: bool,
+    alloc_mode: u32,
+    about_open: bool,
+    pending_class_change: Option<PendingClassChange>,
+    pending_guard: Option<PendingGuard>,
+    dialogs: DialogHost,
+    close_guard: CloseGuard,
+    focus_handle: FocusHandle,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl DesktopApp {
+    /// Creates the desktop shell bound to `store` and registers the window close guard.
+    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let header = cx.new(|cx| HeaderView::new(store.clone(), window, cx));
+        let sidebar = cx.new(|cx| SidebarView::new(store.clone(), window, cx));
+        let tree = cx.new(|cx| TreeTab::new(store.clone(), window, cx));
+        let skills = cx.new(|cx| SkillsTab::new(store.clone(), window, cx));
+        let items = cx.new(|cx| ItemsTab::new(store.clone(), tree.clone(), window, cx));
+        let import = cx.new(|cx| ImportTab::new(store.clone(), window, cx));
+        let config = cx.new(|cx| ConfigTab::new(store.clone(), window, cx));
+        let calcs_overlays = cx.new(|cx| CalcsOverlays::new(store.clone(), cx));
+        let calcs = cx.new(|cx| CalcsTab::new(store.clone(), calcs_overlays, window, cx));
+        let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
+        let party = cx.new(|cx| PartyTab::new(store.clone(), window, cx));
+        let compare = cx.new(|cx| CompareTab::new(store.clone(), tree.clone(), window, cx));
+        let preview = cx.new(|cx| PreviewTab::new(store.clone(), window, cx));
+        let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
+        let focus_handle = cx.focus_handle();
+        window.focus(&focus_handle, cx);
+
+        let subscriptions = vec![
+            cx.subscribe(&store, |this, _, event, cx| {
+                this.on_workbench_event(*event, cx);
+            }),
+            cx.observe(&store, |this, _, cx| {
+                this.sync_startup_tab(cx);
+                cx.notify();
+            }),
+            cx.subscribe_in(&header, window, Self::on_header_event),
+            cx.subscribe_in(&sidebar, window, |this, _, event, window, cx| {
+                this.on_sidebar_event(*event, window, cx);
+            }),
+            cx.subscribe_in(
+                &calcs,
+                window,
+                |this, _, event: &OpenMonsterLibrary, window, cx| {
+                    this.open_monster_library(event.0, window, cx);
+                },
+            ),
+            cx.subscribe(&tree, |this, _, event, cx| {
+                this.on_tree_event(event, cx);
+            }),
+            cx.subscribe(&import, |this, _, event: &ImportTabEvent, cx| match event {
+                ImportTabEvent::Import(request) => this.request_import(request.clone(), cx),
+                ImportTabEvent::Compared => this.select_tab(TabId::Compare, cx),
+            }),
+            cx.subscribe(
+                &opened_link,
+                |this, _, event: &OpenedLinkEvent, cx| match event {
+                    OpenedLinkEvent::Import(request) => this.request_import(request.clone(), cx),
+                },
+            ),
+            cx.observe(&config, |_, _, cx| cx.notify()),
+            cx.observe(&import, |_, _, cx| cx.notify()),
+            cx.observe(&skills, |_, _, cx| cx.notify()),
+            cx.observe(&items, |_, _, cx| cx.notify()),
+            cx.observe(&compare, |_, _, cx| cx.notify()),
+            cx.observe(&opened_link, |_, _, cx| cx.notify()),
+            cx.observe_global::<Toasts>(|_, cx| cx.notify()),
+            cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
+                if window.focused(cx).is_none() {
+                    window.focus(&this.focus_handle, cx);
+                }
+            }),
+        ];
+
+        Self::guard_window_close(window, cx);
+
+        let mut app = Self {
+            store,
+            header,
+            sidebar,
+            tree,
+            skills,
+            items,
+            import,
+            notes,
+            config,
+            calcs,
+            party,
+            compare,
+            preview,
+            opened_link,
+            active_tab: None,
+            tab_focus: None,
+            startup_tab_pending: true,
+            alloc_mode: 0,
+            about_open: false,
+            pending_class_change: None,
+            pending_guard: None,
+            dialogs: DialogHost::default(),
+            close_guard: CloseGuard::default(),
+            focus_handle,
+            _subscriptions: subscriptions,
+        };
+        app.sync_startup_tab(cx);
+        app
+    }
+
+    /// Underlying workbench state store.
+    #[must_use]
+    pub const fn store(&self) -> &Entity<WorkbenchStore> {
+        &self.store
+    }
+
+    /// Left sidebar view entity.
+    #[must_use]
+    pub const fn sidebar(&self) -> &Entity<SidebarView> {
+        &self.sidebar
+    }
+
+    /// Top header view entity.
+    #[must_use]
+    pub const fn header(&self) -> &Entity<HeaderView> {
+        &self.header
+    }
+
+    /// Tree tab view entity.
+    #[must_use]
+    pub const fn tree_tab(&self) -> &Entity<TreeTab> {
+        &self.tree
+    }
+
+    /// Currently active workspace tab, if any tab is registered.
+    #[must_use]
+    pub const fn active_tab(&self) -> Option<TabId> {
+        self.active_tab
+    }
+
+    /// Active `PoE` 2 passive allocation mode (`0` = Main, `1..=3` = Weapon Set).
+    #[must_use]
+    pub const fn alloc_mode(&self) -> u32 {
+        self.alloc_mode
+    }
+
+    /// Whether the unsaved-changes confirmation modal is currently open.
+    #[must_use]
+    pub const fn is_unsaved_prompt_open(&self) -> bool {
+        self.pending_guard.is_some()
+    }
+
+    /// Whether the class-change confirmation modal is currently open.
+    #[must_use]
+    pub const fn is_class_change_open(&self) -> bool {
+        self.pending_class_change.is_some()
+    }
+
+    /// Whether the About modal is currently open.
+    #[must_use]
+    pub const fn is_about_open(&self) -> bool {
+        self.about_open
+    }
+
+    /// Whether any modal dialog of the shell or a tab is currently open.
+    #[must_use]
+    pub fn has_open_modal(&self, cx: &App) -> bool {
+        self.about_open
+            || self.pending_class_change.is_some()
+            || self.pending_guard.is_some()
+            || self.dialogs.is_open()
+            || self.tree.read(cx).has_open_modal()
+            || self.config.read(cx).has_open_modal(cx)
+            || self.skills.read(cx).has_open_modal(cx)
+            || self.items.read(cx).has_open_modal(cx)
+            || self.import.read(cx).has_dialog(cx)
+            || self.compare.read(cx).has_open_modal(cx)
+            || self.opened_link.read(cx).is_open()
+    }
+
+    fn on_workbench_event(&mut self, event: WorkbenchEvent, cx: &mut Context<Self>) {
+        match event {
+            WorkbenchEvent::BuildReplaced => self.set_alloc_mode(0, cx),
+            // Upstream opens the Tree tab after an import that it calculated.
+            WorkbenchEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
+            WorkbenchEvent::Imported { evaluated: false }
+            | WorkbenchEvent::Updated
+            | WorkbenchEvent::Saved => {}
+        }
+        cx.notify();
+    }
+
+    fn on_header_event(
+        &mut self,
+        _: &Entity<HeaderView>,
+        event: &HeaderEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            HeaderEvent::SwitchGame(game) => self.request_switch_game(*game, cx),
+            HeaderEvent::CycleAllocMode => self.cycle_alloc_mode(cx),
+            HeaderEvent::RequestClassChange(pending) => {
+                self.pending_class_change = Some(pending.clone());
+                cx.notify();
+            }
+            HeaderEvent::OpenImport => self.select_tab(TabId::import_tab(), cx),
+            HeaderEvent::OpenBuilds => self.open_builds_dialog(None, window, cx),
+            HeaderEvent::Save => self.quick_save(window, cx),
+            HeaderEvent::OpenSaveAs => self.open_save_as_dialog(window, cx),
+            HeaderEvent::OpenManageLoadouts => self.open_manage_loadouts(cx),
+            HeaderEvent::OpenLoadoutsHelp => self.open_loadouts_help(cx),
+        }
+    }
+
+    fn on_sidebar_event(
+        &mut self,
+        event: SidebarEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            SidebarEvent::SelectTab(tab) => self.select_tab(tab, cx),
+            SidebarEvent::ToggleAbout => {
+                self.about_open = !self.about_open;
+                cx.notify();
+            }
+            SidebarEvent::OpenMonsterLibrary(library) => {
+                self.open_monster_library(library, window, cx);
+            }
+        }
+    }
+
+    fn on_tree_event(&mut self, event: &TreeTabEvent, cx: &mut Context<Self>) {
+        match event {
+            TreeTabEvent::AllocModeChanged(mode) => self.set_alloc_mode(*mode, cx),
+            TreeTabEvent::RequestClassChange(pending) => {
+                self.pending_class_change = Some(pending.clone());
+                cx.notify();
+            }
+        }
+    }
+
+    fn cycle_alloc_mode(&mut self, cx: &mut Context<Self>) {
+        let set_count = self
+            .store
+            .read(cx)
+            .build()
+            .and_then(|b| b.allocation_counts.weapon_sets.as_ref())
+            .map_or(DEFAULT_WEAPON_SET_COUNT, |ws| {
+                u32::try_from(ws.count).unwrap_or(DEFAULT_WEAPON_SET_COUNT)
+            });
+        let limit = set_count.max(self.alloc_mode) + 1;
+        self.set_alloc_mode((self.alloc_mode + 1) % limit, cx);
+    }
+
+    fn set_alloc_mode(&mut self, mode: u32, cx: &mut Context<Self>) {
+        self.alloc_mode = mode;
+        self.tree
+            .update(cx, |tree, cx| tree.set_alloc_mode(mode, cx));
+        cx.notify();
+    }
+
+    pub(super) fn confirm_class_change(&mut self, connect: bool, cx: &mut Context<Self>) {
+        let Some(pending) = self.pending_class_change.take() else {
+            return;
+        };
+        self.store.update(cx, |store, cx| {
+            store.change_class(
+                pending.class_name,
+                pending.ascendancy_name,
+                connect,
+                pending.node_id,
+                cx,
+            );
+        });
+        cx.notify();
+    }
+}
+
+impl Focusable for DesktopApp {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
+impl Render for DesktopApp {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(handle) = self.tab_focus.take() {
+            window.defer(cx, move |window, cx| window.focus(&handle, cx));
+        } else if window.focused(cx).is_none() {
+            // A focused control that goes away, such as the Cancel button of the display item,
+            // leaves no focus and no focus-out event; the shell shortcuts need the root focus.
+            let root = self.focus_handle.clone();
+            window.defer(cx, move |window, cx| {
+                if window.focused(cx).is_none() {
+                    window.focus(&root, cx);
+                }
+            });
+        }
+        let mut tree_dialogs = self.tree_dialogs(cx);
+        tree_dialogs.extend(self.items_dialogs(cx));
+        let root = div()
+            .id("pobrs-shell")
+            .key_context(self.key_context(cx))
+            .track_focus(&self.focus_handle);
+        let root = self.route_tree_events(root, cx);
+        let root = self.route_items_events(root, cx);
+        let theme = Theme::get(cx);
+        root.flex()
+            .flex_col()
+            .size_full()
+            .bg(theme.colors.background)
+            .text_color(theme.colors.text)
+            .font_family(theme.text.family.clone())
+            .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
+            .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
+            .on_action(cx.listener(Self::handle_focus_config_search))
+            .on_action(cx.listener(Self::handle_toggle_stat_diffs))
+            .on_action(cx.listener(Self::handle_focus_calcs_search))
+            .on_action(cx.listener(Self::handle_undo))
+            .on_action(cx.listener(Self::handle_redo))
+            .on_action(cx.listener(Self::handle_save))
+            .on_action(cx.listener(Self::handle_quit))
+            .on_action(cx.listener(Self::handle_close_build))
+            .on_action(cx.listener(Self::handle_dismiss_popover))
+            .on_action(cx.listener(Self::handle_toggle_about))
+            .on_action(cx.listener(Self::handle_open_import))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    if window.focused(cx).is_none() {
+                        window.focus(&this.focus_handle, cx);
+                    }
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &SelectTab1, _, cx| this.handle_select_tab_number(1, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &SelectTab2, _, cx| this.handle_select_tab_number(2, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &SelectTab3, _, cx| this.handle_select_tab_number(3, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &SelectTab4, _, cx| this.handle_select_tab_number(4, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &SelectTab5, _, cx| this.handle_select_tab_number(5, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &SelectTab6, _, cx| this.handle_select_tab_number(6, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &SelectTab7, _, cx| this.handle_select_tab_number(7, cx)),
+            )
+            .child(self.header.clone())
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.sidebar.clone())
+                    .child(
+                        div()
+                            .relative()
+                            .flex()
+                            .flex_1()
+                            .flex_col()
+                            .min_w_0()
+                            .min_h_0()
+                            .child(status::render_banners(&self.store, cx))
+                            .child(self.render_active_tab(cx))
+                            .children(self.render_diffs_hidden_chip(cx)),
+                    ),
+            )
+            .when(!self.has_open_modal(cx), |root| {
+                root.child(self.calcs.read(cx).overlays().clone())
+            })
+            .child(ToastStack::new("toasts").w(px(TOAST_WIDTH_PX)))
+            .child(self.render_modals(cx).children(tree_dialogs))
+    }
+}

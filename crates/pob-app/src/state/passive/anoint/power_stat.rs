@@ -1,12 +1,9 @@
 //! Stats that the anoint and instill finder compares.
 
-use serde::{Deserialize, Serialize};
-
 use crate::UnifiedCalcOutput;
 
 /// Stat that the anoint and instill finder compares.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PowerStat {
     /// Total damage per second (`TotalDPS`), with the minion of the main skill.
     Dps,

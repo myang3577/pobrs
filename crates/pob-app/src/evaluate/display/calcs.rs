@@ -11,13 +11,12 @@ use pob_data_gen::display::{
     CalcCell, CalcEntry, CalcRow, CalcSection, CalcSubSection, CalcText, DisplayCondition,
     DisplayData, LuaOutput, LuaValue, NumberFormat, TextPart, group_thousands,
 };
-use serde::Serialize;
 
 use super::actor::{Actor, MINION_PREFIX};
 use super::breakdown_index::sidebar_breakdown_label;
 
 /// A section of the Calcs tab with at least one row.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CalcSectionView {
     /// Upstream id, such as `HitDamage`.
     pub id: String,
@@ -32,7 +31,7 @@ pub struct CalcSectionView {
 }
 
 /// A part of a section.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CalcSubSectionView {
     /// ID in the section: the header without the characters that are not letters or digits.
     pub id: String,
@@ -49,7 +48,7 @@ pub struct CalcSubSectionView {
 }
 
 /// A row of a section.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CalcRowView {
     /// Label. A header row has none.
     pub label: Option<String>,
@@ -60,7 +59,7 @@ pub struct CalcRowView {
 }
 
 /// A cell of a row.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CalcCellView {
     /// Text.
     pub text: Vec<TextSpan>,
@@ -69,7 +68,7 @@ pub struct CalcCellView {
 }
 
 /// Text in one color.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextSpan {
     /// Text.
     pub text: String,

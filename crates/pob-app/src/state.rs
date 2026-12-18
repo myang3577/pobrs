@@ -7,7 +7,6 @@ use pob_core::{Game, GameInfo};
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe1::Poe1Engine;
 use pob_poe2::Poe2Engine;
-use serde::{Deserialize, Serialize};
 
 mod base_items;
 mod character_choices;
@@ -32,8 +31,8 @@ pub use base_items::{
 };
 use config::ModBrowserCache;
 pub use config::{
-    ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput, ModBrowserEntry,
-    check_custom_mod_lines,
+    ConfigChoiceView, ConfigHeadingView, ConfigOptionView, ConfigSectionView, CustomModifierInput,
+    ModBrowserEntry, check_custom_mod_lines,
 };
 pub(crate) use edit::active_skill_set_ref;
 use gems::GemRankingCache;
@@ -65,8 +64,9 @@ pub use items::{
     ItemCorruptOptions, ItemCraftPatch, ItemCraftState, ItemEnchantmentCatalog,
     ItemImplicitOptions, ItemRankingSnapshot, ItemReader, ItemRollableMod, SocketLimits,
     TaggedModLine, VariantSlot, character_rune_slots, compatible_build_item_slots,
-    compatible_item_slots, equipment_slots, first_equipped_slots, item_controls_meta,
-    item_craft_state, item_craft_state_with_data,
+    compatible_item_slots, equip_slots, equipment_slots, first_equipped_slots,
+    is_toggleable_consumable_slot, item_controls_meta, item_craft_state,
+    item_craft_state_with_data,
 };
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackSnapshot,
@@ -102,7 +102,7 @@ use crate::{
 };
 
 /// Snapshot of application status exposed to the desktop UI and CLI tools.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppStatus {
     /// Currently selected game.
     pub active_game: Game,
