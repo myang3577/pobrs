@@ -1,7 +1,10 @@
-//! Thread-pool helper for parallel build evaluations.
+//! Thread-pool helper for parallel build evaluations, and their cancellation.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
+
+use crate::AppError;
 
 /// Worker threads that one evaluation request uses on this host: the hardware parallelism, at
 /// most `max`.
@@ -48,4 +51,37 @@ where
             .flatten()
             .collect()
     })
+}
+
+/// A shared flag that asks a long calculation to stop. The calculation checks the flag before
+/// each work item, such as a node or a seed, and then returns [`AppError::Cancelled`].
+#[derive(Debug, Clone, Default)]
+pub struct CancelToken(Arc<AtomicBool>);
+
+impl CancelToken {
+    /// A token that is not cancelled.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Asks every calculation that holds a clone of this token to stop.
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether [`Self::cancel`] was called.
+    #[must_use]
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+
+    /// [`AppError::Cancelled`] when the token is cancelled.
+    pub(crate) fn check(&self) -> Result<(), AppError> {
+        if self.is_cancelled() {
+            Err(AppError::Cancelled)
+        } else {
+            Ok(())
+        }
+    }
 }

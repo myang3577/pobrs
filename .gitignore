@@ -1,13 +1,6 @@
 # Cargo build output
 /target/
-/src-tauri/gen/
-/src-tauri/resources/data/
-
-# Frontend dependencies and build artifacts
-/ui/node_modules/
-/ui/dist/
-/ui/playwright-report/
-/ui/test-results/
+/data/
 
 # Local environment overrides
 .env
@@ -15,4 +8,3 @@
 
 # OS metadata
 .DS_Store
-/ui/tsconfig.tsbuildinfo

@@ -18,7 +18,7 @@ pub use custom_mods::CustomModifierInput;
 pub(crate) use mod_browser::ModBrowserCache;
 pub use mod_browser::ModBrowserEntry;
 pub use mod_lines::check_custom_mod_lines;
-pub use options::{ConfigChoiceView, ConfigOptionView, ConfigSectionView};
+pub use options::{ConfigChoiceView, ConfigHeadingView, ConfigOptionView, ConfigSectionView};
 use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet, Unmodelled};
 
 use super::AppState;

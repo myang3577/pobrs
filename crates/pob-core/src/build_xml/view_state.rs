@@ -1,14 +1,12 @@
 //! The saved state of the Calcs tab (`<Calcs>`, `CalcsTab:Load` and `CalcsTab:Save`) and of the
 //! passive tree view (`<TreeView>`, `PassiveTreeView:Load` and `PassiveTreeView:Save`).
 
-use serde::{Deserialize, Serialize};
-
 use super::reader::Reader;
 use super::{BuildXmlError, ConfigInput, Unmodelled};
 use crate::CalcMode;
 
 /// The state of the Calcs tab.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CalcsTabState {
     /// 1-based skill group that the tab calculates (`skill_number`).
     pub skill_number: u32,
@@ -22,7 +20,6 @@ pub struct CalcsTabState {
     /// Collapsed state of the sub-sections, in file order (`<Section>`).
     pub sections: Vec<CalcsSectionState>,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
@@ -40,7 +37,7 @@ impl Default for CalcsTabState {
 }
 
 /// A `<Section>`: whether a sub-section of the Calcs tab is collapsed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalcsSectionState {
     /// Section ID (`id`).
     pub id: String,
@@ -159,7 +156,7 @@ fn buff_mode(name: &str) -> Option<CalcMode> {
 }
 
 /// The view of the passive tree.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TreeViewState {
     /// Zoom step: the zoom is `1.2 ^ zoom_level` (`zoomLevel`).
     pub zoom_level: f64,
@@ -172,7 +169,6 @@ pub struct TreeViewState {
     /// Whether node tooltips show the stat differences (`showStatDifferences`). Ctrl+D toggles it.
     pub show_stat_differences: bool,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 

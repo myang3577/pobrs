@@ -8,13 +8,10 @@ pub use actor_effects::{ActorEffects, stack_total, tabulated_mods};
 pub use effects::{ConditionFlags, PlayerCombat};
 pub use warnings::{CalcWarnings, GemGroupCount, LineageLimit};
 
-use serde::{Deserialize, Serialize};
-
 use crate::mod_db::{ModQuery, StoreState};
 
 /// Effects that a calculation includes. Each mode adds to the mode before it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum CalcMode {
     /// The gear and the passive tree.
     Unbuffed,

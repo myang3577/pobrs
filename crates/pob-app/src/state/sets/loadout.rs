@@ -2,13 +2,12 @@
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::compare::{BuildDiff, TreeSpecDiff, compare_builds};
-use serde::{Deserialize, Serialize};
 
 use super::{require_id, spec_pos, sync_active_spec_names};
 use crate::{AppError, AppState, BuildSummary, UnifiedCalcOutput, evaluate_shown_build};
 
 /// Active sets that one loadout switch selects. `None` keeps the current selection.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LoadoutSelection {
     /// 1-based position of the tree spec, as `set_active_spec` takes.
     pub tree_spec: Option<u32>,

@@ -439,14 +439,3 @@ fn builds_of_different_games_still_compare() -> Result<(), BuildXmlError> {
     assert!(diff.config.iter().any(|row| row.key == "className"));
     Ok(())
 }
-
-#[test]
-fn diff_round_trips_through_json() -> Result<(), Box<dyn std::error::Error>> {
-    let base = parse(BASE_XML)?;
-    let target = parse(POE2_XML)?;
-    let diff = compare_builds(&base, &target, None, None);
-    let json = serde_json::to_string(&diff)?;
-    assert!(json.contains(r#""kind":"removed""#));
-    assert_eq!(serde_json::from_str::<BuildDiff>(&json)?, diff);
-    Ok(())
-}

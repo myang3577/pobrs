@@ -1,6 +1,6 @@
 # Architecture
 
-`pobrs` is a unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1
+`pobrs` is a unified Rust and GPUI desktop rewrite of Path of Building for Path of Exile 1
 (`PathOfBuilding`) and Path of Exile 2 (`PathOfBuilding-PoE2`). Users can switch between PoE 1
 and PoE 2 builds inside one application.
 
@@ -13,15 +13,18 @@ and PoE 2 builds inside one application.
 3. **Decoupled game data**: Compile upstream Lua data into a versioned internal schema so the data
    producer (Lua export sync today, direct GGPK extraction if needed later) is replaceable without
    touching the engine or UI.
-4. **Type-safe desktop shell**: Expose a thin Tauri v2 IPC layer over `pob-app` for the React,
-   TypeScript, and Vite frontend.
+4. **Native desktop shell**: Render the desktop application in GPUI (`crates/pob-desktop` and
+   `crates/rubigo`) directly over `pob-workbench` and `pob-tree-model`.
 
 ## Crate Workspace Layout
 
 ```mermaid
 flowchart TD
-    UI["ui/ (React + TypeScript + Vite)"] --> TAURI["src-tauri (Tauri v2 IPC)"]
-    TAURI --> APP["crates/pob-app (unified session + game switcher)"]
+    DESKTOP["crates/pob-desktop (GPUI app shell)"] --> WORKBENCH["crates/pob-workbench (desktop state and views)"]
+    DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
+    DESKTOP --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
+    WORKBENCH --> APP["crates/pob-app (unified session + game switcher)"]
+    TREEMODEL --> APP
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
     APP --> POE2["crates/pob-poe2 (PoE 2 rules + calc engine)"]
@@ -45,13 +48,25 @@ flowchart TD
 - **`crates/pob-app`**: Unified application state managing active game context (`Poe1` or `Poe2`),
   open builds, seamless game switching, build import/export, undo history, passive tree editing,
   node power, and summary view models.
+- **`crates/pob-workbench`**: Synchronous desktop API for build views, edits, saved builds, shared
+  items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
+  `pob-app` and lets the desktop shell choose how to schedule work.
+- **`crates/pob-tree-model`**: The passive tree as data, without a UI toolkit: the positioned
+  graph with orbit arcs and background art, the camera (pan, zoom, fit), the hit test, paths and
+  Shift traces, the search, the art of each node and connector state, and the draw list. The draw
+  list is an ordered list of sprites, connectors, strokes, fills, and labels in view pixels,
+  culled to the view, that a renderer paints. `pob-tree-model` and `pob-workbench` do not depend
+  on each other: the desktop shell gives the tree model the marks of the build.
 - **`crates/pob-data-gen`**: Deterministic offline compiler that reads pinned upstream
   `PathOfBuilding` and `PathOfBuilding-PoE2` Lua `src/Data/` and `src/TreeData/` tables and emits
   versioned internal data bundles.
 - **`crates/pob-fixtures`**: Test data that the tests of several crates share.
 - **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
   stat snapshots, runs `pob-app`, compares outputs under tolerance rules, and produces scorecards.
-- **`src-tauri/` + `ui/`**: Tauri v2 shell and React + TypeScript + Vite frontend.
+- **`crates/rubigo`**: Shared theme, fonts, and generic GPUI controls.
+- **`crates/pob-desktop`**: Native GPUI desktop application (`pobrs` binary) built on `rubigo`,
+  `pob-workbench`, and `pob-tree-model`: window shell, header, sidebar, tabs, modals, keyboard
+  actions, and visual assets.
 
 ## Data Strategy
 
@@ -136,6 +151,24 @@ all of its data, also the data that `pobrs` does not use.
 
 `pob-parity verify` checks this for each corpus build. See [Parity Verification](parity.md).
 
+## Packaging and Releases
+
+`crates/pob-desktop` configures `cargo-packager` metadata under `[package.metadata.packager]` to
+build native desktop bundles for product `pobrs` (`com.myang3577.pobrs`) using the workspace
+version, application icons in `crates/pob-desktop/icons/`, the exported `data/` resource tree, and
+the `pob` and `pob2` URL schemes.
+
+- **Package formats**: macOS `.app` and `.dmg`, Windows NSIS installer, and Linux `.deb` and
+  `.AppImage`. Run `task package` to build the packages for the current platform into
+  `target/release/bundle`.
+- **Game data at startup**: `task dev:desktop` loads game data from the workspace `data/`
+  directory. Packaged builds load their bundled data from the platform resource directory
+  (`Contents/Resources/data` on macOS, `<install_dir>/data` on Windows, and
+  `usr/lib/pobrs/data` on Linux `.deb` and `.AppImage`). The Import/Export tab shows the load
+  status and any startup data errors for each game.
+- **Release workflow**: `.github/workflows/release.yml` exports pinned PoE 1 and PoE 2 game data
+  and packages the GPUI desktop app on Linux, macOS, and Windows on `v*` tags and manual dispatch.
+
 ## Implementation Status
 
 Implemented:
@@ -145,13 +178,13 @@ Implemented:
 - **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
   offence and defence calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
-- **Desktop workbench**: Tauri v2 shell with a React, TypeScript, and Vite frontend. It has the
-  Import/Export Build, Notes, Configuration, Tree, Skills, Items, Calcs, Party, and Compare tabs,
-  the sidebar stat list of upstream with its breakdowns, saved builds, and undo and redo.
-- **Passive tree**: Canvas 2D renderer with search and keyboard navigation, PoE 1 cluster jewel
-  subgraphs, PoE 2 weapon-set allocation, a node power heatmap, and anoint and timeless jewel
-  annotations.
-- **UI tests**: Vitest component tests and Playwright end-to-end tests against the mock backend.
+- **Desktop workbench**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-workbench`). It has
+  the Import/Export Build, Notes, Configuration, Tree, Skills, Items, Calcs, Party, and Compare
+  tabs, the sidebar stat list of upstream with its breakdowns, saved builds, and undo and redo.
+- **Passive tree**: `pob-tree-model` geometry and tiled CPU rasterizer in `pob-desktop` with search
+  and keyboard navigation, PoE 1 cluster jewel subgraphs, PoE 2 weapon-set allocation, a node power
+  heatmap, and anoint and timeless jewel annotations.
+- **UI tests**: GPUI interaction and rendering tests in `rubigo` and `pob-desktop`.
 
 Deferred:
 

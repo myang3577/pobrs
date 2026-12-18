@@ -1,0 +1,237 @@
+//! Hover passive tooltip assembly for [`TreeTab`].
+
+use gpui::{
+    AnyElement, Context, IntoElement, ParentElement, Pixels, Point as GpuiPoint, anchored,
+    deferred, point, px,
+};
+use pob_core::Game;
+use pob_tree_model::path::PathFinder;
+use pob_tree_model::path::locked::locked_nodes;
+use pob_workbench::BuildView;
+use pob_workbench::views::tree::nodes::{TreeNodeKind, TreeNodeView};
+
+use super::mastery::effects_of_other_masteries;
+use crate::tabs::tree::TreeTab;
+use crate::tabs::tree::interaction::weapon_set;
+use crate::widgets::passive_tooltip::columns::tooltip_max_height;
+use crate::widgets::passive_tooltip::{HeaderArt, JewelCardData, NodeNoteState, PassiveTooltip};
+
+const TOOLTIP_OFFSET: f32 = 14.0;
+const TOOLTIP_MARGIN: f32 = 8.0;
+
+impl TreeTab {
+    pub(crate) fn render_tooltip(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.has_open_modal() || self.socket_popover.is_open() {
+            return None;
+        }
+        let tree = self.tree.as_ref()?;
+        let hover = self.pointer.hover.as_ref()?;
+        let (node, replaced) = tree.build.effective_node(&tree.data, hover.node)?;
+
+        if self.pointer.held_ctrl || (self.pointer.held_shift && node.kind == TreeNodeKind::Socket)
+        {
+            return None;
+        }
+        let locked = locked_nodes(&tree.build.graph, &tree.build.marks.allocated, false);
+        if locked.contains(&node.id) {
+            return None;
+        }
+
+        let hover_pos = hover.window_position;
+        let path_length = hover.path_length;
+        let traced_nodes = hover.traced_nodes;
+        let tooltip = self.build_passive_tooltip(node, replaced, path_length, traced_nodes, cx)?;
+
+        let at: GpuiPoint<Pixels> = hover_pos + point(px(TOOLTIP_OFFSET), px(TOOLTIP_OFFSET));
+        Some(
+            deferred(
+                anchored()
+                    .position(at)
+                    .snap_to_window_with_margin(px(TOOLTIP_MARGIN))
+                    .child(tooltip),
+            )
+            .with_priority(rubigo::layers::TOOLTIP)
+            .into_any_element(),
+        )
+    }
+
+    fn build_passive_tooltip(
+        &mut self,
+        node: TreeNodeView,
+        replaced: bool,
+        path_length: usize,
+        traced_nodes: Option<usize>,
+        cx: &mut Context<Self>,
+    ) -> Option<PassiveTooltip> {
+        let tree = self.tree.as_ref()?;
+        let game = tree.data.game;
+        let build = self.shown_build(cx).cloned();
+        let (mastery_effect, compared_mastery_effect, taken_mastery_ids) =
+            self.mastery_tooltip_info(build.as_ref(), &node);
+        let manifest = self
+            .store
+            .read(cx)
+            .workbench()
+            .game_asset_manifest(game)
+            .ok()
+            .flatten();
+        let header = manifest
+            .as_ref()
+            .and_then(|m| HeaderArt::of(m, &node, mastery_effect.is_some()));
+        let art = tree
+            .data
+            .art
+            .as_deref()
+            .map(|art| (art, &*tree.data.pixmaps));
+        let recipe = self
+            .emotion_icons
+            .ingredients(&node.recipe, manifest.as_deref(), art);
+
+        let timeless = tree.build.marks.annotations.timeless.get(&node.id).cloned();
+        let (thresholds, start_distance) = socket_annotations(build.as_ref(), node.id);
+        let (is_allocated_socket, socketed_jewel) =
+            socket_jewel_info(build.as_ref(), node.kind, node.id);
+        let finder = PathFinder::new(
+            &tree.build.graph,
+            &tree.build.marks.allocated,
+            &tree.build.marks.weapon_sets,
+        );
+        let global_block = finder.global_block(node.id, weapon_set(self.alloc_mode));
+        let node_note = node_note_state(game, build.as_ref(), node.id);
+        let compared_socket = self.compared_socket(node.id, cx);
+        let gold_per_point = build
+            .as_ref()
+            .map_or(0, |b| b.allocation_counts.gold_per_point);
+        let granted_skills = self.tooltip_granted_skills(game, &node, cx);
+        let max_height = (self.view.size.height > 100.0).then(|| {
+            #[expect(clippy::cast_possible_truncation, reason = "Stage height fits f32.")]
+            let h = self.view.size.height as f32;
+            tooltip_max_height(h)
+        });
+
+        Some(
+            PassiveTooltip::new(node)
+                .replaced(replaced)
+                .header(header)
+                .manifest(manifest)
+                .recipe(recipe)
+                .mastery_effect(mastery_effect)
+                .compared_mastery_effect(compared_mastery_effect)
+                .taken_mastery_effect_ids(taken_mastery_ids)
+                .timeless(timeless)
+                .threshold_attributes(thresholds)
+                .start_distance(start_distance)
+                .path_length(path_length)
+                .traced_nodes(traced_nodes)
+                .preview(self.diff.preview().cloned())
+                .alone(self.diff.alone().cloned())
+                .show_diffs(self.diff.show_diffs())
+                .gold_per_point(gold_per_point)
+                .global_block(global_block)
+                .note(node_note)
+                .allocated_socket(
+                    is_allocated_socket,
+                    build.is_some() && self.role.shows_active(),
+                )
+                .socketed_jewel(socketed_jewel)
+                .compared_socket(compared_socket)
+                .granted_skills(granted_skills)
+                .max_height(max_height),
+        )
+    }
+
+    fn mastery_tooltip_info(
+        &self,
+        build: Option<&BuildView>,
+        node: &TreeNodeView,
+    ) -> (
+        Option<pob_workbench::views::tree::nodes::MasteryEffectView>,
+        Option<pob_workbench::views::tree::nodes::MasteryEffectView>,
+        Vec<u32>,
+    ) {
+        let active = build
+            .and_then(|b| b.mastery_effects.get(&node.id))
+            .and_then(|id| node.mastery_effects.iter().find(|e| e.id == *id))
+            .cloned();
+        let compared = self
+            .compared_mastery(node.id)
+            .and_then(|id| node.mastery_effects.iter().find(|e| e.id == id))
+            .cloned();
+        let taken = build
+            .filter(|_| node.kind == TreeNodeKind::Mastery)
+            .map_or_default(|b| effects_of_other_masteries(node.id, &b.mastery_effects));
+        (active, compared, taken)
+    }
+
+    fn tooltip_granted_skills(
+        &mut self,
+        game: Game,
+        node: &TreeNodeView,
+        cx: &mut Context<Self>,
+    ) -> Vec<(String, crate::widgets::gem_tooltip::GemTooltipState)> {
+        if node.granted_skills.is_empty() {
+            return Vec::new();
+        }
+        self.diff.granted_skill_states(
+            game,
+            &node.granted_skills,
+            &self.store,
+            |t: &mut Self| &mut t.diff,
+            cx,
+        )
+    }
+}
+
+fn node_note_state(game: Game, build: Option<&BuildView>, node_id: u32) -> NodeNoteState {
+    if game != Game::Poe2 {
+        return NodeNoteState::Unsupported;
+    }
+    NodeNoteState::Supported(build.and_then(|b| b.node_notes.get(&node_id)).cloned())
+}
+
+fn socket_annotations(
+    build: Option<&BuildView>,
+    node_id: u32,
+) -> (Vec<pob_core::tree_annotations::ThresholdAttribute>, u32) {
+    let thresholds = build
+        .and_then(|b| {
+            b.tree_annotations
+                .threshold_sockets
+                .iter()
+                .find(|s| s.socket_id == node_id)
+                .map(|s| s.attributes.clone())
+        })
+        .unwrap_or_default();
+    let distance = build
+        .and_then(|b| {
+            b.tree_annotations
+                .class_start_paths
+                .iter()
+                .find(|p| p.socket_id == node_id)
+                .map(|p| p.distance)
+        })
+        .unwrap_or(0);
+    (thresholds, distance)
+}
+
+fn socket_jewel_info(
+    build: Option<&BuildView>,
+    kind: TreeNodeKind,
+    node_id: u32,
+) -> (bool, Option<JewelCardData>) {
+    if kind != TreeNodeKind::Socket {
+        return (false, None);
+    }
+    let allocated = build.is_some_and(|b| b.jewel_sockets.iter().any(|s| s.node_id == node_id));
+    let jewel = build.and_then(|b| {
+        let item_id = b
+            .jewel_sockets
+            .iter()
+            .find(|s| s.node_id == node_id)?
+            .item_id?;
+        let item = b.jewel_items.iter().find(|i| i.id == item_id)?.clone();
+        let card = b.item_cards.get(&item_id).cloned();
+        Some((item, card))
+    });
+    (allocated, jewel)
+}

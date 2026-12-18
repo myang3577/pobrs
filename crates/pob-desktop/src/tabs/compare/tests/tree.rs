@@ -1,0 +1,178 @@
+//! The Tree view of the Compare tab: the header of both builds, the overlay of the compared
+//! build, the side-by-side trees with the search only, the copies of the compared tree, and the
+//! edits of the compared build.
+
+use gpui::{Entity, Modifiers, MouseButton, TestAppContext, point, px};
+
+use super::CompareTest;
+use crate::tabs::compare::CompareSubView;
+use crate::tabs::tree::TreeTab;
+use crate::tabs::tree::role::TreeRole;
+
+/// A compared build that allocates the notable `Brute` (node 2).
+const RIVAL_XML: &str = "<PathOfBuilding><Build level=\"42\" className=\"Marauder\"/>\
+    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\"/></Tree></PathOfBuilding>";
+
+/// The Compare tab of a new build with `RIVAL_XML` compared, on the Tree view.
+fn open_tree<'a>(name: &str, cx: &'a mut TestAppContext) -> Option<CompareTest<'a>> {
+    let mut test = CompareTest::open(name, None, cx)?;
+    test.compare(RIVAL_XML, "Rival");
+    test.show(CompareSubView::Tree);
+    test.cx.run_until_parked();
+    Some(test)
+}
+
+fn trees(test: &mut CompareTest<'_>) -> Vec<Entity<TreeTab>> {
+    let tab = test.tab.clone();
+    test.cx.update(|_, cx| tab.read(cx).shown_trees(cx))
+}
+
+/// The kind of each shown tree: whether it shows the active build, and with the overlay.
+fn roles(test: &mut CompareTest<'_>) -> Vec<(bool, bool)> {
+    trees(test)
+        .iter()
+        .map(|tree| {
+            tree.read_with(test.cx, |tree, _| match &tree.role {
+                TreeRole::Compare { overlay, .. } => (true, *overlay),
+                TreeRole::Compared(_) => (false, false),
+                TreeRole::Tab => (true, true),
+            })
+        })
+        .collect()
+}
+
+fn spec_titles(test: &mut CompareTest<'_>) -> (Vec<String>, Option<u32>) {
+    test.store.read_with(test.cx, |store, _| {
+        store.build().map_or_default(|build| {
+            let titles = build.sets.tree_specs.iter().map(|s| s.title.clone());
+            (titles.collect(), Some(build.sets.active_spec))
+        })
+    })
+}
+
+#[gpui::test]
+fn the_header_puts_each_tree_version_after_its_tree_set(cx: &mut TestAppContext) {
+    let Some(mut test) = open_tree("compare_tree_header", cx) else {
+        return;
+    };
+    let order = [
+        "compare-tree-primary-spec",
+        "compare-tree-primary-version",
+        "compare-tree-compared-spec",
+        "compare-tree-compared-version",
+    ]
+    .map(|selector| test.bounds(selector).map(|b| b.origin));
+    assert!(
+        order.windows(2).all(|pair| match pair {
+            [Some(left), Some(right)] => left.x < right.x && (left.y - right.y).abs() < px(2.),
+            _ => false,
+        }),
+        "each tree version follows its tree set, the active build first: {order:?}"
+    );
+    let overlay = test.bounds("compare-tree-overlay");
+    assert!(
+        overlay
+            .zip(order[0])
+            .is_some_and(|(row, spec)| row.origin.y > spec.y),
+        "Overlay comparison is on a row of its own"
+    );
+}
+
+#[gpui::test]
+fn the_overlay_marks_the_compared_build_and_the_trees_have_only_the_search(
+    cx: &mut TestAppContext,
+) {
+    let Some(mut test) = open_tree("compare_tree_overlay", cx) else {
+        return;
+    };
+    assert_eq!(
+        roles(&mut test),
+        [(true, true)],
+        "the overlay shows one tree"
+    );
+    let marks = |test: &mut CompareTest<'_>| {
+        let tree = trees(test).swap_remove(0);
+        tree.read_with(test.cx, |tree, _| {
+            tree.tree
+                .as_ref()
+                .and_then(|t| t.build.marks.spec_compare.clone())
+        })
+    };
+    assert!(
+        marks(&mut test).is_some_and(|marks| marks.added.contains(&2)),
+        "the tree marks the node of the compared build"
+    );
+    assert!(
+        !test.shows("tree-timeless-finder-btn"),
+        "a tree of the Compare tab has the search only"
+    );
+
+    test.click("compare-tree-overlay");
+    assert_eq!(roles(&mut test), [(true, false), (false, false)]);
+    assert!(
+        marks(&mut test).is_none(),
+        "the active tree drops the marks"
+    );
+}
+
+#[gpui::test]
+fn copies_the_compared_tree_and_uses_the_copy(cx: &mut TestAppContext) {
+    let Some(mut test) = open_tree("compare_tree_copy", cx) else {
+        return;
+    };
+    let (before, active) = spec_titles(&mut test);
+
+    test.click("compare-copy-tree");
+    let (titles, now_active) = spec_titles(&mut test);
+    assert_eq!(titles.len(), before.len() + 1);
+    assert!(titles.last().is_some_and(|t| t.ends_with("(Compared)")));
+    assert_eq!(now_active, active, "Copy tree keeps the active spec");
+
+    test.click("compare-copy-and-use");
+    let (titles, now_active) = spec_titles(&mut test);
+    assert_eq!(titles.len(), before.len() + 2);
+    assert_eq!(now_active, u32::try_from(titles.len()).ok());
+}
+
+#[gpui::test]
+fn a_click_on_the_compared_tree_edits_only_the_compared_build(cx: &mut TestAppContext) {
+    let Some(mut test) = open_tree("compare_tree_edit", cx) else {
+        return;
+    };
+    test.click("compare-tree-overlay");
+    let active_nodes = |test: &mut CompareTest<'_>| {
+        test.store.read_with(test.cx, |store, _| {
+            store.build().map(|build| build.allocated_nodes.clone())
+        })
+    };
+    let before = active_nodes(&mut test);
+    let compared = trees(&mut test).pop();
+    let at = compared.and_then(|tree| {
+        tree.read_with(test.cx, |tab, _| {
+            let node = tab.tree.as_ref()?.build.graph.node(2)?;
+            let at = tab.view.camera()?.project(node.position);
+            #[expect(clippy::cast_possible_truncation, reason = "test view pixels")]
+            let at = point(px(at.x as f32), px(at.y as f32));
+            Some(tab.pointer.origin + at)
+        })
+    });
+    assert!(at.is_some(), "the compared tree shows Brute");
+    if let Some(at) = at {
+        test.cx
+            .simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+        test.cx
+            .simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+        test.cx.run_until_parked();
+    }
+
+    let model = test.model();
+    let compared_nodes = model.read_with(test.cx, |model, _| {
+        model.compared().map(|b| b.allocated_nodes.clone())
+    });
+    assert_eq!(compared_nodes, Some(vec![1]), "the click unallocates Brute");
+    assert_eq!(
+        active_nodes(&mut test),
+        before,
+        "the active build keeps its nodes"
+    );
+}

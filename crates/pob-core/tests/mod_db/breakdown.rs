@@ -60,7 +60,7 @@ fn tabulation_uses_the_child_context_for_parent_modifiers() {
 }
 
 #[test]
-fn numeric_types_use_independent_limits_and_override_precedence() -> Result<(), serde_json::Error> {
+fn numeric_types_use_independent_limits_and_override_precedence() {
     let limited = |name, kind, value| {
         Mod::number(name, kind, value).with_tag(ModTag::GlobalLimit {
             key: "shared".to_owned(),
@@ -112,9 +112,6 @@ fn numeric_types_use_independent_limits_and_override_precedence() -> Result<(), 
             (ModType::Override, 0.0)
         ]
     );
-    let encoded = serde_json::to_string(&breakdown)?;
-    assert_eq!(breakdown, serde_json::from_str::<StatBreakdown>(&encoded)?);
-    Ok(())
 }
 
 #[test]

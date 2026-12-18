@@ -46,6 +46,8 @@ pub enum AppError {
     InvalidInput(String),
     /// The saved builds directory cannot be read or written.
     Storage(String),
+    /// The caller cancelled the calculation with a [`crate::CancelToken`].
+    Cancelled,
 }
 
 impl fmt::Display for AppError {
@@ -77,6 +79,7 @@ impl fmt::Display for AppError {
             Self::NotFound(what) => write!(f, "{what} not found in the active build"),
             Self::InvalidInput(message) => write!(f, "invalid input: {message}"),
             Self::Storage(message) => f.write_str(message),
+            Self::Cancelled => f.write_str("the calculation was cancelled"),
         }
     }
 }

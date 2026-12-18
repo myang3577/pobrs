@@ -2,22 +2,19 @@
 
 use pob_core::CalcMode;
 use pob_core::build_xml::BuildDocument;
-use serde::{Deserialize, Serialize};
 
 use crate::state::{active_skill_set_ref, find_choice_group};
 use crate::{AppError, GameBundle};
 
 /// What the Calcs tab calculates.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CalcsSkillTarget {
     /// Zero-based index in the active skill set of the skill group to calculate in place of the
     /// main group, with the choices of the Calcs tab. `None` for the main output.
     pub group_index: Option<usize>,
     /// Shows the minion of the skill in place of the player.
-    #[serde(default)]
     pub show_minion: bool,
     /// Effects that the calculation includes.
-    #[serde(default)]
     pub mode: CalcMode,
 }
 

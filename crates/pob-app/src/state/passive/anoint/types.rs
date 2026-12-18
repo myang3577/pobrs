@@ -1,12 +1,10 @@
 //! Types, numeric helpers, filtering, and cache keys for the anoint power finder.
 
-use serde::{Deserialize, Serialize};
-
 use super::power_stat::{PowerStat, normalize_zero};
 use crate::state::EvalCache;
 
 /// Stat change from anointing or instilling one passive tree notable.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct AnointRankEntry {
     /// Passive tree node ID of the notable.
     pub node_id: u32,
@@ -24,7 +22,7 @@ pub struct AnointRankEntry {
 }
 
 /// Ranking of direct-notable anoints or instills for one compared stat.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct AnointRankResult {
     /// Compared stat.
     pub stat: PowerStat,

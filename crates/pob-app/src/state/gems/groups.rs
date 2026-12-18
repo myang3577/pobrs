@@ -4,7 +4,6 @@ use pob_core::Game;
 use pob_core::build_xml::{
     BuildDocument, GemSpec, SkillGroup, SkillSet, SkillWeaponSets, Unmodelled,
 };
-use serde::{Deserialize, Serialize};
 
 use super::{GemCorruption, GemPick, MAX_FORM_LEVEL, MAX_SKILL_COUNT};
 use crate::AppError;
@@ -12,15 +11,13 @@ use crate::state::AppState;
 use crate::state::edit::{active_skill_set_mut, ensure_active_skill_set_mut, trim_non_empty};
 
 /// A gem of a pasted skill group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GemPaste {
     /// Display name of the gem.
     pub name_spec: String,
     /// Upstream gem id, when the copy has it.
-    #[serde(default)]
     pub gem_id: Option<String>,
     /// Id of the granted skill, when the copy has it.
-    #[serde(default)]
     pub skill_id: Option<String>,
     /// Gem level, limited to `1..=40`.
     pub level: u32,
@@ -35,13 +32,11 @@ pub struct GemPaste {
 }
 
 /// A copied skill group to paste into the active skill set in one edit.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkillGroupPaste {
     /// User label. A blank label is removed.
-    #[serde(default)]
     pub label: Option<String>,
     /// Item slot name. A blank slot is removed.
-    #[serde(default)]
     pub slot: Option<String>,
     /// Whether the group is enabled.
     pub enabled: bool,

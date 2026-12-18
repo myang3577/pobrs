@@ -2,7 +2,6 @@
 //! `Build:EstimatePlayerProgress`).
 
 use pob_core::Game;
-use serde::{Deserialize, Serialize};
 
 const MAX_LEVEL: u32 = 100;
 /// `PoE` 1 shows "Endgame" from this level.
@@ -50,19 +49,15 @@ const POE2_ACTS: [Act; 7] = [
 ];
 
 /// The labyrinth that upstream suggests for a level (`labSuggest`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Labyrinth {
     /// Levels 33 to 54.
-    #[serde(rename = "Normal Lab")]
     Normal,
     /// Levels 55 to 67.
-    #[serde(rename = "Cruel Lab")]
     Cruel,
     /// Levels 68 to 74.
-    #[serde(rename = "Merciless Lab")]
     Merciless,
     /// Levels 75 to 89.
-    #[serde(rename = "Uber Lab")]
     Uber,
 }
 
@@ -79,7 +74,7 @@ impl Labyrinth {
 }
 
 /// The progress that the allocated passive points need: the point tooltip of upstream.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PlayerProgress {
     /// Character level that the points need.
     pub required_level: u32,

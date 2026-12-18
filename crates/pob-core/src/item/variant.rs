@@ -4,10 +4,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::{Deserialize, Serialize};
-
 /// Variant group state. Used by items with `Version:` lines or `{group:}` tags.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VariantSelection {
     /// True when the item uses versions or variant groups.
     pub uses_variant_groups: bool,
@@ -20,7 +18,7 @@ pub struct VariantSelection {
 }
 
 /// A named item variant, with its saved selection ID.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VariantOption {
     /// ID in the relevant variant list, starting at 1.
     pub id: u32,

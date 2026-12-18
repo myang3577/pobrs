@@ -7,7 +7,7 @@ use pob_core::build_xml::BuildDocument;
 
 use super::pool::ItemComparisonSnapshot;
 use crate::evaluate::{available_workers, evaluate_parallel};
-use crate::{AppError, AppState, GameBundle, UnifiedCalcOutput, evaluate_build};
+use crate::{AppError, AppState, CancelToken, GameBundle, UnifiedCalcOutput, evaluate_build};
 
 const MAX_WORKERS: usize = 16;
 
@@ -54,8 +54,10 @@ impl ItemRankingSnapshot {
     ///
     /// # Errors
     ///
-    /// Returns an error if the calculation of the build fails.
-    pub fn compute(&self) -> Result<Vec<Option<f64>>, AppError> {
+    /// Returns an error if the calculation of the build fails, or [`AppError::Cancelled`] when
+    /// `cancel` is cancelled.
+    pub fn compute(&self, cancel: &CancelToken) -> Result<Vec<Option<f64>>, AppError> {
+        cancel.check()?;
         let baseline = evaluate_build(&self.doc, &self.bundle)?;
         let before = power(&baseline, &self.stat);
         let items: Vec<_> = self
@@ -79,10 +81,14 @@ impl ItemRankingSnapshot {
             available_workers(MAX_WORKERS),
             || (),
             |(), (index, item, candidate)| {
+                if cancel.is_cancelled() {
+                    return None;
+                }
                 let output = item.evaluate(candidate)?;
                 Some((*index, power(&output, &self.stat) - before))
             },
         );
+        cancel.check()?;
         let mut best = vec![None::<f64>; self.texts.len()];
         for (index, change) in results.into_iter().filter(|(_, change)| change.is_finite()) {
             let entry = &mut best[index];

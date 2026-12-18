@@ -1,11 +1,9 @@
 //! What the card of an item shows: the values that the calculation uses for the item.
 
-use serde::Serialize;
-
 use super::usage::CardUsageLine;
 
 /// A computed property of an item, for example `Attacks per Second`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardProperty {
     /// Name of the property.
     pub label: String,
@@ -28,8 +26,7 @@ impl CardProperty {
 }
 
 /// Block of the card that shows a modifier line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardSection {
     /// Enchantments and the modifiers of socketed items.
     Enchant,
@@ -40,8 +37,7 @@ pub enum CardSection {
 }
 
 /// Kind of a modifier line, which sets its color.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardLineKind {
     /// Crafted modifier.
     Crafted,
@@ -58,7 +54,7 @@ pub enum CardLineKind {
 }
 
 /// A modifier line of an item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardLine {
     /// Block that shows the line.
     pub section: CardSection,
@@ -78,7 +74,7 @@ pub struct CardLine {
 }
 
 /// The computed content of an item card.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ItemCard {
     /// Weapon and armour values. Empty for other items.
     pub properties: Vec<CardProperty>,

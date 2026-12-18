@@ -9,14 +9,12 @@ mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::{Deserialize, Serialize};
-
 pub use self::enemy::{exports_enemy_mod, exports_enemy_mod_name};
 pub use self::source_mod::{format_source_mod, format_tag, lua_tostring};
 use super::PartyBox;
 
 /// A buff that the build exports.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ExportedBuff {
     /// Effect, where 1 is 100% (`effectMult`).
     pub effect_mult: f64,
@@ -27,7 +25,7 @@ pub struct ExportedBuff {
 }
 
 /// The buffs that a build exports, by box.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct PartyExports {
     /// Lines of the Party Member Stats box (`PlayerMods`).
     pub player_mods: BTreeSet<String>,

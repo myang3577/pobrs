@@ -1,0 +1,220 @@
+//! The controls of the display item of upstream `ItemsTab`, in its order: variants, sockets, the
+//! row of item dialogs, influences, quality, catalyst, cluster jewel enchantments, runes, affix
+//! slots, custom modifiers, cluster notable positions, and the modifier range.
+
+mod affixes;
+mod custom;
+mod layout;
+mod properties;
+mod ranges;
+mod roll;
+mod runes;
+mod sockets;
+mod variants;
+
+use gpui::{
+    App, Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement, Render,
+    Styled, Subscription, Task, Window, div, px,
+};
+use pob_core::Game;
+use pob_workbench::views::DisplayItemView;
+use pob_workbench::views::items::mod_dialogs::ItemDialogButton;
+use pob_workbench::{BuildView, Workbench, WorkbenchError};
+use rubigo::Theme;
+
+use self::affixes::AffixControls;
+use self::custom::CustomControls;
+use self::properties::PropertyControls;
+use self::ranges::RangeControls;
+use self::runes::RuneControls;
+use self::sockets::SocketControls;
+use self::variants::VariantControls;
+use super::dialogs::run_item_edit;
+use crate::widgets::colors;
+use crate::workbench::{EditOutcome, WorkbenchStore};
+
+/// A dialog that the controls ask the Items tab to open.
+#[derive(Debug, Clone)]
+pub(super) enum ItemControlsEvent {
+    /// A button of the row of item dialogs.
+    Dialog(ItemDialogButton),
+    /// "Add modifier...": whether the affix drop-downs give the prefixes and suffixes.
+    AddModifier { crafted: bool },
+    /// "Add Crucible mod...".
+    Crucible,
+}
+
+/// The controls of one opened display item.
+pub(super) struct ItemControls {
+    store: Entity<WorkbenchStore>,
+    item_id: u32,
+    game: Game,
+    variants: VariantControls,
+    sockets: SocketControls,
+    properties: PropertyControls,
+    runes: RuneControls,
+    affixes: AffixControls,
+    custom: CustomControls,
+    ranges: RangeControls,
+    /// The build revision and edit state that the controls show.
+    synced: Option<(u64, bool)>,
+    _runes: Option<Task<()>>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl EventEmitter<ItemControlsEvent> for ItemControls {}
+
+impl ItemControls {
+    /// The controls of display item `item_id` of `store`.
+    pub(super) fn new(
+        store: Entity<WorkbenchStore>,
+        item_id: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let game = store.read(cx).active_game();
+        let mut subscriptions = vec![cx.observe(&store, |controls, _, cx| controls.sync(cx))];
+        let sockets = SocketControls::new(window, &mut subscriptions, cx);
+        let properties = PropertyControls::new(game, window, &mut subscriptions, cx);
+        let affixes = AffixControls::new(&store, &mut subscriptions, cx);
+        let ranges = RangeControls::new(&mut subscriptions, cx);
+        let runes = (game == Game::Poe2).then(|| {
+            let task = store.read(cx).query(move |wb| wb.list_runes(game), cx);
+            cx.spawn(async move |controls, cx| {
+                // Without the catalog the drop-downs show the rune names only.
+                let Ok(catalog) = task.await else {
+                    return;
+                };
+                let _ = controls.update(cx, |controls, cx| {
+                    controls.runes.set_catalog(catalog);
+                    controls.resync(cx);
+                });
+            })
+        });
+        let mut controls = Self {
+            store,
+            item_id,
+            game,
+            variants: VariantControls::default(),
+            sockets,
+            properties,
+            runes: RuneControls::default(),
+            affixes,
+            custom: CustomControls::default(),
+            ranges,
+            synced: None,
+            _runes: runes,
+            _subscriptions: subscriptions,
+        };
+        controls.sync(cx);
+        controls
+    }
+
+    /// The display item that the controls edit, while it is open.
+    fn item<'a>(&self, cx: &'a App) -> Option<&'a DisplayItemView> {
+        self.store
+            .read(cx)
+            .build()?
+            .display_item
+            .as_ref()
+            .filter(|item| item.id == self.item_id)
+    }
+
+    /// Whether an edit runs, which disables the controls.
+    fn busy(&self, cx: &App) -> bool {
+        self.store.read(cx).has_pending_edits()
+    }
+
+    /// Whether the game data of the item is loaded.
+    fn loaded(&self, cx: &App) -> bool {
+        self.store.read(cx).is_data_loaded(self.game)
+    }
+
+    /// Shows the item of the current build revision.
+    fn sync(&mut self, cx: &mut Context<Self>) {
+        let store = self.store.read(cx);
+        let key = (store.build_revision(), store.has_pending_edits());
+        if self.synced == Some(key) {
+            return;
+        }
+        self.synced = Some(key);
+        self.resync(cx);
+    }
+
+    /// Shows the item again, as after a failed edit that left a control on its new value.
+    fn resync(&mut self, cx: &mut Context<Self>) {
+        let Some(item) = self.item(cx).cloned() else {
+            return;
+        };
+        let busy = self.busy(cx);
+        VariantControls::sync(self, &item, busy, cx);
+        SocketControls::sync(self, &item, busy, cx);
+        PropertyControls::sync(self, &item, busy, cx);
+        RuneControls::sync(self, &item, busy, cx);
+        AffixControls::sync(self, &item, busy, cx);
+        CustomControls::sync(self, cx);
+        RangeControls::sync(self, &item, busy, cx);
+        cx.notify();
+    }
+
+    /// Applies `work` to the build. A failed edit shows its error and the item as it was.
+    fn edit(
+        &mut self,
+        work: impl FnOnce(&Workbench) -> Result<BuildView, WorkbenchError> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let controls = cx.weak_entity();
+        run_item_edit(
+            &self.store,
+            work,
+            move |outcome, cx| {
+                if matches!(outcome, EditOutcome::Failed(_)) {
+                    let _ = controls.update(cx, Self::resync);
+                }
+            },
+            cx,
+        );
+    }
+
+    /// Applies crafting `patch` to the item.
+    fn patch(&mut self, patch: pob_app::ItemCraftPatch, cx: &mut Context<Self>) {
+        let item_id = self.item_id;
+        self.edit(move |wb| wb.update_item_craft(item_id, patch), cx);
+    }
+}
+
+impl Render for ItemControls {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let Some(item) = self.item(cx).cloned() else {
+            return div().into_any_element();
+        };
+        let busy = self.busy(cx);
+        let loaded = self.loaded(cx);
+        let theme = Theme::get(cx);
+        div()
+            .id("item-controls")
+            .debug_selector(|| "item-controls".to_owned())
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .px(px(12.))
+            .py(px(10.))
+            .border_1()
+            .border_color(colors::border())
+            .bg(theme.colors.surface)
+            .text_size(theme.text.compact)
+            .children(self.variants.render(cx))
+            .children(self.sockets.render(self.game, &item, busy, cx))
+            .children(Self::render_dialog_row(&item, busy, loaded, cx))
+            .children(self.properties.render(&item, cx))
+            .children(self.runes.render(cx))
+            .children(self.affixes.render(&item, cx))
+            .child(self.custom.render(self.game, &item, busy, loaded, cx))
+            .children(custom::render_positions(
+                &item.craft_state.cluster_notable_positions,
+                cx,
+            ))
+            .children(self.ranges.render(busy, cx))
+            .into_any_element()
+    }
+}

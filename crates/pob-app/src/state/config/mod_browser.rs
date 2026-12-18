@@ -10,14 +10,13 @@ use pob_core::Game;
 use pob_core::mod_scalability::Roll;
 use pob_data_gen::game_data::{AffixSource, GameDataBundle};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
-use serde::Serialize;
 
 use super::AppState;
 use super::mod_lines::is_supported_mod_line;
 use crate::evaluate::active_spec;
 
 /// One supported modifier line shown in the Mod Browser, with its source categories.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModBrowserEntry {
     /// Display modifier text (with mid-roll `0.5` applied for item affixes).
     pub text: String,

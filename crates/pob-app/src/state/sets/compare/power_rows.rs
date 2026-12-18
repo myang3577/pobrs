@@ -2,13 +2,11 @@
 
 use pob_core::build_xml::{ConfigInput, SkillGroup};
 use pob_data_gen::game_data::{ConfigOption, ConfigOptionKind, ConfigOptionValue, GameDataBundle};
-use serde::{Deserialize, Serialize};
 
 use crate::state::gems::gem_skill;
 
 /// Kind of change of a power report row.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ComparePowerCategory {
     /// A passive node that only the compared build allocates.
     Tree,
@@ -23,7 +21,7 @@ pub enum ComparePowerCategory {
 }
 
 /// A change from the compared build and its effect on the active build.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ComparePowerRow {
     /// Kind of the change.
     pub category: ComparePowerCategory,
@@ -46,7 +44,7 @@ pub struct ComparePowerRow {
 }
 
 /// The stat of the report and its rows, in the order of the calculation.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ComparePowerReport {
     /// Output name of the stat, as `data.powerStatList` has it.
     pub stat: String,

@@ -1,0 +1,127 @@
+//! The refund marks of the hovered node and the rings of the spec comparison.
+
+use super::{RingStyle, halo_of, ring_around};
+use crate::color::Rgba;
+use crate::draw::frame::Frame;
+use crate::draw::items::{DrawItem, Segment, Stroke};
+use crate::geometry::arc_sweep;
+use crate::layout::Edge;
+use crate::scene::NodeSet;
+
+const REFUND: Rgba = Rgba::rgb(0xff, 0x4d, 0x4f);
+const REFUND_EDGE_WIDTH: f64 = 3.0;
+const REFUND_RING_GAP: f64 = 4.0;
+const REFUND_RING_WIDTH: f64 = 2.5;
+
+const COMPARE_RING_GAP: f64 = 6.0;
+const COMPARE_MIN_RADIUS: f64 = 8.0;
+const COMPARE_RING_WIDTH: f64 = 2.5;
+/// Green dashes mark the nodes that only the compared spec allocates.
+const COMPARE_ADDED: (Rgba, &[f64]) = (Rgba::rgb(0x3f, 0xd0, 0x7a), &[5.0, 3.0]);
+/// Orange marks the nodes that only the active spec allocates.
+const COMPARE_REMOVED: (Rgba, &[f64]) = (Rgba::rgb(0xf9, 0x73, 0x16), &[]);
+/// Blue dots mark the nodes in another weapon set.
+const COMPARE_MOVED: (Rgba, &[f64]) = (Rgba::rgb(0x4f, 0x8d, 0xff), &[2.0, 3.0]);
+/// Upstream draws a node blue when both specs allocate it with another mastery effect or jewel.
+const COMPARE_CHANGED: (Rgba, &[f64]) = (Rgba::rgb(0x2f, 0x6b, 0xff), &[]);
+
+/// The segment that draws `edge` in view pixels: along its orbit arc, else straight.
+fn edge_segment(frame: &Frame<'_>, edge: &Edge) -> Option<Segment> {
+    let (graph, scale) = (frame.graph, frame.camera.scale);
+    let (from, to) = (graph.node(edge.from)?, graph.node(edge.to)?);
+    // Upstream leaves the ascendancies apart from the main tree and from each other.
+    if from.ascendancy_name != to.ascendancy_name {
+        return None;
+    }
+    let (start, end) = (frame.project(from.position), frame.project(to.position));
+    Some(match edge.arc {
+        Some(arc) => {
+            let center = frame.project(arc.center);
+            let sweep = arc_sweep(center, start, end);
+            Segment::Arc {
+                center,
+                radius: arc.radius * scale,
+                start: sweep.start,
+                end: sweep.end,
+                anticlockwise: sweep.anticlockwise,
+            }
+        }
+        None => Segment::Line {
+            from: start,
+            to: end,
+        },
+    })
+}
+
+/// The allocated edges of the refunded nodes, in graph order. Edges of locked nodes, which do
+/// not show, are left out.
+fn refund_edges(frame: &Frame<'_>, refund: &NodeSet) -> Vec<Segment> {
+    let graph = frame.graph;
+    let mut positions: Vec<usize> = refund
+        .iter()
+        .flat_map(|&id| graph.edges_of(id).iter().copied())
+        .collect();
+    positions.sort_unstable();
+    positions.dedup();
+    let marked = |id: u32| frame.is_allocated(id) && frame.is_shown(id);
+    positions
+        .into_iter()
+        .filter_map(|position| graph.edges().get(position))
+        .filter(|edge| marked(edge.from) && marked(edge.to))
+        .filter_map(|edge| edge_segment(frame, edge))
+        .collect()
+}
+
+/// Pushes the refund marks: the edges and rings of the allocated nodes that a click on the
+/// hovered node would refund.
+pub(in crate::draw) fn push_refund(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
+    let refund = frame.refund;
+    if refund.is_empty() {
+        return;
+    }
+    let edges = refund_edges(frame, refund);
+    if !edges.is_empty() {
+        out.push(DrawItem::Stroke(Stroke::solid(
+            edges,
+            REFUND,
+            REFUND_EDGE_WIDTH,
+        )));
+    }
+    let style = RingStyle::solid(REFUND, REFUND_RING_WIDTH);
+    for &id in refund {
+        if !frame.is_shown(id) {
+            continue;
+        }
+        if let Some(halo) = halo_of(frame, id, REFUND_RING_GAP) {
+            style.push(out, halo);
+        }
+    }
+}
+
+/// Pushes the rings of the nodes that differ from a compared spec: added, removed, moved, then
+/// changed.
+pub(in crate::draw) fn push_spec_compare(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
+    let Some(compare) = &frame.build.spec_compare else {
+        return;
+    };
+    let groups = [
+        (&compare.added, COMPARE_ADDED),
+        (&compare.removed, COMPARE_REMOVED),
+        (&compare.moved, COMPARE_MOVED),
+        (&compare.changed, COMPARE_CHANGED),
+    ];
+    for (ids, (color, dash)) in groups {
+        let style = RingStyle {
+            dash,
+            ..RingStyle::solid(color, COMPARE_RING_WIDTH)
+        };
+        for &id in ids {
+            if let Some(ring) = ring_around(frame, id, COMPARE_RING_GAP, COMPARE_MIN_RADIUS) {
+                style.push(out, ring);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

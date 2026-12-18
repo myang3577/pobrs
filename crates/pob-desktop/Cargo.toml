@@ -1,0 +1,63 @@
+[package]
+name = "pob-desktop"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Unified Path of Building desktop application for Path of Exile 1 and Path of Exile 2"
+
+[package.metadata.packager]
+product-name = "pobrs"
+identifier = "com.myang3577.pobrs"
+category = "Game"
+out-dir = "../../target/release/bundle"
+before-packaging-command = "cargo build -p pob-desktop --release --locked"
+icons = ["icons/icon.png", "icons/icon.ico"]
+resources = [{ src = "../../data", target = "data" }]
+
+[[package.metadata.packager.deep-link-protocols]]
+name = "com.myang3577.pobrs"
+schemes = ["pob", "pob2"]
+role = "viewer"
+
+[package.metadata.packager.deb]
+desktop-template = "packaging/pobrs.desktop"
+depends = [
+  "libfontconfig1",
+  "libfreetype6",
+  "libssl3t64 | libssl3",
+  "libxcb1",
+  "libxkbcommon0",
+  "libxkbcommon-x11-0",
+]
+
+[package.metadata.packager.nsis]
+installer-icon = "icons/icon.ico"
+
+[[bin]]
+name = "pobrs"
+path = "src/main.rs"
+
+[dependencies]
+gpui.workspace = true
+gpui_platform.workspace = true
+image.workspace = true
+pob-app.workspace = true
+pob-core.workspace = true
+pob-data-gen.workspace = true
+pob-tree-model.workspace = true
+pob-workbench.workspace = true
+rubigo.workspace = true
+rustc-hash.workspace = true
+tiny-skia.workspace = true
+ttf-parser.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+pob-fixtures.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]
+embed-resource.workspace = true
+
+[lints]
+workspace = true

@@ -10,7 +10,6 @@ mod roll_ranges;
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{AffixType, GameDataBundle};
-use serde::{Deserialize, Serialize};
 
 use super::{apply_item_edit, build_mod_previews, resolve_base_and_tags};
 use crate::state::items::craft::affix::ItemAffixPreviews;
@@ -23,8 +22,7 @@ pub(super) const SOURCE_SCOURGE: &str = "Scourge";
 pub(super) const SOURCE_GLIMPSE: &str = "Glimpse of Chaos";
 
 /// Which tab of the Corrupt dialog is being applied.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CorruptMode {
     /// Apply corrupted implicits (`PoE` 1) or corruption enchantments (`PoE` 2).
     Implicits,
@@ -33,7 +31,7 @@ pub enum CorruptMode {
 }
 
 /// One selectable corruption or Scourge modifier option.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CorruptModOption {
     /// Affix ID in `GameDataBundle::item_affixes`.
     pub id: String,
@@ -50,7 +48,7 @@ pub struct CorruptModOption {
 }
 
 /// Options for one source in the Corrupt dialog.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CorruptSourceOptions {
     /// Upstream source name (`"Corrupted"`, `"Scourge"`, or `"Glimpse of Chaos"`).
     pub source: String,
@@ -66,7 +64,7 @@ pub struct CorruptSourceOptions {
 }
 
 /// One scalable active explicit modifier line for the Roll Ranges tab.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CorruptRollRangeLine {
     /// Zero-based index among the item's parsed explicit modifier lines.
     pub explicit_index: usize,
@@ -77,7 +75,7 @@ pub struct CorruptRollRangeLine {
 }
 
 /// One roll range update in a [`CorruptItemRequest`].
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CorruptRollRangeEdit {
     /// Zero-based explicit modifier index matching [`CorruptRollRangeLine::explicit_index`].
     pub explicit_index: usize,
@@ -86,24 +84,21 @@ pub struct CorruptRollRangeEdit {
 }
 
 /// Request to corrupt an item from the Corrupt Item / Corrupted Item dialog.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CorruptItemRequest {
     /// Whether to apply implicits/enchants or corrupted roll ranges.
     pub mode: CorruptMode,
     /// Source name (`"Corrupted"`, `"Scourge"`, or `"Glimpse of Chaos"`), used in `Implicits`
     /// mode.
-    #[serde(default)]
     pub source: Option<String>,
     /// Selected affix IDs in slot order (empty strings are skipped), used in `Implicits` mode.
-    #[serde(default)]
     pub affix_ids: Vec<String>,
     /// Corrupted roll range edits, used in `RollRanges` mode.
-    #[serde(default)]
     pub roll_ranges: Vec<CorruptRollRangeEdit>,
 }
 
 /// Complete option data for the Corrupt Item / Corrupted Item dialog.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ItemCorruptOptions {
     /// Whether the Roll Ranges tab is shown (`UNIQUE` or `RELIC`).
     pub can_roll_ranges: bool,

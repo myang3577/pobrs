@@ -1,0 +1,203 @@
+//! Hover targeting, Shift trace stepping, and debounced hover diff synchronization for [`TreeTab`].
+
+use std::sync::Arc;
+
+use gpui::{Context, Pixels};
+use pob_tree_model::layout::NodeKind;
+use pob_tree_model::overlay::WeaponSet;
+use pob_tree_model::path::{PathFinder, Trace, count_unallocated_nodes};
+use pob_tree_model::scene::{NodeSet, PointerMarks};
+
+use super::{Hover, weapon_set};
+use crate::tabs::tree::TreeTab;
+
+struct TraceOutcome {
+    tracing: bool,
+    rejected: bool,
+    path: Option<Vec<u32>>,
+}
+
+type HoverCompute = (
+    Option<Hover>,
+    PointerMarks,
+    Option<(u32, NodeKind, Option<Vec<u32>>)>,
+);
+
+impl TreeTab {
+    /// Hovers `hover` (a node and the window position of the pointer), or nothing.
+    pub(crate) fn set_hover(
+        &mut self,
+        hover: Option<(u32, gpui::Point<Pixels>)>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(tree) = &self.tree else {
+            return;
+        };
+        let marks = &tree.build.marks;
+        let mode = weapon_set(self.alloc_mode);
+        let finder = PathFinder::new(&tree.build.graph, &marks.allocated, &marks.weapon_sets);
+        let trace_out = step_trace(&mut self.pointer.trace, hover, &tree.build.graph, |id| {
+            finder.path_in(id, mode)
+        });
+        let effective_hover = (!trace_out.rejected).then_some(hover).flatten();
+        let (next_hover, mut next, hover_meta) = compute_hover_marks(
+            effective_hover,
+            &trace_out,
+            &tree.build.graph,
+            &marks.allocated,
+            &finder,
+            mode,
+            self.power_report.hovered_node(),
+        );
+        self.pointer.hover = next_hover;
+        self.sync_hover_diff(hover_meta, &mut next, cx);
+        self.apply_pointer_marks(next);
+        cx.notify();
+    }
+
+    fn sync_hover_diff(
+        &mut self,
+        hover_meta: Option<(u32, NodeKind, Option<Vec<u32>>)>,
+        next: &mut PointerMarks,
+        cx: &mut Context<Self>,
+    ) {
+        // The tree of a compared build shows no stat changes, as the calculation is of the
+        // active build.
+        let Some((node_id, kind, path_opt)) = hover_meta.filter(|_| self.role.shows_active())
+        else {
+            self.diff.clear_preview();
+            return;
+        };
+        let rev = self.store.read(cx).build_revision();
+        self.diff.request_into(
+            self.store.clone(),
+            rev,
+            self.alloc_mode,
+            node_id,
+            kind,
+            path_opt.as_deref(),
+            |tab: &mut Self| &mut tab.diff,
+            Self::on_diff_updated,
+            cx,
+        );
+        if let Some(preview) = self.diff.preview()
+            && !preview.allocated
+            && preview.node_id == node_id
+        {
+            next.refund = preview.removed_nodes.iter().copied().collect();
+        }
+    }
+
+    pub(crate) fn on_diff_updated(&mut self, cx: &mut Context<Self>) {
+        let mut next = (*self.marks).clone();
+        let refund: NodeSet = self
+            .diff
+            .preview()
+            .filter(|p| !p.allocated && Some(p.node_id) == next.hover)
+            .map_or_default(|p| p.removed_nodes.iter().copied().collect());
+        if next.refund != refund {
+            next.refund = refund;
+            self.apply_pointer_marks(next);
+        }
+        cx.notify();
+    }
+
+    fn apply_pointer_marks(&mut self, next: PointerMarks) {
+        if *self.marks != next {
+            let base_pointer = self.base_pointer();
+            self.marks = Arc::new(next);
+            self.overlay_revision += 1;
+            if self.base_pointer() != base_pointer {
+                self.base_revision += 1;
+            }
+        }
+    }
+
+    /// Computes the hover again, as after a change of the build or of the allocation mode.
+    pub(crate) fn refresh_hover(&mut self, cx: &mut Context<Self>) {
+        let hover = self
+            .pointer
+            .hover
+            .as_ref()
+            .map(|hover| (hover.node, hover.window_position));
+        let still = hover.filter(|(node, _)| {
+            self.tree
+                .as_ref()
+                .is_some_and(|tree| tree.build.graph.contains(*node))
+        });
+        self.set_hover(still, cx);
+    }
+}
+
+fn step_trace(
+    trace_slot: &mut Option<Trace>,
+    hover: Option<(u32, gpui::Point<Pixels>)>,
+    graph: &pob_tree_model::layout::TreeGraph,
+    path_of: impl Fn(u32) -> Option<Vec<u32>>,
+) -> TraceOutcome {
+    let Some(trace) = trace_slot else {
+        return TraceOutcome {
+            tracing: false,
+            rejected: false,
+            path: None,
+        };
+    };
+    trace.step(hover.map(|(id, _)| id), graph, path_of);
+    TraceOutcome {
+        tracing: true,
+        rejected: trace.rejected,
+        path: (!trace.nodes.is_empty()).then(|| trace.nodes.clone()),
+    }
+}
+
+fn compute_hover_marks(
+    effective_hover: Option<(u32, gpui::Point<Pixels>)>,
+    trace_out: &TraceOutcome,
+    graph: &pob_tree_model::layout::TreeGraph,
+    allocated: &NodeSet,
+    finder: &PathFinder<'_>,
+    mode: Option<WeaponSet>,
+    report_hovered: Option<u32>,
+) -> HoverCompute {
+    let mut next = PointerMarks {
+        tracing: trace_out.tracing,
+        ..PointerMarks::default()
+    };
+    let mut hover_meta = None;
+    let next_hover = effective_hover.map(|(node, window_position)| {
+        let path_opt = trace_out
+            .path
+            .as_ref()
+            .filter(|t| t.last() == Some(&node))
+            .cloned()
+            .or_else(|| finder.path_in(node, mode));
+        let path = path_opt.clone().unwrap_or_default();
+        let path_length = count_unallocated_nodes(&path, allocated);
+        let traced_nodes = trace_out
+            .path
+            .as_ref()
+            .filter(|t| t.contains(&node))
+            .map(Vec::len);
+        next.hover = Some(node);
+        next.path = trace_out.path.clone().unwrap_or(path);
+        if let Some(gnode) = graph.node(node) {
+            hover_meta = Some((node, gnode.kind, path_opt));
+        }
+        Hover {
+            node,
+            window_position,
+            path_length,
+            traced_nodes,
+        }
+    });
+
+    if next.path.is_empty()
+        && let Some(report_id) = report_hovered
+        && let Some(report_path) = finder.path_in(report_id, mode)
+        && !report_path.is_empty()
+    {
+        next.path = report_path;
+    }
+
+    (next_hover, next, hover_meta)
+}

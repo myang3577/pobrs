@@ -4,12 +4,11 @@ use std::collections::HashMap;
 
 use pob_core::breakdown::{BreakdownTable, CalcBreakdown};
 use pob_core::build_xml::BuildDocument;
-use serde::Serialize;
 
 use super::calcs::TextSpan;
 
 /// A breakdown of the Calcs tab.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BreakdownView {
     /// Text lines.
     pub lines: Vec<Vec<TextSpan>>,
@@ -20,7 +19,7 @@ pub struct BreakdownView {
 }
 
 /// Column header metadata of a breakdown table.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BreakdownColumnView {
     /// Column header text.
     pub label: String,
@@ -29,8 +28,7 @@ pub struct BreakdownColumnView {
 }
 
 /// Hover interaction anchored to a breakdown table cell (`CalcBreakdownControl:621-653`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BreakdownCellTooltip {
     /// Text lines, such as `Total from <Source>:` breakdown summaries.
     Lines {
@@ -50,17 +48,16 @@ pub enum BreakdownCellTooltip {
 }
 
 /// One cell of a breakdown table.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BreakdownCellView {
     /// Colored text spans. Empty for an unpopulated cell.
     pub spans: Vec<TextSpan>,
     /// Optional hover tooltip or passive preview.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<BreakdownCellTooltip>,
 }
 
 /// A table of a breakdown.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BreakdownTableView {
     /// Header.
     pub label: Option<String>,
