@@ -12,6 +12,7 @@ use pob_app::{
     GroupGemStates, MinionChoices, MinionSource, MonsterLibrary, SkillChoices, SkillChoicesUpdate,
 };
 use pob_workbench::BuildView;
+use pob_workbench::views::one_based_index;
 use rubigo::{NumberField, Select, SelectEntry, Theme, layers};
 
 use render::render_minion_section;
@@ -187,7 +188,7 @@ impl MainSkillControls {
                 .map(|group| SelectEntry::option(group.display_label.clone()))
                 .collect()
         };
-        let group_index = main_group_index(build);
+        let group_index = build.main_group_index();
         self.group_select.update(cx, |select, cx| {
             select.set_entries(group_entries, cx);
             select.set_selected(Some(group_index.unwrap_or(0)), cx);
@@ -329,7 +330,7 @@ impl MainSkillControls {
             let Some(build) = store.build() else {
                 return;
             };
-            let Some(group_index) = main_group_index(build) else {
+            let Some(group_index) = build.main_group_index() else {
                 return;
             };
             let Some(group) = build.skills.get(group_index).cloned() else {
@@ -496,19 +497,4 @@ fn render_count_row(
         .text_size(theme.text.compact)
         .child(div().text_color(theme.colors.text_muted).child(label))
         .child(div().w(px(72.)).child(field.clone()))
-}
-
-pub(crate) fn main_group_index(build: &BuildView) -> Option<usize> {
-    if build.skills.is_empty() {
-        return None;
-    }
-    let idx = usize::try_from(build.main_socket_group)
-        .unwrap_or(1)
-        .clamp(1, build.skills.len())
-        - 1;
-    Some(idx)
-}
-
-fn one_based_index(value: u32, len: usize) -> usize {
-    usize::try_from(value).unwrap_or(1).clamp(1, len.max(1)) - 1
 }
