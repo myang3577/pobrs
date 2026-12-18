@@ -8,6 +8,7 @@ mod error;
 pub mod gems;
 pub mod import;
 pub mod library;
+pub mod poe_ninja;
 pub mod settings;
 pub mod views;
 
@@ -175,7 +176,5 @@ impl Workbench {
     }
 }
 
-#[cfg(test)]
-mod base_items_tests;
 #[cfg(test)]
 mod tests;

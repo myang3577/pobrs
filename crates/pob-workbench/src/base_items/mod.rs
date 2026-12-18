@@ -70,3 +70,6 @@ impl Workbench {
         snapshot.compute(cancel).map_err(WorkbenchError::from)
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -43,6 +43,7 @@ gpui_platform = { version = "0.3.0", default-features = false, features = [
 ] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 image-webp = "0.2.5"
+percent-encoding = "2.3.2"
 png = "0.18.1"
 roxmltree = "0.21.2"
 rustc-hash = "2.1.3"

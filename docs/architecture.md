@@ -49,8 +49,8 @@ flowchart TD
   open builds, seamless game switching, build import/export, undo history, passive tree editing,
   node power, and summary view models.
 - **`crates/pob-workbench`**: Synchronous desktop API for build views, edits, saved builds, shared
-  items and sets, settings, import, and visual assets. It runs on `pob-app` and lets the desktop
-  shell choose how to schedule work.
+  items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
+  `pob-app` and lets the desktop shell choose how to schedule work.
 - **`crates/pob-tree-model`**: The passive tree as data, without a UI toolkit: the positioned
   graph with orbit arcs and background art, the camera (pan, zoom, fit), the hit test, paths and
   Shift traces, the search, the art of each node and connector state, and the draw list. The draw

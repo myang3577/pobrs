@@ -4313,6 +4313,7 @@ name = "pob-workbench"
 version = "0.1.0"
 dependencies = [
  "image",
+ "percent-encoding",
  "pob-app",
  "pob-core",
  "pob-data-gen",
