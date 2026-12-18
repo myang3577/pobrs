@@ -11,4 +11,5 @@ pub(crate) mod note_markup;
 pub mod planner_note;
 pub mod save_as;
 pub mod sets;
+pub mod similar_builds;
 pub mod unsaved_changes;

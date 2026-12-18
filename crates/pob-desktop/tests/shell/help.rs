@@ -35,6 +35,10 @@ fn the_header_and_sidebar_buttons_have_tooltips(cx: &mut TestAppContext) {
         ("header-undo", "tooltip-Undo (Ctrl/Cmd+Z)"),
         ("header-redo", "tooltip-Redo (Ctrl/Cmd+Shift+Z)"),
         (
+            "header-poe-ninja",
+            "tooltip-Find similar builds on poe.ninja",
+        ),
+        (
             "header-level-mode",
             "tooltip-In Auto, the level follows the allocated passive points.",
         ),

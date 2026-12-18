@@ -6,8 +6,11 @@ mod help;
 mod loadouts;
 mod regressions;
 mod sets;
+mod similar_builds;
 #[path = "../support/mod.rs"]
 mod support;
+#[path = "../support/text.rs"]
+mod text;
 mod unsaved_import;
 
 use std::path::Path;

@@ -1,10 +1,12 @@
-//! Host for shell-level dialogs (`Saved builds`, `Save As`, `Manage Loadouts`, `Loadouts` help).
+//! Host for shell-level dialogs (`Saved builds`, `Save As`, `Manage Loadouts`, `Loadouts` help,
+//! `Similar builds on poe.ninja`).
 
 use std::path::PathBuf;
 
 use gpui::{AnyElement, AppContext, Context, Entity, IntoElement, Subscription, Window};
 
 use pob_app::MonsterLibrary;
+use pob_workbench::BuildView;
 
 use crate::dialogs::builds::{BuildsModal, BuildsModalEvent, BuildsModalOptions, DialogBanner};
 use crate::dialogs::loadouts::{
@@ -12,6 +14,7 @@ use crate::dialogs::loadouts::{
 };
 use crate::dialogs::monster_library::{MonsterLibraryEvent, MonsterLibraryModal};
 use crate::dialogs::save_as::{SaveAsEvent, SaveAsModal};
+use crate::dialogs::similar_builds::{SimilarBuildsEvent, SimilarBuildsModal};
 use crate::workbench::WorkbenchStore;
 
 /// Callbacks bridging [`DialogHost`] events back into [`crate::DesktopApp`].
@@ -47,6 +50,10 @@ enum ActiveShellDialog {
     },
     MonsterLibrary {
         modal: Entity<MonsterLibraryModal>,
+        _sub: Subscription,
+    },
+    SimilarBuilds {
+        modal: Entity<SimilarBuildsModal>,
         _sub: Subscription,
     },
     LoadoutsHelp,
@@ -93,6 +100,14 @@ impl DialogHost {
     pub(crate) fn monster_library_modal(&self) -> Option<Entity<MonsterLibraryModal>> {
         match &self.active {
             Some(ActiveShellDialog::MonsterLibrary { modal, .. }) => Some(modal.clone()),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn similar_builds_modal(&self) -> Option<Entity<SimilarBuildsModal>> {
+        match &self.active {
+            Some(ActiveShellDialog::SimilarBuilds { modal, .. }) => Some(modal.clone()),
             _ => None,
         }
     }
@@ -282,6 +297,24 @@ impl DialogHost {
         cx.notify();
     }
 
+    /// Opens `Similar builds on poe.ninja` for `build`.
+    pub(crate) fn open_similar_builds<V: 'static>(
+        &mut self,
+        store: Entity<WorkbenchStore>,
+        build: BuildView,
+        access: fn(&mut V) -> &mut Self,
+        window: &mut Window,
+        cx: &mut Context<V>,
+    ) {
+        let modal = cx.new(|cx| SimilarBuildsModal::new(store, build, window, cx));
+        let sub = cx.subscribe(&modal, move |view, _, _: &SimilarBuildsEvent, cx| {
+            access(view).close();
+            cx.notify();
+        });
+        self.active = Some(ActiveShellDialog::SimilarBuilds { modal, _sub: sub });
+        cx.notify();
+    }
+
     /// Opens the `Loadouts` help modal.
     pub(crate) fn open_loadouts_help<V: 'static>(&mut self, cx: &mut Context<V>) {
         self.active = Some(ActiveShellDialog::LoadoutsHelp);
@@ -301,6 +334,9 @@ impl DialogHost {
                 Some(modal.clone().into_any_element())
             }
             ActiveShellDialog::MonsterLibrary { modal, .. } => {
+                Some(modal.clone().into_any_element())
+            }
+            ActiveShellDialog::SimilarBuilds { modal, .. } => {
                 Some(modal.clone().into_any_element())
             }
             ActiveShellDialog::LoadoutsHelp => {

@@ -1,5 +1,5 @@
-//! Shell dialogs of [`DesktopApp`]: `Saved builds`, `Save As`, `Manage Loadouts`, and the
-//! `Loadouts` help.
+//! Shell dialogs of [`DesktopApp`]: `Saved builds`, `Save As`, `Manage Loadouts`, the `Loadouts`
+//! help, and `Similar builds on poe.ninja`.
 
 use gpui::{Context, Entity, Window};
 use pob_app::MonsterLibrary;
@@ -11,6 +11,7 @@ use crate::dialogs::host::ShellDialogCallbacks;
 use crate::dialogs::loadouts::ManageLoadoutsModal;
 use crate::dialogs::monster_library::MonsterLibraryModal;
 use crate::dialogs::save_as::SaveAsModal;
+use crate::dialogs::similar_builds::SimilarBuildsModal;
 
 impl DesktopApp {
     /// Whether the `Saved builds` modal is currently open.
@@ -41,6 +42,12 @@ impl DesktopApp {
     #[must_use]
     pub const fn is_monster_library_open(&self) -> bool {
         self.dialogs.is_monster_library_open()
+    }
+
+    /// Active `Similar builds on poe.ninja` modal entity when open.
+    #[must_use]
+    pub fn similar_builds_modal(&self) -> Option<Entity<SimilarBuildsModal>> {
+        self.dialogs.similar_builds_modal()
     }
 
     /// Active `Saved builds` modal entity when open.
@@ -113,6 +120,20 @@ impl DesktopApp {
         self.dialogs.open_monster_library(
             self.store.clone(),
             library,
+            |this: &mut Self| &mut this.dialogs,
+            window,
+            cx,
+        );
+    }
+
+    /// Opens `Similar builds on poe.ninja` for the active build. Without a build it does nothing.
+    pub fn open_similar_builds(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(build) = self.store.read(cx).build().cloned() else {
+            return;
+        };
+        self.dialogs.open_similar_builds(
+            self.store.clone(),
+            build,
             |this: &mut Self| &mut this.dialogs,
             window,
             cx,
