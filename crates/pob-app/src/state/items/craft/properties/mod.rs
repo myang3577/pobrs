@@ -37,15 +37,42 @@ pub(super) const CONQUEROR_INFLUENCE_COUNT: usize = 6;
 
 const SYNTHESISED: &str = "Synthesised Item";
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum SourceKind {
+    Implicit,
+    Explicit,
+    Rune,
+}
+
+impl SourceKind {
+    pub(super) const fn from_implicit(implicit: bool) -> Self {
+        if implicit {
+            Self::Implicit
+        } else {
+            Self::Explicit
+        }
+    }
+}
+
 /// The lines of one modifier in the item text.
 #[derive(Clone)]
 pub(super) struct Source {
     pub(super) lines: Range<usize>,
-    pub(super) implicit: bool,
+    pub(super) kind: SourceKind,
     pub(super) roll_id: Option<u32>,
     /// Whether this is an active explicit modifier of a `PoE` 1 item.
     pub(super) active_explicit: bool,
     pub(super) crucible: bool,
+}
+
+impl Source {
+    pub(super) const fn implicit(&self) -> bool {
+        !matches!(self.kind, SourceKind::Explicit)
+    }
+
+    pub(super) fn editable(&self) -> bool {
+        self.kind != SourceKind::Rune && self.roll_id.is_some()
+    }
 }
 
 #[expect(clippy::struct_excessive_bools, reason = "independent item flags")]
@@ -433,7 +460,7 @@ pub(super) fn parsed_sources(
                 .into_iter()
                 .map(|source| Source {
                     lines: source.line..source.line + 1,
-                    implicit: source.implicit,
+                    kind: SourceKind::from_implicit(source.implicit),
                     roll_id: Some(source.roll_id),
                     active_explicit: source.active_explicit,
                     crucible: source.crucible,
@@ -447,7 +474,11 @@ pub(super) fn parsed_sources(
                 .into_iter()
                 .map(|source| Source {
                     lines: source.lines,
-                    implicit: source.implicit,
+                    kind: if source.rune {
+                        SourceKind::Rune
+                    } else {
+                        SourceKind::from_implicit(source.implicit)
+                    },
                     roll_id: source.roll_id,
                     active_explicit: false,
                     crucible: false,

@@ -1,10 +1,13 @@
 //! Item text and `<ModRange>` rewrite helpers for variant, roll, and `PoE` 2 rune edits.
 
+use std::collections::BTreeMap;
+
 use pob_core::Game;
 use pob_core::build_xml::{ModRange, RawItem};
 use pob_core::item::variant::parse_group_selection;
+use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemBases, ParsedItem};
-use pob_poe2::item::parse_mod_line;
+use pob_poe2::item::{Item, parse_mod_line};
 
 use super::{ItemRollableMod, VariantSlot, poe1_controls_meta, poe2_controls_meta};
 use crate::AppError;
@@ -43,6 +46,37 @@ pub(in crate::state::items) fn rewrite_rune_lines(text: &str, runes: &[Option<St
         out.extend(replacement);
     }
     out.join("\n")
+}
+
+/// Updates the rune sockets and preserves legacy rolls when the rune section changes size.
+pub(super) fn rewrite_item_runes(
+    raw: &RawItem,
+    runes: &[Option<String>],
+    data: Option<&GameDataBundle>,
+) -> RawItem {
+    let mut updated = raw.clone();
+    updated.text = rewrite_rune_lines(&raw.text, runes);
+    if raw.mod_ranges.is_empty() {
+        return updated;
+    }
+    let (_, previous) = Item::craft_sources(raw, data);
+    let (_, current) = Item::craft_sources(&updated, data);
+    let ids: BTreeMap<_, _> = previous
+        .iter()
+        .zip(current)
+        .filter_map(|(old, new)| Some((old.roll_id?, new.roll_id)))
+        .collect();
+    updated
+        .mod_ranges
+        .retain_mut(|roll| match ids.get(&roll.id) {
+            Some(Some(id)) => {
+                roll.id = *id;
+                true
+            }
+            Some(None) => false,
+            None => !ids.values().any(|id| *id == Some(roll.id)),
+        });
+    updated
 }
 
 /// Updates any overriding `Selected Variant:` text lines while leaving other variant lines intact.
@@ -314,10 +348,11 @@ fn effective_range_at(
     raw: &RawItem,
     line_id: usize,
     options: Option<&ItemBases>,
+    data: Option<&GameDataBundle>,
 ) -> Option<f64> {
     let meta = match game {
         Game::Poe1 => poe1_controls_meta(raw, options.unwrap_or(&ItemBases::default())),
-        Game::Poe2 => poe2_controls_meta(raw, None),
+        Game::Poe2 => poe2_controls_meta(raw, data),
     };
     meta.rollable_mods
         .into_iter()
@@ -332,6 +367,7 @@ pub(in crate::state::items) fn apply_text_mod_range(
     rollable: &ItemRollableMod,
     value: f64,
     options: Option<&ItemBases>,
+    data: Option<&GameDataBundle>,
 ) -> Result<(), AppError> {
     let lines: Vec<&str> = item.text.lines().collect();
     let probe = if (rollable.range - 0.1234).abs() > 0.05 {
@@ -355,7 +391,7 @@ pub(in crate::state::items) fn apply_text_mod_range(
             idx,
             rewrite_line_range(orig_line, probe, rollable.range_from_value),
         );
-        if effective_range_at(game, &probed, rollable.line_id, options)
+        if effective_range_at(game, &probed, rollable.line_id, options, data)
             .is_some_and(|got| (got - probe).abs() < RANGE_TOLERANCE)
         {
             if rollable.range_from_value

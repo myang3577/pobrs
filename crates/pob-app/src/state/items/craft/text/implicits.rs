@@ -34,7 +34,7 @@ impl CraftText {
     pub(in super::super) fn first_implicit_position(&self) -> usize {
         self.sources
             .iter()
-            .filter(|source| source.implicit)
+            .filter(|source| source.implicit())
             .filter_map(|source| self.index_of_original(source.lines.start))
             .min()
             .map_or_else(
@@ -59,7 +59,7 @@ impl CraftText {
         let mut entries: Vec<_> = self
             .sources
             .iter()
-            .filter(|source| source.implicit)
+            .filter(|source| source.implicit())
             .filter_map(|source| {
                 let index = self.index_of_original(source.lines.start)?;
                 Some((index, source.lines.clone(), self.text_at(index).to_owned()))

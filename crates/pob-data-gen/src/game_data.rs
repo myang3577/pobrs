@@ -78,6 +78,15 @@ pub struct JewelRadiusDef {
     pub increased: bool,
 }
 
+/// An implicit equipment skill keyed by base type and lowercase modifier text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CharacterSkillDisplayMod {
+    /// Granted effect ID of the skill.
+    pub skill_id: String,
+    /// The implicit grants the skill only when the item is in the off hand.
+    pub off_hand_only: bool,
+}
+
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
 #[derive(Deserialize)]
 struct RawGameDataBundle {
@@ -90,6 +99,8 @@ struct RawGameDataBundle {
     /// Default weapon attack skill IDs by main-hand and off-hand weapon class (`PoE` 2).
     #[serde(default)]
     character_melee_skills: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    #[serde(default)]
+    character_skill_display_mods: BTreeMap<String, BTreeMap<String, CharacterSkillDisplayMod>>,
     gems: Vec<GemDef>,
     skills: Vec<SkillDef>,
     minions: BTreeMap<String, MinionDef>,
@@ -157,6 +168,9 @@ pub struct GameDataBundle {
     /// (`Data/CharacterMeleeSkills.lua`). Only `PoE` 2 has them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub character_melee_skills: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    /// Equipment skill implicits from `Data/CharacterSkillDisplayMods.lua` (`PoE` 2).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub character_skill_display_mods: BTreeMap<String, BTreeMap<String, CharacterSkillDisplayMod>>,
     /// All gems.
     pub gems: Vec<GemDef>,
     /// All granted effects.
@@ -394,6 +408,9 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         check_minions(raw.game, &raw.minions)?;
         check_jewel_radii(raw.game, &raw.jewel_radii)?;
         check_character_melee_skills(raw.game, &raw.character_melee_skills)?;
+        if raw.game == Game::Poe2 && raw.character_skill_display_mods.is_empty() {
+            return Err("PoE 2 data has no character_skill_display_mods".to_owned());
+        }
         if raw.legion.nodes.is_empty() {
             return Err("no Legion passives".to_owned());
         }
@@ -412,6 +429,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             bases: raw.bases,
             renamed_bases: raw.renamed_bases,
             character_melee_skills: raw.character_melee_skills,
+            character_skill_display_mods: raw.character_skill_display_mods,
             gems: raw.gems,
             skills: raw.skills,
             minions: raw.minions,

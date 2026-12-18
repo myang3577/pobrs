@@ -162,9 +162,9 @@ fn clearing_inferred_poe2_rune_writes_explicit_none_and_prevents_resurrection() 
         initial_meta.runes,
         vec![Some("Desert Rune".to_owned()), None]
     );
-    // Rune lines have no `<ModRange>` IDs in PoE 2, so the explicit Life line is ID 1.
+    // The saved rune line precedes the explicit Life modifier.
     assert_eq!(initial_meta.rollable_mods.len(), 1);
-    assert_eq!(initial_meta.rollable_mods[0].line_id, 1);
+    assert_eq!(initial_meta.rollable_mods[0].line_id, 2);
 
     state.set_item_rune(1, 0, None)?;
     let item = &state.active_build().ok_or("missing")?.items[0];

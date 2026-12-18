@@ -241,18 +241,29 @@ pub fn in_loadout(
 pub struct SlotChoice {
     /// Item ID.
     pub id: u32,
-    /// Item title, with ` (equipped)` when the item is worn elsewhere.
+    /// Item title.
     pub title: String,
+    /// Whether the item is worn in another slot.
+    pub worn_elsewhere: bool,
+}
+
+impl SlotChoice {
+    /// Label with its equipped status for controls without a separate detail.
+    #[must_use]
+    pub fn label(&self) -> String {
+        if self.worn_elsewhere {
+            format!("{} (equipped)", self.title)
+        } else {
+            self.title.clone()
+        }
+    }
 }
 
 fn choice(id: u32, title: &str, worn_elsewhere: bool) -> SlotChoice {
     SlotChoice {
         id,
-        title: if worn_elsewhere {
-            format!("{title} (equipped)")
-        } else {
-            title.to_owned()
-        },
+        title: title.to_owned(),
+        worn_elsewhere,
     }
 }
 
@@ -301,7 +312,11 @@ pub fn socket_choices(
             .item_title
             .clone()
             .unwrap_or_else(|| format!("Item {id}"));
-        choices.push(SlotChoice { id, title });
+        choices.push(SlotChoice {
+            id,
+            title,
+            worn_elsewhere: false,
+        });
     }
     choices
 }

@@ -704,10 +704,10 @@ file:write(',\n"mod_scalability":', scalability_json)
 if game == "poe2" then
 	local renamed_bases = dofile(src .. "/Data/RenamedBases_1_0.lua")
 	file:write(',\n"renamed_bases":', string_map(renamed_bases))
-	file:write(
-		',\n"character_melee_skills":',
+	local melee_skills, display_skills =
 		dofile(script_dir .. "/export_character_melee_skills.lua")(src, codec, array, gems)
-	)
+	file:write(',\n"character_melee_skills":', melee_skills)
+	file:write(',\n"character_skill_display_mods":', display_skills)
 	file:write(',\n"planner_mod_order":', dofile(script_dir .. "/export_planner_mod_order.lua")(src, codec))
 	file:write(',\n"jewel_radii":', dofile(script_dir .. "/export_jewel_radii.lua")(src, codec, array))
 end

@@ -237,3 +237,23 @@ fn delete_all_removes_every_group_in_one_undoable_edit() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn pasted_parry_uses_the_default_grant_of_the_selected_weapon_set() -> TestResult {
+    let xml = r#"<PathOfBuilding2><Build/><Skills>
+        <Skill source="Default Attack" slot="Weapon 2">
+            <Gem skillId="ParryPlayer" nameSpec="Parry" level="1"/>
+        </Skill>
+        <Skill source="Default Attack" slot="Weapon 1 Swap">
+            <Gem skillId="ParrySwordTwoHandPlayer" nameSpec="Parry" level="1"/>
+        </Skill>
+        </Skills></PathOfBuilding2>"#;
+    let mut state = state_with(xml)?;
+    let index = state.paste_skill_group(paste(vec![gem_paste("Parry", 1, true)]))?;
+    let group = &doc(&state)?.skill_sets[0].groups[index];
+    assert_eq!(
+        group.gems[0].skill_id.as_deref(),
+        Some("ParrySwordTwoHandPlayer")
+    );
+    Ok(())
+}

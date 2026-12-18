@@ -79,8 +79,10 @@ pub struct ModLine {
     pub groups: Option<BTreeSet<u32>>,
     /// Base variants that show this line, from `{base:1,2}`. `None` means every base variant.
     pub bases: Option<BTreeSet<u32>>,
-    /// Augment type (`Rune` or `SoulCore`) of a rune line rebuilt from the rune tables.
+    /// Augment type of a line rebuilt from the rune tables.
     pub augment_kind: Option<String>,
+    /// This bonded line belongs to the augment that unlocks other Idols.
+    pub from_idol_unlock_source: bool,
     /// The text with resolved values, from [`super::Item::resolve_values`].
     pub value_text: Option<String>,
     /// Index of the line in the item text. `None` for a line that the text does not hold.

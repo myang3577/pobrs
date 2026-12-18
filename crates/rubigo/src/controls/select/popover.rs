@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use gpui::{
     Anchor, AnyElement, App, Context, CursorStyle, Div, ElementId, FontWeight, IntoElement,
-    MouseButton, MouseDownEvent, ParentElement, Pixels, Role, Window, anchored, deferred, div,
+    MouseButton, MouseDownEvent, ParentElement, Pixels, Role, Window, anchored, deferred, div, img,
     prelude::*, px, uniform_list,
 };
 
@@ -187,7 +187,10 @@ impl Select {
                 let row = div()
                     .id(("select-opt", entry_ix))
                     .role(Role::ListBoxOption)
-                    .aria_label(option.label.clone())
+                    .aria_label(option.detail.as_ref().map_or_else(
+                        || option.label.clone(),
+                        |detail| format!("{} {detail}", option.label).into(),
+                    ))
                     .h(row_height)
                     .w_full()
                     .flex()
@@ -195,7 +198,19 @@ impl Select {
                     .px(theme.space.md)
                     .whitespace_nowrap()
                     .overflow_hidden()
-                    .child(option.label.clone());
+                    .when_some(option.icon.clone(), |row, path| {
+                        row.child(img(path).size(px(16.)).flex_none().mr(theme.space.sm))
+                    })
+                    .child(div().min_w_0().truncate().child(option.label.clone()))
+                    .when_some(option.detail.clone(), |row, detail| {
+                        row.child(
+                            div()
+                                .ml(theme.space.sm)
+                                .flex_none()
+                                .text_color(theme.colors.text_muted)
+                                .child(detail),
+                        )
+                    });
 
                 if option.disabled {
                     return row

@@ -2,6 +2,7 @@
 //! the flask and charm check boxes, the rune slots of a `PoE` 2 character, and the passive tree
 //! with a "Socket #N:" row for each allocated jewel socket.
 
+mod options;
 mod render;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -53,12 +54,6 @@ pub(super) struct SlotsState {
     runes: Vec<String>,
     rune_controls: BTreeMap<String, RuneControl>,
     pub(super) preview: SocketPreview,
-}
-
-fn none_and<T>(choices: impl IntoIterator<Item = (String, Option<T>)>) -> Vec<(String, Option<T>)> {
-    std::iter::once(("None".to_owned(), None))
-        .chain(choices)
-        .collect()
 }
 
 impl ItemsTab {
@@ -190,10 +185,13 @@ impl ItemsTab {
                 .map(|item| item.id);
             let choices = slot_choices(&row.slot, &build.all_items, current, &socketed);
             let disabled = choices.is_empty();
-            let options = none_and(choices.into_iter().map(|c| (c.title, Some(c.id))));
-            self.slot_control(&row.slot, cx)
-                .choice
-                .set(options, Some(&current), disabled, cx);
+            let options = self.slot_options(&build, choices, &socketed, cx);
+            self.slot_control(&row.slot, cx).choice.set_entries(
+                options,
+                Some(&current),
+                disabled,
+                cx,
+            );
         }
         self.sync_sockets(&build, &socketed, cx);
         self.sync_runes(&build, cx);
@@ -228,10 +226,13 @@ impl ItemsTab {
             };
             let choices = socket_choices(build, socket, socketed);
             let disabled = choices.is_empty();
-            let options = none_and(choices.into_iter().map(|c| (c.title, Some(c.id))));
-            self.socket_control(row, cx)
-                .choice
-                .set(options, Some(&socket.item_id), disabled, cx);
+            let options = self.slot_options(build, choices, socketed, cx);
+            self.socket_control(row, cx).choice.set_entries(
+                options,
+                Some(&socket.item_id),
+                disabled,
+                cx,
+            );
         }
     }
 

@@ -288,9 +288,36 @@ fn has_word(text: &str, words: &[&str]) -> bool {
         .any(|part| words.iter().any(|word| part.eq_ignore_ascii_case(word)))
 }
 
-/// The `PoE` 1 item type icon key of an item of the build, from its first compatible slot.
+/// The `PoE` 2 item type icon key of a catalog item.
 #[must_use]
-pub fn build_item_icon(item: &BuildItemView) -> Option<&'static str> {
+pub fn poe2_item_type_icon(item_type: &str) -> Option<&'static str> {
+    match item_type {
+        "Ring" => Some("icon_ring_left"),
+        "Focus" => Some("icon_shield"),
+        "Charm" => Some("icon_flask"),
+        _ => item_type_icon(item_type),
+    }
+}
+
+/// The item type icon key of an item of the build.
+#[must_use]
+pub fn build_item_icon(game: Game, item: &BuildItemView) -> Option<&'static str> {
+    if game == Game::Poe1 {
+        return build_slot_icon(item);
+    }
+    match item.item_type.as_deref() {
+        Some(kind) => poe2_item_type_icon(kind),
+        None => build_slot_icon(item).map(|icon| {
+            if icon == "icon_ring" {
+                "icon_ring_left"
+            } else {
+                icon
+            }
+        }),
+    }
+}
+
+fn build_slot_icon(item: &BuildItemView) -> Option<&'static str> {
     if item.is_jewel {
         return Some("icon_jewel");
     }
@@ -310,7 +337,7 @@ pub fn build_item_icon(item: &BuildItemView) -> Option<&'static str> {
     if slot.starts_with("Ring ") {
         return Some("icon_ring");
     }
-    if slot.starts_with("Flask ") {
+    if slot.starts_with("Flask ") || slot.starts_with("Charm ") {
         return Some("icon_flask");
     }
     slot_type_icon(slot)

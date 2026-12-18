@@ -47,6 +47,7 @@ fn pool_item(spec: &Spec<'_>) -> BuildItemView {
         ..RawItem::default()
     };
     BuildItemView {
+        item_type: None,
         id: spec.id,
         title: format!("{} — {}", spec.name, spec.base),
         name: super::item_name(&raw),
@@ -317,7 +318,7 @@ fn lists_the_items_that_fit_a_slot_and_marks_items_worn_elsewhere() {
     list[1].equipped_slot = Some("Ring 1".to_owned());
     let titles: Vec<String> = slot_choices("Ring 2", &list, None, &BTreeSet::new())
         .into_iter()
-        .map(|choice| choice.title)
+        .map(|choice| choice.label())
         .collect();
     assert_eq!(
         titles,
@@ -325,7 +326,7 @@ fn lists_the_items_that_fit_a_slot_and_marks_items_worn_elsewhere() {
     );
     let worn: Vec<String> = slot_choices("Ring 1", &list, Some(2), &BTreeSet::new())
         .into_iter()
-        .map(|choice| choice.title)
+        .map(|choice| choice.label())
         .collect();
     assert_eq!(worn, ["Doom Loop — Iron Ring", "Andvarius — Gold Ring"]);
 }
@@ -354,7 +355,7 @@ fn lists_the_jewels_of_the_build_for_a_tree_socket() -> TestResult {
     };
     let titles: Vec<String> = socket_choices(&build, &empty, &BTreeSet::from([10]))
         .into_iter()
-        .map(|choice| choice.title)
+        .map(|choice| choice.label())
         .collect();
     assert_eq!(
         titles,

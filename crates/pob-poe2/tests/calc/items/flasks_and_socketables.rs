@@ -4,7 +4,7 @@ use crate::common::builders::life_flask;
 use crate::common::builders::tree_and_constants;
 use crate::common::builders::{buff_tag, eval_fixture, mod_json, num, stat_buff_skill};
 use crate::common::{eval_build, gem_slot};
-use crate::items::charms_and_runes::{eval_wand_with, fire};
+use crate::items::augments::charms_and_runes::{eval_wand_with, fire};
 use pob_poe2::mod_parser::parse_mod;
 use serde_json::{Value, json};
 

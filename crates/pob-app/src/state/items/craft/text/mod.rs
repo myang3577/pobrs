@@ -9,7 +9,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use super::super::reader::ItemReader;
 use super::anoint::anointed_node;
 use super::identity::Identity;
-use super::properties::{Source, is_property, parsed_sources};
+use super::properties::{Source, SourceKind, is_property, parsed_sources};
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, invalid};
 use crate::AppError;
 
@@ -207,7 +207,7 @@ impl CraftText {
             let source = self
                 .sources
                 .iter()
-                .filter(|source| source.roll_id.is_some())
+                .filter(|source| source.editable())
                 .nth(index)
                 .ok_or_else(|| invalid(format!("modifier index {index} is out of range")))?;
             self.remove_source(&source.lines.clone());
@@ -232,7 +232,7 @@ impl CraftText {
             .sources
             .iter()
             .filter(|source| {
-                source.implicit && self.index_of_original(source.lines.start).is_some()
+                source.implicit() && self.index_of_original(source.lines.start).is_some()
             })
             .count();
         self.update_implicit_header(count);
@@ -307,7 +307,9 @@ impl CraftText {
     }
 
     fn current_mod_at(&self, source: &Source, start: usize) -> Option<TaggedModLine> {
-        source.roll_id?;
+        if !source.editable() {
+            return None;
+        }
         let raw = self.lines.get(start)?.text.trim();
         let mut line = tagged_mod_from_raw(raw, source);
         for orig in source.lines.start + 1..source.lines.end {
@@ -327,7 +329,7 @@ impl CraftText {
     fn implicit_sources(&self) -> impl Iterator<Item = (&Source, &str)> {
         self.sources
             .iter()
-            .filter(|source| source.implicit)
+            .filter(|source| source.implicit())
             .filter_map(|source| {
                 let index = self.index_of_original(source.lines.start)?;
                 Some((source, self.text_at(index)))
@@ -400,7 +402,7 @@ impl CraftText {
         );
         self.sources.push(Source {
             lines: index..index + 1,
-            implicit,
+            kind: SourceKind::from_implicit(implicit),
             roll_id: None,
             active_explicit: !implicit,
             crucible: false,
@@ -411,7 +413,7 @@ impl CraftText {
         let target = self
             .sources
             .iter()
-            .filter(|source| !implicit || source.implicit)
+            .filter(|source| !implicit || source.implicit())
             .filter_map(|source| self.index_of_original(source.lines.end - 1))
             .max();
         if let Some(last) = target {
@@ -521,7 +523,9 @@ impl CraftText {
 }
 
 fn mod_at(lines: &[TextLine], source: &Source) -> Option<TaggedModLine> {
-    source.roll_id?;
+    if !source.editable() {
+        return None;
+    }
     let raw = lines.get(source.lines.start)?.text.trim();
     let mut line = tagged_mod_from_raw(raw, source);
     for extra in &lines[source.lines.start + 1..source.lines.end] {

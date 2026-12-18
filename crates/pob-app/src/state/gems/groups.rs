@@ -4,11 +4,15 @@ use pob_core::Game;
 use pob_core::build_xml::{
     BuildDocument, GemSpec, SkillGroup, SkillSet, SkillWeaponSets, Unmodelled,
 };
+use pob_data_gen::game_data::GemListing;
 
 use super::{GemCorruption, GemPick, MAX_FORM_LEVEL, MAX_SKILL_COUNT};
 use crate::AppError;
 use crate::state::AppState;
-use crate::state::edit::{active_skill_set_mut, ensure_active_skill_set_mut, trim_non_empty};
+use crate::state::edit::{
+    active_skill_set_mut, active_skill_set_ref, ensure_active_skill_set_mut, trim_non_empty,
+};
+use crate::state::items::active_item_set_ref;
 
 /// A gem of a pasted skill group.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -127,9 +131,10 @@ impl AppState {
             ));
         }
         self.recorded(|state| {
-            let game = state.active_build_ref()?.game;
+            let doc = state.active_build_ref()?;
+            let game = doc.game;
             let mut gems = Vec::with_capacity(paste.gems.len());
-            for gem in &paste.gems {
+            for (index, gem) in paste.gems.iter().enumerate() {
                 let name = gem.name_spec.trim();
                 if name.is_empty() {
                     return Err(AppError::InvalidInput("gem name is empty".to_owned()));
@@ -139,7 +144,8 @@ impl AppState {
                     gem_id: gem.gem_id.as_deref(),
                     skill_id: gem.skill_id.as_deref(),
                 };
-                let (gem_id, skill_id) = state.resolve_gem(game, &pick).unzip();
+                let (gem_id, skill_id) =
+                    resolve_pasted_gem(state, doc, &pick, paste.weapon_sets, index);
                 let mut spec = GemSpec {
                     name_spec: name.to_owned(),
                     skill_id,
@@ -175,4 +181,56 @@ impl AppState {
             Ok(set.groups.len() - 1)
         })
     }
+}
+
+fn resolve_pasted_gem(
+    state: &AppState,
+    doc: &BuildDocument,
+    pick: &GemPick<'_>,
+    sets: SkillWeaponSets,
+    index: usize,
+) -> (Option<String>, Option<String>) {
+    let resolved = state.resolve_gem(doc.game, pick);
+    if doc.game != Game::Poe2 || index != 0 || pick.gem_id.is_some() || pick.skill_id.is_some() {
+        return resolved.unzip();
+    }
+    let listed = resolved.as_ref().is_some_and(|(gem_id, _)| {
+        state
+            .bundle(doc.game)
+            .and_then(|bundle| bundle.data.gem_by_id(gem_id))
+            .is_some_and(|gem| gem.listing != GemListing::Hidden)
+    });
+    if listed {
+        resolved.unzip()
+    } else {
+        (
+            None,
+            pasted_default_skill(doc, sets, pick.name).map(str::to_owned),
+        )
+    }
+}
+
+fn pasted_default_skill<'a>(
+    doc: &'a BuildDocument,
+    sets: SkillWeaponSets,
+    name: &str,
+) -> Option<&'a str> {
+    let active = active_item_set_ref(doc).map_or(1, |set| set.weapon_set);
+    let weapon_set = sets.active_set(active);
+    let mut skills = active_skill_set_ref(doc)?
+        .groups
+        .iter()
+        .filter_map(|group| {
+            if group.source.as_deref() != Some("Default Attack")
+                || pob_poe2::calc::weapon_slot_set(group.slot.as_deref()?) != Some(weapon_set)
+            {
+                return None;
+            }
+            let gem = group.gems.first()?;
+            (gem.name_spec == name)
+                .then_some(gem.skill_id.as_deref())
+                .flatten()
+        });
+    let skill = skills.next()?;
+    skills.next().is_none().then_some(skill)
 }

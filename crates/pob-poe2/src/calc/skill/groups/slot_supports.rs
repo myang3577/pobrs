@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::item_skills::ItemSkill;
 use super::{GrantedGroups, add_gem};
+use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::calc::skill::gem_skill;
 
 /// The plain groups with supports in each slot. The supports also support the skills of the item
@@ -39,13 +39,13 @@ impl<'a> SlotSupports<'a> {
         }
     }
 
-    /// Adds the supports of the plain groups in the slot of `skill` to its group.
-    pub(super) fn add_to(&mut self, skill: &ItemSkill<'_>, group: &mut SkillGroup) {
-        let Some((&slot, slot_groups)) = self.groups.get_key_value(skill.slot) else {
+    /// Adds the supports of the plain groups in the source slot to the granted group.
+    pub(super) fn add_to(&mut self, slot: &str, supports: bool, group: &mut SkillGroup) {
+        let Some((&slot, slot_groups)) = self.groups.get_key_value(slot) else {
             return;
         };
         self.used.insert(slot);
-        if !skill.supports {
+        if !supports {
             return;
         }
         let gems = slot_groups
@@ -68,7 +68,9 @@ impl<'a> SlotSupports<'a> {
             .copied()
             .collect();
         for (group, original) in list.groups.iter_mut().zip(&list.original_indices) {
-            if original.is_some_and(|original| migrated.contains(&original)) {
+            if original.is_some_and(|original| migrated.contains(&original))
+                && group.source.as_deref() != Some(DEFAULT_ATTACK_SOURCE)
+            {
                 group.slot = None;
             }
         }
