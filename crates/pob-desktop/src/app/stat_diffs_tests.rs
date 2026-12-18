@@ -53,6 +53,7 @@ fn ctrl_d_hides_the_item_stat_changes_on_each_tab_and_the_chip_shows_them_again(
         TabId::Party,
         TabId::ImportExport,
         TabId::Compare,
+        TabId::Preview,
     ];
     for tab in tabs {
         show(&mut shell, tab);
