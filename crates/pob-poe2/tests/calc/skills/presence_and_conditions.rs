@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::common::builders::{mod_json, num};
+use crate::common::builders::{mod_json, num, stat_mapping, stat_mod};
 use crate::common::{
     eval_build, eval_simple, fire_spell, gem_slot, skill_def, skill_with_stat_map,
 };
@@ -23,16 +23,13 @@ fn minion_mark() -> Value {
           "limit": 25.0, "limitTotal": true },
         { "type": "GlobalEffect", "effectType": "Curse", "effectName": "MinionMark" }
     ]);
-    let mapped = json!({
-        "mods": [mod_json("DamageTaken", "INC", &json!(10.0), &tags)],
-        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    });
+    let mapped = stat_mapping(&stat_mod("DamageTaken", "INC", &tags));
     skill_with_stat_map(
         "MinionMark",
         Some(0.5),
         &["Spell", "Mark"],
         &["spell"],
-        &json!([{ "key": "minion_mark", "value": 1.0 }]),
+        &json!([{ "key": "minion_mark", "value": 10.0 }]),
         &json!({ "minion_mark": mapped }),
     )
 }

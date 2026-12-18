@@ -3,7 +3,7 @@
 use serde_json::json;
 
 use crate::common::builders::{
-    buff_tag, eval_fixture, mod_json, num, stat_buff_skill, tree_and_constants,
+    buff_tag, eval_fixture, mod_json, num, stat_buff_skill, stat_mod, tree_and_constants,
 };
 use crate::common::{eval_simple, fire_spell, gem_slot, skill_with_stat_map};
 
@@ -13,15 +13,13 @@ const ES_MOD: &str = r#"<CustomModifierBlock title="T" enabled="true">+2000 to m
 fn eternal_life_energy_shield_absorbs_bypassed_damage() -> Result<(), String> {
     let empty = json!([]);
     let tag = buff_tag("EternalBuff");
-    let mods = json!([
-        mod_json("EternalLife", "FLAG", &json!(true), &tag),
-        mod_json("PhysicalEnergyShieldBypass", "BASE", &json!(50.0), &tag)
-    ]);
-    let (tree, constants) = tree_and_constants(&[("eternal_life", mods)])?;
+    let (tree, constants) = tree_and_constants(&[])?;
     let buff = stat_buff_skill(
         "EternalBuff",
-        "eternal_life",
-        &constants.skill_stat_map["eternal_life"],
+        &[
+            (1.0, stat_mod("EternalLife", "FLAG", &tag)),
+            (50.0, stat_mod("PhysicalEnergyShieldBypass", "BASE", &tag)),
+        ],
     );
     let out = eval_fixture(
         &tree,
@@ -88,18 +86,9 @@ fn support_mana_multiplier_raises_skill_cost() -> Result<(), String> {
 #[test]
 fn main_buff_skill_still_emits_secondary_offence_outputs() -> Result<(), String> {
     let empty = json!([]);
-    let mods = json!([mod_json(
-        "Damage",
-        "INC",
-        &json!(10.0),
-        &buff_tag("MainBuff")
-    )]);
-    let (tree, constants) = tree_and_constants(&[("main_buff", mods)])?;
-    let buff = stat_buff_skill(
-        "MainBuff",
-        "main_buff",
-        &constants.skill_stat_map["main_buff"],
-    );
+    let damage = stat_mod("Damage", "INC", &buff_tag("MainBuff"));
+    let (tree, constants) = tree_and_constants(&[])?;
+    let buff = stat_buff_skill("MainBuff", &[(10.0, damage)]);
     let out = eval_fixture(
         &tree,
         &constants,
@@ -116,14 +105,9 @@ fn main_buff_skill_still_emits_secondary_offence_outputs() -> Result<(), String>
 /// Armour of a build whose buff group uses weapon set `set`, with the given item set attributes.
 fn armour_with_buff_in_set(set: u32, item_set_attrs: &str) -> Result<f64, String> {
     let empty = json!([]);
-    let mods = json!([mod_json(
-        "Armour",
-        "BASE",
-        &json!(500.0),
-        &buff_tag("SetBuff")
-    )]);
-    let (tree, constants) = tree_and_constants(&[("set_buff", mods)])?;
-    let buff = stat_buff_skill("SetBuff", "set_buff", &constants.skill_stat_map["set_buff"]);
+    let armour = stat_mod("Armour", "BASE", &buff_tag("SetBuff"));
+    let (tree, constants) = tree_and_constants(&[])?;
+    let buff = stat_buff_skill("SetBuff", &[(500.0, armour)]);
     let items = format!(r#"<Items activeItemSet="1"><ItemSet id="1" {item_set_attrs}/></Items>"#);
     let skills = format!(
         r#"{}<Skill enabled="true" set1="{}" set2="{}"><Gem nameSpec="SetBuff" skillId="SetBuff" level="1" enabled="true" enableGlobal1="true"/></Skill>"#,
@@ -160,17 +144,13 @@ fn eternal_life_warning_fixture(
 ) -> Result<Option<bool>, String> {
     let empty = json!([]);
     let tag = buff_tag("EternalFlag");
-    let mods = if with_eternal_life {
-        json!([mod_json("EternalLife", "FLAG", &json!(true), &tag)])
+    let stats = if with_eternal_life {
+        vec![(1.0, stat_mod("EternalLife", "FLAG", &tag))]
     } else {
-        json!([])
+        Vec::new()
     };
-    let (tree, constants) = tree_and_constants(&[("eternal_flag", mods)])?;
-    let buff = stat_buff_skill(
-        "EternalFlag",
-        "eternal_flag",
-        &constants.skill_stat_map["eternal_flag"],
-    );
+    let (tree, constants) = tree_and_constants(&[])?;
+    let buff = stat_buff_skill("EternalFlag", &stats);
     let mut main_free = fire_spell("MainFree", 10.0, 20.0);
     main_free["levels"][0]["cost"] = json!({ "Mana": 10.0 });
     let mut life_spell = fire_spell("LifeSpell", 10.0, 20.0);
@@ -259,15 +239,15 @@ const SPELL: u64 = 2;
 
 #[test]
 fn extra_damage_buff_with_a_mana_cost_threshold_needs_a_mana_cost() -> Result<(), String> {
-    let buff = json!([{
-        "name": "DamageGainAsLightning", "mod_type": "BASE", "value": 50.0,
+    let buff = json!({
+        "name": "DamageGainAsLightning", "mod_type": "BASE", "value": null,
         "flags": SPELL, "keyword_flags": 0, "tags": [
             { "type": "GlobalEffect", "effectType": "Buff" },
             { "type": "StatThreshold", "stat": "ManaCost", "threshold": 1 }
         ]
-    }]);
-    let (tree, constants) = tree_and_constants(&[("tempest", buff)])?;
-    let tempest = stat_buff_skill("Tempest", "tempest", &constants.skill_stat_map["tempest"]);
+    });
+    let (tree, constants) = tree_and_constants(&[])?;
+    let tempest = stat_buff_skill("Tempest", &[(50.0, buff)]);
     let empty = json!([]);
     let lightning = |cost: f64| -> Result<f64, String> {
         let mut spell = fire_spell("Spell", 100.0, 100.0);
