@@ -389,6 +389,15 @@ impl TextArea {
         replace_text(&mut self.aria_label, label.into(), cx);
     }
 
+    /// Replace the placeholder text shown while the area is empty.
+    pub fn set_placeholder(
+        &mut self,
+        placeholder: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        replace_text(&mut self.placeholder, placeholder.into(), cx);
+    }
+
     /// Replace the per-run foreground colour spans.
     pub fn set_color_spans(&mut self, spans: Vec<ColorSpan>, cx: &mut Context<Self>) {
         let next = normalize_spans(self.core.buffer.text(), spans);

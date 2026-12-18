@@ -3,8 +3,8 @@
 use std::ops::Range;
 
 use gpui::{
-    App, AvailableSpace, Bounds, Entity, Font, IntoElement, LayoutId, PaintQuad, Pixels, Point,
-    ScrollHandle, ShapedLine, Size, Style, TextAlign, Window, fill, point, px, size,
+    App, AvailableSpace, Bounds, ContentMask, Entity, Font, IntoElement, LayoutId, PaintQuad,
+    Pixels, Point, ScrollHandle, ShapedLine, Size, Style, TextAlign, Window, fill, point, px, size,
 };
 
 use super::TextArea;
@@ -248,7 +248,21 @@ fn caret_x(area: &TextArea, window: &Window, cx: &App) -> Option<Pixels> {
     Some(area.x_for_offset(row_ix, cursor, window, cx))
 }
 
+/// Paints the text, the selection, and the caret. A scrolled row that reaches into the top or
+/// bottom padding is cut at its edge, so a box of whole rows shows no part of the next row.
 fn paint_content(prepaint: &mut PrepaintState, window: &mut Window, cx: &mut App) {
+    let viewport = prepaint.viewport_bounds;
+    let pad_y = prepaint.pad_y.min(viewport.size.height / 2.);
+    let text_box = Bounds::new(
+        point(viewport.origin.x, viewport.origin.y + pad_y),
+        size(viewport.size.width, viewport.size.height - pad_y * 2.),
+    );
+    window.with_content_mask(Some(ContentMask { bounds: text_box }), |window| {
+        paint_rows(prepaint, window, cx);
+    });
+}
+
+fn paint_rows(prepaint: &mut PrepaintState, window: &mut Window, cx: &mut App) {
     let text_left = prepaint.content_origin.x + prepaint.pad_x;
     let text_top = prepaint.content_origin.y + prepaint.pad_y;
     let line_height = prepaint.line_height;
