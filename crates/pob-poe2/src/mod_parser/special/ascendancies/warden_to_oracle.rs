@@ -42,6 +42,14 @@ special_lines! {
                 .with_tag(percent_stat("LifeCost", c.num(1)).floor())
                 .with_tag(stat_at_least_stat("LifeUnreserved", "LifeCost")),
         ],
+        "attacks gain added physical damage equal to (%d+)%% of their life cost" => [
+            base("PhysicalMin", 1.0)
+                .with_flags(ModFlags::ATTACK)
+                .with_tag(percent_stat("LifeCost", c.num(1)).floor()),
+            base("PhysicalMax", 1.0)
+                .with_flags(ModFlags::ATTACK)
+                .with_tag(percent_stat("LifeCost", c.num(1)).floor()),
+        ],
         "gain maximum life instead of maximum energy shield from equipped armour items" => [
             flag("ConvertArmourESToLife"),
         ],

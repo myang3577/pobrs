@@ -106,6 +106,10 @@ impl Subject {
         for effect in &node.mastery_effects {
             effect.stats.iter().for_each(|line| self.stats.push(line));
         }
+        for variant in &node.variants {
+            self.stats.push(&variant.name);
+            variant.stats.iter().for_each(|line| self.stats.push(line));
+        }
         for line in timeless.into_iter().flat_map(|timeless| &timeless.stats) {
             self.stats.push(line);
         }

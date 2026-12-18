@@ -3,7 +3,7 @@
 use pob_core::tree_annotations::TimelessNodeAnnotation;
 
 use super::{Build, check, named, search, three};
-use crate::layout::{GraphNode, MasteryEffect, NodeKind};
+use crate::layout::{GraphNode, GraphVariant, MasteryEffect, NodeKind};
 
 fn typed() -> Vec<GraphNode> {
     let mut mastery = named(7, NodeKind::Mastery, "Life Mastery", &[]);
@@ -122,4 +122,28 @@ fn skips_the_nodes_whose_unlock_constraint_is_unmet() {
     };
     assert_eq!(search(&three(), "fire, heart", &build), [1]);
     assert_eq!(search(&three(), "walker", &build), Vec::<u32>::new());
+}
+
+#[test]
+fn matches_the_names_and_stats_of_the_variants_of_a_variant_node() {
+    let mut node = named(1, NodeKind::Notable, "Ancestral Bond", &[]);
+    node.variants = vec![
+        GraphVariant {
+            name: "Redblade".to_owned(),
+            stats: vec!["+20 to Strength".to_owned()],
+        },
+        GraphVariant {
+            name: "Brinerot".to_owned(),
+            stats: vec!["+20 to Dexterity".to_owned()],
+        },
+    ];
+    check(
+        &[node, named(2, NodeKind::Notable, "Other", &[])],
+        &[
+            ("redblade", &[1]),
+            ("to dexterity", &[1]),
+            ("ancestral", &[1]),
+            ("other", &[2]),
+        ],
+    );
 }

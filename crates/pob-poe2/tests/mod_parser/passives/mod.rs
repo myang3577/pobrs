@@ -3,5 +3,6 @@
 
 mod capped_scaling_wordings;
 mod combat_state_wordings;
+mod knight_and_master_at_arms_wordings;
 mod recent_event_wordings;
 mod threshold_and_immunity_wordings;

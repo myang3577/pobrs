@@ -1,12 +1,39 @@
 //! Formats a hovered passive node for `Ctrl+C` clipboard copy.
 
+use pob_core::Game;
 use pob_core::tree_annotations::TimelessNodeAnnotation;
-use pob_workbench::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeView};
+use pob_workbench::views::tree::nodes::{
+    MasteryEffectView, NodeChoice, TreeNodeKind, TreeNodeView,
+};
 
-/// Formats `node` for the clipboard (`# Name\nstat\n...`). Returns `None` for jewel sockets.
+/// The names and the extra stats of the variants that a variant node without a chosen variant
+/// lists.
+fn variant_lines(node: &TreeNodeView, replaced: bool) -> Vec<&str> {
+    let Some(NodeChoice::Variant { variants }) = &node.choice else {
+        return Vec::new();
+    };
+    if replaced {
+        return Vec::new();
+    }
+    variants
+        .iter()
+        .flat_map(|variant| {
+            let extra = variant
+                .extra_stats(&node.stats)
+                .map(|(_, line)| line.as_str());
+            std::iter::once(variant.name.as_str()).chain(extra)
+        })
+        .collect()
+}
+
+/// Formats `node` for the clipboard (`# Name\nstat\n...`, with `(#id)` after the name in `PoE` 2).
+/// A multiple-choice variant node that the build has not replaced lists its variants. Returns
+/// `None` for jewel sockets.
 #[must_use]
 pub(crate) fn format_node_copy(
+    game: Game,
     node: &TreeNodeView,
+    replaced: bool,
     mastery_effect: Option<&MasteryEffectView>,
     timeless: Option<&TimelessNodeAnnotation>,
 ) -> Option<String> {
@@ -15,7 +42,10 @@ pub(crate) fn format_node_copy(
     }
     let name = timeless.map_or(node.name.as_str(), |t| t.display_name.as_str());
     let mut lines: Vec<&str> = Vec::new();
-    let header = format!("# {name}");
+    let header = match game {
+        Game::Poe1 => format!("# {name}"),
+        Game::Poe2 => format!("# {name} (#{})", node.id),
+    };
     lines.push(&header);
 
     if let Some(timeless) = timeless
@@ -24,6 +54,7 @@ pub(crate) fn format_node_copy(
         lines.extend(timeless.stats.iter().map(String::as_str));
     } else {
         lines.extend(node.stats.iter().map(String::as_str));
+        lines.extend(variant_lines(node, replaced));
         if node.kind == TreeNodeKind::Mastery
             && let Some(effect) = mastery_effect
         {
@@ -44,8 +75,11 @@ pub(crate) fn format_node_copy(
 
 #[cfg(test)]
 mod tests {
+    use pob_core::Game;
     use pob_core::tree_annotations::TimelessNodeAnnotation;
-    use pob_workbench::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeView};
+    use pob_workbench::views::tree::nodes::{
+        MasteryEffectView, NodeChoice, NodeVariantView, TreeNodeKind, TreeNodeView,
+    };
 
     use super::format_node_copy;
     use crate::tabs::tree::model::test_tree_node;
@@ -60,11 +94,51 @@ mod tests {
     fn formats_notable_and_skips_sockets() {
         let notable = sample_node(TreeNodeKind::Notable);
         assert_eq!(
-            format_node_copy(&notable, None, None).as_deref(),
+            format_node_copy(Game::Poe1, &notable, false, None, None).as_deref(),
             Some("# Heart of Oak\n+10% to maximum Life\n")
         );
         let socket = sample_node(TreeNodeKind::Socket);
-        assert_eq!(format_node_copy(&socket, None, None), None);
+        assert_eq!(
+            format_node_copy(Game::Poe1, &socket, false, None, None),
+            None
+        );
+    }
+
+    #[test]
+    fn poe2_copy_text_has_the_node_id() {
+        let notable = sample_node(TreeNodeKind::Notable);
+        assert_eq!(
+            format_node_copy(Game::Poe2, &notable, false, None, None).as_deref(),
+            Some("# Heart of Oak (#10)\n+10% to maximum Life\n")
+        );
+    }
+
+    #[test]
+    fn lists_the_variants_of_a_variant_node_without_a_chosen_variant() {
+        let variant = |effect_id, name: &str, stats: &[&str]| NodeVariantView {
+            effect_id,
+            name: name.to_owned(),
+            stats: stats.iter().map(|&line| line.to_owned()).collect(),
+            unsupported_lines: Vec::new(),
+        };
+        let mut node = sample_node(TreeNodeKind::Notable);
+        node.choice = Some(NodeChoice::Variant {
+            variants: vec![
+                variant(1, "Redblade", &["+10% to maximum Life", "+20 to Strength"]),
+                variant(2, "Brinerot", &["+20 to Dexterity"]),
+            ],
+        });
+        assert_eq!(
+            format_node_copy(Game::Poe2, &node, false, None, None).as_deref(),
+            Some(
+                "# Heart of Oak (#10)\n+10% to maximum Life\nRedblade\n+20 to Strength\n\
+                 Brinerot\n+20 to Dexterity\n"
+            )
+        );
+        assert_eq!(
+            format_node_copy(Game::Poe2, &node, true, None, None).as_deref(),
+            Some("# Heart of Oak (#10)\n+10% to maximum Life\n")
+        );
     }
 
     #[test]
@@ -77,7 +151,7 @@ mod tests {
             unsupported_lines: Vec::new(),
         };
         assert_eq!(
-            format_node_copy(&mastery, Some(&effect), None).as_deref(),
+            format_node_copy(Game::Poe1, &mastery, false, Some(&effect), None).as_deref(),
             Some("# Heart of Oak\n+50 to maximum Life\n")
         );
 
@@ -91,7 +165,7 @@ mod tests {
             jewel_name: "Glorious Vanity".to_owned(),
         };
         assert_eq!(
-            format_node_copy(&notable, None, Some(&replaced)).as_deref(),
+            format_node_copy(Game::Poe1, &notable, false, None, Some(&replaced)).as_deref(),
             Some("# Cult of Fire\n+30% Fire Damage\n")
         );
     }
