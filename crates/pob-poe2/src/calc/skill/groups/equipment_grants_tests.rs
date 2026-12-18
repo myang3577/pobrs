@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use super::tests::{item_groups, sigil_gem, skill_entry};
 
-fn data() -> Result<GameDataBundle, String> {
+pub(super) fn data() -> Result<GameDataBundle, String> {
     let skills = [
         ("Melee1HSwordPlayer", "Sword Strike"),
         ("MeleeSwordSwordPlayer", "Dual Sword Strike"),
@@ -13,6 +13,7 @@ fn data() -> Result<GameDataBundle, String> {
         ("Melee2HSwordPlayer", "Two-Handed Sword Strike"),
         ("Melee1HMacePlayer", "Mace Strike"),
         ("MeleeSpearPlayer", "Spear Stab"),
+        ("MeleeSpearOffHandPlayer", "Spear Stab"),
         ("SpearThrowPlayer", "Spear Throw"),
         ("ShrapnelTrapThrowPlayer", "Shrapnel Trap"),
         ("ParryPlayer", "Parry"),
@@ -20,16 +21,26 @@ fn data() -> Result<GameDataBundle, String> {
         ("ParrySwordPlayer", "Parry"),
         ("ParrySwordTwoHandPlayer", "Parry"),
         ("ShieldBlockPlayer", "Raise Shield"),
+        ("BloodbarrierPlayer", "Bloodbarrier"),
+        ("SupportMinionPactPlayer", "Minion Pact I"),
     ];
     let mut gems = Vec::new();
     let mut effects = Vec::new();
     for (id, name) in skills {
+        let is_support = id.starts_with("Support");
         let mut gem = sigil_gem();
         gem["id"] = json!(format!("Gem/{id}"));
         gem["name"] = json!(name);
         gem["granted_effect_id"] = json!(id);
+        gem["is_support"] = json!(is_support);
         gems.push(gem);
-        effects.push(skill_entry(id, name, 20));
+        let mut effect = skill_entry(id, name, 20);
+        if is_support {
+            // Saved groups name their supports, and names only find socketable gems.
+            effect["is_support"] = json!(true);
+            effect["origin"] = json!("gem");
+        }
+        effects.push(effect);
     }
     let grant = |id, off_hand_only| json!({"skill_id": id, "off_hand_only": off_hand_only});
     serde_json::from_value(pob_fixtures::complete_game_data(json!({
@@ -60,7 +71,7 @@ fn bases() -> Vec<Value> {
             "implicit_mod_types": [], "req_level": 1, "req_str": 0, "req_dex": 0,
             "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false
         });
-        if item_type != "Shield" {
+        if !matches!(item_type, "Shield" | "Ring") {
             base["weapon"] = json!({
                 "attack_rate_base": 1.5, "crit_chance_base": 5, "phys_min": 4, "phys_max": 8,
                 "fire_min": 0, "fire_max": 0, "cold_min": 0, "cold_max": 0,
@@ -82,6 +93,19 @@ fn bases() -> Vec<Value> {
             "targe",
             Some("Grants Skill: Parry"),
         ),
+        base(
+            "Iron Buckler",
+            "Shield",
+            "buckler",
+            Some("Grants Skill: Parry"),
+        ),
+        base(
+            "Splintered Tower Shield",
+            "Shield",
+            "shield",
+            Some("Grants Skill: Raise Shield"),
+        ),
+        base("Iron Ring", "Ring", "ring", None),
         base(
             "Blazon Crest Shield",
             "Shield",
@@ -117,7 +141,7 @@ fn bases() -> Vec<Value> {
     ]
 }
 
-fn build(main: &str, off: &str, groups: &str) -> Result<BuildDocument, String> {
+pub(super) fn build(main: &str, off: &str, groups: &str) -> Result<BuildDocument, String> {
     BuildDocument::parse(&format!(
         r#"<PathOfBuilding2><Build level="80"/><Skills><SkillSet id="1">{groups}</SkillSet></Skills>
         <Items activeItemSet="1">
@@ -131,7 +155,7 @@ fn build(main: &str, off: &str, groups: &str) -> Result<BuildDocument, String> {
     .map_err(|err| err.to_string())
 }
 
-fn ids(groups: &[SkillGroup]) -> Vec<&str> {
+pub(super) fn ids(groups: &[SkillGroup]) -> Vec<&str> {
     groups
         .iter()
         .filter_map(|group| group.gems[0].skill_id.as_deref())
@@ -172,6 +196,34 @@ fn weapon_pairs_grant_each_equipment_skill_once() -> Result<(), String> {
                 Some("Weapon 2")
             );
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn buckler_with_other_item_skills_grants_the_shield_parry() -> Result<(), String> {
+    let data = data()?;
+    let buckler = "Iron Buckler\nImplicits: 1\nGrants Skill: Parry\nInflict Corrupted Blood for 5.55 \
+        seconds on Block, dealing 55.5% of your maximum Life as Physical damage per second";
+    let cases: [(_, &[&str]); 2] = [
+        ("", &["BloodbarrierPlayer", "ParryPlayer"]),
+        (
+            "Hardwood Spear",
+            &[
+                "BloodbarrierPlayer",
+                "MeleeSpearOffHandPlayer",
+                "SpearThrowPlayer",
+                "ParryPlayer",
+            ],
+        ),
+    ];
+    for (main, expected) in cases {
+        let doc = build(main, buckler, "")?;
+        let doc = item_groups(&doc, &data).ok_or("expected equipment groups")?;
+        let groups = &doc.skill_sets[0].groups;
+        assert_eq!(ids(groups), expected, "{main}");
+        let parry = groups.last().ok_or("missing Parry")?;
+        assert_eq!(parry.slot.as_deref(), Some("Weapon 2"));
     }
     Ok(())
 }

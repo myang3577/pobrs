@@ -4,6 +4,8 @@ mod build_groups;
 mod equipment_grants;
 #[cfg(test)]
 mod equipment_grants_tests;
+#[cfg(test)]
+mod equipment_legacy_tests;
 mod explode;
 mod item_skills;
 mod list;
