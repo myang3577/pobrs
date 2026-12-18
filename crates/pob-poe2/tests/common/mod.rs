@@ -253,6 +253,55 @@ pub(crate) fn gem_slot(skill_id: &str, global: bool) -> String {
     )
 }
 
+/// `skill` where each modifier template of a stat with a number, except a flag, has a stat of its
+/// own with that number. The value of a stat replaces the number of its templates
+/// (`mergeLevelMod`), so a fixture gives the value of a modifier in its template, and upstream data
+/// has it in the stat.
+pub(crate) fn with_fixed_mod_stats(mut skill: Value) -> Value {
+    let sets = skill.get_mut("stat_sets").and_then(Value::as_array_mut);
+    for set in sets.into_iter().flatten() {
+        let constants = set["constant_stats"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let Some(map) = set.get_mut("stat_map").and_then(Value::as_object_mut) else {
+            continue;
+        };
+        let mut fixed = Vec::new();
+        for stat in constants {
+            let (Some(key), Some(value)) = (stat["key"].as_str(), stat["value"].as_f64()) else {
+                continue;
+            };
+            let mods = map.get_mut(key).and_then(|entry| entry.get_mut("mods"));
+            let Some(mods) = mods.and_then(Value::as_array_mut).filter(|_| value != 0.0) else {
+                continue;
+            };
+            let (numbers, others): (Vec<Value>, Vec<Value>) =
+                mods.drain(..).partition(|template| {
+                    template["value"].is_number() && template["mod_type"] != "FLAG"
+                });
+            *mods = others;
+            for (index, mut template) in numbers.into_iter().enumerate() {
+                let number = template["value"].take();
+                fixed.push((format!("{key} {index}"), number, template));
+            }
+        }
+        let mut added = Vec::new();
+        for (key, number, template) in fixed {
+            map.insert(
+                key.clone(),
+                json!({ "mods": [template], "groups": [], "div": null, "mult": null,
+                    "value": null, "base": null, "skill_flag": null }),
+            );
+            added.push(json!({ "key": key, "value": number }));
+        }
+        if let Some(stats) = set.get_mut("constant_stats").and_then(Value::as_array_mut) {
+            stats.extend(added);
+        }
+    }
+    skill
+}
+
 pub(crate) fn skill_with_stat_map(
     id: &str,
     cast_time: Option<f64>,
@@ -262,7 +311,7 @@ pub(crate) fn skill_with_stat_map(
     stat_map: &Value,
 ) -> Value {
     let empty: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
-    pob_fixtures::complete_skill(json!({
+    with_fixed_mod_stats(pob_fixtures::complete_skill(json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": id, "is_support": false, "cast_time": cast_time,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
@@ -274,7 +323,7 @@ pub(crate) fn skill_with_stat_map(
             "constant_stats": constants, "stat_map": stat_map,
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
         }]
-    }))
+    })))
 }
 
 /// A spell that deals `dot` fire damage over time each second.
@@ -319,15 +368,17 @@ pub(crate) fn fire_spell(id: &str, min: f64, max: f64) -> Value {
     )
 }
 
+/// A spell whose stat `stat` gives the modifier `target` (name and type) with the value of the
+/// stat, as a global effect.
 pub(crate) fn global_mod_skill(
     id: &str,
     types: &[&str],
     stat: (&str, f64),
-    target: (&str, &str, Option<f64>),
+    target: (&str, &str),
     effect: (&str, &str),
 ) -> Value {
     let tag = json!({ "type": "GlobalEffect", "effectType": effect.0, "effectName": effect.1 });
-    let mods = json!([{ "name": target.0, "mod_type": target.1, "value": target.2,
+    let mods = json!([{ "name": target.0, "mod_type": target.1, "value": null,
         "flags": 0, "keyword_flags": 0, "tags": [tag] }]);
     stat_mods_skill(id, types, stat, &mods)
 }

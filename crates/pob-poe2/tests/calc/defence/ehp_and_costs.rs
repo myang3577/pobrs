@@ -1,12 +1,12 @@
 //! Effective hit pool, max hit, recoup, and skill cost outputs.
 
 use pob_poe2::calc::CalcOutput;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::common::builders::{
     buff_tag, eval_fixture, mod_json, num, stat_buff_skill, tree_and_constants, weapon_base,
 };
-use crate::common::{eval_build, gem_slot, map_entry, skill_def};
+use crate::common::{eval_build, gem_slot, map_entry, skill_def, skill_with_stat_map};
 
 fn eval_with_mods(mods: &[&str], cfg: &str) -> Result<CalcOutput, String> {
     let custom = if mods.is_empty() {
@@ -89,7 +89,7 @@ fn unguarded_divisors_and_cull_give_numbers() -> Result<(), String> {
         "zero_div_def",
         &constants.skill_stat_map["zero_div_def"],
     );
-    let mut skill = skill_def(
+    let mut skill = skill_with_stat_map(
         "EdgeSkill",
         Some(0.7),
         &["Spell", "Damage", "Fire"],
@@ -99,6 +99,7 @@ fn unguarded_divisors_and_cull_give_numbers() -> Result<(), String> {
             { "key": "max_fire", "value": 100.0 },
             { "key": "zero_div_mods", "value": 1.0 }
         ]),
+        &json!({ "zero_div_mods": constants.skill_stat_map["zero_div_mods"] }),
     );
     skill["levels"][0]["cost"] = json!({ "Mana": 20.0 });
     let out = eval_fixture(
@@ -134,7 +135,7 @@ fn unguarded_divisors_and_cull_give_numbers() -> Result<(), String> {
     assert_eq!(out.number("PhysicalMaximumHitTaken"), Some(f64::INFINITY));
 
     // With positive cast speed and -100% CostEfficiency, both ManaCost and ManaPerSecondCost omit.
-    let zero_eff_mods = json!([mod_json("CostEfficiency", "INC", &json!(-100.0), &empty)]);
+    let zero_eff_mods = json!([mod_json("CostEfficiency", "INC", &Value::Null, &empty)]);
     let (t2, c2) = tree_and_constants(&[("zero_eff", zero_eff_mods)])?;
     let mut s2 = skill_def(
         "FastCostSkill",
@@ -144,7 +145,7 @@ fn unguarded_divisors_and_cull_give_numbers() -> Result<(), String> {
         &json!([
             { "key": "min_fire", "value": 100.0 },
             { "key": "max_fire", "value": 100.0 },
-            { "key": "zero_eff", "value": 1.0 }
+            { "key": "zero_eff", "value": -100.0 }
         ]),
     );
     s2["levels"][0]["cost"] = json!({ "Mana": 20.0 });

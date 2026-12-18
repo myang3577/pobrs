@@ -2,6 +2,8 @@
 
 mod skill_type_names;
 pub(super) mod tags;
+#[cfg(test)]
+mod tests;
 
 pub use skill_type_names::skill_type_name;
 
@@ -64,13 +66,17 @@ fn make_mod(
     m
 }
 
-fn convert_mod_val(kind: ModType, tpl_val: &Value, value: f64) -> Option<ModValue> {
+/// The value of a modifier. The value of a stat replaces the number of the template
+/// (`mergeLevelMod`), and a modifier without a stat keeps the number of its template.
+fn convert_mod_val(kind: ModType, tpl_val: &Value, stat_value: Option<f64>) -> Option<ModValue> {
+    let value = stat_value.unwrap_or(0.0);
     match tpl_val {
         Value::Null if kind == ModType::Flag => Some(ModValue::Bool(value != 0.0)),
         Value::Null => Some(ModValue::Number(value)),
         Value::Number(n) if kind == ModType::Flag => {
             Some(ModValue::Bool(n.as_f64().unwrap_or(0.0) != 0.0))
         }
+        Value::Number(_) if stat_value.is_some() => Some(ModValue::Number(value)),
         Value::Number(n) => Some(ModValue::Number(n.as_f64().unwrap_or(0.0))),
         Value::Bool(b) => Some(ModValue::Bool(*b)),
         _ => None,
@@ -95,7 +101,7 @@ pub(super) fn convert_static_mods(templates: &[StatModTemplate], source: &str) -
         .iter()
         .filter_map(|tpl| {
             let kind = ModType::from_pob_name(&tpl.mod_type).filter(|&k| k != ModType::List)?;
-            let mod_val = convert_mod_val(kind, &tpl.value, 0.0)?;
+            let mod_val = convert_mod_val(kind, &tpl.value, None)?;
             let tags = build_tags_for(tpl, &empty_types, false)?;
             Some(make_mod(&tpl.name, kind, mod_val, source, tpl, tags))
         })
@@ -196,7 +202,7 @@ impl Sink<'_> {
                     return;
                 }
                 "MinionModifier" | "TriggeredSkillMod" => {
-                    return self.add_nested_template(template, value, global);
+                    return self.add_nested_template(template, stat_key.map(|_| value), global);
                 }
                 _ => {}
             }
@@ -219,7 +225,7 @@ impl Sink<'_> {
         let Some(tags) = self.build_tags(template, global.is_some()) else {
             return;
         };
-        let Some(mod_val) = convert_mod_val(kind, &template.value, value) else {
+        let Some(mod_val) = convert_mod_val(kind, &template.value, stat_key.map(|_| value)) else {
             return;
         };
         if let Some(info) = global {
@@ -244,7 +250,7 @@ impl Sink<'_> {
     fn add_nested_template(
         &mut self,
         template: &StatModTemplate,
-        value: f64,
+        stat_value: Option<f64>,
         global: Option<GlobalEffectInfo>,
     ) {
         let Some(outer_tags) = self.build_tags(template, global.is_some()) else {
@@ -262,7 +268,7 @@ impl Sink<'_> {
         else {
             return;
         };
-        let Some(mod_val) = convert_mod_val(kind, &inner.value, value) else {
+        let Some(mod_val) = convert_mod_val(kind, &inner.value, stat_value) else {
             return;
         };
         let Some(inner_tags) = self.build_tags(&inner, false) else {

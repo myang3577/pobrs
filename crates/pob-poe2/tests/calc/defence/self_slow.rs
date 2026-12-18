@@ -54,7 +54,7 @@ fn an_item_curse_uses_the_skill_and_the_players_curse_effect() -> Result<(), Str
         name,
         &["AppliesCurse", "Hex"],
         ("chains_slow", -40.0),
-        ("TemporalChainsActionSpeed", "INC", None),
+        ("TemporalChainsActionSpeed", "INC"),
         ("Curse", name),
     );
     let gem = json!({

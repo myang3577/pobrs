@@ -9,7 +9,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::{CalcOutput, Poe2GameData, calculate_request};
 
-use crate::common::{skill_with_stat_map, standard_constants};
+use crate::common::{skill_with_stat_map, standard_constants, with_fixed_mod_stats};
 
 /// Reads a required numeric output stat.
 pub(crate) fn num(out: &CalcOutput, name: &str) -> Result<f64, String> {
@@ -69,6 +69,9 @@ fn fixture_output(
     (items_xml, skills_xml, config_xml): (&str, &str, &str),
     purpose: CalcPurpose,
 ) -> Result<CalcOutput, String> {
+    let skills: Vec<Value> = (skills.as_array().into_iter().flatten())
+        .map(|skill| with_fixed_mod_stats(skill.clone()))
+        .collect();
     let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t",
         "gems": gems, "bases": bases, "skills": skills

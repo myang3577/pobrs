@@ -37,7 +37,7 @@ fn inherited_spell_block_uses_the_shield_and_attack_cap() -> Result<(), Box<dyn 
         "InheritAttackBlock",
         &["Spell"],
         ("inherit_block", 1.0),
-        ("SpellBlockChanceIsBlockChance", "FLAG", None),
+        ("SpellBlockChanceIsBlockChance", "FLAG"),
         ("Buff", "Inherit Attack Block"),
     );
     inherit["stat_sets"][0]["stat_map"]["inherit_block"]["mods"][0]["value"] = json!(true);

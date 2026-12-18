@@ -213,18 +213,17 @@ fn broken_enemy_armour_zero_and_neg_armour_cap_100() -> Result<(), String> {
     )?;
     assert_eq!(broken.number("AverageHit"), Some(100.0));
 
-    let mut neg = skill_with_stat_map(
+    let neg = skill_with_stat_map(
         "PhysNeg",
         Some(1.0),
         &["Spell", "Damage", "Physical"],
         &["spell", "hit"],
         &json!([
             { "key": "min_phys", "value": 100.0 }, { "key": "max_phys", "value": 100.0 },
-            { "key": "neg_pdr", "value": 1.0 }
+            { "key": "neg_pdr", "value": -100.0 }
         ]),
         &json!({ "neg_pdr": map_entry("EnemyPhysicalDamageReduction", "BASE", None, 0) }),
     );
-    neg["stat_sets"][0]["stat_map"]["neg_pdr"]["mods"][0]["value"] = json!(-100.0);
     let neg_out = eval_simple(
         &json!([neg]),
         &gem_slot("PhysNeg", false),
@@ -239,25 +238,25 @@ fn curse_and_mark_limits_and_curse_effect_on_self() -> Result<(), String> {
     let mut hex_a = global_mod_skill(
         "HexA",
         &["Spell", "AppliesCurse", "Aura"],
-        ("hex_a_res", 1.0),
-        ("FireResist", "BASE", Some(-100.0)),
+        ("hex_a_res", -100.0),
+        ("FireResist", "BASE"),
         ("Curse", "Hex A"),
     );
     hex_a["stat_sets"][0]["constant_stats"] =
-        json!([{ "key": "hex_a_res", "value": 1.0 }, { "key": "aura_eff", "value": 20.0 }]);
+        json!([{ "key": "hex_a_res", "value": -100.0 }, { "key": "aura_eff", "value": 20.0 }]);
     hex_a["stat_sets"][0]["stat_map"]["aura_eff"] = map_entry("AuraEffect", "INC", None, 0);
     let hex_b = global_mod_skill(
         "HexB",
         &["Spell", "AppliesCurse"],
-        ("hex_b_taken", 1.0),
-        ("DamageTaken", "INC", Some(50.0)),
+        ("hex_b_taken", 50.0),
+        ("DamageTaken", "INC"),
         ("Curse", "Hex B"),
     );
     let mark_m = global_mod_skill(
         "MarkM",
         &["Spell", "Mark", "AppliesCurse"],
-        ("mark_taken", 1.0),
-        ("DamageTaken", "INC", Some(20.0)),
+        ("mark_taken", 20.0),
+        ("DamageTaken", "INC"),
         ("Curse", "Mark M"),
     );
     let slots = format!(
@@ -302,7 +301,7 @@ fn shock_magnitude_cap_and_exposure_max() -> Result<(), String> {
             "ShockMagBuff",
             &["Spell"],
             ("shock_mag", mag),
-            ("EnemyShockMagnitude", "INC", None),
+            ("EnemyShockMagnitude", "INC"),
             ("Buff", "Shock Mag"),
         );
         let out = eval_simple(&json!([bolt, buff]), &shock_skills, cfg)?;
@@ -313,7 +312,7 @@ fn shock_magnitude_cap_and_exposure_max() -> Result<(), String> {
         "FireExpDebuff",
         &["Spell"],
         ("debuff_fire_exp", 25.0),
-        ("FireExposure", "BASE", None),
+        ("FireExposure", "BASE"),
         ("Debuff", "Fire Exposure"),
     );
     let exp_slots = format!(
