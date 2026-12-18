@@ -210,6 +210,9 @@ impl TreeTab {
         if press.button != event.button || at.distance(press.at) > CLICK_SLOP {
             return;
         }
+        if self.role.is_read_only() && press.kind != PressKind::Zoom {
+            return;
+        }
         match press.kind {
             PressKind::Zoom => self.handle_zoom_click(press.button, at, cx),
             PressKind::WeaponSet(set) => self.handle_weapon_set_click(set, at, cx),
@@ -267,6 +270,7 @@ impl TreeTab {
             return;
         }
         if event.modifiers.alt
+            && !self.role.is_read_only()
             && self
                 .tree
                 .as_ref()

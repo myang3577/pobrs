@@ -1,10 +1,14 @@
 //! Interaction tests of the Preview tab through the shell.
 
-use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
+use gpui::{
+    Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext,
+    VisualTestContext, point, px,
+};
 
 use super::PreviewTab;
 use crate::sidebar::SidebarEvent;
 use crate::tabs::test_shell::{TestShell, open_test_shell};
+use crate::tabs::tree::TreeTab;
 use crate::{DesktopApp, TabId, WorkbenchStore};
 
 const STARTUP_ERROR: &str = "The last build did not open.";
@@ -37,6 +41,18 @@ fn set_level(store: &Entity<WorkbenchStore>, level: u32, cx: &mut VisualTestCont
         );
     });
     cx.run_until_parked();
+}
+
+/// Imports `xml` and shows the Preview tab.
+fn show_build(shell: &mut TestShell<'_>, xml: &str) {
+    let xml = xml.to_owned();
+    shell.store.update(shell.cx, move |store, cx| {
+        store.import_build(xml, pob_app::ImportTarget::New, None, cx);
+    });
+    shell.cx.run_until_parked();
+    select_tab(&shell.app, TabId::Preview, shell.cx);
+    shell.cx.update(|window, _| window.refresh());
+    shell.cx.run_until_parked();
 }
 
 #[gpui::test]
@@ -137,12 +153,7 @@ fn shows_the_gear_with_item_cards_and_the_gem_groups(cx: &mut TestAppContext) {
     let Some(mut shell) = open_test_shell("preview_loadout", (1400., 1200.), cx) else {
         return;
     };
-    let xml = LOADOUT_XML.to_owned();
-    shell.store.update(shell.cx, move |store, cx| {
-        store.import_build(xml, pob_app::ImportTarget::New, None, cx);
-    });
-    shell.cx.run_until_parked();
-    select_tab(&shell.app, TabId::Preview, shell.cx);
+    show_build(&mut shell, LOADOUT_XML);
     for selector in [
         "preview-gear-slot:Belt",
         "preview-gear-slot:Flask 1",
@@ -170,4 +181,122 @@ fn shows_the_gear_with_item_cards_and_the_gem_groups(cx: &mut TestAppContext) {
         shell.cx.debug_bounds("preview-gear-card").is_none(),
         "the card closes when the pointer leaves"
     );
+}
+
+/// A build that allocates the start and the notable `Brute`, with notes in two colours.
+const TREE_NOTES_XML: &str = r#"<PathOfBuilding>
+  <Build level="12" className="Marauder"/>
+  <Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
+  <Notes>Plan: ^xFF0000fire^7 first</Notes>
+</PathOfBuilding>"#;
+
+fn allocated(shell: &TestShell<'_>) -> Vec<u32> {
+    shell.store.read_with(shell.cx, |store, _| {
+        store
+            .build()
+            .map_or_else(Vec::new, |build| build.allocated_nodes.clone())
+    })
+}
+
+/// The read-only tree of the tab.
+fn preview_tree(shell: &TestShell<'_>) -> Option<Entity<TreeTab>> {
+    let tab = shell
+        .app
+        .read_with(shell.cx, |app, _| app.preview_tab().clone());
+    tab.read_with(shell.cx, |tab, _| {
+        tab.tree.as_ref().map(|(tree, _)| tree.clone())
+    })
+}
+
+/// The window position of node `id` in `tree`, and the zoom of its camera.
+fn node_at(
+    tree: &Entity<TreeTab>,
+    id: u32,
+    cx: &VisualTestContext,
+) -> Option<(Point<Pixels>, f64)> {
+    tree.read_with(cx, |tree, _| {
+        let node = tree.tree.as_ref()?.build.graph.node(id)?;
+        let camera = tree.view.camera()?;
+        let at = camera.project(node.position);
+        #[expect(clippy::cast_possible_truncation, reason = "test view pixels")]
+        let at = point(px(at.x as f32), px(at.y as f32));
+        Some((tree.pointer.origin + at, camera.scale))
+    })
+}
+
+#[gpui::test]
+fn shows_the_notables_a_read_only_tree_and_the_colored_notes(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_test_shell("preview_tree_notes", (1400., 1000.), cx) else {
+        return;
+    };
+    show_build(&mut shell, TREE_NOTES_XML);
+    for selector in [
+        "preview-passive-tree",
+        "preview-passives-notables",
+        "preview-tree-frame",
+        "preview-notes",
+    ] {
+        assert!(
+            shell.cx.debug_bounds(selector).is_some(),
+            "{selector} shows"
+        );
+    }
+    assert!(
+        shell
+            .cx
+            .debug_bounds("preview-passives-keystones")
+            .is_none()
+    );
+
+    let tree = preview_tree(&shell);
+    let node = tree.as_ref().and_then(|tree| node_at(tree, 2, shell.cx));
+    assert!(node.is_some(), "the tree shows the notable");
+    let (Some(tree), Some((at, scale))) = (tree, node) else {
+        return;
+    };
+    shell.cx.simulate_mouse_move(at, None, Modifiers::none());
+    shell
+        .cx
+        .simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    shell
+        .cx
+        .simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    shell.cx.run_until_parked();
+    assert_eq!(allocated(&shell), [1, 2], "a click edits no node");
+
+    let tab = shell
+        .app
+        .read_with(shell.cx, |app, _| app.preview_tab().clone());
+    let page = tab.read_with(shell.cx, |tab, _| tab.scroll.offset());
+    shell.cx.simulate_event(ScrollEvent {
+        position: at,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-100.))),
+        ..ScrollEvent::default()
+    });
+    shell.cx.run_until_parked();
+    let zoomed = node_at(&tree, 2, shell.cx).map(|(_, scale)| scale);
+    assert!(
+        zoomed.is_some_and(|zoomed| zoomed < scale),
+        "the wheel zooms"
+    );
+    assert_eq!(
+        tab.read_with(shell.cx, |tab, _| tab.scroll.offset()),
+        page,
+        "the page stays"
+    );
+}
+
+#[gpui::test]
+fn hides_the_tree_with_one_node_and_notes_with_only_codes(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_test_shell("preview_tree_hidden", (1400., 1000.), cx) else {
+        return;
+    };
+    let xml = TREE_NOTES_XML
+        .replace("nodes=\"1,2\"", "nodes=\"1\"")
+        .replace("Plan: ^xFF0000fire^7 first", "^xFF0000 ^7");
+    show_build(&mut shell, &xml);
+    assert!(shell.cx.debug_bounds("preview-title").is_some());
+    assert!(shell.cx.debug_bounds("preview-passive-tree").is_none());
+    assert!(shell.cx.debug_bounds("preview-notes").is_none());
+    assert!(preview_tree(&shell).is_none(), "no tree loads");
 }

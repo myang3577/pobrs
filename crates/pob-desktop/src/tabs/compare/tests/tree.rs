@@ -36,6 +36,7 @@ fn roles(test: &mut CompareTest<'_>) -> Vec<(bool, bool)> {
                 TreeRole::Compare { overlay, .. } => (true, *overlay),
                 TreeRole::Compared(_) => (false, false),
                 TreeRole::Tab => (true, true),
+                TreeRole::Preview => (true, false),
             })
         })
         .collect()

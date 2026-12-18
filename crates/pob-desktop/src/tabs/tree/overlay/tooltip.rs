@@ -131,8 +131,9 @@ impl TreeTab {
                 .note(node_note)
                 .allocated_socket(
                     is_allocated_socket,
-                    build.is_some() && self.role.shows_active(),
+                    build.is_some() && self.role.edits_active(),
                 )
+                .read_only(self.role.is_read_only())
                 .socketed_jewel(socketed_jewel)
                 .compared_socket(compared_socket)
                 .granted_skills(granted_skills)

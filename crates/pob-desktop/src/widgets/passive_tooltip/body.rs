@@ -307,17 +307,27 @@ fn render_path_section(
     })
 }
 
-fn render_note_lines(note: &NodeNoteState, theme: &Theme) -> Option<(f32, AnyElement)> {
+/// The note of a `PoE` 2 node, after the tip that adds one unless `read_only`.
+fn render_note_lines(
+    note: &NodeNoteState,
+    read_only: bool,
+    theme: &Theme,
+) -> Option<(f32, AnyElement)> {
     let NodeNoteState::Supported(note_text) = note else {
         return None;
     };
-    let mut block = section(theme).child(
-        div()
-            .text_color(theme.colors.text_muted)
-            .text_size(px(10.9))
-            .child("Shift + Right-Click to add a build note (PoE2 .build export)"),
-    );
-    let mut lines = 1;
+    if read_only && note_text.is_none() {
+        return None;
+    }
+    let mut block = section(theme).when(!read_only, |block| {
+        block.child(
+            div()
+                .text_color(theme.colors.text_muted)
+                .text_size(px(10.9))
+                .child("Shift + Right-Click to add a build note (PoE2 .build export)"),
+        )
+    });
+    let mut lines = usize::from(!read_only);
     if let Some(text) = note_text {
         lines += 1 + text.lines().count().max(1);
         block = block.child(
@@ -354,27 +364,51 @@ pub(super) fn build_body_blocks(
     if let Some(b) = render_text_section(&node.flavour_text, flavour_color, theme) {
         blocks.push(b);
     }
-    if let Some(b) = render_tattoo_tip(node, theme) {
-        blocks.push(b);
+    if !tooltip.read_only {
+        blocks.extend(render_tattoo_tip(node, theme));
+        blocks.extend(render_diff_blocks(tooltip, theme));
+        blocks.extend(render_path_section(
+            tooltip.path_length,
+            tooltip.traced_nodes,
+            theme,
+        ));
+        blocks.extend(render_gold_section(
+            tooltip.preview.as_ref(),
+            tooltip.gold_per_point,
+            node.ascendancy,
+            theme,
+        ));
+        blocks.extend(render_warnings(tooltip.global_block.as_ref(), theme));
+        blocks.push(render_hide_tips(node.kind == TreeNodeKind::Socket, theme));
     }
-    blocks.extend(render_diff_blocks(tooltip, theme));
-    if let Some(b) = render_path_section(tooltip.path_length, tooltip.traced_nodes, theme) {
-        blocks.push(b);
-    }
-    if let Some(b) = render_gold_section(
-        tooltip.preview.as_ref(),
-        tooltip.gold_per_point,
-        node.ascendancy,
-        theme,
-    ) {
-        blocks.push(b);
-    }
-    if let Some(b) = render_warnings(tooltip.global_block.as_ref(), theme) {
-        blocks.push(b);
-    }
-    blocks.push(render_hide_tips(node.kind == TreeNodeKind::Socket, theme));
-    if let Some(b) = render_note_lines(&tooltip.note, theme) {
-        blocks.push(b);
-    }
+    blocks.extend(render_note_lines(&tooltip.note, tooltip.read_only, theme));
     blocks
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_workbench::views::tree::nodes::{NodeChoice, TreeNodeKind};
+    use rubigo::Theme;
+
+    use super::build_body_blocks;
+    use crate::tabs::tree::model::test_tree_node;
+    use crate::widgets::passive_tooltip::{NodeNoteState, PassiveTooltip};
+
+    /// The count of body blocks of a tattoo node with a note, without stats.
+    fn block_count(read_only: bool) -> usize {
+        let mut node = test_tree_node(7, TreeNodeKind::Normal, "Strength");
+        node.choice = Some(NodeChoice::Tattoo { group: 0 });
+        let tooltip = PassiveTooltip::new(node.clone())
+            .path_length(2)
+            .note(NodeNoteState::Supported(Some("Take first".to_owned())))
+            .read_only(read_only);
+        build_body_blocks(&tooltip, &node, &Theme::hairline()).len()
+    }
+
+    #[test]
+    fn a_read_only_tooltip_keeps_the_note_and_leaves_out_the_path_and_the_tips() {
+        // Tattoo tip, Ctrl+D tip, path, hide tips, and note.
+        assert_eq!(block_count(false), 5);
+        assert_eq!(block_count(true), 1);
+    }
 }

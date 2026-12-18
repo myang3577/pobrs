@@ -1,10 +1,12 @@
 //! View models of the Preview tab: a read-only summary of the active build with its title, game,
-//! tree version, key stats, gear, and gems.
+//! tree version, key stats, gear, gems, passive tree, and notes.
 
 mod gear;
 mod gems;
 mod header;
+mod notes;
 mod offence;
+mod passives;
 mod stats;
 
 #[cfg(test)]
@@ -12,11 +14,15 @@ mod gear_tests;
 #[cfg(test)]
 mod gems_tests;
 #[cfg(test)]
+mod passives_tests;
+#[cfg(test)]
 mod tests;
 
 pub use gear::{PreviewGearEntry, preview_gear};
 pub use gems::{PreviewGem, PreviewGemGroup, preview_gem_groups};
 pub use header::{PreviewHeader, preview_header};
+pub use notes::{PreviewNotes, preview_notes};
+pub use passives::{PreviewPassive, PreviewPassives, has_allocated_tree, preview_passives};
 pub use stats::preview_stat_groups;
 
 use std::collections::BTreeMap;

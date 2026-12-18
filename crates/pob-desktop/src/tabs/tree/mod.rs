@@ -268,7 +268,7 @@ impl TreeTab {
     }
 
     pub(crate) fn on_camera_changed(&mut self, cx: &mut Context<Self>) {
-        if self.role.shows_active()
+        if self.role.edits_active()
             && let Some(tree) = &self.tree
             && let Some(saved) = self.view.saved(&tree.build.graph)
         {

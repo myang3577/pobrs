@@ -75,7 +75,7 @@ impl TreeTab {
         if self.shown_generation != Some(generation) && !view.is_empty() {
             self.shown_generation = Some(generation);
             self.saved_view.clear();
-            if self.role.shows_active()
+            if self.role.edits_active()
                 && let Some(build) = self.store.read(cx).build().cloned()
             {
                 let saved = &build.view_state.tree_view;
@@ -282,6 +282,8 @@ pub(crate) fn paint(
     window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
         if phase.bubble() && hitbox.should_handle_scroll(window) {
             entity.update(cx, |tab, cx| tab.scroll(event, window, cx));
+            // The wheel zooms the tree, so a scrolled view around the tree stays still.
+            cx.stop_propagation();
         }
     });
     let _ = cx;

@@ -57,7 +57,7 @@ impl TreeTab {
     }
 
     fn try_handle_class_click(&mut self, id: u32, cx: &mut Context<Self>) -> bool {
-        let Some(tree) = self.tree.as_ref().filter(|_| self.role.shows_active()) else {
+        let Some(tree) = self.tree.as_ref().filter(|_| self.role.edits_active()) else {
             return false;
         };
         if tree.build.marks.allocated.contains(&id) {
@@ -157,7 +157,7 @@ impl TreeTab {
             return true;
         }
         // The tree of a compared build has no node choices but the masteries.
-        if !self.role.shows_active() {
+        if !self.role.edits_active() {
             return false;
         }
         if !info.allocated
@@ -279,7 +279,7 @@ impl TreeTab {
         };
         let generation = self.store.read(cx).build_generation();
 
-        if !self.role.shows_active() {
+        if !self.role.edits_active() {
             let mastery = (game == Game::Poe1 && !replaced).then_some(node.kind);
             self.compared_context_menu(id, mastery, allocated, generation, cx);
             return;

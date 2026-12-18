@@ -1,5 +1,5 @@
-//! What a passive tree canvas shows and edits: the Tree tab, or one of the trees of the Compare
-//! tab (`CompareTab.lua`).
+//! What a passive tree canvas shows and edits: the Tree tab, one of the trees of the Compare tab
+//! (`CompareTab.lua`), or the read-only tree of the Preview tab.
 
 use gpui::{App, Context, Entity, Window};
 use pob_tree_model::overlay::SpecCompare;
@@ -32,6 +32,9 @@ pub(crate) enum TreeRole {
     /// The Compare tab: the shown compared build, which the clicks edit. It has the search only,
     /// and no stat previews, node choices, saved view, or jewel picking.
     Compared(Entity<ComparedBuilds>),
+    /// The Preview tab: the active build, read-only. It has the search only, keeps no saved
+    /// view, and its clicks only zoom.
+    Preview,
 }
 
 impl TreeRole {
@@ -40,18 +43,23 @@ impl TreeRole {
         matches!(self, Self::Tab)
     }
 
+    /// Whether the tree edits no build, so that its clicks only zoom.
+    pub(crate) const fn is_read_only(&self) -> bool {
+        matches!(self, Self::Preview)
+    }
+
+    /// Whether the tree edits the active build: its nodes, node choices, and sockets, and its
+    /// saved camera and search. Only such a tree shows the stat changes of a hovered node.
+    pub(crate) const fn edits_active(&self) -> bool {
+        matches!(self, Self::Tab | Self::Compare { .. })
+    }
+
     /// The compared builds that the tree shows and edits, when it shows a compared build.
     pub(crate) const fn compared_build(&self) -> Option<&Entity<ComparedBuilds>> {
         match self {
             Self::Compared(compared) => Some(compared),
-            Self::Tab | Self::Compare { .. } => None,
+            Self::Tab | Self::Compare { .. } | Self::Preview => None,
         }
-    }
-
-    /// Whether the tree shows the active build, so that its camera, search, stat previews, and
-    /// node choices belong to that build.
-    pub(crate) const fn shows_active(&self) -> bool {
-        !matches!(self, Self::Compared(_))
     }
 
     /// The compared builds whose differences the tree marks over the active build.
@@ -61,7 +69,7 @@ impl TreeRole {
                 compared,
                 overlay: true,
             } => Some(compared),
-            Self::Tab | Self::Compare { .. } | Self::Compared(_) => None,
+            Self::Tab | Self::Compare { .. } | Self::Compared(_) | Self::Preview => None,
         }
     }
 }
@@ -168,9 +176,18 @@ impl TreeTab {
         Self::with_role(store, TreeRole::Compared(compared), window, cx)
     }
 
-    /// Keeps the search text in the shown build, when the tree shows the active build.
+    /// The read-only tree of the active build in the Preview tab.
+    pub(crate) fn preview(
+        store: Entity<WorkbenchStore>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::with_role(store, TreeRole::Preview, window, cx)
+    }
+
+    /// Keeps the search text in the active build, when the tree edits it.
     pub(crate) fn save_search(&mut self, query: String, cx: &mut Context<Self>) {
-        if self.role.shows_active() {
+        if self.role.edits_active() {
             self.saved_view
                 .schedule_search(self.store.clone(), query, cx);
         }

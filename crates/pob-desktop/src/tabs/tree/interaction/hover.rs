@@ -49,6 +49,10 @@ impl TreeTab {
             mode,
             self.power_report.hovered_node(),
         );
+        if self.role.is_read_only() {
+            // A read-only tree allocates no path.
+            next.path.clear();
+        }
         self.pointer.hover = next_hover;
         self.sync_hover_diff(hover_meta, &mut next, cx);
         self.apply_pointer_marks(next);
@@ -63,7 +67,7 @@ impl TreeTab {
     ) {
         // The tree of a compared build shows no stat changes, as the calculation is of the
         // active build.
-        let Some((node_id, kind, path_opt)) = hover_meta.filter(|_| self.role.shows_active())
+        let Some((node_id, kind, path_opt)) = hover_meta.filter(|_| self.role.edits_active())
         else {
             self.diff.clear_preview();
             return;

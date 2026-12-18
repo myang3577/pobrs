@@ -201,6 +201,7 @@ pub struct PassiveTooltip {
     pub(super) compared_socket: ComparedSocketState,
     granted_skills: Vec<(String, GemTooltipState)>,
     max_height: Option<f32>,
+    pub(super) read_only: bool,
 }
 
 impl PassiveTooltip {
@@ -231,7 +232,15 @@ impl PassiveTooltip {
             compared_socket: ComparedSocketState::None,
             granted_skills: Vec::new(),
             max_height: None,
+            read_only: false,
         }
+    }
+
+    /// Leaves out the path, the stat changes, the allocation warnings, and the tips of edits and
+    /// shortcuts, for a tree that only shows its build.
+    pub const fn read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
+        self
     }
 
     /// Marks the node as replaced by a tattoo, runegraft, attribute, or variant override.

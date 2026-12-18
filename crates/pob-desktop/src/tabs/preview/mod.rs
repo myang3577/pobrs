@@ -1,7 +1,10 @@
-//! The Preview tab: a read-only summary of the active build with its share code, gear, and gems.
+//! The Preview tab: a read-only summary of the active build with its share code, gear, gems,
+//! passive tree, and notes.
 
 mod gear;
 mod gems;
+mod notes;
+mod passive_tree;
 mod render;
 #[cfg(test)]
 mod tests;
@@ -12,6 +15,7 @@ use rubigo::{TextArea, Theme};
 
 use self::gear::GearHover;
 use crate::tabs::config::catalog::Catalog;
+use crate::tabs::tree::TreeTab;
 use crate::workbench::{ExportFeedback, WorkbenchStore};
 
 /// The share code of a build revision. `None` when its export failed.
@@ -37,6 +41,9 @@ pub struct PreviewTab {
     catalog_game: Option<Game>,
     /// The Gear row whose item card shows.
     gear_hover: Option<GearHover>,
+    /// The read-only tree of the Passive Tree section, made when the section first shows, and
+    /// the subscription that draws the tab again when the tree changes.
+    tree: Option<(Entity<TreeTab>, Subscription)>,
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -64,6 +71,7 @@ impl PreviewTab {
             catalog: Catalog::default(),
             catalog_game: None,
             gear_hover: None,
+            tree: None,
             scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
@@ -81,8 +89,11 @@ impl PreviewTab {
     pub fn set_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
         if self.shown != shown {
             self.shown = shown;
-            // A hidden row gets no hover end.
+            // A hidden row or tree gets no hover end.
             self.gear_hover = None;
+            if let Some((tree, _)) = &self.tree {
+                tree.update(cx, |tree, cx| tree.set_hover(None, cx));
+            }
             self.sync(cx);
         }
     }

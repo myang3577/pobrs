@@ -1,5 +1,5 @@
-//! Drawing of the Preview tab: the title line, the stat rows, the share code box, and the Gear and
-//! Gems sections.
+//! Drawing of the Preview tab: the title line, the stat rows, the share code box, and the Gear,
+//! Gems, Passive Tree, and Notes sections.
 
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, Render, SharedString, Window, div,
@@ -13,6 +13,7 @@ use rubigo::{Button, TextTooltip, Theme};
 
 use super::PreviewTab;
 use super::gems::render_gems;
+use super::notes::render_notes;
 use crate::header::game_metadata::game_label;
 use crate::widgets::colors;
 use crate::widgets::form::muted;
@@ -44,14 +45,12 @@ pub(super) fn badge(text: impl Into<SharedString>, theme: &Theme) -> Div {
         .child(text.into())
 }
 
-/// A section of the Gear and Gems row, with its title.
-pub(super) fn section(title: &'static str, selector: &'static str, theme: &Theme) -> Div {
+/// A section of the tab, with its title.
+pub(super) fn titled_section(title: &'static str, selector: &'static str, theme: &Theme) -> Div {
     div()
         .debug_selector(move || selector.to_owned())
         .flex()
         .flex_col()
-        .flex_1()
-        .min_w(px(LOADOUT_MIN_WIDTH))
         .gap(px(10.))
         .child(
             div()
@@ -60,6 +59,13 @@ pub(super) fn section(title: &'static str, selector: &'static str, theme: &Theme
                 .text_color(theme.colors.text)
                 .child(title),
         )
+}
+
+/// A section of the Gear and Gems row, with its title.
+pub(super) fn section(title: &'static str, selector: &'static str, theme: &Theme) -> Div {
+    titled_section(title, selector, theme)
+        .flex_1()
+        .min_w(px(LOADOUT_MIN_WIDTH))
 }
 
 fn render_header(header: PreviewHeader, theme: &Theme) -> impl IntoElement {
@@ -207,6 +213,7 @@ impl PreviewTab {
 
 impl Render for PreviewTab {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.ensure_tree(window, cx);
         let theme = Theme::get(cx);
         let panel = div()
             .id("preview-tab")
@@ -245,7 +252,9 @@ impl Render for PreviewTab {
                             .child(self.render_overview(build, cx))
                             .child(self.render_share_box(cx)),
                     )
-                    .child(loadout),
+                    .child(loadout)
+                    .children(self.render_passive_tree(build, window, cx))
+                    .children(render_notes(&build.notes, cx)),
             )
             .children(self.render_gear_card(window, cx))
     }

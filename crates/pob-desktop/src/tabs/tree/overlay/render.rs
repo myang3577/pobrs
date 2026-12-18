@@ -35,7 +35,7 @@ impl TreeTab {
                 &node,
                 active_effect,
                 &taken,
-                self.diff.show_diffs() && self.role.shows_active(),
+                self.diff.show_diffs() && self.role.edits_active(),
                 ModalContext {
                     store: &self.store,
                     access: |t: &mut Self| &mut t.mastery,
@@ -188,7 +188,7 @@ impl TreeTab {
         let paint_this = this.clone();
         let editable = self
             .role
-            .shows_active()
+            .edits_active()
             .then(|| self.store.read(cx).build());
         let socket_popover = editable.flatten().and_then(|build| {
             self.socket_popover.render(
