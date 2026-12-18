@@ -12,6 +12,7 @@ use pob_core::breakdown::Breakdowns;
 use crate::calc::breakdown::calcs;
 use crate::calc::breakdown::calcs::offence::costs::CostParts;
 use crate::calc::output::CalcOutput;
+use crate::calc::skill::skill_type_id;
 
 pub(super) use eternal_life::record_eternal_life_warning;
 pub(in crate::calc) use warnings::list_unpayable_skills;
@@ -34,7 +35,7 @@ const fn kind(name: &'static str, resource: &'static str, upfront: bool, percent
 }
 
 /// `costs.order` of upstream.
-const ORDER: [Kind; 16] = [
+const ORDER: [Kind; 17] = [
     kind("Mana", "Mana", true, false),
     kind("Life", "Life", true, false),
     kind("ES", "ES", true, false),
@@ -42,15 +43,16 @@ const ORDER: [Kind; 16] = [
     kind("Soul", "Soul", true, false),
     kind("Rage", "Rage", true, false),
     kind("ManaPercent", "Mana", true, true),
+    kind("ESPercent", "ES", true, true),
     kind("LifePercent", "Life", true, true),
     kind("WardPercent", "Ward", true, true),
     kind("ManaPerMinute", "Mana", false, false),
+    kind("ESPerMinute", "ES", false, false),
     kind("LifePerMinute", "Life", false, false),
     kind("WardPerMinute", "Ward", false, false),
     kind("ManaPercentPerMinute", "Mana", false, true),
-    kind("LifePercentPerMinute", "Life", false, true),
-    kind("ESPerMinute", "ES", false, false),
     kind("ESPercentPerMinute", "ES", false, true),
+    kind("LifePercentPerMinute", "Life", false, true),
 ];
 
 /// Running values of one cost.
@@ -93,6 +95,7 @@ struct Conversions {
     mult: f64,
     additional_life: f64,
     additional_es: f64,
+    spell_cost_as_es: bool,
     hybrid_life: f64,
     ward_of_life: f64,
     ward_of_mana: f64,
@@ -105,6 +108,8 @@ fn conversions(input: &CostInput) -> Conversions {
         mult: (more * 10_000.0 + 0.0001).floor() / 10_000.0,
         additional_life: sum(input, &["BaseManaCostAsLifeCost"]) / 100.0,
         additional_es: sum(input, &["ManaCostAsEnergyShieldCost"]) / 100.0,
+        spell_cost_as_es: input.cfg.skill_types.contains(&skill_type_id("Spell"))
+            && input.db.flag(&["SpellCostESInsteadOfMana"], input.cfg),
         hybrid_life: sum(input, &["HybridManaAndLifeCost_Life"]).min(100.0) / 100.0,
         ward_of_life: sum(input, &["WardCostAsPercentOfLifeCost"]) / 100.0,
         ward_of_mana: sum(input, &["WardCostAsPercentOfManaCost"]) / 100.0,
@@ -161,6 +166,25 @@ fn counterpart(idx: usize, from: &str, to: &str) -> usize {
     ORDER.iter().position(|k| k.name == name).unwrap_or(idx)
 }
 
+fn replace_mana(input: &CostInput, costs: &mut [Cost], idx: usize, mana: usize) {
+    let mana_cost = costs[mana];
+    let cost = &mut costs[idx];
+    cost.base += mana_cost.base;
+    cost.no_mult += mana_cost.no_mult;
+    cost.final_base += mana_cost.final_base;
+    let mana_total = if ORDER[idx].upfront {
+        sum(input, &[&format!("{}Cost", ORDER[mana].name)])
+    } else {
+        0.0
+    };
+    cost.total += mana_total.max(0.0);
+    costs[mana] = Cost {
+        raw: Some(0.0),
+        total: mana_cost.total - mana_total,
+        ..Cost::default()
+    };
+}
+
 /// Costs that pay in another resource (life instead of mana, hybrid, energy shield, ward).
 fn convert(input: &CostInput, conv: &Conversions, costs: &mut [Cost], idx: usize, raw: f64) {
     match ORDER[idx].resource {
@@ -168,19 +192,7 @@ fn convert(input: &CostInput, conv: &Conversions, costs: &mut [Cost], idx: usize
             let mana = counterpart(idx, "Life", "Mana");
             let mana_cost = costs[mana];
             if input.db.flag(&["CostLifeInsteadOfMana"], input.cfg) {
-                let cost = &mut costs[idx];
-                cost.base += mana_cost.base;
-                cost.no_mult += mana_cost.no_mult;
-                cost.final_base += mana_cost.final_base;
-                if ORDER[idx].upfront {
-                    let mana_total = sum(input, &[&format!("{}Cost", ORDER[mana].name)]);
-                    cost.total += mana_total.max(0.0);
-                    costs[mana].total -= mana_total;
-                }
-                costs[mana].base = 0.0;
-                costs[mana].raw = Some(0.0);
-                costs[mana].final_base = 0.0;
-                costs[mana].no_mult = 0.0;
+                replace_mana(input, costs, idx, mana);
             } else if conv.additional_life > 0.0 || conv.hybrid_life > 0.0 {
                 let cost = &mut costs[idx];
                 cost.base = mana_cost.base;
@@ -194,11 +206,15 @@ fn convert(input: &CostInput, conv: &Conversions, costs: &mut [Cost], idx: usize
                 }
             }
         }
-        "ES" if conv.additional_es > 0.0 => {
+        "ES" => {
             let mana = counterpart(idx, "ES", "Mana");
-            costs[idx].base = costs[mana].base;
-            costs[idx].final_base =
-                (raw + (costs[mana].final_base * conv.additional_es).round()).round();
+            if conv.spell_cost_as_es {
+                replace_mana(input, costs, idx, mana);
+            } else if conv.additional_es > 0.0 {
+                costs[idx].base = costs[mana].base;
+                costs[idx].final_base =
+                    (raw + (costs[mana].final_base * conv.additional_es).round()).round();
+            }
         }
         "Ward" if ORDER[idx].name == "Ward" => {
             let other = (costs[0].final_base * conv.ward_of_mana).round()

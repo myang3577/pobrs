@@ -1,5 +1,9 @@
 //! Curses and marks of the player on the enemy (`CalcPerform.lua:2555-2600` and `3095-3150`).
 
+mod doom;
+
+pub(super) use self::doom::Doom;
+
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{GemSpec, SkillGroup};

@@ -24,7 +24,9 @@ use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillOrigin};
 
 pub use self::build_groups::with_granted_groups;
-pub(in crate::calc) use self::build_groups::{with_granted_groups_of, with_main_group_in_list};
+pub(in crate::calc) use self::build_groups::{
+    with_changed_gems, with_granted_groups_of, with_main_group_in_list,
+};
 pub(in crate::calc) use self::explode::{MonsterExplosion, explode_sources};
 use self::item_skills::{ItemSkill, SlotItems, source_key};
 use self::list::GrantedGroups;

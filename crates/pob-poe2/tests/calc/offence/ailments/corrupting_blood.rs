@@ -3,7 +3,7 @@
 use crate::common::builders::num;
 use crate::common::{calculate_request, eval_simple, gem_slot, map_entry, skill_with_stat_map};
 use crate::skills::skill_base_mods::base_mod;
-use pob_core::{CalcMode, CalcPurpose, CalcRequest};
+use pob_core::{CalcPurpose, CalcRequest};
 use serde_json::{Value, json};
 
 #[test]
@@ -103,32 +103,16 @@ fn corrupting_cry_skills() -> Result<Value, String> {
             "Physical",
         ],
         &[],
-        &json!([{ "key": "base_dot", "value": 100.0 }]),
-        &json!({ "base_dot": map_entry("SkillData", "LIST", Some("PhysicalDot"), 0) }),
+        &json!([{ "key": "skill_corrupted_blood_amount_to_apply", "value": 1458.0 }]),
+        &json!({
+            "skill_corrupted_blood_amount_to_apply": map_entry(
+                "SkillData", "LIST", Some("CorruptedBloodAmount"), 0
+            )
+        }),
     );
-    let mut blood_flag = base_mod("dotIsCorruptingBlood", "FLAG", 1.0);
-    blood_flag["value"] = json!(true);
-    let mut warcry_damage = base_mod("WarcryDamageAppliesToSkill", "FLAG", 1.0);
-    warcry_damage["value"] = json!(true);
-    let mut stage_more = base_mod("Damage", "MORE", 100.0);
-    stage_more["tags"] =
-        json!([{ "type": "Multiplier", "var": "CorruptingCryStageAfterFirst", "limit": 9.0 }]);
-    triggered["stat_sets"][0]["base_mods"] = json!([blood_flag, warcry_damage, stage_more]);
+    triggered["stat_sets"][0]["base_mods"] =
+        json!([crate::active_skills::skill_data("debuff", &json!(true))]);
     Ok(json!([warcry, support, triggered]))
-}
-
-fn corrupting_cry_full_dot(config: &str) -> Result<f64, String> {
-    corrupting_cry_full_dot_in(CalcMode::Effective, config)
-}
-
-/// Full DPS of damage over time of a warcry with Corrupting Cry, in the calculation mode `mode`.
-fn corrupting_cry_full_dot_in(mode: CalcMode, config: &str) -> Result<f64, String> {
-    let request = CalcRequest {
-        mode,
-        ..CalcRequest::default()
-    };
-    let out = corrupting_cry(1, 1, config, &request)?;
-    num(&out, "FullDotDPS")
 }
 
 /// A warcry of level `level` with Corrupting Cry. The main skill is the active skill `main` of
@@ -157,26 +141,13 @@ fn corrupting_cry(
 }
 
 #[test]
-fn corrupting_cry_support_adds_corrupted_blood_with_warcry_damage_and_stages_to_full_dps()
--> Result<(), String> {
-    let warcry_damage = r#"<Input name="customMods" string="50% increased Damage with Warcries"/>"#;
-    // Ten stages by default: 100 base, 900% more from nine stages after the first, 50% increased.
-    assert_eq!(corrupting_cry_full_dot(warcry_damage)?, 1500.0);
-    let one_stage =
-        format!(r#"{warcry_damage}<Input name="conditionCorruptingCryStages" number="1"/>"#);
-    assert_eq!(corrupting_cry_full_dot(&one_stage)?, 150.0);
-    assert_eq!(corrupting_cry_full_dot("")?, 1000.0);
-    Ok(())
-}
-
-#[test]
-fn the_corrupted_blood_stages_of_the_config_need_the_effective_mode() -> Result<(), String> {
-    // `ConfigOptions.lua:341` adds the stages with `Condition:Effective`. Upstream's Corrupted Cry
-    // of a corpus build deals 3605 damage per second in the other modes, and 36052 with 10 stages.
-    for mode in [CalcMode::Unbuffed, CalcMode::Buffed, CalcMode::Combat] {
-        assert_eq!(corrupting_cry_full_dot_in(mode, "")?, 100.0, "{mode:?}");
+fn corrupting_cry_amount_does_not_produce_stacked_dps() -> Result<(), String> {
+    let stale_config = r#"<Input name="conditionCorruptingCryStages" number="7"/>"#;
+    for config in ["", stale_config] {
+        let out = corrupting_cry(1, 2, config, &CalcRequest::default())?;
+        assert_eq!(out.number("CorruptingBloodDPS"), None);
+        assert_eq!(num(&out, "FullDotDPS")?, 0.0);
     }
-    assert_eq!(corrupting_cry_full_dot_in(CalcMode::Effective, "")?, 1000.0);
     Ok(())
 }
 

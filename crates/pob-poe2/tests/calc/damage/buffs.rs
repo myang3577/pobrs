@@ -12,9 +12,9 @@ fn soul_eater_gives_cast_speed_for_each_soul() -> Result<(), String> {
         num(&eval_skill(&bolt, mods, &config)?, "Speed")
     };
     assert_eq!(speed(&[], 4)?, 1.0);
-    assert_eq!(speed(&["Soul Eater"], 4)?, 1.2);
+    assert_eq!(speed(&["Soul Eater"], 4)?, 1.04);
     // The limit is 45 souls.
-    assert_eq!(speed(&["Soul Eater"], 60)?, 3.25);
+    assert_eq!(speed(&["Soul Eater"], 60)?, 1.45);
     Ok(())
 }
 

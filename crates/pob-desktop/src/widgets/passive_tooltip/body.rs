@@ -186,6 +186,59 @@ fn render_mastery_options(
     Some((estimate_block_height(line_count), block.into_any_element()))
 }
 
+/// The options of a multiple-choice variant node that has no chosen variant, each with its name
+/// and the stats that the node does not show already (`PassiveTreeView:AddNodeTooltip`).
+fn render_variant_options(
+    tooltip: &PassiveTooltip,
+    node: &TreeNodeView,
+    theme: &Theme,
+) -> Vec<(f32, AnyElement)> {
+    let Some(NodeChoice::Variant { variants }) = &node.choice else {
+        return Vec::new();
+    };
+    if tooltip.replaced {
+        return Vec::new();
+    }
+    variants
+        .iter()
+        .enumerate()
+        .map(|(idx, variant)| {
+            let stats: Vec<(usize, &String)> = variant.extra_stats(&node.stats).collect();
+            let shows_name = variant.name != node.name;
+            let mut block = section(theme);
+            if idx == 0 {
+                block = block.child(
+                    div()
+                        .mb(px(4.))
+                        .text_color(theme.colors.text_muted)
+                        .child("Available node options are:"),
+                );
+            }
+            if shows_name {
+                block = block.child(
+                    div()
+                        .text_size(theme.text.size)
+                        .text_color(rgb(0xf8_e6_ca))
+                        .child(variant.name.clone()),
+                );
+            }
+            let lines = stats.into_iter().map(|(index, line)| {
+                div()
+                    .when(variant.unsupported_lines.contains(&index), |el| {
+                        el.text_color(colors::danger())
+                    })
+                    .child(line.clone())
+            });
+            let block = block.children(lines);
+            let count = usize::from(idx == 0) + usize::from(shows_name) + variant.stats.len();
+            (
+                estimate_block_height(count.max(1)),
+                block.into_any_element(),
+            )
+        })
+        .collect()
+}
+
 fn render_node_stats(
     tooltip: &PassiveTooltip,
     node: &TreeNodeView,
@@ -348,6 +401,7 @@ pub(super) fn build_body_blocks(
     if let Some(b) = render_node_stats(tooltip, node, theme) {
         blocks.push(b);
     }
+    blocks.extend(render_variant_options(tooltip, node, theme));
     if let Some(b) = render_text_section(&node.reminder_text, reminder_color, theme) {
         blocks.push(b);
     }

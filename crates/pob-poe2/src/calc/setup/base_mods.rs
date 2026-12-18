@@ -113,10 +113,10 @@ fn tailwind_mods() -> Vec<Mod> {
     ]
 }
 
-/// Attack and cast speed from Soul Eater.
+/// Attack, cast, and warcry speed from Soul Eater.
 fn soul_eater_mods() -> Vec<Mod> {
     let speed = |flags| {
-        Mod::number("Speed", ModType::Inc, 5.0)
+        Mod::number("Speed", ModType::Inc, 1.0)
             .with_source("Base")
             .with_flags(flags)
             .with_tag(ModTag::multiplier("SoulEater"))
@@ -125,6 +125,10 @@ fn soul_eater_mods() -> Vec<Mod> {
         base("SoulEaterMax", 45.0),
         speed(ModFlags::ATTACK),
         speed(ModFlags::CAST),
+        Mod::number("WarcrySpeed", ModType::Inc, 1.0)
+            .with_source("Base")
+            .with_keyword_flags(KeywordFlags::WARCRY)
+            .with_tag(ModTag::multiplier("SoulEater")),
     ]
 }
 

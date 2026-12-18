@@ -72,6 +72,7 @@ pub(super) fn add_node_choices(
                 effect_id: variant.effect_id,
                 name: variant.name.clone(),
                 stats: variant.stats.clone(),
+                unsupported_lines: bundle.unsupported_stat_lines(&variant.stats),
             });
             view.choice = Some(NodeChoice::Variant {
                 variants: variants.collect(),

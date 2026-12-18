@@ -11,7 +11,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::ascendancies::ascendancies;
 use super::backgrounds::{class_backgrounds, group_backgrounds, image_nodes};
-use super::{Edge, GraphNode, MasteryEffect, OrbitArc, TreeArtLayout, TreeGraph};
+use super::{Edge, GraphNode, GraphVariant, MasteryEffect, OrbitArc, TreeArtLayout, TreeGraph};
 use crate::geometry::Point;
 
 /// Upstream leaves ascendancies disconnected from the class start that they hang off.
@@ -67,6 +67,14 @@ fn graph_node(tree: &PassiveTreeData, node: &TreeNode, (x, y): (f64, f64)) -> Gr
         name: node.name.clone(),
         stats: node.stats.clone(),
         mastery_effects,
+        variants: node
+            .variants
+            .iter()
+            .map(|variant| GraphVariant {
+                name: variant.name.clone(),
+                stats: variant.stats.clone(),
+            })
+            .collect(),
         recipe: node.recipe.clone(),
         // The art.
         icon: node.icon.clone(),

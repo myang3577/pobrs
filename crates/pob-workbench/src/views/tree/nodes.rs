@@ -131,6 +131,23 @@ pub struct NodeVariantView {
     pub name: String,
     /// Stat lines of the node with the variant.
     pub stats: Vec<String>,
+    /// Indexes of the lines of `stats` that the parser does not support.
+    pub unsupported_lines: Vec<usize>,
+}
+
+impl NodeVariantView {
+    /// The lines of `stats` with their indexes that the node tooltip lists for this variant:
+    /// those that `node_stats`, the stats of the node without a choice, do not already show
+    /// (`PassiveTree:ProcessNode`).
+    pub fn extra_stats<'a>(
+        &'a self,
+        node_stats: &'a [String],
+    ) -> impl Iterator<Item = (usize, &'a String)> {
+        self.stats
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| !node_stats.contains(line))
+    }
 }
 
 /// An option of the attribute nodes.

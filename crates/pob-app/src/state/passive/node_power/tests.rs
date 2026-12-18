@@ -432,3 +432,20 @@ fn cancelled_power_stops_with_an_error() -> TestResult {
     assert!(snapshot.compute(&life(None), &CancelToken::new()).is_ok());
     Ok(())
 }
+
+#[test]
+fn poe2_skips_unreachable_ascendancy_nodes() -> TestResult {
+    let mut ascendancy = asc_node(7, "Ascendancy Notable", "notable", "Stormweaver", &[]);
+    ascendancy["stats"] = json!(["+20 to maximum Life"]);
+    let tree = [
+        test_node(1, "Start", "class_start", &[2], &[]),
+        test_node(2, "Path", "normal", &[], &["+10 to maximum Life"]),
+        test_node(6, "Far Notable", "notable", &[], &["+50 to maximum Life"]),
+        ascendancy,
+    ];
+    let snapshot = poe2_state_with(&tree, "1", "")?.node_power_snapshot()?;
+    let result = snapshot.compute(&life(None), &CancelToken::new())?;
+    assert_eq!(entry(&result, 6)?.points, None);
+    assert_eq!(entry_ids(&result), vec![2, 6]);
+    Ok(())
+}

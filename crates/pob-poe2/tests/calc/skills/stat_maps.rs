@@ -175,6 +175,7 @@ fn simple_set(consts: &[(&str, f64)], flags: &[&str]) -> StatSetDef {
         incremental_effectiveness: None,
         damage_incremental_effectiveness: None,
         base_flags: flags.iter().map(|s| (*s).to_owned()).collect(),
+        cannot_hit: false,
         stat_keys: Vec::new(),
         constant_stats: consts
             .iter()

@@ -252,13 +252,13 @@ impl TreeTab {
     pub(crate) fn hovered_copy_text(&self, cx: &App) -> Option<String> {
         let tree = self.tree.as_ref()?;
         let hover = self.pointer.hover.as_ref()?;
-        let (node, _) = tree.build.effective_node(&tree.data, hover.node)?;
+        let (node, replaced) = tree.build.effective_node(&tree.data, hover.node)?;
         let build = self.shown_build(cx);
         let mastery_effect = build
             .and_then(|b| b.mastery_effects.get(&node.id))
             .and_then(|id| node.mastery_effects.iter().find(|e| e.id == *id));
         let timeless = tree.build.marks.annotations.timeless.get(&node.id);
-        format_node_copy(&node, mastery_effect, timeless)
+        format_node_copy(tree.data.game, &node, replaced, mastery_effect, timeless)
     }
 
     /// Shows or hides the stat changes of the node previews (Ctrl/Cmd+D).

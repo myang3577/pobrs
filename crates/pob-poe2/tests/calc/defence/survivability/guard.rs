@@ -56,6 +56,29 @@ fn guard_config_requires_combat() -> Result<(), String> {
     Ok(())
 }
 
+#[test]
+fn also_grants_guard_gives_a_full_absorb_rate_up_to_its_amount() -> Result<(), String> {
+    let eval = |mods: &str| {
+        calcs_output(
+            &json!({}),
+            "",
+            "",
+            &format!(
+                r#"<CustomModifierBlock title="Charm" enabled="true">{mods}</CustomModifierBlock>"#
+            ),
+        )
+    };
+    let out = eval("Also grants 55 Guard")?;
+    assert_eq!(num(&out, GUARD)?, 55.0);
+    assert_eq!(num(&out, "sharedGuardAbsorbRate")?, 100.0);
+    // The larger amount wins, and it stays under twice the maximum Life.
+    let larger = eval("Also grants 55 Guard\nAlso grants 107 Guard")?;
+    assert_eq!(num(&larger, GUARD)?, 107.0);
+    let capped = eval("Also grants 10000 Guard")?;
+    assert_eq!(num(&capped, GUARD)?, 2.0 * num(&capped, "Life")?);
+    Ok(())
+}
+
 fn flask_bases() -> Value {
     let mut life = life_flask();
     life["flask"]["life"] = json!(100.0);

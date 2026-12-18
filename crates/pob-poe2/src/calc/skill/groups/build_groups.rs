@@ -1,13 +1,17 @@
 //! The socket groups that the build keeps for the skills that passives and items grant.
 
+use std::borrow::Cow;
+
 use pob_core::CalcMode;
 use pob_core::build_xml::BuildDocument;
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
+use super::super::stats::with_valid_stat_sets;
 use super::tree::tree_skills;
 use super::{GrantedGroups, active_set_index};
 use crate::calc::Poe2GameData;
 use crate::calc::setup::{Env, active_item_set, passives_have_flag, weapon_sets};
-use crate::calc::skill::{active_skill_set, with_known_gems, with_valid_gem_levels};
+use crate::calc::skill::{self, active_skill_set, with_known_gems, with_valid_gem_levels};
 
 /// Most passes that [`with_granted_groups_of`] makes. A pass can clear the slot of a group, so the
 /// next pass replaces the group; then the groups stay as they are.
@@ -28,7 +32,9 @@ pub fn with_granted_groups(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Opti
     let clamped = with_main_group_in_list(doc);
     let doc = clamped.as_ref().unwrap_or(doc);
     let (_, env) = weapon_sets::resolve(doc, *game, CalcMode::Effective);
-    with_granted_groups_of(doc, &env, game)
+    let granted = with_granted_groups_of(doc, &env, game);
+    with_valid_stat_sets(granted.as_ref().unwrap_or(doc), &env, game)
+        .or(granted)
         .or(clamped)
         .or(valid)
         .or(known)
@@ -96,6 +102,35 @@ pub(in crate::calc) fn with_main_group_in_list(doc: &BuildDocument) -> Option<Bu
         doc.meta.main_socket_group = last;
         doc
     })
+}
+
+/// Returns `doc` with the gems that the modifiers of `env` change.
+pub(in crate::calc) fn with_changed_gems<'a>(
+    doc: &'a BuildDocument,
+    env: &Env<'_>,
+    game: Poe2GameData<'_>,
+) -> Cow<'a, BuildDocument> {
+    // Adoption resets the gem quality, so the global quality bonus must come after it.
+    let quality = env
+        .db
+        .sum(ModType::Base, &["ActiveGemQuality"], &EvalConfig::default());
+    let mut result = Cow::Borrowed(doc);
+    if let Some(changed) = skill::with_usable_item_levels(&result, env, game.data) {
+        result = Cow::Owned(changed);
+    }
+    if let Some(changed) = skill::with_tree_groups(&result, env, game.data) {
+        result = Cow::Owned(changed);
+    }
+    if let Some(changed) = skill::with_global_quality(&result, game.data, quality) {
+        result = Cow::Owned(changed);
+    }
+    if let Some(changed) = skill::without_granted_corruption(&result) {
+        result = Cow::Owned(changed);
+    }
+    if let Some(changed) = skill::with_thorns(&result, &env.db, game.data, game.constants) {
+        result = Cow::Owned(changed);
+    }
+    result
 }
 
 #[cfg(test)]
