@@ -3,13 +3,11 @@
 
 use pob_core::Game;
 use pob_core::codec::decode_share_code;
-use serde::Serialize;
 
 use super::build_link::find_build_link;
 
 /// What the text of an import box is.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BuildInputKind {
     /// A link to a build on a build site: upstream "URL is valid (site)".
     Link {

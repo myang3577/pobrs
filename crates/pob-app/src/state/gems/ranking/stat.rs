@@ -1,12 +1,9 @@
 //! The stats that a gem ranking compares.
 
-use serde::{Deserialize, Serialize};
-
 use crate::UnifiedCalcOutput;
 
 /// Stat that the gem ranking compares. The damage includes the minion of the skill.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GemRankStat {
     /// Combined damage per second of the main skill (`CombinedDPS`, else `TotalDPS`).
     CombinedDps,

@@ -213,29 +213,6 @@ fn craft_rejects_invalid_patches_without_recording_edits() -> TestResult {
 }
 
 #[test]
-fn crafting_patch_json_distinguishes_omitted_and_null_fields() -> TestResult {
-    let omitted: ItemCraftPatch = serde_json::from_value(json!({}))?;
-    let clear: ItemCraftPatch =
-        serde_json::from_value(json!({"anoint": {"slot": 1, "notable": null}, "catalyst": null}))?;
-    assert_eq!(omitted.anoint, None);
-    assert_eq!(omitted.catalyst, None);
-    assert_eq!(
-        clear.anoint,
-        Some(AnointPatch {
-            slot: 1,
-            notable: None
-        })
-    );
-    assert_eq!(clear.catalyst, Some(None));
-    assert_eq!(serde_json::to_value(omitted)?.get("catalyst"), None);
-    assert_eq!(
-        serde_json::to_value(clear)?.get("catalyst"),
-        Some(&serde_json::Value::Null)
-    );
-    Ok(())
-}
-
-#[test]
 fn craft_removal_indexes_match_metadata_with_loaded_flask_bases() -> TestResult {
     let mut state = craft_build(
         Game::Poe1,

@@ -348,19 +348,5 @@ fn updates_validate_bounds_and_deserialize_patch_fields() -> TestResult {
         ),
         Err(AppError::NotFound(_))
     ));
-
-    let gem_patch: GemUpdate = serde_json::from_value(json!({ "count": 4 }))?;
-    assert_eq!(gem_patch.level, None);
-    assert_eq!(gem_patch.count, Some(4));
-
-    let group_patch: SkillGroupUpdate = serde_json::from_value(json!({
-        "label": null,
-        "groupCount": 3,
-        "mainActiveSkill": 2
-    }))?;
-    assert_eq!(group_patch.label, PatchField::Clear);
-    assert_eq!(group_patch.slot, PatchField::Keep);
-    assert_eq!(group_patch.group_count, PatchField::Set(3));
-    assert_eq!(group_patch.main_active_skill, Some(2));
     Ok(())
 }

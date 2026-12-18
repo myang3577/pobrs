@@ -19,7 +19,7 @@ use super::types::{
 use super::{MAX_RESULTS, jewel_kind, searchable_mods, validate_conqueror, validate_socket};
 use crate::evaluate::{available_workers, evaluate_parallel};
 use crate::state::passive::{spec_and_tree, unallocated_within};
-use crate::{AppError, AppState, GameBundle};
+use crate::{AppError, AppState, CancelToken, GameBundle};
 
 /// Most worker threads of one search.
 const MAX_SEARCH_WORKERS: usize = 16;
@@ -98,7 +98,8 @@ impl AppState {
         &self,
         request: &TimelessSeedSearchRequest,
     ) -> Result<TimelessSeedSearchResult, AppError> {
-        self.timeless_search_snapshot(request)?.run()
+        self.timeless_search_snapshot(request)?
+            .run(&CancelToken::new())
     }
 }
 
@@ -220,8 +221,9 @@ impl TimelessSeedSearchSnapshot {
     /// # Errors
     ///
     /// Returns an error if the build has no passive spec or the lookup table of the jewel type
-    /// is not in the timeless data directory.
-    pub fn run(&self) -> Result<TimelessSeedSearchResult, AppError> {
+    /// is not in the timeless data directory, or `cancel` is cancelled (the search stops before
+    /// the next seed).
+    pub fn run(&self, cancel: &CancelToken) -> Result<TimelessSeedSearchResult, AppError> {
         let request = &self.request;
         let (spec, tree) = spec_and_tree(&self.doc, &self.bundle)?;
         let only = self.scanned_nodes(spec)?;
@@ -261,8 +263,14 @@ impl TimelessSeedSearchSnapshot {
             &seeds,
             workers,
             || (),
-            |(), &seed| score_seed(&scan, (&wanted, &protection), seed),
+            |(), &seed| {
+                if cancel.is_cancelled() {
+                    return None;
+                }
+                score_seed(&scan, (&wanted, &protection), seed)
+            },
         );
+        cancel.check()?;
         if let Some(least) = request.total_minimum_weight {
             scores.retain(|score| score.total_score >= least);
         }

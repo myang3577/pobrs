@@ -14,13 +14,13 @@ pub use error::AppError;
 pub use evaluate::{
     AllocationCounts, BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView,
     BreakdownTableView, BreakdownView, CalcCellView, CalcRowView, CalcSectionView,
-    CalcSubSectionView, CalcsSide, CalcsSkillTarget, CalcsView, CellBreakdownPart,
+    CalcSubSectionView, CalcsSide, CalcsSkillTarget, CalcsView, CancelToken, CellBreakdownPart,
     CellBreakdownView, FixedWeaponSets, GroupSpiritReservation, GroupWeaponSets, ItemDiffPreview,
     Labyrinth, NodeDiffPreview, PlayerProgress, SidebarBlocks, SidebarRow, SidebarView, StatDelta,
     TextSpan, UnifiedCalcOutput, WeaponSetPointCounts, active_spec, active_spec_index,
     allocation_counts, calcs_breakdown_differences, calcs_view, evaluate_build,
     evaluate_shown_build, jewel_radii, passive_tree_annotations, sidebar_breakdown, sidebar_view,
-    skill_group_weapon_sets, stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
+    skill_group_weapon_sets,
 };
 pub use export::{
     BuildPlannerFile, BuildPlannerLoadout, BuildPlannerSets, BuildPlannerText, PlannerNote,
@@ -72,8 +72,8 @@ pub use state::{
     ClassChange, ClusterNotablePlace, ClusterNotablePosition, ClusterNotablePower, ClusterPatch,
     ClusterSkillOption, ClusterState, ComparePowerCategories, ComparePowerCategory,
     ComparePowerReport, ComparePowerRow, ComparePowerSnapshot, ComparedBuildList, ComparedItem,
-    ComparedItemPlace, ConfigChoiceView, ConfigOptionView, ConfigSectionView, CorruptItemRequest,
-    CorruptModOption, CorruptMode, CorruptRollRangeEdit, CorruptRollRangeLine,
+    ComparedItemPlace, ConfigChoiceView, ConfigHeadingView, ConfigOptionView, ConfigSectionView,
+    CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit, CorruptRollRangeLine,
     CorruptSourceOptions, CrucibleNode, CrucibleOption, CustomModifierInput,
     DEFAULT_AFFIX_GROUP_LIMIT, DISPLAY_ITEM_ID, DisplayItem, EnchantmentSkillGroup,
     EnchantmentSourceEntry, EquippedSlot, FoulbornMod, FoulbornPatch, GemCorruption, GemLineStyle,
@@ -95,13 +95,13 @@ pub use state::{
     TimelessSeedSearchSnapshot, TimelessSocketOption, TreeSpecRow, TreeSpecTooltip,
     TreeVersionOption, TreeVersions, UniqueItemOption, VariantSlot, accepts_tattoos,
     anoint_ranking_workers, character_rune_slots, check_custom_mod_lines,
-    compatible_build_item_slots, compatible_item_slots, drop_disconnected_nodes, equipment_slots,
-    first_equipped_slots, gem_error, gem_is_support, gem_ranking_workers, gem_skill,
-    gem_spec_color, group_active_skill_options, group_display_label, group_sockets, group_source,
-    is_attribute_node, is_granted_gem, is_jewel_text, item_controls_meta, item_craft_state,
-    item_craft_state_with_data, loadout_spec_info, named_loadouts, node_power_workers,
-    node_tattoos, older_tree_version, optimise_sockets_states, rank_anoints, set_display_title,
-    tree_versions, vaal_gem_skills,
+    compatible_build_item_slots, compatible_item_slots, drop_disconnected_nodes, equip_slots,
+    equipment_slots, first_equipped_slots, gem_error, gem_is_support, gem_ranking_workers,
+    gem_skill, gem_spec_color, group_active_skill_options, group_display_label, group_sockets,
+    group_source, is_attribute_node, is_granted_gem, is_jewel_text, is_toggleable_consumable_slot,
+    item_controls_meta, item_craft_state, item_craft_state_with_data, loadout_spec_info,
+    named_loadouts, node_power_workers, node_tattoos, older_tree_version, optimise_sockets_states,
+    rank_anoints, set_display_title, tree_versions, vaal_gem_skills,
 };
 
 #[cfg(test)]

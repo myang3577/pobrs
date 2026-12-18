@@ -1,0 +1,264 @@
+//! Background loaders for gem tooltips, `PoE` 2 gem artwork, chosen gem levels, and stat-diff
+//! previews in the Skills tab.
+
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use gpui::{
+    AnyElement, App, AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Pixels,
+    Styled, Task, anchored, canvas, deferred, div, point, px, rgb,
+};
+use pob_app::{GemPick, GemTooltip, SkillEditPreview, StatDelta};
+use pob_core::Game;
+use pob_workbench::gems::GemSocket;
+use rubigo::Theme;
+
+use crate::widgets::colors;
+use crate::widgets::gem_tooltip::{GemTooltipArt, load_gem_art};
+use crate::widgets::stat_deltas::render_stat_diff_section;
+use crate::workbench::WorkbenchStore;
+
+/// Invisible full-size bounds probe canvas used to anchor hover tooltips.
+pub(super) fn bounds_probe(slot: Rc<Cell<Bounds<Pixels>>>) -> AnyElement {
+    canvas(move |bounds, _, _| slot.set(bounds), |_, (), _, _| {})
+        .absolute()
+        .inset_0()
+        .into_any_element()
+}
+
+/// Renders a framed stat-diff hover tooltip anchored directly below `bounds`.
+pub(super) fn render_anchored_diff_tooltip(
+    bounds: Bounds<Pixels>,
+    heading: &str,
+    deltas: &[StatDelta],
+    cx: &App,
+) -> Option<AnyElement> {
+    let diff = render_stat_diff_section(heading, deltas, Theme::get(cx))?;
+    Some(
+        deferred(
+            anchored()
+                .position(point(bounds.left(), bounds.bottom() + px(4.)))
+                .snap_to_window_with_margin(px(8.))
+                .child(
+                    div()
+                        .min_w(px(210.))
+                        .px(px(9.))
+                        .py(px(6.))
+                        .bg(rgb(0x0d_0f_14))
+                        .border_1()
+                        .border_color(colors::border())
+                        .child(diff),
+                ),
+        )
+        .with_priority(rubigo::layers::TOOLTIP)
+        .into_any_element(),
+    )
+}
+
+/// Whether hover stat difference previews are currently enabled in build view state.
+pub(super) fn show_skill_diffs(store: &WorkbenchStore) -> bool {
+    store
+        .build()
+        .is_none_or(|b| b.view_state.show_item_stat_differences)
+}
+
+/// Combined result of loading a gem tooltip and optional `PoE` 2 artwork banner.
+#[derive(Clone)]
+pub(super) struct LoadedGemTooltip {
+    pub(super) tooltip: Result<GemTooltip, String>,
+    pub(super) art: Option<GemTooltipArt>,
+}
+
+/// Combined result of loading a gem choice preview in the open gem dropdown.
+#[derive(Clone)]
+pub(super) struct LoadedChoicePreview {
+    pub(super) tooltip: Result<GemTooltip, String>,
+    pub(super) art: Option<GemTooltipArt>,
+    pub(super) deltas: Vec<StatDelta>,
+}
+
+/// Loads the socketed gem tooltip and optional `PoE` 2 art for `(group_index, gem_index)`.
+pub(super) fn query_socketed_tooltip(
+    store: &WorkbenchStore,
+    game: Game,
+    socket: GemSocket,
+    name_spec: String,
+    skill_id: Option<String>,
+    cx: &App,
+) -> Task<LoadedGemTooltip> {
+    let task = store.query(
+        move |wb| {
+            let tooltip = wb.socketed_gem_tooltip(socket).map_err(|e| e.to_string());
+            let art = load_gem_art(wb, game, &name_spec, skill_id.as_deref());
+            Ok(LoadedGemTooltip { tooltip, art })
+        },
+        cx,
+    );
+    cx.background_spawn(async move {
+        task.await.unwrap_or_else(|err| LoadedGemTooltip {
+            tooltip: Err(err.to_string()),
+            art: None,
+        })
+    })
+}
+
+/// Loads tooltip, art, and optional stat diff preview for a candidate gem in the combobox dropdown.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Choice preview query captures game, socket coordinates, candidate gem identifiers, quality, and diff toggle."
+)]
+pub(super) fn query_choice_preview(
+    store: &WorkbenchStore,
+    game: Game,
+    group_index: usize,
+    gem_index: usize,
+    name: String,
+    gem_id: String,
+    skill_id: String,
+    default_level: u32,
+    default_quality: u32,
+    show_diffs: bool,
+    cx: &App,
+) -> Task<LoadedChoicePreview> {
+    let task = store.query(
+        move |wb| {
+            let level = wb.chosen_gem_level(&gem_id).unwrap_or(default_level);
+            let pick = GemPick {
+                name: &name,
+                gem_id: Some(&gem_id),
+                skill_id: Some(&skill_id),
+            };
+            let tooltip = wb
+                .gem_tooltip(game, &pick, level, default_quality)
+                .map_err(|e| e.to_string());
+            let art = load_gem_art(wb, game, &name, Some(&skill_id));
+            let deltas = if show_diffs {
+                wb.preview_skill_edit(SkillEditPreview::ChooseGem {
+                    group_index,
+                    gem_index,
+                    gem_id: gem_id.clone(),
+                })
+                .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            Ok(LoadedChoicePreview {
+                tooltip,
+                art,
+                deltas,
+            })
+        },
+        cx,
+    );
+    cx.background_spawn(async move {
+        task.await.unwrap_or_else(|err| LoadedChoicePreview {
+            tooltip: Err(err.to_string()),
+            art: None,
+            deltas: Vec::new(),
+        })
+    })
+}
+
+/// Loads a [`SkillEditPreview`] stat delta list on the background executor.
+pub(super) fn query_skill_edit_preview(
+    store: &WorkbenchStore,
+    edit: SkillEditPreview,
+    cx: &App,
+) -> Task<Vec<StatDelta>> {
+    let task = store.query(move |wb| wb.preview_skill_edit(edit), cx);
+    cx.background_spawn(async move { task.await.unwrap_or_default() })
+}
+
+/// Starts a diff preview task if `should_query` and hover stat diffs are enabled, returning the
+/// current build revision alongside the background task.
+pub(super) fn start_diff_preview(
+    store: &WorkbenchStore,
+    should_query: bool,
+    edit: SkillEditPreview,
+    cx: &App,
+) -> Option<(u64, Task<Vec<StatDelta>>)> {
+    if !should_query || !show_skill_diffs(store) {
+        return None;
+    }
+    let revision = store.build_revision();
+    Some((revision, query_skill_edit_preview(store, edit, cx)))
+}
+
+/// Hover state and cached stat-diff preview for an enabled toggle checkbox.
+pub(super) struct HoverDiffState {
+    pub(super) hovered: bool,
+    pub(super) bounds: Rc<Cell<Bounds<Pixels>>>,
+    pub(super) deltas: Vec<StatDelta>,
+    pub(super) task: Option<Task<()>>,
+}
+
+impl Default for HoverDiffState {
+    fn default() -> Self {
+        Self {
+            hovered: false,
+            bounds: Rc::new(Cell::new(Bounds::default())),
+            deltas: Vec::new(),
+            task: None,
+        }
+    }
+}
+
+impl HoverDiffState {
+    pub(super) fn clear_cached(&mut self) {
+        self.deltas.clear();
+        self.task = None;
+    }
+
+    pub(super) fn bounds_probe(&self) -> AnyElement {
+        bounds_probe(Rc::clone(&self.bounds))
+    }
+
+    pub(super) fn render_tooltip(
+        &self,
+        show_diffs: bool,
+        heading: &str,
+        cx: &App,
+    ) -> Option<AnyElement> {
+        (self.hovered && show_diffs)
+            .then(|| render_anchored_diff_tooltip(self.bounds.get(), heading, &self.deltas, cx))
+            .flatten()
+    }
+
+    pub(super) fn set_hovered<T: 'static>(
+        this: &mut T,
+        hovered: bool,
+        should_query: bool,
+        edit: SkillEditPreview,
+        field: fn(&mut T) -> &mut Self,
+        entity_store: fn(&T) -> &Entity<WorkbenchStore>,
+        cx: &mut Context<T>,
+    ) {
+        field(this).hovered = hovered;
+        if !hovered {
+            field(this).task = None;
+            cx.notify();
+            return;
+        }
+        let store_ref = entity_store(this).read(cx);
+        let Some((revision, task)) = start_diff_preview(store_ref, should_query, edit, cx) else {
+            field(this).deltas.clear();
+            field(this).task = None;
+            cx.notify();
+            return;
+        };
+        field(this).task = Some(cx.spawn(async move |weak, cx| {
+            let deltas = task.await;
+            let _ = weak.update(cx, |view, cx| {
+                if entity_store(view).read(cx).build_revision() == revision {
+                    field(view).deltas = deltas;
+                    cx.notify();
+                }
+            });
+        }));
+        cx.notify();
+    }
+}
+
+/// Wrapper keeping an `Arc<Vec<GemOption>>` cache cheaply cloneable across gem rows.
+pub(super) type SharedGemCatalog = Arc<Vec<pob_app::GemOption>>;

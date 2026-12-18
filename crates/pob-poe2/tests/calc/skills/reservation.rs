@@ -137,12 +137,6 @@ fn group_spirit_totals_apply_efficiency_and_round_after_summing_percentages() ->
     )?;
     let entries = out.group_spirit_reservations.as_slice();
     assert_eq!(entries.len(), 4);
-    assert_eq!(
-        serde_json::to_value(entries[0]).map_err(|e| e.to_string())?,
-        json!({
-            "group_index": 0, "flat": 10.0, "percent": 1.1, "active": true
-        })
-    );
     for (group_index, entry) in entries.iter().enumerate() {
         let active = matches!(group_index, 0 | 3);
         assert_eq!(

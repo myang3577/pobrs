@@ -34,62 +34,32 @@ jobs:
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: git remote set-head origin "$DEFAULT_BRANCH"
-      - name: Install Tauri Linux system dependencies
+      - name: Install GPUI Linux system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libgtk-3-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
+            libfontconfig1-dev \
+            libfreetype-dev \
             libssl-dev \
-            libwebkit2gtk-4.1-dev \
-            patchelf
+            libwayland-dev \
+            libxcb1-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            pkg-config
       - name: Install project tools and repoctl
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          install_args: rust node pnpm task github:myang3577/repoctl
+          install_args: rust task github:myang3577/repoctl
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Resolve pnpm store path
-        id: pnpm-store
-        run: echo "dir=$(pnpm store path)" >> "$GITHUB_OUTPUT"
-      - name: Cache pnpm store
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm-store.outputs.dir }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('ui/pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-${{ runner.os }}-
       - name: Install project dependencies
         run: task install:deps
-      - name: Build UI bundle once for Tauri codegen, checks, and tests
-        run: task build:ui
       - name: Check repository with repoctl
         run: repoctl check
       - name: Run unit and workspace tests
-        run: task test:run
-      - name: Resolve runner OS version
-        id: os
-        run: |
-          # shellcheck source=/dev/null
-          . /etc/os-release
-          echo "id=${ID}-${VERSION_ID}" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright Chromium browser
-        id: playwright-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ steps.os.outputs.id }}-${{ hashFiles('ui/pnpm-lock.yaml') }}
-      - name: Install Playwright Chromium browser
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: pnpm --dir ui exec playwright install --with-deps chromium
-      - name: Install Playwright Chromium system dependencies
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pnpm --dir ui exec playwright install-deps chromium
-      - name: Run end-to-end tests
-        run: task test:e2e:run
+        run: task test
       - name: Build release binaries on main
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        run: task build:rust
+        run: task build

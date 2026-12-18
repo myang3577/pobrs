@@ -6,7 +6,6 @@ use std::cell::OnceCell;
 
 use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, SkillGroup, SkillWeaponSets};
-use serde::{Deserialize, Serialize};
 
 use super::{Env, active_item_set, apply_group_gems, build_env_for_set};
 use crate::calc::items::weapon_slot_set;
@@ -62,8 +61,7 @@ impl WeaponSet {
 }
 
 /// Reason that the user cannot choose the weapon sets of a skill group.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FixedWeaponSets {
     /// An item in a weapon slot grants the skill.
     Item,
@@ -74,7 +72,7 @@ pub enum FixedWeaponSets {
 }
 
 /// The weapon sets of a skill group.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GroupWeaponSets {
     /// The sets that the group uses.
     pub sets: SkillWeaponSets,

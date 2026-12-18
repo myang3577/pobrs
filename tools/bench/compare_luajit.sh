@@ -307,21 +307,12 @@ report_timeless() {
 report_sizes() {
   local bin
   printf '\n## Release binary size\n\n| Binary | Size (MiB) |\n|---|---:|\n'
-  for bin in pob-parity pobrs-desktop; do
+  for bin in pob-parity pobrs; do
     printf '| `%s` | %s |\n' "$bin" "$(file_size_mb "$REPO_ROOT/target/release/$bin" || echo "-")"
   done
 }
 
-# The desktop crate embeds `ui/dist` at compile time.
-if [[ ! -f "$REPO_ROOT/ui/dist/index.html" ]]; then
-  command -v task >/dev/null || {
-    echo "ERROR: ui/dist is missing and 'task' is not installed; run 'task build:ui'" >&2
-    exit 1
-  }
-  echo "ui/dist is missing; running 'task build:ui' ..." >&2
-  (cd "$REPO_ROOT" && task build:ui) >&2
-fi
-(cd "$REPO_ROOT" && cargo build --release --locked -p pob-parity -p pobrs-desktop) >&2
+(cd "$REPO_ROOT" && cargo build --release --locked -p pob-parity -p pob-desktop) >&2
 docker image inspect "$IMAGE" >/dev/null 2>&1 || {
   echo "ERROR: Docker image $IMAGE is missing; see tools/parity/capture.sh" >&2
   exit 1

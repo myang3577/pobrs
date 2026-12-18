@@ -9,7 +9,6 @@ use pob_core::build_xml::{BuildDocument, RawItem, SkillGroup};
 use pob_data_gen::game_data::{GameDataBundle, GemColor};
 use pob_poe1::item::{ItemBases, ParsedItem, SocketColor};
 use pob_poe1::mod_parser::parse_mod;
-use serde::{Deserialize, Serialize};
 
 use super::super::gem_skill;
 use crate::state::edit::{active_skill_set_ref, not_found};
@@ -17,8 +16,7 @@ use crate::state::items::{active_item_set_ref, update_equipped_item_in_doc};
 use crate::{AppError, AppState};
 
 /// The Optimise Sockets button of a skill group (`optimiseSockets.shown` and `.enabled`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OptimiseSockets {
     /// The group has no slot, no item that can have sockets is in its slot, or the game has no
     /// linked sockets.

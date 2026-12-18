@@ -5,7 +5,6 @@
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
 use pob_data_gen::tree::PassiveTreeData;
-use serde::Serialize;
 
 use crate::evaluate::sync_granted_groups;
 use crate::state::AppState;
@@ -13,7 +12,7 @@ use crate::state::edit::{active_skill_set_ref, not_found};
 use crate::{AppError, BuildSummary};
 
 /// What grants a skill group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupSource {
     /// Name of the item or the passive, or what else grants the group.
     pub name: String,

@@ -1,10 +1,10 @@
 # pobrs
 
-Unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1 and Path of Exile 2.
+Unified Rust and GPUI desktop rewrite of Path of Building for Path of Exile 1 and Path of Exile 2.
 
 ## Capabilities
 
-`pobrs` is one Tauri desktop app for both games. It switches between PoE 1 and PoE 2 in place.
+`pobrs` is one native GPUI desktop app for both games. It switches between PoE 1 and PoE 2 in place.
 
 - Import and export of builds (share codes, links to build sites, and XML), with undo and redo,
   and saved builds in folders.
@@ -59,13 +59,15 @@ mise install
 task install
 ```
 
-## Desktop app and UI
+## Desktop app
 
 ```bash
-task dev:desktop   # build the UI bundle and launch the native Tauri app
-task dev:ui        # start the Vite dev server with the mock backend in a browser
+task dev:desktop   # launch the desktop app
 task i             # alias of task install
 ```
+
+`task dev:desktop` loads game data from the workspace `data/` directory. The packaged app
+loads its bundled game data from the platform resource directory.
 
 ## Common commands
 
@@ -74,9 +76,9 @@ From repo root:
 ```bash
 task install    # fetch Cargo dependencies and install the staged pre-commit hook
 task build      # build the release binary
-task test       # run Rust and Vitest tests
+task package    # build the desktop release package for the current platform
+task test       # run Rust workspace tests
 task parity     # compare the engines with upstream on the parity corpus
-task test:e2e   # run Playwright end-to-end tests against the mock backend
 task lint       # repoctl checks
 task format     # repoctl fixes
 task update     # update Cargo.lock
@@ -86,8 +88,13 @@ task clean      # remove build artifacts
 ## CI overview
 
 - CI: `.github/workflows/ci.yml`
-  - `Check and test` runs `repoctl check`, the unit tests, and `task test:e2e`. It runs
-    `task build` on pushes to `main` and on manual runs.
+  - `Check and test` runs `repoctl check` and `task test`. It runs `task build` on pushes to `main`
+    and on manual runs.
+- Release: `.github/workflows/release.yml`
+  - `Export bundled game data` exports the pinned PoE 1 and PoE 2 game data into `data/`.
+  - `Build desktop bundle` packages the `pobrs` desktop app with `cargo-packager` (`task package`) on
+    macOS (`.app` and `.dmg`), Windows (NSIS installer), and Linux (`.deb` and `.AppImage`),
+    bundling `data/` and registering the `pob://` and `pob2://` URL schemes.
 
 ## Repository checks
 

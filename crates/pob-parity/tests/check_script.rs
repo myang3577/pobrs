@@ -16,7 +16,7 @@ use git::{commit, git, init};
 
 type TestResult = Result<(), Box<dyn Error>>;
 
-const DATA: &str = "src-tauri/resources/data";
+const DATA: &str = "data";
 
 /// A main checkout with a worktree, next to a parity corpus at the pin.
 struct Checkouts {

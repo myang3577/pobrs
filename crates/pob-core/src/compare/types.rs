@@ -1,10 +1,7 @@
 //! Result types of structural build and tree spec comparisons.
 
-use serde::{Deserialize, Serialize};
-
 /// How an entry differs between the base and the target.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiffKind {
     /// The entry is only in the target.
     Added,
@@ -29,7 +26,7 @@ impl DiffKind {
 }
 
 /// A mastery node whose selected effect differs.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MasteryChange {
     /// Mastery node ID.
     pub node_id: u32,
@@ -40,7 +37,7 @@ pub struct MasteryChange {
 }
 
 /// Node changes in one `PoE` 2 weapon set.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WeaponSetDiff {
     /// Weapon set number, as in `TreeSpec::weapon_sets`.
     pub set_number: u32,
@@ -51,7 +48,7 @@ pub struct WeaponSetDiff {
 }
 
 /// Differences between two passive tree specs.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TreeSpecDiff {
     /// Nodes allocated in the target only, ascending.
     pub added_nodes: Vec<u32>,
@@ -95,7 +92,7 @@ impl TreeSpecDiff {
 }
 
 /// Identity of an equipped item in a slot diff.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemDiffSummary {
     /// Item ID in its build.
     pub item_id: u32,
@@ -110,7 +107,7 @@ pub struct ItemDiffSummary {
 }
 
 /// An equipment slot or tree jewel socket whose item or active state differs.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemSlotDiff {
     /// Slot name, for example `Weapon 1` or `Jewel Socket 26725`.
     pub slot: String,
@@ -127,7 +124,7 @@ pub struct ItemSlotDiff {
 }
 
 /// A gem that differs within a skill group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GemDiff {
     /// Gem name (`nameSpec`).
     pub name: String,
@@ -148,7 +145,7 @@ pub struct GemDiff {
 }
 
 /// A skill group that differs, matched by position in the active skill sets.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkillGroupDiff {
     /// 1-based position of the group, as `mainSocketGroup` counts.
     pub index: usize,
@@ -169,7 +166,7 @@ pub struct SkillGroupDiff {
 }
 
 /// A config option or character choice that differs.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigInputDiff {
     /// Option name, for example `usePowerCharges` or `bandit`.
     pub key: String,
@@ -182,7 +179,7 @@ pub struct ConfigInputDiff {
 }
 
 /// Change in one numeric stat.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct StatDelta {
     /// Stat name, for example `Life`.
     pub key: String,
@@ -197,7 +194,7 @@ pub struct StatDelta {
 }
 
 /// Structural and numeric differences between two builds.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BuildDiff {
     /// Whether both builds belong to the same game.
     pub same_game: bool,

@@ -5,7 +5,6 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModQuery, ModQueryResult};
 use pob_core::{CalcLists, CalcPurpose, CalcRequest};
 use pob_data_gen::display::DisplayData;
-use serde::Serialize;
 
 use super::display::{
     BreakdownTableView, BreakdownView, CalcSectionView, CalcSections, CellBreakdown, ModTableSpec,
@@ -28,7 +27,7 @@ pub struct CalcsView {
 }
 
 /// Breakdown of a cell of the Calcs tab.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CellBreakdownView {
     /// Name of the row or the section.
     pub label: String,
@@ -37,7 +36,7 @@ pub struct CellBreakdownView {
 }
 
 /// A part of the breakdown of a cell.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CellBreakdownPart {
     /// Header.
     pub label: Option<String>,

@@ -1,13 +1,11 @@
 //! Requests, results, and cache keys of node power (`CalcsTab:PowerBuilder`).
 
 use pob_data_gen::tree::NodeKind;
-use serde::{Deserialize, Serialize};
 
 use super::super::PassiveAttribute;
 
 /// What node power measures: an entry of upstream `data.powerStatList` that nodes use.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case", tag = "kind", content = "stat")]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum PowerMetric {
     /// The `Offence/Defence` entry (`combinedOffDef`): the relative DPS gain and a weighted sum of
     /// the defences (`CalculateCombinedOffDefStat`).
@@ -17,7 +15,7 @@ pub enum PowerMetric {
 }
 
 /// One node power calculation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodePowerRequest {
     /// The measured stat.
     pub metric: PowerMetric,
@@ -29,7 +27,7 @@ pub struct NodePowerRequest {
 }
 
 /// Power of one node, or of one effect of a mastery.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct NodePowerEntry {
     /// Passive node ID.
     pub node_id: u32,
@@ -55,7 +53,7 @@ pub struct NodePowerEntry {
 
 /// Power of a notable or keystone that only cluster jewels grant (`clusterNodeMap`). No path
 /// reaches it, so the report shows `Cluster` for its points.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ClusterNotablePower {
     /// Node ID of the template node in the tree data.
     pub node_id: u32,
@@ -72,7 +70,7 @@ pub struct ClusterNotablePower {
 }
 
 /// Node power of every node with a finite power.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct NodePowerResult {
     /// The request that the result answers.
     pub request: NodePowerRequest,

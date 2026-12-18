@@ -122,7 +122,7 @@ impl std::error::Error for BuildXmlError {
 /// A parsed `PoB` 1 or `PoB` 2 build file.
 ///
 /// Active-set IDs default to 1 when the attribute is absent, as upstream does.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BuildDocument {
     /// Game selected by the root tag.
     pub game: Game,
@@ -137,7 +137,6 @@ pub struct BuildDocument {
     /// Skill sets in file order.
     pub skill_sets: Vec<SkillSet>,
     /// Gem Options of the Skills tab (attributes of `<Skills>`).
-    #[serde(default)]
     pub gem_options: GemOptions,
     /// ID of the active item set (`activeItemSet`).
     pub active_item_set: u32,
@@ -161,12 +160,11 @@ pub struct BuildDocument {
     pub show_item_stat_differences: bool,
     /// XML data of the root element that the model does not read. Its parts are the sections
     /// `Tree`, `Skills`, `Items`, `Config`, and `Notes`.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
 /// Attributes and stats of the `<Build>` element.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildMeta {
     /// Character level (`level`). Defaults to 1. `PoE` 2 files clamp it to 1 to 100.
     pub level: u32,
@@ -189,10 +187,8 @@ pub struct BuildMeta {
     /// Last UI view (`viewMode`).
     pub view_mode: Option<String>,
     /// Minion types of the spectres (`<Spectre id>`).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub spectres: Vec<String>,
     /// Minion types of the tamed beasts (`<BeastCompanion id>`). `PoE` 2 only.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub beast_companions: Vec<String>,
     /// Calculated results for other tools: `<PlayerStat>`, `<FullDPSSkill>`, `<MinionStat>`, and
     /// `<Buffs>`.
@@ -200,12 +196,11 @@ pub struct BuildMeta {
     /// State of the timeless jewel seed finder (`<TimelessData>`).
     pub timeless: TimelessFinderState,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
 /// One passive tree `<Spec>`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TreeSpec {
     /// Spec title.
     pub title: Option<String>,
@@ -235,22 +230,19 @@ pub struct TreeSpec {
     /// Attribute node overrides. `PoE` 2 only.
     pub attribute_overrides: Vec<AttributeOverride>,
     /// Chosen variants of multiple-choice variant nodes (`<VariantOverride>`). `PoE` 2 only.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variant_overrides: Vec<VariantOverride>,
     /// Weapon set node lists keyed by set number (`<WeaponSet1>`). `PoE` 2 only.
     pub weapon_sets: BTreeMap<u32, Vec<u32>>,
     /// Legacy passive tree URL from `<URL>`.
     pub url: Option<String>,
     /// Author notes of nodes from `<Notes><Note nodeId>`, by node ID. `PoE` 2 only.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub node_notes: BTreeMap<u32, String>,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
 /// An `<Override>` that replaces a passive node, for example a tattoo.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeOverride {
     /// Replaced node hash (`nodeId`).
     pub node_id: u32,
@@ -263,12 +255,11 @@ pub struct NodeOverride {
     /// Modifier lines from the element text.
     pub lines: Vec<String>,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
 /// An `<AttributeOverride>` that sets the attribute of small attribute nodes.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AttributeOverride {
     /// Nodes switched to Strength.
     pub str_nodes: Vec<u32>,
@@ -277,15 +268,13 @@ pub struct AttributeOverride {
     /// Nodes switched to Intelligence.
     pub int_nodes: Vec<u32>,
     /// Nodes switched to another attribute option (`<other>` children), for example `Damage`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub others: Vec<OtherAttribute>,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
 /// A `<SkillSet>`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkillSet {
     /// Skill set ID.
     pub id: u32,
@@ -294,12 +283,11 @@ pub struct SkillSet {
     /// Skill groups in file order.
     pub groups: Vec<SkillGroup>,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
 /// A `<Skill>` socket group.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SkillGroup {
     /// Item slot name, for example `Body Armour`.
     pub slot: Option<String>,
@@ -310,7 +298,6 @@ pub struct SkillGroup {
     /// Source of a generated group, for example `Item:10:Name`.
     pub source: Option<String>,
     /// Imbued support gem name (`imbuedSupport`, `PoE` 1).
-    #[serde(default)]
     pub imbued_support: Option<String>,
     /// 1-based index of the main active skill in the group. Defaults to 1.
     pub main_active_skill: u32,
@@ -319,19 +306,17 @@ pub struct SkillGroup {
     /// Whether the group counts toward Full DPS.
     pub include_in_full_dps: bool,
     /// Socket-group skill count override (`groupCount`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group_count: Option<u32>,
     /// Weapon sets that the group uses. `PoE` 2 only.
     pub weapon_sets: SkillWeaponSets,
     /// Gems in file order.
     pub gems: Vec<GemSpec>,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
 /// A `<Gem>` in a skill group.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "The fields mirror the independent boolean attributes of the upstream `<Gem>` element."
@@ -348,10 +333,8 @@ pub struct GemSpec {
     /// Gem level.
     pub level: Option<u32>,
     /// Vaal-orb corruption level delta (`corruptLevel`, `PoE` 2).
-    #[serde(default)]
     pub corrupt_level: i32,
     /// Whether the gem is corrupted (`corrupted`, `PoE` 2).
-    #[serde(default)]
     pub corrupted: bool,
     /// Gem quality.
     pub quality: Option<u32>,
@@ -366,28 +349,20 @@ pub struct GemSpec {
     /// Second global-effect toggle (`enableGlobal2`). Defaults to false; new gems set it to true.
     pub enable_global2: bool,
     /// Selected part of a multi-part skill (`skillPart`, `PoE` 1).
-    #[serde(default)]
     pub skill_part: Option<u32>,
     /// Minion that the skill summons, and the minion skill that the main output shows.
-    #[serde(default, skip_serializing_if = "MinionChoice::is_empty")]
     pub minion: MinionChoice,
     /// Choices of the Calcs tab.
-    #[serde(default, skip_serializing_if = "CalcsChoices::is_empty")]
     pub calcs: CalcsChoices,
     /// ID of the item set whose items a minion skill wears (`skillMinionItemSet`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill_minion_item_set: Option<u32>,
     /// Active mine count (`skillMineCount`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill_mine_count: Option<u32>,
     /// Active stage count for multi-stage skills (`skillStageCount`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill_stage_count: Option<u32>,
     /// Selected 1-based stat set index by granted effect ID (`<StatSetIndex>`). `PoE` 2 only.
-    #[serde(default)]
     pub stat_set_indexes: BTreeMap<String, u32>,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
@@ -426,27 +401,20 @@ pub struct ModRange {
     pub range: f64,
 }
 
-const fn default_weapon_set() -> u32 {
-    1
-}
-
 /// An `<ItemSet>`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemSet {
     /// Item set ID.
     pub id: u32,
     /// Item set title.
     pub title: Option<String>,
     /// Selected weapon set (`1`, `2`, or `3`).
-    #[serde(default = "default_weapon_set")]
     pub weapon_set: u32,
     /// Slot assignments in file order.
     pub slots: Vec<SlotAssignment>,
     /// Runes on the character in file order (`PoE` 2).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub character_runes: Vec<CharacterRune>,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
@@ -464,14 +432,13 @@ impl Default for ItemSet {
 }
 
 /// A `<RuneSlot>` of an item set: a rune on the character, without an item (`PoE` 2).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CharacterRune {
     /// Slot name, for example `Body Armour Rune #1`.
     pub slot: String,
     /// Rune name. `None` is the name of an empty slot.
     pub rune: String,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
@@ -490,7 +457,7 @@ pub struct SlotAssignment {
 }
 
 /// A `<ConfigSet>`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ConfigSet {
     /// Config set ID.
     pub id: u32,
@@ -503,7 +470,6 @@ pub struct ConfigSet {
     /// Saved `<CustomModifierBlock>` groups in file order.
     pub custom_modifier_blocks: Vec<CustomModifierBlock>,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
@@ -544,7 +510,7 @@ impl ConfigSet {
 }
 
 /// A `<CustomModifierBlock>` group of custom modifier lines.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CustomModifierBlock {
     /// Group title. Upstream defaults it to `Default`.
     pub title: String,
@@ -553,7 +519,6 @@ pub struct CustomModifierBlock {
     /// Modifier lines, separated by newlines.
     pub text: String,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 

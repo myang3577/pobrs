@@ -2,8 +2,6 @@
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
-
 use super::minion::MinionChoiceNames;
 use super::reader::Reader;
 use super::unmodelled::{Unmodelled, part_key};
@@ -12,7 +10,7 @@ use super::{BuildXmlError, CalcsChoices, GemSpec, SkillGroup, SkillSet};
 /// The weapon sets that a skill group can use (`set1`, `set2`, `set3`). `PoE` 2 only.
 ///
 /// At least one set is always enabled.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SkillWeaponSets {
     /// Whether the group can use weapon set 1.
     pub set1: bool,
@@ -318,12 +316,6 @@ mod tests {
         let gems = &doc.skill_sets[0].groups[0].gems;
         assert_eq!(gems[0].skill_minion_item_set, Some(3));
         assert_eq!(gems[1].skill_minion_item_set, None);
-        let json = serde_json::to_string(&gems[0])?;
-        assert_eq!(
-            serde_json::from_str::<crate::build_xml::GemSpec>(&json)?,
-            gems[0]
-        );
-        assert!(!serde_json::to_string(&gems[1])?.contains("skill_minion_item_set"));
         Ok(())
     }
 
@@ -399,17 +391,6 @@ mod tests {
         assert_eq!(groups[0].gems[0].skill_stage_count, Some(4));
         assert_eq!(groups[0].gems[1].skill_mine_count, None);
         assert_eq!(groups[0].gems[1].skill_stage_count, None);
-
-        let group_json = serde_json::to_string(&groups[0])?;
-        assert_eq!(
-            serde_json::from_str::<crate::build_xml::SkillGroup>(&group_json)?,
-            groups[0]
-        );
-        let empty_group_json = serde_json::to_string(&groups[1])?;
-        assert!(!empty_group_json.contains("group_count"));
-        let empty_gem_json = serde_json::to_string(&groups[0].gems[1])?;
-        assert!(!empty_gem_json.contains("skill_mine_count"));
-        assert!(!empty_gem_json.contains("skill_stage_count"));
         Ok(())
     }
 }

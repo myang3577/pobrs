@@ -2,15 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use serde::{Deserialize, Serialize};
-
 use super::reader::Reader;
 use super::unmodelled::{Unmodelled, part_key};
 use super::{AttributeOverride, BuildXmlError, NodeOverride, TreeSpec};
 
 /// Format of the node IDs of cluster jewel passives in a spec (`clusterHashFormatVersion`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ClusterHashFormat {
     /// Version 1: upstream saved the spec before the format had a version. A load converts the
     /// IDs to the current format.
@@ -43,26 +40,24 @@ impl ClusterHashFormat {
 
 /// An `<other>` child of an `<AttributeOverride>`: a node switched to an attribute option that has
 /// no node list of its own, for example `Damage` (`PassiveSpec:Save`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OtherAttribute {
     /// Switched node ID (`id`).
     pub node_id: u32,
     /// Name of the attribute option (`dn`).
     pub name: String,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
 /// A `<VariantOverride>`: the chosen variant of a multiple-choice variant node.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VariantOverride {
     /// Multiple-choice variant node ID (`nodeId`).
     pub node_id: u32,
     /// Effect ID of the chosen variant (`effectId`).
     pub effect_id: u32,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
 
