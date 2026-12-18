@@ -1,4 +1,2 @@
-# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+# Upstream Gems.lua:18430, 18432 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3018-3020 computes Speed = 1 / 0 = inf.
 poe2/saved/pobbin_as6dah_NbMuq
-# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
-poe2/saved/pobbin_zR53CdqLtKa4
