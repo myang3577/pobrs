@@ -4,13 +4,13 @@
 
 [poe1]
 repo = "PathOfBuildingCommunity/PathOfBuilding"
-commit = "55021d35f0c4c60a34a5abc3408966fe219a4174"
+commit = "cf0ab206182edaa900295504079614d497258a1f"
 target_tree = "3_30"
 trees = ["3_28", "3_29", "3_30"]
 
 [poe2]
 repo = "PathOfBuildingCommunity/PathOfBuilding-PoE2"
-commit = "868135ae474ee4014a32e3bd6a4a1d7a6e1ad4e9"
+commit = "18719539359dcfdc7a8121d88dbc6c2ca60ad816"
 target_tree = "1_0"
 trees = ["0_3", "0_4", "0_5", "1_0"]
 
