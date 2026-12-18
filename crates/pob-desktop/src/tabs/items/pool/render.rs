@@ -220,12 +220,7 @@ impl ItemsTab {
         let game = build.game;
         let theme = Theme::get(cx);
         let socketed = socketed_ids(&build.jewel_sockets);
-        let equipped = item.equipped_slot.is_some() || socketed.contains(&item.id);
-        let suffix = if game == Game::Poe2 && equipped {
-            Some("(equipped)".to_owned())
-        } else {
-            usage_suffix(item, &build.sets, &socketed)
-        };
+        let suffix = usage_suffix(item, &build.sets, &socketed);
         let id = item.id;
         let bounds = Rc::clone(&self.pool.list_bounds);
         let click_item = item.clone();

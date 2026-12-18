@@ -1,6 +1,7 @@
 //! Custom equipment grants and skill groups of builds saved before equipment skill variants.
 
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, SkillGroup};
+use pob_data_gen::game_data::GameDataBundle;
 
 use super::equipment_grants_tests::{build, data, ids};
 use super::tests::item_groups;
@@ -124,6 +125,184 @@ fn saved_off_hand_supports_move_to_the_equipment_skill() -> Result<(), String> {
             }
         }
         assert!(found, "{off}");
+    }
+    Ok(())
+}
+
+/// The default Parry group that the build has before it loads the saved item group.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DefaultParry {
+    Absent,
+    Plain,
+    Customized,
+}
+
+struct SavedParry {
+    base: &'static str,
+    slot: &'static str,
+    /// The item has a custom `Grants Skill: Level 5 Parry` line instead of its base implicit.
+    custom_grant: bool,
+    skill: &'static str,
+    default_parry: DefaultParry,
+}
+
+impl SavedParry {
+    /// The equipment of the build: a Shortsword pair is dual-wielded.
+    fn items(&self) -> (String, String) {
+        let grant = if self.custom_grant {
+            "Implicits: 0\nGrants Skill: Level 5 Parry"
+        } else {
+            "Implicits: 1\nGrants Skill: Parry"
+        };
+        let item = format!("{}\n{grant}", self.base);
+        match (self.slot, self.base) {
+            ("Weapon 1", _) => (item, String::new()),
+            (_, "Shortsword") => ("Shortsword".to_owned(), item),
+            _ => (String::new(), item),
+        }
+    }
+
+    fn source(&self) -> String {
+        let id = if self.slot == "Weapon 1" { 1 } else { 2 };
+        format!("Item:{id}:{}", self.base)
+    }
+
+    /// The group that builds saved before weapon variants, whose name lookup picked the
+    /// two-handed Parry for every Parry grant.
+    fn saved_group(&self) -> String {
+        let level = if self.custom_grant { 5 } else { 20 };
+        format!(
+            r#"<Skill enabled="true" label="Saved Parry" source="{}" slot="{}">
+            <Gem skillId="ParrySwordTwoHandPlayer" level="{level}"/><Gem nameSpec="Minion Pact I" level="1"/>
+            </Skill>"#,
+            self.source(),
+            self.slot,
+        )
+    }
+}
+
+fn is_parry(group: &SkillGroup) -> bool {
+    group.gems[0]
+        .skill_id
+        .as_deref()
+        .is_some_and(|id| id.starts_with("Parry"))
+}
+
+/// Loads the saved group of `case`. A build with the default Parry gets it first, as older
+/// dual-wield builds already had the pair's default Parry alongside the item grant.
+fn load_saved_parry(case: &SavedParry, data: &GameDataBundle) -> Result<BuildDocument, String> {
+    let (main, off) = case.items();
+    let saved = case.saved_group();
+    if case.default_parry == DefaultParry::Absent {
+        let doc = build(&main, &off, &saved)?;
+        return item_groups(&doc, data).ok_or_else(|| "expected migrated group".to_owned());
+    }
+    let mut doc = item_groups(&build(&main, &off, "")?, data).ok_or("expected default groups")?;
+    let groups = &mut doc.skill_sets[0].groups;
+    let default = groups
+        .iter_mut()
+        .find(|group| is_parry(group))
+        .ok_or("missing default Parry")?;
+    assert_eq!(default.source.as_deref(), Some("Default Attack"));
+    if case.default_parry == DefaultParry::Customized {
+        default.label = Some("Default Parry".to_owned());
+    }
+    let mut saved = build(&main, &off, &saved)?;
+    groups.append(&mut saved.skill_sets[0].groups);
+    item_groups(&doc, data).ok_or_else(|| "expected migrated group".to_owned())
+}
+
+#[test]
+fn saved_item_parry_groups_become_one_parry_group_with_their_supports() -> Result<(), String> {
+    let data = data()?;
+    let case = |base, slot, skill, default_parry| SavedParry {
+        base,
+        slot,
+        custom_grant: false,
+        skill,
+        default_parry,
+    };
+    for case in [
+        case(
+            "Soaring Targe",
+            "Weapon 2",
+            "ParryPlayer",
+            DefaultParry::Absent,
+        ),
+        case(
+            "Parrying Dagger",
+            "Weapon 2",
+            "ParryDaggerPlayer",
+            DefaultParry::Absent,
+        ),
+        case(
+            "Balanced Longsword",
+            "Weapon 1",
+            "ParrySwordTwoHandPlayer",
+            DefaultParry::Absent,
+        ),
+        case(
+            "Shortsword",
+            "Weapon 2",
+            "ParrySwordPlayer",
+            DefaultParry::Absent,
+        ),
+        case(
+            "Shortsword",
+            "Weapon 2",
+            "ParrySwordPlayer",
+            DefaultParry::Plain,
+        ),
+        case(
+            "Shortsword",
+            "Weapon 2",
+            "ParrySwordPlayer",
+            DefaultParry::Customized,
+        ),
+        SavedParry {
+            custom_grant: true,
+            ..case(
+                "Soaring Targe",
+                "Weapon 2",
+                "ParryPlayer",
+                DefaultParry::Absent,
+            )
+        },
+    ] {
+        let doc = load_saved_parry(&case, &data)?;
+        let parry: Vec<_> = doc.skill_sets[0]
+            .groups
+            .iter()
+            .filter(|group| is_parry(group))
+            .collect();
+        let name = case.base;
+        assert_eq!(parry.len(), 1, "{name}");
+        let group = parry[0];
+        // A customized default group keeps its settings and takes the saved supports.
+        let label = if case.default_parry == DefaultParry::Customized {
+            "Default Parry"
+        } else {
+            "Saved Parry"
+        };
+        assert_eq!(group.label.as_deref(), Some(label), "{name}");
+        let source = if case.custom_grant {
+            case.source()
+        } else {
+            "Default Attack".to_owned()
+        };
+        assert_eq!(group.source.as_deref(), Some(source.as_str()), "{name}");
+        let slot = if name == "Shortsword" {
+            "Weapon 1"
+        } else {
+            case.slot
+        };
+        assert_eq!(group.slot.as_deref(), Some(slot), "{name}");
+        assert_eq!(ids(std::slice::from_ref(group)), [case.skill], "{name}");
+        assert_eq!(group.gems.len(), 2, "{name}");
+        assert_eq!(group.gems[1].name_spec, "Minion Pact I", "{name}");
+        if case.custom_grant {
+            assert_eq!(group.gems[0].level, Some(5), "{name}");
+        }
     }
     Ok(())
 }

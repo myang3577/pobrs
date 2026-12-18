@@ -7,7 +7,6 @@ use pob_core::Game;
 use pob_workbench::BuildView;
 use pob_workbench::views::items::card::build_item_icon;
 use pob_workbench::views::items::pool::SlotChoice;
-use pob_workbench::views::items::slots::is_inactive_weapon_slot;
 use rubigo::{SelectEntry, SelectOption};
 
 use super::ItemsTab;
@@ -23,12 +22,8 @@ impl ItemsTab {
     ) -> Vec<(SelectEntry, Option<u32>)> {
         let manifest = self.manifest(cx);
         let game = build.game;
-        let equipped = |id| {
-            socketed.contains(&id)
-                || build.items.iter().any(|item| {
-                    item.id == id && !is_inactive_weapon_slot(&item.slot, build.sets.weapon_set)
-                })
-        };
+        // Upstream counts every slot that is not inactive, and weapon swap slots never are.
+        let equipped = |id| socketed.contains(&id) || build.items.iter().any(|item| item.id == id);
         std::iter::once((SelectEntry::option("None"), None))
             .chain(choices.into_iter().map(|choice| {
                 let mut option = SelectOption::new(if game == Game::Poe2 {
