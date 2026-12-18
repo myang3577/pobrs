@@ -3,7 +3,7 @@
 use serde_json::json;
 
 use crate::common::{eval_build_with_data, skill_def};
-use crate::items::charms_and_runes::plain_base;
+use crate::items::augments::charms_and_runes::plain_base;
 
 const SKILLS: &str = r#"
 <Skill enabled="true" set1="true" set2="false">

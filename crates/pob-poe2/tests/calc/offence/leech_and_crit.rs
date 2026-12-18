@@ -5,55 +5,52 @@ use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
 
 use crate::common::builders::{
-    DUAL_MACE_ITEMS, eval_fixture, mapped_skill, mod_json, num, tree_and_constants, weapon_base,
+    DUAL_MACE_ITEMS, eval_fixture, mapped_skill, num, stat_mapping, stat_mod, tree_and_constants,
+    weapon_base,
 };
-use crate::common::{eval_build, gem_slot};
+use crate::common::{eval_build, gem_slot, map_entry, physical_spell};
 
 #[test]
 fn instant_es_leech_clamp_and_pre_crit_mult() -> Result<(), String> {
     let empty = json!([]);
-    let mods = json!([
-        mod_json(
+    let (tree, constants) = tree_and_constants(&[])?;
+    let mut spell = physical_spell("LeechSpell", 100.0, 100.0);
+    let leech_and_crit = [
+        (
+            "mana_leech_es",
+            1.0,
             "ManaLeechRecoversEnergyShield",
             "FLAG",
-            &json!(true),
-            &empty
         ),
-        mod_json("InstantEnergyShieldLeech", "BASE", &json!(100.0), &empty),
-        mod_json("InstantManaLeech", "BASE", &json!(100.0), &empty),
-        mod_json(
+        (
+            "instant_es_leech",
+            100.0,
+            "InstantEnergyShieldLeech",
+            "BASE",
+        ),
+        ("instant_mana_leech", 100.0, "InstantManaLeech", "BASE"),
+        (
+            "es_leech_physical",
+            1.0,
             "EnergyShieldLeechBasedOnPhysicalDamage",
             "FLAG",
-            &json!(true),
-            &empty
         ),
-        mod_json(
+        (
+            "physical_es_leech",
+            10.0,
             "PhysicalDamageEnergyShieldLeech",
             "BASE",
-            &json!(10.0),
-            &empty
         ),
-        mod_json("BifurcateCrit", "FLAG", &json!(true), &empty)
-    ]);
-    let (tree, constants) = tree_and_constants(&[("leech_and_crit", mods)])?;
-    let spell = json!({
-        "quality_stats": [], "alt_quality_stats": [],
-        "id": "LeechSpell", "name": "LeechSpell", "is_support": false, "cast_time": 1.0,
-        "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
-        "skill_types": ["Spell", "Damage", "Physical"], "require_skill_types": [],
-        "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{ "stat_interpolation": [], "level": 1, "level_requirement": 1, "crit_chance": 50.0, "cost": {}, "reservation": {} }],
-        "stat_sets": [{
-            "label": null, "base_flags": ["spell", "hit"], "stat_keys": [],
-            "constant_stats": [
-                { "key": "min_phys", "value": 100.0 },
-                { "key": "max_phys", "value": 100.0 },
-                { "key": "leech_and_crit", "value": 1.0 }
-            ],
-            "stat_map": { "leech_and_crit": constants.skill_stat_map["leech_and_crit"] },
-            "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
-        }]
-    });
+        ("bifurcate_crit", 1.0, "BifurcateCrit", "FLAG"),
+    ];
+    let set = &mut spell["stat_sets"][0];
+    for (key, value, name, mod_type) in leech_and_crit {
+        if let Some(stats) = set["constant_stats"].as_array_mut() {
+            stats.push(json!({ "key": key, "value": value }));
+        }
+        set["stat_map"][key] = map_entry(name, mod_type, None, 0);
+    }
+    spell["levels"][0]["crit_chance"] = json!(50.0);
     let out = eval_fixture(
         &tree,
         &constants,
@@ -79,21 +76,16 @@ fn instant_es_leech_clamp_and_pre_crit_mult() -> Result<(), String> {
 fn dual_wield_speed_crit_condition_and_never_crit_omits_pre_mult() -> Result<(), String> {
     let empty = json!([]);
     let cond = json!([{ "type": "Condition", "var": "CriticalStrike", "neg": false }]);
-    let mods = json!([mod_json(
-        "PhysicalDamageLifeLeech",
-        "BASE",
-        &json!(10.0),
-        &cond
-    )]);
-    let (tree, constants) = tree_and_constants(&[("crit_leech_cond", mods)])?;
+    let leech = stat_mod("PhysicalDamageLifeLeech", "BASE", &cond);
+    let (tree, constants) = tree_and_constants(&[])?;
     // Conditional CriticalStrike leech must apply on the crit pass (non-zero leech rate).
     let atk = mapped_skill(
         "DualAtk",
         None,
         &["Attack", "Melee"],
         &["attack", "hit", "melee"],
-        &json!([{ "key": "crit_leech_cond", "value": 1.0 }]),
-        &json!({ "crit_leech_cond": constants.skill_stat_map["crit_leech_cond"] }),
+        &json!([{ "key": "crit_leech_cond", "value": 10.0 }]),
+        &json!({ "crit_leech_cond": stat_mapping(&leech) }),
     );
     let bases = json!([
         weapon_base("Slow Mace", "One Hand Mace", 50.0, 50.0, 1.0, None),
@@ -172,9 +164,9 @@ fn leech_gain_and_gem_level_wordings_parse() {
 fn buff_gem_level_hit_gating_enemy_resv_and_level_clamp() -> Result<(), String> {
     let empty = json!([]);
     let debuff_tag = json!([{ "type": "GlobalEffect", "effectType": "Debuff", "effectName": "R" }]);
-    let mut spell_mod = mod_json("LifeReservationPercent", "BASE", &json!(20.0), &debuff_tag);
+    let mut spell_mod = stat_mod("LifeReservationPercent", "BASE", &debuff_tag);
     spell_mod["flags"] = json!(2);
-    let (tree, constants) = tree_and_constants(&[("enemy_resv_spell", json!([spell_mod]))])?;
+    let (tree, constants) = tree_and_constants(&[])?;
 
     // Active Buff skill (Warcry) with level 15 between [1, 20] clamps via level_def.
     let warcry = json!({
@@ -204,9 +196,9 @@ fn buff_gem_level_hit_gating_enemy_resv_and_level_clamp() -> Result<(), String> 
             { "key": "min_fire", "value": 100.0 },
             { "key": "max_fire", "value": 100.0 },
             { "key": "fire_dot", "value": 50.0 },
-            { "key": "enemy_resv_spell", "value": 1.0 }
+            { "key": "enemy_resv_spell", "value": 20.0 }
         ]),
-        &json!({ "enemy_resv_spell": constants.skill_stat_map["enemy_resv_spell"] }),
+        &json!({ "enemy_resv_spell": stat_mapping(&spell_mod) }),
     );
     let gems = json!([{
         "additional_granted_effect_ids": [],

@@ -10,9 +10,9 @@ fn aura_charge_generation_is_not_part_of_the_flask_charge_output() -> Result<(),
     let skills = json!([global_mod_skill(
         "ChargeAura",
         &["Spell", "Aura"],
-        ("charge_gen", 1.0),
-        ("FlaskChargesGenerated", "BASE", Some(1.4)),
-        ("Aura", "Charge Aura"),
+        ("charge_gen", 1.4),
+        ("FlaskChargesGenerated", "BASE"),
+        ("Aura", "Charge Aura")
     )]);
     let out = eval_build(
         &skills,

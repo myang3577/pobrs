@@ -4,6 +4,8 @@
 mod alt_variant_tests;
 pub(super) mod rewrite;
 #[cfg(test)]
+mod rune_roll_tests;
+#[cfg(test)]
 pub(super) mod tests;
 
 use pob_core::Game;
@@ -15,7 +17,7 @@ use pob_poe2::calc::{compatible_runes, resolved_runes};
 use pob_poe2::item::Item as Poe2Item;
 
 use self::rewrite::{
-    apply_text_mod_range, rewrite_alt_selection, rewrite_rune_lines, rewrite_selected_variant_lines,
+    apply_text_mod_range, rewrite_alt_selection, rewrite_item_runes, rewrite_selected_variant_lines,
 };
 use super::display::{edited_item_mut, edited_item_ref};
 use super::reader::ItemReader;
@@ -358,8 +360,8 @@ impl AppState {
             if let Some(slot) = runes.get_mut(socket_index) {
                 *slot = normalized;
             }
-            let next_text = rewrite_rune_lines(&raw.text, &runes);
-            edited_item_mut(state, item_id)?.text = next_text;
+            let updated = rewrite_item_runes(raw, &runes, data);
+            *edited_item_mut(state, item_id)? = updated;
             Ok(())
         })
     }
@@ -515,7 +517,7 @@ impl AppState {
                     }
                 }
             } else {
-                apply_text_mod_range(game, &mut updated, &rollable, value, options.as_ref())?;
+                apply_text_mod_range(game, &mut updated, &rollable, value, options.as_ref(), data)?;
             }
             *edited_item_mut(state, item_id)? = updated;
             Ok(())

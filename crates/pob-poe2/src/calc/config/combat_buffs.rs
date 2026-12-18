@@ -42,10 +42,25 @@ pub(super) fn apply(env: &mut Env) {
         }
     }
     apply_presence(&mut env.db);
+    apply_mysticism(&mut env.db);
     apply_presence(&mut env.enemy_db);
     apply_soul_eater(&mut env.db);
     apply_unravelling(&mut env.db);
     apply_incision(env);
+}
+
+fn apply_mysticism(db: &mut ModDB<'_>) {
+    let cfg = EvalConfig::default();
+    if db.flag(&["Mysticism"], &cfg) {
+        let inc = db.sum(ModType::Inc, &["BuffEffectOnSelf", "MysticismEffect"], &cfg);
+        let more = (15.0 * (1.0 + inc / 100.0)).floor();
+        db.add_list(&[
+            Mod::number("Damage", ModType::More, more)
+                .with_flags(ModFlags::SPELL)
+                .with_source("Mysticism"),
+            Mod::flag("SpellCostESInsteadOfMana").with_source("Mysticism"),
+        ]);
+    }
 }
 
 /// Adds the effects of Malediction and Maddening Presence on an actor.

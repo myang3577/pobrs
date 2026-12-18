@@ -52,6 +52,8 @@ pub struct ItemView {
 /// Any item in the build document, whether equipped in an active slot or unequipped in the pool.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BuildItemView {
+    /// Item type of the resolved base, when the data has it.
+    pub item_type: Option<String>,
     /// Item ID in the build document.
     pub id: u32,
     /// Name and base lines of the item, without the `Rarity:` line.
@@ -205,6 +207,9 @@ pub(super) fn all_items(
                 .map(|(spec_id, _)| spec_id)
                 .collect();
             BuildItemView {
+                item_type: bundle
+                    .and_then(|bundle| bundle.data.base_by_name(&meta.craft_state.base_name))
+                    .map(|base| base.item_type.clone()),
                 id: item.id,
                 title: meta.title.clone(),
                 name: meta.name.clone(),

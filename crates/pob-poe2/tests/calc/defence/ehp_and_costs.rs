@@ -1,12 +1,13 @@
 //! Effective hit pool, max hit, recoup, and skill cost outputs.
 
 use pob_poe2::calc::CalcOutput;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::common::builders::{
-    buff_tag, eval_fixture, mod_json, num, stat_buff_skill, tree_and_constants, weapon_base,
+    buff_tag, eval_fixture, mod_json, num, stat_buff_skill, stat_mod, tree_and_constants,
+    weapon_base,
 };
-use crate::common::{eval_build, gem_slot, map_entry, skill_def};
+use crate::common::{eval_build, gem_slot, map_entry, skill_def, skill_with_stat_map};
 
 fn eval_with_mods(mods: &[&str], cfg: &str) -> Result<CalcOutput, String> {
     let custom = if mods.is_empty() {
@@ -66,30 +67,21 @@ fn calc_output_filters_non_finite_and_ci_has_infinite_chaos_dot_ehp() -> Result<
 fn unguarded_divisors_and_cull_give_numbers() -> Result<(), String> {
     let empty = json!([]);
     let tag = buff_tag("ZeroDivBuff");
-    let def_mods = json!([
-        mod_json("WeaponSwapSpeed", "INC", &json!(-100.0), &tag),
-        mod_json("SelfDebuffExpirationRate", "BASE", &json!(-100.0), &tag),
-        mod_json("StunRecovery", "INC", &json!(-100.0), &tag),
-        mod_json("EnergyShieldRechargeFaster", "INC", &json!(-100.0), &tag),
-        mod_json("LifeLossPrevented", "BASE", &json!(100.0), &tag),
-        mod_json("LifeLossBelowHalfPrevented", "BASE", &json!(100.0), &tag),
-        mod_json("EternalLife", "FLAG", &json!(true), &tag),
-        mod_json("UnblockedDamageDoesBypassES", "FLAG", &json!(true), &tag)
-    ]);
-    let skill_mods = json!([
-        mod_json("CostEfficiency", "INC", &json!(-100.0), &empty),
-        mod_json("RepeatCount", "BASE", &json!(-1.0), &empty),
-        mod_json("CritChance", "OVERRIDE", &json!(150.0), &empty),
-        mod_json("CritCanCull", "FLAG", &json!(true), &empty)
-    ]);
-    let (tree, constants) =
-        tree_and_constants(&[("zero_div_def", def_mods), ("zero_div_mods", skill_mods)])?;
+    let (tree, constants) = tree_and_constants(&[])?;
     let buff = stat_buff_skill(
         "ZeroDivBuff",
-        "zero_div_def",
-        &constants.skill_stat_map["zero_div_def"],
+        &[
+            (-100.0, stat_mod("WeaponSwapSpeed", "INC", &tag)),
+            (-100.0, stat_mod("SelfDebuffExpirationRate", "BASE", &tag)),
+            (-100.0, stat_mod("StunRecovery", "INC", &tag)),
+            (-100.0, stat_mod("EnergyShieldRechargeFaster", "INC", &tag)),
+            (100.0, stat_mod("LifeLossPrevented", "BASE", &tag)),
+            (100.0, stat_mod("LifeLossBelowHalfPrevented", "BASE", &tag)),
+            (1.0, stat_mod("EternalLife", "FLAG", &tag)),
+            (1.0, stat_mod("UnblockedDamageDoesBypassES", "FLAG", &tag)),
+        ],
     );
-    let mut skill = skill_def(
+    let mut skill = skill_with_stat_map(
         "EdgeSkill",
         Some(0.7),
         &["Spell", "Damage", "Fire"],
@@ -97,8 +89,17 @@ fn unguarded_divisors_and_cull_give_numbers() -> Result<(), String> {
         &json!([
             { "key": "min_fire", "value": 100.0 },
             { "key": "max_fire", "value": 100.0 },
-            { "key": "zero_div_mods", "value": 1.0 }
+            { "key": "cost_efficiency", "value": -100.0 },
+            { "key": "repeat_count", "value": -1.0 },
+            { "key": "crit_chance", "value": 150.0 },
+            { "key": "crit_can_cull", "value": 1.0 }
         ]),
+        &json!({
+            "cost_efficiency": map_entry("CostEfficiency", "INC", None, 0),
+            "repeat_count": map_entry("RepeatCount", "BASE", None, 0),
+            "crit_chance": map_entry("CritChance", "OVERRIDE", None, 0),
+            "crit_can_cull": map_entry("CritCanCull", "FLAG", None, 0)
+        }),
     );
     skill["levels"][0]["cost"] = json!({ "Mana": 20.0 });
     let out = eval_fixture(
@@ -134,7 +135,7 @@ fn unguarded_divisors_and_cull_give_numbers() -> Result<(), String> {
     assert_eq!(out.number("PhysicalMaximumHitTaken"), Some(f64::INFINITY));
 
     // With positive cast speed and -100% CostEfficiency, both ManaCost and ManaPerSecondCost omit.
-    let zero_eff_mods = json!([mod_json("CostEfficiency", "INC", &json!(-100.0), &empty)]);
+    let zero_eff_mods = json!([mod_json("CostEfficiency", "INC", &Value::Null, &empty)]);
     let (t2, c2) = tree_and_constants(&[("zero_eff", zero_eff_mods)])?;
     let mut s2 = skill_def(
         "FastCostSkill",
@@ -144,7 +145,7 @@ fn unguarded_divisors_and_cull_give_numbers() -> Result<(), String> {
         &json!([
             { "key": "min_fire", "value": 100.0 },
             { "key": "max_fire", "value": 100.0 },
-            { "key": "zero_eff", "value": 1.0 }
+            { "key": "zero_eff", "value": -100.0 }
         ]),
     );
     s2["levels"][0]["cost"] = json!({ "Mana": 20.0 });
@@ -168,16 +169,14 @@ fn unifies_total_hit_pool_taken_hits_and_stun_avoid() -> Result<(), String> {
     // 50% LifeLossPrevented doubles LifeHitPool; UnblockedDamageDoesBypassES excludes ES.
     let empty = json!([]);
     let tag = buff_tag("PoolBuff");
-    let mods = json!([
-        mod_json("LifeLossPrevented", "BASE", &json!(50.0), &tag),
-        mod_json("UnblockedDamageDoesBypassES", "FLAG", &json!(true), &tag),
-        mod_json("PhysicalDamageTakenWhenHit", "BASE", &json!(-50.0), &tag)
-    ]);
-    let (tree, constants) = tree_and_constants(&[("pool_and_taken", mods)])?;
+    let (tree, constants) = tree_and_constants(&[])?;
     let buff = stat_buff_skill(
         "PoolBuff",
-        "pool_and_taken",
-        &constants.skill_stat_map["pool_and_taken"],
+        &[
+            (50.0, stat_mod("LifeLossPrevented", "BASE", &tag)),
+            (1.0, stat_mod("UnblockedDamageDoesBypassES", "FLAG", &tag)),
+            (-50.0, stat_mod("PhysicalDamageTakenWhenHit", "BASE", &tag)),
+        ],
     );
     let out = eval_fixture(
         &tree,
@@ -209,11 +208,7 @@ fn unifies_total_hit_pool_taken_hits_and_stun_avoid() -> Result<(), String> {
 #[test]
 fn hybrid_percent_cost_crossbow_reload_and_eb_upfront() -> Result<(), String> {
     let empty = json!([]);
-    let mods = json!([
-        mod_json("HybridManaAndLifeCost_Life", "BASE", &json!(50.0), &empty),
-        mod_json("EnergyShieldProtectsMana", "FLAG", &json!(true), &empty)
-    ]);
-    let (tree, constants) = tree_and_constants(&[("hybrid_and_eb", mods)])?;
+    let (tree, constants) = tree_and_constants(&[])?;
     let spell = json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": "CostSpell", "name": "CostSpell", "is_support": false, "cast_time": 0.5,
@@ -228,8 +223,14 @@ fn hybrid_percent_cost_crossbow_reload_and_eb_upfront() -> Result<(), String> {
         }],
         "stat_sets": [{
             "label": null, "base_flags": ["spell", "hit"], "stat_keys": [],
-            "constant_stats": [{ "key": "hybrid_and_eb", "value": 1.0 }],
-            "stat_map": { "hybrid_and_eb": constants.skill_stat_map["hybrid_and_eb"] },
+            "constant_stats": [
+                { "key": "hybrid_life", "value": 50.0 },
+                { "key": "es_protects_mana", "value": 1.0 }
+            ],
+            "stat_map": {
+                "hybrid_life": map_entry("HybridManaAndLifeCost_Life", "BASE", None, 0),
+                "es_protects_mana": map_entry("EnergyShieldProtectsMana", "FLAG", None, 0)
+            },
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
         }]
     });
@@ -292,26 +293,22 @@ Test Crossbow
 fn radii_ele_taken_as_pen_dot_zealot_and_recoup() -> Result<(), String> {
     let empty = json!([]);
     let tag = buff_tag("EhpBuff");
-    let mods = json!([
-        mod_json("PresenceArea", "INC", &json!(44.0), &tag),
-        mod_json("SurroundedRadius", "INC", &json!(20.0), &tag),
-        mod_json("ElementalDamageTakenAsChaos", "BASE", &json!(50.0), &tag),
-        mod_json("LifeRegen", "BASE", &json!(25.0), &tag),
-        mod_json("ZealotsOath", "FLAG", &json!(true), &tag),
-        mod_json("LifeRecoup", "BASE", &json!(20.0), &tag),
-        mod_json("EnergyShieldRecoveryRate", "INC", &json!(50.0), &tag),
-        mod_json(
-            "AddLifeRecoupToEnergyShieldRecoup",
-            "FLAG",
-            &json!(true),
-            &tag
-        )
-    ]);
-    let (tree, constants) = tree_and_constants(&[("w7_ehp_mods", mods)])?;
+    let (tree, constants) = tree_and_constants(&[])?;
     let buff = stat_buff_skill(
         "EhpBuff",
-        "w7_ehp_mods",
-        &constants.skill_stat_map["w7_ehp_mods"],
+        &[
+            (44.0, stat_mod("PresenceArea", "INC", &tag)),
+            (20.0, stat_mod("SurroundedRadius", "INC", &tag)),
+            (50.0, stat_mod("ElementalDamageTakenAsChaos", "BASE", &tag)),
+            (25.0, stat_mod("LifeRegen", "BASE", &tag)),
+            (1.0, stat_mod("ZealotsOath", "FLAG", &tag)),
+            (20.0, stat_mod("LifeRecoup", "BASE", &tag)),
+            (50.0, stat_mod("EnergyShieldRecoveryRate", "INC", &tag)),
+            (
+                1.0,
+                stat_mod("AddLifeRecoupToEnergyShieldRecoup", "FLAG", &tag),
+            ),
+        ],
     );
     let out = eval_fixture(
         &tree,
@@ -364,31 +361,25 @@ fn radii_ele_taken_as_pen_dot_zealot_and_recoup() -> Result<(), String> {
 fn life_and_mana_recoup_both_accumulate_into_es_recoup() -> Result<(), String> {
     let empty = json!([]);
     let tag = buff_tag("RecoupBothBuff");
-    let mods = json!([
-        mod_json("LifeRecoup", "BASE", &json!(20.0), &tag),
-        mod_json("ManaRecoup", "BASE", &json!(10.0), &tag),
-        mod_json("FireLifeRecoup", "BASE", &json!(8.0), &tag),
-        mod_json("FireManaRecoup", "BASE", &json!(4.0), &tag),
-        mod_json("EnergyShieldRecoup", "BASE", &json!(5.0), &tag),
-        mod_json("EnergyShieldRecoveryRate", "INC", &json!(50.0), &tag),
-        mod_json(
-            "AddLifeRecoupToEnergyShieldRecoup",
-            "FLAG",
-            &json!(true),
-            &tag
-        ),
-        mod_json(
-            "AddManaRecoupToEnergyShieldRecoup",
-            "FLAG",
-            &json!(true),
-            &tag
-        )
-    ]);
-    let (tree, constants) = tree_and_constants(&[("recoup_both", mods)])?;
+    let (tree, constants) = tree_and_constants(&[])?;
     let buff = stat_buff_skill(
         "RecoupBothBuff",
-        "recoup_both",
-        &constants.skill_stat_map["recoup_both"],
+        &[
+            (20.0, stat_mod("LifeRecoup", "BASE", &tag)),
+            (10.0, stat_mod("ManaRecoup", "BASE", &tag)),
+            (8.0, stat_mod("FireLifeRecoup", "BASE", &tag)),
+            (4.0, stat_mod("FireManaRecoup", "BASE", &tag)),
+            (5.0, stat_mod("EnergyShieldRecoup", "BASE", &tag)),
+            (50.0, stat_mod("EnergyShieldRecoveryRate", "INC", &tag)),
+            (
+                1.0,
+                stat_mod("AddLifeRecoupToEnergyShieldRecoup", "FLAG", &tag),
+            ),
+            (
+                1.0,
+                stat_mod("AddManaRecoupToEnergyShieldRecoup", "FLAG", &tag),
+            ),
+        ],
     );
     let out = eval_fixture(
         &tree,

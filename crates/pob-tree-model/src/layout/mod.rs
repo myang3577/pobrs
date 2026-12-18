@@ -61,6 +61,15 @@ pub struct MasteryEffect {
     pub stats: Vec<String>,
 }
 
+/// A choice of a `PoE` 2 multiple-choice variant node that the build has not made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GraphVariant {
+    /// Display name of the node with the variant.
+    pub name: String,
+    /// Stat lines of the node with the variant.
+    pub stats: Vec<String>,
+}
+
 /// A positioned node.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GraphNode {
@@ -78,6 +87,8 @@ pub struct GraphNode {
     pub stats: Vec<String>,
     /// The effects of a `PoE` 1 mastery.
     pub mastery_effects: Vec<MasteryEffect>,
+    /// The variants of a `PoE` 2 multiple-choice variant node. Empty once the build chose one.
+    pub variants: Vec<GraphVariant>,
     /// Blight oil or Distilled Emotion recipe names that anoint or instill the node.
     pub recipe: Vec<String>,
     /// Icon path from upstream `tree.lua`.
@@ -114,6 +125,7 @@ impl GraphNode {
             ascendancy_name: None,
             stats: Vec::new(),
             mastery_effects: Vec::new(),
+            variants: Vec::new(),
             recipe: Vec::new(),
             icon: None,
             inactive_icon: None,

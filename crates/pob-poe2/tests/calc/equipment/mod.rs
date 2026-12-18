@@ -3,4 +3,5 @@
 mod augment_limits;
 mod minion_amulet;
 mod slots;
+mod weapon_requirements;
 mod weapons;

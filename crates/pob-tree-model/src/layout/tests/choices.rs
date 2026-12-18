@@ -4,7 +4,7 @@ use pob_core::Game;
 use pob_data_gen::tree::VariantRequirement;
 
 use super::{ids, pairs};
-use crate::layout::{GraphNode, NodeKind, NodeOverride, TreeGraph};
+use crate::layout::{GraphNode, GraphVariant, NodeKind, NodeOverride, TreeGraph};
 use crate::scene::NodeSet;
 use crate::test_support::{graph, node};
 
@@ -119,4 +119,24 @@ fn shows_the_text_and_the_art_of_a_choice() -> Result<(), Box<dyn std::error::Er
     );
     assert_eq!(pairs(&chosen), [(2, 3)]);
     Ok(())
+}
+
+#[test]
+fn a_chosen_variant_replaces_the_variants_of_the_node() {
+    let variants = vec![GraphVariant {
+        name: "Redblade".to_owned(),
+        stats: vec!["+20 to Strength".to_owned()],
+    }];
+    let mut base = variant_graph();
+    for node in &mut base.nodes {
+        if node.id == 10 {
+            node.variants.clone_from(&variants);
+        }
+    }
+    let node_10 = |graph: &TreeGraph| graph.nodes.iter().find(|node| node.id == 10).cloned();
+    let allocated: NodeSet = [10].into_iter().collect();
+    let without = base.with_choices(&allocated, &[]);
+    assert_eq!(node_10(&without).map(|node| node.variants), Some(variants));
+    let chosen = base.with_choices(&allocated, &chose(101));
+    assert_eq!(node_10(&chosen).map(|node| node.variants), Some(Vec::new()));
 }

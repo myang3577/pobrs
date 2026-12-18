@@ -1,7 +1,7 @@
 use pob_core::Game;
 
 use super::ItemArtRarity;
-use super::art::{flanking_badges, item_header_art, item_type_icon};
+use super::art::{flanking_badges, item_header_art, item_type_icon, poe2_item_type_icon};
 
 const POE2_ICONS: &[&str] = &[
     "runicitemsheaderrareleft",
@@ -96,4 +96,19 @@ fn maps_item_types_to_poe1_icons() {
     assert_eq!(item_type_icon("One Handed Sword"), Some("icon_weapon"));
     assert_eq!(item_type_icon("Wand"), Some("icon_weapon"));
     assert_eq!(item_type_icon("Graft"), None);
+}
+
+#[test]
+fn maps_poe2_item_types_to_exported_icons() {
+    for (item_type, icon) in [
+        ("Focus", "icon_shield"),
+        ("Ring", "icon_ring_left"),
+        ("Charm", "icon_flask"),
+        ("Trap", "icon_weapon"),
+        ("Bow", "icon_bow"),
+        ("Quiver", "icon_quiver"),
+        ("Jewel", "icon_jewel"),
+    ] {
+        assert_eq!(poe2_item_type_icon(item_type), Some(icon));
+    }
 }

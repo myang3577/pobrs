@@ -171,8 +171,8 @@ fn aura_resistances(auras: usize, cannot_affect_self: bool) -> Result<(f64, f64)
     let mut aura = global_mod_skill(
         "ResistAura",
         &["Spell", "Aura"],
-        ("aura_resist", 1.0),
-        ("FireResist", "BASE", Some(20.0)),
+        ("aura_resist", 20.0),
+        ("FireResist", "BASE"),
         ("Aura", "Resist Aura"),
     );
     if cannot_affect_self {

@@ -8,7 +8,7 @@ use gpui::{
     SharedString, StatefulInteractiveElement, Styled, Window, div, img, prelude::*, px,
 };
 use pob_core::Game;
-use pob_workbench::views::items::card::item_type_icon;
+use pob_workbench::views::items::card::{item_type_icon, poe2_item_type_icon};
 use pob_workbench::views::items::database::{
     CatalogItem, DatabaseKind, catalog_item_matches_slot, database_row_name,
 };
@@ -242,9 +242,11 @@ impl DatabaseBrowser {
     ) -> AnyElement {
         let game = self.game;
         let can_edit = self.store.read(cx).build().is_some();
-        let icon = (game == Game::Poe1)
-            .then(|| self.row_icon(item_type_icon(&item.item_type), cx))
-            .flatten();
+        let key = match game {
+            Game::Poe1 => item_type_icon(&item.item_type),
+            Game::Poe2 => poe2_item_type_icon(&item.item_type),
+        };
+        let icon = self.row_icon(key, cx);
         #[expect(clippy::cast_precision_loss, reason = "Row positions are small.")]
         let y = at as f32 * ROW_HEIGHT;
         let raw = item.raw.clone();

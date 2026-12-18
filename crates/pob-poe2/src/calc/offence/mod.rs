@@ -38,10 +38,10 @@ pub(super) use self::extra::ancestral_boost::base_mods as ancestral_boost_mods;
 use self::extra::calculate_minion;
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
-    apply_cast_speed_to_projectile_speed, apply_corpse_explosion, apply_corrupted_cry_mods,
-    apply_far_shot, apply_monster_explosion, apply_projectile_speed_to_damage,
-    apply_skill_functions, apply_spell_damage_to_attacks, has_fixed_hit_time, has_fixed_use_time,
-    has_normal_speed, max_stages,
+    apply_cast_speed_to_projectile_speed, apply_corpse_explosion, apply_far_shot,
+    apply_monster_explosion, apply_projectile_speed_to_damage, apply_skill_functions,
+    apply_spell_damage_to_attacks, apply_warcry_damage_mods, has_fixed_hit_time,
+    has_fixed_use_time, has_normal_speed, max_stages,
 };
 pub(super) use self::extra::{disable_setup, skill_disabled, weapon_disabled};
 use self::full_dps::compute_full_dps;
@@ -83,14 +83,9 @@ fn base_skill_setup(main: &MainSkill<'_>) -> SkillSetup {
         || skill::selected_stat_set_index(main.skill, main.gem),
         |minion| minion.stat_set_index,
     );
-    let skill_flags = main
-        .skill
-        .stat_sets
-        .get(active_set_idx)
-        .map_or_default(|set| set.base_flags.iter().cloned().collect());
     SkillSetup {
         types: main.skill.skill_types.iter().cloned().collect(),
-        skill_flags,
+        skill_flags: skill::base_flags(main.skill, active_set_idx),
         summon_name: main.minion.map(|minion| minion.summon.name.clone()),
         ..SkillSetup::default()
     }
@@ -159,7 +154,7 @@ fn prepare_skill_setup<'a>(
         setup.apply_skill_data(*player, &base_cfg);
     }
     setup.apply_skill_data(&base_db, &base_cfg);
-    apply_corrupted_cry_mods(env, &mut base_db, &base_cfg);
+    apply_warcry_damage_mods(&mut base_db, &base_cfg);
     if setup.types.contains("Channel") {
         base_db.state.set_condition("Channelling", true);
     }

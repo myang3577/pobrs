@@ -244,8 +244,8 @@ fn shock_minimum_needs_the_shocked_condition() -> Result<(), String> {
         global_mod_skill(
             "ShockMinBuff",
             &["Spell"],
-            ("shock_min", 1.0),
-            ("ShockMinimum", "BASE", Some(30.0)),
+            ("shock_min", 30.0),
+            ("ShockMinimum", "BASE"),
             ("Buff", "Shock Min"),
         )
     ]);

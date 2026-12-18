@@ -24,14 +24,13 @@ use std::borrow::Cow;
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, ModQueries, ModStore, ModType};
+use pob_core::mod_db::ModQueries;
 use pob_core::{CalcPurpose, CalcRequest};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown, stat_breakdown_with};
-pub(crate) use items::is_base_skill_implicit;
 pub use items::{
     SlotUnlocks, base_weapon_slot_name, equipment_off_hand_compatible, equipment_slot_available,
     jewel_socket_accepts, jewel_socket_count, weapon_set_slot_name, weapon_slot_in_use,
@@ -39,13 +38,14 @@ pub use items::{
 };
 pub use items::{build_planner_item_text, character_runes, item_card};
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
+pub(crate) use items::{is_base_skill_implicit, prepare_saved_rune_lines};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
 use setup::weapon_sets::{self, MainGroupChoices, OtherWeaponSet};
 pub use setup::weapon_sets::{
     FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets, skill_groups_listed,
 };
-use skill::GemLimits;
+use skill::{GemLimits, with_changed_gems};
 pub use skill::{
     compatible_support_skill_ids, gem_data, gem_instance_stats, gem_states,
     group_active_skill_entries, group_display_label, has_global_effect, skill_type_id,
@@ -186,35 +186,6 @@ struct Performed<'a> {
     output: CalcOutput,
 }
 
-/// Returns `doc` with the gems that the modifiers of `env` change.
-fn with_changed_gems<'a>(
-    doc: &'a BuildDocument,
-    env: &setup::Env<'_>,
-    game: Poe2GameData<'_>,
-) -> Cow<'a, BuildDocument> {
-    // Adoption resets the gem quality, so the global quality bonus must come after it.
-    let quality = env
-        .db
-        .sum(ModType::Base, &["ActiveGemQuality"], &EvalConfig::default());
-    let mut result = Cow::Borrowed(doc);
-    if let Some(changed) = skill::with_usable_item_levels(&result, env, game.data) {
-        result = Cow::Owned(changed);
-    }
-    if let Some(changed) = skill::with_tree_groups(&result, env, game.data) {
-        result = Cow::Owned(changed);
-    }
-    if let Some(changed) = skill::with_global_quality(&result, game.data, quality) {
-        result = Cow::Owned(changed);
-    }
-    if let Some(changed) = skill::without_granted_corruption(&result) {
-        result = Cow::Owned(changed);
-    }
-    if let Some(changed) = skill::with_thorns(&result, &env.db, game.data, game.constants) {
-        result = Cow::Owned(changed);
-    }
-    result
-}
-
 /// Calculates everything but the offence of `doc`, whose base modifiers `env` has.
 fn perform<'a>(
     doc: &'a BuildDocument,
@@ -253,6 +224,9 @@ fn perform<'a>(
         breakdowns: breakdowns.then(Default::default),
         ..CalcOutput::default()
     };
+    if let Some(limit) = env.db.state.stats.get("HexDoomLimit") {
+        out.set("HexDoomLimit", *limit);
+    }
     // Decay reads its modifiers before defence publishes stats such as Life.
     offence::decay::calculate(&mut env, doc, game, &mut out);
     defence::set_early_life(&mut env);

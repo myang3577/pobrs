@@ -1,4 +1,2 @@
-# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
-poe2/builds/pobbin_zR53CdqLtKa4
 # Upstream Export/Scripts/passivetree.lua:1048 exports no applyToArmour flag on the 1_0 tree, so Smith's Masterwork counts 0 notables upstream.
 poe2/builds/synthetic/tree_1_0_warrior_smith_of_kitava

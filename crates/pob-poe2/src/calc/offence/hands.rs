@@ -191,6 +191,10 @@ fn eval_hand_speed(
         skill: ctx.main.skill,
         weapon,
         attack_multiplier: ctx.level_def.and_then(|l| l.attack_speed_multiplier),
+        additional_attack_time: ctx
+            .level_def
+            .and_then(|l| l.additional_attack_time)
+            .unwrap_or(0.0),
         cast_time_override: cast_time_override(ctx, weapon, is_attack),
         action_speed: ctx.action_speed,
         tick_rate: ctx.tick_rate,

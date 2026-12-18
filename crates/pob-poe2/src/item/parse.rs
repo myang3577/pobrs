@@ -533,9 +533,9 @@ impl<'a> Parser<'a, '_> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum ModSection {
     Enchant,
+    Rune,
     Implicit,
     Explicit,
-    Rune,
 }
 
 pub(super) struct ModSource {

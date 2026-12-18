@@ -29,6 +29,7 @@ use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
+pub(crate) use runes::prepare_saved_rune_lines;
 pub use runes::{character as character_runes, compatible_runes, resolved_runes, rune_influences};
 pub use slots::{
     SlotUnlocks, base_weapon_slot_name, equipment_off_hand_compatible, equipment_slot_available,
@@ -45,12 +46,8 @@ pub(super) use worn::worn_items;
 use self::lines::parse_per_socket;
 use super::setup::{Env, active_item_set};
 use super::tree::RadiusLine;
-use crate::item::{Item, LineFlag, ModLine};
+use crate::item::{Item, LineFlag};
 use crate::mod_parser::parse_mod_with_source;
-
-/// Line of an item whose idols do not need `CanUseBonded`.
-const BONDED_IDOLS: &str =
-    "Idols socketed in this item gain the benefits of their Bonded modifiers";
 
 /// An equipped item whose `Bonded:` lines and gear totals await `CanUseBonded` resolution.
 pub(super) struct DeferredBondedItem {
@@ -215,16 +212,6 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, data: &GameDataBun
 /// Name of the notable or keystone that an `Allocates <name>` line allocates.
 pub(super) fn allocated_name(text: &str) -> Option<&str> {
     text.trim().strip_prefix("Allocates ").map(str::trim)
-}
-
-/// Enabled modifier lines of an item. Catalysts, magnitudes, and runes do not scale their values.
-pub(super) fn unscaled_lines(raw: &RawItem) -> Vec<String> {
-    Item::from_raw_item(raw, None)
-        .active_lines()
-        .into_iter()
-        .filter(|line| !line.has(LineFlag::Disabled))
-        .map(ModLine::text)
-        .collect()
 }
 
 /// Enabled modifier lines of an item, with rune scaling applied. Rune lines stay as the item
@@ -409,7 +396,7 @@ fn apply_item_lines(
     lines.retain(|line| !line.has(LineFlag::Disabled));
     let idols_are_bonded = lines
         .iter()
-        .any(|line| line.line.trim().eq_ignore_ascii_case(BONDED_IDOLS));
+        .any(|line| runes::unlocks_other_idols(&line.line));
     for line in lines {
         let text = scaling.line_text(line);
         if text.trim().eq_ignore_ascii_case("Reflects opposite Ring") {
@@ -417,7 +404,7 @@ fn apply_item_lines(
         }
         let is_idol = line.augment_kind.as_deref() == Some("Idol");
         if let Some(body) = strip_bonded(&text) {
-            if idols_are_bonded && is_idol {
+            if idols_are_bonded && is_idol && !line.from_idol_unlock_source {
                 apply_line(env, ctx, body, locals, scaling.mod_scale(line));
                 continue;
             }

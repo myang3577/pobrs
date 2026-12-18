@@ -463,6 +463,20 @@ mod tests {
     }
 
     #[test]
+    fn keeps_hyphenated_gem_names() {
+        let text = "Slot: Weapon\r\nIce-Tipped Arrows 20/0  1\r\nSelf-Destruct 1/0 DISABLED 1\r\n";
+        let gems = parse_skill_group_text(text).map(|group| group.gems);
+        let names: Vec<&str> = gems
+            .iter()
+            .flatten()
+            .map(|gem| gem.name_spec.as_str())
+            .collect();
+        assert_eq!(names, ["Ice-Tipped Arrows", "Self-Destruct"]);
+        let enabled: Vec<bool> = gems.iter().flatten().map(|gem| gem.enabled).collect();
+        assert_eq!(enabled, [true, false]);
+    }
+
+    #[test]
     fn parses_json_and_rejects_non_skill_payloads() {
         let json = r#"{"label":"Boss","slot":"Helmet","enabled":false,"include_in_full_dps":true,"weapon_sets":"Set 2","gems":[{"name_spec":"Fireball","level":0,"quality":23,"count":0,"corruption":"level_down"}]}"#;
         let parsed = parse_skill_group_text(json);

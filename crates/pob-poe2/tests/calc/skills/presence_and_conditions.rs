@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::common::builders::{mod_json, num};
+use crate::common::builders::{mod_json, num, stat_mapping, stat_mod};
 use crate::common::{
     eval_build, eval_simple, fire_spell, gem_slot, skill_def, skill_with_stat_map,
 };
@@ -23,16 +23,13 @@ fn minion_mark() -> Value {
           "limit": 25.0, "limitTotal": true },
         { "type": "GlobalEffect", "effectType": "Curse", "effectName": "MinionMark" }
     ]);
-    let mapped = json!({
-        "mods": [mod_json("DamageTaken", "INC", &json!(10.0), &tags)],
-        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    });
+    let mapped = stat_mapping(&stat_mod("DamageTaken", "INC", &tags));
     skill_with_stat_map(
         "MinionMark",
         Some(0.5),
         &["Spell", "Mark"],
         &["spell"],
-        &json!([{ "key": "minion_mark", "value": 1.0 }]),
+        &json!([{ "key": "minion_mark", "value": 10.0 }]),
         &json!({ "minion_mark": mapped }),
     )
 }
@@ -61,6 +58,40 @@ fn mark_scales_with_minions_in_presence_up_to_its_total_limit() -> Result<(), St
     assert!((two - 120.0).abs() < 1e-6, "{two} {}", marked_hit(3)?);
     // Three minions would give 30%, but the limit caps the total at 25%.
     assert!((marked_hit(3)? - 125.0).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn persistent_undead_minion_types_count_once_per_enabled_skill() -> Result<(), String> {
+    let mut spell = fire_spell("Bolt", 100.0, 100.0);
+    spell["stat_sets"][0]["base_mods"] = json!([mod_json(
+        "Damage",
+        "INC",
+        &json!(10.0),
+        &json!([{ "type": "Multiplier", "var": "PersistentUndeadMinionTypes" }])
+    )]);
+    let minion = |id, types: &[&str]| skill_def(id, Some(1.0), types, &["minion"], &json!([]));
+    let undead = ["Minion", "Persistent", "CreatesUndeadMinion"];
+    let skills = json!([
+        spell,
+        minion("Warrior", &undead),
+        minion("Sniper", &undead),
+        minion("Companion", &["Minion", "Persistent"]),
+        minion("Unearth", &["Minion", "Duration", "CreatesUndeadMinion"])
+    ]);
+    let slots: String = [
+        "Bolt",
+        "Warrior",
+        "Warrior",
+        "Sniper",
+        "Companion",
+        "Unearth",
+    ]
+    .into_iter()
+    .map(|id| gem_slot(id, false))
+    .collect();
+    let out = eval_simple(&skills, &slots, NO_RESIST)?;
+    assert!((num(&out, "AverageHit")? - 120.0).abs() < 1e-9);
     Ok(())
 }
 
