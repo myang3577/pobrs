@@ -1,9 +1,8 @@
-//! The item order and saved rolls used by `BuildExportPoE2.ItemAdditionalText`.
+//! Explicit modifier order of saved advanced item text.
 
-use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::{GameDataBundle, PlannerModOrder};
 
-use crate::item::{Item, LineFlag, ModLine, Rarity};
+use super::{Item, LineFlag, ModLine, Rarity};
 
 fn normalise(line: &str) -> String {
     let mut key = String::with_capacity(line.len());
@@ -42,16 +41,17 @@ fn modifier_group(line: &ModLine) -> u8 {
     }
 }
 
-pub(super) fn planner_item(raw: &RawItem, data: &GameDataBundle) -> Item {
-    let mut item = Item::parse_raw_item(raw, Some(data));
-    let advanced = raw.text.contains("{range:") || raw.text.lines().any(|l| l.starts_with("{ "));
-    if advanced {
-        let use_order = matches!(item.rarity, Rarity::Unique | Rarity::Relic)
-            && !item.uses_versioned_or_grouped_variants();
-        item.explicit_lines.sort_by_cached_key(|line| {
+impl Item {
+    pub(crate) fn sort_explicit_mods(&mut self, text: &str, data: &GameDataBundle) {
+        let advanced = text.contains("{range:") || text.lines().any(|l| l.starts_with("{ "));
+        if !advanced {
+            return;
+        }
+        let use_order = matches!(self.rarity, Rarity::Unique | Rarity::Relic)
+            && !self.uses_versioned_or_grouped_variants();
+        self.explicit_lines.sort_by_cached_key(|line| {
             let group = modifier_group(line);
-            let stat_order = use_order && group < 3;
-            let order = if stat_order {
+            let order = if use_order && group < 3 {
                 order(&line.line, &data.planner_mod_order)
             } else {
                 0.0
@@ -59,8 +59,4 @@ pub(super) fn planner_item(raw: &RawItem, data: &GameDataBundle) -> Item {
             (group, order.to_bits())
         });
     }
-    // ItemsTab:Load applies legacy roll IDs after ParseRaw sorts the explicit lines.
-    item.apply_mod_ranges(&raw.mod_ranges);
-    item.resolve_values(&data.mod_scalability);
-    item
 }

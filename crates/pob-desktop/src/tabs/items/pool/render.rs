@@ -65,16 +65,13 @@ pub(in super::super) fn list_row(
         .hover(|style| style.bg(theme.controls.button.bg.hover))
 }
 
-/// The `PoE` 1 item class icon of a row.
+/// The item type icon of a row.
 pub(in super::super) fn row_icon(
     game: Game,
     key: Option<&str>,
     cx: &App,
     tab: &ItemsTab,
 ) -> Option<AnyElement> {
-    if game != Game::Poe1 {
-        return None;
-    }
     let manifest = tab.manifest(cx)?;
     let path = manifest.ui_icons.get(key?)?;
     Some(
@@ -223,7 +220,12 @@ impl ItemsTab {
         let game = build.game;
         let theme = Theme::get(cx);
         let socketed = socketed_ids(&build.jewel_sockets);
-        let suffix = usage_suffix(item, &build.sets, &socketed);
+        let equipped = item.equipped_slot.is_some() || socketed.contains(&item.id);
+        let suffix = if game == Game::Poe2 && equipped {
+            Some("(equipped)".to_owned())
+        } else {
+            usage_suffix(item, &build.sets, &socketed)
+        };
         let id = item.id;
         let bounds = Rc::clone(&self.pool.list_bounds);
         let click_item = item.clone();
@@ -233,7 +235,7 @@ impl ItemsTab {
             name: item.name.clone(),
             slots: item.compatible_slots.clone(),
         };
-        let icon = row_icon(game, build_item_icon(item), cx, self);
+        let icon = row_icon(game, build_item_icon(game, item), cx, self);
         list_row(
             SharedString::from(format!("pool-row-{id}")),
             self.pool.selected == Some(id),

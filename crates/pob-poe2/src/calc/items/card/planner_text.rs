@@ -7,7 +7,6 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use super::super::find_base;
 use super::super::runes::RuneScaling;
-use super::planner_item::planner_item;
 use crate::item::{Item, LineFlag, ModLine, Rarity};
 use crate::mod_parser::parse_mod;
 
@@ -106,7 +105,9 @@ fn has_mod_list(line: &ModLine) -> bool {
 /// the markup uses them.
 #[must_use]
 pub fn build_planner_item_text(raw: &RawItem, data: &GameDataBundle) -> String {
-    let item = planner_item(raw, data);
+    let mut item = Item::from_raw_item(raw, Some(data));
+    item.sort_explicit_mods(&raw.text, data);
+    item.resolve_values(&data.mod_scalability);
     let scaling = RuneScaling::new(&item, find_base(data, &item).map(|base| (base, data)));
     let header = format!(
         "{}{{<b>{{{}}}}}\n",

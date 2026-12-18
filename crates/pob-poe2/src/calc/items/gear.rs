@@ -296,15 +296,11 @@ pub(super) fn add_armour(
     } else {
         1.0 + quality / 100.0
     };
-    let value = |flat: f64, own: &str, pair_a: &str, pair_b: &str| {
-        let total_base = flat + base(own) + base(pair_a) + base(pair_b);
+    let value = |flat: f64, own: &str, pair_a: &str, pair_b: &str, per_level: &str| {
+        let level_bonus = (base(per_level) * f64::from(env.level)).floor();
+        let total_base = flat + base(own) + base(pair_a) + base(pair_b) + level_bonus;
         let total_inc = inc(own) + inc(pair_a) + inc(pair_b) + defences;
         (total_base * (1.0 + total_inc / 100.0) * scale).round()
-    };
-    // `Has +N to <defence> per player level` scales locally before rounding (`Item.lua`).
-    let per_level = |name: &str, own: &str, pair_a: &str, pair_b: &str| {
-        let total_inc = inc(own) + inc(pair_a) + inc(pair_b) + defences;
-        (base(name) * (1.0 + total_inc / 100.0) * scale * f64::from(env.level)).round()
     };
     let defence = SlotDefence {
         // Upstream keeps swapped weapons in the plain `Weapon 1` and `Weapon 2` slots.
@@ -314,17 +310,14 @@ pub(super) fn add_armour(
             "Armour",
             "ArmourAndEvasion",
             "ArmourAndEnergyShield",
+            "",
         ),
         evasion: value(
             evasion,
             "Evasion",
             "ArmourAndEvasion",
             "EvasionAndEnergyShield",
-        ) + per_level(
             "EvasionPerLevel",
-            "Evasion",
-            "ArmourAndEvasion",
-            "EvasionAndEnergyShield",
         ),
         energy_shield: l.base_value("EnergyShield").unwrap_or_else(|| {
             value(
@@ -332,14 +325,10 @@ pub(super) fn add_armour(
                 "EnergyShield",
                 "ArmourAndEnergyShield",
                 "EvasionAndEnergyShield",
+                "EnergyShieldPerLevel",
             )
-        }) + per_level(
-            "EnergyShieldPerLevel",
-            "EnergyShield",
-            "ArmourAndEnergyShield",
-            "EvasionAndEnergyShield",
-        ),
-        ward: value(ward, "Ward", "", "") + per_level("WardPerLevel", "Ward", "", ""),
+        }),
+        ward: value(ward, "Ward", "", "", "WardPerLevel"),
     };
     env.gear.slots.push(defence);
 }

@@ -1,6 +1,9 @@
 //! Socket groups of the skills that items and passives grant (`CalcSetup.lua:1890-2140`).
 
 mod build_groups;
+mod equipment_grants;
+#[cfg(test)]
+mod equipment_grants_tests;
 mod explode;
 mod item_skills;
 mod list;
@@ -51,7 +54,13 @@ impl GrantedGroups {
             self.group_of(skill),
             self.legacy_group_of(skill, active_weapon_set, set_count),
         ) {
-            (Some(own), Some(legacy)) => self.merge(own, legacy),
+            (Some(own), Some(legacy)) => {
+                if self.groups[legacy].source.is_some() && customized(&self.groups[own]) {
+                    self.merge(legacy, own)
+                } else {
+                    self.merge(own, legacy)
+                }
+            }
             (Some(index), None) | (None, Some(index)) => index,
             (None, None) => self.push_group(),
         };
@@ -84,7 +93,20 @@ impl GrantedGroups {
         active_weapon_set: u32,
         set_count: u32,
     ) -> Option<usize> {
-        if skill.skill.origin != SkillOrigin::Item {
+        if let Some(legacy) = &skill.legacy
+            && let Some(index) = self.groups.iter().enumerate().find_map(|(index, group)| {
+                let source = group.source.as_deref()?;
+                (!self.granted[index]
+                    && source_key(source) == source_key(&legacy.source)
+                    && group.slot.as_deref() == Some(legacy.slot)
+                    && (has_first_skill(group, legacy.skill_id)
+                        || skill.is_default_attack() && skill.is_first_gem_of(group)))
+                .then_some(index)
+            })
+        {
+            return Some(index);
+        }
+        if !skill.is_default_attack() && skill.skill.origin != SkillOrigin::Item {
             return None;
         }
         let highest = skill.skill.levels.iter().map(|l| l.level).max();
@@ -131,12 +153,25 @@ impl GrantedGroups {
         let mut slot_supports = SlotSupports::of_groups(original, data);
         for skill in &skills {
             let index = self.grant(skill, active_weapon_set, weapon_set_count);
-            if !skill.is_default_attack() {
-                slot_supports.add_to(skill, &mut self.groups[index]);
+            if let Some(slot) = skill.support_slot() {
+                slot_supports.add_to(slot, skill.supports, &mut self.groups[index]);
             }
         }
         slot_supports.clear_slots(self);
     }
+}
+
+fn customized(group: &SkillGroup) -> bool {
+    group.gems.len() > 1
+        || group
+            .label
+            .as_ref()
+            .is_some_and(|label| !label.trim().is_empty())
+        || !group.enabled
+        || group.include_in_full_dps
+        || group.group_count.is_some_and(|count| count != 1)
+        || group.main_active_skill != 1
+        || group.main_active_skill_calcs != 1
 }
 
 /// Whether the first gem of `group` is the skill `skill_id`.
@@ -157,6 +192,14 @@ impl ItemSkill<'_> {
     /// The weapon set of the slot of the skill.
     fn weapon_set(&self) -> Option<u32> {
         weapon_slot_set(self.slot)
+    }
+
+    fn support_slot(&self) -> Option<&str> {
+        if self.is_default_attack() {
+            self.legacy.as_ref().map(|grant| grant.slot)
+        } else {
+            Some(self.slot)
+        }
     }
 
     /// Makes the skill the first gem of `group`.

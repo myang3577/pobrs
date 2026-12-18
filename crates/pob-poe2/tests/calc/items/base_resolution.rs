@@ -5,7 +5,7 @@ use pob_poe2::calc::find_base;
 use pob_poe2::item::parse_item;
 use serde_json::{Value, json};
 
-use super::charms_and_runes::{plain_base, rune_data};
+use super::augments::charms_and_runes::{plain_base, rune_data};
 
 fn base(id: &str, name: &str, item_type: &str, changes: &[(&str, Value)]) -> Value {
     let mut base = plain_base(name, item_type, &[]);

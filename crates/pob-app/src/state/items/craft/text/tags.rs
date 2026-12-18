@@ -12,7 +12,8 @@ pub(super) fn tagged_mod_from_raw(raw: &str, source: &Source) -> TaggedModLine {
     let parsed = parse_mod_line(raw);
     let tag = if source.crucible {
         "crucible"
-    } else if parsed.has(LineFlag::Enchant) || (source.implicit && parsed.has(LineFlag::Crafted)) {
+    } else if parsed.has(LineFlag::Enchant) || (source.implicit() && parsed.has(LineFlag::Crafted))
+    {
         "enchant"
     } else {
         [
@@ -22,7 +23,7 @@ pub(super) fn tagged_mod_from_raw(raw: &str, source: &Source) -> TaggedModLine {
         ]
         .into_iter()
         .find_map(|(flag, tag)| parsed.has(flag).then_some(tag))
-        .unwrap_or(if source.implicit {
+        .unwrap_or(if source.implicit() {
             "implicit"
         } else {
             "explicit"
