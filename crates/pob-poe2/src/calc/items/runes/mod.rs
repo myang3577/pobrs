@@ -323,9 +323,6 @@ pub(crate) fn prepare_saved_rune_lines(item: &mut Item, data: Option<&GameDataBu
     if let Some(rebuilt) = rebuilt {
         item.rune_lines = rebuilt;
         item.bonded_lines.clear();
-    } else if !item.bonded_lines.is_empty() {
-        item.rune_lines.append(&mut item.bonded_lines);
-        item.rune_lines.sort_by_key(|line| line.source);
     }
 }
 
