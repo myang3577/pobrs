@@ -1,4 +1,4 @@
-//! Item-card defences that depend on character level.
+//! Item-card defences: the level bonus and the order of the scaling factors.
 
 use pob_core::build_xml::RawItem;
 use pob_poe2::calc::item_card;
@@ -60,5 +60,32 @@ fn hand_wraps_round_down_the_level_bonus_before_quality() -> Result<(), String> 
 
     let overridden = raw(&format!("{}\nHas no Energy Shield", stone.text));
     assert_eq!(stats(&overridden, 17).get("Energy Shield"), None);
+    Ok(())
+}
+
+#[test]
+fn evasion_multiplies_the_increases_and_the_quality_before_the_base() -> Result<(), String> {
+    let mut base = plain_base("Veiled Helmet", "Helmet", &["armour", "helmet"]);
+    base["armour"] = energy_shield_armour();
+    base["armour"]["armour_min"] = json!(75);
+    base["armour"]["evasion_min"] = json!(75);
+    base["armour"]["energy_shield_min"] = json!(0);
+    let data =
+        serde_json::from_value(rune_data(&json!([base]), &[])).map_err(|err| err.to_string())?;
+    let constants = standard_constants()?;
+    let raw = RawItem {
+        text: "Rarity: NORMAL\nVeiled Helmet\nQuality: 20\n125% increased Armour and Evasion"
+            .to_owned(),
+        ..RawItem::default()
+    };
+    let stats: std::collections::BTreeMap<_, _> = item_card(&raw, &data, &constants, 1)
+        .properties
+        .into_iter()
+        .map(|stat| (stat.label, stat.value))
+        .collect();
+    // Evasion is 75 * (2.25 * 1.2) = 202.49999999999997, armour is 75 * 2.25 * 1.2 = 202.5
+    // (`Item.lua` `armourData`).
+    assert_eq!(stats.get("Evasion Rating").map(String::as_str), Some("202"));
+    assert_eq!(stats.get("Armour").map(String::as_str), Some("203"));
     Ok(())
 }
