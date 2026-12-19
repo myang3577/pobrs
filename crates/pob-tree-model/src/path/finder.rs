@@ -1,34 +1,50 @@
 //! The shortest path from the allocated nodes to a node, as upstream `PassiveSpec.lua` builds it.
 
-use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::VecDeque;
+
+use rustc_hash::FxHashMap;
 
 use super::locked::is_unlocked;
+use super::unconnected::UnconnectedNodes;
 use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::overlay::{WeaponSet, WeaponSetNodes};
 use crate::scene::NodeSet;
 
-/// The search state of a breadth-first search from one node.
+/// The search state of a 0-1 breadth-first search from one node. It takes the nodes in order of
+/// cost.
 struct Search {
     parents: FxHashMap<u32, u32>,
-    queue: Vec<u32>,
-    seen: FxHashSet<u32>,
+    costs: FxHashMap<u32, u32>,
+    queue: VecDeque<u32>,
 }
 
 impl Search {
     fn from(start: u32) -> Self {
-        let mut seen = FxHashSet::default();
-        seen.insert(start);
+        let mut costs = FxHashMap::default();
+        costs.insert(start, 0);
         Self {
             parents: FxHashMap::default(),
-            queue: vec![start],
-            seen,
+            costs,
+            queue: VecDeque::from([start]),
         }
     }
 
-    fn visit(&mut self, id: u32, parent: u32) {
-        if self.seen.insert(id) {
-            self.parents.insert(id, parent);
-            self.queue.push(id);
+    fn next(&mut self) -> Option<u32> {
+        self.queue.pop_front()
+    }
+
+    /// Reaches node `id` from `parent` for `cost` (0 or 1) more, when that is cheaper than before.
+    fn visit(&mut self, id: u32, parent: u32, cost: u32) {
+        let total = self.costs.get(&parent).copied().unwrap_or_default() + cost;
+        if self.costs.get(&id).is_some_and(|&known| known <= total) {
+            return;
+        }
+        self.costs.insert(id, total);
+        self.parents.insert(id, parent);
+        if cost == 0 {
+            self.queue.push_front(id);
+        } else {
+            self.queue.push_back(id);
         }
     }
 
@@ -60,7 +76,7 @@ pub struct PathFinder<'a> {
     graph: &'a TreeGraph,
     allocated: &'a NodeSet,
     weapon_sets: &'a WeaponSetNodes,
-    unconnected: &'a NodeSet,
+    unconnected: &'a UnconnectedNodes,
 }
 
 impl<'a> PathFinder<'a> {
@@ -72,7 +88,7 @@ impl<'a> PathFinder<'a> {
         graph: &'a TreeGraph,
         allocated: &'a NodeSet,
         weapon_sets: &'a WeaponSetNodes,
-        unconnected: &'a NodeSet,
+        unconnected: &'a UnconnectedNodes,
     ) -> Self {
         Self {
             graph,
@@ -104,7 +120,7 @@ impl<'a> PathFinder<'a> {
     /// `intuitiveLeapLikesAffecting` (Intuitive Leap, Thread of Hope, Impossible Escape).
     #[must_use]
     pub fn allocates_without_path(&self, id: u32) -> bool {
-        self.unconnected.contains(&id)
+        self.unconnected.contains(id)
     }
 
     /// The nodes next to node `id` that a path can use. A build cannot allocate a variant
@@ -131,9 +147,11 @@ impl<'a> PathFinder<'a> {
         !is_unlocked(&node.unlock_nodes, self.allocated, false)
     }
 
-    /// An allocated node that a path can start from: no mastery and no locked node.
+    /// An allocated node that a path can start from: no mastery, no locked node, and no node that a
+    /// jewel holds without a link to a start (upstream `rootList`).
     fn is_allocated_anchor(&self, id: u32) -> bool {
         self.allocated.contains(&id)
+            && !self.unconnected.is_floating(id)
             && self
                 .graph
                 .node(id)
@@ -156,21 +174,25 @@ impl<'a> PathFinder<'a> {
         }
     }
 
-    /// Whether a path can cross the unallocated node. In a weapon set, it does not cross the
-    /// global keystones and sockets.
-    fn is_crossable(&self, id: u32, in_set: bool) -> bool {
-        if self.allocated.contains(&id) {
-            return false;
-        }
-        let Some(node) = self.graph.node(id) else {
-            return false;
+    /// The points that a path pays to cross node `id`, or `None` when it cannot cross it. An
+    /// unallocated node costs 1; in a weapon set, a path does not cross the global keystones and
+    /// sockets. A main tree node that a jewel holds without a link to a start costs nothing, as
+    /// upstream paths through allocated nodes for free.
+    fn crossing_cost(&self, id: u32, in_set: bool) -> Option<u32> {
+        let cost = if !self.allocated.contains(&id) {
+            1
+        } else if self.unconnected.is_floating(id) && self.weapon_sets.set_of(id).is_none() {
+            0
+        } else {
+            return None;
         };
+        let node = self.graph.node(id)?;
         let blocked = match node.kind {
             NodeStyle::Mastery | NodeStyle::Start => true,
-            NodeStyle::Keystone | NodeStyle::Socket => in_set,
+            NodeStyle::Keystone | NodeStyle::Socket => in_set && cost > 0,
             NodeStyle::Normal | NodeStyle::Notable => false,
         };
-        !blocked && !self.is_locked(node)
+        (!blocked && !self.is_locked(node)).then_some(cost)
     }
 
     fn stays_main(&self, id: u32) -> bool {
@@ -199,16 +221,14 @@ impl<'a> PathFinder<'a> {
             return Vec::new();
         };
         let mut search = Search::from(anchor);
-        let mut head = 0;
-        while let Some(&current) = search.queue.get(head) {
-            head += 1;
+        while let Some(current) = search.next() {
             for next in self.neighbors(current) {
                 if !self.is_allocated_anchor(next) {
                     continue;
                 }
                 match self.weapon_sets.set_of(next) {
                     None => return search.chain(current),
-                    Some(set) if set == anchor_set => search.visit(next, current),
+                    Some(set) if set == anchor_set => search.visit(next, current, 1),
                     Some(_) => {}
                 }
             }
@@ -227,23 +247,21 @@ impl<'a> PathFinder<'a> {
         promoted
     }
 
-    /// A breadth-first search from the target. The first node next to an anchor ends it.
+    /// A 0-1 breadth-first search from the target. The first node next to an anchor ends it.
     fn search_path(&self, target: u32, mode: Option<WeaponSet>) -> Option<Vec<u32>> {
         let in_set = mode.is_some();
         let mut search = Search::from(target);
-        let mut head = 0;
-        while let Some(&current) = search.queue.get(head) {
-            head += 1;
+        while let Some(current) = search.next() {
             let require_main = in_set && self.stays_main(current);
             if let Some(anchor) = self.best_anchor(current, mode, require_main) {
                 return Some(self.with_promotion(anchor, mode, search.chain(current)));
             }
             for next in self.neighbors(current) {
-                if !search.seen.contains(&next)
-                    && self.is_crossable(next, in_set)
-                    && (!require_main || self.stays_main(next))
-                {
-                    search.visit(next, current);
+                if require_main && !self.stays_main(next) {
+                    continue;
+                }
+                if let Some(cost) = self.crossing_cost(next, in_set) {
+                    search.visit(next, current, cost);
                 }
             }
         }
@@ -256,7 +274,8 @@ impl<'a> PathFinder<'a> {
     /// main tree or the set and does not cross an unallocated keystone or socket. A mastery is a
     /// leaf, and no path touches a node whose unlock constraint is unmet. A node that a jewel
     /// lets the spec allocate without a path is the whole path, as upstream `PassiveSpec:AllocNode`
-    /// allocates it alone.
+    /// allocates it alone. No path starts from such a node when it is allocated without a link to
+    /// a start, but a main tree path crosses it.
     ///
     /// Empty when the target is allocated, and `None` when no path reaches it.
     #[must_use]

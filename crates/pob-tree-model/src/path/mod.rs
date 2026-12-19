@@ -9,6 +9,7 @@ mod preview;
 #[cfg(test)]
 mod tests;
 mod trace;
+mod unconnected;
 
 pub use self::click::NodeClick;
 pub use self::finder::PathFinder;
@@ -17,3 +18,4 @@ pub use self::preview::{
     PreviewRequest, count_unallocated_nodes, needs_alone_preview, preview_request,
 };
 pub use self::trace::{Trace, accepts_trace_click, is_tracing, trace_ends_at};
+pub use self::unconnected::UnconnectedNodes;

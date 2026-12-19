@@ -9,6 +9,7 @@ use crate::color::Rgba;
 use crate::geometry::Size;
 use crate::layout::TreeGraph;
 use crate::overlay::{AnnotationIndex, SocketRadius, SpecCompare, WeaponSetNodes};
+use crate::path::UnconnectedNodes;
 
 /// A set of node ids.
 pub type NodeSet = FxHashSet<u32>;
@@ -22,7 +23,7 @@ pub struct BuildMarks {
     /// The nodes of each `PoE` 2 weapon set.
     pub weapon_sets: WeaponSetNodes,
     /// The nodes that jewels let the spec allocate without a path.
-    pub unconnected: NodeSet,
+    pub unconnected: UnconnectedNodes,
     /// The item and jewel annotations of the tree.
     pub annotations: AnnotationIndex,
     /// The mounted `PoE` 1 cluster jewel child sockets.

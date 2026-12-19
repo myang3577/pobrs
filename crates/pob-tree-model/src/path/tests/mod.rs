@@ -10,7 +10,7 @@ use pob_core::Game;
 
 use crate::layout::{NodeStyle, TreeGraph};
 use crate::overlay::{WeaponSet, WeaponSetNodes};
-use crate::path::PathFinder;
+use crate::path::{PathFinder, UnconnectedNodes};
 use crate::scene::NodeSet;
 use crate::test_support::{graph, node};
 
@@ -41,7 +41,7 @@ fn path_with_sets(
         first: set(set1),
         ..WeaponSetNodes::default()
     };
-    PathFinder::new(graph, &allocated, &sets, &NodeSet::default()).path_in(target, mode)
+    PathFinder::new(graph, &allocated, &sets, &UnconnectedNodes::default()).path_in(target, mode)
 }
 
 /// The path to `target` in the main tree, without weapon sets.
