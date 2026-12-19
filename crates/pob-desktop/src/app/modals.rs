@@ -1,6 +1,6 @@
 //! Modal dialog rendering for [`DesktopApp`].
 
-use gpui::{Context, Div, div, prelude::*};
+use gpui::{AnyElement, Context, Div, div, prelude::*};
 
 use super::DesktopApp;
 use crate::actions::ToggleAbout;
@@ -26,8 +26,9 @@ impl DesktopApp {
         }
     }
 
-    /// The modal layer. It covers the whole window, so a dialog backdrop blocks every control.
-    pub(super) fn render_modals(&self, cx: &Context<Self>) -> Div {
+    /// The modal layer with the shell dialogs and the dialogs `tab_dialogs` of the tabs. It covers
+    /// the whole window, so a dialog backdrop blocks every control.
+    pub(super) fn render_modals(&self, tab_dialogs: Vec<AnyElement>, cx: &Context<Self>) -> Div {
         let mut layer = div().absolute().inset_0();
         if self.about_open {
             let version = self
@@ -69,8 +70,36 @@ impl DesktopApp {
             ));
         }
 
-        // Naming an unsaved build in `Saved builds` hides the prompt until the save ends.
-        if self.pending_guard.is_some() && !self.dialogs.is_builds_open() {
+        if let Some(dialog) = self.dialogs.render(|this: &mut Self| &mut this.dialogs, cx) {
+            layer = layer.child(dialog);
+        }
+        if let Some(dialog) = self.import.read(cx).dialog(&self.import.downgrade(), cx) {
+            layer = layer.child(dialog);
+        }
+        if let Some(dialog) = self.compare.read(cx).dialog() {
+            layer = layer.child(dialog);
+        }
+        if let Some(dialog) = self
+            .opened_link
+            .read(cx)
+            .dialog(&self.opened_link.downgrade(), cx)
+        {
+            layer = layer.child(dialog);
+        }
+        layer = layer.children(
+            self.skills
+                .read(cx)
+                .render_dialogs(&self.skills.downgrade(), cx),
+        );
+
+        layer = layer
+            .children(self.config.read(cx).render_dialogs(cx))
+            .children(tab_dialogs);
+
+        // The unsaved-changes prompt comes over every other dialog, so that a window close or a
+        // quit always asks. Naming the build in `Saved builds` for its Save hides it until the
+        // save ends.
+        if self.pending_guard.is_some() && !self.dialogs.is_naming_for_guard() {
             let (build_name, busy) = {
                 let session = self.session.read(cx);
                 (
@@ -105,28 +134,6 @@ impl DesktopApp {
             ));
         }
 
-        if let Some(dialog) = self.dialogs.render(|this: &mut Self| &mut this.dialogs, cx) {
-            layer = layer.child(dialog);
-        }
-        if let Some(dialog) = self.import.read(cx).dialog(&self.import.downgrade(), cx) {
-            layer = layer.child(dialog);
-        }
-        if let Some(dialog) = self.compare.read(cx).dialog() {
-            layer = layer.child(dialog);
-        }
-        if let Some(dialog) = self
-            .opened_link
-            .read(cx)
-            .dialog(&self.opened_link.downgrade(), cx)
-        {
-            layer = layer.child(dialog);
-        }
-        layer = layer.children(
-            self.skills
-                .read(cx)
-                .render_dialogs(&self.skills.downgrade(), cx),
-        );
-
-        layer.children(self.config.read(cx).render_dialogs(cx))
+        layer
     }
 }

@@ -54,6 +54,6 @@ fn about_lists_every_key_of_the_app(cx: &mut TestAppContext) {
     let (_app, _session, visual) = open_shell(&fixture, data_dir, cx);
     visual.dispatch_action(ToggleAbout);
     visual.run_until_parked();
-    assert!(visual.debug_bounds("about-shortcut-20").is_some());
-    assert!(visual.debug_bounds("about-shortcut-21").is_none());
+    assert!(visual.debug_bounds("about-shortcut-24").is_some());
+    assert!(visual.debug_bounds("about-shortcut-25").is_none());
 }

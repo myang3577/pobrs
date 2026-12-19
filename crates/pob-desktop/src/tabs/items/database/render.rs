@@ -4,8 +4,9 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, InteractiveElement, IntoElement, ParentElement, Render,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, img, prelude::*, px,
+    AnyElement, ClickEvent, Context, Div, InteractiveElement, IntoElement, Modifiers,
+    ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Window, div, img,
+    prelude::*, px,
 };
 use pob_core::Game;
 use pob_session::views::items::card::{item_type_icon, poe2_item_type_icon};
@@ -277,9 +278,14 @@ impl DatabaseBrowser {
                 this.hover_row(kind, index, *hovered, cx);
             }))
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
-                this.click_row(kind, index, event, cx);
+                this.click_row(kind, index, event.modifiers(), cx);
                 if event.click_count() == 2 && can_edit {
                     cx.emit(DatabaseEvent::Open(click_raw.clone()));
+                }
+            }))
+            .on_aux_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                if let Some(modifiers) = crate::widgets::pointer::ctrl_click_modifiers(event, cx) {
+                    this.click_row(kind, index, modifiers, cx);
                 }
             }))
             .when(can_edit, |row| row.on_drag(drag, drag_ghost))
@@ -354,7 +360,7 @@ impl DatabaseBrowser {
         &mut self,
         kind: DatabaseKind,
         index: usize,
-        event: &ClickEvent,
+        modifiers: Modifiers,
         cx: &mut Context<Self>,
     ) {
         let Some(item) = self.item_at(kind, index).cloned() else {
@@ -363,7 +369,6 @@ impl DatabaseBrowser {
         if let Some(picker) = self.pickers.get_mut(&kind) {
             picker.selected = Some(item.raw.clone());
         }
-        let modifiers = event.modifiers();
         let ctrl = (modifiers.control || modifiers.platform) && !modifiers.alt;
         let Some(build) = self.session.read(cx).build() else {
             return;

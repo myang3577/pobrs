@@ -9,6 +9,7 @@ pub mod gem_tooltip;
 pub mod import_code;
 pub mod item_card;
 pub mod passive_tooltip;
+pub mod pointer;
 pub mod resize_grip;
 pub mod sets;
 pub mod slot_icon;

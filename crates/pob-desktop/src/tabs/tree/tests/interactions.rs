@@ -8,6 +8,7 @@ use pob_core::Game;
 
 use super::{
     TestResult, allocated, click_node, focus_tab, hover_node, node_position, open_rich, settle,
+    weapon_set_nodes,
 };
 use crate::tabs::tree::choices::note::wrap_selection;
 use crate::tabs::tree::{ClearPointer, CopyNode};
@@ -128,19 +129,11 @@ fn poe2_ctrl_shift_click_allocates_into_weapon_sets(cx: &mut TestAppContext) {
             ..Modifiers::none()
         };
         click_node(&mut opened, 2, MouseButton::Left, mods)?;
-        let ws1 = opened.session.read_with(opened.cx, |session, _| {
-            session
-                .build()
-                .map_or_else(Vec::new, |b| b.weapon_set_nodes[0].clone())
-        });
+        let ws1 = weapon_set_nodes(&opened, 0);
         assert!(ws1.contains(&2));
 
         click_node(&mut opened, 3, MouseButton::Right, mods)?;
-        let ws2 = opened.session.read_with(opened.cx, |session, _| {
-            session
-                .build()
-                .map_or_else(Vec::new, |b| b.weapon_set_nodes[1].clone())
-        });
+        let ws2 = weapon_set_nodes(&opened, 1);
         assert!(ws2.contains(&3));
         Ok(())
     })();

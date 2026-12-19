@@ -14,8 +14,8 @@ mod title;
 mod tree_routing;
 
 use gpui::{
-    App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Subscription,
-    Window, div, prelude::*, px,
+    App, Context, Div, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Stateful,
+    Subscription, Window, div, prelude::*, px,
 };
 use pob_session::settings::CloseGuard;
 
@@ -103,7 +103,7 @@ impl DesktopApp {
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
 
-        let subscriptions = vec![
+        let mut subscriptions = vec![
             cx.subscribe(&session, |this, _, event, cx| {
                 this.on_session_event(*event, cx);
             }),
@@ -143,12 +143,8 @@ impl DesktopApp {
             cx.observe(&compare, |_, _, cx| cx.notify()),
             cx.observe(&opened_link, |_, _, cx| cx.notify()),
             cx.observe_global::<Toasts>(|_, cx| cx.notify()),
-            cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
-                if window.focused(cx).is_none() {
-                    window.focus(&this.focus_handle, cx);
-                }
-            }),
         ];
+        subscriptions.extend(Self::observe_window(&focus_handle, window, cx));
 
         Self::guard_window_close(window, cx);
 
@@ -183,6 +179,42 @@ impl DesktopApp {
         app.sync_startup_tab(cx);
         app.sync_window_title(window, cx);
         app
+    }
+
+    /// Keeps the focus in the window, and the state of the Ctrl key for a macOS Ctrl+click.
+    fn observe_window(
+        focus_handle: &FocusHandle,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> [Subscription; 2] {
+        [
+            cx.observe_window_activation(window, |_, window, cx| {
+                crate::widgets::pointer::track_activation(window, cx);
+            }),
+            cx.on_focus_out(focus_handle, window, |this, _, window, cx| {
+                if window.focused(cx).is_none() {
+                    window.focus(&this.focus_handle, cx);
+                }
+            }),
+        ]
+    }
+
+    /// The shell root with the listeners of the tabs, the window, and the Ctrl key state.
+    fn route_window_events(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let root = div()
+            .id("pobrs-shell")
+            .key_context(self.key_context(cx))
+            .track_focus(&self.focus_handle)
+            .on_modifiers_changed(|event, _, cx| {
+                crate::widgets::pointer::track_modifiers(event, cx);
+            });
+        let root = self.route_tree_events(root, cx);
+        let root = self.route_items_events(root, cx);
+        #[cfg(target_os = "macos")]
+        let root = crate::windows::native_tabs::handle_actions(root);
+        #[cfg(target_os = "macos")]
+        let root = crate::windows::menus::handle_window_actions(root, cx);
+        root
     }
 
     /// Session controller entity of the window.
@@ -375,16 +407,9 @@ impl Render for DesktopApp {
                 }
             });
         }
-        let mut tree_dialogs = self.tree_dialogs(cx);
-        tree_dialogs.extend(self.items_dialogs(cx));
-        let root = div()
-            .id("pobrs-shell")
-            .key_context(self.key_context(cx))
-            .track_focus(&self.focus_handle);
-        let root = self.route_tree_events(root, cx);
-        let root = self.route_items_events(root, cx);
-        #[cfg(target_os = "macos")]
-        let root = crate::windows::native_tabs::handle_actions(root);
+        let mut tab_dialogs = self.tree_dialogs(cx);
+        tab_dialogs.extend(self.items_dialogs(cx));
+        let root = self.route_window_events(cx);
         let theme = Theme::get(cx);
         root.flex()
             .flex_col()
@@ -458,6 +483,6 @@ impl Render for DesktopApp {
                 root.child(self.calcs.read(cx).overlays().clone())
             })
             .child(ToastStack::new("toasts").w(px(TOAST_WIDTH_PX)))
-            .child(self.render_modals(cx).children(tree_dialogs))
+            .child(self.render_modals(tab_dialogs, cx))
     }
 }

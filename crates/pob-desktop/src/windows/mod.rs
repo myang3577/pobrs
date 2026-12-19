@@ -3,6 +3,7 @@
 
 mod agents;
 mod changes;
+pub mod menus;
 #[cfg(target_os = "macos")]
 pub(crate) mod native_tabs;
 pub(crate) mod quit;
