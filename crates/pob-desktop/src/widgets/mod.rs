@@ -1,7 +1,6 @@
 //! PoB-specific widgets shared across the desktop shell and tabs.
 
 pub mod breakdown;
-pub mod breakdown_art;
 pub mod colors;
 pub mod focus_within;
 pub mod form;
@@ -9,6 +8,7 @@ pub mod gem_tooltip;
 pub mod import_code;
 pub mod item_card;
 pub mod passive_tooltip;
+pub mod pointer;
 pub mod resize_grip;
 pub mod sets;
 pub mod slot_icon;

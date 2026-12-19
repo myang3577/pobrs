@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use gpui::{
     App, BorderStyle, Bounds, ContentMask, Context, Corners, CursorStyle, Entity, Hitbox,
-    HitboxBehavior, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, ScrollEvent,
-    Window, outline, point, px, size,
+    HitboxBehavior, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, Pixels,
+    RenderImage, ScrollEvent, Window, outline, point, px, size,
 };
 use pob_tree_model::camera::Camera;
 use pob_tree_model::draw::{BasePointer, RING_FRAME_MS, has_turning_rings};
@@ -243,6 +243,34 @@ fn paint_tiles(draws: &[TileDraw], origin: gpui::Point<Pixels>, window: &mut Win
     }
 }
 
+/// Paints the ring of the keyboard focus, and sets the open hand cursor, or the closed hand while
+/// the pointer pans the tree.
+fn paint_focus_and_cursor(
+    tab: &Entity<TreeTab>,
+    bounds: Bounds<Pixels>,
+    hitbox: &Hitbox,
+    window: &mut Window,
+    cx: &App,
+) {
+    let (panning, focused) = {
+        let tab = tab.read(cx);
+        (
+            tab.pointer.is_panning(),
+            tab.focus_handle.is_focused(window),
+        )
+    };
+    // The canvas covers the focus ring of its parent, so it paints the ring of the keyboard focus.
+    if focused && window.last_input_was_keyboard() {
+        let accent = Theme::get(cx).colors.accent;
+        window.paint_quad(outline(bounds, accent, BorderStyle::Solid).border_widths(px(2.)));
+    }
+    if panning {
+        window.set_window_cursor_style(CursorStyle::ClosedHand);
+    } else {
+        window.set_cursor_style(CursorStyle::OpenHand, hitbox);
+    }
+}
+
 /// Paints the tiles of `frame` into `bounds` and listens to the pointer on the canvas.
 pub(crate) fn paint(
     tab: &Entity<TreeTab>,
@@ -259,23 +287,7 @@ pub(crate) fn paint(
         paint_tiles(&frame.overlay, bounds.origin, window);
     });
     let hitbox = frame.hitbox;
-    let (panning, focused) = {
-        let tab = tab.read(cx);
-        (
-            tab.pointer.is_panning(),
-            tab.focus_handle.is_focused(window),
-        )
-    };
-    // The canvas covers the focus ring of its parent, so it paints the ring of the keyboard focus.
-    if focused && window.last_input_was_keyboard() {
-        let accent = Theme::get(cx).colors.accent;
-        window.paint_quad(outline(bounds, accent, BorderStyle::Solid).border_widths(px(2.)));
-    }
-    if panning {
-        window.set_window_cursor_style(CursorStyle::ClosedHand);
-    } else {
-        window.set_cursor_style(CursorStyle::OpenHand, &hitbox);
-    }
+    paint_focus_and_cursor(tab, bounds, &hitbox, window, cx);
     let entity = tab.clone();
     let down_hitbox = hitbox.clone();
     window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
@@ -295,6 +307,12 @@ pub(crate) fn paint(
     window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
         if phase.bubble() {
             entity.update(cx, |tab, cx| tab.mouse_up(event, cx));
+        }
+    });
+    let entity = tab.clone();
+    window.on_mouse_event(move |_: &MouseExitEvent, phase, _, cx| {
+        if phase.bubble() {
+            entity.update(cx, TreeTab::pointer_left_window);
         }
     });
     let entity = tab.clone();

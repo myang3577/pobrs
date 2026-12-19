@@ -315,7 +315,9 @@ impl Render for GemSelect {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
-                    if !this.open {
+                    if this.open {
+                        this.show_all_kinds(cx);
+                    } else {
                         this.open_dropdown(None, cx);
                     }
                 }),

@@ -1,6 +1,8 @@
 //! Renders [`pob_build::CellBreakdownView`] text lines, area pictures, and modifier tables
 //! (`CalcBreakdownControl.lua`).
 
+pub mod art;
+
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -14,7 +16,7 @@ use pob_build::{
 };
 use rubigo::Theme;
 
-use super::breakdown_art::{BreakdownArt, render_radius};
+use self::art::{BreakdownArt, render_radius};
 use super::colors;
 
 /// Text size of breakdown lines (the 14 px body text).

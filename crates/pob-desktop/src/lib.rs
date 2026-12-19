@@ -16,6 +16,7 @@ pub mod bundled_data;
 pub mod dialogs;
 pub mod header;
 pub mod instance;
+mod key_repeat;
 pub mod session;
 pub mod sidebar;
 pub mod tabs;

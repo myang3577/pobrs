@@ -3,14 +3,14 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Context, Div, ElementId, FocusHandle, KeyDownEvent, ParentElement, Role, ScrollHandle,
+    App, Div, ElementId, FocusHandle, KeyDownEvent, ParentElement, Role, ScrollHandle,
     SharedString, Stateful, Styled, Window, div, prelude::*, px,
 };
 use rubigo::{Button, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::{SetDrag, SetListRow, SetSource};
 use crate::actions::in_text_control;
-use crate::dialogs::form_helpers::style_selectable_row;
+use crate::dialogs::form_helpers::{ListHandles, style_selectable_row};
 use crate::widgets::colors;
 use crate::widgets::sets::DragGhost;
 use rubigo::TextTooltip;
@@ -42,8 +42,7 @@ pub(crate) struct SetListSpec<'a> {
     pub(crate) selected: Option<u32>,
     pub(crate) can_delete: bool,
     pub(crate) empty_text: Option<&'a str>,
-    pub(crate) focus_handle: &'a FocusHandle,
-    pub(crate) scroll: &'a ScrollHandle,
+    pub(crate) handles: &'a ListHandles,
 }
 
 fn compact_action_button(
@@ -168,57 +167,63 @@ pub(crate) fn handle_pane_key(
 }
 
 /// Renders the scrollable set list with keyboard navigation, double-click activation, row
-/// tooltips, and drag-and-drop support.
-pub(crate) fn render_set_list(spec: &SetListSpec<'_>, handlers: &SetListHandlers, cx: &App) -> Div {
+/// tooltips, and drag-and-drop support. The list is at most half as high as the window.
+pub(crate) fn render_set_list(
+    spec: &SetListSpec<'_>,
+    handlers: &SetListHandlers,
+    window: &Window,
+    cx: &App,
+) -> Div {
     let scrollbar_id = ElementId::Name(format!("{}-scrollbar", spec.id_prefix).into());
     div()
         .flex()
-        .child(render_set_rows(spec, handlers, cx).flex_1().min_w_0())
-        .child(Scrollbar::vertical(scrollbar_id, spec.scroll))
+        .child(
+            render_set_rows(spec, handlers, window, cx)
+                .flex_1()
+                .min_w_0(),
+        )
+        .child(Scrollbar::vertical(scrollbar_id, &spec.handles.scroll))
 }
 
-fn render_set_rows(spec: &SetListSpec<'_>, handlers: &SetListHandlers, cx: &App) -> Stateful<Div> {
+fn render_set_rows(
+    spec: &SetListSpec<'_>,
+    handlers: &SetListHandlers,
+    window: &Window,
+    cx: &App,
+) -> Stateful<Div> {
     let theme = Theme::get(cx);
-    let ids: Rc<Vec<u32>> = Rc::new(spec.rows.iter().map(|row| row.id).collect());
-    let selected = spec.selected;
-    let can_delete = spec.can_delete;
-    let key_select = Rc::clone(&handlers.select);
-    let key_activate = handlers.activate.clone();
-    let key_rename = Rc::clone(&handlers.rename);
-    let key_delete = Rc::clone(&handlers.delete);
+    let keys = ListKeys {
+        ids: spec.rows.iter().map(|row| row.id).collect(),
+        selected: spec.selected,
+        can_delete: spec.can_delete,
+        select: Rc::clone(&handlers.select),
+        activate: handlers.activate.clone(),
+        rename: Rc::clone(&handlers.rename),
+        delete: Rc::clone(&handlers.delete),
+        scroll: spec.handles.scroll.clone(),
+    };
     let bg_drop = Rc::clone(&handlers.drop);
 
     let mut list = div()
         .scroll_area(
             ElementId::Name(format!("{}-list", spec.id_prefix).into()),
             ScrollAxes::Vertical,
-            spec.scroll,
+            &spec.handles.scroll,
         )
         .role(Role::ListBox)
         .aria_label(SharedString::from(spec.aria_label.to_owned()))
-        .track_focus(spec.focus_handle)
+        .track_focus(&spec.handles.focus)
         .flex()
         .flex_col()
         .min_h(px(168.))
-        .max_h(px(360.))
+        .max_h(window.viewport_size().height / 2.)
         .border_1()
         .border_color(colors::border())
         .bg(theme.colors.background)
         .can_drop(|dragged, _, _| dragged.is::<SetDrag>())
         .on_drop(move |drag: &SetDrag, window, cx| bg_drop(*drag, None, window, cx))
         .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            if handle_list_key(
-                event,
-                &ids,
-                selected,
-                can_delete,
-                &key_select,
-                key_activate.as_ref(),
-                &key_rename,
-                &key_delete,
-                window,
-                cx,
-            ) {
+            if keys.handle(event, window, cx) {
                 cx.stop_propagation();
             }
         });
@@ -242,8 +247,8 @@ fn render_set_rows(spec: &SetListSpec<'_>, handlers: &SetListHandlers, cx: &App)
             spec.id_prefix,
             spec.source,
             row,
-            selected == Some(row.id),
-            spec.focus_handle.clone(),
+            spec.selected == Some(row.id),
+            spec.handles.focus.clone(),
             handlers,
             cx,
         ));
@@ -276,6 +281,7 @@ fn render_set_row(
     let mut el = style_selectable_row(
         div()
             .id(ElementId::Name(format!("{id_prefix}-row-{row_id}").into()))
+            .debug_selector(move || format!("{id_prefix}-row-{row_id}"))
             .role(Role::ListBoxOption)
             .w_full()
             .px(px(6.))
@@ -315,91 +321,83 @@ fn render_set_row(
     el
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "Keyboard dispatch coordinates navigation, activation, rename, and delete callbacks."
-)]
-fn handle_list_key(
-    event: &KeyDownEvent,
-    ids: &[u32],
+/// The keys of a set list: Up, Down, Home, and End select a row, Enter activates it, and F2,
+/// Delete, and Backspace act on it.
+struct ListKeys {
+    ids: Vec<u32>,
     selected: Option<u32>,
     can_delete: bool,
-    on_select: &SetIdCallback,
-    on_activate: Option<&SetIdCallback>,
-    on_rename: &SetUnitCallback,
-    on_delete: &SetUnitCallback,
-    window: &mut Window,
-    cx: &mut App,
-) -> bool {
-    if has_modifiers(event) || in_text_control(window) {
-        return false;
-    }
-    match event.keystroke.key.as_str() {
-        "down" => select_step(ids, selected, 1, on_select, window, cx),
-        "up" => select_step(ids, selected, -1, on_select, window, cx),
-        "home" => ids.first().is_some_and(|&id| {
-            on_select(id, window, cx);
-            true
-        }),
-        "end" => ids.last().is_some_and(|&id| {
-            on_select(id, window, cx);
-            true
-        }),
-        "enter" => {
-            if let (Some(id), Some(activate)) = (selected, on_activate) {
-                activate(id, window, cx);
-                true
-            } else {
-                false
-            }
+    select: SetIdCallback,
+    activate: Option<SetIdCallback>,
+    rename: SetUnitCallback,
+    delete: SetUnitCallback,
+    /// Scrolls the row that the keys select into view.
+    scroll: ScrollHandle,
+}
+
+impl ListKeys {
+    fn handle(&self, event: &KeyDownEvent, window: &mut Window, cx: &mut App) -> bool {
+        if has_modifiers(event) || in_text_control(window) {
+            return false;
         }
-        _ => handle_pane_key(
-            event,
-            selected.is_some(),
-            can_delete,
-            on_rename.as_ref(),
-            on_delete.as_ref(),
-            window,
-            cx,
-        ),
+        let last = self.ids.len().checked_sub(1);
+        let target = match event.keystroke.key.as_str() {
+            "down" => self.step(1),
+            "up" => self.step(-1),
+            "home" => last.map(|_| 0),
+            "end" => last,
+            "enter" => {
+                return match (self.selected, &self.activate) {
+                    (Some(id), Some(activate)) => {
+                        activate(id, window, cx);
+                        true
+                    }
+                    _ => false,
+                };
+            }
+            _ => {
+                return handle_pane_key(
+                    event,
+                    self.selected.is_some(),
+                    self.can_delete,
+                    self.rename.as_ref(),
+                    self.delete.as_ref(),
+                    window,
+                    cx,
+                );
+            }
+        };
+        let Some(index) = target else {
+            return false;
+        };
+        (self.select)(self.ids[index], window, cx);
+        self.scroll.scroll_to_item(index);
+        true
+    }
+
+    /// The index of the row `delta` rows from the selected one, wrapping around the ends.
+    fn step(&self, delta: isize) -> Option<usize> {
+        let len = self.ids.len();
+        if len == 0 {
+            return None;
+        }
+        let current = self
+            .selected
+            .and_then(|id| self.ids.iter().position(|&item| item == id));
+        Some(match current {
+            Some(index) if delta >= 0 => (index + 1) % len,
+            Some(index) => (index + len - 1) % len,
+            None if delta >= 0 => 0,
+            None => len - 1,
+        })
     }
 }
 
-fn select_step(
-    ids: &[u32],
-    selected: Option<u32>,
-    delta: isize,
-    on_select: &SetIdCallback,
-    window: &mut Window,
-    cx: &mut App,
-) -> bool {
-    if ids.is_empty() {
-        return false;
-    }
-    let next_index = match selected.and_then(|id| ids.iter().position(|&item| item == id)) {
-        Some(index) => {
-            let len = ids.len();
-            if delta >= 0 {
-                (index + 1) % len
-            } else {
-                (index + len - 1) % len
-            }
-        }
-        None => {
-            if delta >= 0 {
-                0
-            } else {
-                ids.len() - 1
-            }
-        }
-    };
-    on_select(ids[next_index], window, cx);
-    true
-}
-
+/// Whether a modifier other than Cmd is down. The keys also work with Cmd, so Cmd+Backspace
+/// deletes as in the lists of macOS.
 const fn has_modifiers(event: &KeyDownEvent) -> bool {
     let mods = event.keystroke.modifiers;
-    mods.control || mods.platform || mods.alt || mods.shift
+    mods.control || mods.alt || mods.shift
 }
 
 /// Renders an inline error alert inside a set pane or prompt.
@@ -413,9 +411,4 @@ pub(crate) fn render_inline_error(error: &str, cx: &App) -> Div {
         .text_size(theme.text.compact)
         .text_color(theme.colors.danger)
         .child(error.to_owned())
-}
-
-/// Helper to create a focused list handle for a set pane.
-pub(crate) fn list_focus_handle<V: 'static>(cx: &mut Context<V>) -> FocusHandle {
-    cx.focus_handle().tab_stop(true)
 }

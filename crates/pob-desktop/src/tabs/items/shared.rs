@@ -3,9 +3,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
-    Window, div, px,
+    AnyElement, App, ClickEvent, Context, InteractiveElement, IntoElement, KeyDownEvent,
+    ParentElement, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 use pob_session::library::SharedItemView;
 use pob_session::views::items::pool::EMPTY_SHARED_TEXT;
@@ -15,7 +14,7 @@ use super::ItemsTab;
 use super::confirm::ConfirmAction;
 use super::drag::{DraggedItem, drag_ghost};
 use super::hover::{BoundsCell, HoverPlace, probe};
-use super::pool::{LIST_MAX_HEIGHT, list_row, list_section};
+use super::pool::{LIST_MAX_HEIGHT, is_delete_key, list_row, list_section};
 use crate::session::{SessionController, SharedItemList};
 use crate::widgets::colors;
 use crate::widgets::item_card::item_name_color;
@@ -28,26 +27,13 @@ struct SharedEntry {
 }
 
 /// The state of the shared items.
+#[derive(Default)]
 pub(super) struct SharedState {
     items: Vec<SharedEntry>,
     error: Option<String>,
     selected: Option<u32>,
     list_bounds: BoundsCell,
-    focus: FocusHandle,
     scroll: ScrollHandle,
-}
-
-impl SharedState {
-    pub(super) fn new(cx: &mut Context<ItemsTab>) -> Self {
-        Self {
-            items: Vec::new(),
-            error: None,
-            selected: None,
-            list_bounds: BoundsCell::default(),
-            focus: cx.focus_handle(),
-            scroll: ScrollHandle::new(),
-        }
-    }
 }
 
 impl ItemsTab {
@@ -111,6 +97,15 @@ impl ItemsTab {
     }
 
     /// The text of shared item `id`.
+    /// The IDs of the shared items.
+    pub(super) fn shared_ids(&self) -> impl Iterator<Item = u32> + '_ {
+        self.shared.items.iter().map(|entry| entry.item.id)
+    }
+
+    pub(super) const fn shared_list_bounds(&self) -> &BoundsCell {
+        &self.shared.list_bounds
+    }
+
     pub(super) fn shared_raw(&self, id: u32) -> Option<&str> {
         self.shared
             .items
@@ -234,12 +229,6 @@ impl ItemsTab {
                 div()
                     .id("shared-list")
                     .relative()
-                    .track_focus(&self.shared.focus)
-                    .on_key_down(cx.listener(|tab, event: &KeyDownEvent, _, cx| {
-                        if matches!(event.keystroke.key.as_str(), "delete" | "backspace") {
-                            tab.request_remove_shared(cx);
-                        }
-                    }))
                     .child(probe(&self.shared.list_bounds))
                     .child(
                         div()
@@ -266,26 +255,33 @@ impl ItemsTab {
             raw: raw.clone(),
             slots: entry.slots.clone(),
         };
-        list_row(
+        let row = list_row(
             SharedString::from(format!("shared-row-{id}")),
             self.shared.selected == Some(id),
             cx,
-        )
-        .debug_selector(move || format!("shared-row-{id}"))
-        .text_color(item_name_color(&raw))
-        .child(div().min_w_0().truncate().child(entry.item.name.clone()))
-        .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
-            tab.set_hover(HoverPlace::Shared(id), *hovered, Rc::clone(&bounds), cx);
-        }))
-        .on_click(cx.listener(move |tab, event: &ClickEvent, window, cx| {
-            window.focus(&tab.shared.focus, cx);
-            tab.shared.selected = Some(id);
-            cx.notify();
-            if event.click_count() == 2 {
-                tab.open_item_text(open_raw.clone(), cx);
-            }
-        }))
-        .on_drag(drag, drag_ghost)
-        .into_any_element()
+        );
+        let (row, _) = self.hover.rows.track(&HoverPlace::Shared(id), row, cx);
+        row.debug_selector(move || format!("shared-row-{id}"))
+            .text_color(item_name_color(&raw))
+            .child(div().min_w_0().truncate().child(entry.item.name.clone()))
+            .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
+                tab.set_hover(HoverPlace::Shared(id), *hovered, Rc::clone(&bounds), cx);
+            }))
+            .on_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
+                tab.shared.selected = Some(id);
+                cx.notify();
+                if event.click_count() == 2 {
+                    tab.open_item_text(open_raw.clone(), cx);
+                }
+            }))
+            .on_key_down(cx.listener(move |tab, event: &KeyDownEvent, _, cx| {
+                if is_delete_key(event) {
+                    cx.stop_propagation();
+                    tab.shared.selected = Some(id);
+                    tab.request_remove_shared(cx);
+                }
+            }))
+            .on_drag(drag, drag_ghost)
+            .into_any_element()
     }
 }

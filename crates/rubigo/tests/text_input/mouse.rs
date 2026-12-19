@@ -1,10 +1,11 @@
 //! Mouse selection: clicks, double clicks, and drags.
 
 use gpui::{
-    Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, TestAppContext, TextRun,
-    VisualTestContext, black, font, point, px,
+    AppContext, Context, Entity, IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent,
+    Pixels, Point, Render, TestAppContext, TextRun, VisualTestContext, Window, black, div, font,
+    point, prelude::*, px,
 };
-use rubigo::Theme;
+use rubigo::{TextInput, Theme};
 
 use super::{open, selection};
 
@@ -105,4 +106,35 @@ fn drag_selection_scrolls_past_the_field_edges(cx: &mut TestAppContext) {
     // A move without the button pressed does not change the selection.
     cx.simulate_mouse_move(point(px(400.), px(12.)), None, none);
     assert_eq!(selection(&input, cx), 0..end);
+}
+
+struct CodeField {
+    input: Entity<TextInput>,
+}
+
+impl Render for CodeField {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(120.)).child(self.input.clone())
+    }
+}
+
+#[gpui::test]
+fn a_click_into_a_select_all_field_selects_all_text(cx: &mut TestAppContext) {
+    assert!(cx.update(rubigo::init).is_ok());
+    let (view, cx) = cx.add_window_view(|window, cx| CodeField {
+        input: cx.new(|cx| {
+            let mut input = TextInput::new(window, cx).read_only().select_all_on_click();
+            input.set_text("code", cx);
+            input
+        }),
+    });
+    cx.update(|window, _| window.activate_window());
+    let input = view.read_with(cx, |view, _| view.input.clone());
+
+    cx.simulate_click(point(px(8.), px(12.)), Modifiers::default());
+    assert_eq!(input.read_with(cx, |input, _| input.selection()), 0..4);
+
+    // A click in the focused field places the caret, so part of the code can be selected.
+    cx.simulate_click(point(px(8.), px(12.)), Modifiers::default());
+    assert_eq!(input.read_with(cx, |input, _| input.selection()), 0..0);
 }

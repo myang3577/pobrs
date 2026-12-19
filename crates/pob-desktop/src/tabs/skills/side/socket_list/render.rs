@@ -25,6 +25,16 @@ const LIST_HEIGHT_PX: f32 = 300.0;
 struct SkillGroupDrag(usize);
 
 impl SocketGroupsList {
+    /// A Left press on row `index` selects the group, and a Ctrl or Cmd press toggles it.
+    fn left_press_row(&self, index: usize, event: &MouseDownEvent, cx: &mut Context<Self>) {
+        if event.modifiers.control || event.modifiers.platform {
+            self.session
+                .update(cx, |session, cx| session.toggle_skill_group(index, cx));
+        } else {
+            cx.emit(SocketGroupsEvent::Select(index));
+        }
+    }
+
     fn render_row(
         &self,
         index: usize,
@@ -86,12 +96,7 @@ impl SocketGroupsList {
                 MouseButton::Left,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                     window.focus(&this.focus_handle, cx);
-                    if event.modifiers.control || event.modifiers.platform {
-                        this.session
-                            .update(cx, |session, cx| session.toggle_skill_group(index, cx));
-                    } else {
-                        cx.emit(SocketGroupsEvent::Select(index));
-                    }
+                    this.left_press_row(index, event, cx);
                 }),
             )
             .on_mouse_down(
@@ -99,7 +104,10 @@ impl SocketGroupsList {
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                     window.focus(&this.focus_handle, cx);
                     cx.stop_propagation();
-                    if event.modifiers.control || event.modifiers.platform {
+                    let event = crate::widgets::pointer::pressed(event, cx);
+                    if event.button == MouseButton::Left {
+                        this.left_press_row(index, &event, cx);
+                    } else if event.modifiers.control || event.modifiers.platform {
                         this.session.update(cx, |session, cx| {
                             session.set_skill_group_full_dps(index, !include_full_dps, cx);
                         });
@@ -143,7 +151,11 @@ impl Render for SocketGroupsList {
         let last_index = groups_len.saturating_sub(1);
 
         let mut list = div()
-            .scroll_area("socket-group-list", ScrollAxes::Vertical, &self.scroll)
+            .scroll_area(
+                "socket-group-list",
+                ScrollAxes::Vertical,
+                &self.scroll_handle,
+            )
             .debug_selector(|| "socket-group-list".to_owned())
             .relative()
             .role(Role::ListBox)
@@ -156,11 +168,6 @@ impl Render for SocketGroupsList {
             .border_color(colors::border())
             .flex()
             .flex_col()
-            .child(
-                canvas(move |bounds, _, _| list_probe.set(bounds), |_, (), _, _| {})
-                    .absolute()
-                    .inset_0(),
-            )
             .on_key_down(cx.listener(Self::handle_key_down))
             .can_drop(|dragged, _, _| dragged.is::<SkillGroupDrag>())
             .on_drop(cx.listener(move |_, drag: &SkillGroupDrag, _, cx| {
@@ -177,6 +184,12 @@ impl Render for SocketGroupsList {
                 list = list.child(self.render_row(index, group, build, cx));
             }
         }
+        // After the rows, so that the child index of a row is its group index for the scroll.
+        list = list.child(
+            canvas(move |bounds, _, _| list_probe.set(bounds), |_, (), _, _| {})
+                .absolute()
+                .inset_0(),
+        );
 
         let tooltip_lines = self.hovered_index.and_then(|hovered| {
             self.tooltip_cache
@@ -201,12 +214,9 @@ impl Render for SocketGroupsList {
                 selected_for_delete,
                 cx,
             ))
-            .child(
-                div()
-                    .relative()
-                    .child(list)
-                    .child(Scrollbar::vertical("socket-group-scrollbar", &self.scroll).overlay()),
-            )
+            .child(div().relative().child(list).child(
+                Scrollbar::vertical("socket-group-scrollbar", &self.scroll_handle).overlay(),
+            ))
             .when_some(tooltip_lines, |el, lines| {
                 el.child(
                     deferred(

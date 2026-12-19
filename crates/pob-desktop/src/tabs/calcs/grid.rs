@@ -10,7 +10,7 @@ use pob_build::CalcSectionView;
 use pob_session::views::calcs_tab::{
     CalcsLayout, LayoutCard, estimate_card_height, layout_calc_cards,
 };
-use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
+use rubigo::{FocusableRow, ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
 
 use super::CalcsTab;
 use super::card::{CardCells, CardContext, PopOut, render_section_card};
@@ -152,6 +152,7 @@ impl CalcsTab {
                         .justify_center()
                         .text_size(px(11.52))
                         .text_color(theme.controls.button.text.normal)
+                        .focusable_row(theme)
                         .cursor_pointer()
                         .hover(|style| style.text_color(gpui::white()))
                         .on_click(cx.listener(|tab, _, window, cx| tab.clear_search(window, cx)))

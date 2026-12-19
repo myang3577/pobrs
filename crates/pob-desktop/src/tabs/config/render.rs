@@ -7,7 +7,7 @@ use gpui::{
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 use pob_session::views::config_tab::layout::{SECTION_GAP, SECTION_WIDTH};
 use pob_session::views::config_tab::tooltip::{TooltipLine, TooltipTone};
-use rubigo::{Button, Checkbox, ScrollArea, ScrollAxes, Scrollbar, Theme};
+use rubigo::{Button, Checkbox, FocusableRow, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::ConfigTab;
 use super::catalog::Catalog;
@@ -115,6 +115,7 @@ fn section_frame(id: SharedString, name: &str, theme: &Theme) -> (Div, gpui::Sta
         .border_color(colors::border());
     let summary = div()
         .id(id)
+        .focusable_row(theme)
         .cursor_pointer()
         .text_color(theme.colors.accent)
         .child(name.to_owned());

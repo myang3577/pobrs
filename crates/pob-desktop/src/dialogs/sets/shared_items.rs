@@ -3,21 +3,23 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Context, Div, Entity, EventEmitter, FocusHandle, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, Render, ScrollHandle, Styled, Subscription, Task, Window, div, px,
+    App, Context, Div, Entity, EventEmitter, InteractiveElement, IntoElement, KeyDownEvent,
+    ParentElement, Render, Styled, Subscription, Task, Window, div, px,
 };
 use pob_build::SetKind;
 use pob_session::library::shared_item_sets::{SharedItemSetEdit, SharedItemSetView};
 
 use super::core::BuildSetCore;
 use super::list::{
-    SetListHandlers, SetListSpec, handle_pane_key, list_focus_handle, render_inline_error,
-    render_set_list, render_shared_actions,
+    SetListHandlers, SetListSpec, handle_pane_key, render_inline_error, render_set_list,
+    render_shared_actions,
 };
 use super::manager::SetManagerEvent;
 use super::prompt::SetPrompt;
 use super::{SetDrag, SetListRow, SetMeta, SetSource, default_set_rows, drop_position};
-use crate::dialogs::form_helpers::{InputCallbacks, dialog_modal_no_close, done_button};
+use crate::dialogs::form_helpers::{
+    InputCallbacks, ListHandles, dialog_modal_no_close, done_button,
+};
 use crate::session::SessionController;
 
 type SharedSetsDone = Box<dyn FnOnce(Result<Vec<SharedItemSetView>, String>, &mut App)>;
@@ -38,8 +40,7 @@ pub struct ItemSetManagerModal {
     shared_prompt: Option<SetPrompt<SharedAction>>,
     shared_error: Option<String>,
     shared_busy: bool,
-    shared_focus: FocusHandle,
-    shared_scroll: ScrollHandle,
+    shared_list: ListHandles,
     _load_task: Option<Task<()>>,
     _subscription: Subscription,
 }
@@ -53,7 +54,7 @@ impl ItemSetManagerModal {
             this.build.sync_selection(cx);
             cx.notify();
         });
-        let shared_focus = list_focus_handle(cx);
+        let shared_list = ListHandles::new(cx);
         let game = session.read(cx).active_game();
         let query = session.read(cx).query(
             move |session| session.library().list_shared_item_sets(game),
@@ -78,8 +79,7 @@ impl ItemSetManagerModal {
             shared_prompt: None,
             shared_error: None,
             shared_busy: false,
-            shared_focus,
-            shared_scroll: ScrollHandle::new(),
+            shared_list,
             _load_task: Some(load_task),
             _subscription: subscription,
         }
@@ -236,7 +236,7 @@ impl ItemSetManagerModal {
                 }
                 self.apply_shared_list(list);
                 if self.shared_selected.is_some() {
-                    window.focus(&self.shared_focus, cx);
+                    window.focus(&self.shared_list.focus, cx);
                 }
             }
             Err(err) => {
@@ -253,7 +253,7 @@ impl ItemSetManagerModal {
     fn cancel_shared_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.shared_prompt = None;
         if self.shared_selected.is_some() {
-            window.focus(&self.shared_focus, cx);
+            window.focus(&self.shared_list.focus, cx);
         }
         cx.notify();
     }
@@ -363,7 +363,7 @@ impl ItemSetManagerModal {
         }
     }
 
-    fn render_shared_pane(&self, cx: &Context<Self>) -> Div {
+    fn render_shared_pane(&self, window: &Window, cx: &Context<Self>) -> Div {
         let rows: Vec<SetListRow> = self
             .shared_sets
             .as_deref()
@@ -403,10 +403,10 @@ impl ItemSetManagerModal {
                 selected: self.shared_selected,
                 can_delete: true,
                 empty_text,
-                focus_handle: &self.shared_focus,
-                scroll: &self.shared_scroll,
+                handles: &self.shared_list,
             },
             &handlers,
+            window,
             cx,
         );
 
@@ -448,7 +448,7 @@ fn build_shared_edit(prompt: &SetPrompt<SharedAction>, cx: &App) -> Option<Share
 }
 
 impl Render for ItemSetManagerModal {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(prompt) =
             self.build
                 .render_prompt("item-set-prompt", |this: &mut Self| &mut this.build, cx)
@@ -483,9 +483,10 @@ impl Render for ItemSetManagerModal {
             Some(Rc::new(|this: &mut Self, id, pos, cx| {
                 this.add_to_build(id, pos, cx);
             })),
+            window,
             cx,
         );
-        let shared_pane = self.render_shared_pane(cx);
+        let shared_pane = self.render_shared_pane(window, cx);
         let emit_close = |_: &mut Self, cx: &mut Context<Self>| cx.emit(SetManagerEvent::Close);
 
         dialog_modal_no_close(

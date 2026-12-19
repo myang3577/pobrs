@@ -13,8 +13,8 @@ use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme, layers};
 
 use super::SIDEBAR_WIDTH_PX;
 use crate::session::SessionController;
+use crate::widgets::breakdown::art::BreakdownArt;
 use crate::widgets::breakdown::{BreakdownOptions, render_cell_breakdown};
-use crate::widgets::breakdown_art::BreakdownArt;
 
 /// Hover delay before requesting a sidebar stat breakdown.
 const HOVER_DELAY_MS: u64 = 180;
@@ -115,6 +115,18 @@ impl SidebarBreakdownState {
         self.pinned.take().is_some()
     }
 
+    /// Closes the hover breakdown, for example when the stats scroll or the window loses the
+    /// focus. A pinned breakdown stays.
+    pub(super) fn clear_hover(&mut self) -> bool {
+        if self.hovered.take().is_none() {
+            return false;
+        }
+        if self.pinned.is_none() {
+            self.fetch_task = None;
+        }
+        true
+    }
+
     pub(super) fn on_row_hover<V: 'static>(
         &mut self,
         key: String,
@@ -151,12 +163,11 @@ impl SidebarBreakdownState {
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
     ) {
-        if self
-            .pinned
-            .as_ref()
-            .is_some_and(|current| current.key == key)
-        {
+        // As in upstream, a click while a breakdown is pinned only closes it, also on another row.
+        if self.pinned.is_some() {
             self.pinned = None;
+            self.hovered = None;
+            self.fetch_task = None;
         } else {
             self.pinned = Some(Target {
                 key: key.clone(),
@@ -270,10 +281,13 @@ impl SidebarBreakdownState {
             .when(pinned, |el| {
                 el.occlude()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_mouse_down_out(cx.listener(move |view, _, _, cx| {
-                        if get(view).unpin() {
-                            cx.notify();
-                        }
+                    // After the press reaches the stat rows, so that a click on a row only unpins.
+                    .on_mouse_down_out(cx.listener(move |_, _, window, cx| {
+                        cx.defer_in(window, move |view, _, cx| {
+                            if get(view).unpin() {
+                                cx.notify();
+                            }
+                        });
                     }))
                     .child(Scrollbar::vertical(
                         "sidebar-breakdown-scrollbar",

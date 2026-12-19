@@ -56,6 +56,7 @@ tiny-skia.workspace = true
 ttf-parser.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
 objc2-app-kit.workspace = true
 
 [dev-dependencies]

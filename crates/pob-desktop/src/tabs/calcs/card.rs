@@ -11,7 +11,7 @@ use gpui::{
 };
 use pob_build::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView};
 use pob_session::views::calcs_tab::{label_matches_search, section_width_px};
-use rubigo::{TextTooltip, Theme};
+use rubigo::{FocusableRow, TextTooltip, Theme};
 
 use super::cells::{CellFocus, active_outline, breakdown_button, search_match_color};
 use super::overlays::CalcsOverlays;
@@ -86,6 +86,7 @@ pub(super) fn header_button(
         .size(px(16.))
         .text_size(px(12.))
         .text_color(theme.controls.button.text.normal)
+        .focusable_row(theme)
         .cursor_pointer()
         .hover(|style| {
             style

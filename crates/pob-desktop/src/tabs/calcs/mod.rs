@@ -31,7 +31,7 @@ use grid::GridMeasure;
 use inspection::{CalcsSource, InspectQuery, Inspection};
 
 use crate::session::SessionController;
-use crate::widgets::breakdown_art::BreakdownArt;
+use crate::widgets::breakdown::art::BreakdownArt;
 
 /// Most characters of the search (`CalcsTab.lua:41`).
 const SEARCH_MAX_LENGTH: usize = 100;

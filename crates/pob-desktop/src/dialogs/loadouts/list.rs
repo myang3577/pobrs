@@ -6,7 +6,7 @@ use gpui::{
 };
 use pob_session::BuildView;
 use pob_session::views::set_views::NamedLoadoutView;
-use rubigo::{Button, Modal, Theme};
+use rubigo::{Button, FocusableRow, Modal, Theme};
 
 use super::{LoadoutDrag, ManageLoadoutsModal};
 use crate::actions::in_text_control;
@@ -114,12 +114,14 @@ impl ManageLoadoutsModal {
 
             let mut row = div()
                 .id(ElementId::Name(format!("loadout-row-{index}").into()))
+                .debug_selector(move || format!("loadout-row-{index}"))
                 .toggle_button(selected)
                 .aria_label(label.clone())
                 .w_full()
                 .px(px(6.))
                 .py(px(3.))
                 .text_size(theme.text.compact)
+                .focusable_row(theme)
                 .cursor_pointer()
                 .when(selected, |el| {
                     el.bg(theme.colors.accent)

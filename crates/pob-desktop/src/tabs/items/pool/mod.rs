@@ -3,9 +3,9 @@
 
 mod render;
 
-pub(super) use self::render::{LIST_MAX_HEIGHT, list_row, list_section};
+pub(super) use self::render::{LIST_MAX_HEIGHT, is_delete_key, list_row, list_section};
 
-use gpui::{App, Context, FocusHandle, Modifiers, ScrollHandle, Subscription};
+use gpui::{App, Context, Modifiers, ScrollHandle, Subscription};
 use pob_session::views::items::BuildItemView;
 use pob_session::views::items::pool::{
     ANY_LOADOUT, delete_confirm_message, in_loadout, loadout_options, resolve_ctrl_click_slot,
@@ -24,7 +24,6 @@ pub(super) struct PoolState {
     choice: String,
     selected: Option<u32>,
     pub(super) list_bounds: BoundsCell,
-    pub(super) focus: FocusHandle,
     pub(super) scroll: ScrollHandle,
 }
 
@@ -46,7 +45,6 @@ impl PoolState {
                 choice: ANY_LOADOUT.to_owned(),
                 selected: None,
                 list_bounds: BoundsCell::default(),
-                focus: cx.focus_handle(),
                 scroll: ScrollHandle::new(),
             },
             vec![subscription],
@@ -82,7 +80,7 @@ impl ItemsTab {
     }
 
     /// The items that the loadout filter shows.
-    fn visible_pool_items<'a>(&self, cx: &'a App) -> Vec<&'a BuildItemView> {
+    pub(super) fn visible_pool_items<'a>(&self, cx: &'a App) -> Vec<&'a BuildItemView> {
         let Some(build) = self.session.read(cx).build() else {
             return Vec::new();
         };

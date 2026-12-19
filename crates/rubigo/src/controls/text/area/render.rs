@@ -11,6 +11,7 @@ use crate::Theme;
 use crate::controls::text::a11y::accessible_text;
 use crate::controls::text::control::{shared_context_menu, stop_selecting};
 use crate::controls::text::field_line::{LineState, field_line};
+use crate::controls::text::primary;
 use crate::controls::{ContextMenu, ScrollArea, ScrollAxes, Scrollbar};
 
 impl TextArea {
@@ -119,6 +120,9 @@ impl TextArea {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_up(MouseButton::Left, cx.listener(stop_selecting))
             .on_mouse_up_out(MouseButton::Left, cx.listener(stop_selecting))
+            .when(primary::SUPPORTED && self.core.editable(), |viewport| {
+                viewport.on_mouse_down(MouseButton::Middle, cx.listener(Self::on_middle_mouse_down))
+            })
     }
 
     /// The viewport with its scrollbars.

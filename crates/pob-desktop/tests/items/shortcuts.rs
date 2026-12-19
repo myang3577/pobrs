@@ -81,8 +81,8 @@ fn ctrl_d_hides_and_shows_the_item_stat_changes(cx: &mut TestAppContext) {
             .is_some_and(|build| build.view_state.show_item_stat_differences)
     };
     assert!(shown(&mut shell));
-    shell.keys("ctrl-d");
+    shell.press("ctrl-d");
     assert!(!shown(&mut shell));
-    shell.keys("ctrl-d");
+    shell.press("ctrl-d");
     assert!(shown(&mut shell));
 }

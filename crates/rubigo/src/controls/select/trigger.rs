@@ -1,12 +1,12 @@
 use gpui::{
-    Anchor, AnyElement, App, BoxShadow, Context, CursorStyle, Div, Hsla, IntoElement, MouseButton,
-    PathBuilder, Pixels, Render, Role, SharedString, Stateful, Window, anchored, canvas, deferred,
-    div, point, prelude::*, px, relative,
+    Anchor, AnyElement, App, BoxShadow, Context, CursorStyle, Div, Hsla, IntoElement, KeyDownEvent,
+    MouseButton, PathBuilder, Pixels, Render, Role, SharedString, Stateful, Window, anchored,
+    canvas, deferred, div, point, prelude::*, px, relative,
 };
 
 use super::entries::SelectPlacement;
 use super::keys;
-use super::{ClosedTooltip, Select};
+use super::{ClosedTooltip, Select, SelectEvent};
 use crate::controls::{handle_tab_focus, track_bounds};
 use crate::{Theme, layers};
 
@@ -14,6 +14,29 @@ use crate::{Theme, layers};
 pub(super) const CHEVRON_WIDTH: Pixels = px(10.);
 
 impl Select {
+    /// A typed letter on the closed trigger chooses the next option that starts with the typed
+    /// text, as a native select does.
+    fn on_trigger_key_down(
+        &mut self,
+        event: &KeyDownEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.open || self.disabled {
+            return;
+        }
+        let matched = self.typed_match(event, false, self.selected);
+        let Some(ix) = matched else {
+            return;
+        };
+        cx.stop_propagation();
+        if self.selected != Some(ix) {
+            self.selected = Some(ix);
+            cx.emit(SelectEvent::Change(ix));
+            cx.notify();
+        }
+    }
+
     fn line_shadow(&self, theme: &Theme, focused: bool) -> Vec<BoxShadow> {
         let line = theme.controls.select.border;
         let (color, width) = if self.disabled && self.dim_when_disabled {
@@ -100,6 +123,7 @@ impl Select {
                 .on_action(cx.listener(|this, _: &keys::Open, window, cx| {
                     this.open(window, cx);
                 }))
+                .on_key_down(cx.listener(Self::on_trigger_key_down))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, window, cx| {

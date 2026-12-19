@@ -37,6 +37,11 @@ impl SidebarPanel {
             .scroll_keys(&self.stats_pane_focus, &self.stats_scroll)
             .flex_1()
             .min_h_0()
+            .on_scroll(cx.listener(|view, _, _, cx| {
+                if view.breakdown.clear_hover() {
+                    cx.notify();
+                }
+            }))
             .px(px(12.))
             .pb(px(12.))
             .pt(px(6.))
