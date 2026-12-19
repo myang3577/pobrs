@@ -74,7 +74,20 @@ flowchart TD
 - **`crates/rubigo`**: Shared theme, fonts, and generic GPUI controls.
 - **`crates/pob-desktop`**: Native GPUI desktop application (`pobrs` binary) built on `rubigo`,
   `pob-session`, and `pob-tree-model`: window shell, header, sidebar, tabs, modals, keyboard
-  actions, and visual assets.
+  actions, and visual assets. One process shows many windows:
+  - Each window has its own `SessionController` and `BuildSession`. Closing the window closes its
+    session, and closing the last window quits the app.
+  - New Window (Cmd+N on macOS, Ctrl+N on Windows and Linux) opens a new build of the game of the
+    active window. Only the first window opens the last saved build again.
+  - The game data loads once, when the first window opens. Each later window waits for it.
+  - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
+    Cancel stops the quit.
+  - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
+  - Single instance: the first process locks `instance.lock` in the app data directory, listens on
+    a loopback port, and writes the port and a random token to `instance.json`. A later launch
+    sends its links and the token to that port and exits. Without links, the first process opens a
+    new window. When the first process does not answer, the later launch reports the error and
+    exits with a failure status.
 
 ## Data Strategy
 

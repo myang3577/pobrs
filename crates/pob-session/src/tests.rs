@@ -147,7 +147,7 @@ pub(crate) fn open_session(
     settings_path: std::path::PathBuf,
 ) -> BuildSession {
     Sessions::new(builds_dir, settings_path)
-        .open(SessionKind::Windowless)
+        .open(SessionKind::Windowless, Game::Poe1)
         .1
 }
 

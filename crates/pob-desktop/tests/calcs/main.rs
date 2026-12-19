@@ -14,7 +14,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_desktop::actions::{SelectTab4, bind_keys};
 use pob_desktop::tabs::TabId;
 use pob_desktop::tabs::calcs::{CalcsOverlays, CalcsTab};
-use pob_desktop::{DesktopApp, SessionController, register_quit_handler};
+use pob_desktop::{DesktopApp, SessionController};
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree, level_one_spell_skill};
 use pob_session::{BuildSession, SessionKind, Sessions};
 use serde_json::{Value, json};
@@ -167,14 +167,9 @@ fn open_calcs<'a>(
         fixture.root().join("settings.json"),
     );
     sessions.load_game_data(&Ok(data));
-    let (_, session) = sessions.open(SessionKind::Window);
-    assert!(
-        session
-            .status()?
-            .session_status
-            .loaded_games
-            .contains(&Game::Poe1)
-    );
+    let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
+    let loaded_games = session.status()?.session_status.loaded_games;
+    assert_eq!(loaded_games, [Game::Poe1, Game::Poe2]);
     session.import_build(TWO_GROUP_XML)?;
     open_calcs_shell(session, cx)
 }
@@ -185,7 +180,6 @@ fn open_calcs_shell(
 ) -> Result<Shell<'_>, Box<dyn std::error::Error>> {
     cx.update(rubigo::init)?;
     cx.update(bind_keys);
-    cx.update(register_quit_handler);
     let session = cx.new(|_| SessionController::from_session(session));
     let window_session = session.clone();
     let (app, visual) =

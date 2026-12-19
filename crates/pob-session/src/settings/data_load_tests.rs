@@ -12,7 +12,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 fn open(fixture: &DesktopFixture) -> (Sessions, BuildSession) {
     let root = fixture.root();
     let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
-    let (_, session) = sessions.open(SessionKind::Window);
+    let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
     (sessions, session)
 }
 

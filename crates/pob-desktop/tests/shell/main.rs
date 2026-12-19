@@ -9,6 +9,7 @@ mod sets;
 #[path = "../support/mod.rs"]
 mod support;
 mod unsaved_import;
+mod windows;
 
 use std::path::Path;
 
@@ -33,7 +34,7 @@ pub(crate) fn seed_saved_build(
         fixture.root().join("settings.json"),
     );
     sessions.load_game_data(&Ok(data_dir.to_path_buf()));
-    let (_, seed) = sessions.open(SessionKind::Window);
+    let (_, seed) = sessions.open(SessionKind::Window, Game::Poe1);
     if game != Game::Poe1 {
         assert!(seed.switch_game(game).is_ok());
     }

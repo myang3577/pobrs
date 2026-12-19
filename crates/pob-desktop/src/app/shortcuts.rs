@@ -1,11 +1,11 @@
-//! Keyboard action handlers of [`DesktopApp`]: undo, redo, save, quit, tab selection, import,
-//! close build, and popover dismissal. Every handler except quit waits while a dialog is open.
+//! Keyboard action handlers of [`DesktopApp`]: undo, redo, save, tab selection, import, close
+//! build, and popover dismissal. Every handler waits while a dialog is open.
 
 use gpui::{Context, Focusable, Window};
 
 use super::DesktopApp;
 use crate::actions::FocusSearch;
-use crate::actions::{CloseBuild, DismissPopover, OpenImport, Quit, Redo, Save, Undo};
+use crate::actions::{CloseBuild, DismissPopover, OpenImport, Redo, Save, Undo};
 use crate::session::SessionController;
 use crate::tabs::TabId;
 use crate::tabs::config::FocusConfigSearch;
@@ -47,10 +47,6 @@ impl DesktopApp {
         } else {
             self.open_builds_dialog(None, window, cx);
         }
-    }
-
-    pub(super) fn handle_quit(&mut self, _: &Quit, _: &mut Window, cx: &mut Context<Self>) {
-        self.request_quit(cx);
     }
 
     /// Ctrl+F of the Configuration tab and of the Config view of the Compare tab.

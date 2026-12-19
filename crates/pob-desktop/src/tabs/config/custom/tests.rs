@@ -1,6 +1,7 @@
 //! The send of the groups to their config set.
 
 use pob_build::CustomModifierInput;
+use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 use pob_session::{BuildSession, SessionKind, Sessions};
 
@@ -34,7 +35,7 @@ fn a_send_for_another_config_set_changes_nothing() -> TestResult {
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     )
-    .open(SessionKind::Window)
+    .open(SessionKind::Window, Game::Poe1)
     .1;
     session.import_build(TWO_SETS_XML)?;
     session.set_active_config_set(2)?;

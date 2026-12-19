@@ -12,6 +12,8 @@ use crate::dialogs::builds::DialogBanner;
 use crate::session::SessionController;
 use crate::tabs::import::ImportRequest;
 use crate::tabs::party::PartyTab;
+use crate::windows::QuitAnswer;
+use crate::windows::quit;
 
 pub(super) enum PendingGuard {
     CloseWindow(ClosePrompt),
@@ -80,8 +82,10 @@ impl DesktopApp {
     pub fn cancel_pending_guard(&mut self, cx: &mut Context<Self>) {
         if let Some(pending) = self.pending_guard.take() {
             match pending {
-                PendingGuard::CloseWindow(prompt) | PendingGuard::QuitApp(prompt) => {
+                PendingGuard::CloseWindow(prompt) => prompt.close(false),
+                PendingGuard::QuitApp(prompt) => {
                     prompt.close(false);
+                    cx.defer(quit::stop);
                 }
                 PendingGuard::SwitchGame(_)
                 | PendingGuard::NewBuild(_)
@@ -94,20 +98,32 @@ impl DesktopApp {
         }
     }
 
-    /// Requests a guarded application quit, prompting when the active build has unsaved changes.
-    pub fn request_quit(&mut self, cx: &mut Context<Self>) {
+    /// Answers a quit request: the window agrees when it has no unsaved work, and otherwise shows
+    /// the unsaved-changes prompt in front.
+    pub(crate) fn ask_to_quit(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> QuitAnswer {
         self.commit_party_draft(cx);
         if !self
             .close_guard
             .must_prompt_for_dirty(self.session.read(cx).has_unsaved_work())
         {
-            cx.quit();
-            return;
+            return QuitAnswer::Agrees;
         }
-        if let Some(prompt) = self.close_guard.open_prompt() {
-            self.pending_guard = Some(PendingGuard::QuitApp(prompt));
-            cx.notify();
-        }
+        let Some(prompt) = self.close_guard.open_prompt() else {
+            return QuitAnswer::Refuses;
+        };
+        self.pending_guard = Some(PendingGuard::QuitApp(prompt));
+        window.activate_window();
+        cx.notify();
+        QuitAnswer::Asking
+    }
+
+    /// Whether the window shows the unsaved-changes prompt of a quit.
+    pub(crate) const fn is_asking_to_quit(&self) -> bool {
+        matches!(self.pending_guard, Some(PendingGuard::QuitApp(_)))
     }
 
     /// Requests starting a fresh clean build for the active game (guarded when dirty).
@@ -190,10 +206,7 @@ impl DesktopApp {
                 prompt.close(true);
                 window.remove_window();
             }
-            PendingGuard::QuitApp(prompt) => {
-                prompt.close(true);
-                cx.quit();
-            }
+            PendingGuard::QuitApp(prompt) => cx.defer(move |cx| quit::agree(prompt, cx)),
             PendingGuard::SwitchGame(game) => {
                 self.session
                     .update(cx, |session, cx| session.switch_game(game, cx));

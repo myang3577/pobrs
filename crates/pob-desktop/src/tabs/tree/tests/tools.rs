@@ -293,7 +293,7 @@ fn a_new_power_request_cancels_the_running_calculation(cx: &mut TestAppContext) 
 fn toasts(opened: &mut super::Opened<'_>) -> Vec<String> {
     opened
         .cx
-        .update(|_, cx| rubigo::Toasts::messages(cx))
+        .update(|window, cx| rubigo::Toasts::messages(window.window_handle().window_id(), cx))
         .into_iter()
         .map(|message| message.to_string())
         .collect()

@@ -3,7 +3,7 @@
 
 use gpui::{
     App, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Subscription, Window,
-    div, prelude::*, px,
+    WindowId, div, prelude::*, px,
 };
 use pob_build::{CancelToken, NodePowerRequest, NodePowerResult, PowerMetric};
 use pob_core::Game;
@@ -98,6 +98,8 @@ pub(crate) struct NodePowerState {
     metric: PowerMetric,
     report_open: bool,
     loading: bool,
+    /// The window that shows the toast.
+    window: WindowId,
     /// The toast while the report builds.
     toast: Option<ToastId>,
     error: Option<String>,
@@ -170,6 +172,7 @@ impl NodePowerState {
             metric: PowerMetric::OffenseDefense,
             report_open: false,
             loading: false,
+            window: window.window_handle().window_id(),
             toast: None,
             error: None,
             result: None,
@@ -284,7 +287,7 @@ impl NodePowerState {
     fn sync_toast(&mut self, cx: &mut App) {
         let building = self.loading && self.game == Game::Poe1;
         match self.toast {
-            None if building => self.toast = Some(Toasts::add(BUILDING_MESSAGE, cx)),
+            None if building => self.toast = Some(Toasts::add(self.window, BUILDING_MESSAGE, cx)),
             Some(id) if !building => {
                 Toasts::remove(id, cx);
                 self.toast = None;

@@ -152,15 +152,15 @@ impl Sessions {
         access(&mut open)
     }
 
-    /// Opens a session with a clean Level 1 Path of Exile 1 build and the loaded game data.
+    /// Opens a session with a clean Level 1 build of `game` and the loaded game data.
     #[must_use]
-    pub fn open(&self, kind: SessionKind) -> (SessionId, BuildSession) {
+    pub fn open(&self, kind: SessionKind, game: Game) -> (SessionId, BuildSession) {
         self.with_open_sessions(|open| {
             let mut state = BuildState::new();
             for game_data in self.inner.game_data.games() {
                 state.load_game_data(game_data);
             }
-            let _ = state.new_build(Game::Poe1);
+            let _ = state.new_build(game);
             let session = BuildSession::new(
                 state,
                 self.inner.library.clone(),

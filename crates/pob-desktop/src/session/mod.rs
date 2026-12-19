@@ -13,17 +13,18 @@ mod queue;
 mod shared_items;
 mod sharing;
 mod skills;
+mod startup;
 mod view_state;
 
 pub use skills::OwnedGemPick;
+pub use startup::{GameDataLoad, StartupBuild};
 
 use std::collections::VecDeque;
-use std::path::PathBuf;
 
 use gpui::{App, Context, EventEmitter, Task};
 use pob_core::Game;
 use pob_session::settings::DesktopStatus;
-use pob_session::{BuildSession, BuildView, SessionError, Sessions};
+use pob_session::{BuildSession, BuildView, SessionError};
 
 pub(crate) use cancel::CancelableTask;
 use commands::read_ascendancies;
@@ -130,18 +131,17 @@ pub struct SessionController {
 impl EventEmitter<SessionEvent> for SessionController {}
 
 impl SessionController {
-    /// Creates a controller wrapping the first window session `session` of `sessions`, and queues
-    /// the game data load of `sessions` and the reopening of the last build on the background
-    /// executor.
+    /// Creates a controller wrapping the window session `session`. It queues, on the background
+    /// executor, the wait for `game_data` and the opening of the `startup` build.
     #[must_use]
     pub fn new(
-        sessions: Sessions,
         session: BuildSession,
-        bundled_data_dir: Result<PathBuf, SessionError>,
+        game_data: GameDataLoad,
+        startup: StartupBuild,
         cx: &mut Context<Self>,
     ) -> Self {
         let mut controller = Self::from_session(session);
-        controller.load_startup(sessions, bundled_data_dir, cx);
+        controller.load_startup(game_data, startup, cx);
         controller
     }
 
@@ -408,19 +408,23 @@ impl SessionController {
         }
     }
 
-    /// Queues the game data load of `sessions`, last-build restoration, and initial evaluation.
+    /// Queues the wait for the game data, the opening of the `startup` build, and the initial
+    /// evaluation.
     fn load_startup(
         &mut self,
-        sessions: Sessions,
-        bundled_data_dir: Result<PathBuf, SessionError>,
+        game_data: GameDataLoad,
+        startup: StartupBuild,
         cx: &mut Context<Self>,
     ) {
         self.loading_startup = true;
         self.enqueue(
             PendingOp {
                 work: Box::new(move |session| {
-                    sessions.load_game_data(&bundled_data_dir);
-                    let startup_error = session.reopen_last_build();
+                    game_data.wait();
+                    let startup_error = match startup {
+                        StartupBuild::LastBuild => session.reopen_last_build(),
+                        StartupBuild::New => None,
+                    };
                     let status = session.status()?;
                     let build = session.build_view()?;
                     let ascendancies =

@@ -23,7 +23,7 @@ use rubigo::{
     Modal, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent, Theme,
 };
 
-use crate::actions::in_text_control;
+use crate::actions::{BUILDS_DIALOG_CONTEXT, in_text_control};
 use crate::session::SessionController;
 use crate::widgets::colors;
 use forms::PendingAction;
@@ -445,6 +445,7 @@ impl Render for BuildsModal {
 
         let close_v = cx.entity().downgrade();
         let mut body = div()
+            .key_context(BUILDS_DIALOG_CONTEXT)
             .flex()
             .flex_col()
             .gap(px(8.))

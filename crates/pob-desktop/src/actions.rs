@@ -8,6 +8,12 @@ pub const SHELL_CONTEXT: &str = "DesktopShell";
 /// Key context for Calcs tab shortcuts.
 pub(crate) const CALCS_CONTEXT: &str = "CalcsTab";
 
+/// Key context of the `Saved builds` dialog, where Ctrl/Cmd+N starts a new build as upstream.
+pub(crate) const BUILDS_DIALOG_CONTEXT: &str = "SavedBuilds";
+
+/// Everywhere except the `Saved builds` dialog.
+const NEW_WINDOW_CONTEXT: &str = "!SavedBuilds";
+
 /// The key context of every rubigo text control. Their keys stay text editing.
 const TEXT_CONTROL_CONTEXT: &str = "TextControl";
 
@@ -32,8 +38,10 @@ actions!(
         Redo,
         /// Save the active build.
         Save,
-        /// Quit the application, prompting if the active build has unsaved changes.
+        /// Quit the application. Each window with unsaved changes asks first.
         Quit,
+        /// Open a new window with a new build of the game of the active window.
+        NewWindow,
         /// Close the active build.
         CloseBuild,
         /// Dismiss an open sidebar breakdown popover.
@@ -104,6 +112,7 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-i", OpenImport, shell),
             KeyBinding::new("cmd-d", ToggleStatDiffs, non_text),
             KeyBinding::new("cmd-q", Quit, None),
+            KeyBinding::new("cmd-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
             KeyBinding::new("cmd-1", SelectTab1, shell),
             KeyBinding::new("cmd-2", SelectTab2, shell),
             KeyBinding::new("cmd-3", SelectTab3, shell),
@@ -114,6 +123,9 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-f", FocusSearch, Some(CALCS_CONTEXT)),
         ]);
     } else {
-        cx.bind_keys([KeyBinding::new("ctrl-q", Quit, None)]);
+        cx.bind_keys([
+            KeyBinding::new("ctrl-q", Quit, None),
+            KeyBinding::new("ctrl-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
+        ]);
     }
 }

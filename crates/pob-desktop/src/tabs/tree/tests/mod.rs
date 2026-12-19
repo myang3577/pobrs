@@ -21,7 +21,8 @@ use serde_json::json;
 
 use super::TreeTab;
 use crate::app::DesktopApp;
-use crate::session::SessionController;
+use crate::session::{SessionController, StartupBuild};
+use crate::tabs::test_support::open_app_window;
 
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -51,7 +52,7 @@ pub(super) fn make_session(
 ) -> Result<Entity<SessionController>, Box<dyn std::error::Error>> {
     let sessions = fixture_sessions(fixture);
     sessions.load_game_data(&Ok(data.to_path_buf()));
-    let (_, session) = sessions.open(SessionKind::Window);
+    let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
     assert_eq!(session.status()?.session_status.loaded_games, games);
     if initial == Game::Poe1 {
         session.new_build(initial)?;
@@ -197,9 +198,17 @@ pub(super) fn open_rich_after_startup(
         fixture.write_game_data_with_tree("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
     init_shell(cx)?;
     let sessions = fixture_sessions(&fixture);
-    let (_, session) = sessions.open(SessionKind::Window);
-    let session = cx.new(|cx| SessionController::new(sessions, session, Ok(data), cx));
-    Ok(open_window(fixture, session, cx))
+    cx.update(|cx| crate::windows::init(sessions, Ok(data), cx));
+    let (app, session, visual) = open_app_window(Game::Poe1, StartupBuild::LastBuild, cx);
+    settle(visual);
+    let tab = app.read_with(visual, |app, _| app.tree_tab().clone());
+    Ok(Opened {
+        app,
+        tab,
+        session,
+        cx: visual,
+        _fixture: fixture,
+    })
 }
 
 pub(super) fn camera(opened: &Opened<'_>) -> Result<Camera, &'static str> {
