@@ -21,6 +21,8 @@ and PoE 2 builds inside one application.
 ```mermaid
 flowchart TD
     DESKTOP["crates/pob-desktop (GPUI app shell)"] --> SESSION["crates/pob-session (desktop state and views)"]
+    DESKTOP --> MCP["crates/pob-mcp (MCP endpoint for agents)"]
+    MCP --> SESSION
     DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
     DESKTOP --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
     SESSION --> APP["crates/pob-build (build facade for both games)"]
@@ -60,6 +62,15 @@ flowchart TD
     `Sessions` loads the game data of each game once and gives the same `GameData` to every
     session. Concurrent callers wait until that load reaches the open sessions. It also has the
     settings file and the asset store that all sessions share.
+- **`crates/pob-mcp`**: The MCP endpoint for agents, without GPUI. Its tools list, open, and close
+  sessions, read the views of a `BuildSession` (summary, stats, breakdowns, passive tree, items,
+  skills, configuration, export), and search the game data. Each read returns the `generation`
+  and `revision` of the build that it read. The tools do not change what the user sees.
+  - `rmcp` serves the tools over Streamable HTTP at `http://127.0.0.1:7627/mcp`, on its own thread
+    with a single-thread Tokio runtime. Tools run on blocking threads, because they wait for
+    session locks and calculate.
+  - The endpoint accepts only loopback `Host` headers and refuses each request with an `Origin`
+    header with 403, so that a web page cannot call it. It has no token.
 - **`crates/pob-tree-model`**: The passive tree as data, without a UI toolkit: the positioned
   graph with orbit arcs and background art, the camera (pan, zoom, fit), the hit test, paths and
   Shift traces, the search, the art of each node and connector state, and the draw list. The draw
@@ -84,6 +95,9 @@ flowchart TD
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
     Cancel stops the quit.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
+  - The app starts the `pob-mcp` endpoint at launch and stops it at quit, in development and
+    release builds alike. When the port is in use, the app runs without it and the first window
+    shows a toast with the port. `Sessions` records which window is active, for `list_sessions`.
   - Single instance: the first process locks `instance.lock` in the app data directory, listens on
     a loopback port, and writes the port and a random token to `instance.json`. A later launch
     sends its links and the token to that port and exits. Without links, the first process opens a

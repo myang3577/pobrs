@@ -69,6 +69,25 @@ task i             # alias of task install
 `task dev:desktop` loads game data from the workspace `data/` directory. The packaged app
 loads its bundled game data from the platform resource directory.
 
+## Agent access (MCP)
+
+While pobrs is open, it serves an MCP endpoint at `http://127.0.0.1:7627/mcp`. Agents can list the
+open builds, open builds without a window, and read stats, breakdowns, the passive tree, items,
+skills, and the configuration. The tools are not available while pobrs is closed. When another
+program uses port 7627, pobrs runs without the endpoint and shows an error.
+
+Claude Code:
+
+```bash
+claude mcp add --transport http pobrs --scope user http://127.0.0.1:7627/mcp
+```
+
+Cursor (`~/.cursor/mcp.json`):
+
+```json
+{ "mcpServers": { "pobrs": { "url": "http://127.0.0.1:7627/mcp" } } }
+```
+
 ## Common commands
 
 From repo root:

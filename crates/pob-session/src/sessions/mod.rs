@@ -2,16 +2,17 @@
 
 use std::fmt;
 use std::path::PathBuf;
+use std::str::FromStr;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use pob_build::BuildState;
 use pob_core::Game;
 
-use crate::BuildSession;
 use crate::assets::AssetStore;
 use crate::library::Library;
 use crate::settings::data_load::LoadedGameData;
 use crate::settings::store::SettingsStore;
+use crate::{BuildRevision, BuildSession};
 
 #[cfg(test)]
 mod tests;
@@ -41,6 +42,30 @@ impl SessionId {
     }
 }
 
+/// A session ID text that is not `w<number>` or `s<number>`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("`{0}` is not a session ID. A session ID is `w` or `s` and a number, for example `w1`")]
+pub struct SessionIdError(String);
+
+impl FromStr for SessionId {
+    type Err = SessionIdError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let error = || SessionIdError(text.to_owned());
+        let kind = match text.chars().next() {
+            Some('w') => SessionKind::Window,
+            Some('s') => SessionKind::Windowless,
+            _ => return Err(error()),
+        };
+        let digits = &text[1..];
+        if !digits.chars().all(|digit| digit.is_ascii_digit()) {
+            return Err(error());
+        }
+        let number = digits.parse().map_err(|_| error())?;
+        Ok(Self { kind, number })
+    }
+}
+
 impl fmt::Display for SessionId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let prefix = match self.kind {
@@ -58,12 +83,23 @@ pub struct SessionEntry {
     pub id: SessionId,
     /// Whether the session shows in a window.
     pub kind: SessionKind,
+    /// Whether the window of the session is the active window of the app. Always `false` for a
+    /// session without a window.
+    pub focused: bool,
     /// Game of the active build, or the active game when the session has no build.
     pub game: Game,
     /// Saved build of the active build. `None` when the build is not saved.
     pub build_name: Option<String>,
+    /// Class of the active build.
+    pub class_name: Option<String>,
+    /// Ascendancy of the active build.
+    pub ascendancy: Option<String>,
+    /// Character level of the active build. `None` when the session has no build.
+    pub level: Option<u32>,
     /// Whether the active build has unsaved changes.
     pub is_dirty: bool,
+    /// Version of the active build.
+    pub revision: BuildRevision,
 }
 
 /// The open sessions of the process. Clones share the same sessions.
@@ -84,10 +120,12 @@ struct SessionsInner {
     open: Mutex<OpenSessions>,
 }
 
-/// The open sessions in the order in which they opened, and the last ID number of each kind.
+/// The open sessions in the order in which they opened, the session of the active window, and
+/// the last ID number of each kind.
 #[derive(Debug, Default)]
 pub(crate) struct OpenSessions {
     sessions: Vec<(SessionId, BuildSession)>,
+    focused: Option<SessionId>,
     last_window: u32,
     last_windowless: u32,
 }
@@ -163,6 +201,7 @@ impl Sessions {
             let _ = state.new_build(game);
             let session = BuildSession::new(
                 state,
+                kind,
                 self.inner.library.clone(),
                 self.inner.settings.clone(),
                 self.inner.assets.clone(),
@@ -188,10 +227,22 @@ impl Sessions {
     /// Lists the open sessions in the order in which they opened.
     #[must_use]
     pub fn list(&self) -> Vec<SessionEntry> {
-        let open = self.with_open_sessions(|open| open.sessions.clone());
+        let (open, focused) = self.with_open_sessions(|open| (open.sessions.clone(), open.focused));
         open.into_iter()
-            .map(|(id, session)| session.entry(id))
+            .map(|(id, session)| session.entry(id, focused == Some(id)))
             .collect()
+    }
+
+    /// Records whether the window of the session `id` is the active window of the app. Only one
+    /// window is active at a time.
+    pub fn set_window_active(&self, id: SessionId, active: bool) {
+        self.with_open_sessions(|open| {
+            if active {
+                open.focused = Some(id);
+            } else if open.focused == Some(id) {
+                open.focused = None;
+            }
+        });
     }
 
     /// Closes the session with ID `id`. Returns `false` when no open session has the ID.
@@ -200,6 +251,9 @@ impl Sessions {
         self.with_open_sessions(|open| {
             let count = open.sessions.len();
             open.sessions.retain(|(open_id, _)| open_id != id);
+            if open.focused.as_ref() == Some(id) {
+                open.focused = None;
+            }
             open.sessions.len() != count
         })
     }

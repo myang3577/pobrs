@@ -1,8 +1,10 @@
 //! The windows of the process. Each window has its own session, and all sessions share the build
 //! library, the settings, and the game data.
 
+mod agents;
 pub(crate) mod quit;
 
+pub use agents::serve_agents;
 pub(crate) use quit::QuitAnswer;
 pub use quit::is_quitting;
 
@@ -59,7 +61,7 @@ pub fn init(sessions: Sessions, data_dir: Result<PathBuf, SessionError>, cx: &mu
 }
 
 /// Opens a window with a new session, whose build is a clean build of `game` or the `startup`
-/// build. Closing the window closes the session.
+/// build. The sessions know whether the window is active. Closing the window closes the session.
 pub fn open_window(
     game: Game,
     startup: StartupBuild,
@@ -79,9 +81,16 @@ pub fn open_window(
             let state = cx.global_mut::<WindowSessions>();
             let (id, session) = state.sessions.open(SessionKind::Window, game);
             state.windows.insert(window.window_handle().window_id(), id);
+            let sessions = state.sessions.clone();
             let game_data = state.game_data.clone();
             let controller = cx.new(|cx| SessionController::new(session, game_data, startup, cx));
-            cx.new(|cx| DesktopApp::new(controller, window, cx))
+            cx.new(|cx| {
+                cx.observe_window_activation(window, move |_, window, _| {
+                    sessions.set_window_active(id, window.is_window_active());
+                })
+                .detach();
+                DesktopApp::new(controller, window, cx)
+            })
         },
     )
 }

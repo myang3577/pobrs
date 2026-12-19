@@ -1,0 +1,211 @@
+//! The tools of the endpoint, without the protocol: each tool takes its arguments and returns its
+//! JSON answer or an error message for the agent.
+
+mod breakdown;
+mod build;
+mod export;
+mod items;
+mod search;
+mod sessions;
+mod skills;
+mod tree;
+
+#[cfg(test)]
+mod tests;
+
+use pob_build::BuildError;
+use pob_core::Game;
+use pob_session::{
+    BuildRevision, BuildSession, BuildView, SessionError, SessionId, SessionIdError, Sessions,
+};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+pub(crate) use breakdown::{Breakdown, BreakdownParams};
+pub(crate) use build::{Stats, StatsParams, Summary};
+pub(crate) use export::ExportedBuild;
+pub(crate) use items::{BuildConfig, BuildItems};
+pub(crate) use search::{SearchParams, SearchResults};
+pub(crate) use sessions::{ClosedSession, OpenSessionParams, SessionInfo, SessionList};
+pub(crate) use skills::Skills;
+pub(crate) use tree::PassiveTree;
+
+/// How many times a read starts again when the build changes while it reads.
+const READ_ATTEMPTS: usize = 3;
+
+/// The tools over the sessions of the process.
+#[derive(Debug, Clone)]
+pub(crate) struct Tools {
+    sessions: Sessions,
+}
+
+/// Why a tool did not answer. The message tells the agent what to change.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum ToolError {
+    /// The session argument is not a session ID.
+    #[error(transparent)]
+    SessionId(#[from] SessionIdError),
+    /// No open session has the ID.
+    #[error("no open session has the ID `{0}`. `list_sessions` lists the open sessions")]
+    UnknownSession(SessionId),
+    /// The session has no active build.
+    #[error("session `{0}` has no build")]
+    NoBuild(SessionId),
+    /// The game data of the game of the build is not loaded.
+    #[error("the game data of {} is not loaded, so pobrs cannot calculate the build", .0.display_name())]
+    NoGameData(Game),
+    /// The build changed during each attempt of a read.
+    #[error("the build of session `{0}` changed during the read. Call the tool again")]
+    Changed(SessionId),
+    /// The session or the build refused the request.
+    #[error(transparent)]
+    Session(#[from] SessionError),
+    /// The arguments are not valid for the session.
+    #[error("{0}")]
+    Invalid(String),
+}
+
+impl From<BuildError> for ToolError {
+    fn from(error: BuildError) -> Self {
+        Self::Session(error.into())
+    }
+}
+
+/// The result of a tool.
+pub(crate) type ToolResult<T> = Result<T, ToolError>;
+
+/// The arguments of a tool that reads one session.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct SessionParams {
+    /// ID of the session, for example `w1` for the first window. `list_sessions` lists the IDs.
+    pub(crate) session: String,
+}
+
+/// A game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum GameName {
+    /// Path of Exile 1.
+    Poe1,
+    /// Path of Exile 2.
+    Poe2,
+}
+
+impl From<Game> for GameName {
+    fn from(game: Game) -> Self {
+        match game {
+            Game::Poe1 => Self::Poe1,
+            Game::Poe2 => Self::Poe2,
+        }
+    }
+}
+
+impl From<GameName> for Game {
+    fn from(game: GameName) -> Self {
+        match game {
+            GameName::Poe1 => Self::Poe1,
+            GameName::Poe2 => Self::Poe2,
+        }
+    }
+}
+
+/// A set of a build: a tree spec, an item set, a skill set, or a config set.
+#[derive(Debug, Serialize, JsonSchema)]
+pub(crate) struct NamedSet {
+    /// ID of the set.
+    pub(crate) id: u32,
+    /// Title of the set.
+    pub(crate) title: String,
+}
+
+/// The answer of a read of a session: the session, the version of its build that the read saw,
+/// and the data.
+#[derive(Debug, Serialize, JsonSchema)]
+pub(crate) struct SessionRead<T> {
+    /// ID of the session.
+    pub(crate) session: String,
+    /// Count of build replacements of the session. A new, opened, or imported build increases it.
+    pub(crate) generation: u64,
+    /// Count of changes of the build that can change a calculation.
+    pub(crate) revision: u64,
+    /// The data that the read returns.
+    #[serde(flatten)]
+    pub(crate) data: T,
+}
+
+impl Tools {
+    /// Creates the tools over `sessions`.
+    pub(crate) const fn new(sessions: Sessions) -> Self {
+        Self { sessions }
+    }
+
+    /// The open session with the ID text `id`.
+    fn session(&self, id: &str) -> ToolResult<(SessionId, BuildSession)> {
+        let id: SessionId = id.parse()?;
+        let session = self
+            .sessions
+            .get(&id)
+            .ok_or(ToolError::UnknownSession(id))?;
+        Ok((id, session))
+    }
+
+    /// Runs `read` on the session `id` and returns its result with the version of the build that
+    /// it read. A read starts again when the build changes while it reads, so the answer is of
+    /// one version.
+    fn read<T>(
+        &self,
+        id: &str,
+        read: impl Fn(&BuildSession) -> ToolResult<T>,
+    ) -> ToolResult<SessionRead<T>> {
+        let (id, session) = self.session(id)?;
+        for _ in 0..READ_ATTEMPTS {
+            let before = session.revision()?;
+            let data = read(&session)?;
+            if session.revision()? == before {
+                return Ok(session_read(id, before, data));
+            }
+        }
+        Err(ToolError::Changed(id))
+    }
+
+    /// Runs `read` on the session `id` and the view of its active build.
+    fn read_view<T>(
+        &self,
+        id: &str,
+        read: impl Fn(&BuildSession, BuildView) -> ToolResult<T>,
+    ) -> ToolResult<SessionRead<T>> {
+        let session_id: SessionId = id.parse()?;
+        self.read(id, |session| {
+            let view = session
+                .build_view()?
+                .ok_or(ToolError::NoBuild(session_id))?;
+            read(session, view)
+        })
+    }
+}
+
+fn session_read<T>(id: SessionId, revision: BuildRevision, data: T) -> SessionRead<T> {
+    SessionRead {
+        session: id.to_string(),
+        generation: revision.generation,
+        revision: revision.revision,
+        data,
+    }
+}
+
+/// Fails when `view` was not calculated, because the game data of its game is not loaded.
+fn require_calculated(view: &BuildView) -> ToolResult<()> {
+    if view.evaluated {
+        Ok(())
+    } else {
+        Err(ToolError::NoGameData(view.game))
+    }
+}
+
+/// The serde name of a unit enum variant, such as `jewel_socket`.
+fn serde_name(value: &impl Serialize) -> String {
+    serde_json::to_value(value)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
