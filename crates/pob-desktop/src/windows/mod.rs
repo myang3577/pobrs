@@ -54,7 +54,7 @@ pub fn init(sessions: Sessions, data_dir: Result<PathBuf, SessionError>, cx: &mu
             let _ = state.sessions.close(&id);
         }
         if cx.windows().is_empty() {
-            cx.quit();
+            quit::commit(cx);
         }
     })
     .detach();
@@ -106,9 +106,33 @@ pub fn open_new_window(cx: &mut App) {
     open_window(game, StartupBuild::New, cx).detach_and_log_err(cx);
 }
 
+/// The later launches that the instance listener sends to the app.
+struct Launches(async_channel::Receiver<Vec<String>>);
+
+impl Global for Launches {}
+
+/// Serves each later launch that `launches` receives with [`open_launch`], until the app starts to
+/// quit. Then the channel closes, so the listener refuses later launches.
+pub fn serve_launches(launches: async_channel::Receiver<Vec<String>>, cx: &mut App) {
+    cx.set_global(Launches(launches.clone()));
+    cx.spawn(async move |cx| {
+        while let Ok(links) = launches.recv().await {
+            cx.update(|cx| open_launch(links, cx));
+        }
+    })
+    .detach();
+}
+
+/// Closes the channel of later launches, because the app quits.
+fn stop_launches(cx: &App) {
+    if let Some(launches) = cx.try_global::<Launches>() {
+        launches.0.close();
+    }
+}
+
 /// Serves a later launch of pobrs. Without `links`, it opens a new window. Otherwise the active
 /// window asks to import the newest link, as for a link that the operating system opens.
-pub fn open_launch(links: Vec<String>, cx: &mut App) {
+fn open_launch(links: Vec<String>, cx: &mut App) {
     if links.is_empty() {
         open_new_window(cx);
         return;

@@ -28,6 +28,7 @@ use pob_session::{BuildSession, BuildView, SessionError};
 
 pub(crate) use cancel::CancelableTask;
 use commands::read_ascendancies;
+pub(crate) use queue::QuitRevision;
 use queue::{OpCallback, OpOutput, OpResult, PendingOp};
 pub use shared_items::SharedItemList;
 
@@ -117,6 +118,9 @@ pub struct SessionController {
     build: Option<BuildView>,
     ascendancies: Vec<AscendancyEntry>,
     build_revision: u64,
+    /// The build edits submitted so far, so that an edit still in the queue changes the
+    /// [`QuitRevision`].
+    queued_edits: u64,
     build_generation: u64,
     source: BuildSource,
     error: Option<String>,
@@ -161,6 +165,7 @@ impl SessionController {
             build,
             ascendancies,
             build_revision: 1,
+            queued_edits: 0,
             build_generation: 0,
             source: BuildSource::NewOrLoaded,
             error: None,

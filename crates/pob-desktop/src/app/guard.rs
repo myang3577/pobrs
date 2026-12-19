@@ -51,7 +51,7 @@ impl DesktopApp {
 
     /// Queues the edit of the focused Party editor, so that the dirty check and a save include it.
     /// Shortcuts and the window close do not move the focus, so the editor does not save on blur.
-    pub(super) fn commit_party_draft(&self, cx: &mut Context<Self>) {
+    pub(crate) fn commit_party_draft(&self, cx: &mut Context<Self>) {
         self.party_tab().update(cx, PartyTab::commit_draft);
     }
 
@@ -105,7 +105,6 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> QuitAnswer {
-        self.commit_party_draft(cx);
         if !self
             .close_guard
             .must_prompt_for_dirty(self.session.read(cx).has_unsaved_work())
@@ -206,7 +205,11 @@ impl DesktopApp {
                 prompt.close(true);
                 window.remove_window();
             }
-            PendingGuard::QuitApp(prompt) => cx.defer(move |cx| quit::agree(prompt, cx)),
+            PendingGuard::QuitApp(prompt) => {
+                let id = window.window_handle().window_id();
+                let revision = self.session.read(cx).quit_revision();
+                cx.defer(move |cx| quit::agree(id, revision, prompt, cx));
+            }
             PendingGuard::SwitchGame(game) => {
                 self.session
                     .update(cx, |session, cx| session.switch_game(game, cx));

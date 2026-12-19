@@ -4,9 +4,11 @@
 //!
 //! The first process holds an exclusive lock on `instance.lock` and listens on a loopback port. It
 //! writes the port and a random token to `instance.json`. A later launch sends the token and its
-//! links as one JSON line, and the first process answers `ok` when the token matches.
+//! links as one JSON line, and the first process answers `ok` when the token matches and the app
+//! took the links.
 
 mod handoff;
+mod server;
 #[cfg(test)]
 mod tests;
 
@@ -16,19 +18,25 @@ use std::hash::BuildHasher;
 use std::io::{self, BufReader, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub use handoff::HandoffError;
-use handoff::{
-    HandoffRequest, InstanceAddress, accepted_line, read_answer, read_request, write_request,
-};
+use handoff::{HandoffRequest, InstanceAddress, read_answer, write_request};
 
 const LOCK_FILE: &str = "instance.lock";
 const ADDRESS_FILE: &str = "instance.json";
 
-/// How long one side waits for the other while a launch hands off.
+/// How long a later launch waits for the first process to connect and answer.
 const HANDOFF_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// How long a later launch waits for a first process that starts and has not yet written its
+/// address file or does not yet listen.
+const STARTUP_WAIT: Duration = Duration::from_secs(2);
+
+/// How often a later launch tries again while it waits for the first process to start.
+const STARTUP_RETRY: Duration = Duration::from_millis(100);
 
 /// The result of [`claim`].
 #[derive(Debug)]
@@ -44,7 +52,7 @@ pub enum Claim {
 pub struct Instance {
     lock: File,
     listener: TcpListener,
-    token: String,
+    token: Arc<str>,
 }
 
 /// Takes the instance lock in `dir`. When this process is the first, it listens for later
@@ -75,85 +83,112 @@ pub fn claim(dir: &Path) -> io::Result<Claim> {
     Ok(Claim::First(Instance {
         lock,
         listener,
-        token,
+        token: token.into(),
     }))
 }
 
 impl Instance {
     /// Serves later launches on a thread for the life of the process. `on_launch` gets the links
-    /// of each launch whose token matches; an empty list asks for a new window.
-    pub fn serve(self, mut on_launch: impl FnMut(Vec<String>) + Send + 'static) {
+    /// of each launch whose token matches; an empty list asks for a new window. It returns whether
+    /// the app took the links, which it does not once the app quits.
+    pub fn serve(self, on_launch: impl Fn(Vec<String>) -> bool + Send + Sync + 'static) {
+        let on_launch: Arc<dyn Fn(Vec<String>) -> bool + Send + Sync> = Arc::new(on_launch);
         thread::spawn(move || {
             // The lock lives as long as the thread, which is the life of the process.
             let _lock = self.lock;
-            for stream in self.listener.incoming() {
-                // A failed connection affects only the launch that made it.
-                if let Ok(links) = stream.and_then(|stream| answer(&stream, &self.token)) {
-                    on_launch(links);
-                }
-            }
+            server::accept(&self.listener, &self.token, &on_launch);
         });
     }
 }
 
-/// Reads the request of one launch and answers it. Returns the links of an accepted request.
-fn answer(stream: &TcpStream, token: &str) -> io::Result<Vec<String>> {
-    stream.set_read_timeout(Some(HANDOFF_TIMEOUT))?;
-    stream.set_write_timeout(Some(HANDOFF_TIMEOUT))?;
-    let request = read_request(BufReader::new(stream), token);
-    let mut writer = stream;
-    match request {
-        Ok(links) => {
-            writer.write_all(accepted_line().as_bytes())?;
-            Ok(links)
-        }
-        Err(error) => {
-            writeln!(writer, "{error}")?;
-            Err(io::Error::other(error))
-        }
-    }
-}
-
 /// Sends `links` to the process that holds the instance lock in `dir`. An empty list asks for a
-/// new window.
+/// new window. While the address file is missing or nothing listens at its port, it tries again
+/// for [`STARTUP_WAIT`], because the first process may still start.
 ///
 /// # Errors
 ///
 /// Returns an error if the address file is missing or invalid, the process does not answer (a
 /// stale address file), or the process refuses the request.
 pub fn hand_off(dir: &Path, links: Vec<String>) -> Result<(), HandoffError> {
-    let path = dir.join(ADDRESS_FILE);
-    let text = fs::read_to_string(&path).map_err(|error| HandoffError::Address {
-        path: path.clone(),
-        message: error.to_string(),
-    })?;
-    let address: InstanceAddress =
-        serde_json::from_str(&text).map_err(|error| HandoffError::Address {
-            path,
-            message: error.to_string(),
-        })?;
+    let give_up = Instant::now() + STARTUP_WAIT;
+    let (address, stream) = loop {
+        match connect(dir) {
+            Ok(connection) => break connection,
+            Err(failure) if failure.starting && Instant::now() < give_up => {
+                thread::sleep(STARTUP_RETRY);
+            }
+            Err(failure) => return Err(failure.error),
+        }
+    };
     let unreachable = |error: io::Error| HandoffError::Unreachable {
         port: address.port,
         message: error.to_string(),
     };
-    let stream =
-        TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, address.port).into(), HANDOFF_TIMEOUT)
-            .map_err(unreachable)?;
     stream
         .set_read_timeout(Some(HANDOFF_TIMEOUT))
         .map_err(unreachable)?;
     let request = HandoffRequest {
-        token: address.token.clone(),
+        token: address.token,
         links,
     };
     write_request(&stream, &request).map_err(unreachable)?;
     read_answer(BufReader::new(&stream))
 }
 
-/// Writes the address file whole, so a later launch never reads half of it.
+/// Why a later launch could not connect to the first process.
+struct ConnectFailure {
+    error: HandoffError,
+    /// Whether the first process may still be starting: the address file is missing, or nothing
+    /// listens at its port.
+    starting: bool,
+}
+
+/// Reads the address file in `dir` and connects to its port.
+fn connect(dir: &Path) -> Result<(InstanceAddress, TcpStream), ConnectFailure> {
+    let path = dir.join(ADDRESS_FILE);
+    let text = fs::read_to_string(&path).map_err(|error| ConnectFailure {
+        starting: error.kind() == io::ErrorKind::NotFound,
+        error: HandoffError::Address {
+            path: path.clone(),
+            message: error.to_string(),
+        },
+    })?;
+    let address: InstanceAddress = serde_json::from_str(&text).map_err(|error| ConnectFailure {
+        starting: false,
+        error: HandoffError::Address {
+            path,
+            message: error.to_string(),
+        },
+    })?;
+    match TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, address.port).into(), HANDOFF_TIMEOUT) {
+        Ok(stream) => Ok((address, stream)),
+        Err(error) => Err(ConnectFailure {
+            starting: error.kind() == io::ErrorKind::ConnectionRefused,
+            error: HandoffError::Unreachable {
+                port: address.port,
+                message: error.to_string(),
+            },
+        }),
+    }
+}
+
+/// Writes the address file whole, so a later launch never reads half of it. On Unix only the
+/// owner can read it, because its token lets a process open windows and import prompts.
 fn write_address(dir: &Path, address: &InstanceAddress) -> io::Result<()> {
     let partial: PathBuf = dir.join(format!("{ADDRESS_FILE}.partial"));
-    fs::write(&partial, serde_json::to_vec(address)?)?;
+    // A partial file of an earlier process can have other permissions, which `mode` does not
+    // change.
+    match fs::remove_file(&partial) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    let mut options = File::options();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(&partial)?;
+    file.write_all(&serde_json::to_vec(address)?)?;
+    drop(file);
     fs::rename(&partial, dir.join(ADDRESS_FILE))
 }
 

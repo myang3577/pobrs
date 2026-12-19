@@ -48,6 +48,10 @@ pub enum HandoffError {
     InvalidRequest(String),
     /// The token of the request does not match.
     WrongToken,
+    /// The running process reads as many requests as it can at the same time.
+    Busy,
+    /// The running process started to quit, so it opens no window.
+    Quitting,
     /// The running process refused the request with this answer.
     Refused(String),
 }
@@ -66,6 +70,8 @@ impl fmt::Display for HandoffError {
             ),
             Self::InvalidRequest(message) => write!(f, "invalid request: {message}"),
             Self::WrongToken => f.write_str("wrong token"),
+            Self::Busy => f.write_str("pobrs is busy with other launches"),
+            Self::Quitting => f.write_str("pobrs is quitting"),
             Self::Refused(answer) => write!(f, "pobrs refused the request: {answer}"),
         }
     }
