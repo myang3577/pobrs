@@ -3,7 +3,10 @@
 
 mod agents;
 mod changes;
+#[cfg(target_os = "macos")]
+pub(crate) mod native_tabs;
 pub(crate) mod quit;
+pub(crate) mod window_tabs;
 
 pub use agents::serve_agents;
 pub(crate) use quit::QuitAnswer;
@@ -69,34 +72,37 @@ pub fn open_window(
     startup: StartupBuild,
     cx: &mut App,
 ) -> Task<gpui::Result<WindowHandle<DesktopApp>>> {
-    let bounds = Bounds::centered(None, size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)), cx);
-    cx.open_window(
-        WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some("pobrs".into()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        },
-        move |window, cx| {
-            let state = cx.global_mut::<WindowSessions>();
-            let (id, session) = state.sessions.open(SessionKind::Window, game);
-            state.windows.insert(window.window_handle().window_id(), id);
-            let sessions = state.sessions.clone();
-            let game_data = state.game_data.clone();
-            let controller = cx.new(|cx| SessionController::new(session, game_data, startup, cx));
-            cx.new(|cx| {
-                cx.observe_window_activation(window, move |_, window, _| {
-                    if window.is_window_active() {
-                        sessions.set_window_focused(id);
-                    }
-                })
-                .detach();
-                DesktopApp::new(controller, window, cx)
+    cx.open_window(window_options(cx), move |window, cx| {
+        let state = cx.global_mut::<WindowSessions>();
+        let (id, session) = state.sessions.open(SessionKind::Window, game);
+        state.windows.insert(window.window_handle().window_id(), id);
+        let sessions = state.sessions.clone();
+        let game_data = state.game_data.clone();
+        let controller = cx.new(|cx| SessionController::new(session, game_data, startup, cx));
+        cx.new(|cx| {
+            cx.observe_window_activation(window, move |_, window, _| {
+                if window.is_window_active() {
+                    sessions.set_window_focused(id);
+                }
             })
-        },
-    )
+            .detach();
+            DesktopApp::new(controller, window, cx)
+        })
+    })
+}
+
+fn window_options(cx: &App) -> WindowOptions {
+    let bounds = Bounds::centered(None, size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)), cx);
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        titlebar: Some(TitlebarOptions {
+            title: Some("pobrs".into()),
+            ..Default::default()
+        }),
+        #[cfg(target_os = "macos")]
+        tabbing_identifier: Some("pobrs".into()),
+        ..Default::default()
+    }
 }
 
 /// Opens a window with a clean build of the game of the active window, or of `PoE` 1 when no

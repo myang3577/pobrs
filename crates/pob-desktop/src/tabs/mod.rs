@@ -75,7 +75,7 @@ impl TabId {
         }
     }
 
-    /// Resolves a `Ctrl/Cmd+1..=7` shortcut index (`1..=7`) to its tab when registered.
+    /// Resolves a `Ctrl+1..=7` shortcut index (`1..=7`) to its tab when registered.
     #[must_use]
     pub const fn from_shortcut_number(number: u8) -> Option<Self> {
         match number {

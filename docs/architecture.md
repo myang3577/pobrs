@@ -120,15 +120,34 @@ flowchart TD
     session, and closing the last window quits the app.
   - New Window (Cmd+N on macOS, Ctrl+N on Windows and Linux) opens a new build of the game of the
     active window. Only the first window opens the last saved build again.
+  - On macOS, all pobrs windows use the `pobrs` native tabbing identifier. New Window and later
+    launches follow the macOS preference "Prefer tabs when opening documents". GPUI hides the
+    native tab bar, so each window draws a tab bar above its header from GPUI's
+    `SystemWindowTabController`. The bar shows when the tab group has more than one window, or
+    when the tab bar is visible for one tab. Tab labels use window titles. A click on a tab
+    activates its window. The close button of a tab closes its window and session as the window
+    close button does, so a window with unsaved changes asks first. The Window menu can merge
+    windows, move a tab to its own window, switch tabs, or show the tab overview. Use `Ctrl+Tab`
+    or `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
+    and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+8` select tab 1 to 8 of the tab group
+    and `Cmd+9` selects the last tab. A number past the last tab, or a window that is alone, does
+    nothing. On macOS, the app tabs (Tree to Party) use `Ctrl+1` to `Ctrl+7` as upstream.
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
     Cancel stops the quit. Before the app quits, it checks every window again. A window whose build
     changed after the user answered asks again.
   - New Window does not apply in `Saved builds`, where Ctrl/Cmd+N starts a new build.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
-  - Each window title shows the saved build name and the session ID: `pobrs — <build name> (w1)`,
-    or `pobrs (w1)` for a build without a saved name. An agent never switches tabs or moves the
-    view of a window.
+  - The window title, which is also its tab label, names the build and ends in the session ID:
+    - a saved build: `<build name> · w1`, for example `Cyclone Slayer · w1`;
+    - an unsaved build: `<main skill> <ascendancy, else class> <level> · w3`, for example
+      `Dual Strike Gladiator 100 · w3`, or `New Marauder build · w2` without a main skill;
+    - a PoE 2 build starts with `PoE 2 ·`, for example `PoE 2 · Spark Stormweaver 90 · w4`;
+    - a build with unsaved changes (also agent edits) starts with `•`, for example
+      `• Cyclone Slayer · w1`;
+    - the label changes at each change of these parts, and a long label ends in an ellipsis in
+      the tab.
+  - An agent never switches tabs or moves the view of a window.
   - The app starts the `pob-mcp` endpoint at launch and stops it at quit, in development and
     release builds alike. When the port is in use, the app runs without it and the first window
     shows a toast with the port. `Sessions` records which window is active, for `list_sessions`.

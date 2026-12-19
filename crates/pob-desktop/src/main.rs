@@ -68,6 +68,18 @@ fn init_app(cx: &mut App) {
             items: vec![MenuItem::action("New Window", actions::NewWindow)],
             disabled: false,
         },
+        #[cfg(target_os = "macos")]
+        Menu {
+            name: "Window".into(),
+            items: vec![
+                MenuItem::action("Show Next Tab", actions::ShowNextTab),
+                MenuItem::action("Show Previous Tab", actions::ShowPreviousTab),
+                MenuItem::action("Merge All Windows", actions::MergeAllWindows),
+                MenuItem::action("Move Tab to New Window", actions::MoveTabToNewWindow),
+                MenuItem::action("Show All Tabs", actions::ShowAllTabs),
+            ],
+            disabled: false,
+        },
     ]);
 }
 
