@@ -24,8 +24,21 @@ fn accepts_the_local_decimal_separator_in_number_fields() {
     let locale = NumberLocale::new(",".into(), ".".into(), vec![3], true);
     assert_eq!(locale.format_input("1234.5"), "1234,5");
     assert_eq!(locale.parse_input("-1,5e1"), Some(-15.0));
-    assert_eq!(locale.parse_input("-1.5e1"), Some(-15.0));
+    assert_eq!(locale.parse_input("1,5"), Some(1.5));
     assert_eq!(locale.parse_input("1.234,5"), None);
     assert_eq!(locale.parse_input("1,2,3"), None);
     assert_eq!(locale.parse_input("inf"), None);
+}
+
+#[test]
+fn rejects_the_grouping_separator_in_number_fields() {
+    let locale = NumberLocale::new(",".into(), ".".into(), vec![3], true);
+    assert_eq!(locale.parse_input("1.000"), None);
+    assert_eq!(locale.parse_input("-1.5e1"), None);
+    let locale = NumberLocale::new(",".into(), "\u{a0}".into(), vec![3], true);
+    assert_eq!(locale.parse_input("1.5"), Some(1.5));
+    assert_eq!(locale.parse_input("1\u{a0}000"), None);
+    let locale = NumberLocale::default();
+    assert_eq!(locale.parse_input("1.5"), Some(1.5));
+    assert_eq!(locale.parse_input("1,000"), None);
 }

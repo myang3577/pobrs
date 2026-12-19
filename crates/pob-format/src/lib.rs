@@ -90,9 +90,16 @@ impl NumberLocale {
         number.replace('.', &self.decimal)
     }
 
-    /// Parse a finite decimal number. Accept the locale separator or a period.
+    /// Parse a finite decimal number. Accept the locale decimal separator, or a period when the
+    /// period is not the grouping separator.
+    ///
+    /// Reject text with a grouping separator: in a `1.000` locale, reading it as `1.0` would
+    /// silently store a value 1,000 times too small.
     #[must_use]
     pub fn parse_input(&self, text: &str) -> Option<f64> {
+        if !self.separator.is_empty() && text.contains(self.separator.as_ref()) {
+            return None;
+        }
         let normalized = if self.decimal == "." || !text.contains(self.decimal.as_ref()) {
             Cow::Borrowed(text)
         } else {
