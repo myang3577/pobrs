@@ -92,6 +92,12 @@ impl SessionController {
         self.pending_saves > 0
     }
 
+    /// The saves of the active build that wait or run.
+    #[cfg(test)]
+    pub(crate) const fn pending_saves(&self) -> usize {
+        self.pending_saves
+    }
+
     /// Saves the active build to its existing saved path and invokes `on_complete(saved, cx)`.
     pub fn save_active_build(
         &mut self,
