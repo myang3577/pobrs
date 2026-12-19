@@ -381,6 +381,7 @@ fn render_value<V: 'static>(
                 SharedString::from(id.to_owned()),
                 cell_id,
                 text,
+                cells.focus,
                 cx,
                 cells.get,
             ))

@@ -1,6 +1,7 @@
 //! GPUI interaction tests for the Calcs tab: skill group and mode selection, search, collapse,
 //! cell breakdowns, and pop-out overlays.
 
+mod a11y;
 mod keyboard;
 #[path = "../support/keys.rs"]
 mod keys;

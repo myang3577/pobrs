@@ -284,6 +284,7 @@ impl CalcsTab {
                         format!("calcs-effect-{}", row.output).into(),
                         cell,
                         text,
+                        &self.focus,
                         cx,
                         |tab| &mut tab.focus,
                     ),

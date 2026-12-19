@@ -16,6 +16,7 @@ use super::popup::{BreakdownPopup, DismissBreakdown};
 use crate::session::SessionController;
 use crate::widgets::breakdown::art::BreakdownArt;
 use crate::widgets::breakdown::bounds_probe;
+use crate::widgets::toggle_button::ToggleButton;
 
 /// The cell whose breakdown is open, and the fetch of that breakdown.
 pub(crate) struct CellFocus {
@@ -221,17 +222,20 @@ fn hover_target<V: 'static>(
 }
 
 /// A cell value that opens the breakdown of `cell`: hover previews it, and a click, Enter, or Space
-/// pins it.
+/// pins it. Assistive technology reads the cell as pressed while it is pinned.
 pub(super) fn breakdown_button<V: 'static>(
     element_id: SharedString,
     cell: &str,
     content: impl IntoElement,
+    focus: &CellFocus,
     cx: &Context<V>,
     get: fn(&mut V) -> &mut CellFocus,
 ) -> AnyElement {
+    let pinned = focus.pinned() == Some(cell);
     let (target, bounds) = hover_target(element_id, cell, content, cx, get);
     let cell = cell.to_owned();
     target
+        .toggle_button(pinned)
         .focusable_row(Theme::get(cx))
         .cursor_pointer()
         .on_click(cx.listener(move |view, _, window, cx| {
