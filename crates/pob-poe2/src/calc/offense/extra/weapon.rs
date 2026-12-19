@@ -111,11 +111,6 @@ pub(in crate::calc) fn skill_disable_reason(
     weapon_disable_reason(skill, setup, env)
 }
 
-/// Whether the player cannot use the skill ([`skill_disable_reason`]).
-pub(in crate::calc) fn skill_disabled(skill: &SkillDef, setup: &SkillSetup, env: &Env) -> bool {
-    skill_disable_reason(skill, setup, env).is_some()
-}
-
 /// Removes what a disabled skill gives: upstream wipes its flags, except `disable`, and returns
 /// before it adds the modifiers of the skill and its supports (`CalcActiveSkill.lua:731-743`).
 pub(in crate::calc) fn disable_setup(setup: &mut SkillSetup) {

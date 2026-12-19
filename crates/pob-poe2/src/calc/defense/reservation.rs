@@ -11,7 +11,7 @@ use crate::calc::breakdown::calcs::defense as calcs;
 use crate::calc::breakdown::calcs::defense::reservations::PoolReservation;
 use crate::calc::buffs::{build_group_skill, skill_cfg};
 use crate::calc::items::find_base;
-use crate::calc::offense::skill_disabled;
+use crate::calc::offense::skill_disable_reason;
 use crate::calc::output::{CalcOutput, GroupSpiritReservation};
 use crate::calc::setup::{Env, weapon_sets};
 use crate::calc::skill::minions::{Origin, minion_kind};
@@ -243,7 +243,7 @@ fn reserves_nothing(
         .gem
         .zip(group.gems.first())
         .is_some_and(|(gem, first)| std::ptr::eq(gem, first));
-    free_item && granted && !skill_disabled(main.skill, setup, env)
+    free_item && granted && skill_disable_reason(main.skill, setup, env).is_none()
 }
 
 /// Reservation of one skill of `group`. `in_use` is whether the group uses the active weapon set:

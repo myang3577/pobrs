@@ -39,8 +39,7 @@ pub(super) use warcry::{
 pub(in crate::calc) use warcry::{Warcries, warcries};
 pub(super) use weapon::shield_weapon;
 pub(in crate::calc) use weapon::{
-    disable_setup, skill_disable_reason, skill_disabled, uses_main_hand_martial_weapon,
-    weapon_disable_reason,
+    disable_setup, skill_disable_reason, uses_main_hand_martial_weapon, weapon_disable_reason,
 };
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};

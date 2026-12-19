@@ -43,9 +43,7 @@ use self::extra::{
     apply_spell_damage_to_attacks, apply_warcry_damage_mods, has_fixed_hit_time,
     has_fixed_use_time, has_normal_speed, max_stages,
 };
-pub(super) use self::extra::{
-    disable_setup, skill_disable_reason, skill_disabled, weapon_disable_reason,
-};
+pub(super) use self::extra::{disable_setup, skill_disable_reason, weapon_disable_reason};
 use self::full_dps::compute_full_dps;
 use self::hands::CombinedHandStats;
 pub(in crate::calc) use self::hands::{HandResult, PassContext};
@@ -222,7 +220,7 @@ pub(super) fn resolve_skill(
         group_slot.map(str::to_owned),
     );
     let has_stages = max_stages(main, &db, &cfg).is_some();
-    let disabled = skill_disabled(main.skill, &setup, env);
+    let disabled = skill_disable_reason(main.skill, &setup, env).is_some();
     ResolvedSkill {
         setup,
         level,
@@ -405,7 +403,7 @@ fn any_active_skill_is_totem(
                 group_env.gemling_quality(),
                 &group_env.db,
             );
-            !skill_disabled(main.skill, &setup, group_env)
+            skill_disable_reason(main.skill, &setup, group_env).is_none()
         })
     })
 }
@@ -441,7 +439,7 @@ pub(super) fn apply_main_skill_hit_conditions(
         return;
     };
     let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality(), &env.db);
-    let disabled = skill_disabled(main.skill, &setup, env);
+    let disabled = skill_disable_reason(main.skill, &setup, env).is_some();
     apply_use_conditions(env, &setup, disabled);
     if any_active_skill_is_totem(env, doc, data, constants) {
         publish_totems_summoned(env, &main, data, constants, out);

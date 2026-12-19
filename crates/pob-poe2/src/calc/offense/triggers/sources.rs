@@ -159,7 +159,8 @@ pub(super) fn is_disabled(
     main: &MainSkill<'_>,
     skill: &PreparedSkill<'_>,
 ) -> bool {
-    skill.has_flag("disable") || extra::skill_disabled(main.skill, &skill.setup, ctx.env)
+    skill.has_flag("disable")
+        || extra::skill_disable_reason(main.skill, &skill.setup, ctx.env).is_some()
 }
 
 impl SourceRule {
