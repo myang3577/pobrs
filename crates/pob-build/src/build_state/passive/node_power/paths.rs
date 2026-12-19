@@ -4,11 +4,12 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use pob_core::build_xml::TreeSpec;
+use pob_core::tree_annotations::UnconnectedNodes;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe1::calc::ClusterSubgraphs;
 
 use super::super::weapon_sets::{node_weapon_set, stays_main};
-use super::super::{neighbors_with_clusters, root_nodes, unallocate_node};
+use super::super::{UnallocationGraph, neighbors_with_clusters, root_nodes, unallocate_node};
 
 /// Graph of the active tree, with mounted `PoE` 1 cluster subgraphs.
 pub(super) struct PowerGraph<'a> {
@@ -225,9 +226,19 @@ impl NodePaths {
     }
 }
 
-/// `node_id` and the allocated nodes that lose their link to a root without it (`node.depends`).
-pub(super) fn depends(graph: &PowerGraph<'_>, spec: &TreeSpec, node_id: u32) -> Vec<u32> {
+/// `node_id` and the allocated nodes that it holds (`node.depends`): the nodes that lose their link
+/// to a root without it, and the nodes of `unconnected` that lose their last linked socket.
+pub(super) fn depends(
+    graph: &PowerGraph<'_>,
+    spec: &TreeSpec,
+    unconnected: &[UnconnectedNodes],
+    node_id: u32,
+) -> Vec<u32> {
     let mut copy = spec.clone();
-    unallocate_node(&mut copy, Some(graph.tree), graph.subgraphs, node_id)
-        .unwrap_or_else(|_| vec![node_id])
+    let graph = UnallocationGraph {
+        tree: Some(graph.tree),
+        subgraphs: graph.subgraphs,
+        unconnected,
+    };
+    unallocate_node(&mut copy, graph, node_id).unwrap_or_else(|_| vec![node_id])
 }

@@ -41,7 +41,7 @@ fn path_with_sets(
         first: set(set1),
         ..WeaponSetNodes::default()
     };
-    PathFinder::new(graph, &allocated, &sets).path_in(target, mode)
+    PathFinder::new(graph, &allocated, &sets, &NodeSet::default()).path_in(target, mode)
 }
 
 /// The path to `target` in the main tree, without weapon sets.

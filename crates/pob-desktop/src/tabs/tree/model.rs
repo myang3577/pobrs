@@ -341,6 +341,13 @@ fn build_marks(
         &fixed,
         annotations.map(|annotations| annotations.jewel_radii.as_slice()),
     );
+    let unconnected = annotations.map_or_default(|annotations| {
+        annotations
+            .unconnected_nodes
+            .iter()
+            .flat_map(|socket| socket.node_ids.iter().copied())
+            .collect()
+    });
     let [first, second, third] = &build.weapon_set_nodes;
     let set = |nodes: &Vec<u32>| nodes.iter().copied().collect();
     BuildMarks {
@@ -350,6 +357,7 @@ fn build_marks(
             second: set(second),
             third: set(third),
         },
+        unconnected,
         annotations: annotations.map_or_else(AnnotationIndex::default, AnnotationIndex::new),
         cluster_sockets,
         socket_jewels,

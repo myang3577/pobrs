@@ -6,6 +6,7 @@ use super::{chain_graph, kinds_graph, set};
 use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::overlay::{WeaponSet, WeaponSetNodes};
 use crate::path::{GlobalNodeBlock, NodeClick, PathFinder};
+use crate::scene::NodeSet;
 use crate::test_support::{graph, node};
 
 /// 1 - 10 (a node of `kind`), 3 - 10, and 7 with no edge.
@@ -29,7 +30,7 @@ fn block(
     mode: Option<WeaponSet>,
 ) -> Option<GlobalNodeBlock> {
     let allocated = set(allocated);
-    PathFinder::new(graph, &allocated, sets).global_block(10, mode)
+    PathFinder::new(graph, &allocated, sets, &NodeSet::default()).global_block(10, mode)
 }
 
 fn blocked(warning: &str, tip: &str) -> GlobalNodeBlock {
@@ -105,7 +106,8 @@ fn allocates_a_keystone_from_the_main_tree_only() {
         &[(1, 10)],
     );
     let (allocated, sets) = (set(&[1]), WeaponSetNodes::default());
-    let finder = PathFinder::new(&graph, &allocated, &sets);
+    let none = NodeSet::default();
+    let finder = PathFinder::new(&graph, &allocated, &sets, &none);
     // A path reaches the keystone in the weapon set, so only the rule stops the click.
     assert_eq!(finder.path_in(10, Some(WeaponSet::First)), Some(vec![10]));
     assert_eq!(finder.click(10, Some(WeaponSet::First), None), None);
@@ -116,7 +118,8 @@ fn allocates_a_keystone_from_the_main_tree_only() {
 fn allocates_a_path_or_the_trace_that_ends_at_the_node() {
     let graph = chain_graph();
     let (allocated, sets) = (set(&[1]), WeaponSetNodes::default());
-    let finder = PathFinder::new(&graph, &allocated, &sets);
+    let none = NodeSet::default();
+    let finder = PathFinder::new(&graph, &allocated, &sets, &none);
     assert_eq!(
         finder.click(4, None, None),
         Some(NodeClick::AllocatePath(vec![2, 3, 4]))
@@ -145,8 +148,24 @@ fn allocates_an_ascendancy_node_in_the_main_tree_on_a_weapon_set_click() {
     });
     let graph = graph(Game::Poe2, nodes, &[]);
     let (allocated, sets) = (set(&[]), WeaponSetNodes::default());
-    let finder = PathFinder::new(&graph, &allocated, &sets);
+    let none = NodeSet::default();
+    let finder = PathFinder::new(&graph, &allocated, &sets, &none);
     let second = WeaponSet::Second;
     assert_eq!(finder.weapon_set_click_mode(1, second), Some(second));
     assert_eq!(finder.weapon_set_click_mode(2, second), None);
+}
+
+#[test]
+fn allocates_a_node_that_a_jewel_supports_alone() {
+    let graph = chain_graph();
+    let (allocated, sets, unconnected) = (set(&[1]), WeaponSetNodes::default(), set(&[4]));
+    let finder = PathFinder::new(&graph, &allocated, &sets, &unconnected);
+    assert!(finder.allocates_without_path(4));
+    assert_eq!(finder.path_in(4, None), Some(vec![4]));
+    assert_eq!(finder.click(4, None, None), Some(NodeClick::Toggle(4)));
+    // The other nodes keep their paths.
+    assert_eq!(
+        finder.click(3, None, None),
+        Some(NodeClick::AllocatePath(vec![2, 3]))
+    );
 }

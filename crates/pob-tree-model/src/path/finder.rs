@@ -60,21 +60,25 @@ pub struct PathFinder<'a> {
     graph: &'a TreeGraph,
     allocated: &'a NodeSet,
     weapon_sets: &'a WeaponSetNodes,
+    unconnected: &'a NodeSet,
 }
 
 impl<'a> PathFinder<'a> {
     /// The paths through `graph` from the `allocated` nodes, which `weapon_sets` split into the
-    /// main tree and the weapon sets.
+    /// main tree and the weapon sets. Jewels let the spec allocate the `unconnected` nodes
+    /// without a path.
     #[must_use]
     pub fn new(
         graph: &'a TreeGraph,
         allocated: &'a NodeSet,
         weapon_sets: &'a WeaponSetNodes,
+        unconnected: &'a NodeSet,
     ) -> Self {
         Self {
             graph,
             allocated,
             weapon_sets,
+            unconnected,
         }
     }
 
@@ -94,6 +98,13 @@ impl<'a> PathFinder<'a> {
     #[must_use]
     pub fn weapon_sets(&self) -> &'a WeaponSetNodes {
         self.weapon_sets
+    }
+
+    /// Whether a jewel lets the spec allocate node `id` without a path, as upstream
+    /// `intuitiveLeapLikesAffecting` (Intuitive Leap, Thread of Hope, Impossible Escape).
+    #[must_use]
+    pub fn allocates_without_path(&self, id: u32) -> bool {
+        self.unconnected.contains(&id)
     }
 
     /// The nodes next to node `id` that a path can use. A build cannot allocate a variant
@@ -243,7 +254,9 @@ impl<'a> PathFinder<'a> {
     /// side to the target, in allocation mode `mode` (`None` is the main tree). A main tree
     /// path from a weapon set branch puts that branch first; a weapon set path starts from the
     /// main tree or the set and does not cross an unallocated keystone or socket. A mastery is a
-    /// leaf, and no path touches a node whose unlock constraint is unmet.
+    /// leaf, and no path touches a node whose unlock constraint is unmet. A node that a jewel
+    /// lets the spec allocate without a path is the whole path, as upstream `PassiveSpec:AllocNode`
+    /// allocates it alone.
     ///
     /// Empty when the target is allocated, and `None` when no path reaches it.
     #[must_use]
@@ -254,6 +267,9 @@ impl<'a> PathFinder<'a> {
         let node = self.graph.node(target)?;
         if self.allocated.is_empty() || node.kind == NodeStyle::Start || self.is_locked(node) {
             return None;
+        }
+        if self.allocates_without_path(target) {
+            return Some(vec![target]);
         }
         if node.kind == NodeStyle::Mastery {
             let anchor = self.best_anchor(target, mode, false)?;

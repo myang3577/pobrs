@@ -21,6 +21,8 @@ pub struct BuildMarks {
     pub allocated: NodeSet,
     /// The nodes of each `PoE` 2 weapon set.
     pub weapon_sets: WeaponSetNodes,
+    /// The nodes that jewels let the spec allocate without a path.
+    pub unconnected: NodeSet,
     /// The item and jewel annotations of the tree.
     pub annotations: AnnotationIndex,
     /// The mounted `PoE` 1 cluster jewel child sockets.
