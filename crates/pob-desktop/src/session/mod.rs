@@ -122,6 +122,9 @@ pub struct SessionController {
     /// [`QuitRevision`].
     queued_edits: u64,
     build_generation: u64,
+    /// The build replacement count of the session when the controller last read it. An agent can
+    /// replace the build, so a new count means a replaced build.
+    session_generation: u64,
     source: BuildSource,
     error: Option<String>,
     notice: Option<String>,
@@ -159,6 +162,9 @@ impl SessionController {
             .map_or(Game::Poe1, |entry| entry.session_status.active_game);
         let ascendancies = read_ascendancies(&session, active_game);
         let build = session.build_view().ok().flatten();
+        let session_generation = status
+            .as_ref()
+            .map_or(0, |status| status.session_status.build_generation);
         Self {
             session,
             status,
@@ -167,6 +173,7 @@ impl SessionController {
             build_revision: 1,
             queued_edits: 0,
             build_generation: 0,
+            session_generation,
             source: BuildSource::NewOrLoaded,
             error: None,
             notice: None,

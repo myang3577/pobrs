@@ -22,7 +22,9 @@ use assets::AssetStore;
 pub use error::SessionError;
 pub use import::BuildImportSummary;
 use library::Library;
-pub use sessions::{SessionEntry, SessionId, SessionIdError, SessionKind, Sessions};
+pub use sessions::{
+    ChangeSource, SessionChange, SessionEntry, SessionId, SessionIdError, SessionKind, Sessions,
+};
 use settings::data_load::LoadedGameData;
 use settings::store::SettingsStore;
 use views::DisplayItemView;
@@ -42,14 +44,24 @@ pub struct BuildSession {
 }
 
 /// The version of the active build of a session. Each build replacement increases `generation`.
-/// Each change that can change a calculation (an edit, undo, redo, build replacement, or game
-/// data load) increases `revision`. A notes edit does not.
+/// Each change of the build (an edit, also of the notes, undo, redo, build replacement, or game
+/// data load) increases `revision`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BuildRevision {
     /// Count of active build replacements.
     pub generation: u64,
-    /// Count of active build and game data changes that can change a calculation.
+    /// Count of active build changes.
     pub revision: u64,
+}
+
+impl BuildRevision {
+    /// The version of the active build of `state`.
+    fn of(state: &BuildState) -> Self {
+        Self {
+            generation: state.build_generation(),
+            revision: state.edit_count(),
+        }
+    }
 }
 
 impl BuildSession {
@@ -94,11 +106,7 @@ impl BuildSession {
     ///
     /// Returns an error if the session is unavailable.
     pub fn revision(&self) -> Result<BuildRevision, SessionError> {
-        let state = self.lock()?;
-        Ok(BuildRevision {
-            generation: state.build_generation(),
-            revision: state.revision(),
-        })
+        Ok(BuildRevision::of(&*self.lock()?))
     }
 
     /// Gives the loaded game data to the build. A blank startup build of a game gets the data of
@@ -129,10 +137,7 @@ impl BuildSession {
             ascendancy: doc.and_then(|doc| doc.meta.ascend_class_name.clone()),
             level: doc.map(|doc| doc.meta.level),
             is_dirty: state.is_dirty(),
-            revision: BuildRevision {
-                generation: state.build_generation(),
-                revision: state.revision(),
-            },
+            revision: BuildRevision::of(&state),
         }
     }
 

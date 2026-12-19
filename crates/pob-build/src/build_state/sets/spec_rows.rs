@@ -189,14 +189,6 @@ fn switch_refund(
 }
 
 impl BuildState {
-    fn spec_data(&self) -> Result<(&BuildDocument, &GameData), BuildError> {
-        let doc = self.active_build_ref()?;
-        let game_data = self
-            .game_data(doc.game)
-            .ok_or(BuildError::GameDataNotLoaded(doc.game))?;
-        Ok((doc, game_data))
-    }
-
     /// Rows of the tree specs of the active build, in order. It calculates nothing.
     ///
     /// # Errors
@@ -204,7 +196,7 @@ impl BuildState {
     /// Returns an error if no build is imported, its game data is not loaded, or a spec uses a
     /// tree version that is not loaded.
     pub fn list_tree_spec_rows(&self) -> Result<Vec<TreeSpecRow>, BuildError> {
-        let (doc, game_data) = self.spec_data()?;
+        let (doc, game_data) = self.active_build_and_data()?;
         (0..doc.specs.len())
             .map(|index| spec_row(doc, game_data, index))
             .collect()
@@ -218,7 +210,7 @@ impl BuildState {
     /// Returns an error if no build is imported, its game data is not loaded, no spec has the
     /// index, a tree version is not loaded, or the calculation fails.
     pub fn tree_spec_tooltip(&self, spec_index: u32) -> Result<TreeSpecTooltip, BuildError> {
-        let (doc, game_data) = self.spec_data()?;
+        let (doc, game_data) = self.active_build_and_data()?;
         let index = spec_pos(&doc.specs, spec_index)?;
         let spec = &doc.specs[index];
         let tree = game_data.tree_for_version(spec.tree_version.as_deref())?;

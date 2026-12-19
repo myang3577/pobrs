@@ -247,13 +247,18 @@ impl SessionController {
     }
 
     fn apply_views(&mut self, outcome: OpResult, cx: &mut Context<Self>) -> OpStatus {
+        let generation = outcome.status.session_status.build_generation;
+        // Only an agent import replaces the build without a replacing operation of the window.
+        let agent_import = !outcome.replaces_build && generation != self.session_generation;
+        let replaces_build = outcome.replaces_build || agent_import;
+        self.session_generation = generation;
         self.status = Some(outcome.status);
         self.build = outcome.build;
         self.ascendancies = outcome.ascendancies;
         self.build_revision = self.build_revision.saturating_add(1);
-        if outcome.replaces_build {
+        if replaces_build {
             self.build_generation = self.build_generation.saturating_add(1);
-            self.source = if outcome.imported.is_some() {
+            self.source = if outcome.imported.is_some() || agent_import {
                 BuildSource::Imported
             } else {
                 BuildSource::NewOrLoaded
@@ -261,7 +266,7 @@ impl SessionController {
         }
         self.error = outcome.startup_error;
         self.notice = outcome.notice;
-        if outcome.replaces_build {
+        if replaces_build {
             cx.emit(SessionEvent::BuildReplaced);
         }
         if outcome.saved {

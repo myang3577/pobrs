@@ -170,7 +170,9 @@ fn a_client_lists_and_calls_the_tools_and_a_browser_is_refused() -> TestResult {
     assert_eq!(
         names,
         [
+            "apply_edits",
             "close_session",
+            "evaluate_edits",
             "export_build",
             "get_breakdown",
             "get_config",
@@ -179,9 +181,13 @@ fn a_client_lists_and_calls_the_tools_and_a_browser_is_refused() -> TestResult {
             "get_stats",
             "get_summary",
             "get_tree",
+            "import_build",
             "list_sessions",
             "open_session",
+            "redo",
+            "save_build",
             "search_data",
+            "undo",
         ]
     );
 

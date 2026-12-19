@@ -18,6 +18,8 @@ pub struct SessionStatus {
     pub loaded_games: Vec<Game>,
     /// Summary of the active build.
     pub active_build: Option<BuildSummary>,
+    /// Count of active build replacements. See [`BuildState::build_generation`].
+    pub build_generation: u64,
 }
 
 impl BuildState {
@@ -34,6 +36,7 @@ impl BuildState {
             poe2: self.poe2.info(),
             loaded_games,
             active_build: self.build.as_ref().map(|(_, summary)| summary.clone()),
+            build_generation: self.build_generation,
         }
     }
 }

@@ -10,7 +10,7 @@ use pob_build::{
     import_build_input,
 };
 
-use crate::edit::config::ConfigValue;
+use crate::edit::config::{ConfigValue, set_config};
 use crate::library::saved_builds::evaluated_view;
 use crate::views::breakdown::{CalcsInspectView, calcs_inspect_view};
 use crate::{BuildSession, BuildView};
@@ -137,11 +137,7 @@ fn apply_edit(state: &mut BuildState, edit: ComparedEdit) -> Result<(), BuildErr
             active_skill,
             choices,
         } => state.update_calcs_skill_choices(group_index, active_skill, &choices),
-        ComparedEdit::Config { name, value } => match value {
-            ConfigValue::Bool { value } => state.set_config_bool(name, value),
-            ConfigValue::Number { value } => state.set_config_number(name, value),
-            ConfigValue::Text { value } => state.set_config_text(&name, &value),
-        },
+        ComparedEdit::Config { name, value } => set_config(state, name, value),
         ComparedEdit::RemoveConfig { name } => state.remove_config_input(&name),
         ComparedEdit::CharacterChoices {
             bandit,

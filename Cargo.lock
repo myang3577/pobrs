@@ -4508,11 +4508,13 @@ dependencies = [
 name = "pob-session"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
  "image",
  "pob-build",
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
+ "schemars",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

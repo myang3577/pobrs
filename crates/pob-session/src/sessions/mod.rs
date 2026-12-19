@@ -14,8 +14,12 @@ use crate::settings::data_load::LoadedGameData;
 use crate::settings::store::SettingsStore;
 use crate::{BuildRevision, BuildSession};
 
+mod changes;
 #[cfg(test)]
 mod tests;
+
+use changes::ChangeListeners;
+pub use changes::{ChangeSource, SessionChange};
 
 /// Whether a session shows in a window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -118,6 +122,7 @@ struct SessionsInner {
     assets: AssetStore,
     game_data: LoadedGameData,
     open: Mutex<OpenSessions>,
+    changes: ChangeListeners,
 }
 
 /// The open sessions in the order in which they opened, the session of the active window, and
@@ -164,6 +169,7 @@ impl Sessions {
                 assets: AssetStore::default(),
                 game_data: LoadedGameData::default(),
                 open: Mutex::default(),
+                changes: ChangeListeners::default(),
             }),
         }
     }
@@ -243,6 +249,17 @@ impl Sessions {
                 open.focused = None;
             }
         });
+    }
+
+    /// Returns a receiver of each later change that [`Self::notify_change`] reports.
+    #[must_use]
+    pub fn changes(&self) -> async_channel::Receiver<SessionChange> {
+        self.inner.changes.subscribe()
+    }
+
+    /// Tells each receiver of [`Self::changes`] that the build of a session changed.
+    pub fn notify_change(&self, change: &SessionChange) {
+        self.inner.changes.send(change);
     }
 
     /// Closes the session with ID `id`. Returns `false` when no open session has the ID.

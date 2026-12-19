@@ -38,7 +38,7 @@ pub(crate) struct SessionInfo {
     pub(crate) unsaved_changes: bool,
     /// Count of build replacements of the session.
     pub(crate) generation: u64,
-    /// Count of changes of the build that can change a calculation.
+    /// Count of changes of the build.
     pub(crate) revision: u64,
 }
 
@@ -132,7 +132,7 @@ impl Tools {
     }
 
     /// The list entry of the open session `id`.
-    fn entry(&self, id: SessionId) -> ToolResult<SessionInfo> {
+    pub(super) fn entry(&self, id: SessionId) -> ToolResult<SessionInfo> {
         self.sessions
             .list()
             .into_iter()
@@ -145,14 +145,8 @@ impl Tools {
 /// Makes the build `from` the active build of `session`.
 fn open_build(session: &BuildSession, from: &BuildSource) -> ToolResult<()> {
     match from {
-        BuildSource::Code(code) => {
-            check_input(session, code, &BuildInputKind::Code)?;
-            session.import_build(code)?;
-        }
-        BuildSource::Xml(xml) => {
-            check_input(session, xml, &BuildInputKind::Xml)?;
-            session.import_build(xml)?;
-        }
+        BuildSource::Code(code) => import_input(session, code, &BuildInputKind::Code)?,
+        BuildSource::Xml(xml) => import_input(session, xml, &BuildInputKind::Xml)?,
         BuildSource::SavedBuild(path) => {
             session.load_saved_build(path)?;
         }
@@ -161,10 +155,15 @@ fn open_build(session: &BuildSession, from: &BuildSource) -> ToolResult<()> {
     Ok(())
 }
 
-/// Fails unless `input` is of the kind `expected`.
-fn check_input(session: &BuildSession, input: &str, expected: &BuildInputKind) -> ToolResult<()> {
+/// Imports `input`, which must be of the kind `expected`, as the build of `session`.
+pub(super) fn import_input(
+    session: &BuildSession,
+    input: &str,
+    expected: &BuildInputKind,
+) -> ToolResult<()> {
     let kind = session.check_build_input(input)?;
     if kind == *expected {
+        session.import_build(input)?;
         return Ok(());
     }
     let message = match kind {

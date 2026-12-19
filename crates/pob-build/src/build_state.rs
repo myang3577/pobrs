@@ -136,6 +136,9 @@ pub struct BuildState {
     /// Count of active build and game data changes. A node power or support ranking result of
     /// an older revision is stale.
     revision: u64,
+    /// Count of changes of the active build, also of its notes. An agent edit that saw an older
+    /// count is stale.
+    edit_count: u64,
     /// Attribute of newly allocated `PoE` 2 attribute nodes.
     path_attribute: PassiveAttribute,
     node_power_cache: NodePowerCache,
@@ -176,6 +179,7 @@ impl BuildState {
             history: History::new(),
             build_generation: 0,
             revision: 0,
+            edit_count: 0,
             path_attribute: PassiveAttribute::Strength,
             node_power_cache: NodePowerCache::new(),
             anoint_ranking_cache: AnointRankingCache::new(),
@@ -210,6 +214,7 @@ impl BuildState {
             Game::Poe2 => self.poe2_data = Some(game_data),
         }
         if self.active_build().is_some_and(|doc| doc.game == game) {
+            self.count_edit();
             let clean = !self.is_dirty();
             self.sync_granted_groups();
             if clean && let Some((doc, _)) = &self.build {
@@ -260,6 +265,19 @@ impl BuildState {
     #[must_use]
     pub const fn revision(&self) -> u64 {
         self.revision
+    }
+
+    /// Count of changes of the active build: edits (also of the notes), undo, redo, build
+    /// replacements, and game data loads of its game. Unlike [`Self::revision`], a notes edit
+    /// increases it.
+    #[must_use]
+    pub const fn edit_count(&self) -> u64 {
+        self.edit_count
+    }
+
+    /// Records a change of the active build in [`Self::edit_count`].
+    const fn count_edit(&mut self) {
+        self.edit_count = self.edit_count.wrapping_add(1);
     }
 
     /// Returns whether the active build differs from its last clean (saved, loaded, or imported)
@@ -360,6 +378,15 @@ impl BuildState {
         ))
     }
 
+    /// The active build and the game data of its game.
+    fn active_build_and_data(&self) -> Result<(&BuildDocument, &GameData), BuildError> {
+        let doc = self.active_build_ref()?;
+        let game_data = self
+            .game_data(doc.game)
+            .ok_or(BuildError::GameDataNotLoaded(doc.game))?;
+        Ok((doc, game_data))
+    }
+
     /// Returns the passive tree data of the active spec. `None` when no build is imported or the
     /// game data of the build is not loaded.
     ///
@@ -445,6 +472,7 @@ impl BuildState {
         self.display_item = None;
         self.path_attribute = PassiveAttribute::default();
         self.build_generation = self.build_generation.wrapping_add(1);
+        self.count_edit();
         self.invalidate_eval_caches();
     }
 

@@ -9,7 +9,7 @@ use crate::evaluate::PlayerProgress;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-const BUILD: &str = r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
+pub(crate) const BUILD: &str = r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree></PathOfBuilding2>"#;
 
 fn nodes(state: &BuildState) -> Result<Vec<u32>, BuildError> {

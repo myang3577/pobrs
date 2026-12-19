@@ -480,6 +480,7 @@ impl BuildState {
         if doc.notes != notes {
             self.history.record_notes(doc);
             doc.notes = notes;
+            self.count_edit();
         }
         Ok(())
     }
