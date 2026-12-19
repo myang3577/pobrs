@@ -10,7 +10,9 @@ use gpui::{
 use pob_build::{NodePowerResult, PowerMetric};
 use pob_core::Game;
 use pob_session::views::tree::nodes::TreeNodeView;
-use rubigo::{Checkbox, Scrollbar, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};
+use rubigo::{
+    Checkbox, FocusableRow, Scrollbar, Select, SelectEntry, SelectEvent, SelectPlacement, Theme,
+};
 use rustc_hash::FxHashMap;
 
 use self::rows::{
@@ -353,6 +355,7 @@ impl PowerReportState {
                     } else {
                         theme.colors.text_muted
                     })
+                    .focusable_row(theme)
                     .cursor_pointer()
                     .hover(|style| style.text_color(theme.colors.text))
                     .on_click(move |_, _, cx| {

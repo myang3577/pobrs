@@ -13,7 +13,7 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_session::BuildView;
-use rubigo::{Button, NumberField, NumberFieldEvent, Theme};
+use rubigo::{Button, FocusableRow, NumberField, NumberFieldEvent, Theme};
 
 use class_selects::ClassSelects;
 pub use class_selects::{PendingClassChange, current_class_name, keeps_nodes};
@@ -240,6 +240,7 @@ impl HeaderView {
                     .py(px(3.))
                     .font_family(theme.text.family.clone())
                     .text_size(px(13.))
+                    .focusable_row(theme)
                     .cursor_pointer()
                     .on_click(cx.listener(move |_, _, _, cx| {
                         if !selected {
@@ -481,6 +482,7 @@ impl Render for HeaderView {
                             .border_color(colors::warn())
                             .text_color(colors::warn())
                             .text_size(theme.text.compact)
+                            .focusable_row(theme)
                             .cursor_pointer()
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenImport)))
                             .child("Game data: Not Loaded"),

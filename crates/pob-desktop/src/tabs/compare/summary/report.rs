@@ -12,7 +12,7 @@ use pob_session::views::compare::power::{
     PowerColumn, category_label, impact_text, is_better, per_point_text, power_stat_format,
     shown_rows,
 };
-use rubigo::{Checkbox, Theme};
+use rubigo::{Checkbox, FocusableRow, Theme};
 
 use super::stats::{LINE_HEIGHT, TEXT_SIZE, cell, change_color, header_row};
 use super::{CompareSummary, HoveredRow, ReportState};
@@ -149,6 +149,7 @@ impl CompareSummary {
                 div()
                     .id(("compare-power-sort", index))
                     .debug_selector(move || format!("compare-power-sort-{index}"))
+                    .focusable_row(theme)
                     .cursor_pointer()
                     .when(pressed, |header| {
                         header.text_color(white()).shadow(vec![

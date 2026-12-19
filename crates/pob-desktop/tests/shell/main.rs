@@ -4,7 +4,10 @@
 mod activity;
 mod agents;
 mod builds;
+mod header_keys;
 mod help;
+#[path = "../support/keys.rs"]
+mod keys;
 mod loadouts;
 #[cfg(target_os = "macos")]
 mod native_tabs;
