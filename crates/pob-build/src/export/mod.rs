@@ -390,7 +390,7 @@ fn value_elements(
 
 #[cfg(test)]
 mod tests {
-    use pob_core::build_xml::BuildDocument;
+    use pob_core::build_xml::{BuildDocument, SkillCount};
 
     use super::build_to_xml;
 
@@ -411,7 +411,11 @@ mod tests {
         let exported = build_to_xml(&doc, None);
         let parsed = BuildDocument::parse(&exported)?;
         let groups = &parsed.skill_sets[0].groups;
-        assert_eq!(groups[0].group_count, Some(3), "{exported}");
+        assert_eq!(
+            groups[0].group_count,
+            Some(SkillCount::from(3)),
+            "{exported}"
+        );
         assert_eq!(groups[1].group_count, None, "{exported}");
         assert_eq!(groups[0].gems[0].skill_mine_count, Some(5), "{exported}");
         assert_eq!(groups[0].gems[0].skill_stage_count, Some(4), "{exported}");
@@ -420,6 +424,30 @@ mod tests {
         assert_eq!(exported.matches("groupCount").count(), 1, "{exported}");
         assert_eq!(exported.matches("skillMineCount").count(), 1, "{exported}");
         assert_eq!(exported.matches("skillStageCount").count(), 1, "{exported}");
+        Ok(())
+    }
+
+    #[test]
+    fn exported_xml_round_trips_fractional_gem_and_group_counts()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let xml = r#"<PathOfBuilding2><Build level="1" className="Witch"/>
+            <Skills activeSkillSet="1"><SkillSet id="1">
+                <Skill enabled="true" groupCount="2.5">
+                    <Gem nameSpec="Spark" level="20" count="1.5"/>
+                    <Gem nameSpec="Arc" level="20" count="2"/>
+                </Skill>
+            </SkillSet></Skills></PathOfBuilding2>"#;
+        let doc = BuildDocument::parse(xml)?;
+        let exported = build_to_xml(&doc, None);
+        assert!(exported.contains(r#"groupCount="2.5""#), "{exported}");
+        assert!(exported.contains(r#"count="1.5""#), "{exported}");
+        assert!(exported.contains(r#"count="2""#), "{exported}");
+        let counts = |doc: &BuildDocument| {
+            let group = &doc.skill_sets[0].groups[0];
+            let gems: Vec<SkillCount> = group.gems.iter().map(|gem| gem.count).collect();
+            (group.group_count, gems)
+        };
+        assert_eq!(counts(&BuildDocument::parse(&exported)?), counts(&doc));
         Ok(())
     }
 }

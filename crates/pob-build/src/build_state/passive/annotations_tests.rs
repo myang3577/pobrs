@@ -1,7 +1,7 @@
 //! Passive tree annotations of both games through the game-neutral facade.
 
 use pob_core::Game;
-use pob_core::tree_annotations::AnointedNode;
+use pob_core::tree_annotations::{AnointedNode, UnconnectedNodes};
 use serde_json::{Value, json};
 
 use crate::tests::data_with_tree;
@@ -96,6 +96,29 @@ fn poe1_anointed_notable_and_radius_jewel_are_annotated() -> TestResult {
     assert_eq!(jewel.item_name, "Test Jewel, Cobalt Jewel");
     assert_eq!((jewel.inner_radius, jewel.outer_radius), (0.0, 960.0));
     assert_eq!(jewel.affected_nodes, [11, 15]);
+    assert_eq!(annotations.unconnected_nodes, [near_nodes()]);
+    Ok(())
+}
+
+/// The nodes in the radius of socket 10 that its jewel lets the spec allocate without a path.
+fn near_nodes() -> UnconnectedNodes {
+    UnconnectedNodes {
+        socket_id: 10,
+        node_ids: vec![11, 15],
+    }
+}
+
+#[test]
+fn poe2_jewel_lets_the_spec_allocate_nodes_in_radius_without_a_path() -> TestResult {
+    let game_data = annotation_data(Game::Poe2, "Sorceress")?;
+    let doc = import_build_input(&build_xml(
+        Game::Poe2,
+        "Sorceress",
+        "",
+        "Radius: Small\nPassives in Radius can be Allocated without being connected to your tree",
+    ))?;
+    let annotations = passive_tree_annotations(&doc, &game_data)?;
+    assert_eq!(annotations.unconnected_nodes, [near_nodes()]);
     Ok(())
 }
 

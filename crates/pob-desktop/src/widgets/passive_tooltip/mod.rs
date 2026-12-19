@@ -189,6 +189,7 @@ pub struct PassiveTooltip {
     pub(super) threshold_attributes: Vec<ThresholdAttribute>,
     pub(super) start_distance: u32,
     pub(super) path_length: usize,
+    pub(super) without_path: bool,
     pub(super) traced_nodes: Option<usize>,
     pub(super) preview: Option<NodeDiffPreview>,
     pub(super) alone: Option<NodeDiffPreview>,
@@ -219,6 +220,7 @@ impl PassiveTooltip {
             threshold_attributes: Vec::new(),
             start_distance: 0,
             path_length: 0,
+            without_path: false,
             traced_nodes: None,
             preview: None,
             alone: None,
@@ -297,6 +299,12 @@ impl PassiveTooltip {
     /// The number of points that the path to the node costs.
     pub const fn path_length(mut self, length: usize) -> Self {
         self.path_length = length;
+        self
+    }
+
+    /// Whether a jewel lets the build allocate the node without a path to it.
+    pub const fn without_path(mut self, without_path: bool) -> Self {
+        self.without_path = without_path;
         self
     }
 

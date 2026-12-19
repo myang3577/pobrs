@@ -54,7 +54,7 @@ pub use skill::{
 pub use stat_map::skill_type_name;
 pub use tree::{
     disconnected_nodes, jewel_radii, node_granted_skills, passive_tree_annotations, spec_class,
-    unsupported_stat_lines,
+    unconnected_nodes, unsupported_stat_lines,
 };
 
 /// Highest character level `PoB` calculates.
