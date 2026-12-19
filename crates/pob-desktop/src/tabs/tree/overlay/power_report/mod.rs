@@ -1,5 +1,6 @@
 //! Power Report drawer displayed under the tree toolbar when `Show Power Report` is active.
 
+mod focus;
 pub(crate) mod rows;
 
 use gpui::{
@@ -17,6 +18,7 @@ use self::rows::{
 };
 use crate::tabs::tree::toolbar::power_stats::metric_label;
 use crate::widgets::colors;
+use crate::widgets::focus_within::FocusTargets;
 use rubigo::TextTooltip;
 
 /// Tracks the focused row along with its allocated state when focused so allocation edits clear
@@ -43,6 +45,8 @@ pub(crate) struct PowerReportState {
     scope: (u64, PowerMetric, bool),
     filter_select: Entity<Select>,
     scroll_handle: ScrollHandle,
+    /// The rows of nodes, by node ID.
+    row_focus: FocusTargets<u32>,
     _subscription: Subscription,
 }
 
@@ -78,6 +82,7 @@ impl PowerReportState {
             scope: (0, PowerMetric::OffenseDefense, false),
             filter_select,
             scroll_handle: ScrollHandle::new(),
+            row_focus: FocusTargets::default(),
             _subscription: subscription,
         }
     }
@@ -202,6 +207,7 @@ impl PowerReportState {
                     ix,
                     row,
                     !row.cluster && focused_id == Some(row.node_id),
+                    &self.row_focus,
                     on_focus.clone(),
                     on_hover.clone(),
                     cx,
@@ -439,6 +445,7 @@ fn render_row<V: 'static>(
     ix: usize,
     row: &PowerReportRow,
     is_focused: bool,
+    row_focus: &FocusTargets<u32>,
     on_focus: impl Fn(&mut V, u32, bool, &mut Context<V>) + 'static,
     on_hover: impl Fn(&mut V, Option<u32>, &mut Context<V>) + 'static,
     cx: &Context<V>,
@@ -504,7 +511,9 @@ fn render_row<V: 'static>(
         ));
 
     if !is_cluster {
-        line = line
+        line = row_focus
+            .track(&node_id, line, cx)
+            .0
             .cursor_pointer()
             .on_hover(move |hovered, _, cx| {
                 let target = (*hovered).then_some(node_id);

@@ -2,6 +2,7 @@
 
 mod canvas;
 mod interactions;
+mod power_report;
 mod shortcuts;
 mod timeless;
 mod tools;
