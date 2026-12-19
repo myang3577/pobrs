@@ -239,8 +239,8 @@ impl CalcsTab {
         let (library, label, button) = match source {
             MinionSource::Specters if game == Game::Poe1 || !self.options.show_minion => (
                 MonsterLibrary::Specters,
-                "Specter Library",
-                "Manage Specters...",
+                "Spectre Library",
+                "Manage Spectres...",
             ),
             MinionSource::Beasts if game == Game::Poe2 && !self.options.show_minion => {
                 (MonsterLibrary::Beasts, "Beast Library", "Manage Beasts...")

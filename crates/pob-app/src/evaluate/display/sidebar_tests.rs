@@ -78,6 +78,18 @@ fn rows_have_the_order_labels_and_formats_of_upstream() -> TestResult {
 }
 
 #[test]
+fn armor_uses_the_label_from_the_display_data() -> TestResult {
+    let mut data = pob_fixtures::display(Game::Poe1)?;
+    data.sidebar = vec![serde_json::from_str(
+        r#"{"stat":{"stat":"Armour","label":"Armour","fmt":"d"}}"#,
+    )?];
+    let output = UnifiedCalcOutput::poe1_stats([("Armour", 200.0)]);
+    let shown = sidebar_view(&data, &output, &AllocationCounts::default());
+    assert_eq!(texts(&shown), pairs(&[("Armour", "200")]));
+    Ok(())
+}
+
+#[test]
 fn zero_shows_only_with_a_condition() -> TestResult {
     let output = UnifiedCalcOutput::poe1_stats([("Life", 0.0), ("FireResist", 0.0)]);
     assert_eq!(

@@ -39,7 +39,7 @@ pub(in crate::calc) fn mana(b: &mut Breakdowns, pool: &Pool) {
     let mut lines = scaled(pool);
     if pool.conversion != 0.0 {
         lines.push(format!(
-            "x {} ^8(converted to Armor)",
+            "x {} ^8(converted to Armour)",
             f(1.0 - pool.conversion / 100.0, 2)
         ));
     }

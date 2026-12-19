@@ -258,7 +258,7 @@ impl MainSkillControls {
     fn sync_minion_choices(&mut self, minion: &MinionChoices, cx: &mut gpui::App) {
         let (entries, ids) = if minion.options.is_empty() {
             (
-                vec![SelectEntry::option("<No specters in build>")],
+                vec![SelectEntry::option("<No spectres in build>")],
                 Vec::new(),
             )
         } else {

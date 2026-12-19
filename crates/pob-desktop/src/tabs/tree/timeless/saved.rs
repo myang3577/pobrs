@@ -11,7 +11,7 @@ pub(crate) const DEVOTION_MODIFIERS: [&str; 17] = [
     "Any",
     "Totem Damage",
     "Brand Damage",
-    "Channeling Damage",
+    "Channelling Damage",
     "Area Damage",
     "Elemental Damage",
     "Elemental Resistances",
@@ -24,7 +24,7 @@ pub(crate) const DEVOTION_MODIFIERS: [&str; 17] = [
     "Mana Cost (legacy)",
     "Mana Cost Efficiency",
     "Non-Curse Aura Effect",
-    "Defenses from Shield",
+    "Defences from Shield",
 ];
 
 /// Saved conqueror index offset: jewel types 1..=6 reserve index 1 for upstream `"Any"`, while

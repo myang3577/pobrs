@@ -284,7 +284,7 @@ impl TriggerContext<'_> {
             // `CalcTriggers.lua:414-419`.
             gain.lines = vec![
                 format!(
-                    "^8({} whole meters of a {}m roll, {} rolls per second)",
+                    "^8({} whole metres of a {}m roll, {} rolls per second)",
                     d(meters),
                     f(distance, 2),
                     f(1.0 / time, 2)

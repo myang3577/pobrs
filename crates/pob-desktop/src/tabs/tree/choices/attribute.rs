@@ -16,19 +16,6 @@ use super::{
     closeable_modal,
 };
 
-/// Display label of a [`PassiveAttribute`].
-#[must_use]
-pub(crate) const fn attribute_label(attribute: PassiveAttribute) -> &'static str {
-    match attribute {
-        PassiveAttribute::Strength => "Strength",
-        PassiveAttribute::Dexterity => "Dexterity",
-        PassiveAttribute::Intelligence => "Intelligence",
-        PassiveAttribute::Damage => "Damage",
-        PassiveAttribute::Defenses => "Defenses",
-        PassiveAttribute::CostEfficiency => "Cost Efficiency",
-    }
-}
-
 /// Filters `options` to those unlocked by `allocated`.
 #[must_use]
 pub(crate) fn unlocked_attributes(
@@ -53,7 +40,7 @@ pub(crate) fn next_attribute(
 ) -> Option<PassiveAttribute> {
     let idx = unlocked
         .iter()
-        .position(|&attr| attribute_label(attr) == current_name)?;
+        .position(|attr| attr.name() == current_name)?;
     unlocked.get((idx + 1) % unlocked.len()).copied()
 }
 
@@ -169,7 +156,7 @@ impl AttributePickerState {
         let selected_ix = initial.and_then(|attr| unlocked.iter().position(|&a| a == attr));
         let entries = unlocked
             .iter()
-            .map(|&attr| SelectEntry::option(attribute_label(attr)))
+            .map(|attr| SelectEntry::option(attr.name()))
             .collect();
         self.select.update(cx, |select, cx| {
             select.set_entries(entries, cx);

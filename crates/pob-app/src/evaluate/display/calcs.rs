@@ -14,7 +14,6 @@ use pob_data_gen::display::{
 
 use super::actor::{Actor, MINION_PREFIX};
 use super::breakdown_index::sidebar_breakdown_label;
-use super::labels::display_label;
 
 /// A section of the Calcs tab with at least one row.
 #[derive(Debug, Clone, PartialEq)]
@@ -175,7 +174,7 @@ impl<'a> CalcSections<'a> {
         let row = sub.rows.get(row)?;
         let cell = row.cells.get(cell)?;
         Some(CellBreakdown {
-            label: display_label(row.label.as_deref().unwrap_or(&sub.label)),
+            label: row.label.as_deref().unwrap_or(&sub.label),
             parts: self.parts(cell),
         })
     }
@@ -191,7 +190,7 @@ impl<'a> CalcSections<'a> {
         let breakdown = self.actor.breakdown(key)?;
         let label = sidebar_breakdown_label(data, show_minion, key).unwrap_or(key);
         Some(CellBreakdown {
-            label: display_label(label),
+            label,
             parts: vec![CellPart {
                 label: None,
                 breakdown: Some(Cow::Borrowed(breakdown)),
@@ -274,7 +273,7 @@ impl<'a> CalcSections<'a> {
             .collect();
         CalcSubSectionView {
             id: calcs_subsection_id(&sub.label),
-            label: display_label(&sub.label).to_owned(),
+            label: sub.label.clone(),
             extra: sub
                 .extra
                 .as_ref()
@@ -287,7 +286,7 @@ impl<'a> CalcSections<'a> {
 
     fn row(&self, path: &str, row: &'a CalcRow) -> CalcRowView {
         CalcRowView {
-            label: row.label.as_deref().map(display_label).map(str::to_owned),
+            label: row.label.clone(),
             color: row.color.clone(),
             cells: row
                 .cells
@@ -343,7 +342,7 @@ impl<'a> CalcSections<'a> {
         let explicit_mod_type = entry.mods.as_ref().and_then(|query| query.mod_type);
         let multi_stat = entry.mods.as_ref().is_some_and(|query| query.is_list);
         CellPart {
-            label: entry.label.as_deref().map(display_label),
+            label: entry.label.as_deref(),
             breakdown,
             mods,
             explicit_mod_type,

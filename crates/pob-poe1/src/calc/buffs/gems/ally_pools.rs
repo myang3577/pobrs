@@ -46,7 +46,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalSpectreLife",
-        label: "Total Specter Life",
+        label: "Total Spectre Life",
         mitigation: "SpectreAllyDamageMitigation",
         redirect: Some("takenFromSpectresBeforeYou"),
         fallback: None,

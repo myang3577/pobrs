@@ -115,7 +115,7 @@ fn item_condition_excludes_non_life_body_armor_lines() {
 
 #[test]
 fn item_condition_counts_keystones_as_body_armor_life_lines() {
-    // "15% increased maximum Life if there are no Life Modifiers on Equipped Body Armor"
+    // "15% increased maximum Life if there are no Life Modifiers on Equipped Body Armour"
     let tag = ItemConditionTag {
         item_slot: "body armour".into(),
         search_cond: Some("life".into()),

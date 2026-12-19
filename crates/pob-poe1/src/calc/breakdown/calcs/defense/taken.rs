@@ -196,7 +196,7 @@ impl HitMitigation {
             ));
         }
         if let Some(percent) = self.armor_applies.filter(|percent| ne(*percent, 100.0)) {
-            lines.push(format!("{}% percent of armor applies", d(percent)));
+            lines.push(format!("{}% percent of armour applies", d(percent)));
         }
     }
 }
@@ -206,7 +206,7 @@ pub(in crate::calc) fn damage_reduction(b: &mut Breakdowns, kind: &str, hit: &Hi
     let mut lines = Vec::new();
     if hit.armor_reduct != 0.0 {
         hit.armor_lines(&mut lines);
-        lines.push(format!("Reduction from Armor: {}%", d(hit.armor_reduct)));
+        lines.push(format!("Reduction from Armour: {}%", d(hit.armor_reduct)));
     }
     if hit.reduction != 0.0 {
         lines.push(format!(
@@ -254,7 +254,7 @@ pub(in crate::calc) fn taken_hit_mult(b: &mut Breakdowns, kind: &str, hit: &HitM
     if hit.armor_reduct != 0.0 {
         hit.armor_lines(&mut lines);
         lines.push(format!(
-            "Reduction from Armor: {}",
+            "Reduction from Armour: {}",
             f(1.0 - hit.armor_reduct / 100.0, 2)
         ));
     }
