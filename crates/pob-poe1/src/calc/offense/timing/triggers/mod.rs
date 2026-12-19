@@ -37,8 +37,8 @@ const DEATH_TRIGGER_TIME: f64 = 60_000.0;
 pub(in super::super) struct Trigger {
     /// Modifiers of the triggered skill, with the trigger rate as `SkillData`.
     pub(in super::super) mods: Vec<Mod>,
-    /// Whether the skill cannot be used.
-    pub(in super::super) disabled: bool,
+    /// Why the skill cannot be used (`disableReason`). `None` when it can.
+    pub(in super::super) disable_reason: Option<&'static str>,
     /// Name of the trigger, which the Full DPS list shows (`infoTrigger`).
     pub(in super::super) name: Option<String>,
 }
@@ -52,7 +52,7 @@ impl Trigger {
         mods.push(modlib::skill_data("triggerRate", ModValue::Number(rate)));
         Self {
             mods,
-            disabled: false,
+            disable_reason: None,
             name: None,
         }
     }
@@ -96,6 +96,8 @@ impl<'e, 'p> TriggerContext<'e, 'p> {
             let mut mods = triggered_damage(self.db, self.cfg);
             let time = ModValue::Number(DEATH_TRIGGER_TIME);
             mods.push(modlib::skill_data("triggerTime", time));
+            let name = &self.skill.skill.name;
+            out.skill.info_message = Some(format!("{name} Triggered on Death"));
             return Some(Trigger {
                 mods,
                 ..Trigger::default()
@@ -114,17 +116,26 @@ impl<'e, 'p> TriggerContext<'e, 'p> {
                 let trigger = channeling::calculate(self, out);
                 // Without a channeling skill or a skill that it triggers (`CalcTriggers.lua:256`).
                 if trigger.is_none() {
-                    out.assumes_self_cast = true;
+                    let message = format!("No {} Triggering Skill Found", channeling::NAME);
+                    out.skill.set_self_cast_info(message);
                 }
                 trigger
             }
-            Handler::Focus => Some(Trigger {
-                name: Some("Focus".to_owned()),
-                ..focus::calculate(self, out)?
-            }),
+            Handler::Focus => {
+                let trigger = focus::calculate(self, out)?;
+                out.skill.info_message = Some("Assuming perfect focus Re-Use".to_owned());
+                Some(Trigger {
+                    name: Some("Focus".to_owned()),
+                    ..trigger
+                })
+            }
             Handler::Snipe => snipe::calculate(self, out),
-            Handler::Disabled => Some(Trigger {
-                disabled: true,
+            Handler::Untriggered(message) => {
+                out.skill.info_message = Some(message.to_owned());
+                None
+            }
+            Handler::Disabled(reason) => Some(Trigger {
+                disable_reason: Some(reason),
                 ..Trigger::default()
             }),
         }

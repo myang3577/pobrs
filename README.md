@@ -66,8 +66,8 @@ task dev:desktop   # launch the desktop app
 task i             # alias of task install
 ```
 
-`task dev:desktop` loads game data from the workspace `data/` directory. The packaged app
-loads its bundled game data from the platform resource directory.
+`task dev:desktop` loads the committed game data from the workspace `data/` directory. The
+packaged app loads the same data from the platform resource directory.
 
 ## Agent access (MCP)
 
@@ -120,10 +120,9 @@ task clean      # remove build artifacts
   - `Check and test` runs `repoctl check` and `task test`. It runs `task build` on pushes to `main`
     and on manual runs.
 - Release: `.github/workflows/release.yml`
-  - `Export bundled game data` exports the pinned PoE 1 and PoE 2 game data into `data/`.
   - `Build desktop bundle` packages the `pobrs` desktop app with `cargo-packager` (`task package`) on
     macOS (`.app` and `.dmg`), Windows (NSIS installer), and Linux (`.deb` and `.AppImage`),
-    bundling `data/` and registering the `pob://` and `pob2://` URL schemes.
+    bundling the committed `data/` and registering the `pob://` and `pob2://` URL schemes.
 
 ## Repository checks
 
