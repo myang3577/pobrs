@@ -12,19 +12,10 @@ pub fn gold() -> Hsla {
     rgb(0xff_d7_00).into()
 }
 
-/// Formats an unsigned integer with US-style comma separators (for example `12,345`).
+/// Formats an unsigned integer with the locale’s grouping separator.
 #[must_use]
 pub fn format_thousands(value: u64) -> String {
-    let digits = value.to_string();
-    let len = digits.len();
-    let mut out = String::with_capacity(len + len / 3);
-    for (index, ch) in digits.chars().enumerate() {
-        if index > 0 && (len - index).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    out
+    pob_format::localize_number(&value.to_string())
 }
 
 /// Renders a vertical list of [`PreviewStatDelta`] lines in positive/negative colors.

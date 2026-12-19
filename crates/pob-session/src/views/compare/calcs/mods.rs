@@ -1,6 +1,8 @@
 //! The modifiers of a cell breakdown of both builds (`CompareCalcsHelpers.DrawCalcsTooltip`):
 //! those that both builds have, and those of one build only.
 
+use pob_format::localize_number;
+
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
@@ -91,21 +93,13 @@ pub const fn mod_type_label(mod_type: ModType) -> &'static str {
 fn plain_number(value: f64) -> String {
     let rounded = (value * 10_000.0).round() / 10_000.0;
     let text = format!("{:.4}", rounded.abs());
-    let (whole, fraction) = text.split_once('.').unwrap_or((&text, ""));
-    let fraction = fraction.trim_end_matches('0');
-    let mut grouped = String::new();
-    for (index, digit) in whole.chars().enumerate() {
-        if index > 0 && (whole.len() - index).is_multiple_of(3) {
-            grouped.push(',');
-        }
-        grouped.push(digit);
-    }
     let sign = if rounded < 0.0 { "-" } else { "" };
-    if fraction.is_empty() {
-        format!("{sign}{grouped}")
+    let digits = if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.')
     } else {
-        format!("{sign}{grouped}.{fraction}")
-    }
+        &text
+    };
+    format!("{sign}{}", localize_number(digits))
 }
 
 fn signed(value: f64) -> String {

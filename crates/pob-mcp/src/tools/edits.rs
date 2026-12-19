@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::build::StatValue;
-use super::{SessionRead, ToolError, ToolResult, Tools, agent_changed, session_read};
+use super::{NumberFormat, SessionRead, ToolError, ToolResult, Tools, agent_changed, session_read};
 
 /// The arguments of `evaluate_edits`.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -55,6 +55,8 @@ impl From<ExpectedVersion> for BuildRevision {
 pub(crate) struct StatChanges {
     /// The sidebar stats that the edits change.
     pub(crate) changes: Vec<StatChange>,
+    /// The separators of the numbers in the text of the answer.
+    pub(crate) number_format: NumberFormat,
 }
 
 /// The change of a stat.
@@ -100,7 +102,7 @@ impl Tools {
         Ok(session_read(
             id,
             evaluated.revision,
-            stat_changes(evaluated.changes),
+            self.stat_changes(evaluated.changes),
         ))
     }
 
@@ -121,13 +123,14 @@ impl Tools {
         Ok(session_read(
             id,
             applied.revision,
-            stat_changes(applied.changes),
+            self.stat_changes(applied.changes),
         ))
     }
-}
 
-fn stat_changes(changes: Vec<PreviewStatDelta>) -> StatChanges {
-    StatChanges {
-        changes: changes.into_iter().map(StatChange::from).collect(),
+    fn stat_changes(&self, changes: Vec<PreviewStatDelta>) -> StatChanges {
+        StatChanges {
+            changes: changes.into_iter().map(StatChange::from).collect(),
+            number_format: self.number_format.clone(),
+        }
     }
 }

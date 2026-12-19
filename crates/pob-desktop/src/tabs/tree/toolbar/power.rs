@@ -26,7 +26,8 @@ const BUILDING_MESSAGE: &str = "Building Power Report...";
 /// Help tooltip for the `Show Node Power:` checkbox.
 pub(crate) const SHOW_POWER_HELP: &str = "When enabled, an estimate of the offensive and defensive strength of\n\
 each unallocated passive is calculated and displayed visually.\n\
-Offensive power shows as red, defensive power as blue.";
+Offensive power shows as orange, defensive power as blue.\n\
+For a single stat, gains show as blue and losses as orange.";
 
 const DEPTH_HELP: &str = "Limit of Node distance to search (lower = faster)";
 

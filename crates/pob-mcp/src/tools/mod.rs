@@ -7,6 +7,7 @@ mod build;
 mod edits;
 mod export;
 mod items;
+mod number_format;
 mod search;
 mod sessions;
 mod skills;
@@ -34,6 +35,7 @@ pub(crate) use build::{Stats, StatsParams, Summary};
 pub(crate) use edits::{ApplyEditsParams, EvaluateEditsParams, StatChanges};
 pub(crate) use export::ExportedBuild;
 pub(crate) use items::{BuildConfig, BuildItems};
+pub(crate) use number_format::NumberFormat;
 pub(crate) use search::{SearchParams, SearchResults};
 pub(crate) use sessions::{ClosedSession, OpenSessionParams, SessionInfo, SessionList};
 pub(crate) use skills::Skills;
@@ -51,6 +53,7 @@ const MAX_LIMIT: usize = 100;
 #[derive(Debug, Clone)]
 pub(crate) struct Tools {
     sessions: Sessions,
+    number_format: NumberFormat,
 }
 
 /// Why a tool did not answer. The message tells the agent what to change.
@@ -155,9 +158,17 @@ pub(crate) struct SessionRead<T> {
 }
 
 impl Tools {
-    /// Creates the tools over `sessions`.
-    pub(crate) const fn new(sessions: Sessions) -> Self {
-        Self { sessions }
+    /// Creates the tools over `sessions`, whose number text uses `number_format`.
+    pub(crate) const fn new(sessions: Sessions, number_format: NumberFormat) -> Self {
+        Self {
+            sessions,
+            number_format,
+        }
+    }
+
+    /// The separators of the numbers in answer text.
+    pub(crate) const fn number_format(&self) -> &NumberFormat {
+        &self.number_format
     }
 
     /// The open session with the ID text `id`.

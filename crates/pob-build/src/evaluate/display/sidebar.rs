@@ -2,8 +2,9 @@
 
 use pob_core::{FullDpsPart, Game};
 use pob_data_gen::display::{
-    DisplayData, DisplayLine, DisplayNote, DisplayStat, NumberFormat, StatSuffix, group_thousands,
+    DisplayData, DisplayLine, DisplayNote, DisplayStat, NumberFormat, StatSuffix,
 };
+use pob_format::localize_number;
 
 use super::actor::Actor;
 use super::breakdown_index::breakdown_cell;
@@ -280,7 +281,10 @@ impl<'a> ActorSidebar<'a> {
             .and_then(|name| self.actor.number(name))
             .filter(|&over| over > 0.0);
         if let Some(over) = over_cap {
-            return Some(format!("+{:.0}%", over.trunc()));
+            return Some(format!(
+                "+{}%",
+                localize_number(&format!("{:.0}", over.trunc()))
+            ));
         }
         if let Some(condition) = &stat.suffix_cond_func
             && !condition.holds(value, &self.actor)
@@ -309,7 +313,7 @@ impl<'a> ActorSidebar<'a> {
             key: format!("{}:{}", self.actor.key(&note.label_stat), note.val),
             label: note.label.clone(),
             color: note.color.clone(),
-            text: format!("{}%", group_thousands(&value.to_string())),
+            text: format!("{}%", localize_number(&value.to_string())),
             note: Some(note.val.clone()),
             skill_part: None,
             source: None,
@@ -360,7 +364,7 @@ fn skill_label(game: Game, part: &FullDpsPart) -> String {
         Game::Poe2 => ((part.count - 1.0).abs() > f64::EPSILON).then(|| general_number(part.count)),
     };
     match count {
-        Some(count) => format!("{count}x {}{trigger}", part.name),
+        Some(count) => format!("{}x {}{trigger}", localize_number(&count), part.name),
         None => format!("{}{trigger}", part.name),
     }
 }

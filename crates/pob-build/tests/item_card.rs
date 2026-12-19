@@ -228,7 +228,7 @@ fn poe1_flask_and_tincture_cards_show_what_they_do_when_used() -> TestResult {
     assert_eq!(
         usage(&life),
         [
-            "Recovers 1680 Life over 4.00 Seconds",
+            "Recovers 1,680 Life over 4.00 Seconds",
             "Consumes 11 of 55 Charges on use"
         ]
     );

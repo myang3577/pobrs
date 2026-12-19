@@ -88,6 +88,7 @@ fn main() -> ExitCode {
 
 /// Runs the app as the first process, which serves later launches through `instance`.
 fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
+    pob_format::init_system_locale();
     let sessions = Sessions::new(data_dir.join("builds"), data_dir.join("settings.json"));
     let endpoint = pob_mcp::start(sessions.clone());
     let asset_source = GameAssets::new(sessions.assets().clone());
