@@ -7,7 +7,7 @@ use gpui::Context;
 use pob_app::{AnointRankEntry, AnointRankResult, CancelToken, PowerStat};
 
 use super::AnointDialog;
-use crate::workbench::CancellableTask;
+use crate::workbench::CancelableTask;
 
 /// The delay after a typed search before the ranking.
 const SEARCH_DELAY: Duration = Duration::from_millis(200);
@@ -25,7 +25,7 @@ struct Ranked {
 #[derive(Default)]
 pub(super) struct AnointRanking {
     /// The ranking that runs, and its task.
-    pending: Option<(RankKey, CancellableTask)>,
+    pending: Option<(RankKey, CancelableTask)>,
     done: Option<Ranked>,
 }
 
@@ -122,6 +122,6 @@ impl AnointRanking {
                 }
             });
         });
-        dialog.ranking.pending = Some((key, CancellableTask::new(cancel, task)));
+        dialog.ranking.pending = Some((key, CancelableTask::new(cancel, task)));
     }
 }

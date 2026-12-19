@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 use roxmltree::{Node, NodeId};
 
-use super::unmodelled::{self, Unmodelled};
+use super::unmodeled::{self, Unmodeled};
 use super::{BuildXmlError, attribute_text};
 
 /// A build XML element and the attributes and children that the model read from it.
@@ -30,15 +30,15 @@ impl<'a, 'i> Reader<'a, 'i> {
     }
 
     /// Returns the attributes and child elements that were not read.
-    pub(super) fn unmodelled(self) -> Result<Unmodelled, BuildXmlError> {
+    pub(super) fn unmodeled(self) -> Result<Unmodeled, BuildXmlError> {
         let rest = self
             .node
             .children()
             .filter(|child| !self.read_children.contains(&child.id()));
-        Ok(Unmodelled {
-            attributes: unmodelled::attributes(self.node, &self.read_attributes),
-            children: unmodelled::elements(self.name(), rest)?,
-            ..Unmodelled::default()
+        Ok(Unmodeled {
+            attributes: unmodeled::attributes(self.node, &self.read_attributes),
+            children: unmodeled::elements(self.name(), rest)?,
+            ..Unmodeled::default()
         })
     }
 

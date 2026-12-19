@@ -56,16 +56,16 @@ fn a_sidebar_stat_shows_the_breakdown_of_its_calcs_cell() -> TestResult {
 }
 
 /// Upstream marks `Base from Armours` (`gearOnly`) with `skipSideBarIndex`, so sidebar breakdowns
-/// for Energy Shield, Armour, and Evasion resolve to `Total` instead of the gear-only row.
+/// for Energy Shield, Armor, and Evasion resolve to `Total` instead of the gear-only row.
 #[test]
 fn sidebar_breakdown_skips_gear_only_rows_for_total() -> TestResult {
     let mut data = pob_fixtures::display(Game::Poe1)?;
     let rows = &mut data.calc_sections[1].sub_sections[0].rows;
-    let mut base_from_armours = rows[1].clone();
-    base_from_armours.label = Some("Base from Armours".to_owned());
-    base_from_armours.cells[0].entries.truncate(1);
-    base_from_armours.cells[0].entries[0].gear_only = true;
-    rows.insert(1, base_from_armours);
+    let mut base_from_armors = rows[1].clone();
+    base_from_armors.label = Some("Base from Armours".to_owned());
+    base_from_armors.cells[0].entries.truncate(1);
+    base_from_armors.cells[0].entries[0].gear_only = true;
+    rows.insert(1, base_from_armors);
 
     let cell_id = breakdown_cell(&data, "Life").ok_or("no breakdown cell")?;
     assert_eq!(cell_id, "1.0.2.0");
@@ -150,9 +150,11 @@ fn pre_effective_crit_chance_falls_back_to_direct_breakdown() -> TestResult {
 }
 
 #[test]
-fn a_cell_of_the_base_from_armours_shows_the_armour_items_alone() -> TestResult {
+fn a_cell_of_the_base_from_armors_shows_the_armor_items_alone() -> TestResult {
     let mut data = pob_fixtures::display(Game::Poe1)?;
-    let entries = &mut data.calc_sections[1].sub_sections[0].rows[1].cells[0].entries;
+    let row = &mut data.calc_sections[1].sub_sections[0].rows[1];
+    row.label = Some("Base from Armours".to_owned());
+    let entries = &mut row.cells[0].entries;
     entries.truncate(1);
     entries[0].gear_only = true;
     let db = ModDB::new();
@@ -172,8 +174,9 @@ fn a_cell_of_the_base_from_armours_shows_the_armour_items_alone() -> TestResult 
     let cell = sections
         .cell_breakdown(&data, "1.0.1.0")
         .ok_or("no breakdown")?;
+    assert_eq!(cell.label, "Base from Armours");
     let tables = cell.parts[0].breakdown.as_ref().ok_or("no part")?;
-    // `CalcBreakdownControl.lua:244-257`: Value, Source, and Name of the armour items.
+    // `CalcBreakdownControl.lua:244-257`: Value, Source, and Name of the armor items.
     assert_eq!(
         tables.tables[0].rows,
         [["40", "Helmet", "^xC8C8C8Iron Hat"]]
@@ -184,7 +187,7 @@ fn a_cell_of_the_base_from_armours_shows_the_armour_items_alone() -> TestResult 
 #[test]
 fn the_lists_of_buffs_and_curses_open_their_modifiers() -> TestResult {
     let data = pob_fixtures::display(Game::Poe1)?;
-    let armour = BreakdownEntry {
+    let armor = BreakdownEntry {
         mod_name: "Armour".to_owned(),
         mod_type: ModType::Base,
         value: 100.0,
@@ -196,7 +199,7 @@ fn the_lists_of_buffs_and_curses_open_their_modifiers() -> TestResult {
     output.breakdowns.set_breakdown(
         "SkillBuffs",
         CalcBreakdown {
-            mods: vec![armour.clone()],
+            mods: vec![armor.clone()],
             ..CalcBreakdown::default()
         },
     );
@@ -207,7 +210,7 @@ fn the_lists_of_buffs_and_curses_open_their_modifiers() -> TestResult {
     // `CalcsTab.lua:141`: the row of the list shows `breakdown.SkillBuffs`.
     assert_eq!(cell.label, "Aura and Buff Skills");
     let mods = cell.parts[0].breakdown.as_ref().map(|b| b.mods.clone());
-    assert_eq!(mods, Some(vec![armour]));
+    assert_eq!(mods, Some(vec![armor]));
     let curses = sections.cell_breakdown(&data, "SkillDebuffs");
     assert!(curses.is_some_and(|cell| cell.parts[0].breakdown.is_none()));
     Ok(())

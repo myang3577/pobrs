@@ -1,4 +1,4 @@
-//! Equipped items: local defences and weapon data, plus global modifiers.
+//! Equipped items: local defenses and weapon data, plus global modifiers.
 
 mod anoints;
 mod card;
@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use pob_core::build_xml::RawItem;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
-use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
+use pob_data_gen::game_data::{ArmorStats, BaseItemDef, GameDataBundle};
 
 pub(super) use self::anoints::missing_anoints;
 pub use self::card::item_card;
@@ -40,10 +40,10 @@ use super::setup::slot_mods;
 use crate::item::{ItemBases, ItemRarity, ParsedItem, SocketColor};
 use crate::mod_parser::{JoinMode, parse_tagged_lines};
 
-/// Defences granted by one armour piece after local modifiers.
+/// Defenses granted by one armor piece after local modifiers.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub(super) struct ItemDefences {
-    pub(super) armour: f64,
+pub(super) struct ItemDefenses {
+    pub(super) armor: f64,
     pub(super) evasion: f64,
     pub(super) energy_shield: f64,
     pub(super) ward: f64,
@@ -56,7 +56,7 @@ pub(super) struct SlotItem {
     pub(super) slot: String,
     pub(super) name: String,
     pub(super) item_type: String,
-    pub(super) defences: Option<ItemDefences>,
+    pub(super) defenses: Option<ItemDefenses>,
     pub(super) weapon: Option<WeaponData>,
     /// The weapon as the off hand weapon, if its attacks use it in both hands.
     pub(super) off_weapon: Option<WeaponData>,
@@ -102,8 +102,8 @@ pub(super) fn item_mods_for(item: &ParsedItem, source: &str) -> Vec<Mod> {
     mods
 }
 
-/// Names of modifiers that only change the defences of an armour piece.
-const LOCAL_DEFENCE_NAMES: [&str; 8] = [
+/// Names of modifiers that only change the defenses of an armor piece.
+const LOCAL_DEFENSE_NAMES: [&str; 8] = [
     "Defences",
     "Armour",
     "Evasion",
@@ -114,7 +114,7 @@ const LOCAL_DEFENCE_NAMES: [&str; 8] = [
     "EvasionAndEnergyShield",
 ];
 
-fn is_local_defence(m: &Mod, is_shield: bool) -> bool {
+fn is_local_defense(m: &Mod, is_shield: bool) -> bool {
     let plain = m.tags.is_empty() && m.keyword_flags.is_empty() && m.flags.is_empty();
     let kind = matches!(m.mod_type, ModType::Base | ModType::Inc);
     if m.name == "ArmourData" {
@@ -122,7 +122,7 @@ fn is_local_defence(m: &Mod, is_shield: bool) -> bool {
     }
     plain
         && kind
-        && (LOCAL_DEFENCE_NAMES.contains(&m.name.as_str())
+        && (LOCAL_DEFENSE_NAMES.contains(&m.name.as_str())
             || (m.name == "AlternateQualityArmour" && m.mod_type == ModType::Base)
             || (is_shield && m.name == "BlockChance"))
 }
@@ -174,8 +174,8 @@ fn sum(mods: &[Mod], names: &[&str], mod_type: ModType) -> f64 {
         .sum()
 }
 
-/// One defence type of an armour piece.
-struct DefenceSpec<'a> {
+/// One defense type of an armor piece.
+struct DefenseSpec<'a> {
     min: f64,
     max: f64,
     displayed: Option<u32>,
@@ -184,9 +184,9 @@ struct DefenceSpec<'a> {
     inc_names: &'a [&'a str],
 }
 
-fn defence_value(spec: &DefenceSpec<'_>, mods: &[Mod], quality: f64) -> f64 {
+fn defense_value(spec: &DefenseSpec<'_>, mods: &[Mod], quality: f64) -> f64 {
     let flat = sum(mods, spec.base_names, ModType::Base);
-    // Local `Defences` raises every defence of the piece (`calcLocal(modList, "Defences", "INC")`).
+    // Local `Defences` raises every defense of the piece (`calcLocal(modList, "Defences", "INC")`).
     let inc = sum(mods, spec.inc_names, ModType::Inc) + sum(mods, &["Defences"], ModType::Inc);
     let scaled = |value: f64| value * (1.0 + inc / 100.0) * (1.0 + quality / 100.0);
     let variance = spec.max - spec.min;
@@ -206,8 +206,8 @@ const ES_NAMES: &[&str] = &[
     "EvasionAndEnergyShield",
 ];
 
-/// Sets the defences that lines such as `No Chance to Block` fix (`ArmourData`).
-fn set_defences(defences: &mut ItemDefences, mods: &[Mod]) {
+/// Sets the defenses that lines such as `No Chance to Block` fix (`ArmourData`).
+fn set_defenses(defenses: &mut ItemDefenses, mods: &[Mod]) {
     for m in mods.iter().filter(|m| m.name == "ArmourData") {
         let ModValue::ListEntry(entry) = &m.value else {
             continue;
@@ -216,19 +216,19 @@ fn set_defences(defences: &mut ItemDefences, mods: &[Mod]) {
             continue;
         };
         match entry.get("key") {
-            Some(ModValue::Text(key)) if key == "BlockChance" => defences.block = value,
-            Some(ModValue::Text(key)) if key == "EnergyShield" => defences.energy_shield = value,
+            Some(ModValue::Text(key)) if key == "BlockChance" => defenses.block = value,
+            Some(ModValue::Text(key)) if key == "EnergyShield" => defenses.energy_shield = value,
             _ => {}
         }
     }
 }
 
-fn armour_defences(
+fn armor_defenses(
     item: &ParsedItem,
-    stats: &ArmourStats,
+    stats: &ArmorStats,
     mods: &[Mod],
     is_shield: bool,
-) -> ItemDefences {
+) -> ItemDefenses {
     let quality = if sum(mods, &["AlternateQualityArmour"], ModType::Base) > 0.0 {
         0.0
     } else {
@@ -240,8 +240,8 @@ fn armour_defences(
                 percentile,
                 base: &'static [&'static str],
                 inc: &'static [&'static str]| {
-        defence_value(
-            &DefenceSpec {
+        defense_value(
+            &DefenseSpec {
                 min,
                 max,
                 displayed,
@@ -256,12 +256,12 @@ fn armour_defences(
     let removed = |key: &str| weapon::data_entries(mods, "ArmourData").any(|(name, _)| name == key);
     let block_base = stats.block_chance + sum(mods, &["BlockChance"], ModType::Base);
     let block_inc = sum(mods, &["BlockChance"], ModType::Inc);
-    ItemDefences {
-        armour: spec(
-            stats.armour_min,
-            stats.armour_max,
-            item.armour_base,
-            item.armour_base_percentile,
+    ItemDefenses {
+        armor: spec(
+            stats.armor_min,
+            stats.armor_max,
+            item.armor_base,
+            item.armor_base_percentile,
             &["Armour", "ArmourAndEvasion", "ArmourAndEnergyShield"],
             &["Armour", "ArmourAndEvasion", "ArmourAndEnergyShield"],
         ),
@@ -446,20 +446,20 @@ pub(super) fn process_parsed(
         slot: slot.to_owned(),
         name: parsed.name.clone(),
         item_type: item_type.clone(),
-        defences: None,
+        defenses: None,
         weapon: None,
         off_weapon: None,
         abyssal_sockets,
         sockets: sockets::item_sockets(&parsed, &mods, base_def),
         req,
     };
-    let mut global = if let Some(stats) = base_def.and_then(|d| d.armour.as_ref()) {
+    let mut global = if let Some(stats) = base_def.and_then(|d| d.armor.as_ref()) {
         let (local, mut global): (Vec<_>, Vec<_>) = mods
             .into_iter()
-            .partition(|m| is_local_defence(m, is_shield));
-        let mut defences = armour_defences(&parsed, stats, &local, is_shield);
-        set_defences(&mut defences, &global);
-        slot_item.defences = Some(defences);
+            .partition(|m| is_local_defense(m, is_shield));
+        let mut defenses = armor_defenses(&parsed, stats, &local, is_shield);
+        set_defenses(&mut defenses, &global);
+        slot_item.defenses = Some(defenses);
         if stats.movement_penalty > 0.0 {
             global.push(
                 Mod::number("MovementSpeed", ModType::Inc, -stats.movement_penalty)

@@ -7,7 +7,7 @@ use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
 use super::kind::{MinionKind, minion_kind};
-use crate::calc::offence::{ResolvedSkill, resolve_skill};
+use crate::calc::offense::{ResolvedSkill, resolve_skill};
 use crate::calc::setup::Env;
 use crate::calc::skill::{enabled_groups, group_active_skills};
 

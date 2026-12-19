@@ -85,7 +85,7 @@ pub use state::{
     ItemCraftState, ItemEnchantmentCatalog, ItemImplicitOptions, ItemRankingSnapshot, ItemReader,
     ItemRollableMod, ItemSockets, LoadoutEdit, LoadoutSelection, ModBrowserEntry, MonsterLevelBase,
     MonsterLibrary, MonsterLibraryCatalog, MonsterOption, NamedLoadout, NodePowerEntry,
-    NodePowerRequest, NodePowerResult, NodePowerSnapshot, OptimiseSockets, PassiveAttribute,
+    NodePowerRequest, NodePowerResult, NodePowerSnapshot, OptimizeSockets, PassiveAttribute,
     PatchField, PowerMetric, PowerStat, RareItemOption, RuneOption, RuneSlotOption, SaveSnapshot,
     SetKind, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate, SocketLimits,
     SpecRefund, SpecSwitch, TaggedModLine, TimelessConquerorOption, TimelessFallbackSnapshot,
@@ -100,7 +100,7 @@ pub use state::{
     gem_skill, gem_spec_color, group_active_skill_options, group_display_label, group_sockets,
     group_source, is_attribute_node, is_granted_gem, is_jewel_text, is_toggleable_consumable_slot,
     item_controls_meta, item_craft_state, item_craft_state_with_data, loadout_spec_info,
-    named_loadouts, node_power_workers, node_tattoos, older_tree_version, optimise_sockets_states,
+    named_loadouts, node_power_workers, node_tattoos, older_tree_version, optimize_sockets_states,
     rank_anoints, set_display_title, tree_versions, vaal_gem_skills,
 };
 

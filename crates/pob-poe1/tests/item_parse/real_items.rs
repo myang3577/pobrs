@@ -90,8 +90,8 @@ fn real_unique_boots_fields() -> TestResult {
     assert_eq!(item.rarity, ItemRarity::Unique);
     assert_eq!(item.title.as_deref(), Some("March of the Legion"));
     assert_eq!(item.base_name.as_deref(), Some("Legion Boots"));
-    assert_eq!(item.armour_base, Some(543));
-    assert_eq!(item.armour_base_percentile, Some(0.1267));
+    assert_eq!(item.armor_base, Some(543));
+    assert_eq!(item.armor_base_percentile, Some(0.1267));
     assert_eq!(item.energy_shield_base, Some(113));
     assert_eq!(item.quality, Some(29));
     assert_eq!(item.sockets[0].sockets.len(), 4);

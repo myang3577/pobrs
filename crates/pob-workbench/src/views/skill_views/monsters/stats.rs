@@ -15,8 +15,8 @@ pub struct ComputedMonsterStats {
     pub life: i64,
     /// Energy Shield at the selected gem level.
     pub energy_shield: i64,
-    /// Armour at the selected gem level.
-    pub armour: i64,
+    /// Armor at the selected gem level.
+    pub armor: i64,
     /// Evasion at the selected gem level.
     pub evasion: i64,
     /// Formatted block chance (`"X% / Y%"` in `PoE` 1, `"X"` in `PoE` 2).
@@ -68,7 +68,7 @@ pub fn compute_monster_stats(
         .copied()
         .unwrap_or(MonsterLevelBase {
             life: 0.0,
-            armour: 0.0,
+            armor: 0.0,
             evasion: 0.0,
         });
     match game {
@@ -80,7 +80,7 @@ pub fn compute_monster_stats(
             ComputedMonsterStats {
                 life: to_i64(total_life.floor()),
                 energy_shield: to_i64(total_es.floor()),
-                armour: to_i64((monster.armour.unwrap_or(1.0) * base.armour).round()),
+                armor: to_i64((monster.armor.unwrap_or(1.0) * base.armor).round()),
                 evasion: to_i64((monster.evasion.unwrap_or(1.0) * base.evasion).round()),
                 block: format!(
                     "{}% / {}%",
@@ -96,7 +96,7 @@ pub fn compute_monster_stats(
             ComputedMonsterStats {
                 life: to_i64((raw_life - total_es).round()),
                 energy_shield: to_i64(total_es.round()),
-                armour: to_i64(((1.0 + monster.armour.unwrap_or(0.0)) * base.armour).round()),
+                armor: to_i64(((1.0 + monster.armor.unwrap_or(0.0)) * base.armor).round()),
                 evasion: to_i64(((1.0 + monster.evasion.unwrap_or(0.0)) * base.evasion).round()),
                 block: format_trim_f64(monster.block_chance),
                 movement_speed: movement_speed_text(monster.base_movement_speed),
@@ -119,7 +119,7 @@ pub enum MonsterTooltipLine {
 }
 
 fn push_poe2_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLine>) {
-    if let Some(res) = monster.spectre_reservation {
+    if let Some(res) = monster.specter_reservation {
         lines.push(MonsterTooltipLine::Text(format!(
             "Spectre Reservation: {}",
             to_i64(res.trunc())
@@ -137,7 +137,7 @@ fn push_poe2_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLine>)
     )));
 }
 
-fn push_defence_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLine>) {
+fn push_defense_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLine>) {
     lines.push(MonsterTooltipLine::Text(format!(
         "Life Multiplier: x{:.2}",
         monster.life
@@ -148,10 +148,10 @@ fn push_defence_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLin
             to_i64((es * 100.0).trunc())
         )));
     }
-    if let Some(armour) = monster.armour {
+    if let Some(armor) = monster.armor {
         lines.push(MonsterTooltipLine::Text(format!(
             "Armour Multiplier: x{:.2}",
-            1.0 + armour
+            1.0 + armor
         )));
     }
     if let Some(evasion) = monster.evasion {
@@ -169,7 +169,7 @@ fn push_defence_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLin
     )));
 }
 
-fn push_offence_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLine>) {
+fn push_offense_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLine>) {
     lines.push(MonsterTooltipLine::Text(format!(
         "Base Damage: x{:.2}",
         monster.damage
@@ -200,8 +200,8 @@ pub fn monster_tooltip_lines(monster: &MonsterOption, game: Game) -> Vec<Monster
     if game == Game::Poe2 {
         push_poe2_lines(monster, &mut lines);
     }
-    push_defence_lines(monster, &mut lines);
-    push_offence_lines(monster, &mut lines);
+    push_defense_lines(monster, &mut lines);
+    push_offense_lines(monster, &mut lines);
     if !monster.skill_names.is_empty() {
         lines.push(MonsterTooltipLine::Separator);
         for skill in &monster.skill_names {

@@ -17,8 +17,8 @@ use super::CalcsTab;
 /// Most stages or mines a field takes.
 const MAX_COUNT: f64 = 999.0;
 
-/// Text shown by a minion list without spectres.
-const NO_SPECTRES: &str = "<No spectres in build>";
+/// Text shown by a minion list without specters.
+const NO_SPECTERS: &str = "<No spectres in build>";
 
 /// A view that shows a [`SkillDetails`] and applies what the user picks in it.
 pub(crate) trait SkillDetailsHost: Sized + 'static {
@@ -324,7 +324,7 @@ impl SkillDetails {
             .map(|option| option.id.clone())
             .collect();
         let labels: Vec<SharedString> = if minion.options.is_empty() {
-            vec![NO_SPECTRES.into()]
+            vec![NO_SPECTERS.into()]
         } else {
             minion
                 .options

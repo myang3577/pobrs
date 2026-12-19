@@ -110,13 +110,13 @@ impl Workbench {
         self.edit(pob_app::AppState::remove_all_skill_groups)
     }
 
-    /// Optimises the sockets of a skill group.
+    /// Optimizes the sockets of a skill group.
     ///
     /// # Errors
     ///
     /// Returns an error if the active build cannot apply the edit or calculate the result.
-    pub fn optimise_sockets(&self, group_index: usize) -> Result<BuildView, WorkbenchError> {
-        self.edit(|state| state.optimise_sockets(group_index))
+    pub fn optimize_sockets(&self, group_index: usize) -> Result<BuildView, WorkbenchError> {
+        self.edit(|state| state.optimize_sockets(group_index))
     }
 
     /// Updates the build-wide gem options.

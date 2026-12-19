@@ -19,7 +19,7 @@ fn martial_weapon_requirements_scale_with_the_wording() -> Result<(), String> {
     let increased =
         weapon_requirements("Martial Weapons have 20% increased Attribute Requirements")?;
     assert!((increased - 1.2).abs() < 1e-9, "{increased}");
-    // The wording applies to weapons only, not to armour or gems.
+    // The wording applies to weapons only, not to armor or gems.
     let out = calcs_output(
         &json!({}),
         "",

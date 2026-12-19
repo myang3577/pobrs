@@ -28,7 +28,7 @@ const CARD_PAD: f32 = 4.0;
 pub struct LayoutCard {
     /// Id of the card: a section id, or `SkillSelect` for `View Skill Details`.
     pub id: String,
-    /// Column group: 1 is offence, 2 is pools, and 3 is defence.
+    /// Column group: 1 is offense, 2 is pools, and 3 is defense.
     pub group: u32,
     /// Width in columns (1 or 3).
     pub width: u32,
@@ -186,7 +186,7 @@ fn max_columns(viewport_width: f32, viewport_height: f32) -> usize {
 ///   below all three.
 /// - Group 2 stacks in column 4 and group 3 in column 5 when they fit and the view is not
 ///   portrait.
-/// - With fewer than 5 columns, columns 1 to 3 are levelled, and group 3 (and group 2 without
+/// - With fewer than 5 columns, columns 1 to 3 are leveled, and group 3 (and group 2 without
 ///   column 4) stacks in column 3, then spills to the shortest of columns 3 to 1.
 ///
 /// A viewport size of 0 means unknown.

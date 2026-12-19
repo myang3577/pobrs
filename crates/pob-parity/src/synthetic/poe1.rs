@@ -53,7 +53,7 @@ const ES_CHEST: &[SyntheticItem] = &[SyntheticItem {
     base: "Vaal Regalia",
     lines: &["+120 to maximum Energy Shield", "+40 to maximum Mana"],
 }];
-const ARMOUR_EVASION_CHEST: &[SyntheticItem] = &[SyntheticItem {
+const ARMOR_EVASION_CHEST: &[SyntheticItem] = &[SyntheticItem {
     slot: "Body Armour",
     name: "Synthetic Plate",
     base: "Full Wyrmscale",
@@ -127,7 +127,7 @@ pub(super) const BUILDS: &[SyntheticBuild] = &[
     SyntheticBuild {
         id: "blood_magic_life",
         class_name: "Marauder",
-        items: ARMOUR_EVASION_CHEST,
+        items: ARMOR_EVASION_CHEST,
         skills: ATTACK,
         custom_mods: &["Removes all mana. Spend Life instead of Mana for Skills"],
         ..BARE
@@ -174,7 +174,7 @@ pub(super) const BUILDS: &[SyntheticBuild] = &[
     SyntheticBuild {
         id: "iron_reflexes_armour_evasion",
         class_name: "Marauder",
-        items: ARMOUR_EVASION_CHEST,
+        items: ARMOR_EVASION_CHEST,
         custom_mods: &[
             "Converts all Evasion Rating to Armour. Dexterity provides no bonus to Evasion Rating",
         ],

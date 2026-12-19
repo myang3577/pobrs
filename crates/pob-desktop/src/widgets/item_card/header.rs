@@ -139,7 +139,7 @@ fn badge(path: Option<SharedString>, left: bool) -> Option<AnyElement> {
     Some(if left { el.mr(px(6.4)) } else { el.ml(px(6.4)) }.into_any_element())
 }
 
-/// The header of the card in the rarity colour `color`.
+/// The header of the card in the rarity color `color`.
 pub(super) fn render(display: &ItemDisplay, art: Option<&HeaderSlices>, color: Hsla) -> AnyElement {
     let Some(art) = art else {
         return div()

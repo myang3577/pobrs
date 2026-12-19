@@ -1,7 +1,7 @@
-//! Reusable Spectre / Beast Library modal dialog (`Manage Spectres...` / `Manage Beasts...`).
+//! Reusable Specter / Beast Library modal dialog (`Manage Spectres...` / `Manage Beasts...`).
 //!
 //! Shared by the Sidebar main-skill choices, the Calcs tab, and any other surface that edits the
-//! build's Spectre or Beast companion library.
+//! build's Specter or Beast companion library.
 
 mod columns;
 mod stats;
@@ -32,7 +32,7 @@ pub enum MonsterLibraryEvent {
     Close,
 }
 
-/// Reusable 3-column Monster Library modal for editing build Spectres or Beasts.
+/// Reusable 3-column Monster Library modal for editing build Specters or Beasts.
 pub struct MonsterLibraryModal {
     store: Entity<WorkbenchStore>,
     pub(super) library: MonsterLibrary,
@@ -257,11 +257,11 @@ impl Render for MonsterLibraryModal {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let title = match self.library {
-            MonsterLibrary::Spectres => "Spectre Library",
+            MonsterLibrary::Specters => "Spectre Library",
             MonsterLibrary::Beasts => "Beast Library",
         };
         let note = match self.library {
-            MonsterLibrary::Spectres => {
+            MonsterLibrary::Specters => {
                 "Spectres in your Library must be assigned to an active Raise Spectre gem for \
                  their buffs and curses to activate"
             }
@@ -369,7 +369,7 @@ fn read_initial_library(
     let ids = store_ref
         .build()
         .map_or_else(Vec::new, |build| match library {
-            MonsterLibrary::Spectres => build.spectres.clone(),
+            MonsterLibrary::Specters => build.specters.clone(),
             MonsterLibrary::Beasts => build.beast_companions.clone(),
         });
     (game, ids)

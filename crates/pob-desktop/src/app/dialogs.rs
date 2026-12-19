@@ -37,7 +37,7 @@ impl DesktopApp {
         self.dialogs.is_loadouts_help_open()
     }
 
-    /// Whether the Spectre or Beast Library modal is currently open.
+    /// Whether the Specter or Beast Library modal is currently open.
     #[must_use]
     pub const fn is_monster_library_open(&self) -> bool {
         self.dialogs.is_monster_library_open()
@@ -103,7 +103,7 @@ impl DesktopApp {
         );
     }
 
-    /// Opens the Spectre or Beast Library modal.
+    /// Opens the Specter or Beast Library modal.
     pub fn open_monster_library(
         &mut self,
         library: MonsterLibrary,
@@ -146,7 +146,7 @@ impl DesktopApp {
                     this.complete_guard(pending, window, cx);
                 }
             },
-            guard_cancelled: Self::cancel_pending_guard,
+            guard_canceled: Self::cancel_pending_guard,
         }
     }
 }

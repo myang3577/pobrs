@@ -70,7 +70,7 @@ pub(in crate::state::items) fn poe2_rune_bundle() -> Result<GameBundle, Box<dyn 
     Ok(game_bundle)
 }
 
-const POE2_ARMOUR_XML: &str = "\
+const POE2_ARMOR_XML: &str = "\
 <PathOfBuilding2><Build level=\"20\" className=\"Witch\"/>\
 <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\n\
 Solace Shroud\n\
@@ -99,7 +99,7 @@ Implicits: 1\n\
 fn poe2_rune_socketing_validates_updates_calc_and_undoes() -> TestResult {
     let mut state = AppState::new();
     state.load_bundle(poe2_rune_bundle()?);
-    state.import_build(POE2_ARMOUR_XML)?;
+    state.import_build(POE2_ARMOR_XML)?;
 
     let before_fire = eval(&state)?.stat("FireResist").unwrap_or(0.0);
     let raw = &state.active_build().ok_or("missing")?.items[0];
@@ -109,7 +109,7 @@ fn poe2_rune_socketing_validates_updates_calc_and_undoes() -> TestResult {
     assert_eq!(meta.runes, vec![None, None]);
     assert_eq!(meta.compatible_runes, vec!["Desert Rune", "Storm Rune"]);
 
-    // Rejects weapon-only rune on body armour, unknown rune, and out-of-range socket.
+    // Rejects weapon-only rune on body armor, unknown rune, and out-of-range socket.
     assert!(matches!(
         state.set_item_rune(1, 0, Some("Iron Rune".to_owned())),
         Err(AppError::InvalidInput(_))
@@ -440,7 +440,7 @@ fn setting_a_named_rune_without_game_data_is_rejected() -> TestResult {
 fn character_runes_round_trip_and_reject_runes_that_do_not_fit() -> TestResult {
     let mut state = AppState::new();
     state.load_bundle(poe2_rune_bundle()?);
-    state.import_build(&POE2_ARMOUR_XML.replace(
+    state.import_build(&POE2_ARMOR_XML.replace(
         "</ItemSet>",
         "<RuneSlot slotName=\"Boots Rune #1\" runeName=\"Storm Rune\"/></ItemSet>",
     ))?;

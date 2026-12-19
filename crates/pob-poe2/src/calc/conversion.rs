@@ -1,4 +1,4 @@
-//! Conversion and gain-as of defences and pools (`resourceList` in `CalcDefence.lua`).
+//! Conversion and gain-as of defenses and pools (`resourceList` in `CalcDefence.lua`).
 
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 
@@ -12,7 +12,7 @@ struct Spec {
     name: &'static str,
     mods: &'static [&'static str],
     total_mods: &'static [&'static str],
-    defence: bool,
+    defense: bool,
 }
 
 /// Resources in upstream order. Conversion runs in this order.
@@ -21,37 +21,37 @@ const SPECS: [Spec; COUNT] = [
         name: "Armour",
         mods: &["Armour", "ArmourAndEvasion", "Defences"],
         total_mods: &["ArmourTotal"],
-        defence: true,
+        defense: true,
     },
     Spec {
         name: "Evasion",
         mods: &["Evasion", "ArmourAndEvasion", "Defences"],
         total_mods: &["EvasionTotal"],
-        defence: true,
+        defense: true,
     },
     Spec {
         name: "EnergyShield",
         mods: &["EnergyShield", "Defences"],
         total_mods: &["EnergyShieldTotal"],
-        defence: true,
+        defense: true,
     },
     Spec {
         name: "Life",
         mods: &["Life"],
         total_mods: &["LifeTotal"],
-        defence: false,
+        defense: false,
     },
     Spec {
         name: "Mana",
         mods: &["Mana"],
         total_mods: &["ManaTotal"],
-        defence: false,
+        defense: false,
     },
     Spec {
         name: "Ward",
         mods: &["Ward", "Defences"],
         total_mods: &["WardTotal"],
-        defence: true,
+        defense: true,
     },
 ];
 
@@ -60,9 +60,9 @@ const SPECS: [Spec; COUNT] = [
 pub(super) struct Gained {
     /// The resource that converts.
     pub from: &'static str,
-    /// Whether the resource that converts is a defence.
-    pub from_defence: bool,
-    /// The armour piece, in the order of `Gear::slots`. `None` for the global base.
+    /// Whether the resource that converts is a defense.
+    pub from_defense: bool,
+    /// The armor piece, in the order of `Gear::slots`. `None` for the global base.
     pub slot: Option<usize>,
     /// The converted base, before the modifiers of the resource.
     pub base: f64,
@@ -71,7 +71,7 @@ pub(super) struct Gained {
 /// Bases of one resource after conversion.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Resource {
-    /// Base of each equipped armour piece, in the order of `Gear::slots`.
+    /// Base of each equipped armor piece, in the order of `Gear::slots`.
     pub per_slot: Vec<f64>,
     /// Base that does not belong to an item.
     pub global: f64,
@@ -104,10 +104,10 @@ pub(super) fn find<'a>(list: &'a [Resource], name: &str) -> Option<&'a Resource>
     list.get(index(name)?)
 }
 
-/// Base of an item slot for a defence resource.
+/// Base of an item slot for a defense resource.
 fn slot_base(env: &Env, spec: &Spec, slot: usize) -> f64 {
     env.gear.slots.get(slot).map_or(0.0, |s| match spec.name {
-        "Armour" => s.armour,
+        "Armour" => s.armor,
         "Evasion" => s.evasion,
         "EnergyShield" => s.energy_shield,
         "Ward" => {
@@ -159,21 +159,21 @@ fn initial(env: &Env) -> Vec<Resource> {
         .collect()
 }
 
-/// Moves the item and global bases of a defence to the resource `to` at `rate` percent.
-fn spread_defence(list: &mut [Resource], from: usize, to: usize, rate: f64, bases: (f64, f64)) {
+/// Moves the item and global bases of a defense to the resource `to` at `rate` percent.
+fn spread_defense(list: &mut [Resource], from: usize, to: usize, rate: f64, bases: (f64, f64)) {
     for slot in 0..list[from].per_slot.len() {
         let base = list[from].per_slot[slot];
         if base <= 0.0 {
             continue;
         }
-        if SPECS[to].defence {
+        if SPECS[to].defense {
             list[to].per_slot[slot] += base * rate / 100.0;
         } else {
             list[to].global += base * rate / 100.0;
         }
         list[to].gained.push(Gained {
             from: SPECS[from].name,
-            from_defence: true,
+            from_defense: true,
             slot: Some(slot),
             base: base * rate / 100.0,
         });
@@ -182,7 +182,7 @@ fn spread_defence(list: &mut [Resource], from: usize, to: usize, rate: f64, base
     let (global, total) = bases;
     list[to].gained.push(Gained {
         from: SPECS[from].name,
-        from_defence: true,
+        from_defense: true,
         slot: None,
         base: global * rate / 100.0,
     });
@@ -206,13 +206,13 @@ fn spread(env: &Env, list: &mut [Resource], from: usize) {
         if rate <= 0.0 {
             continue;
         }
-        if spec.defence {
-            spread_defence(list, from, to, rate, (global, total));
+        if spec.defense {
+            spread_defense(list, from, to, rate, (global, total));
         } else {
             // Life and mana are rounded when they convert.
             list[to].gained.push(Gained {
                 from: spec.name,
-                from_defence: false,
+                from_defense: false,
                 slot: None,
                 base: (global * rate / 100.0).round(),
             });
@@ -221,7 +221,7 @@ fn spread(env: &Env, list: &mut [Resource], from: usize) {
             list[to].gained_total += (total * rate / 100.0).round();
         }
     }
-    if spec.defence {
+    if spec.defense {
         let keep = (100.0 - list[from].total_rate) / 100.0;
         list[from].global = global * keep;
         list[from].total = total * keep;
@@ -235,7 +235,7 @@ pub(super) fn convert(env: &mut Env) -> Vec<Resource> {
         spread(env, &mut list, from);
     }
     for (spec, res) in SPECS.iter().zip(&list) {
-        if !spec.defence {
+        if !spec.defense {
             let extra = Mod::number(&format!("Extra{}", spec.name), ModType::Base, res.global);
             let total = Mod::number(
                 &format!("{}Total", spec.name),

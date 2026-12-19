@@ -11,7 +11,7 @@ use crate::{Workbench, WorkbenchError};
 
 /// Side of the square picture in pixels.
 pub const NODE_PREVIEW_SIZE: f64 = 300.0;
-/// Radius in pixels of the ring around the centred node.
+/// Radius in pixels of the ring around the centered node.
 pub const NODE_PREVIEW_RING_RADIUS: f64 = 15.0;
 const VIEW_RADIUS: f64 = 1200.0;
 const CULL_RADIUS: f64 = VIEW_RADIUS * 1.25;
@@ -19,7 +19,7 @@ const CULL_RADIUS: f64 = VIEW_RADIUS * 1.25;
 /// A passive node on the picture.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PreviewNode {
-    /// Centre on the picture.
+    /// Center on the picture.
     pub center: (f64, f64),
     /// Radius in pixels: larger for notables and keystones.
     pub radius: f64,
@@ -41,7 +41,7 @@ pub struct PreviewEdge {
 /// The picture around a passive node.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NodePreview {
-    /// Name of the centred node.
+    /// Name of the centered node.
     pub name: String,
     /// Connections, drawn below the nodes.
     pub edges: Vec<PreviewEdge>,
@@ -172,7 +172,7 @@ mod tests {
     use super::{NODE_PREVIEW_SIZE, node_preview};
 
     #[test]
-    fn centres_the_node_and_marks_allocated_nodes() -> Result<(), Box<dyn std::error::Error>> {
+    fn centers_the_node_and_marks_allocated_nodes() -> Result<(), Box<dyn std::error::Error>> {
         let tree = pob_fixtures::desktop_tree(Game::Poe1)?;
         let node = tree
             .nodes

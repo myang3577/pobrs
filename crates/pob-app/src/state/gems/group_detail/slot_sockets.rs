@@ -9,7 +9,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemBases, ParsedItem, SocketColor};
 
 use super::super::gem_skill;
-use super::sockets::{colour_always_matches, slot_item, socket_color};
+use super::sockets::{color_always_matches, slot_item, socket_color};
 use crate::state::edit::active_skill_set_ref;
 
 /// The sockets of the item in the slot of a skill group (`Item sockets:`).
@@ -97,7 +97,7 @@ pub fn group_sockets(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<
                     .flat_map(|link| link.sockets.clone())
                     .collect()
             });
-            let always = item.is_some_and(colour_always_matches);
+            let always = item.is_some_and(color_always_matches);
             let matches = group
                 .gems
                 .iter()
@@ -149,7 +149,7 @@ mod tests {
         assert_eq!(before[1].matches, [false]);
         // The second Helmet group starts at the third socket. `Gone` is not a gem of the data.
         assert_eq!(before[2].matches, [false, false, false]);
-        state.optimise_sockets(0)?;
+        state.optimize_sockets(0)?;
         let after = sockets(&state)?;
         assert_eq!(after[0].item_sockets, line("B=R  G  A"));
         assert_eq!(after[0].matches, [true, true]);

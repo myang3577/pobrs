@@ -1,6 +1,6 @@
 //! Tattoos and runegrafts on `PoE` 1 passive nodes.
 
-use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec, Unmodelled};
+use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec, Unmodeled};
 use pob_data_gen::game_data::TattooDef;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
@@ -84,7 +84,7 @@ fn tattoo_override(
         icon: Some(tattoo.icon.clone()),
         active_effect_image: Some(tattoo.active_effect_image.clone()),
         lines: tattoo.stats.clone(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     })
 }
 

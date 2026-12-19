@@ -15,7 +15,7 @@ use crate::{AppError, AppState};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-/// A `game` build with skill groups labelled `A`, `B`, `C`, and `D`, and main socket group 2.
+/// A `game` build with skill groups labeled `A`, `B`, `C`, and `D`, and main socket group 2.
 fn four_groups(game: Game) -> String {
     let root = match game {
         Game::Poe1 => "PathOfBuilding",

@@ -40,7 +40,7 @@ pub(super) fn header_row() -> Div {
         .font_weight(FontWeight::BOLD)
 }
 
-/// The colour of a change: better green, worse red, and a move without a size in the text colour.
+/// The color of a change: better green, worse red, and a move without a size in the text color.
 pub(super) fn change_color(direction: DeltaDirection, theme: &Theme) -> Hsla {
     match direction {
         DeltaDirection::Positive => colors::ok(),
@@ -49,7 +49,7 @@ pub(super) fn change_color(direction: DeltaDirection, theme: &Theme) -> Hsla {
     }
 }
 
-/// One cell of a column of the table: the text, its colour, and whether a block starts there.
+/// One cell of a column of the table: the text, its color, and whether a block starts there.
 struct Cell {
     text: SharedString,
     color: Hsla,

@@ -45,16 +45,16 @@ fn a_skill_that_assumes_self_cast_has_no_trigger() -> Result<(), String> {
 
 /// The trigger names of a skill `name` with the stat of The Saviour, which upstream maps to
 /// `skill("triggeredBySaviour", true, { type = "SkillType", skillType = SkillType.Attack })`.
-fn saviour_triggers(name: &str, kind: &str) -> Result<Vec<Option<String>>, String> {
-    let saviour = "display_mirage_warriors_no_spirit_strikes";
+fn savior_triggers(name: &str, kind: &str) -> Result<Vec<Option<String>>, String> {
+    let savior = "display_mirage_warriors_no_spirit_strikes";
     let data = json!({ "key": "triggeredBySaviour", "value": true });
     let attacks = json!([{ "type": "SkillType", "skillType": "Attack" }]);
     let (tree, constants) = tree_and_constants(&[(
-        saviour,
+        savior,
         json!([mod_json("SkillData", "LIST", &data, &attacks)]),
     )])?;
     let stats = json!([
-        { "key": saviour, "value": 1.0 },
+        { "key": savior, "value": 1.0 },
         { "key": "min_fire", "value": 10.0 },
         { "key": "max_fire", "value": 10.0 }
     ]);
@@ -77,12 +77,12 @@ fn saviour_triggers(name: &str, kind: &str) -> Result<Vec<Option<String>>, Strin
 }
 
 #[test]
-fn the_saviour_triggers_attacks_and_reflection() -> Result<(), String> {
+fn the_savior_triggers_attacks_and_reflection() -> Result<(), String> {
     // Upstream sets `infoTrigger` to "Saviour" for Reflection and for a skill with
     // `skillData.triggeredBySaviour` (`CalcPerform.lua:1493-1497`).
-    let saviour = [Some("Saviour".to_owned())];
-    assert_eq!(saviour_triggers("Strike", "Attack")?, saviour);
-    assert_eq!(saviour_triggers("Bolt", "Spell")?, [None]);
-    assert_eq!(saviour_triggers("Reflection", "Spell")?, saviour);
+    let savior = [Some("Saviour".to_owned())];
+    assert_eq!(savior_triggers("Strike", "Attack")?, savior);
+    assert_eq!(savior_triggers("Bolt", "Spell")?, [None]);
+    assert_eq!(savior_triggers("Reflection", "Spell")?, savior);
     Ok(())
 }

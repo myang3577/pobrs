@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::{
-    BuildDocument, ConfigInput, ConfigSet, GemSpec, SkillGroup, SkillSet, Unmodelled,
+    BuildDocument, ConfigInput, ConfigSet, GemSpec, SkillGroup, SkillSet, Unmodeled,
 };
 use pob_data_gen::constants::{SkillStatMapping, StatModTemplate};
 use pob_data_gen::game_data::{
@@ -350,7 +350,7 @@ fn skill_group(skill_id: &str, quality: u32) -> SkillGroup {
         include_in_full_dps: false,
         group_count: None,
         gems: vec![gem_entry(skill_id, quality)],
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }
 }
 
@@ -376,7 +376,7 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
         id: 1,
         title: None,
         groups,
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }];
     doc.config_sets = vec![ConfigSet {
         id: 1,
@@ -384,7 +384,7 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
         inputs: all_inputs,
         placeholders: Vec::new(),
         custom_modifier_blocks: Vec::new(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }];
 
     Ok(calculate_build(&doc, &tree, &game_data()?, &constants).output)

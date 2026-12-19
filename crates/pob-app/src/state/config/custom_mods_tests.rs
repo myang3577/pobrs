@@ -1,4 +1,4 @@
-//! Tests that a custom modifier block edit keeps the unmodelled data of the blocks that remain.
+//! Tests that a custom modifier block edit keeps the unmodeled data of the blocks that remain.
 
 use super::tests::mod_block;
 use crate::edit_tests::{doc, state_with};
@@ -14,7 +14,7 @@ const XML: &str = r#"<PathOfBuilding>
 </ConfigSet></Config>
 </PathOfBuilding>"#;
 
-/// The title, text, and unmodelled attribute names of the blocks.
+/// The title, text, and unmodeled attribute names of the blocks.
 fn blocks(state: &AppState) -> Result<Vec<(String, String, Vec<String>)>, crate::AppError> {
     Ok(doc(state)?.config_sets[0]
         .custom_modifier_blocks
@@ -24,7 +24,7 @@ fn blocks(state: &AppState) -> Result<Vec<(String, String, Vec<String>)>, crate:
                 block.title.clone(),
                 block.text.clone(),
                 block
-                    .unmodelled
+                    .unmodeled
                     .attributes
                     .iter()
                     .map(|(name, _)| name.clone())

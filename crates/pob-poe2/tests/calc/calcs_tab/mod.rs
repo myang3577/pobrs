@@ -1,8 +1,8 @@
 //! Calculations of the Calcs tab: the modes, the modifiers of its cells, and the breakdowns.
 
-mod defence_breakdowns;
+mod defense_breakdowns;
 mod effect_lists;
-mod offence_breakdowns;
+mod offense_breakdowns;
 mod pvp;
 
 use pob_core::mod_db::{ModQuery, ModType};

@@ -6,8 +6,8 @@ use std::f64::consts::PI;
 pub const RADIUS_PICTURE_WIDTH: f64 = 480.0;
 /// Height of the picture.
 pub const RADIUS_PICTURE_HEIGHT: f64 = 270.0;
-/// Radii are in tenths of a metre.
-pub const UNITS_PER_METRE: f64 = 10.0;
+/// Radii are in tenths of a meter.
+pub const UNITS_PER_METER: f64 = 10.0;
 
 /// The point on the picture of a point on the ground, in the game's camera
 /// (`main:WorldToScreen`).

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use pob_core::mod_db::{EvalConfig, Mod, ModList, ModStore, ModType};
 
 use super::super::buffs::merge_mod;
-use super::super::defence::charm_limits;
+use super::super::defense::charm_limits;
 use super::super::items::{ActiveConsumable, ConsumableKind, ConsumableRarity, FlaskInputs};
 use super::super::setup::Env;
 

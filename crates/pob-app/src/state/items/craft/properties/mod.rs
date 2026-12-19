@@ -35,7 +35,7 @@ pub(super) const INFLUENCES: [&str; 8] = [
 /// The influences before the eldritch ones (upstream `itemLib.influenceInfo.default`).
 pub(super) const CONQUEROR_INFLUENCE_COUNT: usize = 6;
 
-const SYNTHESISED: &str = "Synthesised Item";
+const SYNTHESIZED: &str = "Synthesised Item";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum SourceKind {
@@ -89,7 +89,7 @@ pub(super) struct ParsedProperties {
     catalyst: Option<String>,
     catalyst_quality: Option<u32>,
     influences: Vec<String>,
-    synthesised: bool,
+    synthesized: bool,
     /// The `PoE` 1 socket layout. `PoE` 2 reads its socket counts in `state`.
     socket_layout: String,
     socket_limits: Option<SocketLimits>,
@@ -138,7 +138,7 @@ impl ParsedProperties {
                 .map(|_| item.catalyst_quality.unwrap_or(20)),
             catalyst,
             influences,
-            synthesised: item.influences.contains(&ItemInfluence::Synthesised),
+            synthesized: item.influences.contains(&ItemInfluence::Synthesized),
             socket_layout,
             socket_limits,
             rune_sockets: 0,
@@ -177,7 +177,7 @@ impl ParsedProperties {
                     .map_or(20, |quality| quality.max(0.0) as u32)
             }),
             influences: Vec::new(),
-            synthesised: false,
+            synthesized: false,
             socket_layout: String::new(),
             socket_limits: None,
             rune_sockets: item.sockets,
@@ -233,7 +233,7 @@ impl ParsedProperties {
             catalyst: self.catalyst,
             catalyst_quality: self.catalyst_quality,
             influences: self.influences,
-            synthesised: game == Game::Poe1 && (self.synthesised || identity.synthesised_prefix),
+            synthesized: game == Game::Poe1 && (self.synthesized || identity.synthesized_prefix),
             sockets,
             socket_limits: self.socket_limits,
             anoint_slots,
@@ -363,8 +363,8 @@ impl CraftText {
 
     fn edit_flags(&mut self, patch: &ItemCraftPatch) {
         // A new header keeps the synthesis of the item.
-        if patch.rarity.is_some() && self.properties.synthesised {
-            self.set_properties(|line| line == SYNTHESISED, [SYNTHESISED.to_owned()]);
+        if patch.rarity.is_some() && self.properties.synthesized {
+            self.set_properties(|line| line == SYNTHESIZED, [SYNTHESIZED.to_owned()]);
         }
     }
 }

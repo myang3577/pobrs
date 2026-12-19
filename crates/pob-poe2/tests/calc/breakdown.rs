@@ -2,7 +2,7 @@
 
 use pob_core::CalcMode;
 use pob_core::breakdown::StatBreakdown;
-use pob_core::build_xml::{BuildDocument, SkillSet, Unmodelled};
+use pob_core::build_xml::{BuildDocument, SkillSet, Unmodeled};
 use pob_core::mod_db::ModType;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::{
@@ -100,7 +100,7 @@ Implicits: 0
         id: 1,
         title: None,
         groups: Vec::new(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     });
     let constants = standard_constants()?;
     let input = Poe2GameData {

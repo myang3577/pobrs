@@ -440,7 +440,7 @@ fn add_defaults(object: &mut Value, defaults: Value) {
     merge(object, given);
 }
 
-/// Adds the tags of a monster to the minion JSON `minion`, and in `PoE` 2 the stats of a spectre
+/// Adds the tags of a monster to the minion JSON `minion`, and in `PoE` 2 the stats of a specter
 /// and of a companion.
 fn complete_minion(minion: &mut Value, is_poe2: bool) {
     add_defaults(minion, json!({"monster_tags": []}));

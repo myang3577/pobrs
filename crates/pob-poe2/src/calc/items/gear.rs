@@ -1,4 +1,4 @@
-//! Gear totals, item requirements, armour slot data, and local weapon computation.
+//! Gear totals, item requirements, armor slot data, and local weapon computation.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -14,11 +14,11 @@ use crate::item::Item;
 pub(in crate::calc) const WEAPON_DAMAGE: &[&str] =
     &["Physical", "Fire", "Cold", "Lightning", "Chaos"];
 
-/// Defences and weapon data of the equipped items.
+/// Defenses and weapon data of the equipped items.
 #[derive(Debug, Default)]
 pub(in crate::calc) struct Gear {
-    /// Defences of each armour piece, with local modifiers.
-    pub slots: Vec<SlotDefence>,
+    /// Defenses of each armor piece, with local modifiers.
+    pub slots: Vec<SlotDefense>,
     /// Sum of the block chance of all shields, in percent.
     pub block_chance: f64,
     /// Number of equipped charms.
@@ -86,13 +86,13 @@ pub(in crate::calc) struct ItemRequirement {
     pub int_req: f64,
 }
 
-/// Defences of one armour piece.
+/// Defenses of one armor piece.
 #[derive(Debug, Clone, PartialEq)]
-pub(in crate::calc) struct SlotDefence {
+pub(in crate::calc) struct SlotDefense {
     /// Slot name, for example `Body Armour`.
     pub slot: String,
-    /// Armour.
-    pub armour: f64,
+    /// Armor.
+    pub armor: f64,
     /// Evasion rating.
     pub evasion: f64,
     /// Energy shield.
@@ -276,12 +276,12 @@ pub(super) fn item_requirement(
     }
 }
 
-/// Adds the defences of one armour piece (`Item.lua` `armourData`).
+/// Adds the defenses of one armor piece (`Item.lua` `armourData`).
 #[expect(clippy::too_many_arguments, reason = "Base stats of one armour piece.")]
-pub(super) fn add_armour(
+pub(super) fn add_armor(
     env: &mut Env,
     slot: &str,
-    armour: f64,
+    armor: f64,
     evasion: f64,
     energy_shield: f64,
     ward: f64,
@@ -290,28 +290,28 @@ pub(super) fn add_armour(
 ) {
     let base = |name: &str| l.get(name, ModType::Base);
     let inc = |name: &str| l.get(name, ModType::Inc);
-    let defences = inc("Defences");
+    let defenses = inc("Defences");
     let scale = if base("AlternateQualityArmour") > 0.0 {
         1.0
     } else {
         1.0 + quality / 100.0
     };
     let multiplier = |own: &str, pair_a: &str, pair_b: &str| {
-        1.0 + (inc(own) + inc(pair_a) + inc(pair_b) + defences) / 100.0
+        1.0 + (inc(own) + inc(pair_a) + inc(pair_b) + defenses) / 100.0
     };
-    // Upstream multiplies the increases and the quality before the flat value, except for armour
+    // Upstream multiplies the increases and the quality before the flat value, except for armor
     // (`armourData.<name>Scale`). The order changes the rounding of a value such as 202.5.
     let value = |flat: f64, own: &str, pair_a: &str, pair_b: &str, per_level: &str| {
         let level_bonus = (base(per_level) * f64::from(env.level)).floor();
         let total_base = flat + base(own) + base(pair_a) + base(pair_b) + level_bonus;
         (total_base * (multiplier(own, pair_a, pair_b) * scale)).round()
     };
-    let armour_base =
-        armour + base("Armour") + base("ArmourAndEvasion") + base("ArmourAndEnergyShield");
-    let defence = SlotDefence {
+    let armor_base =
+        armor + base("Armour") + base("ArmourAndEvasion") + base("ArmourAndEnergyShield");
+    let defense = SlotDefense {
         // Upstream keeps swapped weapons in the plain `Weapon 1` and `Weapon 2` slots.
         slot: super::base_weapon_slot_name(slot).to_owned(),
-        armour: (armour_base
+        armor: (armor_base
             * multiplier("Armour", "ArmourAndEvasion", "ArmourAndEnergyShield")
             * scale)
             .round(),
@@ -333,10 +333,10 @@ pub(super) fn add_armour(
         }),
         ward: value(ward, "Ward", "", "", "WardPerLevel"),
     };
-    env.gear.slots.push(defence);
+    env.gear.slots.push(defense);
 }
 
-/// Sets the conditions of the active off-hand armour (`CalcPerform.lua:272-277`).
+/// Sets the conditions of the active off-hand armor (`CalcPerform.lua:272-277`).
 fn record_offhand_condition(env: &mut Env, item_type: &str) {
     match item_type {
         "Shield" => {
@@ -348,7 +348,7 @@ fn record_offhand_condition(env: &mut Env, item_type: &str) {
     }
 }
 
-/// Applies armour block/movement penalty, weapon stats, and item requirements for one item.
+/// Applies armor block/movement penalty, weapon stats, and item requirements for one item.
 pub(super) fn record_base_equipment(
     env: &mut Env,
     slot: &str,
@@ -364,31 +364,31 @@ pub(super) fn record_base_equipment(
     if req.str_req > 0.0 || req.dex_req > 0.0 || req.int_req > 0.0 {
         env.gear.item_reqs.push(req);
     }
-    if let Some(armour) = base.armour.as_ref() {
+    if let Some(armor) = base.armor.as_ref() {
         if hand_condition == Some("OffHandAttack") {
             record_offhand_condition(env, &base.item_type);
         }
-        if armour.block_chance > 0.0 {
+        if armor.block_chance > 0.0 {
             let local_base = locals.get("BlockChance", ModType::Base);
             let local_inc = locals.get("BlockChance", ModType::Inc);
             let block_chance =
-                ((armour.block_chance + local_base) * (1.0 + local_inc / 100.0)).floor();
+                ((armor.block_chance + local_base) * (1.0 + local_inc / 100.0)).floor();
             env.gear.block_chance += locals.base_value("BlockChance").unwrap_or(block_chance);
         }
-        if armour.movement_penalty > 0.0 {
+        if armor.movement_penalty > 0.0 {
             env.db.add_mod(
-                Mod::number("MovementSpeed", ModType::Base, -armour.movement_penalty)
+                Mod::number("MovementSpeed", ModType::Base, -armor.movement_penalty)
                     .with_tag(ModTag::not_condition("IgnoreMovementPenalties"))
                     .with_source(source),
             );
         }
-        add_armour(
+        add_armor(
             env,
             slot,
-            armour.armour_min,
-            armour.evasion_min,
-            armour.energy_shield_min,
-            armour.ward_min,
+            armor.armor_min,
+            armor.evasion_min,
+            armor.energy_shield_min,
+            armor.ward_min,
             locals,
             quality,
         );

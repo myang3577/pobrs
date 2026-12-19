@@ -2,7 +2,7 @@
 //!
 //! [`calculate_build`] reads a parsed build, the passive tree, and the game data. It returns the
 //! `mainOutput` stats that upstream `PoB` 2 writes to its golden files. The pipeline covers
-//! character setup, attributes, life, mana, spirit, defences, and the core offence stats of the
+//! character setup, attributes, life, mana, spirit, defenses, and the core offense stats of the
 //! main skill. Stats that need unported upstream features are absent from the output.
 
 mod breakdown;
@@ -10,10 +10,10 @@ mod buffs;
 mod config;
 mod conversion;
 mod damage;
-mod defence;
+mod defense;
 mod ehp;
 mod items;
-mod offence;
+mod offense;
 mod output;
 mod setup;
 mod skill;
@@ -146,10 +146,10 @@ fn calculate_with(
         mode: request.mode,
     };
     let mut queries = ModQueries::new(request).with_ignore_source_in_conditions();
-    offence::calculate(&env, &doc, other_set, &mut out, breakdown, &mut queries);
+    offense::calculate(&env, &doc, other_set, &mut out, breakdown, &mut queries);
     items::record_slot_flags(&env, &mut out);
     if request.lists.unpayable_skills {
-        offence::list_unpayable_skills(&env, &doc, game, &mut out);
+        offense::list_unpayable_skills(&env, &doc, game, &mut out);
     }
     if request.lists.effects {
         buffs::effect_lists::add_player_lists(&env, &doc, game, &mut out);
@@ -178,7 +178,7 @@ fn calculate_with(
     }
 }
 
-/// A build whose modifiers, buffs, and defences are calculated.
+/// A build whose modifiers, buffs, and defenses are calculated.
 struct Performed<'a> {
     /// The build with the gems that its modifiers change.
     doc: Cow<'a, BuildDocument>,
@@ -186,7 +186,7 @@ struct Performed<'a> {
     output: CalcOutput,
 }
 
-/// Calculates everything but the offence of `doc`, whose base modifiers `env` has.
+/// Calculates everything but the offense of `doc`, whose base modifiers `env` has.
 fn perform<'a>(
     doc: &'a BuildDocument,
     mut env: setup::Env<'static>,
@@ -203,7 +203,7 @@ fn perform<'a>(
     let doc = changed.as_ref();
     // The `Shapeshifted` condition must exist before buff effects and gem levels read it
     // (`CalcPerform.lua:1869` before `2048`).
-    offence::apply_main_skill_form(&mut env, doc, data, constants);
+    offense::apply_main_skill_form(&mut env, doc, data, constants);
     ehp::apply_proximity_conditions(&mut env);
     config::apply_consumable_buffs(&mut env);
     config::apply_mana_regen_to_rage(&mut env);
@@ -214,10 +214,10 @@ fn perform<'a>(
     buffs::apply_buffs(&mut env, doc, data, constants);
     buffs::apply_extra_auras(&mut env);
     buffs::apply_party_extra_auras(&mut env, &doc.party);
-    if offence::main_skill_is_totem(&env, doc, data, constants) {
+    if offense::main_skill_is_totem(&env, doc, data, constants) {
         buffs::apply_extra_auras_to_totems(&mut env);
     }
-    let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);
+    let (skill_mods, skill_cfg) = offense::main_skill_mods(&env, doc, data, constants);
     // The enemy modifiers include the exposure that the buff effects read (`CalcPerform.lua:3457`).
     config::apply_enemy_modifiers(&mut env);
     let mut out = CalcOutput {
@@ -227,21 +227,21 @@ fn perform<'a>(
     if let Some(limit) = env.db.state.stats.get("HexDoomLimit") {
         out.set("HexDoomLimit", *limit);
     }
-    // Decay reads its modifiers before defence publishes stats such as Life.
-    offence::decay::calculate(&mut env, doc, game, &mut out);
-    defence::set_early_life(&mut env);
+    // Decay reads its modifiers before defense publishes stats such as Life.
+    offense::decay::calculate(&mut env, doc, game, &mut out);
+    defense::set_early_life(&mut env);
     config::apply_buff_effects(&mut env, &skill_mods, &skill_cfg);
     tree::apply_pending_keystones(&mut env, tree_data);
     for (name, limit) in &env.minion_limits {
         out.set(name, *limit);
     }
-    offence::apply_main_skill_hit_conditions(&mut env, doc, data, constants, &mut out);
+    offense::apply_main_skill_hit_conditions(&mut env, doc, data, constants, &mut out);
     if env.mode.buffs() {
-        env.warcries = offence::warcries(&env, doc, data, constants);
+        env.warcries = offense::warcries(&env, doc, data, constants);
     }
     config::calculate_charges(&mut env, &skill_cfg, &mut out, false);
     buffs::apply_self_curses(&mut env, data, constants);
-    defence::calculate(
+    defense::calculate(
         &mut env,
         doc,
         data,
@@ -257,11 +257,11 @@ fn perform<'a>(
     }
     ehp::calculate_reservations(&env, &mut out);
     ehp::calculate_life_recoverable(&env, &mut out);
-    ehp::emit_misc_defence(&env, &mut out);
+    ehp::emit_misc_defense(&env, &mut out);
     ehp::calculate(&env, constants, &mut out, breakdown.as_deref_mut());
     if let Some(b) = breakdown {
-        breakdown::defence::capture_deflection(b, &env);
-        breakdown::defence::capture_output(b, &out);
+        breakdown::defense::capture_deflection(b, &env);
+        breakdown::defense::capture_output(b, &out);
     }
     buffs::finish_party_exports(&mut env, &mut out);
     Performed {
@@ -391,7 +391,7 @@ mod tests {
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
         let mut env = test_env(&doc, &tree, &data)?;
         let mut out = super::CalcOutput::default();
-        super::offence::apply_main_skill_hit_conditions(
+        super::offense::apply_main_skill_hit_conditions(
             &mut env,
             &doc,
             &data,
@@ -414,14 +414,14 @@ mod tests {
             <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"6\"/></Tree></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
         let mut env = test_env(&doc, &tree, &data)?;
-        let armour_inc = |env: &setup::Env| {
+        let armor_inc = |env: &setup::Env| {
             env.db
                 .sum(ModType::Inc, &["Armour"], &EvalConfig::default())
         };
         let types = |name: &str| std::collections::BTreeSet::from([name.to_owned()]);
-        assert_eq!(armour_inc(&env), 0.0);
+        assert_eq!(armor_inc(&env), 0.0);
         super::skill::apply_form(&mut env, &types("Wolf"));
-        assert_eq!(armour_inc(&env), 10.0);
+        assert_eq!(armor_inc(&env), 10.0);
         assert_eq!(
             env.db
                 .sum(ModType::Inc, &["MovementSpeed"], &EvalConfig::default()),
@@ -469,7 +469,7 @@ mod tests {
         let mut env = test_env(&doc, &tree, &data)?;
         let mut out = super::CalcOutput::default();
         out.set("Spirit", 100.0);
-        super::defence::reservation::calculate(&mut env, &doc, &data, &constants()?, &mut out);
+        super::defense::reservation::calculate(&mut env, &doc, &data, &constants()?, &mut out);
         assert_eq!(out.number("SpiritReserved"), Some(60.0));
         Ok(())
     }

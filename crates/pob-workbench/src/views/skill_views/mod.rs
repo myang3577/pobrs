@@ -8,9 +8,9 @@ pub mod options;
 
 use pob_app::{
     GemCorruption, GroupSockets, GroupSource, GroupSpiritReservation, GroupWeaponSets, ItemSockets,
-    OptimiseSockets, gem_error, gem_is_support, gem_skill, gem_spec_color,
+    OptimizeSockets, gem_error, gem_is_support, gem_skill, gem_spec_color,
     group_active_skill_options, group_display_label, group_sockets, group_source, is_granted_gem,
-    optimise_sockets_states, vaal_gem_skills,
+    optimize_sockets_states, vaal_gem_skills,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
@@ -106,8 +106,8 @@ pub struct SkillGroupView {
     /// Weapon sets of the group (`PoE` 2 only; `None` for `PoE` 1 or when the game data is not
     /// loaded).
     pub weapon_sets: Option<GroupWeaponSets>,
-    /// The Optimise Sockets button of the group (`PoE` 1).
-    pub optimise_sockets: OptimiseSockets,
+    /// The Optimize Sockets button of the group (`PoE` 1).
+    pub optimize_sockets: OptimizeSockets,
     /// The sockets of the item in the slot of the group (`Item sockets:`, `PoE` 1). `None` when
     /// no item is in the slot.
     pub item_sockets: Option<ItemSockets>,
@@ -153,7 +153,7 @@ fn skill_group_view(
     (data, tree): (Option<&GameDataBundle>, Option<&PassiveTreeData>),
     spirit: Option<&GroupSpiritReservation>,
     weapon_sets: Option<GroupWeaponSets>,
-    (optimise_sockets, sockets): (OptimiseSockets, GroupSockets),
+    (optimize_sockets, sockets): (OptimizeSockets, GroupSockets),
 ) -> SkillGroupView {
     let game = doc.game;
     let (spirit_reserved_flat, spirit_reserved_percent, spirit_reservation_active) =
@@ -191,7 +191,7 @@ fn skill_group_view(
         spirit_reserved_percent,
         spirit_reservation_active,
         weapon_sets,
-        optimise_sockets,
+        optimize_sockets,
         item_sockets: sockets.item_sockets,
         socket_matches: sockets.matches,
     }
@@ -204,12 +204,12 @@ pub(super) fn skills_view(
     spirit: Option<&[GroupSpiritReservation]>,
     weapon_sets: Option<&[GroupWeaponSets]>,
 ) -> Vec<SkillGroupView> {
-    let optimise_sockets = optimise_sockets_states(doc, data.0);
+    let optimize_sockets = optimize_sockets_states(doc, data.0);
     let sockets = group_sockets(doc, data.0);
     active_by_id(&doc.skill_sets, doc.active_skill_set, |set| set.id).map_or_default(|set| {
         set.groups
             .iter()
-            .zip(optimise_sockets.into_iter().zip(sockets))
+            .zip(optimize_sockets.into_iter().zip(sockets))
             .enumerate()
             .map(|(index, (group, socket_state))| {
                 let row = spirit.and_then(|rows| rows.iter().find(|r| r.group_index == index));
@@ -265,7 +265,7 @@ pub(crate) fn test_skill_group(
         spirit_reserved_percent: None,
         spirit_reservation_active: None,
         weapon_sets: None,
-        optimise_sockets: OptimiseSockets::Hidden,
+        optimize_sockets: OptimizeSockets::Hidden,
         item_sockets: None,
         socket_matches: Vec::new(),
     }

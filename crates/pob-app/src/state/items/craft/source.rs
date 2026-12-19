@@ -87,7 +87,7 @@ pub(super) fn item_sources(
         .copied()
         .filter(|&source| !unique || fits_unique(source))
         .collect();
-    if craft.synthesised {
+    if craft.synthesized {
         sources.push(AffixSource::Synthesis);
     }
     sources

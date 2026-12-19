@@ -4,34 +4,34 @@ use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::{base_reduction, calcs, category};
-use crate::calc::breakdown::calcs::defence::mitigation::{AppliedArmour, HitMitigation};
-use crate::calc::breakdown::defence as breakdown;
-use crate::calc::ehp::{TYPE_COUNT, TYPE_NAMES, armour_reduction, cfg, is_ele, number};
+use crate::calc::breakdown::calcs::defense::mitigation::{AppliedArmor, HitMitigation};
+use crate::calc::breakdown::defense as breakdown;
+use crate::calc::ehp::{TYPE_COUNT, TYPE_NAMES, armor_reduction, cfg, is_ele, number};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
-/// Armour, and evasion and energy shield that count as armour, against one type.
-pub(in crate::calc::ehp) fn applied_defence(env: &Env, out: &CalcOutput, idx: usize) -> f64 {
-    applied_armour(env, out, idx).total
+/// Armor, and evasion and energy shield that count as armor, against one type.
+pub(in crate::calc::ehp) fn applied_defense(env: &Env, out: &CalcOutput, idx: usize) -> f64 {
+    applied_armor(env, out, idx).total
 }
 
-/// The defences that count as armour against one type.
-fn applied_armour(env: &Env, out: &CalcOutput, idx: usize) -> AppliedArmour {
+/// The defenses that count as armor against one type.
+fn applied_armor(env: &Env, out: &CalcOutput, idx: usize) -> AppliedArmor {
     let c = cfg();
     let name = TYPE_NAMES[idx];
-    let mut armour_pct = 0.0;
+    let mut armor_pct = 0.0;
     if !env
         .db
         .flag(&[&format!("ArmourDoesNotApplyTo{name}DamageTaken")], &c)
     {
-        armour_pct = env.db.sum(
+        armor_pct = env.db.sum(
             ModType::Base,
             &[&format!("ArmourAppliesTo{name}DamageTaken")],
             &c,
         );
         if idx == 0 {
             // Upstream adds `ArmourAppliesToPhysicalDamageTaken` 100 to the database.
-            armour_pct += 100.0;
+            armor_pct += 100.0;
         }
     }
     if is_ele(idx)
@@ -39,17 +39,17 @@ fn applied_armour(env: &Env, out: &CalcOutput, idx: usize) -> AppliedArmour {
             .db
             .flag(&["ArmourDoesNotApplyToElementalDamageTaken"], &c)
     {
-        armour_pct += env
+        armor_pct += env
             .db
             .sum(ModType::Base, &["ArmourAppliesToElementalDamageTaken"], &c);
     }
-    let from_armour =
-        number(out, "Armour") * armour_pct / 100.0 * (1.0 + number(out, "ArmourDefense"));
-    let mut applied = AppliedArmour {
-        percent: armour_pct,
-        from_armour,
+    let from_armor =
+        number(out, "Armour") * armor_pct / 100.0 * (1.0 + number(out, "ArmourDefense"));
+    let mut applied = AppliedArmor {
+        percent: armor_pct,
+        from_armor,
         others: Vec::new(),
-        total: from_armour,
+        total: from_armor,
     };
     for source in ["Evasion", "EnergyShield"] {
         if env
@@ -181,16 +181,16 @@ struct Reduction {
 }
 
 impl Reduction {
-    fn armour_reduction(&self, raw: f64) -> f64 {
+    fn armor_reduction(&self, raw: f64) -> f64 {
         if self.applied > 0.0 {
-            armour_reduction(self.applied, raw).min(self.max)
+            armor_reduction(self.applied, raw).min(self.max)
         } else {
             0.0
         }
     }
 
-    fn multiplier(&self, armour_dr: f64) -> f64 {
-        let total = self.max.min(armour_dr + self.base);
+    fn multiplier(&self, armor_dr: f64) -> f64 {
+        let total = self.max.min(armor_dr + self.base);
         1.0 - (total - self.overwhelm).min(self.max).max(0.0) / 100.0
     }
 }
@@ -208,7 +208,7 @@ fn impale_damage(
     if chance <= 0.0 {
         return 0.0;
     }
-    stored * res_mult * reduction.multiplier(reduction.armour_reduction(stored)) * chance / 100.0
+    stored * res_mult * reduction.multiplier(reduction.armor_reduction(stored)) * chance / 100.0
         * 5.0
         * number(out, "PhysicalTakenReflect")
 }
@@ -232,16 +232,16 @@ fn hit_of_type(
     } else {
         number(out, &format!("{name}EnemyOverwhelm"))
     };
-    let armour = applied_armour(env, out, idx);
+    let armor = applied_armor(env, out, idx);
     let reduction = Reduction {
-        applied: armour.total,
+        applied: armor.total,
         base: base_reduction(env, out, name, "WhenHit"),
         overwhelm,
         max: number(out, &format!("{name}DamageReductionMax")),
     };
     let res_mult = resist_multiplier(env, out, name);
-    let armour_dr = reduction.armour_reduction(damage);
-    let reduct_mult = reduction.multiplier(armour_dr);
+    let armor_dr = reduction.armor_reduction(damage);
+    let reduct_mult = reduction.multiplier(armor_dr);
     out.set(
         &format!("{name}DamageReduction"),
         100.0 - reduct_mult * 100.0,
@@ -254,7 +254,7 @@ fn hit_of_type(
                 (
                     reduction.applied,
                     damage,
-                    armour_dr,
+                    armor_dr,
                     reduction.base,
                     reduction.overwhelm,
                     reduction.max,
@@ -294,8 +294,8 @@ fn hit_of_type(
         let mitigation = HitMitigation {
             damage_type: name,
             damage,
-            armour: &armour,
-            armour_reduct: armour_dr,
+            armor: &armor,
+            armor_reduct: armor_dr,
             reduction: reduction.base,
             overwhelm: reduction.overwhelm,
             reduct_mult,

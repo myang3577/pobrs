@@ -3,7 +3,7 @@
 use pob_core::mod_db::ModStore;
 
 use super::{TYPE_COUNT, TYPE_NAMES, cfg, is_ele, number};
-use crate::calc::breakdown::calcs::defence::recoup as breakdown;
+use crate::calc::breakdown::calcs::defense::recoup as breakdown;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 

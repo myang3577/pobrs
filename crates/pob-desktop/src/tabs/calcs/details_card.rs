@@ -237,8 +237,8 @@ impl CalcsTab {
         cx: &Context<Self>,
     ) -> Option<Div> {
         let (library, label, button) = match source {
-            MinionSource::Spectres if game == Game::Poe1 || !self.options.show_minion => (
-                MonsterLibrary::Spectres,
+            MinionSource::Specters if game == Game::Poe1 || !self.options.show_minion => (
+                MonsterLibrary::Specters,
                 "Spectre Library",
                 "Manage Spectres...",
             ),

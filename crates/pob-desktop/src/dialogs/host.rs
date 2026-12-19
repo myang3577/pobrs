@@ -20,7 +20,7 @@ pub(crate) struct ShellDialogCallbacks<V> {
     pub(crate) guarded_load: fn(&mut V, String, &mut Context<V>),
     pub(crate) guarded_open_xml: fn(&mut V, PathBuf, &mut Context<V>),
     pub(crate) guard_saved: fn(&mut V, &mut Window, &mut Context<V>),
-    pub(crate) guard_cancelled: fn(&mut V, &mut Context<V>),
+    pub(crate) guard_canceled: fn(&mut V, &mut Context<V>),
 }
 
 impl<V> Clone for ShellDialogCallbacks<V> {
@@ -192,7 +192,7 @@ impl DialogHost {
                     );
                     access(view).close();
                     if was_naming {
-                        (callbacks.guard_cancelled)(view, cx);
+                        (callbacks.guard_canceled)(view, cx);
                     }
                     cx.notify();
                 }
@@ -264,7 +264,7 @@ impl DialogHost {
         cx.notify();
     }
 
-    /// Opens the Spectre or Beast Library modal.
+    /// Opens the Specter or Beast Library modal.
     pub(crate) fn open_monster_library<V: 'static>(
         &mut self,
         store: Entity<WorkbenchStore>,

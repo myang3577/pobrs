@@ -79,7 +79,7 @@ fn puts_grafts_before_the_flasks_and_wickerman_slots_last() {
 }
 
 #[test]
-fn shows_only_the_active_weapon_set_labelled_like_the_first_set() {
+fn shows_only_the_active_weapon_set_labeled_like_the_first_set() {
     let rows = equipment_rows(Game::Poe1, &basic_poe1_slots(), 2);
     assert_eq!(rows[0].slot, "Weapon 1 Swap");
     assert_eq!(rows[1].slot, "Weapon 2 Swap");
@@ -151,6 +151,7 @@ fn labels_and_orders_slots_like_upstream() {
     assert_eq!(slot_label("Weapon 1 Swap"), "Weapon 1");
     assert_eq!(slot_label("Weapon 2 Set 3"), "Weapon 2");
     assert_eq!(slot_label("Belt"), "Belt");
+    assert_eq!(slot_label("Body Armour"), "Body Armour");
     assert_eq!(slot_label("Belt Abyssal Socket 1"), "Abyssal #1");
     assert_eq!(slot_label("Ring 1 Jewel Socket 2"), "Jewel #2");
     let mut poe1 = vec!["Belt", "Ring 1", "Weapon 1 Swap", "Belt Abyssal Socket 1"];

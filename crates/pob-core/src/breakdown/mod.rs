@@ -5,11 +5,11 @@ mod calc;
 mod chain;
 #[cfg(test)]
 mod chain_tests;
-pub mod defence;
+pub mod defense;
 pub mod degen;
 mod full_dps;
 pub mod lua_format;
-pub mod offence;
+pub mod offense;
 pub mod pvp;
 mod slots;
 pub mod warcry;
@@ -385,7 +385,7 @@ impl StatBreakdown {
         }
     }
 
-    /// Adds a flat value supplied outside the modifier database, such as an item defence.
+    /// Adds a flat value supplied outside the modifier database, such as an item defense.
     pub fn add_base(&mut self, name: &str, value: f64, source: &str) {
         self.base_total += value;
         if value != 0.0 {

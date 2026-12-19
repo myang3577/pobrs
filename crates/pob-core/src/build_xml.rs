@@ -18,7 +18,7 @@ mod results;
 mod skills;
 mod timeless;
 mod tree;
-mod unmodelled;
+mod unmodeled;
 mod view_state;
 
 use std::collections::BTreeMap;
@@ -44,7 +44,7 @@ pub use self::results::{CalculatedResults, SavedBuffs, SavedFullDpsSkill, SavedS
 pub use self::skills::SkillWeaponSets;
 pub use self::timeless::TimelessFinderState;
 pub use self::tree::{ClusterHashFormat, OtherAttribute, VariantOverride};
-pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};
+pub use self::unmodeled::{CALCULATED_RESULTS, Unmodeled, XmlContent, XmlElement, part_key};
 pub use self::view_state::{
     CalcsSectionState, CalcsTabState, TreeViewState, buff_mode_name, calcs_subsection_id,
 };
@@ -160,7 +160,7 @@ pub struct BuildDocument {
     pub show_item_stat_differences: bool,
     /// XML data of the root element that the model does not read. Its parts are the sections
     /// `Tree`, `Skills`, `Items`, `Config`, and `Notes`.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 /// Attributes and stats of the `<Build>` element.
@@ -186,8 +186,8 @@ pub struct BuildMeta {
     pub character_level_auto_mode: bool,
     /// Last UI view (`viewMode`).
     pub view_mode: Option<String>,
-    /// Minion types of the spectres (`<Spectre id>`).
-    pub spectres: Vec<String>,
+    /// Minion types of the specters (`<Spectre id>`).
+    pub specters: Vec<String>,
     /// Minion types of the tamed beasts (`<BeastCompanion id>`). `PoE` 2 only.
     pub beast_companions: Vec<String>,
     /// Calculated results for other tools: `<PlayerStat>`, `<FullDPSSkill>`, `<MinionStat>`, and
@@ -196,7 +196,7 @@ pub struct BuildMeta {
     /// State of the timeless jewel seed finder (`<TimelessData>`).
     pub timeless: TimelessFinderState,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 /// One passive tree `<Spec>`.
@@ -238,7 +238,7 @@ pub struct TreeSpec {
     /// Author notes of nodes from `<Notes><Note nodeId>`, by node ID. `PoE` 2 only.
     pub node_notes: BTreeMap<u32, String>,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 /// An `<Override>` that replaces a passive node, for example a tattoo.
@@ -255,7 +255,7 @@ pub struct NodeOverride {
     /// Modifier lines from the element text.
     pub lines: Vec<String>,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 /// An `<AttributeOverride>` that sets the attribute of small attribute nodes.
@@ -270,7 +270,7 @@ pub struct AttributeOverride {
     /// Nodes switched to another attribute option (`<other>` children), for example `Damage`.
     pub others: Vec<OtherAttribute>,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 /// A `<SkillSet>`.
@@ -283,7 +283,7 @@ pub struct SkillSet {
     /// Skill groups in file order.
     pub groups: Vec<SkillGroup>,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 /// A `<Skill>` socket group.
@@ -312,7 +312,7 @@ pub struct SkillGroup {
     /// Gems in file order.
     pub gems: Vec<GemSpec>,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 /// A `<Gem>` in a skill group.
@@ -363,7 +363,7 @@ pub struct GemSpec {
     /// Selected 1-based stat set index by granted effect ID (`<StatSetIndex>`). `PoE` 2 only.
     pub stat_set_indexes: BTreeMap<String, u32>,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 /// An `<Item>` with its raw item text.
@@ -388,8 +388,12 @@ pub struct RawItem {
     /// Legacy `<ModRange>` values.
     pub mod_ranges: Vec<ModRange>,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
-    pub unmodelled: Unmodelled,
+    #[serde(
+        rename = "unmodelled",
+        default,
+        skip_serializing_if = "Unmodeled::is_empty"
+    )]
+    pub unmodeled: Unmodeled,
 }
 
 /// A `<ModRange>` roll value for a modifier line.
@@ -415,7 +419,7 @@ pub struct ItemSet {
     /// Runes on the character in file order (`PoE` 2).
     pub character_runes: Vec<CharacterRune>,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 impl Default for ItemSet {
@@ -426,7 +430,7 @@ impl Default for ItemSet {
             weapon_set: 1,
             slots: Vec::new(),
             character_runes: Vec::new(),
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         }
     }
 }
@@ -439,7 +443,7 @@ pub struct CharacterRune {
     /// Rune name. `None` is the name of an empty slot.
     pub rune: String,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 /// A `<Slot>` assignment in an item set.
@@ -452,8 +456,12 @@ pub struct SlotAssignment {
     /// Whether the slot is active (for example, a swap slot).
     pub active: bool,
     /// XML data of the element that the model does not read.
-    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
-    pub unmodelled: Unmodelled,
+    #[serde(
+        rename = "unmodelled",
+        default,
+        skip_serializing_if = "Unmodeled::is_empty"
+    )]
+    pub unmodeled: Unmodeled,
 }
 
 /// A `<ConfigSet>`.
@@ -470,7 +478,7 @@ pub struct ConfigSet {
     /// Saved `<CustomModifierBlock>` groups in file order.
     pub custom_modifier_blocks: Vec<CustomModifierBlock>,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 impl ConfigSet {
@@ -519,7 +527,7 @@ pub struct CustomModifierBlock {
     /// Modifier lines, separated by newlines.
     pub text: String,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 impl BuildDocument {
@@ -551,14 +559,14 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         .child("Build")
         .ok_or(BuildXmlError::MissingElement("Build"))?;
     let meta = read_meta(build, game)?;
-    let mut parts = Unmodelled::default();
+    let mut parts = Unmodeled::default();
     let (active_spec, specs) = match root.child("Tree") {
         Some(mut node) => {
             let section = (
                 node.parse_or("activeSpec", 1)?,
                 tree::read_specs(&mut node)?,
             );
-            parts.add_part("Tree", node.unmodelled()?);
+            parts.add_part("Tree", node.unmodeled()?);
             section
         }
         None => (1, Vec::new()),
@@ -567,7 +575,7 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         Some(mut node) => {
             let (active, sets) = skills::read_skills(&mut node)?;
             let options = gem_options::read_gem_options(&mut node, game);
-            parts.add_part("Skills", node.unmodelled()?);
+            parts.add_part("Skills", node.unmodeled()?);
             (active, sets, options)
         }
         None => (1, Vec::new(), GemOptions::default()),
@@ -577,7 +585,7 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         Some(mut node) => {
             let (active, items, sets) = items::read_items(&mut node)?;
             let show_differences = node.flag("showStatDifferences", true);
-            parts.add_part("Items", node.unmodelled()?);
+            parts.add_part("Items", node.unmodeled()?);
             (active, items, sets, show_differences)
         }
         None => (1, Vec::new(), Vec::new(), true),
@@ -595,7 +603,7 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
     let (active_config_set, config_sets) = match root.child("Config") {
         Some(mut node) => {
             let section = config::read_config(&mut node)?;
-            parts.add_part("Config", node.unmodelled()?);
+            parts.add_part("Config", node.unmodeled()?);
             section
         }
         None => (1, Vec::new()),
@@ -604,7 +612,7 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
     let notes = match root.child("Notes") {
         Some(node) => {
             let text = node.own_text();
-            parts.add_part("Notes", node.unmodelled()?);
+            parts.add_part("Notes", node.unmodeled()?);
             (!text.trim().is_empty()).then_some(text)
         }
         None => None,
@@ -627,9 +635,9 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         calcs,
         tree_view,
         show_item_stat_differences,
-        unmodelled: Unmodelled {
+        unmodeled: Unmodeled {
             parts: parts.parts,
-            ..root.unmodelled()?
+            ..root.unmodeled()?
         },
     })
 }
@@ -654,7 +662,7 @@ fn read_meta(mut build: Reader<'_, '_>, game: Game) -> Result<BuildMeta, BuildXm
         pantheon_minor_god: build.text("pantheonMinorGod"),
         character_level_auto_mode: build.flag("characterLevelAutoMode", false),
         view_mode: build.text("viewMode"),
-        spectres: minion::read_minion_types(&mut build, "Spectre"),
+        specters: minion::read_minion_types(&mut build, "Spectre"),
         beast_companions: minion::read_minion_types(&mut build, "BeastCompanion"),
         results: CalculatedResults::read(&mut build),
         timeless: build
@@ -662,6 +670,6 @@ fn read_meta(mut build: Reader<'_, '_>, game: Game) -> Result<BuildMeta, BuildXm
             .map(TimelessFinderState::read)
             .transpose()?
             .unwrap_or_default(),
-        unmodelled: build.unmodelled()?,
+        unmodeled: build.unmodeled()?,
     })
 }

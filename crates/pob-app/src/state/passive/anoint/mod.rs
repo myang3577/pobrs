@@ -70,7 +70,7 @@ pub struct AnointRankingSnapshot {
 /// # Errors
 ///
 /// Returns an error if the build has no passive spec, no free synthetic item ID exists when the
-/// amulet slot is empty, the baseline calculation fails, or ranking is cancelled.
+/// amulet slot is empty, the baseline calculation fails, or ranking is canceled.
 pub fn rank_anoints(
     snapshot: &AnointRankingSnapshot,
     stat: PowerStat,
@@ -389,7 +389,7 @@ impl AnointRankingSnapshot {
     /// # Errors
     ///
     /// Returns an error if the build has no passive spec, no free synthetic item ID exists, or
-    /// the baseline calculation fails or ranking is cancelled.
+    /// the baseline calculation fails or ranking is canceled.
     pub fn compute_batch(
         &self,
         stat: PowerStat,

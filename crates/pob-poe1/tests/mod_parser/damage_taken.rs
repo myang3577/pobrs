@@ -8,7 +8,7 @@ use pob_core::mod_db::{
 use crate::support::{assert_mod, parse_complete};
 
 #[test]
-fn armour_also_applies_to_lightning_damage_taken() {
+fn armor_also_applies_to_lightning_damage_taken() {
     assert_mod(
         "Armour also applies to Lightning Damage taken from Hits",
         "ArmourAppliesToLightningDamageTaken",
@@ -488,7 +488,7 @@ fn against_you_wraps_added_attack_damage_as_enemy_modifiers()
 }
 
 #[test]
-fn damage_can_ailment_and_enemies_within_metres_rewrite_parse() {
+fn damage_can_ailment_and_enemies_within_meters_rewrite_parse() {
     let can = crate::support::single("Your Chaos Damage can Chill");
     assert_eq!((can.name.as_str(), can.mod_type), ("ChaosCanChill", Flag));
     let cannot = crate::support::single("Your Cold Damage cannot Chill");

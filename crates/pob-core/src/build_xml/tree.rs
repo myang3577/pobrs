@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::reader::Reader;
-use super::unmodelled::{Unmodelled, part_key};
+use super::unmodeled::{Unmodeled, part_key};
 use super::{AttributeOverride, BuildXmlError, NodeOverride, TreeSpec};
 
 /// Format of the node IDs of cluster jewel passives in a spec (`clusterHashFormatVersion`).
@@ -47,7 +47,7 @@ pub struct OtherAttribute {
     /// Name of the attribute option (`dn`).
     pub name: String,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 /// A `<VariantOverride>`: the chosen variant of a multiple-choice variant node.
@@ -58,7 +58,7 @@ pub struct VariantOverride {
     /// Effect ID of the chosen variant (`effectId`).
     pub effect_id: u32,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 /// Reads all `<Spec>` children of a `<Tree>` element.
@@ -80,11 +80,11 @@ fn read_spec(mut node: Reader<'_, '_>) -> Result<TreeSpec, BuildXmlError> {
         mastery_effects: mastery_effects(&mut node)?,
         ..TreeSpec::default()
     };
-    let mut parts = Unmodelled::default();
+    let mut parts = Unmodeled::default();
     if let Some(url) = node.child("URL") {
         let text = url.own_text().trim().to_owned();
         spec.url = (!text.is_empty()).then_some(text);
-        parts.add_part("URL", url.unmodelled()?);
+        parts.add_part("URL", url.unmodeled()?);
     }
     if let Some(sockets) = node.child("Sockets") {
         parts.add_part("Sockets", read_sockets(sockets, &mut spec)?);
@@ -98,12 +98,12 @@ fn read_spec(mut node: Reader<'_, '_>) -> Result<TreeSpec, BuildXmlError> {
     for mut set in node.children_where(|n| weapon_set_number(n.tag_name().name()).is_some()) {
         if let Some(number) = weapon_set_number(set.name()) {
             spec.weapon_sets.insert(number, set.id_list("nodes")?);
-            parts.add_part(set.name(), set.unmodelled()?);
+            parts.add_part(set.name(), set.unmodeled()?);
         }
     }
-    spec.unmodelled = Unmodelled {
+    spec.unmodeled = Unmodeled {
         parts: parts.parts,
-        ..node.unmodelled()?
+        ..node.unmodeled()?
     };
     Ok(spec)
 }
@@ -114,8 +114,8 @@ pub(super) fn weapon_set_number(name: &str) -> Option<u32> {
 
 /// Reads the author notes of nodes (`PoE` 2 `PassiveSpec:Load`). The text is the element body,
 /// or the older `text` attribute. Notes without a node ID or text are dropped, as upstream does.
-fn read_notes(mut notes: Reader<'_, '_>, spec: &mut TreeSpec) -> Result<Unmodelled, BuildXmlError> {
-    let mut parts = Unmodelled::default();
+fn read_notes(mut notes: Reader<'_, '_>, spec: &mut TreeSpec) -> Result<Unmodeled, BuildXmlError> {
+    let mut parts = Unmodeled::default();
     for mut note in notes.children("Note") {
         let Some(node_id) = note.parse::<u32>("nodeId").ok().flatten() else {
             continue;
@@ -131,27 +131,27 @@ fn read_notes(mut notes: Reader<'_, '_>, spec: &mut TreeSpec) -> Result<Unmodell
             continue;
         }
         spec.node_notes.insert(node_id, text);
-        parts.add_part(part_key("Note", node_id), note.unmodelled()?);
+        parts.add_part(part_key("Note", node_id), note.unmodeled()?);
     }
-    Ok(Unmodelled {
+    Ok(Unmodeled {
         parts: parts.parts,
-        ..notes.unmodelled()?
+        ..notes.unmodeled()?
     })
 }
 
 fn read_sockets(
     mut sockets: Reader<'_, '_>,
     spec: &mut TreeSpec,
-) -> Result<Unmodelled, BuildXmlError> {
-    let mut parts = Unmodelled::default();
+) -> Result<Unmodeled, BuildXmlError> {
+    let mut parts = Unmodeled::default();
     for mut socket in sockets.children("Socket") {
         let node_id: u32 = socket.required("nodeId")?;
         spec.sockets.insert(node_id, socket.required("itemId")?);
-        parts.add_part(part_key("Socket", node_id), socket.unmodelled()?);
+        parts.add_part(part_key("Socket", node_id), socket.unmodeled()?);
     }
-    Ok(Unmodelled {
+    Ok(Unmodeled {
         parts: parts.parts,
-        ..sockets.unmodelled()?
+        ..sockets.unmodeled()?
     })
 }
 
@@ -183,7 +183,7 @@ fn mastery_effects(node: &mut Reader<'_, '_>) -> Result<Vec<(u32, u32)>, BuildXm
 fn read_overrides(
     mut overrides: Reader<'_, '_>,
     spec: &mut TreeSpec,
-) -> Result<Unmodelled, BuildXmlError> {
+) -> Result<Unmodeled, BuildXmlError> {
     for mut node in overrides.children("Override") {
         spec.overrides.push(NodeOverride {
             node_id: node.required("nodeId")?,
@@ -197,14 +197,14 @@ fn read_overrides(
                 .filter(|line| !line.is_empty())
                 .map(str::to_owned)
                 .collect(),
-            unmodelled: node.unmodelled()?,
+            unmodeled: node.unmodeled()?,
         });
     }
     for mut node in overrides.children("VariantOverride") {
         spec.variant_overrides.push(VariantOverride {
             node_id: node.required("nodeId")?,
             effect_id: node.required("effectId")?,
-            unmodelled: node.unmodelled()?,
+            unmodeled: node.unmodeled()?,
         });
     }
     for mut node in overrides.children("AttributeOverride") {
@@ -218,13 +218,13 @@ fn read_overrides(
             entry.others.push(OtherAttribute {
                 node_id: other.required("id")?,
                 name: other.text("dn").unwrap_or_default(),
-                unmodelled: other.unmodelled()?,
+                unmodeled: other.unmodeled()?,
             });
         }
-        entry.unmodelled = node.unmodelled()?;
+        entry.unmodeled = node.unmodeled()?;
         spec.attribute_overrides.push(entry);
     }
-    overrides.unmodelled()
+    overrides.unmodeled()
 }
 
 impl TreeSpec {

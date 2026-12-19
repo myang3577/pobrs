@@ -40,12 +40,12 @@ fn ring_snapshot() -> Result<ComparePowerSnapshot, Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn a_cancelled_report_stops_with_an_error() -> TestResult {
+fn a_canceled_report_stops_with_an_error() -> TestResult {
     let snapshot = ring_snapshot()?;
     let cancel = CancelToken::new();
     cancel.cancel();
     let report = snapshot.compute("Life", ALL, &cancel);
-    assert!(matches!(report, Err(AppError::Cancelled)), "{report:?}");
+    assert!(matches!(report, Err(AppError::Canceled)), "{report:?}");
     Ok(())
 }
 

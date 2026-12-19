@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{
-    BuildDocument, BuildMeta, ConfigSet, GemOptions, ItemSet, SkillSet, TreeSpec, Unmodelled,
+    BuildDocument, BuildMeta, ConfigSet, GemOptions, ItemSet, SkillSet, TreeSpec, Unmodeled,
 };
 use pob_data_gen::default_tree_version;
 
@@ -64,11 +64,11 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             pantheon_minor_god: None,
             character_level_auto_mode: true,
             view_mode: None,
-            spectres: Vec::new(),
+            specters: Vec::new(),
             beast_companions: Vec::new(),
             results: pob_core::build_xml::CalculatedResults::default(),
             timeless: pob_core::build_xml::TimelessFinderState::default(),
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         },
         active_spec: 1,
         specs: vec![spec],
@@ -77,7 +77,7 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             id: 1,
             title: None,
             groups: Vec::new(),
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         }],
         gem_options: GemOptions::default(),
         active_item_set: 1,
@@ -88,7 +88,7 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             weapon_set: 1,
             slots: Vec::new(),
             character_runes: Vec::new(),
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         }],
         active_config_set: 1,
         config_sets: vec![ConfigSet {
@@ -97,14 +97,14 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             inputs: Vec::new(),
             placeholders: Vec::new(),
             custom_modifier_blocks: Vec::new(),
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         }],
         notes: None,
         party: pob_core::build_xml::PartySection::default(),
         calcs: pob_core::build_xml::CalcsTabState::default(),
         tree_view: pob_core::build_xml::TreeViewState::default(),
         show_item_stat_differences: true,
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }
 }
 

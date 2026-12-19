@@ -68,14 +68,14 @@ fn labels(sections: &[CompareCalcSection]) -> Vec<Vec<String>> {
         .collect()
 }
 
-fn offence() -> (Vec<CalcSectionView>, Vec<CalcSectionView>) {
+fn offense() -> (Vec<CalcSectionView>, Vec<CalcSectionView>) {
     let primary = vec![section(
-        "Offence",
+        "Offense",
         vec![row("Damage", "10", None), row("Speed", "1.5", None)],
         "",
     )];
     let compared = vec![section(
-        "Offence",
+        "Offense",
         vec![
             row("Damage", "12", None),
             row("Speed", "1.5", None),
@@ -88,7 +88,7 @@ fn offence() -> (Vec<CalcSectionView>, Vec<CalcSectionView>) {
 
 #[test]
 fn only_differences_keep_the_rows_that_differ_or_that_one_build_has() {
-    let (primary, compared) = offence();
+    let (primary, compared) = offense();
     let none = BTreeSet::new();
     let sections = compare_calc_sections(&primary, &compared, Some(&none));
     assert_eq!(labels(&sections), [["Damage", "Crit"]]);
@@ -109,7 +109,7 @@ fn only_differences_keep_the_rows_that_differ_or_that_one_build_has() {
 #[test]
 fn a_row_with_the_same_value_shows_when_its_breakdown_differs() {
     let own = vec![section(
-        "Offence",
+        "Offense",
         vec![row("Speed", "1.5", Some("0.0.1.0"))],
         "",
     )];
@@ -126,7 +126,7 @@ fn a_row_with_the_same_value_shows_when_its_breakdown_differs() {
 
 #[test]
 fn every_row_shows_without_the_filter_in_the_order_of_the_active_build() {
-    let (primary, compared) = offence();
+    let (primary, compared) = offense();
     assert_eq!(
         labels(&compare_calc_sections(&primary, &compared, None)),
         [["Damage", "Speed", "Crit"]]
@@ -136,9 +136,9 @@ fn every_row_shows_without_the_filter_in_the_order_of_the_active_build() {
 #[test]
 fn a_part_without_differences_shows_only_when_its_summaries_differ() {
     let none = BTreeSet::new();
-    let same = vec![section("Offence", vec![row("Damage", "10", None)], "100")];
+    let same = vec![section("Offense", vec![row("Damage", "10", None)], "100")];
     assert_eq!(compare_calc_sections(&same, &same, Some(&none)), []);
-    let other = vec![section("Offence", vec![row("Damage", "10", None)], "200")];
+    let other = vec![section("Offense", vec![row("Damage", "10", None)], "200")];
     let sections = compare_calc_sections(&same, &other, Some(&none));
     assert_eq!(labels(&sections), [Vec::<String>::new()]);
     assert_eq!(sections[0].sub_sections[0].compared_extra, text("200"));
@@ -146,13 +146,13 @@ fn a_part_without_differences_shows_only_when_its_summaries_differ() {
 
 #[test]
 fn only_the_sections_of_the_active_build_show() {
-    let (primary, mut compared) = offence();
-    compared.push(section("Defence", vec![row("Life", "50", None)], ""));
+    let (primary, mut compared) = offense();
+    compared.push(section("Defense", vec![row("Life", "50", None)], ""));
     let ids: Vec<_> = compare_calc_sections(&primary, &compared, None)
         .into_iter()
         .map(|section| section.id)
         .collect();
-    assert_eq!(ids, ["Offence"]);
+    assert_eq!(ids, ["Offense"]);
 }
 
 #[test]

@@ -165,7 +165,7 @@ fn breakdown_reports_active_tree_item_config_and_skill_modifiers() -> TestResult
 }
 
 #[test]
-fn iron_reflexes_scales_native_armour_and_converted_evasion_separately() -> TestResult {
+fn iron_reflexes_scales_native_armor_and_converted_evasion_separately() -> TestResult {
     let iron_reflexes = Node(
         2,
         "Iron Reflexes",
@@ -195,20 +195,20 @@ fn iron_reflexes_scales_native_armour_and_converted_evasion_separately() -> Test
         constants: &constants,
     };
     let out = calculate_build(&document, &tree, &data, &constants)?;
-    let armour = stat_breakdown(&document, &input, CalcMode::Effective, "Armour")?
+    let armor = stat_breakdown(&document, &input, CalcMode::Effective, "Armour")?
         .ok_or("missing Armour")?;
-    assert_eq!(armour.base_total, 215.0);
-    assert_eq!(armour.inc_total, 0.0);
-    assert_eq!(armour.more_mult, 1.0);
-    assert!((armour.post_scaling_total - 92.0).abs() < 1e-9);
-    let scaled = armour.base_total * (1.0 + armour.inc_total / 100.0) * armour.more_mult;
+    assert_eq!(armor.base_total, 215.0);
+    assert_eq!(armor.inc_total, 0.0);
+    assert_eq!(armor.more_mult, 1.0);
+    assert!((armor.post_scaling_total - 92.0).abs() < 1e-9);
+    let scaled = armor.base_total * (1.0 + armor.inc_total / 100.0) * armor.more_mult;
     assert_eq!(
-        armour.final_value,
-        (scaled + armour.post_scaling_total).round()
+        armor.final_value,
+        (scaled + armor.post_scaling_total).round()
     );
-    assert_eq!(armour.final_value, out.stat("Armour"));
+    assert_eq!(armor.final_value, out.stat("Armour"));
     assert!(
-        armour
+        armor
             .entries
             .iter()
             .any(|row| row.mod_name == "Evasion" && row.mod_type == ModType::Inc && !row.primary)

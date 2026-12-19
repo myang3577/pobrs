@@ -1,5 +1,5 @@
 //! Top controls of a selected skill group: Label, Socketed in / Weapon sets, Enabled, Full DPS,
-//! granted Count, Item sockets + Optimise Sockets, Source note, and `PoE` 1 Imbued Support.
+//! granted Count, Item sockets + Optimize Sockets, Source note, and `PoE` 1 Imbued Support.
 
 mod imbued;
 mod render;

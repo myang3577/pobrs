@@ -52,7 +52,7 @@ LevelReq: 40
 {range:0.5}(30-40)% increased Life and Mana Recovery from Flasks
 You are considered on Low Life while at 91% of maximum Life or below instead";
 
-/// Rare body armour in the in-game copy format with spirit and sections.
+/// Rare body armor in the in-game copy format with spirit and sections.
 const ROBE: &str = "Item Class: Body Armours
 Rarity: Rare
 Doom Shroud
@@ -129,7 +129,7 @@ fn in_game_robe_mods_evaluate() {
     let item = parse_item(ROBE);
     assert!(item.is(ItemState::Corrupted));
     assert_eq!(item.spirit, Some(30.0));
-    assert_eq!(item.defences.energy_shield, Some(150.0));
+    assert_eq!(item.defenses.energy_shield, Some(150.0));
     assert_eq!(item.requirements.level, 65);
     assert_eq!(item.requirements.intelligence, 100);
     assert_eq!(item.rune_lines.len(), 1);

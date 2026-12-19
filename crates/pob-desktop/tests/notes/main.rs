@@ -1,4 +1,4 @@
-//! GPUI interaction tests of the Notes tab: live notes, colour codes, the notes history, and
+//! GPUI interaction tests of the Notes tab: live notes, color codes, the notes history, and
 //! zoom.
 
 mod colors;

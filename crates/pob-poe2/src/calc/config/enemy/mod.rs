@@ -45,9 +45,9 @@ fn default_level(env: &Env) -> u32 {
     }
 }
 
-/// Level of the enemy defences. A lower enemy level does not lower the defences of the boss
+/// Level of the enemy defenses. A lower enemy level does not lower the defenses of the boss
 /// (`ConfigTab:UpdateLevel`).
-pub(in crate::calc) fn defence_level(env: &Env) -> u32 {
+pub(in crate::calc) fn defense_level(env: &Env) -> u32 {
     if is_pinnacle(boss_tier(env)) {
         env.enemy_level.max(PINNACLE_LEVEL)
     } else {
@@ -130,7 +130,7 @@ fn seed_enemy_base(env: &mut Env, constants: &Poe2Constants, boss: &str) {
         env.enemy_db
             .add_mod(Mod::number(stat, ModType::Base, value).with_source("EnemyConfig"));
     }
-    seed_enemy_defences(env, constants, boss);
+    seed_enemy_defenses(env, constants, boss);
 }
 
 /// Elemental and chaos resistance of the enemy without config values.
@@ -143,26 +143,26 @@ fn default_resists(boss: &str) -> (f64, f64) {
     (elemental, 0.0)
 }
 
-/// Armour and evasion of the enemy without config values.
-fn default_defences(constants: &Poe2Constants, boss: &str, level: u32) -> (f64, f64) {
-    let (armour_mult, evasion_mult) = match boss {
+/// Armor and evasion of the enemy without config values.
+fn default_defenses(constants: &Poe2Constants, boss: &str, level: u32) -> (f64, f64) {
+    let (armor_mult, evasion_mult) = match boss {
         "Pinnacle" => (1.5, 1.249_090_909_090_909),
         "Uber" => (1.25, 1.165_714_285_714_285_7),
         _ => (1.0, 1.0),
     };
     let tables = &constants.monster_tables;
     (
-        (tables.armour.at_level(level) * armour_mult).round(),
+        (tables.armor.at_level(level) * armor_mult).round(),
         (tables.evasion.at_level(level) * evasion_mult).round(),
     )
 }
 
-fn seed_enemy_defences(env: &mut Env, constants: &Poe2Constants, boss: &str) {
-    let (armour, evasion) = default_defences(constants, boss, defence_level(env));
-    let armour = env.config.number("enemyArmour").unwrap_or(armour);
+fn seed_enemy_defenses(env: &mut Env, constants: &Poe2Constants, boss: &str) {
+    let (armor, evasion) = default_defenses(constants, boss, defense_level(env));
+    let armor = env.config.number("enemyArmour").unwrap_or(armor);
     let evasion = env.config.number("enemyEvasion").unwrap_or(evasion);
     env.enemy_db.add_list(&[
-        Mod::number("Armour", ModType::Base, armour).with_source("Config"),
+        Mod::number("Armour", ModType::Base, armor).with_source("Config"),
         Mod::number("Evasion", ModType::Base, evasion).with_source("Config"),
     ]);
 }
@@ -174,14 +174,14 @@ pub(super) fn apply_enemy_debuffs(env: &mut Env, skill_mods: &[Mod], skill_cfg: 
     let mut skill_db = ModDB::new();
     skill_db.add_list(skill_mods);
     apply_withered(env, &cfg);
-    apply_armour_break(env, &cfg);
+    apply_armor_break(env, &cfg);
     ailments::apply_chill_and_shock(env, &cfg, skill_cfg, &skill_db);
     super::self_slows::apply_self_slows(env);
     mark_slowed(env, &cfg);
     exposure::apply_exposure_debuffs(env, &cfg);
 }
 
-pub(super) fn apply_armour_break(env: &mut Env, cfg: &EvalConfig) {
+pub(super) fn apply_armor_break(env: &mut Env, cfg: &EvalConfig) {
     if !env.enemy_db.get_condition("ArmourFullyBroken", cfg) {
         return;
     }

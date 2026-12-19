@@ -5,12 +5,12 @@ use pob_app::CancelToken;
 
 /// A task that cancels its calculation when dropped, for example when a newer request replaces
 /// it or its dialog closes. Dropping a GPUI task only stops the delivery of the result.
-pub(crate) struct CancellableTask {
+pub(crate) struct CancelableTask {
     cancel: CancelToken,
     _task: Task<()>,
 }
 
-impl CancellableTask {
+impl CancelableTask {
     pub(crate) const fn new(cancel: CancelToken, task: Task<()>) -> Self {
         Self {
             cancel,
@@ -24,7 +24,7 @@ impl CancellableTask {
     }
 }
 
-impl Drop for CancellableTask {
+impl Drop for CancelableTask {
     fn drop(&mut self) {
         self.cancel.cancel();
     }
@@ -35,14 +35,14 @@ mod tests {
     use gpui::Task;
     use pob_app::CancelToken;
 
-    use super::CancellableTask;
+    use super::CancelableTask;
 
     #[test]
     fn dropping_the_task_cancels_its_calculation() {
         let cancel = CancelToken::new();
-        let task = CancellableTask::new(cancel.clone(), Task::ready(()));
-        assert!(!task.cancel_token().is_cancelled());
+        let task = CancelableTask::new(cancel.clone(), Task::ready(()));
+        assert!(!task.cancel_token().is_canceled());
         drop(task);
-        assert!(cancel.is_cancelled());
+        assert!(cancel.is_canceled());
     }
 }

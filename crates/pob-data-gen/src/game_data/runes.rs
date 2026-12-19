@@ -22,7 +22,8 @@ pub struct RuneSlotMods {
     /// Whether the rune can go in a unique or relic item (`canSocketInUniqueItems`).
     pub can_socket_in_unique_items: bool,
     /// Whether the rune can go in a ring, amulet, or belt (`canSocketInJewellery`).
-    pub can_socket_in_jewellery: bool,
+    #[serde(rename = "can_socket_in_jewellery")]
+    pub can_socket_in_jewelry: bool,
     /// Whether the rune can go in a rune slot of the character (`canSocketInChakraSlots`). No
     /// rune that is bound to its socket (`isSocketBound`) can.
     pub can_socket_in_chakra_slots: bool,
@@ -121,7 +122,7 @@ fn rune_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
             bonded: Vec::new(),
             bonded_stat_order: Vec::new(),
             can_socket_in_unique_items: false,
-            can_socket_in_jewellery: false,
+            can_socket_in_jewelry: false,
             can_socket_in_chakra_slots: false,
             req_level: 0,
             limit: None,
@@ -147,7 +148,7 @@ fn slot_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
     } else if let Some(value) = line.strip_prefix("canSocketInUniqueItems = ") {
         slot.can_socket_in_unique_items = is_true(value);
     } else if let Some(value) = line.strip_prefix("canSocketInJewellery = ") {
-        slot.can_socket_in_jewellery = is_true(value);
+        slot.can_socket_in_jewelry = is_true(value);
     } else if let Some(value) = line.strip_prefix("canSocketInChakraSlots = ") {
         slot.can_socket_in_chakra_slots = is_true(value);
     } else if let Some(value) = line.strip_prefix("levelReq = ") {

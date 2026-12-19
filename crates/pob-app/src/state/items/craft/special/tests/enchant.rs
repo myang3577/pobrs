@@ -1,7 +1,7 @@
 //! Unit tests for `PoE` 1 Enchant Item backend queries and edits.
 
 use pob_core::Game;
-use pob_core::build_xml::{GemSpec, SkillGroup, SkillSet, Unmodelled};
+use pob_core::build_xml::{GemSpec, SkillGroup, SkillSet, Unmodeled};
 
 use super::{load_bundle, poe1_bundle};
 use crate::item_craft_state_with_data;
@@ -25,7 +25,7 @@ fn poe1_helmet_enchantments_mark_build_skills_and_apply_or_remove() -> TestResul
             }],
             ..SkillGroup::default()
         }],
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     });
 
     let catalog = state.item_enchantments(1)?;

@@ -17,8 +17,8 @@ pub(in crate::calc) fn apply_minion_effects(env: &mut Env) {
     super::apply_rage(env);
     modifiers::add_enemy_modifiers(env);
     // `CalcPerform.lua:794` runs for the player and again for the minion, so the minion fights an
-    // enemy with two Fully Broken Armour effects.
-    enemy::apply_armour_break(env, &EvalConfig::default());
+    // enemy with two Fully Broken Armor effects.
+    enemy::apply_armor_break(env, &EvalConfig::default());
 }
 
 #[cfg(test)]
@@ -45,13 +45,13 @@ mod tests {
     }
 
     #[test]
-    fn fully_broken_armour_counts_for_the_player_and_for_the_minion()
-    -> Result<(), serde_json::Error> {
+    fn fully_broken_armor_counts_for_the_player_and_for_the_minion() -> Result<(), serde_json::Error>
+    {
         // `CalcPerform.lua:794`: 25% for the player, and 25% x (1 + 20%) for the minion.
         let constants = pob_fixtures::poe2_constants()?;
         let mut env = Env::new(&constants);
         env.enemy_db.state.set_condition("ArmourFullyBroken", true);
-        enemy::apply_armour_break(&mut env, &EvalConfig::default());
+        enemy::apply_armor_break(&mut env, &EvalConfig::default());
         let mut minion = Env {
             enemy_db: env.enemy_db,
             is_minion: true,

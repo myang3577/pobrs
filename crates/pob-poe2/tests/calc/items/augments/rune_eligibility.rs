@@ -6,20 +6,20 @@ use pob_poe2::item::parse_item;
 use serde_json::{Value, json};
 
 use super::charms_and_runes::{
-    energy_shield_armour, eval_character_runes, fire, plain_base, rune_data,
+    energy_shield_armor, eval_character_runes, fire, plain_base, rune_data,
 };
 
-fn rune(name: &str, slot: &str, kind: &str, unique: bool, jewellery: bool) -> Value {
+fn rune(name: &str, slot: &str, kind: &str, unique: bool, jewelry: bool) -> Value {
     json!({
         "name": name,
         "slots": [{ "bonded": [], "slot": slot, "kind": kind, "lines": [],
-                    "can_socket_in_unique_items": unique, "can_socket_in_jewellery": jewellery, "can_socket_in_chakra_slots": true, "req_level": 1 }]
+                    "can_socket_in_unique_items": unique, "can_socket_in_jewellery": jewelry, "can_socket_in_chakra_slots": true, "req_level": 1 }]
     })
 }
 
 fn eligibility_data() -> Result<GameDataBundle, String> {
     let mut robe = plain_base("Silk Robe", "Body Armour", &["armour"]);
-    robe["armour"] = energy_shield_armour();
+    robe["armour"] = energy_shield_armor();
     let bases = json!([
         robe,
         plain_base("Gold Ring", "Ring", &["ring"]),
@@ -60,7 +60,7 @@ fn unique_items_take_only_runes_that_allow_them() -> Result<(), String> {
 }
 
 #[test]
-fn jewellery_takes_only_runes_that_allow_it() -> Result<(), String> {
+fn jewelry_takes_only_runes_that_allow_it() -> Result<(), String> {
     let data = eligibility_data()?;
     let ring = offered(&data, "Rarity: Rare\nDoom Loop\nGold Ring\nSockets: S");
     assert_eq!(ring, ["Ring Rune"]);
@@ -115,10 +115,10 @@ fn both_kind_restrictions_keep_soul_cores() -> Result<(), String> {
 }
 
 #[test]
-fn jewellery_with_a_type_override_still_needs_jewellery_runes() -> Result<(), String> {
+fn jewelry_with_a_type_override_still_needs_jewelry_runes() -> Result<(), String> {
     let data = eligibility_data()?;
-    // The override makes the belt an armour helmet, but `Iron Rune` and `Unique Rune` do not
-    // allow jewellery.
+    // The override makes the belt an armor helmet, but `Iron Rune` and `Unique Rune` do not
+    // allow jewelry.
     let offered = offered(
         &data,
         "Rarity: Rare\nDoom Strap\nHeavy Belt\nSockets: S\n\
@@ -191,12 +191,12 @@ fn runes_on_the_character_need_the_modifier_and_a_slot_of_their_type() -> Result
     };
     let tattoo = "Can tattoo Runes onto your body, gaining";
     let empty = resist(&[], tattoo)?;
-    let armour = [
+    let armor = [
         ("Helmet Rune #1", "Armour Rune"),
         ("Body Armour Rune #2", "Armour Rune"),
     ];
-    assert_eq!(resist(&armour, "")?, empty);
-    assert_eq!(resist(&armour, tattoo)?, empty + 20.0);
+    assert_eq!(resist(&armor, "")?, empty);
+    assert_eq!(resist(&armor, tattoo)?, empty + 20.0);
     assert_eq!(
         resist(&[("Boots Rune #1", "Boots Rune")], tattoo)?,
         empty + 10.0

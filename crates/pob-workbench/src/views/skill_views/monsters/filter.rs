@@ -6,7 +6,7 @@ use pob_app::{MonsterLibrary, MonsterOption};
 use pob_core::Game;
 use pob_data_gen::game_data::MonsterCategory;
 
-/// Monster categories shown as filter checkboxes for the Spectre library.
+/// Monster categories shown as filter checkboxes for the Specter library.
 pub const MONSTER_CATEGORIES: &[MonsterCategory] = &[
     MonsterCategory::Beast,
     MonsterCategory::Humanoid,
@@ -68,8 +68,8 @@ pub enum MonsterSortMode {
     Damage,
     /// Companion Spirit reservation (`PoE` 2, ascending).
     CompanionReservation,
-    /// Spectre Spirit reservation (`PoE` 2, ascending).
-    SpectreReservation,
+    /// Specter Spirit reservation (`PoE` 2, ascending).
+    SpecterReservation,
     /// Fire resistance (descending).
     FireResist,
     /// Cold resistance (descending).
@@ -99,7 +99,7 @@ const POE2_RESERVATION_SORTS: &[(MonsterSortMode, &str)] = &[
         "Sort by Companion Reservation",
     ),
     (
-        MonsterSortMode::SpectreReservation,
+        MonsterSortMode::SpecterReservation,
         "Sort by Spectre Reservation",
     ),
 ];
@@ -142,7 +142,7 @@ pub struct MonsterFilter {
     pub categories: [bool; 6],
     /// Include non-recommended monsters.
     pub show_all: bool,
-    /// Show only itemised corpses (`PoE` 1).
+    /// Show only itemized corpses (`PoE` 1).
     pub corpses_only: bool,
 }
 
@@ -242,7 +242,7 @@ fn numeric_sort_key(
         MonsterSortMode::CompanionReservation => {
             monster.companion_reservation.unwrap_or(f64::INFINITY)
         }
-        MonsterSortMode::SpectreReservation => monster.spectre_reservation.unwrap_or(f64::INFINITY),
+        MonsterSortMode::SpecterReservation => monster.specter_reservation.unwrap_or(f64::INFINITY),
         MonsterSortMode::FireResist => monster.fire_resist,
         MonsterSortMode::ColdResist => monster.cold_resist,
         MonsterSortMode::LightningResist => monster.lightning_resist,
@@ -263,7 +263,7 @@ const fn is_ascending_sort(mode: MonsterSortMode) -> bool {
         MonsterSortMode::Name
             | MonsterSortMode::AttackSpeed
             | MonsterSortMode::CompanionReservation
-            | MonsterSortMode::SpectreReservation
+            | MonsterSortMode::SpecterReservation
     )
 }
 
@@ -286,7 +286,7 @@ pub fn filter_monsters<'a>(
         .iter()
         .filter(|monster| {
             (filter.show_all || monster.recommended)
-                && (!filter.corpses_only || monster.itemised_corpse)
+                && (!filter.corpses_only || monster.itemized_corpse)
                 && (library == MonsterLibrary::Beasts || filter.category_enabled(monster.category))
                 && matches_query(monster, &filter.query, filter.search_mode)
         })

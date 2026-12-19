@@ -130,18 +130,18 @@ pub fn simple(
 /// Breakpoints of an area of effect: increased, more, reduced, and less.
 #[derive(Debug, Clone, Copy)]
 pub struct AreaBreakpoints {
-    /// Increased area for the next 0.1 metre.
+    /// Increased area for the next 0.1 meter.
     pub inc: f64,
-    /// More area for the next 0.1 metre.
+    /// More area for the next 0.1 meter.
     pub more: f64,
-    /// Reduced area for the previous 0.1 metre.
+    /// Reduced area for the previous 0.1 meter.
     pub red: f64,
-    /// Less area for the previous 0.1 metre.
+    /// Less area for the previous 0.1 meter.
     pub less: f64,
 }
 
 /// The radius of an area (`breakdown.area`), with the radius for upstream's picture. Radii are in
-/// tenths of a metre.
+/// tenths of a meter.
 #[must_use]
 pub fn area(
     label: &str,

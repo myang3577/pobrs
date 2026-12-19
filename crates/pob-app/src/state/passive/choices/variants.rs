@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::build_xml::{TreeSpec, Unmodelled, VariantOverride};
+use pob_core::build_xml::{TreeSpec, Unmodeled, VariantOverride};
 use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 use pob_poe1::calc::ClusterSubgraphs;
 
@@ -38,7 +38,7 @@ pub(in crate::state::passive) fn set_variant(spec: &mut TreeSpec, node_id: u32, 
     spec.variant_overrides.push(VariantOverride {
         node_id,
         effect_id,
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     });
     spec.variant_overrides.sort_by_key(|entry| entry.node_id);
 }

@@ -1,10 +1,10 @@
 //! Damage reduction, avoidance, and threshold outputs (`CalcDefence.lua:1908-2100`, `2740-2775`).
 
 use pob_core::breakdown::lua_format::{ne, num};
-use pob_core::breakdown::offence;
+use pob_core::breakdown::offense;
 use pob_core::mod_db::{ModStore, ModType};
 
-use super::super::breakdown::calcs::defence as calcs;
+use super::super::breakdown::calcs::defense as calcs;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::{TYPE_NAMES, cfg, is_ele, number};
@@ -185,7 +185,7 @@ fn blind_effect(env: &Env, out: &mut CalcOutput) {
 
 /// Writes the damage reduction, avoidance, ailment threshold and stun threshold outputs. Needs
 /// the life, mana and energy shield outputs.
-pub(in crate::calc) fn emit_misc_defence(env: &Env, out: &mut CalcOutput) {
+pub(in crate::calc) fn emit_misc_defense(env: &Env, out: &mut CalcOutput) {
     damage_reduction(env, out);
     avoidance(env, out);
     blind_effect(env, out);
@@ -253,7 +253,7 @@ fn light_radius_breakdown(env: &Env, out: &mut CalcOutput) {
         let inc = env.db.sum(ModType::Inc, &["LightRadius"], &cfg());
         let more = env.db.more(&["LightRadius"], &cfg());
         if inc != 0.0 && ne(more, 1.0) {
-            b.set("LightRadiusMod", offence::mod_lines(inc, more));
+            b.set("LightRadiusMod", offense::mod_lines(inc, more));
         } else {
             b.remove("LightRadiusMod");
         }
@@ -375,7 +375,7 @@ pub(in crate::calc) fn apply_proximity_conditions(env: &mut Env) {
     env.db.state.set_condition("Surrounded", surrounded);
 }
 
-/// Computes buff radius, metres, and modifier (`calcBuffRadius` in `CalcPerform.lua:203-221`).
+/// Computes buff radius, meters, and modifier (`calcBuffRadius` in `CalcPerform.lua:203-221`).
 fn calc_buff_radius(env: &Env, out: &mut CalcOutput, key: &str) {
     let radius_key = format!("{key}Radius");
     let mod_key = format!("{key}Mod");
@@ -453,7 +453,7 @@ fn self_stun_chance(env: &Env, out: &mut CalcOutput, not_avoided: f64) {
     };
     out.set("SelfStunChance", self_stun);
     if let Some(b) = out.breakdown() {
-        let stun = pob_core::breakdown::defence::SelfStun {
+        let stun = pob_core::breakdown::defense::SelfStun {
             base_mult,
             damage: eff_dmg,
             threshold: thresh,
@@ -462,7 +462,7 @@ fn self_stun_chance(env: &Env, out: &mut CalcOutput, not_avoided: f64) {
             not_avoid: not_avoided,
             chance: self_stun,
         };
-        pob_core::breakdown::defence::self_stun(b, &stun);
+        pob_core::breakdown::defense::self_stun(b, &stun);
     }
 }
 

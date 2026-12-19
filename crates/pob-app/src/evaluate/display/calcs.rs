@@ -22,7 +22,7 @@ pub struct CalcSectionView {
     pub id: String,
     /// Width in columns.
     pub width: u32,
-    /// Column group: 1 is offence, 2 is pools, and 3 is defence.
+    /// Column group: 1 is offense, 2 is pools, and 3 is defense.
     pub group: u32,
     /// Upstream color name.
     pub color: String,
@@ -89,7 +89,7 @@ const EFFECT_LISTS: [(&str, &str); 2] = [
 pub(crate) struct CellPart<'a> {
     /// Header.
     pub(crate) label: Option<&'a str>,
-    /// Breakdown that the calculation made, or its view of the armour items alone.
+    /// Breakdown that the calculation made, or its view of the armor items alone.
     pub(crate) breakdown: Option<Cow<'a, CalcBreakdown>>,
     /// Modifiers that show.
     pub(crate) mods: Option<&'a ModQueryResult>,

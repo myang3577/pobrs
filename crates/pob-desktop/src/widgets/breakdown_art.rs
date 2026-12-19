@@ -61,7 +61,7 @@ fn picture_point(origin: gpui::Point<Pixels>, (x, y): (f64, f64)) -> gpui::Point
     point(origin.x + px(x as f32), origin.y + px(y as f32))
 }
 
-/// Upstream's picture of an area of `radius` tenths of a metre on the game screen
+/// Upstream's picture of an area of `radius` tenths of a meter on the game screen
 /// (`CalcBreakdownControl:DrawRadiusVisual`).
 #[must_use]
 pub fn render_radius(radius: f64, art: &BreakdownArt) -> Div {
@@ -158,7 +158,7 @@ fn paint_preview(preview: &NodePreview, bounds: Bounds<Pixels>, window: &mut Win
     ));
 }
 
-/// The 300 by 300 passive tree preview centred on a node, with a red ring around it.
+/// The 300 by 300 passive tree preview centered on a node, with a red ring around it.
 #[must_use]
 pub fn render_node_preview(preview: &NodePreview, cx: &App) -> Div {
     let theme = Theme::get(cx);

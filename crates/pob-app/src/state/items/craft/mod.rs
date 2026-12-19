@@ -76,7 +76,7 @@ pub struct ItemCraftPatch {
     pub cluster: Option<ClusterPatch>,
     /// Modifier IDs at the five Crucible nodes. An empty ID clears a node.
     pub crucible: Option<crucible::Selections>,
-    /// Catalyst for a jewellery item or a `PoE` 2 jewel. `Some(None)` clears the catalyst and
+    /// Catalyst for a jewelry item or a `PoE` 2 jewel. `Some(None)` clears the catalyst and
     /// its quality.
     pub catalyst: Option<Option<String>>,
     /// Catalyst quality, from 0 to 20 in `PoE` 1 and to 50 in `PoE` 2.
@@ -116,12 +116,12 @@ pub struct ItemCraftState {
     pub catalyst_quality: Option<u32>,
     /// Influence names without the ` Item` suffix.
     pub influences: Vec<String>,
-    /// Whether the item is synthesised.
-    pub synthesised: bool,
+    /// Whether the item is synthesized.
+    pub synthesized: bool,
     /// Socket layout in item text syntax. In `PoE` 1, it has the sockets that the base and the
     /// modifiers give to an item without a "Sockets:" line.
     pub sockets: String,
-    /// The limits of the `PoE` 1 socket controls. `None` for `PoE` 2, whose sockets have no colour,
+    /// The limits of the `PoE` 1 socket controls. `None` for `PoE` 2, whose sockets have no color,
     /// and without game data.
     pub socket_limits: Option<SocketLimits>,
     /// Number of anoints (`PoE` 1) or instilled modifiers (`PoE` 2) that this item can have.
@@ -294,7 +294,7 @@ pub(super) fn compute_capabilities(
 }
 
 /// The influences that an item can have (upstream `itemLib.influenceInfo`): the Searing Exarch and
-/// the Eater of Worlds only on armour and on items that name the Eater of Worlds.
+/// the Eater of Worlds only on armor and on items that name the Eater of Worlds.
 fn influence_options(game: Game, item_type: Option<&str>, raw_text: &str) -> Vec<String> {
     let can_influence = game == Game::Poe1
         && !matches!(

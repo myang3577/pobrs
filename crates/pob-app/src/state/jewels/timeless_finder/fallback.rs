@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use pob_core::build_xml::{BuildDocument, CustomModifierBlock, Unmodelled};
+use pob_core::build_xml::{BuildDocument, CustomModifierBlock, Unmodeled};
 use pob_data_gen::game_data::{GameDataBundle, LegionNodeDef};
 use pob_poe1::calc::{TimelessJewelKind, rolled_legion_lines};
 
@@ -260,6 +260,6 @@ fn add_custom_lines(doc: &mut BuildDocument, lines: &str) {
         title: "Default".to_owned(),
         enabled: true,
         text,
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }];
 }

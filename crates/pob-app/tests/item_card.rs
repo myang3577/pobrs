@@ -1,4 +1,4 @@
-//! The computed content of item cards: weapon and armour values, requirements, and rolled lines.
+//! The computed content of item cards: weapon and armor values, requirements, and rolled lines.
 
 use pob_app::ItemReader;
 use pob_core::Game;

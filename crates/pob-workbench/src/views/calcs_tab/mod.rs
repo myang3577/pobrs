@@ -15,7 +15,7 @@ pub use node_preview::{
     NODE_PREVIEW_RING_RADIUS, NODE_PREVIEW_SIZE, NodePreview, PreviewEdge, PreviewNode,
 };
 pub use radius::{
-    RADIUS_PICTURE_HEIGHT, RADIUS_PICTURE_WIDTH, UNITS_PER_METRE, circle_outline, world_to_screen,
+    RADIUS_PICTURE_HEIGHT, RADIUS_PICTURE_WIDTH, UNITS_PER_METER, circle_outline, world_to_screen,
 };
 pub use search::{label_matches_search, lua_pattern_match};
 pub use selection::{

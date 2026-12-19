@@ -12,7 +12,7 @@ impl Parser<'_> {
         !result.mods.is_empty() || result.is_complete()
     }
 
-    /// Upstream keeps an unparsed line only in some stages: flavour text and usage hints after
+    /// Upstream keeps an unparsed line only in some stages: flavor text and usage hints after
     /// the last separator (`DONE`) are dropped.
     fn keeps_unparsed(&self, text: &str) -> bool {
         if !self.game_mode {

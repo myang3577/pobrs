@@ -27,7 +27,7 @@ fn hammer(id: &str, attack_rate: f64, crit_chance: f64) -> Value {
 }
 
 fn data() -> Result<GameDataBundle, String> {
-    let sceptre = |id: &str, skill: &str| {
+    let scepter = |id: &str, skill: &str| {
         let implicit = json!(format!("Grants Skill: Level (1-20) {skill}"));
         base(id, "Shrine Sceptre", "Sceptre", &[("implicit", implicit)])
     };
@@ -43,8 +43,8 @@ fn data() -> Result<GameDataBundle, String> {
         )
     };
     let bases = json!([
-        sceptre("Sceptre/Fire", "Purity of Fire"),
-        sceptre("Sceptre/Ice", "Purity of Ice"),
+        scepter("Sceptre/Fire", "Purity of Fire"),
+        scepter("Sceptre/Ice", "Purity of Ice"),
         mail(
             "Mail/StrDex",
             &[("req_str", json!(61)), ("req_dex", json!(61))]

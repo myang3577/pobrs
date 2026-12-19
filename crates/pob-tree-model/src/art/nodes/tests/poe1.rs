@@ -283,7 +283,7 @@ fn uses_azmeri_frames_and_charm_art_for_charm_sockets() -> Result<(), Box<dyn Er
 }
 
 #[test]
-fn maps_jewel_bases_with_magic_and_synthesised_headers_to_the_socket_art() {
+fn maps_jewel_bases_with_magic_and_synthesized_headers_to_the_socket_art() {
     assert_eq!(
         [
             poe1_jewel_socket("Timeless Jewel", false),

@@ -1,4 +1,4 @@
-//! Minion presence counts, presence exposure, life cost gating, and channelling thresholds.
+//! Minion presence counts, presence exposure, life cost gating, and channeling thresholds.
 
 use serde_json::{Value, json};
 
@@ -139,24 +139,24 @@ fn life_cost_gates_spell_damage_with_life_cost() -> Result<(), String> {
 }
 
 #[test]
-fn channelling_raises_stun_threshold() -> Result<(), String> {
+fn channeling_raises_stun_threshold() -> Result<(), String> {
     let line = custom("100% increased Stun Threshold while Channelling");
     let idle = eval_simple(&json!([]), "", &line)?;
-    let channelling = eval_simple(
+    let channeling = eval_simple(
         &json!([]),
         "",
         &format!(r#"{line}<Input name="multiplierChannelling" number="1"/>"#),
     )?;
     let base = num(&idle, "StunThreshold")?;
-    assert!((num(&channelling, "StunThreshold")? - 2.0 * base).abs() <= 1.0);
+    assert!((num(&channeling, "StunThreshold")? - 2.0 * base).abs() <= 1.0);
     Ok(())
 }
 
-/// A disabled skill keeps its skill types, so a channelling skill that the equipment cannot use
+/// A disabled skill keeps its skill types, so a channeling skill that the equipment cannot use
 /// still sets `Channelling`. Upstream: Parry without a buckler and Focused Channel raise the stun
 /// threshold from 1580 to 2370 (`CalcPerform.lua:460`).
 #[test]
-fn disabled_channelling_skill_still_channels() -> Result<(), String> {
+fn disabled_channeling_skill_still_channels() -> Result<(), String> {
     let types = ["Attack", "Melee", "Channel", "RequiresShield"];
     let skill = skill_def(
         "ChannelTest",
@@ -169,10 +169,10 @@ fn disabled_channelling_skill_still_channels() -> Result<(), String> {
     let gem = gem_slot("ChannelTest", false);
     let line = custom("50% increased Stun Threshold while Channelling");
     let idle = eval_build(&skills, &json!([]), "", &gem, "")?;
-    let channelling = eval_build(&skills, &json!([]), "", &gem, &line)?;
-    assert_eq!(num(&channelling, "CombinedDPS")?, 0.0);
+    let channeling = eval_build(&skills, &json!([]), "", &gem, &line)?;
+    assert_eq!(num(&channeling, "CombinedDPS")?, 0.0);
     let base = num(&idle, "StunThreshold")?;
-    assert!((num(&channelling, "StunThreshold")? - 1.5 * base).abs() <= 1.0);
+    assert!((num(&channeling, "StunThreshold")? - 1.5 * base).abs() <= 1.0);
     Ok(())
 }
 

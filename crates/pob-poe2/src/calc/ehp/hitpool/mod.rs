@@ -4,7 +4,7 @@
 use pob_core::mod_db::{ModStore, ModType, ModValue};
 
 use super::{TYPE_NAMES, cfg, number};
-use crate::calc::breakdown::calcs::defence::hit_pool as breakdown;
+use crate::calc::breakdown::calcs::defense::hit_pool as breakdown;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -71,7 +71,7 @@ pub(super) fn life_hit_pool(
 }
 
 /// Recoverable life (`CalcDefence.lua:2862-2875`). The low life config caps it at the low life
-/// threshold, then Dissolution of the Flesh replaces it with the cancellable reservation.
+/// threshold, then Dissolution of the Flesh replaces it with the cancelable reservation.
 pub(in crate::calc) fn life_recoverable(env: &Env, out: &mut CalcOutput) {
     let low_life = env.config.flag("conditionLowLife") == Some(true);
     set_life_recoverable(out, low_life, flag(env, "DamageInsteadReservesLife"));

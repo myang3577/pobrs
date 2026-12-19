@@ -127,7 +127,7 @@ pub(super) fn render_chosen_column(
     cx: &Context<MonsterLibraryModal>,
 ) -> Div {
     let heading = match modal.library {
-        MonsterLibrary::Spectres => "Spectres in Build:",
+        MonsterLibrary::Specters => "Spectres in Build:",
         MonsterLibrary::Beasts => "Beasts in Build:",
     };
     let can_remove = modal.selected_chosen.is_some();
@@ -191,7 +191,7 @@ pub(super) fn render_available_column(
 ) -> Div {
     let theme = Theme::get(cx);
     let heading = match modal.library {
-        MonsterLibrary::Spectres => "Available Spectres:",
+        MonsterLibrary::Specters => "Available Spectres:",
         MonsterLibrary::Beasts => "Available Beasts:",
     };
     let can_add = modal.can_add_selected(visible);
@@ -282,11 +282,11 @@ fn render_filter_controls(
 ) -> Div {
     let show_all_label = match (game, modal.library) {
         (Game::Poe1, _) => "Show All:",
-        (Game::Poe2, MonsterLibrary::Spectres) => "Show All Spectres:",
+        (Game::Poe2, MonsterLibrary::Specters) => "Show All Spectres:",
         (Game::Poe2, MonsterLibrary::Beasts) => "Show All Beasts:",
     };
     let show_all_tip = match modal.library {
-        MonsterLibrary::Spectres => {
+        MonsterLibrary::Specters => {
             "By default only recommended Spectres are shown. Enable this box to show all Spectres."
         }
         MonsterLibrary::Beasts => {
@@ -348,7 +348,7 @@ fn render_filter_controls(
 
     let mut box_el = div().flex().flex_col().gap(px(6.)).child(flags);
 
-    if modal.library == MonsterLibrary::Spectres {
+    if modal.library == MonsterLibrary::Specters {
         let mut row1 = div().flex().gap(px(6.));
         let mut row2 = div().flex().gap(px(6.));
         for (idx, &category) in MONSTER_CATEGORIES.iter().enumerate() {

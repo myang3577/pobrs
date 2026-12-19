@@ -295,7 +295,7 @@ fn replacing_existing_amulet_anoint_computes_net_delta_and_matches_craft() -> Te
 
 #[test]
 fn excludes_other_item_anoint_and_inactive_weapon_set_stays_eligible() -> TestResult {
-    // PoE 1: another equipped item (Body Armour) allocates `Other Gear Notable`.
+    // PoE 1: another equipped item (Body Armor) allocates `Other Gear Notable`.
     let poe1_extra_item = "<Item id=\"2\">Rarity: UNIQUE\nSporeguard\nSaint's Hauberk\n\
                            Implicits: 1\n{crafted}Allocates Other Gear Notable</Item>";
     let poe1_extra_slot = "<Slot name=\"Body Armour\" itemId=\"2\"/>";

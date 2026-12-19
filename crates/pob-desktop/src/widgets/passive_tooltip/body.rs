@@ -389,7 +389,7 @@ pub(super) fn build_body_blocks(
     node: &TreeNodeView,
     theme: &Theme,
 ) -> Vec<(f32, AnyElement)> {
-    let flavour_color: Hsla = rgb(0xaf_60_25).into();
+    let flavor_color: Hsla = rgb(0xaf_60_25).into();
     let reminder_color: Hsla = rgb(0xa0_a0_80).into();
     let mut blocks = Vec::new();
     if let Some(b) = render_threshold_lines(&tooltip.threshold_attributes, theme) {
@@ -405,7 +405,7 @@ pub(super) fn build_body_blocks(
     if let Some(b) = render_text_section(&node.reminder_text, reminder_color, theme) {
         blocks.push(b);
     }
-    if let Some(b) = render_text_section(&node.flavour_text, flavour_color, theme) {
+    if let Some(b) = render_text_section(&node.flavor_text, flavor_color, theme) {
         blocks.push(b);
     }
     if let Some(b) = render_tattoo_tip(node, theme) {

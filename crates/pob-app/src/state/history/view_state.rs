@@ -26,7 +26,7 @@ impl AppState {
         Ok(())
     }
 
-    /// Sets the view of the passive tree (`<TreeView>`). It keeps the unmodelled XML data. Only a
+    /// Sets the view of the passive tree (`<TreeView>`). It keeps the unmodeled XML data. Only a
     /// change of the search makes the build unsaved.
     ///
     /// # Errors
@@ -43,14 +43,14 @@ impl AppState {
         }
         self.change_view(|doc| {
             doc.tree_view = TreeViewState {
-                unmodelled: doc.tree_view.unmodelled.clone(),
+                unmodeled: doc.tree_view.unmodeled.clone(),
                 ..view.clone()
             };
         })?;
         self.history.change_clean(&|doc: &mut BuildDocument| {
             doc.tree_view = TreeViewState {
                 search: std::mem::take(&mut doc.tree_view.search),
-                unmodelled: doc.tree_view.unmodelled.clone(),
+                unmodeled: doc.tree_view.unmodeled.clone(),
                 ..view.clone()
             };
         });
@@ -111,7 +111,7 @@ impl AppState {
     }
 
     /// Sets the state of the timeless jewel seed finder (`<TimelessData>`). It keeps the
-    /// unmodelled XML data. Upstream sets no `modFlag` for the Node Distance, the Devotion
+    /// unmodeled XML data. Upstream sets no `modFlag` for the Node Distance, the Devotion
     /// modifiers, and the fallback weight mode, so only a change of the other options makes the
     /// build unsaved.
     ///
@@ -121,7 +121,7 @@ impl AppState {
     pub fn set_timeless_finder(&mut self, state: &TimelessFinderState) -> Result<(), AppError> {
         self.change_view(|doc| {
             doc.meta.timeless = TimelessFinderState {
-                unmodelled: doc.meta.timeless.unmodelled.clone(),
+                unmodeled: doc.meta.timeless.unmodeled.clone(),
                 ..state.clone()
             };
         })?;

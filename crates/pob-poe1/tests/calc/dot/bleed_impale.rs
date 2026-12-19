@@ -214,7 +214,7 @@ fn configured_impale_stacks_include_zero_and_respect_the_cap() -> TestResult {
     let default = evaluate("")?;
     assert_eq!(default.stat("ImpaleStacks"), 5.0);
     assert!(default.stat("ImpaleDPS") > 0.0);
-    // A huge count such as 2^60 caps to the maximum instead of cancelling it.
+    // A huge count such as 2^60 caps to the maximum instead of canceling it.
     for (input, expected) in [(0_u64, 0.0), (2, 2.0), (10, 5.0), (1 << 60, 5.0)] {
         let stacks = format!(r#"<Input name="multiplierImpalesOnEnemy" number="{input}"/>"#);
         let out = evaluate(&stacks)?;

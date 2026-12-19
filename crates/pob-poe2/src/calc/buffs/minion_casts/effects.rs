@@ -255,9 +255,9 @@ fn totem_aura(cast: &Cast<'_>, buff: &Buff, extra: &[Mod], collector: &mut BuffC
         return;
     }
     let dest = collector.totem_auras.entry(buff.name.clone()).or_default();
-    let spectre_source = cast.spectre.map(|minion| format!("Spectre:{minion}"));
+    let specter_source = cast.specter.map(|minion| format!("Spectre:{minion}"));
     for m in extra.iter().cloned().chain(buff.modifiers()) {
-        let m = with_optional_source(m, spectre_source.as_deref());
+        let m = with_optional_source(m, specter_source.as_deref());
         totems::merge_totem_aura(&cast.player.db, cast.skill_db, cast.cfg, &m, dest);
     }
 }

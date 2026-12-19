@@ -1,6 +1,6 @@
 //! Attribute choices of `PoE` 2 `+N to any Attribute` passive nodes.
 
-use pob_core::build_xml::{AttributeOverride, OtherAttribute, TreeSpec, Unmodelled};
+use pob_core::build_xml::{AttributeOverride, OtherAttribute, TreeSpec, Unmodeled};
 use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 
 use crate::evaluate::active_spec;
@@ -22,8 +22,8 @@ pub enum PassiveAttribute {
     Intelligence,
     /// Increased damage, which Traveller's Wisdom unlocks.
     Damage,
-    /// Increased defences, which Traveller's Wisdom unlocks.
-    Defences,
+    /// Increased defenses, which Traveller's Wisdom unlocks.
+    Defenses,
     /// Increased cost efficiency, which Traveller's Wisdom unlocks.
     CostEfficiency,
 }
@@ -35,7 +35,7 @@ impl PassiveAttribute {
         Self::Dexterity,
         Self::Intelligence,
         Self::Damage,
-        Self::Defences,
+        Self::Defenses,
         Self::CostEfficiency,
     ];
 
@@ -47,7 +47,7 @@ impl PassiveAttribute {
             Self::Dexterity => "Dexterity",
             Self::Intelligence => "Intelligence",
             Self::Damage => "Damage",
-            Self::Defences => "Defences",
+            Self::Defenses => "Defences",
             Self::CostEfficiency => "Cost Efficiency",
         }
     }
@@ -87,7 +87,7 @@ impl PassiveAttribute {
             Self::Strength => Some(&entry.str_nodes),
             Self::Dexterity => Some(&entry.dex_nodes),
             Self::Intelligence => Some(&entry.int_nodes),
-            Self::Damage | Self::Defences | Self::CostEfficiency => None,
+            Self::Damage | Self::Defenses | Self::CostEfficiency => None,
         }
     }
 
@@ -96,7 +96,7 @@ impl PassiveAttribute {
             Self::Strength => Some(&mut entry.str_nodes),
             Self::Dexterity => Some(&mut entry.dex_nodes),
             Self::Intelligence => Some(&mut entry.int_nodes),
-            Self::Damage | Self::Defences | Self::CostEfficiency => None,
+            Self::Damage | Self::Defenses | Self::CostEfficiency => None,
         }
     }
 }
@@ -188,7 +188,7 @@ fn assign_attribute(spec: &mut TreeSpec, attribute_nodes: &[u32], attribute: Pas
         .extend(attribute_nodes.iter().map(|&node_id| OtherAttribute {
             node_id,
             name: attribute.name().to_owned(),
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         }));
     entry.others.sort_by_key(|other| other.node_id);
 }

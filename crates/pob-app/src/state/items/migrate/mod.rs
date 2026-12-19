@@ -88,7 +88,7 @@ fn poe1_copy(
         return copy;
     }
     let modifiable = !(new.corrupted || mirrored);
-    let armour = matches!(
+    let armor = matches!(
         base.item_type.as_str(),
         "Helmet" | "Body Armour" | "Gloves" | "Boots"
     );
@@ -98,7 +98,7 @@ fn poe1_copy(
         .filter(|name| ELDRITCH.contains(&name.as_str()))
         .cloned()
         .collect();
-    if armour
+    if armor
         && matches!(new.rarity.as_str(), "NORMAL" | "MAGIC" | "RARE")
         && lines_of(new, "implicit").count() == 0
         && modifiable

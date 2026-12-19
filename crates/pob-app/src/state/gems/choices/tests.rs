@@ -332,11 +332,11 @@ fn poe1_choices(gem: &str) -> Result<SkillChoices, Failure> {
     let parts = json!([{"name": "Hit", "flags": {}}, {"name": "Beam", "flags": {"stages": true}}]);
     let mut beam = skill("Beam", "Beam", &json!({"parts": parts}));
     let mut mine = skill("Mine", "Mine", &json!({"skill_types": ["RemoteMined"]}));
-    let mut spectre = skill("Spectre", "Raise Spectre", &json!({}));
+    let mut specter = skill("Spectre", "Raise Spectre", &json!({}));
     for (skill, flag) in [
         (&mut beam, "spell"),
         (&mut mine, "mine"),
-        (&mut spectre, "spectre"),
+        (&mut specter, "spectre"),
     ] {
         skill["stat_sets"] = json!([skill["stat_sets"][0]]);
         skill["stat_sets"][0]["base_flags"] = json!([flag]);
@@ -345,7 +345,7 @@ fn poe1_choices(gem: &str) -> Result<SkillChoices, Failure> {
     let mut game = bundle(Game::Poe1)?;
     game.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test",
-        "skills": [beam, mine, spectre, skill("Guard", "Guard", &guard),
+        "skills": [beam, mine, specter, skill("Guard", "Guard", &guard),
             skill("Wolves", "Wolves", &json!({"minion_list": ["Wolf", "Bear"]})),
             skill("Bite", "Bite", &json!({})), skill("Roar", "Roar", &json!({}))],
         "minions": {"Wolf": minion("Wolf", None), "Bear": minion("Bear", None)},
@@ -378,7 +378,7 @@ fn poe1_skills_have_parts_stages_and_mines() -> TestResult {
 }
 
 #[test]
-fn poe1_minions_are_those_of_the_skill_the_spectres_or_an_item_set() -> TestResult {
+fn poe1_minions_are_those_of_the_skill_the_specters_or_an_item_set() -> TestResult {
     let minion = |gem: &str| poe1_choices(gem)?.minion.ok_or_else(|| "no minion".into());
     let wolves: Result<MinionChoices, Failure> = minion(
         r#"<Gem nameSpec="Wolves" skillId="Wolves" level="1" skillMinion="Bear" skillMinionSkill="9"/>"#,
@@ -388,9 +388,9 @@ fn poe1_minions_are_those_of_the_skill_the_spectres_or_an_item_set() -> TestResu
     assert_eq!(wolves.selected.as_deref(), Some("Bear"));
     assert_eq!((wolves.skills.len(), wolves.skill), (2, 2));
 
-    let spectres = minion(r#"<Gem nameSpec="Spectre" skillId="Spectre" level="1"/>"#)?;
-    assert_eq!(spectres.source, MinionSource::Spectres);
-    assert_eq!(spectres.selected.as_deref(), Some("Bear"));
+    let specters = minion(r#"<Gem nameSpec="Spectre" skillId="Spectre" level="1"/>"#)?;
+    assert_eq!(specters.source, MinionSource::Specters);
+    assert_eq!(specters.selected.as_deref(), Some("Bear"));
 
     let gem = r#"<Gem nameSpec="Guard" skillId="Guard" level="1" skillMinionItemSet="4"/>"#;
     let guard = minion(gem)?;

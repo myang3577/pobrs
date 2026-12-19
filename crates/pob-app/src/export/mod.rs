@@ -137,23 +137,23 @@ pub(crate) fn build_to_xml(doc: &BuildDocument, display: Option<&DisplayData>) -
         Game::Poe1 => "PathOfBuilding",
         Game::Poe2 => "PathOfBuilding2",
     };
-    let sections = &doc.unmodelled;
+    let sections = &doc.unmodeled;
     let mut root = Element::new(root)
         .child(build_element(doc.game, &doc.meta))
-        .child(tree_element(doc).unmodelled_part(sections, "Tree"))
-        .child(skills_element(doc).unmodelled_part(sections, "Skills"))
-        .child(items_element(doc).unmodelled_part(sections, "Items"))
-        .child(config_element(doc).unmodelled_part(sections, "Config"));
+        .child(tree_element(doc).unmodeled_part(sections, "Tree"))
+        .child(skills_element(doc).unmodeled_part(sections, "Skills"))
+        .child(items_element(doc).unmodeled_part(sections, "Items"))
+        .child(config_element(doc).unmodeled_part(sections, "Config"));
     let notes = Element::new("Notes")
         .text(doc.notes.as_deref().unwrap_or_default())
-        .unmodelled_part(sections, "Notes");
+        .unmodeled_part(sections, "Notes");
     if !notes.is_empty() {
         root = root.child(notes);
     }
     root.child(party::party_element(&doc.party))
         .child(calcs_element(doc, display))
         .child(tree_view_element(&doc.tree_view))
-        .unmodelled(sections)
+        .unmodeled(sections)
         .render()
 }
 
@@ -174,11 +174,11 @@ fn build_element(game: Game, meta: &BuildMeta) -> Element {
         .attr_opt("pantheonMinorGod", meta.pantheon_minor_god.as_ref())
         .attr("characterLevelAutoMode", meta.character_level_auto_mode)
         .attr_opt("viewMode", meta.view_mode.as_ref())
-        .children(minion_types("Spectre", &meta.spectres))
+        .children(minion_types("Spectre", &meta.specters))
         .children(minion_types("BeastCompanion", &meta.beast_companions))
         .children(results_elements(&meta.results))
         .child(timeless_element(game, &meta.timeless))
-        .unmodelled(&meta.unmodelled)
+        .unmodeled(&meta.unmodeled)
 }
 
 fn results_elements(results: &CalculatedResults) -> Vec<Element> {
@@ -251,19 +251,19 @@ fn spec_element(game: Game, spec: &TreeSpec) -> Element {
         .attr_opt("nodes", (!is_url_only(spec)).then_some(&nodes))
         .attr_opt("masteryEffects", (!mastery.is_empty()).then_some(&mastery))
         .children(spec_children(spec))
-        .unmodelled(&spec.unmodelled)
+        .unmodeled(&spec.unmodeled)
 }
 
 fn spec_children(spec: &TreeSpec) -> Vec<Element> {
-    let parts = &spec.unmodelled;
+    let parts = &spec.unmodeled;
     let url = Element::new("URL")
         .text(spec.url.as_deref().unwrap_or_default())
-        .unmodelled_part(parts, "URL");
+        .unmodeled_part(parts, "URL");
     let weapon_sets = spec.weapon_sets.iter().map(|(number, nodes)| {
         let name = format!("WeaponSet{number}");
         Element::new(&name)
             .attr("nodes", join_ids(nodes))
-            .unmodelled_part(parts, &name)
+            .unmodeled_part(parts, &name)
     });
     [
         url,
@@ -278,19 +278,19 @@ fn spec_children(spec: &TreeSpec) -> Vec<Element> {
 }
 
 fn sockets_element(spec: &TreeSpec) -> Element {
-    let data = spec.unmodelled.parts.get("Sockets");
+    let data = spec.unmodeled.parts.get("Sockets");
     let sockets = spec.sockets.iter().map(|(node_id, item_id)| {
         let socket = Element::new("Socket")
             .attr("nodeId", node_id)
             .attr("itemId", item_id);
         match data {
-            Some(data) => socket.unmodelled_part(data, &part_key("Socket", node_id)),
+            Some(data) => socket.unmodeled_part(data, &part_key("Socket", node_id)),
             None => socket,
         }
     });
     Element::new("Sockets")
         .children(sockets)
-        .unmodelled_part(&spec.unmodelled, "Sockets")
+        .unmodeled_part(&spec.unmodeled, "Sockets")
 }
 
 fn overrides_element(spec: &TreeSpec) -> Element {
@@ -301,48 +301,48 @@ fn overrides_element(spec: &TreeSpec) -> Element {
             .attr_opt("icon", node.icon.as_ref())
             .attr_opt("activeEffectImage", node.active_effect_image.as_ref())
             .text(node.lines.join("\n"))
-            .unmodelled(&node.unmodelled)
+            .unmodeled(&node.unmodeled)
     });
     let variants = spec.variant_overrides.iter().map(|node| {
         Element::new("VariantOverride")
             .attr("nodeId", node.node_id)
             .attr("effectId", node.effect_id)
-            .unmodelled(&node.unmodelled)
+            .unmodeled(&node.unmodeled)
     });
     let attributes = spec.attribute_overrides.iter().map(|node| {
         let others = node.others.iter().map(|other| {
             Element::new("other")
                 .attr("id", other.node_id)
                 .attr("dn", &other.name)
-                .unmodelled(&other.unmodelled)
+                .unmodeled(&other.unmodeled)
         });
         Element::new("AttributeOverride")
             .attr("strNodes", join_ids(&node.str_nodes))
             .attr("dexNodes", join_ids(&node.dex_nodes))
             .attr("intNodes", join_ids(&node.int_nodes))
             .children(others)
-            .unmodelled(&node.unmodelled)
+            .unmodeled(&node.unmodeled)
     });
     Element::new("Overrides")
         .children(overrides)
         .children(variants)
         .children(attributes)
-        .unmodelled_part(&spec.unmodelled, "Overrides")
+        .unmodeled_part(&spec.unmodeled, "Overrides")
 }
 
 /// The author notes of nodes, as element body text (`PoE` 2 `PassiveSpec:Save`).
 fn notes_element(spec: &TreeSpec) -> Element {
-    let data = spec.unmodelled.parts.get("Notes");
+    let data = spec.unmodeled.parts.get("Notes");
     let notes = spec.node_notes.iter().map(|(node_id, text)| {
         let note = Element::new("Note").attr("nodeId", node_id).text(text);
         match data {
-            Some(data) => note.unmodelled_part(data, &part_key("Note", node_id)),
+            Some(data) => note.unmodeled_part(data, &part_key("Note", node_id)),
             None => note,
         }
     });
     Element::new("Notes")
         .children(notes)
-        .unmodelled_part(&spec.unmodelled, "Notes")
+        .unmodeled_part(&spec.unmodeled, "Notes")
 }
 
 fn config_element(doc: &BuildDocument) -> Element {
@@ -362,9 +362,9 @@ fn config_set_element(set: &ConfigSet) -> Element {
                 .attr("title", &block.title)
                 .attr("enabled", block.enabled)
                 .text(block.text.as_str())
-                .unmodelled(&block.unmodelled)
+                .unmodeled(&block.unmodeled)
         }))
-        .unmodelled(&set.unmodelled)
+        .unmodeled(&set.unmodeled)
 }
 
 fn value_elements(
@@ -379,7 +379,7 @@ fn value_elements(
             ConfigInput::Number { value, .. } => element.attr("number", value),
             ConfigInput::Text { value, .. } => element.attr_raw_newlines("string", value),
         }
-        .unmodelled_part(&set.unmodelled, &part_key(tag, input.name()))
+        .unmodeled_part(&set.unmodeled, &part_key(tag, input.name()))
     })
 }
 

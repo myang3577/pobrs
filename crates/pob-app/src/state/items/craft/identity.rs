@@ -17,7 +17,7 @@ pub(super) struct Identity {
     pub(super) body: usize,
     pub(super) name: String,
     pub(super) base: String,
-    pub(super) synthesised_prefix: bool,
+    pub(super) synthesized_prefix: bool,
     pub(super) unidentified: bool,
 }
 
@@ -58,7 +58,7 @@ impl Identity {
             name_line: name.map(|(index, _)| index),
             base_line: base.map(|(index, _)| index),
             body,
-            synthesised_prefix: base.is_some_and(|(_, text)| text.starts_with("Synthesised ")),
+            synthesized_prefix: base.is_some_and(|(_, text)| text.starts_with("Synthesised ")),
             unidentified,
             name: name.map_or("", |(_, value)| value).to_owned(),
             base: resolved

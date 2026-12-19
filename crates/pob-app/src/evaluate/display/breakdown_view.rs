@@ -14,7 +14,7 @@ pub struct BreakdownView {
     pub lines: Vec<Vec<TextSpan>>,
     /// Tables.
     pub tables: Vec<BreakdownTableView>,
-    /// Radius of an area, in tenths of a metre, for a picture of the area.
+    /// Radius of an area, in tenths of a meter, for a picture of the area.
     pub radius: Option<f64>,
 }
 

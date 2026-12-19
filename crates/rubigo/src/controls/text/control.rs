@@ -1,4 +1,4 @@
-//! Shared [`TextCore`] state and [`TextControl`] behaviour for text input and text area controls.
+//! Shared [`TextCore`] state and [`TextControl`] behavior for text input and text area controls.
 
 use std::{borrow::Cow, ops::Range};
 

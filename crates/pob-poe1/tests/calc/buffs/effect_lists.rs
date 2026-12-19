@@ -84,7 +84,7 @@ fn the_buff_list_has_the_modifiers_of_each_buff() -> TestResult {
         breakdown.map_or_default(|b| b.mods.clone())
     };
     // `Calcs.lua:781-792`: each modifier of `env.buffs` with its value on the player.
-    let armour = BreakdownEntry {
+    let armor = BreakdownEntry {
         mod_name: "Armour".to_owned(),
         mod_type: ModType::Base,
         value: 100.0,
@@ -100,7 +100,7 @@ fn the_buff_list_has_the_modifiers_of_each_buff() -> TestResult {
             raw_value: Some(100.0),
         }),
     };
-    assert_eq!(mods("SkillBuffs"), [armour]);
+    assert_eq!(mods("SkillBuffs"), [armor]);
     assert_eq!(mods("SkillDebuffs"), []);
     Ok(())
 }

@@ -196,8 +196,8 @@ fn from_stats(name: &str, stats: &[&str], percent: f64) -> Vec<Mod> {
     stats.iter().map(part).collect()
 }
 
-/// Stun threshold from a percentage of the armour of each armour item.
-pub(super) fn stun_threshold_from_armour(percent: f64) -> Vec<Mod> {
+/// Stun threshold from a percentage of the armor of each armor item.
+pub(super) fn stun_threshold_from_armor(percent: f64) -> Vec<Mod> {
     let stats = [
         "ArmourOnHelmet",
         "ArmourOnGloves",
@@ -207,8 +207,8 @@ pub(super) fn stun_threshold_from_armour(percent: f64) -> Vec<Mod> {
     from_stats("StunThreshold", &stats, percent)
 }
 
-/// Armour from a percentage of the strength requirement of each armour item.
-pub(super) fn armour_from_strength_requirements(percent: f64) -> Vec<Mod> {
+/// Armor from a percentage of the strength requirement of each armor item.
+pub(super) fn armor_from_strength_requirements(percent: f64) -> Vec<Mod> {
     let stats = [
         "StrRequirementsOnBoots",
         "StrRequirementsOnGloves",

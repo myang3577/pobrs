@@ -329,7 +329,7 @@ impl Render for Overlays {
                         .footer(Button::new("modal-cancel", "Cancel").on_click(cx.listener(
                             |this, _, _, cx| {
                                 this.modal_open = false;
-                                this.overlay_status = "Modal cancelled".into();
+                                this.overlay_status = "Modal canceled".into();
                                 cx.notify();
                             },
                         )))

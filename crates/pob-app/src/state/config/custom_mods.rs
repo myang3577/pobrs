@@ -2,13 +2,13 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use pob_core::build_xml::{CustomModifierBlock, Unmodelled};
+use pob_core::build_xml::{CustomModifierBlock, Unmodeled};
 
 use super::{CUSTOM_MODS_INPUT, active_config_set_mut, existing_active_config_set_mut};
 use crate::AppError;
 use crate::state::AppState;
 
-/// A custom modifier block as the UI edits it. It has no unmodelled XML data: an edit keeps the
+/// A custom modifier block as the UI edits it. It has no unmodeled XML data: an edit keeps the
 /// data of the old block.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CustomModifierInput {
@@ -24,7 +24,7 @@ impl AppState {
     /// Replaces the custom modifier blocks of the active config set and clears any legacy
     /// `customMods` input so calculations read the blocks via `effective_custom_mods`.
     ///
-    /// A block keeps the unmodelled data of an old block. See `docs/architecture.md`.
+    /// A block keeps the unmodeled data of an old block. See `docs/architecture.md`.
     ///
     /// An unchanged block list with no legacy `customMods` input records no undo history entry.
     ///
@@ -53,7 +53,7 @@ impl AppState {
     }
 }
 
-/// Builds the new blocks and moves the unmodelled data of each old block to one new block at
+/// Builds the new blocks and moves the unmodeled data of each old block to one new block at
 /// most. The title decides first, then the position.
 fn merge_blocks(
     old: Vec<CustomModifierBlock>,
@@ -80,14 +80,14 @@ fn merge_blocks(
             *slot = Some(position);
         }
     }
-    let mut old: Vec<Unmodelled> = old.into_iter().map(|block| block.unmodelled).collect();
+    let mut old: Vec<Unmodeled> = old.into_iter().map(|block| block.unmodeled).collect();
     new.into_iter()
         .zip(source)
         .map(|(block, source)| CustomModifierBlock {
             title: block.title,
             enabled: block.enabled,
             text: block.text,
-            unmodelled: source.map_or_default(|index| std::mem::take(&mut old[index])),
+            unmodeled: source.map_or_default(|index| std::mem::take(&mut old[index])),
         })
         .collect()
 }

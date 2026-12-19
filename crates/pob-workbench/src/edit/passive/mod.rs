@@ -76,7 +76,7 @@ impl Workbench {
 
     /// Returns the cached node power heatmap, or computes and caches it. The state lock is held
     /// only to read the cache, copy the build, and store the result. The calculation stops
-    /// before the next node when `cancel` is cancelled.
+    /// before the next node when `cancel` is canceled.
     ///
     /// # Errors
     ///
@@ -113,7 +113,7 @@ impl Workbench {
     ///
     /// # Errors
     ///
-    /// Returns an error if build data is unavailable, calculation fails, or ranking is cancelled.
+    /// Returns an error if build data is unavailable, calculation fails, or ranking is canceled.
     pub fn rank_anoints(
         &self,
         stat: PowerStat,
@@ -122,8 +122,8 @@ impl Workbench {
         cancel: &CancelToken,
     ) -> Result<AnointRankResult, WorkbenchError> {
         let snapshot = {
-            if cancel.is_cancelled() {
-                return Err(pob_app::AppError::Cancelled.into());
+            if cancel.is_canceled() {
+                return Err(pob_app::AppError::Canceled.into());
             }
             let mut state = self.lock()?;
             if let Some(hit) = state.cached_anoint_ranking(stat, anoint, query)? {
@@ -133,8 +133,8 @@ impl Workbench {
         };
         let batch = snapshot.compute_batch(stat, cancel)?;
         let mut state = self.lock()?;
-        if cancel.is_cancelled() {
-            return Err(pob_app::AppError::Cancelled.into());
+        if cancel.is_canceled() {
+            return Err(pob_app::AppError::Canceled.into());
         }
         state.store_anoint_ranking(&batch);
         drop(state);
@@ -205,7 +205,7 @@ impl Workbench {
     }
 
     /// Finds Timeless Jewel seeds that match the selected passives and weights. The search stops
-    /// before the next seed when `cancel` is cancelled.
+    /// before the next seed when `cancel` is canceled.
     ///
     /// # Errors
     ///

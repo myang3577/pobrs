@@ -72,11 +72,11 @@ fn closing_gem_picker_and_switching_groups_cancel_running_ranking(cx: &mut TestA
     let Some(token_on_open) = token_on_open else {
         return;
     };
-    assert!(!token_on_open.is_cancelled());
+    assert!(!token_on_open.is_canceled());
 
     // Pressing Escape closes the picker and cancels its CancelToken.
     visual.simulate_keystrokes("escape");
-    assert!(token_on_open.is_cancelled());
+    assert!(token_on_open.is_canceled());
     assert!(
         app.read_with(visual, |a, cx| {
             a.skills_tab().read(cx).running_ranking_cancel_token(0, cx)
@@ -93,9 +93,9 @@ fn closing_gem_picker_and_switching_groups_cancel_running_ranking(cx: &mut TestA
     let Some(token_on_reopen) = token_on_reopen else {
         return;
     };
-    assert!(!token_on_reopen.is_cancelled());
+    assert!(!token_on_reopen.is_canceled());
 
     press_selector("socket-group-row-1", visual);
     let _ = visual.refresh();
-    assert!(token_on_reopen.is_cancelled());
+    assert!(token_on_reopen.is_canceled());
 }

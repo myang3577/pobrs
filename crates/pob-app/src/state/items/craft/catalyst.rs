@@ -1,4 +1,4 @@
-//! Catalysts of jewellery and `PoE` 2 jewels.
+//! Catalysts of jewelry and `PoE` 2 jewels.
 
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
@@ -86,7 +86,7 @@ impl CraftText {
         let base_name = &self.properties.base_name;
         let item_class = self.item_class();
         match game {
-            Game::Poe1 => is_jewellery_base(base_name, item_class, data),
+            Game::Poe1 => is_jewelry_base(base_name, item_class, data),
             Game::Poe2 => {
                 let text = self.current_text();
                 let item_type = resolve_item_type(game, base_name, item_class, &text, data);
@@ -96,7 +96,7 @@ impl CraftText {
     }
 }
 
-fn is_jewellery_base(
+fn is_jewelry_base(
     base_name: &str,
     item_class: Option<&str>,
     data: Option<&GameDataBundle>,

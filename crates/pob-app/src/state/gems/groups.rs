@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{
-    BuildDocument, GemSpec, SkillGroup, SkillSet, SkillWeaponSets, Unmodelled,
+    BuildDocument, GemSpec, SkillGroup, SkillSet, SkillWeaponSets, Unmodeled,
 };
 use pob_data_gen::game_data::GemListing;
 
@@ -176,7 +176,7 @@ impl AppState {
                 group_count: None,
                 weapon_sets: paste.weapon_sets,
                 gems,
-                unmodelled: Unmodelled::default(),
+                unmodeled: Unmodeled::default(),
             });
             Ok(set.groups.len() - 1)
         })

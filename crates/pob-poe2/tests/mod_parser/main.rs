@@ -3,7 +3,7 @@
 mod ailments;
 mod buff_and_movement_wordings;
 mod damage_gain_wordings;
-mod defence_wordings;
+mod defense_wordings;
 mod distance_ramp_wordings;
 mod flask_charge_wordings;
 mod leech_wordings;
@@ -354,7 +354,7 @@ fn conditional_mods_respect_db_state() {
 }
 
 #[test]
-fn defence_conversion_lines() {
+fn defense_conversion_lines() {
     let m = single("Removes all Mana");
     assert_eq!((m.name.as_str(), m.mod_type), ("Mana", ModType::Override));
     assert_eq!(m.value, ModValue::Number(0.0));

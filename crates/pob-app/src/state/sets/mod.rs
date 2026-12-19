@@ -2,7 +2,7 @@
 //! swap.
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillSet, TreeSpec, Unmodelled};
+use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillSet, TreeSpec, Unmodeled};
 use pob_data_gen::tree::PassiveTreeData;
 
 use super::AppState;
@@ -102,14 +102,14 @@ impl_named_set!(ItemSet, "item set", |id, title| Self {
     weapon_set: 1,
     slots: Vec::new(),
     character_runes: Vec::new(),
-    unmodelled: Unmodelled::default(),
+    unmodeled: Unmodeled::default(),
 });
 
 impl_named_set!(SkillSet, "skill set", |id, title| Self {
     id,
     title,
     groups: Vec::new(),
-    unmodelled: Unmodelled::default(),
+    unmodeled: Unmodeled::default(),
 });
 
 impl_named_set!(ConfigSet, "config set", |id, title| Self {
@@ -118,7 +118,7 @@ impl_named_set!(ConfigSet, "config set", |id, title| Self {
     inputs: Vec::new(),
     placeholders: Vec::new(),
     custom_modifier_blocks: Vec::new(),
-    unmodelled: Unmodelled::default(),
+    unmodeled: Unmodeled::default(),
 });
 
 /// Checks that a set with this ID exists.

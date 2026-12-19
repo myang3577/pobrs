@@ -326,7 +326,7 @@ fn cluster_multiline_stats_and_ascendancy_collision() -> TestResult {
     };
     let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
     let out = calculate_build(&build_xml(&spec)?, &tree_data, &bundle, &constants()?)?;
-    // Cluster keystone splits + wraps: +10 Dex, +15 Armour; Anoint gets regular Sanctuary;
+    // Cluster keystone splits + wraps: +10 Dex, +15 Armor; Anoint gets regular Sanctuary;
     // Forbidden Flesh+Flame gets ascendancy Sanctuary (+50 Int).
     assert_eq!(out.stat("Str"), 52.0);
     assert_eq!(out.stat("Dex"), 24.0);

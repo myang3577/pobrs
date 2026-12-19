@@ -282,7 +282,7 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
         Vec::<String>::new()
     );
 
-    // Blight unique body armour with "This item can be anointed by Cassia" allows anointing.
+    // Blight unique body armor with "This item can be anointed by Cassia" allows anointing.
     let mut blight_body = craft_build(
         Game::Poe1,
         "Rarity: UNIQUE\nSporeguard\nSaint's Hauberk\nImplicits: 0\nThis item can be anointed by Cassia",
@@ -326,7 +326,7 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
         Some("Heavy Buffer")
     );
 
-    // Capability flags for jewel, ring, and body armour.
+    // Capability flags for jewel, ring, and body armor.
     let jewel = craft_build(
         Game::Poe1,
         "Rarity: RARE\nEye\nCobalt Jewel\n+10 to Intelligence",

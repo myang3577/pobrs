@@ -15,7 +15,7 @@ use super::saved::{
 };
 use super::search_list::{NodeWeights, ascendancy_outcome, has_second_stat, is_ascendancy_outcome};
 use crate::tabs::tree::toolbar::power_stats::timeless_fallback_stats;
-use crate::workbench::{CancellableTask, WorkbenchStore};
+use crate::workbench::{CancelableTask, WorkbenchStore};
 
 /// Active list tab in the lower-left pane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,7 +75,7 @@ pub(crate) struct TimelessFinderEntity {
     pub(crate) result: Option<TimelessSeedSearchResult>,
     pub(crate) added_seeds: FxHashSet<u32>,
     pub(super) op_req_id: u64,
-    pub(super) op_task: Option<CancellableTask>,
+    pub(super) op_task: Option<CancelableTask>,
 
     pub(crate) jewel_select: Entity<Select>,
     pub(crate) conqueror_select: Entity<Select>,

@@ -34,7 +34,7 @@ fn number_override(db: &ModDB<'_>, name: &str) -> Option<f64> {
 
 fn add_chill_slow(db: &mut ModDB<'_>, chill_max: f64) {
     let cfg = EvalConfig::default();
-    // `GetCondition` also honours `Condition:<name>` flag modifiers (`CalcSetup.lua:88`).
+    // `GetCondition` also honors `Condition:<name>` flag modifiers (`CalcSetup.lua:88`).
     if !db.get_condition("Chilled", &cfg) {
         return;
     }

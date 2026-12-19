@@ -257,7 +257,7 @@ fn equip_pool_item_rejects_incompatible_slots_and_reports_compatible_slots() -> 
         "<PathOfBuilding2><Build level=\"40\" className=\"Sorceress\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
     )?;
-    let sceptre_id = poe2.add_item("Rarity: RARE\nRattling Sceptre\n+20 to Spirit")?;
+    let scepter_id = poe2.add_item("Rarity: RARE\nRattling Sceptre\n+20 to Spirit")?;
     let qstaff_id = poe2.add_item("Rarity: RARE\nLong Quarterstaff\n+20 to Strength")?;
     let talisman_id = poe2.add_item("Rarity: RARE\nFeral Talisman\n+20 to Strength")?;
     let poe2_items = &doc(&poe2)?.items;
@@ -274,14 +274,14 @@ fn equip_pool_item_rejects_incompatible_slots_and_reports_compatible_slots() -> 
         ["Weapon 1", "Weapon 1 Swap", "Weapon 1 Set 3"]
     );
     assert!(matches!(
-        poe2.equip_pool_item(sceptre_id, "Weapon 1"),
+        poe2.equip_pool_item(scepter_id, "Weapon 1"),
         Err(AppError::InvalidInput(_))
     ));
     assert!(matches!(
         poe2.equip_pool_item(talisman_id, "Amulet"),
         Err(AppError::InvalidInput(_))
     ));
-    poe2.equip_pool_item(sceptre_id, "Weapon 2")?;
+    poe2.equip_pool_item(scepter_id, "Weapon 2")?;
     poe2.equip_pool_item(qstaff_id, "Weapon 1")?;
     Ok(())
 }

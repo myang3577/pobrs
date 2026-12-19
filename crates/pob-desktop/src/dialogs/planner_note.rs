@@ -8,7 +8,7 @@ use pob_app::{PlannerNote, PlannerNoteTarget};
 use rubigo::{Button, Modal, TextArea, Theme};
 
 use super::note_markup::{
-    insert_text_at_selection, render_colour_markup_row, render_font_markup_row,
+    insert_text_at_selection, render_color_markup_row, render_font_markup_row,
 };
 use crate::workbench::WorkbenchStore;
 use rubigo::TextTooltip;
@@ -16,7 +16,7 @@ use rubigo::TextTooltip;
 /// Events emitted by [`PlannerNoteModal`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlannerNoteEvent {
-    /// User saved or cancelled the modal.
+    /// User saved or canceled the modal.
     Close,
 }
 
@@ -139,7 +139,7 @@ impl Render for PlannerNoteModal {
                 &self.input,
                 theme,
             ))
-            .child(render_colour_markup_row(
+            .child(render_color_markup_row(
                 "planner-note-color",
                 &self.input,
                 theme,

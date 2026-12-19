@@ -84,7 +84,7 @@ fn support_mana_multiplier_raises_skill_cost() -> Result<(), String> {
 }
 
 #[test]
-fn main_buff_skill_still_emits_secondary_offence_outputs() -> Result<(), String> {
+fn main_buff_skill_still_emits_secondary_offense_outputs() -> Result<(), String> {
     let empty = json!([]);
     let damage = stat_mod("Damage", "INC", &buff_tag("MainBuff"));
     let (tree, constants) = tree_and_constants(&[])?;
@@ -102,12 +102,12 @@ fn main_buff_skill_still_emits_secondary_offence_outputs() -> Result<(), String>
     Ok(())
 }
 
-/// Armour of a build whose buff group uses weapon set `set`, with the given item set attributes.
-fn armour_with_buff_in_set(set: u32, item_set_attrs: &str) -> Result<f64, String> {
+/// Armor of a build whose buff group uses weapon set `set`, with the given item set attributes.
+fn armor_with_buff_in_set(set: u32, item_set_attrs: &str) -> Result<f64, String> {
     let empty = json!([]);
-    let armour = stat_mod("Armour", "BASE", &buff_tag("SetBuff"));
+    let armor = stat_mod("Armour", "BASE", &buff_tag("SetBuff"));
     let (tree, constants) = tree_and_constants(&[])?;
-    let buff = stat_buff_skill("SetBuff", &[(500.0, armour)]);
+    let buff = stat_buff_skill("SetBuff", &[(500.0, armor)]);
     let items = format!(r#"<Items activeItemSet="1"><ItemSet id="1" {item_set_attrs}/></Items>"#);
     let skills = format!(
         r#"{}<Skill enabled="true" set1="{}" set2="{}"><Gem nameSpec="SetBuff" skillId="SetBuff" level="1" enabled="true" enableGlobal1="true"/></Skill>"#,
@@ -129,11 +129,11 @@ fn armour_with_buff_in_set(set: u32, item_set_attrs: &str) -> Result<f64, String
 
 #[test]
 fn buff_of_the_other_weapon_set_applies_while_that_set_is_not_in_use() -> Result<(), String> {
-    let other = armour_with_buff_in_set(2, "")?;
-    let in_use = armour_with_buff_in_set(1, "")?;
+    let other = armor_with_buff_in_set(2, "")?;
+    let in_use = armor_with_buff_in_set(1, "")?;
     assert_eq!(other, in_use);
     assert!(other >= 500.0, "{other}");
-    let swapped = armour_with_buff_in_set(2, r#"useSecondWeaponSet="true""#)?;
+    let swapped = armor_with_buff_in_set(2, r#"useSecondWeaponSet="true""#)?;
     assert_eq!(swapped, other);
     Ok(())
 }

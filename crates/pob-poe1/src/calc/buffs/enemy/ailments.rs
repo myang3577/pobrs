@@ -1,5 +1,5 @@
 //! Non-damaging ailments on the enemy (`CalcPerform.lua:3597-3735`): `Maximum<Ailment>`,
-//! `Current<Ailment>`, and the enemy debuffs that offence and defence read.
+//! `Current<Ailment>`, and the enemy debuffs that offense and defense read.
 
 use std::collections::BTreeMap;
 

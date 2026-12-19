@@ -1,6 +1,6 @@
 use pob_app::{AffixType, ItemAffixSlot};
 
-use super::fixtures::{armour, bench_life, life, strength};
+use super::fixtures::{armor, bench_life, life, strength};
 use crate::views::items::crafting::affixes::{
     group_label, has_roll, middle_tier_id, roll_position, slot_groups, slot_keys, slot_number,
     slot_patch, slot_position, taken_keys, tier_at_roll,
@@ -16,16 +16,16 @@ fn slot(affix_type: AffixType, affix_id: Option<&str>, range: f64) -> ItemAffixS
 
 #[test]
 fn offers_the_affix_pools_of_the_slot_type_without_bench_crafts() {
-    let groups = [life(), bench_life(), armour(), strength()];
-    assert_eq!(slot_groups(&groups, AffixType::Prefix), [life(), armour()]);
+    let groups = [life(), bench_life(), armor(), strength()];
+    assert_eq!(slot_groups(&groups, AffixType::Prefix), [life(), armor()]);
 }
 
 #[test]
 fn labels_a_group_with_tiers_with_hashes_and_a_single_tier_with_its_lines() {
     assert_eq!(group_label(&life()), "+# to maximum Life");
-    assert_eq!(group_label(&armour()), "+(130-160) to Armour");
+    assert_eq!(group_label(&armor()), "+(130-160) to Armour");
     assert!(has_roll(&life()));
-    assert!(has_roll(&armour()));
+    assert!(has_roll(&armor()));
 }
 
 #[test]
@@ -70,5 +70,5 @@ fn keeps_a_group_to_one_slot_and_numbers_the_slots_of_each_type() {
 #[test]
 fn sorts_a_group_by_its_middle_tier() {
     assert_eq!(middle_tier_id(&life()), Some("Life9"));
-    assert_eq!(middle_tier_id(&armour()), Some("Armour1"));
+    assert_eq!(middle_tier_id(&armor()), Some("Armour1"));
 }

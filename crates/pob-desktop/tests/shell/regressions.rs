@@ -128,7 +128,7 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
     assert!(app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
     assert_eq!(game_and_level(&store, visual), (Game::Poe1, Some(42)));
 
-    // Cancelling keeps edits; discarding resets to a clean build and opens Saved builds.
+    // Canceling keeps edits; discarding resets to a clean build and opens Saved builds.
     app.update(visual, DesktopApp::cancel_pending_guard);
     visual.run_until_parked();
     // Flush entities dropped by the test-mode frame redraw so ModalState release restores focus.

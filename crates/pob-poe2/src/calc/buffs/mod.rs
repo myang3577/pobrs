@@ -36,7 +36,7 @@ pub(super) use wither::apply_debuff as apply_withered;
 use self::apply::{BuffSkip, apply_global_mod, meets_effect_condition, minion_buff};
 use self::curses::{Curse, CurseSource};
 use super::config;
-use super::offence;
+use super::offense;
 use super::setup::Env;
 use super::skill::minions::{MinionBuff, MinionCastBuffs, minion_kind};
 use super::skill::presence;
@@ -114,7 +114,7 @@ pub(super) fn apply_buffs(
             );
         });
     }
-    let main_is_totem = offence::main_skill_is_totem(env, doc, data, constants);
+    let main_is_totem = offense::main_skill_is_totem(env, doc, data, constants);
     let mut totems = Vec::new();
     if main_is_totem
         && !env.db.flag(
@@ -266,7 +266,7 @@ fn collect_skill(
     if env.mode.buffs() {
         count_herald_or_aura(effect, &setup, collector);
     }
-    if offence::skill_disabled(effect, &setup, envs.skill) {
+    if offense::skill_disabled(effect, &setup, envs.skill) {
         return;
     }
     let mut cfg = skill_cfg(effect, &setup.types);

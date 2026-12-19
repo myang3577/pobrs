@@ -4,7 +4,7 @@ use gpui::{
     AnyElement, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window,
     div, prelude::*, px,
 };
-use pob_app::{GroupWeaponSets, ItemSockets, OptimiseSockets, SkillGroupUpdate};
+use pob_app::{GroupWeaponSets, ItemSockets, OptimizeSockets, SkillGroupUpdate};
 use pob_core::Game;
 use pob_core::build_xml::SkillWeaponSets;
 use pob_workbench::views::skill_views::SkillGroupView;
@@ -240,10 +240,10 @@ impl GroupHeaderControls {
             .gap(px(8.))
             .text_size(theme.text.compact)
             .child(div().text_color(theme.colors.text).child(text));
-        if group.optimise_sockets != OptimiseSockets::Hidden {
+        if group.optimize_sockets != OptimizeSockets::Hidden {
             row = row.child(
                 div()
-                    .id(SharedString::from(format!("optimise-sockets-wrap-{gi}")))
+                    .id(SharedString::from(format!("optimize-sockets-wrap-{gi}")))
                     .tooltip(|_, cx| {
                         cx.new(|_| {
                             TextTooltip(SharedString::from(
@@ -254,14 +254,14 @@ impl GroupHeaderControls {
                     })
                     .child(
                         Button::new(
-                            SharedString::from(format!("optimise-sockets-{gi}")),
-                            "Optimise Sockets",
+                            SharedString::from(format!("optimize-sockets-{gi}")),
+                            "Optimize Sockets",
                         )
                         .compact()
-                        .disabled(group.optimise_sockets == OptimiseSockets::Disabled)
+                        .disabled(group.optimize_sockets == OptimizeSockets::Disabled)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.store
-                                .update(cx, |store, cx| store.optimise_sockets(gi, cx));
+                                .update(cx, |store, cx| store.optimize_sockets(gi, cx));
                         })),
                     ),
             );

@@ -1,4 +1,4 @@
-//! The `PoE` 1 sockets that the socket colour controls edit (`ItemsTab.lua:497-545`).
+//! The `PoE` 1 sockets that the socket color controls edit (`ItemsTab.lua:497-545`).
 
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::item_socket_layout;
@@ -11,7 +11,7 @@ pub struct SocketLimits {
     pub selectable: u32,
     /// Abyssal sockets that the modifiers give. They come after the other sockets.
     pub abyssal: u32,
-    /// The colour letter of a socket that "+" adds (`defaultSocketColor`).
+    /// The color letter of a socket that "+" adds (`defaultSocketColor`).
     pub new_color: String,
 }
 

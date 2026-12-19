@@ -7,8 +7,6 @@ mod calcs;
 #[cfg(test)]
 mod calcs_tests;
 mod comparison;
-#[cfg(test)]
-mod comparison_tests;
 mod mod_table;
 mod mod_table_tags;
 #[cfg(test)]

@@ -196,7 +196,7 @@ fn poe1_vaal_gem_follows_the_upstream_order() -> TestResult {
 }
 
 #[test]
-fn poe1_attack_shows_legacy_description_and_flavour_text() -> TestResult {
+fn poe1_attack_shows_legacy_description_and_flavor_text() -> TestResult {
     let state = poe1_state()?;
     let tooltip = state.gem_tooltip(Game::Poe1, &GemPick::named("Cleave"), 20, 0)?;
     let expected = [

@@ -149,7 +149,7 @@ impl VariantSelection {
     }
 
     /// Clamps version and group selections to valid values (`NormaliseVariantSelections`).
-    pub fn normalise(&mut self, variant_count: usize, version_count: usize) {
+    pub fn normalize(&mut self, variant_count: usize, version_count: usize) {
         let versions = u32::try_from(version_count).unwrap_or(0);
         self.selected_version =
             (versions > 0).then(|| self.selected_version.unwrap_or(versions).clamp(1, versions));

@@ -126,7 +126,7 @@ fn close_guard_asks_when_dirty_and_closes_when_clean(cx: &mut TestAppContext) {
     visual.run_until_parked();
     assert!(app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
 
-    // Cancelling closes the modal and keeps guarding future close requests.
+    // Canceling closes the modal and keeps guarding future close requests.
     app.update(visual, DesktopApp::cancel_pending_guard);
     visual.run_until_parked();
     assert!(!app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));

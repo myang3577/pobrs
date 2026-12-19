@@ -115,15 +115,15 @@ fn loads_skill_local_stat_map_with_shared_mapping_schema() {
     };
     let map = &skill.stat_sets[0].stat_map;
     assert_eq!(map.len(), 2);
-    let Some(armour) = map.get("armour_stat") else {
+    let Some(armor) = map.get("armour_stat") else {
         return;
     };
-    assert_eq!(armour.mods.len(), 1);
-    assert_eq!(armour.mods[0].name, "Armour");
-    assert_eq!(armour.mods[0].mod_type, "MORE");
-    assert_eq!(armour.mods[0].tags[0].tag_type, "GlobalEffect");
+    assert_eq!(armor.mods.len(), 1);
+    assert_eq!(armor.mods[0].name, "Armour");
+    assert_eq!(armor.mods[0].mod_type, "MORE");
+    assert_eq!(armor.mods[0].tags[0].tag_type, "GlobalEffect");
     // 40 * 3 / 4 + 1
-    assert!((armour.scaled_value(40.0) - 31.0).abs() < 1e-9);
+    assert!((armor.scaled_value(40.0) - 31.0).abs() < 1e-9);
     let flag = map.get("flag_stat").map(|m| m.skill_flag.as_deref());
     assert_eq!(flag, Some(Some("hit")));
 }

@@ -7,7 +7,7 @@ use super::super::{TestResult, anoint, apply, craft_build, load_bases, raw};
 use crate::{AppError, item_craft_state};
 
 #[test]
-fn catalyst_accepts_jewellery_bases_and_anoint_rejects_ascendancy() -> TestResult {
+fn catalyst_accepts_jewelry_bases_and_anoint_rejects_ascendancy() -> TestResult {
     for (game, text) in [
         (Game::Poe1, "Rarity: RARE\nVise\nStygian Vise\nImplicits: 0"),
         (Game::Poe2, "Rarity: RARE\nBeads\nGold Amulet\nImplicits: 0"),
@@ -49,7 +49,7 @@ fn catalyst_accepts_jewellery_bases_and_anoint_rejects_ascendancy() -> TestResul
 }
 
 #[test]
-fn unidentified_title_and_synthesised_rarity_downgrade() -> TestResult {
+fn unidentified_title_and_synthesized_rarity_downgrade() -> TestResult {
     for game in [Game::Poe1, Game::Poe2] {
         let mut state = craft_build(game, "Rarity: UNIQUE\nLeather Belt\nUnidentified")?;
         assert!(matches!(
@@ -72,12 +72,12 @@ fn unidentified_title_and_synthesised_rarity_downgrade() -> TestResult {
     apply(&mut state, |p| p.rarity = Some("NORMAL".into()))?;
     let downgraded = raw(&state)?;
     assert!(downgraded.text.contains("Synthesised Item"));
-    assert!(item_craft_state(Game::Poe1, downgraded).synthesised);
+    assert!(item_craft_state(Game::Poe1, downgraded).synthesized);
     Ok(())
 }
 
 #[test]
-fn poe2_catalysts_apply_to_jewellery_and_jewels() -> TestResult {
+fn poe2_catalysts_apply_to_jewelry_and_jewels() -> TestResult {
     let mut state = craft_build(
         Game::Poe2,
         "Rarity: RARE\nBeads\nGold Amulet\nImplicits: 0\n{tags:life}+50 to maximum Life",

@@ -45,7 +45,7 @@ pub(super) fn apply(env: &mut Env) {
     apply_mysticism(&mut env.db);
     apply_presence(&mut env.enemy_db);
     apply_soul_eater(&mut env.db);
-    apply_unravelling(&mut env.db);
+    apply_unraveling(&mut env.db);
     apply_incision(env);
 }
 
@@ -109,7 +109,7 @@ fn apply_soul_eater(db: &mut ModDB<'_>) {
 }
 
 /// The chaos damage of a character with Unravelling can inflict an elemental ailment.
-fn apply_unravelling(db: &mut ModDB<'_>) {
+fn apply_unraveling(db: &mut ModDB<'_>) {
     if !db.flag(&["Unravelling"], &EvalConfig::default()) {
         return;
     }

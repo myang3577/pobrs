@@ -168,10 +168,10 @@ fn distinction(
     format!("#{}", position.map_or(1, |index| index + 1))
 }
 
-/// Number of rune sockets of a new item. Only armour and martial or caster weapons have them.
+/// Number of rune sockets of a new item. Only armor and martial or caster weapons have them.
 fn rune_sockets(game: Game, base: &BaseItemDef) -> usize {
     let takes_runes = base.weapon.is_some()
-        || base.armour.is_some()
+        || base.armor.is_some()
         || base
             .tags
             .iter()
@@ -191,11 +191,11 @@ fn new_item_quality(game: Game, base: &BaseItemDef) -> Option<u32> {
                 base.item_type.as_str(),
                 "Amulet" | "Belt" | "Jewel" | "Quiver" | "Ring" | "Graft"
             );
-            let normalised = base.armour.is_some()
+            let normalized = base.armor.is_some()
                 || base.weapon.is_some()
                 || base.flask.is_some()
                 || base.tincture.is_some();
-            (!no_quality).then_some(if normalised { 20 } else { 0 })
+            (!no_quality).then_some(if normalized { 20 } else { 0 })
         }
         // Quality currency does not apply to charms.
         Game::Poe2 => base

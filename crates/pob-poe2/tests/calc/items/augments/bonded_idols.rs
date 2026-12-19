@@ -4,7 +4,7 @@ use pob_core::build_xml::BuildDocument;
 use pob_poe2::calc::calculate_build;
 use serde_json::json;
 
-use super::charms_and_runes::{energy_shield_armour, plain_base, rune_data};
+use super::charms_and_runes::{energy_shield_armor, plain_base, rune_data};
 use crate::common::{builders::num, standard_constants};
 
 #[test]
@@ -31,7 +31,7 @@ fn fox_unblocks_other_idols_on_the_item_and_needs_a_global_unlock_for_its_own_bo
         slot("Lesser Body Rune", "Rune", &[], "+20 to maximum Life"),
     ];
     let mut base = plain_base("Rusted Cuirass", "Body Armour", &["armour"]);
-    base["armour"] = energy_shield_armour();
+    base["armour"] = energy_shield_armor();
     let data =
         serde_json::from_value(rune_data(&json!([base]), &runes)).map_err(|err| err.to_string())?;
     let tree = serde_json::from_value(json!({

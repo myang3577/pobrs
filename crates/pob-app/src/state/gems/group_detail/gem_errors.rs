@@ -15,7 +15,7 @@ pub fn gem_error(data: &GameDataBundle, gem: &GemSpec) -> Option<String> {
         return None;
     }
     if gem_skill(data, gem).is_none() {
-        return Some(format!("Unrecognised gem name '{name}'"));
+        return Some(format!("Unrecognized gem name '{name}'"));
     }
     let pick = GemPick {
         name,
@@ -66,7 +66,7 @@ mod tests {
         assert_eq!(gem_error(&poe1, &gem(" ")), None);
         assert_eq!(
             gem_error(&poe1, &gem("Sprak")).as_deref(),
-            Some("Unrecognised gem name 'Sprak'")
+            Some("Unrecognized gem name 'Sprak'")
         );
         assert_eq!(gem_error(&poe1, &gem("Hidden")), None);
         let poe2 = data(Game::Poe2)?;

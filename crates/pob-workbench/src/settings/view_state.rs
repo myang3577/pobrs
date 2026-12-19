@@ -94,7 +94,7 @@ impl TimelessFinderView {
             socket_filter_distance: self.socket_filter_distance,
             search_list: self.search_list,
             search_list_fallback: self.search_list_fallback,
-            unmodelled: pob_core::build_xml::Unmodelled::default(),
+            unmodeled: pob_core::build_xml::Unmodeled::default(),
         }
     }
 }

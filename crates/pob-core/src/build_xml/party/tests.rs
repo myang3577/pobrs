@@ -209,7 +209,7 @@ fn document_reads_the_party_section() -> TestResult {
         PartyDestination::Box(PartyBox::Curse)
     );
     assert!(doc.party.append && doc.party.show_advanced_tools && doc.party.effects_enabled);
-    assert!(doc.party.unmodelled.is_empty());
+    assert!(doc.party.unmodeled.is_empty());
     Ok(())
 }
 

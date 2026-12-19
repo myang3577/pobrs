@@ -1,4 +1,4 @@
-//! Tests for the monster libraries: their catalogs and the spectres and beasts of the build.
+//! Tests for the monster libraries: their catalogs and the specters and beasts of the build.
 
 use pob_core::Game;
 use serde_json::json;
@@ -6,7 +6,7 @@ use serde_json::json;
 use super::*;
 
 #[test]
-fn libraries_list_monsters_and_feed_the_spectre_choices() -> TestResult {
+fn libraries_list_monsters_and_feed_the_specter_choices() -> TestResult {
     let mut state = loaded_state()?;
     let ids = |library| -> Vec<String> {
         let catalog = state.list_monsters(Game::Poe2, library);
@@ -16,7 +16,7 @@ fn libraries_list_monsters_and_feed_the_spectre_choices() -> TestResult {
             .map(|monster| monster.id)
             .collect()
     };
-    assert_eq!(ids(MonsterLibrary::Spectres), ["Boar", "Ghost"]);
+    assert_eq!(ids(MonsterLibrary::Specters), ["Boar", "Ghost"]);
     assert_eq!(ids(MonsterLibrary::Beasts), ["Boar"]);
     let beast_catalog = state.list_monsters(Game::Poe2, MonsterLibrary::Beasts);
     assert_eq!(beast_catalog.level_tables.len(), 50);
@@ -24,19 +24,19 @@ fn libraries_list_monsters_and_feed_the_spectre_choices() -> TestResult {
     let boar = &beast_catalog.monsters[0];
     assert_eq!(boar.fire_resist, 30.0);
     assert_eq!(boar.skill_names, ["Bite", "Roar"]);
-    assert_eq!(boar.spectre_reservation, Some(50.0));
+    assert_eq!(boar.specter_reservation, Some(50.0));
     assert_eq!(boar.companion_reservation, Some(40.0));
     assert!(!boar.recommended);
 
     let minion = choices(&state)?.minion.ok_or("no minion")?;
     assert!(minion.options.is_empty() && minion.selected.is_none());
     let ghosts = ["Ghost", "Boar", "Ghost"].map(str::to_owned).to_vec();
-    state.set_monster_library(MonsterLibrary::Spectres, ghosts)?;
-    assert_eq!(doc(&state)?.meta.spectres, ["Ghost", "Boar"]);
+    state.set_monster_library(MonsterLibrary::Specters, ghosts)?;
+    assert_eq!(doc(&state)?.meta.specters, ["Ghost", "Boar"]);
     let minion = choices(&state)?.minion.ok_or("no minion")?;
     assert_eq!(minion.selected.as_deref(), Some("Ghost"));
     for (library, id) in [
-        (MonsterLibrary::Spectres, "Wolf"),
+        (MonsterLibrary::Specters, "Wolf"),
         (MonsterLibrary::Beasts, "Ghost"),
     ] {
         assert!(
@@ -83,7 +83,7 @@ fn poe1_monster_catalog_includes_stats_block_movement_and_level_tables() -> Test
     })))?;
     let mut state = AppState::new();
     state.load_bundle(game);
-    let catalog = state.list_monsters(Game::Poe1, MonsterLibrary::Spectres);
+    let catalog = state.list_monsters(Game::Poe1, MonsterLibrary::Specters);
     assert_eq!(catalog.level_tables.len(), 40);
     assert_eq!(catalog.es_ratio, 40.0);
     let bear = &catalog.monsters[0];
@@ -91,9 +91,9 @@ fn poe1_monster_catalog_includes_stats_block_movement_and_level_tables() -> Test
     assert_eq!(bear.base_movement_speed, Some(33.0));
     assert_eq!((bear.block_chance, bear.spell_block_chance), (25.0, 15.0));
     assert_eq!(
-        (bear.life, bear.energy_shield, bear.armour, bear.evasion),
+        (bear.life, bear.energy_shield, bear.armor, bear.evasion),
         (2.5, Some(0.4), Some(0.75), Some(0.25))
     );
-    assert!(bear.itemised_corpse);
+    assert!(bear.itemized_corpse);
     Ok(())
 }

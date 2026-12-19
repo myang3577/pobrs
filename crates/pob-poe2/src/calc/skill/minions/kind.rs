@@ -10,17 +10,17 @@ use crate::calc::setup::Env;
 /// Skill of a minion that has no other skill.
 const FALLBACK_SKILL: &str = "MeleeAtAnimationSpeed";
 
-/// Minion types that the player raises: the spectres and the tamed beasts of the build.
+/// Minion types that the player raises: the specters and the tamed beasts of the build.
 #[derive(Debug, Default)]
 pub(in crate::calc) struct RaisedMinions {
-    spectres: Vec<String>,
+    specters: Vec<String>,
     beasts: Vec<String>,
 }
 
 impl RaisedMinions {
     pub(in crate::calc) fn new(meta: &BuildMeta) -> Self {
         Self {
-            spectres: meta.spectres.clone(),
+            specters: meta.specters.clone(),
             beasts: meta.beast_companions.clone(),
         }
     }
@@ -31,8 +31,8 @@ impl RaisedMinions {
 pub(in crate::calc) enum Origin {
     /// The skill names the minion.
     Summoned,
-    /// The minion is a spectre of the build.
-    Spectre,
+    /// The minion is a specter of the build.
+    Specter,
     /// The minion is a tamed beast of the build.
     Beast,
 }
@@ -40,7 +40,7 @@ pub(in crate::calc) enum Origin {
 impl Origin {
     pub(in crate::calc) fn of(skill: &SkillDef) -> Self {
         if skill.name.starts_with("Spectre:") {
-            Self::Spectre
+            Self::Specter
         } else if skill.name.starts_with("Companion:") {
             Self::Beast
         } else {
@@ -50,7 +50,7 @@ impl Origin {
 
     /// Whether the minion is a monster. Its damage comes from the monster damage table.
     pub(super) const fn is_monster(self) -> bool {
-        matches!(self, Self::Spectre | Self::Beast)
+        matches!(self, Self::Specter | Self::Beast)
     }
 }
 
@@ -71,7 +71,7 @@ pub(in crate::calc) fn minion_kinds<'a>(
     let origin = Origin::of(skill);
     let ids = match origin {
         Origin::Summoned => &skill.minion_list,
-        Origin::Spectre => &env.raised_minions.spectres,
+        Origin::Specter => &env.raised_minions.specters,
         Origin::Beast => &env.raised_minions.beasts,
     };
     ids.iter()

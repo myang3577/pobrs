@@ -49,7 +49,7 @@ impl AnointRankingSnapshot {
             workers,
             || self.init_worker_doc(target),
             |doc, &node| {
-                if cancel.is_cancelled() {
+                if cancel.is_canceled() {
                     return None;
                 }
                 self.evaluate_candidate(doc, target, node, baselines)

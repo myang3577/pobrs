@@ -76,9 +76,9 @@ pub(super) fn lines(data: &TooltipData<'_>, instance: &GemInstance<'_>) -> Vec<G
             common_info(&mut lines, data, instance, primary, &parts);
         }
     }
-    if !primary.flavour_text.is_empty() {
+    if !primary.flavor_text.is_empty() {
         lines.separator();
-        for line in &primary.flavour_text {
+        for line in &primary.flavor_text {
             lines.text(GemLineStyle::Italic, GemTextColor::Unique, line);
         }
     }

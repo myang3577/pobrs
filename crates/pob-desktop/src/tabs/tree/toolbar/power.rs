@@ -16,7 +16,7 @@ use rubigo::{
 
 use super::power_stats::{PowerStatOption, power_stat_options};
 use crate::widgets::colors;
-use crate::workbench::{CancellableTask, WorkbenchStore};
+use crate::workbench::{CancelableTask, WorkbenchStore};
 use rubigo::TextTooltip;
 
 /// The toast while the power report builds. The calculation reports no progress, so it has no
@@ -104,7 +104,7 @@ pub(crate) struct NodePowerState {
     result: Option<NodePowerResult>,
     colors: Vec<(u32, Rgba)>,
     key: Option<PowerKey>,
-    task: Option<CancellableTask>,
+    task: Option<CancelableTask>,
     stat_options: Vec<PowerStatOption>,
     depth_select: Entity<Select>,
     custom_depth_input: Entity<TextInput>,
@@ -167,7 +167,7 @@ impl NodePowerState {
             game,
             shown: false,
             depth,
-            metric: PowerMetric::OffenceDefence,
+            metric: PowerMetric::OffenseDefense,
             report_open: false,
             loading: false,
             toast: None,
@@ -226,7 +226,7 @@ impl NodePowerState {
         }
         self.game = game;
         self.depth = PowerDepth::default_for(game);
-        self.metric = PowerMetric::OffenceDefence;
+        self.metric = PowerMetric::OffenseDefense;
         self.stat_options = power_stat_options(game);
         let entries = self
             .stat_options
@@ -358,7 +358,7 @@ impl NodePowerState {
                 on_done(view, cx);
             });
         });
-        self.task = Some(CancellableTask::new(cancel, task));
+        self.task = Some(CancelableTask::new(cancel, task));
     }
 
     /// The cancel token of the running calculation.

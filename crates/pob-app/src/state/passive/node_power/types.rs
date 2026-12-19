@@ -7,9 +7,9 @@ use super::super::PassiveAttribute;
 /// What node power measures: an entry of upstream `data.powerStatList` that nodes use.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum PowerMetric {
-    /// The `Offence/Defence` entry (`combinedOffDef`): the relative DPS gain and a weighted sum of
-    /// the defences (`CalculateCombinedOffDefStat`).
-    OffenceDefence,
+    /// The `Offense/Defense` entry (`combinedOffDef`): the relative DPS gain and a weighted sum of
+    /// the defenses (`CalculateCombinedOffDefStat`).
+    OffenseDefense,
     /// One output stat, such as `FullDPS` or `MinionLife` (`powerStatList.GetFromOutput`).
     Stat(String),
 }
@@ -36,18 +36,18 @@ pub struct NodePowerEntry {
     /// Whether the node is allocated. The power of an allocated node is the change of removing it.
     pub allocated: bool,
     /// Change of the stat from allocating (or removing) only this node (`power.singleStat`), in
-    /// the scale that the report shows. For `Offence/Defence` it is the offence.
+    /// the scale that the report shows. For `Offense/Defense` it is the offense.
     pub power: f64,
-    /// Defence of `Offence/Defence` (`power.defence`). `None` for a stat.
-    pub defence: Option<f64>,
+    /// Defense of `Offense/Defense` (`power.defence`). `None` for a stat.
+    pub defense: Option<f64>,
     /// Points of the path: the path distance of an unallocated node, or the count of the nodes
     /// that depend on an allocated node. `None` when no path reaches the node.
     pub points: Option<u32>,
     /// Change of the stat from the whole path, divided by `points` (`pathPower / pathDist`).
     pub per_point: f64,
-    /// `power` in the number format of the stat. Empty for `Offence/Defence`.
+    /// `power` in the number format of the stat. Empty for `Offense/Defense`.
     pub power_text: String,
-    /// `per_point` in the number format of the stat. Empty for `Offence/Defence`.
+    /// `per_point` in the number format of the stat. Empty for `Offense/Defense`.
     pub per_point_text: String,
 }
 
@@ -79,7 +79,7 @@ pub struct NodePowerResult {
     /// Entries sorted by node ID, then mastery effect.
     pub entries: Vec<NodePowerEntry>,
     /// Unallocated cluster notables, one for each name, sorted by node ID. Empty for
-    /// `Offence/Defence`.
+    /// `Offense/Defense`.
     pub clusters: Vec<ClusterNotablePower>,
 }
 

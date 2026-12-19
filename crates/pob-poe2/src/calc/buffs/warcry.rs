@@ -4,8 +4,8 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::SkillLevelDef;
 
 use super::{BuffCollector, merge_mod, scale_one};
-use crate::calc::offence::mechanics::skill_cooldown;
-use crate::calc::offence::skill_stats::primary_duration;
+use crate::calc::offense::mechanics::skill_cooldown;
+use crate::calc::offense::skill_stats::primary_duration;
 use crate::calc::setup::Env;
 use crate::calc::skill::{GlobalMod, SkillSetup};
 

@@ -134,8 +134,8 @@ pub(crate) fn weapon_base(
     })
 }
 
-/// Builds an armour base item JSON definition with its armour, evasion, energy shield, and ward.
-pub(crate) fn armour_base(name: &str, item_type: &str, [ar, ev, es, ward]: [f64; 4]) -> Value {
+/// Builds an armor base item JSON definition with its armor, evasion, energy shield, and ward.
+pub(crate) fn armor_base(name: &str, item_type: &str, [ar, ev, es, ward]: [f64; 4]) -> Value {
     json!({
         "implicit_mod_types": [],
         "name": name, "item_type": item_type, "tags": [],

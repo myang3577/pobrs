@@ -87,7 +87,7 @@ fn sentinel_limit_scales_with_inc_more_and_feeds_per_stat() -> TestResult {
 
     let bundle = herald_of_purity_bundle()?;
     let enabled = group(&["HeraldOfPurity"]);
-    // 4 base * (1 + 50% INC) * 2.0 MORE = 12 sentinels; +10 Armour per sentinel = +120 Armour.
+    // 4 base * (1 + 50% INC) * 2.0 MORE = 12 sentinels; +10 Armor per sentinel = +120 Armor.
     let node = Node(
         2,
         "Purity Scaling",

@@ -1,7 +1,7 @@
 //! Reader for `<Config>` sets.
 
 use super::reader::Reader;
-use super::unmodelled::{Unmodelled, part_key};
+use super::unmodeled::{Unmodeled, part_key};
 use super::{BuildDocument, BuildXmlError, ConfigInput, ConfigSet, CustomModifierBlock};
 
 impl ConfigSet {
@@ -52,10 +52,10 @@ pub(super) fn read_config(config: &mut Reader<'_, '_>) -> Result<ConfigSection, 
     for mut set in config.children("ConfigSet") {
         let id = set.parse_or("id", 1)?;
         let mut read = read_set(&mut set, id)?;
-        let parts = std::mem::take(&mut read.unmodelled.parts);
-        read.unmodelled = Unmodelled {
+        let parts = std::mem::take(&mut read.unmodeled.parts);
+        read.unmodeled = Unmodeled {
             parts,
-            ..set.unmodelled()?
+            ..set.unmodeled()?
         };
         sets.push(read);
     }
@@ -71,24 +71,24 @@ pub(super) fn read_config(config: &mut Reader<'_, '_>) -> Result<ConfigSection, 
     Ok((active, sets))
 }
 
-/// Reads the title and values of a set. Its `unmodelled` has only the parts of the values.
+/// Reads the title and values of a set. Its `unmodeled` has only the parts of the values.
 fn read_set(node: &mut Reader<'_, '_>, id: u32) -> Result<ConfigSet, BuildXmlError> {
-    let mut unmodelled = Unmodelled::default();
+    let mut unmodeled = Unmodeled::default();
     let title = node.text("title");
     let inputs = read_values(
         node,
         "Input",
         &["number", "string", "boolean"],
-        &mut unmodelled,
+        &mut unmodeled,
     )?;
-    let placeholders = read_values(node, "Placeholder", &["number", "string"], &mut unmodelled)?;
+    let placeholders = read_values(node, "Placeholder", &["number", "string"], &mut unmodeled)?;
     let mut custom_modifier_blocks = Vec::new();
     for mut block in node.children("CustomModifierBlock") {
         custom_modifier_blocks.push(CustomModifierBlock {
             title: block.attribute("title").unwrap_or("Default").to_owned(),
             enabled: block.flag("enabled", true),
             text: block.own_text(),
-            unmodelled: block.unmodelled()?,
+            unmodeled: block.unmodeled()?,
         });
     }
     Ok(ConfigSet {
@@ -97,7 +97,7 @@ fn read_set(node: &mut Reader<'_, '_>, id: u32) -> Result<ConfigSet, BuildXmlErr
         inputs,
         placeholders,
         custom_modifier_blocks,
-        unmodelled,
+        unmodeled,
     })
 }
 
@@ -108,7 +108,7 @@ fn read_values(
     set: &mut Reader<'_, '_>,
     element: &str,
     value_types: &[&str],
-    unmodelled: &mut Unmodelled,
+    unmodeled: &mut Unmodeled,
 ) -> Result<Vec<ConfigInput>, BuildXmlError> {
     let mut values = Vec::new();
     let is_value = |node: roxmltree::Node<'_, '_>| {
@@ -116,7 +116,7 @@ fn read_values(
     };
     for mut node in set.children_where(is_value) {
         if let Some(value) = read_value(&mut node)? {
-            unmodelled.add_part(part_key(element, value.name()), node.unmodelled()?);
+            unmodeled.add_part(part_key(element, value.name()), node.unmodeled()?);
             values.push(value);
         }
     }

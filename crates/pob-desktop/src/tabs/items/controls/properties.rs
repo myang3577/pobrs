@@ -55,7 +55,7 @@ fn whole(event: &NumberFieldEvent) -> Option<u32> {
     Some(value.max(0.) as u32)
 }
 
-/// An integer box from 0 to `max` labelled `label`.
+/// An integer box from 0 to `max` labeled `label`.
 fn number_box(
     label: &'static str,
     max: u32,

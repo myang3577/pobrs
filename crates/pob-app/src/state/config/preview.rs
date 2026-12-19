@@ -1,7 +1,7 @@
 //! The stat change of setting a configuration checkbox or list entry, or of toggling a custom
 //! modifier block, without a change to the build.
 
-use pob_core::build_xml::{BuildDocument, ConfigInput, CustomModifierBlock, Unmodelled};
+use pob_core::build_xml::{BuildDocument, ConfigInput, CustomModifierBlock, Unmodeled};
 use pob_data_gen::game_data::{ConfigOption, ConfigOptionKind, ConfigOptionValue};
 
 use super::{AppState, CUSTOM_MODS_INPUT, active_config_set_mut, write_input};
@@ -50,7 +50,7 @@ fn toggle_custom_mod_block(doc: &mut BuildDocument, index: usize, enabled: bool)
             title: "Default".to_owned(),
             enabled: true,
             text,
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         }];
     }
     let Some(block) = set.custom_modifier_blocks.get_mut(index) else {

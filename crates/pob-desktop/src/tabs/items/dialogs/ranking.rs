@@ -10,7 +10,7 @@ use pob_app::{CancelToken, ItemAffixPreviews};
 use pob_workbench::views::items::mod_dialogs::ModPreviews;
 use pob_workbench::{Workbench, WorkbenchError};
 
-use crate::workbench::{CancellableTask, WorkbenchStore};
+use crate::workbench::{CancelableTask, WorkbenchStore};
 
 /// Texts of one ranking request.
 const REQUEST_SIZE: usize = 32;
@@ -39,7 +39,7 @@ pub(in crate::tabs::items) struct ModRanking<V> {
     changes_key: Option<RankKey>,
     error: Option<String>,
     preview_task: Option<Task<()>>,
-    rank_task: Option<CancellableTask>,
+    rank_task: Option<CancelableTask>,
 }
 
 impl<V: 'static> ModRanking<V> {
@@ -222,6 +222,6 @@ impl<V: 'static> ModRanking<V> {
                 }
             });
         });
-        self.rank_task = Some(CancellableTask::new(cancel, task));
+        self.rank_task = Some(CancelableTask::new(cancel, task));
     }
 }

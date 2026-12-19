@@ -60,7 +60,7 @@ fn when_not_on_full_life_needs_the_full_life_condition_to_be_false() {
 }
 
 #[test]
-fn enemies_within_metres_sets_an_upper_distance_threshold() {
+fn enemies_within_meters_sets_an_upper_distance_threshold() {
     let threshold = |tenths: f64| {
         ModTag::MultiplierThreshold(MultiplierThresholdTag {
             var: "enemyDistance".to_owned(),

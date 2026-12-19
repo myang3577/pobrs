@@ -110,7 +110,7 @@ pub(crate) fn eval_build_with_data(
     eval_build_with_raised_minions(data, "", items, skill_block, config_block)
 }
 
-/// Evaluates a build with the child elements `raised` of `<Build>`, which name the spectres and
+/// Evaluates a build with the child elements `raised` of `<Build>`, which name the specters and
 /// the tamed beasts.
 pub(crate) fn eval_build_with_raised_minions(
     data: &Value,

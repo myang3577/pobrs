@@ -11,7 +11,7 @@ use pob_workbench::WorkbenchError;
 use pob_workbench::views::items::database::DatabaseKind;
 
 use super::{DatabaseBrowser, ListState};
-use crate::workbench::CancellableTask;
+use crate::workbench::CancelableTask;
 
 /// Items of one request.
 const REQUEST_SIZE: usize = 32;
@@ -110,7 +110,7 @@ impl DatabaseBrowser {
             });
         });
         self.rank_tasks
-            .insert(kind, CancellableTask::new(cancel, task));
+            .insert(kind, CancelableTask::new(cancel, task));
     }
 
     /// Sets the databases that show. A database that no longer shows stops its ranking, and one
