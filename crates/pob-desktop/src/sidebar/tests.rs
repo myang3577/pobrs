@@ -131,3 +131,31 @@ fn the_focus_of_the_warnings_line_shows_the_warnings(cx: &mut TestAppContext) {
     settle(cx);
     assert!(cx.debug_bounds("sidebar-warnings-list").is_none());
 }
+
+#[gpui::test]
+fn page_keys_scroll_the_focused_stat_list(cx: &mut TestAppContext) {
+    let Some(shell) = open_test_shell("sidebar_stat_page_keys", (1512., 300.), cx) else {
+        return;
+    };
+    let sidebar = shell
+        .app
+        .read_with(shell.cx, |app, _| app.sidebar().clone());
+    let (focus, scroll) = sidebar.read_with(shell.cx, |sidebar, _| {
+        (
+            sidebar.stats_pane_focus.clone(),
+            sidebar.stats_scroll.clone(),
+        )
+    });
+    settle(shell.cx);
+    assert!(scroll.max_offset().y > px(0.), "the stat list overflows");
+    shell.cx.update(|window, cx| window.focus(&focus, cx));
+    settle(shell.cx);
+
+    press("pagedown", shell.cx);
+    let page = -scroll.offset().y;
+    assert!(page > px(0.), "Page Down scrolls the list");
+    press("space", shell.cx);
+    assert!(-scroll.offset().y > page, "Space scrolls the focused list");
+    press("home", shell.cx);
+    assert_eq!(scroll.offset().y, px(0.));
+}

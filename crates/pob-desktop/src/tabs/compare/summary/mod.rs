@@ -162,6 +162,12 @@ impl CompareSummary {
         &self.stat
     }
 
+    /// The scroll position of the view.
+    #[cfg(test)]
+    pub(crate) fn scroll(&self) -> &ScrollHandle {
+        &self.scroll
+    }
+
     /// The categories of the report.
     #[cfg(test)]
     pub(crate) const fn categories(&self) -> ComparePowerCategories {
