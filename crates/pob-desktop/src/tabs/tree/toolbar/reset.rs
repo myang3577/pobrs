@@ -98,7 +98,7 @@ impl ResetTreeState {
             .footer(
                 Button::new("reset-tree-confirm", confirm_label).on_click(move |_, _, cx| {
                     reset_session.update(cx, |session, cx| {
-                        session.run_edit(pob_session::Workbench::reset_tree, cx);
+                        session.run_edit(pob_session::BuildSession::reset_tree, cx);
                     });
                     let _ = reset_entity.update(cx, |view, cx| {
                         access(view).open = false;

@@ -29,7 +29,7 @@ pub(super) fn skill_of(name: &str, is_support: bool) -> serde_json::Value {
 }
 
 /// A loaded state whose game data has one support gem and one active gem.
-fn state_with_gems() -> Result<crate::Workbench, Box<dyn std::error::Error>> {
+fn state_with_gems() -> Result<crate::BuildSession, Box<dyn std::error::Error>> {
     let state = loaded_state()?;
     let mut game_data = test_data_internal(Game::Poe1)?;
     game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({

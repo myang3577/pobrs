@@ -42,8 +42,8 @@ impl SessionController {
         cx: &mut Context<Self>,
     ) {
         self.run_action(
-            move |workbench| {
-                let summary = workbench.import_build_to(&input, target, import_link.as_deref())?;
+            move |session| {
+                let summary = session.import_build_to(&input, target, import_link.as_deref())?;
                 Ok(ActionOutcome {
                     notice: Some(import_notice(&summary)),
                     replaces_build: true,
@@ -64,8 +64,8 @@ impl SessionController {
         cx: &mut Context<Self>,
     ) {
         self.run_action_then(
-            move |workbench| {
-                workbench.add_compared_build(&input, COMPARISON_LABEL)?;
+            move |session| {
+                session.add_compared_build(&input, COMPARISON_LABEL)?;
                 Ok(ActionOutcome::default())
             },
             on_added,
@@ -76,7 +76,7 @@ impl SessionController {
     /// Sets whether a save exports the buffs of the build for party members ("Export Support").
     pub fn set_export_support(&mut self, value: bool, cx: &mut Context<Self>) {
         self.run_edit(
-            move |workbench| workbench.edit_party(PartyEdit::ExportSupport { value }),
+            move |session| session.edit_party(PartyEdit::ExportSupport { value }),
             cx,
         );
     }
@@ -84,7 +84,7 @@ impl SessionController {
     /// Sets whether an item slot without a note gets generated item text in build planner files.
     pub fn set_planner_generated_item_text(&mut self, on: bool, cx: &mut Context<Self>) {
         self.run_edit(
-            move |workbench| workbench.set_build_planner_generated_item_text(on),
+            move |session| session.set_build_planner_generated_item_text(on),
             cx,
         );
     }

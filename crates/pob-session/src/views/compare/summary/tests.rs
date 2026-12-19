@@ -23,7 +23,7 @@ fn sidebar_row(key: &str, label: &str, text: &str) -> SidebarRow {
     }
 }
 
-/// The build of the workbench fixture with `player` sidebar blocks and `stats`.
+/// The build of the session fixture with `player` sidebar blocks and `stats`.
 fn build(
     player: Vec<Vec<SidebarRow>>,
     stats: &[(&str, f64)],

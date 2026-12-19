@@ -3,9 +3,9 @@
 use pob_core::Game;
 
 use crate::views::items::crafting::anoint::{AnointOption, anoint_notables};
-use crate::{SessionError, Workbench};
+use crate::{BuildSession, SessionError};
 
-impl Workbench {
+impl BuildSession {
     /// Lists the notables of the passive tree of the active build of `game` that an item can be
     /// anointed with, sorted by name. Empty when the game data is not loaded.
     ///

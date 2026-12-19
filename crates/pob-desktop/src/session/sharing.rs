@@ -18,8 +18,8 @@ impl SessionController {
         let (send, receive) = mpsc::sync_channel(1);
         self.enqueue(
             PendingOp {
-                work: Box::new(move |workbench| {
-                    let exported = workbench.export_build()?;
+                work: Box::new(move |session| {
+                    let exported = session.export_build()?;
                     let _ = send.try_send(exported);
                     Ok(OpOutput::Unchanged)
                 }),

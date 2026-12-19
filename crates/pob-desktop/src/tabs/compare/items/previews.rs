@@ -44,10 +44,10 @@ impl CompareItems {
             ..EquipPreview::default()
         };
         let asked = place.clone();
-        let work = self
-            .session(cx)
-            .read(cx)
-            .query(move |wb| wb.preview_compared_item(index, &asked), cx);
+        let work = self.session(cx).read(cx).query(
+            move |session| session.preview_compared_item(index, &asked),
+            cx,
+        );
         self.equip.task = Some(cx.spawn(async move |view, cx| {
             let result = work.await.map_err(|err| err.to_string());
             let _ = view.update(cx, |view, cx| {
@@ -119,7 +119,8 @@ impl CompareItems {
         let manifest = {
             let session = self.model.read(cx).session().read(cx);
             session
-                .workbench()
+                .build_session()
+                .assets()
                 .game_asset_manifest(build.game)
                 .ok()
                 .flatten()

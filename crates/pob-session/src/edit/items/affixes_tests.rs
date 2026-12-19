@@ -4,7 +4,7 @@ use pob_build::{AffixQuery, AffixSource, AffixType, ApplyAffixRequest};
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use crate::Workbench;
+use crate::BuildSession;
 use crate::tests::{test_data_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -246,14 +246,14 @@ fn poe1_data_with_affixes() -> Result<pob_build::GameData, Box<dyn std::error::E
     Ok(game_data)
 }
 
-fn state_with_poe1_affixes() -> Result<Workbench, Box<dyn std::error::Error>> {
+fn state_with_poe1_affixes() -> Result<BuildSession, Box<dyn std::error::Error>> {
     let state = test_state();
     state.lock()?.load_game_data(poe1_data_with_affixes()?);
     state.import_build(POE1_BUILD_XML)?;
     Ok(state)
 }
 
-fn state_with_poe2_affixes() -> Result<Workbench, Box<dyn std::error::Error>> {
+fn state_with_poe2_affixes() -> Result<BuildSession, Box<dyn std::error::Error>> {
     let state = test_state();
     // Load PoE 1 data too so PoE 2 cluster rejections prove the game check, not missing data.
     state.lock()?.load_game_data(poe1_data_with_affixes()?);

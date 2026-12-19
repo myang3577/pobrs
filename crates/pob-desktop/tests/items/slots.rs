@@ -77,8 +77,8 @@ fn helmet_note(shell: &mut ItemsShell<'_>) -> String {
     let out = Rc::clone(&saved);
     let query = shell.session.read_with(shell.cx, |session, cx| {
         session.query(
-            |wb| {
-                wb.build_planner_note(&PlannerNoteTarget::Slot {
+            |session| {
+                session.build_planner_note(&PlannerNoteTarget::Slot {
                     slot: "Helmet".to_owned(),
                 })
             },

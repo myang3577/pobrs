@@ -2,7 +2,7 @@
 
 use pob_build::CustomModifierInput;
 use pob_fixtures::DesktopFixture;
-use pob_session::Workbench;
+use pob_session::{BuildSession, SessionKind, Sessions};
 
 use super::{GroupsSend, send_groups};
 
@@ -18,8 +18,8 @@ fn group(title: &str, text: &str) -> CustomModifierInput {
     }
 }
 
-fn titles(workbench: &Workbench) -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    let view = workbench.build_view()?.ok_or("no build")?;
+fn titles(session: &BuildSession) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let view = session.build_view()?.ok_or("no build")?;
     Ok(view
         .custom_mod_blocks
         .into_iter()
@@ -30,27 +30,29 @@ fn titles(workbench: &Workbench) -> Result<Vec<String>, Box<dyn std::error::Erro
 #[test]
 fn a_send_for_another_config_set_changes_nothing() -> TestResult {
     let fixture = DesktopFixture::new("config_custom_send")?;
-    let workbench = Workbench::new(
+    let session = Sessions::new(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
-    );
-    workbench.import_build(TWO_SETS_XML)?;
-    workbench.set_active_config_set(2)?;
+    )
+    .open(SessionKind::Window)
+    .1;
+    session.import_build(TWO_SETS_XML)?;
+    session.set_active_config_set(2)?;
 
     let stale = GroupsSend {
         config_set: 1,
         groups: vec![group("One", "+10 to Strength x")],
     };
-    send_groups(&workbench, stale)?;
-    assert_eq!(titles(&workbench)?, ["Two"]);
+    send_groups(&session, stale)?;
+    assert_eq!(titles(&session)?, ["Two"]);
 
     let current = GroupsSend {
         config_set: 2,
         groups: vec![group("Two", "+10 to Dexterity"), group("Three", "")],
     };
-    send_groups(&workbench, current)?;
-    assert_eq!(titles(&workbench)?, ["Two", "Three"]);
-    workbench.set_active_config_set(1)?;
-    assert_eq!(titles(&workbench)?, ["One"]);
+    send_groups(&session, current)?;
+    assert_eq!(titles(&session)?, ["Two", "Three"]);
+    session.set_active_config_set(1)?;
+    assert_eq!(titles(&session)?, ["One"]);
     Ok(())
 }

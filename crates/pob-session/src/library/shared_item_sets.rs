@@ -4,7 +4,6 @@ use crate::SessionError;
 
 use std::io;
 use std::path::Path;
-use std::sync::MutexGuard;
 
 use pob_build::{BuildError, BuildState, SharedItemSet};
 use pob_core::Game;
@@ -12,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::settings::store::write_atomic;
 use crate::views::items::item_title;
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView, Library};
 
 #[derive(Debug, Serialize, Deserialize)]
 struct SavedItemSet {
@@ -123,11 +122,7 @@ fn edit_set(sets: &mut Vec<SavedItemSet>, edit: SharedItemSetEdit) -> Result<(),
     Ok(())
 }
 
-impl Workbench {
-    fn shared_set_path(&self, game: Game) -> std::path::PathBuf {
-        self.shared_item_sets.join(format!("{game}.json"))
-    }
-
+impl Library {
     /// Lists the shared item sets of a game.
     ///
     /// # Errors
@@ -137,19 +132,23 @@ impl Workbench {
         &self,
         game: Game,
     ) -> Result<Vec<SharedItemSetView>, SessionError> {
-        read(&self.shared_set_path(game))
+        let _files = self.lock_shared_files();
+        read(&self.shared_item_sets_path(game))
             .map(views)
             .map_err(SessionError::from)
     }
+}
 
-    // Keep the active build and library stable throughout a read-modify-write.
+impl BuildSession {
+    // Keep the active build and the shared item sets file stable throughout a read-modify-write.
     fn change_shared_item_sets(
         &self,
         change: impl FnOnce(&BuildState, &mut Vec<SavedItemSet>) -> Result<(), BuildError>,
     ) -> Result<Vec<SharedItemSetView>, SessionError> {
-        let state: MutexGuard<'_, BuildState> = self.lock()?;
+        let state = self.lock()?;
         let game = state.active_build().ok_or(BuildError::NoActiveBuild)?.game;
-        let path = self.shared_set_path(game);
+        let path = self.library.shared_item_sets_path(game);
+        let _files = self.library.lock_shared_files();
         let mut sets = read(&path)?;
         change(&state, &mut sets)?;
         write(&path, &sets)?;
@@ -191,7 +190,10 @@ impl Workbench {
     pub fn add_shared_item_set(&self, id: u32, position: usize) -> Result<BuildView, SessionError> {
         self.edit(|state| {
             let game = state.active_build().ok_or(BuildError::NoActiveBuild)?.game;
-            let mut sets = read(&self.shared_set_path(game))?;
+            let mut sets = {
+                let _files = self.library.lock_shared_files();
+                read(&self.library.shared_item_sets_path(game))?
+            };
             let snapshot = sets.remove(position_of(&sets, id)?).set;
             let index = position
                 .checked_sub(1)
@@ -204,7 +206,7 @@ impl Workbench {
 #[cfg(test)]
 mod tests;
 
-impl Workbench {
+impl BuildSession {
     /// Renames, moves, or removes a shared item set.
     ///
     /// # Errors

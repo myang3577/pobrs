@@ -17,8 +17,8 @@ use pob_desktop::bundled_data;
 use pob_desktop::tabs::import::opened_link::OpenedLinkQueue;
 use pob_desktop::tabs::import::planner::BuildPlannerDir;
 use pob_desktop::{DesktopApp, GameAssets, SessionController, actions, register_quit_handler};
-use pob_session::Workbench;
 use pob_session::import::OpenedLinks;
+use pob_session::{SessionKind, Sessions};
 
 const APP_IDENTIFIER: &str = "com.myang3577.pobrs";
 const WINDOW_WIDTH: f32 = 1280.0;
@@ -70,8 +70,9 @@ fn init_app(cx: &mut App) {
 
 fn main() {
     let data_dir = app_data_dir();
-    let workbench = Workbench::new(data_dir.join("builds"), data_dir.join("settings.json"));
-    let asset_source = GameAssets::new(workbench.clone());
+    let sessions = Sessions::new(data_dir.join("builds"), data_dir.join("settings.json"));
+    let (_, session) = sessions.open(SessionKind::Window);
+    let asset_source = GameAssets::new(sessions.assets().clone());
     let opened_links = OpenedLinks::from_args(std::env::args().skip(1));
 
     let app = application().with_assets(asset_source);
@@ -97,7 +98,8 @@ fn main() {
             let dir = build_planner_default_dir(&home.to_string_lossy());
             cx.set_global(BuildPlannerDir(dir));
         }
-        let session = cx.new(|cx| SessionController::new(workbench, bundled_data::dir(), cx));
+        let session =
+            cx.new(|cx| SessionController::new(sessions, session, bundled_data::dir(), cx));
         let bounds = Bounds::centered(None, size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)), cx);
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {

@@ -121,9 +121,9 @@ impl CompareItems {
         let kind = set.kind;
         if set.primary {
             self.session(cx).update(cx, |session, cx| match kind {
-                SetKind::Tree => session.run_edit(move |wb| wb.set_active_spec(id), cx),
+                SetKind::Tree => session.run_edit(move |session| session.set_active_spec(id), cx),
                 SetKind::Skill | SetKind::Item | SetKind::Config => {
-                    session.run_edit(move |wb| wb.set_active_item_set(id), cx);
+                    session.run_edit(move |session| session.set_active_item_set(id), cx);
                 }
             });
         } else {

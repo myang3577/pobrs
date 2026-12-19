@@ -154,7 +154,7 @@ impl CompareConfig {
         };
         let session = self.model.read(cx).session().clone();
         session.update(cx, |session, cx| {
-            session.run_edit(move |workbench| workbench.copy_compared_config(index), cx);
+            session.run_edit(move |session| session.copy_compared_config(index), cx);
         });
     }
 
@@ -197,7 +197,7 @@ impl CompareConfig {
             Side::Primary => {
                 let session = self.model.read(cx).session().clone();
                 session.update(cx, |session, cx| {
-                    session.run_edit(move |workbench| workbench.apply_config_edit(edit), cx);
+                    session.run_edit(move |session| session.apply_config_edit(edit), cx);
                 });
             }
             Side::Compared => self

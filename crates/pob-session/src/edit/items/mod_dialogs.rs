@@ -7,9 +7,9 @@ use pob_build::{
 
 use crate::SessionError;
 
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
-impl Workbench {
+impl BuildSession {
     /// Lists the enchantments available for an item.
     ///
     /// # Errors

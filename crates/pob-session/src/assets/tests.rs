@@ -8,18 +8,19 @@ use pob_data_gen::default_tree_version;
 use pob_fixtures::DesktopFixture;
 use pob_fixtures::write_desktop_asset;
 
-use crate::Workbench;
+use crate::{SessionKind, Sessions};
 
-pub(super) fn workbench(fixture: &DesktopFixture) -> Workbench {
+pub(super) fn sessions(fixture: &DesktopFixture) -> Sessions {
     let app = fixture.root().join("app");
-    Workbench::new(app.join("builds"), app.join("settings.json"))
+    Sessions::new(app.join("builds"), app.join("settings.json"))
 }
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-pub(super) fn load_poe1_data(state: &Workbench, data_dir: PathBuf) -> TestResult {
-    state.load_startup_data(&Ok(data_dir));
-    assert_eq!(state.status()?.session_status.loaded_games, [Game::Poe1]);
+pub(super) fn load_poe1_data(sessions: &Sessions, data_dir: PathBuf) -> TestResult {
+    sessions.load_game_data(&Ok(data_dir));
+    let (_, session) = sessions.open(SessionKind::Windowless);
+    assert_eq!(session.status()?.session_status.loaded_games, [Game::Poe1]);
     Ok(())
 }
 
@@ -70,14 +71,14 @@ fn manifest_returns_none_when_unloaded_or_absent_caches_and_invalidates_on_reloa
     let temp = DesktopFixture::new("manifest")?;
     let dir_a = temp.write_game_data(Game::Poe1, "dir_a")?;
     let dir_b = temp.write_game_data(Game::Poe1, "dir_b")?;
-    let state = workbench(&temp);
+    let sessions = sessions(&temp);
 
     // Unloaded -> None.
-    assert_eq!(state.game_asset_manifest(Game::Poe1)?, None);
+    assert_eq!(sessions.assets().game_asset_manifest(Game::Poe1)?, None);
 
     // Loaded without manifest.json -> None.
-    load_poe1_data(&state, dir_a.clone())?;
-    assert_eq!(state.game_asset_manifest(Game::Poe1)?, None);
+    load_poe1_data(&sessions, dir_a.clone())?;
+    assert_eq!(sessions.assets().game_asset_manifest(Game::Poe1)?, None);
 
     // Write manifest in dir_b and load dir_b -> returns Some and caches Arc.
     let manifest_b = sample_manifest(Game::Poe1, "commit-b");
@@ -87,12 +88,14 @@ fn manifest_returns_none_when_unloaded_or_absent_caches_and_invalidates_on_reloa
         "manifest.json",
         &serde_json::to_vec(&manifest_b)?,
     )?;
-    load_poe1_data(&state, dir_b)?;
+    load_poe1_data(&sessions, dir_b)?;
 
-    let first = state
+    let first = sessions
+        .assets()
         .game_asset_manifest(Game::Poe1)?
         .ok_or("expected manifest for dir_b")?;
-    let second = state
+    let second = sessions
+        .assets()
         .game_asset_manifest(Game::Poe1)?
         .ok_or("expected cached manifest for dir_b")?;
     assert_eq!(*first, manifest_b);
@@ -106,8 +109,9 @@ fn manifest_returns_none_when_unloaded_or_absent_caches_and_invalidates_on_reloa
         "manifest.json",
         &serde_json::to_vec(&manifest_a)?,
     )?;
-    load_poe1_data(&state, dir_a)?;
-    let reloaded = state
+    load_poe1_data(&sessions, dir_a)?;
+    let reloaded = sessions
+        .assets()
         .game_asset_manifest(Game::Poe1)?
         .ok_or("expected manifest for dir_a")?;
     assert_eq!(reloaded.upstream_commit, "commit-a");
@@ -126,10 +130,11 @@ fn manifest_for_another_game_is_rejected() -> TestResult {
         "manifest.json",
         &serde_json::to_vec(&misplaced)?,
     )?;
-    let state = workbench(&temp);
-    load_poe1_data(&state, data_dir)?;
+    let sessions = sessions(&temp);
+    load_poe1_data(&sessions, data_dir)?;
 
-    let err = state
+    let err = sessions
+        .assets()
         .game_asset_manifest(Game::Poe1)
         .err()
         .ok_or("expected a game mismatch error")?;
@@ -152,10 +157,11 @@ fn loading_bundled_data_tracks_its_asset_dir() -> TestResult {
         &serde_json::to_vec(&manifest)?,
     )?;
 
-    let state = workbench(&temp);
-    state.load_startup_data(&Ok(bundled));
+    let sessions = sessions(&temp);
+    sessions.load_game_data(&Ok(bundled));
 
-    let loaded_manifest = state
+    let loaded_manifest = sessions
+        .assets()
         .game_asset_manifest(Game::Poe2)?
         .ok_or("expected bundled manifest")?;
     assert_eq!(loaded_manifest.upstream_commit, "bundled-commit");
@@ -171,22 +177,27 @@ fn decodes_exported_sprite_sheet_to_rgba_pixels() -> TestResult {
     let pixels = [0, 10, 100, 255, 12, 34, 56, 78];
     image::save_buffer(&path, &pixels, 2, 1, image::ColorType::Rgba8)?;
 
-    let workbench = workbench(&temp);
-    workbench.load_startup_data(&Ok(data));
+    let sessions = sessions(&temp);
+    sessions.load_game_data(&Ok(data));
+    let (_, session) = sessions.open(SessionKind::Windowless);
     assert!(
-        workbench
+        session
             .status()?
             .session_status
             .loaded_games
             .contains(&Game::Poe1)
     );
-    let sheet = workbench.decode_sprite_sheet(Game::Poe1, "tree/sheet.png")?;
+    let sheet = sessions
+        .assets()
+        .decode_sprite_sheet(Game::Poe1, "tree/sheet.png")?;
     assert_eq!((sheet.width, sheet.height), (2, 1));
     assert_eq!(sheet.pixels, pixels);
 
     std::fs::write(&path, b"invalid image")?;
     assert!(matches!(
-        workbench.decode_sprite_sheet(Game::Poe1, "tree/sheet.png"),
+        sessions
+            .assets()
+            .decode_sprite_sheet(Game::Poe1, "tree/sheet.png"),
         Err(super::AssetError::SpriteDecode { .. })
     ));
     Ok(())

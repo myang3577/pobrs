@@ -114,7 +114,7 @@ impl AnointDialog {
         let observe = cx.observe(&session, |d: &mut Self, _, cx| d.rank(false, cx));
         let load = load(
             &session,
-            move |wb| wb.anoint_notables(game),
+            move |session| session.anoint_notables(game),
             Self::loaded,
             cx,
         );

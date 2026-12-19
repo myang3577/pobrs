@@ -11,7 +11,7 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 use super::RestoreError;
-use crate::Workbench;
+use crate::BuildSession;
 
 #[cfg(test)]
 #[path = "settings_tests.rs"]
@@ -25,14 +25,12 @@ pub(crate) struct Settings {
     last_build: Option<String>,
 }
 
-/// The settings file, an in-memory copy of it, and the startup restore failures.
+/// The settings file and an in-memory copy of it. One store serves every session of the
+/// process.
 #[derive(Debug, Clone)]
 pub(crate) struct SettingsStore {
     path: PathBuf,
     current: Arc<Mutex<Settings>>,
-    restore_errors: Arc<Mutex<Vec<RestoreError>>>,
-    /// Why the last build did not open at startup.
-    last_build_error: Arc<Mutex<Option<String>>>,
 }
 
 /// Writes `bytes` to `path` and flushes them to disk, so a rename over another file never exposes
@@ -83,8 +81,6 @@ impl SettingsStore {
         Self {
             path,
             current: Arc::new(Mutex::new(current)),
-            restore_errors: Arc::default(),
-            last_build_error: Arc::default(),
         }
     }
 
@@ -92,18 +88,6 @@ impl SettingsStore {
         self.current
             .lock()
             .map_or_default(|settings| settings.clone())
-    }
-
-    pub(crate) fn restore_errors(&self) -> Vec<RestoreError> {
-        self.restore_errors
-            .lock()
-            .map_or_default(|errors| errors.clone())
-    }
-
-    pub(super) fn set_restore_errors(&self, errors: Vec<RestoreError>) {
-        if let Ok(mut current) = self.restore_errors.lock() {
-            *current = errors;
-        }
     }
 
     /// Changes the settings. It writes the settings file only when a value changes.
@@ -140,27 +124,15 @@ pub struct DesktopStatus {
     pub app_version: String,
     /// Data directories that did not load at startup.
     pub restore_errors: Vec<RestoreError>,
-    /// Why the last build did not open at startup.
-    pub last_build_error: Option<String>,
 }
 
-impl DesktopStatus {
-    fn new(session_status: SessionStatus, store: &SettingsStore) -> Self {
-        Self {
+impl BuildSession {
+    fn desktop_status(&self, session_status: SessionStatus) -> DesktopStatus {
+        DesktopStatus {
             session_status,
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
-            restore_errors: store.restore_errors(),
-            last_build_error: store
-                .last_build_error
-                .lock()
-                .map_or_default(|error| error.clone()),
+            restore_errors: self.game_data.restore_errors(),
         }
-    }
-}
-
-impl Workbench {
-    fn desktop_status(&self, session_status: SessionStatus) -> DesktopStatus {
-        DesktopStatus::new(session_status, &self.settings)
     }
 
     /// Returns the active game, data load status, and startup errors.
@@ -197,16 +169,13 @@ impl Workbench {
             .ok();
     }
 
-    /// Opens the saved build that was open at the end of the last launch, as upstream does. A
-    /// build that does not open is recorded, and the app starts with a new build.
-    pub fn reopen_last_build(&self) {
-        let Some(path) = self.settings.snapshot().last_build else {
-            return;
-        };
-        if let Err(message) = self.load_saved_build(&path)
-            && let Ok(mut error) = self.settings.last_build_error.lock()
-        {
-            *error = Some(format!("The last build did not open: {message}"));
-        }
+    /// Opens the saved build that was open at the end of the last launch, as upstream does.
+    /// Returns why the build did not open. The session then keeps its new build.
+    #[must_use]
+    pub fn reopen_last_build(&self) -> Option<String> {
+        let path = self.settings.snapshot().last_build?;
+        self.load_saved_build(&path)
+            .err()
+            .map(|message| format!("The last build did not open: {message}"))
     }
 }

@@ -6,9 +6,9 @@ use pob_build::{
 
 use crate::SessionError;
 
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
-impl Workbench {
+impl BuildSession {
     /// Lists the affixes available for the selected item and craft.
     ///
     /// # Errors
@@ -66,7 +66,7 @@ impl Workbench {
     }
 }
 
-impl Workbench {
+impl BuildSession {
     /// Lists the Crucible passive choices for an item.
     ///
     /// # Errors

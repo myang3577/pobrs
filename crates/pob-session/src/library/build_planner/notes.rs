@@ -4,9 +4,9 @@ use crate::SessionError;
 
 use pob_build::{PlannerNote, PlannerNoteTarget};
 
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
-impl Workbench {
+impl BuildSession {
     /// The note of `target`, with the generated text of the item in a slot.
     ///
     /// # Errors

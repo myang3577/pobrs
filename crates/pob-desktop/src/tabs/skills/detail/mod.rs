@@ -190,7 +190,7 @@ impl SkillGroupDetail {
         let query = self
             .session
             .read(cx)
-            .query(move |wb| wb.list_gems(game), cx);
+            .query(move |session| session.list_gems(game), cx);
         self.catalog_task = Some(cx.spawn(async move |this, cx| {
             let result: Result<Vec<GemOption>, _> = query.await;
             let _ = this.update(cx, |detail, cx| {
@@ -227,10 +227,10 @@ impl SkillGroupDetail {
             return;
         }
         self.states_key = Some((group_index, revision));
-        let query = self
-            .session
-            .read(cx)
-            .query(move |wb| wb.skill_group_gem_states(group_index), cx);
+        let query = self.session.read(cx).query(
+            move |session| session.skill_group_gem_states(group_index),
+            cx,
+        );
         self.states_task = Some(cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |detail, cx| {

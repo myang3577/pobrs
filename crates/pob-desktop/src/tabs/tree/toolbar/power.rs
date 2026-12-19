@@ -332,7 +332,10 @@ impl NodePowerState {
         self.colors.clear();
         let cancel = CancelToken::new();
         let token = cancel.clone();
-        let query = session_ref.query(move |wb| wb.compute_node_power(&request, &token), cx);
+        let query = session_ref.query(
+            move |session| session.compute_node_power(&request, &token),
+            cx,
+        );
         self.sync_toast(cx);
         let task = cx.spawn(async move |this, cx| {
             let computed = query.await;

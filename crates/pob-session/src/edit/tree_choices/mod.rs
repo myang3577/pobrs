@@ -9,7 +9,7 @@ use crate::SessionError;
 
 use pob_build::{ClassChange, NodeDiffPreview, PassiveAttribute};
 
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
 /// A choice on the active passive tree.
 #[derive(Debug, Clone)]
@@ -100,7 +100,7 @@ pub enum TreeChoicePreview {
     },
 }
 
-impl Workbench {
+impl BuildSession {
     /// Applies a choice on the active passive tree.
     ///
     /// # Errors

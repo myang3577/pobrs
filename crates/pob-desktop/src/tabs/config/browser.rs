@@ -146,10 +146,9 @@ impl ModBrowser {
                 }
             }),
         ];
-        let request = session.read(cx).query(
-            move |workbench| workbench.list_mod_browser_entries(game),
-            cx,
-        );
+        let request = session
+            .read(cx)
+            .query(move |session| session.list_mod_browser_entries(game), cx);
         let task = cx.spawn(async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {

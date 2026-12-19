@@ -56,7 +56,10 @@ fn link_completion_uses_the_mode_at_submit(cx: &mut TestAppContext) {
     cx.run_until_parked();
 
     let labels = session.read_with(cx, |session, _| {
-        session.workbench().compare_view().map(|view| view.labels)
+        session
+            .build_session()
+            .compare_view()
+            .map(|view| view.labels)
     });
     assert_eq!(labels.ok(), Some(vec!["Imported comparison".to_owned()]));
     assert_eq!(

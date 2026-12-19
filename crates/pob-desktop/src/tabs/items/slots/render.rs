@@ -100,7 +100,8 @@ impl ItemsTab {
                             let current = tab.build(cx).map(|b| b.sets.weapon_set);
                             if current != Some(set) {
                                 tab.session.update(cx, |session, cx| {
-                                    session.run_edit(move |wb| wb.set_weapon_set(set), cx);
+                                    session
+                                        .run_edit(move |session| session.set_weapon_set(set), cx);
                                 });
                             }
                         })),
@@ -161,7 +162,7 @@ impl ItemsTab {
                 .on_change(cx.listener(move |tab, _, _, cx| {
                     let slot = toggle_slot.clone();
                     tab.session.update(cx, |session, cx| {
-                        session.run_edit(move |wb| wb.toggle_flask(&slot), cx);
+                        session.run_edit(move |session| session.toggle_flask(&slot), cx);
                     });
                 })),
             )

@@ -293,7 +293,8 @@ impl DatabaseBrowser {
     fn row_icon(&self, key: Option<&str>, cx: &Context<Self>) -> Option<AnyElement> {
         let session = self.session.read(cx);
         let manifest = session
-            .workbench()
+            .build_session()
+            .assets()
             .game_asset_manifest(self.game)
             .ok()
             .flatten()?;
@@ -380,8 +381,10 @@ impl DatabaseBrowser {
         );
         let raw = item.raw;
         self.session.update(cx, |session, cx| match target {
-            Some(slot) => session.run_edit(move |wb| wb.equip_custom_item(&slot, &raw), cx),
-            None => session.run_edit(move |wb| wb.add_item(&raw), cx),
+            Some(slot) => {
+                session.run_edit(move |session| session.equip_custom_item(&slot, &raw), cx);
+            }
+            None => session.run_edit(move |session| session.add_item(&raw), cx),
         });
     }
 
@@ -390,7 +393,8 @@ impl DatabaseBrowser {
         let manifest = self
             .session
             .read(cx)
-            .workbench()
+            .build_session()
+            .assets()
             .game_asset_manifest(self.game)
             .ok()
             .flatten();

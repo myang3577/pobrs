@@ -99,9 +99,7 @@ impl FolderList {
                 }
             }),
         ];
-        let load = session
-            .read(cx)
-            .query(pob_session::Workbench::list_saved_builds, cx);
+        let load = session.read(cx).query_saved_builds(cx);
         let load = cx.spawn(async move |list, cx| {
             let result = load.await;
             let _ = list.update(cx, |list, cx| {

@@ -26,9 +26,15 @@ pub(crate) fn allocate_path_or_node(
     cx: &mut Context<SessionController>,
 ) {
     if path.len() >= 2 {
-        session.run_edit(move |wb| wb.allocate_passive_nodes(&path, mode), cx);
+        session.run_edit(
+            move |session| session.allocate_passive_nodes(&path, mode),
+            cx,
+        );
     } else {
-        session.run_edit(move |wb| wb.toggle_passive_node(node_id, mode), cx);
+        session.run_edit(
+            move |session| session.toggle_passive_node(node_id, mode),
+            cx,
+        );
     }
 }
 
@@ -78,7 +84,7 @@ impl<T: GenerationScoped> TargetSlot<T> {
     }
 }
 
-/// Shared workbench and entity handles for rendering a tree modal or popover.
+/// Shared session and entity handles for rendering a tree modal or popover.
 pub(crate) struct ModalContext<'a, 'b, V: 'static, S> {
     pub(crate) session: &'a Entity<SessionController>,
     pub(crate) access: fn(&mut V) -> &mut S,

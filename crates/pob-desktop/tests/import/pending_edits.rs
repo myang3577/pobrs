@@ -29,14 +29,14 @@ fn close_and_quit_ask_when_a_clean_build_has_queued_notes(cx: &mut TestAppContex
     let (app, session, _, cx) = open_import(&fixture, cx);
     assert!(
         session
-            .read_with(cx, |session, _| session.workbench().save_build("Main"))
+            .read_with(cx, |session, _| session.build_session().save_build("Main"))
             .is_ok()
     );
     session.update(cx, SessionController::refresh);
     cx.run_until_parked();
 
     queue_notes(&app, &session, cx);
-    assert!(!session.read_with(cx, |session, _| session.workbench().is_dirty()));
+    assert!(!session.read_with(cx, |session, _| session.build_session().is_dirty()));
     assert!(!cx.simulate_close());
     assert!(app.read_with(cx, |app, _| app.is_unsaved_prompt_open()));
     app.update(cx, DesktopApp::cancel_pending_guard);

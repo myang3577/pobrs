@@ -333,9 +333,9 @@ fn render_tattoo_status<V: 'static>(
 #[cfg(test)]
 mod tests {
     use pob_core::Game;
-    use pob_session::Workbench;
     use pob_session::views::override_views::NodeOverrideView;
     use pob_session::views::tree::TattooView;
+    use pob_session::{SessionKind, Sessions};
 
     use super::{listed_tattoos, tattoo_count_summary};
 
@@ -359,8 +359,10 @@ mod tests {
         assert_eq!(all[0].name, "Honoured Tattoo of the Makanga");
 
         let dir = std::env::temp_dir().join("pobrs-tattoo-test");
-        let mut build =
-            Workbench::new(dir.join("builds"), dir.join("settings.json")).new_build(Game::Poe1)?;
+        let mut build = Sessions::new(dir.join("builds"), dir.join("settings.json"))
+            .open(SessionKind::Window)
+            .1
+            .new_build(Game::Poe1)?;
         build.node_overrides = vec![
             NodeOverrideView {
                 node_id: 1,

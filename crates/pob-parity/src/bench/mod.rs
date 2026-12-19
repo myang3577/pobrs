@@ -12,6 +12,7 @@ mod sweep;
 mod timeless;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Instant;
 
 use pob_build::{BuildState, GameData, evaluate_build};
@@ -75,6 +76,7 @@ struct InteractiveBench {
 pub fn run_bench(options: &BenchOptions) -> Result<String, String> {
     let game = options.game;
     let (game_data, load) = load_game_data(game, &options.data)?;
+    let game_data = Arc::new(game_data);
     let (builds, mut skipped) = read_builds(&options.corpus.join(game.as_str()))?;
     // The warmup pass also drops builds that the engine rejects.
     let mut valid = Vec::new();
@@ -105,10 +107,10 @@ pub fn run_bench(options: &BenchOptions) -> Result<String, String> {
 
 fn preview_build(
     build: &CorpusBuild,
-    game_data: &GameData,
+    game_data: &Arc<GameData>,
 ) -> Result<(SweepResult, InteractiveBench), String> {
     let mut state = BuildState::new();
-    state.load_game_data(game_data.clone());
+    state.load_game_data(Arc::clone(game_data));
     state
         .import_build(&build.xml)
         .map_err(|err| err.to_string())?;

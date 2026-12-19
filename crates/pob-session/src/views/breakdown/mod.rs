@@ -11,7 +11,7 @@ use pob_build::{
 };
 use pob_core::build_xml::BuildDocument;
 
-use crate::Workbench;
+use crate::BuildSession;
 
 /// Calculated stats of the active build with the main skill of a [`CalcsSkillTarget`].
 #[derive(Debug, Clone, PartialEq)]
@@ -28,7 +28,7 @@ pub struct CalcsInspectView {
     pub cell_breakdown: Option<CellBreakdownView>,
 }
 
-impl Workbench {
+impl BuildSession {
     /// Runs `read` on the active build and its game data. `None` without either.
     fn read_active_build<T>(
         &self,

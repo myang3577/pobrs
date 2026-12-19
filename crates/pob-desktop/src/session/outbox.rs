@@ -6,12 +6,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui::{App, Entity};
 use pob_build::BuildError;
-use pob_session::{BuildView, SessionError, Workbench};
+use pob_session::{BuildSession, BuildView, SessionError};
 
 use super::SessionController;
 
 /// The edit that sends a value to the build.
-pub(crate) type Apply<T> = fn(&Workbench, T) -> Result<BuildView, SessionError>;
+pub(crate) type Apply<T> = fn(&BuildSession, T) -> Result<BuildView, SessionError>;
 
 /// The newest value that waits for the build, and the count of sends that did not end.
 pub(crate) struct Outbox<T> {
@@ -93,10 +93,10 @@ impl<T: Send + 'static> Outbox<T> {
         let outbox = self.clone();
         session.update(cx, |session, cx| {
             session.run_edit(
-                move |workbench| {
+                move |session| {
                     let sent = match outbox.take() {
-                        Some(value) => apply(workbench, value),
-                        None => workbench
+                        Some(value) => apply(session, value),
+                        None => session
                             .build_view()?
                             .ok_or_else(|| BuildError::NoActiveBuild.into()),
                     };

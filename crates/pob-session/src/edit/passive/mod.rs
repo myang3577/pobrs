@@ -10,14 +10,14 @@ use pob_build::{
 
 use crate::SessionError;
 
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod timeless_tests;
 
-impl Workbench {
+impl BuildSession {
     /// Allocates or removes a passive node for the specified weapon set.
     ///
     /// # Errors

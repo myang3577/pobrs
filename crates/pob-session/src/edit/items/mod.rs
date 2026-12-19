@@ -21,9 +21,9 @@ use pob_build::{
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::ItemCard;
 
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
-impl Workbench {
+impl BuildSession {
     /// Stat changes of `item` in each place that it fits, outside the session lock.
     ///
     /// # Errors

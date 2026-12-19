@@ -12,7 +12,7 @@ use std::sync::Arc;
 use gpui::{Context, Entity, EventEmitter, Focusable, Subscription, Task, Window};
 use pob_core::Game;
 use pob_session::views::items::database::{CatalogItem, CharacterLimits, DatabaseKind};
-use pob_session::{SessionError, Workbench};
+use pob_session::{BuildSession, SessionError};
 use rubigo::TextInput;
 
 use self::picker::Picker;
@@ -211,7 +211,7 @@ impl DatabaseBrowser {
         let query = self
             .session
             .read(cx)
-            .query(move |wb| list_items(wb, kind, game), cx);
+            .query(move |session| list_items(session, kind, game), cx);
         let task = cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |this, cx| {
@@ -328,22 +328,22 @@ fn kind_options(game: Game) -> Vec<(String, DatabaseKind)> {
 }
 
 fn list_items(
-    workbench: &Workbench,
+    session: &BuildSession,
     kind: DatabaseKind,
     game: Game,
 ) -> Result<Vec<CatalogItem>, SessionError> {
     Ok(match kind {
-        DatabaseKind::Unique => workbench
+        DatabaseKind::Unique => session
             .list_uniques(game)?
             .into_iter()
             .map(CatalogItem::from)
             .collect(),
-        DatabaseKind::Rare => workbench
+        DatabaseKind::Rare => session
             .list_rares(game)?
             .into_iter()
             .map(CatalogItem::from)
             .collect(),
-        DatabaseKind::Viscera => workbench
+        DatabaseKind::Viscera => session
             .list_viscera(game)?
             .into_iter()
             .map(CatalogItem::from)

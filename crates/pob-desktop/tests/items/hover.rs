@@ -32,7 +32,7 @@ fn the_hovered_slot_shows_and_copies_the_item_that_an_edit_equips(cx: &mut TestA
     assert!(hovered_text(&mut shell).is_some_and(|raw| raw.contains("Doom Bite")));
 
     shell.session.update(shell.cx, |session, cx| {
-        session.run_edit(|wb| wb.equip_pool_item(3, "Ring 1"), cx);
+        session.run_edit(|session| session.equip_pool_item(3, "Ring 1"), cx);
     });
     shell.cx.run_until_parked();
     assert_eq!(shell.item_in("Ring 1"), Some(3));

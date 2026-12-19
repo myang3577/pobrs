@@ -5,9 +5,9 @@ use crate::SessionError;
 
 use pob_build::{NodeDiffPreview, TreeSpecRow, TreeSpecTooltip};
 
-use crate::Workbench;
+use crate::BuildSession;
 
-impl Workbench {
+impl BuildSession {
     /// Lists the rows of the active build's tree spec manager.
     ///
     /// # Errors

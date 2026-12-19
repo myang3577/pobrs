@@ -17,7 +17,7 @@ fn hover_loads_stat_diffs_refund_marks_and_ctrl_d_toggles_visibility(cx: &mut Te
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
         opened.session.update(opened.cx, |session, cx| {
-            session.run_edit(|wb| wb.allocate_passive_nodes(&[2, 3], 0), cx);
+            session.run_edit(|session| session.allocate_passive_nodes(&[2, 3], 0), cx);
         });
         settle(opened.cx);
 
@@ -152,7 +152,7 @@ fn mastery_selector_and_socket_popover_open_on_expected_clicks(cx: &mut TestAppC
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
         opened.session.update(opened.cx, |session, cx| {
-            session.run_edit(|wb| wb.allocate_passive_nodes(&[2], 0), cx);
+            session.run_edit(|session| session.allocate_passive_nodes(&[2], 0), cx);
         });
         settle(opened.cx);
 
@@ -176,7 +176,7 @@ fn mastery_selector_and_socket_popover_open_on_expected_clicks(cx: &mut TestAppC
         );
 
         opened.session.update(opened.cx, |session, cx| {
-            session.run_edit(|wb| wb.allocate_passive_nodes(&[5], 0), cx);
+            session.run_edit(|session| session.allocate_passive_nodes(&[5], 0), cx);
         });
         settle(opened.cx);
         click_node(&mut opened, 5, MouseButton::Right, Modifiers::none())?;

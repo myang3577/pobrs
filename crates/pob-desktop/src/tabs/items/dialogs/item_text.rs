@@ -115,9 +115,9 @@ impl ItemTextDialog {
             apply_edit(
                 self,
                 &session,
-                move |wb| {
-                    let text = wb.updated_item_text(&raw).unwrap_or(raw);
-                    wb.open_item_text(&text)
+                move |session| {
+                    let text = session.updated_item_text(&raw).unwrap_or(raw);
+                    session.open_item_text(&text)
                 },
                 ItemDialogEvent::Opened,
                 cx,
@@ -126,7 +126,7 @@ impl ItemTextDialog {
             apply_edit(
                 self,
                 &session,
-                move |wb| wb.set_display_item_text(&raw),
+                move |session| session.set_display_item_text(&raw),
                 ItemDialogEvent::Closed,
                 cx,
             );

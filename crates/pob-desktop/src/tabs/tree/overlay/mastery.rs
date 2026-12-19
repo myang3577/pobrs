@@ -142,7 +142,7 @@ impl MasterySelectorState {
             let choice = TreeChoicePreview::Mastery { node_id, effect_id };
             let query = session.read_with(cx, |session, cx| {
                 (session.build_generation() == generation)
-                    .then(|| session.query(move |wb| wb.preview_tree_choice(&choice), cx))
+                    .then(|| session.query(move |session| session.preview_tree_choice(&choice), cx))
             });
             let Some(query) = query else {
                 return;

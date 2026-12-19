@@ -3,7 +3,7 @@
 //! of the open item open.
 
 use gpui::{AppContext, Context, Div, ParentElement, Styled, Window, div, px};
-use pob_session::Workbench;
+use pob_session::BuildSession;
 use pob_session::views::DisplayItemView;
 use pob_session::views::items::crafting::anoint::ranks_anoints;
 use pob_session::views::items::mod_dialogs::ItemDialogButton;
@@ -188,14 +188,14 @@ impl ItemsTab {
     /// Saves the open item to the build: Save replaces its build item, Add to build adds it.
     fn save_display_item(&mut self, cx: &mut Context<Self>) {
         self.session.update(cx, |session, cx| {
-            session.run_edit(Workbench::save_display_item, cx);
+            session.run_edit(BuildSession::save_display_item, cx);
         });
     }
 
     /// Closes the open item and drops its edits.
     fn close_display_item(&mut self, cx: &mut Context<Self>) {
         self.session.update(cx, |session, cx| {
-            session.run_edit(Workbench::close_display_item, cx);
+            session.run_edit(BuildSession::close_display_item, cx);
         });
     }
 }

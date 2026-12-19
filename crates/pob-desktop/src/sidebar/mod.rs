@@ -38,7 +38,7 @@ pub enum SidebarEvent {
     OpenMonsterLibrary(MonsterLibrary),
 }
 
-/// Left panel of the desktop workbench.
+/// Left panel of the desktop window.
 pub struct SidebarPanel {
     session: Entity<SessionController>,
     active_tab: Option<TabId>,

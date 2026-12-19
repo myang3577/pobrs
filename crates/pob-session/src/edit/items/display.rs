@@ -4,9 +4,9 @@ use crate::SessionError;
 
 use pob_build::BuildState;
 
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
-impl Workbench {
+impl BuildSession {
     /// Opens an item from the build in the display editor.
     ///
     /// # Errors

@@ -84,13 +84,13 @@ impl PlannerSection {
         let query = {
             let destination = destination.clone();
             self.session.read(cx).query(
-                move |workbench| {
+                move |session| {
                     let files = match kind {
                         ExportKind::Selected => {
-                            workbench.prepare_planner_file(&dir, path, &text, sets)
+                            session.prepare_planner_file(&dir, path, &text, sets)
                         }
                         ExportKind::Loadouts => {
-                            workbench.prepare_planner_loadouts(&dir, &path, &text)
+                            session.prepare_planner_loadouts(&dir, &path, &text)
                         }
                     }?;
                     Ok(PendingExport {

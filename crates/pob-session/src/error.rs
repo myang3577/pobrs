@@ -1,4 +1,4 @@
-//! Workbench errors.
+//! Session errors.
 
 use std::io;
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ pub enum SessionError {
     /// The build session or calculation engine rejected the operation.
     #[error(transparent)]
     Build(#[from] BuildError),
-    /// The workbench cannot access its session.
+    /// The build session is unavailable.
     #[error("application session lock poisoned")]
     SessionUnavailable,
     /// The application bundle resource directory is unavailable.

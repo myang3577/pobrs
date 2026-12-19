@@ -5,7 +5,7 @@ use crate::SessionError;
 use pob_build::{CustomModifierInput, PreviewStatDelta};
 use pob_data_gen::game_data::ConfigOptionValue;
 
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
 /// A value of a build configuration option.
 #[derive(Debug, Clone, PartialEq)]
@@ -27,7 +27,7 @@ pub enum ConfigValue {
     },
 }
 
-impl Workbench {
+impl BuildSession {
     /// Sets a configuration value in the active configuration set.
     ///
     /// # Errors
@@ -67,7 +67,7 @@ impl Workbench {
     }
 }
 
-impl Workbench {
+impl BuildSession {
     /// The stat change of setting a config checkbox or list entry, without a change to the build.
     ///
     /// # Errors

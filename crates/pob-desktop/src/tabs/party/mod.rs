@@ -106,7 +106,7 @@ impl PartyTab {
 
     fn edit(&self, edit: PartyEdit, cx: &mut Context<Self>) {
         self.session.update(cx, |session, cx| {
-            session.run_edit(move |workbench| workbench.edit_party(edit), cx);
+            session.run_edit(move |session| session.edit_party(edit), cx);
         });
     }
 

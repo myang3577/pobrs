@@ -4,7 +4,7 @@ use gpui::Context;
 use pob_build::{SkillChoicesUpdate, SkillGroupUpdate};
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_session::Workbench;
+use pob_session::BuildSession;
 use pob_session::edit::tree_choices::TreeChoice;
 
 use super::queue::{OpCallback, OpOutput, OpResult, PendingOp};
@@ -21,29 +21,29 @@ impl SessionController {
 
     /// Undoes the last build edit when history is available; an empty stack is a no-op.
     pub fn undo(&mut self, cx: &mut Context<Self>) {
-        self.enqueue_history_step(Workbench::can_undo, Workbench::undo_build, cx);
+        self.enqueue_history_step(BuildSession::can_undo, BuildSession::undo_build, cx);
     }
 
     /// Reapplies the last undone build edit when history is available; an empty stack is a no-op.
     pub fn redo(&mut self, cx: &mut Context<Self>) {
-        self.enqueue_history_step(Workbench::can_redo, Workbench::redo_build, cx);
+        self.enqueue_history_step(BuildSession::can_redo, BuildSession::redo_build, cx);
     }
 
     fn enqueue_history_step(
         &mut self,
-        available: fn(&Workbench) -> bool,
-        apply: fn(&Workbench) -> Result<pob_session::BuildView, pob_session::SessionError>,
+        available: fn(&BuildSession) -> bool,
+        apply: fn(&BuildSession) -> Result<pob_session::BuildView, pob_session::SessionError>,
         cx: &mut Context<Self>,
     ) {
         let expected_generation = self.build_generation();
         self.enqueue(
             PendingOp {
-                work: Box::new(move |workbench| {
-                    if !available(workbench) {
+                work: Box::new(move |session| {
+                    if !available(session) {
                         return Ok(OpOutput::Unchanged);
                     }
-                    let build = apply(workbench)?;
-                    OpOutput::edited(workbench, build, None, false)
+                    let build = apply(session)?;
+                    OpOutput::edited(session, build, None, false)
                 }),
                 on_complete: None,
                 clear_error: false,
@@ -58,8 +58,8 @@ impl SessionController {
     /// Starts a new clean build for `game`, replacing the active build.
     pub fn new_build(&mut self, game: Game, cx: &mut Context<Self>) {
         self.run_action(
-            move |workbench| {
-                let build = workbench.new_build(game)?;
+            move |session| {
+                let build = session.new_build(game)?;
                 Ok(ActionOutcome {
                     build: Some(build),
                     replaces_build: true,
@@ -74,8 +74,8 @@ impl SessionController {
     /// game.
     pub fn switch_game(&mut self, game: Game, cx: &mut Context<Self>) {
         self.run_action(
-            move |workbench| {
-                let status = workbench.switch_game(game)?;
+            move |session| {
+                let status = session.switch_game(game)?;
                 Ok(ActionOutcome {
                     status: Some(status),
                     replaces_build: true,
@@ -95,12 +95,12 @@ impl SessionController {
         let expected_generation = self.build_generation();
         self.enqueue(
             PendingOp {
-                work: Box::new(|workbench| {
-                    let saved = workbench.save_active_build()?;
-                    let status = workbench.status()?;
-                    let build = workbench.build_view()?;
+                work: Box::new(|session| {
+                    let saved = session.save_active_build()?;
+                    let status = session.status()?;
+                    let build = session.build_view()?;
                     let ascendancies =
-                        read_ascendancies(workbench, status.session_status.active_game);
+                        read_ascendancies(session, status.session_status.active_game);
                     let notice = saved.then(|| {
                         build
                             .as_ref()
@@ -143,8 +143,8 @@ impl SessionController {
         cx: &mut Context<Self>,
     ) {
         self.run_edit(
-            move |workbench| {
-                workbench.set_build_header(level, &class_name, ascendancy_name.as_deref(), bandit)
+            move |session| {
+                session.set_build_header(level, &class_name, ascendancy_name.as_deref(), bandit)
             },
             cx,
         );
@@ -165,7 +165,7 @@ impl SessionController {
             connect,
             node_id,
         };
-        self.run_edit(move |workbench| workbench.make_tree_choice(&choice), cx);
+        self.run_edit(move |session| session.make_tree_choice(&choice), cx);
     }
 
     /// Selects a `PoE` 1 secondary ascendancy (bloodline). `0` clears it.
@@ -181,17 +181,17 @@ impl SessionController {
         cx: &mut Context<Self>,
     ) {
         let choice = TreeChoice::SecondaryAscendancy { id, node_id };
-        self.run_edit(move |workbench| workbench.make_tree_choice(&choice), cx);
+        self.run_edit(move |session| session.make_tree_choice(&choice), cx);
     }
 
     /// Applies any passive tree choice edit.
     pub fn make_tree_choice(&mut self, choice: TreeChoice, cx: &mut Context<Self>) {
-        self.run_edit(move |workbench| workbench.make_tree_choice(&choice), cx);
+        self.run_edit(move |session| session.make_tree_choice(&choice), cx);
     }
 
     /// Selects the 1-based main socket group.
     pub fn set_main_socket_group(&mut self, group: u32, cx: &mut Context<Self>) {
-        self.run_edit(move |workbench| workbench.set_main_socket_group(group), cx);
+        self.run_edit(move |session| session.set_main_socket_group(group), cx);
     }
 
     /// Applies a patch to a socket group.
@@ -202,7 +202,7 @@ impl SessionController {
         cx: &mut Context<Self>,
     ) {
         self.run_edit(
-            move |workbench| workbench.update_skill_group(group_index, patch),
+            move |session| session.update_skill_group(group_index, patch),
             cx,
         );
     }
@@ -214,14 +214,14 @@ impl SessionController {
         cx: &mut Context<Self>,
     ) {
         self.run_edit(
-            move |workbench| workbench.update_main_skill_choices(&choices),
+            move |session| session.update_main_skill_choices(&choices),
             cx,
         );
     }
 }
 
-pub(super) fn read_ascendancies(workbench: &Workbench, game: Game) -> Vec<AscendancyEntry> {
-    workbench
+pub(super) fn read_ascendancies(session: &BuildSession, game: Game) -> Vec<AscendancyEntry> {
+    session
         .with_game_tree(game, |_, tree| ascendancies_from_tree(tree))
         .ok()
         .flatten()

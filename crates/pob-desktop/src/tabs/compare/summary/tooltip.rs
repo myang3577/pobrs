@@ -57,12 +57,12 @@ impl CompareSummary {
             return;
         }
         let query = self.model.read(cx).session().read(cx).query(
-            move |workbench| {
-                let view = workbench.with_game_tree(game, |_, tree| {
+            move |session| {
+                let view = session.with_game_tree(game, |_, tree| {
                     tree.node(node_id)
                         .map(|node| tree_node_view(tree, node, (0.0, 0.0)))
                 })?;
-                Ok((view.flatten(), workbench.game_asset_manifest(game)?))
+                Ok((view.flatten(), session.assets().game_asset_manifest(game)?))
             },
             cx,
         );

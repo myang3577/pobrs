@@ -101,7 +101,7 @@ impl OpenedLinkImport {
             let uri = uri.clone();
             self.session
                 .read(cx)
-                .query(move |workbench| workbench.find_build_link(&uri), cx)
+                .query(move |session| session.find_build_link(&uri), cx)
         };
         self.task = Some(cx.spawn(async move |this, cx| {
             let found = query.await;
@@ -134,7 +134,7 @@ impl OpenedLinkImport {
             let uri = uri.clone();
             self.session
                 .read(cx)
-                .query(move |workbench| workbench.download_build_link(&uri), cx)
+                .query(move |session| session.download_build_link(&uri), cx)
         };
         // Closing the dialog drops the task, so that a later download does not import a build.
         self.task = Some(cx.spawn(async move |this, cx| {

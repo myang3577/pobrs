@@ -5,7 +5,7 @@ mod tooltips;
 
 use gpui::{AppContext, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use pob_core::Game;
-use pob_session::Workbench;
+use pob_session::{SessionKind, Sessions};
 
 use crate::actions::{self, SelectTab2};
 use crate::tabs::test_support::new_fixture;
@@ -35,11 +35,12 @@ fn closing_gem_picker_and_switching_groups_cancel_running_ranking(cx: &mut TestA
     cx.update(actions::bind_keys);
     cx.update(register_quit_handler);
     let session = cx.new(|cx| {
-        let workbench = Workbench::new(
+        let sessions = Sessions::new(
             fixture.root().join("builds"),
             fixture.root().join("settings.json"),
         );
-        SessionController::new(workbench, Ok(data_dir), cx)
+        let (_, session) = sessions.open(SessionKind::Window);
+        SessionController::new(sessions, session, Ok(data_dir), cx)
     });
     let app_session = session.clone();
     let (app, visual) = cx.add_window_view(move |window, cx| {

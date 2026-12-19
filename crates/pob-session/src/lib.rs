@@ -1,4 +1,4 @@
-//! Desktop session, views, edits, and local build storage.
+//! Build sessions, views, edits, and local build storage.
 
 pub mod assets;
 mod base_items;
@@ -8,70 +8,130 @@ mod error;
 pub mod gems;
 pub mod import;
 pub mod library;
+pub mod sessions;
 pub mod settings;
 pub mod views;
 
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use pob_build::{
-    BuildError, BuildState, GameData, SavedBuildsStore, SharedItemsStore, UnifiedCalcOutput,
-    active_spec,
-};
+use pob_build::{BuildError, BuildState, GameData, UnifiedCalcOutput, active_spec};
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 
+use assets::AssetStore;
 pub use error::SessionError;
 pub use import::BuildImportSummary;
+use library::Library;
+pub use sessions::{SessionEntry, SessionId, SessionKind, Sessions};
+use settings::data_load::LoadedGameData;
 use settings::store::SettingsStore;
 use views::DisplayItemView;
 pub use views::{BuildView, SessionView};
 
-/// Desktop session and its local build library. Clones share the same session and stores.
+/// One open build and the stores that it uses. Clones share the same build.
 #[derive(Debug, Clone)]
-pub struct Workbench {
-    session: Arc<Mutex<BuildState>>,
+pub struct BuildSession {
+    state: Arc<Mutex<BuildState>>,
     /// Item view metadata of the last view of the active build.
     item_views: Arc<Mutex<views::ItemViewCache>>,
-    builds: SavedBuildsStore,
-    shared_items: SharedItemsStore,
-    shared_item_sets: PathBuf,
+    library: Library,
     settings: SettingsStore,
-    assets: assets::AssetStore,
+    assets: AssetStore,
+    game_data: LoadedGameData,
 }
 
-impl Workbench {
-    /// Creates a new desktop state initialized to Path of Exile 1 with a clean Level 1 build.
-    /// Saved builds live in `builds_dir`, and shared items next to it. Settings live in the file
-    /// `settings_path`.
-    #[must_use]
-    pub fn new(builds_dir: PathBuf, settings_path: PathBuf) -> Self {
-        let mut session = BuildState::new();
-        let _ = session.new_build(Game::Poe1);
+/// The version of the active build of a session. Each build replacement increases `generation`.
+/// Each change that can change a calculation (an edit, undo, redo, build replacement, or game
+/// data load) increases `revision`. A notes edit does not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BuildRevision {
+    /// Count of active build replacements.
+    pub generation: u64,
+    /// Count of active build and game data changes that can change a calculation.
+    pub revision: u64,
+}
+
+impl BuildSession {
+    /// Creates a session of `state`. The library updates its saved build name when the saved
+    /// build is renamed or deleted.
+    fn new(
+        state: BuildState,
+        library: Library,
+        settings: SettingsStore,
+        assets: AssetStore,
+        game_data: LoadedGameData,
+    ) -> Self {
+        let state = Arc::new(Mutex::new(state));
+        library.add_open_build(&state);
         Self {
-            session: Arc::new(Mutex::new(session)),
+            state,
             item_views: Arc::default(),
-            shared_items: SharedItemsStore::new(builds_dir.with_file_name("shared-items")),
-            shared_item_sets: builds_dir.with_file_name("shared-item-sets"),
-            builds: SavedBuildsStore::new(builds_dir),
-            settings: SettingsStore::open(settings_path),
-            assets: assets::AssetStore::default(),
+            library,
+            settings,
+            assets,
+            game_data,
         }
     }
 
-    /// Directory where saved builds and folders live on disk.
+    /// The build library that all sessions share.
     #[must_use]
-    pub fn builds_dir(&self) -> &std::path::Path {
-        self.builds.dir()
+    pub const fn library(&self) -> &Library {
+        &self.library
+    }
+
+    /// The asset store that all sessions share.
+    #[must_use]
+    pub const fn assets(&self) -> &AssetStore {
+        &self.assets
+    }
+
+    /// Returns the version of the active build.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the session is unavailable.
+    pub fn revision(&self) -> Result<BuildRevision, SessionError> {
+        let state = self.lock()?;
+        Ok(BuildRevision {
+            generation: state.build_generation(),
+            revision: state.revision(),
+        })
+    }
+
+    /// Gives the loaded game data to the build. A blank startup build of a game gets the data of
+    /// that game. An unavailable session keeps its data.
+    fn load_game_data(&self, games: &[Arc<GameData>]) {
+        let Ok(mut state) = self.lock() else {
+            return;
+        };
+        for game_data in games {
+            state.load_game_data(Arc::clone(game_data));
+            state.refresh_blank_build(game_data.game);
+        }
+    }
+
+    /// The list entry of this session, which has ID `id`. The entry reads a poisoned session,
+    /// because a list must show every session.
+    fn entry(&self, id: SessionId) -> SessionEntry {
+        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        SessionEntry {
+            id,
+            kind: id.kind(),
+            game: state
+                .active_build()
+                .map_or_else(|| state.active_game(), |doc| doc.game),
+            build_name: state.active_build_name().map(str::to_owned),
+            is_dirty: state.is_dirty(),
+        }
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, BuildState>, SessionError> {
-        self.session
+        self.state
             .lock()
             .map_err(|_| SessionError::SessionUnavailable)
     }
 
-    /// Imports a build into a new session build.
+    /// Imports a build as the new active build.
     ///
     /// # Errors
     ///
@@ -175,7 +235,5 @@ impl Workbench {
     }
 }
 
-#[cfg(test)]
-mod base_items_tests;
 #[cfg(test)]
 mod tests;

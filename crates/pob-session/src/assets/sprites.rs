@@ -5,10 +5,9 @@ use std::path::Path;
 use image::ImageReader;
 use pob_core::Game;
 
-use super::{AssetError, RgbaImage};
-use crate::Workbench;
+use super::{AssetError, AssetStore, RgbaImage};
 
-impl Workbench {
+impl AssetStore {
     /// Decodes an exported sprite sheet to tightly packed RGBA8 pixels.
     ///
     /// # Errors

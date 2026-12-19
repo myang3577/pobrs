@@ -358,7 +358,10 @@ fn xml_file_export_import_and_dirty_guard_reopen_builds_with_banner(cx: &mut Tes
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
     session.update(visual, |s, cx| {
-        s.run_edit(|wb| wb.update_notes("Exported note".to_owned()), cx);
+        s.run_edit(
+            |session| session.update_notes("Exported note".to_owned()),
+            cx,
+        );
     });
     visual.run_until_parked();
 
@@ -415,7 +418,7 @@ fn unsaved_guard_saves_unnamed_build_via_builds_dialog_before_continuing(cx: &mu
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
     session.update(visual, |s, cx| {
-        s.run_edit(|wb| wb.update_notes("Keep me".to_owned()), cx);
+        s.run_edit(|session| session.update_notes("Keep me".to_owned()), cx);
     });
     visual.run_until_parked();
 
@@ -439,7 +442,9 @@ fn unsaved_guard_saves_unnamed_build_via_builds_dialog_before_continuing(cx: &mu
     assert!(!app.read_with(visual, |a, _| a.is_unsaved_prompt_open()));
     assert_eq!(active_build_name(&session, visual), None);
     assert!(!session.read_with(visual, |s, _| s.is_dirty()));
-    let saved = session.read_with(visual, |s, _| s.workbench().list_saved_builds());
+    let saved = session.read_with(visual, |s, _| {
+        s.build_session().library().list_saved_builds()
+    });
     assert!(
         saved
             .as_ref()

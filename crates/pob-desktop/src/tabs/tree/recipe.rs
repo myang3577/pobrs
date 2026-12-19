@@ -105,7 +105,8 @@ impl super::TreeTab {
         let manifest = self
             .session
             .read(cx)
-            .workbench()
+            .build_session()
+            .assets()
             .game_asset_manifest(game)
             .ok()
             .flatten();

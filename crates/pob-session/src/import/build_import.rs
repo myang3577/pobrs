@@ -6,9 +6,9 @@ use crate::SessionError;
 use pob_build::{BuildInputKind, ImportTarget};
 
 use super::BuildImportSummary;
-use crate::Workbench;
+use crate::BuildSession;
 
-impl Workbench {
+impl BuildSession {
     /// Imports a build to `target`. `import_link` is the build site link of the input.
     ///
     /// # Errors

@@ -18,7 +18,7 @@ use pob_desktop::actions::{Redo, Save, ToggleAbout, Undo};
 use pob_desktop::assets::asset_path;
 use pob_desktop::{DesktopApp, GameAssets, SessionController};
 use pob_fixtures::{DesktopFixture, write_desktop_asset};
-use pob_session::Workbench;
+use pob_session::{SessionKind, Sessions};
 pub(crate) use support::{new_fixture, open_shell, write_both_games};
 
 pub(crate) fn seed_saved_build(
@@ -28,11 +28,12 @@ pub(crate) fn seed_saved_build(
     level: Option<u32>,
     name: &str,
 ) {
-    let seed = Workbench::new(
+    let sessions = Sessions::new(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     );
-    seed.load_startup_data(&Ok(data_dir.to_path_buf()));
+    sessions.load_game_data(&Ok(data_dir.to_path_buf()));
+    let (_, seed) = sessions.open(SessionKind::Window);
     if game != Game::Poe1 {
         assert!(seed.switch_game(game).is_ok());
     }
@@ -177,7 +178,7 @@ fn game_switch_updates_header_and_sidebar(cx: &mut TestAppContext) {
 
     // Dirty switch prompts before switching back to PoE 1.
     session.update(visual, |s, cx| {
-        s.run_edit(|wb| wb.update_notes("Draft".to_owned()), cx);
+        s.run_edit(|session| session.update_notes("Draft".to_owned()), cx);
     });
     visual.run_until_parked();
     app.update(visual, |view, cx| {
@@ -250,12 +251,12 @@ fn game_assets_loads_resolved_asset() {
     let expected = b"\x89PNG\r\n\x1a\ntest";
     assert!(write_desktop_asset(&data_dir, Game::Poe1, "sprites/test.png", expected).is_ok());
 
-    let workbench = Workbench::new(
+    let sessions = Sessions::new(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     );
-    workbench.load_startup_data(&Ok(data_dir));
-    let source = GameAssets::new(workbench);
+    sessions.load_game_data(&Ok(data_dir));
+    let source = GameAssets::new(sessions.assets().clone());
 
     let loaded = source.load(&asset_path(Game::Poe1, "sprites/test.png"));
     assert!(loaded.is_ok());
@@ -303,7 +304,10 @@ fn save_action_saves_named_build_and_clears_dirty(cx: &mut TestAppContext) {
     assert!(!session.read_with(visual, |s, _| s.is_dirty()));
 
     session.update(visual, |s, cx| {
-        s.run_edit(|wb| wb.update_notes("Updated notes".to_owned()), cx);
+        s.run_edit(
+            |session| session.update_notes("Updated notes".to_owned()),
+            cx,
+        );
     });
     visual.run_until_parked();
     assert!(session.read_with(visual, |s, _| s.is_dirty()));

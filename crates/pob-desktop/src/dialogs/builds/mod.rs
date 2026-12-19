@@ -387,9 +387,7 @@ fn spawn_initial_list(
     session: &Entity<SessionController>,
     cx: &mut Context<BuildsModal>,
 ) -> Task<()> {
-    let query = session
-        .read(cx)
-        .query(pob_session::Workbench::list_saved_builds, cx);
+    let query = session.read(cx).query_saved_builds(cx);
     cx.spawn(async move |this, cx| {
         let result = query.await;
         let _ = this.update(cx, |modal, cx| {

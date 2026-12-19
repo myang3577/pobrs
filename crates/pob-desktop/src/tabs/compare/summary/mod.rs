@@ -286,7 +286,7 @@ impl CompareSummary {
         let cancel = CancelToken::new();
         let token = cancel.clone();
         let work = self.model.read(cx).session().read(cx).query(
-            move |workbench| workbench.compare_power_report(index, &stat, categories, &token),
+            move |session| session.compare_power_report(index, &stat, categories, &token),
             cx,
         );
         let task = cx.spawn(async move |summary, cx| {

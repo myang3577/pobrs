@@ -242,7 +242,10 @@ impl CompareItems {
             return;
         };
         self.session(cx).update(cx, |session, cx| {
-            session.run_edit(move |wb| wb.copy_compared_item(index, &place, equip), cx);
+            session.run_edit(
+                move |session| session.copy_compared_item(index, &place, equip),
+                cx,
+            );
         });
     }
 

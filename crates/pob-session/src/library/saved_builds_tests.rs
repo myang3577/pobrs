@@ -7,7 +7,6 @@ use pob_build::{GameData, SavedBuildList, SavedKind};
 use pob_core::Game;
 use pob_data_gen::default_tree_version;
 
-use crate::Workbench;
 use crate::settings::view_state::ViewStateChange;
 use crate::tests::test_data_internal;
 
@@ -53,7 +52,7 @@ fn paths(list: &SavedBuildList) -> Vec<&str> {
 #[test]
 fn save_and_load_update_active_build_name_and_dirty_state() -> TestResult {
     let dir = TempDir::new("dirty")?;
-    let state = Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let state = crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
     state.import_build(BUILD_A)?;
     let initial = state.build_view()?.ok_or("missing view")?;
     assert!(!initial.session.is_dirty);
@@ -91,7 +90,7 @@ fn save_and_load_update_active_build_name_and_dirty_state() -> TestResult {
 #[test]
 fn a_tree_search_makes_a_saved_build_unsaved() -> TestResult {
     let dir = TempDir::new("search")?;
-    let state = Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let state = crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
     state.import_build(BUILD_A)?;
     state.save_build("Alpha")?;
     let camera = ViewStateChange::TreeCamera {
@@ -112,7 +111,7 @@ fn a_tree_search_makes_a_saved_build_unsaved() -> TestResult {
 #[test]
 fn save_does_not_replace_another_saved_build() -> TestResult {
     let dir = TempDir::new("overwrite")?;
-    let state = Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let state = crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
     state.import_build(BUILD_A)?;
     state.save_build("Alpha")?;
     state.import_build(BUILD_B)?;
@@ -146,7 +145,7 @@ fn unknown_tree_error() -> String {
 #[test]
 fn saved_build_of_an_unknown_tree_version_is_an_error_and_keeps_the_active_build() -> TestResult {
     let dir = TempDir::new("unknown_tree")?;
-    let state = Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let state = crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
     state.import_build(&BUILD_B.replace("<Spec ", "<Spec treeVersion=\"3_10\" "))?;
     state.save_build("Old")?;
     state.import_build(BUILD_A)?;
@@ -169,7 +168,7 @@ fn saved_build_of_an_unknown_tree_version_is_an_error_and_keeps_the_active_build
 #[test]
 fn open_build_of_an_unknown_tree_version_is_an_error_after_the_data_loads() -> TestResult {
     let dir = TempDir::new("unknown_open_tree")?;
-    let state = Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let state = crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
     state.import_build(&BUILD_B.replace("<Spec ", "<Spec treeVersion=\"3_10\" "))?;
     state
         .lock()?
@@ -194,7 +193,7 @@ fn open_build_of_an_unknown_tree_version_is_an_error_after_the_data_loads() -> T
 #[test]
 fn deleting_the_active_saved_build_makes_the_build_unsaved() -> TestResult {
     let dir = TempDir::new("delete_active")?;
-    let state = Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let state = crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
     state.import_build(BUILD_A)?;
     state.save_build("Alpha")?;
     state.save_build("Beta")?;
@@ -218,10 +217,13 @@ fn deleting_the_active_saved_build_makes_the_build_unsaved() -> TestResult {
 #[test]
 fn saves_the_active_build_at_its_own_path() -> TestResult {
     let dir = TempDir::new("save_active")?;
-    let state = Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let state = crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
     state.import_build(BUILD_A)?;
     assert!(!state.save_active_build()?);
-    assert_eq!(state.list_saved_builds()?, SavedBuildList::default());
+    assert_eq!(
+        state.library().list_saved_builds()?,
+        SavedBuildList::default()
+    );
 
     state.save_build("Alpha")?;
     state.update_notes("Edited".to_owned())?;
@@ -234,7 +236,7 @@ fn saves_the_active_build_at_its_own_path() -> TestResult {
 #[test]
 fn the_active_build_follows_the_renames_of_its_saved_build() -> TestResult {
     let dir = TempDir::new("rename_active")?;
-    let state = Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let state = crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
     let active = || -> Result<(Option<String>, bool), Box<dyn std::error::Error>> {
         let session = state.build_view()?.ok_or("missing view")?.session;
         Ok((session.active_build_name, session.is_dirty))
@@ -242,7 +244,7 @@ fn the_active_build_follows_the_renames_of_its_saved_build() -> TestResult {
     let named = |name: &str, dirty| (Some(name.to_owned()), dirty);
     state.import_build(BUILD_A)?;
     state.save_build("Alpha")?;
-    state.create_saved_folder("F")?;
+    state.library().create_saved_folder("F")?;
     state.rename_saved(SavedKind::Build, "Alpha", "F/Beta")?;
     assert_eq!(active()?, named("F/Beta", false));
     state.update_notes("Edited".to_owned())?;
@@ -250,8 +252,10 @@ fn the_active_build_follows_the_renames_of_its_saved_build() -> TestResult {
     assert_eq!(active()?, named("G/Beta", true));
 
     // A copy or another build with a similar path does not change the active build.
-    state.copy_saved(SavedKind::Build, "G/Beta", "G")?;
-    state.copy_saved(SavedKind::Folder, "G", "Copy")?;
+    state
+        .library()
+        .copy_saved(SavedKind::Build, "G/Beta", "G")?;
+    state.library().copy_saved(SavedKind::Folder, "G", "Copy")?;
     state.rename_saved(SavedKind::Build, "G", "H")?;
     state.delete_saved(SavedKind::Build, "H")?;
     assert_eq!(active()?, named("G/Beta", true));
@@ -268,7 +272,7 @@ fn the_active_build_follows_the_renames_of_its_saved_build() -> TestResult {
 #[test]
 fn saved_names_are_trimmed_for_the_active_build() -> TestResult {
     let dir = TempDir::new("trimmed")?;
-    let state = Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let state = crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
     state.import_build(BUILD_A)?;
 
     assert_eq!(paths(&state.save_build(" Alpha ")?), ["Alpha"]);
@@ -285,7 +289,7 @@ fn saved_names_are_trimmed_for_the_active_build() -> TestResult {
 #[test]
 fn export_and_import_build_file_round_trip_without_marking_saved() -> TestResult {
     let dir = TempDir::new("files")?;
-    let state = Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let state = crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
     state.import_build(BUILD_A)?;
     state.save_build("SavedA")?;
     state.update_notes("File export note".to_owned())?;
@@ -302,7 +306,7 @@ fn export_and_import_build_file_round_trip_without_marking_saved() -> TestResult
         Some("SavedA")
     );
 
-    let other = Workbench::new(dir.0.join("builds2"), dir.0.join("settings2.json"));
+    let other = crate::tests::open_session(dir.0.join("builds2"), dir.0.join("settings2.json"));
     let summary = other.import_build_file(&xml_path)?;
     assert_eq!(summary.level, 30);
     let imported = other.build_view()?.ok_or("missing imported view")?;
@@ -328,9 +332,12 @@ fn poe2_data_with_strength_on_node_3() -> Result<GameData, Box<dyn std::error::E
 #[test]
 fn a_loaded_saved_build_drops_the_nodes_without_a_path() -> TestResult {
     let dir = TempDir::new("disconnected_compare")?;
-    let state = Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let state = crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
     let disconnected = POE2_BUILD.replace("nodes=\"1\"", "nodes=\"1,3\"");
-    state.builds.save("Disconnected", &disconnected)?;
+    state
+        .library()
+        .builds()
+        .save("Disconnected", &disconnected)?;
     state
         .lock()?
         .load_game_data(poe2_data_with_strength_on_node_3()?);

@@ -8,7 +8,7 @@ use crate::tests::loaded_state;
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 #[test]
-fn applied_calcs_changes_match_the_view_after_the_workbench_change() -> TestResult {
+fn applied_calcs_changes_match_the_view_after_the_session_change() -> TestResult {
     let state = loaded_state()?;
     let mut cached = state.build_view()?.ok_or("missing build view")?.view_state;
     let changes = [

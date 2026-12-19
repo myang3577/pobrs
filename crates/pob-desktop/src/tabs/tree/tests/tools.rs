@@ -131,7 +131,7 @@ fn spec_stepping_spec_compare_and_class_click_work(cx: &mut TestAppContext) {
         let mut opened = open_rich(Game::Poe1, cx)?;
         opened.session.update(opened.cx, |session, cx| {
             session.run_edit(
-                |wb| wb.create_set(SetKind::TreeSpec, Some("Bossing".to_owned()), true),
+                |session| session.create_set(SetKind::TreeSpec, Some("Bossing".to_owned()), true),
                 cx,
             );
         });
@@ -185,7 +185,7 @@ fn reset_tree_modal_dismisses_on_spec_switch(cx: &mut TestAppContext) {
         let opened = open_rich(Game::Poe1, cx)?;
         opened.session.update(opened.cx, |session, cx| {
             session.run_edit(
-                |wb| wb.create_set(SetKind::TreeSpec, Some("Alt".to_owned()), false),
+                |session| session.create_set(SetKind::TreeSpec, Some("Alt".to_owned()), false),
                 cx,
             );
         });
@@ -201,7 +201,7 @@ fn reset_tree_modal_dismisses_on_spec_switch(cx: &mut TestAppContext) {
         );
 
         opened.session.update(opened.cx, |session, cx| {
-            session.run_edit(|wb| wb.set_active_spec(2), cx);
+            session.run_edit(|session| session.set_active_spec(2), cx);
         });
         settle(opened.cx);
         assert!(
@@ -216,7 +216,7 @@ fn reset_tree_modal_dismisses_on_spec_switch(cx: &mut TestAppContext) {
 
 fn toggle_node(opened: &mut super::Opened<'_>, node_id: u32) {
     opened.session.update(opened.cx, |session, cx| {
-        session.run_edit(move |wb| wb.toggle_passive_node(node_id, 0), cx);
+        session.run_edit(move |session| session.toggle_passive_node(node_id, 0), cx);
     });
     settle(opened.cx);
 }
@@ -404,7 +404,7 @@ fn view_state_writes_never_reach_a_replacement_build(cx: &mut TestAppContext) {
         settle(opened.cx);
         let saved = opened.session.read_with(opened.cx, |session, _| {
             session
-                .workbench()
+                .build_session()
                 .build_view()
                 .ok()
                 .flatten()

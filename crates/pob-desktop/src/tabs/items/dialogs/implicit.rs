@@ -142,7 +142,7 @@ impl ImplicitDialog {
         };
         let (load, ranking) = start_mod_dialog(
             &session,
-            move |wb| wb.item_implicit_options(item_id),
+            move |session| session.item_implicit_options(item_id),
             (Self::loaded, |d: &mut Self| &mut d.ranking, Self::refresh),
             cx,
         );
@@ -213,7 +213,7 @@ impl ImplicitDialog {
         let (item_id, source_id) = (self.item_id, source.id);
         self.ranking.request(
             keys,
-            move |wb, ids| wb.implicit_mod_previews(item_id, source_id, ids),
+            move |session, ids| session.implicit_mod_previews(item_id, source_id, ids),
             cx,
         );
         let groups = if self.ranking.sorting() {
@@ -277,7 +277,7 @@ impl ImplicitDialog {
         apply_edit(
             self,
             &session,
-            move |wb| wb.add_item_implicit(item_id, &request),
+            move |session| session.add_item_implicit(item_id, &request),
             ItemDialogEvent::Closed,
             cx,
         );

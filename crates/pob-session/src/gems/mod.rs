@@ -12,7 +12,7 @@ use pob_build::{
 
 use pob_core::Game;
 
-use crate::Workbench;
+use crate::BuildSession;
 
 /// Position of a gem in the active skill set.
 #[derive(Debug, Clone, Copy)]
@@ -23,7 +23,7 @@ pub struct GemSocket {
     pub gem_index: usize,
 }
 
-impl Workbench {
+impl BuildSession {
     /// Lists the gems of a game. The list is empty when no data is loaded.
     ///
     /// # Errors
@@ -102,7 +102,7 @@ impl Workbench {
     }
 }
 
-impl Workbench {
+impl BuildSession {
     /// Returns the default level for the selected gem.
     ///
     /// # Errors

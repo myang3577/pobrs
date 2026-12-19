@@ -4,7 +4,7 @@
 
 use gpui::Context;
 use pob_session::settings::DesktopStatus;
-use pob_session::{BuildView, SessionError, Workbench};
+use pob_session::{BuildSession, BuildView, SessionError};
 
 use super::{
     ActionOutcome, AscendancyEntry, BuildSource, EditOutcome, SessionController, SessionEvent,
@@ -41,13 +41,13 @@ impl OpOutput {
 
     /// The views after `build`, the result of an edit.
     pub(super) fn edited(
-        workbench: &Workbench,
+        session: &BuildSession,
         build: BuildView,
         notice: Option<String>,
         replaces_build: bool,
     ) -> Result<Self, SessionError> {
-        let status = workbench.status()?;
-        let ascendancies = read_ascendancies(workbench, status.session_status.active_game);
+        let status = session.status()?;
+        let ascendancies = read_ascendancies(session, status.session_status.active_game);
         Ok(Self::views(OpResult {
             status,
             build: Some(build),
@@ -63,18 +63,18 @@ impl OpOutput {
     /// The views after `outcome`, the result of an action. Reads the status and build that the
     /// action did not produce.
     pub(super) fn action(
-        workbench: &Workbench,
+        session: &BuildSession,
         outcome: ActionOutcome,
     ) -> Result<Self, SessionError> {
         let status = match outcome.status {
             Some(status) => status,
-            None => workbench.status()?,
+            None => session.status()?,
         };
         let build = match outcome.build {
             Some(build) => Some(build),
-            None => workbench.build_view()?,
+            None => session.build_view()?,
         };
-        let ascendancies = read_ascendancies(workbench, status.session_status.active_game);
+        let ascendancies = read_ascendancies(session, status.session_status.active_game);
         Ok(Self::views(OpResult {
             status,
             build,
@@ -117,7 +117,7 @@ impl OpStatus {
     }
 }
 
-pub(super) type OpWork = Box<dyn FnOnce(&Workbench) -> Result<OpOutput, SessionError> + Send>;
+pub(super) type OpWork = Box<dyn FnOnce(&BuildSession) -> Result<OpOutput, SessionError> + Send>;
 pub(super) type OpCallback =
     Box<dyn FnOnce(OpStatus, &mut SessionController, &mut Context<SessionController>)>;
 
@@ -158,10 +158,10 @@ impl SessionController {
             if op.clear_error {
                 self.error = None;
             }
-            let workbench = self.workbench.clone();
+            let session = self.session.clone();
             let bg = cx
                 .background_executor()
-                .spawn(async move { (op.work)(&workbench) });
+                .spawn(async move { (op.work)(&session) });
             let on_complete = op.on_complete;
             let error_banner = op.error_banner;
             let task = cx.spawn(async move |this, cx| {

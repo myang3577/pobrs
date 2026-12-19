@@ -37,7 +37,7 @@ const POE2_XML: &str = "<PathOfBuilding2><Build level=\"12\" className=\"Sorcere
     <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding2>";
 
 #[test]
-fn workbench_switches_games() {
+fn session_switches_games() {
     let state = test_state();
     let initial = state.status();
     assert_eq!(
@@ -140,15 +140,26 @@ fn build_view_includes_calculated_stats_once_data_is_loaded() -> TestResult {
     Ok(())
 }
 
+/// A new session of new sessions, with saved builds in `builds_dir` and settings in the file
+/// `settings_path`.
+pub(crate) fn open_session(
+    builds_dir: std::path::PathBuf,
+    settings_path: std::path::PathBuf,
+) -> BuildSession {
+    Sessions::new(builds_dir, settings_path)
+        .open(SessionKind::Windowless)
+        .1
+}
+
 /// A state whose saved builds directory is never created.
-pub(crate) fn test_state() -> Workbench {
-    Workbench::new(
+pub(crate) fn test_state() -> BuildSession {
+    open_session(
         std::env::temp_dir().join("pobrs-unused-builds"),
         std::env::temp_dir().join("pobrs-unused-settings.json"),
     )
 }
 
-pub(crate) fn loaded_state() -> Result<Workbench, Box<dyn std::error::Error>> {
+pub(crate) fn loaded_state() -> Result<BuildSession, Box<dyn std::error::Error>> {
     let state = test_state();
     state.import_build(POE1_XML)?;
     state

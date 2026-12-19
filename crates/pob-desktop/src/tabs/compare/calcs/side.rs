@@ -269,8 +269,8 @@ impl SkillDetailsHost for CalcsSide {
         match self.side {
             Side::Primary => self.session.update(cx, |session, cx| {
                 session.run_edit(
-                    move |workbench| {
-                        workbench.update_calcs_skill_choices(group_index, active_skill, &update)
+                    move |session| {
+                        session.update_calcs_skill_choices(group_index, active_skill, &update)
                     },
                     cx,
                 );

@@ -8,7 +8,7 @@ use gpui::{
     App, AppContext, Context, Entity, Focusable, Hsla, KeyBinding, Subscription, Window, actions,
     px, rgb,
 };
-use pob_session::Workbench;
+use pob_session::BuildSession;
 use pob_session::edit::notes::{
     NotesHistory, NotesText, apply_visible_edit, colored_parts, colored_text, find_edit,
     text_range, visible_index, visible_text,
@@ -238,7 +238,7 @@ impl NotesTab {
         self.outbox.send(
             self.text.clone(),
             &self.session,
-            Workbench::update_notes,
+            BuildSession::update_notes,
             cx,
         );
     }

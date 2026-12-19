@@ -210,7 +210,7 @@ impl TreeSpecManagerModal {
             .core
             .session
             .read(cx)
-            .query(pob_session::Workbench::list_tree_spec_rows, cx);
+            .query(pob_session::BuildSession::list_tree_spec_rows, cx);
         self.rows_task = Some(cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |modal, cx| {

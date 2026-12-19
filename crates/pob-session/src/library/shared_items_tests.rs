@@ -6,7 +6,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use pob_core::Game;
 
 use super::shared_items::SharedItemView;
-use crate::Workbench;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -31,7 +30,7 @@ impl Drop for TempDir {
 #[test]
 fn an_item_of_one_build_can_go_into_another_build_of_the_game() -> TestResult {
     let dir = TempDir::new("shared_items")?;
-    let launch = || Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let launch = || crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
     let state = launch();
     state.new_build(Game::Poe1)?;
     let view = state.add_item(RING)?;

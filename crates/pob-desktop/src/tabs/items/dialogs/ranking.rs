@@ -8,7 +8,7 @@ use std::time::Duration;
 use gpui::{Context, Entity, Task};
 use pob_build::{CancelToken, ItemAffixPreviews};
 use pob_session::views::items::mod_dialogs::ModPreviews;
-use pob_session::{SessionError, Workbench};
+use pob_session::{BuildSession, SessionError};
 
 use crate::session::{CancelableTask, SessionController};
 
@@ -101,7 +101,7 @@ impl<V: 'static> ModRanking<V> {
     pub(in crate::tabs::items) fn request(
         &mut self,
         keys: Vec<String>,
-        query: impl FnOnce(&Workbench, &[String]) -> Result<ItemAffixPreviews, SessionError>
+        query: impl FnOnce(&BuildSession, &[String]) -> Result<ItemAffixPreviews, SessionError>
         + Send
         + 'static,
         cx: &mut Context<V>,
@@ -122,7 +122,7 @@ impl<V: 'static> ModRanking<V> {
         self.preview_task = Some(cx.spawn(async move |view, cx| {
             let keys = key.1.clone();
             let task = session.read_with(cx, |session, cx| {
-                session.query(move |wb| query(wb, &keys), cx)
+                session.query(move |session| query(session, &keys), cx)
             });
             // Without previews the candidates keep their order and show no card.
             let Ok(previews) = task.await else {
@@ -210,7 +210,7 @@ impl<V: 'static> ModRanking<V> {
             let (stat, slot, request) = (key.1.clone(), key.2.clone(), texts.clone());
             let query = session.read_with(cx, |session, cx| {
                 session.query(
-                    move |wb| wb.rank_items(&stat, request, slot.as_deref(), &token),
+                    move |session| session.rank_items(&stat, request, slot.as_deref(), &token),
                     cx,
                 )
             });

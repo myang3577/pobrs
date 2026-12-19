@@ -45,7 +45,7 @@ impl PlannerNoteModal {
         let target_query = target.clone();
         let query = session
             .read(cx)
-            .query(move |wb| wb.build_planner_note(&target_query), cx);
+            .query(move |session| session.build_planner_note(&target_query), cx);
         let load_task = cx.spawn(async move |this, cx| {
             let result: Result<PlannerNote, _> = query.await;
             let _ = this.update(cx, |modal, cx| {

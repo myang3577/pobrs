@@ -4,15 +4,15 @@ use serde_json::json;
 
 use super::nodes::NodeChoice;
 use super::{TreeNodeViews, tree_node_views};
-use crate::Workbench;
+use crate::BuildSession;
 use crate::edit::tree_choices::TreeChoice;
 use crate::tests::{test_data_internal, test_state};
 use crate::views::override_views::NodeOverrideView;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-/// A workbench with `game_data` loaded and the build of `xml` open.
-fn loaded(game_data: GameData, xml: &str) -> Result<Workbench, Box<dyn std::error::Error>> {
+/// A session with `game_data` loaded and the build of `xml` open.
+fn loaded(game_data: GameData, xml: &str) -> Result<BuildSession, Box<dyn std::error::Error>> {
     let state = test_state();
     state.import_build(xml)?;
     state.lock()?.load_game_data(game_data);
@@ -20,7 +20,10 @@ fn loaded(game_data: GameData, xml: &str) -> Result<Workbench, Box<dyn std::erro
 }
 
 /// The views of every node of the tree of `game`.
-fn node_views(state: &Workbench, game: Game) -> Result<TreeNodeViews, Box<dyn std::error::Error>> {
+fn node_views(
+    state: &BuildSession,
+    game: Game,
+) -> Result<TreeNodeViews, Box<dyn std::error::Error>> {
     let views = state.with_game_tree(game, |game_data, tree| {
         let shown = tree.nodes.iter().map(|node| (node.id, (0.0, 0.0)));
         tree_node_views(tree, game_data, shown)

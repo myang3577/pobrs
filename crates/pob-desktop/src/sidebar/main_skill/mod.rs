@@ -348,9 +348,10 @@ impl MainSkillControls {
         }
 
         self.tooltip_revision = revision;
-        let query = session
-            .read(cx)
-            .query(move |wb| wb.skill_group_gem_states(group_index), cx);
+        let query = session.read(cx).query(
+            move |session| session.skill_group_gem_states(group_index),
+            cx,
+        );
         let task = cx.spawn(async move |this, cx| {
             let result: Result<GroupGemStates, _> = query.await;
             let _ = this.update(cx, |view, cx| {

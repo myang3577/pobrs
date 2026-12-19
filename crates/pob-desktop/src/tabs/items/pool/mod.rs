@@ -164,16 +164,16 @@ impl ItemsTab {
         self.session.update(cx, |session, cx| {
             if let [id] = ids.as_slice() {
                 let id = *id;
-                session.run_edit(move |wb| wb.delete_item(id), cx);
+                session.run_edit(move |session| session.delete_item(id), cx);
             } else {
-                session.run_edit(move |wb| wb.delete_items(&ids), cx);
+                session.run_edit(move |session| session.delete_items(&ids), cx);
             }
         });
     }
 
     fn sort_pool(&mut self, cx: &mut Context<Self>) {
         self.session.update(cx, |session, cx| {
-            session.run_edit(pob_session::Workbench::sort_item_list, cx);
+            session.run_edit(pob_session::BuildSession::sort_item_list, cx);
         });
     }
 
@@ -210,7 +210,7 @@ impl ItemsTab {
     /// Moves pool item `id` before `before`.
     fn move_pool_item(&mut self, id: u32, before: u32, cx: &mut Context<Self>) {
         self.session.update(cx, |session, cx| {
-            session.run_edit(move |wb| wb.move_item(id, Some(before)), cx);
+            session.run_edit(move |session| session.move_item(id, Some(before)), cx);
         });
     }
 }

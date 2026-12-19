@@ -13,7 +13,7 @@ fn open_with_draft<'a>(name: &str, cx: &'a mut TestAppContext) -> Option<PartyTe
     assert!(
         test.session
             .read_with(test.cx, |session, _| session
-                .workbench()
+                .build_session()
                 .save_build(BUILD_NAME))
             .is_ok()
     );

@@ -229,7 +229,7 @@ impl TreeTab {
         };
         if let Some(spec_id) = next {
             self.session.update(cx, |session, cx| {
-                session.run_edit(move |wb| wb.set_active_spec(spec_id), cx);
+                session.run_edit(move |session| session.set_active_spec(spec_id), cx);
             });
         }
     }

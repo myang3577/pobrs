@@ -5,7 +5,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use pob_build::{SavedBuildList, SavedKind};
 
-use crate::Workbench;
 use crate::tests::loaded_state;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -68,8 +67,11 @@ fn failed_edit_does_not_change_history() -> TestResult {
 #[test]
 fn saved_builds_round_trip_and_clear_history() -> TestResult {
     let dir = TempBuilds::new("saved")?;
-    let state = Workbench::new(dir.0.clone(), dir.0.join("settings.json"));
-    assert_eq!(state.list_saved_builds()?, SavedBuildList::default());
+    let state = crate::tests::open_session(dir.0.clone(), dir.0.join("settings.json"));
+    assert_eq!(
+        state.library().list_saved_builds()?,
+        SavedBuildList::default()
+    );
 
     let loaded = loaded_state()?;
     loaded.toggle_passive_node(3, 0)?;
@@ -77,7 +79,7 @@ fn saved_builds_round_trip_and_clear_history() -> TestResult {
     state.import_build(&xml)?;
     state.update_notes("saved notes".to_owned())?;
     let list = state.save_build("My build")?;
-    assert_eq!(state.list_saved_builds()?, list);
+    assert_eq!(state.library().list_saved_builds()?, list);
     assert_eq!(list.builds[0].path, "My build");
 
     state.toggle_passive_node(2, 0)?;

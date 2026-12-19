@@ -69,7 +69,7 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
 
     // Dirty Quit while focus is None still routes through the guarded quit prompt.
     session.update(visual, |s, cx| {
-        s.run_edit(|wb| wb.update_notes("Unsaved".to_owned()), cx);
+        s.run_edit(|session| session.update_notes("Unsaved".to_owned()), cx);
     });
     visual.run_until_parked();
     visual.update(Window::blur);
@@ -170,14 +170,14 @@ fn pinned_breakdown_refetches_on_edit_unpins_on_escape_and_clears_on_replace(
     // Find the first evaluated sidebar row that has a non-empty breakdown.
     let target_key = session.read_with(visual, |s, _| {
         let build = s.build()?;
-        let wb = s.workbench();
+        let session = s.build_session();
         build
             .sidebar
             .player
             .iter()
             .flatten()
             .filter_map(|row| row.breakdown.as_deref())
-            .find(|key| wb.sidebar_breakdown(key).ok().flatten().is_some())
+            .find(|key| session.sidebar_breakdown(key).ok().flatten().is_some())
             .map(str::to_owned)
     });
     assert!(

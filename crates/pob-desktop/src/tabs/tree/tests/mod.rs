@@ -15,7 +15,7 @@ use gpui::{
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
-use pob_session::Workbench;
+use pob_session::{SessionKind, Sessions};
 use pob_tree_model::camera::Camera;
 use serde_json::json;
 
@@ -34,9 +34,9 @@ pub(super) struct Opened<'a> {
     _fixture: DesktopFixture,
 }
 
-/// A workbench that keeps its builds and settings in `fixture`.
-fn fixture_workbench(fixture: &DesktopFixture) -> Workbench {
-    Workbench::new(
+/// Sessions that keep their builds and settings in `fixture`.
+fn fixture_sessions(fixture: &DesktopFixture) -> Sessions {
+    Sessions::new(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     )
@@ -49,15 +49,16 @@ pub(super) fn make_session(
     initial: Game,
     cx: &mut TestAppContext,
 ) -> Result<Entity<SessionController>, Box<dyn std::error::Error>> {
-    let workbench = fixture_workbench(fixture);
-    workbench.load_startup_data(&Ok(data.to_path_buf()));
-    assert_eq!(workbench.status()?.session_status.loaded_games, games);
+    let sessions = fixture_sessions(fixture);
+    sessions.load_game_data(&Ok(data.to_path_buf()));
+    let (_, session) = sessions.open(SessionKind::Window);
+    assert_eq!(session.status()?.session_status.loaded_games, games);
     if initial == Game::Poe1 {
-        workbench.new_build(initial)?;
+        session.new_build(initial)?;
     } else {
-        workbench.switch_game(initial)?;
+        session.switch_game(initial)?;
     }
-    Ok(cx.new(|_| SessionController::from_workbench(workbench)))
+    Ok(cx.new(|_| SessionController::from_session(session)))
 }
 
 pub(super) fn settle(cx: &mut VisualTestContext) {
@@ -195,7 +196,9 @@ pub(super) fn open_rich_after_startup(
     let data =
         fixture.write_game_data_with_tree("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
     init_shell(cx)?;
-    let session = cx.new(|cx| SessionController::new(fixture_workbench(&fixture), Ok(data), cx));
+    let sessions = fixture_sessions(&fixture);
+    let (_, session) = sessions.open(SessionKind::Window);
+    let session = cx.new(|cx| SessionController::new(sessions, session, Ok(data), cx));
     Ok(open_window(fixture, session, cx))
 }
 

@@ -31,9 +31,9 @@ impl VariantRow {
             move |c: &mut ItemControls, variant, cx| {
                 let item_id = c.item_id;
                 c.edit(
-                    move |wb| match slot {
-                        VariantSlot::Primary => wb.set_item_variant(item_id, variant),
-                        _ => wb.set_item_variant_slot(item_id, slot, variant),
+                    move |session| match slot {
+                        VariantSlot::Primary => session.set_item_variant(item_id, variant),
+                        _ => session.set_item_variant_slot(item_id, slot, variant),
                     },
                     cx,
                 );

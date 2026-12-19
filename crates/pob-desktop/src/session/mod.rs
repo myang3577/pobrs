@@ -1,4 +1,4 @@
-//! GPUI entity owning [`pob_session::Workbench`] and serializing background work.
+//! GPUI entity owning a [`pob_session::BuildSession`] and serializing background work.
 //!
 //! Tabs read cached view models synchronously, dispatch edits through
 //! [`SessionController::run_edit`] or [`SessionController::run_action`], and run read-only work
@@ -23,7 +23,7 @@ use std::path::PathBuf;
 use gpui::{App, Context, EventEmitter, Task};
 use pob_core::Game;
 use pob_session::settings::DesktopStatus;
-use pob_session::{BuildView, SessionError, Workbench};
+use pob_session::{BuildSession, BuildView, SessionError, Sessions};
 
 pub(crate) use cancel::CancelableTask;
 use commands::read_ascendancies;
@@ -111,7 +111,7 @@ enum BuildSource {
 
 /// Central GPUI state entity for `pob-desktop`.
 pub struct SessionController {
-    workbench: Workbench,
+    session: BuildSession,
     status: Option<DesktopStatus>,
     build: Option<BuildView>,
     ascendancies: Vec<AscendancyEntry>,
@@ -130,31 +130,33 @@ pub struct SessionController {
 impl EventEmitter<SessionEvent> for SessionController {}
 
 impl SessionController {
-    /// Creates a controller wrapping `workbench` and queues startup data loading and last-build
-    /// restoration on the background executor.
+    /// Creates a controller wrapping the first window session `session` of `sessions`, and queues
+    /// the game data load of `sessions` and the reopening of the last build on the background
+    /// executor.
     #[must_use]
     pub fn new(
-        workbench: Workbench,
+        sessions: Sessions,
+        session: BuildSession,
         bundled_data_dir: Result<PathBuf, SessionError>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let mut session = Self::from_workbench(workbench);
-        session.load_startup(bundled_data_dir, cx);
-        session
+        let mut controller = Self::from_session(session);
+        controller.load_startup(sessions, bundled_data_dir, cx);
+        controller
     }
 
-    /// Creates a controller wrapping an already-prepared `workbench` without running startup
+    /// Creates a controller wrapping an already-prepared `session` without running startup
     /// restores.
     #[must_use]
-    pub fn from_workbench(workbench: Workbench) -> Self {
-        let status = workbench.status().ok();
+    pub fn from_session(session: BuildSession) -> Self {
+        let status = session.status().ok();
         let active_game = status
             .as_ref()
             .map_or(Game::Poe1, |entry| entry.session_status.active_game);
-        let ascendancies = read_ascendancies(&workbench, active_game);
-        let build = workbench.build_view().ok().flatten();
+        let ascendancies = read_ascendancies(&session, active_game);
+        let build = session.build_view().ok().flatten();
         Self {
-            workbench,
+            session,
             status,
             build,
             ascendancies,
@@ -171,10 +173,10 @@ impl SessionController {
         }
     }
 
-    /// Underlying thread-safe [`Workbench`] handle.
+    /// Underlying thread-safe [`BuildSession`] handle.
     #[must_use]
-    pub const fn workbench(&self) -> &Workbench {
-        &self.workbench
+    pub const fn build_session(&self) -> &BuildSession {
+        &self.session
     }
 
     /// Latest desktop status snapshot.
@@ -233,7 +235,7 @@ impl SessionController {
     pub fn is_dirty(&self) -> bool {
         self.has_pending_edits()
             || self.build().is_some_and(|build| build.session.is_dirty)
-            || self.workbench.is_dirty()
+            || self.session.is_dirty()
     }
 
     /// Whether replacing or closing the active build loses work: unsaved changes, or an imported
@@ -303,18 +305,18 @@ impl SessionController {
     /// Runs a read-only calculation on the background executor without blocking the edit queue.
     pub fn query<T: Send + 'static>(
         &self,
-        work: impl FnOnce(&Workbench) -> Result<T, SessionError> + Send + 'static,
+        work: impl FnOnce(&BuildSession) -> Result<T, SessionError> + Send + 'static,
         cx: &App,
     ) -> Task<Result<T, SessionError>> {
-        let workbench = self.workbench.clone();
+        let session = self.session.clone();
         cx.background_executor()
-            .spawn(async move { work(&workbench) })
+            .spawn(async move { work(&session) })
     }
 
     /// Queues a build edit on the background executor and updates cached view models.
     pub fn run_edit(
         &mut self,
-        work: impl FnOnce(&Workbench) -> Result<BuildView, SessionError> + Send + 'static,
+        work: impl FnOnce(&BuildSession) -> Result<BuildView, SessionError> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
         self.run_edit_with_notice(None, false, work, cx);
@@ -325,7 +327,7 @@ impl SessionController {
         &mut self,
         notice: Option<String>,
         replaces_build: bool,
-        work: impl FnOnce(&Workbench) -> Result<BuildView, SessionError> + Send + 'static,
+        work: impl FnOnce(&BuildSession) -> Result<BuildView, SessionError> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
         self.enqueue_edit(notice, replaces_build, work, None, cx);
@@ -335,7 +337,7 @@ impl SessionController {
     /// is gone. A failure shows no error banner: `on_complete` gets the message.
     pub fn run_edit_then(
         &mut self,
-        work: impl FnOnce(&Workbench) -> Result<BuildView, SessionError> + Send + 'static,
+        work: impl FnOnce(&BuildSession) -> Result<BuildView, SessionError> + Send + 'static,
         on_complete: impl FnOnce(EditOutcome, &mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
@@ -348,7 +350,7 @@ impl SessionController {
         &mut self,
         notice: Option<String>,
         replaces_build: bool,
-        work: impl FnOnce(&Workbench) -> Result<BuildView, SessionError> + Send + 'static,
+        work: impl FnOnce(&BuildSession) -> Result<BuildView, SessionError> + Send + 'static,
         on_complete: Option<OpCallback>,
         cx: &mut Context<Self>,
     ) {
@@ -356,9 +358,9 @@ impl SessionController {
         let error_banner = on_complete.is_none();
         self.enqueue(
             PendingOp {
-                work: Box::new(move |workbench| {
-                    let build = work(workbench)?;
-                    OpOutput::edited(workbench, build, notice, replaces_build)
+                work: Box::new(move |session| {
+                    let build = work(session)?;
+                    OpOutput::edited(session, build, notice, replaces_build)
                 }),
                 on_complete,
                 clear_error: true,
@@ -370,21 +372,21 @@ impl SessionController {
         );
     }
 
-    /// Queues a workbench action on the background executor and refreshes cached status and build.
+    /// Queues a session action on the background executor and refreshes cached status and build.
     pub fn run_action(
         &mut self,
-        work: impl FnOnce(&Workbench) -> Result<ActionOutcome, SessionError> + Send + 'static,
+        work: impl FnOnce(&BuildSession) -> Result<ActionOutcome, SessionError> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
         self.enqueue(Self::action_op(work, None), cx);
     }
 
-    /// Queues a workbench action like [`Self::run_action`] and calls `on_complete(ok, cx)` when it
+    /// Queues a session action like [`Self::run_action`] and calls `on_complete(ok, cx)` when it
     /// ends. The callback runs inside an update of the controller, so it must not update the
     /// controller.
     pub fn run_action_then(
         &mut self,
-        work: impl FnOnce(&Workbench) -> Result<ActionOutcome, SessionError> + Send + 'static,
+        work: impl FnOnce(&BuildSession) -> Result<ActionOutcome, SessionError> + Send + 'static,
         on_complete: impl FnOnce(bool, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
@@ -393,11 +395,11 @@ impl SessionController {
     }
 
     fn action_op(
-        work: impl FnOnce(&Workbench) -> Result<ActionOutcome, SessionError> + Send + 'static,
+        work: impl FnOnce(&BuildSession) -> Result<ActionOutcome, SessionError> + Send + 'static,
         on_complete: Option<OpCallback>,
     ) -> PendingOp {
         PendingOp {
-            work: Box::new(move |workbench| OpOutput::action(workbench, work(workbench)?)),
+            work: Box::new(move |session| OpOutput::action(session, work(session)?)),
             on_complete,
             clear_error: true,
             error_banner: true,
@@ -406,23 +408,23 @@ impl SessionController {
         }
     }
 
-    /// Queues startup data loading, last-build restoration, and initial evaluation.
-    pub fn load_startup(
+    /// Queues the game data load of `sessions`, last-build restoration, and initial evaluation.
+    fn load_startup(
         &mut self,
+        sessions: Sessions,
         bundled_data_dir: Result<PathBuf, SessionError>,
         cx: &mut Context<Self>,
     ) {
         self.loading_startup = true;
         self.enqueue(
             PendingOp {
-                work: Box::new(move |workbench| {
-                    workbench.load_startup_data(&bundled_data_dir);
-                    workbench.reopen_last_build();
-                    let status = workbench.status()?;
-                    let build = workbench.build_view()?;
+                work: Box::new(move |session| {
+                    sessions.load_game_data(&bundled_data_dir);
+                    let startup_error = session.reopen_last_build();
+                    let status = session.status()?;
+                    let build = session.build_view()?;
                     let ascendancies =
-                        read_ascendancies(workbench, status.session_status.active_game);
-                    let startup_error = status.last_build_error.clone();
+                        read_ascendancies(session, status.session_status.active_game);
                     Ok(OpOutput::views(OpResult {
                         status,
                         build,

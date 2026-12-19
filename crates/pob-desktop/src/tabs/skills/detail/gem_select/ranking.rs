@@ -74,7 +74,7 @@ impl GemSelect {
         let token = cancel.clone();
         self.ranking.loading = true;
         let query = self.session.read(cx).query(
-            move |wb| wb.rank_gems(key.group_index, key.gem_index, key.stat, &token),
+            move |session| session.rank_gems(key.group_index, key.gem_index, key.stat, &token),
             cx,
         );
         let task = cx.spawn(async move |this, cx| {

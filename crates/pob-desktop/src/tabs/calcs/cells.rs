@@ -167,7 +167,7 @@ impl CellFocus {
             .update(cx, |popup, cx| popup.show(None, anchor, cx));
         let (query, cell) = key.clone();
         let fetch = self.session.read(cx).query(
-            move |workbench| query.source.inspect(workbench, &query.target, Some(&cell)),
+            move |session| query.source.inspect(session, &query.target, Some(&cell)),
             cx,
         );
         self.task = Some(cx.spawn(async move |view, cx| {

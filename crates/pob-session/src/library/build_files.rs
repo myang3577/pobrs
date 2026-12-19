@@ -5,9 +5,9 @@ use crate::SessionError;
 use std::path::Path;
 
 use crate::settings::store::write_atomic;
-use crate::{BuildImportSummary, Workbench};
+use crate::{BuildImportSummary, BuildSession};
 
-impl Workbench {
+impl BuildSession {
     /// Imports a build from a UTF-8 XML or share-code file on disk.
     ///
     /// # Errors

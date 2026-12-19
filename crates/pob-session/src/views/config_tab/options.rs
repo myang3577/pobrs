@@ -6,7 +6,7 @@ use pob_build::{ConfigChoiceView, ConfigOptionView, ConfigSectionView};
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 
 use crate::edit::config::ConfigValue;
-use crate::{BuildView, SessionError, Workbench};
+use crate::{BuildSession, BuildView, SessionError};
 
 /// The option of the boss skill presets. A selected preset locks the enemy damage type.
 const BOSS_PRESET: &str = "presetBossSkills";
@@ -326,7 +326,7 @@ pub fn config_edit(row: &OptionRow<'_>, value: Option<&ConfigOptionValue>) -> Op
     })
 }
 
-impl Workbench {
+impl BuildSession {
     /// Applies an edit of a config option to the active build.
     ///
     /// # Errors

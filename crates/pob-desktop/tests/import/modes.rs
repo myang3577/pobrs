@@ -33,7 +33,7 @@ fn asks_before_an_import_replaces_the_saved_build(cx: &mut TestAppContext) {
         return;
     };
     let (_, session, tab, cx) = open_import(&fixture, cx);
-    let saved = session.read_with(cx, |session, _| session.workbench().save_build("Main"));
+    let saved = session.read_with(cx, |session, _| session.build_session().save_build("Main"));
     assert!(saved.is_ok());
     session.update(cx, SessionController::refresh);
     cx.run_until_parked();
@@ -75,7 +75,7 @@ fn adds_a_comparison_without_a_change_of_the_build(cx: &mut TestAppContext) {
     press_enter(&tab, cx);
 
     let labels = session.read_with(cx, |session, _| {
-        session.workbench().compare_view().map(|v| v.labels)
+        session.build_session().compare_view().map(|v| v.labels)
     });
     assert_eq!(labels.ok(), Some(vec!["Imported comparison".to_owned()]));
     assert_eq!(
@@ -133,7 +133,7 @@ fn saving_in_the_guard_persists_the_original_then_imports_the_new_build(cx: &mut
     let (app, session, tab, cx) = open_import(&fixture, cx);
     assert!(
         session
-            .read_with(cx, |session, _| session.workbench().save_build("Main"))
+            .read_with(cx, |session, _| session.build_session().save_build("Main"))
             .is_ok()
     );
     session.update(cx, |session, cx| {
@@ -154,7 +154,7 @@ fn saving_in_the_guard_persists_the_original_then_imports_the_new_build(cx: &mut
     );
     let saved_level = session.read_with(cx, |session, _| {
         session
-            .workbench()
+            .build_session()
             .load_saved_build("Main")
             .map(|build| build.level)
     });

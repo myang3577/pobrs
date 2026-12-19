@@ -201,12 +201,13 @@ impl BuildState {
     }
 
     /// Replaces the loaded data for the game. A build of the game gets the socket groups of its
-    /// granted skills. A clean build stays clean.
-    pub fn load_game_data(&mut self, game_data: GameData) {
+    /// granted skills. A clean build stays clean. Many states can share one loaded `GameData`.
+    pub fn load_game_data(&mut self, game_data: impl Into<Arc<GameData>>) {
+        let game_data = game_data.into();
         let game = game_data.game;
         match game {
-            Game::Poe1 => self.poe1_data = Some(Arc::new(game_data)),
-            Game::Poe2 => self.poe2_data = Some(Arc::new(game_data)),
+            Game::Poe1 => self.poe1_data = Some(game_data),
+            Game::Poe2 => self.poe2_data = Some(game_data),
         }
         if self.active_build().is_some_and(|doc| doc.game == game) {
             let clean = !self.is_dirty();
@@ -247,6 +248,18 @@ impl BuildState {
     #[must_use]
     pub fn active_build_name(&self) -> Option<&str> {
         self.build_name.as_deref()
+    }
+
+    /// Count of active build replacements.
+    #[must_use]
+    pub const fn build_generation(&self) -> u64 {
+        self.build_generation
+    }
+
+    /// Count of active build and game data changes that can change a calculation.
+    #[must_use]
+    pub const fn revision(&self) -> u64 {
+        self.revision
     }
 
     /// Returns whether the active build differs from its last clean (saved, loaded, or imported)

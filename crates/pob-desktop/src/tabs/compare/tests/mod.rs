@@ -74,7 +74,7 @@ impl<'a> CompareTest<'a> {
         let (xml, label) = (xml.to_owned(), label.to_owned());
         let model = self.model();
         model.update(self.cx, |model, cx| {
-            model.run(move |wb| wb.add_compared_build(&xml, &label), cx);
+            model.run(move |session| session.add_compared_build(&xml, &label), cx);
         });
         self.cx.run_until_parked();
     }

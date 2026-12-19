@@ -201,7 +201,7 @@ impl ConfigTab {
             return;
         };
         self.session.update(cx, |session, cx| {
-            session.run_edit(move |workbench| workbench.apply_config_edit(edit), cx);
+            session.run_edit(move |session| session.apply_config_edit(edit), cx);
         });
     }
 }

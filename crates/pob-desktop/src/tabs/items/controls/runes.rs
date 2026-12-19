@@ -54,7 +54,10 @@ impl RuneControls {
                 move |c: &ItemControls| c.runes.boxes.get(index).map(|rune| &rune.choice),
                 move |c: &mut ItemControls, rune: Option<String>, cx| {
                     let item_id = c.item_id;
-                    c.edit(move |wb| wb.set_item_rune(item_id, index, rune), cx);
+                    c.edit(
+                        move |session| session.set_item_rune(item_id, index, rune),
+                        cx,
+                    );
                 },
                 cx,
             );

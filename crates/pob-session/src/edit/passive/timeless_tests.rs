@@ -12,7 +12,7 @@ use pob_data_gen::game_data::{
     LegionData, LegionNodeDef, TimelessIndex, TimelessLuts, TimelessNodeIndex,
 };
 
-use crate::Workbench;
+use crate::BuildSession;
 use crate::tests::{loaded_state, test_state};
 use crate::views::tree::annotation_tests::positioned_data;
 
@@ -31,7 +31,7 @@ impl Drop for TimelessTableDir {
 
 fn timeless_desktop(
     name: &str,
-) -> Result<(Workbench, TimelessTableDir), Box<dyn std::error::Error>> {
+) -> Result<(BuildSession, TimelessTableDir), Box<dyn std::error::Error>> {
     let mut game_data = positioned_data()?;
     game_data.data.legion = LegionData {
         nodes: vec![LegionNodeDef {

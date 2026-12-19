@@ -54,9 +54,10 @@ impl ItemSetManagerModal {
         });
         let shared_focus = list_focus_handle(cx);
         let game = session.read(cx).active_game();
-        let query = session
-            .read(cx)
-            .query(move |wb| wb.list_shared_item_sets(game), cx);
+        let query = session.read(cx).query(
+            move |session| session.library().list_shared_item_sets(game),
+            cx,
+        );
         let build = BuildSetCore::new(session, SetKind::ItemSet, cx);
         let load_task = cx.spawn(async move |this, cx| {
             let result = query.await;
