@@ -2,7 +2,9 @@
 
 use gpui::{Context, Entity, Window, prelude::*};
 use pob_build::GemUpdate;
+use pob_core::Game;
 use pob_session::views::skill_views::GemView;
+use pob_session::views::skill_views::count_input::count_input;
 use rubigo::{NumberField, NumberFieldEvent, TextInputEvent};
 
 use super::GemRowControls;
@@ -13,48 +15,53 @@ use crate::tabs::skills::detail::GroupIdentity;
 pub(super) struct NumericEdit {
     group: GroupIdentity,
     gem_index: usize,
-    original: Option<u32>,
+    original: Option<f64>,
 }
 
-/// Static descriptor binding one gem numeric field to its edit slot, bounds, and update patch.
+/// Static descriptor binding one gem numeric field to its edit slot and update patch.
 pub(super) struct NumericFieldSpec {
-    min: u32,
-    max: u32,
     slot: fn(&mut GemRowControls) -> &mut Option<NumericEdit>,
-    current: fn(&GemView) -> Option<u32>,
-    build_patch: fn(u32) -> GemUpdate,
+    current: fn(&GemView) -> Option<f64>,
+    /// The stored value and the update for a committed value in a game.
+    build_patch: fn(Game, f64) -> (f64, GemUpdate),
 }
 
 pub(super) const LEVEL_SPEC: NumericFieldSpec = NumericFieldSpec {
-    min: 1,
-    max: 40,
     slot: |row| &mut row.level_edit,
-    current: |gem| gem.level,
-    build_patch: |val| GemUpdate {
-        level: Some(val),
-        ..GemUpdate::default()
+    current: |gem| gem.level.map(f64::from),
+    build_patch: |_, val| {
+        let level = clamp_u32(val, 1, 40);
+        let patch = GemUpdate {
+            level: Some(level),
+            ..GemUpdate::default()
+        };
+        (f64::from(level), patch)
     },
 };
 
 pub(super) const QUALITY_SPEC: NumericFieldSpec = NumericFieldSpec {
-    min: 0,
-    max: 100,
     slot: |row| &mut row.quality_edit,
-    current: |gem| gem.quality,
-    build_patch: |val| GemUpdate {
-        quality: Some(val),
-        ..GemUpdate::default()
+    current: |gem| gem.quality.map(f64::from),
+    build_patch: |_, val| {
+        let quality = clamp_u32(val, 0, 100);
+        let patch = GemUpdate {
+            quality: Some(quality),
+            ..GemUpdate::default()
+        };
+        (f64::from(quality), patch)
     },
 };
 
 pub(super) const COUNT_SPEC: NumericFieldSpec = NumericFieldSpec {
-    min: 0,
-    max: 999,
     slot: |row| &mut row.count_edit,
-    current: |gem| Some(gem.count),
-    build_patch: |val| GemUpdate {
-        count: Some(val),
-        ..GemUpdate::default()
+    current: |gem| Some(gem.count.get()),
+    build_patch: |game, val| {
+        let count = count_input(game, val);
+        let patch = GemUpdate {
+            count: Some(count),
+            ..GemUpdate::default()
+        };
+        (count.get(), patch)
     },
 };
 
@@ -99,6 +106,7 @@ impl GemRowControls {
 
     pub(super) fn commit_numeric_field(
         &mut self,
+        field: &Entity<NumberField>,
         event: NumberFieldEvent,
         spec: &NumericFieldSpec,
         cx: &mut Context<Self>,
@@ -119,32 +127,35 @@ impl GemRowControls {
         let Some(edit) = edit else {
             return;
         };
-        if !edit.group.is_current_in(self.session.read(cx)) {
+        let session = self.session.read(cx);
+        if !edit.group.is_current_in(session) {
             return;
         }
-        let next = clamp_u32(val, spec.min, spec.max);
+        let (next, patch) = (spec.build_patch)(session.active_game(), val);
+        // A `PoE` 1 count field shows the whole number that it stores.
+        field.update(cx, |field, cx| field.set_value(Some(next), cx));
         if edit.original == Some(next) {
             return;
         }
         let (gi, idx) = (edit.group.group_index, edit.gem_index);
         self.session.update(cx, |session, cx| {
-            session.update_gem(gi, idx, (spec.build_patch)(next), cx);
+            session.update_gem(gi, idx, patch, cx);
         });
     }
 }
 
-pub(super) fn int_number_field(
+/// A gem number field in `min..=max`. A field that is not `whole` also takes a fraction.
+pub(super) fn number_field(
     min: f64,
     max: f64,
+    whole: bool,
     window: &mut Window,
     cx: &mut Context<GemRowControls>,
 ) -> Entity<NumberField> {
     cx.new(|cx| {
-        NumberField::new(None, window, cx)
-            .integer()
-            .range(min, max)
-            .step_buttons()
-            .compact(cx)
+        let field = NumberField::new(None, window, cx);
+        let field = if whole { field.integer() } else { field };
+        field.range(min, max).step_buttons().compact(cx)
     })
 }
 

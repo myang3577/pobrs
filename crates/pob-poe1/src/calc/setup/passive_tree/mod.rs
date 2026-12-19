@@ -14,6 +14,7 @@ mod timeless;
 mod timeless_abyss;
 mod timeless_catalog;
 mod timeless_scan;
+mod unconnected;
 
 pub(super) use allocated::add_tree_effects;
 pub use annotations::passive_tree_annotations;
@@ -31,3 +32,4 @@ pub use timeless_scan::{
     TimelessNodeChange, TimelessScanError, TimelessSeedNode, TimelessSeedScan,
     TimelessSmallPassives, active_ascendancy, timeless_radius_nodes, timeless_radius_nodes_with,
 };
+pub use unconnected::unconnected_nodes;

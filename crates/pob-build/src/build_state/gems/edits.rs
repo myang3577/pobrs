@@ -1,7 +1,7 @@
 //! Edits for gem and skill group calculation controls.
 
 use pob_core::Game;
-use pob_core::build_xml::{GemSpec, SkillGroup, SkillWeaponSets};
+use pob_core::build_xml::{GemSpec, SkillCount, SkillGroup, SkillWeaponSets};
 
 use super::super::BuildState;
 use super::super::edit::{active_skill_set_ref, not_found, skill_group_mut, trim_non_empty};
@@ -43,8 +43,9 @@ impl<T> PatchField<T> {
     }
 }
 
-pub(super) fn validate_count(label: &str, value: u32) -> Result<(), BuildError> {
-    if value > MAX_SKILL_COUNT {
+pub(super) fn validate_count(label: &str, value: impl Into<SkillCount>) -> Result<(), BuildError> {
+    let value = value.into();
+    if value > SkillCount::from(MAX_SKILL_COUNT) {
         return Err(BuildError::InvalidInput(format!(
             "{label} {value} is not in 0..={MAX_SKILL_COUNT}"
         )));
@@ -59,8 +60,8 @@ pub struct GemUpdate {
     pub level: Option<u32>,
     /// New gem quality (`0..=100`).
     pub quality: Option<u32>,
-    /// New gem count (`0..=999`).
-    pub count: Option<u32>,
+    /// New gem count (`0..=999`). `PoE` 2 counts can have a fraction.
+    pub count: Option<SkillCount>,
     /// Whether the first skill of the gem is enabled, if it has a global effect.
     pub enable_global1: Option<bool>,
     /// Whether the second skill of the gem is enabled, if it has a global effect.
@@ -168,7 +169,7 @@ pub struct SkillGroupUpdate {
     /// New socket slot. [`PatchField::Clear`] or blank clears it.
     pub slot: PatchField<String>,
     /// New skill count override (`0..=999`). [`PatchField::Clear`] clears it.
-    pub group_count: PatchField<u32>,
+    pub group_count: PatchField<SkillCount>,
     /// New 1-based main active skill index (must be at least 1). The calculation clamps indexes
     /// above the group's active skill count.
     pub main_active_skill: Option<u32>,
@@ -252,7 +253,7 @@ fn apply_group_fields(
     group: &mut SkillGroup,
     label: PatchField<String>,
     slot_change: Option<(Option<String>, bool)>,
-    group_count: PatchField<u32>,
+    group_count: PatchField<SkillCount>,
 ) {
     match label {
         PatchField::Keep => {}

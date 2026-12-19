@@ -13,6 +13,7 @@ use gpui::{
 use pob_build::{GemTooltip, GemUpdate, PreviewStatDelta, SkillEditPreview};
 use pob_session::gems::GemSocket;
 use pob_session::views::skill_views::GemView;
+use pob_session::views::skill_views::count_input::MAX_COUNT_INPUT;
 use pob_session::views::skill_views::display::CORRUPTION_OPTIONS;
 use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, TextInputEvent};
 
@@ -24,9 +25,7 @@ use super::previews::{
     show_skill_diffs,
 };
 use crate::session::{OwnedGemPick, SessionController};
-use numeric::{
-    COUNT_SPEC, LEVEL_SPEC, NumericEdit, QUALITY_SPEC, int_number_field, sync_num_field,
-};
+use numeric::{COUNT_SPEC, LEVEL_SPEC, NumericEdit, QUALITY_SPEC, number_field, sync_num_field};
 
 pub(crate) const REMOVE_COL_W: f32 = 24.0;
 pub(crate) const NAME_COL_W: f32 = 304.0;
@@ -85,9 +84,9 @@ impl GemRowControls {
     ) -> Self {
         let select = cx
             .new(|cx| GemSelect::new(session.clone(), group_index, gem_index, catalog, window, cx));
-        let level_field = int_number_field(1.0, 40.0, window, cx);
-        let quality_field = int_number_field(0.0, 100.0, window, cx);
-        let count_field = int_number_field(0.0, 999.0, window, cx);
+        let level_field = number_field(1.0, 40.0, true, window, cx);
+        let quality_field = number_field(0.0, 100.0, true, window, cx);
+        let count_field = number_field(0.0, MAX_COUNT_INPUT, false, window, cx);
         let corruption_entries: Vec<SelectEntry> = CORRUPTION_OPTIONS
             .iter()
             .map(|&(_, label)| SelectEntry::option(label))
@@ -123,8 +122,8 @@ impl GemRowControls {
             );
             subscriptions.push(cx.subscribe(
                 field,
-                move |this, _, event: &NumberFieldEvent, cx| {
-                    this.commit_numeric_field(*event, spec, cx);
+                move |this, field, event: &NumberFieldEvent, cx| {
+                    this.commit_numeric_field(&field, *event, spec, cx);
                 },
             ));
         }
@@ -235,7 +234,7 @@ impl GemRowControls {
         if reset_all || self.count_edit.is_none() {
             sync_num_field(
                 &self.count_field,
-                gem.map(|g| f64::from(g.count)),
+                gem.map(|g| g.count.get()),
                 disabled,
                 reset_all,
                 cx,

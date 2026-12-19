@@ -1,17 +1,14 @@
 //! The allocated nodes that a load of a build unallocates because they have no path to a start
 //! node.
 
-#[cfg(test)]
-mod tests;
-
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::disconnected_nodes;
 
-use super::choices::{clear_locked_attributes, clear_variants};
-use super::weapon_sets::remove_from_weapon_sets;
-use super::{root_nodes, start_nodes};
+use super::super::choices::{clear_locked_attributes, clear_variants};
+use super::super::weapon_sets::remove_from_weapon_sets;
+use super::super::{root_nodes, start_nodes};
 use crate::GameData;
 
 /// Unallocates the nodes of each `PoE` 2 spec of `doc` that have no path to a start node, as

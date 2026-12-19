@@ -39,6 +39,13 @@ pub(super) fn spec(state: &BuildState) -> Result<&TreeSpec, &'static str> {
     active_spec(state.active_build().ok_or("no build")?).ok_or("no spec")
 }
 
+/// The allocated nodes of the active spec, in ascending order.
+pub(super) fn sorted_nodes(state: &BuildState) -> Result<Vec<u32>, &'static str> {
+    let mut nodes = spec(state)?.nodes.clone();
+    nodes.sort_unstable();
+    Ok(nodes)
+}
+
 /// A `PoE` 2 build of `class_name` (class 1) with the `nodes` and the inner XML of `<Overrides>`.
 pub(super) fn poe2_build(class_name: &str, nodes: &str, overrides: &str) -> String {
     format!(
