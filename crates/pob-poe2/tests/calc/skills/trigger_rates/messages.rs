@@ -4,9 +4,10 @@ use pob_poe2::calc::CalcOutput;
 use serde_json::json;
 
 use super::{
-    CRIT_SUPPORT, DODGE_SUPPORT, eval_alone, eval_meta, eval_meta_with, eval_triggered, mods,
+    CRIT_SUPPORT, DODGE_SUPPORT, eval_alone, eval_meta, eval_meta_with, eval_triggered, mods, near,
     spell, with_level,
 };
+use crate::common::builders::num;
 use crate::common::skill_def;
 
 const SELF_CAST: &str = "DPS reported assuming Self-Cast";
@@ -52,6 +53,20 @@ fn a_meta_gem_without_energy_assumes_self_cast() -> Result<(), String> {
         )
     );
     Ok(())
+}
+
+#[test]
+fn a_meta_gem_without_a_config_assumes_self_cast() -> Result<(), String> {
+    // `CalcTriggers.lua:1036-1038`. The trigger rate stays that of a self-cast skill.
+    let unsupported = "SupportSpellslingerPlayer";
+    let out = eval_meta(unsupported, &["First"], "")?;
+    assert_eq!(
+        messages(&out),
+        (Some("Meta is not supported yet"), Some(SELF_CAST))
+    );
+    assert!(out.number("SkillTriggerRate").is_none());
+    let alone = eval_alone(&spell("First"), "")?;
+    near(num(&out, "TotalDPS")?, num(&alone, "TotalDPS")?)
 }
 
 #[test]

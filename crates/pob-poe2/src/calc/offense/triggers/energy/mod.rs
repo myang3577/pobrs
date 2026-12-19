@@ -8,7 +8,7 @@ use pob_core::breakdown::CalcBreakdown;
 use pob_core::build_xml::GemSpec;
 use pob_core::calc_mode::tabulated_mods;
 use pob_core::mod_db::{Mod, ModStore, ModType};
-use pob_data_gen::game_data::SkillDef;
+use pob_data_gen::game_data::{SkillDef, SupportedActor};
 
 mod gain;
 
@@ -343,15 +343,30 @@ impl<'a> TriggerContext<'a> {
     ) -> Option<Trigger> {
         let skill = triggered.main;
         let mut types = skill.skill.skill_types.iter().cloned().collect();
-        let (source, meta_gem) =
+        // Upstream `triggeredBy`: the first linked support with `isTrigger`.
+        let (support, meta_gem) =
             skill::link_supports(skill.group_gems, self.data, skill.skill, &mut types)
                 .into_iter()
-                .find_map(|(support, gem)| Some((energy_source(&support.id)?, gem)))?;
+                .find(|(support, _)| support.supported_actor == SupportedActor::Player)?;
         let prepared = self.prepare(skill, triggered.slot);
         if prepared.data("energyPerCastTimeMs") == 0.0 {
             return None;
         }
-        let meta = self.meta_gem(triggered, meta_gem, source)?;
+        let meta_skill = self.meta_skill(triggered, meta_gem);
+        let (source, (main, meta_skill)) = match (energy_source(&support.id), meta_skill) {
+            (Some(source), Some(meta_skill)) => (source, meta_skill),
+            (_, meta_skill) => {
+                // `CalcTriggers.lua:1036-1038`.
+                let name = meta_skill.map_or(&support.name, |(main, _)| &main.skill.name);
+                return Some(Trigger::self_cast(format!("{name} is not supported yet")));
+            }
+        };
+        let meta = MetaGem {
+            main,
+            skill: meta_skill,
+            source,
+            costs: self.energy_costs(triggered),
+        };
         let meta_name = &meta.main.skill.name;
         if let Some(message) = meta.energy_problem() {
             return Some(Trigger::self_cast(message));
@@ -414,14 +429,26 @@ impl<'a> TriggerContext<'a> {
         }))
     }
 
-    /// The meta gem `gem` in the socket group of the triggered skill.
-    fn meta_gem(
+    /// The meta skill of the gem `gem` in the socket group of the triggered skill
+    /// (`findMetaGemSkill`).
+    fn meta_skill(
         &self,
         triggered: &SkillInstance<'_, '_>,
         gem: &GemSpec,
-        source: EnergySource,
-    ) -> Option<MetaGem<'a>> {
-        let mut meta = None;
+    ) -> Option<(MainSkill<'a>, PreparedSkill<'a>)> {
+        self.active_skills().find_map(|(main, slot)| {
+            if !std::ptr::eq(main.group_gems, triggered.main.group_gems)
+                || !main.gem.is_some_and(|own| std::ptr::eq(own, gem))
+            {
+                return None;
+            }
+            let skill = self.prepare(&main, slot);
+            skill.has_type("Meta").then_some((main, skill))
+        })
+    }
+
+    /// Name and Energy cost of each skill in the socket group of the triggered skill.
+    fn energy_costs(&self, triggered: &SkillInstance<'_, '_>) -> Vec<(String, f64)> {
         let mut costs = Vec::new();
         for (main, slot) in self.active_skills() {
             if !std::ptr::eq(main.group_gems, triggered.main.group_gems) {
@@ -435,15 +462,7 @@ impl<'a> TriggerContext<'a> {
                 let time = main.skill.cast_time.unwrap_or(0.0) + added * 2.0;
                 costs.push((main.skill.name.clone(), time * 1000.0 / cast_time_ms));
             }
-            if skill.has_type("Meta") && main.gem.is_some_and(|own| std::ptr::eq(own, gem)) {
-                meta = Some((main, skill));
-            }
         }
-        meta.map(|(main, skill)| MetaGem {
-            main,
-            skill,
-            source,
-            costs,
-        })
+        costs
     }
 }
