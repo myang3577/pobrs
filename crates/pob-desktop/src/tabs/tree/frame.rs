@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use gpui::{
     App, Bounds, ContentMask, Context, Corners, Entity, Hitbox, HitboxBehavior, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, ScrollEvent, Window, point, px, size,
+    MouseExitEvent, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, ScrollEvent, Window, point,
+    px, size,
 };
 use pob_tree_model::camera::Camera;
 use pob_tree_model::draw::{BasePointer, RING_FRAME_MS, has_turning_rings};
@@ -276,6 +277,12 @@ pub(crate) fn paint(
     window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
         if phase.bubble() {
             entity.update(cx, |tab, cx| tab.mouse_up(event, cx));
+        }
+    });
+    let entity = tab.clone();
+    window.on_mouse_event(move |_: &MouseExitEvent, phase, _, cx| {
+        if phase.bubble() {
+            entity.update(cx, TreeTab::pointer_left_window);
         }
     });
     let entity = tab.clone();
