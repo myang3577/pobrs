@@ -5,18 +5,18 @@ use pob_core::Game;
 use super::HitQuery;
 use crate::camera::Camera;
 use crate::geometry::Point;
-use crate::layout::{GraphNode, NodeKind, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::radii::NodeRadii;
 use crate::scene::NodeSet;
 use crate::test_support::{graph, node};
 
-const KINDS: [NodeKind; 6] = [
-    NodeKind::Normal,
-    NodeKind::Notable,
-    NodeKind::Keystone,
-    NodeKind::Mastery,
-    NodeKind::Socket,
-    NodeKind::Start,
+const KINDS: [NodeStyle; 6] = [
+    NodeStyle::Normal,
+    NodeStyle::Notable,
+    NodeStyle::Keystone,
+    NodeStyle::Mastery,
+    NodeStyle::Socket,
+    NodeStyle::Start,
 ];
 
 /// The camera at scale 1 with the tree origin at the view origin.
@@ -67,11 +67,11 @@ fn scattered_graph() -> TreeGraph {
         .collect();
     let edges = [-401.0, -400.0, -399.0, -1.0, 0.0, 1.0, 399.0, 400.0, 401.0];
     for (id, at) in (2000_u32..).zip(edges) {
-        nodes.push(node(id, NodeKind::Normal, at, 400.0 - at));
+        nodes.push(node(id, NodeStyle::Normal, at, 400.0 - at));
     }
     // Two nodes at one place: the first one wins.
-    nodes.push(node(3000, NodeKind::Normal, 5.0, 5.0));
-    nodes.push(node(3001, NodeKind::Normal, 5.0, 5.0));
+    nodes.push(node(3000, NodeStyle::Normal, 5.0, 5.0));
+    nodes.push(node(3001, NodeStyle::Normal, 5.0, 5.0));
     graph(Game::Poe2, nodes, &[])
 }
 
@@ -171,8 +171,8 @@ fn finds_the_node_under_a_point_and_nothing_elsewhere() {
     let pair = graph(
         Game::Poe1,
         vec![
-            node(1, NodeKind::Normal, -1000.0, -500.0),
-            node(2, NodeKind::Normal, 1000.0, 500.0),
+            node(1, NodeStyle::Normal, -1000.0, -500.0),
+            node(2, NodeStyle::Normal, 1000.0, 500.0),
         ],
         &[],
     );
@@ -185,8 +185,8 @@ fn picks_the_nearest_node_in_reach() {
     let close = graph(
         Game::Poe1,
         vec![
-            node(1, NodeKind::Normal, 0.0, 0.0),
-            node(2, NodeKind::Normal, 10.0, 0.0),
+            node(1, NodeStyle::Normal, 0.0, 0.0),
+            node(2, NodeStyle::Normal, 10.0, 0.0),
         ],
         &[],
     );
@@ -196,7 +196,7 @@ fn picks_the_nearest_node_in_reach() {
 
 #[test]
 fn hits_the_outer_ring_of_a_sprite_node_with_sprite_radii() {
-    let single = graph(Game::Poe1, vec![node(1, NodeKind::Normal, 0.0, 0.0)], &[]);
+    let single = graph(Game::Poe1, vec![node(1, NodeStyle::Normal, 0.0, 0.0)], &[]);
     let at = Point::new(30.0, 0.0);
     // Distance 30 is outside the plain radius (18), and inside the `PoE` 1 sprite radius (40).
     assert_eq!(id_at(&single, at.x, at.y), None);
@@ -208,14 +208,14 @@ fn hits_the_outer_ring_of_a_sprite_node_with_sprite_radii() {
 fn skips_hidden_class_starts_and_keeps_ascendancy_starts() {
     let ascendancy_start = GraphNode {
         ascendancy_name: Some("Pathfinder".to_owned()),
-        ..node(2, NodeKind::Start, 200.0, 0.0)
+        ..node(2, NodeStyle::Start, 200.0, 0.0)
     };
     let list = graph(
         Game::Poe2,
         vec![
-            node(1, NodeKind::Start, 0.0, 0.0),
+            node(1, NodeStyle::Start, 0.0, 0.0),
             ascendancy_start,
-            node(3, NodeKind::Normal, 12.0, 0.0),
+            node(3, NodeStyle::Normal, 12.0, 0.0),
         ],
         &[],
     );
@@ -233,8 +233,8 @@ fn finds_a_locked_node_only_when_it_is_allocated() {
     let graph = graph(
         Game::Poe2,
         vec![
-            node(1, NodeKind::Normal, 0.0, 0.0),
-            node(2, NodeKind::Normal, 25.0, 0.0),
+            node(1, NodeStyle::Normal, 0.0, 0.0),
+            node(2, NodeStyle::Normal, 25.0, 0.0),
         ],
         &[],
     );

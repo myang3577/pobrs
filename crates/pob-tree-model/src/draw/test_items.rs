@@ -7,7 +7,7 @@ use crate::color::Rgba;
 use crate::draw::frame::Frame;
 use crate::draw::items::{DrawItem, Segment, SpriteDraw, Stroke};
 use crate::geometry::Point;
-use crate::layout::{NodeKind, TreeGraph};
+use crate::layout::{NodeStyle, TreeGraph};
 use crate::scene::TreeScene;
 use crate::test_support::{graph, node};
 
@@ -21,11 +21,11 @@ pub(in crate::draw) fn camera(scale: f64, (x, y): (f64, f64)) -> Camera {
 
 /// `PoE` 1 nodes 1, 2 (of kind `middle`), and 3 at X 0, 100, and 200, with `edges`. Node 3 is
 /// locked: it unlocks with node 99, which no build allocates.
-pub(in crate::draw) fn line_with_locked_end(middle: NodeKind, edges: &[(u32, u32)]) -> TreeGraph {
-    let mut locked = node(3, NodeKind::Normal, 200.0, 0.0);
+pub(in crate::draw) fn line_with_locked_end(middle: NodeStyle, edges: &[(u32, u32)]) -> TreeGraph {
+    let mut locked = node(3, NodeStyle::Normal, 200.0, 0.0);
     locked.unlock_nodes = vec![99];
     let nodes = vec![
-        node(1, NodeKind::Normal, 0.0, 0.0),
+        node(1, NodeStyle::Normal, 0.0, 0.0),
         node(2, middle, 100.0, 0.0),
         locked,
     ];
@@ -35,10 +35,10 @@ pub(in crate::draw) fn line_with_locked_end(middle: NodeKind, edges: &[(u32, u32
 /// `PoE` 1 nodes 1, 2, and 3 in a row, and socket 4 below node 1.
 pub(in crate::draw) fn row() -> TreeGraph {
     let nodes = vec![
-        node(1, NodeKind::Normal, 0.0, 0.0),
-        node(2, NodeKind::Normal, 100.0, 0.0),
-        node(3, NodeKind::Normal, 200.0, 0.0),
-        node(4, NodeKind::Socket, 0.0, 100.0),
+        node(1, NodeStyle::Normal, 0.0, 0.0),
+        node(2, NodeStyle::Normal, 100.0, 0.0),
+        node(3, NodeStyle::Normal, 200.0, 0.0),
+        node(4, NodeStyle::Socket, 0.0, 100.0),
     ];
     graph(Game::Poe1, nodes, &[(1, 2), (2, 3), (1, 4)])
 }

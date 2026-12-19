@@ -8,7 +8,7 @@ use pob_data_gen::tree::PassiveTreeData;
 use pob_tree_model::art::{ImageId, TreeArt};
 use pob_tree_model::color::Rgba;
 use pob_tree_model::geometry::{Point, Size};
-use pob_tree_model::layout::{ClusterGraph, GraphNode, NodeKind, NodeOverride, TreeGraph};
+use pob_tree_model::layout::{ClusterGraph, GraphNode, NodeStyle, NodeTextOverride, TreeGraph};
 use pob_tree_model::overlay::{
     AnnotationIndex, FixedJewelRadii, SpecCompare, WeaponSetNodes, socket_radii,
 };
@@ -180,14 +180,14 @@ pub(crate) struct BuildTree {
     pub(crate) overrides: FxHashMap<u32, NodeOverrideView>,
 }
 
-fn node_kind(kind: TreeNodeKind) -> NodeKind {
+fn node_style(kind: TreeNodeKind) -> NodeStyle {
     match kind {
-        TreeNodeKind::Normal => NodeKind::Normal,
-        TreeNodeKind::Notable => NodeKind::Notable,
-        TreeNodeKind::Keystone => NodeKind::Keystone,
-        TreeNodeKind::Mastery => NodeKind::Mastery,
-        TreeNodeKind::Socket => NodeKind::Socket,
-        TreeNodeKind::Start => NodeKind::Start,
+        TreeNodeKind::Normal => NodeStyle::Normal,
+        TreeNodeKind::Notable => NodeStyle::Notable,
+        TreeNodeKind::Keystone => NodeStyle::Keystone,
+        TreeNodeKind::Mastery => NodeStyle::Mastery,
+        TreeNodeKind::Socket => NodeStyle::Socket,
+        TreeNodeKind::Start => NodeStyle::Start,
     }
 }
 
@@ -202,7 +202,7 @@ fn cluster_node(view: &TreeNodeView) -> GraphNode {
         active_effect_image: view.active_effect_image.clone(),
         node_overlay: view.node_overlay.clone(),
         connection_art: view.connection_art.clone(),
-        ..GraphNode::new(view.id, node_kind(view.kind), Point::new(view.x, view.y))
+        ..GraphNode::new(view.id, node_style(view.kind), Point::new(view.x, view.y))
     }
 }
 
@@ -229,10 +229,10 @@ impl BuildTree {
                 .map(|&[from, to]| (from, to))
                 .collect(),
         };
-        let choices: Vec<NodeOverride> = build
+        let choices: Vec<NodeTextOverride> = build
             .node_overrides
             .iter()
-            .map(|view| NodeOverride {
+            .map(|view| NodeTextOverride {
                 node_id: view.node_id,
                 name: view.name.clone(),
                 icon: view.icon.clone(),

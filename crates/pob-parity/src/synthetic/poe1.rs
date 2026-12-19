@@ -1,32 +1,32 @@
 //! Synthetic `PoE 1` builds.
 
-use super::ConfigValue::{Bool, Num, Text};
-use super::{Gem, SkillGroup, SyntheticBuild, SyntheticItem};
+use super::SyntheticConfigValue::{Bool, Num, Text};
+use super::{SyntheticBuild, SyntheticGem, SyntheticItem, SyntheticSkillGroup};
 
 const BARE: SyntheticBuild = SyntheticBuild::BARE;
 
-const DETERMINATION: Gem = Gem {
+const DETERMINATION: SyntheticGem = SyntheticGem {
     name: "Determination",
     gem_id: "Metadata/Items/Gems/SkillGemDetermination",
     variant_id: "Determination",
     skill_id: "Determination",
     level: 20,
 };
-const PURITY_OF_FIRE: Gem = Gem {
+const PURITY_OF_FIRE: SyntheticGem = SyntheticGem {
     name: "Purity of Fire",
     gem_id: "Metadata/Items/Gems/SkillGemFireResistAura",
     variant_id: "PurityOfFire",
     skill_id: "PurityOfFire",
     level: 20,
 };
-const HEAVY_STRIKE: Gem = Gem {
+const HEAVY_STRIKE: SyntheticGem = SyntheticGem {
     name: "Heavy Strike",
     gem_id: "Metadata/Items/Gems/SkillGemHeavyStrike",
     variant_id: "HeavyStrike",
     skill_id: "HeavyStrike",
     level: 20,
 };
-const SPARK: Gem = Gem {
+const SPARK: SyntheticGem = SyntheticGem {
     name: "Spark",
     gem_id: "Metadata/Items/Gems/SkillGemSpark",
     variant_id: "Spark",
@@ -34,15 +34,15 @@ const SPARK: Gem = Gem {
     level: 20,
 };
 
-const AURAS: &[SkillGroup] = &[SkillGroup {
+const AURAS: &[SyntheticSkillGroup] = &[SyntheticSkillGroup {
     slot: "Body Armour",
     gems: &[DETERMINATION, PURITY_OF_FIRE],
 }];
-const ATTACK: &[SkillGroup] = &[SkillGroup {
+const ATTACK: &[SyntheticSkillGroup] = &[SyntheticSkillGroup {
     slot: "Weapon 1",
     gems: &[HEAVY_STRIKE],
 }];
-const SPELL: &[SkillGroup] = &[SkillGroup {
+const SPELL: &[SyntheticSkillGroup] = &[SyntheticSkillGroup {
     slot: "Weapon 1",
     gems: &[SPARK],
 }];

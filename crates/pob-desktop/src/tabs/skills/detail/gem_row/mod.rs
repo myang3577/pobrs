@@ -10,7 +10,7 @@ use gpui::{
     Bounds, Context, Entity, EventEmitter, Pixels, SharedString, Subscription, Task, Window,
     prelude::*,
 };
-use pob_app::{GemTooltip, GemUpdate, SkillEditPreview, StatDelta};
+use pob_app::{GemTooltip, GemUpdate, PreviewStatDelta, SkillEditPreview};
 use pob_workbench::gems::GemSocket;
 use pob_workbench::views::skill_views::GemView;
 use pob_workbench::views::skill_views::display::CORRUPTION_OPTIONS;
@@ -62,7 +62,7 @@ pub(crate) struct GemRowControls {
     pub(super) hovered_quality: bool,
     pub(super) quality_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) quality_tooltip: Option<GemTooltip>,
-    pub(super) quality_deltas: Vec<StatDelta>,
+    pub(super) quality_deltas: Vec<PreviewStatDelta>,
     quality_task: Option<Task<()>>,
     pub(super) enabled_hover: HoverDiffState,
     _subscriptions: Vec<Subscription>,

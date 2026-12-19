@@ -8,7 +8,7 @@ use gpui::{
     RenderImage, RenderOnce, SharedString, Styled, StyledImage, StyledText, Window, div, img,
     prelude::FluentBuilder, px, rgb, rgba,
 };
-use pob_app::{GemLineStyle, GemTextColor, GemTooltip, GemTooltipLine, StatDelta};
+use pob_app::{GemLineStyle, GemTextColor, GemTooltip, GemTooltipLine, PreviewStatDelta};
 use pob_core::Game;
 use pob_data_gen::assets::SpriteRect;
 use pob_workbench::Workbench;
@@ -217,7 +217,7 @@ pub fn render_gem_tooltip_line(
 #[must_use]
 pub fn render_gem_quality_tooltip(
     tooltip: Option<&GemTooltip>,
-    deltas: &[StatDelta],
+    deltas: &[PreviewStatDelta],
     show_diffs: bool,
     cx: &App,
 ) -> Option<Div> {

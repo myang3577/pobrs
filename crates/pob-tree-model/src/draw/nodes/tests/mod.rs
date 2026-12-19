@@ -12,7 +12,7 @@ use crate::draw::frame::Frame;
 use crate::draw::items::{DrawItem, Fill, SpriteDraw};
 use crate::draw::test_items::strokes;
 use crate::geometry::Point;
-use crate::layout::{GraphNode, NodeKind, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::scene::{BuildMarks, PointerMarks};
 use crate::test_support;
 
@@ -75,7 +75,7 @@ impl Drawing {
 }
 
 /// A node of `kind` at the tree origin, with `icon`.
-fn icon_node(id: u32, kind: NodeKind, icon: &str) -> GraphNode {
+fn icon_node(id: u32, kind: NodeStyle, icon: &str) -> GraphNode {
     let mut node = test_support::node(id, kind, 0.0, 0.0);
     node.icon = Some(icon.to_owned());
     node

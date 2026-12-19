@@ -3,7 +3,7 @@
 use pob_core::Game;
 
 use super::{kinds_graph, locked_graph, path};
-use crate::layout::{NodeKind, TreeGraph};
+use crate::layout::{NodeStyle, TreeGraph};
 use crate::path::{Trace, accepts_trace_click, is_tracing, trace_ends_at};
 
 /// Allocated 1. Chain 1-2-3-4, a side branch 2-5-4, and the mastery 6 next to 3 and 7.
@@ -11,9 +11,9 @@ fn trace_graph() -> TreeGraph {
     let nodes: Vec<_> = (1..=7)
         .map(|id| {
             let kind = if id == 6 {
-                NodeKind::Mastery
+                NodeStyle::Mastery
             } else {
-                NodeKind::Normal
+                NodeStyle::Normal
             };
             (id, kind)
         })

@@ -17,7 +17,9 @@ use crate::state::items::craft::validate_cluster_destination_socket;
 use crate::state::items::{
     active_item_set_mut, active_item_set_ref, assign_item_slot, new_raw_item, next_item_id,
 };
-use crate::{AppError, GameBundle, StatDelta, UnifiedCalcOutput, active_spec, evaluate_build};
+use crate::{
+    AppError, GameBundle, PreviewStatDelta, UnifiedCalcOutput, active_spec, evaluate_build,
+};
 
 const MAX_WORKERS: usize = 8;
 /// Number of a flask or charm slot that a build does not have. It holds an item that the build
@@ -56,7 +58,7 @@ pub struct ItemComparison {
     /// Name of the item that leaves the slot.
     pub replaced: Option<String>,
     /// Non-zero changes across key headline stats.
-    pub deltas: Vec<StatDelta>,
+    pub deltas: Vec<PreviewStatDelta>,
 }
 
 /// Copy of the build and its game data for a comparison outside the app state lock.

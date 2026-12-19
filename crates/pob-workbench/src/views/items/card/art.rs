@@ -10,7 +10,7 @@ use crate::views::items::BuildItemView;
 
 /// Keys of the header slices and the separator of an item card.
 #[derive(Debug, Clone, PartialEq)]
-pub struct HeaderArt {
+pub struct HeaderArtKeys {
     /// Key of the left cap.
     pub left: String,
     /// Key of the repeated middle.
@@ -42,12 +42,12 @@ const fn rarity_token(rarity: ItemArtRarity) -> &'static str {
 /// The header and separator keys of an item card. A runic `PoE` 2 base uses the
 /// `runicitemsheader*` art when all 3 of its slices exist.
 #[must_use]
-pub fn item_header_art(
+pub fn item_header_art_keys(
     game: Game,
     art_rarity: ItemArtRarity,
     is_runic: bool,
     has_icon: impl Fn(&str) -> bool,
-) -> HeaderArt {
+) -> HeaderArtKeys {
     let token = rarity_token(art_rarity);
     let runic = format!("runicitemsheader{token}");
     let use_runic = is_runic
@@ -69,7 +69,7 @@ pub fn item_header_art(
         (true, Game::Poe1) => POE1_DOUBLE_LINE_HEIGHT,
         (true, Game::Poe2) => POE2_DOUBLE_LINE_HEIGHT,
     };
-    HeaderArt {
+    HeaderArtKeys {
         left: format!("{prefix}left"),
         middle: format!("{prefix}middle"),
         right: format!("{prefix}right"),

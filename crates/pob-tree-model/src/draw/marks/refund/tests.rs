@@ -9,7 +9,7 @@ use super::{push_refund, push_spec_compare};
 use crate::draw::items::{DrawItem, Segment};
 use crate::draw::test_items::{camera, line_with_locked_end, run, strokes};
 use crate::geometry::Point;
-use crate::layout::{Edge, GraphNode, NodeKind, OrbitArc, TreeGraph};
+use crate::layout::{Edge, GraphNode, NodeStyle, OrbitArc, TreeGraph};
 use crate::overlay::SpecCompare;
 use crate::scene::{BuildMarks, NodeSet, PointerMarks};
 use crate::test_support::{graph, node, scene};
@@ -23,7 +23,7 @@ fn set(ids: &[u32]) -> NodeSet {
 /// Normal nodes 1, 2, and 3 at X 0, 100, and 200, joined in a line, with `extra` nodes.
 fn line(extra: Vec<GraphNode>, edges: &[(u32, u32)]) -> TreeGraph {
     let mut nodes: Vec<GraphNode> = (0..3)
-        .map(|index| node(index + 1, NodeKind::Normal, f64::from(index) * 100.0, 0.0))
+        .map(|index| node(index + 1, NodeStyle::Normal, f64::from(index) * 100.0, 0.0))
         .collect();
     nodes.extend(extra);
     graph(Game::Poe1, nodes, edges)
@@ -72,7 +72,7 @@ fn draws_the_edges_and_rings_of_the_refunded_nodes() {
 
 #[test]
 fn draws_no_ring_or_edge_of_a_locked_node() {
-    let graph = line_with_locked_end(NodeKind::Normal, &[(1, 2), (2, 3)]);
+    let graph = line_with_locked_end(NodeStyle::Normal, &[(1, 2), (2, 3)]);
     // The ring of 2 and the edge 1-2. The ring of 3 and the edge 2-3 do not draw.
     assert_eq!(counts(&refund_marks(&graph, &[1, 2, 3], &[2, 3])), (1, 1));
 }
@@ -81,7 +81,7 @@ fn draws_no_ring_or_edge_of_a_locked_node() {
 fn draws_no_refund_edge_across_an_ascendancy_boundary() {
     let ascendancy = GraphNode {
         ascendancy_name: Some("Juggernaut".to_owned()),
-        ..node(4, NodeKind::Normal, 300.0, 0.0)
+        ..node(4, NodeStyle::Normal, 300.0, 0.0)
     };
     let graph = line(vec![ascendancy], &[(1, 4)]);
     assert_eq!(counts(&refund_marks(&graph, &[1, 4], &[1, 4])), (0, 2));
@@ -90,8 +90,8 @@ fn draws_no_refund_edge_across_an_ascendancy_boundary() {
 #[test]
 fn draws_a_refund_edge_along_its_orbit_arc() -> TestResult {
     let nodes = vec![
-        node(1, NodeKind::Normal, 100.0, 0.0),
-        node(2, NodeKind::Normal, 0.0, 100.0),
+        node(1, NodeStyle::Normal, 100.0, 0.0),
+        node(2, NodeStyle::Normal, 0.0, 100.0),
     ];
     let arc = OrbitArc {
         center: Point::new(0.0, 0.0),

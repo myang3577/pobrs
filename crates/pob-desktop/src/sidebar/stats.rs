@@ -12,11 +12,11 @@ use pob_core::Game;
 use pob_workbench::BuildView;
 use rubigo::{Scrollbar, Theme};
 
-use super::SidebarView;
+use super::SidebarPanel;
 use crate::header::game_metadata::game_label;
 use crate::widgets::colors;
 
-impl SidebarView {
+impl SidebarPanel {
     pub(super) fn render_stats_area(
         &self,
         game: Game,

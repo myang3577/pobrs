@@ -22,7 +22,7 @@ pub mod workbench;
 pub use app::{DesktopApp, register_quit_handler};
 pub use assets::WorkbenchAssets;
 pub use header::{HeaderEvent, HeaderView, PendingClassChange};
-pub use sidebar::{SidebarEvent, SidebarView};
+pub use sidebar::{SidebarEvent, SidebarPanel};
 pub use tabs::TabId;
 pub use workbench::{
     ActionOutcome, AscendancyEntry, AscendancyKind, EditOutcome, WorkbenchEvent, WorkbenchStore,

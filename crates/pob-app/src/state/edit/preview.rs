@@ -3,14 +3,14 @@
 use pob_core::build_xml::BuildDocument;
 
 use crate::evaluate::stat_deltas;
-use crate::{AppError, AppState, GameBundle, StatDelta, evaluate_build};
+use crate::{AppError, AppState, GameBundle, PreviewStatDelta, evaluate_build};
 
 impl AppState {
     /// Compares an edited copy with the cached evaluation of the active build.
     pub(in crate::state) fn preview_edit(
         &self,
         mutate: impl FnOnce(&GameBundle, &mut BuildDocument) -> Result<bool, AppError>,
-    ) -> Result<Vec<StatDelta>, AppError> {
+    ) -> Result<Vec<PreviewStatDelta>, AppError> {
         let doc = self.active_build_ref()?;
         let bundle = self
             .bundle(doc.game)

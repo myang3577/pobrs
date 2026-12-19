@@ -35,13 +35,13 @@ const HEADER_HEIGHT: f32 = 38.0;
 
 /// The three slices of a header: the left cap, the stretched middle, and the right cap.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HeaderArt {
+pub struct HeaderSlices {
     left: SharedString,
     middle: SharedString,
     right: SharedString,
 }
 
-impl HeaderArt {
+impl HeaderSlices {
     /// The header art of `node` in `manifest`: the first art set of its kind that the manifest
     /// has. `None` when the manifest has none.
     #[must_use]
@@ -179,7 +179,7 @@ pub enum ComparedSocketState {
 pub struct PassiveTooltip {
     pub(super) node: TreeNodeView,
     pub(super) replaced: bool,
-    header: Option<HeaderArt>,
+    header: Option<HeaderSlices>,
     pub(super) manifest: Option<Arc<GameAssetManifest>>,
     recipe: Vec<RecipeIngredient>,
     pub(super) mastery_effect: Option<MasteryEffectView>,
@@ -241,7 +241,7 @@ impl PassiveTooltip {
     }
 
     /// Draws the header in the in-game art.
-    pub fn header(mut self, header: Option<HeaderArt>) -> Self {
+    pub fn header(mut self, header: Option<HeaderSlices>) -> Self {
         self.header = header;
         self
     }

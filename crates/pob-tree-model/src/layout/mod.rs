@@ -16,14 +16,14 @@ use rustc_hash::FxHashMap;
 
 pub use self::ascendancies::{Ascendancy, AscendancyOwner};
 pub use self::backgrounds::{ClassBackground, GroupBackground, ImageNode};
-pub use self::choices::NodeOverride;
+pub use self::choices::NodeTextOverride;
 pub use self::cluster::ClusterGraph;
 use crate::geometry::Point;
 use crate::hit_test::NodeGrid;
 
 /// The class of a node, which picks its shape and art.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum NodeKind {
+pub enum NodeStyle {
     /// Ordinary small passive.
     Normal,
     /// Notable passive.
@@ -38,7 +38,7 @@ pub enum NodeKind {
     Start,
 }
 
-impl From<pob_data_gen::tree::NodeKind> for NodeKind {
+impl From<pob_data_gen::tree::NodeKind> for NodeStyle {
     fn from(kind: pob_data_gen::tree::NodeKind) -> Self {
         use pob_data_gen::tree::NodeKind as Data;
         match kind {
@@ -80,7 +80,7 @@ pub struct GraphNode {
     /// Position in tree units.
     pub position: Point,
     /// Node class.
-    pub kind: NodeKind,
+    pub kind: NodeStyle,
     /// The ascendancy that the node belongs to.
     pub ascendancy_name: Option<String>,
     /// Stat lines.
@@ -116,7 +116,7 @@ pub struct GraphNode {
 impl GraphNode {
     /// A node of `kind` at `position` with no text or art.
     #[must_use]
-    pub fn new(id: u32, kind: NodeKind, position: Point) -> Self {
+    pub fn new(id: u32, kind: NodeStyle, position: Point) -> Self {
         Self {
             id,
             name: String::new(),
@@ -143,7 +143,7 @@ impl GraphNode {
     /// Whether the node is a base class start. `PoE` 2 hides them behind the class wheel art.
     #[must_use]
     pub fn is_class_start(&self) -> bool {
-        self.kind == NodeKind::Start && self.ascendancy_name.is_none()
+        self.kind == NodeStyle::Start && self.ascendancy_name.is_none()
     }
 
     /// Whether the node is a variant preview, which shows but which a build cannot allocate.

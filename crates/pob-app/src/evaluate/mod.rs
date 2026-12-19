@@ -183,7 +183,7 @@ impl UnifiedCalcOutput {
 
 /// Change in one calculated stat when previewing a passive node toggle.
 #[derive(Debug, Clone, PartialEq)]
-pub struct StatDelta {
+pub struct PreviewStatDelta {
     /// Stat name, for example `Life` or `TotalDPS`.
     pub stat: String,
     /// Value before toggling the node.
@@ -206,7 +206,7 @@ pub struct NodeDiffPreview {
     /// Whether the node would be allocated (`true`) or unallocated (`false`) after toggling.
     pub allocated: bool,
     /// Non-zero changes across key headline stats.
-    pub deltas: Vec<StatDelta>,
+    pub deltas: Vec<PreviewStatDelta>,
     /// Node IDs removed when unallocating `node_id` (empty on allocation).
     pub removed_nodes: Vec<u32>,
 }
@@ -217,7 +217,7 @@ pub struct ItemDiffPreview {
     /// Target equipment slot name, for example `Belt` or `Weapon 1 Swap`.
     pub slot: String,
     /// Non-zero changes across key headline stats.
-    pub deltas: Vec<StatDelta>,
+    pub deltas: Vec<PreviewStatDelta>,
 }
 
 /// Returns the changes of the display stats between two calculations for a passive node.

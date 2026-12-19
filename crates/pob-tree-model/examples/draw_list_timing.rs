@@ -17,7 +17,7 @@ use pob_tree_model::art::TreeArt;
 use pob_tree_model::camera::Camera;
 use pob_tree_model::draw::DrawList;
 use pob_tree_model::geometry::Size;
-use pob_tree_model::layout::{NodeKind, TreeGraph};
+use pob_tree_model::layout::{NodeStyle, TreeGraph};
 use pob_tree_model::scene::{BuildMarks, NodeSet, PointerMarks, TreeScene};
 
 /// Draws of each kind that the timing runs.
@@ -51,7 +51,7 @@ fn allocated(graph: &TreeGraph) -> NodeSet {
     let start = graph
         .nodes()
         .iter()
-        .find(|node| node.kind == NodeKind::Start && node.ascendancy_name.is_none());
+        .find(|node| node.kind == NodeStyle::Start && node.ascendancy_name.is_none());
     let mut taken = NodeSet::default();
     let mut queue: VecDeque<u32> = start.map(|node| node.id).into_iter().collect();
     while let Some(id) = queue.pop_front() {

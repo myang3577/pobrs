@@ -4,8 +4,8 @@
 
 use crate::WorkbenchError;
 use pob_app::{
-    GemUpdate, MonsterLibrary, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste,
-    SkillGroupUpdate, StatDelta,
+    GemUpdate, MonsterLibrary, PreviewStatDelta, SkillChoicesUpdate, SkillEditPreview,
+    SkillGroupPaste, SkillGroupUpdate,
 };
 
 use pob_core::build_xml::GemOptions;
@@ -136,7 +136,7 @@ impl Workbench {
     pub fn preview_skill_edit(
         &self,
         edit: SkillEditPreview,
-    ) -> Result<Vec<StatDelta>, WorkbenchError> {
+    ) -> Result<Vec<PreviewStatDelta>, WorkbenchError> {
         let state = self.lock()?;
         state.preview_skill_edit(edit).map_err(WorkbenchError::from)
     }

@@ -27,7 +27,7 @@ use crate::workbench::WorkbenchStore;
 /// Fixed width of the left sidebar, matching upstream `Build.lua`.
 pub const SIDEBAR_WIDTH_PX: f32 = 300.0;
 
-/// Events emitted by [`SidebarView`] to the root shell.
+/// Events emitted by [`SidebarPanel`] to the root shell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SidebarEvent {
     /// User clicked a tab button in the sidebar strip.
@@ -39,7 +39,7 @@ pub enum SidebarEvent {
 }
 
 /// Left panel of the desktop workbench.
-pub struct SidebarView {
+pub struct SidebarPanel {
     store: Entity<WorkbenchStore>,
     active_tab: Option<TabId>,
     main_skill: MainSkillControls,
@@ -53,9 +53,9 @@ pub struct SidebarView {
     _subscription: Subscription,
 }
 
-impl EventEmitter<SidebarEvent> for SidebarView {}
+impl EventEmitter<SidebarEvent> for SidebarPanel {}
 
-impl SidebarView {
+impl SidebarPanel {
     /// Creates the sidebar bound to `store`.
     pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let main_skill = MainSkillControls::new(
@@ -201,7 +201,7 @@ impl SidebarView {
     }
 }
 
-impl Render for SidebarView {
+impl Render for SidebarPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (game, app_version, build) = {
             let store = self.store.read(cx);

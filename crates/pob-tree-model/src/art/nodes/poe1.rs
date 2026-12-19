@@ -6,7 +6,7 @@ use super::{
     SKILL_FRAME, StateKeys,
 };
 use crate::art::TreeArt;
-use crate::layout::{GraphNode, NodeKind};
+use crate::layout::{GraphNode, NodeStyle};
 
 /// The class art of each class start node, by upstream node name (`classArt` upstream).
 const START_ART: [(&str, &str); 7] = [
@@ -91,10 +91,10 @@ fn ascendancy_category(art: &TreeArt, ascendancy: &str) -> &'static str {
 /// The sprites of a node of `input`.
 pub(super) fn node_art<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> NodeArt<'a> {
     match input.node.kind {
-        NodeKind::Normal | NodeKind::Notable | NodeKind::Keystone => skill_art(art, input),
-        NodeKind::Mastery => mastery_art(art, input),
-        NodeKind::Socket => socket_art(art, input),
-        NodeKind::Start => start_art(art, input),
+        NodeStyle::Normal | NodeStyle::Notable | NodeStyle::Keystone => skill_art(art, input),
+        NodeStyle::Mastery => mastery_art(art, input),
+        NodeStyle::Socket => socket_art(art, input),
+        NodeStyle::Start => start_art(art, input),
     }
 }
 
@@ -201,7 +201,7 @@ fn skill_frame<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> Option<NodePar
     let node = input.node;
     let state = input.state;
     if let Some(ascendancy) = &node.ascendancy_name {
-        let keys = if node.kind == NodeKind::Normal {
+        let keys = if node.kind == NodeStyle::Normal {
             &ASCENDANCY_FRAME_SMALL
         } else {
             &ASCENDANCY_FRAME_LARGE
@@ -210,8 +210,8 @@ fn skill_frame<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> Option<NodePar
     }
     let notable = Some(state.pick(&NOTABLE_FRAME));
     match node.kind {
-        NodeKind::Normal => art.natural_part("frame", Some(state.pick(&SKILL_FRAME))),
-        NodeKind::Keystone => art.natural_part("frame", Some(state.pick(&KEYSTONE_FRAME))),
+        NodeStyle::Normal => art.natural_part("frame", Some(state.pick(&SKILL_FRAME))),
+        NodeStyle::Keystone => art.natural_part("frame", Some(state.pick(&KEYSTONE_FRAME))),
         // Upstream shows blighted frames on anointed notables.
         _ if input.anointed => art
             .natural_part("frame", Some(state.pick(&BLIGHTED_NOTABLE_FRAME)))
@@ -221,10 +221,10 @@ fn skill_frame<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> Option<NodePar
 }
 
 /// The icon categories of skill nodes: active, then inactive.
-const fn icon_categories(kind: NodeKind) -> (&'static str, &'static str) {
+const fn icon_categories(kind: NodeStyle) -> (&'static str, &'static str) {
     match kind {
-        NodeKind::Keystone => ("keystoneActive", "keystoneInactive"),
-        NodeKind::Notable => ("notableActive", "notableInactive"),
+        NodeStyle::Keystone => ("keystoneActive", "keystoneInactive"),
+        NodeStyle::Notable => ("notableActive", "notableInactive"),
         _ => ("normalActive", "normalInactive"),
     }
 }

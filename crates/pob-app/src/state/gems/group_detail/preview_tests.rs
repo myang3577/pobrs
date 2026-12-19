@@ -2,7 +2,7 @@
 
 use super::SkillEditPreview;
 use crate::state::gems::edits_tests::calc_state;
-use crate::{AppError, StatDelta};
+use crate::{AppError, PreviewStatDelta};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -13,7 +13,7 @@ const GROUPS: &str = r#"<Skill enabled="true" includeInFullDPS="true" mainActive
   <Gem nameSpec="BigBolt" skillId="BigBolt" level="1" quality="0" enabled="true"/>
 </Skill>"#;
 
-fn delta_of(deltas: &[StatDelta], stat: &str) -> Result<f64, String> {
+fn delta_of(deltas: &[PreviewStatDelta], stat: &str) -> Result<f64, String> {
     deltas
         .iter()
         .find(|delta| delta.stat == stat)

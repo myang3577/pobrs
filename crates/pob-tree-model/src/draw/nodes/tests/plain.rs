@@ -8,12 +8,12 @@ use super::{CENTER, Drawing, close, fills, sprites, strokes};
 use crate::color::Rgba;
 use crate::draw::items::{Segment, Shape};
 use crate::draw::palette;
-use crate::layout::NodeKind;
+use crate::layout::NodeStyle;
 use crate::overlay::WeaponSet;
 use crate::test_support;
 
 /// A drawing without art of one node of `kind` at the tree origin.
-fn plain(kind: NodeKind) -> Drawing {
+fn plain(kind: NodeStyle) -> Drawing {
     Drawing::new(
         Game::Poe1,
         vec![test_support::node(1, kind, 0.0, 0.0)],
@@ -38,14 +38,14 @@ fn shapes(drawing: &Drawing) -> Vec<(f64, Rgba)> {
 
 #[test]
 fn draws_plain_shapes_without_art() {
-    let items = plain(NodeKind::Normal).items();
+    let items = plain(NodeStyle::Normal).items();
     assert_eq!(sprites(&items).len(), 0);
     assert_eq!(fills(&items).len(), 1);
 }
 
 #[test]
 fn grows_allocated_and_path_nodes_and_rings_the_path_and_the_hover() {
-    let mut drawing = plain(NodeKind::Normal).allocated(&[1]);
+    let mut drawing = plain(NodeStyle::Normal).allocated(&[1]);
     // A normal node is 18 tree units: 9 pixels at scale 0.5, and 1.2 times that allocated.
     let allocated = shapes(&drawing);
     assert_eq!(allocated.len(), 1);
@@ -74,7 +74,7 @@ fn grows_allocated_and_path_nodes_and_rings_the_path_and_the_hover() {
 
 #[test]
 fn colors_an_allocated_weapon_set_node_with_the_colors_of_its_set() {
-    let mut drawing = plain(NodeKind::Notable).allocated(&[1]);
+    let mut drawing = plain(NodeStyle::Notable).allocated(&[1]);
     drawing.build.weapon_sets.third.insert(1);
     let set = WeaponSet::Third;
     // A notable is 30 tree units: 15 pixels, and 18 allocated.
@@ -88,7 +88,7 @@ fn colors_an_allocated_weapon_set_node_with_the_colors_of_its_set() {
 
 #[test]
 fn draws_the_frame_of_each_kind() {
-    let kind = NodeKind::Socket;
+    let kind = NodeStyle::Socket;
     let (fill, frame) = (palette::kind_color(kind), palette::frame_color(kind));
     assert_eq!(
         shapes(&plain(kind)),
@@ -98,7 +98,7 @@ fn draws_the_frame_of_each_kind() {
             (15.0 * 0.32, fill),
         ]
     );
-    let kind = NodeKind::Start;
+    let kind = NodeStyle::Start;
     let (fill, frame) = (palette::kind_color(kind), palette::frame_color(kind));
     assert_eq!(
         shapes(&plain(kind)),
@@ -110,7 +110,7 @@ fn draws_the_frame_of_each_kind() {
             (15.0 * 0.22, frame),
         ]
     );
-    let kind = NodeKind::Mastery;
+    let kind = NodeStyle::Mastery;
     assert_eq!(
         shapes(&plain(kind)),
         [
@@ -122,7 +122,7 @@ fn draws_the_frame_of_each_kind() {
 
 #[test]
 fn draws_a_keystone_as_a_diamond_frame_around_a_disc() -> Result<(), Box<dyn Error>> {
-    let items = plain(NodeKind::Keystone).items();
+    let items = plain(NodeStyle::Keystone).items();
     let [outer, gap, disc] = fills(&items)[..] else {
         return Err("a keystone fills three shapes".into());
     };
@@ -140,8 +140,8 @@ fn draws_a_keystone_as_a_diamond_frame_around_a_disc() -> Result<(), Box<dyn Err
 
 #[test]
 fn draws_a_plain_disc_below_the_smallest_frame_and_culls_off_the_view() {
-    let mut drawing = plain(NodeKind::Notable);
-    let color = palette::kind_color(NodeKind::Notable);
+    let mut drawing = plain(NodeStyle::Notable);
+    let color = palette::kind_color(NodeStyle::Notable);
     drawing.scale = 0.1;
     // 30 tree units are 3 pixels: too small for a frame.
     let small = shapes(&drawing);
@@ -151,7 +151,7 @@ fn draws_a_plain_disc_below_the_smallest_frame_and_culls_off_the_view() {
     assert_eq!(shapes(&drawing), [(1.5, color)]);
     let far = Drawing::new(
         Game::Poe1,
-        vec![test_support::node(1, NodeKind::Normal, 2_000.0, 0.0)],
+        vec![test_support::node(1, NodeStyle::Normal, 2_000.0, 0.0)],
         None,
     );
     assert_eq!(far.items().len(), 0);
