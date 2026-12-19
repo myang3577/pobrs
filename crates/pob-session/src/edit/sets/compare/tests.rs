@@ -9,7 +9,7 @@ use crate::tests::{POE1_XML, loaded_state};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// `POE1_XML` with only the class start, a second config set, and another ring.
-fn compared_xml() -> String {
+pub(super) fn compared_xml() -> String {
     POE1_XML
         .replace("nodes=\"1,2\"", "nodes=\"1\"")
         .replace(

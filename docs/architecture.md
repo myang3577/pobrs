@@ -74,6 +74,11 @@ flowchart TD
     nothing.
   - `undo`, `redo`, `import_build`, and `save_build` use the same `BuildSession` operations as the
     window.
+  - `node_power`, `gem_ranking`, and `anoint_ranking` use the cached `BuildSession` calculations
+    of the Tree, Skills, and Items tabs. Their `CancelToken` cancels when the build changes or the
+    session closes; then the read starts again on the new build. `compare` lists the stat rows of
+    the Summary view of the Compare tab that differ. It does not add a build to the Compare tab of
+    the session.
   - Each write tells `Sessions`, which sends a `SessionChange` to its receivers. The desktop app
     then reads the build of that window again through its `SessionController` queue.
   - Each queued window operation runs through `BuildSession::for_generation` with the generation

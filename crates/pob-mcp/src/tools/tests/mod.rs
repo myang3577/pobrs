@@ -1,5 +1,6 @@
 //! Tests of the tools on fixture builds and fixture game data.
 
+mod analysis;
 mod edits;
 mod reads;
 mod search;

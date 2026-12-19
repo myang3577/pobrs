@@ -8,12 +8,7 @@ use pob_session::BuildSession;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{SessionRead, ToolError, ToolResult, Tools, serde_name};
-
-/// The result count when the arguments do not give one.
-const DEFAULT_LIMIT: usize = 20;
-/// The largest result count.
-const MAX_LIMIT: usize = 100;
+use super::{SessionRead, ToolError, ToolResult, Tools, result_limit, serde_name};
 
 /// The arguments of `search_data`.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -78,7 +73,7 @@ impl Tools {
         params: &SearchParams,
     ) -> ToolResult<SessionRead<SearchResults>> {
         let query = params.query.to_lowercase();
-        let limit = params.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+        let limit = result_limit(params.limit);
         let contains = |text: &str| text.to_lowercase().contains(&query);
         self.read(&params.session, |session| {
             let game = session.status()?.session_status.active_game;

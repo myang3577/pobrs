@@ -1,6 +1,7 @@
 //! The tools of the endpoint, without the protocol: each tool takes its arguments and returns its
 //! JSON answer or an error message for the agent.
 
+mod analysis;
 mod breakdown;
 mod build;
 mod edits;
@@ -24,6 +25,10 @@ use pob_session::{
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+pub(crate) use analysis::{
+    AnointRanking, AnointRankingParams, CompareParams, Comparison, GemRanking, GemRankingParams,
+    NodePower, NodePowerParams,
+};
 pub(crate) use breakdown::{Breakdown, BreakdownParams};
 pub(crate) use build::{Stats, StatsParams, Summary};
 pub(crate) use edits::{ApplyEditsParams, EvaluateEditsParams, StatChanges};
@@ -37,6 +42,10 @@ pub(crate) use writes::{History, ImportBuildParams, SaveBuildParams};
 
 /// How many times a read starts again when the build changes while it reads.
 const READ_ATTEMPTS: usize = 3;
+/// The result count when the arguments do not give one.
+const DEFAULT_LIMIT: usize = 20;
+/// The largest result count.
+const MAX_LIMIT: usize = 100;
 
 /// The tools over the sessions of the process.
 #[derive(Debug, Clone)]
@@ -172,8 +181,8 @@ impl Tools {
     }
 
     /// Runs `read` on the session `id` and returns its result with the version of the build that
-    /// it read. A read starts again when the build changes while it reads, so the answer is of
-    /// one version.
+    /// it read. A read starts again when the build changes while it reads, also after it failed,
+    /// so the answer is of one version.
     fn read<T>(
         &self,
         id: &str,
@@ -182,9 +191,9 @@ impl Tools {
         let (id, session) = self.session(id)?;
         for _ in 0..READ_ATTEMPTS {
             let before = session.revision()?;
-            let data = read(&session)?;
+            let data = read(&session);
             if session.revision()? == before {
-                return Ok(session_read(id, before, data));
+                return data.map(|data| session_read(id, before, data));
             }
         }
         Err(ToolError::Changed(id))
@@ -222,6 +231,11 @@ fn require_calculated(view: &BuildView) -> ToolResult<()> {
     } else {
         Err(ToolError::NoGameData(view.game))
     }
+}
+
+/// The result count of `limit`: [`DEFAULT_LIMIT`] when absent, from 1 to [`MAX_LIMIT`].
+fn result_limit(limit: Option<usize>) -> usize {
+    limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT)
 }
 
 /// The serde name of a unit enum variant, such as `jewel_socket`.

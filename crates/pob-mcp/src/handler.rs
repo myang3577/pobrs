@@ -9,10 +9,12 @@ use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
 use rmcp::{Json, ServerHandler, tool, tool_handler, tool_router};
 
 use crate::tools::{
-    ApplyEditsParams, Breakdown, BreakdownParams, BuildConfig, BuildItems, ClosedSession,
-    EvaluateEditsParams, ExportedBuild, History, ImportBuildParams, OpenSessionParams, PassiveTree,
-    SaveBuildParams, SearchParams, SearchResults, SessionInfo, SessionList, SessionParams,
-    SessionRead, Skills, StatChanges, Stats, StatsParams, Summary, ToolResult, Tools,
+    AnointRanking, AnointRankingParams, ApplyEditsParams, Breakdown, BreakdownParams, BuildConfig,
+    BuildItems, ClosedSession, CompareParams, Comparison, EvaluateEditsParams, ExportedBuild,
+    GemRanking, GemRankingParams, History, ImportBuildParams, NodePower, NodePowerParams,
+    OpenSessionParams, PassiveTree, SaveBuildParams, SearchParams, SearchResults, SessionInfo,
+    SessionList, SessionParams, SessionRead, Skills, StatChanges, Stats, StatsParams, Summary,
+    ToolResult, Tools,
 };
 
 /// What the agent learns about the server at the start of a connection.
@@ -22,7 +24,10 @@ const INSTRUCTIONS: &str = "pobrs is a Path of Building app for Path of Exile 1 
     returns the `generation` and `revision` of the build that it read. `evaluate_edits` \
     calculates the stat changes of edits without a change to the build. `apply_edits` changes \
     the build, and needs the `generation` and `revision` of the last read, so that it does not \
-    overwrite a change of the user. A window shows each change of its build at once.";
+    overwrite a change of the user. A window shows each change of its build at once. \
+    `node_power`, `gem_ranking`, and `anoint_ranking` calculate the build many times and can \
+    take seconds; they start again when the build changes while they run. `compare` lists the \
+    stat differences of two builds.";
 
 /// The tool answer of the protocol: the JSON answer, or the error message as a tool error.
 type Answer<T> = Result<Json<T>, String>;
@@ -39,7 +44,7 @@ impl PobMcp {
     pub(crate) fn new(sessions: Sessions) -> Self {
         Self {
             tools: Arc::new(Tools::new(sessions)),
-            tool_router: Self::tool_router() + Self::edit_router(),
+            tool_router: Self::tool_router() + Self::edit_router() + Self::analysis_router(),
         }
     }
 
@@ -278,6 +283,66 @@ impl PobMcp {
         Parameters(params): Parameters<SaveBuildParams>,
     ) -> Answer<SessionInfo> {
         self.run(move |tools| tools.save_build(&params)).await
+    }
+}
+
+#[tool_router(router = analysis_router)]
+impl PobMcp {
+    #[tool(
+        description = "The power of the passive nodes of a build: the stat change of \
+        allocating each unallocated node alone, and of removing each allocated node, as the \
+        Power Report of the Tree tab of pobrs shows it. `stat` is `Offense/Defense` or a stat as \
+        `get_stats` names it, such as `Life` or `FullDPS`; `MinionLife` measures the life of the \
+        minion. A name that is not a stat measures 0 for each node. In PoE 2 only nodes within \
+        5 points of the tree get a power. `top_n` is the largest count of nodes in each list: \
+        20 by default, at most 100. The calculation can take seconds."
+    )]
+    async fn node_power(
+        &self,
+        Parameters(params): Parameters<NodePowerParams>,
+    ) -> Answer<SessionRead<NodePower>> {
+        self.run(move |tools| tools.node_power(&params)).await
+    }
+
+    #[tool(
+        description = "Rank the gems for a new gem slot of a skill group: the stat change of \
+        adding each support gem that can support the group, and each active gem with an effect \
+        on the whole build, such as an aura. `group` is `{\"index\": 1-based position, \
+        \"label\": label}` as `get_skills` lists it. `stat` is `combined_dps` by default. The \
+        calculation can take seconds."
+    )]
+    async fn gem_ranking(
+        &self,
+        Parameters(params): Parameters<GemRankingParams>,
+    ) -> Answer<SessionRead<GemRanking>> {
+        self.run(move |tools| tools.gem_ranking(&params)).await
+    }
+
+    #[tool(
+        description = "Rank the notables of the passive tree as the anoint of the amulet \
+        (PoE 1) or its instill (PoE 2): the stat change of each notable that the build does \
+        not allocate, in place of the first anoint of the equipped amulet. `top_n` is 20 by \
+        default, at most 100. The calculation can take seconds."
+    )]
+    async fn anoint_ranking(
+        &self,
+        Parameters(params): Parameters<AnointRankingParams>,
+    ) -> Answer<SessionRead<AnointRanking>> {
+        self.run(move |tools| tools.anoint_ranking(&params)).await
+    }
+
+    #[tool(
+        description = "Compare the build of a session with another build: the sidebar stats \
+        that differ, with the change from the build of the session to the other build, as the \
+        Summary view of the Compare tab of pobrs shows it. `with` is `{\"session\": session \
+        ID}` or `{\"code\": share code}`. pobrs does not download links. The Compare tab of \
+        the session does not change."
+    )]
+    async fn compare(
+        &self,
+        Parameters(params): Parameters<CompareParams>,
+    ) -> Answer<SessionRead<Comparison>> {
+        self.run(move |tools| tools.compare(&params)).await
     }
 }
 

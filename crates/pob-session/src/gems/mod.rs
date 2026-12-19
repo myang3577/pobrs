@@ -5,9 +5,10 @@
 pub(crate) mod tests;
 
 use crate::SessionError;
+use crate::edit::build_edits::{GroupRef, group_index, skill_group};
 use pob_build::{
-    CancelToken, GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, GroupGemStates,
-    MonsterLibrary, MonsterLibraryCatalog,
+    BuildError, CancelToken, GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip,
+    GroupGemStates, MonsterLibrary, MonsterLibraryCatalog,
 };
 
 use pob_core::Game;
@@ -99,6 +100,29 @@ impl BuildSession {
         let batch = snapshot.compute_batch(stat, cancel)?;
         self.lock()?.store_gem_ranking(&batch);
         Ok(batch.into_result(stat))
+    }
+
+    /// Ranks the gems for a new gem slot after the last gem of the skill group `group`, as
+    /// [`Self::rank_gems`] does.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the group does not exist or has another label, the required build data
+    /// is unavailable, the calculation fails, or `cancel` stops it.
+    pub fn rank_added_gems(
+        &self,
+        group: &GroupRef,
+        stat: GemRankStat,
+        cancel: &CancelToken,
+    ) -> Result<GemRankingResult, SessionError> {
+        let (group_index, gem_count) = {
+            let state = self.lock()?;
+            let index = group_index(&state, group)?;
+            let doc = state.active_build().ok_or(BuildError::NoActiveBuild)?;
+            let gems = skill_group(doc, index).map_or(0, |group| group.gems.len());
+            (index, gems)
+        };
+        self.rank_gems(group_index, gem_count, stat, cancel)
     }
 }
 

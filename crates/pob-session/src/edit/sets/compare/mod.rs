@@ -338,6 +338,7 @@ impl BuildSession {
 
 #[cfg(test)]
 mod tests;
+mod view;
 
 impl BuildSession {
     /// Removes a comparison build.
