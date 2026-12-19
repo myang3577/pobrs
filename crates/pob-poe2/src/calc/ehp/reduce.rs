@@ -5,7 +5,7 @@ use super::life_loss::{LifeLoss, LifeLossRule};
 use super::pools::PoolInfo;
 use super::pools::mom_and_bypass;
 use super::{Mitigation, TYPE_COUNT, TYPE_NAMES, number};
-use crate::calc::breakdown::calcs::defence::drain::{self, Drain, TypeDrain};
+use crate::calc::breakdown::calcs::defense::drain::{self, Drain, TypeDrain};
 use crate::calc::output::CalcOutput;
 
 /// Pools of the character while hits reduce them.

@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use gpui::{App, IntoElement, MouseButton, SharedString, Window, div, prelude::*, px};
-use pob_app::{AllocationCounts, Labyrinth, PlayerProgress};
+use pob_build::{AllocationCounts, Labyrinth, PlayerProgress};
 use pob_core::Game;
 use rubigo::{TextTooltip, Theme};
 

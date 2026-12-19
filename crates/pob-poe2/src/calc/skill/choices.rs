@@ -9,7 +9,7 @@ use pob_data_gen::game_data::{GameDataBundle, MinionItemSource, SkillDef};
 
 use super::minions::{Origin, minion_kind, minion_kinds, minion_skill, minion_skills};
 use super::{MainSkill, selected_stat_set_index};
-use crate::calc::offence::{ResolvedSkill, resolve_skill};
+use crate::calc::offense::{ResolvedSkill, resolve_skill};
 use crate::calc::setup::Env;
 
 /// 1-based position of the index `index`.
@@ -96,7 +96,7 @@ fn minion_choices(
             .collect();
         let source = match origin {
             Origin::Summoned => MinionSource::Skill,
-            Origin::Spectre => MinionSource::Spectres,
+            Origin::Specter => MinionSource::Specters,
             Origin::Beast => MinionSource::Beasts,
         };
         (source, options, kind.map(|kind| kind.id.to_owned()))

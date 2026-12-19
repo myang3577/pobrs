@@ -6,7 +6,7 @@ use pob_core::Game;
 use pob_core::tree_annotations::JewelRadiusHighlight;
 
 use super::{FixedJewelRadii, SocketRadius, jewel_radius_of, socket_radii};
-use crate::layout::{NodeKind, TreeGraph};
+use crate::layout::{NodeStyle, TreeGraph};
 use crate::overlay::jewel_rings::{JewelRing, hex_color, jewel_rings};
 use crate::overlay::test_radii::jewel_radii;
 use crate::scene::{BuildMarks, NodeSet};
@@ -38,11 +38,11 @@ fn full(outer: f64) -> SocketRadius {
 }
 
 fn tree(game: Game) -> TreeGraph {
-    let socket = |id: u32, x: f64| node(id, NodeKind::Socket, x, 0.0);
+    let socket = |id: u32, x: f64| node(id, NodeStyle::Socket, x, 0.0);
     let nodes = vec![
         socket(1, 1000.0),
         socket(2, 2000.0),
-        node(3, NodeKind::Notable, 3000.0, 0.0),
+        node(3, NodeStyle::Notable, 3000.0, 0.0),
         socket(OUTER_SOCKET, 4000.0),
         socket(CHILD_SOCKET, 5000.0),
         socket(SYNTHETIC_SOCKET, 6000.0),

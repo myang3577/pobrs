@@ -1,4 +1,4 @@
-//! Per-run foreground colour spans and `TextRun` assembly for visible rows of a text area.
+//! Per-run foreground color spans and `TextRun` assembly for visible rows of a text area.
 
 use std::ops::Range;
 
@@ -7,17 +7,17 @@ use gpui::{Font, Hsla, Pixels, TextRun, UnderlineStyle};
 use super::wrap::DisplayLine;
 use crate::controls::text::offsets::clamp_char_boundary;
 
-/// A coloured byte range in a [`super::TextArea`].
+/// A colored byte range in a [`super::TextArea`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct ColorSpan {
     /// UTF-8 byte range in the text.
     pub range: Range<usize>,
-    /// Foreground colour applied to this range.
+    /// Foreground color applied to this range.
     pub color: Hsla,
 }
 
 impl ColorSpan {
-    /// Create a colour span covering `range`.
+    /// Create a color span covering `range`.
     #[must_use]
     pub const fn new(range: Range<usize>, color: Hsla) -> Self {
         Self { range, color }
@@ -50,7 +50,7 @@ pub(super) fn normalize_spans(text: &str, mut spans: Vec<ColorSpan>) -> Vec<Colo
     normalized
 }
 
-/// Shift existing colour spans after an edit replaces `removed` with `inserted_len` bytes,
+/// Shift existing color spans after an edit replaces `removed` with `inserted_len` bytes,
 /// keeping them valid until the caller replaces them.
 pub(super) fn adjust_spans_for_edit(
     spans: &mut Vec<ColorSpan>,

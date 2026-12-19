@@ -1,7 +1,7 @@
 //! Shared stat delta lists and gold formatting for tooltips and pickers.
 
 use gpui::{AnyElement, Div, Hsla, IntoElement, ParentElement, Styled, div, px, rgb};
-use pob_app::StatDelta;
+use pob_build::PreviewStatDelta;
 use rubigo::Theme;
 
 use super::colors;
@@ -27,9 +27,9 @@ pub fn format_thousands(value: u64) -> String {
     out
 }
 
-/// Renders a vertical list of [`StatDelta`] lines in positive/negative colors.
+/// Renders a vertical list of [`PreviewStatDelta`] lines in positive/negative colors.
 #[must_use]
-pub fn render_stat_deltas(deltas: &[StatDelta]) -> Vec<AnyElement> {
+pub fn render_stat_deltas(deltas: &[PreviewStatDelta]) -> Vec<AnyElement> {
     deltas
         .iter()
         .map(|delta| {
@@ -46,10 +46,14 @@ pub fn render_stat_deltas(deltas: &[StatDelta]) -> Vec<AnyElement> {
         .collect()
 }
 
-/// Renders a hairline-separated diff section with a heading and its [`StatDelta`] lines.
+/// Renders a hairline-separated diff section with a heading and its [`PreviewStatDelta`] lines.
 /// Returns `None` when `deltas` is empty.
 #[must_use]
-pub fn render_stat_diff_section(heading: &str, deltas: &[StatDelta], theme: &Theme) -> Option<Div> {
+pub fn render_stat_diff_section(
+    heading: &str,
+    deltas: &[PreviewStatDelta],
+    theme: &Theme,
+) -> Option<Div> {
     if deltas.is_empty() {
         return None;
     }

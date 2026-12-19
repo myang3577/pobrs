@@ -116,7 +116,7 @@ fn tooltip_text_defaults_to_empty_and_unlock_nodes_round_trip() -> Result<(), St
     let legacy = load(FIXTURE)?;
     let node = legacy.node(3).ok_or("missing node 3")?;
     assert_eq!(node.reminder_text, [] as [String; 0]);
-    assert_eq!(node.flavour_text, [] as [String; 0]);
+    assert_eq!(node.flavor_text, [] as [String; 0]);
     assert_eq!(node.unlock_nodes, [] as [u32; 0]);
     let json = serde_json::to_value(node).map_err(|err| err.to_string())?;
     assert!(json.get("reminder_text").is_none());
@@ -140,7 +140,7 @@ fn tooltip_text_defaults_to_empty_and_unlock_nodes_round_trip() -> Result<(), St
         ["(Recently refers to the past 4 seconds)"]
     );
     assert_eq!(
-        node.flavour_text,
+        node.flavor_text,
         ["Why should I dodge blows", "that I do not fear?"]
     );
     assert_eq!(node.unlock_nodes, [5571]);

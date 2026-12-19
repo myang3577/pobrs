@@ -2,7 +2,7 @@
 
 use rustc_hash::FxHashSet;
 
-use super::{Edge, GraphNode, NodeKind, TreeGraph};
+use super::{Edge, GraphNode, NodeStyle, TreeGraph};
 
 /// The positioned nodes and straight edges of the mounted cluster jewels of a build.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -21,7 +21,7 @@ impl ClusterGraph {
     pub fn socket_ids(&self) -> FxHashSet<u32> {
         self.nodes
             .iter()
-            .filter(|node| node.kind == NodeKind::Socket)
+            .filter(|node| node.kind == NodeStyle::Socket)
             .map(|node| node.id)
             .collect()
     }

@@ -2,7 +2,7 @@
 //! `Loadouts` help.
 
 use gpui::{Context, Entity, Window};
-use pob_app::MonsterLibrary;
+use pob_build::MonsterLibrary;
 
 use super::DesktopApp;
 use super::guard::PendingGuard;
@@ -37,7 +37,7 @@ impl DesktopApp {
         self.dialogs.is_loadouts_help_open()
     }
 
-    /// Whether the Spectre or Beast Library modal is currently open.
+    /// Whether the Specter or Beast Library modal is currently open.
     #[must_use]
     pub const fn is_monster_library_open(&self) -> bool {
         self.dialogs.is_monster_library_open()
@@ -75,7 +75,7 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         self.dialogs.open_builds(
-            self.store.clone(),
+            self.session.clone(),
             initial_banner,
             |this: &mut Self| &mut this.dialogs,
             Self::dialog_callbacks(),
@@ -87,7 +87,7 @@ impl DesktopApp {
     /// Opens the `Save As` dialog.
     pub fn open_save_as_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dialogs.open_save_as(
-            self.store.clone(),
+            self.session.clone(),
             |this: &mut Self| &mut this.dialogs,
             window,
             cx,
@@ -97,13 +97,13 @@ impl DesktopApp {
     /// Opens `Manage Loadouts`.
     pub fn open_manage_loadouts(&mut self, cx: &mut Context<Self>) {
         self.dialogs.open_manage_loadouts(
-            self.store.clone(),
+            self.session.clone(),
             |this: &mut Self| &mut this.dialogs,
             cx,
         );
     }
 
-    /// Opens the Spectre or Beast Library modal.
+    /// Opens the Specter or Beast Library modal.
     pub fn open_monster_library(
         &mut self,
         library: MonsterLibrary,
@@ -111,7 +111,7 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         self.dialogs.open_monster_library(
-            self.store.clone(),
+            self.session.clone(),
             library,
             |this: &mut Self| &mut this.dialogs,
             window,
@@ -146,7 +146,7 @@ impl DesktopApp {
                     this.complete_guard(pending, window, cx);
                 }
             },
-            guard_cancelled: Self::cancel_pending_guard,
+            guard_canceled: Self::cancel_pending_guard,
         }
     }
 }

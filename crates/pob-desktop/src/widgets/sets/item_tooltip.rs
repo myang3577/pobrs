@@ -2,8 +2,8 @@
 
 use gpui::{AnyElement, App, IntoElement, ParentElement, div};
 use pob_core::Game;
-use pob_workbench::BuildView;
-use pob_workbench::views::items::slots::{compare_slots, slot_label};
+use pob_session::BuildView;
+use pob_session::views::items::slots::{compare_slots, slot_label};
 
 use crate::widgets::tooltip_box;
 

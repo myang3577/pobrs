@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use pob_app::{
-    BuildPlannerSets, BuildPlannerText, GameBundle, build_planner_file,
+use pob_build::{
+    BuildPlannerSets, BuildPlannerText, GameData, build_planner_file,
     build_planner_generated_item_text, build_planner_loadout_files,
 };
 use pob_core::build_xml::BuildDocument;
@@ -170,7 +170,7 @@ fn upstream_loadouts(dir: &Path) -> Result<Vec<String>, String> {
 }
 
 /// The loadout files of `pobrs` next to the path that the tab shows after a load, by name.
-fn our_loadouts(doc: &BuildDocument, bundle: &GameBundle) -> Vec<(String, String)> {
+fn our_loadouts(doc: &BuildDocument, game_data: &GameData) -> Vec<(String, String)> {
     let version = doc
         .specs
         .first()
@@ -179,7 +179,7 @@ fn our_loadouts(doc: &BuildDocument, bundle: &GameBundle) -> Vec<(String, String
         .replace('_', ".");
     let base = format!("/x/Unnamed Build [{version}].build");
     // A build without loadouts has no files, as upstream writes none.
-    let Ok(files) = build_planner_loadout_files(doc, bundle, &tab_text(doc), &base) else {
+    let Ok(files) = build_planner_loadout_files(doc, game_data, &tab_text(doc), &base) else {
         return Vec::new();
     };
     let mut files: Vec<(String, String)> = files
@@ -197,7 +197,7 @@ fn our_loadouts(doc: &BuildDocument, bundle: &GameBundle) -> Vec<(String, String
 /// Returns a message when a file of upstream cannot be read or the export fails.
 pub(super) fn compare_case(
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
     dir: &Path,
 ) -> Result<CaseFiles, String> {
     let read = |name: &str| {
@@ -205,7 +205,7 @@ pub(super) fn compare_case(
         fs::read_to_string(&path).map_err(|err| format!("{}: {err}", path.display()))
     };
     let export = |text: &BuildPlannerText, sets| {
-        build_planner_file(doc, bundle, text, sets).map_err(|err| err.to_string())
+        build_planner_file(doc, game_data, text, sets).map_err(|err| err.to_string())
     };
     let (active_text, active_sets) = active(doc);
     let mut files = vec![
@@ -218,7 +218,7 @@ pub(super) fn compare_case(
             export(&active_text, active_sets)?,
         ),
     ];
-    let loadouts = our_loadouts(doc, bundle);
+    let loadouts = our_loadouts(doc, game_data);
     let names: Vec<&str> = loadouts.iter().map(|(name, _)| name.as_str()).collect();
     let upstream_names = upstream_loadouts(&dir.join("loadouts"))?;
     let mut differences = Vec::new();

@@ -1,0 +1,246 @@
+//! Undo and redo history of the active build.
+
+#[cfg(test)]
+mod batch_tests;
+mod view_state;
+#[cfg(test)]
+mod view_state_tests;
+
+use pob_core::build_xml::BuildDocument;
+
+use super::BuildState;
+use crate::evaluate::evaluate_with_auto_level;
+use crate::{BuildError, BuildSummary, UnifiedCalcOutput};
+
+/// Maximum number of snapshots in each stack.
+const HISTORY_LIMIT: usize = 50;
+
+/// Snapshots of the active build before and after undone edits.
+#[derive(Debug, Default)]
+pub(super) struct History {
+    undo: Vec<BuildDocument>,
+    redo: Vec<BuildDocument>,
+    clean: Option<BuildDocument>,
+    /// Whether the last edit changed the notes, so the next change of the notes is the same edit.
+    editing_notes: bool,
+    /// Whether a batch of edits runs. The batch records one entry when it ends.
+    batching: bool,
+}
+
+impl History {
+    pub(super) const fn new() -> Self {
+        Self {
+            undo: Vec::new(),
+            redo: Vec::new(),
+            clean: None,
+            editing_notes: false,
+            batching: false,
+        }
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.undo.clear();
+        self.redo.clear();
+        self.editing_notes = false;
+    }
+
+    pub(super) fn mark_clean(&mut self, doc: &BuildDocument) {
+        self.clean = Some(doc.clone());
+        self.editing_notes = false;
+    }
+
+    /// Records the build from before an edit.
+    fn record(&mut self, before: BuildDocument) {
+        if self.batching {
+            return;
+        }
+        push_bounded(&mut self.undo, before);
+        self.redo.clear();
+        self.editing_notes = false;
+    }
+
+    /// Records the build from before a change of its notes. The changes of the notes between two
+    /// other edits are one edit.
+    pub(super) fn record_notes(&mut self, before: &BuildDocument) {
+        if !self.editing_notes {
+            self.record(before.clone());
+            self.editing_notes = true;
+        }
+    }
+
+    pub(super) fn clear_clean(&mut self) {
+        self.clean = None;
+    }
+
+    pub(super) fn is_clean(&self, doc: &BuildDocument) -> bool {
+        self.clean.as_ref() == Some(doc)
+    }
+
+    /// Changes the undo and redo snapshots, so that undo and redo do not revert the change.
+    fn change_steps(&mut self, change: &impl Fn(&mut BuildDocument)) {
+        for doc in self.undo.iter_mut().chain(&mut self.redo) {
+            change(doc);
+        }
+    }
+
+    /// Changes the snapshot of the saved build, so that the change does not make the build
+    /// unsaved.
+    fn change_clean(&mut self, change: &impl Fn(&mut BuildDocument)) {
+        if let Some(doc) = &mut self.clean {
+            change(doc);
+        }
+    }
+}
+
+/// Adds a snapshot. The oldest snapshot goes when the stack is full.
+fn push_bounded(stack: &mut Vec<BuildDocument>, doc: BuildDocument) {
+    if stack.len() == HISTORY_LIMIT {
+        stack.remove(0);
+    }
+    stack.push(doc);
+}
+
+impl BuildState {
+    /// Runs an edit of the active build and records an undo entry when it succeeds and changes
+    /// the build.
+    ///
+    /// The build stays unchanged when the edit fails, and so does the history.
+    pub(crate) fn recorded<T>(
+        &mut self,
+        edit: impl FnOnce(&mut Self) -> Result<T, BuildError>,
+    ) -> Result<T, BuildError> {
+        let before = self.build.clone();
+        match edit(self) {
+            Ok(value) => {
+                self.sync_forbidden_jewels(before.as_ref().map(|(doc, _)| doc));
+                self.sync_granted_groups();
+                let changed = before.as_ref().map(|(doc, _)| doc) != self.active_build();
+                if let Some((doc, _)) = before.filter(|_| changed) {
+                    if let Some((edited, _)) = &mut self.build {
+                        edited.discard_orphaned_unmodeled();
+                    }
+                    let output = self.follow_points();
+                    if output.is_some() {
+                        // A granted gem can take its level from the level that auto mode just set.
+                        self.sync_granted_groups();
+                    }
+                    self.history.record(doc);
+                    self.count_edit();
+                    self.invalidate_eval_caches();
+                    if let Some(output) = output {
+                        self.store_active_output(&output);
+                    }
+                }
+                Ok(value)
+            }
+            Err(err) => {
+                self.build = before;
+                Err(err)
+            }
+        }
+    }
+
+    /// Runs `edits` as one edit: the undo history gets one entry for all of them, the entry of
+    /// the build from before the first edit.
+    ///
+    /// When an edit fails, the build, its undo history, and [`Self::edit_count`] return to their
+    /// state from before the batch.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the edit that failed.
+    pub fn edit_batch<T>(
+        &mut self,
+        edits: impl FnOnce(&mut Self) -> Result<T, BuildError>,
+    ) -> Result<T, BuildError> {
+        let before = self.build.clone();
+        let edit_count = self.edit_count;
+        let editing_notes = self.history.editing_notes;
+        self.history.batching = true;
+        let result = edits(self);
+        self.history.batching = false;
+        match result {
+            Ok(value) => {
+                if let Some((doc, _)) = before
+                    && self.active_build() != Some(&doc)
+                {
+                    self.history.record(doc);
+                }
+                Ok(value)
+            }
+            Err(err) => {
+                if self.active_build() != before.as_ref().map(|(doc, _)| doc) {
+                    self.build = before;
+                    self.invalidate_eval_caches();
+                }
+                self.history.editing_notes = editing_notes;
+                self.edit_count = edit_count;
+                Err(err)
+            }
+        }
+    }
+
+    /// Updates the level of a build whose level follows the allocated points. Returns the
+    /// calculation of the build when this needed one.
+    fn follow_points(&mut self) -> Option<UnifiedCalcOutput> {
+        let game = self
+            .active_build()
+            .filter(|doc| doc.meta.character_level_auto_mode)?
+            .game;
+        let game_data = self.game_data_shared(game)?;
+        let (doc, summary) = self.build.as_mut()?;
+        let output = evaluate_with_auto_level(doc, &game_data).ok()?;
+        *summary = BuildSummary::from_document(doc);
+        Some(output)
+    }
+
+    /// Returns whether an edit can be undone.
+    #[must_use]
+    pub fn can_undo(&self) -> bool {
+        self.build.is_some() && !self.history.undo.is_empty()
+    }
+
+    /// Returns whether an undone edit can be redone.
+    #[must_use]
+    pub fn can_redo(&self) -> bool {
+        self.build.is_some() && !self.history.redo.is_empty()
+    }
+
+    /// Restores the build from before the last edit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported or there is no edit to undo.
+    pub fn undo(&mut self) -> Result<(), BuildError> {
+        self.swap_with_history(true)
+    }
+
+    /// Applies the last undone edit again.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported or there is no undone edit.
+    pub fn redo(&mut self) -> Result<(), BuildError> {
+        self.swap_with_history(false)
+    }
+
+    /// Replaces the build with the newest snapshot of one stack. The old build goes on the other
+    /// stack.
+    fn swap_with_history(&mut self, undo: bool) -> Result<(), BuildError> {
+        let (current, summary) = self.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+        let (from, to, what) = if undo {
+            (&mut self.history.undo, &mut self.history.redo, "undo")
+        } else {
+            (&mut self.history.redo, &mut self.history.undo, "redo")
+        };
+        let snapshot = from
+            .pop()
+            .ok_or_else(|| BuildError::InvalidInput(format!("nothing to {what}")))?;
+        push_bounded(to, std::mem::replace(current, snapshot));
+        self.history.editing_notes = false;
+        *summary = BuildSummary::from_document(current);
+        self.count_edit();
+        self.invalidate_eval_caches();
+        Ok(())
+    }
+}

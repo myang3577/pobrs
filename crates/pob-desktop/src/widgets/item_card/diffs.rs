@@ -4,8 +4,8 @@ use gpui::{
     AnyElement, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled, div,
     px, rgb,
 };
-use pob_app::{ItemComparison, StatDelta};
-use pob_workbench::views::items::pool::comparison_heading;
+use pob_build::{ItemComparison, PreviewStatDelta};
+use pob_session::views::items::pool::comparison_heading;
 use rubigo::Theme;
 
 use crate::widgets::colors;
@@ -16,7 +16,7 @@ pub struct ItemDiffSection {
     /// The change, without the colon.
     pub heading: String,
     /// The changed stats.
-    pub deltas: Vec<StatDelta>,
+    pub deltas: Vec<PreviewStatDelta>,
 }
 
 impl ItemDiffSection {
@@ -77,7 +77,7 @@ pub(super) fn render(
     )
 }
 
-fn badge(delta: &StatDelta) -> AnyElement {
+fn badge(delta: &PreviewStatDelta) -> AnyElement {
     let color = if delta.improved {
         colors::ok()
     } else {

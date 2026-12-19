@@ -15,7 +15,7 @@ use gpui::{
     div, prelude::*, px,
 };
 use pob_core::Game;
-use pob_workbench::views::compare::calcs::{
+use pob_session::views::compare::calcs::{
     CompareCalcRow, CompareCalcSection, EffectLine, compare_calc_sections, next_pinned,
     shown_effect_lines,
 };
@@ -63,14 +63,14 @@ impl CompareCalcs {
     ) -> Self {
         let primary = cx.new(|cx| CalcsSide::new(Side::Primary, model.clone(), window, cx));
         let compared = cx.new(|cx| CalcsSide::new(Side::Compared, model.clone(), window, cx));
-        let store = model.read(cx).store().clone();
+        let session = model.read(cx).session().clone();
         let subscriptions = vec![
             cx.subscribe(&primary, |view, _, _: &SideChanged, cx| view.sync(cx)),
             cx.subscribe(&compared, |view, _, _: &SideChanged, cx| view.sync(cx)),
         ];
         Self {
-            primary_effects: CellFocus::new(store.clone(), cx, |view| &mut view.primary_effects),
-            compared_effects: CellFocus::new(store, cx, |view| &mut view.compared_effects),
+            primary_effects: CellFocus::new(session.clone(), cx, |view| &mut view.primary_effects),
+            compared_effects: CellFocus::new(session, cx, |view| &mut view.compared_effects),
             model,
             primary,
             compared,

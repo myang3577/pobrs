@@ -1,8 +1,8 @@
 //! The Gems section of the Preview tab: one block for each socket group.
 
 use gpui::{AnyElement, App, AppContext, Div, FontWeight, IntoElement, div, prelude::*, px};
-use pob_workbench::BuildView;
-use pob_workbench::views::preview::{PreviewGem, PreviewGemGroup, preview_gem_groups};
+use pob_session::BuildView;
+use pob_session::views::preview::{PreviewGem, PreviewGemGroup, preview_gem_groups};
 use rubigo::{TextTooltip, Theme};
 
 use super::gear::DIMMED;

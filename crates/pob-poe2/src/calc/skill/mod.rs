@@ -16,7 +16,7 @@ mod support_colors;
 mod supports;
 pub(super) mod totems;
 
-pub(super) use self::stats::{base_crit_chance, base_multiplier, decay, level_def};
+pub(super) use self::stats::{base_crit_chance, base_flags, base_multiplier, decay, level_def};
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -39,7 +39,7 @@ pub(super) use granted_effects::{gem_effects, supported_skill};
 pub use groups::with_granted_groups;
 pub(super) use groups::{MonsterExplosion, explode_sources};
 pub(super) use groups::{granted_skill, with_thorns, with_tree_groups, with_usable_item_levels};
-pub(super) use groups::{with_granted_groups_of, with_main_group_in_list};
+pub(super) use groups::{with_changed_gems, with_granted_groups_of, with_main_group_in_list};
 pub(super) use saved_gems::{with_known_gems, with_valid_gem_levels};
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
@@ -315,12 +315,8 @@ pub(super) fn active_skill_set_mut(
 
 /// Resolves the 0-based active `stat_sets` index for `skill` from `gem.stat_set_indexes`.
 pub(super) fn selected_stat_set_index(skill: &SkillDef, gem: Option<&GemSpec>) -> usize {
-    let raw = gem
-        .and_then(|g| g.stat_set_indexes.get(&skill.id))
-        .copied()
-        .and_then(|idx| idx.checked_sub(1))
-        .map_or(0, |idx| idx as usize);
-    if raw < skill.stat_sets.len() { raw } else { 0 }
+    let saved = gem.and_then(|g| g.stat_set_indexes.get(&skill.id)).copied();
+    stats::resolved_index(skill, saved)
 }
 
 struct EntryMergeCtx<'a> {
@@ -474,18 +470,11 @@ pub(super) fn build_skill(
     );
     let mut setup = SkillSetup {
         types: skill.skill_types.iter().cloned().collect(),
+        skill_flags: base_flags(skill, active_set_idx),
         stat_set_index: active_set_idx,
         summon_name: options.minion.map(|minion| minion.summon.name.clone()),
         ..SkillSetup::default()
     };
-    if let Some(active_set) = skill.stat_sets.get(active_set_idx) {
-        setup
-            .skill_flags
-            .extend(active_set.base_flags.iter().cloned());
-    }
-    if setup.types.contains("Attack") && !setup.skill_flags.contains("nonWeaponAttack") {
-        setup.skill_flags.insert("attack".to_owned());
-    }
     let base = constants.game_constants.skill_damage_base_effectiveness;
     let linked = if let Some(minion) = &options.minion {
         supports::link_minion_supports(group_gems, data, minion, &mut setup.types)

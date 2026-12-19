@@ -1,4 +1,4 @@
-//! Renders [`pob_app::CellBreakdownView`] text lines, area pictures, and modifier tables
+//! Renders [`pob_build::CellBreakdownView`] text lines, area pictures, and modifier tables
 //! (`CalcBreakdownControl.lua`).
 
 use std::cell::Cell;
@@ -8,7 +8,7 @@ use gpui::{
     App, Bounds, Div, FontWeight, HoverListenerMode, Hsla, Pixels, SharedString, StyledText,
     TextRun, Window, canvas, div, prelude::*, px, rgb,
 };
-use pob_app::{
+use pob_build::{
     BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
     BreakdownView, CellBreakdownPart, CellBreakdownView, TextSpan,
 };
@@ -342,7 +342,7 @@ fn interactive_cell(
 #[cfg(test)]
 mod tests {
     use gpui::{Context, IntoElement, Render, TestAppContext, Window, div, prelude::*};
-    use pob_app::{BreakdownView, CellBreakdownPart, CellBreakdownView, TextSpan};
+    use pob_build::{BreakdownView, CellBreakdownPart, CellBreakdownView, TextSpan};
     use rubigo::Theme;
 
     use super::{

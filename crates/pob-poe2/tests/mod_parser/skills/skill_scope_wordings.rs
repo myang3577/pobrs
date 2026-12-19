@@ -12,11 +12,11 @@ fn skill_type(name: &str) -> ModTag {
     }
 }
 
-/// The tag of an enemy at most `metres` away.
-fn within(metres: f64) -> ModTag {
+/// The tag of an enemy at most `meters` away.
+fn within(meters: f64) -> ModTag {
     ModTag::MultiplierThreshold(MultiplierThresholdTag {
         var: "enemyDistance".to_owned(),
-        threshold: Some(metres * 10.0),
+        threshold: Some(meters * 10.0),
         upper: true,
         ..MultiplierThresholdTag::default()
     })

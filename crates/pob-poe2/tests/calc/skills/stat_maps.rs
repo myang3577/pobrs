@@ -46,7 +46,7 @@ fn tree_node(
         variant_requirement: None,
         recipe: Vec::new(),
         reminder_text: Vec::new(),
-        flavour_text: Vec::new(),
+        flavor_text: Vec::new(),
         unlock_nodes: Vec::new(),
         unlock_ascendancy: None,
         string_id: None,
@@ -175,6 +175,7 @@ fn simple_set(consts: &[(&str, f64)], flags: &[&str]) -> StatSetDef {
         incremental_effectiveness: None,
         damage_incremental_effectiveness: None,
         base_flags: flags.iter().map(|s| (*s).to_owned()).collect(),
+        cannot_hit: false,
         stat_keys: Vec::new(),
         constant_stats: consts
             .iter()

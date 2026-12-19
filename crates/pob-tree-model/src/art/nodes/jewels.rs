@@ -161,7 +161,7 @@ pub(super) fn is_blightcore_jewel(text: &str) -> bool {
 }
 
 /// The `PoE` 1 socket art of the jewel in `text`, from the header lines of normal, magic, rare,
-/// unique, Synthesised, Blightcore, and Charm jewels. Basic jewels in expansion or cluster
+/// unique, Synthesized, Blightcore, and Charm jewels. Basic jewels in expansion or cluster
 /// sockets use alternate art.
 pub(super) fn poe1_jewel_socket(text: &str, use_alt_art: bool) -> Option<&'static str> {
     let lines = item_header_lines(text);

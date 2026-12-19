@@ -158,7 +158,7 @@ impl PlannerSection {
 impl Render for PlannerSection {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let generated = self
-            .store
+            .session
             .read(cx)
             .build()
             .is_some_and(|b| b.build_planner.generated_item_text);
@@ -187,8 +187,8 @@ impl Render for PlannerSection {
                 )
                 .on_change(cx.listener(|this, on: &bool, _, cx| {
                     let on = *on;
-                    this.store.update(cx, |store, cx| {
-                        store.set_planner_generated_item_text(on, cx);
+                    this.session.update(cx, |session, cx| {
+                        session.set_planner_generated_item_text(on, cx);
                     });
                 })),
             ))

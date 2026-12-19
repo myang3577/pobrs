@@ -1,4 +1,4 @@
-//! The in-game item tooltip: a rarity-coloured card with the 3-slice header art, the rarity
+//! The in-game item tooltip: a rarity-colored card with the 3-slice header art, the rarity
 //! separators, the stats, the modifier blocks, and the stat changes of the item.
 //!
 //! [`ItemCardView`] renders raw item text, with the values that the calculation computes when the
@@ -20,7 +20,7 @@ use gpui::{
 };
 use pob_core::item::card::ItemCard;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_workbench::views::items::card::{ItemArtRarity, ItemDisplay, ItemRarity, ResolvedBase};
+use pob_session::views::items::card::{ItemArtRarity, ItemDisplay, ItemRarity, ResolvedBase};
 use rubigo::Theme;
 
 pub use self::diffs::ItemDiffSection;
@@ -39,7 +39,7 @@ const CARD_BG: u32 = 0x0e_0e_10;
 /// Turns the modifier line at an index of the item text off, or on when it is off.
 pub type LineToggle = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
-/// The colour of a rarity, the border and header colour of the card.
+/// The color of a rarity, the border and header color of the card.
 #[must_use]
 pub fn rarity_color(rarity: ItemRarity, art: ItemArtRarity) -> Hsla {
     if art == ItemArtRarity::Foil {
@@ -53,7 +53,7 @@ pub fn rarity_color(rarity: ItemRarity, art: ItemArtRarity) -> Hsla {
     }
 }
 
-/// The colour of an item name in an item list: the colour of its rarity.
+/// The color of an item name in an item list: the color of its rarity.
 #[must_use]
 pub fn item_name_color(raw: &str) -> Hsla {
     let display = ItemDisplay::parse(raw, None);
@@ -145,7 +145,7 @@ impl ItemCardView {
     }
 }
 
-/// A block of the card: padded, centred lines.
+/// A block of the card: padded, centered lines.
 fn block(art: bool, color: Hsla) -> Div {
     let el = div().flex().flex_col().py(px(5.6)).gap(px(0.));
     if art {

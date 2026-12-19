@@ -281,7 +281,7 @@ pub fn config_mods(
 
 #[cfg(test)]
 mod tests {
-    use pob_core::build_xml::{ConfigInput, ConfigSet, Unmodelled};
+    use pob_core::build_xml::{ConfigInput, ConfigSet, Unmodeled};
     use pob_core::mod_db::{Mod, ModType};
     use serde_json::json;
 
@@ -347,7 +347,7 @@ mod tests {
             }],
             placeholders: Vec::new(),
             custom_modifier_blocks: Vec::new(),
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         };
         let mods = config_mods(
             &set,

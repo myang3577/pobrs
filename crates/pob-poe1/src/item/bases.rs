@@ -7,7 +7,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use pob_core::mod_scalability::ModScalability;
-use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle, WeaponStats};
+use pob_data_gen::game_data::{ArmorStats, BaseItemDef, GameDataBundle, WeaponStats};
 
 /// The parts of an item base that the parser reads.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -28,14 +28,14 @@ pub struct ItemBase {
     pub req_level: u32,
     /// Maximum socket count when the base has sockets.
     pub socket_limit: Option<u32>,
-    /// True for armour, weapon, flask, and tincture bases. These get normalised quality.
+    /// True for armor, weapon, flask, and tincture bases. These get normalized quality.
     pub has_quality: bool,
     /// Implicit modifier text of the base. Lines are separated by `\n`.
     pub implicit: Option<String>,
     /// Weapon statistics.
     pub weapon: Option<WeaponStats>,
-    /// Armour, evasion, energy shield, and ward statistics.
-    pub armour: Option<ArmourStats>,
+    /// Armor, evasion, energy shield, and ward statistics.
+    pub armor: Option<ArmorStats>,
     /// Buff lines of a flask base (`flask.buff`).
     pub buff_lines: Vec<String>,
 }
@@ -55,12 +55,12 @@ impl ItemBase {
             socket_limit: def.socket_limit,
             // Same condition as `Item:NormaliseQuality`.
             has_quality: def.weapon.is_some()
-                || def.armour.is_some()
+                || def.armor.is_some()
                 || def.flask.is_some()
                 || def.tincture.is_some(),
             implicit: def.implicit.clone(),
             weapon: def.weapon.clone(),
-            armour: def.armour.clone(),
+            armor: def.armor.clone(),
             buff_lines: def.flask.as_ref().map_or_else(Vec::new, |f| f.buff.clone()),
         }
     }

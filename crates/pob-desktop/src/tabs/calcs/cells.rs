@@ -11,13 +11,13 @@ use gpui::{
 
 use super::inspection::InspectQuery;
 use super::popup::{BreakdownPopup, DismissBreakdown};
+use crate::session::SessionController;
 use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::breakdown_art::BreakdownArt;
-use crate::workbench::WorkbenchStore;
 
 /// The cell whose breakdown is open, and the fetch of that breakdown.
 pub(crate) struct CellFocus {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     popup: Entity<BreakdownPopup>,
     hovered: Option<String>,
     pinned: Option<String>,
@@ -30,16 +30,16 @@ pub(crate) struct CellFocus {
 
 impl CellFocus {
     pub(crate) fn new<V: 'static>(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
     ) -> Self {
-        let popup = cx.new(|cx| BreakdownPopup::new(store.clone(), cx));
+        let popup = cx.new(|cx| BreakdownPopup::new(session.clone(), cx));
         let dismiss = cx.subscribe(&popup, move |view, _, _: &DismissBreakdown, cx| {
             get(view).dismiss(cx);
         });
         Self {
-            store,
+            session,
             popup,
             hovered: None,
             pinned: None,
@@ -166,8 +166,8 @@ impl CellFocus {
         self.popup
             .update(cx, |popup, cx| popup.show(None, anchor, cx));
         let (query, cell) = key.clone();
-        let fetch = self.store.read(cx).query(
-            move |workbench| query.source.inspect(workbench, &query.target, Some(&cell)),
+        let fetch = self.session.read(cx).query(
+            move |session| query.source.inspect(session, &query.target, Some(&cell)),
             cx,
         );
         self.task = Some(cx.spawn(async move |view, cx| {

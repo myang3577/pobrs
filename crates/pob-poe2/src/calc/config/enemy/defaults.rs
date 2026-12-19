@@ -11,12 +11,12 @@ pub(in crate::calc) fn of_build(env: &Env, game: Poe2GameData<'_>) -> BTreeMap<S
     let constants = game.constants;
     let boss = super::boss_tier(env);
     let (elemental, chaos) = super::default_resists(boss);
-    let (armour, evasion) = super::default_defences(constants, boss, super::defence_level(env));
+    let (armor, evasion) = super::default_defenses(constants, boss, super::defense_level(env));
     let level = super::default_level(env).min(env.misc.max_enemy_level);
     let mut defaults = BTreeMap::from(
         [
             ("enemyLevel", f64::from(level)),
-            ("enemyArmour", armour),
+            ("enemyArmour", armor),
             ("enemyEvasion", evasion),
             ("enemyFireResist", elemental),
             ("enemyColdResist", elemental),

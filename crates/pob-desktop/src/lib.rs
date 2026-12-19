@@ -1,9 +1,10 @@
 //! Native GPUI desktop application for `pobrs`.
 //!
-//! [`WorkbenchStore`] owns [`pob_workbench::Workbench`], caches build views and desktop status,
-//! serializes edits on the background executor, and provides read-only queries. [`DesktopApp`]
-//! hosts the header, sidebar, modals, and close guards. Workspace tabs register a [`TabId`] in
-//! [`tabs`].
+//! Each window has a [`DesktopApp`] and its own [`SessionController`]; [`windows`] opens them and
+//! runs New Window and Quit. [`SessionController`] owns a [`pob_session::BuildSession`], caches
+//! build views and desktop status, serializes edits on the background executor, and provides
+//! read-only queries. [`DesktopApp`] hosts the header, sidebar, modals, and close guards.
+//! Workspace tabs register a [`TabId`] in [`tabs`].
 
 #[cfg(test)]
 extern crate self as pob_desktop;
@@ -14,16 +15,19 @@ pub mod assets;
 pub mod bundled_data;
 pub mod dialogs;
 pub mod header;
+pub mod instance;
+pub mod session;
 pub mod sidebar;
 pub mod tabs;
 pub mod widgets;
-pub mod workbench;
+pub mod windows;
 
-pub use app::{DesktopApp, register_quit_handler};
-pub use assets::WorkbenchAssets;
+pub use app::DesktopApp;
+pub use assets::GameAssets;
 pub use header::{HeaderEvent, HeaderView, PendingClassChange};
-pub use sidebar::{SidebarEvent, SidebarView};
-pub use tabs::TabId;
-pub use workbench::{
-    ActionOutcome, AscendancyEntry, AscendancyKind, EditOutcome, WorkbenchEvent, WorkbenchStore,
+pub use session::{
+    ActionOutcome, AscendancyEntry, AscendancyKind, EditOutcome, SessionController, SessionEvent,
+    StartupBuild,
 };
+pub use sidebar::{SidebarEvent, SidebarPanel};
+pub use tabs::TabId;

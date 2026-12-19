@@ -169,7 +169,7 @@ fn add_buff_skill(
 
 #[test]
 fn buff_not_player_skill_does_not_buff_the_player() -> TestResult {
-    let armour = |not_player: bool| -> Result<f64, Box<dyn std::error::Error>> {
+    let armor = |not_player: bool| -> Result<f64, Box<dyn std::error::Error>> {
         let mut bundle = data()?;
         add_buff_skill(&mut bundle, "MinionOnlyBuff", "MinionOnlyBuff", not_player)?;
         let groups = r#"<Skill enabled="true" mainActiveSkill="1" slot="">
@@ -179,12 +179,12 @@ fn buff_not_player_skill_does_not_buff_the_player() -> TestResult {
         Ok(out.stat("Armour"))
     };
     // `buffNotPlayer` on the active skill keeps its own buff off the player.
-    assert_eq!(armour(false)? - armour(true)?, 100.0);
+    assert_eq!(armor(false)? - armor(true)?, 100.0);
     Ok(())
 }
 
-/// Armour from a `buffNotPlayer` buff skill when `node_stats` sit on an allocated notable.
-fn armour_with_buff_not_player_skill(
+/// Armor from a `buffNotPlayer` buff skill when `node_stats` sit on an allocated notable.
+fn armor_with_buff_not_player_skill(
     id: &str,
     node_stats: &'static [&'static str],
 ) -> Result<f64, Box<dyn std::error::Error>> {
@@ -208,12 +208,12 @@ fn armour_with_buff_not_player_skill(
 
 #[test]
 fn offering_skills_also_affect_you_overrides_buff_not_player() -> TestResult {
-    let without = armour_with_buff_not_player_skill("Bone Offering", &[])?;
-    let with_mistress = armour_with_buff_not_player_skill(
+    let without = armor_with_buff_not_player_skill("Bone Offering", &[])?;
+    let with_mistress = armor_with_buff_not_player_skill(
         "Bone Offering",
         &["Your Offering Skills also affect you"],
     )?;
-    let with_triggered = armour_with_buff_not_player_skill(
+    let with_triggered = armor_with_buff_not_player_skill(
         "Bone Offering",
         &["Offering Skills Triggered this way also affect you"],
     )?;
@@ -224,11 +224,9 @@ fn offering_skills_also_affect_you_overrides_buff_not_player() -> TestResult {
 
 #[test]
 fn offering_override_does_not_apply_to_other_buff_not_player_skills() -> TestResult {
-    let without = armour_with_buff_not_player_skill("Convocation", &[])?;
-    let with_mistress = armour_with_buff_not_player_skill(
-        "Convocation",
-        &["Your Offering Skills also affect you"],
-    )?;
+    let without = armor_with_buff_not_player_skill("Convocation", &[])?;
+    let with_mistress =
+        armor_with_buff_not_player_skill("Convocation", &["Your Offering Skills also affect you"])?;
     assert_eq!(with_mistress, without);
     Ok(())
 }

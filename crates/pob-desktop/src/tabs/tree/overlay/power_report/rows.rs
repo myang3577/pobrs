@@ -2,9 +2,9 @@
 
 use std::cmp::Ordering;
 
-use pob_app::{ClusterNotablePower, NodePowerEntry, NodePowerResult};
+use pob_build::{ClusterNotablePower, NodePowerEntry, NodePowerResult};
 use pob_data_gen::tree::NodeKind as DataNodeKind;
-use pob_workbench::views::tree::nodes::{TreeNodeKind, TreeNodeView};
+use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 use rustc_hash::FxHashMap;
 
 /// Filter dropdown selection for the Power Report.
@@ -258,11 +258,11 @@ pub(crate) fn power_report_rows(
 
 #[cfg(test)]
 mod tests {
-    use pob_app::{
+    use pob_build::{
         ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric,
     };
     use pob_data_gen::tree::NodeKind as DataNodeKind;
-    use pob_workbench::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeView};
+    use pob_session::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeView};
     use rustc_hash::FxHashMap;
 
     use super::{PowerReportFilter, PowerSortColumn, power_report_rows};
@@ -298,7 +298,7 @@ mod tests {
                     mastery_effect: None,
                     allocated: false,
                     power: 100.0,
-                    defence: None,
+                    defense: None,
                     points: Some(2),
                     per_point: 50.0,
                     power_text: "+100".to_owned(),
@@ -309,7 +309,7 @@ mod tests {
                     mastery_effect: Some(77),
                     allocated: false,
                     power: 80.0,
-                    defence: None,
+                    defense: None,
                     points: Some(1),
                     per_point: 80.0,
                     power_text: "+80".to_owned(),
@@ -320,7 +320,7 @@ mod tests {
                     mastery_effect: None,
                     allocated: true,
                     power: -120.0,
-                    defence: None,
+                    defense: None,
                     points: Some(1),
                     per_point: -120.0,
                     power_text: "-120".to_owned(),

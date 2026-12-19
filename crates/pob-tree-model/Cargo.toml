@@ -5,7 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
-pob-app.workspace = true
+pob-build.workspace = true
 pob-core.workspace = true
 fancy-regex.workspace = true
 pob-data-gen.workspace = true

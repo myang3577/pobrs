@@ -12,6 +12,8 @@ pub(in crate::calc) struct SummonedMinions {
     limits: MinionLimits,
     /// Ids of the skills that summon persistent minions.
     persistent: BTreeSet<String>,
+    /// Ids of the persistent minion skills that create undead minions.
+    undead: BTreeSet<String>,
     has_companion: bool,
 }
 
@@ -20,6 +22,9 @@ impl SummonedMinions {
     pub(in crate::calc) fn add(&mut self, skill_id: &str, types: &BTreeSet<String>) {
         if types.contains("Minion") && types.contains("Persistent") {
             self.persistent.insert(skill_id.to_owned());
+            if types.contains("CreatesUndeadMinion") {
+                self.undead.insert(skill_id.to_owned());
+            }
         }
         self.has_companion |= types.contains("CreatesCompanion");
     }
@@ -34,6 +39,8 @@ impl SummonedMinions {
         let types = u32::try_from(self.persistent.len()).map_or(f64::MAX, f64::from);
         let state = &mut env.db.state;
         state.set_multiplier("PersistentMinionTypes", types);
+        let undead = u32::try_from(self.undead.len()).map_or(f64::MAX, f64::from);
+        state.set_multiplier("PersistentUndeadMinionTypes", undead);
         if self.has_companion {
             state.set_condition("HaveCompanion", true);
         }

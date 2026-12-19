@@ -26,8 +26,8 @@ fn colored_data() -> Res<GameDataBundle> {
     Ok(bundle)
 }
 
-/// A body armour with sockets and one line, and gems in it. Determination is red, and
-/// `TestAuraSupport` is blue. Determination gives 100 armour at level 1, and 120 at level 2.
+/// A body armor with sockets and one line, and gems in it. Determination is red, and
+/// `TestAuraSupport` is blue. Determination gives 100 armor at level 1, and 120 at level 2.
 fn body(sockets: &str, line: &str, gems: &[&str]) -> Res<Poe1CalcOutput> {
     let bundle = colored_data()?;
     let gems: String = gems.iter().map(|name| gem(name)).collect();
@@ -55,12 +55,12 @@ fn body(sockets: &str, line: &str, gems: &[&str]) -> Res<Poe1CalcOutput> {
 
 #[test]
 fn a_red_socket_raises_the_level_of_the_gem_in_it() -> TestResult {
-    let armour = |sockets: &str| -> Res<f64> {
+    let armor = |sockets: &str| -> Res<f64> {
         let line = "Gems Socketed in Red Sockets have +1 to Level";
         Ok(body(sockets, line, &["Determination"])?.stat("Armour"))
     };
-    assert_eq!(armour("R-B")?, 220.0);
-    assert_eq!(armour("B-R")?, 200.0);
+    assert_eq!(armor("R-B")?, 220.0);
+    assert_eq!(armor("B-R")?, 200.0);
     Ok(())
 }
 

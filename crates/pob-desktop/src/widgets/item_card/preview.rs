@@ -5,12 +5,12 @@
 use std::time::Duration;
 
 use gpui::{AsyncApp, Context, Entity, Task};
-use pob_app::ComparedItem;
+use pob_build::ComparedItem;
 use pob_core::item::card::ItemCard;
-use pob_workbench::{Workbench, WorkbenchError};
+use pob_session::{BuildSession, SessionError};
 
 use super::ItemDiffSection;
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// Delay before the card of an item outside the build is calculated.
 const CARD_DELAY: Duration = Duration::from_millis(100);
@@ -69,18 +69,23 @@ impl PreviewTarget {
     }
 }
 
-/// The store of a preview, and the function that finds the preview in the view that owns it.
-type Owner<'a, V> = (&'a Entity<WorkbenchStore>, fn(&mut V) -> &mut ItemPreview);
+/// The session of a preview, and the function that finds the preview in the view that owns it.
+type Owner<'a, V> = (
+    &'a Entity<SessionController>,
+    fn(&mut V) -> &mut ItemPreview,
+);
 
 /// Runs `work` on the background executor after `delay`.
 async fn delayed_query<T: Send + 'static>(
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     delay: Duration,
-    work: impl FnOnce(&Workbench) -> Result<T, WorkbenchError> + Send + 'static,
+    work: impl FnOnce(&BuildSession) -> Result<T, SessionError> + Send + 'static,
     cx: &mut AsyncApp,
-) -> Result<T, WorkbenchError> {
+) -> Result<T, SessionError> {
     cx.background_executor().timer(delay).await;
-    store.read_with(cx, |store, cx| store.query(work, cx)).await
+    session
+        .read_with(cx, |session, cx| session.query(work, cx))
+        .await
 }
 
 /// The fetched card and stat changes of the current [`PreviewTarget`].
@@ -126,11 +131,11 @@ impl ItemPreview {
         &mut self,
         target: Option<&PreviewTarget>,
         show_diffs: bool,
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         cx: &mut Context<V>,
     ) {
-        let revision = store.read(cx).build_revision();
+        let revision = session.read(cx).build_revision();
         let same_item = self.target.as_ref() == target;
         if same_item && self.revision == revision && self.show_diffs == show_diffs {
             return;
@@ -140,7 +145,7 @@ impl ItemPreview {
             self.card_task = None;
             self.diffs.clear();
             self.target = target.cloned();
-            self.fetch_card((store, access), cx);
+            self.fetch_card((session, access), cx);
         }
         self.revision = revision;
         self.show_diffs = show_diffs;
@@ -149,19 +154,24 @@ impl ItemPreview {
             self.diffs.clear();
         }
         if show_diffs {
-            self.fetch_diffs((store, access), cx);
+            self.fetch_diffs((session, access), cx);
         }
     }
 
-    fn fetch_card<V: 'static>(&mut self, (store, access): Owner<'_, V>, cx: &mut Context<V>) {
+    fn fetch_card<V: 'static>(&mut self, (session, access): Owner<'_, V>, cx: &mut Context<V>) {
         let Some(target) = self.target.as_ref().filter(|target| target.card.is_none()) else {
             return;
         };
         let raw = target.raw.clone();
-        let store = store.clone();
+        let session = session.clone();
         self.card_task = Some(cx.spawn(async move |view, cx| {
             let text = raw.clone();
-            let query = delayed_query(&store, CARD_DELAY, move |wb| wb.item_card(&text), cx);
+            let query = delayed_query(
+                &session,
+                CARD_DELAY,
+                move |session| session.item_card(&text),
+                cx,
+            );
             // Without game data the card shows the item text without computed values.
             let Ok(card) = query.await else {
                 return;
@@ -180,19 +190,19 @@ impl ItemPreview {
         }));
     }
 
-    fn fetch_diffs<V: 'static>(&mut self, (store, access): Owner<'_, V>, cx: &mut Context<V>) {
+    fn fetch_diffs<V: 'static>(&mut self, (session, access): Owner<'_, V>, cx: &mut Context<V>) {
         let Some(target) = self.target.clone().filter(|target| target.compare) else {
             return;
         };
-        let store = store.clone();
+        let session = session.clone();
         let revision = self.revision;
         self.diff_task = Some(cx.spawn(async move |view, cx| {
             let item = target.item.clone();
             let slot = target.slot.clone();
             let query = delayed_query(
-                &store,
+                &session,
                 COMPARE_DELAY,
-                move |wb| wb.compare_item(&item, slot.as_deref()),
+                move |session| session.compare_item(&item, slot.as_deref()),
                 cx,
             );
             let sections = query

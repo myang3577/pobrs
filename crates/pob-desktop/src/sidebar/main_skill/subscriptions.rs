@@ -1,7 +1,7 @@
 //! Event subscriptions for the sidebar main-skill selectors and numeric fields.
 
 use gpui::{Context, Entity, Subscription};
-use pob_app::{PatchField, SkillChoicesUpdate};
+use pob_build::{PatchField, SkillChoicesUpdate};
 use rubigo::{NumberField, NumberFieldEvent, Select, SelectEvent};
 
 use super::{MAX_COUNT, MainSkillControls, main_group_index};

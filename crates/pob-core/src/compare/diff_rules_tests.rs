@@ -3,7 +3,7 @@
 use super::tests::{BASE_XML, config_rows, parse, spec};
 use super::*;
 use crate::build_xml::{
-    BuildDocument, BuildXmlError, ConfigInput, GemSpec, SkillGroup, SlotAssignment, Unmodelled,
+    BuildDocument, BuildXmlError, ConfigInput, GemSpec, SkillGroup, SlotAssignment, Unmodeled,
 };
 
 fn text_input(name: &str, value: &str) -> ConfigInput {
@@ -231,7 +231,7 @@ fn item_identity_skips_separators_headers_and_unidentified_bases() -> Result<(),
             name: "Belt".to_owned(),
             item_id: 99,
             active: false,
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         });
         let diff = compare_builds(&base, &target, None, None);
         let summary = diff
@@ -260,7 +260,7 @@ fn later_zero_item_id_clears_earlier_slot() -> Result<(), BuildXmlError> {
         name: "Gloves".to_owned(),
         item_id: 0,
         active: false,
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     });
     let diff = compare_builds(&base, &target, None, None);
     assert_eq!(diff.items.len(), 1);
@@ -279,7 +279,7 @@ fn slot_active_toggle_and_weapon_swap_are_diffed() -> Result<(), BuildXmlError> 
         name: "Flask 1".to_owned(),
         item_id: 3,
         active: true,
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     });
 
     let mut target = base.clone();

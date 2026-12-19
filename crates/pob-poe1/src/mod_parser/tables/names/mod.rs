@@ -4,7 +4,7 @@ mod ailments;
 mod avoidance;
 mod damage;
 mod damage_taken;
-mod defences;
+mod defenses;
 mod effects;
 mod items;
 mod recovery;
@@ -47,7 +47,7 @@ pub(in crate::mod_parser) static NAME_TABLES: &[&[NameEntry]] = &[
     avoidance::AVOIDANCE_NAMES,
     damage::DAMAGE_NAMES,
     damage_taken::DAMAGE_TAKEN_NAMES,
-    defences::DEFENCES_NAMES,
+    defenses::DEFENSES_NAMES,
     effects::EFFECTS_NAMES,
     items::ITEMS_NAMES,
     recovery::RECOVERY_NAMES,

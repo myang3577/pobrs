@@ -27,7 +27,7 @@ pub(super) fn spec_to_u32(text: &str) -> Option<u32> {
 }
 
 /// Cleans pasted item text (`sanitiseText`). Text with plain ASCII is returned unchanged.
-pub(super) fn sanitise_text(text: &str) -> String {
+pub(super) fn sanitize_text(text: &str) -> String {
     if text.is_ascii() && !text.contains('<') {
         return text.to_owned();
     }
@@ -147,7 +147,7 @@ pub(super) fn line_numbers(raw: &str) -> Vec<usize> {
     raw.lines()
         .enumerate()
         .filter_map(|(index, line)| {
-            (!non_blank_lines(&sanitise_text(line)).is_empty()).then_some(index)
+            (!non_blank_lines(&sanitize_text(line)).is_empty()).then_some(index)
         })
         .collect()
 }

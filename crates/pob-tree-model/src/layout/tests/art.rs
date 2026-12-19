@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::{TestResult, graph_of, ids, node_json, tree_json};
 use crate::geometry::{Point, Size};
-use crate::layout::{Ascendancy, AscendancyOwner, ClassBackground, GroupBackground, NodeKind};
+use crate::layout::{Ascendancy, AscendancyOwner, ClassBackground, GroupBackground, NodeStyle};
 
 #[test]
 fn keeps_the_art_of_nodes_and_leaves_out_the_backgrounds_of_hidden_groups() -> TestResult {
@@ -48,7 +48,7 @@ fn keeps_the_art_of_nodes_and_leaves_out_the_backgrounds_of_hidden_groups() -> T
 
     assert_eq!(ids(&graph), [1]);
     let node = graph.node(1).ok_or("no node 1")?;
-    assert_eq!(node.kind, NodeKind::Mastery);
+    assert_eq!(node.kind, NodeStyle::Mastery);
     assert_eq!(node.icon.as_deref(), Some("passives/life.png"));
     assert_eq!(
         node.inactive_icon.as_deref(),

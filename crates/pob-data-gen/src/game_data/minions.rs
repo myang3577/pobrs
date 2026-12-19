@@ -36,19 +36,21 @@ pub enum MonsterCategory {
     Undead,
 }
 
-/// A monster that the player can raise as a spectre or, if it is a beast, tame as a companion.
+/// A monster that the player can raise as a specter or, if it is a beast, tame as a companion.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MonsterDef {
     /// Category of the monster.
     pub category: MonsterCategory,
     /// Areas that have the monster.
     pub spawn_locations: Vec<String>,
-    /// True for a monster that upstream recommends as a spectre.
-    pub recommended_spectre: bool,
+    /// True for a monster that upstream recommends as a specter.
+    #[serde(rename = "recommended_spectre")]
+    pub recommended_specter: bool,
     /// True for a monster that upstream recommends as a companion (`PoE` 2).
     pub recommended_beast: bool,
     /// True for a corpse that players trade (`PoE` 1).
-    pub itemised_corpse: bool,
+    #[serde(rename = "itemised_corpse")]
+    pub itemized_corpse: bool,
 }
 
 /// Base stats of one minion type. Multipliers apply to the monster tables of the minion level.
@@ -61,9 +63,10 @@ pub struct MinionDef {
     /// Share of life converted to energy shield, as a fraction.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub energy_shield: Option<f64>,
-    /// Multiplier of the monster armour table.
+    /// Multiplier of the monster armor table.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub armour: Option<f64>,
+    #[serde(rename = "armour")]
+    pub armor: Option<f64>,
     /// Multiplier of the monster evasion table.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evasion: Option<f64>,
@@ -84,7 +87,7 @@ pub struct MinionDef {
     /// Range of the attacks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attack_range: Option<f64>,
-    /// Base movement speed in tenths of a metre per second (`baseMovementSpeed`).
+    /// Base movement speed in tenths of a meter per second (`baseMovementSpeed`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_movement_speed: Option<f64>,
     /// Type of the main hand weapon, for example `Bow`.
@@ -110,9 +113,10 @@ pub struct MinionDef {
     pub damage_fixup: Option<f64>,
     /// Tags of the monster that rules read, for example `beast` (`PoE` 1).
     pub monster_tags: Vec<String>,
-    /// Flat Spirit that the minion reserves as a spectre (`PoE` 2).
+    /// Flat Spirit that the minion reserves as a specter (`PoE` 2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub spectre_reservation: Option<f64>,
+    #[serde(rename = "spectre_reservation")]
+    pub specter_reservation: Option<f64>,
     /// Stats of the minion as a companion. `None` in `PoE` 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub companion: Option<CompanionDef>,

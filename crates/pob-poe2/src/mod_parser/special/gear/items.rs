@@ -15,6 +15,15 @@ special_lines! {
         "has ([%+%-]%d+) to maximum runic ward per player level" => [
             base("WardPerLevel", c.num(1)),
         ],
+        "has ([%+%-]%d+) to evasion rating per 2 player levels" => [
+            base("EvasionPerLevel", c.num(1) / 2.0),
+        ],
+        "has ([%+%-]%d+) to maximum energy shield per 2 player levels" => [
+            base("EnergyShieldPerLevel", c.num(1) / 2.0),
+        ],
+        "has ([%+%-]%d+) to maximum runic ward per 2 player levels" => [
+            base("WardPerLevel", c.num(1) / 2.0),
+        ],
         "reflects your other ring" => [],
         "reflects opposite ring" => [],
         "maximum quality is (%d+)%%" => [],

@@ -3,7 +3,7 @@
 use pob_core::build_xml::GemSpec;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
-use crate::calc::breakdown::calcs::offence::skill_kinds;
+use crate::calc::breakdown::calcs::offense::skill_kinds;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -312,7 +312,7 @@ fn aura_scale(skill_db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
 }
 
 /// Adds the totem copy of an aura modifier to the merged totem buff of the aura
-/// (`CalcPerform.lua:2366-2381`). The copy is the scaled defences and resistances of the aura,
+/// (`CalcPerform.lua:2366-2381`). The copy is the scaled defenses and resistances of the aura,
 /// renamed with the `Totem` prefix. The merge keeps the highest value of each modifier.
 pub(in crate::calc) fn merge_totem_aura(
     player_db: &ModDB<'_>,
@@ -321,12 +321,12 @@ pub(in crate::calc) fn merge_totem_aura(
     modifier: &Mod,
     dest: &mut Vec<Mod>,
 ) {
-    let is_defence = matches!(
+    let is_defense = matches!(
         modifier.name.as_str(),
         "EnergyShield" | "Armour" | "Evasion"
     ) || modifier.name.ends_with("Resist")
         || modifier.name.ends_with("ResistMax");
-    if !is_defence {
+    if !is_defense {
         return;
     }
     let mut copy = scale_in(player_db, modifier.clone(), aura_scale(skill_db, cfg));

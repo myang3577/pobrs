@@ -336,7 +336,7 @@ fn attribute_requirements_do_not_collide_with_attributes() {
 }
 
 #[test]
-fn parses_convert_armour_es_to_life_and_cull() {
+fn parses_convert_armor_es_to_life_and_cull() {
     assert_eq!(
         names("Gain maximum Life instead of maximum Energy Shield from equipped Armour Items"),
         ["ConvertArmourESToLife"]

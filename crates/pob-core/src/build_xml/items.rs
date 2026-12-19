@@ -1,7 +1,7 @@
 //! Reader for `<Items>` raw items and item sets.
 
 use super::reader::Reader;
-use super::unmodelled::{Unmodelled, part_key};
+use super::unmodeled::{Unmodeled, part_key};
 use super::{BuildXmlError, CharacterRune, ItemSet, ModRange, RawItem, SlotAssignment};
 
 /// Items section values: active item set ID, items, and item sets.
@@ -36,7 +36,7 @@ pub(super) fn read_items(items: &mut Reader<'_, '_>) -> Result<ItemsSection, Bui
                 weapon_set: read_weapon_set(&mut set)?,
                 slots: read_slots(&mut set)?,
                 character_runes: read_character_runes(&mut set)?,
-                unmodelled: set.unmodelled()?,
+                unmodeled: set.unmodeled()?,
             })
         })
         .collect::<Result<Vec<_>, BuildXmlError>>()?;
@@ -49,7 +49,7 @@ pub(super) fn read_items(items: &mut Reader<'_, '_>) -> Result<ItemsSection, Bui
                 weapon_set,
                 slots,
                 character_runes: Vec::new(),
-                unmodelled: Unmodelled::default(),
+                unmodeled: Unmodeled::default(),
             });
         }
     }
@@ -65,7 +65,7 @@ fn read_slots(parent: &mut Reader<'_, '_>) -> Result<Vec<SlotAssignment>, BuildX
                 name: slot.required("name")?,
                 item_id: slot.parse_or("itemId", 0)?,
                 active: slot.flag("active", false),
-                unmodelled: slot.unmodelled()?,
+                unmodeled: slot.unmodeled()?,
             })
         })
         .collect()
@@ -79,14 +79,14 @@ fn read_character_runes(parent: &mut Reader<'_, '_>) -> Result<Vec<CharacterRune
             Ok(CharacterRune {
                 slot: slot.required("slotName")?,
                 rune: slot.required("runeName")?,
-                unmodelled: slot.unmodelled()?,
+                unmodeled: slot.unmodeled()?,
             })
         })
         .collect()
 }
 
 fn read_item(mut node: Reader<'_, '_>) -> Result<RawItem, BuildXmlError> {
-    let mut parts = Unmodelled::default();
+    let mut parts = Unmodeled::default();
     let mut mod_ranges = Vec::new();
     for mut range in node.children("ModRange") {
         let id = range.required("id")?;
@@ -94,7 +94,7 @@ fn read_item(mut node: Reader<'_, '_>) -> Result<RawItem, BuildXmlError> {
             id,
             range: range.required_finite("range")?,
         });
-        parts.add_part(part_key("ModRange", id), range.unmodelled()?);
+        parts.add_part(part_key("ModRange", id), range.unmodeled()?);
     }
     Ok(RawItem {
         id: node.required("id")?,
@@ -106,9 +106,9 @@ fn read_item(mut node: Reader<'_, '_>) -> Result<RawItem, BuildXmlError> {
         variant_alt5: node.parse("variantAlt5")?,
         text: node.own_text().trim().to_owned(),
         mod_ranges,
-        unmodelled: Unmodelled {
+        unmodeled: Unmodeled {
             parts: parts.parts,
-            ..node.unmodelled()?
+            ..node.unmodeled()?
         },
     })
 }

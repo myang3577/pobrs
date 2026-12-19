@@ -9,17 +9,17 @@ use gpui::{
     Point, Render, Role, Subscription, Task, WeakEntity, Window, canvas, deferred, div, point,
     prelude::*, px,
 };
-use pob_app::{CalcSectionView, CalcsSkillTarget};
-use pob_workbench::settings::view_state::ViewStateChange;
-use pob_workbench::views::calcs_tab::section_width_px;
+use pob_build::{CalcSectionView, CalcsSkillTarget};
+use pob_session::settings::view_state::ViewStateChange;
+use pob_session::views::calcs_tab::section_width_px;
 use rubigo::{Theme, layers};
 
 use super::card::{CardCells, CardContext, CollapseOverrides, header_button, render_section_card};
 use super::cells::CellFocus;
 use super::inspection::{CalcsSource, InspectQuery};
+use crate::session::SessionController;
 use crate::widgets::breakdown_art::BreakdownArt;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
 
 const BAR_HEIGHT: f32 = 22.0;
 /// Height of the bar that must stay in the window.
@@ -34,33 +34,33 @@ struct OverlayEntry {
 
 /// The popped-out sections and the collapse overrides that the grid shares with them.
 pub struct CalcsOverlays {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     entries: Vec<OverlayEntry>,
     target: CalcsSkillTarget,
     collapse: CollapseOverrides,
     generation: u64,
     revision: u64,
     refresh: Option<Task<()>>,
-    _store: Subscription,
+    _session: Subscription,
 }
 
 impl CalcsOverlays {
-    /// Creates the overlays of the build of `store`.
-    pub fn new(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
+    /// Creates the overlays of the build of `session`.
+    pub fn new(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
         let (generation, revision) = {
-            let store = store.read(cx);
-            (store.build_generation(), store.build_revision())
+            let session = session.read(cx);
+            (session.build_generation(), session.build_revision())
         };
-        let observe = cx.observe(&store, |this, _, cx| this.sync_store(cx));
+        let observe = cx.observe(&session, |this, _, cx| this.sync_session(cx));
         Self {
-            store,
+            session,
             entries: Vec::new(),
             target: CalcsSkillTarget::default(),
             collapse: CollapseOverrides::new(),
             generation,
             revision,
             refresh: None,
-            _store: observe,
+            _session: observe,
         }
     }
 
@@ -109,8 +109,8 @@ impl CalcsOverlays {
             subsection: subsection.to_owned(),
             collapsed,
         };
-        self.store
-            .update(cx, |store, cx| store.set_view_state(change, cx));
+        self.session
+            .update(cx, |session, cx| session.set_view_state(change, cx));
         for entry in &self.entries {
             entry.view.update(cx, |_, cx| cx.notify());
         }
@@ -140,13 +140,13 @@ impl CalcsOverlays {
         let owner = cx.entity().downgrade();
         let query = self.query(cx);
         let art = BreakdownArt::of_game(
-            self.store.read(cx).workbench(),
-            self.store.read(cx).active_game(),
+            self.session.read(cx).build_session(),
+            self.session.read(cx).active_game(),
         );
-        let store = self.store.clone();
+        let session = self.session.clone();
         let id = section.id.clone();
         let view = cx.new(|cx| {
-            let mut overlay = CalcSectionOverlay::new(owner, store, section, origin, cx);
+            let mut overlay = CalcSectionOverlay::new(owner, session, section, origin, cx);
             overlay.focus.set_art(art, cx);
             overlay
                 .focus
@@ -174,14 +174,14 @@ impl CalcsOverlays {
     }
 
     fn query(&self, cx: &App) -> Option<InspectQuery> {
-        let store = self.store.read(cx);
-        store
+        let session = self.session.read(cx);
+        session
             .build()
             .filter(|build| build.evaluated)
             .map(|_| InspectQuery {
                 source: CalcsSource::Active,
                 target: self.target.clone(),
-                revision: store.build_revision(),
+                revision: session.build_revision(),
             })
     }
 
@@ -225,13 +225,13 @@ impl CalcsOverlays {
         }
     }
 
-    fn sync_store(&mut self, cx: &mut Context<Self>) {
+    fn sync_session(&mut self, cx: &mut Context<Self>) {
         let (generation, revision, evaluated) = {
-            let store = self.store.read(cx);
+            let session = self.session.read(cx);
             (
-                store.build_generation(),
-                store.build_revision(),
-                store.build().is_some_and(|build| build.evaluated),
+                session.build_generation(),
+                session.build_revision(),
+                session.build().is_some_and(|build| build.evaluated),
             )
         };
         if generation != self.generation {
@@ -252,9 +252,9 @@ impl CalcsOverlays {
         let target = self.target.clone();
         let query = target.clone();
         let fetch = self
-            .store
+            .session
             .read(cx)
-            .query(move |workbench| workbench.inspect_calcs(&query, None), cx);
+            .query(move |session| session.inspect_calcs(&query, None), cx);
         self.refresh = Some(cx.spawn(async move |this, cx| {
             // A failed refresh keeps the last sections.
             if let Ok(view) = fetch.await {
@@ -289,7 +289,7 @@ pub(super) struct CalcSectionOverlay {
 impl CalcSectionOverlay {
     fn new(
         owner: WeakEntity<CalcsOverlays>,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         section: CalcSectionView,
         origin: Point<Pixels>,
         cx: &mut Context<Self>,
@@ -299,7 +299,7 @@ impl CalcSectionOverlay {
             section,
             origin,
             drag: None,
-            focus: CellFocus::new(store, cx, |overlay| &mut overlay.focus),
+            focus: CellFocus::new(session, cx, |overlay| &mut overlay.focus),
         }
     }
 

@@ -43,7 +43,7 @@ fn edge_segment(frame: &Frame<'_>, edge: &Edge) -> Option<Segment> {
                 radius: arc.radius * scale,
                 start: sweep.start,
                 end: sweep.end,
-                anticlockwise: sweep.anticlockwise,
+                counterclockwise: sweep.counterclockwise,
             }
         }
         None => Segment::Line {

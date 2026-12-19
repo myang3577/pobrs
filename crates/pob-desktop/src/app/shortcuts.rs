@@ -1,25 +1,25 @@
-//! Keyboard action handlers of [`DesktopApp`]: undo, redo, save, quit, tab selection, import,
-//! close build, and popover dismissal. Every handler except quit waits while a dialog is open.
+//! Keyboard action handlers of [`DesktopApp`]: undo, redo, save, tab selection, import, close
+//! build, and popover dismissal. Every handler waits while a dialog is open.
 
 use gpui::{Context, Focusable, Window};
 
 use super::DesktopApp;
 use crate::actions::FocusSearch;
-use crate::actions::{CloseBuild, DismissPopover, OpenImport, Quit, Redo, Save, Undo};
+use crate::actions::{CloseBuild, DismissPopover, OpenImport, Redo, Save, Undo};
+use crate::session::SessionController;
 use crate::tabs::TabId;
 use crate::tabs::config::FocusConfigSearch;
-use crate::workbench::WorkbenchStore;
 
 impl DesktopApp {
     pub(super) fn handle_undo(&mut self, _: &Undo, _: &mut Window, cx: &mut Context<Self>) {
         if !self.has_open_modal(cx) {
-            self.store.update(cx, WorkbenchStore::undo);
+            self.session.update(cx, SessionController::undo);
         }
     }
 
     pub(super) fn handle_redo(&mut self, _: &Redo, _: &mut Window, cx: &mut Context<Self>) {
         if !self.has_open_modal(cx) {
-            self.store.update(cx, WorkbenchStore::redo);
+            self.session.update(cx, SessionController::redo);
         }
     }
 
@@ -33,7 +33,7 @@ impl DesktopApp {
     pub(super) fn quick_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.commit_party_draft(cx);
         let Some(is_named) = self
-            .store
+            .session
             .read(cx)
             .build()
             .map(|b| b.session.active_build_name.is_some())
@@ -41,16 +41,12 @@ impl DesktopApp {
             return;
         };
         if is_named {
-            self.store.update(cx, |store, cx| {
-                store.save_active_build(None::<fn(bool, &mut Context<WorkbenchStore>)>, cx);
+            self.session.update(cx, |session, cx| {
+                session.save_active_build(None::<fn(bool, &mut Context<SessionController>)>, cx);
             });
         } else {
             self.open_builds_dialog(None, window, cx);
         }
-    }
-
-    pub(super) fn handle_quit(&mut self, _: &Quit, _: &mut Window, cx: &mut Context<Self>) {
-        self.request_quit(cx);
     }
 
     /// Ctrl+F of the Configuration tab and of the Config view of the Compare tab.

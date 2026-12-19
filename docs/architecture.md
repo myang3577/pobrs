@@ -6,24 +6,25 @@ and PoE 2 builds inside one application.
 
 ## Design Goals
 
-1. **Calculation parity first**: Match upstream PoB1 and PoB2 outputs before expanding desktop UI
-   tabs or external integrations.
+1. **Calculation parity**: Match upstream PoB1 and PoB2 outputs.
 2. **Clean game separation**: Share domain-neutral primitives while keeping PoE 1 and PoE 2 rules
    in separate crates so diverging mechanics do not leak across games.
 3. **Decoupled game data**: Compile upstream Lua data into a versioned internal schema so the data
    producer (Lua export sync today, direct GGPK extraction if needed later) is replaceable without
    touching the engine or UI.
 4. **Native desktop shell**: Render the desktop application in GPUI (`crates/pob-desktop` and
-   `crates/rubigo`) directly over `pob-workbench` and `pob-tree-model`.
+   `crates/rubigo`) directly over `pob-session` and `pob-tree-model`.
 
 ## Crate Workspace Layout
 
 ```mermaid
 flowchart TD
-    DESKTOP["crates/pob-desktop (GPUI app shell)"] --> WORKBENCH["crates/pob-workbench (desktop state and views)"]
+    DESKTOP["crates/pob-desktop (GPUI app shell)"] --> SESSION["crates/pob-session (desktop state and views)"]
+    DESKTOP --> MCP["crates/pob-mcp (MCP endpoint for agents)"]
+    MCP --> SESSION
     DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
     DESKTOP --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
-    WORKBENCH --> APP["crates/pob-app (unified session + game switcher)"]
+    SESSION --> APP["crates/pob-build (build facade for both games)"]
     TREEMODEL --> APP
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
@@ -45,28 +46,120 @@ flowchart TD
   cluster and timeless jewels), skill resolution, config options, and calc engine.
 - **`crates/pob-poe2`**: PoE 2 data loaders, mod parser, item parser, weapon-set passive trees,
   spirit reservation, uncut/meta gem rules, charms, config options, and calc engine.
-- **`crates/pob-app`**: Unified application state managing active game context (`Poe1` or `Poe2`),
-  open builds, seamless game switching, build import/export, undo history, passive tree editing,
-  node power, and summary view models.
-- **`crates/pob-workbench`**: Synchronous desktop API for build views, edits, saved builds, shared
-  items and sets, settings, import, and visual assets. It runs on `pob-app` and lets the desktop
-  shell choose how to schedule work.
+- **`crates/pob-build`**: `BuildState` manages the active build and the loaded `GameData` for both
+  games. Many states can share one loaded `GameData`. It handles game switching, build
+  import/export, undo history, passive tree editing, node power, and summary view models.
+- **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
+  items and sets, settings, import, and visual assets. It runs on `pob-build` and lets the desktop
+  shell choose how to schedule work. One process can hold many open builds:
+  - `BuildSession` is one open build (a `BuildState`) with its views, edits, import, save, and
+    load.
+  - `Library` has the saved builds, shared items, and shared item sets. All sessions share it, and
+    it uses separate locks for saved builds and shared item files.
+  - `Sessions` opens, lists, and closes sessions. A session with a window has the ID `w1`, `w2`,
+    ...; a session without a window has the ID `s1`, `s2`, .... A process never reuses an ID.
+    `Sessions` loads the game data of each game once and gives the same `GameData` to every
+    session. Concurrent callers wait until that load reaches the open sessions. It also has the
+    settings file and the asset store that all sessions share.
+- **`crates/pob-mcp`**: The MCP endpoint for agents, without GPUI. Its tools list, open, and close
+  sessions, read the views of a `BuildSession` (summary, stats, breakdowns, passive tree, items,
+  skills, configuration, export), and search the game data. Each read returns the `generation`
+  and `revision` of the build that it read.
+  - `evaluate_edits` and `apply_edits` take a list of `BuildEdit`s of `pob-session`. Each
+    `BuildEdit` calls an existing edit of `BuildState`. `evaluate_edits` edits a copy of the build
+    in a new `BuildState` that shares the `GameData`, and returns the stat changes.
+    `apply_edits` needs the version of the last read, else it fails with a conflict. It applies
+    the edits with `BuildState::edit_batch`, so they are one undo step, and a failed edit changes
+    nothing.
+  - `undo`, `redo`, `import_build`, and `save_build` use the same `BuildSession` operations as the
+    window.
+  - `node_power`, `gem_ranking`, and `anoint_ranking` use the cached `BuildSession` calculations
+    of the Tree, Skills, and Items tabs. Their `CancelToken` cancels when the build changes or the
+    session closes; then the read starts again on the new build. `compare` lists the stat rows of
+    the Summary view of the Compare tab that differ. It does not add a build to the Compare tab of
+    the session.
+  - `Sessions` sends a `SessionChange` to its receivers when a session opens or closes. Each
+    write of an agent calls `BuildSession::notify_change` with `ChangeSource::Agent` and a label,
+    and each queued window operation that changes the build calls it with `ChangeSource::User`.
+    After an agent change, the desktop app reads the build of that window again through its
+    `SessionController` queue and shows the label in the header until the next change.
+  - The resource `pobrs://session/<id>/build.xml` of each open session is its build XML. A change
+    of a build sends a resource update, and a session that opens or closes sends a resource list
+    change. A client with a connection (protocol before 2026-07-28) subscribes with
+    `resources/subscribe` and gets the notifications on its connection. A client of 2026-07-28
+    opens a `subscriptions/listen` stream. Each server takes its receiver of the changes when it
+    starts, so a subscription misses no change after the client subscribed.
+  - Each queued window operation runs through `BuildSession::for_generation` with the generation
+    of the build it was made for. When an agent or another operation replaced that build first,
+    the session drops the operation under its lock, so an edit never changes the next build.
+  - The `revision` counts every change of the build, also a notes edit. The calculation caches
+    use a separate count that a notes edit does not change.
+  - `rmcp` serves the tools over Streamable HTTP at `http://127.0.0.1:7627/mcp`, on its own thread
+    with a single-thread Tokio runtime. Tools run on blocking threads, because they wait for
+    session locks and calculate.
+  - The endpoint accepts only loopback `Host` headers and refuses each request with an `Origin`
+    header with 403, so that a web page cannot call it. It has no token.
 - **`crates/pob-tree-model`**: The passive tree as data, without a UI toolkit: the positioned
   graph with orbit arcs and background art, the camera (pan, zoom, fit), the hit test, paths and
   Shift traces, the search, the art of each node and connector state, and the draw list. The draw
   list is an ordered list of sprites, connectors, strokes, fills, and labels in view pixels,
-  culled to the view, that a renderer paints. `pob-tree-model` and `pob-workbench` do not depend
+  culled to the view, that a renderer paints. `pob-tree-model` and `pob-session` do not depend
   on each other: the desktop shell gives the tree model the marks of the build.
 - **`crates/pob-data-gen`**: Deterministic offline compiler that reads pinned upstream
   `PathOfBuilding` and `PathOfBuilding-PoE2` Lua `src/Data/` and `src/TreeData/` tables and emits
   versioned internal data bundles.
 - **`crates/pob-fixtures`**: Test data that the tests of several crates share.
 - **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
-  stat snapshots, runs `pob-app`, compares outputs under tolerance rules, and produces scorecards.
+  stat snapshots, runs `pob-build`, compares outputs under tolerance rules, and produces scorecards.
 - **`crates/rubigo`**: Shared theme, fonts, and generic GPUI controls.
 - **`crates/pob-desktop`**: Native GPUI desktop application (`pobrs` binary) built on `rubigo`,
-  `pob-workbench`, and `pob-tree-model`: window shell, header, sidebar, tabs, modals, keyboard
-  actions, and visual assets.
+  `pob-session`, and `pob-tree-model`: window shell, header, sidebar, tabs, modals, keyboard
+  actions, and visual assets. One process shows many windows:
+  - Each window has its own `SessionController` and `BuildSession`. Closing the window closes its
+    session, and closing the last window quits the app.
+  - New Window (Cmd+N on macOS, Ctrl+N on Windows and Linux) opens a new build of the game of the
+    active window. Only the first window opens the last saved build again.
+  - On macOS, all pobrs windows use the `pobrs` native tabbing identifier. New Window and later
+    launches follow the macOS preference "Prefer tabs when opening documents". GPUI hides the
+    native tab bar, so each window draws a tab bar above its header from GPUI's
+    `SystemWindowTabController`. The bar shows when the tab group has more than one window, or
+    when the tab bar is visible for one tab. Tab labels use window titles. A click on a tab
+    activates its window. The close button of a tab closes its window and session as the window
+    close button does, so a window with unsaved changes asks first. The Window menu can merge
+    windows, move a tab to its own window, switch tabs, or show the tab overview. Use `Ctrl+Tab`
+    or `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
+    and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+8` select tab 1 to 8 of the tab group
+    and `Cmd+9` selects the last tab. A number past the last tab, or a window that is alone, does
+    nothing. On macOS, the app tabs (Tree to Party) use `Ctrl+1` to `Ctrl+7` as upstream.
+  - The game data loads once, when the first window opens. Each later window waits for it.
+  - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
+    Cancel stops the quit. Before the app quits, it checks every window again. A window whose build
+    changed after the user answered asks again.
+  - New Window does not apply in `Saved builds`, where Ctrl/Cmd+N starts a new build.
+  - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
+  - The window title, which is also its tab label, names the build and ends in the session ID:
+    - a saved build: `<build name> · w1`, for example `Cyclone Slayer · w1`;
+    - an unsaved build: `<main skill> <ascendancy, else class> <level> · w3`, for example
+      `Dual Strike Gladiator 100 · w3`, or `New Marauder build · w2` without a main skill;
+    - a PoE 2 build starts with `PoE 2 ·`, for example `PoE 2 · Spark Stormweaver 90 · w4`;
+    - a build with unsaved changes (also agent edits) starts with `•`, for example
+      `• Cyclone Slayer · w1`;
+    - the label changes at each change of these parts, and a long label ends in an ellipsis in
+      the tab.
+  - An agent never switches tabs or moves the view of a window.
+  - The app starts the `pob-mcp` endpoint at launch and stops it at quit, in development and
+    release builds alike. When the port is in use, the app runs without it and the first window
+    shows a toast with the port. `Sessions` records which window is active, for `list_sessions`.
+  - Single instance: the first process locks `instance.lock` in the app data directory, listens on
+    a loopback port, and writes the port and a random token to `instance.json`. On Unix, only the
+    owner can read that file. A later launch sends its links and the token to that port and exits.
+    Without links, the first process opens a new window.
+  - The first process reads each request on its own thread, at most four at a time, and each
+    request must arrive in 2 seconds. It answers `ok` when the app took the links, and an error
+    after the quit started.
+  - While `instance.json` is missing or nothing listens at its port, a later launch tries again
+    for 2 seconds, because the first process may still start. Then it reports the error and exits
+    with a failure status.
 
 ## Data Strategy
 
@@ -78,12 +171,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   corpus verifies. A build of another tree version is an error that names the available versions.
   The Tree tab converts a spec to another of these versions, as upstream `TreeTab:ConvertToVersion`
   does.
-- **Complete game data**: A bundle that lacks a file, a field, or a constant does not load, and the
-  error names what is missing. The typed constants of `pob-data-gen` list every constant that an
+- **Complete game data**: If a file, field, or constant is missing, `GameData` fails to load and
+  the error names what is missing. The typed constants of `pob-data-gen` list every constant that an
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
   load on first use: the load checks that their files exist, and a calculation or a seed search
   that needs a damaged table fails and names the file.
-- **No bulk game data in Git**: Full compiled game bundles stay out of `pobrs` Git history. Commit
+- **No bulk game data in Git**: Full compiled game data stays out of `pobrs` Git history. Commit
   only small synthetic fixtures for unit and smoke tests.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 
@@ -93,10 +186,10 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 all of its data, also the data that `pobrs` does not use.
 
 - **Model and the rest**: `pob_core::build_xml` has a type for each element that `pobrs` uses. Each
-  type has an `unmodelled` field with the attributes and child elements that the reader did not
-  read. `pob-app` writes them back on the same element. Comments and the blank space between
+  type has an `unmodeled` field with the attributes and child elements that the reader did not
+  read. `pob-build` writes them back on the same element. Comments and the blank space between
   elements are not data.
-- **Edits**: Unmodelled data is part of its element. A delete removes it, a copy copies it, and an
+- **Edits**: Unmodeled data is part of its element. A delete removes it, a copy copies it, and an
   undo restores it. A pasted skill group is a new group, so it has none. An edit of the custom
   modifier blocks sends only the title, state, and text of each block. A block keeps the data of the
   old block with the same title, or else of the old block at the same position.
@@ -107,7 +200,7 @@ all of its data, also the data that `pobrs` does not use.
   a number, as upstream does.
 - **Granted skill groups**: Upstream adds a socket group for each skill that an item or a passive
   grants, and removes the groups whose skill nothing grants, when it calculates a build. The engine
-  of each game has `with_granted_groups`, which does the same. `pob-app` applies it when it imports
+  of each game has `with_granted_groups`, which does the same. `pob-build` applies it when it imports
   a build, when the game data loads, and after each edit, so the Skills tab, the main skill
   selectors, the saved file, undo, and the calculation use one list of groups.
 - **Passive tree URL**: A save writes the `<URL>` of each spec from its nodes. When the URL format
@@ -115,10 +208,16 @@ all of its data, also the data that `pobrs` does not use.
 - **Saved builds**: `SavedBuildsStore` keeps one XML file for each build, in folders below the builds
   directory. A save replaces only the saved build of the active build. A save, rename, or copy to a
   path that exists is an error, as in upstream. No operation leaves the directory or follows a
-  symlink in it. The app opens the last saved build again at launch.
+  symlink in it. At launch, the first window opens the last saved build again. A rename or
+  delete of a saved build changes the build name in every open session that has that build. When
+  two sessions save the same build, the last save wins, as with two upstream instances. The
+  library holds its saved-build lock from path lookup through disk I/O and session updates.
 - **Shared items**: `SharedItemsStore` keeps one file for each game. It is a build that has only
   items, so a shared item keeps all of its data. The Items tab also has a shared item-set list
   in Manage Item Sets. It keeps copies of slotted equipment in an app-data file for each game.
+  The `Library` lock serializes each read-modify-write of these files, so two sessions that change
+  them at the same time keep both changes. The library remembers the highest ID used for each
+  game and file while the process runs, so a stale selection cannot refer to a replacement.
   Dragging a shared set into a build adds fresh item IDs in one undoable edit.
 - **Items layout**: The Items tab has the 3 columns of upstream. The left column has the item set
   drop-down, one item drop-down for each slot of the active weapon set (with flask and charm check
@@ -128,7 +227,7 @@ all of its data, also the data that `pobrs` does not use.
   upstream widths (a 360 px middle column, at least 462 px for the right column). A narrower window
   scrolls the tab horizontally; as upstream `snapHScroll` does, each item that opens as the display
   item scrolls the tab to its right end, and a closed display item scrolls it back.
-- **Display item**: As in upstream `ItemsTab`, the Items tab edits a copy of an item. `AppState`
+- **Display item**: As in upstream `ItemsTab`, the Items tab edits a copy of an item. `BuildState`
   keeps it outside the build with the ID `DISPLAY_ITEM_ID`, so the item edits of that ID change
   only the copy and record no undo step. "Save" writes the copy over its build item, and "Add to
   build" adds a new item and puts it in the first free slot of the active weapon set that accepts
@@ -140,8 +239,8 @@ all of its data, also the data that `pobrs` does not use.
   `{custom}` or bench-crafted line that takes no affix slot.
 - **Set controls**: The tree, item, skill, and config set selectors open managers for naming,
   copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
-- **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
-  While the user types, `pob_app::check_build_input` tells the import box if the text is a link, a
+- **Build site links**: `pob_build::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
+  While the user types, `pob_build::check_build_input` tells the import box if the text is a link, a
   code, or neither, as upstream. As upstream, Import downloads the build of a link at once. A `pob:`
   link that opens the app asks before the download. Each request, also after a redirect, must go to
   an HTTPS address of these sites.
@@ -176,9 +275,9 @@ Implemented:
 - **Core data and codecs**: Share-code and XML codec, `pob-data-gen` bundles for PoE 1 and
   PoE 2, the `ModDB` core, and the `pob-parity` diff engine.
 - **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
-  offence and defence calculations, checked against upstream PoB output. See
+  offense and defense calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
-- **Desktop workbench**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-workbench`). It has
+- **Desktop app**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-session`). It has
   the Import/Export Build, Notes, Configuration, Tree, Skills, Items, Calcs, Party, Compare, and
   Preview tabs, the sidebar stat list of upstream with its breakdowns, saved builds, and undo and
   redo.
@@ -187,7 +286,7 @@ Implemented:
   heatmap, and anoint and timeless jewel annotations.
 - **UI tests**: GPUI interaction and rendering tests in `rubigo` and `pob-desktop`.
 
-Deferred:
+Not implemented:
 
 - GGG OAuth character import, live trade search with rate limiting, historical passive tree
   versions, and an auto-updater.

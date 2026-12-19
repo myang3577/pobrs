@@ -1,4 +1,4 @@
-//! Enemy defences and monster tables.
+//! Enemy defenses and monster tables.
 
 use std::collections::BTreeMap;
 
@@ -9,12 +9,12 @@ use super::config::Config;
 use super::modlib::round;
 use super::weapon::DAMAGE_TYPES;
 
-/// Mean Pinnacle boss armour multiplier from `Data/Bosses.lua` (`PinnacleArmourMean`).
-const PINNACLE_ARMOUR_MEAN: f64 = 150.0;
+/// Mean Pinnacle boss armor multiplier from `Data/Bosses.lua` (`PinnacleArmourMean`).
+const PINNACLE_ARMOR_MEAN: f64 = 150.0;
 /// Mean Pinnacle boss evasion multiplier from `Data/Bosses.lua` (`PinnacleEvasionMean`).
 const PINNACLE_EVASION_MEAN: f64 = 124.909_090_909_090_9;
-/// Mean Uber boss armour multiplier from `Data/Bosses.lua`.
-const UBER_ARMOUR_MEAN: f64 = 125.0;
+/// Mean Uber boss armor multiplier from `Data/Bosses.lua`.
+const UBER_ARMOR_MEAN: f64 = 125.0;
 /// Mean Uber boss evasion multiplier from `Data/Bosses.lua`.
 const UBER_EVASION_MEAN: f64 = 116.571_428_571_428_6;
 
@@ -42,10 +42,10 @@ pub(super) fn level(config: &Config, character_level: u32, constants: &Poe1Const
     }
 }
 
-/// Defences and attack profile of the enemy, from the config (`enemyDB` of `CalcSetup`).
+/// Defenses and attack profile of the enemy, from the config (`enemyDB` of `CalcSetup`).
 #[derive(Debug, Clone, Default)]
 pub(super) struct Enemy {
-    armour: f64,
+    armor: f64,
     evasion: f64,
     /// Hit damage per type in [`DAMAGE_TYPES`] order.
     damage: [f64; 5],
@@ -79,7 +79,7 @@ struct BossDefaults {
     damage: [f64; 5],
     resist: [f64; 4],
     player_pen: [f64; 4],
-    armour: f64,
+    armor: f64,
     evasion: f64,
     damage_taken_more: f64,
 }
@@ -95,14 +95,14 @@ impl BossDefaults {
         .min(misc.max_enemy_level);
         let tables = &constants.monster_tables;
         let base_dmg = tables.damage.at_level(level);
-        let base_armour = tables.armour.at_level(level);
+        let base_armor = tables.armor.at_level(level);
         let base_evasion = tables.evasion.at_level(level);
         match boss_tier {
             "None" => Self {
                 damage: [round(base_dmg * 1.5), 0.0, 0.0, 0.0, 0.0],
                 resist: [0.0; 4],
                 player_pen: [0.0; 4],
-                armour: base_armour,
+                armor: base_armor,
                 evasion: base_evasion,
                 damage_taken_more: 0.0,
             },
@@ -112,7 +112,7 @@ impl BossDefaults {
                     damage: [d, d, d, d, round(d / 2.5)],
                     resist: [40.0, 40.0, 40.0, 25.0],
                     player_pen: [0.0; 4],
-                    armour: base_armour,
+                    armor: base_armor,
                     evasion: base_evasion,
                     damage_taken_more: 0.0,
                 }
@@ -124,7 +124,7 @@ impl BossDefaults {
                     damage: [d, d, d, d, round(d / 4.0)],
                     resist: [50.0, 50.0, 50.0, 30.0],
                     player_pen: [pen, pen, pen, 0.0],
-                    armour: round(base_armour * UBER_ARMOUR_MEAN / 100.0),
+                    armor: round(base_armor * UBER_ARMOR_MEAN / 100.0),
                     evasion: round(base_evasion * UBER_EVASION_MEAN / 100.0),
                     damage_taken_more: -70.0,
                 }
@@ -136,7 +136,7 @@ impl BossDefaults {
                     damage: [d, d, d, d, round(d / 2.5)],
                     resist: [50.0, 50.0, 50.0, 30.0],
                     player_pen: [pen, pen, pen, 0.0],
-                    armour: round(base_armour * PINNACLE_ARMOUR_MEAN / 100.0),
+                    armor: round(base_armor * PINNACLE_ARMOR_MEAN / 100.0),
                     evasion: round(base_evasion * PINNACLE_EVASION_MEAN / 100.0),
                     damage_taken_more: 0.0,
                 }
@@ -160,9 +160,7 @@ impl Enemy {
             .input_number("enemyCritDamage")
             .unwrap_or(constants.monster.base_critical_strike_multiplier - 100.0);
         let mut enemy = Self {
-            armour: config
-                .input_number("enemyArmour")
-                .unwrap_or(defaults.armour),
+            armor: config.input_number("enemyArmour").unwrap_or(defaults.armor),
             evasion: config
                 .input_number("enemyEvasion")
                 .unwrap_or(defaults.evasion),
@@ -203,7 +201,7 @@ impl Enemy {
         let mut numbers = BTreeMap::from(
             [
                 ("enemyLevel", f64::from(level)),
-                ("enemyArmour", self.armour),
+                ("enemyArmour", self.armor),
                 ("enemyEvasion", self.evasion),
                 ("enemyCritChance", self.crit_chance),
                 ("enemyCritDamage", self.crit_damage),
@@ -222,10 +220,10 @@ impl Enemy {
         numbers
     }
 
-    /// The modifiers of the enemy for its defences and the damage that it takes.
+    /// The modifiers of the enemy for its defenses and the damage that it takes.
     pub(super) fn mods(&self) -> Vec<Mod> {
         let mut mods = vec![
-            Mod::number("Armour", ModType::Base, self.armour).with_source("Config"),
+            Mod::number("Armour", ModType::Base, self.armor).with_source("Config"),
             Mod::number("Evasion", ModType::Base, self.evasion).with_source("Config"),
         ];
         if self.damage_taken_more != 0.0 {

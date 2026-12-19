@@ -18,7 +18,7 @@ use crate::draw::items::{DrawItem, Fill, Glow, Shape, TextLabel};
 use crate::draw::palette::{MATCH, MATCH_CURRENT};
 use crate::draw::test_items::{camera, circles_in, line_with_locked_end, run, strokes};
 use crate::geometry::Point;
-use crate::layout::{GraphNode, NodeKind, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::overlay::{AnnotationIndex, ascendancy_labels};
 use crate::scene::{BuildMarks, PointerMarks};
 use crate::test_support::{graph, node, scene};
@@ -51,7 +51,7 @@ fn draw(
 
 /// A socket, a notable, and a normal node, 1000 tree units apart on the X axis.
 fn annotated_tree(game: Game) -> TreeGraph {
-    let kinds = [NodeKind::Socket, NodeKind::Notable, NodeKind::Normal];
+    let kinds = [NodeStyle::Socket, NodeStyle::Notable, NodeStyle::Normal];
     let nodes = (1..)
         .zip(kinds)
         .map(|(id, kind)| node(id, kind, f64::from(id) * 1000.0, 0.0))
@@ -182,8 +182,8 @@ fn outlines_the_nodes_in_the_radius_of_the_hovered_socket_only() {
 /// Two notables at X 50 and 100.
 fn power_tree() -> TreeGraph {
     let nodes = vec![
-        node(1, NodeKind::Notable, 50.0, 0.0),
-        node(2, NodeKind::Notable, 100.0, 0.0),
+        node(1, NodeStyle::Notable, 50.0, 0.0),
+        node(2, NodeStyle::Notable, 100.0, 0.0),
     ];
     graph(Game::Poe1, nodes, &[])
 }
@@ -243,7 +243,7 @@ fn draws_the_focus_ring_of_a_known_focused_node_on_the_pointer_layer() -> TestRe
 
 #[test]
 fn rings_the_shown_search_matches_and_the_current_match_twice() {
-    let tree = line_with_locked_end(NodeKind::Notable, &[]);
+    let tree = line_with_locked_end(NodeStyle::Notable, &[]);
     let build = BuildMarks {
         matches: vec![1, 2, 3],
         current_match: Some(2),
@@ -268,7 +268,7 @@ fn rings_the_shown_search_matches_and_the_current_match_twice() {
 fn puts_each_ascendancy_name_at_the_centroid_of_its_nodes() {
     let named = |id: u32, name: Option<&str>, (x, y): (f64, f64)| GraphNode {
         ascendancy_name: name.map(str::to_owned),
-        ..node(id, NodeKind::Normal, x, y)
+        ..node(id, NodeStyle::Normal, x, y)
     };
     let nodes = vec![
         named(1, Some("Juggernaut"), (100.0, 200.0)),
@@ -309,7 +309,7 @@ fn puts_each_ascendancy_name_at_the_centroid_of_its_nodes() {
 fn keeps_the_shorter_of_two_overlapping_names_or_the_active_one() {
     let named = |id: u32, name: &str, (x, y): (f64, f64)| GraphNode {
         ascendancy_name: Some(name.to_owned()),
-        ..node(id, NodeKind::Normal, x, y)
+        ..node(id, NodeStyle::Normal, x, y)
     };
     let nodes = vec![
         named(1, "Abyssal Lich", (1000.0, 1000.0)),

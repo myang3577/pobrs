@@ -89,8 +89,8 @@ impl ConfigTab {
                 let value = option.preview_value(self.hover.pointed(id))?;
                 Some(PreviewTarget::Option(id.to_owned(), value))
             });
-        let store = self.store.clone();
+        let session = self.session.clone();
         self.preview
-            .update(cx, |preview, cx| preview.update(target, &store, cx));
+            .update(cx, |preview, cx| preview.update(target, &session, cx));
     }
 }

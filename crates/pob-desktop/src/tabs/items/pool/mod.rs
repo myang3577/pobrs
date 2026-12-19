@@ -6,8 +6,8 @@ mod render;
 pub(super) use self::render::{list_row, list_section};
 
 use gpui::{App, Context, FocusHandle, Modifiers, ScrollHandle, Subscription};
-use pob_workbench::views::items::BuildItemView;
-use pob_workbench::views::items::pool::{
+use pob_session::views::items::BuildItemView;
+use pob_session::views::items::pool::{
     ANY_LOADOUT, delete_confirm_message, in_loadout, loadout_options, resolve_ctrl_click_slot,
     shown_loadout, socketed_ids, unused_item_ids,
 };
@@ -83,7 +83,7 @@ impl ItemsTab {
 
     /// The items that the loadout filter shows.
     fn visible_pool_items<'a>(&self, cx: &'a App) -> Vec<&'a BuildItemView> {
-        let Some(build) = self.store.read(cx).build() else {
+        let Some(build) = self.session.read(cx).build() else {
             return Vec::new();
         };
         let socketed = socketed_ids(&build.jewel_sockets);
@@ -96,7 +96,7 @@ impl ItemsTab {
 
     /// Whether a pool command can run: a build is open and no build edit waits.
     pub(super) fn pool_can_edit(&self, cx: &App) -> bool {
-        self.build(cx).is_some() && !self.store.read(cx).has_pending_edits()
+        self.build(cx).is_some() && !self.session.read(cx).has_pending_edits()
     }
 
     fn selected_pool_item(&self, cx: &App) -> Option<BuildItemView> {
@@ -161,19 +161,19 @@ impl ItemsTab {
         if self.pool.selected.is_some_and(|id| ids.contains(&id)) {
             self.pool.selected = None;
         }
-        self.store.update(cx, |store, cx| {
+        self.session.update(cx, |session, cx| {
             if let [id] = ids.as_slice() {
                 let id = *id;
-                store.run_edit(move |wb| wb.delete_item(id), cx);
+                session.run_edit(move |session| session.delete_item(id), cx);
             } else {
-                store.run_edit(move |wb| wb.delete_items(&ids), cx);
+                session.run_edit(move |session| session.delete_items(&ids), cx);
             }
         });
     }
 
     fn sort_pool(&mut self, cx: &mut Context<Self>) {
-        self.store.update(cx, |store, cx| {
-            store.run_edit(pob_workbench::Workbench::sort_item_list, cx);
+        self.session.update(cx, |session, cx| {
+            session.run_edit(pob_session::BuildSession::sort_item_list, cx);
         });
     }
 
@@ -209,8 +209,8 @@ impl ItemsTab {
 
     /// Moves pool item `id` before `before`.
     fn move_pool_item(&mut self, id: u32, before: u32, cx: &mut Context<Self>) {
-        self.store.update(cx, |store, cx| {
-            store.run_edit(move |wb| wb.move_item(id, Some(before)), cx);
+        self.session.update(cx, |session, cx| {
+            session.run_edit(move |session| session.move_item(id, Some(before)), cx);
         });
     }
 }

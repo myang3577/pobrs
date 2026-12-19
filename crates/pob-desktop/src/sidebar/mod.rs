@@ -13,21 +13,21 @@ use gpui::{
     Context, Entity, EventEmitter, IntoElement, Render, ScrollHandle, Subscription, Window, div,
     prelude::*, px, relative,
 };
-use pob_app::MonsterLibrary;
+use pob_build::MonsterLibrary;
 use rubigo::{Button, Tab, Tabs, Theme};
 
 use breakdown_popover::SidebarBreakdownState;
 use main_skill::{MainSkillControls, MainSkillNames, MainSkillTarget};
 use warnings::render_warnings;
 
+use crate::session::SessionController;
 use crate::tabs::TabId;
 use crate::widgets::focus_within::{FocusTargets, FocusWithin};
-use crate::workbench::WorkbenchStore;
 
 /// Fixed width of the left sidebar, matching upstream `Build.lua`.
 pub const SIDEBAR_WIDTH_PX: f32 = 300.0;
 
-/// Events emitted by [`SidebarView`] to the root shell.
+/// Events emitted by [`SidebarPanel`] to the root shell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SidebarEvent {
     /// User clicked a tab button in the sidebar strip.
@@ -38,9 +38,9 @@ pub enum SidebarEvent {
     OpenMonsterLibrary(MonsterLibrary),
 }
 
-/// Left panel of the desktop workbench.
-pub struct SidebarView {
-    store: Entity<WorkbenchStore>,
+/// Left panel of the desktop window.
+pub struct SidebarPanel {
+    session: Entity<SessionController>,
     active_tab: Option<TabId>,
     main_skill: MainSkillControls,
     breakdown: SidebarBreakdownState,
@@ -53,22 +53,26 @@ pub struct SidebarView {
     _subscription: Subscription,
 }
 
-impl EventEmitter<SidebarEvent> for SidebarView {}
+impl EventEmitter<SidebarEvent> for SidebarPanel {}
 
-impl SidebarView {
-    /// Creates the sidebar bound to `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+impl SidebarPanel {
+    /// Creates the sidebar bound to `session`.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let main_skill = MainSkillControls::new(
-            MainSkillTarget::Active(store.clone()),
+            MainSkillTarget::Active(session.clone()),
             MainSkillNames::SIDEBAR,
             window,
             cx,
             |view| &mut view.main_skill,
         );
-        let breakdown = SidebarBreakdownState::new(store.clone());
-        let subscription = cx.observe(&store, |this, _, cx| this.sync_from_store(cx));
+        let breakdown = SidebarBreakdownState::new(session.clone());
+        let subscription = cx.observe(&session, |this, _, cx| this.sync_from_session(cx));
         let mut view = Self {
-            store,
+            session,
             active_tab: None,
             main_skill,
             breakdown,
@@ -82,7 +86,7 @@ impl SidebarView {
             .tab_stop(true),
             _subscription: subscription,
         };
-        view.sync_from_store(cx);
+        view.sync_from_session(cx);
         view
     }
 
@@ -122,13 +126,13 @@ impl SidebarView {
         self.breakdown.has_loaded(key)
     }
 
-    fn sync_from_store(&mut self, cx: &mut Context<Self>) {
+    fn sync_from_session(&mut self, cx: &mut Context<Self>) {
         let (build, revision, generation) = {
-            let store = self.store.read(cx);
+            let session = self.session.read(cx);
             (
-                store.build().cloned(),
-                store.build_revision(),
-                store.build_generation(),
+                session.build().cloned(),
+                session.build_revision(),
+                session.build_generation(),
             )
         };
         self.breakdown
@@ -201,14 +205,14 @@ impl SidebarView {
     }
 }
 
-impl Render for SidebarView {
+impl Render for SidebarPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (game, app_version, build) = {
-            let store = self.store.read(cx);
+            let session = self.session.read(cx);
             (
-                store.active_game(),
-                store.status().map(|s| s.app_version.clone()),
-                store.build().cloned(),
+                session.active_game(),
+                session.status().map(|s| s.app_version.clone()),
+                session.build().cloned(),
             )
         };
         let warnings_list = build

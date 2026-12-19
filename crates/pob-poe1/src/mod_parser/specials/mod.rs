@@ -1,12 +1,12 @@
 //! Lines that the parser recognizes as a whole (`specialModList`).
 
 mod buffs;
-mod defence;
+mod defense;
 mod display;
 mod effects;
 mod gems;
 mod items;
-mod offence;
+mod offense;
 mod passives;
 mod skills;
 
@@ -57,10 +57,10 @@ pub(super) fn lookup(line: &str) -> Option<Vec<Mod>> {
 
 static TABLES: [&[&[Special]]; 8] = [
     buffs::TABLES,
-    defence::TABLES,
+    defense::TABLES,
     gems::TABLES,
     items::TABLES,
-    offence::TABLES,
+    offense::TABLES,
     passives::TABLES,
     skills::TABLES,
     &[display::DISPLAY],

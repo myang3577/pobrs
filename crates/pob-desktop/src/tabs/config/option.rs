@@ -3,7 +3,7 @@
 
 use gpui::{App, AppContext, Context, Entity, SharedString, Subscription, Window};
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
-use pob_workbench::views::config_tab::{config_edit, value_text};
+use pob_session::views::config_tab::{config_edit, value_text};
 use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent};
 
 use super::ConfigTab;
@@ -200,8 +200,8 @@ impl ConfigTab {
         let Some(edit) = config_edit(&option.row(), value) else {
             return;
         };
-        self.store.update(cx, |store, cx| {
-            store.run_edit(move |workbench| workbench.apply_config_edit(edit), cx);
+        self.session.update(cx, |session, cx| {
+            session.run_edit(move |session| session.apply_config_edit(edit), cx);
         });
     }
 }

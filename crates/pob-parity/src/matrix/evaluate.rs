@@ -4,7 +4,7 @@ use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use pob_app::GameBundle;
+use pob_build::GameData;
 use pob_core::Game;
 
 use super::base::render;
@@ -101,10 +101,10 @@ fn compare(
     xml: Result<String, String>,
     base: &BTreeMap<String, StatValue>,
     changes: &BTreeMap<String, Option<StatValue>>,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> Result<Comparison, String> {
     let xml = xml?;
-    let actual = catch_unwind(AssertUnwindSafe(|| evaluate_xml(&xml, bundle)))
+    let actual = catch_unwind(AssertUnwindSafe(|| evaluate_xml(&xml, game_data)))
         .map_err(|payload| panic_message(&*payload))?
         .map_err(|(_, message)| message)?;
     let same_as_base = base
@@ -127,9 +127,9 @@ fn compare(
 }
 
 /// Returns why a base does not match upstream.
-fn base_failure(name: &str, base: &BaseBuild, bundle: &GameBundle) -> Option<String> {
+fn base_failure(name: &str, base: &BaseBuild, game_data: &GameData) -> Option<String> {
     let xml = render(&base.text, &BTreeMap::new());
-    match compare(xml, &base.output, &BTreeMap::new(), bundle) {
+    match compare(xml, &base.output, &BTreeMap::new(), game_data) {
         Err(message) => Some(format!("{name}: {message}")),
         Ok(comparison) => {
             let keys: Vec<_> = comparison
@@ -160,9 +160,9 @@ fn table_id(game: Game, table: &str) -> String {
 }
 
 /// Evaluates the bases and the cases of a game.
-pub(super) fn run(matrix: &Matrix, bundle: &GameBundle) -> MatrixRun {
+pub(super) fn run(matrix: &Matrix, game_data: &GameData) -> MatrixRun {
     let bases: Vec<_> = matrix.bases.iter().collect();
-    let base_failures = parallel(&bases, |(name, base)| base_failure(name, base, bundle))
+    let base_failures = parallel(&bases, |(name, base)| base_failure(name, base, game_data))
         .into_iter()
         .flatten()
         .collect();
@@ -171,7 +171,7 @@ pub(super) fn run(matrix: &Matrix, bundle: &GameBundle) -> MatrixRun {
             matrix.render(case),
             matrix.base_output(case),
             &case.output,
-            bundle,
+            game_data,
         )
     });
     let missing: BTreeSet<_> = comparisons

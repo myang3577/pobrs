@@ -368,6 +368,12 @@ pub fn complete_game_data(tables: Value) -> Value {
     }
     if tables["game"] == "poe2" {
         data["character_melee_skills"] = poe2_character_melee_skills();
+        data["character_skill_display_mods"] = json!({
+            "Shield": {
+                "grants skill: parry": {"skill_id": "ParryPlayer", "off_hand_only": false},
+                "grants skill: raise shield": {"skill_id": "ShieldBlockPlayer", "off_hand_only": false}
+            }
+        });
         data["jewel_radii"] = poe2_jewel_radii();
     }
     if let (Value::Object(data), Value::Object(tables)) = (&mut data, tables) {
@@ -434,7 +440,7 @@ fn add_defaults(object: &mut Value, defaults: Value) {
     merge(object, given);
 }
 
-/// Adds the tags of a monster to the minion JSON `minion`, and in `PoE` 2 the stats of a spectre
+/// Adds the tags of a monster to the minion JSON `minion`, and in `PoE` 2 the stats of a specter
 /// and of a companion.
 fn complete_minion(minion: &mut Value, is_poe2: bool) {
     add_defaults(minion, json!({"monster_tags": []}));

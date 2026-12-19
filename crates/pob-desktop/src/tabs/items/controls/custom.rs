@@ -6,10 +6,10 @@ use gpui::{
     App, Context, Div, InteractiveElement, ParentElement, SharedString, StatefulInteractiveElement,
     Styled, Task, div, px,
 };
-use pob_app::{ClusterNotablePlace, ClusterNotablePosition, ItemCraftPatch};
+use pob_build::{ClusterNotablePlace, ClusterNotablePosition, ItemCraftPatch};
 use pob_core::Game;
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::properties::{
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::properties::{
     lists_modifiers, modifier_rows, takes_modifiers,
 };
 use rubigo::Theme;
@@ -34,7 +34,7 @@ impl CustomControls {
         if controls.game != Game::Poe1 || !controls.loaded(cx) {
             return;
         }
-        let revision = controls.store.read(cx).build_revision();
+        let revision = controls.session.read(cx).build_revision();
         let this = &controls.custom;
         if this.crucible.is_some_and(|(at, _)| at == revision)
             || this.load.as_ref().is_some_and(|(at, _)| *at == revision)
@@ -43,9 +43,9 @@ impl CustomControls {
         }
         let item_id = controls.item_id;
         let task = controls
-            .store
+            .session
             .read(cx)
-            .query(move |wb| wb.crucible_nodes(item_id), cx);
+            .query(move |session| session.crucible_nodes(item_id), cx);
         let task = cx.spawn(async move |controls, cx| {
             let has_nodes = task.await.is_ok_and(|nodes| !nodes.is_empty());
             let _ = controls.update(cx, |controls, cx| {

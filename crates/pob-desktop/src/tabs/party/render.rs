@@ -2,7 +2,7 @@
 
 use gpui::{Context, FontWeight, IntoElement, Render, Role, Window, div, prelude::*, px, relative};
 use pob_core::build_xml::PartyBox;
-use pob_workbench::views::party_view::{PartyBoxView, PartyView};
+use pob_session::views::party_view::{PartyBoxView, PartyView};
 use rubigo::{Scrollbar, Theme};
 
 use super::PartyTab;
@@ -128,7 +128,7 @@ impl Render for PartyTab {
             .overflow_hidden()
             .text_size(theme.text.size)
             .line_height(relative(theme.text.line_height));
-        match self.store.read(cx).build() {
+        match self.session.read(cx).build() {
             Some(build) => {
                 panel.children((0..COLUMNS.len()).map(|i| self.column(i, &build.party, cx)))
             }

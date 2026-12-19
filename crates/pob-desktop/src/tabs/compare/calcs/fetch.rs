@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use gpui::{Context, Entity, Task};
-use pob_app::CellBreakdownView;
+use pob_build::CellBreakdownView;
 
 use super::super::ComparedBuilds;
 use crate::tabs::calcs::inspection::{CalcsSource, InspectQuery};
@@ -73,8 +73,8 @@ impl Differences {
             return;
         };
         let (own, other) = (pair.0.target.clone(), pair.1.target.clone());
-        let fetch = model.read(cx).store().read(cx).query(
-            move |workbench| workbench.compare_calcs_differences(index, &own, &other),
+        let fetch = model.read(cx).session().read(cx).query(
+            move |session| session.compare_calcs_differences(index, &own, &other),
             cx,
         );
         self.task = Some(cx.spawn(async move |view, cx| {
@@ -138,12 +138,12 @@ impl RowBreakdowns {
             return;
         };
         let ((own, other), cell) = key.clone();
-        let fetch = model.read(cx).store().read(cx).query(
-            move |workbench| {
+        let fetch = model.read(cx).session().read(cx).query(
+            move |session| {
                 let breakdown = |query: &InspectQuery| {
                     query
                         .source
-                        .inspect(workbench, &query.target, Some(&cell))
+                        .inspect(session, &query.target, Some(&cell))
                         .map(|view| view.cell_breakdown)
                 };
                 Ok(CellBreakdowns {

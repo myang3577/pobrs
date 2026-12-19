@@ -1,4 +1,4 @@
-//! Gem levels, defence gain wordings, and radius jewel scaling.
+//! Gem levels, defense gain wordings, and radius jewel scaling.
 
 use pob_core::mod_db::{ModType, ModValue};
 use pob_poe2::mod_parser::parse_mod;
@@ -53,7 +53,7 @@ fn gem_level_adds_level_modifiers_past_the_levels_of_the_skill() -> Result<(), S
 }
 
 #[test]
-fn defence_gain_accepts_only_the_upstream_targets() {
+fn defense_gain_accepts_only_the_upstream_targets() {
     for (line, name) in [
         (
             "Gain 10% of Evasion Rating as extra Armour",

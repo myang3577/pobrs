@@ -136,7 +136,7 @@ impl Config {
         Some(super::enemy::whole_level(level))
     }
 
-    /// Custom modifier lines with their source, with colour escapes stripped and comments
+    /// Custom modifier lines with their source, with color escapes stripped and comments
     /// removed.
     pub(in crate::calc) fn custom_mods(&self) -> Vec<(&str, String)> {
         self.custom_mods

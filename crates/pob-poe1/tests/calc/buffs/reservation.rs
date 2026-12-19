@@ -20,16 +20,16 @@ fn reserve(bundle: &mut GameDataBundle, id: &str, pool: &str, percent: f64) {
 }
 
 #[test]
-fn reserved_mana_gives_armour() -> TestResult {
-    let armour = |lines: &'static [&'static str]| -> Res<f64> {
+fn reserved_mana_gives_armor() -> TestResult {
+    let armor = |lines: &'static [&'static str]| -> Res<f64> {
         let nodes = [START_NODE, Node(2, "Guard", "notable", lines)];
         let out = eval(&data()?, &group(&["Determination"]), &nodes, &[])?;
         Ok(out.stat("Armour"))
     };
     // Determination reserves 24 of 47 mana.
     assert_eq!(
-        armour(&["Grants Armour equal to 100% of your Reserved Mana to you and nearby Allies"])?,
-        armour(&[])? + 24.0
+        armor(&["Grants Armour equal to 100% of your Reserved Mana to you and nearby Allies"])?,
+        armor(&[])? + 24.0
     );
     Ok(())
 }
@@ -59,7 +59,7 @@ fn a_second_aura_of_a_name_reads_the_reservation_of_the_first() -> TestResult {
     let second = group(&["Determination", "TestAuraSupport"]);
     let out = eval(&data()?, &format!("{first}{second}"), &nodes, &[])?;
     // The first reserves 24 of 47 mana (51%), the second 31 (65%). Upstream gives both
-    // 25% more effect, and the second 50% increased: 100 * 1.5 * 1.25 = 187 Armour, not 198.
+    // 25% more effect, and the second 50% increased: 100 * 1.5 * 1.25 = 187 Armor, not 198.
     assert_eq!(out.stat("ManaReserved"), 47.0);
     assert_eq!(out.stat("Armour"), 187.0);
     Ok(())

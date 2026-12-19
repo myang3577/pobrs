@@ -1,14 +1,14 @@
-//! The sockets of the display item: colour drop-downs, links, and "+" in `PoE` 1, and the `S`
+//! The sockets of the display item: color drop-downs, links, and "+" in `PoE` 1, and the `S`
 //! (rune sockets) and `J` (jewel sockets) boxes in `PoE` 2.
 
 use gpui::{
     App, AppContext, Context, Div, Entity, ParentElement, SharedString, Styled, Subscription,
     Window, div, px,
 };
-use pob_app::ItemCraftPatch;
+use pob_build::ItemCraftPatch;
 use pob_core::Game;
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::sockets::{
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::sockets::{
     MAX_SOCKETS, SOCKET_COLORS, Socket, can_add_socket, colored_indexes, format_socket_counts,
     format_sockets, has_link_box, linked_to_next, parse_sockets, socket_counts, with_color,
     with_link, with_new_socket,
@@ -20,7 +20,7 @@ use super::layout::{NUMBER_WIDTH, button, craft_row, select, sync_number};
 use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
 
-/// The colour drop-down of a socket.
+/// The color drop-down of a socket.
 struct ColorBox {
     choice: Choice<String>,
     _subscription: Subscription,
@@ -29,7 +29,7 @@ struct ColorBox {
 /// The socket controls of the item.
 pub(super) struct SocketControls {
     colors: Vec<ColorBox>,
-    /// The sockets that the colour drop-downs show.
+    /// The sockets that the color drop-downs show.
     sockets: Vec<Socket>,
     runes: Entity<NumberField>,
     jewels: Entity<NumberField>,
@@ -126,7 +126,7 @@ impl SocketControls {
         }
     }
 
-    /// Makes a colour drop-down for each socket.
+    /// Makes a color drop-down for each socket.
     fn ensure_colors(controls: &mut ItemControls, cx: &mut Context<ItemControls>) {
         while controls.sockets.colors.len() < controls.sockets.sockets.len() {
             let index = controls.sockets.colors.len();

@@ -36,8 +36,8 @@ impl CompareTest<'_> {
     /// The saved value of the input `name` in the active build, or in the compared build.
     fn saved(&mut self, primary: bool, name: &str) -> Option<String> {
         let model = self.model();
-        let store = self.store.clone();
-        let find = |build: &pob_workbench::BuildView| {
+        let session = self.session.clone();
+        let find = |build: &pob_session::BuildView| {
             build
                 .config
                 .iter()
@@ -45,7 +45,7 @@ impl CompareTest<'_> {
                 .map(|input| input.value.clone())
         };
         if primary {
-            store.read_with(self.cx, |store, _| store.build().and_then(find))
+            session.read_with(self.cx, |session, _| session.build().and_then(find))
         } else {
             model.read_with(self.cx, |model, _| model.compared().and_then(find))
         }

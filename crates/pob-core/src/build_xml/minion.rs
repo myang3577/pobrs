@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::reader::Reader;
-use super::unmodelled::{Unmodelled, part_key};
+use super::unmodeled::{Unmodeled, part_key};
 use super::{BuildXmlError, GemSpec};
 
 /// The minion of a skill, and the skill of the minion.
@@ -62,7 +62,7 @@ impl MinionChoiceNames {
     pub(super) fn read(
         self,
         gem: &mut Reader<'_, '_>,
-        parts: &mut Unmodelled,
+        parts: &mut Unmodeled,
     ) -> Result<MinionChoice, BuildXmlError> {
         let mut stat_sets = BTreeMap::new();
         let lookups =
@@ -77,7 +77,7 @@ impl MinionChoiceNames {
                     indexes.insert(skill, set);
                 }
             }
-            parts.add_part(part_key(self.stat_sets, &effect), lookup.unmodelled()?);
+            parts.add_part(part_key(self.stat_sets, &effect), lookup.unmodeled()?);
             stat_sets.insert(effect, indexes);
         }
         Ok(MinionChoice {
@@ -134,7 +134,7 @@ mod tests {
                 </Skill></SkillSet></Skills></PathOfBuilding2>"#,
         )?;
         assert_eq!(
-            doc.meta.spectres,
+            doc.meta.specters,
             ["Metadata/Monsters/A", "Metadata/Monsters/B"]
         );
         assert_eq!(doc.meta.beast_companions, ["Metadata/Monsters/C"]);

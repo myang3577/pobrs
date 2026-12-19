@@ -10,7 +10,7 @@ use crate::calc::buffs::gems::minion_buffs::MinionBuff;
 use crate::calc::buffs::gems::{ActiveGem, GemGroup, GlobalEffectMeta};
 use crate::calc::buffs::merge_mods;
 use crate::calc::buffs::party::export;
-use crate::calc::offence::skill::minions::{MinionCast, spectre_mods, visit_skill_casts};
+use crate::calc::offense::skill::minions::{MinionCast, specter_mods, visit_skill_casts};
 use crate::calc::setup::Env;
 
 /// Effect multipliers of a buff on the player: those of the minion, and those of the player.
@@ -49,18 +49,18 @@ pub(super) fn add_skill<'a>(
     });
 }
 
-/// Adds the innate modifiers of the player's spectres.
-pub(super) fn add_spectre_mods(env: &mut Env<'_>, pass: &mut BuffPass) {
-    let spectres = spectre_mods(env);
-    if spectres.has_beast {
+/// Adds the innate modifiers of the player's specters.
+pub(super) fn add_specter_mods(env: &mut Env<'_>, pass: &mut BuffPass) {
+    let specters = specter_mods(env);
+    if specters.has_beast {
         env.db.state.set_condition("HaveBeastSpectre", true);
     }
-    pass.curses.add_minion_limit(spectres.curse_limit);
-    if !spectres.player.is_empty() {
+    pass.curses.add_minion_limit(specters.curse_limit);
+    if !specters.player.is_empty() {
         pass.merged
-            .insert("Buff:Spectre".to_owned(), spectres.player);
+            .insert("Buff:Spectre".to_owned(), specters.player);
     }
-    env.spectre_mods = spectres.minions;
+    env.specter_mods = specters.minions;
 }
 
 impl BuffPass {

@@ -7,7 +7,7 @@ use pob_core::Game;
 use super::POE2_ICON;
 use crate::art::Tint;
 use crate::art::nodes::{FrameState, NodePointer, node_art_input};
-use crate::layout::{GraphNode, NodeKind, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::overlay::AnnotationIndex;
 use crate::path::locked::UNSEEN_PATH_ID;
 use crate::scene::BuildMarks;
@@ -18,7 +18,7 @@ fn named_nodes() -> (TreeGraph, BuildMarks) {
     let named = |id: u32, name: &str, x: f64| GraphNode {
         name: name.to_owned(),
         icon: Some(POE2_ICON.to_owned()),
-        ..test_support::node(id, NodeKind::Normal, x, 0.0)
+        ..test_support::node(id, NodeStyle::Normal, x, 0.0)
     };
     let nodes = vec![
         named(1, "Shock Chance", -100.0),
@@ -81,9 +81,9 @@ fn draws_green_the_frames_of_the_nodes_that_the_hovered_unseen_path_unlocks() {
     let (graph, build) = named_nodes();
     let oracle = GraphNode {
         unlock_nodes: vec![UNSEEN_PATH_ID],
-        ..test_support::node(5, NodeKind::Normal, 0.0, 0.0)
+        ..test_support::node(5, NodeStyle::Normal, 0.0, 0.0)
     };
-    let other = test_support::node(6, NodeKind::Normal, 0.0, 0.0);
+    let other = test_support::node(6, NodeStyle::Normal, 0.0, 0.0);
     let tinted = NodePointer {
         unseen_path_tint: true,
         ..pointer(None)
@@ -97,9 +97,9 @@ fn draws_green_the_frames_of_the_nodes_that_the_hovered_unseen_path_unlocks() {
 #[test]
 fn connects_the_masteries_next_to_an_allocated_node() {
     let nodes = vec![
-        test_support::node(1, NodeKind::Mastery, 0.0, 0.0),
-        test_support::node(2, NodeKind::Normal, 10.0, 0.0),
-        test_support::node(3, NodeKind::Mastery, 20.0, 0.0),
+        test_support::node(1, NodeStyle::Mastery, 0.0, 0.0),
+        test_support::node(2, NodeStyle::Normal, 10.0, 0.0),
+        test_support::node(3, NodeStyle::Mastery, 20.0, 0.0),
     ];
     let graph = test_support::graph(Game::Poe1, nodes, &[(1, 2)]);
     let build = BuildMarks {

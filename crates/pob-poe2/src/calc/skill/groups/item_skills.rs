@@ -1,13 +1,14 @@
 //! The skills that items grant (`Item.lua:2984-3003`, `CalcSetup.lua:1274-1284`).
 
 use pob_core::build_xml::{BuildDocument, RawItem};
-use pob_data_gen::game_data::{GameDataBundle, SkillDef};
+use pob_data_gen::game_data::{CharacterSkillDisplayMod, GameDataBundle, SkillDef};
 
-use crate::calc::items::{find_base, unscaled_lines, valid_slot, weapon_slot_set};
+use crate::calc::items::{find_base, valid_slot, weapon_slot_set};
 use crate::calc::setup::active_item_set;
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
-use crate::calc::skill::default_attack::{default_attack_level, weapon_attack_ids};
-use crate::item::{Item, Rarity};
+use crate::item::{Item, LineFlag, ModLine, Rarity};
+
+use super::equipment_grants::EquipmentGrants;
 
 /// Slots in the order in which upstream reads the skills of their items.
 const SLOTS: [&str; 22] = [
@@ -36,7 +37,7 @@ const SLOTS: [&str; 22] = [
 ];
 
 /// Weapon slots of each weapon set.
-const WEAPON_SLOTS: [[&str; 2]; 3] = [
+pub(super) const WEAPON_SLOTS: [[&str; 2]; 3] = [
     ["Weapon 1", "Weapon 2"],
     ["Weapon 1 Swap", "Weapon 2 Swap"],
     ["Weapon 1 Set 3", "Weapon 2 Set 3"],
@@ -51,6 +52,14 @@ pub(super) struct ItemSkill<'a> {
     pub slot: &'a str,
     /// Whether supports can support the skill.
     pub supports: bool,
+    /// The item and slot of the grant in upstream saves before equipment skill variants.
+    pub legacy: Option<LegacyGrant<'a>>,
+}
+
+pub(super) struct LegacyGrant<'a> {
+    pub source: String,
+    pub slot: &'a str,
+    pub skill_id: &'a str,
 }
 
 impl ItemSkill<'_> {
@@ -87,8 +96,6 @@ fn skill_line(line: &str) -> Option<SkillLine> {
                 let (level, name) = rest.split_once(' ')?;
                 Some(grants(name, level.parse().ok()?, true))
             }
-            // The default attack of a spear, which is not a skill of the item.
-            None if rest == "spear throw" => None,
             None => Some(grants(rest, 1, true)),
         };
     }
@@ -140,7 +147,8 @@ pub(in crate::calc) fn skill_named<'a>(
 fn skills_of_lines<'a>(
     lines: &[String],
     data: &'a GameDataBundle,
-) -> Vec<(&'a SkillDef, u32, bool)> {
+    resolve: impl Fn(&str) -> Option<&'a SkillDef>,
+) -> Vec<(&'a SkillDef, u32, bool, &'a SkillDef)> {
     let parsed: Vec<SkillLine> = lines.iter().filter_map(|line| skill_line(line)).collect();
     let version = |granted: &str| {
         let triggers = |line: &SkillLine| *line == SkillLine::Triggers(granted.to_owned());
@@ -159,17 +167,20 @@ fn skills_of_lines<'a>(
                 supports,
             } => {
                 let skill = version(name).or_else(|| skill_named(data, name))?;
-                Some((skill, *level, *supports))
+                let resolved = resolve(name).unwrap_or(skill);
+                Some((resolved, *level, *supports, skill))
             }
-            SkillLine::Bloodbarrier => Some((data.skill_by_id("BloodbarrierPlayer")?, 1, false)),
+            SkillLine::Bloodbarrier => {
+                let skill = data.skill_by_id("BloodbarrierPlayer")?;
+                Some((skill, 1, false, skill))
+            }
             SkillLine::Triggers(_) => None,
         })
         .collect()
 }
 
-/// Whether the item can have a [`SkillLine::Grants`] line. Reading the lines of an item is slow.
 /// Source of the socket group of a skill of `item` (`modSource`, `Item.lua:1427-1429`).
-fn item_source(item: &RawItem) -> String {
+pub(super) fn item_source(item: &RawItem) -> String {
     let parsed = Item::from_raw_item(item, None);
     let without_variant = |name: &str| match name.split_once(" (") {
         Some((name, rest)) if rest.ends_with(')') => name.to_owned(),
@@ -224,14 +235,14 @@ pub(super) struct SlotItems<'a, 'f> {
 
 impl<'a> SlotItems<'a, '_> {
     /// The item in `slot`, also when it does not count.
-    fn equipped(&self, slot: &str) -> Option<&'a RawItem> {
+    pub(super) fn equipped(&self, slot: &str) -> Option<&'a RawItem> {
         let set = active_item_set(self.doc)?;
         let entry = set.slots.iter().find(|entry| entry.name == slot)?;
         self.doc.items.iter().find(|item| item.id == entry.item_id)
     }
 
     /// Whether the item in `slot` counts.
-    fn is_valid(&self, slot: &str) -> bool {
+    pub(super) fn is_valid(&self, slot: &str) -> bool {
         if weapon_slot_set(slot)
             .is_some_and(|set| usize::try_from(set).unwrap_or(0) > self.weapon_set_count)
         {
@@ -241,44 +252,6 @@ impl<'a> SlotItems<'a, '_> {
             let entry = set.slots.iter().find(|entry| entry.name == slot);
             entry.is_some_and(|entry| valid_slot(self.doc, set, entry, self.data, self.has_flag))
         })
-    }
-
-    /// Class of the item in `slot` for its default attack. An item that is not a weapon is unarmed
-    /// (`getCharacterMeleeSkillClass`, `CalcSetup.lua:707-716`).
-    fn weapon_class(&self, slot: &str) -> &'a str {
-        let base = self
-            .equipped(slot)
-            .filter(|_| self.is_valid(slot))
-            .and_then(|item| find_base(self.data, &Item::from_raw_item(item, Some(self.data))));
-        match base {
-            Some(base) if base.tags.iter().any(|tag| tag == "buckler") => "Buckler",
-            Some(base) if base.weapon.is_some() => {
-                base.sub_type.as_deref().unwrap_or(&base.item_type)
-            }
-            _ => "Unarmed",
-        }
-    }
-
-    /// The default attacks of the weapons of available weapon sets (`CalcSetup.lua:1905-1922`).
-    pub(super) fn default_attacks(&self) -> Vec<ItemSkill<'a>> {
-        let mut skills = Vec::new();
-        for [main, off] in &WEAPON_SLOTS[..self.weapon_set_count.min(WEAPON_SLOTS.len())] {
-            let attacks =
-                weapon_attack_ids(self.data, self.weapon_class(main), self.weapon_class(off));
-            skills.extend(
-                attacks
-                    .iter()
-                    .filter_map(|id| self.data.skill_by_id(id))
-                    .map(|skill| ItemSkill {
-                        skill,
-                        level: default_attack_level(skill, self.doc.meta.level),
-                        source: DEFAULT_ATTACK_SOURCE.to_owned(),
-                        slot: main,
-                        supports: true,
-                    }),
-            );
-        }
-        skills
     }
 
     /// The skills that the items of available weapon sets grant. An item that another item turns
@@ -292,19 +265,51 @@ impl<'a> SlotItems<'a, '_> {
             else {
                 continue;
             };
-            let lines = unscaled_lines(item);
-            for (skill, level, supports) in skills_of_lines(&lines, self.data) {
-                skills.push(ItemSkill {
-                    skill,
-                    level,
-                    source: item_source(item),
-                    slot,
-                    supports,
-                });
-            }
+            let parsed = Item::from_raw_item(item, Some(self.data));
+            let base = find_base(self.data, &parsed);
+            let equipment = EquipmentGrants::new(self.data, base, &parsed);
+            skills.extend(item_grants(self.data, item, slot, &parsed, &equipment));
         }
         skills
     }
+}
+
+pub(super) fn item_grants<'a>(
+    data: &'a GameDataBundle,
+    raw: &RawItem,
+    slot: &'a str,
+    item: &Item,
+    equipment: &EquipmentGrants<'a>,
+) -> Vec<ItemSkill<'a>> {
+    let lines: Vec<_> = item
+        .active_lines()
+        .into_iter()
+        .filter(|line| !line.has(LineFlag::Disabled) && !equipment.is_default_implicit(item, line))
+        .map(ModLine::text)
+        .collect();
+    let display_skill = |name: &str| {
+        let grant: &CharacterSkillDisplayMod = equipment.display_for_name(name)?;
+        data.skill_by_id(&grant.skill_id)
+    };
+    skills_of_lines(&lines, data, display_skill)
+        .into_iter()
+        .map(|(skill, level, supports, original)| {
+            let source = item_source(raw);
+            let legacy = (skill.id != original.id).then(|| LegacyGrant {
+                source: source.clone(),
+                slot,
+                skill_id: &original.id,
+            });
+            ItemSkill {
+                skill,
+                level,
+                source,
+                slot,
+                supports,
+                legacy,
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -332,7 +337,10 @@ mod tests {
             skill_line("Curse Enemies with Enfeeble on Block"),
             grants("enfeeble", 1, false)
         );
-        assert_eq!(skill_line("Grants Skill: Spear Throw"), None);
+        assert_eq!(
+            skill_line("Grants Skill: Spear Throw"),
+            grants("spear throw", 1, true)
+        );
         assert_eq!(
             skill_line("Curse Enemies with Enfeeble on you or allies"),
             None

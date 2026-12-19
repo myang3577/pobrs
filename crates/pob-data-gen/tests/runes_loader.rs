@@ -125,17 +125,17 @@ fn parses_socket_rules_of_each_slot() -> Result<(), String> {
     let runes = parse_mod_runes(SOCKET_RULES)?;
     let soul_core = &runes[0].slots[0];
     assert!(soul_core.can_socket_in_unique_items);
-    assert!(soul_core.can_socket_in_jewellery);
+    assert!(soul_core.can_socket_in_jewelry);
     let desert = &runes[1].slots[0];
     assert!(desert.can_socket_in_unique_items);
-    assert!(!desert.can_socket_in_jewellery);
+    assert!(!desert.can_socket_in_jewelry);
     assert!(desert.can_socket_in_chakra_slots);
     assert_eq!(desert.req_level, 15);
     assert_eq!(desert.bonded, vec!["30% increased Ignite Magnitude"]);
     // Slots without the keys do not allow either.
     let plain = &parse_mod_runes(MOD_RUNES)?[0].slots[0];
     assert!(!plain.can_socket_in_unique_items);
-    assert!(!plain.can_socket_in_jewellery);
+    assert!(!plain.can_socket_in_jewelry);
     assert!(!plain.can_socket_in_chakra_slots);
     Ok(())
 }

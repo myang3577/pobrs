@@ -3,9 +3,9 @@
 
 use gpui::{
     App, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Subscription, Window,
-    div, prelude::*, px,
+    WindowId, div, prelude::*, px,
 };
-use pob_app::{CancelToken, NodePowerRequest, NodePowerResult, PowerMetric};
+use pob_build::{CancelToken, NodePowerRequest, NodePowerResult, PowerMetric};
 use pob_core::Game;
 use pob_tree_model::color::Rgba;
 use pob_tree_model::overlay::heatmap_colors;
@@ -15,8 +15,8 @@ use rubigo::{
 };
 
 use super::power_stats::{PowerStatOption, power_stat_options};
+use crate::session::{CancelableTask, SessionController};
 use crate::widgets::colors;
-use crate::workbench::{CancellableTask, WorkbenchStore};
 use rubigo::TextTooltip;
 
 /// The toast while the power report builds. The calculation reports no progress, so it has no
@@ -98,13 +98,15 @@ pub(crate) struct NodePowerState {
     metric: PowerMetric,
     report_open: bool,
     loading: bool,
+    /// The window that shows the toast.
+    window: WindowId,
     /// The toast while the report builds.
     toast: Option<ToastId>,
     error: Option<String>,
     result: Option<NodePowerResult>,
     colors: Vec<(u32, Rgba)>,
     key: Option<PowerKey>,
-    task: Option<CancellableTask>,
+    task: Option<CancelableTask>,
     stat_options: Vec<PowerStatOption>,
     depth_select: Entity<Select>,
     custom_depth_input: Entity<TextInput>,
@@ -167,9 +169,10 @@ impl NodePowerState {
             game,
             shown: false,
             depth,
-            metric: PowerMetric::OffenceDefence,
+            metric: PowerMetric::OffenseDefense,
             report_open: false,
             loading: false,
+            window: window.window_handle().window_id(),
             toast: None,
             error: None,
             result: None,
@@ -226,7 +229,7 @@ impl NodePowerState {
         }
         self.game = game;
         self.depth = PowerDepth::default_for(game);
-        self.metric = PowerMetric::OffenceDefence;
+        self.metric = PowerMetric::OffenseDefense;
         self.stat_options = power_stat_options(game);
         let entries = self
             .stat_options
@@ -284,7 +287,7 @@ impl NodePowerState {
     fn sync_toast(&mut self, cx: &mut App) {
         let building = self.loading && self.game == Game::Poe1;
         match self.toast {
-            None if building => self.toast = Some(Toasts::add(BUILDING_MESSAGE, cx)),
+            None if building => self.toast = Some(Toasts::add(self.window, BUILDING_MESSAGE, cx)),
             Some(id) if !building => {
                 Toasts::remove(id, cx);
                 self.toast = None;
@@ -296,14 +299,14 @@ impl NodePowerState {
     /// Ensures the node power result matches the current build, alloc mode, depth, and metric.
     pub(crate) fn refresh<V: 'static>(
         &mut self,
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         alloc_mode: u32,
         access: fn(&mut V) -> &mut Self,
         on_done: fn(&mut V, &mut Context<V>),
         cx: &mut Context<V>,
     ) {
-        let store_ref = store.read(cx);
-        let Some(build) = store_ref.build() else {
+        let session_ref = session.read(cx);
+        let Some(build) = session_ref.build() else {
             self.clear_result(cx);
             return;
         };
@@ -317,8 +320,8 @@ impl NodePowerState {
             weapon_set: alloc_mode,
         };
         let next_key = PowerKey {
-            generation: store_ref.build_generation(),
-            revision: store_ref.build_revision(),
+            generation: session_ref.build_generation(),
+            revision: session_ref.build_revision(),
             alloc_mode,
             request: request.clone(),
         };
@@ -332,7 +335,10 @@ impl NodePowerState {
         self.colors.clear();
         let cancel = CancelToken::new();
         let token = cancel.clone();
-        let query = store_ref.query(move |wb| wb.compute_node_power(&request, &token), cx);
+        let query = session_ref.query(
+            move |session| session.compute_node_power(&request, &token),
+            cx,
+        );
         self.sync_toast(cx);
         let task = cx.spawn(async move |this, cx| {
             let computed = query.await;
@@ -358,7 +364,7 @@ impl NodePowerState {
                 on_done(view, cx);
             });
         });
-        self.task = Some(CancellableTask::new(cancel, task));
+        self.task = Some(CancelableTask::new(cancel, task));
     }
 
     /// The cancel token of the running calculation.

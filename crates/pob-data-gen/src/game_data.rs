@@ -39,9 +39,7 @@ pub use config_options::{
     config_condition_sources, config_mods, config_with_defaults,
 };
 use items::BaseNames;
-pub use items::{
-    ArmourStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats,
-};
+pub use items::{ArmorStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats};
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
@@ -78,6 +76,15 @@ pub struct JewelRadiusDef {
     pub increased: bool,
 }
 
+/// An implicit equipment skill keyed by base type and lowercase modifier text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CharacterSkillDisplayMod {
+    /// Granted effect ID of the skill.
+    pub skill_id: String,
+    /// The implicit grants the skill only when the item is in the off hand.
+    pub off_hand_only: bool,
+}
+
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
 #[derive(Deserialize)]
 struct RawGameDataBundle {
@@ -90,6 +97,8 @@ struct RawGameDataBundle {
     /// Default weapon attack skill IDs by main-hand and off-hand weapon class (`PoE` 2).
     #[serde(default)]
     character_melee_skills: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    #[serde(default)]
+    character_skill_display_mods: BTreeMap<String, BTreeMap<String, CharacterSkillDisplayMod>>,
     gems: Vec<GemDef>,
     skills: Vec<SkillDef>,
     minions: BTreeMap<String, MinionDef>,
@@ -157,6 +166,9 @@ pub struct GameDataBundle {
     /// (`Data/CharacterMeleeSkills.lua`). Only `PoE` 2 has them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub character_melee_skills: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    /// Equipment skill implicits from `Data/CharacterSkillDisplayMods.lua` (`PoE` 2).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub character_skill_display_mods: BTreeMap<String, BTreeMap<String, CharacterSkillDisplayMod>>,
     /// All gems.
     pub gems: Vec<GemDef>,
     /// All granted effects.
@@ -316,14 +328,14 @@ fn check_skills(
     Ok(())
 }
 
-/// Checks that every minion of `PoE` 2 has the stats of a spectre and of a companion.
+/// Checks that every minion of `PoE` 2 has the stats of a specter and of a companion.
 fn check_minions(game: Game, minions: &BTreeMap<String, MinionDef>) -> Result<(), String> {
     if game == Game::Poe1 {
         return Ok(());
     }
     for (id, minion) in minions {
         for (stat, missing) in [
-            ("spectre_reservation", minion.spectre_reservation.is_none()),
+            ("spectre_reservation", minion.specter_reservation.is_none()),
             ("companion", minion.companion.is_none()),
         ] {
             if missing {
@@ -394,6 +406,9 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         check_minions(raw.game, &raw.minions)?;
         check_jewel_radii(raw.game, &raw.jewel_radii)?;
         check_character_melee_skills(raw.game, &raw.character_melee_skills)?;
+        if raw.game == Game::Poe2 && raw.character_skill_display_mods.is_empty() {
+            return Err("PoE 2 data has no character_skill_display_mods".to_owned());
+        }
         if raw.legion.nodes.is_empty() {
             return Err("no Legion passives".to_owned());
         }
@@ -412,6 +427,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             bases: raw.bases,
             renamed_bases: raw.renamed_bases,
             character_melee_skills: raw.character_melee_skills,
+            character_skill_display_mods: raw.character_skill_display_mods,
             gems: raw.gems,
             skills: raw.skills,
             minions: raw.minions,
@@ -458,7 +474,7 @@ impl GameDataBundle {
     /// duplicate levels, has a gem that grants an unknown skill, or has no Legion passives. Also
     /// returns a message if a `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or
     /// lookup tables, or if a `PoE` 2 bundle lacks jewel radii or a minion lacks the stats of a
-    /// spectre or of a companion.
+    /// specter or of a companion.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;

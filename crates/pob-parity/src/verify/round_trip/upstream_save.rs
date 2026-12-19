@@ -9,7 +9,7 @@
 use std::fs;
 use std::path::Path;
 
-use pob_app::{GameBundle, export_xml, settle_imported_build};
+use pob_build::{GameData, export_xml, settle_imported_build};
 use pob_core::build_xml::BuildDocument;
 use roxmltree::{Document, Node};
 
@@ -48,7 +48,7 @@ const TIMELESS_ATTRIBUTES: &[&str] = &[
 pub(in crate::verify) fn check_upstream_save(
     build_path: &Path,
     saved_path: &Path,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> Result<Option<String>, Failure> {
     let read = |path: &Path| {
         fs::read_to_string(path)
@@ -56,9 +56,9 @@ pub(in crate::verify) fn check_upstream_save(
     };
     let mut doc = BuildDocument::parse(&read(build_path)?)
         .map_err(|e| (FailureStage::Parse, e.to_string()))?;
-    let output =
-        settle_imported_build(&mut doc, bundle).map_err(|e| (FailureStage::Calc, e.to_string()))?;
-    let ours = export_xml(&doc, Some(bundle), Ok(Some(output)));
+    let output = settle_imported_build(&mut doc, game_data)
+        .map_err(|e| (FailureStage::Calc, e.to_string()))?;
+    let ours = export_xml(&doc, Some(game_data), Ok(Some(output)));
     let theirs = read(saved_path)?;
     let differences = saved_differences(&ours, &theirs).map_err(|e| (FailureStage::Parse, e))?;
     if differences.is_empty() {

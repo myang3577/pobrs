@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use gpui::{App, AppContext, Context, Entity, Pixels, Point, SharedString, Window};
 use pob_core::Game;
-use pob_workbench::views::items::database::{CatalogItem, catalog_item_matches_slot};
+use pob_session::views::items::database::{CatalogItem, catalog_item_matches_slot};
 
 use crate::widgets::sets::DragGhost;
 

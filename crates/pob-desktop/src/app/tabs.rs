@@ -78,13 +78,15 @@ impl DesktopApp {
     /// its own question before an import to the active build.
     pub fn request_import(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
         self.commit_party_draft(cx);
-        if request.target == pob_app::ImportTarget::New && self.store.read(cx).has_unsaved_work() {
+        if request.target == pob_build::ImportTarget::New
+            && self.session.read(cx).has_unsaved_work()
+        {
             self.pending_guard = Some(PendingGuard::Import(request));
             cx.notify();
             return;
         }
-        self.store.update(cx, |store, cx| {
-            store.import_build(request.code, request.target, request.import_link, cx);
+        self.session.update(cx, |session, cx| {
+            session.import_build(request.code, request.target, request.import_link, cx);
         });
     }
 
@@ -92,17 +94,17 @@ impl DesktopApp {
         if !self.startup_tab_pending || self.active_tab.is_some() {
             return;
         }
-        let store = self.store.read(cx);
-        if store.is_loading_startup() {
+        let session = self.session.read(cx);
+        if session.is_loading_startup() {
             return;
         }
-        let Some(status) = store.status() else {
+        let Some(status) = session.status() else {
             return;
         };
         let loaded = status
-            .status
+            .session_status
             .loaded_games
-            .contains(&status.status.active_game);
+            .contains(&status.session_status.active_game);
         self.startup_tab_pending = false;
         self.select_tab(TabId::startup_tab(loaded), cx);
     }
@@ -162,7 +164,7 @@ impl DesktopApp {
             Some(TabId::Party) => self.party.clone().into_any_element(),
             Some(TabId::Compare) => self.compare.clone().into_any_element(),
             Some(TabId::Preview) => self.preview.clone().into_any_element(),
-            None => status::render_status_area(&self.store, cx).into_any_element(),
+            None => status::render_status_area(&self.session, cx).into_any_element(),
         }
     }
 }

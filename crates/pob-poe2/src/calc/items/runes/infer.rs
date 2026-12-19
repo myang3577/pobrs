@@ -211,7 +211,7 @@ pub(super) fn augment_types(
     let has_tag = |tag: &str| base.tags.iter().any(|t| t == tag);
     let broad = if base.weapon.is_some() {
         Some("weapon")
-    } else if base.armour.is_some() {
+    } else if base.armor.is_some() {
         Some("armour")
     } else if has_tag("wand") || has_tag("staff") || has_tag("sceptre") {
         Some("caster")

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use gpui::{AnyElement, Div, IntoElement, ParentElement, Styled, div, px};
 use pob_core::item::card::ItemCard;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_workbench::views::tree::jewels::JewelItemView;
+use pob_session::views::tree::jewels::JewelItemView;
 use rubigo::Theme;
 
 use super::body::{

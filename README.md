@@ -69,6 +69,35 @@ task i             # alias of task install
 `task dev:desktop` loads game data from the workspace `data/` directory. The packaged app
 loads its bundled game data from the platform resource directory.
 
+## Agent access (MCP)
+
+While pobrs is open, it serves an MCP endpoint at `http://127.0.0.1:7627/mcp`. Agents can list the
+open builds, open builds without a window, and read stats, breakdowns, the passive tree, items,
+skills, and the configuration. Agents can also calculate the stat changes of edits, apply edits as
+one undo step, undo, redo, import, and save. A window shows each change of an agent at once, and
+its header shows `Agent: <label>` until the next change. An edit fails and changes nothing
+when the build changed after the agent read it. The tools are not available while pobrs is
+closed. When another program uses port 7627, pobrs runs without the endpoint and shows an error.
+
+Each window title and tab label names the build and ends in the session ID of the window, for
+example `Cyclone Slayer · w1`. The resource `pobrs://session/w1/build.xml` is the build XML of a
+session. An agent that subscribes to it gets a notification at each change of the build, also a
+change of the user. An agent gets a notification of the resource list when a session opens or
+closes. Clients with a connection use `resources/subscribe`, and clients of protocol 2026-07-28
+use `subscriptions/listen`.
+
+Claude Code:
+
+```bash
+claude mcp add --transport http pobrs --scope user http://127.0.0.1:7627/mcp
+```
+
+Cursor (`~/.cursor/mcp.json`):
+
+```json
+{ "mcpServers": { "pobrs": { "url": "http://127.0.0.1:7627/mcp" } } }
+```
+
 ## Common commands
 
 From repo root:

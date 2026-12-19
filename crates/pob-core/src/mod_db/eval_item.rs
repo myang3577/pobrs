@@ -176,10 +176,10 @@ fn is_excluded_life_line(slot: &str, lower_line: &str) -> bool {
     patterns.iter().any(|pat| matches_pattern(lower_line, pat))
 }
 
-/// Lines that count as a `"life"` modifier on a body armour without the word
+/// Lines that count as a `"life"` modifier on a body armor without the word
 /// (`data.itemTagSpecial["life"]["body armour"]` in `Data.lua`): keystones and "Cannot Leech".
 fn is_special_life_line(slot: &str, lower_line: &str) -> bool {
-    const BODY_ARMOUR: [&str; 8] = [
+    const BODY_ARMOR: [&str; 8] = [
         "blood magic",
         "eternal youth",
         "ghost reaver",
@@ -190,7 +190,7 @@ fn is_special_life_line(slot: &str, lower_line: &str) -> bool {
         "^cannot leech$",
     ];
     slot.eq_ignore_ascii_case("body armour")
-        && BODY_ARMOUR
+        && BODY_ARMOR
             .iter()
             .any(|pat| matches_pattern(lower_line, pat))
 }

@@ -42,8 +42,8 @@ fn roles(test: &mut CompareTest<'_>) -> Vec<(bool, bool)> {
 }
 
 fn spec_titles(test: &mut CompareTest<'_>) -> (Vec<String>, Option<u32>) {
-    test.store.read_with(test.cx, |store, _| {
-        store.build().map_or_default(|build| {
+    test.session.read_with(test.cx, |session, _| {
+        session.build().map_or_default(|build| {
             let titles = build.sets.tree_specs.iter().map(|s| s.title.clone());
             (titles.collect(), Some(build.sets.active_spec))
         })
@@ -141,8 +141,8 @@ fn a_click_on_the_compared_tree_edits_only_the_compared_build(cx: &mut TestAppCo
     };
     test.click("compare-tree-overlay");
     let active_nodes = |test: &mut CompareTest<'_>| {
-        test.store.read_with(test.cx, |store, _| {
-            store.build().map(|build| build.allocated_nodes.clone())
+        test.session.read_with(test.cx, |session, _| {
+            session.build().map(|build| build.allocated_nodes.clone())
         })
     };
     let before = active_nodes(&mut test);

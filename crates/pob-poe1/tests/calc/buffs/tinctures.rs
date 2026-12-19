@@ -31,7 +31,7 @@ fn flask_conditioned_tincture_effect_uses_pre_flask_snapshot() -> TestResult {
     let effect = r#"<Input name="customMods" string="100% increased Effect of Tinctures while using a Flask"/>"#;
     let using = r#"<Input name="conditionUsingFlask" boolean="true"/>"#;
     let bundle = tincture_bundle()?;
-    // Granite Flask grants 1500 base Armour; the active flask itself must not enable
+    // Granite Flask grants 1500 base Armor; the active flask itself must not enable
     // `UsingFlask` before `TinctureEffect` is captured (`CalcPerform.lua:1910-1912`).
     let pre_flask = eval_bundle(
         &Spec {

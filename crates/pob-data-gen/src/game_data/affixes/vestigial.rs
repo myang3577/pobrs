@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// One vestigial implicit modifier that can be added to a core-drop unique armour or shield.
+/// One vestigial implicit modifier that can be added to a core-drop unique armor or shield.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VestigialModDef {
     /// Upstream modifier ID (for example `DivergentMaximumFrenzyChargesUniqueBootsStrDex2`).

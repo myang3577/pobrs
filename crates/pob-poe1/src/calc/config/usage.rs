@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use pob_data_gen::game_data::{ConfigUsage, ConfigVisibility};
 
-use super::super::offence::skill::MainSkill;
-use super::super::offence::skill::groups::skill_groups;
+use super::super::offense::skill::MainSkill;
+use super::super::offense::skill::groups::skill_groups;
 use super::super::setup::{Env, enemy_defaults};
 
 /// Returns how the calculated build uses the config options.
