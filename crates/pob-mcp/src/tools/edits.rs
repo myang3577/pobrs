@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::build::StatValue;
-use super::{SessionRead, ToolError, ToolResult, Tools, session_read};
+use super::{SessionRead, ToolError, ToolResult, Tools, agent_changed, session_read};
 
 /// The arguments of `evaluate_edits`.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -117,7 +117,7 @@ impl Tools {
                 SessionError::BuildChanged { current, .. } => ToolError::Conflict(id, current),
                 error => error.into(),
             })?;
-        self.changed(id, &params.label);
+        agent_changed(&session, &params.label);
         Ok(session_read(
             id,
             applied.revision,

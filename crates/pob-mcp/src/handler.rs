@@ -2,11 +2,20 @@
 
 use std::sync::Arc;
 
-use pob_session::Sessions;
+use async_channel::Receiver;
+use pob_session::{SessionChange, Sessions};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
-use rmcp::{Json, ServerHandler, tool, tool_handler, tool_router};
+use rmcp::model::{
+    Implementation, ListResourcesResult, PaginatedRequestParams, ReadResourceRequestParams,
+    ReadResourceResponse, ServerCapabilities, ServerConfig, SubscribeRequestParams,
+    SubscriptionFilter, UnsubscribeRequestParams,
+};
+use rmcp::service::{NotificationContext, RequestContext, RoleServer, SubscriptionContext};
+use rmcp::{ErrorData as McpError, Json, ServerHandler, tool, tool_handler, tool_router};
+
+use crate::notifications::{self, Subscribed};
+use crate::resources;
 
 use crate::tools::{
     AnointRanking, AnointRankingParams, ApplyEditsParams, Breakdown, BreakdownParams, BuildConfig,
@@ -27,24 +36,33 @@ const INSTRUCTIONS: &str = "pobrs is a Path of Building app for Path of Exile 1 
     overwrite a change of the user. A window shows each change of its build at once. \
     `node_power`, `gem_ranking`, and `anoint_ranking` calculate the build many times and can \
     take seconds; they start again when the build changes while they run. `compare` lists the \
-    stat differences of two builds.";
+    stat differences of two builds. The resource `pobrs://session/<id>/build.xml` is the build \
+    XML of a session; subscribe to it to learn of each change of the build, also by the user.";
 
 /// The tool answer of the protocol: the JSON answer, or the error message as a tool error.
 type Answer<T> = Result<Json<T>, String>;
 
-/// The MCP server of one connection.
+/// The MCP server of one connection, or of one request of a client without a connection.
 #[derive(Debug, Clone)]
 pub(crate) struct PobMcp {
+    sessions: Sessions,
     tools: Arc<Tools>,
     tool_router: ToolRouter<Self>,
+    /// The changes of the sessions from the creation of the server, so that a subscription
+    /// misses no change after the client subscribed.
+    changes: Receiver<SessionChange>,
+    subscribed: Subscribed,
 }
 
 impl PobMcp {
     /// Creates the server over `sessions`.
     pub(crate) fn new(sessions: Sessions) -> Self {
         Self {
-            tools: Arc::new(Tools::new(sessions)),
+            changes: sessions.changes(),
+            tools: Arc::new(Tools::new(sessions.clone())),
+            sessions,
             tool_router: Self::tool_router() + Self::edit_router() + Self::analysis_router(),
+            subscribed: Subscribed::default(),
         }
     }
 
@@ -353,8 +371,73 @@ impl PobMcp {
 )]
 impl ServerHandler for PobMcp {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+        let capabilities = ServerCapabilities::builder()
+            .enable_tools()
+            .enable_resources()
+            .enable_resources_subscribe()
+            .enable_resources_list_changed()
+            .build();
+        ServerConfig::new(capabilities)
             .with_server_info(Implementation::new("pobrs", env!("CARGO_PKG_VERSION")))
             .with_instructions(INSTRUCTIONS)
+    }
+
+    async fn list_resources(
+        &self,
+        _: Option<PaginatedRequestParams>,
+        _: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, McpError> {
+        Ok(resources::list(&self.sessions))
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, McpError> {
+        let sessions = self.sessions.clone();
+        // The export waits for the session lock.
+        tokio::task::spawn_blocking(move || resources::read(&sessions, &request.uri))
+            .await
+            .map_err(|error| McpError::internal_error(error.to_string(), None))?
+            .map(Into::into)
+    }
+
+    async fn subscribe(
+        &self,
+        request: SubscribeRequestParams,
+        _: RequestContext<RoleServer>,
+    ) -> Result<(), McpError> {
+        resources::require_build_uri(&request.uri)?;
+        self.subscribed.add(request.uri);
+        Ok(())
+    }
+
+    async fn unsubscribe(
+        &self,
+        request: UnsubscribeRequestParams,
+        _: RequestContext<RoleServer>,
+    ) -> Result<(), McpError> {
+        self.subscribed.remove(&request.uri);
+        Ok(())
+    }
+
+    async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
+        tokio::spawn(notifications::notify_connection(
+            self.changes.clone(),
+            context.peer,
+            self.subscribed.clone(),
+        ));
+    }
+
+    fn accepted_subscription_filter(
+        &self,
+        requested: &SubscriptionFilter,
+    ) -> Option<SubscriptionFilter> {
+        Some(notifications::accepted_filter(requested))
+    }
+
+    async fn listen(&self, context: SubscriptionContext) -> Result<(), McpError> {
+        notifications::listen(self.changes.clone(), context).await
     }
 }

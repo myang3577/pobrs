@@ -22,6 +22,7 @@ use assets::AssetStore;
 pub use error::SessionError;
 pub use import::BuildImportSummary;
 use library::Library;
+use sessions::ChangeListeners;
 pub use sessions::{
     ChangeSource, SessionChange, SessionEntry, SessionId, SessionIdError, SessionKind, Sessions,
 };
@@ -39,11 +40,12 @@ pub struct BuildSession {
     /// The build generation that this handle is for. Each lock fails when another build replaced
     /// it. `None` for a handle of whichever build is active.
     generation: Option<u64>,
-    kind: SessionKind,
+    id: SessionId,
     library: Library,
     settings: SettingsStore,
     assets: AssetStore,
     game_data: LoadedGameData,
+    changes: Arc<ChangeListeners>,
 }
 
 /// The version of the active build of a session. Each build replacement increases `generation`.
@@ -68,15 +70,16 @@ impl BuildRevision {
 }
 
 impl BuildSession {
-    /// Creates a session of `state`. The library updates its saved build name when the saved
-    /// build is renamed or deleted.
+    /// Creates the session `id` of `state`. The library updates its saved build name when the
+    /// saved build is renamed or deleted. [`Self::notify_change`] sends to `changes`.
     fn new(
         state: BuildState,
-        kind: SessionKind,
+        id: SessionId,
         library: Library,
         settings: SettingsStore,
         assets: AssetStore,
         game_data: LoadedGameData,
+        changes: Arc<ChangeListeners>,
     ) -> Self {
         let state = Arc::new(Mutex::new(state));
         library.add_open_build(&state);
@@ -84,12 +87,28 @@ impl BuildSession {
             state,
             item_views: Arc::default(),
             generation: None,
-            kind,
+            id,
             library,
             settings,
             assets,
             game_data,
+            changes,
         }
+    }
+
+    /// ID of the session.
+    #[must_use]
+    pub const fn id(&self) -> SessionId {
+        self.id
+    }
+
+    /// Tells each receiver of [`Sessions::changes`] that `source` changed the build of the
+    /// session.
+    pub fn notify_change(&self, source: ChangeSource) {
+        self.changes.send(&SessionChange::Build {
+            id: self.id,
+            source,
+        });
     }
 
     /// A handle of this session for only the build of `generation`. When another build replaced

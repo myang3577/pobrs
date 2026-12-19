@@ -19,8 +19,8 @@ mod tests;
 use pob_build::BuildError;
 use pob_core::Game;
 use pob_session::{
-    BuildRevision, BuildSession, BuildView, ChangeSource, SessionChange, SessionError, SessionId,
-    SessionIdError, Sessions,
+    BuildRevision, BuildSession, BuildView, ChangeSource, SessionError, SessionId, SessionIdError,
+    Sessions,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -170,16 +170,6 @@ impl Tools {
         Ok((id, session))
     }
 
-    /// Tells the window of the session `id`, if it has one, that an agent changed its build.
-    fn changed(&self, id: SessionId, label: &str) {
-        self.sessions.notify_change(&SessionChange {
-            id,
-            source: ChangeSource::Agent {
-                label: label.to_owned(),
-            },
-        });
-    }
-
     /// Runs `read` on the session `id` and returns its result with the version of the build that
     /// it read. A read starts again when the build changes while it reads, also after it failed,
     /// so the answer is of one version.
@@ -222,6 +212,14 @@ fn session_read<T>(id: SessionId, revision: BuildRevision, data: T) -> SessionRe
         revision: revision.revision,
         data,
     }
+}
+
+/// Tells the window of `session`, if it has one, and the agents that watch it, that an agent
+/// changed its build. `label` says what the agent did.
+fn agent_changed(session: &BuildSession, label: &str) {
+    session.notify_change(ChangeSource::Agent {
+        label: label.to_owned(),
+    });
 }
 
 /// Fails when `view` was not calculated, because the game data of its game is not loaded.

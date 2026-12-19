@@ -1,6 +1,7 @@
 //! GPUI interaction tests for the `pob-desktop` shell, actions, close guard, game switching,
 //! background evaluation, startup build restore, and asset loading.
 
+mod activity;
 mod agents;
 mod builds;
 mod help;

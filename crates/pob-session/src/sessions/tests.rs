@@ -6,7 +6,7 @@ use pob_build::SavedKind;
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
-use super::{SessionId, SessionKind, Sessions};
+use super::{ChangeSource, SessionChange, SessionId, SessionKind, Sessions};
 use crate::BuildSession;
 use crate::tests::POE1_XML;
 
@@ -223,5 +223,33 @@ fn only_a_window_session_sets_the_build_of_the_next_launch() -> TestResult {
     let (_, next) = sessions.open(SessionKind::Window, Game::Poe1);
     assert_eq!(next.reopen_last_build(), None);
     assert_eq!(build_name(&next)?.as_deref(), Some("Alpha"));
+    Ok(())
+}
+
+#[test]
+fn the_receivers_get_each_open_close_and_build_change() -> TestResult {
+    let fixture = DesktopFixture::new("session_changes")?;
+    let sessions = sessions(&fixture);
+    let changes = sessions.changes();
+    let (w1, window) = sessions.open(SessionKind::Window, Game::Poe1);
+    let (s1, _) = sessions.open(SessionKind::Windowless, Game::Poe1);
+    assert_eq!(window.id(), w1);
+    window.notify_change(ChangeSource::User);
+    assert!(sessions.close(&s1));
+    assert!(!sessions.close(&s1), "a closed session sends no change");
+
+    let received: Vec<_> = std::iter::from_fn(|| changes.try_recv().ok()).collect();
+    assert_eq!(
+        received,
+        [
+            SessionChange::Opened(w1),
+            SessionChange::Opened(s1),
+            SessionChange::Build {
+                id: w1,
+                source: ChangeSource::User,
+            },
+            SessionChange::Closed(s1),
+        ]
+    );
     Ok(())
 }

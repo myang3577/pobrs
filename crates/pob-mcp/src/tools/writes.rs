@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::sessions::{SessionInfo, import_input};
-use super::{SessionRead, ToolError, ToolResult, Tools, session_read};
+use super::{SessionRead, ToolError, ToolResult, Tools, agent_changed, session_read};
 
 /// The undo history of a build after an undo or a redo.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -66,7 +66,7 @@ impl Tools {
     ) -> ToolResult<SessionRead<History>> {
         let (id, session) = self.session(id)?;
         step(&session)?;
-        self.changed(id, label);
+        agent_changed(&session, label);
         Ok(session_read(
             id,
             session.revision()?,
@@ -84,7 +84,7 @@ impl Tools {
             BuildText::Code(code) => import_input(&session, code, &BuildInputKind::Code)?,
             BuildText::Xml(xml) => import_input(&session, xml, &BuildInputKind::Xml)?,
         }
-        self.changed(id, "import_build");
+        agent_changed(&session, "import_build");
         self.entry(id)
     }
 
@@ -104,7 +104,7 @@ impl Tools {
                 }
             }
         }
-        self.changed(id, "save_build");
+        agent_changed(&session, "save_build");
         self.entry(id)
     }
 }

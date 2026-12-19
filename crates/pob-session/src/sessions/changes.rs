@@ -1,4 +1,5 @@
-//! The changes of the builds of the open sessions, for the windows that show them.
+//! The changes of the open sessions, for the windows that show them and the agents that watch
+//! them.
 
 use std::sync::{Mutex, PoisonError};
 
@@ -18,18 +19,25 @@ pub enum ChangeSource {
     User,
 }
 
-/// A change of the build of an open session.
+/// A change of the open sessions.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SessionChange {
-    /// ID of the session.
-    pub id: SessionId,
-    /// Who changed the build.
-    pub source: ChangeSource,
+pub enum SessionChange {
+    /// A session opened.
+    Opened(SessionId),
+    /// A session closed.
+    Closed(SessionId),
+    /// The build of an open session changed: an edit, an undo or redo, a save, or a new build.
+    Build {
+        /// ID of the session.
+        id: SessionId,
+        /// Who changed the build.
+        source: ChangeSource,
+    },
 }
 
 /// The receivers of the changes. Each receiver gets each change.
 #[derive(Debug, Default)]
-pub(super) struct ChangeListeners(Mutex<Vec<Sender<SessionChange>>>);
+pub(crate) struct ChangeListeners(Mutex<Vec<Sender<SessionChange>>>);
 
 impl ChangeListeners {
     /// A new receiver of the later changes.
@@ -40,7 +48,7 @@ impl ChangeListeners {
     }
 
     /// Sends `change` to each receiver, and forgets the receivers that are gone.
-    pub(super) fn send(&self, change: &SessionChange) {
+    pub(crate) fn send(&self, change: &SessionChange) {
         self.senders()
             .retain(|sender| sender.try_send(change.clone()).is_ok());
     }
