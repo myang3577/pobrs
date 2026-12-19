@@ -201,7 +201,7 @@ impl TreeTab {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.has_open_modal() {
+        if self.has_open_modal() || crate::key_repeat::is_repeat(cx) {
             return;
         }
         let next = !self.power.shown();

@@ -7,7 +7,7 @@ use pob_data_gen::tree::PassiveTreeData;
 use pob_session::BuildSession;
 use pob_session::edit::tree_choices::TreeChoice;
 
-use super::queue::{OpCallback, OpOutput, OpResult, PendingOp};
+use super::queue::{OpOutput, OpResult, PendingOp};
 use super::{ActionOutcome, AscendancyEntry, AscendancyKind, SessionController};
 
 /// Bloodlines that players cannot obtain any more; upstream lists them only while selected.
@@ -86,6 +86,12 @@ impl SessionController {
         );
     }
 
+    /// Whether a save of the active build waits or runs.
+    #[must_use]
+    pub const fn is_saving(&self) -> bool {
+        self.pending_saves > 0
+    }
+
     /// Saves the active build to its existing saved path and invokes `on_complete(saved, cx)`.
     pub fn save_active_build(
         &mut self,
@@ -93,6 +99,7 @@ impl SessionController {
         cx: &mut Context<Self>,
     ) {
         let expected_generation = self.session_generation;
+        self.pending_saves += 1;
         self.enqueue(
             PendingOp {
                 work: Box::new(|session| {
@@ -121,9 +128,12 @@ impl SessionController {
                         startup_error: None,
                     }))
                 }),
-                on_complete: on_complete.map(|cb| -> OpCallback {
-                    Box::new(move |status, _, cx| cb(status.ok && status.saved, cx))
-                }),
+                on_complete: Some(Box::new(move |status, session, cx| {
+                    session.pending_saves -= 1;
+                    if let Some(cb) = on_complete {
+                        cb(status.ok && status.saved, cx);
+                    }
+                })),
                 clear_error: true,
                 error_banner: true,
                 expected_generation: Some(expected_generation),

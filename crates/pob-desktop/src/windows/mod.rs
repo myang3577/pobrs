@@ -45,6 +45,7 @@ impl Global for WindowSessions {}
 pub fn init(sessions: Sessions, data_dir: Result<PathBuf, SessionError>, cx: &mut App) {
     let game_data = GameDataLoad::new(sessions.clone(), data_dir);
     changes::show_agent_changes(&sessions, cx);
+    crate::key_repeat::init(cx);
     cx.set_global(WindowSessions {
         sessions,
         game_data,

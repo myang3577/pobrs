@@ -6,6 +6,8 @@ mod database;
 mod dialogs;
 mod display;
 mod hover;
+#[path = "../support/keys.rs"]
+mod keys;
 mod pool;
 mod shared;
 mod shortcuts;
@@ -157,6 +159,12 @@ impl ItemsShell<'_> {
         self.cx
             .simulate_mouse_move(center, None, Modifiers::default());
         self.cx.run_until_parked();
+    }
+
+    /// Presses and releases `key`, as a real key press does: the shell ignores the repeats of a
+    /// held key.
+    pub(crate) fn press(&mut self, key: &'static str) {
+        keys::press(self.cx, key);
     }
 
     /// Types `keys` and lets the edits run.

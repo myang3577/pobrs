@@ -59,8 +59,7 @@ fn ctrl_d_hides_the_item_stat_changes_on_each_tab_and_the_chip_shows_them_again(
         assert!(item_diffs(&mut shell), "{tab:?} starts with the changes");
         assert!(!chip_shows(&mut shell));
 
-        shell.cx.simulate_keystrokes("ctrl-d");
-        shell.cx.run_until_parked();
+        shell.press("ctrl-d");
         assert!(!item_diffs(&mut shell), "Ctrl+D hides them on {tab:?}");
         assert!(chip_shows(&mut shell), "the chip shows on {tab:?}");
         assert!(tree_diffs(&mut shell), "the tree toggle stays");
@@ -85,8 +84,7 @@ fn ctrl_d_on_the_tree_tab_hides_the_node_stat_changes(cx: &mut TestAppContext) {
         return;
     };
     show(&mut shell, TabId::Tree);
-    shell.cx.simulate_keystrokes("ctrl-d");
-    shell.cx.run_until_parked();
+    shell.press("ctrl-d");
     assert!(!tree_diffs(&mut shell));
     assert!(item_diffs(&mut shell), "the item toggle stays");
     assert!(chip_shows(&mut shell));
@@ -96,4 +94,25 @@ fn ctrl_d_on_the_tree_tab_hides_the_node_stat_changes(cx: &mut TestAppContext) {
         !chip_shows(&mut shell),
         "the other tabs show the item changes"
     );
+}
+
+/// The platform repeats the key-down of a held key with no key-up between; the repeats do not
+/// toggle again.
+#[gpui::test]
+fn a_held_ctrl_d_toggles_the_stat_changes_once(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_test_shell("stat_diffs_held", (1512., 827.), cx) else {
+        return;
+    };
+    show(&mut shell, TabId::Items);
+    shell.cx.simulate_keystrokes("ctrl-d ctrl-d ctrl-d");
+    shell.cx.run_until_parked();
+    assert!(!item_diffs(&mut shell), "the repeats do not toggle back");
+
+    shell.press("ctrl-d");
+    assert!(
+        !item_diffs(&mut shell),
+        "a key-down before the release still repeats"
+    );
+    shell.press("ctrl-d");
+    assert!(item_diffs(&mut shell), "a new press toggles");
 }

@@ -4,6 +4,8 @@ mod dialogs;
 mod guard;
 mod items_routing;
 mod modals;
+#[cfg(test)]
+mod save_tests;
 mod shortcuts;
 mod stat_diffs;
 #[cfg(test)]
@@ -392,6 +394,8 @@ impl Render for DesktopApp {
             .bg(theme.colors.background)
             .text_color(theme.colors.text)
             .font_family(theme.text.family.clone())
+            .capture_key_up(|_, _, cx| crate::key_repeat::release(cx))
+            .on_modifiers_changed(|_, _, cx| crate::key_repeat::release(cx))
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
             .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
             .on_action(cx.listener(Self::handle_focus_config_search))

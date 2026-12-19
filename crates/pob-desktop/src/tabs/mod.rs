@@ -13,9 +13,12 @@ pub mod items;
 pub mod notes;
 pub mod party;
 pub mod skills;
+/// Shell setup of the colocated interaction tests of the tabs.
+#[cfg(test)]
+#[path = "../../tests/support/keys.rs"]
+pub(crate) mod test_keys;
 #[cfg(test)]
 pub(crate) mod test_shell;
-/// Shell setup of the colocated interaction tests of the tabs.
 #[cfg(test)]
 #[path = "../../tests/support/mod.rs"]
 pub(crate) mod test_support;

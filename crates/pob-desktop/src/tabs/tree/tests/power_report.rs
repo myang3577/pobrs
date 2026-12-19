@@ -1,10 +1,10 @@
 //! The keyboard on the Power Report rows: a focused row previews its node, and Enter focuses it.
 
-use gpui::{KeyUpEvent, Keystroke, TestAppContext};
+use gpui::TestAppContext;
 use pob_build::PowerMetric;
 use pob_core::Game;
 
-use super::{TestResult, open_rich, settle};
+use super::{TestResult, open_rich, press, settle};
 use crate::tabs::tree::overlay::power_report::rows::PowerReportFilter;
 
 #[gpui::test]
@@ -35,11 +35,7 @@ fn a_focused_report_row_previews_its_node_and_enter_focuses_it(cx: &mut TestAppC
         };
         assert_eq!(hovered(&opened), Some(2), "focus previews like hover");
 
-        opened.cx.simulate_keystrokes("enter");
-        opened.cx.simulate_event(KeyUpEvent {
-            keystroke: Keystroke::parse("enter")?,
-        });
-        settle(opened.cx);
+        press(opened.cx, "enter");
         assert_eq!(
             opened
                 .tab

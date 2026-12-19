@@ -63,6 +63,12 @@ pub(super) fn make_session(
     Ok(cx.new(|_| SessionController::from_session(session)))
 }
 
+/// Presses and releases `key`, as a real key press does, and draws the result.
+pub(super) fn press(cx: &mut VisualTestContext, key: &'static str) {
+    crate::tabs::test_keys::press(cx, key);
+    settle(cx);
+}
+
 pub(super) fn settle(cx: &mut VisualTestContext) {
     cx.run_until_parked();
     cx.update(|window, _| window.refresh());
