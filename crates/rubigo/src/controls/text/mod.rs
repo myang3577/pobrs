@@ -1,5 +1,6 @@
 //! Shared text editing primitives and the [`TextInput`] and [`TextArea`] controls.
 
+mod a11y;
 mod area;
 mod blink;
 mod buffer;

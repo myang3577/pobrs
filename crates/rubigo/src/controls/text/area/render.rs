@@ -8,6 +8,7 @@ use gpui::{
 use super::element::text_area_element;
 use super::{FieldLook, FontFamilyKind, TextArea};
 use crate::Theme;
+use crate::controls::text::a11y::accessible_text;
 use crate::controls::text::control::{shared_context_menu, stop_selecting};
 use crate::controls::text::field_line::{LineState, field_line};
 use crate::controls::{ContextMenu, ScrollArea, ScrollAxes, Scrollbar};
@@ -63,8 +64,7 @@ impl TextArea {
             self.aria_label.clone()
         };
         let hoverable = !focused && !self.invalid && !self.core.access.disabled;
-        let frame = div()
-            .id("text-area")
+        let frame = accessible_text(div().id("text-area"), &self.core.buffer)
             .role(Role::TextInput)
             .when(!label.is_empty(), |el| el.aria_label(label))
             .flex()
