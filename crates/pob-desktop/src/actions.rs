@@ -85,6 +85,24 @@ actions!(
         MoveTabToNewWindow,
         /// Toggle the native tab overview.
         ShowAllTabs,
+        /// Select native window tab 1 of the tab group.
+        SelectWindowTab1,
+        /// Select native window tab 2 of the tab group.
+        SelectWindowTab2,
+        /// Select native window tab 3 of the tab group.
+        SelectWindowTab3,
+        /// Select native window tab 4 of the tab group.
+        SelectWindowTab4,
+        /// Select native window tab 5 of the tab group.
+        SelectWindowTab5,
+        /// Select native window tab 6 of the tab group.
+        SelectWindowTab6,
+        /// Select native window tab 7 of the tab group.
+        SelectWindowTab7,
+        /// Select native window tab 8 of the tab group.
+        SelectWindowTab8,
+        /// Select the last native window tab of the tab group.
+        SelectLastWindowTab,
     ]
 );
 
@@ -133,13 +151,6 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-d", ToggleStatDiffs, non_text),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
-            KeyBinding::new("cmd-1", SelectTab1, shell),
-            KeyBinding::new("cmd-2", SelectTab2, shell),
-            KeyBinding::new("cmd-3", SelectTab3, shell),
-            KeyBinding::new("cmd-4", SelectTab4, shell),
-            KeyBinding::new("cmd-5", SelectTab5, shell),
-            KeyBinding::new("cmd-6", SelectTab6, shell),
-            KeyBinding::new("cmd-7", SelectTab7, shell),
             KeyBinding::new("cmd-f", FocusSearch, Some(CALCS_CONTEXT)),
         ]);
     } else {

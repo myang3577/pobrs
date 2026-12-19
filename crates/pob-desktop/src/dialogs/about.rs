@@ -6,8 +6,12 @@ use rubigo::{Modal, SectionHeader, Theme};
 /// The keys of the app, in the order of the upstream help file.
 const SHORTCUTS: &[(&str, &str)] = &[
     (
-        "Ctrl/Cmd+1 to 7",
+        "Ctrl+1 to 7",
         "Open the Tree, Skills, Items, Calcs, Configuration, Notes, or Party tab",
+    ),
+    (
+        "Cmd+1 to 8, or Cmd+9",
+        "Select window tab 1 to 8, or the last window tab (macOS)",
     ),
     (
         "Ctrl/Cmd+I",

@@ -129,7 +129,9 @@ flowchart TD
     close button does, so a window with unsaved changes asks first. The Window menu can merge
     windows, move a tab to its own window, switch tabs, or show the tab overview. Use `Ctrl+Tab`
     or `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
-    and `Cmd+Shift+\` for the overview.
+    and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+8` select tab 1 to 8 of the tab group
+    and `Cmd+9` selects the last tab. A number past the last tab, or a window that is alone, does
+    nothing. On macOS, the app tabs (Tree to Party) use `Ctrl+1` to `Ctrl+7` as upstream.
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
     Cancel stops the quit. Before the app quits, it checks every window again. A window whose build

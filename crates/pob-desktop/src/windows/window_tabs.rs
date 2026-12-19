@@ -60,7 +60,7 @@ fn window_tab(tab: SystemWindowTab, current: WindowId) -> Tab {
         .on_close(move |_, _, cx| cx.defer(move |cx| close(handle, cx)))
 }
 
-fn activate(handle: AnyWindowHandle, cx: &mut App) {
+pub(crate) fn activate(handle: AnyWindowHandle, cx: &mut App) {
     let _ = handle.update(cx, |_, window, _| window.activate_window());
 }
 

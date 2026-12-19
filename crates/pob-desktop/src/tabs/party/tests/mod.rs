@@ -27,12 +27,7 @@ impl<'a> PartyTest<'a> {
             session,
             cx,
         } = open_test_shell(name, (1300., 900.), cx)?;
-        let shortcut = if cfg!(target_os = "macos") {
-            "cmd-7"
-        } else {
-            "ctrl-7"
-        };
-        cx.simulate_keystrokes(shortcut);
+        cx.simulate_keystrokes("ctrl-7");
         cx.run_until_parked();
         assert_eq!(
             app.read_with(cx, |app, _| app.active_tab()),
