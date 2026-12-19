@@ -53,7 +53,7 @@ fn source_lines(
         (item, "items"),
         (global, "global modifiers"),
         (support, "support"),
-        (socket, "socket color"),
+        (socket, "socket colour"),
     ] {
         if value != 0.0 {
             let sign = if value > 0.0 { "+" } else { "-" };

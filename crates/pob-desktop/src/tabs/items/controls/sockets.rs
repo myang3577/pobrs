@@ -133,7 +133,7 @@ impl SocketControls {
             let (choice, subscription) = Choice::new(
                 select(
                     format!("socket-color-{index}"),
-                    format!("Socket {} color", index + 1),
+                    format!("Socket {} colour", index + 1),
                     "",
                     cx,
                 ),

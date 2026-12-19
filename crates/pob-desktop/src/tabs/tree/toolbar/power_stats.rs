@@ -39,7 +39,7 @@ const POWER_STATS: &[(&str, &str, &str)] = &[
     ("Life", "Life", "Life"),
     ("Life regen", "LifeRegen", "LifeRegen"),
     ("Life leech", "LifeLeechRate", "LifeLeechRateTotal"),
-    ("Armor", "Armour", "Armour"),
+    ("Armour", "Armour", "Armour"),
     ("Evasion", "Evasion", "Evasion"),
     ("Energy Shield", "EnergyShield", "EnergyShield"),
     (

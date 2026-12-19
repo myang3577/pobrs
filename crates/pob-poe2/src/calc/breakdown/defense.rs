@@ -265,9 +265,9 @@ pub(in crate::calc) fn capture_physical_reduction(
         &cfg,
     );
     b.add_components(&[
-        ("Armor applied", armor, Number),
+        ("Armour applied", armor, Number),
         ("Incoming physical hit", incoming, Number),
-        ("Armor reduction", armor_dr, Percent),
+        ("Armour reduction", armor_dr, Percent),
         ("Additional reduction", flat, Percent),
         ("Enemy overwhelm", overwhelm, Percent),
         ("Damage reduction cap", cap, Percent),

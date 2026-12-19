@@ -147,7 +147,7 @@ pub(super) fn max_hit_for_type(
                         Multiplier,
                     ),
                     (
-                        &format!("{kind} armor applied"),
+                        &format!("{kind} armour applied"),
                         t.eff_applied_armor,
                         Number,
                     ),

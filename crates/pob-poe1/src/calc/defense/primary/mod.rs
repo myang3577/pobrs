@@ -275,7 +275,7 @@ fn global_defenses(env: &Env<'_>, rules: Rules, totals: &mut Totals) {
                 || {
                     let names = ["Armour", "Evasion", "ArmourAndEvasion", "Defences"];
                     let row = SlotRow::new(&env.db, &cfg, (evasion, None), &names);
-                    row.with_source("Conversion", "Evasion to Armor")
+                    row.with_source("Conversion", "Evasion to Armour")
                 },
             );
         } else {
@@ -304,7 +304,7 @@ fn conversions(env: &Env<'_>, totals: &mut Totals) {
         let names = ["Armour", "ArmourAndEvasion", "Defences", "Mana"];
         totals.slot(
             |t| &mut t.armor,
-            || row((armor, total), &names, "Mana to Armor"),
+            || row((armor, total), &names, "Mana to Armour"),
         );
     }
     let mana_to_es = base(&["ManaGainAsEnergyShield"]);
@@ -328,7 +328,7 @@ fn conversions(env: &Env<'_>, totals: &mut Totals) {
         let names = ["Armour", "ArmourAndEvasion", "Defences", "Life"];
         totals.slot(
             |t| &mut t.armor,
-            || row((armor, total), &names, "Life to Armor"),
+            || row((armor, total), &names, "Life to Armour"),
         );
     }
     let life_to_es = base(&["LifeConvertToEnergyShield", "LifeGainAsEnergyShield"]);
@@ -351,7 +351,7 @@ fn conversions(env: &Env<'_>, totals: &mut Totals) {
         let total = armor * m(&["Evasion", "Armour", "ArmourAndEvasion", "Defences"]);
         totals.armor += total;
         let names = ["Armour", "ArmourAndEvasion", "Defences", "Evasion"];
-        let name = "Evasion to Armor";
+        let name = "Evasion to Armour";
         totals.slot(|t| &mut t.armor, || row((armor, total), &names, name));
     }
 }

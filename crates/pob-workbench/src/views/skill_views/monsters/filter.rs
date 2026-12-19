@@ -100,7 +100,7 @@ const POE2_RESERVATION_SORTS: &[(MonsterSortMode, &str)] = &[
     ),
     (
         MonsterSortMode::SpecterReservation,
-        "Sort by Specter Reservation",
+        "Sort by Spectre Reservation",
     ),
 ];
 

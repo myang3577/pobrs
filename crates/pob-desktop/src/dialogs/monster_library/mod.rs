@@ -1,4 +1,4 @@
-//! Reusable Specter / Beast Library modal dialog (`Manage Specters...` / `Manage Beasts...`).
+//! Reusable Specter / Beast Library modal dialog (`Manage Spectres...` / `Manage Beasts...`).
 //!
 //! Shared by the Sidebar main-skill choices, the Calcs tab, and any other surface that edits the
 //! build's Specter or Beast companion library.
@@ -257,12 +257,12 @@ impl Render for MonsterLibraryModal {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let title = match self.library {
-            MonsterLibrary::Specters => "Specter Library",
+            MonsterLibrary::Specters => "Spectre Library",
             MonsterLibrary::Beasts => "Beast Library",
         };
         let note = match self.library {
             MonsterLibrary::Specters => {
-                "Specters in your Library must be assigned to an active Raise Spectre gem for \
+                "Spectres in your Library must be assigned to an active Raise Spectre gem for \
                  their buffs and curses to activate"
             }
             MonsterLibrary::Beasts => {
