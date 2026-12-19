@@ -134,8 +134,25 @@ pub(super) struct PendingOp {
     pub(super) build_edit: bool,
 }
 
+/// The build revision and the edits submitted so far, including edits still in the queue.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct QuitRevision {
+    build: u64,
+    queued_edits: u64,
+}
+
 impl SessionController {
+    pub(crate) const fn quit_revision(&self) -> QuitRevision {
+        QuitRevision {
+            build: self.build_revision,
+            queued_edits: self.queued_edits,
+        }
+    }
+
     pub(super) fn enqueue(&mut self, op: PendingOp, cx: &mut Context<Self>) {
+        if op.build_edit {
+            self.queued_edits = self.queued_edits.saturating_add(1);
+        }
         self.queue.push_back(op);
         if !self.running {
             self.start_next(cx);

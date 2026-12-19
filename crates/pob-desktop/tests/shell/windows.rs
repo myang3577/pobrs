@@ -1,7 +1,7 @@
 //! Many windows in one process: New Window, a later launch, closing a window, and a quit that
 //! asks each window with unsaved changes.
 
-use gpui::{AnyWindowHandle, Entity, TestAppContext, VisualTestContext};
+use gpui::{AnyWindowHandle, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::actions::{NewWindow, Quit};
 use pob_desktop::{DesktopApp, SessionController, StartupBuild, windows};
@@ -77,6 +77,21 @@ fn second_window(first: &mut AppWindow, cx: &mut TestAppContext) -> Option<AppWi
     Some(window)
 }
 
+/// The app with its first window and a second window that New Window opened.
+fn open_two(
+    label: &str,
+    cx: &mut TestAppContext,
+) -> Option<(DesktopFixture, Sessions, AppWindow, AppWindow)> {
+    let (fixture, sessions, mut first) = open_first(label, cx)?;
+    first.cx.dispatch_action(NewWindow);
+    let second = second_window(&mut first, cx)?;
+    Some((fixture, sessions, first, second))
+}
+
+fn is_quitting(cx: &mut TestAppContext) -> bool {
+    cx.update(|cx| windows::is_quitting(cx))
+}
+
 /// The window that opened after the windows in `known`.
 fn newest_window(known: &[AnyWindowHandle], cx: &TestAppContext) -> Option<AppWindow> {
     let window = cx
@@ -131,7 +146,9 @@ fn a_later_launch_without_links_opens_a_window(cx: &mut TestAppContext) {
     let Some((_fixture, sessions, mut first)) = open_first("later_launch", cx) else {
         return;
     };
-    cx.update(|cx| windows::open_launch(Vec::new(), cx));
+    let (launch, launches) = async_channel::unbounded();
+    cx.update(|cx| windows::serve_launches(launches, cx));
+    assert!(launch.send_blocking(Vec::new()).is_ok());
     let Some(mut second) = second_window(&mut first, cx) else {
         return;
     };
@@ -148,11 +165,7 @@ fn a_later_launch_without_links_opens_a_window(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn closing_a_window_closes_only_its_session(cx: &mut TestAppContext) {
-    let Some((_fixture, sessions, mut first)) = open_first("close_window", cx) else {
-        return;
-    };
-    first.cx.dispatch_action(NewWindow);
-    let Some(second) = second_window(&mut first, cx) else {
+    let Some((_fixture, sessions, mut first, second)) = open_two("close_window", cx) else {
         return;
     };
     assert_eq!(session_ids(&sessions), ["w1", "w2"]);
@@ -171,14 +184,9 @@ fn closing_a_window_closes_only_its_session(cx: &mut TestAppContext) {
 fn quit_asks_each_dirty_window_in_turn_and_a_clean_window_does_not_quit_early(
     cx: &mut TestAppContext,
 ) {
-    let Some((_fixture, _, mut first)) = open_first("quit_windows", cx) else {
+    let Some((_fixture, _, mut first, mut second)) = open_two("quit_windows", cx) else {
         return;
     };
-    first.cx.dispatch_action(NewWindow);
-    let Some(mut second) = second_window(&mut first, cx) else {
-        return;
-    };
-    let is_quitting = |cx: &mut TestAppContext| cx.update(|cx| windows::is_quitting(cx));
 
     // The clean first window agrees, and the dirty second window asks.
     second.make_dirty("Unsaved");
@@ -235,4 +243,86 @@ fn quit_asks_each_dirty_window_in_turn_and_a_clean_window_does_not_quit_early(
         .update_in(second.cx, DesktopApp::discard_pending_guard);
     cx.run_until_parked();
     assert!(is_quitting(cx));
+}
+
+#[gpui::test]
+fn quit_asks_again_for_a_window_that_changed_after_the_check(cx: &mut TestAppContext) {
+    let Some((_fixture, _, mut first, mut second)) = open_two("quit_recheck", cx) else {
+        return;
+    };
+    let (launch, launches) = async_channel::unbounded();
+    cx.update(|cx| windows::serve_launches(launches, cx));
+
+    second.make_dirty("Unsaved");
+    first.cx.dispatch_action(Quit);
+    cx.run_until_parked();
+    assert!(!first.prompt_open(), "the clean first window agrees");
+    assert!(second.prompt_open());
+
+    // The first window changes while the second window asks.
+    first.make_dirty("Edited during the quit");
+    second
+        .app
+        .update_in(second.cx, DesktopApp::discard_pending_guard);
+    cx.run_until_parked();
+    assert!(!is_quitting(cx), "the new edits are not lost");
+    assert!(first.prompt_open());
+
+    // The second window changes after its Don't Save, so its answer no longer applies.
+    second.make_dirty("Edited after Don't Save");
+    first
+        .app
+        .update_in(first.cx, DesktopApp::discard_pending_guard);
+    cx.run_until_parked();
+    assert!(!is_quitting(cx));
+    assert!(second.prompt_open());
+
+    second
+        .app
+        .update_in(second.cx, DesktopApp::discard_pending_guard);
+    cx.run_until_parked();
+    assert!(is_quitting(cx), "each window agreed to the build it has");
+    assert!(
+        launch.send_blocking(Vec::new()).is_err(),
+        "a later launch is refused once the app quits"
+    );
+}
+
+#[gpui::test]
+fn new_window_key_starts_a_new_build_inside_saved_builds(cx: &mut TestAppContext) {
+    let Some((_fixture, _, mut first)) = open_first("new_window_key", cx) else {
+        return;
+    };
+    // Outside Saved builds, the key opens a window.
+    first.cx.simulate_keystrokes("secondary-n");
+    cx.run_until_parked();
+    assert_eq!(cx.windows().len(), 2);
+    first.make_dirty("Unsaved");
+
+    // Saved builds takes the key from its header and from its text fields: its New build asks
+    // about the unsaved changes, and no window opens.
+    for target in ["saved-builds-modal-close", "builds-search"] {
+        first.app.update_in(first.cx, |app, window, cx| {
+            app.open_builds_dialog(None, window, cx);
+        });
+        first.cx.run_until_parked();
+        let bounds = first.cx.debug_bounds(target);
+        assert!(bounds.is_some(), "{target} shows");
+        let Some(bounds) = bounds else {
+            return;
+        };
+        // A mouse down focuses the control without a click, which would close the dialog.
+        first
+            .cx
+            .simulate_mouse_down(bounds.center(), MouseButton::Left, Modifiers::default());
+        first.cx.simulate_keystrokes("secondary-n");
+        cx.run_until_parked();
+        assert_eq!(cx.windows().len(), 2, "{target}: no window opens");
+        assert!(
+            !first.app.read_with(first.cx, |app, _| app.is_builds_open()),
+            "{target}: Saved builds closes for the new build"
+        );
+        assert!(first.prompt_open(), "{target}: the new build asks first");
+        first.app.update(first.cx, DesktopApp::cancel_pending_guard);
+    }
 }

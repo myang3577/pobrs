@@ -1,13 +1,14 @@
 //! Quit: each window with unsaved changes asks in turn, and the app quits only when every window
-//! agrees. A Cancel in any window stops the quit.
+//! agrees. A Cancel in any window stops the quit. An answer applies only to the build that the
+//! window had when the user answered, so a window that changes later asks again.
 
-use std::collections::VecDeque;
-
-use gpui::{App, Global, WindowHandle};
+use gpui::{App, Global, WindowHandle, WindowId};
 use pob_session::settings::ClosePrompt;
+use rustc_hash::FxHashMap;
 
 use crate::actions::Quit;
 use crate::app::DesktopApp;
+use crate::session::QuitRevision;
 
 /// How a window answers a quit request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,12 +23,11 @@ pub(crate) enum QuitAnswer {
 
 /// A quit in progress.
 enum QuitRequest {
-    /// A window shows its prompt. The windows in `remaining` are not asked yet, and `agreed`
-    /// holds the prompts that the user answered with Save or Don't Save.
+    /// A window shows its prompt. `agreed` holds, for each window that the user answered with
+    /// Save or Don't Save, the revision of its build at that time and the prompt.
     Asking {
         window: WindowHandle<DesktopApp>,
-        remaining: VecDeque<WindowHandle<DesktopApp>>,
-        agreed: Vec<ClosePrompt>,
+        agreed: FxHashMap<WindowId, (QuitRevision, ClosePrompt)>,
     },
     /// Every window agreed, and the app quits.
     Quitting,
@@ -71,30 +71,33 @@ fn request(cx: &mut App) {
             return;
         }
     }
-    let remaining = cx
-        .windows()
-        .into_iter()
-        .filter_map(|window| window.downcast::<DesktopApp>())
-        .collect();
-    ask_next(remaining, Vec::new(), cx);
+    ask_next(FxHashMap::default(), cx);
 }
 
-/// Asks the windows in `remaining` in turn until one shows its prompt, and quits when all agree.
-fn ask_next(
-    mut remaining: VecDeque<WindowHandle<DesktopApp>>,
-    agreed: Vec<ClosePrompt>,
-    cx: &mut App,
-) {
-    while let Some(window) = remaining.pop_front() {
-        // A window that closed in the meantime has nothing to save.
-        match window.update(cx, DesktopApp::ask_to_quit) {
+/// Asks every window in turn until one shows its prompt, and quits when all agree. A window
+/// whose build changed after its answer asks again.
+fn ask_next(mut agreed: FxHashMap<WindowId, (QuitRevision, ClosePrompt)>, cx: &mut App) {
+    for handle in cx.windows() {
+        let Some(window) = handle.downcast::<DesktopApp>() else {
+            continue;
+        };
+        let answer = window.update(cx, |app, window, cx| {
+            let id = handle.window_id();
+            app.commit_party_draft(cx);
+            let revision = app.session().read(cx).quit_revision();
+            if agreed
+                .get(&id)
+                .is_some_and(|(approved, _)| *approved == revision)
+            {
+                return QuitAnswer::Agrees;
+            }
+            agreed.remove(&id);
+            app.ask_to_quit(window, cx)
+        });
+        match answer {
             Ok(QuitAnswer::Agrees) | Err(_) => {}
             Ok(QuitAnswer::Asking) => {
-                cx.set_global(QuitRequest::Asking {
-                    window,
-                    remaining,
-                    agreed,
-                });
+                cx.set_global(QuitRequest::Asking { window, agreed });
                 return;
             }
             Ok(QuitAnswer::Refuses) => {
@@ -103,30 +106,34 @@ fn ask_next(
             }
         }
     }
-    for prompt in agreed {
+    for (_, prompt) in agreed.into_values() {
         prompt.close(true);
     }
+    commit(cx);
+}
+
+/// Starts app shutdown after the last window closes or every window agrees to quit.
+pub(super) fn commit(cx: &mut App) {
+    if is_quitting(cx) {
+        return;
+    }
+    super::stop_launches(cx);
     cx.set_global(QuitRequest::Quitting);
     cx.quit();
 }
 
-/// Records that the user answered the quit prompt `prompt` with Save or Don't Save, and asks the
-/// next window.
-pub(crate) fn agree(prompt: ClosePrompt, cx: &mut App) {
+/// Records that the user answered the quit prompt `prompt` of window `id` with Save or Don't
+/// Save, when its build had `revision`, and asks the other windows again.
+pub(crate) fn agree(id: WindowId, revision: QuitRevision, prompt: ClosePrompt, cx: &mut App) {
     if !matches!(
         cx.try_global::<QuitRequest>(),
-        Some(QuitRequest::Asking { .. })
+        Some(QuitRequest::Asking { window, .. }) if window.window_id() == id
     ) {
         return;
     }
-    if let QuitRequest::Asking {
-        remaining,
-        mut agreed,
-        ..
-    } = cx.remove_global::<QuitRequest>()
-    {
-        agreed.push(prompt);
-        ask_next(remaining, agreed, cx);
+    if let QuitRequest::Asking { mut agreed, .. } = cx.remove_global::<QuitRequest>() {
+        agreed.insert(id, (revision, prompt));
+        ask_next(agreed, cx);
     }
 }
 

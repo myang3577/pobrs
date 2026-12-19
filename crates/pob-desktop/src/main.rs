@@ -103,9 +103,7 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
     let asset_source = GameAssets::new(sessions.assets().clone());
     let opened_links = OpenedLinks::from_args(links);
     let (launch_sender, launches) = async_channel::unbounded();
-    instance.serve(move |links| {
-        let _ = launch_sender.send_blocking(links);
-    });
+    instance.serve(move |links| launch_sender.send_blocking(links).is_ok());
 
     let app = application().with_assets(asset_source);
     let received = opened_links.clone();
@@ -132,12 +130,7 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
         }
         windows::init(sessions, bundled_data::dir(), cx);
         windows::open_window(Game::Poe1, StartupBuild::LastBuild, cx).detach_and_log_err(cx);
-        cx.spawn(async move |cx| {
-            while let Ok(links) = launches.recv().await {
-                cx.update(|cx| windows::open_launch(links, cx));
-            }
-        })
-        .detach();
+        windows::serve_launches(launches, cx);
         cx.activate(true);
     });
 }
