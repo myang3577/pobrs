@@ -1,7 +1,10 @@
 //! Reader for `<Skills>` socket groups and gems.
 
+mod count;
+
 use std::collections::BTreeMap;
 
+pub use self::count::{InvalidSkillCount, SkillCount};
 use super::minion::MinionChoiceNames;
 use super::reader::Reader;
 use super::unmodeled::{Unmodeled, part_key};
@@ -236,7 +239,7 @@ fn read_gem(mut node: Reader<'_, '_>) -> Result<GemSpec, BuildXmlError> {
         quality: node.parse("quality")?,
         quality_id: node.text("qualityId"),
         enabled: node.flag("enabled", true),
-        count: node.parse_or("count", 1)?,
+        count: node.parse_or("count", SkillCount::ONE)?,
         enable_global1: node.flag("enableGlobal1", true),
         enable_global2: node.flag("enableGlobal2", false),
         skill_part: node.parse("skillPart")?,
@@ -287,7 +290,7 @@ fn read_stat_set_indexes(
 
 #[cfg(test)]
 mod tests {
-    use crate::build_xml::BuildDocument;
+    use crate::build_xml::{BuildDocument, SkillCount};
 
     #[test]
     fn parses_gem_skill_part() -> Result<(), Box<dyn std::error::Error>> {
@@ -385,12 +388,28 @@ mod tests {
             </SkillSet></Skills></PathOfBuilding>"#,
         )?;
         let groups = &doc.skill_sets[0].groups;
-        assert_eq!(groups[0].group_count, Some(3));
+        assert_eq!(groups[0].group_count, Some(SkillCount::from(3)));
         assert_eq!(groups[1].group_count, None);
         assert_eq!(groups[0].gems[0].skill_mine_count, Some(5));
         assert_eq!(groups[0].gems[0].skill_stage_count, Some(4));
         assert_eq!(groups[0].gems[1].skill_mine_count, None);
         assert_eq!(groups[0].gems[1].skill_stage_count, None);
+        Ok(())
+    }
+
+    #[test]
+    fn parses_fractional_gem_and_group_counts() -> Result<(), Box<dyn std::error::Error>> {
+        let doc = BuildDocument::parse(
+            r#"<PathOfBuilding2><Build level="1" className="Witch"/>
+            <Skills activeSkillSet="1"><SkillSet id="1">
+                <Skill enabled="true" groupCount="2.5">
+                  <Gem nameSpec="Spark" level="20" count="1.5"/>
+                </Skill>
+            </SkillSet></Skills></PathOfBuilding2>"#,
+        )?;
+        let group = &doc.skill_sets[0].groups[0];
+        assert_eq!(group.group_count.map(SkillCount::get), Some(2.5));
+        assert_eq!(group.gems[0].count.get(), 1.5);
         Ok(())
     }
 }

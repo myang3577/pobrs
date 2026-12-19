@@ -19,7 +19,7 @@ mod tree;
 #[cfg(test)]
 mod tree_tests;
 
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillCount, SkillGroup};
 use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillOrigin};
 
@@ -45,7 +45,7 @@ fn level_1_gem(skill: &SkillDef) -> GemSpec {
         level: Some(1),
         quality: Some(0),
         enabled: true,
-        count: 1,
+        count: SkillCount::ONE,
         ..GemSpec::default()
     }
 }
@@ -170,7 +170,9 @@ fn customized(group: &SkillGroup) -> bool {
             .is_some_and(|label| !label.trim().is_empty())
         || !group.enabled
         || group.include_in_full_dps
-        || group.group_count.is_some_and(|count| count != 1)
+        || group
+            .group_count
+            .is_some_and(|count| count != SkillCount::ONE)
         || group.main_active_skill != 1
         || group.main_active_skill_calcs != 1
 }
@@ -238,7 +240,7 @@ fn grant_first_gem(group: &mut SkillGroup, skill_id: &str, name: &str, level: u3
     gem.level = Some(level);
     gem.quality = Some(0);
     gem.enabled = true;
-    gem.count = 1;
+    gem.count = SkillCount::ONE;
     gem.corrupted = false;
     gem.corrupt_level = 0;
     gem.enable_global1 = true;

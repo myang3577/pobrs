@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use pob_build::{GemCorruption, GemPaste, GroupWeaponSets, SkillGroupPaste};
-use pob_core::build_xml::SkillWeaponSets;
+use pob_core::build_xml::{SkillCount, SkillWeaponSets};
 use serde_json::Value;
 
 use super::SkillGroupView;
@@ -12,7 +12,6 @@ const DEFAULT_LEVEL: u32 = 20;
 const DEFAULT_QUALITY: u32 = 0;
 const MIN_LEVEL: u32 = 1;
 const MIN_QUALITY: u32 = 0;
-const MIN_COUNT: u32 = 1;
 const DISABLED_TOKEN: &str = "DISABLED";
 
 fn enabled_weapon_sets(flags: [bool; 3], limit: usize) -> Vec<u8> {
@@ -84,12 +83,13 @@ pub fn format_skill_group(group: &SkillGroupView) -> String {
     }
     for gem in &group.gems {
         let state = if gem.enabled { "" } else { DISABLED_TOKEN };
-        let level = gem.level.unwrap_or(MIN_COUNT);
+        let level = gem.level.unwrap_or(MIN_LEVEL);
         let quality = gem.quality.unwrap_or(DEFAULT_QUALITY);
         let corruption = corruption_suffix(gem.corruption);
         lines.push(format!(
             "{} {level}/{quality} {state} {}{corruption}",
-            gem.name_spec, gem.count
+            gem.name_spec,
+            gem.count.short_text()
         ));
     }
     let mut out = String::new();
@@ -209,7 +209,11 @@ fn parse_json_gem(value: &Value) -> Option<GemPaste> {
         level: normalize_json_u32(map.get("level"), DEFAULT_LEVEL, MIN_LEVEL),
         quality: normalize_json_u32(map.get("quality"), DEFAULT_QUALITY, MIN_QUALITY),
         enabled: map.get("enabled").and_then(Value::as_bool) != Some(false),
-        count: normalize_json_u32(map.get("count"), MIN_COUNT, MIN_COUNT),
+        count: map
+            .get("count")
+            .and_then(Value::as_f64)
+            .and_then(SkillCount::new)
+            .map_or(SkillCount::ONE, |count| count.max(SkillCount::ONE)),
         corruption: parse_corruption_json(map.get("corruption")),
     })
 }
@@ -246,25 +250,18 @@ fn parse_line_corruption(token: &str) -> Option<GemCorruption> {
     })
 }
 
-fn parse_count_token(token: &str) -> Option<(u32, Option<&str>)> {
+fn parse_count_token(token: &str) -> Option<(SkillCount, Option<&str>)> {
     let (num_part, suffix) = match token.find('C') {
         Some(idx) => (&token[..idx], Some(&token[idx..])),
         None => (token, None),
     };
-    if num_part.is_empty() {
+    let (int_part, frac_part) = num_part.split_once('.').unwrap_or((num_part, "0"));
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    if !digits(int_part) || !digits(frac_part) {
         return None;
     }
-    let (int_part, frac_part) = match num_part.split_once('.') {
-        Some((i, f)) if !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()) => (i, Some(f)),
-        Some(_) => return None,
-        None => (num_part, None),
-    };
-    let _ = frac_part;
-    if int_part.is_empty() || !int_part.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let count = int_part.parse::<u32>().ok()?.max(MIN_COUNT);
-    Some((count, suffix))
+    let count = num_part.parse::<SkillCount>().ok()?;
+    Some((count.max(SkillCount::ONE), suffix))
 }
 
 fn parse_level_quality_token(token: &str) -> Option<(u32, u32)> {
@@ -381,7 +378,7 @@ pub fn parse_skill_group_text(text: &str) -> Option<SkillGroupPaste> {
 #[cfg(test)]
 mod tests {
     use pob_build::{GemCorruption, GroupWeaponSets};
-    use pob_core::build_xml::SkillWeaponSets;
+    use pob_core::build_xml::{SkillCount, SkillWeaponSets};
 
     use super::{format_skill_group, parse_skill_group_text};
     use crate::views::skill_views::{GemView, SkillGroupView};
@@ -392,7 +389,7 @@ mod tests {
             level: Some(20),
             quality: Some(20),
             enabled: true,
-            count: 1,
+            count: SkillCount::ONE,
             is_support: false,
             skill_id: None,
             color: Some("int".to_owned()),
@@ -417,7 +414,7 @@ mod tests {
         let mut support = sample_gem("Spell Echo");
         support.enabled = false;
         support.quality = Some(0);
-        support.count = 2;
+        support.count = SkillCount::from(2);
         support.corruption = Some(GemCorruption::LevelUp);
         group.gems.push(support);
         group.weapon_sets = Some(GroupWeaponSets {
@@ -458,8 +455,31 @@ mod tests {
         assert!(parsed.gems[0].enabled);
         assert_eq!(parsed.gems[1].name_spec, "Spell Echo");
         assert!(!parsed.gems[1].enabled);
-        assert_eq!(parsed.gems[1].count, 2);
+        assert_eq!(parsed.gems[1].count, SkillCount::from(2));
         assert_eq!(parsed.gems[1].corruption, GemCorruption::LevelUp);
+    }
+
+    #[test]
+    fn copy_and_paste_keep_fractional_counts() {
+        let mut group = sample_group();
+        group.gems[0].count = SkillCount::new(1.5).unwrap_or_default();
+        let text = format_skill_group(&group);
+        assert!(text.contains("Arc 20/20  1.5\r\n"), "{text}");
+        let counts = |text: &str| {
+            parse_skill_group_text(text).map(|group| {
+                group
+                    .gems
+                    .iter()
+                    .map(|gem| gem.count.get())
+                    .collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(counts(&text), Some(vec![1.5]));
+        assert_eq!(counts("Spark 20/0  2.25C\r\n"), Some(vec![2.25]));
+        assert_eq!(
+            counts(r#"{"gems":[{"name_spec":"Spark","count":2.5}]}"#),
+            Some(vec![2.5])
+        );
     }
 
     #[test]
@@ -488,7 +508,7 @@ mod tests {
         assert!(parsed.include_in_full_dps);
         assert_eq!(parsed.weapon_sets, SkillWeaponSets::only(2));
         assert_eq!(parsed.gems[0].level, 1);
-        assert_eq!(parsed.gems[0].count, 1);
+        assert_eq!(parsed.gems[0].count, SkillCount::ONE);
         assert_eq!(parsed.gems[0].corruption, GemCorruption::LevelDown);
 
         assert!(parse_skill_group_text("https://pobb.in/abc").is_none());
