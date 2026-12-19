@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use pob_workbench::library::build_planner::{
+use pob_session::library::build_planner::{
     BuildPlannerExportError, BuildPlannerOutcome, WrittenFile,
 };
 
@@ -135,7 +135,7 @@ pub(super) fn folder_message(dir: &str, err: &str) -> PlannerMessage {
 
 #[cfg(test)]
 mod tests {
-    use pob_workbench::library::build_planner::{BuildPlannerOutcome, WrittenFile};
+    use pob_session::library::build_planner::{BuildPlannerOutcome, WrittenFile};
 
     use super::{PathForm, directory, folder_message, loadouts_message, selected_message};
 

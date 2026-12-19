@@ -59,7 +59,7 @@ impl DesktopFixture {
         game: Game,
         name: &str,
     ) -> Result<PathBuf, Box<dyn std::error::Error>> {
-        self.write_bundle(name, &desktop_tree(game)?, &desktop_game_data(game)?)
+        self.write_game_data_with_tree(name, &desktop_tree(game)?, &desktop_game_data(game)?)
     }
 
     /// Writes the supplied tree and game data under the named subdirectory.
@@ -67,7 +67,7 @@ impl DesktopFixture {
     /// # Errors
     ///
     /// Returns an error if the data cannot be written.
-    pub fn write_bundle(
+    pub fn write_game_data_with_tree(
         &self,
         name: &str,
         tree: &PassiveTreeData,

@@ -50,7 +50,7 @@ fn buff_bundle() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
 fn buffs_of_skills_that_are_not_buffs_do_not_count_for_buff_on_you() -> TestResult {
     let bundle = buff_bundle()?;
     let node = Node(2, "PerBuff", "notable", &["+10 to Armour per Buff on you"]);
-    let armour = |groups: &[&[&str]]| -> Result<f64, Box<dyn std::error::Error>> {
+    let armor = |groups: &[&[&str]]| -> Result<f64, Box<dyn std::error::Error>> {
         let groups: String = groups.iter().map(|gems| group(gems)).collect();
         Ok(eval(
             &bundle,
@@ -60,12 +60,12 @@ fn buffs_of_skills_that_are_not_buffs_do_not_count_for_buff_on_you() -> TestResu
         )?
         .stat("Armour"))
     };
-    let plain = armour(&[])?;
-    assert_eq!(armour(&[&["RegularBuff"]])?, plain + 10.0);
+    let plain = armor(&[])?;
+    assert_eq!(armor(&[&["RegularBuff"]])?, plain + 10.0);
     // The buff still applies; only its count differs.
-    assert_eq!(armour(&[&["BloodRageLike"]])?, plain);
+    assert_eq!(armor(&[&["BloodRageLike"]])?, plain);
     assert_eq!(
-        armour(&[&["RegularBuff"], &["BloodRageLike"]])?,
+        armor(&[&["RegularBuff"], &["BloodRageLike"]])?,
         plain + 10.0
     );
     Ok(())

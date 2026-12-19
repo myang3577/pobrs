@@ -9,7 +9,7 @@ use crate::draw::frame::{Frame, MIN_DRAW_RADIUS};
 use crate::draw::items::{DrawItem, Fill, Shape};
 use crate::draw::palette;
 use crate::geometry::{Point, is_offscreen};
-use crate::layout::{GraphNode, NodeKind};
+use crate::layout::{GraphNode, NodeStyle};
 use crate::radii::NodeRadii;
 
 /// An allocated node, or a node on the path, draws this much larger.
@@ -19,7 +19,7 @@ const MIN_FRAME_RADIUS: f64 = 4.0;
 
 /// The colors of a plain node.
 #[derive(Debug, Clone, Copy)]
-struct NodeStyle {
+struct PlainNodeColors {
     /// The disc and the inner parts.
     fill: Rgba,
     /// The frame around the disc.
@@ -35,7 +35,7 @@ enum Paint {
     Gap,
 }
 
-impl NodeStyle {
+impl PlainNodeColors {
     const fn color(self, paint: Paint) -> Rgba {
         match paint {
             Paint::Fill => self.fill,
@@ -76,30 +76,35 @@ pub(super) fn push_plain_node(out: &mut Vec<DrawItem>, frame: &Frame<'_>, node: 
     } else {
         radius
     };
-    let style = node_style(frame, node, on_path, allocated);
-    push_shape(out, node.kind, center, drawn, style);
+    let colors = node_colors(frame, node, on_path, allocated);
+    push_shape(out, node.kind, center, drawn, colors);
     push_path_and_hover(out, frame, node.id, center, radius + RING_GAP);
 }
 
-fn node_style(frame: &Frame<'_>, node: &GraphNode, on_path: bool, allocated: bool) -> NodeStyle {
+fn node_colors(
+    frame: &Frame<'_>,
+    node: &GraphNode,
+    on_path: bool,
+    allocated: bool,
+) -> PlainNodeColors {
     if on_path {
-        return NodeStyle {
+        return PlainNodeColors {
             fill: palette::PATH,
             frame: palette::PATH,
         };
     }
     if !allocated {
-        return NodeStyle {
+        return PlainNodeColors {
             fill: palette::kind_color(node.kind),
             frame: palette::frame_color(node.kind),
         };
     }
     match frame.build.weapon_sets.set_of(node.id) {
-        Some(set) => NodeStyle {
+        Some(set) => PlainNodeColors {
             fill: set.node_color(),
             frame: set.edge_color(),
         },
-        None => NodeStyle {
+        None => PlainNodeColors {
             fill: palette::ALLOCATED_NODE,
             frame: palette::ALLOCATED_EDGE,
         },
@@ -109,10 +114,10 @@ fn node_style(frame: &Frame<'_>, node: &GraphNode, on_path: bool, allocated: boo
 /// Pushes the shape of `kind` at `radius` pixels. Small nodes draw as plain discs.
 fn push_shape(
     out: &mut Vec<DrawItem>,
-    kind: NodeKind,
+    kind: NodeStyle,
     center: Point,
     radius: f64,
-    style: NodeStyle,
+    colors: PlainNodeColors,
 ) {
     let disc = |share: f64, paint: Paint| {
         fill(
@@ -120,7 +125,7 @@ fn push_shape(
                 center,
                 radius: radius * share,
             },
-            style.color(paint),
+            colors.color(paint),
         )
     };
     let discs = |out: &mut Vec<DrawItem>, layers: &[(f64, Paint)]| {
@@ -131,13 +136,13 @@ fn push_shape(
         return;
     }
     match kind {
-        NodeKind::Normal => out.push(disc(1.0, Paint::Fill)),
-        NodeKind::Notable => discs(out, &NOTABLE_DISCS),
-        NodeKind::Socket => discs(out, &SOCKET_DISCS),
-        NodeKind::Start => discs(out, &START_DISCS),
+        NodeStyle::Normal => out.push(disc(1.0, Paint::Fill)),
+        NodeStyle::Notable => discs(out, &NOTABLE_DISCS),
+        NodeStyle::Socket => discs(out, &SOCKET_DISCS),
+        NodeStyle::Start => discs(out, &START_DISCS),
         // A large diamond frame around a disc.
-        NodeKind::Keystone => {
-            out.push(fill(polygon(center, &[radius * 1.3; 4]), style.frame));
+        NodeStyle::Keystone => {
+            out.push(fill(polygon(center, &[radius * 1.3; 4]), colors.frame));
             out.push(fill(
                 polygon(center, &[radius * 1.05; 4]),
                 palette::BACKGROUND,
@@ -145,10 +150,10 @@ fn push_shape(
             out.push(disc(0.7, Paint::Fill));
         }
         // A disc with a four-point star emblem in the center.
-        NodeKind::Mastery => {
+        NodeStyle::Mastery => {
             out.push(disc(1.0, Paint::Fill));
             let star = STAR_SHARES.map(|share| radius * share);
-            out.push(fill(polygon(center, &star), style.frame));
+            out.push(fill(polygon(center, &star), colors.frame));
         }
     }
 }

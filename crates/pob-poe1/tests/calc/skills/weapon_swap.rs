@@ -67,7 +67,7 @@ fn second_weapon_set_changes_the_weapon_type() -> TestResult {
 const SWAP_AURA: &str = "<Skill enabled=\"true\" slot=\"Weapon 1 Swap\"><Gem nameSpec=\"Determination\" \
     skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
 
-fn swap_aura_armour(wand_lines: &[&str]) -> Result<f64, Box<dyn std::error::Error>> {
+fn swap_aura_armor(wand_lines: &[&str]) -> Result<f64, Box<dyn std::error::Error>> {
     let gear = vec![Gear {
         slot: "Weapon 1 Swap",
         text: item("Test Wand", wand_lines),
@@ -85,8 +85,8 @@ fn swap_aura_armour(wand_lines: &[&str]) -> Result<f64, Box<dyn std::error::Erro
 fn socketed_gem_level_applies_to_swap_weapon_group() -> TestResult {
     // The group slot loses " Swap", so it matches the `SocketedIn` tag of the swap wand
     // (`CalcSetup.lua:1688`).
-    assert_eq!(swap_aura_armour(&[])?, 100.0);
-    assert_eq!(swap_aura_armour(&["+1 to Level of Socketed Gems"])?, 120.0);
+    assert_eq!(swap_aura_armor(&[])?, 100.0);
+    assert_eq!(swap_aura_armor(&["+1 to Level of Socketed Gems"])?, 120.0);
     Ok(())
 }
 
@@ -105,9 +105,9 @@ fn inactive_swap_aura(main: bool) -> Result<(f64, f64), Box<dyn std::error::Erro
 fn main_group_in_the_other_weapon_set_has_its_buffs() -> TestResult {
     // Upstream creates the skills of the main group also in the other weapon set
     // (`CalcSetup.lua:1826`), so its aura applies and reserves mana. With the real Determination
-    // upstream gives 164 armour and 24 mana reserved, and 27 and 0 when it is not the main group.
-    let (armour, reserved) = inactive_swap_aura(true)?;
-    assert_eq!(armour, 100.0);
+    // upstream gives 164 armor and 24 mana reserved, and 27 and 0 when it is not the main group.
+    let (armor, reserved) = inactive_swap_aura(true)?;
+    assert_eq!(armor, 100.0);
     assert!(reserved > 0.0, "{reserved}");
     assert_eq!(inactive_swap_aura(false)?, (0.0, 0.0));
     Ok(())

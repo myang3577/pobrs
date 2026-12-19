@@ -7,7 +7,7 @@ use pob_data_gen::tree::NodeOverlay;
 use super::{POE2_ARRAY_ICON, POE2_ICON, icon_node, input, name_of, radius_of};
 use crate::art::TreeArt;
 use crate::art::nodes::{FrameState, NodeArtInput, NodePart};
-use crate::layout::{GraphNode, NodeKind};
+use crate::layout::{GraphNode, NodeStyle};
 use crate::test_support;
 
 /// The category, the key, and the target size of `part`.
@@ -27,7 +27,7 @@ fn overlay(prefix: &str, unallocated: &str) -> NodeOverlay {
 /// Checks the icons and frames of an allocated small passive and an unallocated notable with
 /// `icon`, at the upstream target sizes.
 fn assert_skill_art(art: &TreeArt, icon: &str) {
-    let normal = icon_node(1, NodeKind::Normal, icon);
+    let normal = icon_node(1, NodeStyle::Normal, icon);
     let allocated = art.pick_node_art(&input(&normal, FrameState::Alloc));
     assert!(allocated.clip_icon);
     assert_eq!(
@@ -35,7 +35,7 @@ fn assert_skill_art(art: &TreeArt, icon: &str) {
         Some(("frame", "PSSkillFrameActive", 54.0))
     );
     assert_eq!(sized(art, allocated.icon), Some(("skills", icon, 37.0)));
-    let notable = icon_node(2, NodeKind::Notable, icon);
+    let notable = icon_node(2, NodeStyle::Notable, icon);
     let unallocated = art.pick_node_art(&input(&notable, FrameState::Unalloc));
     assert_eq!(
         sized(art, unallocated.frame),
@@ -57,7 +57,7 @@ fn uses_skills_or_half_gray_skills_icons_with_the_upstream_target_sizes()
 #[test]
 fn draws_the_icon_in_full_color_only_when_the_input_asks_for_it() -> Result<(), Box<dyn Error>> {
     let art = TreeArt::poe2_node_fixture()?;
-    let normal = icon_node(1, NodeKind::Normal, POE2_ICON);
+    let normal = icon_node(1, NodeStyle::Normal, POE2_ICON);
     let category = |full_icon, state| {
         let input = NodeArtInput {
             full_icon,
@@ -76,7 +76,7 @@ fn uses_the_frame_of_the_node_itself_before_the_frame_of_its_kind() -> Result<()
     let pathfinder = GraphNode {
         ascendancy_name: Some("Pathfinder".to_owned()),
         node_overlay: Some(overlay("AscendancyFrameNormal", "Unallocated")),
-        ..icon_node(3, NodeKind::Normal, POE2_ICON)
+        ..icon_node(3, NodeStyle::Normal, POE2_ICON)
     };
     let frame = art
         .pick_node_art(&input(&pathfinder, FrameState::Alloc))
@@ -87,7 +87,7 @@ fn uses_the_frame_of_the_node_itself_before_the_frame_of_its_kind() -> Result<()
     );
     let oracle = GraphNode {
         node_overlay: Some(overlay("OracleFrame", "Unallocated")),
-        ..icon_node(7, NodeKind::Normal, POE2_ICON)
+        ..icon_node(7, NodeStyle::Normal, POE2_ICON)
     };
     let frame = art.pick_node_art(&input(&oracle, FrameState::Path)).frame;
     assert_eq!(
@@ -104,7 +104,7 @@ fn shows_the_middle_emblem_of_an_ascendancy_start_and_hides_a_class_start()
     let start = GraphNode {
         ascendancy_name: Some("Pathfinder".to_owned()),
         node_overlay: Some(overlay("AscendancyFrameNormal", "Unallocated")),
-        ..test_support::node(4, NodeKind::Start, 0.0, 0.0)
+        ..test_support::node(4, NodeStyle::Start, 0.0, 0.0)
     };
     let frame = |state| name_of(&art, art.pick_node_art(&input(&start, state)).frame);
     assert_eq!(
@@ -116,7 +116,7 @@ fn shows_the_middle_emblem_of_an_ascendancy_start_and_hides_a_class_start()
         frame(FrameState::Unalloc),
         Some(("frameDisabled", "AscendancyMiddle"))
     );
-    let class_start = test_support::node(5, NodeKind::Start, 0.0, 0.0);
+    let class_start = test_support::node(5, NodeStyle::Start, 0.0, 0.0);
     let hidden = art.pick_node_art(&input(&class_start, FrameState::Alloc));
     assert!(hidden.hidden);
     assert!(hidden.frame.is_none() && hidden.icon.is_none());
@@ -127,7 +127,7 @@ fn shows_the_middle_emblem_of_an_ascendancy_start_and_hides_a_class_start()
 fn frames_a_socket_with_the_jewel_frame_and_the_1_0_tree_has_no_jewel_art()
 -> Result<(), Box<dyn Error>> {
     let art = TreeArt::poe2_node_fixture()?;
-    let socket = test_support::node(6, NodeKind::Socket, 0.0, 0.0);
+    let socket = test_support::node(6, NodeStyle::Socket, 0.0, 0.0);
     let picked = art.pick_node_art(&NodeArtInput {
         jewel: Some("Megalomaniac\nDiamond"),
         ..input(&socket, FrameState::Alloc)
@@ -149,7 +149,7 @@ fn draws_a_notable_that_holds_a_jewel_as_a_socket_without_an_icon() -> Result<()
         ascendancy_name: Some("Lich".to_owned()),
         contain_jewel_socket: true,
         node_overlay: Some(overlay("JewelSocketAlt", "Normal")),
-        ..icon_node(17_788, NodeKind::Notable, POE2_ICON)
+        ..icon_node(17_788, NodeStyle::Notable, POE2_ICON)
     };
     let path = input(&phylactery, FrameState::Path);
     let picked = art.pick_node_art(&path);
@@ -175,7 +175,7 @@ fn sizes_the_art_behind_an_allocated_mastery() -> Result<(), Box<dyn Error>> {
     let art = TreeArt::poe2_node_fixture()?;
     let mastery = GraphNode {
         active_effect_image: Some("Art/MasteryLightningPattern.png".to_owned()),
-        ..test_support::node(8, NodeKind::Mastery, 0.0, 0.0)
+        ..test_support::node(8, NodeStyle::Mastery, 0.0, 0.0)
     };
     let effect = |state| sized(&art, art.pick_node_art(&input(&mastery, state)).effect);
     assert_eq!(
@@ -197,7 +197,7 @@ fn draws_the_icons_and_frames_of_a_tree_before_1_0() -> Result<(), Box<dyn Error
     let lich = GraphNode {
         ascendancy_name: Some("Abyssal Lich".to_owned()),
         node_overlay: Some(overlay("Abyssal LichFrameSmall", "Normal")),
-        ..icon_node(3, NodeKind::Normal, POE2_ARRAY_ICON)
+        ..icon_node(3, NodeStyle::Normal, POE2_ARRAY_ICON)
     };
     let frame = art.pick_node_art(&input(&lich, FrameState::Alloc)).frame;
     assert_eq!(
@@ -206,7 +206,7 @@ fn draws_the_icons_and_frames_of_a_tree_before_1_0() -> Result<(), Box<dyn Error
     );
     let start = GraphNode {
         ascendancy_name: Some("Deadeye".to_owned()),
-        ..test_support::node(4, NodeKind::Start, 0.0, 0.0)
+        ..test_support::node(4, NodeStyle::Start, 0.0, 0.0)
     };
     let frame = art.pick_node_art(&input(&start, FrameState::Alloc)).frame;
     assert_eq!(name_of(&art, frame), Some(("frame", "AscendancyMiddle")));
@@ -217,7 +217,7 @@ fn draws_the_icons_and_frames_of_a_tree_before_1_0() -> Result<(), Box<dyn Error
 fn draws_the_art_of_the_jewel_in_an_allocated_socket_of_a_tree_before_1_0()
 -> Result<(), Box<dyn Error>> {
     let art = TreeArt::poe2_array_node_fixture()?;
-    let socket = test_support::node(5, NodeKind::Socket, 0.0, 0.0);
+    let socket = test_support::node(5, NodeStyle::Socket, 0.0, 0.0);
     let jewel = |text, allocated| {
         let input = NodeArtInput {
             allocated,

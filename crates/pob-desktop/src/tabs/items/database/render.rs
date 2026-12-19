@@ -8,11 +8,11 @@ use gpui::{
     SharedString, StatefulInteractiveElement, Styled, Window, div, img, prelude::*, px,
 };
 use pob_core::Game;
-use pob_workbench::views::items::card::item_type_icon;
-use pob_workbench::views::items::database::{
+use pob_session::views::items::card::{item_type_icon, poe2_item_type_icon};
+use pob_session::views::items::database::{
     CatalogItem, DatabaseKind, catalog_item_matches_slot, database_row_name,
 };
-use pob_workbench::views::items::pool::resolve_ctrl_click_slot;
+use pob_session::views::items::pool::resolve_ctrl_click_slot;
 use rubigo::{Tab, Theme};
 
 use super::super::drag::{DraggedItem, drag_ghost};
@@ -241,10 +241,12 @@ impl DatabaseBrowser {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let game = self.game;
-        let can_edit = self.store.read(cx).build().is_some();
-        let icon = (game == Game::Poe1)
-            .then(|| self.row_icon(item_type_icon(&item.item_type), cx))
-            .flatten();
+        let can_edit = self.session.read(cx).build().is_some();
+        let key = match game {
+            Game::Poe1 => item_type_icon(&item.item_type),
+            Game::Poe2 => poe2_item_type_icon(&item.item_type),
+        };
+        let icon = self.row_icon(key, cx);
         #[expect(clippy::cast_precision_loss, reason = "Row positions are small.")]
         let y = at as f32 * ROW_HEIGHT;
         let raw = item.raw.clone();
@@ -289,9 +291,10 @@ impl DatabaseBrowser {
     }
 
     fn row_icon(&self, key: Option<&str>, cx: &Context<Self>) -> Option<AnyElement> {
-        let store = self.store.read(cx);
-        let manifest = store
-            .workbench()
+        let session = self.session.read(cx);
+        let manifest = session
+            .build_session()
+            .assets()
             .game_asset_manifest(self.game)
             .ok()
             .flatten()?;
@@ -332,15 +335,15 @@ impl DatabaseBrowser {
         let raw = target.as_ref().map(|target| target.raw.clone());
         cx.emit(DatabaseEvent::Hover(raw));
         let show = self
-            .store
+            .session
             .read(cx)
             .build()
             .is_none_or(|build| build.view_state.show_item_stat_differences);
-        let store = self.store.clone();
+        let session = self.session.clone();
         self.preview.set(
             target.as_ref(),
             show,
-            &store,
+            &session,
             |this: &mut Self| &mut this.preview,
             cx,
         );
@@ -362,7 +365,7 @@ impl DatabaseBrowser {
         }
         let modifiers = event.modifiers();
         let ctrl = (modifiers.control || modifiers.platform) && !modifiers.alt;
-        let Some(build) = self.store.read(cx).build() else {
+        let Some(build) = self.session.read(cx).build() else {
             return;
         };
         if !ctrl {
@@ -377,18 +380,21 @@ impl DatabaseBrowser {
             |slot| slots.iter().any(|s| s == slot) && catalog_item_matches_slot(game, slot, &item),
         );
         let raw = item.raw;
-        self.store.update(cx, |store, cx| match target {
-            Some(slot) => store.run_edit(move |wb| wb.equip_custom_item(&slot, &raw), cx),
-            None => store.run_edit(move |wb| wb.add_item(&raw), cx),
+        self.session.update(cx, |session, cx| match target {
+            Some(slot) => {
+                session.run_edit(move |session| session.equip_custom_item(&slot, &raw), cx);
+            }
+            None => session.run_edit(move |session| session.add_item(&raw), cx),
         });
     }
 
     fn render_card(&self, picker: &Picker, window: &Window, cx: &gpui::App) -> Option<AnyElement> {
         let target = self.preview.target()?;
         let manifest = self
-            .store
+            .session
             .read(cx)
-            .workbench()
+            .build_session()
+            .assets()
             .game_asset_manifest(self.game)
             .ok()
             .flatten();

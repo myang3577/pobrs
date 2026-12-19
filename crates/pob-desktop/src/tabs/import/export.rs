@@ -1,12 +1,12 @@
 //! The export part of upstream "Build Sharing": Generate, Export Support, the code, and Copy.
 
 use gpui::{App, ClipboardItem, Context, IntoElement, div, prelude::*, px};
-use pob_workbench::edit::ExportedBuild;
+use pob_session::edit::ExportedBuild;
 use rubigo::{Button, Checkbox};
 
 use super::ImportTab;
+use crate::session::ExportFeedback;
 use crate::widgets::form::{FIELD_WIDTH, actions_row, with_tooltip};
-use crate::workbench::ExportFeedback;
 
 const EXPORT_SUPPORT_TIP: &str = "This is for party play, to export support character, it enables \
                                   the exporting of auras, curses and modifiers to the enemy";
@@ -24,11 +24,11 @@ impl ImportTab {
     /// The share code that the code box shows: the export of the current build until Copy.
     #[must_use]
     pub fn share_code(&self, cx: &App) -> Option<String> {
-        let store = self.store.read(cx);
-        if store.has_pending_edits() {
+        let session = self.session.read(cx);
+        if session.has_pending_edits() {
             return None;
         }
-        let revision = store.build_revision();
+        let revision = session.build_revision();
         self.export
             .as_ref()
             .filter(|export| export.revision == revision && !export.taken)
@@ -49,8 +49,8 @@ impl ImportTab {
     /// Generates the share code of the build (upstream Generate).
     pub fn generate(&mut self, cx: &mut Context<Self>) {
         let tab = cx.weak_entity();
-        self.store.update(cx, |store, cx| {
-            store.export_for_sharing(
+        self.session.update(cx, |session, cx| {
+            session.export_for_sharing(
                 ExportFeedback::Banners,
                 move |revision, exported, cx| {
                     let Some(exported) = exported else {
@@ -63,8 +63,8 @@ impl ImportTab {
                             taken: false,
                         });
                         if this.share_code(cx).is_some() {
-                            this.store.update(cx, |store, cx| {
-                                store.set_notice("Exported the active build.", cx);
+                            this.session.update(cx, |session, cx| {
+                                session.set_notice("Exported the active build.", cx);
                             });
                         }
                         this.sync_code(cx);
@@ -90,7 +90,7 @@ impl ImportTab {
     }
 
     pub(super) fn render_export(&self, cx: &Context<Self>) -> impl IntoElement {
-        let build = self.store.read(cx).build();
+        let build = self.session.read(cx).build();
         let has_build = build.is_some();
         let export_support = build.is_some_and(|b| b.export_party);
         let has_code = self.share_code(cx).is_some();
@@ -115,8 +115,8 @@ impl ImportTab {
                                 .disabled(!has_build)
                                 .on_change(cx.listener(|this, value: &bool, _, cx| {
                                     let value = *value;
-                                    this.store.update(cx, |store, cx| {
-                                        store.set_export_support(value, cx);
+                                    this.session.update(cx, |session, cx| {
+                                        session.set_export_support(value, cx);
                                     });
                                 })),
                         )

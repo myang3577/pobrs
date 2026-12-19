@@ -1,17 +1,17 @@
-//! `PoE` 2 node note editor modal (`Shift + Right-Click`) with `BuildPlanner` font and colour
+//! `PoE` 2 node note editor modal (`Shift + Right-Click`) with `BuildPlanner` font and color
 //! markup buttons.
 
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Window, div,
     px,
 };
-use pob_workbench::edit::tree_choices::TreeChoice;
+use pob_session::edit::tree_choices::TreeChoice;
 use rubigo::{Button, TextArea, Theme};
 
 use super::{GenerationScoped, ModalContext, TargetSlot, cancel_modal_button, closeable_modal};
 #[cfg(test)]
 pub(crate) use crate::dialogs::note_markup::wrap_selection;
-use crate::dialogs::note_markup::{render_colour_markup_row, render_font_markup_row};
+use crate::dialogs::note_markup::{render_color_markup_row, render_font_markup_row};
 
 /// Open note modal target.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,7 +73,7 @@ impl NodeNoteState {
         let close = |s: &mut Self| s.target.close();
         let save_entity = modal.cx.entity().downgrade();
         let save_input = self.input.clone();
-        let save_store = modal.store.clone();
+        let save_session = modal.session.clone();
 
         Some(
             closeable_modal("node-note-modal", title, true, access, close, modal.cx)
@@ -88,7 +88,7 @@ impl NodeNoteState {
                         ),
                 )
                 .child(render_font_markup_row("note-font", &self.input, theme))
-                .child(render_colour_markup_row("note-color", &self.input, theme))
+                .child(render_color_markup_row("note-color", &self.input, theme))
                 .child(self.input.clone())
                 .footer(Button::new("node-note-save", "Save").on_click(move |_, _, cx| {
                     let text = save_input.read(cx).text().to_string();
@@ -96,8 +96,8 @@ impl NodeNoteState {
                         access(view).target.close();
                         cx.notify();
                     });
-                    save_store.update(cx, |store, cx| {
-                        store.make_tree_choice(TreeChoice::NodeNote { node_id, text }, cx);
+                    save_session.update(cx, |session, cx| {
+                        session.make_tree_choice(TreeChoice::NodeNote { node_id, text }, cx);
                     });
                 }))
                 .footer(cancel_modal_button("node-note-cancel", access, close, modal.cx))

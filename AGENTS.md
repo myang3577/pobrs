@@ -36,15 +36,13 @@ Rules:
 ## Architecture and Parity Boundaries
 
 - Keep PoE 1 (`pob-poe1`) and PoE 2 (`pob-poe2`) game rules separate; share only game-neutral
-  primitives in `pob-core` and unify game switching in `pob-app`.
+  primitives in `pob-core` and unify game switching in `pob-build`.
 - New builds use the `target_tree` of `docs/upstream-pins.toml`. Its `trees` lists the passive trees
   that exports and releases contain. A build of another tree version is an error.
 - `task dev:desktop` loads game data from the workspace `data/`. Packaged builds load their
   bundled game data from the platform resource directory.
 - Never commit full compiled upstream game data or bulk parity corpora to `pobrs`. Keep small smoke
   fixtures in-repo and store full parity builds and golden snapshots in `pobrs-parity`.
-- External integrations (GGG OAuth import, live trade search, auto-updater) are deferred until core
-  import/export, calculation parity, and desktop UI parity are complete.
 
 ## Repo-Wide Invariants
 
@@ -59,11 +57,11 @@ Rules:
 - No backward compatibility unless the owner asks for it. When a change replaces an API, an
   approach, or a code path, update every caller to the new design and delete the old one. Do not
   add compatibility shims, deprecated aliases, fallback paths, feature flags, or a second variant of
-  a function (for example `run` and `run_cancellable`) to avoid call-site changes. This rule is
+  a function (for example `run` and `run_cancelable`) to avoid call-site changes. This rule is
   about the code: reading upstream PoB build files is a product feature, not compatibility code. If
   you think compatibility is needed (for example, a format change would lose saved user data), stop
   and ask the owner before you add it.
-- Put regression tests in domain-named modules (`offence/`, `defence/`, `skills/`, `jewels/`,
+- Put regression tests in domain-named modules (`offense/`, `defense/`, `skills/`, `jewels/`,
   `mod_parser/`) or in colocated UI component tests. Reuse the shared test helpers. Update or
   prune superseded tests instead of adding redundant copies.
 - Develop in isolated worktrees and keep commits clean and passing `task lint` and `task test`.

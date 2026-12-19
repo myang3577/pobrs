@@ -18,7 +18,7 @@ use crate::calc::buffs::auras::skill_disabled;
 use crate::calc::buffs::{buff_effect_scale, decode_aura_entry};
 use crate::calc::gear::{self, SlotItem};
 use crate::calc::modlib::scale_mod_with;
-use crate::calc::offence::skill::group_active_skills;
+use crate::calc::offense::skill::group_active_skills;
 use crate::calc::setup::{Env, socket_color_mods};
 use crate::item::ParsedItem;
 

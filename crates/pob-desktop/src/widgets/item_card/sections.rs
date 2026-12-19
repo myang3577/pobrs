@@ -9,14 +9,14 @@ use gpui::{
     prelude::FluentBuilder, px, rgb, rgba,
 };
 use pob_core::item::card::CardLineKind;
-use pob_workbench::views::items::card::{DisplayMod, ItemDisplay};
+use pob_session::views::items::card::{DisplayMod, ItemDisplay};
 use rubigo::Theme;
 
 use super::LineToggle;
 use crate::widgets::colors;
 use rubigo::TextTooltip;
 
-/// Colour of a modified value and of an explicit modifier.
+/// Color of a modified value and of an explicit modifier.
 const VALUE: u32 = 0x88_88_ff;
 
 fn kind_color(kind: CardLineKind) -> Hsla {
@@ -38,7 +38,7 @@ fn value_color(modified: bool, theme: &Theme) -> Hsla {
     }
 }
 
-/// A centred line of `parts`, each in its own colour.
+/// A centered line of `parts`, each in its own color.
 fn line(parts: &[(&str, Hsla)], base: Hsla) -> AnyElement {
     let mut text = String::new();
     let mut runs: Vec<(Range<usize>, HighlightStyle)> = Vec::new();

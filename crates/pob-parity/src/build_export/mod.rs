@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pob_app::{GameBundle, import_build_input, settle_imported_build};
+use pob_build::{GameData, import_build_input, settle_imported_build};
 use serde::{Deserialize, Serialize};
 
 use crate::ledger::{self, Entries, LedgerReport};
@@ -122,7 +122,7 @@ enum Outcome {
     Fails(String),
 }
 
-fn check_case(case: &Case, bundle: &GameBundle) -> Outcome {
+fn check_case(case: &Case, game_data: &GameData) -> Outcome {
     if case.upstream.join("error.txt").exists() {
         return Outcome::UpstreamFails;
     }
@@ -130,10 +130,10 @@ fn check_case(case: &Case, bundle: &GameBundle) -> Outcome {
         .map_err(|err| err.to_string())
         .and_then(|xml| import_build_input(&xml).map_err(|err| err.to_string()))
         .and_then(|mut doc| {
-            settle_imported_build(&mut doc, bundle).map_err(|err| err.to_string())?;
+            settle_imported_build(&mut doc, game_data).map_err(|err| err.to_string())?;
             Ok(doc)
         });
-    match imported.and_then(|doc| files::compare_case(&doc, bundle, &case.upstream)) {
+    match imported.and_then(|doc| files::compare_case(&doc, game_data, &case.upstream)) {
         Ok(files) => Outcome::Compared(files),
         Err(err) => Outcome::Fails(err),
     }
@@ -146,11 +146,11 @@ fn check_case(case: &Case, bundle: &GameBundle) -> Outcome {
 /// Returns a message when the cases cannot be listed, or a build has no files of upstream.
 pub(crate) fn verify_build_export(
     corpus: &Path,
-    bundle: &GameBundle,
+    game_data: &GameData,
     ledger_entries: &Entries,
 ) -> Result<BuildExportReport, String> {
     let cases = list_cases(corpus)?;
-    let outcomes = parallel(&cases, |case| check_case(case, bundle));
+    let outcomes = parallel(&cases, |case| check_case(case, game_data));
     let mut report = BuildExportReport::default();
     let mut failing = BTreeSet::new();
     for (case, outcome) in cases.iter().zip(outcomes) {
@@ -166,7 +166,7 @@ pub(crate) fn verify_build_export(
                 report.files += files.compared;
                 report.matched += files.compared - files.differences.len();
                 for diff in files.differences {
-                    let id = ledger::build_export_entry_id(bundle.game, &case.id, &diff.file);
+                    let id = ledger::build_export_entry_id(game_data.game, &case.id, &diff.file);
                     let line = format!("{} {}: {}", case.id, diff.file, diff.detail);
                     report.mismatches.push(line);
                     report.mismatch_details.insert(id.clone(), diff.detail);
@@ -188,9 +188,9 @@ pub(crate) fn verify_build_export(
 pub(crate) fn diff_build_export(
     corpus: &Path,
     id: &str,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> Result<String, String> {
-    let prefix = format!("{}/build-export/", bundle.game);
+    let prefix = format!("{}/build-export/", game_data.game);
     let rest = id
         .strip_prefix(&prefix)
         .ok_or_else(|| format!("invalid build planner entry '{id}'"))?;
@@ -201,7 +201,7 @@ pub(crate) fn diff_build_export(
         .into_iter()
         .find(|c| c.id == case_id)
         .ok_or_else(|| format!("build planner case '{case_id}' not found"))?;
-    match check_case(&case, bundle) {
+    match check_case(&case, game_data) {
         Outcome::UpstreamFails => Ok(format!("{case_id}: upstream fails on this build")),
         Outcome::Fails(err) => Err(format!("{case_id}: {err}")),
         Outcome::Compared(files) => {

@@ -13,7 +13,7 @@ const SAVED_GROUP: &str = "<Skill enabled=\"true\" slot=\"Body Armour\" \
     source=\"Item:1:Test Item, Plate Vest\"><Gem nameSpec=\"Determination\" \
     skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
 
-/// Armour of Determination with `lines` on a Plate Vest of 100 armour, and the reserved mana.
+/// Armor of Determination with `lines` on a Plate Vest of 100 armor, and the reserved mana.
 fn aura(lines: &[&str], groups: &str) -> Res<(f64, f64)> {
     let gear = [Gear {
         slot: "Body Armour",
@@ -50,7 +50,7 @@ fn two_equal_grants_of_an_item_share_one_group() -> TestResult {
 #[test]
 fn a_disabled_item_still_grants_its_skills() -> TestResult {
     // Upstream collects the granted skills before it removes the disabled items
-    // (`CalcSetup.lua:838, 997`): the vest gives no armour, but Determination gives 120.
+    // (`CalcSetup.lua:838, 997`): the vest gives no armor, but Determination gives 120.
     let gear = [
         Gear {
             slot: "Weapon 1",
@@ -122,11 +122,11 @@ fn a_line_can_name_a_support_with_or_without_the_word_support() -> TestResult {
 #[test]
 fn a_skill_gem_has_priority_over_a_skill_with_the_same_name() -> TestResult {
     let mut bundle = data()?;
-    for (id, armour) in [("GuardAura", 10.0), ("ZombieAura", 20.0)] {
+    for (id, armor) in [("GuardAura", 10.0), ("ZombieAura", 20.0)] {
         let skill = SkillSpec {
             types: &["Spell", "Buff"],
             tags: serde_json::json!([{"type": "GlobalEffect", "effectType": "Buff"}]),
-            ..SkillSpec::spell(id, "guard_armour", [armour, armour], "Armour")
+            ..SkillSpec::spell(id, "guard_armour", [armor, armor], "Armour")
         };
         add_skill(&mut bundle, &skill)?;
         for skill in bundle.skills.iter_mut().filter(|skill| skill.id == id) {

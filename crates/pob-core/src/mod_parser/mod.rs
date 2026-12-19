@@ -8,7 +8,7 @@ pub mod modifiers;
 pub mod tags;
 pub mod words;
 
-/// Removes `^7` and `^xRRGGBB` colour escapes (`StripEscapes`) and trims surrounding whitespace.
+/// Removes `^7` and `^xRRGGBB` color escapes (`StripEscapes`) and trims surrounding whitespace.
 #[must_use]
 pub fn strip_escapes(line: &str) -> String {
     let mut out = String::with_capacity(line.len());

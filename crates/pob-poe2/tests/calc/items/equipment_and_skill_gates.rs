@@ -100,7 +100,7 @@ fn find_main_skill_clamps_after_removing_active_gem() -> Result<(), String> {
 }
 
 #[test]
-fn honours_active_flag_for_flask_and_charm() -> Result<(), String> {
+fn honors_active_flag_for_flask_and_charm() -> Result<(), String> {
     let bases = json!([
         {
             "implicit_mod_types": [],

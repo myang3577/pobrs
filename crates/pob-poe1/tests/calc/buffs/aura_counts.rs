@@ -6,9 +6,9 @@ use crate::{Node, Spec, TestResult};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
-/// Armour of a build with the skill `id` and a passive with `lines`, without and with a passive
+/// Armor of a build with the skill `id` and a passive with `lines`, without and with a passive
 /// that disables spells.
-fn armour(
+fn armor(
     bundle: &pob_data_gen::game_data::GameDataBundle,
     id: &str,
     lines: &'static [&'static str],
@@ -18,8 +18,8 @@ fn armour(
         Node(2, "Check", "notable", lines),
         Node(3, "NoSpells", "notable", &["Your Spells are disabled"]),
     ];
-    let mut armour = [0.0; 2];
-    for (value, alloc) in armour.iter_mut().zip([&[2][..], &[2, 3]]) {
+    let mut armor = [0.0; 2];
+    for (value, alloc) in armor.iter_mut().zip([&[2][..], &[2, 3]]) {
         let spec = Spec {
             nodes: alloc,
             groups: &group(&[id]),
@@ -27,7 +27,7 @@ fn armour(
         };
         *value = eval_bundle(&spec, &nodes, bundle)?.stat("Armour");
     }
-    Ok(armour)
+    Ok(armor)
 }
 
 #[test]
@@ -44,15 +44,15 @@ fn a_disabled_herald_still_counts_as_a_herald() -> TestResult {
         "+100 to Armour while affected by a Herald",
         "+50 to Armour for each Herald affecting you",
     ];
-    assert_eq!(armour(&bundle, "TestHerald", lines)?, [150.0, 150.0]);
+    assert_eq!(armor(&bundle, "TestHerald", lines)?, [150.0, 150.0]);
     Ok(())
 }
 
 #[test]
 fn a_disabled_aura_still_counts_as_an_aura() -> TestResult {
     let lines = &["+10 to Armour for each of your Aura or Herald Skills affecting you"];
-    // Determination gives 100 armour only when it is enabled.
+    // Determination gives 100 armor only when it is enabled.
     let bundle = crate::data()?;
-    assert_eq!(armour(&bundle, "Determination", lines)?, [110.0, 10.0]);
+    assert_eq!(armor(&bundle, "Determination", lines)?, [110.0, 10.0]);
     Ok(())
 }

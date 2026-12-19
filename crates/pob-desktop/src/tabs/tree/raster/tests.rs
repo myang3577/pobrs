@@ -2,11 +2,11 @@
 
 use std::f64::consts::FRAC_PI_2;
 
+use pob_session::assets::RgbaImage;
 use pob_tree_model::art::{ImageId, PixelRect, Tint};
 use pob_tree_model::color::Rgba;
 use pob_tree_model::draw::{DrawItem, OrbitConnector, SpriteDraw, StraightConnector};
 use pob_tree_model::geometry::{Point, Rect, Size};
-use pob_workbench::assets::RgbaImage;
 use tiny_skia::{Pixmap, Transform};
 
 use super::{ArtPixmaps, paint};

@@ -9,10 +9,10 @@ mod config_and_wordings;
 mod config_usage;
 mod crit_breakdown;
 mod damage;
-mod defence;
+mod defense;
 mod equipment;
 mod items;
-mod offence;
+mod offense;
 mod passive_tree;
 mod skills;
 mod survivability;
@@ -115,7 +115,7 @@ fn variant_requirement(id: u32, name: &str, effect: Option<u32>, stat: &str) -> 
     })
 }
 
-/// Game data with one body armour base and no gems.
+/// Game data with one body armor base and no gems.
 fn data() -> Result<GameDataBundle, String> {
     let bundle = pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "test",
@@ -268,7 +268,7 @@ fn spirit_comes_from_tree_quests_and_items() -> Result<(), String> {
     // Default quest rewards: 30 + 30 + 40 Spirit.
     let out = run(&build(1, "1,8", "", "", "")?)?;
     assert_eq!(num(&out, "Spirit"), 130.0);
-    let sceptre = r#"<Item id="1">
+    let scepter = r#"<Item id="1">
 Rarity: RARE
 Test Sceptre
 Sceptre
@@ -277,7 +277,7 @@ Implicit: 0
 +10 to Spirit
 </Item>"#;
     let slots = r#"<ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet>"#;
-    let out = run(&build(1, "1", "", &format!("{sceptre}{slots}"), NO_QUESTS)?)?;
+    let out = run(&build(1, "1", "", &format!("{scepter}{slots}"), NO_QUESTS)?)?;
     assert_eq!(
         num(&out, "Spirit"),
         100.0,
@@ -316,7 +316,7 @@ fn ailment_threshold_gains_a_share_of_evasion_rating() -> Result<(), String> {
 }
 
 #[test]
-fn item_local_and_global_defences() -> Result<(), String> {
+fn item_local_and_global_defenses() -> Result<(), String> {
     let robe = r#"<Item id="1">
 Rarity: RARE
 Test Robe
@@ -350,7 +350,7 @@ Implicit: 0
     Ok(())
 }
 
-/// Level 1 character with the robe of the item test in the body armour slot.
+/// Level 1 character with the robe of the item test in the body armor slot.
 fn with_robe(nodes: &str, extra_items: &str, extra_slots: &str) -> Result<BuildDocument, String> {
     let robe = r#"<Item id="1">
 Rarity: RARE
@@ -395,14 +395,14 @@ fn energy_shield_converts_to_mana() -> Result<(), String> {
 }
 
 #[test]
-fn increase_from_equipped_body_armour_uses_the_slot() -> Result<(), String> {
+fn increase_from_equipped_body_armor_uses_the_slot() -> Result<(), String> {
     let out = run(&with_robe("1,12", "", "")?)?;
     assert_eq!(num(&out, "EnergyShield"), 150.0);
     Ok(())
 }
 
 #[test]
-fn maximum_hit_and_effective_hit_pool_without_armour() -> Result<(), String> {
+fn maximum_hit_and_effective_hit_pool_without_armor() -> Result<(), String> {
     let out = run(&build(1, "1", "", "", NO_QUESTS)?)?;
     let life = num(&out, "Life");
     assert_eq!(num(&out, "PhysicalDamageReduction"), 0.0);
@@ -419,7 +419,7 @@ fn maximum_hit_and_effective_hit_pool_without_armour() -> Result<(), String> {
 }
 
 #[test]
-fn armour_reduces_physical_hits() -> Result<(), String> {
+fn armor_reduces_physical_hits() -> Result<(), String> {
     let ring = r#"<Item id="2">
 Rarity: RARE
 Test Ring

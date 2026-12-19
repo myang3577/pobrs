@@ -23,7 +23,8 @@ impl Error for FontRegistrationError {
 /// Geist Semi Bold, for text that an app draws itself, such as into an image.
 pub const GEIST_SEMIBOLD: &[u8] = include_bytes!("../../assets/fonts/Geist-SemiBold.ttf");
 
-/// Register the bundled fonts, install the default theme, and bind the keys of the controls.
+/// Register the bundled fonts, install the default theme and the toasts, and bind the keys of the
+/// controls.
 /// Call once before opening a window.
 ///
 /// # Errors
@@ -42,6 +43,8 @@ pub fn init(cx: &mut App) -> Result<(), FontRegistrationError> {
         .map_err(|error| FontRegistrationError(error.into_boxed_dyn_error()))?;
     cx.set_global(Theme::hairline());
     cx.set_global(crate::Toasts::default());
+    cx.on_window_closed(|cx, window| crate::Toasts::remove_window(window, cx))
+        .detach();
     crate::controls::bind_keys(cx);
     Ok(())
 }

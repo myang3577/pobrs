@@ -3,7 +3,7 @@
 //! `AddGlobalNodeWarningsToTooltip`).
 
 use super::finder::PathFinder;
-use crate::layout::{GraphNode, NodeKind};
+use crate::layout::{GraphNode, NodeStyle};
 use crate::overlay::WeaponSet;
 
 /// Why a click on a global node does nothing, and how to allow it, as upstream says it.
@@ -28,9 +28,9 @@ fn set_number(set: WeaponSet) -> u8 {
 /// does not depend on the weapon set.
 fn global_kind_text(node: &GraphNode) -> Option<&'static str> {
     match node.kind {
-        NodeKind::Keystone => Some("keystones"),
-        NodeKind::Socket => Some("jewel sockets"),
-        NodeKind::Normal | NodeKind::Notable | NodeKind::Mastery | NodeKind::Start => None,
+        NodeStyle::Keystone => Some("keystones"),
+        NodeStyle::Socket => Some("jewel sockets"),
+        NodeStyle::Normal | NodeStyle::Notable | NodeStyle::Mastery | NodeStyle::Start => None,
     }
 }
 

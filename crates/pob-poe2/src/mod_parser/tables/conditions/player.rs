@@ -209,6 +209,9 @@ phrases! {
             .tag(any_actor_condition("enemy", &["NearbyRareOrUniqueEnemy", "RareOrUnique"])),
         "while a rare or unique enemy is in your presence" => Scope::default()
             .tag(any_actor_condition("enemy", &["NearbyRareOrUniqueEnemy", "RareOrUnique"])),
+        "while a single rare or unique enemy is in your presence" => Scope::default()
+            .tag(at_least("NearbyRareOrUniqueEnemies", 1.0))
+            .tag(condition("AtMostOneNearbyRareOrUniqueEnemy")),
         "against enemies that have exited your presence recently" =>
             Scope::default().tag(enemy_condition("ExitedPresenceRecently")),
         "against enemies that have entered your presence recently" =>

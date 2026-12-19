@@ -19,7 +19,7 @@ fn minion(name: &str, damage: f64, skills: &[&str]) -> Value {
     })
 }
 
-/// A skill that summons one of two minions, and a skill that raises spectres.
+/// A skill that summons one of two minions, and a skill that raises specters.
 pub(crate) fn minion_data() -> Value {
     let attack = |id: &str| skill_def(id, Some(1.0), &["Attack"], &["attack", "hit"], &json!([]));
     let mut summon = skill_def(
@@ -32,14 +32,14 @@ pub(crate) fn minion_data() -> Value {
     summon["minion_list"] = json!(["Weak", "Strong"]);
     let mut slam = attack("Slam");
     slam["levels"][0]["base_multiplier"] = json!(3.0);
-    let mut spectre = skill_def(
+    let mut specter = skill_def(
         "SpectreTest",
         Some(1.0),
         &["Minion", "HasReservation"],
         &["minion", "spectre"],
         &json!([]),
     );
-    spectre["name"] = json!("Spectre: {0} ");
+    specter["name"] = json!("Spectre: {0} ");
     let mut beast = skill_def(
         "BeastTest",
         Some(1.0),
@@ -49,7 +49,7 @@ pub(crate) fn minion_data() -> Value {
     );
     beast["name"] = json!("Companion: {0}");
     json!({
-        "skills": [summon, spectre, beast, attack("Bite"), slam],
+        "skills": [summon, specter, beast, attack("Bite"), slam],
         "minions": {
             "Weak": minion("Weak", 1.0, &["Bite", "Slam"]),
             "Strong": minion("Strong", 2.0, &["Bite"]),
@@ -185,20 +185,20 @@ fn raise(skill: &str, raised: &str) -> Result<pob_poe2::calc::CalcOutput, String
 }
 
 #[test]
-fn spectres_and_beasts_of_the_build_fight_with_monster_damage() -> Result<(), String> {
-    let spectre = raise(
+fn specters_and_beasts_of_the_build_fight_with_monster_damage() -> Result<(), String> {
+    let specter = raise(
         "SpectreTest",
         r#"<Spectre id="Weak"/><Spectre id="Strong"/>"#,
     )?;
     let beast = raise("BeastTest", r#"<BeastCompanion id="Strong"/>"#)?;
     // Monster damage 100 of the fixture x 2 (the minion) x 0.13: round(10 / 100 x 1.25, 2).
-    let hit = num(&spectre, "Minion.MainHand.PhysicalMinBase")?;
+    let hit = num(&specter, "Minion.MainHand.PhysicalMinBase")?;
     assert_eq!(hit, 200.0);
     assert_eq!(num(&beast, "Minion.MainHand.PhysicalMinBase")?, 200.0);
-    assert_eq!(num(&spectre, "Minion.FireResist")?, 20.0);
+    assert_eq!(num(&specter, "Minion.FireResist")?, 20.0);
     assert_eq!(num(&beast, "Minion.FireResist")?, 50.0);
-    assert_eq!(num(&spectre, "ActiveMinionLimit")?, 0.0);
-    // No spectre of the build: the skill summons nothing.
+    assert_eq!(num(&specter, "ActiveMinionLimit")?, 0.0);
+    // No specter of the build: the skill summons nothing.
     let none = raise("SpectreTest", "")?;
     assert!(none.number("Minion.Life").is_none());
     assert_eq!(num(&none, "FullDPS")?, 0.0);
@@ -206,9 +206,9 @@ fn spectres_and_beasts_of_the_build_fight_with_monster_damage() -> Result<(), St
 }
 
 #[test]
-fn spectres_and_beasts_reserve_the_spirit_of_their_monster() -> Result<(), String> {
-    let spectre = raise("SpectreTest", r#"<Spectre id="Strong"/>"#)?;
-    assert_eq!(spectre.group_spirit_reservations[0].flat, 45.0);
+fn specters_and_beasts_reserve_the_spirit_of_their_monster() -> Result<(), String> {
+    let specter = raise("SpectreTest", r#"<Spectre id="Strong"/>"#)?;
+    assert_eq!(specter.group_spirit_reservations[0].flat, 45.0);
     let beast = raise("BeastTest", r#"<BeastCompanion id="Strong"/>"#)?;
     assert_eq!(beast.group_spirit_reservations[0].percent, 30.0);
     Ok(())
@@ -249,7 +249,7 @@ fn absolution_can_count_its_hits_once() -> Result<(), String> {
 }
 
 #[test]
-fn spectre_and_companion_full_dps_and_bleed_source_name_the_minion() -> Result<(), String> {
+fn specter_and_companion_full_dps_and_bleed_source_name_the_minion() -> Result<(), String> {
     // Upstream `calcs.getActiveSkillDisplayName`
     // (`CalcActiveSkill.lua:265-276`, `Calcs.lua:361-376`).
     let mut data = minion_data();
@@ -267,14 +267,14 @@ fn spectre_and_companion_full_dps_and_bleed_source_name_the_minion() -> Result<(
                 <Gem nameSpec="{skill}" skillId="{skill}" level="1" enabled="true" skillMinion="Strong"/></Skill>"#
         )
     };
-    let spectre = eval_build_with_raised_minions(
+    let specter = eval_build_with_raised_minions(
         &data,
         r#"<Spectre id="Strong"/>"#,
         "",
         &group("SpectreTest"),
         "",
     )?;
-    let parts: Vec<_> = spectre
+    let parts: Vec<_> = specter
         .full_dps_parts
         .iter()
         .map(|part| {

@@ -6,11 +6,11 @@ use gpui::{
     App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, WeakEntity, div,
     prelude::*, px,
 };
-use pob_app::{TreeVersionOption, TreeVersions};
+use pob_build::{TreeVersionOption, TreeVersions};
 use rubigo::{Button, Modal, Select, SelectEvent, Theme};
 
 use super::{clear_select_labels, compact_above_select, sync_select_labels};
-use crate::workbench::{EditOutcome, WorkbenchStore};
+use crate::session::{EditOutcome, SessionController};
 
 const CONVERT_WARNING: &str =
     "Warning: some or all of the passives may be de-allocated due to changes in the tree.";
@@ -150,7 +150,7 @@ impl TreeVersionState {
     /// Renders the older-tree conversion bar above `.tree-toolbar` when `active != target`.
     pub(crate) fn render_convert_bar<V: 'static>(
         &self,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         cx: &Context<V>,
     ) -> Option<impl IntoElement> {
@@ -182,7 +182,7 @@ impl TreeVersionState {
                         .text_size(theme.text.compact)
                         .on_click(move |_, _, cx| {
                             copy_and_convert(
-                                &store,
+                                &session,
                                 target_version.clone(),
                                 label_for_modal.clone(),
                                 convert_entity.clone(),
@@ -209,11 +209,11 @@ impl TreeVersionState {
     /// `TreeConvertedModal`).
     pub(crate) fn render_modals<V: 'static>(
         &self,
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         cx: &Context<V>,
     ) -> Option<gpui::AnyElement> {
-        if let Some(modal) = self.render_convert_modal(convert_in(store), access, cx) {
+        if let Some(modal) = self.render_convert_modal(convert_in(session), access, cx) {
             return Some(modal);
         }
         if self.confirm_convert_all
@@ -222,7 +222,7 @@ impl TreeVersionState {
             return Some(render_convert_all_modal(
                 target_version,
                 &label,
-                store,
+                session,
                 access,
                 cx,
             ));
@@ -234,37 +234,40 @@ impl TreeVersionState {
     }
 }
 
-/// The conversion of the active spec of the active build of `store`.
-fn convert_in(store: &Entity<WorkbenchStore>) -> ConvertSpec {
-    let store = store.clone();
+/// The conversion of the active spec of the active build of `session`.
+fn convert_in(session: &Entity<SessionController>) -> ConvertSpec {
+    let session = session.clone();
     Rc::new(move |version, keep_original, cx| {
-        store.update(cx, |store, cx| {
-            store.run_edit(move |wb| wb.convert_tree_spec(&version, keep_original), cx);
+        session.update(cx, |session, cx| {
+            session.run_edit(
+                move |session| session.convert_tree_spec(&version, keep_original),
+                cx,
+            );
         });
     })
 }
 
 /// Copies the active spec and converts the copy to `version`. `Tree Converted` opens only after
-/// the store applied the edit; a failure shows the error banner.
+/// the session applied the edit; a failure shows the error banner.
 pub(crate) fn copy_and_convert<V: 'static>(
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     version: String,
     label: String,
     owner: WeakEntity<V>,
     access: fn(&mut V) -> &mut TreeVersionState,
     cx: &mut App,
 ) {
-    store.update(cx, |store, cx| {
-        store.run_edit_then(
-            move |wb| wb.convert_tree_spec(&version, true),
-            move |outcome, store, cx| match outcome {
+    session.update(cx, |session, cx| {
+        session.run_edit_then(
+            move |session| session.convert_tree_spec(&version, true),
+            move |outcome, session, cx| match outcome {
                 EditOutcome::Applied => {
                     let _ = owner.update(cx, |view, cx| {
                         access(view).converted_label = Some(label);
                         cx.notify();
                     });
                 }
-                EditOutcome::Failed(message) => store.set_error(message, cx),
+                EditOutcome::Failed(message) => session.set_error(message, cx),
                 EditOutcome::Dropped => {}
             },
             cx,
@@ -355,14 +358,14 @@ fn render_convert_modal<V: 'static>(
 fn render_convert_all_modal<V: 'static>(
     target_version: String,
     label: &str,
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     access: fn(&mut V) -> &mut TreeVersionState,
     cx: &Context<V>,
 ) -> gpui::AnyElement {
     let close_entity = cx.entity().downgrade();
     let cancel_entity = cx.entity().downgrade();
     let ok_entity = cx.entity().downgrade();
-    let confirm_store = store.clone();
+    let confirm_session = session.clone();
 
     Modal::new(
         "convert-all-versions-modal",
@@ -388,8 +391,8 @@ fn render_convert_all_modal<V: 'static>(
     .footer(
         Button::new("convert-all-confirm", "Convert").on_click(move |_, _, cx| {
             let version = target_version.clone();
-            confirm_store.update(cx, |store, cx| {
-                store.run_edit(move |wb| wb.convert_all_tree_specs(&version), cx);
+            confirm_session.update(cx, |session, cx| {
+                session.run_edit(move |session| session.convert_all_tree_specs(&version), cx);
             });
             let _ = ok_entity.update(cx, |view, cx| {
                 access(view).confirm_convert_all = false;

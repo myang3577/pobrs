@@ -8,8 +8,8 @@ use gpui::{
     App, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, Window, px,
 };
-use pob_app::{LoadoutEdit, LoadoutSelection};
-use pob_workbench::views::set_views::NamedLoadoutView;
+use pob_build::{LoadoutEdit, LoadoutSelection};
+use pob_session::views::set_views::NamedLoadoutView;
 use rubigo::Modal;
 
 pub use help_modal::render_loadouts_help_modal;
@@ -19,7 +19,7 @@ use name_dialog::{LoadoutNameDialog, NameDialogKind};
 use crate::dialogs::form_helpers::{InputCallbacks, done_button};
 use crate::dialogs::sets::render_error_box;
 use crate::header::loadouts::is_active_loadout;
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// Events emitted by [`ManageLoadoutsModal`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,7 +41,7 @@ enum SubDialog {
 /// Modal dialog for managing untagged loadouts (`New`, `Rename`, `Copy`, `Delete`,
 /// `New/Copy Custom`, drag-and-drop reorder, double-click activate, `F2` rename).
 pub struct ManageLoadoutsModal {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     pub(super) selected_name: Option<String>,
     sub_dialog: Option<SubDialog>,
     pub(super) busy: bool,
@@ -52,14 +52,14 @@ pub struct ManageLoadoutsModal {
 impl EventEmitter<ManageLoadoutsEvent> for ManageLoadoutsModal {}
 
 impl ManageLoadoutsModal {
-    /// Creates `Manage Loadouts` bound to `store`.
-    pub fn new(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
-        let subscription = cx.observe(&store, |this, _, cx| {
+    /// Creates `Manage Loadouts` bound to `session`.
+    pub fn new(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
+        let subscription = cx.observe(&session, |this, _, cx| {
             this.sync_selection(cx);
             cx.notify();
         });
         Self {
-            store,
+            session,
             selected_name: None,
             sub_dialog: None,
             busy: false,
@@ -187,7 +187,7 @@ impl ManageLoadoutsModal {
         }
         let (edit, next_selection) = match &self.sub_dialog {
             Some(SubDialog::Name(dialog)) => {
-                let build = self.store.read(cx).build();
+                let build = self.session.read(cx).build();
                 if !dialog.is_valid(build, cx) {
                     return;
                 }
@@ -225,7 +225,7 @@ impl ManageLoadoutsModal {
     /// Activates `loadout` without closing `Manage Loadouts`.
     pub fn activate(&self, loadout: &NamedLoadoutView, cx: &mut Context<Self>) {
         let is_current = self
-            .store
+            .session
             .read(cx)
             .build()
             .is_some_and(|b| is_active_loadout(b, loadout));
@@ -238,8 +238,8 @@ impl ManageLoadoutsModal {
             skill_set: Some(loadout.skill_set),
             config_set: Some(loadout.config_set),
         };
-        self.store
-            .update(cx, |store, cx| store.switch_loadout(selection, cx));
+        self.session
+            .update(cx, |session, cx| session.switch_loadout(selection, cx));
     }
 
     /// Sets the active name sub-dialog's input text.
@@ -271,7 +271,7 @@ impl ManageLoadoutsModal {
     #[must_use]
     pub fn is_sub_dialog_valid(&self, cx: &App) -> bool {
         match &self.sub_dialog {
-            Some(SubDialog::Name(dialog)) => dialog.is_valid(self.store.read(cx).build(), cx),
+            Some(SubDialog::Name(dialog)) => dialog.is_valid(self.session.read(cx).build(), cx),
             Some(SubDialog::Delete { .. }) => true,
             None => false,
         }
@@ -280,7 +280,7 @@ impl ManageLoadoutsModal {
     /// Formatted display labels of all manageable loadouts.
     #[must_use]
     pub fn formatted_rows(&self, cx: &App) -> Vec<String> {
-        let Some(build) = self.store.read(cx).build() else {
+        let Some(build) = self.session.read(cx).build() else {
             return Vec::new();
         };
         build
@@ -300,7 +300,7 @@ impl ManageLoadoutsModal {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let build = self.store.read(cx).build().cloned();
+        let build = self.session.read(cx).build().cloned();
         self.error = None;
         let dialog = LoadoutNameDialog::new(
             kind,
@@ -334,8 +334,8 @@ impl ManageLoadoutsModal {
             dialog.set_disabled(true, cx);
         }
         let weak = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.edit_loadout(
+        self.session.update(cx, |session, cx| {
+            session.edit_loadout(
                 edit,
                 move |result, cx| {
                     let _ = weak.update(cx, |this, cx| {
@@ -375,15 +375,18 @@ impl ManageLoadoutsModal {
     }
 
     fn manageable_loadouts(&self, cx: &App) -> Vec<NamedLoadoutView> {
-        self.store.read(cx).build().map_or_else(Vec::new, |build| {
-            build
-                .sets
-                .loadouts
-                .iter()
-                .filter(|l| !l.tagged)
-                .cloned()
-                .collect()
-        })
+        self.session
+            .read(cx)
+            .build()
+            .map_or_else(Vec::new, |build| {
+                build
+                    .sets
+                    .loadouts
+                    .iter()
+                    .filter(|l| !l.tagged)
+                    .cloned()
+                    .collect()
+            })
     }
 
     fn selected_loadout(&self, cx: &App) -> Option<NamedLoadoutView> {
@@ -401,7 +404,7 @@ impl Render for ManageLoadoutsModal {
                 SubDialog::Name(dialog) => {
                     let submit_v = cx.entity().downgrade();
                     let cancel_v = cx.entity().downgrade();
-                    let build = self.store.read(cx).build();
+                    let build = self.session.read(cx).build();
                     dialog.render(
                         build,
                         self.busy,
@@ -419,7 +422,7 @@ impl Render for ManageLoadoutsModal {
             };
         }
 
-        let build = self.store.read(cx).build().cloned();
+        let build = self.session.read(cx).build().cloned();
         let loadouts = self.manageable_loadouts(cx);
         let has_selection = self.selected_name.is_some();
         let can_delete = loadouts.len() > 1;

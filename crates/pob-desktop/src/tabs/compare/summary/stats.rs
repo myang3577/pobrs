@@ -1,10 +1,10 @@
 //! The stats of both builds under their names, in upstream's spacer blocks (`.compare-stats`).
 
 use gpui::{App, Div, FontWeight, Hsla, IntoElement, SharedString, div, prelude::*, px};
-use pob_workbench::BuildView;
-use pob_workbench::views::DeltaDirection;
-use pob_workbench::views::compare::primary_label;
-use pob_workbench::views::compare::summary::{SummaryRow, summary_blocks};
+use pob_session::BuildView;
+use pob_session::views::DeltaDirection;
+use pob_session::views::compare::primary_label;
+use pob_session::views::compare::summary::{SummaryRow, summary_blocks};
 use rubigo::Theme;
 
 use crate::widgets::colors;
@@ -40,7 +40,7 @@ pub(super) fn header_row() -> Div {
         .font_weight(FontWeight::BOLD)
 }
 
-/// The colour of a change: better green, worse red, and a move without a size in the text colour.
+/// The color of a change: better green, worse red, and a move without a size in the text color.
 pub(super) fn change_color(direction: DeltaDirection, theme: &Theme) -> Hsla {
     match direction {
         DeltaDirection::Positive => colors::ok(),
@@ -49,7 +49,7 @@ pub(super) fn change_color(direction: DeltaDirection, theme: &Theme) -> Hsla {
     }
 }
 
-/// One cell of a column of the table: the text, its colour, and whether a block starts there.
+/// One cell of a column of the table: the text, its color, and whether a block starts there.
 struct Cell {
     text: SharedString,
     color: Hsla,

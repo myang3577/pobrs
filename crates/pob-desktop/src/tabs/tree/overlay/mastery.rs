@@ -6,16 +6,16 @@ use std::time::Duration;
 use gpui::{
     AnyElement, Context, Entity, IntoElement, ParentElement, Styled, Task, div, prelude::*, px,
 };
-use pob_app::NodeDiffPreview;
-use pob_workbench::edit::tree_choices::TreeChoicePreview;
-use pob_workbench::views::tree::nodes::{MasteryEffectView, TreeNodeView};
+use pob_build::NodeDiffPreview;
+use pob_session::edit::tree_choices::TreeChoicePreview;
+use pob_session::views::tree::nodes::{MasteryEffectView, TreeNodeView};
 use rubigo::Theme;
 
 use super::super::choices::{ModalContext, cancel_modal_button, closeable_modal};
 use super::super::role::TreeEdits;
+use crate::session::SessionController;
 use crate::widgets::colors;
 use crate::widgets::stat_deltas::render_stat_deltas;
-use crate::workbench::WorkbenchStore;
 
 const PREVIEW_DEBOUNCE: Duration = Duration::from_millis(80);
 
@@ -114,7 +114,7 @@ impl MasterySelectorState {
         effect_id: Option<u32>,
         active_effect: Option<u32>,
         show_diffs: bool,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         cx: &mut Context<V>,
     ) {
@@ -136,13 +136,13 @@ impl MasterySelectorState {
         }
         self.preview_key = Some(key);
         self.preview = None;
-        let generation = store.read(cx).build_generation();
+        let generation = session.read(cx).build_generation();
         self.preview_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(PREVIEW_DEBOUNCE).await;
             let choice = TreeChoicePreview::Mastery { node_id, effect_id };
-            let query = store.read_with(cx, |store, cx| {
-                (store.build_generation() == generation)
-                    .then(|| store.query(move |wb| wb.preview_tree_choice(&choice), cx))
+            let query = session.read_with(cx, |session, cx| {
+                (session.build_generation() == generation)
+                    .then(|| session.query(move |session| session.preview_tree_choice(&choice), cx))
             });
             let Some(query) = query else {
                 return;
@@ -225,7 +225,7 @@ impl MasterySelectorState {
                 target,
                 active_effect,
                 show_diffs,
-                modal.store,
+                modal.session,
                 modal.access,
                 theme,
                 modal.cx,
@@ -249,7 +249,7 @@ fn render_effect_button<V: 'static>(
     target: &MasteryTarget,
     active_effect: Option<u32>,
     show_diffs: bool,
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     access: fn(&mut V) -> &mut MasterySelectorState,
     theme: &Theme,
     cx: &Context<V>,
@@ -259,7 +259,7 @@ fn render_effect_button<V: 'static>(
     let label = effect.stats.join(" / ");
     let click_entity = cx.entity().downgrade();
     let hover_entity = cx.entity().downgrade();
-    let hover_store = store.clone();
+    let hover_session = session.clone();
     let target_clone = target.clone();
 
     div()
@@ -294,7 +294,7 @@ fn render_effect_button<V: 'static>(
                     next,
                     active_effect,
                     show_diffs,
-                    hover_store.clone(),
+                    hover_session.clone(),
                     access,
                     cx,
                 );

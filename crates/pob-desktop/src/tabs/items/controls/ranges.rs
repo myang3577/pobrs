@@ -4,9 +4,9 @@
 
 use gpui::{AppContext, Context, Div, Entity, ParentElement, Subscription};
 use gpui::{Styled, px};
-use pob_app::{FoulbornPatch, ItemCraftPatch, ItemRollableMod};
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::controls::{RangeLine, range_lines, roll_percent};
+use pob_build::{FoulbornPatch, ItemCraftPatch, ItemRollableMod};
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::controls::{RangeLine, range_lines, roll_percent};
 use rubigo::{Checkbox, Slider, SliderEvent, Theme};
 
 use super::ItemControls;
@@ -130,7 +130,7 @@ impl ItemControls {
         }
         let (item_id, line_id) = (self.item_id, roll.line_id);
         self.edit(
-            move |wb| wb.set_item_mod_range(item_id, line_id, percent / 100.),
+            move |session| session.set_item_mod_range(item_id, line_id, percent / 100.),
             cx,
         );
     }

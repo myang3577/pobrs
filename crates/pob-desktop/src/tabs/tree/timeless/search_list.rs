@@ -1,7 +1,7 @@
 //! Pure search-list parsing, row weight editing, and ascendancy outcome rewriting for the
 //! Timeless Jewel Finder.
 
-use pob_app::{TimelessModFilter, TimelessModOption};
+use pob_build::{TimelessModFilter, TimelessModOption};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 /// Minimum weight slider value that represents `"required"`.
@@ -324,7 +324,7 @@ pub(crate) fn with_ascendancy_outcome(desired_text: &str, outcome_id: Option<&st
 
 #[cfg(test)]
 mod tests {
-    use pob_app::{TimelessModFilter, TimelessModOption};
+    use pob_build::{TimelessModFilter, TimelessModOption};
 
     use super::{
         NodeWeights, REQUIRED_SCORE, ascendancy_outcome, format_search_list, lua_number, lua_text,

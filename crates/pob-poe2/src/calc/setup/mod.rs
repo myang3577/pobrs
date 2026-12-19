@@ -26,7 +26,7 @@ use self::group_gems::apply_group_gems;
 use super::buffs::SkillExports;
 use super::config::ConfigView;
 use super::items::{self, Gear};
-use super::offence::Warcries;
+use super::offense::Warcries;
 use super::skill::minions::{MinionBuff, MinionCastBuffs, PartyMinionBuffs, RaisedMinions};
 use super::{MAX_LEVEL, Poe2GameData, config, tree};
 use crate::mod_parser::{ParseResult, parse_mod_with_source};
@@ -50,7 +50,7 @@ pub(super) struct Env<'a> {
     pub config: ConfigView,
     /// Enemy modifiers of config options that depend on the conditions of the player after buffs.
     pub deferred_enemy_mods: Vec<Mod>,
-    /// Defences and weapon data of the equipped items.
+    /// Defenses and weapon data of the equipped items.
     pub gear: Gear,
     /// Names of notables or keystones that items allocate (`Allocates <name>`).
     pub allocates: Vec<String>,
@@ -75,7 +75,7 @@ pub(super) struct Env<'a> {
     pub minion_limits: BTreeMap<String, f64>,
     /// Whether the actor is a minion.
     pub is_minion: bool,
-    /// Minion types of the spectres and of the tamed beasts of the build.
+    /// Minion types of the specters and of the tamed beasts of the build.
     pub raised_minions: RaisedMinions,
     /// Buffs that the skills of the player give to a minion.
     pub minion_buffs: Vec<MinionBuff>,
@@ -160,7 +160,7 @@ impl Env<'_> {
         }
     }
 
-    /// The distance to the enemy in tenths of a metre. Upstream reads it from the player also when
+    /// The distance to the enemy in tenths of a meter. Upstream reads it from the player also when
     /// a minion is the actor (`env.modDB`).
     pub(in crate::calc) fn enemy_distance(&self) -> f64 {
         let player = self.db.state.actors.get("player").copied();

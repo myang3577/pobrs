@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use pob_app::GameBundle;
+use pob_build::GameData;
 use pob_core::Game;
 
 use super::{evaluate_output, round_trip};
@@ -80,8 +80,8 @@ pub fn diff_build(options: &DiffOptions) -> Result<String, String> {
                 ));
             }
         };
-        let bundle = GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
-        return diff_build_export(&options.corpus, &options.build_id, &bundle);
+        let game_data = GameData::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
+        return diff_build_export(&options.corpus, &options.build_id, &game_data);
     }
     if is_case_id(&options.build_id) {
         let game = match options.build_id.split('/').next() {
@@ -89,23 +89,23 @@ pub fn diff_build(options: &DiffOptions) -> Result<String, String> {
             Some("poe2") => Game::Poe2,
             _ => return Err(format!("invalid case ID '{}'", options.build_id)),
         };
-        let bundle = GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
-        return diff_case(&options.corpus, &options.build_id, &bundle);
+        let game_data = GameData::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
+        return diff_case(&options.corpus, &options.build_id, &game_data);
     }
     let (game, dir, id) = locate_build(&options.corpus, &options.build_id)?;
-    let bundle = GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
+    let game_data = GameData::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
     let golden = GoldenSnapshot::from_path(&dir.join("golden").join(format!("{id}.json")))?;
     let build_path = dir.join("builds").join(format!("{id}.xml"));
     let (actual, warnings) =
-        evaluate_output(&build_path, &bundle).map_err(|(_, message)| message)?;
+        evaluate_output(&build_path, &game_data).map_err(|(_, message)| message)?;
     let report = compare_snapshot(&golden, &actual);
     let mut text = format_diff(&report);
-    if let Err((_, err)) = round_trip::check_build(&build_path, &bundle) {
+    if let Err((_, err)) = round_trip::check_build(&build_path, &game_data) {
         let _ = write!(text, "\nround-trip: {err}");
     }
     let saved_path = dir.join("saved").join(format!("{id}.xml"));
     if saved_path.exists() {
-        match round_trip::check_upstream_save(&build_path, &saved_path, &bundle) {
+        match round_trip::check_upstream_save(&build_path, &saved_path, &game_data) {
             Ok(Some(diff)) => {
                 let _ = write!(text, "\nupstream-save: {diff}");
             }

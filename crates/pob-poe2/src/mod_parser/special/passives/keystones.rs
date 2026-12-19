@@ -5,7 +5,7 @@ use pob_core::mod_db::{ModFlags, ModTag, ModType};
 use crate::mod_parser::modifiers::{
     base, capitalize, enemy, entry, flag, inc, leech_rate, list, max, minion, more, set, skill_data,
 };
-use crate::mod_parser::special::captured::armour_from_strength_requirements;
+use crate::mod_parser::special::captured::armor_from_strength_requirements;
 use crate::mod_parser::tags::{
     TagFields, any_condition, at_least, condition, multiplier, per_stat, percent_stat, skill_type,
 };
@@ -444,10 +444,10 @@ special_lines! {
         "you can equip a focus while wielding a staff" => [flag("InstrumentsOfPower")],
         "you can equip a non%-unique sceptre while wielding a talisman" => [flag("LordOfTheWilds")],
         "gain armour equal to (%d+)%% of total strength requirements of equipped boots, gloves and helmet" => {
-            armour_from_strength_requirements(c.num(1))
+            armor_from_strength_requirements(c.num(1))
         },
         "(%d+)%% of strength requirements from boots, gloves and helmets also added to armour" => {
-            armour_from_strength_requirements(c.num(1))
+            armor_from_strength_requirements(c.num(1))
         },
         "iron grip" => [
             inc("Damage", 1.0).with_flags(ModFlags::SPELL).with_tag(per_stat("Str").div(2.0)),

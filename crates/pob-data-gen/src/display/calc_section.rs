@@ -13,7 +13,7 @@ pub struct CalcSection {
     pub id: String,
     /// Width in columns.
     pub width: u32,
-    /// Column group: 1 is offence, 2 is pools, and 3 is defence.
+    /// Column group: 1 is offense, 2 is pools, and 3 is defense.
     pub group: u32,
     /// Color name of the header.
     pub color: String,
@@ -99,7 +99,7 @@ pub struct CalcEntry {
     pub breakdown: Option<String>,
     /// Modifiers to list.
     pub mods: Option<ModQuery>,
-    /// Whether the slots table of the breakdown shows only the armour items and their base
+    /// Whether the slots table of the breakdown shows only the armor items and their base
     /// (`gearOnly`).
     pub gear_only: bool,
     /// When it shows.

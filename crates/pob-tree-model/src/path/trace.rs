@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 
-use crate::layout::{NodeKind, TreeGraph};
+use crate::layout::{NodeStyle, TreeGraph};
 
 /// Whether Shift starts a trace. `PoE` 2 uses Ctrl+Shift-click for weapon sets instead.
 #[must_use]
@@ -72,7 +72,7 @@ impl Trace {
         let traced = self.nodes.contains(&id);
         let last_is_mastery = graph
             .node(last)
-            .is_some_and(|node| node.kind == NodeKind::Mastery);
+            .is_some_and(|node| node.kind == NodeStyle::Mastery);
         if !graph.neighbors(id).any(|next| next == last) || (!traced && last_is_mastery) {
             return false;
         }

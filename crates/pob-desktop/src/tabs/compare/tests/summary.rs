@@ -104,7 +104,7 @@ fn shows_the_item_card_of_a_report_row_at_the_pointer(cx: &mut TestAppContext) {
         .read_with(test.cx, |summary, _| summary.column);
     assert_eq!(
         column,
-        pob_workbench::views::compare::power::PowerColumn::Points
+        pob_session::views::compare::power::PowerColumn::Points
     );
 }
 
@@ -151,15 +151,18 @@ fn a_hidden_summary_calculates_the_report_only_when_it_shows_again(cx: &mut Test
     assert!(test.shows("compare-power-row-0"), "the ring adds Strength");
 
     test.show(CompareSubView::Items);
-    let ring = pob_app::ComparedItemPlace::Slot("Ring 1".to_owned());
-    test.store.update(test.cx, |store, cx| {
-        store.run_edit(move |wb| wb.copy_compared_item(0, &ring, true), cx);
+    let ring = pob_build::ComparedItemPlace::Slot("Ring 1".to_owned());
+    test.session.update(test.cx, |session, cx| {
+        session.run_edit(
+            move |session| session.copy_compared_item(0, &ring, true),
+            cx,
+        );
     });
     test.cx.run_until_parked();
     let summary = test.summary();
     let revision = test
-        .store
-        .read_with(test.cx, |store, _| store.build_revision());
+        .session
+        .read_with(test.cx, |session, _| session.build_revision());
     let reported = summary.read_with(test.cx, |summary, _| summary.report_revision());
     assert_ne!(reported, Some(revision), "the hidden report waits");
 
@@ -194,7 +197,7 @@ fn hiding_the_summary_cancels_the_report_and_showing_it_calculates_again(cx: &mu
     test.tab
         .update(test.cx, |tab, cx| tab.show(CompareSubView::Items, cx));
     assert!(
-        token.is_some_and(|token| token.is_cancelled()),
+        token.is_some_and(|token| token.is_canceled()),
         "hiding the view cancels the report"
     );
 

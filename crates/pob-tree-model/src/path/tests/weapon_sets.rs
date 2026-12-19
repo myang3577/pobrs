@@ -1,7 +1,7 @@
 //! The paths of the `PoE` 2 weapon sets.
 
 use super::{chain_graph, kinds_graph, path_with_sets, set};
-use crate::layout::{NodeKind, TreeGraph};
+use crate::layout::{NodeStyle, TreeGraph};
 use crate::overlay::WeaponSet;
 use crate::path::count_unallocated_nodes;
 
@@ -30,7 +30,7 @@ fn isolates_the_sets_and_promotes_a_weapon_set_branch_in_the_main_tree() {
 
 /// 1 - 2 - 3 (keystone) - 4, and 1 - 5 (socket) - 6.
 fn global_graph() -> TreeGraph {
-    use NodeKind::{Keystone, Normal, Socket};
+    use NodeStyle::{Keystone, Normal, Socket};
     kinds_graph(
         &[
             (1, Normal),
@@ -69,7 +69,7 @@ fn ends_a_set_path_at_a_main_tree_node_but_does_not_cross_it() {
 
 #[test]
 fn promotes_a_mastery_anchor_branch_and_prefers_main_anchors() {
-    use NodeKind::{Mastery, Normal};
+    use NodeStyle::{Mastery, Normal};
     // 1 (main) - 2 (set 1) - 3 (mastery), and 3 - 4 (main).
     let graph = kinds_graph(
         &[(1, Normal), (2, Normal), (3, Mastery), (4, Normal)],

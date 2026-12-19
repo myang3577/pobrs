@@ -1,7 +1,7 @@
 //! User actions and `<TimelessData>` persistence handlers for [`TimelessFinderEntity`].
 
 use gpui::{App, Context};
-use pob_workbench::settings::view_state::ViewStateChange;
+use pob_session::settings::view_state::ViewStateChange;
 
 use super::saved::{conqueror_saved_id, ensure_saved_defaults};
 use super::search_list::{
@@ -14,8 +14,8 @@ impl TimelessFinderEntity {
     pub(crate) fn persist_saved(&mut self, cx: &mut Context<Self>) {
         self.saved = ensure_saved_defaults(self.saved.clone(), self.jewel_type);
         let view = self.saved.clone();
-        self.store.update(cx, |store, cx| {
-            store.set_view_state(ViewStateChange::TimelessFinder(view), cx);
+        self.session.update(cx, |session, cx| {
+            session.set_view_state(ViewStateChange::TimelessFinder(view), cx);
         });
     }
 

@@ -222,11 +222,11 @@ fn add_link_stats(env: &Env<'_>, out: &Poe1CalcOutput, exports: &mut PartyExport
     exports.player_mods.extend(added);
 }
 
-/// The critical strike chance of the main hand. Upstream exports it before the offence, so it
+/// The critical strike chance of the main hand. Upstream exports it before the offense, so it
 /// reads the weapon.
 fn main_hand_crit(env: &Env<'_>, out: &Poe1CalcOutput) -> Option<f64> {
     out.stats
         .get("MainHand.CritChance")
         .copied()
-        .or_else(|| crate::calc::offence::skill::main_hand(env).map(|weapon| weapon.crit_chance))
+        .or_else(|| crate::calc::offense::skill::main_hand(env).map(|weapon| weapon.crit_chance))
 }

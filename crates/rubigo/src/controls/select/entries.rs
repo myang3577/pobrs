@@ -10,6 +10,10 @@ pub struct SelectOption {
     pub disabled: bool,
     /// Optional plain-text tooltip shown beside the popover when the option is pointed at.
     pub tooltip: Option<SharedString>,
+    /// Image asset shown next to the option in the popover.
+    pub icon: Option<SharedString>,
+    /// Muted detail shown next to the label in the popover.
+    pub detail: Option<SharedString>,
 }
 
 impl SelectOption {
@@ -19,6 +23,8 @@ impl SelectOption {
             label: label.into(),
             disabled: false,
             tooltip: None,
+            icon: None,
+            detail: None,
         }
     }
 

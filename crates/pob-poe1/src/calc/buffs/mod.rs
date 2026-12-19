@@ -212,7 +212,7 @@ pub(super) fn apply_extra_auras(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
     let scale = buff_effect_scale(env);
     let allies = !env.db.flag(&["SelfAurasCannotAffectAllies"], &cfg)
-        && crate::calc::offence::main_skill_is_totem(env);
+        && crate::calc::offense::main_skill_is_totem(env);
     let mut added = Vec::new();
     let mut buff_count = 0.0;
     for val in player_store(env).list(&["ExtraAura"], &cfg) {

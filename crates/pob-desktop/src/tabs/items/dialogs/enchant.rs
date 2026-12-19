@@ -5,13 +5,13 @@ use gpui::{
     AppContext, Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement,
     Render, StatefulInteractiveElement, Subscription, Task, Window, div,
 };
-use pob_app::ItemEnchantmentCatalog;
+use pob_build::ItemEnchantmentCatalog;
 use pob_core::Game;
-use pob_workbench::WorkbenchError;
-use pob_workbench::views::items::mod_dialogs::enchant::{
+use pob_session::SessionError;
+use pob_session::views::items::mod_dialogs::enchant::{
     EnchantChoice, EnchantSelection, pick_line, preview_lines,
 };
-use pob_workbench::views::items::mod_dialogs::sort_by_score;
+use pob_session::views::items::mod_dialogs::sort_by_score;
 use rubigo::Checkbox;
 
 use super::ranking::ModRanking;
@@ -20,9 +20,9 @@ use super::{
     control_row, dialog_body, dialog_error, dialog_select, footer_button, item_modal, preview_card,
     show_preview, sort_options, start_mod_dialog,
 };
+use crate::session::SessionController;
 use crate::tabs::items::choice::Choice;
 use crate::widgets::item_card::{ItemPreview, PreviewTarget};
-use crate::workbench::WorkbenchStore;
 use rubigo::TextTooltip;
 
 /// The drop-downs of the dialog.
@@ -35,7 +35,7 @@ struct Controls {
 
 /// The Enchant Item dialog of enchantment `slot` (0 or 1) of an item.
 pub struct EnchantDialog {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     item_id: u32,
     slot: usize,
     catalog: Option<ItemEnchantmentCatalog>,
@@ -84,12 +84,12 @@ fn choice(
 impl EnchantDialog {
     /// The dialog of enchantment `slot` of item `item_id`.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         item_id: u32,
         slot: usize,
         cx: &mut Context<Self>,
     ) -> Self {
-        let mut subs = vec![cx.observe(&store, |dialog, _, cx| dialog.refresh(cx))];
+        let mut subs = vec![cx.observe(&session, |dialog, _, cx| dialog.refresh(cx))];
         let controls = Controls {
             skill: choice(
                 "enchant-skill",
@@ -132,13 +132,13 @@ impl EnchantDialog {
             ),
         };
         let (load, ranking) = start_mod_dialog(
-            &store,
-            move |wb| wb.item_enchantments(item_id),
+            &session,
+            move |session| session.item_enchantments(item_id),
             (Self::loaded, |d: &mut Self| &mut d.ranking, Self::refresh),
             cx,
         );
         Self {
-            store,
+            session,
             item_id,
             slot,
             catalog: None,
@@ -156,7 +156,7 @@ impl EnchantDialog {
 
     fn loaded(
         &mut self,
-        result: Result<ItemEnchantmentCatalog, WorkbenchError>,
+        result: Result<ItemEnchantmentCatalog, SessionError>,
         cx: &mut Context<Self>,
     ) {
         match result {
@@ -194,7 +194,7 @@ impl EnchantDialog {
         let (item_id, slot) = (self.item_id, self.slot);
         self.ranking.request(
             keys,
-            move |wb, lines| wb.enchant_item_previews(item_id, slot, lines),
+            move |session, lines| session.enchant_item_previews(item_id, slot, lines),
             cx,
         );
         if self.ranking.sorting() {
@@ -221,7 +221,7 @@ impl EnchantDialog {
         show_preview(
             &mut self.preview,
             target.as_ref(),
-            &self.store,
+            &self.session,
             |d: &mut Self| &mut d.preview,
             cx,
         );
@@ -238,11 +238,11 @@ impl EnchantDialog {
 
     fn enchant(&mut self, line: Option<String>, cx: &mut Context<Self>) {
         let (item_id, slot) = (self.item_id, self.slot);
-        let store = self.store.clone();
+        let session = self.session.clone();
         apply_edit(
             self,
-            &store,
-            move |wb| wb.enchant_item(item_id, slot, line.as_deref()),
+            &session,
+            move |session| session.enchant_item(item_id, slot, line.as_deref()),
             ItemDialogEvent::Closed,
             cx,
         );
@@ -295,7 +295,7 @@ impl Render for EnchantDialog {
                     )
                     .child(card_layout(
                         control_row("Enchantment:", self.controls.line.tagged(cx), cx),
-                        preview_card(&self.preview, &self.store, cx),
+                        preview_card(&self.preview, &self.session, cx),
                     ))
                     .children(dialog_error(error)),
             )

@@ -295,8 +295,9 @@ impl Render for Overlays {
                         )),
                     )
                     .child(
-                        Button::new("show-toast", "Show toast").on_click(|_, _, cx| {
-                            Toasts::add("Saved\nThe changes are in the file.", cx);
+                        Button::new("show-toast", "Show toast").on_click(|_, window, cx| {
+                            let window = window.window_handle().window_id();
+                            Toasts::add(window, "Saved\nThe changes are in the file.", cx);
                         }),
                     ),
             )
@@ -329,7 +330,7 @@ impl Render for Overlays {
                         .footer(Button::new("modal-cancel", "Cancel").on_click(cx.listener(
                             |this, _, _, cx| {
                                 this.modal_open = false;
-                                this.overlay_status = "Modal cancelled".into();
+                                this.overlay_status = "Modal canceled".into();
                                 cx.notify();
                             },
                         )))

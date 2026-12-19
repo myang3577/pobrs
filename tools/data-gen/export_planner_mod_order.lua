@@ -1,6 +1,6 @@
 -- Stat order for advanced copies of unique items (Item.lua, uniqueModStatOrder).
 return function(src, codec)
-	local exact, normalised = {}, {}
+	local exact, normalized = {}, {}
 	local function record(orders, line, order)
 		orders[line] = math.min(orders[line] or math.huge, order)
 	end
@@ -9,7 +9,7 @@ return function(src, codec)
 			local key = line:lower():gsub("\n", " ")
 			local normal = key:gsub("%d+%.?%d*", "#"):gsub("%(%-?#%-#%)", "#")
 			record(exact, key, mod.statOrder[index])
-			record(normalised, normal, mod.statOrder[index])
+			record(normalized, normal, mod.statOrder[index])
 		end
 	end
 	local function encode(orders)
@@ -21,5 +21,5 @@ return function(src, codec)
 		end
 		return "{" .. table.concat(entries, ",\n") .. "}"
 	end
-	return '{"exact":' .. encode(exact) .. ',"normalised":' .. encode(normalised) .. '}'
+	return '{"exact":' .. encode(exact) .. ',"normalised":' .. encode(normalized) .. '}'
 end

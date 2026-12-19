@@ -1,7 +1,7 @@
 //! Clicking a class start, ascendancy, or `PoE` 1 bloodline node on the passive tree.
 
-use pob_workbench::BuildView;
-use pob_workbench::views::tree::nodes::{NodeChoice, TreeNodeView};
+use pob_session::BuildView;
+use pob_session::views::tree::nodes::{NodeChoice, TreeNodeView};
 
 use crate::header::PendingClassChange;
 use crate::tabs::tree::model::{TreeAscendancyInfo, TreeAscendancyKind};
@@ -88,8 +88,8 @@ pub(crate) fn select_class_of(
 mod tests {
     use pob_core::Game;
     use pob_data_gen::tree::VariantRequirement;
-    use pob_workbench::BuildView;
-    use pob_workbench::views::tree::nodes::{NodeChoice, TreeNodeKind, TreeNodeView};
+    use pob_session::views::tree::nodes::{NodeChoice, TreeNodeKind, TreeNodeView};
+    use pob_session::{BuildView, SessionKind, Sessions};
 
     use super::{ClassClickAction, select_class_of};
     use crate::header::PendingClassChange;
@@ -100,8 +100,10 @@ mod tests {
         ascendancy: Option<&str>,
     ) -> Result<BuildView, Box<dyn std::error::Error>> {
         let dir = std::env::temp_dir().join("pobrs-class-click-test");
-        let wb = pob_workbench::Workbench::new(dir.join("builds"), dir.join("settings.json"));
-        let mut view = wb.new_build(Game::Poe1)?;
+        let session = Sessions::new(dir.join("builds"), dir.join("settings.json"))
+            .open(SessionKind::Window, Game::Poe1)
+            .1;
+        let mut view = session.new_build(Game::Poe1)?;
         view.class_name = Some(class_name.to_owned());
         view.ascend_class_name = ascendancy.map(str::to_owned);
         Ok(view)

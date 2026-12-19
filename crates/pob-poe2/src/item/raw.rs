@@ -1,5 +1,6 @@
 //! Items from build XML (`ItemsTab:Load`): variant attributes and `<ModRange>` elements.
 
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use pob_core::build_xml::RawItem;
@@ -14,7 +15,9 @@ pub struct CraftModSource {
     pub lines: Range<usize>,
     /// Whether the line counts towards the implicit header.
     pub implicit: bool,
-    /// One-based legacy roll ID. Rune modifiers have no saved roll.
+    /// Whether the modifier belongs to a socketed augment.
+    pub rune: bool,
+    /// One-based legacy roll ID.
     pub roll_id: Option<u32>,
 }
 
@@ -25,13 +28,20 @@ impl Item {
     /// [`super::parse_item_with_data`]).
     #[must_use]
     pub fn from_raw_item(raw: &RawItem, data: Option<&GameDataBundle>) -> Self {
-        let mut item = Self::parse_raw_item(raw, data);
-        item.apply_mod_ranges(&raw.mod_ranges);
+        let mut item = parse_item_seeded(&raw.text, Self::variant_seed(raw), data);
+        item.load_saved_rolls(raw, data);
         item
     }
 
-    pub(crate) fn parse_raw_item(raw: &RawItem, data: Option<&GameDataBundle>) -> Self {
-        parse_item_seeded(&raw.text, Self::variant_seed(raw), data)
+    fn load_saved_rolls(&mut self, raw: &RawItem, data: Option<&GameDataBundle>) {
+        if raw.mod_ranges.is_empty() {
+            return;
+        }
+        crate::calc::prepare_saved_rune_lines(self, data);
+        if let Some(data) = data {
+            self.sort_explicit_mods(&raw.text, data);
+        }
+        self.apply_mod_ranges(&raw.mod_ranges);
     }
 
     fn variant_seed(raw: &RawItem) -> Self {
@@ -60,8 +70,13 @@ impl Item {
         data: Option<&GameDataBundle>,
     ) -> (Self, Vec<CraftModSource>) {
         let mut sources = Vec::new();
-        let parsed =
+        let mut parsed =
             parse_with_sources(&raw.text, Self::variant_seed(raw), Some(&mut sources), data);
+        parsed.load_saved_rolls(raw, data);
+        let roll_ids: BTreeMap<_, _> = (1..)
+            .zip(parsed.saved_mod_lines())
+            .filter_map(|(id, line)| Some((line.source?, id)))
+            .collect();
         let indexed: Vec<_> = raw
             .text
             .lines()
@@ -71,15 +86,14 @@ impl Item {
         sources.sort_by_key(|source| source.section);
         let positions = sources
             .into_iter()
-            .zip(1..)
-            .filter_map(|(source, id)| {
+            .filter_map(|source| {
                 let start = *indexed.get(source.lines.start)?;
                 let end = *indexed.get(source.lines.end - 1)? + 1;
-                let roll = (source.section != ModSection::Rune).then_some(id);
                 Some(CraftModSource {
                     lines: start..end,
                     implicit: source.section != ModSection::Explicit,
-                    roll_id: roll,
+                    rune: source.section == ModSection::Rune,
+                    roll_id: roll_ids.get(&start).copied(),
                 })
             })
             .collect();

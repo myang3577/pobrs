@@ -109,8 +109,8 @@ pub(super) struct Env<'a> {
     pub(super) tree_sources: BTreeMap<String, String>,
     /// `extraAura` modifiers of the party members, which the minions also get.
     pub(super) party_extra_auras: Vec<Mod>,
-    /// Modifiers that the spectres of the player give to its minions.
-    pub(super) spectre_mods: Vec<Mod>,
+    /// Modifiers that the specters of the player give to its minions.
+    pub(super) specter_mods: Vec<Mod>,
     /// Effects of the items of the Animated Guardian.
     pub(super) guardian: Option<GuardianEffects>,
     /// Mana and life that each skill reserves, by skill name.
@@ -554,7 +554,7 @@ pub(super) fn build_env<'a>(
         party_exports: None,
         tree_sources: party::export::tree_sources(doc, tree, spec),
         party_extra_auras: Vec::new(),
-        spectre_mods: Vec::new(),
+        specter_mods: Vec::new(),
         guardian: None,
         skill_reservations: BTreeMap::new(),
         granted_skills,

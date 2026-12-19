@@ -2,7 +2,7 @@
 //! [`TimelessFinderEntity`].
 
 use gpui::Context;
-use pob_app::{
+use pob_build::{
     ApplyTimelessSeedRequest, CancelToken, TimelessFallbackWeightsRequest,
     TimelessSeedSearchRequest,
 };
@@ -10,7 +10,7 @@ use pob_app::{
 use super::saved::{MILITANT_FAITH, RECLAIMED_MALEVOLENCE};
 use super::search_list::{format_search_list, parse_search_list, valid_filter};
 use super::state::{PendingOp, SearchListTab, TimelessFinderEntity};
-use crate::workbench::{CancellableTask, EditOutcome};
+use crate::session::{CancelableTask, EditOutcome};
 
 impl TimelessFinderEntity {
     pub(crate) fn load_catalog(&mut self, cx: &mut Context<Self>) {
@@ -19,10 +19,10 @@ impl TimelessFinderEntity {
         let jewel_type = self.jewel_type;
         self.catalog_pending = true;
         self.catalog_error = None;
-        let query = self
-            .store
-            .read(cx)
-            .query(move |wb| wb.timeless_finder_catalog(jewel_type), cx);
+        let query = self.session.read(cx).query(
+            move |session| session.timeless_finder_catalog(jewel_type),
+            cx,
+        );
         self.catalog_task = Some(cx.spawn(async move |this, cx| {
             let outcome = query.await;
             let _ = this.update(cx, |state, cx| {
@@ -63,9 +63,9 @@ impl TimelessFinderEntity {
         self.fallback_error = None;
         let req = TimelessFallbackWeightsRequest { jewel_type, stat };
         let query = self
-            .store
+            .session
             .read(cx)
-            .query(move |wb| wb.timeless_fallback_weights(&req), cx);
+            .query(move |session| session.timeless_fallback_weights(&req), cx);
         self.fallback_task = Some(cx.spawn(async move |this, cx| {
             let outcome = query.await;
             let _ = this.update(cx, |state, cx| {
@@ -158,10 +158,10 @@ impl TimelessFinderEntity {
         self.added_seeds.clear();
         let cancel = CancelToken::new();
         let token = cancel.clone();
-        let query = self
-            .store
-            .read(cx)
-            .query(move |wb| wb.find_timeless_seeds(&request, &token), cx);
+        let query = self.session.read(cx).query(
+            move |session| session.find_timeless_seeds(&request, &token),
+            cx,
+        );
         let task = cx.spawn(async move |this, cx| {
             let outcome = query.await;
             let _ = this.update(cx, |state, cx| {
@@ -176,7 +176,7 @@ impl TimelessFinderEntity {
                 cx.notify();
             });
         });
-        self.op_task = Some(CancellableTask::new(cancel, task));
+        self.op_task = Some(CancelableTask::new(cancel, task));
         cx.notify();
     }
 
@@ -201,10 +201,10 @@ impl TimelessFinderEntity {
         self.op_error = None;
         self.op_task = None;
         let finder = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.run_edit_then(
-                move |wb| wb.apply_timeless_seed(&request),
-                move |outcome, store, cx| {
+        self.session.update(cx, |session, cx| {
+            session.run_edit_then(
+                move |session| session.apply_timeless_seed(&request),
+                move |outcome, session, cx| {
                     let shown = finder.update(cx, |state, cx| {
                         state.finish_apply(req_id, seed, &outcome, cx);
                     });
@@ -212,7 +212,7 @@ impl TimelessFinderEntity {
                     if shown.is_err()
                         && let EditOutcome::Failed(message) = outcome
                     {
-                        store.set_error(message, cx);
+                        session.set_error(message, cx);
                     }
                 },
                 cx,
@@ -221,7 +221,7 @@ impl TimelessFinderEntity {
         cx.notify();
     }
 
-    /// Records the end of the seed apply `req_id`. The store already holds the edited build.
+    /// Records the end of the seed apply `req_id`. The session already holds the edited build.
     fn finish_apply(
         &mut self,
         req_id: u64,

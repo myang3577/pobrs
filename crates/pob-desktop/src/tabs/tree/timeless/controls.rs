@@ -1,7 +1,7 @@
 //! Child control construction and event subscription wiring for [`TimelessFinderEntity`].
 
 use gpui::{AppContext, Context, Entity, Subscription, Window};
-use pob_workbench::settings::view_state::TimelessFinderView;
+use pob_session::settings::view_state::TimelessFinderView;
 use rubigo::{
     Select, SelectEntry, SelectEvent, Slider, SliderEvent, TextArea, TextAreaEvent, TextInput,
     TextInputEvent,

@@ -6,10 +6,10 @@ use gpui::{
     anchored, canvas, deferred, div, img, point, prelude::*, px, quad, rgb, rgba, size,
     transparent_black,
 };
-use pob_app::BreakdownCellTooltip;
+use pob_build::BreakdownCellTooltip;
 use pob_core::Game;
-use pob_workbench::Workbench;
-use pob_workbench::views::calcs_tab::{
+use pob_session::BuildSession;
+use pob_session::views::calcs_tab::{
     NODE_PREVIEW_RING_RADIUS, NODE_PREVIEW_SIZE, NodePreview, RADIUS_PICTURE_HEIGHT,
     RADIUS_PICTURE_WIDTH, circle_outline,
 };
@@ -30,8 +30,8 @@ pub struct BreakdownArt {
 impl BreakdownArt {
     /// The images of `game` in its asset manifest. Missing images leave the picture without them.
     #[must_use]
-    pub fn of_game(workbench: &Workbench, game: Game) -> Self {
-        let manifest = workbench.game_asset_manifest(game).ok().flatten();
+    pub fn of_game(session: &BuildSession, game: Game) -> Self {
+        let manifest = session.assets().game_asset_manifest(game).ok().flatten();
         let icon = |key: &str| {
             manifest
                 .as_ref()
@@ -61,7 +61,7 @@ fn picture_point(origin: gpui::Point<Pixels>, (x, y): (f64, f64)) -> gpui::Point
     point(origin.x + px(x as f32), origin.y + px(y as f32))
 }
 
-/// Upstream's picture of an area of `radius` tenths of a metre on the game screen
+/// Upstream's picture of an area of `radius` tenths of a meter on the game screen
 /// (`CalcBreakdownControl:DrawRadiusVisual`).
 #[must_use]
 pub fn render_radius(radius: f64, art: &BreakdownArt) -> Div {
@@ -158,7 +158,7 @@ fn paint_preview(preview: &NodePreview, bounds: Bounds<Pixels>, window: &mut Win
     ));
 }
 
-/// The 300 by 300 passive tree preview centred on a node, with a red ring around it.
+/// The 300 by 300 passive tree preview centered on a node, with a red ring around it.
 #[must_use]
 pub fn render_node_preview(preview: &NodePreview, cx: &App) -> Div {
     let theme = Theme::get(cx);

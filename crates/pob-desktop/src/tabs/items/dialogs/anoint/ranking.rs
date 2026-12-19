@@ -4,10 +4,10 @@
 use std::time::Duration;
 
 use gpui::Context;
-use pob_app::{AnointRankEntry, AnointRankResult, CancelToken, PowerStat};
+use pob_build::{AnointRankEntry, AnointRankResult, CancelToken, PowerStat};
 
 use super::AnointDialog;
-use crate::workbench::CancellableTask;
+use crate::session::CancelableTask;
 
 /// The delay after a typed search before the ranking.
 const SEARCH_DELAY: Duration = Duration::from_millis(200);
@@ -25,7 +25,7 @@ struct Ranked {
 #[derive(Default)]
 pub(super) struct AnointRanking {
     /// The ranking that runs, and its task.
-    pending: Option<(RankKey, CancellableTask)>,
+    pending: Option<(RankKey, CancelableTask)>,
     done: Option<Ranked>,
 }
 
@@ -85,7 +85,7 @@ impl AnointRanking {
             return;
         }
         this.clear();
-        let store = dialog.store.clone();
+        let session = dialog.session.clone();
         let cancel = CancelToken::new();
         let token = cancel.clone();
         let request = key.clone();
@@ -95,11 +95,11 @@ impl AnointRanking {
             }
             let (stat, slot, query, _) = request.clone();
             let trimmed = query.trim().to_owned();
-            let task = store.read_with(cx, |store, cx| {
-                store.query(
-                    move |wb| {
+            let task = session.read_with(cx, |session, cx| {
+                session.query(
+                    move |session| {
                         let query = (!trimmed.is_empty()).then_some(trimmed.as_str());
-                        wb.rank_anoints(stat, slot, query, &token)
+                        session.rank_anoints(stat, slot, query, &token)
                     },
                     cx,
                 )
@@ -122,6 +122,6 @@ impl AnointRanking {
                 }
             });
         });
-        dialog.ranking.pending = Some((key, CancellableTask::new(cancel, task)));
+        dialog.ranking.pending = Some((key, CancelableTask::new(cancel, task)));
     }
 }

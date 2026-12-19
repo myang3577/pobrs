@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use gpui::{Context, Pixels};
-use pob_tree_model::layout::NodeKind;
+use pob_tree_model::layout::NodeStyle;
 use pob_tree_model::overlay::WeaponSet;
 use pob_tree_model::path::{PathFinder, Trace, count_unallocated_nodes};
 use pob_tree_model::scene::{NodeSet, PointerMarks};
@@ -20,7 +20,7 @@ struct TraceOutcome {
 type HoverCompute = (
     Option<Hover>,
     PointerMarks,
-    Option<(u32, NodeKind, Option<Vec<u32>>)>,
+    Option<(u32, NodeStyle, Option<Vec<u32>>)>,
 );
 
 impl TreeTab {
@@ -57,7 +57,7 @@ impl TreeTab {
 
     fn sync_hover_diff(
         &mut self,
-        hover_meta: Option<(u32, NodeKind, Option<Vec<u32>>)>,
+        hover_meta: Option<(u32, NodeStyle, Option<Vec<u32>>)>,
         next: &mut PointerMarks,
         cx: &mut Context<Self>,
     ) {
@@ -68,9 +68,9 @@ impl TreeTab {
             self.diff.clear_preview();
             return;
         };
-        let rev = self.store.read(cx).build_revision();
+        let rev = self.session.read(cx).build_revision();
         self.diff.request_into(
-            self.store.clone(),
+            self.session.clone(),
             rev,
             self.alloc_mode,
             node_id,

@@ -229,8 +229,8 @@ pub(in crate::calc) fn focus(b: &mut Breakdowns, focus: &Focus) {
 }
 
 /// The values of Cast while Channelling and of the skill that it triggers (`CWCHandler`).
-pub(in crate::calc) struct Channelling<'a> {
-    /// Name of the triggered skill, and of the channelling skill.
+pub(in crate::calc) struct Channeling<'a> {
+    /// Name of the triggered skill, and of the channeling skill.
     pub names: (&'a str, &'a str),
     /// Seconds between two triggers.
     pub interval: f64,
@@ -245,7 +245,7 @@ pub(in crate::calc) struct Channelling<'a> {
     pub doubled: bool,
 }
 
-impl Channelling<'_> {
+impl Channeling<'_> {
     /// Extra cooldown recovery or cast speed, in percent, that reaches the next trigger.
     fn extra_needed(&self, affected: f64) -> Option<f64> {
         if self.cooldown_override.is_some() {
@@ -261,13 +261,13 @@ impl Channelling<'_> {
 }
 
 /// `breakdown.TriggerRateCap` of a skill that Cast while Channelling triggers.
-fn channelling_cap(cwc: &Channelling<'_>) -> Vec<String> {
-    let (name, channelled) = cwc.names;
+fn channeling_cap(cwc: &Channeling<'_>) -> Vec<String> {
+    let (name, channeled) = cwc.names;
     let (own, cast_time) = cwc.own;
     let recovery = cwc.recovery;
     let mut lines = vec![
         format!(
-            "Cast While Channeling triggers {name} every {}s while channeling {channelled} ",
+            "Cast while Channelling triggers {name} every {}s while channelling {channeled} ",
             f(cwc.interval, 2)
         ),
         String::new(),
@@ -309,7 +309,7 @@ fn channelling_cap(cwc: &Channelling<'_>) -> Vec<String> {
     };
     if let Some(time) = cast_time {
         lines.extend([
-            "Cast While Channeling had no base cooldown".to_owned(),
+            "Cast while Channelling had no base cooldown".to_owned(),
             format!(
                 "+ {} ^8({name} adds cast time as cooldown to trigger)",
                 f(time, 2)
@@ -352,15 +352,15 @@ fn channelling_cap(cwc: &Channelling<'_>) -> Vec<String> {
 
 /// `breakdown.TriggerRateCap`, `breakdown.SkillTriggerRate`, and `breakdown.SimData` of a skill
 /// that Cast while Channelling triggers.
-pub(in crate::calc) fn channelling(b: &mut Breakdowns, cwc: &Channelling<'_>, sim: &Simulation) {
-    b.set("TriggerRateCap", channelling_cap(cwc));
+pub(in crate::calc) fn channeling(b: &mut Breakdowns, cwc: &Channeling<'_>, sim: &Simulation) {
+    b.set("TriggerRateCap", channeling_cap(cwc));
     let (name, _) = cwc.names;
     let (_, rate) = cwc.rates;
     if sim.rates.len() > 1 {
         let source = 1.0 / cwc.interval;
         let mut lines = vec![
             format!(
-                "{} ^8(Cast While Channeling triggers per second)",
+                "{} ^8(Cast while Channelling triggers per second)",
                 f(source, 2)
             ),
             format!(

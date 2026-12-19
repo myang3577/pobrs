@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use gpui::{Entity, Focusable, TestAppContext, VisualTestContext};
-use pob_app::build_planner_default_dir;
+use pob_build::build_planner_default_dir;
 use pob_desktop::actions::OpenImport;
 use pob_desktop::tabs::import::planner::{BuildPlannerDir, ExportKind, PlannerSection};
 use pob_fixtures::DesktopFixture;

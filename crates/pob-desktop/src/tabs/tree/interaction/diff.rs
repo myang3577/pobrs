@@ -3,18 +3,18 @@
 use std::time::Duration;
 
 use gpui::{Context, Entity, Task};
-use pob_app::{GemPick, NodeDiffPreview};
+use pob_build::{GemPick, NodeDiffPreview};
 use pob_core::Game;
 use pob_core::tree_annotations::NodeGrantedSkill;
-use pob_tree_model::layout::NodeKind;
+use pob_session::settings::view_state::ViewStateChange;
+use pob_tree_model::layout::NodeStyle;
 use pob_tree_model::path::{PreviewRequest, needs_alone_preview, preview_request};
-use pob_workbench::settings::view_state::ViewStateChange;
 use rustc_hash::FxHashMap;
 
+use crate::session::SessionController;
 use crate::widgets::gem_tooltip::GemTooltipState;
-use crate::workbench::WorkbenchStore;
 
-/// Debounce before sending hover preview calculations to the workbench.
+/// Debounce before sending hover preview calculations to the session.
 const PREVIEW_DEBOUNCE: Duration = Duration::from_millis(80);
 
 /// Key identifying one hover diff request.
@@ -65,15 +65,19 @@ impl DiffState {
     }
 
     /// Toggles `show_diffs` and persists the setting in the build view state.
-    pub(crate) fn toggle_show_diffs(&mut self, store: &Entity<WorkbenchStore>, cx: &mut gpui::App) {
+    pub(crate) fn toggle_show_diffs(
+        &mut self,
+        session: &Entity<SessionController>,
+        cx: &mut gpui::App,
+    ) {
         let next = !self.show_diffs;
         self.show_diffs = next;
         if !next {
             self.clear_preview();
         }
-        store.update(cx, |store, cx| {
-            if store.build().is_some() {
-                store.set_view_state(ViewStateChange::TreeStatDifferences { show: next }, cx);
+        session.update(cx, |session, cx| {
+            if session.build().is_some() {
+                session.set_view_state(ViewStateChange::TreeStatDifferences { show: next }, cx);
             }
         });
     }
@@ -105,17 +109,17 @@ impl DiffState {
     )]
     pub(crate) fn request_into<V: 'static>(
         &mut self,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         revision: u64,
         alloc_mode: u32,
         node_id: u32,
-        kind: NodeKind,
+        kind: NodeStyle,
         path: Option<&[u32]>,
         access: fn(&mut V) -> &mut Self,
         on_updated: fn(&mut V, &mut Context<V>),
         cx: &mut Context<V>,
     ) {
-        if !self.show_diffs || store.read(cx).build().is_none() {
+        if !self.show_diffs || session.read(cx).build().is_none() {
             self.clear_preview();
             return;
         }
@@ -141,10 +145,10 @@ impl DiffState {
             PreviewRequest::Path(nodes) => Some(nodes.to_vec()),
         };
         let want_alone = needs_alone_preview(kind, path);
-        let generation = store.read(cx).build_generation();
+        let generation = session.read(cx).build_generation();
 
         self.task = Some(spawn_diff_task(
-            store, generation, next_key, req_path, want_alone, access, on_updated, cx,
+            session, generation, next_key, req_path, want_alone, access, on_updated, cx,
         ));
     }
 
@@ -153,7 +157,7 @@ impl DiffState {
         &mut self,
         game: Game,
         skills: &[NodeGrantedSkill],
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         cx: &mut Context<V>,
     ) -> Vec<(String, GemTooltipState)> {
@@ -169,14 +173,14 @@ impl DiffState {
             out.push((skill.skill_id.clone(), GemTooltipState::Loading));
             let skill_id = skill.skill_id.clone();
             let level = skill.level;
-            let task = store.read(cx).query(
-                move |wb| {
+            let task = session.read(cx).query(
+                move |session| {
                     let pick = GemPick {
                         name: &skill_id,
                         gem_id: None,
                         skill_id: Some(&skill_id),
                     };
-                    wb.gem_tooltip(game, &pick, level, 0)
+                    session.gem_tooltip(game, &pick, level, 0)
                 },
                 cx,
             );
@@ -202,7 +206,7 @@ impl DiffState {
     reason = "Async helper mirrors request_into parameters."
 )]
 fn spawn_diff_task<V: 'static>(
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     generation: u64,
     next_key: DiffKey,
     req_path: Option<Vec<u32>>,
@@ -215,17 +219,17 @@ fn spawn_diff_task<V: 'static>(
     let alloc_mode = next_key.alloc_mode;
     cx.spawn(async move |this, cx| {
         cx.background_executor().timer(PREVIEW_DEBOUNCE).await;
-        let query = store.read_with(cx, |store, cx| {
-            (store.build_generation() == generation).then(|| {
+        let query = session.read_with(cx, |session, cx| {
+            (session.build_generation() == generation).then(|| {
                 let path_clone = req_path.clone();
-                store.query(
-                    move |wb| {
+                session.query(
+                    move |session| {
                         let main = match path_clone {
-                            Some(nodes) => wb.preview_nodes_allocation(&nodes, alloc_mode)?,
-                            None => wb.preview_node_toggle(node_id, alloc_mode)?,
+                            Some(nodes) => session.preview_nodes_allocation(&nodes, alloc_mode)?,
+                            None => session.preview_node_toggle(node_id, alloc_mode)?,
                         };
                         let alone = want_alone
-                            .then(|| wb.preview_node_alone(node_id, alloc_mode).ok())
+                            .then(|| session.preview_node_alone(node_id, alloc_mode).ok())
                             .flatten();
                         Ok((main, alone))
                     },

@@ -2,8 +2,8 @@
 //! hover previews of an item card, the stat changes of `Equip`, and the tree around a jewel socket.
 
 use gpui::{KeyUpEvent, Keystroke, Modifiers, TestAppContext, point, px, size};
-use pob_app::ComparedItemPlace;
-use pob_workbench::BuildView;
+use pob_build::ComparedItemPlace;
+use pob_session::BuildView;
 
 use super::CompareTest;
 use crate::tabs::compare::CompareSubView;
@@ -43,8 +43,8 @@ fn open_items<'a>(name: &str, cx: &'a mut TestAppContext) -> Option<CompareTest<
 
 impl CompareTest<'_> {
     fn build(&mut self) -> Option<BuildView> {
-        self.store
-            .read_with(self.cx, |store, _| store.build().cloned())
+        self.session
+            .read_with(self.cx, |session, _| session.build().cloned())
     }
 
     fn compared(&mut self) -> Option<BuildView> {
@@ -81,8 +81,11 @@ impl CompareTest<'_> {
     /// Copies the compared ring to the active build, without the button.
     fn copy_ring(&mut self) {
         let ring = ComparedItemPlace::Slot("Ring 1".to_owned());
-        self.store.update(self.cx, |store, cx| {
-            store.run_edit(move |wb| wb.copy_compared_item(0, &ring, false), cx);
+        self.session.update(self.cx, |session, cx| {
+            session.run_edit(
+                move |session| session.copy_compared_item(0, &ring, false),
+                cx,
+            );
         });
         self.cx.run_until_parked();
     }

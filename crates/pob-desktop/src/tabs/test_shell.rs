@@ -8,13 +8,13 @@ use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
 use super::test_support::{new_fixture, open_shell, write_both_games};
-use crate::{DesktopApp, WorkbenchStore};
+use crate::{DesktopApp, SessionController};
 
 /// An open shell of the size `width` × `height`, with its fixture.
 pub(crate) struct TestShell<'a> {
     pub(crate) fixture: DesktopFixture,
     pub(crate) app: Entity<DesktopApp>,
-    pub(crate) store: Entity<WorkbenchStore>,
+    pub(crate) session: Entity<SessionController>,
     pub(crate) cx: &'a mut VisualTestContext,
 }
 
@@ -25,14 +25,14 @@ pub(crate) fn open_test_shell<'a>(
     cx: &'a mut TestAppContext,
 ) -> Option<TestShell<'a>> {
     let fixture = new_fixture(name)?;
-    let (app, store, cx) = open_shell(&fixture, write_both_games(&fixture), cx);
+    let (app, session, cx) = open_shell(&fixture, write_both_games(&fixture), cx);
     cx.simulate_resize(size(px(width), px(height)));
-    store.update(cx, |store, cx| store.new_build(Game::Poe1, cx));
+    session.update(cx, |session, cx| session.new_build(Game::Poe1, cx));
     cx.run_until_parked();
     Some(TestShell {
         fixture,
         app,
-        store,
+        session,
         cx,
     })
 }

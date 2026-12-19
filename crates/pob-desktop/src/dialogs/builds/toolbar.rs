@@ -104,7 +104,7 @@ impl BuildsModal {
     }
 
     pub(super) fn render_save_form(&self, cx: &Context<Self>) -> Div {
-        let can_save = self.store.read(cx).build().is_some();
+        let can_save = self.session.read(cx).build().is_some();
         let raw = self.save_input.read(cx).text().to_string();
         let trimmed = raw.trim();
         let bad_sep = has_separator(trimmed);

@@ -12,7 +12,7 @@ use crate::draw::frame::Frame;
 use crate::draw::items::{DrawItem, Segment, Shape};
 use crate::draw::nodes::hovered_name_nodes;
 use crate::draw::palette;
-use crate::layout::{GraphNode, MasteryEffect, NodeKind, TreeGraph};
+use crate::layout::{GraphNode, MasteryEffect, NodeStyle, TreeGraph};
 use crate::overlay::WeaponSet;
 use crate::path::locked::UNSEEN_PATH_ID;
 use crate::scene::PointerMarks;
@@ -22,7 +22,7 @@ const POE1_ICON: &str = "Art/2DArt/SkillIcons/passives/2handeddamage.png";
 const POE2_ICON: &str = "Art/2DArt/SkillIcons/passives/LightningDamagenode.png";
 
 fn poe1_icon_drawing(scale: f64) -> Result<Drawing, Box<dyn Error>> {
-    let node = icon_node(1, NodeKind::Normal, POE1_ICON);
+    let node = icon_node(1, NodeStyle::Normal, POE1_ICON);
     let art = TreeArt::poe1_node_fixture()?;
     let mut drawing = Drawing::new(Game::Poe1, vec![node], Some(art)).allocated(&[1]);
     drawing.scale = scale;
@@ -103,7 +103,7 @@ fn draws_the_plain_node_while_a_sheet_of_its_art_still_loads() -> Result<(), Box
 fn skips_nodes_off_the_view() -> Result<(), Box<dyn Error>> {
     let node = GraphNode {
         icon: Some(POE1_ICON.to_owned()),
-        ..test_support::node(1, NodeKind::Normal, 50_000.0, 0.0)
+        ..test_support::node(1, NodeStyle::Normal, 50_000.0, 0.0)
     };
     let drawing = Drawing::new(Game::Poe1, vec![node], Some(TreeArt::poe1_node_fixture()?));
     assert_eq!(drawing.items().len(), 0);
@@ -119,12 +119,12 @@ fn draws_the_effect_of_an_allocated_mastery_before_the_nodes() -> Result<(), Box
             id: 1,
             stats: Vec::new(),
         }],
-        ..test_support::node(2, NodeKind::Mastery, 0.0, 0.0)
+        ..test_support::node(2, NodeStyle::Mastery, 0.0, 0.0)
     };
     let nodes = vec![
         GraphNode {
             icon: Some(POE1_ICON.to_owned()),
-            ..test_support::node(1, NodeKind::Normal, 10.0, 0.0)
+            ..test_support::node(1, NodeStyle::Normal, 10.0, 0.0)
         },
         mastery,
     ];
@@ -149,7 +149,7 @@ fn draws_the_effect_of_an_allocated_mastery_before_the_nodes() -> Result<(), Box
 
 #[test]
 fn fills_a_dark_disc_inside_iconless_skill_frames() -> Result<(), Box<dyn Error>> {
-    let small = test_support::node(3, NodeKind::Normal, 0.0, 0.0);
+    let small = test_support::node(3, NodeStyle::Normal, 0.0, 0.0);
     let art = TreeArt::poe1_node_fixture()?;
     let drawing = Drawing::new(Game::Poe1, vec![small], Some(art)).allocated(&[3]);
     let items = drawing.items();
@@ -170,7 +170,7 @@ fn fills_a_dark_disc_inside_iconless_skill_frames() -> Result<(), Box<dyn Error>
 fn draws_nothing_for_a_hidden_poe2_class_start() -> Result<(), Box<dyn Error>> {
     let class_start = GraphNode {
         name: "SIX".to_owned(),
-        ..test_support::node(1, NodeKind::Start, 0.0, 0.0)
+        ..test_support::node(1, NodeStyle::Start, 0.0, 0.0)
     };
     let art = TreeArt::poe2_node_fixture()?;
     let mut drawing = Drawing::new(Game::Poe2, vec![class_start], Some(art)).allocated(&[1]);
@@ -183,7 +183,7 @@ fn draws_nothing_for_a_hidden_poe2_class_start() -> Result<(), Box<dyn Error>> {
 fn draws_a_node_of_each_tree_version_with_its_own_sheets() -> Result<(), Box<dyn Error>> {
     let node = icon_node(
         1,
-        NodeKind::Normal,
+        NodeStyle::Normal,
         "Art/2DArt/SkillIcons/passives/LightningDamagenode.dds",
     );
     let older = TreeArt::poe2_array_node_fixture()?;
@@ -246,10 +246,10 @@ fn draws_the_weapon_set_ring_the_conquered_mark_and_the_path_and_hover_rings()
 #[test]
 fn tints_green_the_frames_of_the_nodes_that_the_hovered_unseen_path_unlocks()
 -> Result<(), Box<dyn Error>> {
-    let unseen_path = icon_node(UNSEEN_PATH_ID, NodeKind::Notable, POE2_ICON);
+    let unseen_path = icon_node(UNSEEN_PATH_ID, NodeStyle::Notable, POE2_ICON);
     let oracle = GraphNode {
         unlock_nodes: vec![UNSEEN_PATH_ID],
-        ..icon_node(2, NodeKind::Normal, POE2_ICON)
+        ..icon_node(2, NodeStyle::Normal, POE2_ICON)
     };
     let art = TreeArt::poe2_node_fixture()?;
     let mut drawing =
@@ -268,7 +268,7 @@ fn lists_and_redraws_in_full_color_the_poe2_nodes_named_as_the_hover() -> Result
 {
     let names = ["Shock Chance", "Shock Chance", "Lightning Damage"];
     let nodes = (1..).zip(names).map(|(id, name)| {
-        let mut node = icon_node(id, NodeKind::Normal, POE2_ICON);
+        let mut node = icon_node(id, NodeStyle::Normal, POE2_ICON);
         node.name = name.to_owned();
         node.position.x = f64::from(id) * 100.0;
         node

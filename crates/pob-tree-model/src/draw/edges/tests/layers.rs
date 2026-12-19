@@ -14,7 +14,7 @@ use crate::draw::DrawItem;
 use crate::draw::frame::Frame;
 use crate::draw::palette;
 use crate::draw::test_items::row;
-use crate::layout::{GraphNode, NodeKind, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::path::locked::UNSEEN_PATH_ID;
 use crate::test_support::node;
 
@@ -75,9 +75,9 @@ fn joins_the_path_to_the_allocated_nodes_by_its_first_edge_only() {
     let graph = TreeGraph::from_parts(
         Game::Poe1,
         vec![
-            node(1, NodeKind::Normal, 0.0, 0.0),
-            node(2, NodeKind::Normal, 0.0, 100.0),
-            node(3, NodeKind::Normal, 100.0, 50.0),
+            node(1, NodeStyle::Normal, 0.0, 0.0),
+            node(2, NodeStyle::Normal, 0.0, 100.0),
+            node(3, NodeStyle::Normal, 100.0, 50.0),
         ],
         vec![edge(1, 3, None), edge(2, 3, None)],
     );
@@ -110,7 +110,7 @@ fn strokes_the_split_personality_paths_along_their_orbits() {
 #[test]
 fn tints_gray_the_ascendancies_that_are_not_the_builds_own() {
     let graph = connected(Vec::new(), &[]);
-    let main = node(1, NodeKind::Normal, 0.0, 0.0);
+    let main = node(1, NodeStyle::Normal, 0.0, 0.0);
     let lich = ascendancy_node(3, "Lich", 0.0);
     let tints = |ascendancy: Option<&str>| {
         let mut marks = Marks::new(&[]);
@@ -127,10 +127,10 @@ fn tints_gray_the_ascendancies_that_are_not_the_builds_own() {
 #[test]
 fn tints_green_the_main_tree_connectors_that_the_unseen_path_unlocks() {
     let graph = connected(Vec::new(), &[]);
-    let main = node(1, NodeKind::Normal, 0.0, 0.0);
+    let main = node(1, NodeStyle::Normal, 0.0, 0.0);
     let oracle = GraphNode {
         unlock_nodes: vec![UNSEEN_PATH_ID],
-        ..node(2, NodeKind::Normal, 0.0, 0.0)
+        ..node(2, NodeStyle::Normal, 0.0, 0.0)
     };
     let oracle_ascendancy = ascendancy_node(4, "Oracle", 0.0);
     let lich = ascendancy_node(3, "Lich", 0.0);

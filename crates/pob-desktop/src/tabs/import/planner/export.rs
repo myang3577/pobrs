@@ -1,9 +1,9 @@
 //! Planner file snapshots and overwrite confirmation.
 
 use gpui::{App, Context, Task};
-use pob_app::BuildPlannerText;
-use pob_workbench::WorkbenchError;
-use pob_workbench::library::build_planner::{
+use pob_build::BuildPlannerText;
+use pob_session::SessionError;
+use pob_session::library::build_planner::{
     BuildPlannerWrite, PreparedPlannerExport, WrittenFile, loadout_outcome, single_file_outcome,
 };
 
@@ -49,14 +49,14 @@ impl PendingExport {
 }
 
 struct ExportResult {
-    result: Result<BuildPlannerWrite, WorkbenchError>,
+    result: Result<BuildPlannerWrite, SessionError>,
     pending: Option<PendingExport>,
 }
 
 impl PlannerSection {
     fn planner_text(&self, cx: &App) -> BuildPlannerText {
         let generated_item_text = self
-            .store
+            .session
             .read(cx)
             .build()
             .is_some_and(|b| b.build_planner.generated_item_text);
@@ -83,14 +83,14 @@ impl PlannerSection {
         };
         let query = {
             let destination = destination.clone();
-            self.store.read(cx).query(
-                move |workbench| {
+            self.session.read(cx).query(
+                move |session| {
                     let files = match kind {
                         ExportKind::Selected => {
-                            workbench.prepare_planner_file(&dir, path, &text, sets)
+                            session.prepare_planner_file(&dir, path, &text, sets)
                         }
                         ExportKind::Loadouts => {
-                            workbench.prepare_planner_loadouts(&dir, &path, &text)
+                            session.prepare_planner_loadouts(&dir, &path, &text)
                         }
                     }?;
                     Ok(PendingExport {
@@ -121,7 +121,7 @@ impl PlannerSection {
 
     fn show_export(
         &mut self,
-        work: Task<Result<ExportResult, WorkbenchError>>,
+        work: Task<Result<ExportResult, SessionError>>,
         destination: ExportDestination,
         cx: &mut Context<Self>,
     ) {

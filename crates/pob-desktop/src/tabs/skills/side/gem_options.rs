@@ -6,22 +6,22 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_core::build_xml::{GemOptions, MAX_DEFAULT_GEM_QUALITY};
-use pob_workbench::views::skill_views::options::{
+use pob_session::views::skill_views::options::{
     SORT_FIELD_CHOICES, default_level_choices, support_type_choices,
 };
 use rubigo::{
     Checkbox, NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, SelectOption, Theme,
 };
 
+use crate::session::SessionController;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
 use rubigo::TextTooltip;
 
 const LABEL_COL_WIDTH_PX: f32 = 148.0;
 
-/// Stateful `Gem Options` panel bound to [`WorkbenchStore`].
+/// Stateful `Gem Options` panel bound to [`SessionController`].
 pub(crate) struct GemOptionsPanel {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     game: Game,
     options: GemOptions,
     sort_field_select: Entity<Select>,
@@ -32,13 +32,13 @@ pub(crate) struct GemOptionsPanel {
 }
 
 impl GemOptionsPanel {
-    /// Creates the Gem Options panel bound to `store`.
+    /// Creates the Gem Options panel bound to `session`.
     pub(crate) fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let game = store.read(cx).active_game();
+        let game = session.read(cx).active_game();
         let sort_entries: Vec<SelectEntry> = SORT_FIELD_CHOICES
             .iter()
             .map(|choice| SelectEntry::option(choice.label))
@@ -66,7 +66,7 @@ impl GemOptionsPanel {
         });
 
         let subscriptions = vec![
-            cx.observe(&store, |this, _, cx| this.sync(cx)),
+            cx.observe(&session, |this, _, cx| this.sync(cx)),
             cx.subscribe(&sort_field_select, |this, _, event: &SelectEvent, cx| {
                 if let SelectEvent::Change(idx) = *event
                     && let Some(choice) = SORT_FIELD_CHOICES.get(idx)
@@ -116,7 +116,7 @@ impl GemOptionsPanel {
         ];
 
         let mut panel = Self {
-            store,
+            session,
             game,
             options: GemOptions::default(),
             sort_field_select,
@@ -131,10 +131,10 @@ impl GemOptionsPanel {
 
     fn sync(&mut self, cx: &mut Context<Self>) {
         let (game, options) = {
-            let store = self.store.read(cx);
+            let session = self.session.read(cx);
             (
-                store.active_game(),
-                store
+                session.active_game(),
+                session
                     .build()
                     .map_or_else(GemOptions::default, |b| b.gem_options),
             )
@@ -181,8 +181,8 @@ impl GemOptionsPanel {
     }
 
     fn commit_options(&self, next: GemOptions, cx: &mut Context<Self>) {
-        self.store
-            .update(cx, |store, cx| store.set_gem_options(next, cx));
+        self.session
+            .update(cx, |session, cx| session.set_gem_options(next, cx));
     }
 
     fn current_level_description(&self) -> Option<&'static str> {
@@ -195,7 +195,7 @@ impl GemOptionsPanel {
 
 impl Render for GemOptionsPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.store.read(cx).build().is_none() {
+        if self.session.read(cx).build().is_none() {
             return div().into_any_element();
         }
         let theme = Theme::get(cx);

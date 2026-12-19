@@ -274,10 +274,10 @@ pub(super) fn visible_row_range(
     first.min(total_rows)..last.max(first.min(total_rows))
 }
 
-/// Shape one visual row using its display text, colour spans, and optional IME mark.
+/// Shape one visual row using its display text, color spans, and optional IME mark.
 #[expect(
     clippy::too_many_arguments,
-    reason = "Shaping one visual row needs row bounds, display mapping, colour spans, IME mark, and font style."
+    reason = "Shaping one visual row needs row bounds, display mapping, color spans, IME mark, and font style."
 )]
 pub(super) fn shape_visual_row(
     row: &VisualRow,

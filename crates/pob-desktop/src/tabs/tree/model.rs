@@ -1,22 +1,22 @@
-//! The tree of the active game and the marks of the build on it, read from the workbench.
+//! The tree of the active game and the marks of the build on it, read from the session.
 
 use std::sync::Arc;
 
 use pob_core::Game;
 use pob_data_gen::game_data::JewelRadiusDef;
 use pob_data_gen::tree::PassiveTreeData;
+use pob_session::views::tree::nodes::{AttributeOptionView, TreeNodeKind, TreeNodeView};
+use pob_session::views::tree::overrides::NodeOverrideView;
+use pob_session::views::tree::{TattooView, TreeNodeViews, tree_node_views};
+use pob_session::{BuildSession, BuildView, SessionError};
 use pob_tree_model::art::{ImageId, TreeArt};
 use pob_tree_model::color::Rgba;
 use pob_tree_model::geometry::{Point, Size};
-use pob_tree_model::layout::{ClusterGraph, GraphNode, NodeKind, NodeOverride, TreeGraph};
+use pob_tree_model::layout::{ClusterGraph, GraphNode, NodeStyle, NodeTextOverride, TreeGraph};
 use pob_tree_model::overlay::{
     AnnotationIndex, FixedJewelRadii, SpecCompare, WeaponSetNodes, socket_radii,
 };
 use pob_tree_model::scene::{BuildMarks, NodeSet};
-use pob_workbench::views::tree::nodes::{AttributeOptionView, TreeNodeKind, TreeNodeView};
-use pob_workbench::views::tree::overrides::NodeOverrideView;
-use pob_workbench::views::tree::{TattooView, TreeNodeViews, tree_node_views};
-use pob_workbench::{BuildView, Workbench, WorkbenchError};
 use rustc_hash::FxHashMap;
 
 use super::raster::ArtPixmaps;
@@ -94,8 +94,8 @@ impl TreeData {
     /// # Errors
     ///
     /// Returns an error if the session is unavailable or the tree version is missing.
-    pub(crate) fn load(workbench: &Workbench, game: Game) -> Result<Option<Self>, WorkbenchError> {
-        let read = workbench.with_game_tree(game, |bundle, tree| {
+    pub(crate) fn load(session: &BuildSession, game: Game) -> Result<Option<Self>, SessionError> {
+        let read = session.with_game_tree(game, |bundle, tree| {
             let graph = TreeGraph::from_tree(tree);
             let shown = graph
                 .nodes()
@@ -103,7 +103,7 @@ impl TreeData {
                 .map(|node| (node.id, (node.position.x, node.position.y)));
             let views = tree_node_views(tree, bundle, shown);
             let ascendancies = tree_ascendancies(tree);
-            (graph, views, ascendancies, pob_app::jewel_radii(bundle))
+            (graph, views, ascendancies, pob_build::jewel_radii(bundle))
         })?;
         let Some((graph, views, ascendancies, radii)) = read else {
             return Ok(None);
@@ -113,11 +113,11 @@ impl TreeData {
             tattoo_groups,
             attribute_options,
         } = views;
-        let manifest = workbench.game_asset_manifest(game)?;
+        let manifest = session.assets().game_asset_manifest(game)?;
         let mut art = manifest.and_then(|manifest| TreeArt::new(&manifest, graph.version()));
         let pixmaps = art
             .as_mut()
-            .map_or_else(ArtPixmaps::default, |art| art_pixmaps(workbench, art));
+            .map_or_else(ArtPixmaps::default, |art| art_pixmaps(session, art));
         Ok(Some(Self {
             game,
             graph: Arc::new(graph),
@@ -132,14 +132,15 @@ impl TreeData {
     }
 }
 
-fn art_pixmaps(workbench: &Workbench, art: &mut TreeArt) -> ArtPixmaps {
+fn art_pixmaps(session: &BuildSession, art: &mut TreeArt) -> ArtPixmaps {
     let game = art.game();
     let paths: Vec<(ImageId, String)> = art
         .images()
         .map(|(id, path)| (id, path.to_owned()))
         .collect();
     for (id, path) in &paths {
-        let size = workbench
+        let size = session
+            .assets()
             .resolve_asset(game, path)
             .ok()
             .and_then(|file| image::image_dimensions(file).ok());
@@ -147,11 +148,11 @@ fn art_pixmaps(workbench: &Workbench, art: &mut TreeArt) -> ArtPixmaps {
             art.set_loaded(*id, Size::new(f64::from(width), f64::from(height)));
         }
     }
-    let workbench = workbench.clone();
+    let session = session.clone();
     let count = paths.len();
     ArtPixmaps::new(count, move |id| {
         let (_, path) = paths.get(id.index())?;
-        workbench.decode_sprite_sheet(game, path).ok()
+        session.assets().decode_sprite_sheet(game, path).ok()
     })
 }
 
@@ -180,14 +181,14 @@ pub(crate) struct BuildTree {
     pub(crate) overrides: FxHashMap<u32, NodeOverrideView>,
 }
 
-fn node_kind(kind: TreeNodeKind) -> NodeKind {
+fn node_style(kind: TreeNodeKind) -> NodeStyle {
     match kind {
-        TreeNodeKind::Normal => NodeKind::Normal,
-        TreeNodeKind::Notable => NodeKind::Notable,
-        TreeNodeKind::Keystone => NodeKind::Keystone,
-        TreeNodeKind::Mastery => NodeKind::Mastery,
-        TreeNodeKind::Socket => NodeKind::Socket,
-        TreeNodeKind::Start => NodeKind::Start,
+        TreeNodeKind::Normal => NodeStyle::Normal,
+        TreeNodeKind::Notable => NodeStyle::Notable,
+        TreeNodeKind::Keystone => NodeStyle::Keystone,
+        TreeNodeKind::Mastery => NodeStyle::Mastery,
+        TreeNodeKind::Socket => NodeStyle::Socket,
+        TreeNodeKind::Start => NodeStyle::Start,
     }
 }
 
@@ -202,7 +203,7 @@ fn cluster_node(view: &TreeNodeView) -> GraphNode {
         active_effect_image: view.active_effect_image.clone(),
         node_overlay: view.node_overlay.clone(),
         connection_art: view.connection_art.clone(),
-        ..GraphNode::new(view.id, node_kind(view.kind), Point::new(view.x, view.y))
+        ..GraphNode::new(view.id, node_style(view.kind), Point::new(view.x, view.y))
     }
 }
 
@@ -229,10 +230,10 @@ impl BuildTree {
                 .map(|&[from, to]| (from, to))
                 .collect(),
         };
-        let choices: Vec<NodeOverride> = build
+        let choices: Vec<NodeTextOverride> = build
             .node_overrides
             .iter()
-            .map(|view| NodeOverride {
+            .map(|view| NodeTextOverride {
                 node_id: view.node_id,
                 name: view.name.clone(),
                 icon: view.icon.clone(),
@@ -366,7 +367,7 @@ pub(crate) fn test_tree_node(id: u32, kind: TreeNodeKind, name: &str) -> TreeNod
         choice: None,
         variant_requirement: None,
         unlock_ascendancy: None,
-        flavour_text: Vec::new(),
+        flavor_text: Vec::new(),
         reminder_text: Vec::new(),
         connection_art: None,
         node_overlay: None,

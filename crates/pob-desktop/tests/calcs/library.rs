@@ -4,15 +4,15 @@ use gpui::{Modifiers, MouseButton, TestAppContext};
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree};
-use pob_workbench::Workbench;
+use pob_session::{BuildSession, SessionKind, Sessions};
 use serde_json::json;
 
 use super::{LIFE_OVERLAY_TOTAL, TestResult, check, gem, open_calcs_shell, spell};
 
-fn monster_workbench(
+fn monster_session(
     fixture: &DesktopFixture,
     game: Game,
-) -> Result<Workbench, Box<dyn std::error::Error>> {
+) -> Result<BuildSession, Box<dyn std::error::Error>> {
     let (tag, class, name) = match game {
         Game::Poe1 => ("PathOfBuilding", "Marauder", "Raise Spectre"),
         Game::Poe2 => ("PathOfBuilding2", "Sorceress", "Companion: Wolf"),
@@ -28,12 +28,19 @@ fn monster_workbench(
                            "nodes": [{"id": 1, "index": 0, "size": 0}]},
     })))?;
     let tree = desktop_tree(game)?;
-    let data_dir = fixture.write_bundle("data", &tree, &data)?;
+    let data_dir = fixture.write_game_data_with_tree("data", &tree, &data)?;
     let root = fixture.root();
-    let workbench = Workbench::new(root.join("builds"), root.join("settings.json"));
-    workbench.load_startup_data(&Ok(data_dir));
-    assert!(workbench.status()?.status.loaded_games.contains(&game));
-    workbench.import_build(&format!(
+    let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
+    sessions.load_game_data(&Ok(data_dir));
+    let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
+    assert!(
+        session
+            .status()?
+            .session_status
+            .loaded_games
+            .contains(&game)
+    );
+    session.import_build(&format!(
         r#"<{tag}><Build level="30" className="{class}" mainSocketGroup="1"/>
 <Tree activeSpec="1"><Spec classId="1" treeVersion="{}" nodes="1"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1">
@@ -41,7 +48,7 @@ fn monster_workbench(
 </SkillSet></Skills></{tag}>"#,
         tree.tree_version
     ))?;
-    Ok(workbench)
+    Ok(session)
 }
 
 #[gpui::test]
@@ -49,8 +56,8 @@ fn calcs_minion_buttons_open_the_monster_library(cx: &mut TestAppContext) {
     check(&(|| -> TestResult {
         for game in [Game::Poe1, Game::Poe2] {
             let fixture = DesktopFixture::new("calcs_monster_library")?;
-            let workbench = monster_workbench(&fixture, game)?;
-            let mut shell = open_calcs_shell(workbench, cx)?;
+            let session = monster_session(&fixture, game)?;
+            let mut shell = open_calcs_shell(session, cx)?;
             assert!(
                 !shell
                     .app
@@ -79,7 +86,7 @@ fn calcs_minion_buttons_open_the_monster_library(cx: &mut TestAppContext) {
 fn the_monster_library_takes_input_over_a_floating_calcs_panel(cx: &mut TestAppContext) {
     check(&(|| -> TestResult {
         let fixture = DesktopFixture::new("calcs_library_overlap")?;
-        let mut shell = open_calcs_shell(monster_workbench(&fixture, Game::Poe1)?, cx)?;
+        let mut shell = open_calcs_shell(monster_session(&fixture, Game::Poe1)?, cx)?;
         let save_button = "monster-library-save-btn";
         shell.click("calcs-manage-monsters")?;
         let save = shell.bounds(save_button).ok_or("no Save button")?.center();

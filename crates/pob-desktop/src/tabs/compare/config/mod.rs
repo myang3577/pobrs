@@ -13,9 +13,9 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_data_gen::game_data::ConfigOptionValue;
-use pob_workbench::edit::sets::compare::ComparedEdit;
-use pob_workbench::views::compare::config::{SECTION_GAP, SECTION_WIDTH};
-use pob_workbench::views::config_tab::{config_edit, value_text};
+use pob_session::edit::sets::compare::ComparedEdit;
+use pob_session::views::compare::config::{SECTION_GAP, SECTION_WIDTH};
+use pob_session::views::config_tab::{config_edit, value_text};
 use rubigo::{TextInput, TextInputEvent};
 
 use self::frame::{SectionFrame, Side, find_row};
@@ -67,8 +67,8 @@ impl CompareConfig {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let store = model.read(cx).store().clone();
-        let selector = cx.new(|cx| BuildSetSelector::config_set(store.clone(), cx));
+        let session = model.read(cx).session().clone();
+        let selector = cx.new(|cx| BuildSetSelector::config_set(session.clone(), cx));
         let search = cx.new(|cx| {
             TextInput::new(window, cx)
                 .placeholder("Search")
@@ -76,7 +76,7 @@ impl CompareConfig {
                 .max_chars(SEARCH_LIMIT)
         });
         let subscriptions = vec![
-            cx.observe(&store, |view, _, cx| view.sync(cx)),
+            cx.observe(&session, |view, _, cx| view.sync(cx)),
             cx.observe(&model, |_, _, cx| cx.notify()),
             cx.observe(&selector, |_, _, cx| cx.notify()),
             cx.subscribe(&search, |view, _, event, cx| {
@@ -113,11 +113,11 @@ impl CompareConfig {
     /// Loads the options of the game of the active build when the game or its data changes.
     fn sync(&mut self, cx: &mut Context<Self>) {
         let wanted = {
-            let store = self.model.read(cx).store().read(cx);
-            store
+            let session = self.model.read(cx).session().read(cx);
+            session
                 .build()
                 .map(|build| build.game)
-                .filter(|game| store.is_data_loaded(*game))
+                .filter(|game| session.is_data_loaded(*game))
         };
         if wanted != self.catalog_game
             || (wanted.is_some() && matches!(self.catalog, Catalog::Unloaded))
@@ -125,8 +125,8 @@ impl CompareConfig {
             self.catalog_game = wanted;
             self.controls.clear();
             self.frame.clear();
-            let store = self.model.read(cx).store().clone();
-            self.catalog = Catalog::load(&store, wanted, cx, |view| {
+            let session = self.model.read(cx).session().clone();
+            self.catalog = Catalog::load(&session, wanted, cx, |view| {
                 (&mut view.catalog, view.catalog_game)
             });
         }
@@ -152,9 +152,9 @@ impl CompareConfig {
         let Some(index) = self.model.read(cx).active() else {
             return;
         };
-        let store = self.model.read(cx).store().clone();
-        store.update(cx, |store, cx| {
-            store.run_edit(move |workbench| workbench.copy_compared_config(index), cx);
+        let session = self.model.read(cx).session().clone();
+        session.update(cx, |session, cx| {
+            session.run_edit(move |session| session.copy_compared_config(index), cx);
         });
     }
 
@@ -195,9 +195,9 @@ impl CompareConfig {
         };
         match side {
             Side::Primary => {
-                let store = self.model.read(cx).store().clone();
-                store.update(cx, |store, cx| {
-                    store.run_edit(move |workbench| workbench.apply_config_edit(edit), cx);
+                let session = self.model.read(cx).session().clone();
+                session.update(cx, |session, cx| {
+                    session.run_edit(move |session| session.apply_config_edit(edit), cx);
                 });
             }
             Side::Compared => self

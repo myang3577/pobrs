@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use super::{FrameState, NodeArtInput, NodePart};
 use crate::art::TreeArt;
 use crate::geometry::Size;
-use crate::layout::{GraphNode, NodeKind};
+use crate::layout::{GraphNode, NodeStyle};
 use crate::test_support;
 
 /// The `PoE` 1 icon of the fixtures.
@@ -205,7 +205,7 @@ fn radius_of(part: Option<NodePart<'_>>) -> Option<f64> {
 }
 
 /// A node of `kind` named `n{id}` at the tree origin, with `icon`.
-fn icon_node(id: u32, kind: NodeKind, icon: &str) -> GraphNode {
+fn icon_node(id: u32, kind: NodeStyle, icon: &str) -> GraphNode {
     GraphNode {
         icon: Some(icon.to_owned()),
         ..test_support::node(id, kind, 0.0, 0.0)

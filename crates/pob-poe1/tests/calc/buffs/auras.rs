@@ -61,7 +61,7 @@ fn aura_spec(groups: &'static str, nodes: &'static [u32]) -> Spec<'static> {
 }
 
 #[test]
-fn aura_grants_armour_and_reserves_mana() -> TestResult {
+fn aura_grants_armor_and_reserves_mana() -> TestResult {
     let out = run(&aura_spec(DETERMINATION, &[]), &[START_NODE])?;
     assert_eq!(out.stat("Armour"), 100.0);
     // Level 1 Marauder has 47 mana. 50 percent reserved rounds up to 24.
@@ -118,7 +118,7 @@ fn disabled_group_has_no_effect() -> TestResult {
 
 #[test]
 fn disabled_main_group_has_its_aura() -> TestResult {
-    // With the real Determination, upstream gives 164 armour and 24 mana reserved for a disabled
+    // With the real Determination, upstream gives 164 armor and 24 mana reserved for a disabled
     // main group, as for an enabled one.
     let out = run(&aura_spec(DISABLED_MAIN, &[]), &[START_NODE])?;
     assert_eq!(out.stat("Armour"), 100.0);
@@ -196,7 +196,7 @@ fn skill_data_reservation_overrides_the_gem_level_even_with_zero() -> TestResult
     let out = crate::calc::fixtures::eval_bundle(&aura_spec(LINKED, &[]), &[START_NODE], &bundle)?;
     // Eternal Blessing works like this: the support removes the reservation of the aura.
     assert_eq!(out.stat("ManaReserved"), 0.0);
-    // The support increases the 100 Armour of the aura by 50 percent.
+    // The support increases the 100 Armor of the aura by 50 percent.
     assert_eq!(out.stat("Armour"), 150.0);
     Ok(())
 }
@@ -292,13 +292,13 @@ fn vest(base: &'static str) -> Spec<'static> {
 }
 
 #[test]
-fn armour_gives_physical_damage_reduction_against_default_enemy() -> TestResult {
+fn armor_gives_physical_damage_reduction_against_default_enemy() -> TestResult {
     let spec = Spec {
         config: &[r#"<Input name="enemyIsBoss" string="Pinnacle"/>"#],
         ..vest("Plate Vest")
     };
     let out = run(&spec, &[START_NODE])?;
-    // Enemy hit: round(100 * 1.5 * 8 / 4.4) = 273. Armour 100 gives round(100 / 1465 * 100) = 7.
+    // Enemy hit: round(100 * 1.5 * 8 / 4.4) = 273. Armor 100 gives round(100 / 1465 * 100) = 7.
     assert_eq!(out.stat("PhysicalDamageReduction"), 7.0);
     Ok(())
 }

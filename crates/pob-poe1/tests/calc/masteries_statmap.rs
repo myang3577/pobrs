@@ -1,7 +1,7 @@
 //! Integration tests for masteries, per-skill `stat_map`, gem quality, `customMods`,
 //! negative evasion, and `PoE` 1 oracle-diagnosed mechanics.
 
-use pob_core::build_xml::{NodeOverride, Unmodelled};
+use pob_core::build_xml::{NodeOverride, Unmodeled};
 use pob_data_gen::constants::SkillStatMapping;
 use pob_poe1::calc::calculate_build;
 use serde_json::json;
@@ -91,7 +91,7 @@ fn overridden_mastery_nodes_drop_their_selected_effect() -> TestResult {
         icon: None,
         active_effect_image: None,
         lines: vec!["+7 to maximum Mana".to_owned()],
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }];
     let out = calculate_build(&doc, &tree_data, &data()?, &constants()?)?;
     assert_eq!(out.stat("Life"), plain.stat("Life"));
@@ -125,7 +125,7 @@ fn a_runegraft_on_a_mastery_counts_as_its_own_mastery_type() -> TestResult {
         icon: None,
         active_effect_image: None,
         lines: vec!["Buffs on you expire 30% slower".to_owned()],
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }];
     let out = calculate_build(&doc, &tree_data, &data()?, &constants()?)?;
     // `Life Mastery` and `Runegraft Mastery` are two types.
@@ -180,7 +180,7 @@ fn gem_quality_stats_truncate_toward_zero_and_scale_skill() -> TestResult {
         ..Spec::default()
     };
     let out = eval_bundle(&spec, &[START_NODE], &bundle)?;
-    // 100 base + trunc(1.5 * 21) = 100 + 31 = 131 Armour.
+    // 100 base + trunc(1.5 * 21) = 100 + 31 = 131 Armor.
     assert_eq!(out.stat("Armour"), 131.0);
     Ok(())
 }

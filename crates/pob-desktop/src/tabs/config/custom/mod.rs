@@ -9,22 +9,22 @@ mod tests;
 use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, Pixels, Subscription, Window, px,
 };
-use pob_app::{AppError, CustomModifierInput};
+use pob_build::{BuildError, CustomModifierInput};
 use pob_core::Game;
-use pob_workbench::views::config_tab::custom_mods::{
+use pob_session::views::config_tab::custom_mods::{
     append_line, default_group, new_group, save_groups,
 };
-use pob_workbench::views::config_views::CustomModBlockView;
-use pob_workbench::{BuildView, Workbench, WorkbenchError};
+use pob_session::views::config_views::CustomModBlockView;
+use pob_session::{BuildSession, BuildView, SessionError};
 use rubigo::{ColorSpan, TextArea, TextAreaEvent, TextInput, TextInputEvent};
 
 use self::lines::LineSupport;
 use super::browser::{ModBrowser, ModBrowserEvent};
 use super::preview::{Preview, PreviewTarget};
+use crate::session::SessionController;
+use crate::session::outbox::Outbox;
 use crate::widgets::colors;
 use crate::widgets::focus_within::FocusWithin;
-use crate::workbench::WorkbenchStore;
-use crate::workbench::outbox::Outbox;
 
 /// Height of a new modifier editor.
 const EDITOR_HEIGHT: f32 = 80.;
@@ -53,7 +53,7 @@ struct OpenBrowser {
 
 /// The custom modifiers section of the Configuration tab.
 pub(super) struct CustomMods {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     blocks: Vec<Block>,
     next_key: usize,
     outbox: Outbox<GroupsSend>,
@@ -85,13 +85,13 @@ struct GroupsSend {
 
 /// Writes the groups to the build. A send that waited behind a switch to another config set
 /// changes nothing: the groups are of the set that the switch replaced.
-fn send_groups(workbench: &Workbench, send: GroupsSend) -> Result<BuildView, WorkbenchError> {
-    if workbench.active_config_set()? == Some(send.config_set) {
-        workbench.set_custom_modifier_blocks(send.groups)
+fn send_groups(session: &BuildSession, send: GroupsSend) -> Result<BuildView, SessionError> {
+    if session.active_config_set()? == Some(send.config_set) {
+        session.set_custom_modifier_blocks(send.groups)
     } else {
-        workbench
+        session
             .build_view()?
-            .ok_or_else(|| AppError::NoActiveBuild.into())
+            .ok_or_else(|| BuildError::NoActiveBuild.into())
     }
 }
 
@@ -118,17 +118,19 @@ fn inputs(saved: &[CustomModBlockView]) -> Vec<CustomModifierInput> {
 
 impl CustomMods {
     pub(super) fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let preview = cx.new(|_| Preview::default());
         let subscriptions = vec![
-            cx.observe_in(&store, window, |this, _, window, cx| this.sync(window, cx)),
+            cx.observe_in(&session, window, |this, _, window, cx| {
+                this.sync(window, cx);
+            }),
             cx.observe(&preview, |_, _, cx| cx.notify()),
         ];
         let mut mods = Self {
-            store,
+            session,
             blocks: Vec::new(),
             next_key: 0,
             outbox: Outbox::default(),
@@ -152,12 +154,12 @@ impl CustomMods {
     /// outside the editor, such as an undo, shows when no edit waits.
     fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (scope, saved, game) = {
-            let store = self.store.read(cx);
-            let Some(build) = store.build() else {
+            let session = self.session.read(cx);
+            let Some(build) = session.build() else {
                 return;
             };
             (
-                (store.build_generation(), build.sets.active_config_set),
+                (session.build_generation(), build.sets.active_config_set),
                 build.custom_mod_blocks.clone(),
                 build.game,
             )
@@ -293,7 +295,7 @@ impl CustomMods {
                 config_set,
                 groups: save_groups(&self.views()),
             };
-            self.outbox.send(send, &self.store, send_groups, cx);
+            self.outbox.send(send, &self.session, send_groups, cx);
         }
         self.name_fields(cx);
         self.refresh_preview(cx);
@@ -356,7 +358,7 @@ impl CustomMods {
             return;
         }
         let check = cx.background_executor().spawn(async move {
-            let results = pob_app::check_custom_mod_lines(game, &missing);
+            let results = pob_build::check_custom_mod_lines(game, &missing);
             (missing, results)
         });
         cx.spawn(async move |this, cx| {
@@ -398,7 +400,7 @@ impl CustomMods {
     /// modifiers has none.
     pub(super) fn refresh_preview(&mut self, cx: &mut Context<Self>) {
         let shows_diffs = self
-            .store
+            .session
             .read(cx)
             .build()
             .is_none_or(|build| build.view_state.show_item_stat_differences);
@@ -406,9 +408,9 @@ impl CustomMods {
             let view = &self.blocks.get(index)?.view;
             (!view.text.trim().is_empty()).then_some(PreviewTarget::Group(index, !view.enabled))
         });
-        let store = self.store.clone();
+        let session = self.session.clone();
         self.preview
-            .update(cx, |preview, cx| preview.update(target, &store, cx));
+            .update(cx, |preview, cx| preview.update(target, &session, cx));
     }
 
     /// Ends the hover when another tab opens.
@@ -421,7 +423,7 @@ impl CustomMods {
         let Some(game) = self.game else {
             return;
         };
-        let browser = cx.new(|cx| ModBrowser::new(&self.store, game, window, cx));
+        let browser = cx.new(|cx| ModBrowser::new(&self.session, game, window, cx));
         let subscription = cx.subscribe(&browser, move |this, _, event, cx| {
             if let ModBrowserEvent::Add(modifier) = event {
                 this.append(key, modifier, cx);

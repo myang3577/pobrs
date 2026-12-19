@@ -8,7 +8,7 @@ use pob_data_gen::game_data::SkillDef;
 use super::buff_effect::{build_skill_buff_setup, skill_cfg};
 use super::{GemEffect, GemGroup, link_supports};
 use crate::calc::modlib;
-use crate::calc::offence::skill::groups::is_enabled;
+use crate::calc::offense::skill::groups::is_enabled;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -48,7 +48,7 @@ fn summoned_types<'a>(
     linked: &[GemEffect<'a>],
 ) -> BTreeSet<&'a str> {
     let own = if base_flag(skill, "spectre") {
-        &env.doc.meta.spectres
+        &env.doc.meta.specters
     } else {
         &skill.minion_list
     };

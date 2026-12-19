@@ -1,16 +1,16 @@
 //! The custom modifier groups: live edits, groups, the enable check box, and its stat change.
 
 use gpui::TestAppContext;
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use pob_desktop::actions::{SelectTab5, SelectTab6};
-use pob_workbench::views::config_views::CustomModBlockView;
+use pob_session::views::config_views::CustomModBlockView;
 
 use super::{CONFIG_XML, Config, open_config};
 use crate::support::new_fixture;
 
 fn groups(config: &mut Config<'_>) -> Vec<CustomModBlockView> {
-    config.store.read_with(config.cx, |store, _| {
-        store
+    config.session.read_with(config.cx, |session, _| {
+        session
             .build()
             .map_or_else(Vec::new, |build| build.custom_mod_blocks.clone())
     })
@@ -25,8 +25,8 @@ fn group(title: &str, enabled: bool, text: &str) -> CustomModBlockView {
 }
 
 fn life(config: &mut Config<'_>) -> Option<f64> {
-    config.store.read_with(config.cx, |store, _| {
-        store
+    config.session.read_with(config.cx, |session, _| {
+        session
             .build()
             .and_then(|build| build.stats.get("Life").copied())
     })
@@ -147,8 +147,8 @@ fn groups_stay_across_tab_switches_and_reset_for_a_new_build(cx: &mut TestAppCon
         groups(&mut config),
         [group("Default", true, "+7 to Strength")]
     );
-    config.store.update(config.cx, |store, cx| {
-        store.import_build(CONFIG_XML.to_owned(), ImportTarget::New, None, cx);
+    config.session.update(config.cx, |session, cx| {
+        session.import_build(CONFIG_XML.to_owned(), ImportTarget::New, None, cx);
     });
     config.cx.run_until_parked();
     config.cx.dispatch_action(SelectTab5);
