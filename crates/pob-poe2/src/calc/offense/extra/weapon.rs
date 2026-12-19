@@ -48,18 +48,28 @@ pub(in crate::calc) fn uses_main_hand_martial_weapon(setup: &SkillSetup, env: &E
         )
 }
 
-/// True when the equipped weapons and shield cannot use the skill, so upstream disables it.
-pub(in crate::calc) fn weapon_disabled(skill: &SkillDef, setup: &SkillSetup, env: &Env) -> bool {
+/// Why the equipped weapons and shield cannot use the skill, so upstream disables it
+/// (`disableReason`). `None` when the skill can use them. A later reason replaces an earlier one
+/// as upstream sets them (`CalcActiveSkill.lua:517-590`).
+pub(in crate::calc) fn weapon_disable_reason(
+    skill: &SkillDef,
+    setup: &SkillSetup,
+    env: &Env,
+) -> Option<&'static str> {
     let has_type = |name: &str| setup.types.contains(name);
     let shield_attack = setup.skill_flags.contains("shieldAttack");
-    if (shield_attack || has_type("RequiresShield")) && !env.gear.has_shield {
-        return true;
-    }
+    let mut reason = ((shield_attack || has_type("RequiresShield")) && !env.gear.has_shield)
+        .then_some("This skill requires a Shield");
     if shield_attack {
-        return false;
+        return reason;
     }
+    let main_hand_unusable = Some("Main Hand weapon is not usable with this skill");
     if uses_main_hand_martial_weapon(setup, env) {
-        return env.gear.weapon.is_none();
+        return if env.gear.weapon.is_none() {
+            main_hand_unusable
+        } else {
+            reason
+        };
     }
     let as_though = unarmed_as_though(env);
     let main_hand = env
@@ -68,26 +78,42 @@ pub(in crate::calc) fn weapon_disabled(skill: &SkillDef, setup: &SkillSetup, env
         .as_ref()
         .map_or(UNARMED, |w| w.kind.as_str());
     if !accepts(skill, main_hand, as_though) {
-        return true;
+        reason = main_hand_unusable;
     }
     if has_type("MainHandOnly") || setup.skill_flags.contains("forceMainHand") {
-        return false;
+        return reason;
     }
+    let off_hand_unusable = "Off Hand weapon is not usable with this skill";
     match &env.gear.offhand {
-        Some(offhand) => {
-            !accepts(skill, &offhand.kind, None)
-                || has_type("DualWieldRequiresDifferentTypes") && offhand.kind == main_hand
+        Some(offhand) if !accepts(skill, &offhand.kind, None) => reason.or(Some(off_hand_unusable)),
+        Some(offhand)
+            if has_type("DualWieldRequiresDifferentTypes") && offhand.kind == main_hand =>
+        {
+            reason.or(Some("Weapon Types Need to be Different"))
         }
-        None => has_type("DualWieldOnly"),
+        None if has_type("DualWieldOnly") => reason.or(Some(off_hand_unusable)),
+        _ => reason,
     }
 }
 
-/// Whether the player cannot use the skill: its weapons do not fit, or a modifier disables the
-/// skill (`CalcActiveSkill.lua:726`).
-pub(in crate::calc) fn skill_disabled(skill: &SkillDef, setup: &SkillSetup, env: &Env) -> bool {
+/// Why the player cannot use the skill: its weapons do not fit, or a modifier disables the
+/// skill (`CalcActiveSkill.lua:750`). `None` when the skill can be used.
+pub(in crate::calc) fn skill_disable_reason(
+    skill: &SkillDef,
+    setup: &SkillSetup,
+    env: &Env,
+) -> Option<&'static str> {
     let cfg = skill_cfg(skill, &setup.types);
     let flag = |name: &str| env.db.flag(&[name], &cfg);
-    weapon_disabled(skill, setup, env) || flag("DisableSkill") && !flag("EnableSkill")
+    if flag("DisableSkill") && !flag("EnableSkill") {
+        return Some("Skills of this type are disabled");
+    }
+    weapon_disable_reason(skill, setup, env)
+}
+
+/// Whether the player cannot use the skill ([`skill_disable_reason`]).
+pub(in crate::calc) fn skill_disabled(skill: &SkillDef, setup: &SkillSetup, env: &Env) -> bool {
+    skill_disable_reason(skill, setup, env).is_some()
 }
 
 /// Removes what a disabled skill gives: upstream wipes its flags, except `disable`, and returns

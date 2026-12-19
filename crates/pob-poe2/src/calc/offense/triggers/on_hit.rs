@@ -6,7 +6,7 @@ use pob_core::mod_db::{ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
 
 use super::sources::{Source, SourceKind, SourceRule};
-use super::{PreparedSkill, SkillInstance, SkillKey, TriggerContext, TriggerEffect};
+use super::{PreparedSkill, SkillInstance, SkillKey, Trigger, TriggerContext, TriggerEffect};
 use crate::calc::breakdown::calcs::offense::triggers::{
     self as calcs, CooldownText, SkillRateText, SourceText, TriggerChance,
 };
@@ -279,7 +279,7 @@ impl TriggerContext<'_> {
         triggered: &SkillInstance<'_, '_>,
         config: TriggerConfig,
         waiting: &[SkillKey],
-    ) -> Option<TriggerEffect> {
+    ) -> Trigger {
         let rule = SourceRule {
             kind: config.kind,
             needs_hit: config.event != Event::Use,
@@ -294,7 +294,10 @@ impl TriggerContext<'_> {
                 best = Some(source);
             }
         }
-        let source = best?;
+        let triggered_name = &triggered.main.skill.name;
+        let Some(source) = best else {
+            return Trigger::self_cast(format!("No {triggered_name} Triggering Skill Found"));
+        };
         let mods = source.skill.triggered_skill_mods();
         let mut prepared = self.prepare(triggered.main, triggered.slot);
         prepared.db.add_list(&mods);
@@ -340,8 +343,9 @@ impl TriggerContext<'_> {
         } else {
             Vec::new()
         };
-        Some(TriggerEffect {
-            name: triggered.main.skill.name.clone(),
+        Trigger::Effect(TriggerEffect {
+            name: triggered_name.clone(),
+            info: format!("{triggered_name}'s Trigger: {}", source.main.skill.name),
             rate,
             overlaps: config
                 .overlaps

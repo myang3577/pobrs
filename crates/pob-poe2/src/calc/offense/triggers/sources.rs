@@ -3,7 +3,7 @@
 use pob_core::build_xml::GemSpec;
 use pob_data_gen::game_data::SkillDef;
 
-use super::{PreparedSkill, SkillInstance, TriggerContext};
+use super::{PreparedSkill, SkillInstance, Trigger, TriggerContext};
 use crate::calc::damage::is_elemental;
 use crate::calc::offense::hands::{CombinedHandStats, HandResult};
 use crate::calc::offense::{SkillEvaluation, evaluate_skill, extra};
@@ -234,7 +234,7 @@ impl<'a> TriggerContext<'a> {
                 self.action_speed,
                 SkillEvaluation {
                     stats: Some(&mut out),
-                    trigger: trigger.as_ref(),
+                    trigger: trigger.as_ref().and_then(Trigger::effect),
                     ..SkillEvaluation::default()
                 },
             );

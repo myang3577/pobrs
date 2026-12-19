@@ -3,6 +3,7 @@
 mod average;
 mod breakdowns;
 mod full_dps;
+mod messages;
 mod support_fixtures;
 mod support_triggers;
 

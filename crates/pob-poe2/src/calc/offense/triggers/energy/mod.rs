@@ -7,13 +7,13 @@
 use pob_core::breakdown::CalcBreakdown;
 use pob_core::build_xml::GemSpec;
 use pob_core::calc_mode::tabulated_mods;
-use pob_core::mod_db::{ModStore, ModType};
+use pob_core::mod_db::{Mod, ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
 
 mod gain;
 
 use super::sources::{SourceKind, is_disabled};
-use super::{PreparedSkill, SkillInstance, SkillKey, TriggerContext, TriggerEffect};
+use super::{PreparedSkill, SkillInstance, SkillKey, Trigger, TriggerContext, TriggerEffect};
 use crate::calc::breakdown::calcs::offense::triggers::energy::{
     self as calcs, EnergyText, MaxEnergyText, TriggerText,
 };
@@ -123,6 +123,65 @@ struct MetaGem<'a> {
 }
 
 impl MetaGem<'_> {
+    /// What triggers the skills of the meta gem (`infoMessage`): the skill whose events give the
+    /// Energy, or the meta gem itself (`CalcTriggers.lua:558-563`).
+    fn trigger_info(&self, gain: &EnergyGain, has_source: bool) -> String {
+        let name = &self.main.skill.name;
+        if has_source {
+            format!(
+                "{name}'s Trigger: {}",
+                gain.source.as_deref().unwrap_or_default()
+            )
+        } else {
+            format!("{name} Trigger")
+        }
+    }
+
+    /// The trigger of a meta gem whose events give no Energy, so it never triggers. Without a
+    /// skill that causes the events, the player uses the skill (`CalcTriggers.lua:470-488`).
+    fn without_energy(
+        &self,
+        gain: &EnergyGain,
+        has_source: bool,
+        mods: Vec<Mod>,
+        breakdowns: bool,
+    ) -> Trigger {
+        let name = &self.main.skill.name;
+        let event = self.source.event();
+        if !has_source {
+            return Trigger::self_cast(format!("{name} gains no Energy from {event}s"));
+        }
+        let source = gain.source.as_deref().unwrap_or_default();
+        let lines = vec![format!(
+            "{name} gains no Energy from {event}s with {source}"
+        )];
+        Trigger::Effect(TriggerEffect {
+            name: name.clone(),
+            info: self.trigger_info(gain, has_source),
+            mods,
+            outputs: vec![("SkillTriggerRate", 0.0)],
+            breakdowns: if breakdowns {
+                vec![("SkillTriggerRate", CalcBreakdown::lines(lines))]
+            } else {
+                Vec::new()
+            },
+            ..TriggerEffect::default()
+        })
+    }
+
+    /// Why the meta gem cannot trigger its skills with its Energy: none of them costs Energy, or
+    /// an Invocation cannot store the cost (`CalcTriggers.lua:449-460`).
+    fn energy_problem(&self) -> Option<String> {
+        let name = &self.main.skill.name;
+        let energy_per_trigger = self.energy_per_trigger();
+        if energy_per_trigger <= 0.0 {
+            return Some(format!("{name} has no socketed skills that use Energy"));
+        }
+        self.capacity()
+            .is_some_and(|capacity| energy_per_trigger > capacity)
+            .then(|| format!("{name} cannot store enough Energy to trigger its socketed skills"))
+    }
+
     fn is_invocation(&self) -> bool {
         self.skill.has_type("Invocation")
     }
@@ -281,7 +340,7 @@ impl<'a> TriggerContext<'a> {
         &self,
         triggered: &SkillInstance<'_, '_>,
         waiting: &[SkillKey],
-    ) -> Option<TriggerEffect> {
+    ) -> Option<Trigger> {
         let skill = triggered.main;
         let mut types = skill.skill.skill_types.iter().cloned().collect();
         let (source, meta_gem) =
@@ -293,35 +352,21 @@ impl<'a> TriggerContext<'a> {
             return None;
         }
         let meta = self.meta_gem(triggered, meta_gem, source)?;
-        let energy_per_trigger = meta.energy_per_trigger();
-        let cannot_store = meta
-            .capacity()
-            .is_some_and(|capacity| energy_per_trigger > capacity);
-        if energy_per_trigger <= 0.0 || cannot_store {
-            return None;
+        let meta_name = &meta.main.skill.name;
+        if let Some(message) = meta.energy_problem() {
+            return Some(Trigger::self_cast(message));
         }
-        let (gain, has_source) = self.energy_gain(&meta, waiting)?;
+        let energy_per_trigger = meta.energy_per_trigger();
+        let Some((gain, has_source)) = self.energy_gain(&meta, waiting) else {
+            let message = format!("No {meta_name} Triggering Skill Found");
+            return Some(Trigger::self_cast(message));
+        };
         let mods = meta.skill.triggered_skill_mods();
         let breakdowns = self.defense.breakdowns.is_some();
         if gain.per_event * gain.events_per_second <= 0.0 {
-            let lines = vec![format!(
-                "{} gains no Energy from {}s with {}",
-                meta.main.skill.name,
-                meta.source.event(),
-                gain.source.as_deref().unwrap_or_default()
-            )];
-            return has_source.then(|| TriggerEffect {
-                name: meta.main.skill.name.clone(),
-                mods,
-                outputs: vec![("SkillTriggerRate", 0.0)],
-                breakdowns: if breakdowns {
-                    vec![("SkillTriggerRate", CalcBreakdown::lines(lines))]
-                } else {
-                    Vec::new()
-                },
-                ..TriggerEffect::default()
-            });
+            return Some(meta.without_energy(&gain, has_source, mods, breakdowns));
         }
+        let info = meta.trigger_info(&gain, has_source);
         let (events, energy) = meta.trigger_cost(gain.per_event);
         let own_cooldown = cooldown(self, &prepared, skill.skill);
         let mut cap = own_cooldown.as_ref().map(|cooldown| 1.0 / cooldown.value);
@@ -358,14 +403,15 @@ impl<'a> TriggerContext<'a> {
         } else {
             Vec::new()
         };
-        Some(TriggerEffect {
-            name: meta.main.skill.name.clone(),
+        Some(Trigger::Effect(TriggerEffect {
+            name: meta_name.clone(),
+            info,
             rate,
             overlaps: None,
             mods,
             outputs,
             breakdowns,
-        })
+        }))
     }
 
     /// The meta gem `gem` in the socket group of the triggered skill.

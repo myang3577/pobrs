@@ -15,7 +15,7 @@ use super::super::triggers::{self, SourceHits, TriggerEffect};
 use super::super::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage, apply_seals,
     apply_spell_damage_to_attacks, average, build_enemy, costs, hands, is_dual_wield,
-    is_trap_or_mine, outputs, prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
+    is_trap_or_mine, outputs, prepare_skill_setup, skill_cfg, skill_disable_reason, unarmed_weapon,
 };
 use super::cull::{Cull, cull_multiplier};
 use super::{breakdown, leech, mod_queries, skill_state};
@@ -89,8 +89,9 @@ pub(in crate::calc::offense) fn evaluate_skill(
     let is_attack = is_weapon_attack(&mh_cfg);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
     let triggered_by_savior = triggers::triggered_by_savior(main.skill, &setup);
-    if main.minion.is_none() && skill_disabled(main.skill, &setup, env) {
-        record_unusable_skill(main, (env, &mh_cfg), out, breakdown);
+    let disable_reason = skill_disable_reason(main.skill, &setup, env);
+    if let Some(reason) = disable_reason.filter(|_| main.minion.is_none()) {
+        record_unusable_skill(main, (env, &mh_cfg, reason), out, breakdown);
         let summary = SkillSummary {
             triggered_by_savior,
             ..SkillSummary::default()
@@ -312,12 +313,13 @@ const AVERAGED_HAND_STATS: [&str; 11] = [
 /// Outputs of a skill that the equipment cannot use. Its gem has no level modifiers.
 fn record_unusable_skill(
     main: &MainSkill<'_>,
-    (env, cfg): (&Env, &EvalConfig),
+    (env, cfg, reason): (&Env, &EvalConfig, &str),
     out: Option<&mut CalcOutput>,
     breakdown: Option<(&BuildDocument, &mut StatBreakdown)>,
 ) {
     if let Some(o) = out {
         o.skill = skill_state::disabled(&env.db, cfg);
+        o.skill.disable_reason = Some(reason.to_owned());
         o.set("CombinedDPS", 0.0);
         if main.has_source() {
             o.set_flag("GemHasLevel", true);

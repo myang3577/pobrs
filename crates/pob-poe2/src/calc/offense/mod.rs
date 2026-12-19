@@ -43,7 +43,9 @@ use self::extra::{
     apply_spell_damage_to_attacks, apply_warcry_damage_mods, has_fixed_hit_time,
     has_fixed_use_time, has_normal_speed, max_stages,
 };
-pub(super) use self::extra::{disable_setup, skill_disabled, weapon_disabled};
+pub(super) use self::extra::{
+    disable_setup, skill_disable_reason, skill_disabled, weapon_disable_reason,
+};
 use self::full_dps::compute_full_dps;
 use self::hands::CombinedHandStats;
 pub(in crate::calc) use self::hands::{HandResult, PassContext};
@@ -53,7 +55,7 @@ use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, unarmed_weapon};
 pub(super) use self::skill_cfg::apply_minion_skill_conditions;
 use self::skill_cfg::{apply_use_conditions, is_ranged_weapon, skill_cfg};
 pub(in crate::calc) use self::skill_cfg::{is_fake_hit, is_weapon_attack};
-use self::triggers::TriggerContext;
+use self::triggers::{SkillInfo, Trigger, TriggerContext};
 use super::items::Weapon;
 use super::output::CalcOutput;
 use super::setup::Env;
@@ -513,7 +515,7 @@ pub(super) fn calculate(
         }
         .resolve(&main, slot);
         let (player_queries, minion_queries) = queries.split(minion.is_some());
-        evaluate_skill(
+        let (summary, _) = evaluate_skill(
             env,
             &main,
             slot,
@@ -523,10 +525,15 @@ pub(super) fn calculate(
             SkillEvaluation {
                 stats: Some(out),
                 breakdown: breakdown.map(|b| (doc, b)),
-                trigger: trigger.as_ref(),
+                trigger: trigger.as_ref().and_then(Trigger::effect),
                 queries: player_queries,
             },
         );
+        let info = SkillInfo {
+            umbral_well: minion.as_ref().is_some_and(|minion| minion.umbral_well),
+            savior: summary.triggered_by_savior,
+        };
+        info.set_messages(trigger.as_ref(), &mut out.skill);
         if let Some(mut minion) = minion {
             let mut minion_out = out.child();
             minion.apply_buffs(env);
