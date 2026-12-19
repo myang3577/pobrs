@@ -17,9 +17,9 @@ use gpui::{
     Styled, Subscription, Task, Window, div, px,
 };
 use pob_core::Game;
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::mod_dialogs::ItemDialogButton;
-use pob_workbench::{BuildView, Workbench, WorkbenchError};
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::mod_dialogs::ItemDialogButton;
+use pob_session::{BuildSession, BuildView, SessionError};
 use rubigo::Theme;
 
 use self::affixes::AffixControls;
@@ -30,8 +30,8 @@ use self::runes::RuneControls;
 use self::sockets::SocketControls;
 use self::variants::VariantControls;
 use super::dialogs::run_item_edit;
+use crate::session::{EditOutcome, SessionController};
 use crate::widgets::colors;
-use crate::workbench::{EditOutcome, WorkbenchStore};
 
 /// A dialog that the controls ask the Items tab to open.
 #[derive(Debug, Clone)]
@@ -46,7 +46,7 @@ pub(super) enum ItemControlsEvent {
 
 /// The controls of one opened display item.
 pub(super) struct ItemControls {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     item_id: u32,
     game: Game,
     variants: VariantControls,
@@ -65,21 +65,23 @@ pub(super) struct ItemControls {
 impl EventEmitter<ItemControlsEvent> for ItemControls {}
 
 impl ItemControls {
-    /// The controls of display item `item_id` of `store`.
+    /// The controls of display item `item_id` of `session`.
     pub(super) fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         item_id: u32,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let game = store.read(cx).active_game();
-        let mut subscriptions = vec![cx.observe(&store, |controls, _, cx| controls.sync(cx))];
+        let game = session.read(cx).active_game();
+        let mut subscriptions = vec![cx.observe(&session, |controls, _, cx| controls.sync(cx))];
         let sockets = SocketControls::new(window, &mut subscriptions, cx);
         let properties = PropertyControls::new(game, window, &mut subscriptions, cx);
-        let affixes = AffixControls::new(&store, &mut subscriptions, cx);
+        let affixes = AffixControls::new(&session, &mut subscriptions, cx);
         let ranges = RangeControls::new(&mut subscriptions, cx);
         let runes = (game == Game::Poe2).then(|| {
-            let task = store.read(cx).query(move |wb| wb.list_runes(game), cx);
+            let task = session
+                .read(cx)
+                .query(move |session| session.list_runes(game), cx);
             cx.spawn(async move |controls, cx| {
                 // Without the catalog the drop-downs show the rune names only.
                 let Ok(catalog) = task.await else {
@@ -92,7 +94,7 @@ impl ItemControls {
             })
         });
         let mut controls = Self {
-            store,
+            session,
             item_id,
             game,
             variants: VariantControls::default(),
@@ -112,7 +114,7 @@ impl ItemControls {
 
     /// The display item that the controls edit, while it is open.
     fn item<'a>(&self, cx: &'a App) -> Option<&'a DisplayItemView> {
-        self.store
+        self.session
             .read(cx)
             .build()?
             .display_item
@@ -122,18 +124,18 @@ impl ItemControls {
 
     /// Whether an edit runs, which disables the controls.
     fn busy(&self, cx: &App) -> bool {
-        self.store.read(cx).has_pending_edits()
+        self.session.read(cx).has_pending_edits()
     }
 
     /// Whether the game data of the item is loaded.
     fn loaded(&self, cx: &App) -> bool {
-        self.store.read(cx).is_data_loaded(self.game)
+        self.session.read(cx).is_data_loaded(self.game)
     }
 
     /// Shows the item of the current build revision.
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let store = self.store.read(cx);
-        let key = (store.build_revision(), store.has_pending_edits());
+        let session = self.session.read(cx);
+        let key = (session.build_revision(), session.has_pending_edits());
         if self.synced == Some(key) {
             return;
         }
@@ -160,12 +162,12 @@ impl ItemControls {
     /// Applies `work` to the build. A failed edit shows its error and the item as it was.
     fn edit(
         &mut self,
-        work: impl FnOnce(&Workbench) -> Result<BuildView, WorkbenchError> + Send + 'static,
+        work: impl FnOnce(&BuildSession) -> Result<BuildView, SessionError> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
         let controls = cx.weak_entity();
         run_item_edit(
-            &self.store,
+            &self.session,
             work,
             move |outcome, cx| {
                 if matches!(outcome, EditOutcome::Failed(_)) {
@@ -177,9 +179,9 @@ impl ItemControls {
     }
 
     /// Applies crafting `patch` to the item.
-    fn patch(&mut self, patch: pob_app::ItemCraftPatch, cx: &mut Context<Self>) {
+    fn patch(&mut self, patch: pob_build::ItemCraftPatch, cx: &mut Context<Self>) {
         let item_id = self.item_id;
-        self.edit(move |wb| wb.update_item_craft(item_id, patch), cx);
+        self.edit(move |session| session.update_item_craft(item_id, patch), cx);
     }
 }
 

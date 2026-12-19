@@ -33,18 +33,22 @@ impl Render for Page {
     }
 }
 
+fn page(cx: &mut Context<Page>) -> Page {
+    Page {
+        _toasts: cx.observe_global::<Toasts>(|_, cx| cx.notify()),
+    }
+}
+
 fn open(cx: &mut TestAppContext) -> &mut VisualTestContext {
     assert!(cx.update(rubigo::init).is_ok());
-    let (_, cx) = cx.add_window_view(|_, cx| Page {
-        _toasts: cx.observe_global::<Toasts>(|_, cx| cx.notify()),
-    });
+    let (_, cx) = cx.add_window_view(|_, cx| page(cx));
     cx.update(|window, _| window.activate_window());
     cx.run_until_parked();
     cx
 }
 
 fn messages(cx: &mut VisualTestContext) -> Vec<String> {
-    cx.update(|_, cx| Toasts::messages(cx))
+    cx.update(|window, cx| Toasts::messages(window.window_handle().window_id(), cx))
         .into_iter()
         .map(|message| message.to_string())
         .collect()
@@ -53,8 +57,14 @@ fn messages(cx: &mut VisualTestContext) -> Vec<String> {
 #[gpui::test]
 fn stacks_the_toasts_upward_and_dismiss_hides_one(cx: &mut TestAppContext) {
     let cx = open(cx);
-    let first = cx.update(|_, cx| Toasts::add("Update Available\nAn update is ready", cx));
-    cx.update(|_, cx| Toasts::add("Second", cx));
+    let first = cx.update(|window, cx| {
+        Toasts::add(
+            window.window_handle().window_id(),
+            "Update Available\nAn update is ready",
+            cx,
+        )
+    });
+    cx.update(|window, cx| Toasts::add(window.window_handle().window_id(), "Second", cx));
     cx.run_until_parked();
     assert_eq!(
         messages(cx),
@@ -85,13 +95,45 @@ fn stacks_the_toasts_upward_and_dismiss_hides_one(cx: &mut TestAppContext) {
 #[gpui::test]
 fn removes_a_toast_by_its_id(cx: &mut TestAppContext) {
     let cx = open(cx);
-    let id = cx.update(|_, cx| Toasts::add("Building Power Report...", cx));
+    let id = cx.update(|window, cx| {
+        Toasts::add(
+            window.window_handle().window_id(),
+            "Building Power Report...",
+            cx,
+        )
+    });
     cx.run_until_parked();
     assert!(cx.debug_bounds("toast-1").is_some());
     cx.update(|_, cx| Toasts::remove(id, cx));
     cx.run_until_parked();
     assert_eq!(messages(cx), Vec::<String>::new());
     assert!(cx.debug_bounds("toast-1").is_none());
+}
+
+#[gpui::test]
+fn a_toast_shows_only_in_its_window_and_closes_with_it(cx: &mut TestAppContext) {
+    assert!(cx.update(rubigo::init).is_ok());
+    let first = cx.add_window(|_, cx| page(cx));
+    let second = cx.add_window(|_, cx| page(cx));
+    let mut first_cx = VisualTestContext::from_window(first.into(), cx);
+    let mut second_cx = VisualTestContext::from_window(second.into(), cx);
+    first_cx.update(|window, cx| {
+        Toasts::add(window.window_handle().window_id(), "First window", cx);
+    });
+    first_cx.run_until_parked();
+    second_cx.run_until_parked();
+    assert_eq!(messages(&mut first_cx), ["First window"]);
+    assert!(first_cx.debug_bounds("toast-1").is_some());
+    assert_eq!(messages(&mut second_cx), Vec::<String>::new());
+    assert!(second_cx.debug_bounds("toast-1").is_none());
+
+    let closed = first.window_id();
+    first_cx.update(|window, _| window.remove_window());
+    first_cx.run_until_parked();
+    assert!(
+        cx.update(|cx| Toasts::messages(closed, cx)).is_empty(),
+        "a closed window keeps no toast"
+    );
 }
 
 /// Rests the pointer on the button `id` until a tooltip can show.

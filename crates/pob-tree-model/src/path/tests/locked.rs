@@ -3,7 +3,7 @@
 use pob_core::Game;
 
 use super::set;
-use crate::layout::{GraphNode, NodeKind, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::path::locked::{
     UNSEEN_PATH_ID, is_hit_target, is_unlocked, is_unseen_path_hover, is_unseen_path_tint,
     locked_nodes, shown_hover,
@@ -14,7 +14,7 @@ use crate::test_support::{graph, node};
 fn constrained(id: u32, unlock_nodes: &[u32]) -> GraphNode {
     GraphNode {
         unlock_nodes: unlock_nodes.to_vec(),
-        ..node(id, NodeKind::Normal, 0.0, 0.0)
+        ..node(id, NodeStyle::Normal, 0.0, 0.0)
     }
 }
 

@@ -2,9 +2,9 @@
 //! and alternate or grouped variants.
 
 use gpui::{Context, Div, ParentElement, Subscription};
-use pob_app::VariantSlot;
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::controls::variant_selectors;
+use pob_build::VariantSlot;
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::controls::variant_selectors;
 
 use super::ItemControls;
 use super::layout::{section, select};
@@ -31,9 +31,9 @@ impl VariantRow {
             move |c: &mut ItemControls, variant, cx| {
                 let item_id = c.item_id;
                 c.edit(
-                    move |wb| match slot {
-                        VariantSlot::Primary => wb.set_item_variant(item_id, variant),
-                        _ => wb.set_item_variant_slot(item_id, slot, variant),
+                    move |session| match slot {
+                        VariantSlot::Primary => session.set_item_variant(item_id, variant),
+                        _ => session.set_item_variant_slot(item_id, slot, variant),
                     },
                     cx,
                 );

@@ -162,7 +162,11 @@ pub(crate) fn write_skills_games(
     fixture: &DesktopFixture,
 ) -> Result<PathBuf, Box<dyn std::error::Error>> {
     for game in [Game::Poe1, Game::Poe2] {
-        fixture.write_bundle("data", &desktop_tree(game)?, &skills_game_data(game)?)?;
+        fixture.write_game_data_with_tree(
+            "data",
+            &desktop_tree(game)?,
+            &skills_game_data(game)?,
+        )?;
     }
     Ok(fixture.root().join("data"))
 }

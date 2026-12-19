@@ -13,7 +13,7 @@ fn hits_cannot_be_evaded() {
 }
 
 #[test]
-fn armour_is_increased_by_overcapped_resistance() {
+fn armor_is_increased_by_overcapped_resistance() {
     let result = parse_mod("Armour is increased by Overcapped Fire Resistance");
     assert!(result.is_complete());
     let m = &result.mods[0];
@@ -160,7 +160,7 @@ fn attack_cast_and_movement_speed_lines_grant_both_stats() {
 }
 
 #[test]
-fn staff_socket_colour_lines_need_both_sockets_and_a_staff() {
+fn staff_socket_color_lines_need_both_sockets_and_a_staff() {
     let result =
         parse_mod("12% increased maximum Life if your equipped staff has a red and blue socket");
     assert!(result.is_complete());

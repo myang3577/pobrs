@@ -30,7 +30,11 @@ impl DesktopApp {
     pub(super) fn render_modals(&self, cx: &Context<Self>) -> Div {
         let mut layer = div().absolute().inset_0();
         if self.about_open {
-            let version = self.store.read(cx).status().map(|s| s.app_version.clone());
+            let version = self
+                .session
+                .read(cx)
+                .status()
+                .map(|s| s.app_version.clone());
             let app = cx.entity().downgrade();
             layer = layer.child(render_about_modal(
                 version.as_deref(),
@@ -68,12 +72,12 @@ impl DesktopApp {
         // Naming an unsaved build in `Saved builds` hides the prompt until the save ends.
         if self.pending_guard.is_some() && !self.dialogs.is_builds_open() {
             let (build_name, busy) = {
-                let store = self.store.read(cx);
+                let session = self.session.read(cx);
                 (
-                    store
+                    session
                         .build()
                         .and_then(|b| b.session.active_build_name.clone()),
-                    store.is_busy(),
+                    session.is_busy(),
                 )
             };
             let app_save = cx.entity().downgrade();

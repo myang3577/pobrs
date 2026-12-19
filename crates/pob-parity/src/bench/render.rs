@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use pob_app::node_power_workers;
+use pob_build::node_power_workers;
 
 use super::node_power::NodePowerBench;
 use super::summary::{Summary, format_ms, ms_per_item, per_second, summary_row};
@@ -44,12 +44,12 @@ pub(super) fn render_markdown(g: &GameBench) -> String {
 fn load_table(g: &GameBench, label: &str) -> String {
     format!(
         "\n## Cold data load (ms)\n\n\
-         | Game | Game data | Passive tree | Constants | Whole bundle |\n|---|---:|---:|---:|---:|\n\
+         | Game | Game data | Passive tree | Constants | Total |\n|---|---:|---:|---:|---:|\n\
          | {label} | {} | {} | {} | {} |\n",
         format_ms(g.load.game_data),
         format_ms(g.load.tree),
         format_ms(g.load.constants),
-        format_ms(g.load.bundle),
+        format_ms(g.load.total),
     )
 }
 
@@ -225,7 +225,7 @@ mod tests {
                 game_data: 0.0,
                 tree: 0.0,
                 constants: 0.0,
-                bundle: 0.0,
+                total: 0.0,
             },
             recalc: Summary {
                 count: 1,

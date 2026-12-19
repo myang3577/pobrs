@@ -5,29 +5,16 @@ use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div,
     px,
 };
-use pob_app::PassiveAttribute;
+use pob_build::PassiveAttribute;
+use pob_session::edit::tree_choices::TreeChoice;
+use pob_session::views::tree::nodes::AttributeOptionView;
 use pob_tree_model::scene::NodeSet;
-use pob_workbench::edit::tree_choices::TreeChoice;
-use pob_workbench::views::tree::nodes::AttributeOptionView;
 use rubigo::{Button, Select, SelectEntry, SelectEvent, Theme};
 
 use super::{
     GenerationScoped, ModalContext, TargetSlot, allocate_path_or_node, cancel_modal_button,
     closeable_modal,
 };
-
-/// Display label of a [`PassiveAttribute`].
-#[must_use]
-pub(crate) const fn attribute_label(attribute: PassiveAttribute) -> &'static str {
-    match attribute {
-        PassiveAttribute::Strength => "Strength",
-        PassiveAttribute::Dexterity => "Dexterity",
-        PassiveAttribute::Intelligence => "Intelligence",
-        PassiveAttribute::Damage => "Damage",
-        PassiveAttribute::Defences => "Defences",
-        PassiveAttribute::CostEfficiency => "Cost Efficiency",
-    }
-}
 
 /// Filters `options` to those unlocked by `allocated`.
 #[must_use]
@@ -53,7 +40,7 @@ pub(crate) fn next_attribute(
 ) -> Option<PassiveAttribute> {
     let idx = unlocked
         .iter()
-        .position(|&attr| attribute_label(attr) == current_name)?;
+        .position(|attr| attr.name() == current_name)?;
     unlocked.get((idx + 1) % unlocked.len()).copied()
 }
 
@@ -169,7 +156,7 @@ impl AttributePickerState {
         let selected_ix = initial.and_then(|attr| unlocked.iter().position(|&a| a == attr));
         let entries = unlocked
             .iter()
-            .map(|&attr| SelectEntry::option(attribute_label(attr)))
+            .map(|attr| SelectEntry::option(attr.name()))
             .collect();
         self.select.update(cx, |select, cx| {
             select.set_entries(entries, cx);
@@ -190,7 +177,7 @@ impl AttributePickerState {
         let selected = self.selected;
         let access = modal.access;
         let alloc_entity = modal.cx.entity().downgrade();
-        let alloc_store = modal.store.clone();
+        let alloc_session = modal.session.clone();
         let close = |s: &mut Self| s.target.close();
 
         Some(
@@ -218,9 +205,9 @@ impl AttributePickerState {
                             state.target.close();
                             cx.notify();
                         });
-                        alloc_store.update(cx, |store, cx| {
-                            store.make_tree_choice(TreeChoice::PathAttribute { attribute }, cx);
-                            allocate_path_or_node(store, node_id, path, mode, cx);
+                        alloc_session.update(cx, |session, cx| {
+                            session.make_tree_choice(TreeChoice::PathAttribute { attribute }, cx);
+                            allocate_path_or_node(session, node_id, path, mode, cx);
                         });
                     }),
             )
@@ -256,9 +243,9 @@ fn render_attribute_tips(theme: &Theme) -> impl IntoElement {
 
 #[cfg(test)]
 mod tests {
-    use pob_app::PassiveAttribute;
+    use pob_build::PassiveAttribute;
+    use pob_session::views::tree::nodes::AttributeOptionView;
     use pob_tree_model::scene::NodeSet;
-    use pob_workbench::views::tree::nodes::AttributeOptionView;
 
     use super::{HeldAttributeKeys, next_attribute, unlocked_attributes};
 

@@ -17,8 +17,8 @@ fn a_debuff_reads_the_multipliers_of_the_player() -> Result<(), String> {
     let mark = stat_mods_skill(
         "MarkA",
         &["Spell", "AppliesCurse", "Mark"],
-        ("mark_taken", 1.0),
-        &json!([{ "name": "DamageTaken", "mod_type": "INC", "value": 3.0,
+        ("mark_taken", 3.0),
+        &json!([{ "name": "DamageTaken", "mod_type": "INC", "value": null,
             "flags": 0, "keyword_flags": 0, "tags": tags }]),
     );
     let data = json!({ "skills": [fire_spell("Bolt", 1.0, 1.0), mark] });

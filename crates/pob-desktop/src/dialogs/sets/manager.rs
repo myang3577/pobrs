@@ -4,13 +4,13 @@ use gpui::{
     App, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, SharedString,
     Subscription, Window,
 };
-use pob_app::SetKind;
+use pob_build::SetKind;
 
 use super::core::BuildSetCore;
 use super::prompt::SetPrompt;
 use super::{SetMeta, default_set_rows};
 use crate::dialogs::form_helpers::{dialog_modal_no_close, done_button};
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// Events emitted by set manager modals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,13 +28,13 @@ pub struct SetManagerModal {
 impl EventEmitter<SetManagerEvent> for SetManagerModal {}
 
 impl SetManagerModal {
-    /// Creates a set manager modal for `kind` bound to `store`.
-    pub fn new(store: Entity<WorkbenchStore>, kind: SetKind, cx: &mut Context<Self>) -> Self {
-        let subscription = cx.observe(&store, |this, _, cx| {
+    /// Creates a set manager modal for `kind` bound to `session`.
+    pub fn new(session: Entity<SessionController>, kind: SetKind, cx: &mut Context<Self>) -> Self {
+        let subscription = cx.observe(&session, |this, _, cx| {
             this.core.sync_selection(cx);
             cx.notify();
         });
-        let core = BuildSetCore::new(store, kind, cx);
+        let core = BuildSetCore::new(session, kind, cx);
         Self {
             core,
             _subscription: subscription,
@@ -125,7 +125,7 @@ impl Render for SetManagerModal {
         }
         let rows = self
             .core
-            .store
+            .session
             .read(cx)
             .build()
             .map_or_else(Vec::new, |build| default_set_rows(build, self.core.kind));

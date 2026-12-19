@@ -6,7 +6,7 @@ use super::BuffPass;
 use crate::calc::buffs::gems::buff_effect::{warcry_power, warcry_uptime};
 use crate::calc::buffs::gems::minion_buffs::MinionBuff;
 use crate::calc::buffs::gems::{GemEffect, GlobalEffectMeta};
-use crate::calc::offence::skill::main_hand;
+use crate::calc::offense::skill::main_hand;
 use crate::calc::setup::Env;
 
 /// Highest power that Rallying Cry counts, and the power for each bonus.

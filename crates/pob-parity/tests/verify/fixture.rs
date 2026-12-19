@@ -5,7 +5,7 @@ use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pob_app::{GameBundle, evaluate_build, import_build_input};
+use pob_build::{GameData, evaluate_build, import_build_input};
 use pob_core::Game;
 use ruzstd::encoding::{CompressionLevel, compress_to_vec};
 use serde_json::{Value, json};
@@ -57,8 +57,8 @@ fn write_corpus(corpus: &Path, data: &Path, game: Game) -> TestResult {
 
 fn write_corpus_at(root: &Path, data: &Path, game: Game) -> TestResult {
     let xml = build_xml(game);
-    let bundle = GameBundle::load_from_dir(game, data)?;
-    let engine = evaluate_build(&import_build_input(&xml)?, &bundle)?;
+    let game_data = GameData::load_from_dir(game, data)?;
+    let engine = evaluate_build(&import_build_input(&xml)?, &game_data)?;
     let life = engine.stat("Life").ok_or("engine has no Life")?;
 
     fs::create_dir_all(root.join("builds"))?;
@@ -127,8 +127,8 @@ fn base_xml(game: Game, modifiers: &str) -> String {
     build_xml(game).replacen("</PathOfBuilding", &format!("{config}</PathOfBuilding"), 1)
 }
 
-fn output(xml: &str, bundle: &GameBundle) -> Result<BTreeMap<String, Value>, Box<dyn Error>> {
-    let engine = evaluate_build(&import_build_input(xml)?, bundle)?;
+fn output(xml: &str, game_data: &GameData) -> Result<BTreeMap<String, Value>, Box<dyn Error>> {
+    let engine = evaluate_build(&import_build_input(xml)?, game_data)?;
     Ok(engine.to_parity_output())
 }
 
@@ -164,9 +164,9 @@ pub(crate) fn write_case_golden(corpus: &Path, game: Game, output: &Value) -> Te
 fn strength_delta(
     game: Game,
     base: &BTreeMap<String, Value>,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> Result<BTreeMap<String, Value>, Box<dyn Error>> {
-    let changed = output(&base_xml(game, "+10 to Strength"), bundle)?;
+    let changed = output(&base_xml(game, "+10 to Strength"), game_data)?;
     Ok(changed
         .into_iter()
         .filter(|(key, value)| base.get(key) != Some(value))
@@ -184,13 +184,13 @@ fn write_matrix(corpus: &Path, data: &Path, game: Game) -> TestResult {
         fs::write(dir.join(format!("no-effect/{kind}.txt")), "")?;
         write_golden(corpus, game, kind, "")?;
     }
-    let bundle = GameBundle::load_from_dir(game, data)?;
+    let game_data = GameData::load_from_dir(game, data)?;
     let region = base_xml(game, "<!--region Modifiers--><!--end-->");
     fs::write(dir.join("builds/plain.xml"), region)?;
-    let base = output(&base_xml(game, ""), &bundle)?;
+    let base = output(&base_xml(game, ""), &game_data)?;
     let golden = json!({"upstream_commit": "test", "output": base});
     write_json(&dir.join("base-golden/plain.json"), &golden)?;
-    let delta = strength_delta(game, &base, &bundle)?;
+    let delta = strength_delta(game, &base, &game_data)?;
     let case = json!({"id": case_id(game), "base": "plain", "line": "+10 to Strength",
         "set": {"Modifiers": "+10 to Strength"}});
     fs::write(dir.join("cases/mods.jsonl"), case.to_string())?;
@@ -221,11 +221,11 @@ fn write_variations(corpus: &Path, data: &Path, game: Game) -> TestResult {
     for name in ["cases", "golden"] {
         fs::create_dir_all(dir.join(name))?;
     }
-    let bundle = GameBundle::load_from_dir(game, data)?;
-    let base = output(&build_xml(game), &bundle)?;
+    let game_data = GameData::load_from_dir(game, data)?;
+    let base = output(&build_xml(game), &game_data)?;
     let line = json!({"base": "a_good", "upstream_commit": "test", "output": base});
     write_zst(&dir.join("base-golden.jsonl.zst"), &line.to_string())?;
-    let delta = strength_delta(game, &base, &bundle)?;
+    let delta = strength_delta(game, &base, &game_data)?;
     let config = base_xml(game, "+10 to Strength");
     let start = config.find("<Config").ok_or("no config")?;
     let end = config.rfind("</").ok_or("no end")?;

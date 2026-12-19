@@ -8,9 +8,9 @@ use gpui::{
     prelude::FluentBuilder, px, rgb,
 };
 use pob_core::Game;
-use pob_workbench::views::items::BuildItemView;
-use pob_workbench::views::items::card::build_item_icon;
-use pob_workbench::views::items::pool::{
+use pob_session::views::items::BuildItemView;
+use pob_session::views::items::card::build_item_icon;
+use pob_session::views::items::pool::{
     ANY_LOADOUT, EMPTY_POOL_TEXT, NO_FILTER_MATCH_TEXT, socketed_ids, unused_item_ids, usage_suffix,
 };
 use rubigo::{Button, Theme};
@@ -65,16 +65,13 @@ pub(in super::super) fn list_row(
         .hover(|style| style.bg(theme.controls.button.bg.hover))
 }
 
-/// The `PoE` 1 item class icon of a row.
+/// The item type icon of a row.
 pub(in super::super) fn row_icon(
     game: Game,
     key: Option<&str>,
     cx: &App,
     tab: &ItemsTab,
 ) -> Option<AnyElement> {
-    if game != Game::Poe1 {
-        return None;
-    }
     let manifest = tab.manifest(cx)?;
     let path = manifest.ui_icons.get(key?)?;
     Some(
@@ -233,7 +230,7 @@ impl ItemsTab {
             name: item.name.clone(),
             slots: item.compatible_slots.clone(),
         };
-        let icon = row_icon(game, build_item_icon(item), cx, self);
+        let icon = row_icon(game, build_item_icon(game, item), cx, self);
         list_row(
             SharedString::from(format!("pool-row-{id}")),
             self.pool.selected == Some(id),
@@ -291,14 +288,14 @@ impl ItemsTab {
             DraggedItem::Pool { .. } => {}
             DraggedItem::Catalog { item, .. } => {
                 let raw = item.raw.clone();
-                self.store.update(cx, |store, cx| {
-                    store.run_edit(move |wb| wb.add_item(&raw), cx);
+                self.session.update(cx, |session, cx| {
+                    session.run_edit(move |session| session.add_item(&raw), cx);
                 });
             }
             DraggedItem::Shared { id, .. } => {
                 let id = *id;
-                self.store.update(cx, |store, cx| {
-                    store.run_edit(move |wb| wb.add_shared_item(id), cx);
+                self.session.update(cx, |session, cx| {
+                    session.run_edit(move |session| session.add_shared_item(id), cx);
                 });
             }
         }
@@ -326,8 +323,8 @@ impl ItemsTab {
         cx: &mut Context<Self>,
     ) {
         let slot = slot.to_owned();
-        self.store.update(cx, |store, cx| {
-            store.run_edit(move |wb| wb.equip_custom_item(&slot, &raw), cx);
+        self.session.update(cx, |session, cx| {
+            session.run_edit(move |session| session.equip_custom_item(&slot, &raw), cx);
         });
     }
 }

@@ -8,7 +8,7 @@ mod visibility;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 
-use pob_core::build_xml::{ConfigInput, ConfigSet, Unmodelled};
+use pob_core::build_xml::{ConfigInput, ConfigSet, Unmodeled};
 use serde::{Deserialize, Serialize};
 
 pub use cache::{ConfigCache, ResolvedConfig};
@@ -207,7 +207,7 @@ pub fn config_with_defaults<'a>(
         inputs: Vec::new(),
         placeholders: Vec::new(),
         custom_modifier_blocks: Vec::new(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     });
     let saved: HashSet<&str> = set
         .into_iter()

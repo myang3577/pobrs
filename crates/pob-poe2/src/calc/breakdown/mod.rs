@@ -1,8 +1,8 @@
-//! Opt-in breakdowns for the main skill and player defences.
+//! Opt-in breakdowns for the main skill and player defenses.
 
 pub(super) mod calcs;
-pub(super) mod defence;
-pub(super) mod offence;
+pub(super) mod defense;
+pub(super) mod offense;
 pub(super) mod survivability;
 
 use std::fmt;
@@ -135,7 +135,7 @@ pub fn stat_breakdown_with(
         ..CalcRequest::default()
     };
     let result = calculate_with(build, *data, Some(&mut breakdown), &request);
-    offence::capture_output(&mut breakdown, &result.output);
+    offense::capture_output(&mut breakdown, &result.output);
     // An attack has some stats, such as `Accuracy`, only in the output of each weapon.
     let value = result.output.number(stat_key).or_else(|| {
         ["MainHand", "OffHand"]

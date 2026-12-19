@@ -15,7 +15,7 @@ use super::super::granted_effects::active_skills;
 use super::super::minions::main_minion_skill;
 use super::super::{MainSkill, active_skill_set, explode_sources, gem_skill};
 use super::{gem_level, link_supports, support_candidates, support_effects};
-use crate::calc::offence::resolve_skill;
+use crate::calc::offense::resolve_skill;
 use crate::calc::setup::{Env, weapon_sets};
 use crate::calc::{Poe2GameData, with_changed_gems};
 

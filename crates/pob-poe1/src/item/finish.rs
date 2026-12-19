@@ -74,7 +74,7 @@ impl Parser<'_> {
     fn finish_variants(&mut self) {
         let item = &mut self.item;
         if item.variant_selection.uses_variant_groups {
-            item.normalise_variant_selections();
+            item.normalize_variant_selections();
         } else if !item.variant_list.is_empty() {
             let len = u32::try_from(item.variant_list.len()).unwrap_or(u32::MAX);
             item.selected_variant = Some(len.min(item.selected_variant.unwrap_or(len)));

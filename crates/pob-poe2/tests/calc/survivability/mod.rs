@@ -1,4 +1,4 @@
-//! Defences against hits and damage over time, from modifier lines.
+//! Defenses against hits and damage over time, from modifier lines.
 
 mod damage_over_time;
 mod evasion;

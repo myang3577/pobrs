@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use super::minion::MinionChoiceNames;
 use super::reader::Reader;
-use super::unmodelled::{Unmodelled, part_key};
+use super::unmodeled::{Unmodeled, part_key};
 use super::{BuildXmlError, CalcsChoices, GemSpec, SkillGroup, SkillSet};
 
 /// The weapon sets that a skill group can use (`set1`, `set2`, `set3`). `PoE` 2 only.
@@ -145,7 +145,7 @@ pub(super) fn read_skills(skills: &mut Reader<'_, '_>) -> Result<SkillsSection, 
                 id: set.parse_or("id", 1)?,
                 title: set.text("title"),
                 groups: read_groups(&mut set)?,
-                unmodelled: set.unmodelled()?,
+                unmodeled: set.unmodeled()?,
             })
         })
         .collect::<Result<Vec<_>, BuildXmlError>>()?;
@@ -156,7 +156,7 @@ pub(super) fn read_skills(skills: &mut Reader<'_, '_>) -> Result<SkillsSection, 
                 id: 1,
                 title: None,
                 groups,
-                unmodelled: Unmodelled::default(),
+                unmodeled: Unmodeled::default(),
             });
         }
     }
@@ -201,7 +201,7 @@ fn read_group(mut node: Reader<'_, '_>) -> Result<SkillGroup, BuildXmlError> {
         group_count: node.parse("groupCount")?,
         weapon_sets: SkillWeaponSets::from_xml(set1, set2, set3),
         gems,
-        unmodelled: node.unmodelled()?,
+        unmodeled: node.unmodeled()?,
     })
 }
 
@@ -217,7 +217,7 @@ fn integral_i32(value: &str) -> Option<i32> {
 }
 
 fn read_gem(mut node: Reader<'_, '_>) -> Result<GemSpec, BuildXmlError> {
-    let mut parts = Unmodelled::default();
+    let mut parts = Unmodeled::default();
     let stat_set_indexes = read_stat_set_indexes(&mut node, "StatSetIndex", &mut parts)?;
     let minion = MinionChoiceNames::MAIN.read(&mut node, &mut parts)?;
     let calcs = read_calcs_choices(&mut node, &mut parts)?;
@@ -246,16 +246,16 @@ fn read_gem(mut node: Reader<'_, '_>) -> Result<GemSpec, BuildXmlError> {
         skill_mine_count: node.parse("skillMineCount")?,
         skill_stage_count: node.parse("skillStageCount")?,
         stat_set_indexes,
-        unmodelled: Unmodelled {
+        unmodeled: Unmodeled {
             parts: parts.parts,
-            ..node.unmodelled()?
+            ..node.unmodeled()?
         },
     })
 }
 
 fn read_calcs_choices(
     node: &mut Reader<'_, '_>,
-    parts: &mut Unmodelled,
+    parts: &mut Unmodeled,
 ) -> Result<CalcsChoices, BuildXmlError> {
     Ok(CalcsChoices {
         skill_part: node.parse("skillPartCalcs")?,
@@ -271,14 +271,14 @@ fn read_calcs_choices(
 fn read_stat_set_indexes(
     node: &mut Reader<'_, '_>,
     name: &str,
-    parts: &mut Unmodelled,
+    parts: &mut Unmodeled,
 ) -> Result<BTreeMap<String, u32>, BuildXmlError> {
     let mut indexes = BTreeMap::new();
     for mut child in node.children(name) {
         let granted_effect = child.text("grantedEffect").filter(|s| !s.is_empty());
         let index = child.parse("index")?;
         if let (Some(granted_effect), Some(index)) = (granted_effect, index) {
-            parts.add_part(part_key(name, &granted_effect), child.unmodelled()?);
+            parts.add_part(part_key(name, &granted_effect), child.unmodeled()?);
             indexes.insert(granted_effect, index);
         }
     }

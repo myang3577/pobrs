@@ -7,7 +7,7 @@ use pob_core::Game;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
 use pob_tree_model::camera::Camera;
 
-use super::{TestResult, allocated, camera, make_store, node_position, open, settle};
+use super::{TestResult, allocated, camera, make_session, node_position, open, settle};
 use crate::app::DesktopApp;
 use crate::tabs::tree::{TreeTab, bind_keys};
 
@@ -146,9 +146,9 @@ fn check_switching_games_at_the_same_view_size_recomputes_fit_and_reset_view(
         group.x = -3000.0;
         group.y = 5000.0;
     }
-    fixture.write_bundle("data", &poe2_tree, &desktop_game_data(Game::Poe2)?)?;
-    let store = make_store(&fixture, &data, &[Game::Poe1, Game::Poe2], Game::Poe1, cx)?;
-    let for_tab = store.clone();
+    fixture.write_game_data_with_tree("data", &poe2_tree, &desktop_game_data(Game::Poe2)?)?;
+    let session = make_session(&fixture, &data, &[Game::Poe1, Game::Poe2], Game::Poe1, cx)?;
+    let for_tab = session.clone();
     let (tab, visual) = cx.add_window_view(move |window, cx| TreeTab::new(for_tab, window, cx));
     settle(visual);
 
@@ -161,7 +161,7 @@ fn check_switching_games_at_the_same_view_size_recomputes_fit_and_reset_view(
     visual.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
     assert!(tab.read_with(visual, |tab, _| tab.view.custom.is_some()));
 
-    store.update(visual, |store, cx| store.switch_game(Game::Poe2, cx));
+    session.update(visual, |session, cx| session.switch_game(Game::Poe2, cx));
     settle(visual);
 
     let (same_size, poe2_fit, shown, expected_poe2_fit) = tab.read_with(visual, |tab, _| {
@@ -209,8 +209,8 @@ fn check_alt_wheel_steps_poe2_alloc_mode_and_notifies_desktop_app(
     let fixture = DesktopFixture::new("tree_tab_alt_wheel")?;
     let data = fixture.write_game_data(Game::Poe1, "data")?;
     fixture.write_game_data(Game::Poe2, "data")?;
-    let store = make_store(&fixture, &data, &[Game::Poe1, Game::Poe2], Game::Poe2, cx)?;
-    let for_app = store.clone();
+    let session = make_session(&fixture, &data, &[Game::Poe1, Game::Poe2], Game::Poe2, cx)?;
+    let for_app = session.clone();
     let (app, visual) = cx.add_window_view(move |window, cx| DesktopApp::new(for_app, window, cx));
     settle(visual);
 
@@ -248,7 +248,7 @@ fn check_alt_wheel_steps_poe2_alloc_mode_and_notifies_desktop_app(
         Some(before)
     );
 
-    store.update(visual, |store, cx| store.switch_game(Game::Poe1, cx));
+    session.update(visual, |session, cx| session.switch_game(Game::Poe1, cx));
     settle(visual);
     let poe1_before = tree
         .read_with(visual, |tab, _| tab.view.camera())

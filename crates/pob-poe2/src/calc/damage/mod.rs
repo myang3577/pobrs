@@ -18,8 +18,8 @@ pub(super) const TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "C
 const CHAOS: usize = 4;
 /// Index of the cold type in [`TYPES`].
 const COLD: usize = 2;
-/// Armour ratio of damage reduction (`data.misc.ArmourRatio`).
-const ARMOUR_RATIO: f64 = 10.0;
+/// Armor ratio of damage reduction (`data.misc.ArmourRatio`).
+const ARMOR_RATIO: f64 = 10.0;
 /// Lowest and highest resistance of the enemy (`ResistFloor`, `MaxResistCap`).
 const RESIST_FLOOR: f64 = -200.0;
 
@@ -249,12 +249,12 @@ pub(super) struct Enemy<'a> {
     pub config: &'a ConfigView,
     /// Whether the enemy mitigates the damage.
     pub mitigates: bool,
-    /// Effective enemy armour.
-    pub armour: f64,
+    /// Effective enemy armor.
+    pub armor: f64,
     /// Highest physical damage reduction.
     pub physical_cap: f64,
-    /// Maximum damage bonus from negative enemy armour (`NegArmourDmgBonusCap`).
-    pub neg_armour_bonus_cap: f64,
+    /// Maximum damage bonus from negative enemy armor (`NegArmourDmgBonusCap`).
+    pub neg_armor_bonus_cap: f64,
     /// Default maximum resistance in percent (`EnemyMaxResist`, 75).
     pub max_resist_base: f64,
     /// Resistances of the player that the enemy has instead of its own.

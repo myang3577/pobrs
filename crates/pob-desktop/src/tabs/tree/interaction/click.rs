@@ -2,9 +2,9 @@
 
 use gpui::{Context, Pixels};
 use pob_core::Game;
+use pob_session::edit::tree_choices::TreeChoice;
+use pob_session::views::tree::nodes::{NodeChoice, TreeNodeKind, TreeNodeView};
 use pob_tree_model::path::{PathFinder, accepts_trace_click};
-use pob_workbench::edit::tree_choices::TreeChoice;
-use pob_workbench::views::tree::nodes::{NodeChoice, TreeNodeKind, TreeNodeView};
 
 use super::weapon_set;
 use crate::header::keeps_nodes;
@@ -63,7 +63,7 @@ impl TreeTab {
         if tree.build.marks.allocated.contains(&id) {
             return false;
         }
-        let Some(build) = self.store.read(cx).build().cloned() else {
+        let Some(build) = self.session.read(cx).build().cloned() else {
             return false;
         };
         let Some((node, _)) = tree.build.effective_node(&tree.data, id) else {
@@ -77,14 +77,14 @@ impl TreeTab {
                 id: blood_id,
                 node_id,
             } => {
-                self.store.update(cx, |store, cx| {
-                    store.set_secondary_ascendancy_with_node(blood_id, Some(node_id), cx);
+                self.session.update(cx, |session, cx| {
+                    session.set_secondary_ascendancy_with_node(blood_id, Some(node_id), cx);
                 });
             }
             ClassClickAction::ClassChange(pending) => {
                 if keeps_nodes(&build, &pending.class_name) {
-                    self.store.update(cx, |store, cx| {
-                        store.change_class(
+                    self.session.update(cx, |session, cx| {
+                        session.change_class(
                             pending.class_name,
                             pending.ascendancy_name,
                             false,
@@ -110,7 +110,7 @@ impl TreeTab {
         let tree = self.tree.as_ref()?;
         let marks = &tree.build.marks;
         let allocated = marks.allocated.contains(&id);
-        let generation = self.store.read(cx).build_generation();
+        let generation = self.session.read(cx).build_generation();
         let finder = PathFinder::new(&tree.build.graph, &marks.allocated, &marks.weapon_sets);
         let ws = weapon_set(mode);
         let path_opt = trace_nodes
@@ -196,8 +196,8 @@ impl TreeTab {
         {
             if info.allocated && is_attribute {
                 let id = info.id;
-                self.store.update(cx, |store, cx| {
-                    store.make_tree_choice(
+                self.session.update(cx, |session, cx| {
+                    session.make_tree_choice(
                         TreeChoice::NodeAttribute {
                             node_id: id,
                             attribute: held,
@@ -209,8 +209,8 @@ impl TreeTab {
             }
             if !info.allocated && info.path_opt.is_some() && !info.blocked {
                 self.choices.attribute.set_path_attribute(held);
-                self.store.update(cx, |store, cx| {
-                    store.make_tree_choice(TreeChoice::PathAttribute { attribute: held }, cx);
+                self.session.update(cx, |session, cx| {
+                    session.make_tree_choice(TreeChoice::PathAttribute { attribute: held }, cx);
                 });
             }
             return false;
@@ -277,7 +277,7 @@ impl TreeTab {
         }) else {
             return;
         };
-        let generation = self.store.read(cx).build_generation();
+        let generation = self.session.read(cx).build_generation();
 
         if !self.role.shows_active() {
             let mastery = (game == Game::Poe1 && !replaced).then_some(node.kind);
@@ -312,7 +312,8 @@ impl TreeTab {
             self.handle_poe1_right_click(id, &node, replaced, allocated, generation, cx);
             return;
         }
-        if node.kind == TreeNodeKind::Socket && allocated && self.store.read(cx).build().is_some() {
+        if node.kind == TreeNodeKind::Socket && allocated && self.session.read(cx).build().is_some()
+        {
             self.socket_popover.open(SocketPopoverTarget {
                 node_id: id,
                 node_name: node.name,
@@ -331,7 +332,7 @@ impl TreeTab {
         cx: &mut Context<Self>,
     ) {
         let existing = self
-            .store
+            .session
             .read(cx)
             .build()
             .and_then(|b| b.node_notes.get(&node_id))
@@ -368,8 +369,8 @@ impl TreeTab {
             .or_else(|| next_attribute(&unlocked, node_name))
             .unwrap_or_else(|| self.choices.attribute.path_attribute());
         if allocated {
-            self.store.update(cx, |store, cx| {
-                store.make_tree_choice(
+            self.session.update(cx, |session, cx| {
+                session.make_tree_choice(
                     TreeChoice::NodeAttribute {
                         node_id: id,
                         attribute: attr,
@@ -387,8 +388,8 @@ impl TreeTab {
         let mode = self.alloc_mode;
         if let Some(click) = finder.click(id, weapon_set(mode), None) {
             self.choices.attribute.set_path_attribute(attr);
-            self.store.update(cx, |store, cx| {
-                store.make_tree_choice(TreeChoice::PathAttribute { attribute: attr }, cx);
+            self.session.update(cx, |session, cx| {
+                session.make_tree_choice(TreeChoice::PathAttribute { attribute: attr }, cx);
             });
             self.edits().node_click(click, mode, cx);
         }

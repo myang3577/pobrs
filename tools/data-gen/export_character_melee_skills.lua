@@ -1,7 +1,7 @@
 -- Exports the PoE 2 default weapon attack table (`Data/CharacterMeleeSkills.lua`), resolving each
 -- gem `gameId` to its `grantedEffectId` as upstream `Modules/Data.lua` does and dropping entries
 -- whose gem is not in `Data/Gems.lua`.
--- Returns a function `(src, codec, array, gems) -> character_melee_skills_json`.
+-- Also resolves implicit equipment grants from Data/CharacterSkillDisplayMods.lua.
 
 local function sorted_string_keys(tbl)
 	local keys = {}
@@ -36,14 +36,22 @@ return function(src, codec, array, gems)
 					resolved[#resolved + 1] = effect_id
 				end
 			end
-			if #resolved > 0 then
-				off_parts[#off_parts + 1] = codec.str(off_class) .. ":" .. array(resolved, codec.str)
-			end
+			off_parts[#off_parts + 1] = codec.str(off_class) .. ":" .. array(resolved, codec.str)
 		end
-		if #off_parts > 0 then
-			main_parts[#main_parts + 1] = codec.str(main_class) .. ":{" .. table.concat(off_parts, ",") .. "}"
-		end
+		main_parts[#main_parts + 1] = codec.str(main_class) .. ":{" .. table.concat(off_parts, ",") .. "}"
 	end
 	assert(#main_parts > 0, "no resolved entries in Data/CharacterMeleeSkills.lua")
-	return "{" .. table.concat(main_parts, ",") .. "}"
+	local display = dofile(src .. "/Data/CharacterSkillDisplayMods.lua")
+	local display_parts = {}
+	for _, item_type in ipairs(sorted_string_keys(display)) do
+		local lines = {}
+		for _, line in ipairs(sorted_string_keys(display[item_type])) do
+			local grant = display[item_type][line]
+			local skill_id = assert(effect_by_game_id[grant.gameId], "missing gem " .. grant.gameId)
+			lines[#lines + 1] = codec.str(line:lower()) .. ':{"skill_id":' .. codec.str(skill_id)
+				.. ',"off_hand_only":' .. tostring(grant.offHandOnly) .. '}'
+		end
+		display_parts[#display_parts + 1] = codec.str(item_type) .. ":{" .. table.concat(lines, ",") .. "}"
+	end
+	return "{" .. table.concat(main_parts, ",") .. "}", "{" .. table.concat(display_parts, ",") .. "}"
 end

@@ -10,7 +10,7 @@ use crate::art::{Tint, TreeArt};
 use crate::draw::items::{DrawItem, Stroke};
 use crate::draw::test_items::{row, sprites};
 use crate::draw::{BasePointer, DrawList};
-use crate::layout::{GraphNode, NodeKind, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::path::locked::UNSEEN_PATH_ID;
 use crate::scene::{BuildMarks, PointerMarks, TreeScene};
 use crate::test_support;
@@ -20,7 +20,7 @@ type TestResult = Result<(), Box<dyn Error>>;
 const ICON: &str = "Art/2DArt/SkillIcons/passives/LightningDamagenode.png";
 
 /// A `PoE` 2 node of `kind` at `x` with an icon.
-fn icon_node(id: u32, kind: NodeKind, x: f64) -> GraphNode {
+fn icon_node(id: u32, kind: NodeStyle, x: f64) -> GraphNode {
     let mut node = test_support::node(id, kind, x, 0.0);
     node.icon = Some(ICON.to_owned());
     node
@@ -31,11 +31,11 @@ fn icon_node(id: u32, kind: NodeKind, x: f64) -> GraphNode {
 fn unseen_path_tree() -> (TreeGraph, BuildMarks) {
     let oracle = GraphNode {
         unlock_nodes: vec![UNSEEN_PATH_ID],
-        ..icon_node(2, NodeKind::Normal, 100.0)
+        ..icon_node(2, NodeStyle::Normal, 100.0)
     };
     let nodes = vec![
-        icon_node(1, NodeKind::Normal, -100.0),
-        icon_node(UNSEEN_PATH_ID, NodeKind::Notable, 0.0),
+        icon_node(1, NodeStyle::Normal, -100.0),
+        icon_node(UNSEEN_PATH_ID, NodeStyle::Notable, 0.0),
         oracle,
     ];
     let edges = [(1, UNSEEN_PATH_ID), (UNSEEN_PATH_ID, 2)];

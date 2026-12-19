@@ -3,9 +3,9 @@
 use std::time::Duration;
 
 use gpui::{Context, Entity, Task};
-use pob_workbench::settings::view_state::ViewStateChange;
+use pob_session::settings::view_state::ViewStateChange;
 
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// Delay before persisting camera or search changes to `<TreeView>`.
 const SAVE_DELAY: Duration = Duration::from_millis(400);
@@ -27,13 +27,13 @@ impl SavedViewSync {
     /// Schedules a debounced save of `(zoom_level, zoom_x, zoom_y)` for the current build.
     pub(crate) fn schedule_camera<V: 'static>(
         &mut self,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         camera: (f64, f64, f64),
         cx: &mut Context<V>,
     ) {
         let (zoom_level, zoom_x, zoom_y) = camera;
         self.camera_task = Some(schedule_view_change(
-            store,
+            session,
             ViewStateChange::TreeCamera {
                 zoom_level,
                 zoom_x,
@@ -46,12 +46,12 @@ impl SavedViewSync {
     /// Schedules a debounced save of the tree search text for the current build.
     pub(crate) fn schedule_search<V: 'static>(
         &mut self,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         search: String,
         cx: &mut Context<V>,
     ) {
         self.search_task = Some(schedule_view_change(
-            store,
+            session,
             ViewStateChange::TreeSearch { search },
             cx,
         ));
@@ -59,16 +59,16 @@ impl SavedViewSync {
 }
 
 fn schedule_view_change<V: 'static>(
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     change: ViewStateChange,
     cx: &mut Context<V>,
 ) -> Task<()> {
-    let generation = store.read(cx).build_generation();
+    let generation = session.read(cx).build_generation();
     cx.spawn(async move |_, cx| {
         cx.background_executor().timer(SAVE_DELAY).await;
-        store.update(cx, |store, cx| {
-            if store.build_generation() == generation && store.build().is_some() {
-                store.set_view_state(change, cx);
+        session.update(cx, |session, cx| {
+            if session.build_generation() == generation && session.build().is_some() {
+                session.set_view_state(change, cx);
             }
         });
     })

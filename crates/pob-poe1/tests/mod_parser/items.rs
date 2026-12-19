@@ -1,4 +1,4 @@
-//! Equipment lines: magic rings, socket colour, and grants per item quality.
+//! Equipment lines: magic rings, socket color, and grants per item quality.
 
 use pob_core::mod_db::{ModTag, ModType};
 
@@ -13,7 +13,7 @@ fn magic_ring_crit_line_needs_a_magic_ring_in_the_left_slot() {
 }
 
 #[test]
-fn socket_colour_quality_line_sets_the_always_matches_flag() {
+fn socket_color_quality_line_sets_the_always_matches_flag() {
     let m = single("Gems Socketed always have the Quality bonus from Socket Colour");
     assert_eq!(m.name, "SocketAlwaysMatches");
     assert_eq!(m.mod_type, ModType::Flag);

@@ -4,7 +4,7 @@ mod ailments;
 mod ascendancies;
 mod captured;
 mod damage;
-mod defences;
+mod defenses;
 mod effects;
 mod gear;
 mod general;
@@ -39,8 +39,8 @@ static LINES: LazyLock<Table<Special>> = LazyLock::new(|| {
             damage::EXPLOSIONS,
             damage::PROJECTILES,
             damage::STUN_AND_CULLING,
-            defences::ARMOUR_AND_BLOCK,
-            defences::DAMAGE_TAKEN,
+            defenses::ARMOR_AND_BLOCK,
+            defenses::DAMAGE_TAKEN,
             effects::BUFFS,
             effects::DEBUFFS,
             effects::SELF_CURSES,

@@ -6,11 +6,11 @@ mod pvp;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
 
 use super::{TYPE_COUNT, TYPE_NAMES, cfg, damage_over_time, enemy_defaults, is_ele, number};
-use crate::calc::breakdown::calcs::defence as calcs;
+use crate::calc::breakdown::calcs::defense as calcs;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
-pub(super) use self::hit::{applied_defence, resist_multiplier, taken_flat, taken_hits};
+pub(super) use self::hit::{applied_defense, resist_multiplier, taken_flat, taken_hits};
 pub(super) use self::pvp::record_taken as record_pvp_taken;
 
 /// Hit sources with their own damage taken modifiers (`hitSourceList`).

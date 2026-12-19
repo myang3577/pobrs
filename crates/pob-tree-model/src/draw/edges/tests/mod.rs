@@ -17,7 +17,7 @@ use crate::art::TreeArt;
 use crate::camera::Camera;
 use crate::color::Rgba;
 use crate::geometry::{Point, Size};
-use crate::layout::{Edge, GraphNode, NodeKind, OrbitArc, TreeGraph};
+use crate::layout::{Edge, GraphNode, NodeStyle, OrbitArc, TreeGraph};
 use crate::scene::{BuildMarks, PointerMarks, TreeScene};
 use crate::test_support::{VERSION, node, scene};
 
@@ -142,7 +142,7 @@ fn edge(from: u32, to: u32, arc: Option<(Point, f64)>) -> Edge {
 fn ascendancy_node(id: u32, name: &str, x: f64) -> GraphNode {
     GraphNode {
         ascendancy_name: Some(name.to_owned()),
-        ..node(id, NodeKind::Normal, x, 0.0)
+        ..node(id, NodeStyle::Normal, x, 0.0)
     }
 }
 
@@ -150,9 +150,9 @@ fn ascendancy_node(id: u32, name: &str, x: f64) -> GraphNode {
 /// 3, and `extra` nodes and edges.
 fn connected(extra_nodes: Vec<GraphNode>, extra_edges: &[Edge]) -> TreeGraph {
     let mut nodes = vec![
-        node(1, NodeKind::Normal, 0.0, -162.0),
-        node(2, NodeKind::Normal, 162.0, 0.0),
-        node(3, NodeKind::Normal, 320.0, 0.0),
+        node(1, NodeStyle::Normal, 0.0, -162.0),
+        node(2, NodeStyle::Normal, 162.0, 0.0),
+        node(3, NodeStyle::Normal, 320.0, 0.0),
     ];
     nodes.extend(extra_nodes);
     let mut edges = vec![

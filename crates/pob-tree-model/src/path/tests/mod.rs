@@ -8,7 +8,7 @@ mod weapon_sets;
 
 use pob_core::Game;
 
-use crate::layout::{NodeKind, TreeGraph};
+use crate::layout::{NodeStyle, TreeGraph};
 use crate::overlay::{WeaponSet, WeaponSetNodes};
 use crate::path::PathFinder;
 use crate::scene::NodeSet;
@@ -20,7 +20,7 @@ fn set(ids: &[u32]) -> NodeSet {
 }
 
 /// A `PoE` 2 graph of `nodes` (id and kind) with straight `edges`. Node `id` is at x = `id`.
-fn kinds_graph(nodes: &[(u32, NodeKind)], edges: &[(u32, u32)]) -> TreeGraph {
+fn kinds_graph(nodes: &[(u32, NodeStyle)], edges: &[(u32, u32)]) -> TreeGraph {
     let nodes = nodes
         .iter()
         .map(|&(id, kind)| node(id, kind, f64::from(id), 0.0))
@@ -52,7 +52,7 @@ fn path(graph: &TreeGraph, target: u32, allocated: &[u32]) -> Option<Vec<u32>> {
 /// The tree of the path tests. The chain 1-2-3-4 is the long route. The mastery 5 and the
 /// class start 6 are short cuts. 9 has no edge.
 fn chain_graph() -> TreeGraph {
-    use NodeKind::{Mastery, Normal, Notable, Start};
+    use NodeStyle::{Mastery, Normal, Notable, Start};
     kinds_graph(
         &[
             (1, Normal),
@@ -82,9 +82,9 @@ fn chain_graph() -> TreeGraph {
 fn locked_graph() -> TreeGraph {
     let mut nodes: Vec<_> = [1, 3, 4, 5, 9]
         .into_iter()
-        .map(|id| node(id, NodeKind::Normal, f64::from(id), 0.0))
+        .map(|id| node(id, NodeStyle::Normal, f64::from(id), 0.0))
         .collect();
-    let mut locked = node(2, NodeKind::Notable, 2.0, 0.0);
+    let mut locked = node(2, NodeStyle::Notable, 2.0, 0.0);
     locked.unlock_nodes = vec![9];
     nodes.insert(1, locked);
     graph(Game::Poe2, nodes, &[(1, 2), (2, 3), (1, 4), (4, 5), (5, 3)])

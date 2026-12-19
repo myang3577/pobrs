@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, Context, Div, Entity, FontWeight, Hsla, IntoElement, SharedString, div, prelude::*,
     px,
 };
-use pob_workbench::views::compare::primary_label;
+use pob_session::views::compare::primary_label;
 use rubigo::{Button, Checkbox, Select, Theme};
 
 use super::{CompareTree, SpecSelect};
@@ -73,15 +73,18 @@ impl CompareTree {
                 .iter()
                 .any(|spec| spec.id == build.sets.active_spec)
         });
-        let store = self.store.clone();
+        let session = self.session.clone();
         div().debug_selector(move || id.to_owned()).child(
             Button::new(id, label)
                 .compact()
                 .disabled(!has_spec || index.is_none())
                 .on_click(move |_, _, cx| {
                     if let Some(index) = index {
-                        store.update(cx, |store, cx| {
-                            store.run_edit(move |wb| wb.copy_compared_spec(index, activate), cx);
+                        session.update(cx, |session, cx| {
+                            session.run_edit(
+                                move |session| session.copy_compared_spec(index, activate),
+                                cx,
+                            );
                         });
                     }
                 }),
@@ -91,7 +94,7 @@ impl CompareTree {
     pub(super) fn render_header(&self, cx: &Context<Self>) -> AnyElement {
         let theme = Theme::get(cx);
         let primary_name: SharedString = self
-            .store
+            .session
             .read(cx)
             .build()
             .map_or_default(primary_label)

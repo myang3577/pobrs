@@ -6,7 +6,7 @@ use rubigo::{ColorSpan, Label, TextArea, Theme};
 
 use super::view::{row, section};
 
-/// Multi-line text areas in every state: wrapped/scrollable, no wrap, one row, coloured spans,
+/// Multi-line text areas in every state: wrapped/scrollable, no wrap, one row, colored spans,
 /// placeholder + tab insertion, read-only monospace, and disabled.
 pub(super) struct TextAreas {
     areas: Vec<(&'static str, Entity<TextArea>)>,
@@ -58,10 +58,10 @@ impl TextAreas {
         let colored_sample = "# Release checklist\n\
                               ok: All unit checks pass\n\
                               warn: Review scroll bounds\n\
-                              note: Per-run colours update on edit";
+                              note: Per-run colors update on edit";
         let colored = cx.new(|cx| {
             TextArea::new(window, cx)
-                .aria_label("Coloured spans")
+                .aria_label("Colored spans")
                 .text_content(colored_sample)
                 .color_spans(highlight_lines(colored_sample))
         });
@@ -96,7 +96,7 @@ impl TextAreas {
         let areas = vec![
             ("Wrapped & scrollable", wrapped),
             ("No wrap (scrolls sideways)", unwrapped),
-            ("Coloured spans", colored.clone()),
+            ("Colored spans", colored.clone()),
             ("Placeholder (Tab indents)", placeholder),
             ("Read-only (mono)", read_only),
             ("Disabled", disabled),

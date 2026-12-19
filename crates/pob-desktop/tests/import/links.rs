@@ -3,7 +3,7 @@
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_desktop::tabs::import::opened_link::{OpenedLinkImport, OpenedLinkQueue};
 use pob_fixtures::DesktopFixture;
-use pob_workbench::import::OpenedLinks;
+use pob_session::import::OpenedLinks;
 
 use super::{open_shell, write_both_games};
 use crate::support::new_fixture;

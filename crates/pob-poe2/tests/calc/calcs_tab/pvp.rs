@@ -3,7 +3,7 @@
 
 use serde_json::json;
 
-use super::offence_breakdowns::lines;
+use super::offense_breakdowns::lines;
 use crate::common::builders::{mod_json, num};
 use crate::common::{calcs_output, fire_spell, gem_slot, skill_def};
 

@@ -1,11 +1,11 @@
-//! Revision-scoped, cancellable background DPS ranking for [`super::GemSelect`].
+//! Revision-scoped, cancelable background DPS ranking for [`super::GemSelect`].
 
 use gpui::{App, Context};
-use pob_app::{CancelToken, GemRankEntry, GemRankStat};
-use pob_workbench::views::skill_views::options::sort_field_rank_stat;
+use pob_build::{CancelToken, GemRankEntry, GemRankStat};
+use pob_session::views::skill_views::options::sort_field_rank_stat;
 
 use super::GemSelect;
-use crate::workbench::CancellableTask;
+use crate::session::CancelableTask;
 
 /// Build revision, slot, and stat that a cached gem ranking belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,13 +17,13 @@ pub(super) struct GemRankingKey {
     pub(super) stat: GemRankStat,
 }
 
-/// Ranking entries and in-flight cancellable task owned by a [`GemSelect`].
+/// Ranking entries and in-flight cancelable task owned by a [`GemSelect`].
 #[derive(Default)]
 pub(super) struct GemRankingState {
     pub(super) key: Option<GemRankingKey>,
     pub(super) entries: Vec<GemRankEntry>,
     pub(super) loading: bool,
-    pub(super) task: Option<CancellableTask>,
+    pub(super) task: Option<CancelableTask>,
 }
 
 impl GemRankingState {
@@ -53,18 +53,18 @@ impl GemRankingState {
 impl GemSelect {
     /// Current build revision, slot, and stat key for ranking this combobox.
     pub(super) fn current_ranking_key(&self, cx: &App) -> Option<GemRankingKey> {
-        let store = self.store.read(cx);
-        let build = store.build()?;
+        let session = self.session.read(cx);
+        let build = session.build()?;
         Some(GemRankingKey {
-            build_generation: store.build_generation(),
-            build_revision: store.build_revision(),
+            build_generation: session.build_generation(),
+            build_revision: session.build_revision(),
             group_index: self.group_index,
             gem_index: self.gem_index,
             stat: sort_field_rank_stat(build.gem_options.sort_gems_by_dps_field),
         })
     }
 
-    /// Starts a cancellable background DPS ranking for the current slot and build revision.
+    /// Starts a cancelable background DPS ranking for the current slot and build revision.
     pub(super) fn start_ranking(&mut self, cx: &mut Context<Self>) {
         self.ranking.clear();
         let Some(key) = self.current_ranking_key(cx) else {
@@ -73,8 +73,8 @@ impl GemSelect {
         let cancel = CancelToken::new();
         let token = cancel.clone();
         self.ranking.loading = true;
-        let query = self.store.read(cx).query(
-            move |wb| wb.rank_gems(key.group_index, key.gem_index, key.stat, &token),
+        let query = self.session.read(cx).query(
+            move |session| session.rank_gems(key.group_index, key.gem_index, key.stat, &token),
             cx,
         );
         let task = cx.spawn(async move |this, cx| {
@@ -96,7 +96,7 @@ impl GemSelect {
                 cx.notify();
             });
         });
-        self.ranking.task = Some(CancellableTask::new(cancel, task));
+        self.ranking.task = Some(CancelableTask::new(cancel, task));
     }
 
     /// Cancel token of the running DPS ranking task, if any.

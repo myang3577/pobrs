@@ -25,7 +25,7 @@ pub(super) fn damages(env: &Env, constants: &Poe2Constants) -> ([f64; TYPE_COUNT
         _ => (misc.pinnacle_boss_dps_mult, 2.5, misc.pinnacle_boss_pen),
     };
     let damage = &constants.monster_tables.damage;
-    let base = damage.at_level(config::enemy_defence_level(env));
+    let base = damage.at_level(config::enemy_defense_level(env));
     let hit = (base * 1.5 * dps_mult).round();
     let chaos = (hit / chaos_divisor).round();
     ([hit, hit, hit, hit, chaos], penetration)

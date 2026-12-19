@@ -7,7 +7,7 @@ use pob_core::tree_annotations::TimelessNodeAnnotation;
 use rustc_hash::FxHashMap;
 
 use super::{MatchStep, SearchContext, SearchQuery, step_match};
-use crate::layout::{GraphNode, NodeKind};
+use crate::layout::{GraphNode, NodeStyle};
 use crate::scene::NodeSet;
 use crate::test_support::{graph, node};
 
@@ -31,7 +31,7 @@ impl Build {
     }
 }
 
-fn named(id: u32, kind: NodeKind, name: &str, stats: &[&str]) -> GraphNode {
+fn named(id: u32, kind: NodeStyle, name: &str, stats: &[&str]) -> GraphNode {
     GraphNode {
         name: name.to_owned(),
         stats: stats.iter().map(|&line| line.to_owned()).collect(),
@@ -40,7 +40,7 @@ fn named(id: u32, kind: NodeKind, name: &str, stats: &[&str]) -> GraphNode {
 }
 
 fn normal(id: u32, name: &str, stats: &[&str]) -> GraphNode {
-    named(id, NodeKind::Normal, name, stats)
+    named(id, NodeStyle::Normal, name, stats)
 }
 
 fn search(nodes: &[GraphNode], query: &str, build: &Build) -> Vec<u32> {
@@ -231,7 +231,7 @@ fn matches_exact_phrases_and_negated_phrases() {
 fn matches_oil_emotion_and_distilled_recipes() {
     let recipe = |id: u32, name: &str, recipe: &[&str]| GraphNode {
         recipe: recipe.iter().map(|&line| line.to_owned()).collect(),
-        ..named(id, NodeKind::Notable, name, &[])
+        ..named(id, NodeStyle::Notable, name, &[])
     };
     let nodes = [
         recipe(1, "Whispers of Doom", &["GoldenOil", "GoldenOil"]),

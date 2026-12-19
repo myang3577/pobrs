@@ -1,6 +1,6 @@
 //! The import modes of the import box (upstream `ImportTab.lua`).
 
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use rubigo::{SelectEntry, SelectOption};
 
 /// Where the import box sends a build.

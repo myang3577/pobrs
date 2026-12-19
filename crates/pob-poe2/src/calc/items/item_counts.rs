@@ -134,7 +134,7 @@ mod tests {
                 bonded: Vec::new(),
                 bonded_stat_order: Vec::new(),
                 can_socket_in_unique_items: true,
-                can_socket_in_jewellery: true,
+                can_socket_in_jewelry: true,
                 can_socket_in_chakra_slots: false,
                 req_level: 1,
                 limit,

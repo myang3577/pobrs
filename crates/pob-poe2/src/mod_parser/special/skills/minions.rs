@@ -288,7 +288,7 @@ special_lines! {
         ],
         "minions recoup (%d+)%% of damage taken as life" => [minion(&base("LifeRecoup", c.num(1)))],
         "temporary minion skills have %+(%d+) to limit of minions summoned" => [
-            base("ActiveMinionLimit", c.num(1)).with_tag(base_flag("duration").negated()),
+            base("ActiveMinionLimit", c.num(1)).with_tag(base_flag("duration")),
         ],
         "every five rage also grants you (%d+)%% increased movement speed" => [
             inc("MovementSpeed", c.num(1)).with_tag(per_stat("Rage").div(5.0)),

@@ -15,13 +15,14 @@ use gpui::{
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
+use pob_session::{SessionKind, Sessions};
 use pob_tree_model::camera::Camera;
-use pob_workbench::Workbench;
 use serde_json::json;
 
 use super::TreeTab;
 use crate::app::DesktopApp;
-use crate::workbench::WorkbenchStore;
+use crate::session::{SessionController, StartupBuild};
+use crate::tabs::test_support::open_app_window;
 
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -29,35 +30,36 @@ pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 pub(super) struct Opened<'a> {
     pub(super) app: Entity<DesktopApp>,
     pub(super) tab: Entity<TreeTab>,
-    pub(super) store: Entity<WorkbenchStore>,
+    pub(super) session: Entity<SessionController>,
     pub(super) cx: &'a mut VisualTestContext,
     _fixture: DesktopFixture,
 }
 
-/// A workbench that keeps its builds and settings in `fixture`.
-fn fixture_workbench(fixture: &DesktopFixture) -> Workbench {
-    Workbench::new(
+/// Sessions that keep their builds and settings in `fixture`.
+fn fixture_sessions(fixture: &DesktopFixture) -> Sessions {
+    Sessions::new(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     )
 }
 
-pub(super) fn make_store(
+pub(super) fn make_session(
     fixture: &DesktopFixture,
     data: &Path,
     games: &[Game],
     initial: Game,
     cx: &mut TestAppContext,
-) -> Result<Entity<WorkbenchStore>, Box<dyn std::error::Error>> {
-    let workbench = fixture_workbench(fixture);
-    workbench.load_startup_data(&Ok(data.to_path_buf()));
-    assert_eq!(workbench.status()?.status.loaded_games, games);
+) -> Result<Entity<SessionController>, Box<dyn std::error::Error>> {
+    let sessions = fixture_sessions(fixture);
+    sessions.load_game_data(&Ok(data.to_path_buf()));
+    let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
+    assert_eq!(session.status()?.session_status.loaded_games, games);
     if initial == Game::Poe1 {
-        workbench.new_build(initial)?;
+        session.new_build(initial)?;
     } else {
-        workbench.switch_game(initial)?;
+        session.switch_game(initial)?;
     }
-    Ok(cx.new(|_| WorkbenchStore::from_workbench(workbench)))
+    Ok(cx.new(|_| SessionController::from_session(session)))
 }
 
 pub(super) fn settle(cx: &mut VisualTestContext) {
@@ -89,8 +91,8 @@ pub(super) fn open_shell<'a>(
     cx: &'a mut TestAppContext,
 ) -> Result<Opened<'a>, Box<dyn std::error::Error>> {
     init_shell(cx)?;
-    let store = make_store(&fixture, data, games, initial, cx)?;
-    Ok(open_window(fixture, store, cx))
+    let session = make_session(&fixture, data, games, initial, cx)?;
+    Ok(open_window(fixture, session, cx))
 }
 
 fn init_shell(cx: &mut TestAppContext) -> Result<(), Box<dyn std::error::Error>> {
@@ -99,13 +101,13 @@ fn init_shell(cx: &mut TestAppContext) -> Result<(), Box<dyn std::error::Error>>
     Ok(())
 }
 
-/// Opens the desktop shell window on `store`.
+/// Opens the desktop shell window on `session`.
 fn open_window(
     fixture: DesktopFixture,
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     cx: &mut TestAppContext,
 ) -> Opened<'_> {
-    let for_app = store.clone();
+    let for_app = session.clone();
     let (app, visual) = cx.add_window_view(move |window, cx| DesktopApp::new(for_app, window, cx));
     visual.update(|window, _| window.activate_window());
     settle(visual);
@@ -113,7 +115,7 @@ fn open_window(
     Opened {
         app,
         tab,
-        store,
+        session,
         cx: visual,
         _fixture: fixture,
     }
@@ -180,21 +182,33 @@ pub(super) fn open_rich(
     cx: &mut TestAppContext,
 ) -> Result<Opened<'_>, Box<dyn std::error::Error>> {
     let fixture = DesktopFixture::new("tree_tools")?;
-    let data = fixture.write_bundle("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
+    let data =
+        fixture.write_game_data_with_tree("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
     open_shell(fixture, &data, &[game], game, cx)
 }
 
-/// Opens the desktop shell as the app starts: the store restores the game data on the background
+/// Opens the desktop shell as the app starts: the session restores the game data on the background
 /// executor, and the shell then opens its startup tab.
 pub(super) fn open_rich_after_startup(
     game: Game,
     cx: &mut TestAppContext,
 ) -> Result<Opened<'_>, Box<dyn std::error::Error>> {
     let fixture = DesktopFixture::new("tree_startup")?;
-    let data = fixture.write_bundle("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
+    let data =
+        fixture.write_game_data_with_tree("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
     init_shell(cx)?;
-    let store = cx.new(|cx| WorkbenchStore::new(fixture_workbench(&fixture), Ok(data), cx));
-    Ok(open_window(fixture, store, cx))
+    let sessions = fixture_sessions(&fixture);
+    cx.update(|cx| crate::windows::init(sessions, Ok(data), cx));
+    let (app, session, visual) = open_app_window(Game::Poe1, StartupBuild::LastBuild, cx);
+    settle(visual);
+    let tab = app.read_with(visual, |app, _| app.tree_tab().clone());
+    Ok(Opened {
+        app,
+        tab,
+        session,
+        cx: visual,
+        _fixture: fixture,
+    })
 }
 
 pub(super) fn camera(opened: &Opened<'_>) -> Result<Camera, &'static str> {
@@ -220,16 +234,16 @@ pub(super) fn node_position(
 }
 
 pub(super) fn allocated(opened: &Opened<'_>) -> Vec<u32> {
-    opened.store.read_with(opened.cx, |store, _| {
-        store
+    opened.session.read_with(opened.cx, |session, _| {
+        session
             .build()
             .map_or_else(Vec::new, |build| build.allocated_nodes.clone())
     })
 }
 
 pub(super) fn active_spec(opened: &Opened<'_>) -> Option<u32> {
-    opened.store.read_with(opened.cx, |store, _| {
-        store.build().map(|b| b.sets.active_spec)
+    opened.session.read_with(opened.cx, |session, _| {
+        session.build().map(|b| b.sets.active_spec)
     })
 }
 

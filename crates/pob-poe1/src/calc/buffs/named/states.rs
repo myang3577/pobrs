@@ -24,7 +24,7 @@ fn add(env: &mut Env<'_>, source: &str, mods: impl IntoIterator<Item = Mod>) {
 
 pub(super) fn apply(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
-    if has_condition(env, "Fanaticism") && crate::calc::offence::main_skill_is_self_cast(env) {
+    if has_condition(env, "Fanaticism") && crate::calc::offense::main_skill_is_self_cast(env) {
         fanaticism(env);
     }
     if has_condition(env, "CanGainSpiritInfusion") {
@@ -57,7 +57,7 @@ fn fanaticism(env: &mut Env<'_>) {
 
 fn spirit_infusion(env: &mut Env<'_>) {
     let per_infusion = || ModTag::multiplier("SpiritInfusion");
-    let channelling = |name: &str, value: f64| {
+    let channeling = |name: &str, value: f64| {
         Mod::number(name, ModType::More, value)
             .with_keyword_flags(KeywordFlags::SPELL)
             .with_tag(ModTag::SkillType {
@@ -67,8 +67,8 @@ fn spirit_infusion(env: &mut Env<'_>) {
     };
     let mods = [
         Mod::number("EnergyShieldRechargeFaster", ModType::Inc, 15.0),
-        channelling("Damage", 5.0),
-        channelling("Cost", 10.0),
+        channeling("Damage", 5.0),
+        channeling("Cost", 10.0),
     ];
     let mods = mods.map(|m| m.with_tag(per_infusion()));
     add(env, "Spirit Infusion", mods);
@@ -99,7 +99,7 @@ pub(in crate::calc::buffs) fn share_hallowing_flame(env: &mut Env<'_>) {
     // The query of the main skill is slow, and most builds do not need it.
     let mut can_inflict = false;
     env.db.visit_mods(inflicts, &mut |_| can_inflict = true);
-    let cfg = || crate::calc::offence::main_skill_config(env);
+    let cfg = || crate::calc::offense::main_skill_config(env);
     if !can_inflict || !env.db.flag(&[inflicts], &cfg()) {
         return;
     }

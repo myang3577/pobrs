@@ -5,9 +5,9 @@ use gpui::{
     Window, div, prelude::*, px, relative, rgba,
 };
 use pob_core::Game;
-use pob_workbench::BuildView;
-use pob_workbench::views::compare::primary_label;
-use pob_workbench::views::compare::skills::{
+use pob_session::BuildView;
+use pob_session::views::compare::primary_label;
+use pob_session::views::compare::skills::{
     GemEntry, GemStatus, GroupPair, group_heading, group_pairs, level_text, support_highlight,
 };
 use rubigo::Theme;
@@ -228,7 +228,7 @@ impl CompareSkills {
     /// The gems that have a name to hover or focus.
     fn gem_keys(&self, cx: &gpui::App) -> Vec<HoveredGem> {
         let model = self.model.read(cx);
-        let primary = model.store().read(cx).build();
+        let primary = model.session().read(cx).build();
         let (Some(primary), Some(compared)) = (primary, model.compared()) else {
             return Vec::new();
         };
@@ -289,7 +289,7 @@ impl Render for CompareSkills {
             });
         let theme = Theme::get(cx);
         let model = self.model.read(cx);
-        let primary = model.store().read(cx).build();
+        let primary = model.session().read(cx).build();
         let (Some(primary), Some(compared)) = (primary, model.compared()) else {
             return div().id("compare-skills");
         };

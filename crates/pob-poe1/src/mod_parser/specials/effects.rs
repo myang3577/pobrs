@@ -75,7 +75,7 @@ pub(in crate::mod_parser::specials) fn ailment_duration(ailment: &str, seconds: 
     vec![over(&format!("{name}DurationBase"), seconds)]
 }
 
-/// Chance to defend with `percent` of armour: the most, the average, and the least effect.
+/// Chance to defend with `percent` of armor: the most, the average, and the least effect.
 pub(in crate::mod_parser::specials) fn defend(chance: f64, percent: f64) -> Vec<Mod> {
     let bonus = percent - 100.0;
     vec![

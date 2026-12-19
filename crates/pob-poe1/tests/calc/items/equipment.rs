@@ -42,7 +42,7 @@ fn flasks_apply_after_custom_mods_weapon_conditions_and_config() -> TestResult {
         },
         &[START_NODE, shield_node],
     )?;
-    // 1500 * (1 + 0.20 + 0.30) = 2250 Armour.
+    // 1500 * (1 + 0.20 + 0.30) = 2250 Armor.
     assert_eq!(out.stat("Armour"), 2250.0);
 
     // Unchecked conditionUsingFlask does not disable an active flask (`ConfigOptions.lua:1121`).
@@ -195,7 +195,7 @@ fn stat_map_false_flag_and_negative_life_pool_with_full_mom() -> TestResult {
 
 #[test]
 fn tincture_does_not_apply_as_a_flask() -> TestResult {
-    let armour = |base: &str| -> Result<f64, Box<dyn std::error::Error>> {
+    let armor = |base: &str| -> Result<f64, Box<dyn std::error::Error>> {
         let gear = [Gear {
             slot: "Flask 1",
             text: item(base, &["+500 to Armour while using a Flask"]),
@@ -206,8 +206,8 @@ fn tincture_does_not_apply_as_a_flask() -> TestResult {
         };
         Ok(eval_bundle(&spec, &[START_NODE], &tincture_bundle()?)?.stat("Armour"))
     };
-    let flask = armour("Granite Flask")?;
-    let tincture = armour("Ashbark Tincture")?;
+    let flask = armor("Granite Flask")?;
+    let tincture = armor("Ashbark Tincture")?;
     assert!(flask > tincture + 499.0, "{flask} vs {tincture}");
     Ok(())
 }
@@ -285,7 +285,7 @@ fn gloves_bundle() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     Ok(bundle)
 }
 
-fn determination_armour(mod_line: &str) -> Result<f64, Box<dyn std::error::Error>> {
+fn determination_armor(mod_line: &str) -> Result<f64, Box<dyn std::error::Error>> {
     let gear = [Gear {
         slot: "Gloves",
         text: format!(
@@ -303,18 +303,18 @@ fn determination_armour(mod_line: &str) -> Result<f64, Box<dyn std::error::Error
 }
 
 #[test]
-fn socket_colour_quality_always_applies_with_the_item_flag() -> TestResult {
-    // The gem has no colour, so its socket never matches.
-    assert_eq!(determination_armour("+10 to maximum Life")?, 100.0);
+fn socket_color_quality_always_applies_with_the_item_flag() -> TestResult {
+    // The gem has no color, so its socket never matches.
+    assert_eq!(determination_armor("+10 to maximum Life")?, 100.0);
     // 10% matching socket quality x 2.5% aura effect per quality.
     let flagged = "Gems Socketed always have the Quality bonus from Socket Colour";
-    assert_eq!(determination_armour(flagged)?, 125.0);
+    assert_eq!(determination_armor(flagged)?, 125.0);
     Ok(())
 }
 
 /// Life of a build with a Cabalist Regalia that converts its energy shield to life.
 fn converted_life(title: &str, rarity: &str) -> Result<f64, Box<dyn std::error::Error>> {
-    let armour = json!({
+    let armor = json!({
         "armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0,
         "energy_shield_min": 75, "energy_shield_max": 88, "ward_min": 0, "ward_max": 0,
         "block_chance": 0, "movement_penalty": 3
@@ -324,7 +324,7 @@ fn converted_life(title: &str, rarity: &str) -> Result<f64, Box<dyn std::error::
     bases.push(base_json(
         "Cabalist Regalia",
         "Body Armour",
-        &armour,
+        &armor,
         &Value::Null,
     ));
     let bundle: GameDataBundle = serde_json::from_value(value)?;
@@ -409,7 +409,7 @@ fn magic_utility_flask_effect_uses_pre_flask_conditions() -> TestResult {
     let always = r#"<Input name="customMods" string="Magic Utility Flasks applied to you have 100% increased Effect"/>"#;
     let effect = r#"<Input name="customMods" string="100% increased effect of flasks while using a Flask"/>"#;
     let using = r#"<Input name="conditionUsingFlask" boolean="true"/>"#;
-    for (config, armour) in [
+    for (config, armor) in [
         (&[always][..], 3000.0),
         (&[effect][..], 1500.0),
         (&[effect, using][..], 3000.0),
@@ -422,7 +422,7 @@ fn magic_utility_flask_effect_uses_pre_flask_conditions() -> TestResult {
             },
             &[START_NODE],
         )?;
-        assert_eq!(out.stat("Armour"), armour);
+        assert_eq!(out.stat("Armour"), armor);
     }
     Ok(())
 }

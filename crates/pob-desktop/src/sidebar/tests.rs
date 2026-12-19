@@ -35,8 +35,8 @@ fn the_focus_of_a_stat_row_shows_its_breakdown_and_enter_or_space_pins_it(cx: &m
     let Some(shell) = open_test_shell("sidebar_stat_keys", (1512., 827.), cx) else {
         return;
     };
-    let key = shell.store.read_with(shell.cx, |store, _| {
-        store.build().and_then(|build| {
+    let key = shell.session.read_with(shell.cx, |session, _| {
+        session.build().and_then(|build| {
             build
                 .sidebar
                 .player

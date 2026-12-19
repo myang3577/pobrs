@@ -10,10 +10,10 @@ use gpui::{
     AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Subscription,
     Task, Window,
 };
-use pob_app::{CorruptItemRequest, CorruptMode, ItemCorruptOptions};
+use pob_build::{CorruptItemRequest, CorruptMode, ItemCorruptOptions};
 use pob_core::Game;
-use pob_workbench::WorkbenchError;
-use pob_workbench::views::items::mod_dialogs::corrupt::{
+use pob_session::SessionError;
+use pob_session::views::items::mod_dialogs::corrupt::{
     active_source, corrupt_labels, corrupt_request,
 };
 use rubigo::{Slider, SliderEvent, Tab, Tabs};
@@ -24,9 +24,9 @@ use super::{
     dialog_error, dialog_select, footer_button, item_modal, preview_card, show_preview,
     start_mod_dialog,
 };
+use crate::session::SessionController;
 use crate::tabs::items::choice::Choice;
 use crate::widgets::item_card::{ItemPreview, PreviewTarget};
-use crate::workbench::WorkbenchStore;
 
 /// A Roll Ranges slider of an explicit modifier.
 struct RollSlider {
@@ -36,7 +36,7 @@ struct RollSlider {
 
 /// The Corrupt Item dialog of an item.
 pub struct CorruptDialog {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     item_id: u32,
     game: Game,
     options: Option<ItemCorruptOptions>,
@@ -71,7 +71,7 @@ impl EditingDialog for CorruptDialog {
 impl CorruptDialog {
     /// The dialog of item `item_id` of `game`.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         item_id: u32,
         game: Game,
         cx: &mut Context<Self>,
@@ -95,15 +95,15 @@ impl CorruptDialog {
             },
             cx,
         );
-        let observe = cx.observe(&store, |d, _, cx| d.refresh(cx));
+        let observe = cx.observe(&session, |d, _, cx| d.refresh(cx));
         let (load, ranking) = start_mod_dialog(
-            &store,
-            move |wb| wb.item_corrupt_options(item_id),
+            &session,
+            move |session| session.item_corrupt_options(item_id),
             (Self::loaded, |d: &mut Self| &mut d.ranking, Self::refresh),
             cx,
         );
         Self {
-            store,
+            session,
             item_id,
             game,
             options: None,
@@ -126,11 +126,7 @@ impl CorruptDialog {
         }
     }
 
-    fn loaded(
-        &mut self,
-        result: Result<ItemCorruptOptions, WorkbenchError>,
-        cx: &mut Context<Self>,
-    ) {
+    fn loaded(&mut self, result: Result<ItemCorruptOptions, SessionError>, cx: &mut Context<Self>) {
         match result {
             Ok(options) => {
                 self.rolls = options
@@ -203,17 +199,17 @@ impl CorruptDialog {
         let Some(request) = self.request() else {
             return;
         };
-        let key = (self.store.read(cx).build_revision(), request);
+        let key = (self.session.read(cx).build_revision(), request);
         if self.preview_key.as_ref() == Some(&key) {
             return;
         }
         self.preview_key = Some(key.clone());
         let item_id = self.item_id;
         let request = key.1.clone();
-        let task = self
-            .store
-            .read(cx)
-            .query(move |wb| wb.corrupt_item_preview(item_id, &request), cx);
+        let task = self.session.read(cx).query(
+            move |session| session.corrupt_item_preview(item_id, &request),
+            cx,
+        );
         self.preview_task = Some(cx.spawn(async move |dialog, cx| {
             // Without a preview text the dialog shows no card.
             let Ok(raw) = task.await else {
@@ -224,7 +220,7 @@ impl CorruptDialog {
                     show_preview(
                         &mut d.preview,
                         Some(&PreviewTarget::text(&raw)),
-                        &d.store,
+                        &d.session,
                         |d: &mut Self| &mut d.preview,
                         cx,
                     );
@@ -239,11 +235,11 @@ impl CorruptDialog {
             return;
         };
         let item_id = self.item_id;
-        let store = self.store.clone();
+        let session = self.session.clone();
         apply_edit(
             self,
-            &store,
-            move |wb| wb.corrupt_item(item_id, &request),
+            &session,
+            move |session| session.corrupt_item(item_id, &request),
             ItemDialogEvent::Closed,
             cx,
         );
@@ -291,7 +287,7 @@ impl Render for CorruptDialog {
                     .children(tabs)
                     .child(card_layout(
                         panel,
-                        preview_card(&self.preview, &self.store, cx),
+                        preview_card(&self.preview, &self.session, cx),
                     ))
                     .children(dialog_error(error)),
             )

@@ -3,7 +3,7 @@
 use gpui::{
     AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px,
 };
-use pob_app::TimelessModOption;
+use pob_build::TimelessModOption;
 use rubigo::{Button, Checkbox, Theme};
 
 use super::saved::{MILITANT_FAITH, RECLAIMED_MALEVOLENCE};

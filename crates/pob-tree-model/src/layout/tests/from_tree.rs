@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::{TestResult, graph_of, ids, node_json, pairs, tree_json};
 use crate::geometry::Point;
-use crate::layout::{GraphNode, NodeKind, OrbitArc, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, OrbitArc, TreeGraph};
 
 #[test]
 fn draws_edges_on_one_group_orbit_as_arcs_around_the_group_center() -> TestResult {
@@ -117,7 +117,7 @@ fn leaves_out_edges_from_a_class_start_into_an_ascendancy() -> TestResult {
     ))?;
     // The main tree, the ascendancy, and the jump of the notable between them stay.
     assert_eq!(pairs(&graph), [(1, 2), (2, 4), (3, 4)]);
-    assert_eq!(graph.node(3).map(|node| node.kind), Some(NodeKind::Start));
+    assert_eq!(graph.node(3).map(|node| node.kind), Some(NodeStyle::Start));
     assert_eq!(graph.node(1).map(GraphNode::is_class_start), Some(true));
     assert_eq!(graph.node(3).map(GraphNode::is_class_start), Some(false));
     Ok(())

@@ -25,7 +25,7 @@ pub enum AffixType {
     Exarch,
     /// Eater of Worlds implicit modifier.
     Eater,
-    /// Implicit modifier of a synthesised item.
+    /// Implicit modifier of a synthesized item.
     Synthesis,
     /// Beneficial Scourge modifier.
     ScourgeUpside,
@@ -79,7 +79,7 @@ pub enum AffixSource {
     Incursion,
     /// Necropolis modifiers (`ModNecropolis.lua` in `PoE` 1).
     Necropolis,
-    /// Implicit modifiers of synthesised items (`ModSynthesis.lua` in `PoE` 1).
+    /// Implicit modifiers of synthesized items (`ModSynthesis.lua` in `PoE` 1).
     Synthesis,
     /// Well of Souls modifiers (`ModVeiled.lua` in `PoE` 2).
     Desecrated,

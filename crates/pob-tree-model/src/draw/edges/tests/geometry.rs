@@ -51,7 +51,7 @@ fn keeps_an_arc_of_a_quarter_turn_whole_and_splits_a_larger_arc() {
     };
     assert!(close(middle, next) && start < middle && middle < end);
     assert!(end - start > FRAC_PI_2);
-    // An anticlockwise arc becomes the same clockwise part.
+    // An counterclockwise arc becomes the same clockwise part.
     let back: Vec<_> = arc_segments(center, Point::new(0.0, 100.0), right).collect();
     assert_eq!(back, [(0.0, FRAC_PI_2)]);
 }

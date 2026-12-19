@@ -6,8 +6,8 @@ use gpui::{
     Window, deferred, div, prelude::*, px, relative,
 };
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
-use pob_workbench::views::compare::config::SECTION_WIDTH;
-use pob_workbench::views::compare::primary_label;
+use pob_session::views::compare::config::SECTION_WIDTH;
+use pob_session::views::compare::primary_label;
 use rubigo::{Button, Checkbox, Theme};
 
 use super::CompareConfig;
@@ -103,7 +103,11 @@ impl CompareConfig {
 
     fn render_heads(&self, cx: &Context<Self>) -> Div {
         let model = self.model.read(cx);
-        let primary = model.store().read(cx).build().map_or_default(primary_label);
+        let primary = model
+            .session()
+            .read(cx)
+            .build()
+            .map_or_default(primary_label);
         let compared = model.active_label().unwrap_or_default().to_owned();
         div()
             .my(px(PARAGRAPH_MARGIN))
@@ -161,7 +165,7 @@ impl CompareConfig {
         if self.hovered.as_deref() != Some(row.id()) {
             return None;
         }
-        let build = self.model.read(cx).store().read(cx).build()?;
+        let build = self.model.read(cx).session().read(cx).build()?;
         let lines = tooltip_lines(&row.primary, None, build);
         if lines.is_empty() {
             return None;
@@ -257,7 +261,7 @@ impl CompareConfig {
         let frame = {
             let model = self.model.read(cx);
             let (Some(primary), Some(compared)) =
-                (model.store().read(cx).build(), model.compared())
+                (model.session().read(cx).build(), model.compared())
             else {
                 self.frame.clear();
                 return;
@@ -322,7 +326,7 @@ impl CompareConfig {
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(pob_workbench::views::compare::config::SECTION_GAP))
+                    .gap(px(pob_session::views::compare::config::SECTION_GAP))
                     .children(column.into_iter().filter_map(|index| {
                         self.frame
                             .get(index)

@@ -116,7 +116,7 @@ pub(super) fn segment(
                 radius: arc.radius * camera.scale,
                 start: sweep.start,
                 end: sweep.end,
-                anticlockwise: sweep.anticlockwise,
+                counterclockwise: sweep.counterclockwise,
             }
         }
         None => Segment::Line { from, to },

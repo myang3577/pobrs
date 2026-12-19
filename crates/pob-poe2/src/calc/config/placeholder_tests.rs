@@ -1,7 +1,7 @@
 //! Zero inputs and placeholders of `count` and `countAllowZero` config options.
 
 use super::view::ConfigView;
-use pob_core::build_xml::{ConfigInput, ConfigSet, Unmodelled};
+use pob_core::build_xml::{ConfigInput, ConfigSet, Unmodeled};
 
 fn number(name: &str, value: f64) -> ConfigInput {
     ConfigInput::Number {
@@ -17,7 +17,7 @@ fn view(input: f64, placeholder: f64, name: &str) -> ConfigView {
         inputs: vec![number(name, input)],
         placeholders: vec![number(name, placeholder)],
         custom_modifier_blocks: Vec::new(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }))
 }
 
@@ -39,7 +39,7 @@ fn zero_count_allow_zero_input_is_kept() {
         inputs: Vec::new(),
         placeholders: vec![number(name, 15.0)],
         custom_modifier_blocks: Vec::new(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }));
     assert_eq!(missing.number(name), Some(15.0));
 }
@@ -51,7 +51,7 @@ fn only_input(name: &str, value: f64) -> ConfigView {
         inputs: vec![number(name, value)],
         placeholders: Vec::new(),
         custom_modifier_blocks: Vec::new(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }))
 }
 
@@ -62,7 +62,7 @@ fn only_placeholder(name: &str, value: f64) -> ConfigView {
         inputs: Vec::new(),
         placeholders: vec![number(name, value)],
         custom_modifier_blocks: Vec::new(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }))
 }
 

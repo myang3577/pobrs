@@ -1,9 +1,9 @@
 //! The sections and rows that a frame of the Config view draws, copied out of both builds.
 
-use pob_app::ConfigSectionView;
-use pob_workbench::BuildView;
-use pob_workbench::views::compare::config::compare_config_sections;
-use pob_workbench::views::config_tab::OptionRow;
+use pob_build::ConfigSectionView;
+use pob_session::BuildView;
+use pob_session::views::compare::config::compare_config_sections;
+use pob_session::views::config_tab::OptionRow;
 
 use crate::tabs::config::row::OptionModel;
 

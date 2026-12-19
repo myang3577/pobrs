@@ -47,7 +47,7 @@ pub(in crate::calc) fn apply_form(env: &mut Env, types: &BTreeSet<String>) {
             .map(|(name, kind, value)| Mod::number(name, *kind, *value).with_source(&source))
             .collect();
         if skill_type == "Bear" {
-            // `10 + 10 * Level` Armour.
+            // `10 + 10 * Level` Armor.
             list.push(
                 Mod::number("Armour", ModType::Base, 10.0)
                     .with_source(&source)

@@ -1,10 +1,10 @@
-//! Defences that depend on a resistance, and resistance that gives another resistance.
+//! Defenses that depend on a resistance, and resistance that gives another resistance.
 
 use super::eval_mods;
 use crate::common::builders::num;
 
 #[test]
-fn uncapped_resistance_can_increase_a_defence() -> Result<(), String> {
+fn uncapped_resistance_can_increase_a_defense() -> Result<(), String> {
     // A quest gives 10% and the final act takes 60%.
     let mods = ["+100 to Armour", "+150% to Fire Resistance"];
     assert_eq!(num(&eval_mods(&mods)?, "Armour")?, 100.0);

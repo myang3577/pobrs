@@ -12,7 +12,7 @@ use gpui::{
     AnyElement, App, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, Window, div, prelude::*, px,
 };
-use pob_app::SetKind;
+use pob_build::SetKind;
 use rubigo::{Button, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};
 
 use super::item_tooltip::render_item_set_tooltip;
@@ -20,7 +20,7 @@ use super::set_title;
 use crate::dialogs::sets::{
     ItemSetManagerModal, SetManagerEvent, SetManagerModal, TreeSpecManagerModal,
 };
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 enum ActiveManager {
     Standard {
@@ -37,9 +37,9 @@ enum ActiveManager {
     },
 }
 
-/// Reusable set selector bar (`[Label] [Dropdown] [Manage...]`) bound to [`WorkbenchStore`].
+/// Reusable set selector bar (`[Label] [Dropdown] [Manage...]`) bound to [`SessionController`].
 pub struct BuildSetSelector {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     kind: SetKind,
     label: SharedString,
     select: Entity<Select>,
@@ -52,7 +52,7 @@ pub struct BuildSetSelector {
 impl BuildSetSelector {
     /// Creates a reusable set selector for `kind` with display `label`.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         kind: SetKind,
         label: impl Into<SharedString>,
         cx: &mut Context<Self>,
@@ -67,7 +67,7 @@ impl BuildSetSelector {
         let select_id = SharedString::from(format!("set-selector-{}", kind_slug(kind)));
 
         let tip_ids = Rc::clone(&set_ids);
-        let tip_store = store.clone();
+        let tip_session = session.clone();
         let select = cx.new(|cx| {
             let mut control = Select::new(select_id, Vec::new(), cx)
                 .aria_label(aria_label)
@@ -77,7 +77,7 @@ impl BuildSetSelector {
                     .closed_tooltip(false)
                     .option_tooltip(move |index, _, cx| {
                         let set_id = *tip_ids.borrow().get(index)?;
-                        let build = tip_store.read(cx).build()?;
+                        let build = tip_session.read(cx).build()?;
                         render_item_set_tooltip(build, set_id, cx)
                     });
             }
@@ -85,14 +85,14 @@ impl BuildSetSelector {
         });
 
         let subscriptions = vec![
-            cx.observe(&store, |this, _, cx| this.sync(cx)),
+            cx.observe(&session, |this, _, cx| this.sync(cx)),
             cx.subscribe(&select, |this, _, event: &SelectEvent, cx| {
                 this.on_select_event(*event, cx);
             }),
         ];
 
         let mut selector = Self {
-            store,
+            session,
             kind,
             label,
             select,
@@ -106,23 +106,23 @@ impl BuildSetSelector {
     }
 
     /// Creates a selector for `Config set:`.
-    pub fn config_set(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
-        Self::new(store, SetKind::ConfigSet, "Config set:", cx)
+    pub fn config_set(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
+        Self::new(session, SetKind::ConfigSet, "Config set:", cx)
     }
 
     /// Creates a selector for `Skill set:`.
-    pub fn skill_set(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
-        Self::new(store, SetKind::SkillSet, "Skill set:", cx)
+    pub fn skill_set(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
+        Self::new(session, SetKind::SkillSet, "Skill set:", cx)
     }
 
     /// Creates a selector for `Item set:` with equipped-item hover tooltips and shared sets.
-    pub fn item_set(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
-        Self::new(store, SetKind::ItemSet, "Item set:", cx)
+    pub fn item_set(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
+        Self::new(session, SetKind::ItemSet, "Item set:", cx)
     }
 
     /// Creates a selector for `Passive tree:` (used alongside passive tree jewel slots).
-    pub fn passive_tree(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
-        Self::new(store, SetKind::TreeSpec, "Passive tree:", cx)
+    pub fn passive_tree(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
+        Self::new(session, SetKind::TreeSpec, "Passive tree:", cx)
     }
 
     /// Underlying [`Select`] entity.
@@ -139,25 +139,25 @@ impl BuildSetSelector {
 
     /// Opens the manager modal for this set kind.
     pub fn open_manager(&mut self, cx: &mut Context<Self>) {
-        let store = self.store.clone();
+        let session = self.session.clone();
         self.manager = Some(match self.kind {
             SetKind::ConfigSet | SetKind::SkillSet => {
                 let kind = self.kind;
-                let modal = cx.new(|cx| SetManagerModal::new(store, kind, cx));
+                let modal = cx.new(|cx| SetManagerModal::new(session, kind, cx));
                 let sub = cx.subscribe(&modal, |this, _, _: &SetManagerEvent, cx| {
                     this.close_manager(cx);
                 });
                 ActiveManager::Standard { modal, _sub: sub }
             }
             SetKind::ItemSet => {
-                let modal = cx.new(|cx| ItemSetManagerModal::new(store, cx));
+                let modal = cx.new(|cx| ItemSetManagerModal::new(session, cx));
                 let sub = cx.subscribe(&modal, |this, _, _: &SetManagerEvent, cx| {
                     this.close_manager(cx);
                 });
                 ActiveManager::ItemSets { modal, _sub: sub }
             }
             SetKind::TreeSpec => {
-                let modal = cx.new(|cx| TreeSpecManagerModal::new(store, true, cx));
+                let modal = cx.new(|cx| TreeSpecManagerModal::new(session, true, cx));
                 let sub = cx.subscribe(&modal, |this, _, _: &SetManagerEvent, cx| {
                     this.close_manager(cx);
                 });
@@ -192,7 +192,7 @@ impl BuildSetSelector {
     }
 
     fn read_sets(&self, cx: &App) -> (Vec<u32>, Vec<String>, u32) {
-        let Some(build) = self.store.read(cx).build() else {
+        let Some(build) = self.session.read(cx).build() else {
             return (Vec::new(), Vec::new(), 0);
         };
         match self.kind {
@@ -249,8 +249,8 @@ impl BuildSetSelector {
         let (_, _, active) = self.read_sets(cx);
         if active != set_id {
             let kind = self.kind;
-            self.store
-                .update(cx, |store, cx| store.select_set(kind, set_id, cx));
+            self.session
+                .update(cx, |session, cx| session.select_set(kind, set_id, cx));
         }
     }
 

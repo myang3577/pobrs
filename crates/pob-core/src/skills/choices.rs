@@ -25,8 +25,8 @@ pub struct SkillChoices {
 pub enum MinionSource {
     /// The skill names them.
     Skill,
-    /// They are the spectres of the build.
-    Spectres,
+    /// They are the specters of the build.
+    Specters,
     /// They are the tamed beasts of the build (`PoE` 2).
     Beasts,
     /// The skill has one minion, which wears an item set of the build.

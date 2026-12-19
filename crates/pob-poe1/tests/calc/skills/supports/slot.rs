@@ -18,13 +18,13 @@ fn group(attrs: &str, name: &str) -> String {
     )
 }
 
-/// Armour with `lines` on the weapon.
-fn armour(lines: &[&str], groups: &str) -> Res<f64> {
-    armour_in(&data()?, lines, groups)
+/// Armor with `lines` on the weapon.
+fn armor(lines: &[&str], groups: &str) -> Res<f64> {
+    armor_in(&data()?, lines, groups)
 }
 
-/// Armour with `lines` on the weapon and the game data `bundle`.
-fn armour_in(bundle: &GameDataBundle, lines: &[&str], groups: &str) -> Res<f64> {
+/// Armor with `lines` on the weapon and the game data `bundle`.
+fn armor_in(bundle: &GameDataBundle, lines: &[&str], groups: &str) -> Res<f64> {
     let gear = [Gear {
         slot: "Weapon 1",
         text: item("Rusted Sword", lines),
@@ -42,14 +42,14 @@ fn item_granted_skill_takes_supports_of_other_groups_in_its_slot() -> TestResult
     let slot = "slot=\"Weapon 1\"";
     let granted = ["Grants Level 1 Determination"];
     let support = group(slot, "TestAuraSupport");
-    assert_eq!(armour(&granted, "")?, 100.0);
-    assert_eq!(armour(&granted, &support)?, 150.0);
+    assert_eq!(armor(&granted, "")?, 100.0);
+    assert_eq!(armor(&granted, &support)?, 150.0);
     // A support in another slot does not link.
     let other = group("slot=\"Helmet\"", "TestAuraSupport");
-    assert_eq!(armour(&granted, &other)?, 100.0);
+    assert_eq!(armor(&granted, &other)?, 100.0);
     // A skill gem group, not granted by an item, only uses its own supports.
     let own = group(slot, "Determination");
-    assert_eq!(armour(&[], &format!("{own}{support}"))?, 100.0);
+    assert_eq!(armor(&[], &format!("{own}{support}"))?, 100.0);
     Ok(())
 }
 
@@ -62,16 +62,16 @@ fn a_support_of_gems_does_not_support_a_granted_skill() -> TestResult {
     let slot = "slot=\"Weapon 1\"";
     let support = group(slot, "TestAuraSupport");
     let granted = ["Grants Level 1 Determination"];
-    assert_eq!(armour_in(&bundle, &granted, &support)?, 100.0);
+    assert_eq!(armor_in(&bundle, &granted, &support)?, 100.0);
     let gems = support.replace(
         "<Gem ",
         "<Gem nameSpec=\"Determination\" \
         skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/><Gem ",
     );
-    assert_eq!(armour_in(&bundle, &[], &gems)?, 150.0);
+    assert_eq!(armor_in(&bundle, &[], &gems)?, 150.0);
     let item_support = "Socketed Gems are Supported by Level 1 TestAuraSupport";
     assert_eq!(
-        armour_in(&bundle, &[item_support], &group(slot, "Determination"))?,
+        armor_in(&bundle, &[item_support], &group(slot, "Determination"))?,
         150.0
     );
     Ok(())
@@ -153,14 +153,14 @@ fn an_item_links_its_supports_to_the_skills_of_another_slot() -> TestResult {
         "{}{support}",
         group("slot=\"Body Armour\"", "Determination")
     );
-    assert_eq!(armour(&[], &groups)?, 100.0);
-    assert_eq!(armour(&line, &groups)?, 150.0);
+    assert_eq!(armor(&[], &groups)?, 100.0);
+    assert_eq!(armor(&line, &groups)?, 150.0);
     // The supports of the target slot do not support the skills of the item.
     let reverse = format!(
         "{}{}",
         group("slot=\"Weapon 1\"", "Determination"),
         group("slot=\"Body Armour\"", "TestAuraSupport")
     );
-    assert_eq!(armour(&line, &reverse)?, 100.0);
+    assert_eq!(armor(&line, &reverse)?, 100.0);
     Ok(())
 }

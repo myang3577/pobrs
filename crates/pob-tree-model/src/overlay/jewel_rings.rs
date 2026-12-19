@@ -5,7 +5,7 @@ use pob_data_gen::game_data::JewelRadiusDef;
 
 use super::jewel_radius::{is_cluster_child_socket, is_variable_jewel};
 use crate::color::Rgba;
-use crate::layout::{NodeKind, TreeGraph};
+use crate::layout::{NodeStyle, TreeGraph};
 use crate::scene::BuildMarks;
 
 /// A jewel radius ring around a socket, in tree units.
@@ -62,7 +62,7 @@ fn hover_rings(graph: &TreeGraph, build: &BuildMarks, hover: Option<u32>) -> Vec
     };
     let is_socket = graph
         .node(id)
-        .is_some_and(|node| node.kind == NodeKind::Socket);
+        .is_some_and(|node| node.kind == NodeStyle::Socket);
     if !is_socket || is_cluster_child_socket(graph.game(), &build.cluster_sockets, id) {
         return Vec::new();
     }

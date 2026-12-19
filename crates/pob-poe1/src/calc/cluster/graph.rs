@@ -7,7 +7,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass};
 use super::sockets::{ExpansionSocket, expansion_socket, is_child_expansion_socket};
 use super::{ClusterJewels, ClusterSpec, Placement, place, subgraph_ids};
 
-/// Neighbours of each subgraph node and of the socket that holds each cluster jewel.
+/// Neighbors of each subgraph node and of the socket that holds each cluster jewel.
 pub type SubgraphLinks = HashMap<u32, Vec<u32>>;
 
 pub(in crate::calc) fn subgraph_neighbors(

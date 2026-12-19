@@ -6,7 +6,7 @@ use crate::color::Rgba;
 use crate::draw::frame::Frame;
 use crate::draw::items::{DrawItem, Fill, Glow, Segment, Shape, SpriteDraw, Stroke};
 use crate::geometry::{Point, Size, is_box_offscreen, is_offscreen};
-use crate::layout::{GraphNode, NodeKind};
+use crate::layout::{GraphNode, NodeStyle};
 
 /// How far the art of a class start reaches from its center, in tree units. It is well past
 /// its ring radius.
@@ -108,7 +108,7 @@ pub(super) fn push_sprite_node(
     let scale = frame.camera.scale;
     let center = frame.project(node.position);
     let radius = frame.radii.of(node.kind) * scale;
-    let reach = if node.kind == NodeKind::Start {
+    let reach = if node.kind == NodeStyle::Start {
         radius.max(START_ART_REACH * scale)
     } else {
         radius * NODE_CULL_MARGIN

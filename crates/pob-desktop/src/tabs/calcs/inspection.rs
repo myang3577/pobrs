@@ -4,11 +4,11 @@
 use std::collections::BTreeMap;
 
 use gpui::{Context, Entity, Task};
-use pob_app::{CalcSectionView, CalcsSkillTarget, SkillChoices};
-use pob_workbench::views::breakdown::CalcsInspectView;
-use pob_workbench::{BuildView, Workbench, WorkbenchError};
+use pob_build::{CalcSectionView, CalcsSkillTarget, SkillChoices};
+use pob_session::views::breakdown::CalcsInspectView;
+use pob_session::{BuildSession, BuildView, SessionError};
 
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// The build that a query calculates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,13 +23,13 @@ impl CalcsSource {
     /// Calculates the build with `target`, with the breakdown of `cell`.
     pub(crate) fn inspect(
         self,
-        workbench: &Workbench,
+        session: &BuildSession,
         target: &CalcsSkillTarget,
         cell: Option<&str>,
-    ) -> Result<CalcsInspectView, WorkbenchError> {
+    ) -> Result<CalcsInspectView, SessionError> {
         match self {
-            Self::Active => workbench.inspect_calcs(target, cell),
-            Self::Compared(index) => workbench.inspect_compared_calcs(index, target, cell),
+            Self::Active => session.inspect_calcs(target, cell),
+            Self::Compared(index) => session.inspect_compared_calcs(index, target, cell),
         }
     }
 }
@@ -87,7 +87,7 @@ impl Inspection {
     /// Fetches `query` unless it is the last requested one.
     pub(crate) fn request<V: 'static>(
         &mut self,
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         query: Option<InspectQuery>,
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
@@ -102,10 +102,9 @@ impl Inspection {
             return;
         };
         let (source, target) = (query.source, query.target.clone());
-        let fetch = store.read(cx).query(
-            move |workbench| source.inspect(workbench, &target, None),
-            cx,
-        );
+        let fetch = session
+            .read(cx)
+            .query(move |session| source.inspect(session, &target, None), cx);
         self.task = Some(cx.spawn(async move |view, cx| {
             let (result, error) = match fetch.await {
                 Ok(view) => (Some(view), None),

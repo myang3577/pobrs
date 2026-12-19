@@ -7,8 +7,8 @@ use gpui::{
     Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_core::Game;
-use pob_workbench::Workbench;
-use pob_workbench::edit::sets::compare::CompareView;
+use pob_session::BuildSession;
+use pob_session::edit::sets::compare::CompareView;
 use rubigo::{Button, Modal, TextInput, TextInputEvent, Theme};
 
 use self::folder::{FolderEvent, FolderList};
@@ -91,7 +91,7 @@ impl ImportCompare {
     /// Adds the build of the command and closes, or shows the error of the command.
     fn add(
         &mut self,
-        command: impl FnOnce(&Workbench) -> Result<CompareView, pob_workbench::WorkbenchError>
+        command: impl FnOnce(&BuildSession) -> Result<CompareView, pob_session::SessionError>
         + Send
         + 'static,
         cx: &mut Context<Self>,
@@ -124,8 +124,8 @@ impl ImportCompare {
         let find = {
             let text = text.clone();
             let model = self.model.read(cx);
-            model.store().read(cx).query(
-                move |workbench| Ok(workbench.find_build_link(&text).ok().flatten()),
+            model.session().read(cx).query(
+                move |session| Ok(session.find_build_link(&text).ok().flatten()),
                 cx,
             )
         };
@@ -135,15 +135,15 @@ impl ImportCompare {
                 popup.task = None;
                 let Some(link) = link else {
                     let label = name_or(&name, "Imported build".to_owned());
-                    popup.add(move |wb| wb.add_compared_build(&text, &label), cx);
+                    popup.add(move |session| session.add_compared_build(&text, &label), cx);
                     return;
                 };
                 popup.state = Some("Downloading...".into());
                 let label = name_or(&name, format!("Imported from {}", link.site));
                 popup.add(
-                    move |wb| {
-                        let code = wb.download_build_link(&text)?;
-                        wb.add_compared_build(&code, &label)
+                    move |session| {
+                        let code = session.download_build_link(&text)?;
+                        session.add_compared_build(&code, &label)
                     },
                     cx,
                 );
@@ -155,12 +155,12 @@ impl ImportCompare {
     /// Shows the folder list, as upstream "Import from Folder" does.
     fn open_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.state = None;
-        let store = self.model.read(cx).store().clone();
-        let folder = cx.new(|cx| FolderList::new(self.game, &store, window, cx));
+        let session = self.model.read(cx).session().clone();
+        let folder = cx.new(|cx| FolderList::new(self.game, &session, window, cx));
         let subscription = cx.subscribe(&folder, |popup, _, event, cx| match event {
             FolderEvent::Open(path) => {
                 let path = path.clone();
-                popup.add(move |wb| wb.add_compared_saved_build(&path), cx);
+                popup.add(move |session| session.add_compared_saved_build(&path), cx);
             }
             FolderEvent::Close => Self::close(cx),
         });

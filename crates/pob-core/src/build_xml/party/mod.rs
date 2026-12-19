@@ -24,7 +24,7 @@ pub use self::formatted::{FormattedMod, FormattedValue, TagValue};
 pub use self::import::{PartyImportError, import_party_buffs};
 pub use self::member::PartyMember;
 use super::reader::Reader;
-use super::{BuildXmlError, Unmodelled};
+use super::{BuildXmlError, Unmodeled};
 
 /// A text box of the Party tab, in the order of upstream `PartyTab:Save`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -144,7 +144,7 @@ pub struct PartySection {
     /// it for a save, which writes `<ExportedBuffs>`. A load drops `<ExportedBuffs>`.
     pub exported: Vec<(PartyBox, String)>,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 impl Default for PartySection {
@@ -156,7 +156,7 @@ impl Default for PartySection {
             show_advanced_tools: false,
             effects_enabled: true,
             exported: Vec::new(),
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         }
     }
 }
@@ -277,6 +277,6 @@ pub(super) fn read_section(root: &mut Reader<'_, '_>) -> Result<PartySection, Bu
         return Ok(PartySection::default());
     };
     let mut section = read_party(&mut node);
-    section.unmodelled = node.unmodelled()?;
+    section.unmodeled = node.unmodeled()?;
     Ok(section)
 }

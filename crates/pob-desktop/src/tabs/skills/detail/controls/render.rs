@@ -4,11 +4,11 @@ use gpui::{
     AnyElement, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window,
     div, prelude::*, px,
 };
-use pob_app::{GroupWeaponSets, ItemSockets, OptimiseSockets, SkillGroupUpdate};
+use pob_build::{GroupWeaponSets, ItemSockets, OptimizeSockets, SkillGroupUpdate};
 use pob_core::Game;
 use pob_core::build_xml::SkillWeaponSets;
-use pob_workbench::views::skill_views::SkillGroupView;
-use pob_workbench::views::skill_views::display::{fixed_weapon_set_tooltip, group_source_note};
+use pob_session::views::skill_views::SkillGroupView;
+use pob_session::views::skill_views::display::{fixed_weapon_set_tooltip, group_source_note};
 use rubigo::{Button, Checkbox, Theme};
 
 use super::super::previews::show_skill_diffs;
@@ -75,8 +75,8 @@ impl GroupHeaderControls {
                     1 => next.set2 = *next_checked,
                     _ => next.set3 = *next_checked,
                 }
-                this.store.update(cx, |store, cx| {
-                    store.update_skill_group(
+                this.session.update(cx, |session, cx| {
+                    session.update_skill_group(
                         gi,
                         SkillGroupUpdate {
                             weapon_sets: Some(SkillWeaponSets {
@@ -127,7 +127,7 @@ impl GroupHeaderControls {
         cx: &Context<Self>,
     ) -> AnyElement {
         let theme = Theme::get(cx);
-        let show_diffs = game == Game::Poe2 && show_skill_diffs(self.store.read(cx));
+        let show_diffs = game == Game::Poe2 && show_skill_diffs(self.session.read(cx));
         let heading = if group.enabled {
             "Disabling this group will give you"
         } else {
@@ -145,8 +145,8 @@ impl GroupHeaderControls {
                     group.enabled,
                 )
                 .on_change(cx.listener(move |this, _, _, cx| {
-                    this.store
-                        .update(cx, |store, cx| store.toggle_skill_group(gi, cx));
+                    this.session
+                        .update(cx, |session, cx| session.toggle_skill_group(gi, cx));
                 })),
             );
         stacked_label_field("Enabled:", check, theme)
@@ -204,8 +204,8 @@ impl GroupHeaderControls {
                         )
                         .on_change(cx.listener(
                             move |this, checked: &bool, _, cx| {
-                                this.store.update(cx, |store, cx| {
-                                    store.set_skill_group_full_dps(gi, *checked, cx);
+                                this.session.update(cx, |session, cx| {
+                                    session.set_skill_group_full_dps(gi, *checked, cx);
                                 });
                             },
                         )),
@@ -240,10 +240,10 @@ impl GroupHeaderControls {
             .gap(px(8.))
             .text_size(theme.text.compact)
             .child(div().text_color(theme.colors.text).child(text));
-        if group.optimise_sockets != OptimiseSockets::Hidden {
+        if group.optimize_sockets != OptimizeSockets::Hidden {
             row = row.child(
                 div()
-                    .id(SharedString::from(format!("optimise-sockets-wrap-{gi}")))
+                    .id(SharedString::from(format!("optimize-sockets-wrap-{gi}")))
                     .tooltip(|_, cx| {
                         cx.new(|_| {
                             TextTooltip(SharedString::from(
@@ -254,14 +254,14 @@ impl GroupHeaderControls {
                     })
                     .child(
                         Button::new(
-                            SharedString::from(format!("optimise-sockets-{gi}")),
-                            "Optimise Sockets",
+                            SharedString::from(format!("optimize-sockets-{gi}")),
+                            "Optimize Sockets",
                         )
                         .compact()
-                        .disabled(group.optimise_sockets == OptimiseSockets::Disabled)
+                        .disabled(group.optimize_sockets == OptimizeSockets::Disabled)
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.store
-                                .update(cx, |store, cx| store.optimise_sockets(gi, cx));
+                            this.session
+                                .update(cx, |session, cx| session.optimize_sockets(gi, cx));
                         })),
                     ),
             );
@@ -276,7 +276,7 @@ impl Render for GroupHeaderControls {
             return div().into_any_element();
         };
         let theme = Theme::get(cx);
-        let game = self.store.read(cx).active_game();
+        let game = self.session.read(cx).active_game();
 
         let mut container = div()
             .flex()

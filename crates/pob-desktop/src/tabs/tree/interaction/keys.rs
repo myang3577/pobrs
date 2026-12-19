@@ -220,16 +220,16 @@ impl TreeTab {
             return;
         }
         let next = {
-            let store = self.store.read(cx);
-            let Some(build) = store.build() else {
+            let session = self.session.read(cx);
+            let Some(build) = session.build() else {
                 return;
             };
             let candidate = build.sets.active_spec.checked_add_signed(delta);
             candidate.filter(|id| build.sets.tree_specs.iter().any(|s| s.id == *id))
         };
         if let Some(spec_id) = next {
-            self.store.update(cx, |store, cx| {
-                store.run_edit(move |wb| wb.set_active_spec(spec_id), cx);
+            self.session.update(cx, |session, cx| {
+                session.run_edit(move |session| session.set_active_spec(spec_id), cx);
             });
         }
     }
@@ -252,18 +252,18 @@ impl TreeTab {
     pub(crate) fn hovered_copy_text(&self, cx: &App) -> Option<String> {
         let tree = self.tree.as_ref()?;
         let hover = self.pointer.hover.as_ref()?;
-        let (node, _) = tree.build.effective_node(&tree.data, hover.node)?;
+        let (node, replaced) = tree.build.effective_node(&tree.data, hover.node)?;
         let build = self.shown_build(cx);
         let mastery_effect = build
             .and_then(|b| b.mastery_effects.get(&node.id))
             .and_then(|id| node.mastery_effects.iter().find(|e| e.id == *id));
         let timeless = tree.build.marks.annotations.timeless.get(&node.id);
-        format_node_copy(&node, mastery_effect, timeless)
+        format_node_copy(tree.data.game, &node, replaced, mastery_effect, timeless)
     }
 
     /// Shows or hides the stat changes of the node previews (Ctrl/Cmd+D).
     pub(crate) fn toggle_show_diffs(&mut self, cx: &mut Context<Self>) {
-        self.diff.toggle_show_diffs(&self.store, cx);
+        self.diff.toggle_show_diffs(&self.session, cx);
         self.refresh_hover(cx);
         cx.notify();
     }

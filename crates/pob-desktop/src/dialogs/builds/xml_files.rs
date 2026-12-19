@@ -8,7 +8,7 @@ use rubigo::{Button, Theme};
 
 use super::rules::name_of;
 use super::{BuildsModal, BuildsModalEvent, DialogBanner};
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 type TransferDone = Box<dyn FnOnce(Result<String, String>, &mut App)>;
 
@@ -39,12 +39,18 @@ impl BuildsModal {
 
     /// Opens the native save-file prompt for `Save XML file…`.
     pub fn save_xml_file(&mut self, cx: &mut Context<Self>) {
-        if self.busy || self.store.read(cx).build().is_none() {
+        if self.busy || self.session.read(cx).build().is_none() {
             return;
         }
-        let dir = self.store.read(cx).workbench().builds_dir().to_path_buf();
+        let dir = self
+            .session
+            .read(cx)
+            .build_session()
+            .library()
+            .builds_dir()
+            .to_path_buf();
         let suggested = self
-            .store
+            .session
             .read(cx)
             .build()
             .and_then(|b| b.session.active_build_name.as_deref())
@@ -97,25 +103,25 @@ impl BuildsModal {
     }
 
     fn import_xml_path(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        if self.store.read(cx).has_unsaved_work() {
+        if self.session.read(cx).has_unsaved_work() {
             cx.emit(BuildsModalEvent::GuardedOpenXml(path));
             return;
         }
-        self.run_xml_transfer(cx, move |store, on_done, cx| {
-            store.import_build_file(path, false, on_done, cx);
+        self.run_xml_transfer(cx, move |session, on_done, cx| {
+            session.import_build_file(path, false, on_done, cx);
         });
     }
 
     fn export_xml_path(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        self.run_xml_transfer(cx, move |store, on_done, cx| {
-            store.export_build_file(path, on_done, cx);
+        self.run_xml_transfer(cx, move |session, on_done, cx| {
+            session.export_build_file(path, on_done, cx);
         });
     }
 
     fn run_xml_transfer(
         &mut self,
         cx: &mut Context<Self>,
-        dispatch: impl FnOnce(&mut WorkbenchStore, TransferDone, &mut Context<WorkbenchStore>),
+        dispatch: impl FnOnce(&mut SessionController, TransferDone, &mut Context<SessionController>),
     ) {
         self.busy = true;
         self.banner = None;
@@ -136,14 +142,14 @@ impl BuildsModal {
                 cx.notify();
             });
         });
-        self.store
-            .update(cx, |store, cx| dispatch(store, on_done, cx));
+        self.session
+            .update(cx, |session, cx| dispatch(session, on_done, cx));
         cx.notify();
     }
 
     pub(super) fn render_xml_buttons(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
-        let can_save = self.store.read(cx).build().is_some();
+        let can_save = self.session.read(cx).build().is_some();
         div()
             .flex()
             .flex_wrap()

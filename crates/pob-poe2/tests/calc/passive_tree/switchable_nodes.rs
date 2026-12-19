@@ -24,18 +24,18 @@ fn switchable_node_uses_the_ascendancy_option_when_the_class_has_none() -> Resul
     Ok(())
 }
 
-/// Body armour with 100 energy shield.
+/// Body armor with 100 energy shield.
 const ROBE: &str = "<Item id=\"1\">Rarity: NORMAL\nTest Robe</Item>\
                     <ItemSet id=\"1\"><Slot name=\"Body Armour\" itemId=\"1\"/></ItemSet>";
 
 #[test]
-fn traveller_s_wisdom_unlocks_the_other_attribute_options() -> Result<(), String> {
-    let defences = r#"<AttributeOverride strNodes="" dexNodes="" intNodes="">
+fn traveler_s_wisdom_unlocks_the_other_attribute_options() -> Result<(), String> {
+    let defenses = r#"<AttributeOverride strNodes="" dexNodes="" intNodes="">
         <other id="3" dn="Defences"/></AttributeOverride>"#;
-    let with = run(&build(1, "1,3,46454", defences, ROBE, NO_QUESTS)?)?;
+    let with = run(&build(1, "1,3,46454", defenses, ROBE, NO_QUESTS)?)?;
     assert_eq!(num(&with, "EnergyShield"), 105.0);
     // Without Traveller's Wisdom the option has no effect, as upstream drops it.
-    let without = run(&build(1, "1,3", defences, ROBE, NO_QUESTS)?)?;
+    let without = run(&build(1, "1,3", defenses, ROBE, NO_QUESTS)?)?;
     assert_eq!(num(&without, "EnergyShield"), 100.0);
     assert_eq!(num(&without, "Str"), 7.0);
     Ok(())
@@ -80,7 +80,7 @@ fn a_node_counts_only_while_its_variant_is_chosen() -> Result<(), String> {
 }
 
 #[test]
-fn traveller_s_wisdom_lines_are_supported_and_have_no_modifiers() {
+fn traveler_s_wisdom_lines_are_supported_and_have_no_modifiers() {
     for line in [
         "Attribute Passive Skills can instead grant 5% increased Damage",
         "Attribute Passive Skills can instead grant 5% increased Defences",

@@ -2,7 +2,7 @@
 
 use super::SearchContext;
 use super::pattern::LineTest;
-use crate::layout::{GraphNode, NodeKind};
+use crate::layout::{GraphNode, NodeStyle};
 
 /// The nodes of mounted cluster jewels have ids from this one up.
 pub(super) const CLUSTER_NODE_ID_MIN: u32 = 65_536;
@@ -62,7 +62,7 @@ impl Lines {
 /// The searchable lines and the state of one node.
 #[derive(Debug)]
 pub(super) struct Subject {
-    pub(super) kind: NodeKind,
+    pub(super) kind: NodeStyle,
     pub(super) allocated: bool,
     /// Whether the node is a cluster jewel node or a mounted cluster jewel socket.
     pub(super) cluster: bool,
@@ -77,7 +77,7 @@ pub(super) struct Subject {
 impl Default for Subject {
     fn default() -> Self {
         Self {
-            kind: NodeKind::Normal,
+            kind: NodeStyle::Normal,
             allocated: false,
             cluster: false,
             names: Lines::default(),
@@ -105,6 +105,10 @@ impl Subject {
         }
         for effect in &node.mastery_effects {
             effect.stats.iter().for_each(|line| self.stats.push(line));
+        }
+        for variant in &node.variants {
+            self.stats.push(&variant.name);
+            variant.stats.iter().for_each(|line| self.stats.push(line));
         }
         for line in timeless.into_iter().flat_map(|timeless| &timeless.stats) {
             self.stats.push(line);

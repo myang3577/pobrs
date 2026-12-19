@@ -11,6 +11,7 @@ mod parse;
 mod range;
 mod raw;
 mod renamed_bases;
+mod saved_order;
 mod spec;
 mod stage;
 mod value;
@@ -74,11 +75,11 @@ pub struct Requirements {
     pub intelligence: u32,
 }
 
-/// Defence values from the item header.
+/// Defense values from the item header.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Defences {
-    /// Armour.
-    pub armour: Option<f64>,
+pub struct Defenses {
+    /// Armor.
+    pub armor: Option<f64>,
     /// Evasion rating.
     pub evasion: Option<f64>,
     /// Energy shield.
@@ -169,8 +170,8 @@ pub struct Item {
     pub spirit: Option<f64>,
     /// Charm slot count.
     pub charm_slots: Option<u32>,
-    /// Defence values.
-    pub defences: Defences,
+    /// Defense values.
+    pub defenses: Defenses,
     /// Block chance in percent.
     pub block_chance: Option<f64>,
     /// Weapon values.

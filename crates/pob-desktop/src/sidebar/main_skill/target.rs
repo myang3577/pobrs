@@ -1,18 +1,18 @@
 //! The build whose main skill the controls show and change, and the names of the controls.
 
 use gpui::{App, Entity};
-use pob_app::{SkillChoicesUpdate, SkillGroupUpdate};
-use pob_workbench::BuildView;
-use pob_workbench::edit::sets::compare::ComparedEdit;
+use pob_build::{SkillChoicesUpdate, SkillGroupUpdate};
+use pob_session::BuildView;
+use pob_session::edit::sets::compare::ComparedEdit;
 
+use crate::session::SessionController;
 use crate::tabs::compare::ComparedBuilds;
-use crate::workbench::WorkbenchStore;
 
 /// The build whose main skill the controls show and change.
 #[derive(Clone)]
 pub(crate) enum MainSkillTarget {
     /// The active build: the sidebar.
-    Active(Entity<WorkbenchStore>),
+    Active(Entity<SessionController>),
     /// The build that the Compare tab shows.
     Compared(Entity<ComparedBuilds>),
 }
@@ -21,7 +21,7 @@ impl MainSkillTarget {
     /// The build of the target.
     pub(super) fn build<'a>(&self, cx: &'a App) -> Option<&'a BuildView> {
         match self {
-            Self::Active(store) => store.read(cx).build(),
+            Self::Active(session) => session.read(cx).build(),
             Self::Compared(model) => model.read(cx).compared(),
         }
     }
@@ -29,7 +29,7 @@ impl MainSkillTarget {
     /// Selects the 1-based main socket group.
     pub(super) fn set_main_socket_group(&self, group: u32, cx: &mut App) {
         match self {
-            Self::Active(store) => store.update(cx, |s, cx| s.set_main_socket_group(group, cx)),
+            Self::Active(session) => session.update(cx, |s, cx| s.set_main_socket_group(group, cx)),
             Self::Compared(model) => model.update(cx, |model, cx| {
                 model.edit(ComparedEdit::MainSocketGroup { group }, cx);
             }),
@@ -39,12 +39,12 @@ impl MainSkillTarget {
     /// Selects the 1-based active skill of the group at `group_index`.
     pub(super) fn set_main_active_skill(&self, group_index: usize, active: u32, cx: &mut App) {
         match self {
-            Self::Active(store) => {
+            Self::Active(session) => {
                 let patch = SkillGroupUpdate {
                     main_active_skill: Some(active),
                     ..SkillGroupUpdate::default()
                 };
-                store.update(cx, |s, cx| s.update_skill_group(group_index, patch, cx));
+                session.update(cx, |s, cx| s.update_skill_group(group_index, patch, cx));
             }
             Self::Compared(model) => model.update(cx, |model, cx| {
                 let edit = ComparedEdit::MainActiveSkill {
@@ -59,8 +59,10 @@ impl MainSkillTarget {
     /// Changes the choices of the main skill.
     pub(super) fn update_choices(&self, choices: SkillChoicesUpdate, cx: &mut App) {
         match self {
-            Self::Active(store) => {
-                store.update(cx, |store, cx| store.update_main_skill_choices(choices, cx));
+            Self::Active(session) => {
+                session.update(cx, |session, cx| {
+                    session.update_main_skill_choices(choices, cx);
+                });
             }
             Self::Compared(model) => model.update(cx, |model, cx| {
                 model.edit(ComparedEdit::MainSkill { choices }, cx);

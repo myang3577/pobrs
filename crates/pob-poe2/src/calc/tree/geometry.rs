@@ -66,13 +66,13 @@ pub(super) struct TreeGeometry {
 
 impl TreeGeometry {
     pub(super) fn new(tree: &PassiveTreeData) -> Self {
-        let centres: HashMap<u32, (f64, f64)> =
+        let centers: HashMap<u32, (f64, f64)> =
             tree.groups.iter().map(|g| (g.id, (g.x, g.y))).collect();
         let mut at = HashMap::new();
         for node in &tree.nodes {
             let placed = node
                 .group_id
-                .and_then(|group| centres.get(&group))
+                .and_then(|group| centers.get(&group))
                 .zip(node.orbit.zip(node.orbit_index));
             let Some((&(gx, gy), (orbit, slot))) = placed else {
                 continue;
@@ -113,17 +113,17 @@ impl TreeGeometry {
             .collect()
     }
 
-    /// Whether `node` is inside the jewel radius at `radius` around the node `centre`. A node
+    /// Whether `node` is inside the jewel radius at `radius` around the node `center`. A node
     /// without a position is never inside a radius.
     pub(super) fn within(
         &self,
         data: &GameDataBundle,
-        centre: u32,
+        center: u32,
         radius: usize,
         node: u32,
     ) -> bool {
         let (Some((inner, outer)), Some(&(cx, cy)), Some(&(x, y))) =
-            (ring(data, radius), self.at.get(&centre), self.at.get(&node))
+            (ring(data, radius), self.at.get(&center), self.at.get(&node))
         else {
             return false;
         };

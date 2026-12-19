@@ -2,7 +2,7 @@
 
 use super::avoidance::apply_unlucky_worst_of;
 use super::{TYPE_COUNT, TYPE_NAMES, number, unlucky_worst_of};
-use crate::calc::breakdown::calcs::defence::ehp as breakdown;
+use crate::calc::breakdown::calcs::defense::ehp as breakdown;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 

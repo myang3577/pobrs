@@ -4,10 +4,10 @@
 use std::time::Duration;
 
 use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, point, px};
-use pob_app::{PowerMetric, SetKind};
+use pob_build::{PowerMetric, SetKind};
 use pob_core::Game;
+use pob_session::settings::view_state::ViewStateChange;
 use pob_tree_model::search::MatchStep;
-use pob_workbench::settings::view_state::ViewStateChange;
 
 use super::{TestResult, active_spec, click_node, focus_tab, open_rich, settle};
 use crate::tabs::tree::overlay::power_report::rows::PowerReportFilter;
@@ -64,8 +64,8 @@ fn search_highlights_steps_centers_and_persists_with_escape_clear(cx: &mut TestA
             .background_executor
             .advance_clock(Duration::from_millis(450));
         settle(opened.cx);
-        let saved_search = opened.store.read_with(opened.cx, |store, _| {
-            store
+        let saved_search = opened.session.read_with(opened.cx, |session, _| {
+            session
                 .build()
                 .map_or_default(|b| b.view_state.tree_view.search.clone())
         });
@@ -129,9 +129,9 @@ fn power_toggle_and_report_focus_update_build_marks(cx: &mut TestAppContext) {
 fn spec_stepping_spec_compare_and_class_click_work(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        opened.store.update(opened.cx, |store, cx| {
-            store.run_edit(
-                |wb| wb.create_set(SetKind::TreeSpec, Some("Bossing".to_owned()), true),
+        opened.session.update(opened.cx, |session, cx| {
+            session.run_edit(
+                |session| session.create_set(SetKind::TreeSpec, Some("Bossing".to_owned()), true),
                 cx,
             );
         });
@@ -183,9 +183,9 @@ fn spec_stepping_spec_compare_and_class_click_work(cx: &mut TestAppContext) {
 fn reset_tree_modal_dismisses_on_spec_switch(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let opened = open_rich(Game::Poe1, cx)?;
-        opened.store.update(opened.cx, |store, cx| {
-            store.run_edit(
-                |wb| wb.create_set(SetKind::TreeSpec, Some("Alt".to_owned()), false),
+        opened.session.update(opened.cx, |session, cx| {
+            session.run_edit(
+                |session| session.create_set(SetKind::TreeSpec, Some("Alt".to_owned()), false),
                 cx,
             );
         });
@@ -200,8 +200,8 @@ fn reset_tree_modal_dismisses_on_spec_switch(cx: &mut TestAppContext) {
                 .read_with(opened.cx, |tab, _| tab.reset.is_open())
         );
 
-        opened.store.update(opened.cx, |store, cx| {
-            store.run_edit(|wb| wb.set_active_spec(2), cx);
+        opened.session.update(opened.cx, |session, cx| {
+            session.run_edit(|session| session.set_active_spec(2), cx);
         });
         settle(opened.cx);
         assert!(
@@ -215,8 +215,8 @@ fn reset_tree_modal_dismisses_on_spec_switch(cx: &mut TestAppContext) {
 }
 
 fn toggle_node(opened: &mut super::Opened<'_>, node_id: u32) {
-    opened.store.update(opened.cx, |store, cx| {
-        store.run_edit(move |wb| wb.toggle_passive_node(node_id, 0), cx);
+    opened.session.update(opened.cx, |session, cx| {
+        session.run_edit(move |session| session.toggle_passive_node(node_id, 0), cx);
     });
     settle(opened.cx);
 }
@@ -270,14 +270,14 @@ fn a_new_power_request_cancels_the_running_calculation(cx: &mut TestAppContext) 
             .tab
             .read_with(opened.cx, |tab, _| tab.power.running_cancel_token())
             .ok_or("no running power calculation")?;
-        assert!(!running.is_cancelled());
+        assert!(!running.is_canceled());
 
         opened.tab.update(opened.cx, |tab, cx| {
             tab.power
                 .select_metric(PowerMetric::Stat("Life".to_owned()), cx);
             tab.on_power_settings_changed(cx);
         });
-        assert!(running.is_cancelled());
+        assert!(running.is_canceled());
         opened.cx.simulate_keystrokes("p");
         assert!(!opened.tab.read_with(opened.cx, |tab, _| tab.power.shown()));
         let latest = opened
@@ -293,7 +293,7 @@ fn a_new_power_request_cancels_the_running_calculation(cx: &mut TestAppContext) 
 fn toasts(opened: &mut super::Opened<'_>) -> Vec<String> {
     opened
         .cx
-        .update(|_, cx| rubigo::Toasts::messages(cx))
+        .update(|window, cx| rubigo::Toasts::messages(window.window_handle().window_id(), cx))
         .into_iter()
         .map(|message| message.to_string())
         .collect()
@@ -342,18 +342,18 @@ fn tree_converted_shows_only_after_the_conversion_succeeds(cx: &mut TestAppConte
     let result: TestResult = (|| {
         let opened = open_rich(Game::Poe1, cx)?;
         let version = opened
-            .store
-            .read_with(opened.cx, |store, _| {
-                store.build().and_then(|b| b.tree_version.clone())
+            .session
+            .read_with(opened.cx, |session, _| {
+                session.build().and_then(|b| b.tree_version.clone())
             })
             .ok_or("the build has no tree version")?;
         let convert = |opened: &mut super::Opened<'_>, version: &str| {
-            let store = opened.store.clone();
+            let session = opened.session.clone();
             let owner = opened.tab.downgrade();
             let version = version.to_owned();
             opened.cx.update(|_, cx| {
                 copy_and_convert(
-                    &store,
+                    &session,
                     version,
                     "Target".to_owned(),
                     owner,
@@ -375,8 +375,8 @@ fn tree_converted_shows_only_after_the_conversion_succeeds(cx: &mut TestAppConte
         assert_eq!(label(&opened), None);
         assert!(
             opened
-                .store
-                .read_with(opened.cx, |store, _| store.error().is_some())
+                .session
+                .read_with(opened.cx, |session, _| session.error().is_some())
         );
 
         convert(&mut opened, &version);
@@ -392,9 +392,9 @@ fn tree_converted_shows_only_after_the_conversion_succeeds(cx: &mut TestAppConte
 fn view_state_writes_never_reach_a_replacement_build(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let opened = open_rich(Game::Poe1, cx)?;
-        opened.store.update(opened.cx, |store, cx| {
-            store.new_build(Game::Poe1, cx);
-            store.set_view_state(
+        opened.session.update(opened.cx, |session, cx| {
+            session.new_build(Game::Poe1, cx);
+            session.set_view_state(
                 ViewStateChange::TreeSearch {
                     search: "life".to_owned(),
                 },
@@ -402,9 +402,9 @@ fn view_state_writes_never_reach_a_replacement_build(cx: &mut TestAppContext) {
             );
         });
         settle(opened.cx);
-        let saved = opened.store.read_with(opened.cx, |store, _| {
-            store
-                .workbench()
+        let saved = opened.session.read_with(opened.cx, |session, _| {
+            session
+                .build_session()
                 .build_view()
                 .ok()
                 .flatten()

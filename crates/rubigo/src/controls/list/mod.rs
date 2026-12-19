@@ -137,7 +137,7 @@ impl List {
         self
     }
 
-    /// Frame the selected row with a line of the accent colour, so that it stands apart from the
+    /// Frame the selected row with a line of the accent color, so that it stands apart from the
     /// hovered row.
     #[must_use]
     pub fn outline_selected(mut self) -> Self {

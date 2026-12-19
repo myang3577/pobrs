@@ -2,7 +2,7 @@
 
 use pob_core::mod_db::ModTag;
 
-use crate::mod_parser::modifiers::{base, enemy, flag, inc, list, more};
+use crate::mod_parser::modifiers::{base, enemy, flag, inc, list, max, more};
 use crate::mod_parser::tags::{
     TagFields, condition, enemy_condition, multiplier, on_actor, percent_stat, stat_at_least_stat,
 };
@@ -18,6 +18,10 @@ special_lines! {
         ],
         "life flasks applied to you grant guard for 4 seconds equal to (%d+)%% of the life recovery they apply" => [
             base("GuardFromLifeFlaskRecovery", c.num(1)),
+        ],
+        "also grants (%d+) guard" => [
+            base("GuardAbsorbRate", 100.0),
+            max("GuardAbsorbLimit", c.num(1)),
         ],
         "flasks apply to your zombies and spectres" => [
             flag("FlasksApplyToMinion")

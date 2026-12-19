@@ -331,10 +331,10 @@ impl<'a> Parser<'a, '_> {
     fn apply_stat_spec(&mut self, name: &str, value: &str) -> bool {
         let item = &mut self.item;
         match name {
-            "Armour" => item.defences.armour = spec_number(value),
-            "Evasion Rating" | "Evasion" => item.defences.evasion = spec_number(value),
-            "Energy Shield" => item.defences.energy_shield = spec_number(value),
-            "Ward" | "Runic Ward" => item.defences.ward = spec_number(value),
+            "Armour" => item.defenses.armor = spec_number(value),
+            "Evasion Rating" | "Evasion" => item.defenses.evasion = spec_number(value),
+            "Energy Shield" => item.defenses.energy_shield = spec_number(value),
+            "Ward" | "Runic Ward" => item.defenses.ward = spec_number(value),
             "Block Chance" | "Block chance" | "Chance to Block" => {
                 item.block_chance = spec_number(value);
             }
@@ -505,7 +505,7 @@ impl<'a> Parser<'a, '_> {
         }
     }
 
-    /// Updates the section stage and returns `false` for flavour or usage text after the last
+    /// Updates the section stage and returns `false` for flavor or usage text after the last
     /// section. Only in-game text has sections.
     fn stage_keeps(&mut self, line: &ModLine) -> bool {
         if [LineFlag::Implicit, LineFlag::Enchant, LineFlag::Rune]
@@ -533,9 +533,9 @@ impl<'a> Parser<'a, '_> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum ModSection {
     Enchant,
+    Rune,
     Implicit,
     Explicit,
-    Rune,
 }
 
 pub(super) struct ModSource {

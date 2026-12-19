@@ -22,6 +22,17 @@ use crate::item::{Item, LineFlag, ModLine, Rarity, apply_range};
 /// Tolerance for comparing the effect factor with one.
 const EPSILON: f64 = 1e-9;
 
+/// The local unlock appears with either wording in saved item text.
+pub(super) fn unlocks_other_idols(line: &str) -> bool {
+    let line = line.trim();
+    [
+        "Idols socketed in this item gain the benefits of their Bonded modifiers",
+        "Other Idols socketed in this item gain the benefits of their Bonded modifiers",
+    ]
+    .iter()
+    .any(|wording| line.eq_ignore_ascii_case(wording))
+}
+
 /// Rune lines of one item and the factor that scales them.
 pub(in crate::calc::items) struct RuneScaling {
     effects: SocketedEffects,
@@ -56,7 +67,12 @@ fn item_types(base: &BaseItemDef, item: &Item) -> AugmentTypes {
         if let Some(rest) = lower.strip_prefix(OVERRIDE) {
             type_override = Some(named(rest));
         } else if let Some(rest) = lower.strip_prefix(SOUL_CORE) {
-            soul_cores.push(named(rest));
+            let kind = named(rest);
+            soul_cores.push(if kind == "shield" {
+                "targe".to_owned()
+            } else {
+                kind
+            });
         }
     }
     augment_types(base, type_override, soul_cores)
@@ -93,11 +109,11 @@ pub fn compatible_runes<'a>(item: &Item, data: &'a GameDataBundle) -> Vec<&'a Ru
     let types = item_types(base, item);
     let only = only_kind(item);
     let unique = matches!(item.rarity, Rarity::Unique | Rarity::Relic);
-    let jewellery = matches!(base.item_type.as_str(), "Ring" | "Amulet" | "Belt");
+    let jewelry = matches!(base.item_type.as_str(), "Ring" | "Amulet" | "Belt");
     let allows = |slot: &RuneSlotMods| {
         only.is_none_or(|kind| slot.kind == kind)
             && (!unique || slot.can_socket_in_unique_items)
-            && (!jewellery || slot.can_socket_in_jewellery)
+            && (!jewelry || slot.can_socket_in_jewelry)
     };
     data.runes
         .iter()
@@ -188,7 +204,7 @@ fn replace_numbers(line: &str, values: &[f64]) -> String {
 
 /// One rebuilt line. Lines of the same stat add up (`UpdateRunes`).
 struct Rebuilt {
-    key: (String, String),
+    key: (String, String, bool),
     /// Stat order of the first line. It sets the position of the line (`Item.lua:2304`).
     order: f64,
     kind: String,
@@ -212,15 +228,20 @@ fn rebuild_lines(
         };
         for slot in types.slots(rune) {
             let order = |orders: &[f64], index: usize| orders.get(index).copied().unwrap_or(0.0);
-            let normal = (slot.lines.iter().cloned().enumerate())
-                .map(|(i, line)| (line, order(&slot.stat_order, i)));
+            let unlock_source = slot.lines.iter().any(|line| unlocks_other_idols(line));
+            let normal = slot
+                .lines
+                .iter()
+                .cloned()
+                .enumerate()
+                .map(|(i, line)| (line, order(&slot.stat_order, i), false));
             let bonded = (slot.bonded.iter().enumerate()).map(|(i, line)| {
                 let order = order(&slot.bonded_stat_order, i);
-                (format!("{BONDED_PREFIX}{line}"), order)
+                (format!("{BONDED_PREFIX}{line}"), order, unlock_source)
             });
-            for (line, order) in normal.chain(bonded) {
+            for (line, order, unlock_source) in normal.chain(bonded) {
                 let (stripped, values) = line_parts(&line);
-                let key = (slot.kind.clone(), stripped);
+                let key = (slot.kind.clone(), stripped, unlock_source);
                 if let Some(existing) = rebuilt.iter_mut().find(|r| r.key == key) {
                     existing.values = add_values(&existing.values, &values);
                 } else {
@@ -260,6 +281,7 @@ fn rebuild_lines(
                 line,
                 flags,
                 augment_kind: Some(r.kind),
+                from_idol_unlock_source: r.key.2,
                 source,
                 ..ModLine::default()
             }
@@ -287,6 +309,21 @@ fn disabled_counts(item: &Item) -> HashMap<String, usize> {
         *counts.entry(line_parts(&line.text()).0).or_default() += 1;
     }
     counts
+}
+
+/// Rebuilds the rune section before loading legacy rolls, as upstream does during `ParseRaw`.
+pub(crate) fn prepare_saved_rune_lines(item: &mut Item, data: Option<&GameDataBundle>) {
+    let rebuilt = data.and_then(|data| {
+        let base = find_base(data, item)?;
+        if item.sockets == 0 || (item.runes.is_empty() && item.rune_lines.is_empty()) {
+            return None;
+        }
+        RuneScaling::new(item, Some((base, data))).rebuilt
+    });
+    if let Some(rebuilt) = rebuilt {
+        item.rune_lines = rebuilt;
+        item.bonded_lines.clear();
+    }
 }
 
 impl RuneScaling {

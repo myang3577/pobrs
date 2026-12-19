@@ -14,7 +14,7 @@ mod support;
 use gpui::{Entity, Focusable, TestAppContext, VisualTestContext};
 use pob_desktop::actions::OpenImport;
 use pob_desktop::tabs::import::ImportTab;
-use pob_desktop::{DesktopApp, TabId, WorkbenchStore};
+use pob_desktop::{DesktopApp, SessionController, TabId};
 use pob_fixtures::DesktopFixture;
 
 pub(crate) use support::{new_fixture, open_shell, write_both_games};
@@ -29,16 +29,16 @@ pub(crate) fn open_import<'a>(
     cx: &'a mut TestAppContext,
 ) -> (
     Entity<DesktopApp>,
-    Entity<WorkbenchStore>,
+    Entity<SessionController>,
     Entity<ImportTab>,
     &'a mut VisualTestContext,
 ) {
     let data_dir = write_both_games(fixture);
-    let (app, store, visual) = open_shell(fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(fixture, data_dir, cx);
     visual.dispatch_action(OpenImport);
     visual.run_until_parked();
     let tab = app.read_with(visual, |app, _| app.import_tab().clone());
-    (app, store, tab, visual)
+    (app, session, tab, visual)
 }
 
 /// Enters `text` in the import box, as the user types it.
@@ -67,8 +67,10 @@ pub(crate) fn code_state(tab: &Entity<ImportTab>, cx: &mut VisualTestContext) ->
     })
 }
 
-pub(crate) fn notice(store: &Entity<WorkbenchStore>, cx: &mut VisualTestContext) -> String {
-    store.read_with(cx, |store, _| store.notice().unwrap_or_default().to_owned())
+pub(crate) fn notice(session: &Entity<SessionController>, cx: &mut VisualTestContext) -> String {
+    session.read_with(cx, |session, _| {
+        session.notice().unwrap_or_default().to_owned()
+    })
 }
 
 pub(crate) fn active_tab(app: &Entity<DesktopApp>, cx: &mut VisualTestContext) -> Option<TabId> {
@@ -81,10 +83,10 @@ fn startup_shows_game_data_errors_on_the_import_tab(cx: &mut TestAppContext) {
         return;
     };
     let missing = fixture.root().join("missing");
-    let (app, store, visual) = open_shell(&fixture, missing, cx);
+    let (app, session, visual) = open_shell(&fixture, missing, cx);
     assert_eq!(active_tab(&app, visual), Some(TabId::ImportExport));
-    let restore_errors = store.read_with(visual, |store, _| {
-        store
+    let restore_errors = session.read_with(visual, |session, _| {
+        session
             .status()
             .map_or(0, |status| status.restore_errors.len())
     });
@@ -115,8 +117,10 @@ fn startup_tab_uses_bundled_game_data(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
-    assert!(store.read_with(visual, |store, _| store.is_data_loaded(store.active_game())));
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
+    assert!(session.read_with(visual, |session, _| {
+        session.is_data_loaded(session.active_game())
+    }));
     assert_eq!(active_tab(&app, visual), Some(TabId::Tree));
 }
 
@@ -142,11 +146,11 @@ fn an_import_without_game_data_stays_on_the_tab(cx: &mut TestAppContext) {
         return;
     };
     let missing = fixture.root().join("missing");
-    let (app, store, visual) = open_shell(&fixture, missing, cx);
+    let (app, session, visual) = open_shell(&fixture, missing, cx);
     let tab = app.read_with(visual, |app, _| app.import_tab().clone());
     enter_code(&tab, OTHER_XML, visual);
     press_enter(&tab, visual);
-    let level = store.read_with(visual, |store, _| store.build().map(|b| b.level));
+    let level = session.read_with(visual, |session, _| session.build().map(|b| b.level));
     assert_eq!(level, Some(42), "the build imports without a calculation");
     assert_eq!(active_tab(&app, visual), Some(TabId::ImportExport));
 }

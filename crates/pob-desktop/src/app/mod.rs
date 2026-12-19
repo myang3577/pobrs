@@ -10,23 +10,25 @@ mod stat_diffs;
 mod stat_diffs_tests;
 mod status;
 mod tabs;
+mod title;
 mod tree_routing;
 
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Subscription,
     Window, div, prelude::*, px,
 };
-use pob_workbench::settings::CloseGuard;
+use pob_session::settings::CloseGuard;
 
 use guard::PendingGuard;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastStack, Toasts};
 
 use crate::actions::{
-    Quit, SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
+    SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
 };
 use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
-use crate::sidebar::{SidebarEvent, SidebarView};
+use crate::session::{SessionController, SessionEvent};
+use crate::sidebar::{SidebarEvent, SidebarPanel};
 use crate::tabs::TabId;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
 use crate::tabs::compare::CompareTab;
@@ -38,39 +40,19 @@ use crate::tabs::notes::NotesTab;
 use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
-use crate::workbench::{WorkbenchEvent, WorkbenchStore};
+use crate::windows::window_tabs::WindowTabBar;
 
 const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
 
 /// The width of the toasts at the bottom left, as upstream `ToastNotification`.
 const TOAST_WIDTH_PX: f32 = 312.;
 
-/// Registers the global [`Quit`] handler so `Cmd-Q`, `Ctrl-Q`, and the macOS Quit menu item run
-/// the active shell's unsaved-changes guard regardless of keyboard focus.
-pub fn register_quit_handler(cx: &mut App) {
-    cx.on_action(|_: &Quit, cx| {
-        let desktop_windows: Vec<_> = cx
-            .windows()
-            .into_iter()
-            .filter_map(|handle| handle.downcast::<DesktopApp>())
-            .collect();
-        if desktop_windows.is_empty() {
-            cx.quit();
-            return;
-        }
-        for handle in desktop_windows {
-            let _ = handle.update(cx, |app, _, cx| {
-                app.request_quit(cx);
-            });
-        }
-    });
-}
-
 /// Root view of the `pobrs` GPUI desktop application.
 pub struct DesktopApp {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
+    window_tabs: Entity<WindowTabBar>,
     header: Entity<HeaderView>,
-    sidebar: Entity<SidebarView>,
+    sidebar: Entity<SidebarPanel>,
     tree: Entity<TreeTab>,
     skills: Entity<SkillsTab>,
     items: Entity<ItemsTab>,
@@ -91,35 +73,43 @@ pub struct DesktopApp {
     pending_guard: Option<PendingGuard>,
     dialogs: DialogHost,
     close_guard: CloseGuard,
+    /// The title of the window, which names the build and the session.
+    window_title: String,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
 
 impl DesktopApp {
-    /// Creates the desktop shell bound to `store` and registers the window close guard.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let header = cx.new(|cx| HeaderView::new(store.clone(), window, cx));
-        let sidebar = cx.new(|cx| SidebarView::new(store.clone(), window, cx));
-        let tree = cx.new(|cx| TreeTab::new(store.clone(), window, cx));
-        let skills = cx.new(|cx| SkillsTab::new(store.clone(), window, cx));
-        let items = cx.new(|cx| ItemsTab::new(store.clone(), tree.clone(), window, cx));
-        let import = cx.new(|cx| ImportTab::new(store.clone(), window, cx));
-        let config = cx.new(|cx| ConfigTab::new(store.clone(), window, cx));
-        let calcs_overlays = cx.new(|cx| CalcsOverlays::new(store.clone(), cx));
-        let calcs = cx.new(|cx| CalcsTab::new(store.clone(), calcs_overlays, window, cx));
-        let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
-        let party = cx.new(|cx| PartyTab::new(store.clone(), window, cx));
-        let compare = cx.new(|cx| CompareTab::new(store.clone(), tree.clone(), window, cx));
-        let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
+    /// Creates the desktop shell bound to `session` and registers the window close guard.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let window_tabs = cx.new(|cx| WindowTabBar::new(window, cx));
+        let header = cx.new(|cx| HeaderView::new(session.clone(), window, cx));
+        let sidebar = cx.new(|cx| SidebarPanel::new(session.clone(), window, cx));
+        let tree = cx.new(|cx| TreeTab::new(session.clone(), window, cx));
+        let skills = cx.new(|cx| SkillsTab::new(session.clone(), window, cx));
+        let items = cx.new(|cx| ItemsTab::new(session.clone(), tree.clone(), window, cx));
+        let import = cx.new(|cx| ImportTab::new(session.clone(), window, cx));
+        let config = cx.new(|cx| ConfigTab::new(session.clone(), window, cx));
+        let calcs_overlays = cx.new(|cx| CalcsOverlays::new(session.clone(), cx));
+        let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays, window, cx));
+        let notes = cx.new(|cx| NotesTab::new(session.clone(), window, cx));
+        let party = cx.new(|cx| PartyTab::new(session.clone(), window, cx));
+        let compare = cx.new(|cx| CompareTab::new(session.clone(), tree.clone(), window, cx));
+        let opened_link = cx.new(|cx| OpenedLinkImport::new(session.clone(), window, cx));
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
 
         let subscriptions = vec![
-            cx.subscribe(&store, |this, _, event, cx| {
-                this.on_workbench_event(*event, cx);
+            cx.subscribe(&session, |this, _, event, cx| {
+                this.on_session_event(*event, cx);
             }),
-            cx.observe(&store, |this, _, cx| {
+            cx.observe_in(&session, window, |this, _, window, cx| {
                 this.sync_startup_tab(cx);
+                this.sync_window_title(window, cx);
                 cx.notify();
             }),
             cx.subscribe_in(&header, window, Self::on_header_event),
@@ -163,7 +153,8 @@ impl DesktopApp {
         Self::guard_window_close(window, cx);
 
         let mut app = Self {
-            store,
+            session,
+            window_tabs,
             header,
             sidebar,
             tree,
@@ -185,22 +176,24 @@ impl DesktopApp {
             pending_guard: None,
             dialogs: DialogHost::default(),
             close_guard: CloseGuard::default(),
+            window_title: String::new(),
             focus_handle,
             _subscriptions: subscriptions,
         };
         app.sync_startup_tab(cx);
+        app.sync_window_title(window, cx);
         app
     }
 
-    /// Underlying workbench state store.
+    /// Session controller entity of the window.
     #[must_use]
-    pub const fn store(&self) -> &Entity<WorkbenchStore> {
-        &self.store
+    pub const fn session(&self) -> &Entity<SessionController> {
+        &self.session
     }
 
-    /// Left sidebar view entity.
+    /// Left sidebar panel entity.
     #[must_use]
-    pub const fn sidebar(&self) -> &Entity<SidebarView> {
+    pub const fn sidebar(&self) -> &Entity<SidebarPanel> {
         &self.sidebar
     }
 
@@ -262,14 +255,14 @@ impl DesktopApp {
             || self.opened_link.read(cx).is_open()
     }
 
-    fn on_workbench_event(&mut self, event: WorkbenchEvent, cx: &mut Context<Self>) {
+    fn on_session_event(&mut self, event: SessionEvent, cx: &mut Context<Self>) {
         match event {
-            WorkbenchEvent::BuildReplaced => self.set_alloc_mode(0, cx),
+            SessionEvent::BuildReplaced => self.set_alloc_mode(0, cx),
             // Upstream opens the Tree tab after an import that it calculated.
-            WorkbenchEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
-            WorkbenchEvent::Imported { evaluated: false }
-            | WorkbenchEvent::Updated
-            | WorkbenchEvent::Saved => {}
+            SessionEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
+            SessionEvent::Imported { evaluated: false }
+            | SessionEvent::Updated
+            | SessionEvent::Saved => {}
         }
         cx.notify();
     }
@@ -327,7 +320,7 @@ impl DesktopApp {
 
     fn cycle_alloc_mode(&mut self, cx: &mut Context<Self>) {
         let set_count = self
-            .store
+            .session
             .read(cx)
             .build()
             .and_then(|b| b.allocation_counts.weapon_sets.as_ref())
@@ -349,8 +342,8 @@ impl DesktopApp {
         let Some(pending) = self.pending_class_change.take() else {
             return;
         };
-        self.store.update(cx, |store, cx| {
-            store.change_class(
+        self.session.update(cx, |session, cx| {
+            session.change_class(
                 pending.class_name,
                 pending.ascendancy_name,
                 connect,
@@ -390,6 +383,8 @@ impl Render for DesktopApp {
             .track_focus(&self.focus_handle);
         let root = self.route_tree_events(root, cx);
         let root = self.route_items_events(root, cx);
+        #[cfg(target_os = "macos")]
+        let root = crate::windows::native_tabs::handle_actions(root);
         let theme = Theme::get(cx);
         root.flex()
             .flex_col()
@@ -405,7 +400,6 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_undo))
             .on_action(cx.listener(Self::handle_redo))
             .on_action(cx.listener(Self::handle_save))
-            .on_action(cx.listener(Self::handle_quit))
             .on_action(cx.listener(Self::handle_close_build))
             .on_action(cx.listener(Self::handle_dismiss_popover))
             .on_action(cx.listener(Self::handle_toggle_about))
@@ -439,6 +433,7 @@ impl Render for DesktopApp {
             .on_action(
                 cx.listener(|this, _: &SelectTab7, _, cx| this.handle_select_tab_number(7, cx)),
             )
+            .child(self.window_tabs.clone())
             .child(self.header.clone())
             .child(
                 div()
@@ -454,7 +449,7 @@ impl Render for DesktopApp {
                             .flex_col()
                             .min_w_0()
                             .min_h_0()
-                            .child(status::render_banners(&self.store, cx))
+                            .child(status::render_banners(&self.session, cx))
                             .child(self.render_active_tab(cx))
                             .children(self.render_diffs_hidden_chip(cx)),
                     ),

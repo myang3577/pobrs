@@ -3,7 +3,7 @@
 
 use pob_core::mod_db::{ModStore, ModType};
 
-use super::super::breakdown::calcs::defence::recoup as breakdown;
+use super::super::breakdown::calcs::defense::recoup as breakdown;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::hitpool::life_hit_pool;
@@ -146,7 +146,7 @@ pub(super) fn record_net_life(out: &mut CalcOutput) {
         let avg = (avg, number(out, "LifeLossLostAvg"));
         let both = avg.0 > 0.0 && number(out, "preventedLifeLossTotal") > 0.0;
         if let Some(b) = out.breakdown().filter(|_| both) {
-            pob_core::breakdown::defence::net_life_recoup(b, max, avg);
+            pob_core::breakdown::defense::net_life_recoup(b, max, avg);
         }
     }
 }

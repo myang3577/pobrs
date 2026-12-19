@@ -130,8 +130,8 @@ struct Cast<'a> {
     skill_db: &'a ModDB<'a>,
     cfg: &'a EvalConfig,
     setup: &'a SkillSetup,
-    /// The name of a spectre, which is the source of its auras (`setSpectreSource`).
-    spectre: Option<&'a str>,
+    /// The name of a specter, which is the source of its auras (`setSpectreSource`).
+    specter: Option<&'a str>,
 }
 
 impl Cast<'_> {
@@ -162,9 +162,9 @@ impl Cast<'_> {
             .is_some_and(|db| !db.flag(&["HiddenMonster"], &EvalConfig::default()))
     }
 
-    /// The source of the auras of a spectre.
+    /// The source of the auras of a specter.
     fn aura_source(&self, name: &str) -> Option<String> {
-        self.spectre
+        self.specter
             .map(|minion| format!("Spectre:{name} - {minion}"))
     }
 }
@@ -180,7 +180,7 @@ pub(super) fn collect(
 ) {
     let level = minion_level(env, summon.setup, summon.level, constants);
     let choice = summon.main.gem.map(|gem| &gem.minion);
-    let spectre = (kind.origin == Origin::Spectre).then_some(kind.def.name.as_str());
+    let specter = (kind.origin == Origin::Specter).then_some(kind.def.name.as_str());
     let is_main_minion = main_minion.is_some_and(|m| m.target == summon.pos);
     let env_minion = main_minion.map(|m| &m.minion.env.db);
     let empty = ModDB::new();
@@ -241,7 +241,7 @@ pub(super) fn collect(
             skill_db: &db,
             cfg: &cfg,
             setup: &setup,
-            spectre,
+            specter,
         };
         let enabled = cast.data("enable");
         for buff in &buffs {

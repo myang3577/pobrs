@@ -1,4 +1,4 @@
-//! Accuracy, defence, and exerted attack lines of passives.
+//! Accuracy, defense, and exerted attack lines of passives.
 
 use pob_core::mod_db::ModFlags;
 

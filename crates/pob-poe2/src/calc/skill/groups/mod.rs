@@ -1,6 +1,11 @@
 //! Socket groups of the skills that items and passives grant (`CalcSetup.lua:1890-2140`).
 
 mod build_groups;
+mod equipment_grants;
+#[cfg(test)]
+mod equipment_grants_tests;
+#[cfg(test)]
+mod equipment_legacy_tests;
 mod explode;
 mod item_skills;
 mod list;
@@ -19,7 +24,9 @@ use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillOrigin};
 
 pub use self::build_groups::with_granted_groups;
-pub(in crate::calc) use self::build_groups::{with_granted_groups_of, with_main_group_in_list};
+pub(in crate::calc) use self::build_groups::{
+    with_changed_gems, with_granted_groups_of, with_main_group_in_list,
+};
 pub(in crate::calc) use self::explode::{MonsterExplosion, explode_sources};
 use self::item_skills::{ItemSkill, SlotItems, source_key};
 use self::list::GrantedGroups;
@@ -51,7 +58,13 @@ impl GrantedGroups {
             self.group_of(skill),
             self.legacy_group_of(skill, active_weapon_set, set_count),
         ) {
-            (Some(own), Some(legacy)) => self.merge(own, legacy),
+            (Some(own), Some(legacy)) => {
+                if self.groups[legacy].source.is_some() && customized(&self.groups[own]) {
+                    self.merge(legacy, own)
+                } else {
+                    self.merge(own, legacy)
+                }
+            }
             (Some(index), None) | (None, Some(index)) => index,
             (None, None) => self.push_group(),
         };
@@ -75,23 +88,32 @@ impl GrantedGroups {
             .or_else(|| groups().next())
     }
 
-    /// Index of the plain group whose first gem is `skill` at the same level, or at the
-    /// normalized level when the exact level does not match. A gem that the user can socket is not
-    /// the skill of the item.
+    /// Index of the first group that upstream gives to `skill` instead of a group of its own: a
+    /// group of the item that granted the skill in older builds, or a plain group whose first gem
+    /// is `skill` at the same level, or at the normalized level when the exact level does not
+    /// match. A gem that the user can socket is not the skill of the item. Upstream keeps the
+    /// first group of the list that matches either way (`CalcSetup.lua:1956-1978`).
     fn legacy_group_of(
         &self,
         skill: &ItemSkill<'_>,
         active_weapon_set: u32,
         set_count: u32,
     ) -> Option<usize> {
-        if skill.skill.origin != SkillOrigin::Item {
-            return None;
-        }
+        let of_legacy_grant = |group: &SkillGroup| {
+            skill.legacy.as_ref().is_some_and(|legacy| {
+                group.source.as_deref().is_some_and(|source| {
+                    source_key(source) == source_key(&legacy.source)
+                        && group.slot.as_deref() == Some(legacy.slot)
+                        && (has_first_skill(group, legacy.skill_id)
+                            || skill.is_default_attack() && skill.is_first_gem_of(group))
+                })
+            })
+        };
+        let plain_groups = skill.is_default_attack() || skill.skill.origin == SkillOrigin::Item;
         let highest = skill.skill.levels.iter().map(|l| l.level).max();
         let normalized =
             highest.map_or(skill.level, |highest| skill.level.clamp(1, highest.max(1)));
-        (0..self.groups.len()).find(|&index| {
-            let group = &self.groups[index];
+        let is_plain = |group: &SkillGroup| {
             let level = group.gems.first().and_then(|gem| gem.level);
             let matches = if skill.is_default_attack() {
                 let sets = group.weapon_sets;
@@ -100,10 +122,11 @@ impl GrantedGroups {
             } else {
                 level == Some(skill.level) || level == Some(normalized)
             };
-            group.source.is_none()
-                && !self.granted[index]
-                && skill.is_first_gem_of(group)
-                && matches
+            plain_groups && group.source.is_none() && skill.is_first_gem_of(group) && matches
+        };
+        (0..self.groups.len()).find(|&index| {
+            let group = &self.groups[index];
+            !self.granted[index] && (of_legacy_grant(group) || is_plain(group))
         })
     }
 
@@ -131,12 +154,25 @@ impl GrantedGroups {
         let mut slot_supports = SlotSupports::of_groups(original, data);
         for skill in &skills {
             let index = self.grant(skill, active_weapon_set, weapon_set_count);
-            if !skill.is_default_attack() {
-                slot_supports.add_to(skill, &mut self.groups[index]);
+            if let Some(slot) = skill.support_slot() {
+                slot_supports.add_to(slot, skill.supports, &mut self.groups[index]);
             }
         }
         slot_supports.clear_slots(self);
     }
+}
+
+fn customized(group: &SkillGroup) -> bool {
+    group.gems.len() > 1
+        || group
+            .label
+            .as_ref()
+            .is_some_and(|label| !label.trim().is_empty())
+        || !group.enabled
+        || group.include_in_full_dps
+        || group.group_count.is_some_and(|count| count != 1)
+        || group.main_active_skill != 1
+        || group.main_active_skill_calcs != 1
 }
 
 /// Whether the first gem of `group` is the skill `skill_id`.
@@ -157,6 +193,14 @@ impl ItemSkill<'_> {
     /// The weapon set of the slot of the skill.
     fn weapon_set(&self) -> Option<u32> {
         weapon_slot_set(self.slot)
+    }
+
+    fn support_slot(&self) -> Option<&str> {
+        if self.is_default_attack() {
+            self.legacy.as_ref().map(|grant| grant.slot)
+        } else {
+            Some(self.slot)
+        }
     }
 
     /// Makes the skill the first gem of `group`.
