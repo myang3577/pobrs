@@ -32,6 +32,18 @@ pub(crate) fn effects_of_other_masteries(
         .collect()
 }
 
+/// The effects of mastery `node` that the other masteries do not take: `taken`.
+#[must_use]
+pub(crate) fn free_effects<'a>(
+    node: &'a TreeNodeView,
+    taken: &[u32],
+) -> Vec<&'a MasteryEffectView> {
+    node.mastery_effects
+        .iter()
+        .filter(|effect| !taken.contains(&effect.id))
+        .collect()
+}
+
 /// Active mastery selection dialog state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MasteryTarget {
@@ -70,8 +82,12 @@ impl MasterySelectorState {
         self.target.as_ref()
     }
 
-    /// Opens the mastery selector for `target`.
-    pub(crate) fn open(&mut self, target: MasteryTarget) {
+    /// Opens the mastery selector for `target`, whose node has the free effects `free`. A node
+    /// without a free effect has nothing to choose, so the selector stays closed.
+    pub(crate) fn open(&mut self, target: MasteryTarget, free: &[&MasteryEffectView]) {
+        if free.is_empty() {
+            return;
+        }
         self.target = Some(target);
         self.clear_preview();
     }
@@ -160,7 +176,7 @@ impl MasterySelectorState {
         }));
     }
 
-    /// Renders the mastery selector modal when open and at least one untaken effect remains.
+    /// Renders the mastery selector modal when open and at least one free effect remains.
     pub(crate) fn render<V: 'static>(
         &self,
         node: &TreeNodeView,
@@ -170,11 +186,7 @@ impl MasterySelectorState {
         modal: ModalContext<'_, '_, V, Self>,
     ) -> Option<AnyElement> {
         let target = self.target.as_ref()?;
-        let available: Vec<&MasteryEffectView> = node
-            .mastery_effects
-            .iter()
-            .filter(|effect| !taken_effects.contains(&effect.id))
-            .collect();
+        let available = free_effects(node, taken_effects);
         if available.is_empty() {
             return None;
         }

@@ -131,6 +131,15 @@ flowchart TD
     and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+8` select tab 1 to 8 of the tab group
     and `Cmd+9` selects the last tab. A number past the last tab, or a window that is alone, does
     nothing. On macOS, the app tabs (Tree to Party) use `Ctrl+1` to `Ctrl+7` as upstream.
+  - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
+    Quit), File, Edit, View, and Window menus. `Cmd+W` closes the window (a window with unsaved
+    changes asks first), `Cmd+M` minimizes it, `Cmd+H` hides the app, and `Ctrl+Cmd+F` enters
+    full screen. The upstream Ctrl keys stay: `Ctrl+W` closes the build and `Ctrl+M` manages the
+    passive trees. Undo and Redo of the Edit menu edit the focused text field, or else the build.
+  - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
+    state of the Ctrl key from modifier changes and restores the Ctrl+Left click
+    (`widgets::pointer`), so Ctrl+click zooms the tree in, toggles a socket group, and allocates
+    in PoE 2 weapon set 1 (with Shift), as upstream.
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
     Cancel stops the quit. Before the app quits, it checks every window again. A window whose build

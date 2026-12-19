@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
 
-use gpui::{App, AsyncApp, Menu, MenuItem};
+use gpui::{App, AsyncApp};
 use gpui_platform::application;
 use pob_build::build_planner_default_dir;
 use pob_core::Game;
@@ -57,30 +57,7 @@ fn init_app(cx: &mut App) {
         std::process::exit(1);
     }
     actions::bind_keys(cx);
-    cx.set_menus(vec![
-        Menu {
-            name: "pobrs".into(),
-            items: vec![MenuItem::action("Quit pobrs", actions::Quit)],
-            disabled: false,
-        },
-        Menu {
-            name: "File".into(),
-            items: vec![MenuItem::action("New Window", actions::NewWindow)],
-            disabled: false,
-        },
-        #[cfg(target_os = "macos")]
-        Menu {
-            name: "Window".into(),
-            items: vec![
-                MenuItem::action("Show Next Tab", actions::ShowNextTab),
-                MenuItem::action("Show Previous Tab", actions::ShowPreviousTab),
-                MenuItem::action("Merge All Windows", actions::MergeAllWindows),
-                MenuItem::action("Move Tab to New Window", actions::MoveTabToNewWindow),
-                MenuItem::action("Show All Tabs", actions::ShowAllTabs),
-            ],
-            disabled: false,
-        },
-    ]);
+    windows::menus::init(cx);
 }
 
 fn main() -> ExitCode {

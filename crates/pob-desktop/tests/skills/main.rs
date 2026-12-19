@@ -1,5 +1,6 @@
 //! GPUI shell interaction tests for the Skills tab and Monster Library dialog.
 
+mod ctrl_click;
 mod fixture;
 mod gem_select;
 mod regressions;

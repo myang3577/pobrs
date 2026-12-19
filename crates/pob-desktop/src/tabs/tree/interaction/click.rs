@@ -13,7 +13,9 @@ use crate::tabs::tree::choices::class_click::{ClassClickAction, select_class_of}
 use crate::tabs::tree::choices::note::NodeNoteTarget;
 use crate::tabs::tree::choices::tattoo::TattooTarget;
 use crate::tabs::tree::choices::variant::VariantTarget;
-use crate::tabs::tree::overlay::mastery::MasteryTarget;
+use crate::tabs::tree::overlay::mastery::{
+    MasteryTarget, effects_of_other_masteries, free_effects,
+};
 use crate::tabs::tree::overlay::socket_popover::SocketPopoverTarget;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 
@@ -144,15 +146,15 @@ impl TreeTab {
                 && !info.blocked
                 && self.shown_build(cx).is_some()
             {
-                self.mastery.open(MasteryTarget {
+                let target = MasteryTarget {
                     node_id: info.id,
                     allocated: false,
                     generation: info.generation,
                     path,
                     alloc_mode: mode,
                     edits: self.edits(),
-                });
-                cx.notify();
+                };
+                self.open_mastery(target, cx);
             }
             return true;
         }
@@ -411,14 +413,31 @@ impl TreeTab {
     }
 
     fn open_allocated_mastery(&mut self, node_id: u32, generation: u64, cx: &mut Context<Self>) {
-        self.mastery.open(MasteryTarget {
+        let target = MasteryTarget {
             node_id,
             allocated: true,
             generation,
             path: Vec::new(),
             alloc_mode: 0,
             edits: self.edits(),
-        });
+        };
+        self.open_mastery(target, cx);
+    }
+
+    /// Opens the mastery selector for `target` when the node has an effect that the other
+    /// masteries of the shown build do not take.
+    fn open_mastery(&mut self, target: MasteryTarget, cx: &mut Context<Self>) {
+        let Some((node, _)) = self
+            .tree
+            .as_ref()
+            .and_then(|tree| tree.build.effective_node(&tree.data, target.node_id))
+        else {
+            return;
+        };
+        let taken = self
+            .shown_build(cx)
+            .map_or_default(|b| effects_of_other_masteries(node.id, &b.mastery_effects));
+        self.mastery.open(target, &free_effects(&node, &taken));
         cx.notify();
     }
 

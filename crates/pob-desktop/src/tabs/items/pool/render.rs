@@ -224,6 +224,7 @@ impl ItemsTab {
         let id = item.id;
         let bounds = Rc::clone(&self.pool.list_bounds);
         let click_item = item.clone();
+        let aux_item = item.clone();
         let can_reorder = self.pool.choice == ANY_LOADOUT;
         let drag = DraggedItem::Pool {
             id,
@@ -255,6 +256,11 @@ impl ItemsTab {
                 tab.click_pool_item(&click_item, event.modifiers(), cx);
                 if event.click_count() == 2 && can_edit {
                     tab.open_build_item(id, cx);
+                }
+            }))
+            .on_aux_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
+                if let Some(modifiers) = crate::widgets::pointer::ctrl_click_modifiers(event, cx) {
+                    tab.click_pool_item(&aux_item, modifiers, cx);
                 }
             }))
             .on_key_down(cx.listener(move |tab, event: &KeyDownEvent, _, cx| {

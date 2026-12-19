@@ -115,6 +115,31 @@ fn ctrl_c_copies_the_focused_database_row(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn macos_ctrl_click_adds_a_unique_to_the_build(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items_with(
+        "items_database_macos_ctrl_click",
+        ITEMS_XML,
+        with_uniques,
+        cx,
+    ) else {
+        return;
+    };
+    let added = |shell: &mut ItemsShell<'_>| {
+        shell.build().is_some_and(|build| {
+            build
+                .all_items
+                .iter()
+                .any(|item| item.name == "The Taming, Prismatic Ring")
+        })
+    };
+    let row = "db-row-Unique-The Taming, Prismatic Ring";
+    shell.right_click(row);
+    assert!(!added(&mut shell), "a right click adds nothing");
+    shell.macos_ctrl_click(row);
+    assert!(added(&mut shell), "Ctrl+click adds the unique to the build");
+}
+
+#[gpui::test]
 fn ctrl_f_focuses_the_search_of_the_database(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items_with("items_database_find", ITEMS_XML, with_uniques, cx)
     else {
