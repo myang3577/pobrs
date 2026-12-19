@@ -7,7 +7,9 @@ mod render;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{Bounds, Context, Entity, Focusable, Pixels, Subscription, Window, prelude::*};
+use gpui::{
+    Bounds, Context, Entity, Focusable, Pixels, ScrollHandle, Subscription, Window, prelude::*,
+};
 use pob_build::{GroupGemStates, PatchField, SkillEditPreview, SkillGroupUpdate};
 use pob_core::Game;
 use pob_session::views::skill_views::SkillGroupView;
@@ -40,6 +42,9 @@ pub(crate) struct GroupHeaderControls {
     pub(super) imbued_input: Entity<TextInput>,
     pub(super) imbued_edit: Option<(GroupIdentity, Option<String>)>,
     pub(super) imbued_open: bool,
+    /// The suggestion that Up and Down highlight, which Enter picks.
+    pub(super) imbued_highlight: Option<usize>,
+    pub(super) imbued_scroll: ScrollHandle,
     pub(super) imbued_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) enabled_hover: HoverDiffState,
     pub(super) suppress_input: bool,
@@ -134,6 +139,8 @@ impl GroupHeaderControls {
             imbued_input,
             imbued_edit: None,
             imbued_open: false,
+            imbued_highlight: None,
+            imbued_scroll: ScrollHandle::new(),
             imbued_bounds: Rc::new(Cell::new(Bounds::default())),
             enabled_hover: HoverDiffState::default(),
             suppress_input: false,
