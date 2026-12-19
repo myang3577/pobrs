@@ -5,10 +5,10 @@ use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_desktop::dialogs::similar_builds::SimilarBuildsModal;
-use pob_desktop::{DesktopApp, SessionController};
+use pob_desktop::{DesktopApp, SessionController, StartupBuild};
 use pob_fixtures::DesktopFixture;
 
-use crate::support::new_fixture;
+use crate::support::{init_app, new_fixture, open_app_window};
 use crate::text::replace_text;
 use crate::{open_shell, write_both_games};
 
@@ -20,6 +20,14 @@ const BUILD_XML: &str = "<PathOfBuilding><Build level=\"90\" className=\"Maraude
     <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" label=\"Main\">\
     <Gem nameSpec=\"Cleave\" level=\"20\" enabled=\"true\" count=\"1\"/>\
     <Gem nameSpec=\"Brutality Support\" level=\"20\" enabled=\"true\" count=\"1\"/>\
+    </Skill></SkillSet></Skills></PathOfBuilding>";
+
+/// A Marauder without an ascendancy, with one Ground Slam group.
+const OTHER_BUILD_XML: &str = "<PathOfBuilding><Build level=\"80\" className=\"Marauder\" \
+    ascendClassName=\"None\" mainSocketGroup=\"1\"/>\
+    <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"0\" nodes=\"\"/></Tree>\
+    <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" label=\"Main\">\
+    <Gem nameSpec=\"Ground Slam\" level=\"20\" enabled=\"true\" count=\"1\"/>\
     </Skill></SkillSet></Skills></PathOfBuilding>";
 
 /// The shell with [`BUILD_XML`] and the open dialog.
@@ -42,10 +50,7 @@ fn open_with_build<'a>(
     prepare(&fixture);
     let data_dir = write_both_games(&fixture);
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
-    session.update(visual, |session, cx| {
-        session.import_build(BUILD_XML.to_owned(), ImportTarget::New, None, cx);
-    });
-    visual.run_until_parked();
+    import(&session, BUILD_XML, visual);
     let modal = open_dialog(&app, visual)?;
     Some(DialogShell {
         _fixture: fixture,
@@ -54,6 +59,14 @@ fn open_with_build<'a>(
         modal,
         visual,
     })
+}
+
+fn import(session: &Entity<SessionController>, xml: &str, visual: &mut VisualTestContext) {
+    let xml = xml.to_owned();
+    session.update(visual, |session, cx| {
+        session.import_build(xml, ImportTarget::New, None, cx);
+    });
+    visual.run_until_parked();
 }
 
 fn click(selector: &'static str, visual: &mut VisualTestContext) {
@@ -228,5 +241,62 @@ fn only_the_filters_scroll_in_a_short_window(cx: &mut TestAppContext) {
             .zip(link)
             .is_some_and(|(filters, link)| filters.bottom() <= link.top()),
         "the filters end above the link"
+    );
+}
+
+#[gpui::test]
+fn each_window_opens_the_dialog_of_its_own_build(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("similar_builds_windows") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let _sessions = init_app(&fixture, data_dir, cx);
+    let (first_app, first_session, first) =
+        open_app_window(Game::Poe1, StartupBuild::LastBuild, cx);
+    import(&first_session, BUILD_XML, first);
+    let first_window = first.update(|window, _| window.window_handle());
+    let (second_app, second_session, second) = open_app_window(Game::Poe1, StartupBuild::New, cx);
+    import(&second_session, OTHER_BUILD_XML, second);
+    let second_window = second.update(|window, _| window.window_handle());
+    let second = &mut VisualTestContext::from_window(second_window, cx);
+
+    let Some(modal) = open_dialog(&second_app, second) else {
+        return;
+    };
+    assert!(
+        first_app
+            .read_with(second, |app, _| app.similar_builds_modal())
+            .is_none(),
+        "the dialog opens only in the window of the button"
+    );
+    assert!(
+        second
+            .debug_bounds("similar-builds-check-Marauder")
+            .is_some()
+    );
+    assert!(
+        second
+            .debug_bounds("similar-builds-check-Juggernaut")
+            .is_none()
+    );
+    enter_league("settlers", second);
+    assert_eq!(
+        url(&modal, second).as_deref(),
+        Some("https://poe.ninja/builds/settlers?class=Marauder")
+    );
+    click("similar-builds-copy", second);
+
+    let first = &mut VisualTestContext::from_window(first_window, cx);
+    let Some(modal) = open_dialog(&first_app, first) else {
+        return;
+    };
+    assert_eq!(
+        modal.read_with(first, SimilarBuildsModal::league),
+        "settlers",
+        "all windows share the last league of a game"
+    );
+    assert_eq!(
+        url(&modal, first).as_deref(),
+        Some("https://poe.ninja/builds/settlers?class=Juggernaut")
     );
 }
