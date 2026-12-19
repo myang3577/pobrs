@@ -41,6 +41,10 @@ pub enum SessionError {
         /// The version of the build.
         current: BuildRevision,
     },
+    /// Another build replaced the build that the operation was for, so the operation did not
+    /// run.
+    #[error("another build replaced the build before the operation ran")]
+    BuildReplaced,
     /// The build session is unavailable.
     #[error("application session lock poisoned")]
     SessionUnavailable,

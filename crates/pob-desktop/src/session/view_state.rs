@@ -27,7 +27,7 @@ impl SessionController {
                 on_complete: None,
                 clear_error: false,
                 error_banner: false,
-                expected_generation: Some(self.build_generation),
+                expected_generation: Some(self.session_generation),
                 build_edit: false,
             },
             cx,

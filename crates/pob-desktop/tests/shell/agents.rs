@@ -3,16 +3,41 @@
 
 use std::io;
 
-use gpui::TestAppContext;
+use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
-use pob_desktop::{StartupBuild, windows};
+use pob_desktop::{SessionController, StartupBuild, windows};
 use pob_session::edit::build_edits::BuildEdit;
-use pob_session::{ChangeSource, SessionChange, SessionId, Sessions};
+use pob_session::{BuildSession, ChangeSource, SessionChange, SessionId, Sessions};
 use rubigo::Toasts;
 
 use crate::support::{init_app, new_fixture, open_app_window, write_both_games};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+/// A window that agents can change.
+struct AgentWindow<'a> {
+    controller: Entity<SessionController>,
+    visual: &'a mut VisualTestContext,
+    id: SessionId,
+    session: BuildSession,
+}
+
+/// Opens the window `w1` with a new build and waits until it shows the build.
+fn open_agent_window<'a>(
+    sessions: &Sessions,
+    cx: &'a mut TestAppContext,
+) -> Result<AgentWindow<'a>, Box<dyn std::error::Error>> {
+    let (_, controller, visual) = open_app_window(Game::Poe1, StartupBuild::New, cx);
+    visual.run_until_parked();
+    let id: SessionId = "w1".parse()?;
+    let session = sessions.get(&id).ok_or("no session w1")?;
+    Ok(AgentWindow {
+        controller,
+        visual,
+        id,
+        session,
+    })
+}
 
 /// Tells the windows that an agent changed the build of the session `id`.
 fn notify_agent_change(sessions: &Sessions, id: SessionId) {
@@ -91,10 +116,12 @@ fn a_window_shows_the_edits_and_the_import_of_an_agent_at_once(cx: &mut TestAppC
 }
 
 fn show_agent_changes(sessions: &Sessions, cx: &mut TestAppContext) -> TestResult {
-    let (_, controller, visual) = open_app_window(Game::Poe1, StartupBuild::New, cx);
-    visual.run_until_parked();
-    let id: SessionId = "w1".parse()?;
-    let session = sessions.get(&id).ok_or("no session w1")?;
+    let AgentWindow {
+        controller,
+        visual,
+        id,
+        session,
+    } = open_agent_window(sessions, cx)?;
     let generation = controller.read_with(visual, |controller, _| controller.build_generation());
 
     let expected = session.revision()?;
@@ -136,5 +163,60 @@ fn show_agent_changes(sessions: &Sessions, cx: &mut TestAppContext) -> TestResul
         unsaved,
         "an imported build without a saved name is unsaved work"
     );
+    Ok(())
+}
+
+#[gpui::test]
+fn an_agent_import_drops_the_queued_edits_of_the_old_build(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("agent_import_queue") else {
+        return;
+    };
+    let sessions = init_app(&fixture, write_both_games(&fixture), cx);
+    let result = drop_queued_edits(&sessions, cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn drop_queued_edits(sessions: &Sessions, cx: &mut TestAppContext) -> TestResult {
+    let AgentWindow {
+        controller,
+        visual,
+        id,
+        session,
+    } = open_agent_window(sessions, cx)?;
+    let xml = session
+        .export_build()?
+        .xml
+        .replacen("level=\"1\"", "level=\"7\"", 1)
+        .replace(
+            "characterLevelAutoMode=\"true\"",
+            "characterLevelAutoMode=\"false\"",
+        );
+
+    // The first edit starts at once and the second waits in the queue. Neither runs before the
+    // import.
+    controller.update(visual, |controller, cx| {
+        controller.run_edit(
+            |session| session.set_build_header(Some(99), "Marauder", None, None),
+            cx,
+        );
+        controller.run_edit(
+            |session| session.update_notes("Old build notes".to_owned()),
+            cx,
+        );
+    });
+    session.import_build(&xml)?;
+    notify_agent_change(sessions, id);
+    visual.run_until_parked();
+
+    let imported = session.build_view()?.ok_or("no build")?;
+    assert_eq!((imported.level, imported.notes.as_str()), (7, ""));
+    let (level, error) = controller.read_with(visual, |controller, _| {
+        (
+            controller.build().map(|build| build.level),
+            controller.error().map(str::to_owned),
+        )
+    });
+    assert_eq!(level, Some(7));
+    assert_eq!(error, None, "a dropped edit shows no error");
     Ok(())
 }

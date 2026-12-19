@@ -35,7 +35,7 @@ impl SessionController {
         apply: fn(&BuildSession) -> Result<pob_session::BuildView, pob_session::SessionError>,
         cx: &mut Context<Self>,
     ) {
-        let expected_generation = self.build_generation();
+        let expected_generation = self.session_generation;
         self.enqueue(
             PendingOp {
                 work: Box::new(move |session| {
@@ -92,7 +92,7 @@ impl SessionController {
         on_complete: Option<impl FnOnce(bool, &mut Context<Self>) + 'static>,
         cx: &mut Context<Self>,
     ) {
-        let expected_generation = self.build_generation();
+        let expected_generation = self.session_generation;
         self.enqueue(
             PendingOp {
                 work: Box::new(|session| {

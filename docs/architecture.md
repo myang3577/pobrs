@@ -81,6 +81,9 @@ flowchart TD
     the session.
   - Each write tells `Sessions`, which sends a `SessionChange` to its receivers. The desktop app
     then reads the build of that window again through its `SessionController` queue.
+  - Each queued window operation runs through `BuildSession::for_generation` with the generation
+    of the build it was made for. When an agent or another operation replaced that build first,
+    the session drops the operation under its lock, so an edit never changes the next build.
   - The `revision` counts every change of the build, also a notes edit. The calculation caches
     use a separate count that a notes edit does not change.
   - `rmcp` serves the tools over Streamable HTTP at `http://127.0.0.1:7627/mcp`, on its own thread

@@ -224,3 +224,20 @@ fn export_build_returns_xml_and_a_share_code_that_imports_back() -> TestResult {
     assert_eq!(view.skills[0].gems[0].name_spec, "Cleave");
     Ok(())
 }
+
+#[test]
+fn a_handle_of_a_replaced_build_changes_nothing() -> TestResult {
+    let state = test_state();
+    let handle = state.for_generation(state.revision()?.generation);
+    assert_eq!(
+        handle.update_notes("Old build".to_owned())?.notes,
+        "Old build"
+    );
+
+    state.import_build(POE1_XML)?;
+    let edit = handle.update_notes("Old build again".to_owned());
+    assert!(matches!(edit, Err(SessionError::BuildReplaced)), "{edit:?}");
+    let view = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(view.notes, "Leveling notes");
+    Ok(())
+}
