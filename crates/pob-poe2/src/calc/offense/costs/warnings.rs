@@ -7,7 +7,7 @@ use super::eternal_life::is_blasphemy_triggered;
 use super::{CostInput, calculate};
 use crate::calc::Poe2GameData;
 use crate::calc::offense::{
-    mechanics::ammo_skill, prepare_skill_setup, skill_cfg, unarmed_weapon, weapon_disabled,
+    mechanics::ammo_skill, prepare_skill_setup, skill_cfg, unarmed_weapon, weapon_disable_reason,
 };
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -72,7 +72,7 @@ fn skill_costs(
     let unarmed = unarmed_weapon(env, constants);
     let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
     let (db, setup, level) = prepare_skill_setup(env, skill, weapon, slot, data, constants);
-    if weapon_disabled(skill.skill, &setup, env) {
+    if weapon_disable_reason(skill.skill, &setup, env).is_some() {
         return None;
     }
     let cfg = skill_cfg(

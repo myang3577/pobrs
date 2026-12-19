@@ -11,6 +11,7 @@ use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
 use crate::handler::PobMcp;
+use crate::tools::NumberFormat;
 
 /// The address of the endpoint: port 7627 spells "pobr" on a phone keypad.
 pub const ADDRESS: SocketAddrV4 = SocketAddrV4::new(Ipv4Addr::LOCALHOST, 7627);
@@ -34,8 +35,9 @@ pub async fn serve(
     let config = StreamableHttpServerConfig::default()
         .enforce_origin_validation()
         .with_cancellation_token(stop.child_token());
+    let number_format = NumberFormat::from(pob_format::number_locale());
     let service = StreamableHttpService::new(
-        move || Ok(PobMcp::new(sessions.clone())),
+        move || Ok(PobMcp::new(sessions.clone(), number_format.clone())),
         LocalSessionManager::default().into(),
         config,
     );

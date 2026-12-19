@@ -21,9 +21,9 @@ use crate::tools::{
     AnointRanking, AnointRankingParams, ApplyEditsParams, Breakdown, BreakdownParams, BuildConfig,
     BuildItems, ClosedSession, CompareParams, Comparison, EvaluateEditsParams, ExportedBuild,
     GemRanking, GemRankingParams, History, ImportBuildParams, NodePower, NodePowerParams,
-    OpenSessionParams, PassiveTree, SaveBuildParams, SearchParams, SearchResults, SessionInfo,
-    SessionList, SessionParams, SessionRead, Skills, StatChanges, Stats, StatsParams, Summary,
-    ToolResult, Tools,
+    NumberFormat, OpenSessionParams, PassiveTree, SaveBuildParams, SearchParams, SearchResults,
+    SessionInfo, SessionList, SessionParams, SessionRead, Skills, StatChanges, Stats, StatsParams,
+    Summary, ToolResult, Tools,
 };
 
 /// What the agent learns about the server at the start of a connection.
@@ -55,11 +55,11 @@ pub(crate) struct PobMcp {
 }
 
 impl PobMcp {
-    /// Creates the server over `sessions`.
-    pub(crate) fn new(sessions: Sessions) -> Self {
+    /// Creates the server over `sessions`, whose number text uses `number_format`.
+    pub(crate) fn new(sessions: Sessions, number_format: NumberFormat) -> Self {
         Self {
             changes: sessions.changes(),
-            tools: Arc::new(Tools::new(sessions.clone())),
+            tools: Arc::new(Tools::new(sessions.clone(), number_format)),
             sessions,
             tool_router: Self::tool_router() + Self::edit_router() + Self::analysis_router(),
             subscribed: Subscribed::default(),
@@ -379,7 +379,10 @@ impl ServerHandler for PobMcp {
             .build();
         ServerConfig::new(capabilities)
             .with_server_info(Implementation::new("pobrs", env!("CARGO_PKG_VERSION")))
-            .with_instructions(INSTRUCTIONS)
+            .with_instructions(format!(
+                "{INSTRUCTIONS} {}",
+                self.tools.number_format().instructions()
+            ))
     }
 
     async fn list_resources(

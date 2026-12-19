@@ -1,6 +1,6 @@
 use gpui::{
     App, ClickEvent, CursorStyle, ElementId, IntoElement, Role, SharedString, StyleRefinement,
-    Window, div, prelude::*, relative,
+    Window, accesskit::Toggled, div, prelude::*, relative,
 };
 
 use super::{ClickListener, TextTooltip, accessible_control, focus_ring};
@@ -12,6 +12,8 @@ use crate::Theme;
 pub struct Button {
     id: ElementId,
     label: SharedString,
+    aria_label: Option<SharedString>,
+    pressed: Option<bool>,
     disabled: bool,
     danger: bool,
     compact: bool,
@@ -26,6 +28,8 @@ impl Button {
         Self {
             id: id.into(),
             label: label.into(),
+            aria_label: None,
+            pressed: None,
             disabled: false,
             danger: false,
             compact: false,
@@ -33,6 +37,19 @@ impl Button {
             on_click: None,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// Name the button for assistive technology with `label` instead of its visible label, for a
+    /// button whose label is a symbol.
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.aria_label = Some(label.into());
+        self
+    }
+
+    /// Make this a toggle button and set whether it is pressed.
+    pub fn pressed(mut self, pressed: bool) -> Self {
+        self.pressed = Some(pressed);
+        self
     }
 
     /// Set whether the button accepts input.
@@ -94,7 +111,10 @@ impl RenderOnce for Button {
             .id(self.id)
             .debug_selector(move || selector.to_string())
             .role(Role::Button)
-            .aria_label(self.label.clone())
+            .aria_label(self.aria_label.unwrap_or_else(|| self.label.clone()))
+            .when_some(self.pressed, |button, pressed| {
+                button.aria_toggled(Toggled::from(pressed))
+            })
             .flex()
             .justify_center()
             .items_center()

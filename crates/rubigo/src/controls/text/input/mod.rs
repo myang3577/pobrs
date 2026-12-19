@@ -10,14 +10,16 @@ use gpui::{
     prelude::*, px, relative,
 };
 
+use super::a11y::accessible_text;
 use super::control::{
-    TextControl, TextCore, attach_shared_handlers, move_to, notify_selection, select_range,
-    select_to, shared_context_menu, stop_selecting,
+    TextControl, TextCore, attach_shared_handlers, move_to, notify_selection, paste_primary_at,
+    select_range, select_to, shared_context_menu, stop_selecting,
 };
 use super::field_line::{LineState, field_line};
 use super::ime::impl_text_input_handler;
 use super::keys::{Cancel, End, Home, INPUT_CONTEXT, SelectToEnd, SelectToHome, Submit};
 use super::offsets::{segment_at, single_line};
+use super::primary;
 use super::replace_text;
 use crate::Theme;
 use crate::controls::{ContextMenu, ControlSize, handle_tab_focus};
@@ -49,6 +51,7 @@ pub struct TextInput {
     invalid: bool,
     text_color: Option<Hsla>,
     context_menu: bool,
+    select_all_on_click: bool,
     scroll_x: Pixels,
     painted: Option<PaintedLine>,
 }
@@ -117,6 +120,7 @@ impl TextInput {
             invalid: false,
             text_color: None,
             context_menu: true,
+            select_all_on_click: false,
             scroll_x: px(0.),
             painted: None,
         }
@@ -147,6 +151,14 @@ impl TextInput {
     #[must_use]
     pub fn read_only(mut self) -> Self {
         self.core.access.read_only = true;
+        self
+    }
+
+    /// Select all text when a click puts the focus in the field, for a field whose text the user
+    /// copies as a whole, such as a code to share.
+    #[must_use]
+    pub const fn select_all_on_click(mut self) -> Self {
+        self.select_all_on_click = true;
         self
     }
 
@@ -253,8 +265,10 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let was_focused = self.core.focus_handle.is_focused(window);
         window.focus(&self.core.focus_handle, cx);
         let range = match event.click_count {
+            0 | 1 if self.select_all_on_click && !was_focused => 0..self.core.buffer.text().len(),
             0 | 1 => {
                 let offset = self.caret_for_position(event.position, window);
                 if event.modifiers.shift {
@@ -272,6 +286,16 @@ impl TextInput {
             _ => 0..self.core.buffer.text().len(),
         };
         select_range(self, range, window, cx);
+    }
+
+    fn on_middle_mouse_down(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let offset = self.caret_for_position(event.position, window);
+        paste_primary_at(self, offset, window, cx);
     }
 
     pub(super) fn drag_to(
@@ -307,8 +331,7 @@ impl Render for TextInput {
         } else {
             self.aria_label.clone()
         };
-        let mut field = div()
-            .id("text-input")
+        let mut field = accessible_text(div().id("text-input"), &self.core.buffer)
             .role(Role::TextInput)
             .when(!label.is_empty(), |field| field.aria_label(label))
             .w_full()
@@ -358,7 +381,13 @@ impl Render for TextInput {
                     }))
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
                     .on_mouse_up(MouseButton::Left, cx.listener(stop_selecting))
-                    .on_mouse_up_out(MouseButton::Left, cx.listener(stop_selecting)),
+                    .on_mouse_up_out(MouseButton::Left, cx.listener(stop_selecting))
+                    .when(primary::SUPPORTED && self.core.editable(), |field| {
+                        field.on_mouse_down(
+                            MouseButton::Middle,
+                            cx.listener(Self::on_middle_mouse_down),
+                        )
+                    }),
                 focused,
                 self.core.editable(),
                 cx,

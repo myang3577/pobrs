@@ -4,17 +4,17 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use gpui::{
-    Anchor, Context, Entity, IntoElement, MouseButton, Pixels, ScrollHandle, Task, anchored,
-    deferred, div, point, prelude::*, px,
+    Anchor, App, Context, Entity, FocusHandle, IntoElement, MouseButton, Pixels, ScrollHandle,
+    Task, anchored, deferred, div, point, prelude::*, px,
 };
 use pob_build::{CellBreakdownView, SidebarBlocks};
 use pob_session::BuildView;
-use rubigo::{Scrollbar, Theme, layers};
+use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme, layers};
 
 use super::SIDEBAR_WIDTH_PX;
 use crate::session::SessionController;
+use crate::widgets::breakdown::art::BreakdownArt;
 use crate::widgets::breakdown::{BreakdownOptions, render_cell_breakdown};
-use crate::widgets::breakdown_art::BreakdownArt;
 
 /// Hover delay before requesting a sidebar stat breakdown.
 const HOVER_DELAY_MS: u64 = 180;
@@ -38,11 +38,13 @@ pub(super) struct SidebarBreakdownState {
     hovered: Option<Target>,
     pinned: Option<Target>,
     scroll_handle: ScrollHandle,
+    /// The keyboard focus of the breakdown, whose page keys scroll it.
+    focus: FocusHandle,
     fetch_task: Option<Task<()>>,
 }
 
 impl SidebarBreakdownState {
-    pub(super) fn new(session: Entity<SessionController>) -> Self {
+    pub(super) fn new(session: Entity<SessionController>, cx: &App) -> Self {
         Self {
             session,
             cache_revision: 0,
@@ -51,6 +53,7 @@ impl SidebarBreakdownState {
             hovered: None,
             pinned: None,
             scroll_handle: ScrollHandle::new(),
+            focus: cx.focus_handle(),
             fetch_task: None,
         }
     }
@@ -112,6 +115,18 @@ impl SidebarBreakdownState {
         self.pinned.take().is_some()
     }
 
+    /// Closes the hover breakdown, for example when the stats scroll or the window loses the
+    /// focus. A pinned breakdown stays.
+    pub(super) fn clear_hover(&mut self) -> bool {
+        if self.hovered.take().is_none() {
+            return false;
+        }
+        if self.pinned.is_none() {
+            self.fetch_task = None;
+        }
+        true
+    }
+
     pub(super) fn on_row_hover<V: 'static>(
         &mut self,
         key: String,
@@ -148,12 +163,11 @@ impl SidebarBreakdownState {
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
     ) {
-        if self
-            .pinned
-            .as_ref()
-            .is_some_and(|current| current.key == key)
-        {
+        // As in upstream, a click while a breakdown is pinned only closes it, also on another row.
+        if self.pinned.is_some() {
             self.pinned = None;
+            self.hovered = None;
+            self.fetch_task = None;
         } else {
             self.pinned = Some(Target {
                 key: key.clone(),
@@ -250,13 +264,16 @@ impl SidebarBreakdownState {
             .shadow_md()
             .child(
                 div()
-                    .id("sidebar-breakdown-scroll")
+                    .scroll_area(
+                        "sidebar-breakdown-scroll",
+                        ScrollAxes::Vertical,
+                        &self.scroll_handle,
+                    )
+                    .scroll_keys(&self.focus, &self.scroll_handle)
                     .flex_1()
                     .min_w_0()
                     .min_h_0()
                     .max_h(max_height)
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll_handle)
                     .px(px(10.))
                     .py(px(8.))
                     .child(render_cell_breakdown(breakdown, &options, cx)),
@@ -264,10 +281,13 @@ impl SidebarBreakdownState {
             .when(pinned, |el| {
                 el.occlude()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_mouse_down_out(cx.listener(move |view, _, _, cx| {
-                        if get(view).unpin() {
-                            cx.notify();
-                        }
+                    // After the press reaches the stat rows, so that a click on a row only unpins.
+                    .on_mouse_down_out(cx.listener(move |_, _, window, cx| {
+                        cx.defer_in(window, move |view, _, cx| {
+                            if get(view).unpin() {
+                                cx.notify();
+                            }
+                        });
                     }))
                     .child(Scrollbar::vertical(
                         "sidebar-breakdown-scrollbar",

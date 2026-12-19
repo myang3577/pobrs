@@ -306,16 +306,32 @@ fn shield_skill_disabled_without_shield() -> Result<(), String> {
     let no_shield = eval_build(&skills, &bases, "", &gem_slot("ShieldBash", false), "")?;
     assert_eq!(num(&no_shield, "CombinedDPS")?, 0.0);
     assert!(no_shield.number("TotalDPS").is_none());
+    assert_eq!(
+        no_shield.skill.disable_reason.as_deref(),
+        Some("This skill requires a Shield")
+    );
 
-    let with_shield = eval_build(
-        &skills,
-        &bases,
-        "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nTower Shield</Item><ItemSet id=\"1\"><Slot name=\"Weapon 2\" itemId=\"1\"/></ItemSet></Items>",
-        &gem_slot("ShieldBash", false),
-        "",
-    )?;
+    let shield = "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nTower Shield</Item><ItemSet id=\"1\"><Slot name=\"Weapon 2\" itemId=\"1\"/></ItemSet></Items>";
+    let with_shield = eval_build(&skills, &bases, shield, &gem_slot("ShieldBash", false), "")?;
     assert!(num(&with_shield, "TotalDPS")? > 0.0);
     assert!(num(&with_shield, "CombinedDPS")? > 0.0);
+    assert_eq!(with_shield.skill.disable_reason, None);
+
+    // `DisableSkill` replaces the reason of the equipment (`CalcActiveSkill.lua:750`).
+    let cannot_use = r#"<Input name="customMods" string="Cannot use Shield Skills"/>"#;
+    for items in ["", shield] {
+        let out = eval_build(
+            &skills,
+            &bases,
+            items,
+            &gem_slot("ShieldBash", false),
+            cannot_use,
+        )?;
+        assert_eq!(
+            out.skill.disable_reason.as_deref(),
+            Some("Skills of this type are disabled")
+        );
+    }
     Ok(())
 }
 

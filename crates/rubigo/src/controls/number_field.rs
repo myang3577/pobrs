@@ -3,6 +3,8 @@ use gpui::{
     SharedString, Subscription, Window, actions, div, prelude::*, px,
 };
 
+use pob_format::number_locale;
+
 use super::{Button, ControlSize, TextInput, TextInputEvent};
 use crate::Theme;
 
@@ -275,7 +277,7 @@ impl Focusable for NumberField {
 }
 
 fn parse_number(text: &str) -> Option<f64> {
-    text.parse::<f64>().ok().filter(|number| number.is_finite())
+    number_locale().parse_input(text)
 }
 
 /// Round `number` to the decimal places of `step`, so 0.2 + 0.1 shows as 0.3.
@@ -289,7 +291,7 @@ fn round_like(number: f64, step: f64) -> f64 {
 }
 
 fn format_value(value: Option<f64>) -> String {
-    value.map_or_default(|value| value.to_string())
+    value.map_or_default(|value| number_locale().format_input(&value.to_string()))
 }
 
 impl Render for NumberField {

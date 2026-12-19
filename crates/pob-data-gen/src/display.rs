@@ -24,7 +24,7 @@ pub use calc_section::{
     CalcCell, CalcEntry, CalcRow, CalcSection, CalcSubSection, DisplayCondition,
 };
 pub use lua_function::{LuaOutput, LuaValue, OutputCondition, StatCondition, StatText};
-pub use number_format::{NumberFormat, group_thousands};
+pub use number_format::NumberFormat;
 pub use sidebar::{DisplayLine, DisplayNote, DisplayStat, StatSuffix, ValueScale};
 pub use text::{CalcText, TextPart};
 

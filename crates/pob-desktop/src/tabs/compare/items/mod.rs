@@ -17,7 +17,7 @@ use pob_build::ComparedItemPlace;
 use pob_session::BuildView;
 use pob_session::views::compare::items::{ItemRow, SlotDiff, equipment_rows, jewel_rows};
 use pob_session::views::compare::primary_label;
-use rubigo::{Checkbox, Scrollbar, Theme};
+use rubigo::{Checkbox, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use self::previews::EquipPreview;
 use self::sets::SideSets;
@@ -335,10 +335,8 @@ impl Render for CompareItems {
             .size_full()
             .child(
                 div()
-                    .id("compare-items")
+                    .scroll_area("compare-items", ScrollAxes::Vertical, &self.scroll)
                     .size_full()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
                     .child(body),
             )
             .child(

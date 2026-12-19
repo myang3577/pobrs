@@ -1,11 +1,11 @@
 //! GPUI tests of the Tree tab shortcuts and held modifiers with real keystrokes while the focus is
 //! still on the shell, before the first click on the canvas.
 
-use gpui::{Entity, Focusable, Modifiers, TestAppContext};
+use gpui::{Entity, Focusable, KeyUpEvent, Keystroke, Modifiers, TestAppContext};
 use pob_core::Game;
 use rubigo::TextInput;
 
-use super::{Opened, TestResult, hover_node, open_rich, open_rich_after_startup, settle};
+use super::{Opened, TestResult, hover_node, open_rich, open_rich_after_startup, press, settle};
 use crate::tabs::TabId;
 
 fn canvas_has_focus(opened: &mut Opened<'_>) -> bool {
@@ -131,6 +131,25 @@ fn ctrl_m_opens_the_tree_manager_and_the_key_help_names_it(cx: &mut TestAppConte
         assert!(
             crate::tabs::tree::interaction::keys::TREE_KEY_HELP.contains("Ctrl+M manages trees")
         );
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+/// The platform repeats the key-down of a held key with no key-up between; the repeats do not
+/// toggle Node Power again.
+#[gpui::test]
+fn a_held_p_toggles_node_power_once(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let opened = open_rich(Game::Poe1, cx)?;
+        opened.cx.simulate_keystrokes("p p p");
+        settle(opened.cx);
+        assert!(power_shown(&opened), "the repeats do not toggle back");
+        opened.cx.simulate_event(KeyUpEvent {
+            keystroke: Keystroke::parse("p")?,
+        });
+        press(opened.cx, "p");
+        assert!(!power_shown(&opened), "a new press toggles");
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

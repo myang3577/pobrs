@@ -6,8 +6,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AppContext, Context, Entity, EventEmitter, FocusHandle, IntoElement, ParentElement, Render,
-    Subscription, Task, Window, div, prelude::*, px,
+    AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Subscription,
+    Task, Window, div, prelude::*, px,
 };
 use pob_build::{SavedBuildList, SavedKind};
 use pob_core::Game;
@@ -19,6 +19,7 @@ use crate::dialogs::builds::list::{BuildListHandlers, render_build_list, render_
 use crate::dialogs::builds::rules::{
     BuildQuery, BuildSort, SelectedRow, search_placeholder, visible_rows,
 };
+use crate::dialogs::form_helpers::ListHandles;
 use crate::session::SessionController;
 use crate::tabs::compare::bars::probe;
 use crate::widgets::form;
@@ -40,7 +41,7 @@ pub(super) struct FolderList {
     selected: Option<SelectedRow>,
     search: Entity<TextInput>,
     sort: Entity<Select>,
-    list_focus: FocusHandle,
+    list_handles: ListHandles,
     _load: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -122,7 +123,7 @@ impl FolderList {
             selected: None,
             search,
             sort,
-            list_focus: cx.focus_handle().tab_stop(true),
+            list_handles: ListHandles::new(cx),
             _load: load,
             _subscriptions: subscriptions,
         }
@@ -177,7 +178,7 @@ impl Render for FolderList {
             &rows,
             self.selected.as_ref(),
             None,
-            &self.list_focus,
+            &self.list_handles,
             &Self::handlers(cx),
             cx,
         );

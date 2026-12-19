@@ -1,6 +1,8 @@
 //! The Anoint Item dialog of upstream `ItemsTab`: the notables of the passive tree that an item
 //! can be anointed with, their search, and their ranking by the change of a stat.
 
+use pob_format::localize_number;
+
 use pob_build::{AnointRankEntry, PowerStat};
 use pob_core::Game;
 use pob_data_gen::tree::{NodeKind, TreeNode};
@@ -194,7 +196,7 @@ fn round_tenth(value: f64) -> f64 {
 
 /// `magnitude` with one decimal at most, in thousands (`k`), millions (`M`), or billions (`B`)
 /// from 1000.
-fn compact_magnitude(magnitude: f64) -> String {
+fn compact_magnitude(magnitude: f64) -> (String, &'static str) {
     let mut scaled = round_tenth(magnitude);
     let mut suffix = "";
     for (size, unit) in [(1e3, "k"), (1e6, "M"), (1e9, "B")] {
@@ -205,15 +207,15 @@ fn compact_magnitude(magnitude: f64) -> String {
         suffix = unit;
     }
     if suffix.is_empty() {
-        format!("{scaled}")
+        (scaled.to_string(), suffix)
     } else {
-        format!("{scaled:.1}{suffix}")
+        (format!("{scaled:.1}"), suffix)
     }
 }
 
 /// The sign of a change of `value` shown as `shown`: none when it shows as zero.
 fn sign_of(value: f64, shown: &str) -> &'static str {
-    if shown.trim_end_matches(['k', 'M', 'B', '%']).parse::<f64>() == Ok(0.0) {
+    if shown.parse::<f64>() == Ok(0.0) {
         ""
     } else if value < 0.0 {
         "-"
@@ -228,8 +230,12 @@ pub fn format_signed_delta(delta: f64) -> String {
     if !delta.is_finite() {
         return NOT_FINITE.to_owned();
     }
-    let text = compact_magnitude(delta.abs());
-    format!("{}{text}", sign_of(delta, &text))
+    let (text, suffix) = compact_magnitude(delta.abs());
+    format!(
+        "{}{}{suffix}",
+        sign_of(delta, &text),
+        localize_number(&text)
+    )
 }
 
 /// A relative stat change such as `+4.5%`.
@@ -240,7 +246,7 @@ pub fn format_relative_delta(relative: f64) -> String {
         return NOT_FINITE.to_owned();
     }
     let text = format!("{:.1}", percent.abs());
-    format!("{}{text}%", sign_of(percent, &text))
+    format!("{}{}%", sign_of(percent, &text), localize_number(&text))
 }
 
 /// The badge of a ranked notable: its stat change, with the relative change when it has one.

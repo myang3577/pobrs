@@ -1,7 +1,6 @@
 //! Weapons that a skill attacks with (`getWeaponFlags` and the weapon rules of
 //! `CalcActiveSkill.lua`).
 
-use super::super::super::buffs::auras;
 use super::super::super::setup::Env;
 use super::super::super::weapon::{self, WeaponData};
 use super::MainSkill;
@@ -35,18 +34,29 @@ impl MainSkill<'_> {
             .filter(|weapon| weapon::type_info(&weapon.item_type).is_some())
     }
 
-    /// False when the equipped items cannot use the skill, which disables it upstream.
-    pub(super) fn equipment_usable(&self, env: &Env<'_>) -> bool {
-        !auras::lacks_required_item(env, &self.skill_types)
-            && (!self.has_flag("shieldAttack") || has_shield(env))
-            && self.weapons_usable(env)
+    /// Why the equipped items cannot use the skill, which disables it upstream (`disableReason`,
+    /// `CalcActiveSkill.lua:303-381`). `None` when they can.
+    pub(super) fn equipment_disable_reason(&self, env: &Env<'_>) -> Option<&'static str> {
+        let mut reason = None;
+        if (self.has_type("RequiresShield") || self.has_flag("shieldAttack")) && !has_shield(env) {
+            reason = Some("This skill requires a Shield");
+        }
+        if self.has_type("RequiresStaff") && !has_staff(env) {
+            reason = Some("This skill requires a Staff");
+        }
+        self.weapon_disable_reason(env, reason)
     }
 
-    /// False when a wielded weapon cannot use the skill, which disables it upstream. A dual
-    /// wield only skill also needs a weapon in each hand.
-    pub(super) fn weapons_usable(&self, env: &Env<'_>) -> bool {
+    /// Why a wielded weapon cannot use the skill, after the reason `earlier` of the rules before
+    /// (`CalcActiveSkill.lua:351-381`). A dual wield only skill also needs a weapon in each hand.
+    /// `None` when the weapons can use the skill and `earlier` is `None`.
+    pub(super) fn weapon_disable_reason(
+        &self,
+        env: &Env<'_>,
+        earlier: Option<&'static str>,
+    ) -> Option<&'static str> {
         if self.has_flag("shieldAttack") {
-            return true;
+            return earlier;
         }
         let dual_wield_only = self.has_type("DualWieldOnly");
         // Weapons that a skill disables still decide which skills are usable.
@@ -57,17 +67,31 @@ impl MainSkill<'_> {
             }
             _ => !dual_wield_only,
         };
-        let off_hand = match Self::off_hand_weapon(env) {
-            Some(weapon) => {
-                self.accepts(weapon)
-                    && !wielded.or(self.weapon.as_ref()).is_some_and(|main| {
-                        weapon::type_info(&main.item_type).is_some()
-                            && self.needs_other_type(main, weapon)
-                    })
-            }
-            None => !dual_wield_only,
+        let mut reason = if main_hand {
+            earlier
+        } else {
+            Some("Main Hand weapon is not usable with this skill")
         };
-        main_hand && off_hand
+        match Self::off_hand_weapon(env) {
+            Some(weapon) if !self.accepts(weapon) => {
+                reason = reason.or(Some("Off Hand weapon is not usable with this skill"));
+            }
+            Some(weapon) => {
+                let other_type = wielded.or(self.weapon.as_ref()).is_some_and(|main| {
+                    weapon::type_info(&main.item_type).is_some()
+                        && self.needs_other_type(main, weapon)
+                });
+                if other_type {
+                    reason = reason.or(Some("Weapon Types Need to be Different"));
+                }
+            }
+            None if dual_wield_only => {
+                reason = reason.or(Some("Off Hand weapon is not usable with this skill"));
+            }
+            None if reason.is_some() => reason = Some("No usable weapon equipped"),
+            None => {}
+        }
+        reason
     }
 
     /// Whether the skill needs an off hand weapon of another type than the main hand weapon
@@ -121,6 +145,12 @@ impl MainSkill<'_> {
 pub(super) fn has_shield(env: &Env<'_>) -> bool {
     env.item("Weapon 2")
         .is_some_and(|item| item.item_type == "Shield")
+}
+
+/// Whether the character has a staff in the main hand.
+fn has_staff(env: &Env<'_>) -> bool {
+    env.item("Weapon 1")
+        .is_some_and(|item| item.item_type == "Staff")
 }
 
 /// Main hand weapon, or the class unarmed attack.

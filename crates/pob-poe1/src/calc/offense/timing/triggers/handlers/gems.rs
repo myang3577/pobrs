@@ -21,6 +21,9 @@ pub(super) fn handler<'h>(
         "cast while channelling" => Handler::WhileChanneling,
         "focus" => Handler::Focus,
         "snipe" => Handler::Snipe,
+        "call the pyre" if !enemy_ignited(ctx) => {
+            Handler::Untriggered("Call the Pyre requires Ignited enemies")
+        }
         _ => spell_support(ctx, key, out)
             .or_else(|| meta_skill(ctx, key))
             .or_else(|| warcry(ctx, key))
@@ -50,7 +53,9 @@ fn spell_support<'h>(
             Rule::by_skill(move |c| c.has_type("Attack") && linked(c))
                 .shared_with(shared("triggeredByKineticFlux")),
         ),
-        "cast on melee kill" if !ctx.has_condition("KilledRecently") => Some(Rule::self_cast()),
+        "cast on melee kill" if !ctx.has_condition("KilledRecently") => {
+            Some(Rule::self_cast("Cast on Melee Kill requires recent kills"))
+        }
         "cast on melee kill" => Some(
             Rule::by_skill(move |c| c.has_type("Attack") && c.has_type("Melee") && linked(c))
                 .shared_with(shared("triggeredByMeleeKill"))
@@ -217,13 +222,15 @@ fn curse<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h>> {
             let overlaps = ["Multiplier:CurseOverlaps"];
             let global = EvalConfig::default();
             let count = ctx.env.db.sum(ModType::Base, &overlaps, &global);
-            Some(Rule {
+            let mut rule = Rule {
                 overlaps: Some(count.max(1.0)),
                 limit: Some(RateRule::DoomBlast),
                 ..Rule::by_skill(|c| c.has_type("Hex") && slots_match(ctx.skill, &c.skill))
                     .with(Trait::IgnoreTickRate)
                     .cast_rate()
-            })
+            };
+            rule.text.custom_trigger_name = Some("Doom Blast triggering Hex: ");
+            Some(rule)
         }
         "bursting toad" => {
             let interval = ctx
@@ -254,13 +261,7 @@ fn attack_support<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule
             Rule::by_skill(move |c| c.has_type("Rain") && linked("Attack")(c)).with(Trait::OnUse),
         ),
         "shockwave" | "void shockwave" | "falling crystal" => Some(Rule::by_skill(linked("Melee"))),
-        "call the pyre" => {
-            let ignited = ctx
-                .env
-                .enemy_db
-                .get_condition("Ignited", &EvalConfig::default());
-            ignited.then(|| Rule::by_skill(linked("Melee")).chance(Some(50.0)))
-        }
+        "call the pyre" => Some(Rule::by_skill(linked("Melee")).chance(Some(50.0))),
         "manaforged arrows" => Some(Rule {
             limit: ctx
                 .data_flag("triggeredByManaforged")
@@ -293,4 +294,10 @@ fn other_skill<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h
         }),
         _ => None,
     }
+}
+
+fn enemy_ignited(ctx: &TriggerContext<'_, '_>) -> bool {
+    ctx.env
+        .enemy_db
+        .get_condition("Ignited", &EvalConfig::default())
 }

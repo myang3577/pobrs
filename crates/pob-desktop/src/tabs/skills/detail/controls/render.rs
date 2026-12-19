@@ -149,12 +149,11 @@ impl GroupHeaderControls {
                         .update(cx, |session, cx| session.toggle_skill_group(gi, cx));
                 })),
             );
-        stacked_label_field("Enabled:", check, theme)
-            .id(SharedString::from(format!("skill-group-enabled-{gi}")))
+        let cell = stacked_label_field("Enabled:", check, theme)
+            .id(SharedString::from(format!("skill-group-enabled-{gi}")));
+        self.enabled_trigger
+            .track(cell, cx)
             .relative()
-            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                this.on_hover_enabled(*hovered, cx);
-            }))
             .child(self.enabled_hover.bounds_probe())
             .when_some(tip, ParentElement::child)
             .into_any_element()

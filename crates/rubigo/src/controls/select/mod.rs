@@ -510,30 +510,48 @@ impl Select {
         if self.filter_placeholder.is_some() {
             return;
         }
-        let mods = event.keystroke.modifiers;
-        if mods.control || mods.platform || mods.alt {
-            return;
-        }
-        let Some(text) = event.keystroke.key_char.as_deref() else {
-            return;
-        };
-        let matched = self.type_ahead.push(
-            text,
-            Instant::now(),
-            self.visible.len(),
-            self.highlighted,
-            |vis_ix| !self.entries[self.visible[vis_ix]].is_selectable(),
-            |vis_ix| {
-                self.entries[self.visible[vis_ix]]
-                    .option_label()
-                    .unwrap_or_default()
-                    .to_owned()
-            },
-        );
+        let matched = self.typed_match(event, true, self.highlighted);
         if let Some(vis_ix) = matched {
             cx.stop_propagation();
             self.set_highlighted(Some(vis_ix), true, cx);
         }
+    }
+}
+
+impl Select {
+    /// Feeds a typed character to the type-ahead and returns the next matching position: a
+    /// visible row of the open popover when `in_popup`, else an entry index.
+    fn typed_match(
+        &mut self,
+        event: &KeyDownEvent,
+        in_popup: bool,
+        current: Option<usize>,
+    ) -> Option<usize> {
+        let mods = event.keystroke.modifiers;
+        if mods.control || mods.platform || mods.alt {
+            return None;
+        }
+        let text = event.keystroke.key_char.as_deref()?;
+        let (entries, visible) = (&self.entries, &self.visible);
+        let entry_of = |pos: usize| if in_popup { visible[pos] } else { pos };
+        let len = if in_popup {
+            visible.len()
+        } else {
+            entries.len()
+        };
+        self.type_ahead.push(
+            text,
+            Instant::now(),
+            len,
+            current,
+            |pos| !entries[entry_of(pos)].is_selectable(),
+            |pos| {
+                entries[entry_of(pos)]
+                    .option_label()
+                    .unwrap_or_default()
+                    .to_owned()
+            },
+        )
     }
 }
 

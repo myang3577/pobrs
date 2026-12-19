@@ -196,7 +196,7 @@ impl BuildsModal {
     pub fn cancel_pending(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.pending = None;
         if self.selected.is_some() {
-            window.focus(&self.list_focus, cx);
+            window.focus(&self.list_handles.focus, cx);
         }
         cx.notify();
     }
@@ -362,7 +362,7 @@ impl BuildsModal {
                             this.pending = None;
                             this.selected = next_selection;
                             if this.selected.is_some() {
-                                window.focus(&this.list_focus, cx);
+                                window.focus(&this.list_handles.focus, cx);
                             }
                         }
                         Err(err) => {

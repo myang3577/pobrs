@@ -12,8 +12,8 @@ description: >-
 Always sync both PoE 1 and PoE 2 to the latest commit of each upstream GitHub default branch. Do not
 sync to release tags or older commits, and do not ask which game or commit to sync.
 
-Follow `AGENTS.md`: work in an isolated worktree, keep PoE 1 and PoE 2 rules separate, never commit
-compiled game data (`data/`), and never merge a pull request automatically.
+Follow `AGENTS.md`: work in an isolated worktree, keep PoE 1 and PoE 2 rules separate, and commit
+the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR open for review.
 
 ## Prerequisites
 
@@ -64,10 +64,9 @@ compiled game data (`data/`), and never merge a pull request automatically.
 1. Export constants, all passive trees in `trees`, game data, affixes, timeless LUTs, the display
    lists of the sidebar and the Calcs tab (`display-<game>.json`), and visual assets
    (`assets/<game>/manifest.json` and PNG/atlas sheets, with the tree art of each version in
-   `trees`) into the ignored local directory
-   `data` (pass absolute paths when working inside an isolated worktree under
-   `~/agent-worktrees/pobrs/`). Development runs load the workspace `data/`. Packaged builds
-   load the exported data from their platform resources.
+   `trees`) into the worktree's `data/` directory. Pass absolute upstream paths when working in
+   `~/agent-worktrees/pobrs/`. Development runs load the workspace `data/`. Packaged builds load
+   the same data from their platform resources.
 
    ```sh
    mise exec -- task export:data \
@@ -143,9 +142,9 @@ compiled game data (`data/`), and never merge a pull request automatically.
 
 2. Optionally refresh LuaJIT vs `pobrs` benchmarks with `tools/bench/compare_luajit.sh` and update
    `docs/benchmark.md` and `README.md` if numbers changed meaningfully.
-3. Confirm `data/` is untracked (ignored by `.gitignore`), commit cleanly on
-   the worktree branch, and open a ready GitHub PR summarizing the upstream commit range, ported
-   changes, parity scorecard, and checks run.
+3. Commit the re-exported `data/` with the updated pins on the worktree branch. Keep
+   `data/NOTICE.md` with the bundle. Open a ready GitHub PR summarizing the upstream commit range,
+   ported changes, parity scorecard, and checks run.
 4. In the PR description and in the final message to the user, list the new ledger entries, grouped
    by cause. For each group, give the number of cases, the case IDs, the upstream change, and why
    `pobrs` does not have it. If there are no new entries, say so.

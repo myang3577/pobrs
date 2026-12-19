@@ -9,8 +9,9 @@ use pob_core::build_xml::calcs_subsection_id;
 use pob_core::mod_db::{ModQuery, ModQueryResult, ModType};
 use pob_data_gen::display::{
     CalcCell, CalcEntry, CalcRow, CalcSection, CalcSubSection, CalcText, DisplayCondition,
-    DisplayData, LuaOutput, LuaValue, NumberFormat, TextPart, group_thousands,
+    DisplayData, LuaOutput, LuaValue, NumberFormat, TextPart,
 };
+use pob_format::localize_number;
 
 use super::actor::{Actor, MINION_PREFIX};
 use super::breakdown_index::sidebar_breakdown_label;
@@ -383,7 +384,7 @@ impl<'a> CalcSections<'a> {
         match (self.actor.get(name), places) {
             (LuaValue::Number(value), Some(places)) => rounded(value, places),
             (_, Some(places)) => rounded(0.0, places),
-            (LuaValue::Number(value), None) => value.to_string(),
+            (LuaValue::Number(value), None) => localize_number(&value.to_string()),
             (value, None) => without_colors(&value.into_text().unwrap_or_default()),
         }
     }
@@ -429,7 +430,7 @@ fn rounded(value: f64, places: usize) -> String {
         value
     };
     NumberFormat::try_from(format!(".{places}f")).map_or_else(
-        |_| group_thousands(&nearest.to_string()),
+        |_| localize_number(&nearest.to_string()),
         |format| format.format(nearest, true),
     )
 }

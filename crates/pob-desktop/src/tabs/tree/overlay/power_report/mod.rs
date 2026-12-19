@@ -1,15 +1,17 @@
 //! Power Report drawer displayed under the tree toolbar when `Show Power Report` is active.
 
+mod focus;
 pub(crate) mod rows;
+mod table;
 
 use gpui::{
-    AnyElement, Context, Entity, FontWeight, Hsla, IntoElement, ParentElement, ScrollHandle,
+    AnyElement, Context, Entity, FocusHandle, Hsla, IntoElement, ParentElement, ScrollHandle,
     SharedString, Styled, Subscription, div, prelude::*, px, rgb,
 };
 use pob_build::{NodePowerResult, PowerMetric};
 use pob_core::Game;
 use pob_session::views::tree::nodes::TreeNodeView;
-use rubigo::{Checkbox, Scrollbar, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};
+use rubigo::{Checkbox, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};
 use rustc_hash::FxHashMap;
 
 use self::rows::{
@@ -17,6 +19,7 @@ use self::rows::{
 };
 use crate::tabs::tree::toolbar::power_stats::metric_label;
 use crate::widgets::colors;
+use crate::widgets::focus_within::FocusTargets;
 use rubigo::TextTooltip;
 
 /// Tracks the focused row along with its allocated state when focused so allocation edits clear
@@ -32,6 +35,8 @@ const COL_NAME: f32 = 344.0;
 const COL_POWER: f32 = 96.0;
 const COL_POINTS: f32 = 60.0;
 const COL_PER_POINT: f32 = 84.0;
+/// The width of the table; a narrower drawer scrolls it horizontally.
+const TABLE_WIDTH: f32 = COL_TYPE + COL_NAME + COL_POWER + COL_POINTS + COL_PER_POINT;
 
 /// Interactive state of the Power Report drawer.
 pub(crate) struct PowerReportState {
@@ -43,6 +48,10 @@ pub(crate) struct PowerReportState {
     scope: (u64, PowerMetric, bool),
     filter_select: Entity<Select>,
     scroll_handle: ScrollHandle,
+    /// The keyboard focus of the rows, whose page keys scroll them.
+    rows_focus: FocusHandle,
+    /// The rows of nodes, by node ID.
+    row_focus: FocusTargets<u32>,
     _subscription: Subscription,
 }
 
@@ -78,6 +87,8 @@ impl PowerReportState {
             scope: (0, PowerMetric::OffenseDefense, false),
             filter_select,
             scroll_handle: ScrollHandle::new(),
+            rows_focus: cx.focus_handle(),
+            row_focus: FocusTargets::default(),
             _subscription: subscription,
         }
     }
@@ -202,6 +213,7 @@ impl PowerReportState {
                     ix,
                     row,
                     !row.cluster && focused_id == Some(row.node_id),
+                    &self.row_focus,
                     on_focus.clone(),
                     on_hover.clone(),
                     cx,
@@ -276,134 +288,6 @@ impl PowerReportState {
                     .child(div().w(px(185.)).child(self.filter_select.clone())),
             )
     }
-
-    fn render_table_shell(
-        &self,
-        table_header: impl IntoElement,
-        row_elements: Vec<AnyElement>,
-    ) -> impl IntoElement {
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_h_0()
-            .border_1()
-            .border_color(colors::border())
-            .child(table_header)
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .child(
-                        div()
-                            .id("power-report-rows")
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .w_full()
-                            .min_w_0()
-                            .min_h_0()
-                            .overflow_y_scroll()
-                            .track_scroll(&self.scroll_handle)
-                            .children(row_elements),
-                    )
-                    .child(
-                        Scrollbar::vertical("power-report-scroll", &self.scroll_handle).auto_hide(),
-                    ),
-            )
-    }
-
-    fn render_sort_header<V: 'static>(
-        &self,
-        stat_label: &str,
-        access: fn(&mut V) -> &mut Self,
-        cx: &Context<V>,
-    ) -> impl IntoElement {
-        let theme = Theme::get(cx);
-        let active = self.sort;
-        let sort_col =
-            |id: &'static str, text: String, col: PowerSortColumn, w: f32, right: bool| {
-                let entity = cx.entity().downgrade();
-                let is_active = active == Some(col);
-                div()
-                    .id(id)
-                    .w(px(w))
-                    .flex_shrink_0()
-                    .px(px(6.))
-                    .py(px(2.))
-                    .flex()
-                    .when(right, Styled::justify_end)
-                    .font_weight(if is_active {
-                        FontWeight::BOLD
-                    } else {
-                        FontWeight::SEMIBOLD
-                    })
-                    .text_color(if is_active {
-                        theme.colors.accent
-                    } else {
-                        theme.colors.text_muted
-                    })
-                    .cursor_pointer()
-                    .hover(|style| style.text_color(theme.colors.text))
-                    .on_click(move |_, _, cx| {
-                        let _ = entity.update(cx, |view, cx| {
-                            access(view).sort = Some(col);
-                            cx.notify();
-                        });
-                    })
-                    .child(text)
-            };
-
-        div()
-            .flex()
-            .items_center()
-            .w_full()
-            .border_b_1()
-            .border_color(colors::border())
-            .bg(theme.colors.background)
-            .child(sort_col(
-                "power-sort-type",
-                "Type".to_owned(),
-                PowerSortColumn::Type,
-                COL_TYPE,
-                false,
-            ))
-            .child(
-                div()
-                    .w(px(COL_NAME))
-                    .flex_shrink_0()
-                    .px(px(6.))
-                    .py(px(2.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.colors.text_muted)
-                    .child("Node Name"),
-            )
-            .child(sort_col(
-                "power-sort-power",
-                stat_label.to_owned(),
-                PowerSortColumn::Power,
-                COL_POWER,
-                true,
-            ))
-            .child(sort_col(
-                "power-sort-points",
-                "Points".to_owned(),
-                PowerSortColumn::Points,
-                COL_POINTS,
-                true,
-            ))
-            .child(sort_col(
-                "power-sort-per-point",
-                "Per Point".to_owned(),
-                PowerSortColumn::PerPoint,
-                COL_PER_POINT,
-                true,
-            ))
-    }
 }
 
 fn header_notice(
@@ -439,6 +323,7 @@ fn render_row<V: 'static>(
     ix: usize,
     row: &PowerReportRow,
     is_focused: bool,
+    row_focus: &FocusTargets<u32>,
     on_focus: impl Fn(&mut V, u32, bool, &mut Context<V>) + 'static,
     on_hover: impl Fn(&mut V, Option<u32>, &mut Context<V>) + 'static,
     cx: &Context<V>,
@@ -456,6 +341,7 @@ fn render_row<V: 'static>(
         .flex()
         .items_center()
         .w_full()
+        .min_w(px(TABLE_WIDTH))
         .border_b_1()
         .border_color(colors::border())
         .when(is_focused, |el| {
@@ -504,7 +390,9 @@ fn render_row<V: 'static>(
         ));
 
     if !is_cluster {
-        line = line
+        line = row_focus
+            .track(&node_id, line, cx)
+            .0
             .cursor_pointer()
             .on_hover(move |hovered, _, cx| {
                 let target = (*hovered).then_some(node_id);

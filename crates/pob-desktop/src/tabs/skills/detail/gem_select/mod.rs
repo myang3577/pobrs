@@ -220,6 +220,15 @@ impl GemSelect {
         cx.notify();
     }
 
+    /// Ends the `A` or `S` filter of the open list and keeps the search, as a click on the open
+    /// box did.
+    pub(super) fn show_all_kinds(&mut self, cx: &mut Context<Self>) {
+        if self.kind_filter.take().is_some() {
+            self.rebuild_filtered(cx);
+            cx.notify();
+        }
+    }
+
     fn close_dropdown(&mut self, cx: &mut Context<Self>) {
         if !self.open {
             return;

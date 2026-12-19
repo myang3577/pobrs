@@ -7,7 +7,7 @@ Unified Rust and GPUI desktop rewrite of Path of Building for Path of Exile 1 an
 `pobrs` is one native GPUI desktop app for both games. It switches between PoE 1 and PoE 2 in place.
 
 - Import and export of builds (share codes, links to build sites, and XML), with undo and redo,
-  and saved builds in folders.
+  and saved builds in folders. Share uploads a build code to pobb.in and copies the link.
 - A Compare tab, as upstream has, for more builds at a time: the stats, a power report of each
   difference, the trees with the jewel and mastery differences, the skills, items, Calcs, and
   config of both builds side by side, and copies of a tree, an item, or the config.
@@ -66,8 +66,8 @@ task dev:desktop   # launch the desktop app
 task i             # alias of task install
 ```
 
-`task dev:desktop` loads game data from the workspace `data/` directory. The packaged app
-loads its bundled game data from the platform resource directory.
+`task dev:desktop` loads the committed game data from the workspace `data/` directory. The
+packaged app loads the same data from the platform resource directory.
 
 ## Agent access (MCP)
 
@@ -120,10 +120,9 @@ task clean      # remove build artifacts
   - `Check and test` runs `repoctl check` and `task test`. It runs `task build` on pushes to `main`
     and on manual runs.
 - Release: `.github/workflows/release.yml`
-  - `Export bundled game data` exports the pinned PoE 1 and PoE 2 game data into `data/`.
   - `Build desktop bundle` packages the `pobrs` desktop app with `cargo-packager` (`task package`) on
     macOS (`.app` and `.dmg`), Windows (NSIS installer), and Linux (`.deb` and `.AppImage`),
-    bundling `data/` and registering the `pob://` and `pob2://` URL schemes.
+    bundling the committed `data/` and registering the `pob://` and `pob2://` URL schemes.
 
 ## Repository checks
 

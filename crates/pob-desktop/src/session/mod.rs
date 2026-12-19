@@ -136,6 +136,8 @@ pub struct SessionController {
     running: bool,
     running_edit: bool,
     loading_startup: bool,
+    /// The saves of the active build that wait or run.
+    pending_saves: usize,
     active_task: Option<Task<()>>,
 }
 
@@ -186,6 +188,7 @@ impl SessionController {
             running: false,
             running_edit: false,
             loading_startup: false,
+            pending_saves: 0,
             active_task: None,
         }
     }

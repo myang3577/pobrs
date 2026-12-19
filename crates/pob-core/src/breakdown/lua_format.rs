@@ -1,4 +1,6 @@
-//! Number formats of Lua `string.format` and `tostring`, as upstream breakdown texts use them.
+//! Number formats of Lua `string.format` and `tostring`, for breakdown and tooltip text.
+
+use pob_format::localize_number;
 
 /// Lua's `a ~= b` for numbers.
 #[must_use]
@@ -11,7 +13,7 @@ pub fn ne(a: f64, b: f64) -> bool {
 #[must_use]
 pub fn d(value: f64) -> String {
     const LIMIT: f64 = 9_223_372_036_854_775_808.0;
-    if value.is_nan() {
+    let text = if value.is_nan() {
         "0".to_owned()
     } else if value >= LIMIT {
         i64::MAX.to_string()
@@ -19,14 +21,15 @@ pub fn d(value: f64) -> String {
         i64::MIN.to_string()
     } else {
         format!("{}", value.trunc()).replace("-0", "0")
-    }
+    };
+    localize_number(&text)
 }
 
 /// `%.<places>f`.
 #[must_use]
 pub fn f(value: f64, places: usize) -> String {
     if value.is_finite() {
-        format!("{value:.places$}")
+        localize_number(&format!("{value:.places$}"))
     } else {
         special(value)
     }
@@ -58,7 +61,7 @@ pub fn general(value: f64, precision: usize) -> String {
     let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
     let exponent: i32 = exponent.parse().unwrap_or(0);
     let max = i32::try_from(precision).unwrap_or(i32::MAX);
-    if exponent < -4 || exponent >= max {
+    let text = if exponent < -4 || exponent >= max {
         let sign = if exponent < 0 { '-' } else { '+' };
         format!(
             "{}e{sign}{:02}",
@@ -68,7 +71,8 @@ pub fn general(value: f64, precision: usize) -> String {
     } else {
         let places = usize::try_from(max - 1 - exponent).unwrap_or(0);
         trim_fraction(&format!("{value:.places$}")).to_owned()
-    }
+    };
+    localize_number(&text)
 }
 
 fn trim_fraction(text: &str) -> &str {
@@ -93,15 +97,15 @@ fn special(value: f64) -> String {
 mod tests {
     use super::{d, f, g, num};
 
-    // The values that LuaJIT 2.1 gives.
+    // LuaJIT 2.1 values with the fixed locale’s separators.
     #[test]
     fn formats_like_luajit() {
         assert_eq!(d(3.7), "3");
         assert_eq!(d(-3.7), "-3");
         assert_eq!(d(-0.2), "0");
-        assert_eq!(d(1e10), "10000000000");
-        assert_eq!(d(f64::INFINITY), "9223372036854775807");
-        assert_eq!(d(f64::NEG_INFINITY), "-9223372036854775808");
+        assert_eq!(d(1e10), "10,000,000,000");
+        assert_eq!(d(f64::INFINITY), "9,223,372,036,854,775,807");
+        assert_eq!(d(f64::NEG_INFINITY), "-9,223,372,036,854,775,808");
         assert_eq!(d(f64::NAN), "0");
         assert_eq!(g(0.1 + 0.2), "0.3");
         assert_eq!(g(1_234_567.0), "1.23457e+06");

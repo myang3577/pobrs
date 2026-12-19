@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use pob_core::breakdown::lua_format::num;
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType, ModValue};
 
 use super::super::super::skill::MainSkill;
@@ -19,6 +20,10 @@ use crate::mod_parser::weapons::WEAPON_1H;
 
 const REFLECTION: &str = "Reflection";
 const TAWHOAS_CHOSEN: &str = "Tawhoa's Chosen";
+
+/// `infoMessage` of Reflection and of the skills that The Saviour triggers
+/// (`CalcPerform.lua:1525`).
+pub(in super::super::super) const SAVIOUR_TRIGGER: &str = "Triggered by a Crit from The Saviour";
 
 /// Whether mirages use another skill instead of this one.
 pub(in super::super::super) fn is_mirage_skill(skill: &MainSkill<'_>) -> bool {
@@ -43,17 +48,13 @@ fn is_slam_or_strike(env: &Env<'_>, candidate: &Candidate<'_>) -> bool {
         && !candidate.is_triggered(env)
 }
 
-/// Calculates the attack that the mirages use. Returns `None` without one.
-pub(in super::super::super) fn use_skill(
+/// The attack with the highest DPS that the mirages of `skill` can use, with its output.
+fn best_attack<'c, 'p>(
     env: &Env<'_>,
-    player: &Player<'_>,
+    player: &'c Player<'p>,
     skill: &MainSkill<'_>,
-    (waiting, hand_tables): (u32, bool),
-    out: &mut Poe1CalcOutput,
-    details: SkillDetails<'_, '_>,
-) -> Option<SkillResult> {
-    let reflection = skill.skill.name == REFLECTION;
-    let waiting = waiting + 1;
+    (reflection, waiting): (bool, u32),
+) -> Option<(&'c Candidate<'p>, Rc<Poe1CalcOutput>)> {
     let mut best: Option<(&Candidate<'_>, Rc<Poe1CalcOutput>)> = None;
     for (index, candidate) in player.candidates().iter().enumerate() {
         let usable = if reflection {
@@ -75,16 +76,49 @@ pub(in super::super::super) fn use_skill(
             best = Some((candidate, used));
         }
     }
-    let (candidate, used) = best?;
+    best
+}
+
+/// Disables a mirage skill without an attack to use (`CalcMirages.lua:160,279`).
+fn disable_without_attack(reflection: bool, out: &mut Poe1CalcOutput) {
+    let reason = if reflection {
+        out.skill.info_message = Some(SAVIOUR_TRIGGER.to_owned());
+        "No Saviour active skill found"
+    } else {
+        "No Tawhoa's Chosen active skill found"
+    };
+    out.skill.disable(Some(reason));
+}
+
+/// Calculates the attack that the mirages use. Without one, upstream disables the skill and this
+/// returns `None`.
+pub(in super::super::super) fn use_skill(
+    env: &Env<'_>,
+    player: &Player<'_>,
+    skill: &MainSkill<'_>,
+    (waiting, hand_tables): (u32, bool),
+    out: &mut Poe1CalcOutput,
+    details: SkillDetails<'_, '_>,
+) -> Option<SkillResult> {
+    let reflection = skill.skill.name == REFLECTION;
+    let waiting = waiting + 1;
+    let Some((candidate, used)) = best_attack(env, player, skill, (reflection, waiting)) else {
+        disable_without_attack(reflection, out);
+        return None;
+    };
     let db = skill.mod_db_with_parent(env, player.db);
     let cfg = skill.config();
     let copy = candidate.skill.mirage_copy(env);
-    let mods = if reflection {
-        reflection_mods(env, &db, &cfg)
+    let used_name = &copy.skill.name;
+    let (message, mods) = if reflection {
+        let count = saviour_count(env, &db, &cfg);
+        let message = format!("{} Mirage Warriors using {used_name}", num(count));
+        (message, reflection_mods(env, &db, &cfg))
     } else {
         let trigger = chosen_trigger(env, player.db, skill, (&copy, &db, &cfg), &used);
         trigger.record(out);
-        trigger.mods(&db, &cfg)
+        let message = format!("{TAWHOAS_CHOSEN} using {used_name}");
+        (message, trigger.mods(&db, &cfg))
     };
     let usage = SkillUse {
         extra_mods: &mods,
@@ -92,22 +126,29 @@ pub(in super::super::super) fn use_skill(
         waiting,
         hand_tables,
     };
-    Some(calculate_skill_with(
-        env, player, &copy, usage, out, details,
-    ))
+    let result = calculate_skill_with(env, player, &copy, usage, out, details);
+    out.skill.info_message = Some(message);
+    Some(result)
 }
 
 fn damage(db: &dyn ModStore, cfg: &EvalConfig, name: &str, source: &str) -> Mod {
     Mod::number("Damage", ModType::More, db.sum(ModType::Base, &[name], cfg)).with_source(source)
 }
 
-/// Modifiers of the attacks that the mirage warriors of The Saviour use.
-fn reflection_mods(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Vec<Mod> {
-    let mut count = db.sum(ModType::Base, &["SaviourMirageWarriorMaxCount"], cfg);
+/// Number of the mirage warriors of The Saviour. Two copies of one weapon give half of them.
+fn saviour_count(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    let count = db.sum(ModType::Base, &["SaviourMirageWarriorMaxCount"], cfg);
     let name = |slot: &str| env.db.state.items.get(slot).map(|item| &item.name);
     if name("Weapon 1").is_some() && name("Weapon 1") == name("Weapon 2") {
-        count /= 2.0;
+        count / 2.0
+    } else {
+        count
     }
+}
+
+/// Modifiers of the attacks that the mirage warriors of The Saviour use.
+fn reflection_mods(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Vec<Mod> {
+    let count = saviour_count(env, db, cfg);
     vec![
         damage(db, cfg, "SaviourMirageWarriorLessDamage", "The Saviour"),
         Mod::number("QuantityMultiplier", ModType::Base, count)

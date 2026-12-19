@@ -1,5 +1,6 @@
 //! Main skill group and active-skill choice controls at the top of the sidebar.
 
+mod minion_tooltip;
 mod render;
 mod subscriptions;
 mod target;
@@ -15,6 +16,7 @@ use pob_session::BuildView;
 use pob_session::views::one_based_index;
 use rubigo::{NumberField, Select, SelectEntry, Theme, layers};
 
+use minion_tooltip::with_item_set_tooltip;
 use render::render_minion_section;
 use subscriptions::{SkillControlRefs, subscribe_all};
 
@@ -67,15 +69,16 @@ impl MainSkillControls {
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
     ) -> Self {
-        let select = |suffix: &str, label: String, cx: &mut Context<V>| {
+        let new_select = |suffix: &str, label: String, cx: &mut Context<Select>| {
             let id = SharedString::from(format!("{}-{suffix}", names.id));
-            cx.new(|cx| {
-                let select = Select::new(id, Vec::new(), cx).aria_label(label).compact();
-                match names.fit_lists {
-                    Some(max) => select.fit_widest_option(px(max)),
-                    None => select,
-                }
-            })
+            let select = Select::new(id, Vec::new(), cx).aria_label(label).compact();
+            match names.fit_lists {
+                Some(max) => select.fit_widest_option(px(max)),
+                None => select,
+            }
+        };
+        let select = |suffix: &str, label: String, cx: &mut Context<V>| {
+            cx.new(|cx| new_select(suffix, label, cx))
         };
         let choice = |suffix: &str| format!("{} {suffix}", names.choices);
         let group_select = select("main-skill", names.group.to_owned(), cx);
@@ -84,7 +87,10 @@ impl MainSkillControls {
         let part_select = select("part", choice("part"), cx);
         let stages_field = new_count_field(window, cx);
         let mines_field = new_count_field(window, cx);
-        let minion_select = select("minion", choice("minion"), cx);
+        let minion_select = cx.new(|cx| {
+            let select = new_select("minion", choice("minion"), cx);
+            with_item_set_tooltip(select, target.clone())
+        });
         let minion_skill_select = select("minion-skill", choice("minion skill"), cx);
         let minion_stat_set_select = select("minion-stat-set", choice("minion stat set"), cx);
 

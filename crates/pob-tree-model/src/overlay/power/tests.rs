@@ -7,9 +7,9 @@ use super::{
 };
 use crate::color::Rgba;
 
-const OFFENSE: Rgba = Rgba::rgb(255, 92, 0);
-const DEFENSE: Rgba = Rgba::rgb(0, 92, 255);
-const BOTH: Rgba = Rgba::rgb(255, 185, 255);
+const OFFENSE: Rgba = Rgba::rgb(230, 159, 0);
+const DEFENSE: Rgba = Rgba::rgb(86, 180, 233);
+const BOTH: Rgba = Rgba::rgb(255, 255, 244);
 
 fn entry(node_id: u32, power: f64) -> NodePowerEntry {
     NodePowerEntry {
@@ -45,11 +45,11 @@ fn uses_a_symmetric_diverging_scale_with_a_neutral_zero() {
         .map(|delta| power_color(delta, 10.0))
         .collect();
     let expected = [
-        Some(Rgba::rgb(229, 72, 77)),
-        Some(Rgba::rgb(203, 141, 150)),
+        Some(Rgba::rgb(230, 159, 0)),
+        Some(Rgba::rgb(203, 177, 118)),
         Some(NEUTRAL),
-        Some(Rgba::rgb(134, 197, 168)),
-        Some(Rgba::rgb(63, 208, 122)),
+        Some(Rgba::rgb(143, 186, 214)),
+        Some(Rgba::rgb(86, 180, 233)),
     ];
     assert_eq!(scale, expected);
 }
@@ -86,7 +86,7 @@ fn scales_the_unallocated_nodes_and_shows_the_best_mastery_effect() {
 }
 
 #[test]
-fn blends_red_for_offense_blue_for_defense_and_magenta_for_both() {
+fn blends_orange_for_offense_blue_for_defense_and_a_light_color_for_both() {
     let max = (100.0, 100.0);
     assert_eq!(dual_power_color(100.0, 0.0, max), Some(OFFENSE));
     assert_eq!(dual_power_color(0.0, 100.0, max), Some(DEFENSE));

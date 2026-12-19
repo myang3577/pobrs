@@ -364,6 +364,7 @@ impl List {
         let row = div()
             .id(("row", ix))
             .role(Role::ListBoxOption)
+            .aria_selected(selected)
             .flex()
             .items_center()
             .w_full()

@@ -4,6 +4,7 @@
 use gpui::{Focusable, TestAppContext};
 use pob_desktop::actions::{SelectTab5, SelectTab6};
 
+use super::keys::press;
 use super::open_config;
 use crate::support::new_fixture;
 
@@ -126,6 +127,33 @@ fn a_search_opens_a_collapsed_section_until_it_ends(cx: &mut TestAppContext) {
     config.search("full");
     assert!(config.shows("config-option-conditionFullLife"));
     config.search("");
+    assert!(!config.shows("config-option-conditionFullLife"));
+}
+
+#[gpui::test]
+fn escape_empties_the_search(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("config_search_escape") else {
+        return;
+    };
+    let mut config = open_config(&fixture, cx);
+    config.search("stationary");
+    assert!(!config.shows("config-option-conditionFullLife"));
+    config.cx.simulate_keystrokes("escape");
+    assert!(config.shows("config-option-conditionFullLife"));
+    assert!(!config.shows("config-search-clear"));
+}
+
+#[gpui::test]
+fn enter_and_space_toggle_the_focused_section(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("config_collapse_keys") else {
+        return;
+    };
+    let mut config = open_config(&fixture, cx);
+    config.click("config-section-Options");
+    assert!(!config.shows("config-option-conditionFullLife"));
+    press(config.cx, "enter");
+    assert!(config.shows("config-option-conditionFullLife"));
+    press(config.cx, "space");
     assert!(!config.shows("config-option-conditionFullLife"));
 }
 

@@ -60,8 +60,12 @@ fn mirage_archers_add_less_damage_and_speed_copies_to_combined_and_full_dps() ->
     assert_close(out.stat("FullDPS"), total * 1.5);
     assert!(!plain.stats.contains_key("MirageDPS"));
     assert_close(plain.stat("FullDPS"), total);
-    // The sidebar shows `MirageDPS` with this flag (`CalcMirages.lua:101`).
+    // The sidebar shows `MirageDPS` with this flag (`CalcMirages.lua:101`), and the message.
     assert!(out.skill.has_flag("mirageArcher"));
+    assert_eq!(
+        out.skill.info_message.as_deref(),
+        Some("2 Mirage Archers using TestStrike")
+    );
     assert!(!plain.skill.has_flag("mirageArcher"));
     Ok(())
 }
@@ -255,11 +259,26 @@ fn the_mirage_warriors_of_the_savior_use_the_best_sword_attack() -> TestResult {
     let reflection = spell_group("TestReflection", 1).replace("quality=\"0\"", "quality=\"5\"");
     let groups = format!("{reflection}{GROUP}");
     let out = eval_with_swords(&["Weapon 1"], &groups, &bundle)?;
+    assert_eq!(
+        out.skill.info_message.as_deref(),
+        Some("2 Mirage Warriors using TestStrike")
+    );
     assert_close(out.stat("QuantityMultiplier"), 2.0);
     assert_close(out.stat("TotalDPS"), strike.stat("TotalDPS") * 0.75 * 2.0);
     // The gem is that of the main skill, not of the attack that the mirages use
     // (`CalcPerform.lua:4050`).
     assert_close(out.stat("GemQuality"), 5.0);
+
+    // Without a sword attack, upstream disables Reflection (`CalcMirages.lua:160`).
+    let alone = eval_with_swords(&["Weapon 1"], &reflection, &bundle)?;
+    assert_eq!(
+        alone.skill.disable_reason.as_deref(),
+        Some("No Saviour active skill found")
+    );
+    assert_eq!(
+        alone.skill.info_message.as_deref(),
+        Some("Triggered by a Crit from The Saviour")
+    );
     Ok(())
 }
 
@@ -303,6 +322,15 @@ fn generals_cry_attacks_once_for_each_cooldown_with_all_mirages() -> TestResult 
         let out = eval_with_swords(slots, &groups, &bundle)?;
         assert_close(out.stat("HitSpeed"), 1.0);
         assert_close(out.stat("TotalDPS"), out.stat("AverageDamage") * 4.0 * uses);
+        assert_eq!(
+            out.skill.info_message.as_deref(),
+            Some("4 GC Mirages using TestStrike")
+        );
+        // 0.3 seconds for the first mirage and 0.2 seconds for each other one.
+        assert_eq!(
+            out.skill.info_message2.as_deref(),
+            Some("1.1s for 4 Mirages to finish Attacking")
+        );
     }
     Ok(())
 }

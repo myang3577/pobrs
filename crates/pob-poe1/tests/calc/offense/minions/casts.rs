@@ -73,8 +73,9 @@ fn the_buff_of_a_minion_needs_to_be_enabled() -> TestResult {
     Ok(())
 }
 
-/// The DPS of the Nova of a Holy Relic, with a cooldown of 2 seconds, and its trigger rate.
-fn nova(player_skill: &str) -> Result<(f64, f64), Box<dyn std::error::Error>> {
+/// The DPS of the Nova of a Holy Relic, with a cooldown of 2 seconds, its trigger rate, and the
+/// message of its trigger.
+fn nova(player_skill: &str) -> Result<(f64, f64, Option<String>), Box<dyn std::error::Error>> {
     let mut world = World::new()?;
     let level = json!({"stat_interpolation": [], "level": 1, "level_requirement": 1,
         "cooldown": 2.0, "cost": {}, "reservation": {}, "vaal_stored_uses": null,
@@ -90,22 +91,36 @@ fn nova(player_skill: &str) -> Result<(f64, f64), Box<dyn std::error::Error>> {
     };
     let out = world.run_edited(&spec, &[START_NODE], |_| {})?;
     let stat = |name: &str| out.stat(name);
-    Ok((stat("Minion.TotalDPS"), stat("Minion.SkillTriggerRate")))
+    let message = out.minion_skill.info_message.clone();
+    Ok((
+        stat("Minion.TotalDPS"),
+        stat("Minion.SkillTriggerRate"),
+        message,
+    ))
 }
 
 #[test]
 fn the_attacks_of_the_player_trigger_the_nova_of_a_minion() -> TestResult {
-    let (dps, rate) = nova(&gem("TestStrike", ""))?;
+    let (dps, rate, message) = nova(&gem("TestStrike", ""))?;
     // The cooldown ends after 61 server ticks of 33 ms.
     assert!(rate > 0.0 && rate <= 1.0 / (61.0 * 0.033), "{rate}");
     assert_close(dps, 101.5 * rate);
+    // `CalcTriggers.lua:902`
+    assert_eq!(
+        message.as_deref(),
+        Some("Summon Holy Relic's attack Trigger: TestStrike")
+    );
     Ok(())
 }
 
 #[test]
 fn a_nova_without_an_attack_of_the_player_has_no_trigger() -> TestResult {
-    let (_, rate) = nova("")?;
+    let (_, rate, message) = nova("")?;
     assert_close(rate, 0.0);
+    assert_eq!(
+        message.as_deref(),
+        Some("No Summon Holy Relic Triggering Skill Found")
+    );
     Ok(())
 }
 

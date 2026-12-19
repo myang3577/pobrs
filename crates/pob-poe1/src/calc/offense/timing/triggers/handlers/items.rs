@@ -31,7 +31,7 @@ pub(super) fn handler<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<
 /// Unseen Strike triggers while the player has Phasing.
 fn hidden_blade<'h>(ctx: &TriggerContext<'_, '_>) -> Handler<'h> {
     if !ctx.has_condition("Phasing") {
-        return Handler::Disabled;
+        return Handler::Disabled("This skill is requires you to be phasing");
     }
     let mut rule = Rule {
         rate_cap: Some(UNSEEN_STRIKE_RATE),
@@ -268,7 +268,9 @@ fn socketed_on_hit<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rul
             })
             .shared_with(linked("triggeredBySevenTeachings")),
         ),
-        "squirming terror" if !ctx.has_condition("KilledRecently") => Some(Rule::self_cast()),
+        "squirming terror" if !ctx.has_condition("KilledRecently") => {
+            Some(Rule::self_cast("Squirming Terror requires recent kills"))
+        }
         "squirming terror" => Some(
             Rule::by_skill(|c| c.has_type("Attack") && c.has_type("Melee"))
                 .shared_with(linked("triggeredBySquirmingTerror"))
