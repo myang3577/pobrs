@@ -1,15 +1,17 @@
-//! Allocated nodes without a path to a start node (`PassiveSpec:BuildAllDependsAndPaths`).
+//! Allocated nodes without a path to a start node (`PassiveSpec:BuildAllDependsAndPaths`), and
+//! the nodes that jewels let a spec allocate without a path.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
 use pob_core::mod_db::{Mod, ModValue};
+use pob_core::tree_annotations::UnconnectedNodes;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::geometry::TreeGeometry;
 use super::radius::{RadiusLine, active_jewels, item_radius};
-use super::switched_node;
+use super::{active_spec, switched_node};
 use crate::calc::items::enabled_lines;
 use crate::mod_parser::parse_mod;
 
@@ -19,8 +21,43 @@ enum Unconnected {
     /// the radius of the socket.
     Socket(u32, usize),
     /// `Passives in Radius of <keystone> can be Allocated without being connected to your tree`:
-    /// the nodes in the radius of the keystone, by its name in lower case.
-    Keystone(String, usize),
+    /// the nodes in the radius of the keystone, by its name in lower case, of the jewel in the
+    /// socket.
+    Keystone(u32, String, usize),
+}
+
+impl Unconnected {
+    /// The socket of the jewel.
+    const fn socket(&self) -> u32 {
+        match self {
+            Self::Socket(socket, _) | Self::Keystone(socket, ..) => *socket,
+        }
+    }
+
+    /// Whether the jewel lets the spec allocate node `id` of `kind` without a connection.
+    /// `keystones` are the keystones of the tree, by name in lower case.
+    fn covers(
+        &self,
+        (id, kind): (u32, Option<NodeKind>),
+        (geometry, data): (&TreeGeometry, &GameDataBundle),
+        keystones: &[(String, u32)],
+    ) -> bool {
+        match self {
+            Self::Socket(socket, radius) => {
+                id != *socket
+                    && kind != Some(NodeKind::Mastery)
+                    && geometry.within(data, *socket, *radius, id)
+            }
+            Self::Keystone(_, name, radius) => {
+                kind != Some(NodeKind::JewelSocket)
+                    && keystones.iter().any(|(keystone, center)| {
+                        keystone == name
+                            && *center != id
+                            && geometry.within(data, *center, *radius, id)
+                    })
+            }
+        }
+    }
 }
 
 /// A jewel in an allocated socket: the socket, the item, and its enabled lines.
@@ -69,12 +106,7 @@ pub fn disconnected_nodes(
         return unconnected;
     }
     let geometry = TreeGeometry::new(tree);
-    let keystones: Vec<(String, u32)> = tree
-        .nodes
-        .iter()
-        .filter(|node| node.kind == NodeKind::Keystone)
-        .map(|node| (node.name.to_lowercase(), node.id))
-        .collect();
+    let keystones = keystones(tree);
     let in_keystone_radius = |id: u32, radius: usize| {
         keystones
             .iter()
@@ -87,24 +119,66 @@ pub fn disconnected_nodes(
                 && in_keystone_radius(id, entry.radius)
         });
         from_keystones
-            || supports.iter().any(|support| match support {
-                Unconnected::Socket(socket, radius) => {
-                    id != *socket
-                        && kind != Some(NodeKind::Mastery)
-                        && geometry.within(data, *socket, *radius, id)
-                }
-                Unconnected::Keystone(name, radius) => {
-                    kind != Some(NodeKind::JewelSocket)
-                        && keystones.iter().any(|(keystone, center)| {
-                            keystone == name
-                                && *center != id
-                                && geometry.within(data, *center, *radius, id)
-                        })
-                }
-            })
+            || supports
+                .iter()
+                .any(|support| support.covers((id, kind), (&geometry, data), &keystones))
     };
     unconnected.retain(|&id| !supported(id));
     unconnected
+}
+
+/// The keystones of `tree`, by name in lower case.
+fn keystones(tree: &PassiveTreeData) -> Vec<(String, u32)> {
+    tree.nodes
+        .iter()
+        .filter(|node| node.kind == NodeKind::Keystone)
+        .map(|node| (node.name.to_lowercase(), node.id))
+        .collect()
+}
+
+/// The nodes that the jewels in the allocated sockets of the active spec of `doc` let it allocate
+/// without a path (`intuitiveLeapLikesAffecting`), by socket in socket id order. Like upstream,
+/// no jewel lets it allocate a class start, a socket, or an ascendancy node.
+#[must_use]
+pub fn unconnected_nodes(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+) -> Vec<UnconnectedNodes> {
+    let Some(spec) = active_spec(doc) else {
+        return Vec::new();
+    };
+    let allocated: BTreeSet<u32> = spec.nodes.iter().copied().collect();
+    let jewels: Vec<Jewel<'_>> = active_jewels(doc, spec, &allocated)
+        .map(|(socket, raw)| (socket, raw, enabled_lines(raw, data)))
+        .collect();
+    let supports = unconnected_supports(&jewels);
+    if supports.is_empty() {
+        return Vec::new();
+    }
+    let geometry = TreeGeometry::new(tree);
+    let keystones = keystones(tree);
+    let mut by_socket: BTreeMap<u32, BTreeSet<u32>> = BTreeMap::new();
+    for support in &supports {
+        let nodes = tree
+            .nodes
+            .iter()
+            .filter(|node| {
+                node.ascendancy_name.is_none()
+                    && !matches!(node.kind, NodeKind::ClassStart | NodeKind::JewelSocket)
+                    && support.covers((node.id, Some(node.kind)), (&geometry, data), &keystones)
+            })
+            .map(|node| node.id);
+        by_socket.entry(support.socket()).or_default().extend(nodes);
+    }
+    by_socket
+        .into_iter()
+        .filter(|(_, nodes)| !nodes.is_empty())
+        .map(|(socket_id, nodes)| UnconnectedNodes {
+            socket_id,
+            node_ids: nodes.into_iter().collect(),
+        })
+        .collect()
 }
 
 /// Allocated nodes of `spec` without a path to `roots`.
@@ -250,7 +324,7 @@ fn unconnected_supports(jewels: &[Jewel<'_>]) -> Vec<Unconnected> {
                 (Some(ModValue::Text(key)), Some(ModValue::Text(name)))
                     if key == "fromNothingKeystone" =>
                 {
-                    supports.push(Unconnected::Keystone(name.to_lowercase(), radius));
+                    supports.push(Unconnected::Keystone(socket, name.to_lowercase(), radius));
                 }
                 _ => {}
             }

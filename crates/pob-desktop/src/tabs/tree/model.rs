@@ -16,6 +16,7 @@ use pob_tree_model::layout::{ClusterGraph, GraphNode, NodeStyle, NodeTextOverrid
 use pob_tree_model::overlay::{
     AnnotationIndex, FixedJewelRadii, SpecCompare, WeaponSetNodes, socket_radii,
 };
+use pob_tree_model::path::UnconnectedNodes;
 use pob_tree_model::scene::{BuildMarks, NodeSet};
 use rustc_hash::FxHashMap;
 
@@ -246,7 +247,7 @@ impl BuildTree {
             .graph
             .with_cluster(&cluster)
             .with_choices(&allocated, &choices);
-        let base_marks = build_marks(data, build, allocated, &cluster);
+        let base_marks = build_marks(data, build, allocated, &cluster, &graph);
         let overrides = build
             .node_overrides
             .iter()
@@ -313,6 +314,7 @@ fn build_marks(
     build: &BuildView,
     allocated: NodeSet,
     cluster: &ClusterGraph,
+    graph: &TreeGraph,
 ) -> BuildMarks {
     let cluster_sockets = cluster.socket_ids();
     let items: FxHashMap<u32, &str> = build
@@ -341,6 +343,14 @@ fn build_marks(
         &fixed,
         annotations.map(|annotations| annotations.jewel_radii.as_slice()),
     );
+    let unconnected = annotations.map_or_default(|annotations| {
+        annotations
+            .unconnected_nodes
+            .iter()
+            .flat_map(|socket| socket.node_ids.iter().copied())
+            .collect()
+    });
+    let unconnected = UnconnectedNodes::new(graph, &allocated, unconnected);
     let [first, second, third] = &build.weapon_set_nodes;
     let set = |nodes: &Vec<u32>| nodes.iter().copied().collect();
     BuildMarks {
@@ -350,6 +360,7 @@ fn build_marks(
             second: set(second),
             third: set(third),
         },
+        unconnected,
         annotations: annotations.map_or_else(AnnotationIndex::default, AnnotationIndex::new),
         cluster_sockets,
         socket_jewels,
