@@ -240,7 +240,7 @@ fn allocated(doc: &BuildDocument) -> &[u32] {
 
 /// The 0-based index of `group` in the active skill set of `state`. Fails when the group at its
 /// index has another label.
-fn group_index(state: &BuildState, group: &GroupRef) -> Result<usize, BuildError> {
+pub(crate) fn group_index(state: &BuildState, group: &GroupRef) -> Result<usize, BuildError> {
     let doc = doc(state)?;
     let index = usize::try_from(group.index)
         .ok()
@@ -260,7 +260,7 @@ fn group_index(state: &BuildState, group: &GroupRef) -> Result<usize, BuildError
 }
 
 /// The group at the 0-based `index` of the active skill set of `doc`.
-fn skill_group(doc: &BuildDocument, index: usize) -> Option<&SkillGroup> {
+pub(crate) fn skill_group(doc: &BuildDocument, index: usize) -> Option<&SkillGroup> {
     active_by_id(&doc.skill_sets, doc.active_skill_set, |set| set.id)
         .and_then(|set| set.groups.get(index))
 }

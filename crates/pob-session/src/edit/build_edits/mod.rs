@@ -9,6 +9,8 @@ use pob_build::{BuildError, BuildState, PreviewStatDelta};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
+pub(crate) use apply::{group_index, skill_group};
+
 use crate::{BuildRevision, BuildSession, SessionError};
 
 /// An edit of a build. Each edit runs an existing edit of the app.

@@ -301,3 +301,31 @@ fn replace_gem_updates_the_view_and_undoes() -> TestResult {
     assert!(state.replace_gem(0, 0, &GemPick::named("Unknown")).is_err());
     Ok(())
 }
+
+#[test]
+fn added_gems_rank_the_slot_after_the_last_gem_of_the_named_group() -> TestResult {
+    let state = ranking_state()?;
+    let group = |label: &str| crate::edit::build_edits::GroupRef {
+        index: 1,
+        label: label.to_owned(),
+    };
+    let ranked = state.rank_added_gems(
+        &group("Firebolt"),
+        GemRankStat::CombinedDps,
+        &CancelToken::new(),
+    )?;
+    assert_eq!(
+        ranked,
+        state.rank_gems(0, 1, GemRankStat::CombinedDps, &CancelToken::new())?
+    );
+    let error = state
+        .rank_added_gems(
+            &group("Other"),
+            GemRankStat::CombinedDps,
+            &CancelToken::new(),
+        )
+        .err()
+        .ok_or("a wrong label ranks")?;
+    assert!(error.to_string().contains("`Firebolt`"), "{error}");
+    Ok(())
+}

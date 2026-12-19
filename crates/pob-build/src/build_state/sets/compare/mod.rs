@@ -63,7 +63,14 @@ pub struct ComparedBuildList {
 
 impl BuildState {
     /// A session with the build `doc` and the game data `game_data`, for a compared build.
-    fn compared_session(doc: BuildDocument, game_data: Arc<GameData>) -> Result<Self, BuildError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the import of `doc` fails.
+    pub fn compared_session(
+        doc: BuildDocument,
+        game_data: Arc<GameData>,
+    ) -> Result<Self, BuildError> {
         let mut state = Self::new();
         match game_data.game {
             pob_core::Game::Poe1 => state.poe1_data = Some(game_data),
@@ -94,17 +101,7 @@ impl BuildState {
         doc: BuildDocument,
         label: &str,
     ) -> Result<(), BuildError> {
-        let game = self.active_build_ref()?.game;
-        if doc.game != game {
-            return Err(BuildError::InvalidInput(format!(
-                "cannot compare a {} build with a {} build",
-                doc.game.display_name(),
-                game.display_name()
-            )));
-        }
-        let game_data = self
-            .game_data_shared(game)
-            .ok_or(BuildError::GameDataNotLoaded(game))?;
+        let game_data = self.comparison_data(&doc)?;
         let state = Self::compared_session(doc, game_data)?;
         let label = label.trim();
         let label = if label.is_empty() {
@@ -115,6 +112,25 @@ impl BuildState {
         self.compared.entries.push(CompareEntry { label, state });
         self.compared.active = self.compared.entries.len() - 1;
         Ok(())
+    }
+
+    /// The game data of the active build, for [`Self::compared_session`] of `doc`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is active, `doc` belongs to another game than the active
+    /// build, or the game data is not loaded.
+    pub fn comparison_data(&self, doc: &BuildDocument) -> Result<Arc<GameData>, BuildError> {
+        let game = self.active_build_ref()?.game;
+        if doc.game != game {
+            return Err(BuildError::InvalidInput(format!(
+                "cannot compare a {} build with a {} build",
+                doc.game.display_name(),
+                game.display_name()
+            )));
+        }
+        self.game_data_shared(game)
+            .ok_or(BuildError::GameDataNotLoaded(game))
     }
 
     /// Removes the compared build at the 0-based `index`. The shown build stays when it is

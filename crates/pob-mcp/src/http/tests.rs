@@ -170,10 +170,13 @@ fn a_client_lists_and_calls_the_tools_and_a_browser_is_refused() -> TestResult {
     assert_eq!(
         names,
         [
+            "anoint_ranking",
             "apply_edits",
             "close_session",
+            "compare",
             "evaluate_edits",
             "export_build",
+            "gem_ranking",
             "get_breakdown",
             "get_config",
             "get_items",
@@ -183,6 +186,7 @@ fn a_client_lists_and_calls_the_tools_and_a_browser_is_refused() -> TestResult {
             "get_tree",
             "import_build",
             "list_sessions",
+            "node_power",
             "open_session",
             "redo",
             "save_build",
