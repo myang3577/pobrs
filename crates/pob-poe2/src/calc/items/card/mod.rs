@@ -66,7 +66,7 @@ pub fn item_card(
             .db
             .sum(ModType::Base, &["Spirit"], &EvalConfig::default());
         let base = base.spirit.unwrap_or_default();
-        let text = format!("{spirit:.0}");
+        let text = pob_format::localize_number(&format!("{spirit:.0}"));
         properties.push(CardProperty::number("Spirit", spirit, base, text));
     }
     properties.extend(equipment_properties(&env, base));

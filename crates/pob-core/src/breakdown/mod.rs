@@ -273,7 +273,7 @@ impl StatBreakdown {
                     label: row.skill_name.clone(),
                     value: row.combined_dps,
                     unit: BreakdownUnit::PerSecond,
-                    detail: Some(full_dps_detail(row)),
+                    detail: Some(row.detail()),
                 }),
         );
         if self.components.len() == previous {
@@ -429,25 +429,6 @@ impl StatBreakdown {
             meta: None,
         });
     }
-}
-
-fn full_dps_detail(row: &FullDpsSkillRow) -> String {
-    use std::fmt::Write as _;
-
-    let mut detail = row.group_label.clone();
-    if row.count.is_finite() {
-        let _ = write!(detail, " · Count {}", row.count);
-    }
-    for (label, value, suffix) in [
-        ("Hit ", row.hit_dps, ""),
-        ("DoT ", row.dot_dps, ""),
-        ("", row.share_percent, "%"),
-    ] {
-        if value.is_finite() {
-            let _ = write!(detail, " · {label}{value:.2}{suffix}");
-        }
-    }
-    detail
 }
 
 #[cfg(test)]

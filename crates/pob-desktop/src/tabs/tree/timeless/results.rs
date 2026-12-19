@@ -40,7 +40,7 @@ pub(crate) fn result_label(seed_match: &TimelessSeedMatch, order: &[String]) -> 
     for id in order.iter().take(SHOWN_COLUMNS) {
         let sum = sums.get(id.as_str()).copied().unwrap_or(0.0);
         let rounded = (sum * 100.0).round() / 100.0;
-        parts.push(lua_text(rounded));
+        parts.push(pob_format::localize_number(&lua_text(rounded)));
     }
     if order.len() > SHOWN_COLUMNS {
         parts.push("...".to_owned());
@@ -125,7 +125,7 @@ pub(crate) fn result_tooltip(
     if seed_match.total_score > 0.0 {
         lines.push(format!(
             "Combined Node Weight: {}",
-            lua_text(seed_match.total_score)
+            pob_format::localize_number(&lua_text(seed_match.total_score))
         ));
     }
     lines.join("\n")

@@ -14,8 +14,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui::{
-    App, AppContext, Context, Entity, EventEmitter, FocusHandle, IntoElement, KeyDownEvent,
-    ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div, px,
+    App, AppContext, Context, Entity, EventEmitter, IntoElement, KeyDownEvent, ParentElement,
+    Render, SharedString, Styled, Subscription, Task, Window, div, px,
 };
 use pob_build::{SavedBuildList, SavedKind};
 use pob_core::Game;
@@ -24,6 +24,7 @@ use rubigo::{
 };
 
 use crate::actions::{BUILDS_DIALOG_CONTEXT, in_text_control};
+use crate::dialogs::form_helpers::ListHandles;
 use crate::session::SessionController;
 use crate::widgets::colors;
 use forms::PendingAction;
@@ -97,7 +98,7 @@ pub struct BuildsModal {
     pub(super) sort_select: Entity<Select>,
     pub(super) search_input: Entity<TextInput>,
     pub(super) save_input: Entity<TextInput>,
-    pub(super) list_focus: FocusHandle,
+    pub(super) list_handles: ListHandles,
     _load_task: Option<Task<()>>,
     pub(super) file_task: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -149,7 +150,7 @@ impl BuildsModal {
             sort_select,
             search_input,
             save_input,
-            list_focus: cx.focus_handle().tab_stop(true),
+            list_handles: ListHandles::new(cx),
             _load_task: Some(load_task),
             file_task: None,
             _subscriptions: subscriptions,
@@ -438,7 +439,7 @@ impl Render for BuildsModal {
             &rows,
             self.selected.as_ref(),
             cut_row,
-            &self.list_focus,
+            &self.list_handles,
             &handlers,
             cx,
         );

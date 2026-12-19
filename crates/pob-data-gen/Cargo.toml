@@ -20,6 +20,7 @@ flate2.workspace = true
 image-webp.workspace = true
 png.workspace = true
 pob-core.workspace = true
+pob-format.workspace = true
 ruzstd.workspace = true
 serde.workspace = true
 serde_json.workspace = true

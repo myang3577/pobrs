@@ -1,6 +1,8 @@
 //! What a flask, charm, or tincture does when it is used: the lines of its card
 //! (`ItemsTabClass:AddItemTooltip`).
 
+use pob_format::localize_number;
+
 /// A line of what an item does when it is used, for example `Consumes 10 of 30 Charges on use`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardUsageLine {
@@ -55,8 +57,8 @@ pub struct ConsumableCard {
 }
 
 /// `%d` of Lua: the whole part of the number.
-fn whole(value: f64) -> f64 {
-    value.trunc()
+fn whole(value: f64) -> String {
+    localize_number(&value.trunc().to_string())
 }
 
 fn line(text: String, modified: bool) -> CardUsageLine {
@@ -74,9 +76,9 @@ impl ConsumableCard {
             if recovery.gradual != 0.0 {
                 out.push(line(
                     format!(
-                        "Recovers {} {resource} over {:.1}0 Seconds",
+                        "Recovers {} {resource} over {}0 Seconds",
                         whole(recovery.gradual),
-                        duration.value
+                        localize_number(&format!("{:.1}", duration.value))
                     ),
                     recovery.total.modified() || duration.modified(),
                 ));
@@ -90,7 +92,10 @@ impl ConsumableCard {
         }
         if self.life.is_none() && self.mana.is_none() {
             out.push(line(
-                format!("Lasts {:.2} Seconds", duration.value),
+                format!(
+                    "Lasts {} Seconds",
+                    localize_number(&format!("{:.2}", duration.value))
+                ),
                 duration.modified(),
             ));
         }
@@ -123,15 +128,15 @@ impl TinctureCard {
         vec![
             line(
                 format!(
-                    "Inflicts Mana Burn every {:.2} Seconds",
-                    self.mana_burn.value
+                    "Inflicts Mana Burn every {} Seconds",
+                    localize_number(&format!("{:.2}", self.mana_burn.value))
                 ),
                 self.mana_burn.modified(),
             ),
             line(
                 format!(
-                    "{:.2} Second Cooldown When Deactivated",
-                    self.cooldown.value
+                    "{} Second Cooldown When Deactivated",
+                    localize_number(&format!("{:.2}", self.cooldown.value))
                 ),
                 self.cooldown.modified(),
             ),
@@ -166,7 +171,7 @@ mod tests {
         assert_eq!(
             texts,
             [
-                "Recovers 1920 Life over 3.50 Seconds",
+                "Recovers 1,920 Life over 3.50 Seconds",
                 "Consumes 15 of 45 Charges on use"
             ]
         );

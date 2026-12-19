@@ -49,8 +49,9 @@ pub(super) fn calculate(ctx: &TriggerContext<'_, '_>, out: &mut Poe1CalcOutput) 
         .position(|c| is_same_skill(&c.skill, ctx.skill))?;
     let needed = u32::try_from(index + 1).map_or(f64::INFINITY, f64::from);
     if needed > stages {
-        // "Not enough Snipe stages to trigger this skill" (`CalcTriggers.lua:1495`).
-        out.assumes_self_cast = true;
+        // `CalcTriggers.lua:1495`
+        out.skill
+            .set_self_cast_info("Not enough Snipe stages to trigger this skill");
         return None;
     }
     let source = candidates

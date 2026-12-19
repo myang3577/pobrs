@@ -10,7 +10,7 @@ use super::wrap::CaretAffinity;
 use super::{EnterKey, TextArea, TextAreaEvent};
 use crate::Theme;
 use crate::controls::text::control::{
-    delete_to, edit, move_to, notify_selection, select_range, select_to,
+    delete_to, edit, move_to, notify_selection, paste_primary_at, select_range, select_to,
 };
 use crate::controls::text::history::EditKind;
 use crate::controls::text::keys::{
@@ -225,6 +225,16 @@ impl TextArea {
     pub(super) fn insert_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let range = self.core.buffer.selected_range.clone();
         edit(self, range, "\t", EditKind::Other, window, cx);
+    }
+
+    pub(super) fn on_middle_mouse_down(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (offset, _) = self.caret_for_position(event.position, window, cx);
+        paste_primary_at(self, offset, window, cx);
     }
 
     pub(super) fn on_mouse_down(

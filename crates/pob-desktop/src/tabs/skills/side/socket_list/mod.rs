@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use gpui::{
     Bounds, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, Pixels,
-    Subscription, Task, Window, px,
+    ScrollHandle, Subscription, Task, Window, px,
 };
 use pob_build::GroupGemStates;
 use pob_data_gen::assets::GameAssetManifest;
@@ -52,6 +52,8 @@ pub(crate) struct SocketGroupsList {
     tooltip_task: Option<Task<()>>,
     pub(super) manifest: Option<Arc<GameAssetManifest>>,
     pub(super) focus_handle: FocusHandle,
+    /// Scrolls the list, and scrolls the row that the keys select into view.
+    pub(super) scroll_handle: ScrollHandle,
     _subscription: Subscription,
 }
 
@@ -72,6 +74,7 @@ impl SocketGroupsList {
             tooltip_task: None,
             manifest: None,
             focus_handle: cx.focus_handle().tab_stop(true),
+            scroll_handle: ScrollHandle::new(),
             _subscription: subscription,
         };
         list.sync_session(cx);
@@ -202,34 +205,27 @@ impl SocketGroupsList {
         if count == 0 {
             return;
         }
-        match event.keystroke.key.as_str() {
-            "down" => {
-                let next = self.selected_index.map_or(0, |i| (i + 1) % count);
-                cx.emit(SocketGroupsEvent::Select(next));
-                cx.stop_propagation();
-            }
-            "up" => {
-                let next = self
-                    .selected_index
-                    .map_or(count - 1, |i| (i + count - 1) % count);
-                cx.emit(SocketGroupsEvent::Select(next));
-                cx.stop_propagation();
-            }
-            "home" => {
-                cx.emit(SocketGroupsEvent::Select(0));
-                cx.stop_propagation();
-            }
-            "end" => {
-                cx.emit(SocketGroupsEvent::Select(count - 1));
-                cx.stop_propagation();
-            }
-            "delete" | "backspace" => {
-                if let Some(index) = self.selected_index {
-                    cx.emit(SocketGroupsEvent::RequestDelete(index));
-                    cx.stop_propagation();
-                }
-            }
-            _ => {}
+        let target = match event.keystroke.key.as_str() {
+            "down" => Some(self.selected_index.map_or(0, |i| (i + 1) % count)),
+            "up" => Some(
+                self.selected_index
+                    .map_or(count - 1, |i| (i + count - 1) % count),
+            ),
+            "home" => Some(0),
+            "end" => Some(count - 1),
+            _ => None,
+        };
+        if let Some(index) = target {
+            cx.emit(SocketGroupsEvent::Select(index));
+            self.scroll_handle.scroll_to_item(index);
+            cx.stop_propagation();
+            return;
+        }
+        if matches!(event.keystroke.key.as_str(), "delete" | "backspace")
+            && let Some(index) = self.selected_index
+        {
+            cx.emit(SocketGroupsEvent::RequestDelete(index));
+            cx.stop_propagation();
         }
     }
 }

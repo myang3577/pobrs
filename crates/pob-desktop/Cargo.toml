@@ -45,6 +45,7 @@ image.workspace = true
 pob-build.workspace = true
 pob-core.workspace = true
 pob-data-gen.workspace = true
+pob-format.workspace = true
 pob-mcp.workspace = true
 pob-session.workspace = true
 pob-tree-model.workspace = true
@@ -54,6 +55,10 @@ serde.workspace = true
 serde_json.workspace = true
 skrifa.workspace = true
 tiny-skia.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-app-kit.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

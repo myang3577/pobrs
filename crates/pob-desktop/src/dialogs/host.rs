@@ -69,6 +69,18 @@ impl DialogHost {
         matches!(self.active, Some(ActiveShellDialog::Builds { .. }))
     }
 
+    /// Whether `Saved builds` is open to name the build that the unsaved-changes prompt saves.
+    #[must_use]
+    pub(crate) const fn is_naming_for_guard(&self) -> bool {
+        matches!(
+            self.active,
+            Some(ActiveShellDialog::Builds {
+                naming_for_guard: true,
+                ..
+            })
+        )
+    }
+
     #[must_use]
     pub(crate) const fn is_save_as_open(&self) -> bool {
         matches!(self.active, Some(ActiveShellDialog::SaveAs { .. }))
@@ -183,13 +195,7 @@ impl DialogHost {
             window,
             move |view, _, event, window, cx| match event {
                 BuildsModalEvent::Close => {
-                    let was_naming = matches!(
-                        access(view).active,
-                        Some(ActiveShellDialog::Builds {
-                            naming_for_guard: true,
-                            ..
-                        })
-                    );
+                    let was_naming = access(view).is_naming_for_guard();
                     access(view).close();
                     if was_naming {
                         (callbacks.guard_canceled)(view, cx);
@@ -209,13 +215,7 @@ impl DialogHost {
                     (callbacks.guarded_open_xml)(view, path.clone(), cx);
                 }
                 BuildsModalEvent::Saved => {
-                    let was_naming = matches!(
-                        access(view).active,
-                        Some(ActiveShellDialog::Builds {
-                            naming_for_guard: true,
-                            ..
-                        })
-                    );
+                    let was_naming = access(view).is_naming_for_guard();
                     if was_naming {
                         access(view).close();
                         (callbacks.guard_saved)(view, window, cx);

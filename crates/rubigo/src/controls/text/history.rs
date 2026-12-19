@@ -77,6 +77,11 @@ impl History {
         self.last = None;
     }
 
+    /// Whether an undo step and a redo step exist.
+    pub(super) fn steps(&self) -> (bool, bool) {
+        (!self.undo.is_empty(), !self.redo.is_empty())
+    }
+
     /// Clear all undo and redo entries.
     pub(super) fn clear(&mut self) {
         self.undo.clear();

@@ -12,8 +12,8 @@ mod overlays;
 pub(crate) mod popup;
 
 use gpui::{
-    App, Context, Entity, EventEmitter, Focusable, IntoElement, Render, ScrollHandle, Subscription,
-    Window, div, prelude::*,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, ScrollHandle,
+    Subscription, Window, div, prelude::*,
 };
 use pob_build::MonsterLibrary;
 use pob_core::Game;
@@ -31,7 +31,7 @@ use grid::GridMeasure;
 use inspection::{CalcsSource, InspectQuery, Inspection};
 
 use crate::session::SessionController;
-use crate::widgets::breakdown_art::BreakdownArt;
+use crate::widgets::breakdown::art::BreakdownArt;
 
 /// Most characters of the search (`CalcsTab.lua:41`).
 const SEARCH_MAX_LENGTH: usize = 100;
@@ -58,6 +58,8 @@ pub struct CalcsTab {
     group_tooltip: GroupTooltip,
     grid: GridMeasure,
     scroll: ScrollHandle,
+    /// The keyboard focus of the grid, whose page keys scroll it.
+    scroll_focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -101,6 +103,7 @@ impl CalcsTab {
             group_tooltip: GroupTooltip::default(),
             grid: GridMeasure::default(),
             scroll: ScrollHandle::new(),
+            scroll_focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         };
         tab.sync(cx);

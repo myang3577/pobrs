@@ -1,7 +1,12 @@
 //! GPUI shell interaction tests for the Skills tab and Monster Library dialog.
 
+mod ctrl_click;
 mod fixture;
+mod gem_select;
 mod regressions;
+#[path = "../support/scroll.rs"]
+mod scroll;
+mod socket_list;
 #[path = "../support/mod.rs"]
 mod support;
 

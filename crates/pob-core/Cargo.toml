@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+pob-format.workspace = true
 base64.workspace = true
 flate2.workspace = true
 roxmltree.workspace = true

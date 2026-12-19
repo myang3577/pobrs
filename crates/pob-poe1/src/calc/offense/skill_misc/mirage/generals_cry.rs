@@ -1,5 +1,6 @@
 //! Attacks that the mirages of General's Cry use (`CalcMirages.lua:345-440`).
 
+use pob_core::breakdown::lua_format::num;
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 
 use super::super::super::skill::MainSkill;
@@ -31,13 +32,14 @@ pub(in super::super::super) fn is_only_used_by_mirages(skill: &MainSkill<'_>) ->
     skill.is_supported_by("GeneralsCrySupport")
 }
 
-/// Modifiers of an attack that the mirages use instead of the player.
+/// Modifiers of an attack that the mirages use instead of the player. Sets the messages of the
+/// skill in `out`, which also has the pools of the player.
 pub(in super::super::super) fn exclusive_mods(
     env: &Env<'_>,
     (player, skill): (&Player<'_>, &MainSkill<'_>),
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    pools: &Poe1CalcOutput,
+    out: &mut Poe1CalcOutput,
 ) -> Vec<Mod> {
     let slot = |skill: &MainSkill<'_>| skill.group().and_then(|group| group.slot.clone());
     let warcry = enabled_skills_where(env, |skill| skill.name == NAME)
@@ -55,11 +57,17 @@ pub(in super::super::super) fn exclusive_mods(
         .into_iter()
         .map(|entry| renamed(entry.source_mod, "QuantityMultiplier"))
         .collect();
-    if !skill.has_type("Channel") {
+    let count: f64 = mods.iter().filter_map(|m| m.value.as_number()).sum();
+    // 0.3 seconds for the first mirage and 0.2 seconds for each other one.
+    let mut spawn_time = 0.3 + 0.2 * count;
+    if skill.has_type("Channel") {
+        spawn_time += 1.0;
+    } else {
         mods.push(skill_data("hitTimeOverride", ModValue::Number(1.0)));
     }
+    let spawn_time = (spawn_time * 100.0 + 0.5).floor() / 100.0;
     let cooldown = calc_cooldown(&warcry, &warcry_db, &warcry_cfg).unwrap_or(1.0);
-    let cooldown = cooldown.max(attack_time(env, player, skill, pools));
+    let cooldown = cooldown.max(attack_time(env, player, skill, out));
     mods.push(
         Mod::number("DPS", ModType::More, (1.0 / cooldown - 1.0) * 100.0)
             .with_source("General's Cry Cooldown"),
@@ -70,6 +78,13 @@ pub(in super::super::super) fn exclusive_mods(
             mods.push(renamed(entry.source_mod, target));
         }
     }
+    let count = num(count);
+    let name = &skill.skill.name;
+    out.skill.info_message = Some(format!("{count} GC Mirages using {name}"));
+    out.skill.info_message2 = Some(format!(
+        "{}s for {count} Mirages to finish Attacking",
+        num(spawn_time)
+    ));
     mods
 }
 

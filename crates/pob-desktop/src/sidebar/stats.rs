@@ -10,11 +10,13 @@ use gpui::{
 use pob_build::{SidebarBlocks, SidebarRow};
 use pob_core::Game;
 use pob_session::BuildView;
-use rubigo::{Scrollbar, Theme};
+use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
 
 use super::SidebarPanel;
+use super::skill_messages::{render_disable_reason, render_skill_messages};
 use crate::header::game_metadata::game_label;
 use crate::widgets::colors;
+use crate::widgets::toggle_button::ToggleButton;
 
 impl SidebarPanel {
     pub(super) fn render_stats_area(
@@ -28,11 +30,19 @@ impl SidebarPanel {
         let pinned_key = self.breakdown.pinned_key();
 
         let mut content = div()
-            .id("sidebar-stats-scroll")
+            .scroll_area(
+                "sidebar-stats-scroll",
+                ScrollAxes::Vertical,
+                &self.stats_scroll,
+            )
+            .scroll_keys(&self.stats_pane_focus, &self.stats_scroll)
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.stats_scroll)
+            .on_scroll(cx.listener(|view, _, _, cx| {
+                if view.breakdown.clear_hover() {
+                    cx.notify();
+                }
+            }))
             .px(px(12.))
             .pb(px(12.))
             .pt(px(6.))
@@ -54,9 +64,20 @@ impl SidebarPanel {
         } else if let Some(build) = build {
             let breakdowns_enabled = build.evaluated;
             let mut row_counter = 0_usize;
+            let sidebar = &build.sidebar;
+            content = content.children(render_skill_messages(
+                "sidebar-player-messages",
+                &sidebar.player_messages,
+                theme,
+            ));
             if let Some(minion) = &build.sidebar.minion {
                 content = content
                     .child(actor_title("Minion:", theme))
+                    .children(render_skill_messages(
+                        "sidebar-minion-messages",
+                        &sidebar.minion_messages,
+                        theme,
+                    ))
                     .child(self.render_blocks(
                         minion,
                         breakdowns_enabled,
@@ -68,8 +89,10 @@ impl SidebarPanel {
             if build.sidebar.minion.is_some() {
                 content = content.child(actor_title("Player:", theme));
             }
-            if build.sidebar.skill_disabled {
-                content = content.child(actor_title("Skill disabled:", theme));
+            if let Some(reason) = &sidebar.disable_reason {
+                content = content
+                    .child(actor_title("Skill disabled:", theme))
+                    .child(render_disable_reason(reason, theme));
             }
             content = content.child(self.render_blocks(
                 &build.sidebar.player,
@@ -186,6 +209,8 @@ impl SidebarPanel {
             let (hover_key, key_key, debug_key) = (key.clone(), key.clone(), key.clone());
             item = tracked
                 .debug_selector(move || format!("sidebar-stat-{debug_key}"))
+                .toggle_button(is_pinned)
+                .aria_label(row.label.clone())
                 .cursor_pointer()
                 .hover(|style| style.bg(theme.controls.button.bg.hover))
                 .on_hover(cx.listener(move |view, hovered, _, cx| {

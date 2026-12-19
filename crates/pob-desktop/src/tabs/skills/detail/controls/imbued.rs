@@ -3,8 +3,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, Context, Entity, IntoElement, MouseButton, ParentElement, SharedString, Styled,
-    anchored, deferred, div, point, prelude::*, px,
+    AnyElement, App, Context, Entity, IntoElement, KeyDownEvent, MouseButton, ParentElement,
+    SharedString, Styled, anchored, deferred, div, point, prelude::*, px,
 };
 use rubigo::{Button, TextInput, TextInputEvent, Theme};
 
@@ -29,6 +29,7 @@ impl GroupHeaderControls {
                 if !self.is_imbued_disabled() {
                     self.imbued_open = true;
                 }
+                self.imbued_highlight = None;
                 if self.imbued_edit.is_none()
                     && let Some(id) = self.identity
                 {
@@ -42,12 +43,21 @@ impl GroupHeaderControls {
                 cx.notify();
             }
             TextInputEvent::Submit => {
-                self.imbued_open = false;
-                self.commit_imbued(cx);
+                let highlighted = self
+                    .imbued_highlight
+                    .filter(|_| self.imbued_open)
+                    .and_then(|index| self.imbued_suggestions(cx).into_iter().nth(index));
+                if let Some(name) = highlighted {
+                    self.pick_imbued(name, cx);
+                } else {
+                    self.imbued_open = false;
+                    self.commit_imbued(cx);
+                }
                 cx.notify();
             }
             TextInputEvent::Cancel => {
                 self.imbued_open = false;
+                self.imbued_highlight = None;
                 self.imbued_edit = None;
                 if let Some(group) = self.group.clone() {
                     self.sync_inputs(&group, true, cx);
@@ -81,6 +91,69 @@ impl GroupHeaderControls {
         } else if let Some(group) = self.group.clone() {
             self.sync_inputs(&group, true, cx);
         }
+    }
+
+    /// Up and Down move the highlight through the suggestions; Down also opens them.
+    pub(super) fn on_imbued_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+        let delta: isize = match event.keystroke.key.as_str() {
+            "down" => 1,
+            "up" => -1,
+            _ => return,
+        };
+        if event.keystroke.modifiers.modified() || self.is_imbued_disabled() {
+            return;
+        }
+        cx.stop_propagation();
+        if !self.imbued_open {
+            self.imbued_open = delta > 0;
+            cx.notify();
+            return;
+        }
+        let count = self.imbued_suggestions(cx).len();
+        if count == 0 {
+            return;
+        }
+        let last = count - 1;
+        let next = match (self.imbued_highlight, delta > 0) {
+            (None, true) => 0,
+            (None, false) => last,
+            (Some(index), true) => (index + 1).min(last),
+            (Some(index), false) => index.saturating_sub(1),
+        };
+        self.imbued_highlight = Some(next);
+        self.imbued_scroll.scroll_to_item(next);
+        cx.notify();
+    }
+
+    /// The supports that can be imbued whose name contains the typed text, as the old list did.
+    fn imbued_suggestions(&self, cx: &App) -> Vec<String> {
+        let query = self
+            .imbued_input
+            .read(cx)
+            .text()
+            .trim()
+            .to_ascii_lowercase();
+        self.catalog
+            .iter()
+            .filter(|g| g.can_imbue && g.name.to_ascii_lowercase().contains(&query))
+            .map(|g| g.name.clone())
+            .collect()
+    }
+
+    /// Sets the imbued support to the suggestion `name` and closes the suggestions.
+    fn pick_imbued(&mut self, name: String, cx: &mut Context<Self>) {
+        self.imbued_open = false;
+        self.imbued_highlight = None;
+        self.imbued_edit = None;
+        self.suppress_input = true;
+        self.imbued_input
+            .update(cx, |input, cx| input.set_text(name.clone(), cx));
+        self.suppress_input = false;
+        let gi = self.group_index;
+        self.session.update(cx, |session, cx| {
+            session.set_imbued_support(gi, Some(name), cx);
+        });
+        cx.notify();
     }
 
     fn find_imbued_match(&self, trimmed: &str) -> Option<String> {
@@ -132,6 +205,9 @@ impl GroupHeaderControls {
                     .debug_selector(|| "skills-imbued-input".to_owned())
                     .relative()
                     .w(px(IMBUED_WIDTH_PX))
+                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                        this.on_imbued_key(event, cx);
+                    }))
                     .child(bounds_probe(Rc::clone(&self.imbued_bounds)))
                     .child(self.imbued_input.clone())
                     .when_some(dropdown, ParentElement::child),
@@ -163,19 +239,7 @@ impl GroupHeaderControls {
         if !self.imbued_open || disabled {
             return None;
         }
-        let query = self
-            .imbued_input
-            .read(cx)
-            .text()
-            .trim()
-            .to_ascii_lowercase();
-        let suggestions: Vec<String> = self
-            .catalog
-            .iter()
-            .filter(|g| g.can_imbue && g.name.to_ascii_lowercase().contains(&query))
-            .take(12)
-            .map(|g| g.name.clone())
-            .collect();
+        let suggestions = self.imbued_suggestions(cx);
         if suggestions.is_empty() {
             return None;
         }
@@ -192,6 +256,7 @@ impl GroupHeaderControls {
                             .w(px(IMBUED_WIDTH_PX))
                             .max_h(px(220.))
                             .overflow_y_scroll()
+                            .track_scroll(&self.imbued_scroll)
                             .bg(theme.colors.background)
                             .border_1()
                             .border_color(theme.colors.border_strong)
@@ -199,6 +264,7 @@ impl GroupHeaderControls {
                             .flex_col()
                             .children(suggestions.into_iter().enumerate().map(|(i, name)| {
                                 let pick_name = name.clone();
+                                let highlighted = self.imbued_highlight == Some(i);
                                 div()
                                     .id(SharedString::from(format!("imbued-opt-{gi}-{i}")))
                                     .debug_selector(move || format!("skills-imbued-opt-{i}"))
@@ -206,23 +272,13 @@ impl GroupHeaderControls {
                                     .py(px(2.))
                                     .text_size(theme.text.compact)
                                     .cursor_pointer()
+                                    .when(highlighted, |row| row.bg(theme.colors.selection_fill))
                                     .hover(|s| s.bg(theme.colors.selection_fill))
                                     .on_mouse_down(
                                         MouseButton::Left,
                                         cx.listener(move |this, _, _, cx| {
                                             cx.stop_propagation();
-                                            this.imbued_open = false;
-                                            this.imbued_edit = None;
-                                            let chosen = pick_name.clone();
-                                            this.suppress_input = true;
-                                            this.imbued_input.update(cx, |input, cx| {
-                                                input.set_text(chosen.clone(), cx);
-                                            });
-                                            this.suppress_input = false;
-                                            this.session.update(cx, |session, cx| {
-                                                session.set_imbued_support(gi, Some(chosen), cx);
-                                            });
-                                            cx.notify();
+                                            this.pick_imbued(pick_name.clone(), cx);
                                         }),
                                     )
                                     .child(name)

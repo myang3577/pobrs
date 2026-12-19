@@ -6,7 +6,7 @@
 use gpui::{
     AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, point, prelude::*, px,
 };
-use rubigo::{Scrollbar, Theme};
+use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::ItemsTab;
 
@@ -71,11 +71,9 @@ impl ItemsTab {
             .min_h_0()
             .child(
                 div()
-                    .id("items-scroll")
+                    .scroll_area("items-scroll", ScrollAxes::Both, &self.scroll)
                     .debug_selector(|| "items-scroll".to_owned())
                     .size_full()
-                    .overflow_scroll()
-                    .track_scroll(&self.scroll)
                     .p(px(PADDING))
                     .flex()
                     .items_start()

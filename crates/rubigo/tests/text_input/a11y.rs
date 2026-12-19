@@ -1,4 +1,4 @@
-//! The accessible name of the input.
+//! The accessible name, value, and text runs of the input.
 
 use gpui::{TestAppContext, VisualTestContext};
 
@@ -24,4 +24,18 @@ fn aria_label_names_the_input_before_the_placeholder(cx: &mut TestAppContext) {
     assert!(tree.contains("\"label\": \"Enemy level\""));
     assert!(!tree.contains("\"label\": \"84\""));
     assert!(tree.contains("\"label\": \"Search\""));
+}
+
+#[gpui::test]
+fn the_input_exposes_its_text_and_caret(cx: &mut TestAppContext) {
+    let (_, first, cx) = open(cx);
+    cx.simulate_accessibility_activation();
+    first.update(cx, |input, cx| input.set_text("Life", cx));
+    let tree = a11y_tree(cx);
+    assert_eq!(
+        tree.matches("\"value\": \"Life\"").count(),
+        2,
+        "the input and its text run hold the text: {tree}"
+    );
+    assert!(tree.contains("\"role\": \"TextRun\""));
 }

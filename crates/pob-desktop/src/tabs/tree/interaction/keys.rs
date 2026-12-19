@@ -17,8 +17,9 @@ pub const TREE_TAB_CONTEXT: &str = "TreeTab";
 pub const SEARCH_CONTEXT: &str = "TreeSearch";
 
 /// Context of the Tree tab shortcuts. The shell root has [`TREE_TAB_CONTEXT`] while the Tree tab
-/// is visible, so the shortcuts work wherever the focus is, except in text controls.
-const TAB_NON_TEXT: &str = "TreeTab && !TextControl";
+/// is visible, so the shortcuts work wherever the focus is, except in text controls and dialogs,
+/// where Up and Down move in the lists.
+const TAB_NON_TEXT: &str = "TreeTab && !TextControl && !Modal";
 
 /// The keyboard and mouse help of the passive tree canvas for assistive technology.
 pub(crate) const TREE_KEY_HELP: &str = "Left/Right pan, Up/Down switch the tree, +/- or \
@@ -53,7 +54,7 @@ actions!(
         NextSpec,
         /// Copy the hovered passive node's text (`Ctrl/Cmd+C`).
         CopyNode,
-        /// Open the `Manage Passive Trees` dialog (`Ctrl/Cmd+M`).
+        /// Open the `Manage Passive Trees` dialog (`Ctrl+M`; `Cmd+M` minimizes on macOS).
         ManageTrees,
     ]
 );
@@ -90,7 +91,6 @@ pub fn bind_keys(cx: &mut App) {
         cx.bind_keys([
             KeyBinding::new("cmd-f", FocusSearch, tab_non_text),
             KeyBinding::new("cmd-c", CopyNode, tab_non_text),
-            KeyBinding::new("cmd-m", ManageTrees, tab_non_text),
         ]);
     }
 }
@@ -200,7 +200,7 @@ impl TreeTab {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.has_open_modal() {
+        if self.has_open_modal() || crate::key_repeat::is_repeat(cx) {
             return;
         }
         let next = !self.power.shown();

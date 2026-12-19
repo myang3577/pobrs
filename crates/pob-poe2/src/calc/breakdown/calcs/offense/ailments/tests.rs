@@ -28,11 +28,11 @@ fn the_shock_table_shows_the_threshold_of_each_effect_and_marks_the_enemy() {
     assert_eq!(
         table.rows,
         [
-            ["55901", "10%"],
-            ["9882", "20% ^8(minimum)"],
-            ["9882", "20% ^8(minimum)"],
-            ["1746", "40%"],
-            ["1000 ^8(Pinnacle)", "50%"],
+            ["55,901", "10%"],
+            ["9,882", "20% ^8(minimum)"],
+            ["9,882", "20% ^8(minimum)"],
+            ["1,746", "40%"],
+            ["1,000 ^8(Pinnacle)", "50%"],
             ["176", "100% ^8(maximum)"],
         ]
     );
@@ -69,11 +69,11 @@ fn the_chill_table_labels_the_current_and_the_least_effect() {
     assert_eq!(
         table.rows,
         [
-            ["10000", "10%"],
-            ["5000", "20%"],
-            ["3333", "30% ^8(current, minimum)"],
-            ["2000", "50% ^8(maximum)"],
-            ["1000 ^8(Pinnacle)", "100%"],
+            ["10,000", "10%"],
+            ["5,000", "20%"],
+            ["3,333", "30% ^8(current, minimum)"],
+            ["2,000", "50% ^8(maximum)"],
+            ["1,000 ^8(Pinnacle)", "100%"],
         ]
     );
 }

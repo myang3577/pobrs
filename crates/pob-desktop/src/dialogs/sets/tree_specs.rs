@@ -251,7 +251,7 @@ impl TreeSpecManagerModal {
 }
 
 impl Render for TreeSpecManagerModal {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(dialog) = &self.url_dialog {
             return match dialog {
                 TreeUrlDialog::Import { dialog, .. } => dialog.clone().into_any_element(),
@@ -271,6 +271,7 @@ impl Render for TreeSpecManagerModal {
             &rows,
             |this: &mut Self| &mut this.core,
             None,
+            window,
             cx,
         );
         let url_enabled = self.url_tools_enabled(cx);
