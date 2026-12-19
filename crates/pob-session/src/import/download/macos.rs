@@ -1,104 +1,74 @@
-//! Use `URLSession` to apply macOS proxy settings, including automatic proxy configuration.
+//! Read the static proxy settings of macOS: the HTTPS, HTTP, and SOCKS proxies.
+//!
+//! Proxy auto-configuration (PAC) is not supported. The exceptions list is not read: its
+//! elements are untyped Core Foundation values that `core-foundation` reads only with unsafe
+//! code. The build sites are public hosts, which an exceptions list rarely names.
 
-use std::io::Cursor;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, sync_channel};
-use std::time::{Duration, Instant};
+use system_configuration::core_foundation::base::CFType;
+use system_configuration::core_foundation::dictionary::CFDictionary;
+use system_configuration::core_foundation::number::CFNumber;
+use system_configuration::core_foundation::string::CFString;
+use system_configuration::dynamic_store::SCDynamicStoreBuilder;
+use ureq::http::Uri;
+use ureq::{Proxy, ProxyProtocol};
 
-use foundation::network::{
-    DelegateQueue, ErrorCategory, Event, NetworkError, Request, Response, Session, SessionConfig,
-};
+/// The proxy settings, keyed by the values of the `kSCPropNetProxies*` constants.
+type Settings = CFDictionary<CFString, CFType>;
 
-use super::{Answer, DownloadError, MAX_BYTES, USER_AGENT, system_error};
+/// The system proxy for `url`, or `None` for a direct connection.
+pub(super) fn system_proxy(url: &str) -> Option<Proxy> {
+    let settings = SCDynamicStoreBuilder::new("pobrs").build()?.get_proxies()?;
+    settings_proxy(&settings, &url.parse().ok()?)
+}
 
-pub(super) fn https_get(url: &str, deadline: Instant) -> Result<Answer, DownloadError> {
-    let time_left = || deadline.saturating_duration_since(Instant::now());
-    let time_limit = time_left();
-    let queue = DelegateQueue::new("pobrs.build-download").map_err(system_error)?;
-    let session = Session::new(
-        &queue,
-        &SessionConfig {
-            idle_timeout: time_limit,
-            resource_timeout: time_limit,
-            ..SessionConfig::default()
-        },
+/// The proxy that `settings` give for `url`: the proxy of its scheme, else the SOCKS proxy.
+fn settings_proxy(settings: &Settings, url: &Uri) -> Option<Proxy> {
+    let host = url.host()?;
+    if number(settings, "ExcludeSimpleHostnames") == Some(1) && !host.contains('.') {
+        return None;
+    }
+    let scheme = match url.scheme_str()? {
+        "https" => "HTTPS",
+        "http" => "HTTP",
+        _ => return None,
+    };
+    [
+        (scheme, ProxyProtocol::Http),
+        ("SOCKS", ProxyProtocol::Socks5),
+    ]
+    .into_iter()
+    .find_map(|(key, protocol)| configured_proxy(settings, key, protocol))
+}
+
+/// The proxy of the settings with the key prefix `key`, if it is on.
+fn configured_proxy(settings: &Settings, key: &str, protocol: ProxyProtocol) -> Option<Proxy> {
+    if number(settings, &format!("{key}Enable")) != Some(1) {
+        return None;
+    }
+    let server = string(settings, &format!("{key}Proxy")).filter(|server| !server.is_empty())?;
+    let mut proxy = Proxy::builder(protocol).host(&server);
+    if let Some(port) =
+        number(settings, &format!("{key}Port")).and_then(|port| port.try_into().ok())
+    {
+        proxy = proxy.port(port);
+    }
+    proxy.build().ok()
+}
+
+fn number(settings: &Settings, key: &str) -> Option<i64> {
+    settings
+        .find(CFString::new(key))?
+        .downcast::<CFNumber>()?
+        .to_i64()
+}
+
+fn string(settings: &Settings, key: &str) -> Option<String> {
+    Some(
+        settings
+            .find(CFString::new(key))?
+            .downcast::<CFString>()?
+            .to_string(),
     )
-    .map_err(system_error)?;
-    let mut request = Request::new(url);
-    request
-        .headers
-        .push(("User-Agent".to_owned(), USER_AGENT.to_owned()));
-    let (sender, events) = sync_channel(1);
-    let task = session
-        .data_task(&request, move |event| {
-            let _ = sender.send(event);
-        })
-        .map_err(system_error)?;
-    task.resume();
-    let answer = read_events(&events, time_left);
-    drop(events);
-    session.invalidate_and_cancel();
-    answer
-}
-
-fn read_events(
-    events: &Receiver<Event>,
-    time_left: impl Fn() -> Duration,
-) -> Result<Answer, DownloadError> {
-    let mut response = None;
-    let mut bytes = Vec::new();
-    loop {
-        let remaining = time_left();
-        if remaining.is_zero() {
-            return Err(DownloadError::Timeout);
-        }
-        match events.recv_timeout(remaining) {
-            Ok(Event::Redirect {
-                response, decision, ..
-            }) => {
-                decision.refuse();
-                return Ok(answer(response, bytes));
-            }
-            Ok(Event::Response(response)) if response.status != 200 => {
-                return Ok(answer(response, bytes));
-            }
-            Ok(Event::Response(head)) => response = Some(head),
-            Ok(Event::Data(data)) => {
-                if bytes.len().saturating_add(data.len()) > MAX_BYTES {
-                    return Err(DownloadError::TooLarge);
-                }
-                bytes.extend(data);
-            }
-            Ok(Event::Complete(result)) => {
-                result.map_err(network_error)?;
-                return response
-                    .map(|head| answer(head, bytes))
-                    .ok_or(DownloadError::Empty);
-            }
-            Ok(_) => (),
-            Err(RecvTimeoutError::Timeout) => return Err(DownloadError::Timeout),
-            Err(error) => return Err(system_error(error)),
-        }
-    }
-}
-
-fn network_error(error: NetworkError) -> DownloadError {
-    if error.category() == ErrorCategory::Timeout {
-        DownloadError::Timeout
-    } else {
-        system_error(error)
-    }
-}
-
-fn answer(response: Response, bytes: Vec<u8>) -> Answer {
-    let location = response
-        .headers
-        .into_iter()
-        .find_map(|(name, value)| name.eq_ignore_ascii_case("location").then_some(value));
-    Answer {
-        status: response.status,
-        location,
-        body: Box::new(Cursor::new(bytes)),
-    }
 }
 
 #[cfg(test)]

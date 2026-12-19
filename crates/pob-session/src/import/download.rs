@@ -14,11 +14,6 @@ mod macos;
 #[cfg(windows)]
 mod windows;
 
-#[cfg(target_os = "macos")]
-use macos as native;
-#[cfg(windows)]
-use windows as native;
-
 /// Time limit of a download with all its redirects.
 const TIME_LIMIT: Duration = Duration::from_secs(20);
 /// Size limit of a build code. A large build code has some hundred kilobytes.
@@ -39,10 +34,12 @@ pub(super) struct Answer {
 /// Sends one HTTPS request. It does not follow a redirect.
 pub(super) fn https_get(url: &str, time_limit: Duration) -> Result<Answer, DownloadError> {
     let proxy = Proxy::try_from_env();
-    #[cfg(any(target_os = "macos", windows))]
+    #[cfg(windows)]
     if proxy.is_none() {
-        return native::https_get(url, Instant::now() + time_limit);
+        return windows::https_get(url, Instant::now() + time_limit);
     }
+    #[cfg(target_os = "macos")]
+    let proxy = proxy.or_else(|| macos::system_proxy(url));
     let tls = TlsConfig::builder()
         .provider(TlsProvider::NativeTls)
         .root_certs(RootCerts::PlatformVerifier)
@@ -72,7 +69,7 @@ pub(super) fn https_get(url: &str, time_limit: Duration) -> Result<Answer, Downl
     })
 }
 
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(windows)]
 fn system_error(error: impl std::error::Error + Send + Sync + 'static) -> DownloadError {
     DownloadError::SystemRequest(Box::new(error))
 }

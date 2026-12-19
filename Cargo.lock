@@ -1416,12 +1416,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "doom-fish-utils"
-version = "0.4.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b17b6b508be066ed1f17547113c170b9105d9b7d9ba0a9c86b6dc767167ec0f3"
-
-[[package]]
 name = "downcast-rs"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1818,15 +1812,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
-]
-
-[[package]]
-name = "foundation-rs"
-version = "0.2.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25b1d65c39fb87fe5f440b1273456485f35600e464ea4a9a27c84bda6a5e650f"
-dependencies = [
- "doom-fish-utils",
 ]
 
 [[package]]
@@ -4559,7 +4544,6 @@ name = "pob-session"
 version = "0.1.0"
 dependencies = [
  "async-channel",
- "foundation-rs",
  "image",
  "pob-build",
  "pob-core",
@@ -4569,6 +4553,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "system-configuration",
  "thiserror 2.0.21",
  "ureq",
  "winhttp",
@@ -5835,6 +5820,27 @@ dependencies = [
  "ntapi",
  "rayon",
  "windows 0.57.0",
+]
+
+[[package]]
+name = "system-configuration"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "501336eb7ba9e417300a6a0fa985721065467aa83a6dcf0422a8e43e4c0328fa"
+dependencies = [
+ "bitflags",
+ "core-foundation",
+ "system-configuration-sys",
+]
+
+[[package]]
+name = "system-configuration-sys"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8e1d1b10ced5ca923a1fcb8d03e96b8d3268065d724548c0211415ff6ac6bac4"
+dependencies = [
+ "core-foundation-sys",
+ "libc",
 ]
 
 [[package]]
