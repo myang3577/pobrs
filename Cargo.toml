@@ -92,3 +92,37 @@ unwrap_used = "deny"
 [profile.parity]
 inherits = "release"
 incremental = true
+
+# Dev builds keep line tables for workspace backtraces and no debug info for dependencies. Full
+# debug info made the `target/` of a clean test build about 40% larger.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# The passive tree art decoders and the tile painter. Unoptimized, they make the first PoE 2 tree
+# job about 3 times slower.
+[profile.dev.package.crc32fast]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.image-webp]
+opt-level = 3
+
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.simd-adler32]
+opt-level = 3
+
+[profile.dev.package.tiny-skia]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
