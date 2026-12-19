@@ -1,6 +1,6 @@
 //! Tests for choosing the gem of a gem slot.
 
-use pob_core::build_xml::{DefaultGemLevel, GemOptions};
+use pob_core::build_xml::{DefaultGemLevel, GemOptions, SkillCount};
 
 use super::super::GemPick;
 use super::super::edits_tests::calc_state;
@@ -33,7 +33,7 @@ fn a_replaced_gem_keeps_its_settings_and_takes_the_default_level() -> TestResult
         (Some("Gems/BigBolt"), Some("BigBolt"))
     );
     assert_eq!((gem.level, gem.quality), (Some(20), Some(7)));
-    assert_eq!((gem.count, gem.enabled), (2, false));
+    assert_eq!((gem.count, gem.enabled), (SkillCount::from(2), false));
     assert!(state.can_undo());
     Ok(())
 }

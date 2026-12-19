@@ -112,7 +112,7 @@ pub(super) fn render_allocated_socket(
                 .child(SOCKET_JEWEL_TIP),
         );
     }
-    if !tooltip.read_only {
+    if !tooltip.is_read_only() {
         if let Some((_, warn)) = render_warnings(tooltip.global_block.as_ref(), theme) {
             body = body.child(warn);
         }

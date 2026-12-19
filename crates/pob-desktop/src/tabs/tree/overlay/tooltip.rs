@@ -96,8 +96,10 @@ impl TreeTab {
             &tree.build.graph,
             &tree.build.marks.allocated,
             &tree.build.marks.weapon_sets,
+            &tree.build.marks.unconnected,
         );
         let global_block = finder.global_block(node.id, weapon_set(self.alloc_mode));
+        let without_path = finder.allocates_without_path(node.id);
         let node_note = node_note_state(game, build.as_ref(), node.id);
         let compared_socket = self.compared_socket(node.id, cx);
         let gold_per_point = build
@@ -123,6 +125,7 @@ impl TreeTab {
                 .threshold_attributes(thresholds)
                 .start_distance(start_distance)
                 .path_length(path_length)
+                .without_path(without_path)
                 .traced_nodes(traced_nodes)
                 .preview(self.diff.preview().cloned())
                 .alone(self.diff.alone().cloned())

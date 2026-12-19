@@ -22,7 +22,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 pub use annotations::passive_tree_annotations;
 pub use class::spec_class;
-pub use connection::disconnected_nodes;
+pub use connection::{disconnected_nodes, unconnected_nodes};
 pub use geometry::jewel_radii;
 pub use node_tooltip::{node_granted_skills, unsupported_stat_lines};
 pub(super) use radius::RadiusLine;

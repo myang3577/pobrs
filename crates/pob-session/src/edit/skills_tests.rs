@@ -4,7 +4,7 @@ use pob_build::GemPick;
 use pob_build::{
     GemPaste, GemUpdate, PatchField, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate,
 };
-use pob_core::build_xml::SkillWeaponSets;
+use pob_core::build_xml::{SkillCount, SkillWeaponSets};
 
 use crate::tests::loaded_state;
 
@@ -32,7 +32,7 @@ fn build_view_exposes_gem_and_group_calc_controls() -> TestResult {
 
     assert_eq!(group.group_count, None);
     assert_eq!(group.main_active_skill, 1);
-    assert_eq!(gem.count, 2);
+    assert_eq!(gem.count, SkillCount::from(2));
 
     // The test game data has no Cleave.
     assert_eq!(
@@ -53,14 +53,14 @@ fn desktop_update_gem_edits_count_with_undo() -> TestResult {
         0,
         0,
         GemUpdate {
-            count: Some(5),
+            count: Some(SkillCount::from(5)),
             ..GemUpdate::default()
         },
     )?;
-    assert_eq!(view.skills[0].gems[0].count, 5);
+    assert_eq!(view.skills[0].gems[0].count, SkillCount::from(5));
 
     let undone = state.undo_build()?;
-    assert_eq!(undone.skills[0].gems[0].count, 2);
+    assert_eq!(undone.skills[0].gems[0].count, SkillCount::from(2));
 
     assert!(
         state
@@ -68,7 +68,7 @@ fn desktop_update_gem_edits_count_with_undo() -> TestResult {
                 0,
                 0,
                 GemUpdate {
-                    count: Some(1000),
+                    count: Some(SkillCount::from(1000)),
                     ..GemUpdate::default()
                 },
             )
@@ -87,7 +87,7 @@ fn desktop_update_skill_group_edits_label_slot_count_and_main_active() -> TestRe
         SkillGroupUpdate {
             label: PatchField::Set("Boss Setup".to_owned()),
             slot: PatchField::Set("Weapon 1 Swap".to_owned()),
-            group_count: PatchField::Set(4),
+            group_count: PatchField::Set(SkillCount::from(4)),
             main_active_skill: Some(2),
             weapon_sets: Some(SkillWeaponSets::only(2)),
         },
@@ -95,7 +95,7 @@ fn desktop_update_skill_group_edits_label_slot_count_and_main_active() -> TestRe
     let group = &view.skills[0];
     assert_eq!(group.label.as_deref(), Some("Boss Setup"));
     assert_eq!(group.slot.as_deref(), Some("Weapon 1 Swap"));
-    assert_eq!(group.group_count, Some(4));
+    assert_eq!(group.group_count, Some(SkillCount::from(4)));
     assert_eq!(group.main_active_skill, 2);
 
     let cleared = state.update_skill_group(
@@ -116,7 +116,7 @@ fn desktop_update_skill_group_edits_label_slot_count_and_main_active() -> TestRe
 
     let undone = state.undo_build()?;
     assert_eq!(undone.skills[0].label.as_deref(), Some("Boss Setup"));
-    assert_eq!(undone.skills[0].group_count, Some(4));
+    assert_eq!(undone.skills[0].group_count, Some(SkillCount::from(4)));
 
     assert!(
         state
@@ -166,7 +166,7 @@ fn desktop_move_and_paste_skill_groups_keep_the_main_group() -> TestResult {
             level: 20,
             quality: 0,
             enabled: true,
-            count: 1,
+            count: SkillCount::ONE,
             corruption: pob_build::GemCorruption::None,
         }],
     })?;

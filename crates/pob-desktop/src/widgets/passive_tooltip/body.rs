@@ -322,6 +322,7 @@ fn render_tattoo_tip(node: &TreeNodeView, theme: &Theme) -> Option<(f32, AnyElem
 
 fn render_path_section(
     path_length: usize,
+    without_path: bool,
     traced_nodes: Option<usize>,
     theme: &Theme,
 ) -> Option<(f32, AnyElement)> {
@@ -344,7 +345,19 @@ fn render_path_section(
                 .mt(px(3.5))
                 .text_color(rgb(0x4f_d8_eb))
                 .text_size(px(11.9))
-                .child(format!("{path_length} points to node"))
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(4.))
+                        .child(format!("{path_length} points to node"))
+                        .when(without_path, |el| {
+                            el.child(
+                                div()
+                                    .text_color(theme.colors.text_muted)
+                                    .child("(Can be allocated without pathing to it)"),
+                            )
+                        }),
+                )
                 .when(path_length > 1, |el| {
                     el.child(
                         section(theme)
@@ -416,11 +429,12 @@ pub(super) fn build_body_blocks(
     if let Some(b) = render_text_section(&node.flavor_text, flavor_color, theme) {
         blocks.push(b);
     }
-    if !tooltip.read_only {
+    if !tooltip.is_read_only() {
         blocks.extend(render_tattoo_tip(node, theme));
         blocks.extend(render_diff_blocks(tooltip, theme));
         blocks.extend(render_path_section(
             tooltip.path_length,
+            tooltip.without_path,
             tooltip.traced_nodes,
             theme,
         ));
@@ -433,7 +447,11 @@ pub(super) fn build_body_blocks(
         blocks.extend(render_warnings(tooltip.global_block.as_ref(), theme));
         blocks.push(render_hide_tips(node.kind == TreeNodeKind::Socket, theme));
     }
-    blocks.extend(render_note_lines(&tooltip.note, tooltip.read_only, theme));
+    blocks.extend(render_note_lines(
+        &tooltip.note,
+        tooltip.is_read_only(),
+        theme,
+    ));
     blocks
 }
 

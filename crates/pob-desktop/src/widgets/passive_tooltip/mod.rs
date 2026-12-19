@@ -173,6 +173,15 @@ pub enum ComparedSocketState {
     Jewel(JewelCardData),
 }
 
+/// Whether the tree that shows a tooltip can edit its build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TooltipAccess {
+    /// The tree edits the build, so the tooltip shows paths, stat changes, and edit tips.
+    Edit,
+    /// The tree only shows the build.
+    ReadOnly,
+}
+
 /// The tooltip of a hovered passive node.
 #[derive(IntoElement)]
 #[must_use]
@@ -189,6 +198,7 @@ pub struct PassiveTooltip {
     pub(super) threshold_attributes: Vec<ThresholdAttribute>,
     pub(super) start_distance: u32,
     pub(super) path_length: usize,
+    pub(super) without_path: bool,
     pub(super) traced_nodes: Option<usize>,
     pub(super) preview: Option<NodeDiffPreview>,
     pub(super) alone: Option<NodeDiffPreview>,
@@ -201,7 +211,7 @@ pub struct PassiveTooltip {
     pub(super) compared_socket: ComparedSocketState,
     granted_skills: Vec<(String, GemTooltipState)>,
     max_height: Option<f32>,
-    pub(super) read_only: bool,
+    access: TooltipAccess,
 }
 
 impl PassiveTooltip {
@@ -220,6 +230,7 @@ impl PassiveTooltip {
             threshold_attributes: Vec::new(),
             start_distance: 0,
             path_length: 0,
+            without_path: false,
             traced_nodes: None,
             preview: None,
             alone: None,
@@ -232,15 +243,24 @@ impl PassiveTooltip {
             compared_socket: ComparedSocketState::None,
             granted_skills: Vec::new(),
             max_height: None,
-            read_only: false,
+            access: TooltipAccess::Edit,
         }
     }
 
     /// Leaves out the path, the stat changes, the allocation warnings, and the tips of edits and
     /// shortcuts, for a tree that only shows its build.
     pub const fn read_only(mut self, read_only: bool) -> Self {
-        self.read_only = read_only;
+        self.access = if read_only {
+            TooltipAccess::ReadOnly
+        } else {
+            TooltipAccess::Edit
+        };
         self
+    }
+
+    /// Whether the tree only shows its build.
+    pub(super) const fn is_read_only(&self) -> bool {
+        matches!(self.access, TooltipAccess::ReadOnly)
     }
 
     /// Marks the node as replaced by a tattoo, runegraft, attribute, or variant override.
@@ -306,6 +326,12 @@ impl PassiveTooltip {
     /// The number of points that the path to the node costs.
     pub const fn path_length(mut self, length: usize) -> Self {
         self.path_length = length;
+        self
+    }
+
+    /// Whether a jewel lets the build allocate the node without a path to it.
+    pub const fn without_path(mut self, without_path: bool) -> Self {
+        self.without_path = without_path;
         self
     }
 
