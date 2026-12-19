@@ -14,6 +14,7 @@ use crate::dialogs::sets::render_error_box;
 use crate::header::loadouts::is_active_loadout;
 use crate::widgets::colors;
 use crate::widgets::sets::DragGhost;
+use crate::widgets::toggle_button::ToggleButton;
 
 /// Formats a loadout row label for the `Manage Loadouts` list.
 #[must_use]
@@ -113,6 +114,8 @@ impl ManageLoadoutsModal {
 
             let mut row = div()
                 .id(ElementId::Name(format!("loadout-row-{index}").into()))
+                .toggle_button(selected)
+                .aria_label(label.clone())
                 .w_full()
                 .px(px(6.))
                 .py(px(3.))

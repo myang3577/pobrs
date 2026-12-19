@@ -15,6 +15,7 @@ use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
 use super::SidebarPanel;
 use crate::header::game_metadata::game_label;
 use crate::widgets::colors;
+use crate::widgets::toggle_button::ToggleButton;
 
 impl SidebarPanel {
     pub(super) fn render_stats_area(
@@ -189,6 +190,8 @@ impl SidebarPanel {
             let (hover_key, key_key, debug_key) = (key.clone(), key.clone(), key.clone());
             item = tracked
                 .debug_selector(move || format!("sidebar-stat-{debug_key}"))
+                .toggle_button(is_pinned)
+                .aria_label(row.label.clone())
                 .cursor_pointer()
                 .hover(|style| style.bg(theme.controls.button.bg.hover))
                 .on_hover(cx.listener(move |view, hovered, _, cx| {

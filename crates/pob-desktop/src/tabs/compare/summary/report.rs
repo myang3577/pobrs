@@ -18,6 +18,7 @@ use super::stats::{LINE_HEIGHT, TEXT_SIZE, cell, change_color, header_row};
 use super::{CompareSummary, HoveredRow, ReportState};
 use crate::tabs::compare::bars::{bar, field, field_checkbox, probe};
 use crate::widgets::item_card::item_name_color;
+use crate::widgets::toggle_button::ToggleButton;
 use crate::widgets::{colors, form};
 
 /// Widths of the Category, Name, impact, Points, and Per Point columns.
@@ -149,6 +150,8 @@ impl CompareSummary {
                 div()
                     .id(("compare-power-sort", index))
                     .debug_selector(move || format!("compare-power-sort-{index}"))
+                    .toggle_button(pressed)
+                    .aria_label(label.clone())
                     .cursor_pointer()
                     .when(pressed, |header| {
                         header.text_color(white()).shadow(vec![

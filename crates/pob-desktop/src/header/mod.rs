@@ -25,6 +25,7 @@ use rubigo::TextTooltip;
 
 use crate::session::SessionController;
 use crate::widgets::colors;
+use crate::widgets::toggle_button::ToggleButton;
 
 const MIN_LEVEL: f64 = 1.0;
 const MAX_LEVEL: f64 = 100.0;
@@ -233,6 +234,8 @@ impl HeaderView {
                 let mut button = div()
                     .id(SharedString::from(format!("game-{candidate}")))
                     .debug_selector(move || format!("game-{candidate}"))
+                    .toggle_button(selected)
+                    .aria_label(game_label(candidate))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -401,6 +404,8 @@ impl HeaderView {
             .text_size(theme.text.compact)
             .child(
                 Button::new("header-level-mode", mode_label)
+                    .aria_label("Auto level")
+                    .pressed(build.level_auto)
                     .compact()
                     .tooltip("In Auto, the level follows the allocated passive points.")
                     .text_size(theme.text.compact)

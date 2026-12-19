@@ -100,20 +100,22 @@ pub(crate) fn clamped_name_input<V: 'static>(
     dialog_text_input(initial, Some(MAX_NAME_CHARS), false, callbacks, window, cx)
 }
 
-/// Applies selected vs hovered Hairline row colors to a listbox option element.
+/// Applies selected vs hovered Hairline row colors and the selected state to a listbox option
+/// element.
 pub(crate) fn style_selectable_row(
     el: Stateful<Div>,
     is_selected: bool,
     cx: &App,
 ) -> Stateful<Div> {
     let theme = Theme::get(cx);
-    el.when(is_selected, |el| {
-        el.bg(theme.colors.selection_fill).text_color(white())
-    })
-    .when(!is_selected, |el| {
-        el.text_color(theme.colors.text)
-            .hover(|style| style.bg(theme.controls.button.bg.hover))
-    })
+    el.aria_selected(is_selected)
+        .when(is_selected, |el| {
+            el.bg(theme.colors.selection_fill).text_color(white())
+        })
+        .when(!is_selected, |el| {
+            el.text_color(theme.colors.text)
+                .hover(|style| style.bg(theme.controls.button.bg.hover))
+        })
 }
 
 /// Builds a frameless-header (`close_button(false)`) modal with an Escape close callback.

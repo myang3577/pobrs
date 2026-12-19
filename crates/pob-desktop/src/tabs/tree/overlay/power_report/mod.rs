@@ -18,6 +18,7 @@ use self::rows::{
 };
 use crate::tabs::tree::toolbar::power_stats::metric_label;
 use crate::widgets::colors;
+use crate::widgets::toggle_button::ToggleButton;
 use rubigo::TextTooltip;
 
 /// Tracks the focused row along with its allocated state when focused so allocation edits clear
@@ -297,6 +298,8 @@ impl PowerReportState {
                 let is_active = active == Some(col);
                 div()
                     .id(id)
+                    .toggle_button(is_active)
+                    .aria_label(text.clone())
                     .w(px(w))
                     .flex_shrink_0()
                     .px(px(6.))

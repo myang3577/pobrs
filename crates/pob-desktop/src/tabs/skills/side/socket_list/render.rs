@@ -56,6 +56,7 @@ impl SocketGroupsList {
             .debug_selector(move || format!("socket-group-row-{index}"))
             .relative()
             .role(Role::ListBoxOption)
+            .aria_selected(is_selected)
             .w_full()
             .px(px(5.))
             .py(px(2.))

@@ -129,6 +129,7 @@ impl GemSelect {
             )))
             .debug_selector(move || format!("gem-option-row-{list_idx}"))
             .role(Role::ListBoxOption)
+            .aria_selected(self.selected_idx == Some(list_idx))
             .h(px(ROW_HEIGHT_PX))
             .w_full()
             .px(px(6.))

@@ -16,6 +16,7 @@ use super::super::role::TreeEdits;
 use crate::session::SessionController;
 use crate::widgets::colors;
 use crate::widgets::stat_deltas::render_stat_deltas;
+use crate::widgets::toggle_button::ToggleButton;
 
 const PREVIEW_DEBOUNCE: Duration = Duration::from_millis(80);
 
@@ -264,6 +265,8 @@ fn render_effect_button<V: 'static>(
 
     div()
         .id(("mastery-effect-opt", effect_id))
+        .toggle_button(is_active)
+        .aria_label(label.clone())
         .w_full()
         .px(px(8.))
         .py(px(6.))
