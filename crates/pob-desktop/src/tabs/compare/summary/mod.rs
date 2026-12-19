@@ -9,7 +9,7 @@ use gpui::{
     App, AppContext, Context, Entity, IntoElement, Pixels, Point, Render, Subscription, Window,
     div, prelude::*, px,
 };
-use pob_app::{CancelToken, ComparePowerCategories, ComparePowerReport};
+use pob_build::{CancelToken, ComparePowerCategories, ComparePowerReport};
 use pob_core::Game;
 use pob_workbench::views::compare::power::PowerColumn;
 use rubigo::{Select, SelectEntry, SelectEvent};
@@ -220,8 +220,8 @@ impl CompareSummary {
         let stats: Vec<(String, String)> = power_stat_options(game)
             .into_iter()
             .filter_map(|option| match option.metric {
-                pob_app::PowerMetric::Stat(stat) => Some((option.label, stat)),
-                pob_app::PowerMetric::OffenseDefense => None,
+                pob_build::PowerMetric::Stat(stat) => Some((option.label, stat)),
+                pob_build::PowerMetric::OffenseDefense => None,
             })
             .collect();
         let entries = std::iter::once(SelectEntry::option(NO_METRIC))

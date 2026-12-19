@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, Context, Entity, FontWeight, Hsla, IntoElement, ParentElement, ScrollHandle,
     SharedString, Styled, Subscription, div, prelude::*, px, rgb,
 };
-use pob_app::{NodePowerResult, PowerMetric};
+use pob_build::{NodePowerResult, PowerMetric};
 use pob_core::Game;
 use pob_workbench::views::tree::nodes::TreeNodeView;
 use rubigo::{Checkbox, Scrollbar, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use pob_app::{GameData, SavedBuildList, SavedKind};
+use pob_build::{GameData, SavedBuildList, SavedKind};
 use pob_core::Game;
 use pob_data_gen::default_tree_version;
 

@@ -1,6 +1,6 @@
 //! Mod Browser search order.
 
-use pob_app::ModBrowserEntry;
+use pob_build::ModBrowserEntry;
 
 /// Ranks matches by substring, all words, and split prefix. Keeps the catalog order within a rank.
 #[must_use]

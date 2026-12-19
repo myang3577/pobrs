@@ -12,7 +12,7 @@ use gpui::{
     App, Context, Div, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
     Subscription, Task, Window, div, prelude::*, px,
 };
-use pob_app::{GemOption, GroupGemStates};
+use pob_build::{GemOption, GroupGemStates};
 use pob_core::Game;
 use pob_workbench::views::skill_views::display::{
     has_imbued_elsewhere, shows_gem_table, support_highlight,
@@ -162,7 +162,7 @@ impl SkillGroupDetail {
         &self,
         gem_index: usize,
         cx: &App,
-    ) -> Option<pob_app::CancelToken> {
+    ) -> Option<pob_build::CancelToken> {
         self.rows.get(gem_index).and_then(|(row, _)| {
             row.read(cx)
                 .gem_select()

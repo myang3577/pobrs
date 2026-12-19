@@ -1,6 +1,6 @@
 //! Tests for saved settings and reopening a build at startup.
 
-use pob_app::SavedKind;
+use pob_build::SavedKind;
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 

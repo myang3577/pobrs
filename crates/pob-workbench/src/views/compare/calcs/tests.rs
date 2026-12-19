@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_app::{
+use pob_build::{
     BreakdownEntry, CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView,
     SkillChoicesUpdate, TextSpan,
 };

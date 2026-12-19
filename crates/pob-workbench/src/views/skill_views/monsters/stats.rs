@@ -1,6 +1,6 @@
 //! Per-gem-level monster stat formulas and row tooltip line formatting.
 
-use pob_app::{MonsterLevelBase, MonsterLibraryCatalog, MonsterOption};
+use pob_build::{MonsterLevelBase, MonsterLibraryCatalog, MonsterOption};
 use pob_core::Game;
 
 use super::filter::monster_category_label;

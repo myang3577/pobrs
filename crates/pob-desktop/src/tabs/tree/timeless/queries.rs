@@ -2,7 +2,7 @@
 //! [`TimelessFinderEntity`].
 
 use gpui::Context;
-use pob_app::{
+use pob_build::{
     ApplyTimelessSeedRequest, CancelToken, TimelessFallbackWeightsRequest,
     TimelessSeedSearchRequest,
 };

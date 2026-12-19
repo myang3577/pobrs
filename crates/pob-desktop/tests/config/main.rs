@@ -11,7 +11,7 @@ mod support;
 mod text;
 
 use gpui::{Bounds, Entity, Focusable, Modifiers, Pixels, TestAppContext, VisualTestContext};
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use pob_desktop::actions::SelectTab5;
 use pob_desktop::tabs::config::ConfigTab;
 use pob_desktop::{DesktopApp, WorkbenchStore};

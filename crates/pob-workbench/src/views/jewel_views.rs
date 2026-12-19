@@ -2,11 +2,11 @@
 
 use std::collections::BTreeSet;
 
-use pob_app::is_jewel_text;
+use pob_build::is_jewel_text;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
-use pob_app::active_spec;
+use pob_build::active_spec;
 
 use super::item_title;
 

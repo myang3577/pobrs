@@ -4,7 +4,7 @@ use gpui::{
     Context, Entity, EventEmitter, Focusable, IntoElement, ParentElement, Render, Styled, Task,
     Window, div, prelude::*, px,
 };
-use pob_app::{PlannerNote, PlannerNoteTarget};
+use pob_build::{PlannerNote, PlannerNoteTarget};
 use rubigo::{Button, Modal, TextArea, Theme};
 
 use super::note_markup::{

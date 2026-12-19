@@ -9,7 +9,7 @@ use gpui::{
     IntoElement, KeyBinding, MouseButton, Pixels, Render, ScrollHandle, Subscription, Task, Window,
     actions, anchored, deferred, div, point, prelude::*, px, rgb,
 };
-use pob_app::{BreakdownCellTooltip, CellBreakdownView};
+use pob_build::{BreakdownCellTooltip, CellBreakdownView};
 use pob_core::Game;
 use pob_workbench::views::calcs_tab::NodePreview;
 use rubigo::{Scrollbar, Theme, layers};

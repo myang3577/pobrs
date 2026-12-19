@@ -23,7 +23,7 @@ flowchart TD
     DESKTOP["crates/pob-desktop (GPUI app shell)"] --> WORKBENCH["crates/pob-workbench (desktop state and views)"]
     DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
     DESKTOP --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
-    WORKBENCH --> APP["crates/pob-app (unified session + game switcher)"]
+    WORKBENCH --> APP["crates/pob-build (build facade for both games)"]
     TREEMODEL --> APP
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
@@ -45,11 +45,11 @@ flowchart TD
   cluster and timeless jewels), skill resolution, config options, and calc engine.
 - **`crates/pob-poe2`**: PoE 2 data loaders, mod parser, item parser, weapon-set passive trees,
   spirit reservation, uncut/meta gem rules, charms, config options, and calc engine.
-- **`crates/pob-app`**: `BuildState` manages the active build and the loaded `GameData` for both
+- **`crates/pob-build`**: `BuildState` manages the active build and the loaded `GameData` for both
   games. It handles game switching, build import/export, undo history, passive tree editing,
   node power, and summary view models.
 - **`crates/pob-workbench`**: Synchronous desktop API for build views, edits, saved builds, shared
-  items and sets, settings, import, and visual assets. It runs on `pob-app` and lets the desktop
+  items and sets, settings, import, and visual assets. It runs on `pob-build` and lets the desktop
   shell choose how to schedule work.
 - **`crates/pob-tree-model`**: The passive tree as data, without a UI toolkit: the positioned
   graph with orbit arcs and background art, the camera (pan, zoom, fit), the hit test, paths and
@@ -62,7 +62,7 @@ flowchart TD
   versioned internal data bundles.
 - **`crates/pob-fixtures`**: Test data that the tests of several crates share.
 - **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
-  stat snapshots, runs `pob-app`, compares outputs under tolerance rules, and produces scorecards.
+  stat snapshots, runs `pob-build`, compares outputs under tolerance rules, and produces scorecards.
 - **`crates/rubigo`**: Shared theme, fonts, and generic GPUI controls.
 - **`crates/pob-desktop`**: Native GPUI desktop application (`pobrs` binary) built on `rubigo`,
   `pob-workbench`, and `pob-tree-model`: window shell, header, sidebar, tabs, modals, keyboard
@@ -94,7 +94,7 @@ all of its data, also the data that `pobrs` does not use.
 
 - **Model and the rest**: `pob_core::build_xml` has a type for each element that `pobrs` uses. Each
   type has an `unmodeled` field with the attributes and child elements that the reader did not
-  read. `pob-app` writes them back on the same element. Comments and the blank space between
+  read. `pob-build` writes them back on the same element. Comments and the blank space between
   elements are not data.
 - **Edits**: Unmodeled data is part of its element. A delete removes it, a copy copies it, and an
   undo restores it. A pasted skill group is a new group, so it has none. An edit of the custom
@@ -107,7 +107,7 @@ all of its data, also the data that `pobrs` does not use.
   a number, as upstream does.
 - **Granted skill groups**: Upstream adds a socket group for each skill that an item or a passive
   grants, and removes the groups whose skill nothing grants, when it calculates a build. The engine
-  of each game has `with_granted_groups`, which does the same. `pob-app` applies it when it imports
+  of each game has `with_granted_groups`, which does the same. `pob-build` applies it when it imports
   a build, when the game data loads, and after each edit, so the Skills tab, the main skill
   selectors, the saved file, undo, and the calculation use one list of groups.
 - **Passive tree URL**: A save writes the `<URL>` of each spec from its nodes. When the URL format
@@ -140,8 +140,8 @@ all of its data, also the data that `pobrs` does not use.
   `{custom}` or bench-crafted line that takes no affix slot.
 - **Set controls**: The tree, item, skill, and config set selectors open managers for naming,
   copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
-- **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
-  While the user types, `pob_app::check_build_input` tells the import box if the text is a link, a
+- **Build site links**: `pob_build::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
+  While the user types, `pob_build::check_build_input` tells the import box if the text is a link, a
   code, or neither, as upstream. As upstream, Import downloads the build of a link at once. A `pob:`
   link that opens the app asks before the download. Each request, also after a redirect, must go to
   an HTTPS address of these sites.

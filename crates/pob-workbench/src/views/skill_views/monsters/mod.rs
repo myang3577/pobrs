@@ -14,7 +14,7 @@ pub use stats::{
 
 #[cfg(test)]
 mod tests {
-    use pob_app::{MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption};
+    use pob_build::{MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption};
     use pob_core::Game;
     use pob_data_gen::game_data::MonsterCategory;
 

@@ -1,5 +1,5 @@
 [package]
-name = "pob-app"
+name = "pob-build"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

@@ -13,7 +13,7 @@ use gpui::{
     App, Bounds, Context, Entity, EventEmitter, Focusable, KeyDownEvent, Pixels, ScrollStrategy,
     Subscription, Task, UniformListScrollHandle, Window, prelude::*,
 };
-use pob_app::GemOption;
+use pob_build::GemOption;
 use pob_core::build_xml::GemOptions;
 use pob_workbench::views::skill_views::GemView;
 use pob_workbench::views::skill_views::gem_search::{

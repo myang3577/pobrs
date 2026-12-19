@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
-  "crates/pob-app",
+  "crates/pob-build",
   "crates/pob-core",
   "crates/pob-data-gen",
   "crates/pob-desktop",
@@ -20,7 +20,7 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
-pob-app = { version = "0.1.0", path = "crates/pob-app" }
+pob-build = { version = "0.1.0", path = "crates/pob-build" }
 pob-core = { version = "0.1.0", path = "crates/pob-core" }
 pob-data-gen = { version = "0.1.0", path = "crates/pob-data-gen" }
 pob-fixtures = { version = "0.1.0", path = "crates/pob-fixtures" }

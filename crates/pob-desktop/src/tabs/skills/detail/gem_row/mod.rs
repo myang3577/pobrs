@@ -10,7 +10,7 @@ use gpui::{
     Bounds, Context, Entity, EventEmitter, Pixels, SharedString, Subscription, Task, Window,
     prelude::*,
 };
-use pob_app::{GemTooltip, GemUpdate, PreviewStatDelta, SkillEditPreview};
+use pob_build::{GemTooltip, GemUpdate, PreviewStatDelta, SkillEditPreview};
 use pob_workbench::gems::GemSocket;
 use pob_workbench::views::skill_views::GemView;
 use pob_workbench::views::skill_views::display::CORRUPTION_OPTIONS;

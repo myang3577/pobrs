@@ -1,5 +1,5 @@
 use gpui::{Focusable, TestAppContext};
-use pob_app::SavedBuildsStore;
+use pob_build::SavedBuildsStore;
 use pob_core::build_xml::{BuildDocument, PartyBox};
 
 use super::PartyTest;

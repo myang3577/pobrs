@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
-use pob_app::{BuildState, GameData};
+use pob_build::{BuildState, GameData};
 use pob_core::Game;
 
 /// Data directory relative to a checkout.

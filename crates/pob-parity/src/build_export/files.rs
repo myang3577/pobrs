@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use pob_app::{
+use pob_build::{
     BuildPlannerSets, BuildPlannerText, GameData, build_planner_file,
     build_planner_generated_item_text, build_planner_loadout_files,
 };

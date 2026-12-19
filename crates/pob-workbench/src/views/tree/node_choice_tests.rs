@@ -1,4 +1,4 @@
-use pob_app::{GameData, PassiveAttribute};
+use pob_build::{GameData, PassiveAttribute};
 use pob_core::Game;
 use serde_json::json;
 

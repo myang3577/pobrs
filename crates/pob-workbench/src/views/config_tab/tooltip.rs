@@ -1,6 +1,6 @@
 //! Configuration option help, condition sources, and preview targets.
 
-use pob_app::{ConfigChoiceView, ConfigOptionView};
+use pob_build::{ConfigChoiceView, ConfigOptionView};
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 
 use super::{value_text, visible::VisibleOption};

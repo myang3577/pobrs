@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
-use pob_app::{FixedWeaponSets, GemCorruption, GroupGemStates};
+use pob_build::{FixedWeaponSets, GemCorruption, GroupGemStates};
 use pob_core::Game;
 
 use super::{GemView, SkillGroupView};
@@ -336,7 +336,7 @@ pub const fn fixed_weapon_set_tooltip(fixed: FixedWeaponSets) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use pob_app::{GroupGemStates, GroupSource};
+    use pob_build::{GroupGemStates, GroupSource};
     use pob_core::Game;
     use pob_core::skills::gem_state::{ActiveSkillEffects, SkillEffect};
 

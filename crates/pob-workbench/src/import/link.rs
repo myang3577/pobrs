@@ -2,7 +2,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::BuildLink;
+use pob_build::BuildLink;
 use pob_core::Game;
 
 use super::download::{download_text, https_get};
@@ -42,7 +42,7 @@ impl Workbench {
     ///
     /// Returns an error if the session is unavailable or the link cannot be parsed.
     pub fn find_build_link(&self, input: &str) -> Result<Option<BuildLinkView>, WorkbenchError> {
-        pob_app::find_build_link(input, self.link_game()?)
+        pob_build::find_build_link(input, self.link_game()?)
             .map(|link| link.map(BuildLinkView::from))
             .map_err(WorkbenchError::from)
     }

@@ -1,6 +1,6 @@
 //! Active build session flags exposed flat on [`crate::BuildView`].
 
-use pob_app::{BuildState, PassiveAttribute};
+use pob_build::{BuildState, PassiveAttribute};
 
 /// Undo/redo, unsaved-change, saved-name, attribute choice, and class state of the active build.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

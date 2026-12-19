@@ -4,7 +4,7 @@ use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use pob_app::GameData;
+use pob_build::GameData;
 use pob_core::Game;
 
 use super::base::render;

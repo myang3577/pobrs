@@ -1,7 +1,7 @@
 //! Column 3 of [`super::MonsterLibraryModal`]: Minion Stats grid, Gem Level input, and Spawns list.
 
 use gpui::{App, Div, Entity, ParentElement, Styled, div, prelude::*, px};
-use pob_app::{MonsterLibraryCatalog, MonsterOption};
+use pob_build::{MonsterLibraryCatalog, MonsterOption};
 use pob_core::Game;
 use pob_workbench::views::skill_views::monsters::compute_monster_stats;
 use rubigo::{TextInput, Theme};

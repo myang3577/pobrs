@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
-use pob_app::GameData;
+use pob_build::GameData;
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 

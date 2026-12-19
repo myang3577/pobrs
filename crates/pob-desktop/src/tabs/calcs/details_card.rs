@@ -1,7 +1,7 @@
 //! Rows of the `View Skill Details` card, and the socket group tooltip of its Socket Group row.
 
 use gpui::{AnyElement, Context, Div, Entity, IntoElement, Task, deferred, div, prelude::*, px};
-use pob_app::{GroupGemStates, MinionSource, MonsterLibrary};
+use pob_build::{GroupGemStates, MinionSource, MonsterLibrary};
 use pob_core::Game;
 use pob_workbench::BuildView;
 use pob_workbench::views::calcs_tab::{

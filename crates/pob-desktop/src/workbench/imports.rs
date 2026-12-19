@@ -1,7 +1,7 @@
 //! Store commands of the Import/Export tab: imports, comparisons, and build settings.
 
 use gpui::Context;
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use pob_workbench::BuildImportSummary;
 use pob_workbench::edit::party::PartyEdit;
 

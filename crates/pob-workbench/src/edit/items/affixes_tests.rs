@@ -1,6 +1,6 @@
 //! Tests for desktop affix pool, affix application, and `PoE` 1 Cluster Jewel operations.
 
-use pob_app::{AffixQuery, AffixSource, AffixType, ApplyAffixRequest};
+use pob_build::{AffixQuery, AffixSource, AffixType, ApplyAffixRequest};
 use pob_core::Game;
 use serde_json::{Value, json};
 
@@ -210,7 +210,7 @@ fn poe1_affix_data() -> (Value, Value, Value) {
     (poe1_bases(), poe1_affixes(), poe1_clusters())
 }
 
-fn poe1_data_with_affixes() -> Result<pob_app::GameData, Box<dyn std::error::Error>> {
+fn poe1_data_with_affixes() -> Result<pob_build::GameData, Box<dyn std::error::Error>> {
     let mut game_data = test_data_internal(Game::Poe1)?;
     let (bases, affixes, clusters) = poe1_affix_data();
     let mut raw = serde_json::to_value(&game_data.data)?;
@@ -351,7 +351,10 @@ fn desktop_poe1_affix_pool_and_apply_support_filters_promotion_bench_and_undo() 
         .find(|item| item.id == 2)
         .ok_or("missing reverted item 2")?;
     assert_eq!(reverted.craft_state.rarity, "NORMAL");
-    assert_eq!(reverted.craft_state.mods, [] as [pob_app::TaggedModLine; 0]);
+    assert_eq!(
+        reverted.craft_state.mods,
+        [] as [pob_build::TaggedModLine; 0]
+    );
 
     assert!(
         state

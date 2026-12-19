@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::time::Instant;
 
-use pob_app::{BuildState, GameData, active_spec, active_spec_index, evaluate_build};
+use pob_build::{BuildState, GameData, active_spec, active_spec_index, evaluate_build};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::load::{CorpusBuild, elapsed_ms};

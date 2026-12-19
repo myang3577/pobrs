@@ -315,7 +315,7 @@ fn apply_patch<D: EditingDialog>(
     dialog: &mut D,
     store: &Entity<WorkbenchStore>,
     item_id: u32,
-    patch: pob_app::ItemCraftPatch,
+    patch: pob_build::ItemCraftPatch,
     cx: &mut Context<D>,
 ) {
     apply_edit(

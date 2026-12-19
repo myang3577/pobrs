@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use pob_app::{
+use pob_build::{
     GameData, UnifiedCalcOutput, convert_legacy_formats, drop_disconnected_nodes, evaluate_build,
 };
 use pob_core::Game;

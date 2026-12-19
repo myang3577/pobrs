@@ -9,7 +9,7 @@ use gpui::{
     Anchor, AnyElement, Context, IntoElement, Task, Window, anchored, deferred, div, point,
     prelude::*, px,
 };
-use pob_app::{ComparePowerCategory, ComparePowerRow};
+use pob_build::{ComparePowerCategory, ComparePowerRow};
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
 use pob_workbench::BuildView;

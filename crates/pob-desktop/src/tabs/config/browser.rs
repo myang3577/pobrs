@@ -10,7 +10,7 @@ use gpui::{
     ParentElement, Render, ScrollStrategy, Styled, Subscription, Task, Window, actions, deferred,
     div, prelude::*, px, relative, rgb,
 };
-use pob_app::ModBrowserEntry;
+use pob_build::ModBrowserEntry;
 use pob_core::Game;
 use pob_workbench::views::config_tab::mod_search::filter;
 use rubigo::{Button, List, ListEvent, Modal, TextInput, TextInputEvent, Theme};

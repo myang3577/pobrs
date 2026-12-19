@@ -6,7 +6,7 @@ use gpui::{
     App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, WeakEntity, div,
     prelude::*, px,
 };
-use pob_app::{TreeVersionOption, TreeVersions};
+use pob_build::{TreeVersionOption, TreeVersions};
 use rubigo::{Button, Modal, Select, SelectEvent, Theme};
 
 use super::{clear_select_labels, compact_above_select, sync_select_labels};

@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 use std::time::Instant;
 
-use pob_app::GameData;
+use pob_build::GameData;
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::GameConstants;

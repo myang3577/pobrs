@@ -5,7 +5,7 @@
 use std::collections::VecDeque;
 
 use gpui::{Context, Entity, EventEmitter, Subscription, Task};
-use pob_app::BuildDiff;
+use pob_build::BuildDiff;
 use pob_workbench::edit::sets::compare::{CompareView, ComparedEdit};
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
 

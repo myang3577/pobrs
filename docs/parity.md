@@ -36,7 +36,7 @@ PoE 2 Docker containers (`Dockerfile` in each upstream repo) running `src/Headle
 flowchart TD
     XML["Build XML (pobrs-parity/{poe1,poe2}/builds/)"] --> LUA["Docker Lua PoB1/PoB2 (HeadlessWrapper.lua)"]
     LUA --> GOLD["Golden JSON (pobrs-parity/{poe1,poe2}/golden/)"]
-    XML --> RS["pobrs engine (pob-app)"]
+    XML --> RS["pobrs engine (pob-build)"]
     RS --> DIFF["pob-parity verify"]
     GOLD --> DIFF
     DIFF --> SCORE["Parity scorecard (JSON + Markdown)"]

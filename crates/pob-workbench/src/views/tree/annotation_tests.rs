@@ -18,7 +18,7 @@ const ANNOTATED_XML: &str = "<PathOfBuilding><Build level=\"30\" className=\"Mar
 
 /// Test game data with each node in its own group: the socket at the origin, `Brute` inside the
 /// small radius, and the start far outside it.
-pub(crate) fn positioned_data() -> Result<pob_app::GameData, Box<dyn std::error::Error>> {
+pub(crate) fn positioned_data() -> Result<pob_build::GameData, Box<dyn std::error::Error>> {
     let mut game_data = test_data_internal(Game::Poe1)?;
     let mut tree = serde_json::to_value(&game_data.tree)?;
     tree["groups"] = json!([
@@ -46,7 +46,7 @@ fn view_lists_anointed_nodes_and_jewel_radii_once_game_data_loads() -> TestResul
     let unloaded = state.build_view()?.ok_or("missing view")?;
     assert_eq!(
         unloaded.tree_annotations,
-        pob_app::PassiveTreeAnnotations::default()
+        pob_build::PassiveTreeAnnotations::default()
     );
 
     state.lock()?.load_game_data(positioned_data()?);

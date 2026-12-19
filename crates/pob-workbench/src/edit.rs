@@ -4,7 +4,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::{BuildError, BuildState, GemPick};
+use pob_build::{BuildError, BuildState, GemPick};
 use pob_core::Game;
 
 use crate::{BuildView, Workbench};

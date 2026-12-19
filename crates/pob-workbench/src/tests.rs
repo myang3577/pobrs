@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use pob_app::GameData;
+use pob_build::GameData;
 
 use super::*;
 

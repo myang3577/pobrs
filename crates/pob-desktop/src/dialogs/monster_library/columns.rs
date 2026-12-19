@@ -5,7 +5,7 @@ use gpui::{
     ClickEvent, Context, Div, FontWeight, IntoElement, KeyDownEvent, ParentElement, Render, Role,
     SharedString, Stateful, Styled, Window, div, prelude::*, px,
 };
-use pob_app::{MonsterLibrary, MonsterOption};
+use pob_build::{MonsterLibrary, MonsterOption};
 use pob_core::Game;
 use pob_workbench::views::skill_views::monsters::{MONSTER_CATEGORIES, monster_category_label};
 use rubigo::{Button, Checkbox, Theme};

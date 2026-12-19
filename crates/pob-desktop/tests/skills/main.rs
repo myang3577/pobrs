@@ -6,7 +6,7 @@ mod regressions;
 mod support;
 
 use gpui::{ClipboardItem, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
-use pob_app::MonsterLibrary;
+use pob_build::MonsterLibrary;
 use pob_core::Game;
 use pob_desktop::actions::{SelectTab2, Undo};
 use pob_desktop::tabs::TabId;

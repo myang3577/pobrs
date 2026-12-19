@@ -1,4 +1,4 @@
-//! Gem hover tooltip card rendering [`pob_app::GemTooltip`] lines, optional `PoE` 2 gem artwork,
+//! Gem hover tooltip card rendering [`pob_build::GemTooltip`] lines, optional `PoE` 2 gem artwork,
 //! quality preview lines, and stat change diffs.
 
 use std::sync::Arc;
@@ -8,7 +8,7 @@ use gpui::{
     RenderImage, RenderOnce, SharedString, Styled, StyledImage, StyledText, Window, div, img,
     prelude::FluentBuilder, px, rgb, rgba,
 };
-use pob_app::{GemLineStyle, GemTextColor, GemTooltip, GemTooltipLine, PreviewStatDelta};
+use pob_build::{GemLineStyle, GemTextColor, GemTooltip, GemTooltipLine, PreviewStatDelta};
 use pob_core::Game;
 use pob_data_gen::assets::SpriteRect;
 use pob_workbench::Workbench;

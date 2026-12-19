@@ -9,7 +9,7 @@ mod tests;
 
 use std::collections::BTreeMap;
 
-use pob_app::SkillChoicesUpdate;
+use pob_build::SkillChoicesUpdate;
 use pob_core::Game;
 
 use crate::edit::sets::compare::ComparedEdit;

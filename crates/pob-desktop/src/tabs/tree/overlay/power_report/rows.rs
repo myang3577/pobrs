@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use pob_app::{ClusterNotablePower, NodePowerEntry, NodePowerResult};
+use pob_build::{ClusterNotablePower, NodePowerEntry, NodePowerResult};
 use pob_data_gen::tree::NodeKind as DataNodeKind;
 use pob_workbench::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 use rustc_hash::FxHashMap;
@@ -258,7 +258,7 @@ pub(crate) fn power_report_rows(
 
 #[cfg(test)]
 mod tests {
-    use pob_app::{
+    use pob_build::{
         ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric,
     };
     use pob_data_gen::tree::NodeKind as DataNodeKind;

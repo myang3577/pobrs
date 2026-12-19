@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use gpui::{App, Context};
-use pob_app::{LoadoutEdit, LoadoutSelection, SavedBuildList, SavedKind, SetKind};
+use pob_build::{LoadoutEdit, LoadoutSelection, SavedBuildList, SavedKind, SetKind};
 use pob_workbench::library::shared_item_sets::{SharedItemSetEdit, SharedItemSetView};
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
 

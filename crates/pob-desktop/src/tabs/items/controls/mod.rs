@@ -177,7 +177,7 @@ impl ItemControls {
     }
 
     /// Applies crafting `patch` to the item.
-    fn patch(&mut self, patch: pob_app::ItemCraftPatch, cx: &mut Context<Self>) {
+    fn patch(&mut self, patch: pob_build::ItemCraftPatch, cx: &mut Context<Self>) {
         let item_id = self.item_id;
         self.edit(move |wb| wb.update_item_craft(item_id, patch), cx);
     }

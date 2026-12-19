@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use pob_app::GameData;
+use pob_build::GameData;
 use pob_core::Game;
 
 use crate::{Workbench, WorkbenchError};

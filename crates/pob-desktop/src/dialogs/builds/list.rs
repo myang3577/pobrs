@@ -6,7 +6,7 @@ use gpui::{
     App, Div, ElementId, FocusHandle, FontWeight, KeyDownEvent, ParentElement, Role, SharedString,
     Stateful, Styled, Window, div, prelude::*, px, rgb, white,
 };
-use pob_app::SavedKind;
+use pob_build::SavedKind;
 use rubigo::{Button, Theme};
 
 use super::rules::{

@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use gpui::{Context, Entity, Task};
-use pob_app::{CalcSectionView, CalcsSkillTarget, SkillChoices};
+use pob_build::{CalcSectionView, CalcsSkillTarget, SkillChoices};
 use pob_workbench::views::breakdown::CalcsInspectView;
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
 

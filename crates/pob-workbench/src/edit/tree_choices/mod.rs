@@ -7,7 +7,7 @@ mod tests;
 
 use crate::WorkbenchError;
 
-use pob_app::{ClassChange, NodeDiffPreview, PassiveAttribute};
+use pob_build::{ClassChange, NodeDiffPreview, PassiveAttribute};
 
 use crate::{BuildView, Workbench};
 

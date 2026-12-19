@@ -9,7 +9,7 @@ use gpui::{
     App, Bounds, Context, Entity, IntoElement, Pixels, ScrollHandle, Styled, Task, WeakEntity,
     canvas, px,
 };
-use pob_app::ConfigSectionView;
+use pob_build::ConfigSectionView;
 use pob_core::Game;
 use pob_workbench::views::config_tab::layout::{SectionSize, column_count, section_positions};
 

@@ -14,7 +14,7 @@ pub mod views;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use pob_app::{
+use pob_build::{
     BuildError, BuildState, GameData, SavedBuildsStore, SharedItemsStore, UnifiedCalcOutput,
     active_spec,
 };
@@ -77,7 +77,7 @@ impl Workbench {
     ///
     /// Returns an error if the input is invalid or the session cannot import it.
     pub fn import_build(&self, input: &str) -> Result<BuildImportSummary, WorkbenchError> {
-        self.import_build_to(input, pob_app::ImportTarget::New, None)
+        self.import_build_to(input, pob_build::ImportTarget::New, None)
     }
 
     /// Builds the UI view of the active build using an already-calculated output. `state` is

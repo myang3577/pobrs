@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window,
     anchored, deferred, div, point, prelude::*, px, rgba,
 };
-use pob_app::GemUpdate;
+use pob_build::GemUpdate;
 use pob_core::Game;
 use pob_workbench::views::skill_views::GemView;
 use pob_workbench::views::skill_views::display::{gem_count_tooltip, shows_gem_count};

@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-use pob_app::{GemOption, GemRankEntry};
+use pob_build::{GemOption, GemRankEntry};
 use pob_core::build_xml::{DefaultGemLevel, GemOptions, SupportGemTypes};
 use pob_data_gen::game_data::GemListing;
 
@@ -269,7 +269,7 @@ pub fn gem_mark(gem: &GemOption, sort: &GemSort<'_>) -> Option<GemMark> {
 
 #[cfg(test)]
 mod tests {
-    use pob_app::{GemOption, GemRankEntry};
+    use pob_build::{GemOption, GemRankEntry};
     use pob_core::build_xml::{DefaultGemLevel, GemOptions, SupportGemTypes};
     use pob_data_gen::game_data::GemListing;
 

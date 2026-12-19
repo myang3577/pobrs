@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pob_app::{GameData, import_build_input, settle_imported_build};
+use pob_build::{GameData, import_build_input, settle_imported_build};
 use serde::{Deserialize, Serialize};
 
 use crate::ledger::{self, Entries, LedgerReport};

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use pob_app::{ClusterNode, GameData, cluster_subgraphs};
+use pob_build::{ClusterNode, GameData, cluster_subgraphs};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::{PassiveTreeData, TreeGroup, TreeNode, node_position};

@@ -3,7 +3,7 @@
 //! power report.
 
 use crate::WorkbenchError;
-use pob_app::{
+use pob_build::{
     BuildDiff, BuildError, BuildState, CalcsSide, CalcsSkillTarget, CancelToken,
     ComparePowerCategories, ComparePowerReport, ComparedItemPlace, GroupGemStates, ItemDiffPreview,
     LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate, calcs_breakdown_differences,

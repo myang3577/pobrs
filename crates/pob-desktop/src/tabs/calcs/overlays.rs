@@ -9,7 +9,7 @@ use gpui::{
     Point, Render, Role, Subscription, Task, WeakEntity, Window, canvas, deferred, div, point,
     prelude::*, px,
 };
-use pob_app::{CalcSectionView, CalcsSkillTarget};
+use pob_build::{CalcSectionView, CalcsSkillTarget};
 use pob_workbench::settings::view_state::ViewStateChange;
 use pob_workbench::views::calcs_tab::section_width_px;
 use rubigo::{Theme, layers};

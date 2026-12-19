@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use pob_app::{expansion_socket_max_size, is_child_expansion_socket};
+use pob_build::{expansion_socket_max_size, is_child_expansion_socket};
 use pob_core::Game;
 use pob_data_gen::tree::{
     NodeKind as DataKind, PassiveTreeData, TreeGroup, TreeNode, node_position, orbit_radius,

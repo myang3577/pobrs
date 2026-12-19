@@ -1,6 +1,6 @@
 //! Summary of an imported build for the desktop UI.
 
-use pob_app::BuildImport;
+use pob_build::BuildImport;
 use pob_core::Game;
 
 /// Metadata of an imported build.

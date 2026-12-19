@@ -6,7 +6,7 @@ use gpui::{
     anchored, canvas, deferred, div, img, point, prelude::*, px, quad, rgb, rgba, size,
     transparent_black,
 };
-use pob_app::BreakdownCellTooltip;
+use pob_build::BreakdownCellTooltip;
 use pob_core::Game;
 use pob_workbench::Workbench;
 use pob_workbench::views::calcs_tab::{

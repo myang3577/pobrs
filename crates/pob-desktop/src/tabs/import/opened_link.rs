@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, Global, Subscription, Task, WeakEntity, Window,
     div, prelude::*, px,
 };
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use pob_workbench::import::OpenedLinks;
 use pob_workbench::import::link::BuildLinkView;
 use rubigo::{Button, Modal, Theme};

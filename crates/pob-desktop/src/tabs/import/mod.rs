@@ -11,7 +11,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, IntoElement, Render,
     ScrollHandle, Subscription, WeakEntity, Window, div, prelude::*, px,
 };
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use pob_core::Game;
 use rubigo::{Select, TextInput, Theme};
 

@@ -14,7 +14,7 @@ pub use prepared::PreparedPlannerExport;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use pob_app::{
+use pob_build::{
     BuildPlannerFile, BuildPlannerSets, BuildPlannerText, build_planner_display_path,
     build_planner_path,
 };

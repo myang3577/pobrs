@@ -1,7 +1,7 @@
 //! The tree, skill, item, and config set of the compared build, as upstream's set row.
 
 use gpui::{App, Context, Entity, IntoElement, Subscription, prelude::*};
-use pob_app::LoadoutSelection;
+use pob_build::LoadoutSelection;
 use pob_workbench::BuildView;
 use pob_workbench::edit::sets::compare::ComparedEdit;
 use rubigo::{Select, SelectEntry, SelectEvent};

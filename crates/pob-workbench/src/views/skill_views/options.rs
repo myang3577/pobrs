@@ -1,6 +1,6 @@
 //! Gem Options display choices, tooltips, and sort-field mappings.
 
-use pob_app::GemRankStat;
+use pob_build::GemRankStat;
 use pob_core::Game;
 use pob_core::build_xml::{DefaultGemLevel, GemSortField, SupportGemTypes};
 
@@ -185,7 +185,7 @@ pub const fn sort_field_rank_stat(field: GemSortField) -> GemRankStat {
 
 #[cfg(test)]
 mod tests {
-    use pob_app::GemRankStat;
+    use pob_build::GemRankStat;
     use pob_core::Game;
     use pob_core::build_xml::{DefaultGemLevel, GemSortField, SupportGemTypes};
 

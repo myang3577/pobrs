@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use pob_app::is_child_expansion_socket;
+use pob_build::is_child_expansion_socket;
 use pob_core::Game;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode, node_position};
 

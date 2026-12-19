@@ -7,7 +7,7 @@ mod render;
 use std::sync::Arc;
 
 use gpui::{App, Context, Entity, Subscription, Task};
-use pob_app::GroupGemStates;
+use pob_build::GroupGemStates;
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
 

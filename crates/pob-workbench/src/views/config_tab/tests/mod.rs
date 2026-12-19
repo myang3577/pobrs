@@ -4,7 +4,7 @@ mod catalog;
 mod options;
 mod tooltip;
 
-use pob_app::{ConfigChoiceView, ConfigOptionView, ConfigSectionView};
+use pob_build::{ConfigChoiceView, ConfigOptionView, ConfigSectionView};
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 
 use super::{OptionRow, option_rows};

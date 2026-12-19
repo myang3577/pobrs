@@ -1,4 +1,4 @@
-use pob_app::GroupWeaponSets;
+use pob_build::GroupWeaponSets;
 use pob_core::build_xml::SkillWeaponSets;
 use pob_core::{CalcMode, Game};
 

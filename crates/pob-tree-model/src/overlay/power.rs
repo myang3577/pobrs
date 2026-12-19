@@ -1,6 +1,6 @@
 //! The ring colors of the power heatmap.
 
-use pob_app::{NodePowerResult, PowerMetric};
+use pob_build::{NodePowerResult, PowerMetric};
 use rustc_hash::FxHashMap;
 
 use crate::color::Rgba;

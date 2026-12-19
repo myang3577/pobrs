@@ -1,7 +1,7 @@
 //! The `PoE` 1 Add Implicit to Item dialog (upstream `Modules/AddImplicitPopup.lua`): Source,
 //! Sort by, and Type and Modifier, or the text of a custom implicit.
 
-use pob_app::{
+use pob_build::{
     AddImplicitRequest, ImplicitGroupOption, ImplicitModOption, ImplicitSourceId,
     ImplicitSourceOptions,
 };

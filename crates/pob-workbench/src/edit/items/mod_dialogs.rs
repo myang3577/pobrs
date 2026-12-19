@@ -1,6 +1,6 @@
 //! The Enchant Item, Corrupt Item / Corrupted Item, and Add Implicit dialogs.
 
-use pob_app::{
+use pob_build::{
     AddImplicitRequest, CorruptItemRequest, ImplicitSourceId, ItemAffixPreviews,
     ItemCorruptOptions, ItemEnchantmentCatalog, ItemImplicitOptions,
 };

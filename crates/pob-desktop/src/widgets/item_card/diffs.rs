@@ -4,7 +4,7 @@ use gpui::{
     AnyElement, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled, div,
     px, rgb,
 };
-use pob_app::{ItemComparison, PreviewStatDelta};
+use pob_build::{ItemComparison, PreviewStatDelta};
 use pob_workbench::views::items::pool::comparison_heading;
 use rubigo::Theme;
 

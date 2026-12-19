@@ -12,7 +12,7 @@ use gpui::{
     AnyElement, App, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, Window, div, prelude::*, px,
 };
-use pob_app::SetKind;
+use pob_build::SetKind;
 use rubigo::{Button, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};
 
 use super::item_tooltip::render_item_set_tooltip;

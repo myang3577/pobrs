@@ -10,7 +10,7 @@ use gpui::{
     AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Subscription,
     Task, Window,
 };
-use pob_app::{CorruptItemRequest, CorruptMode, ItemCorruptOptions};
+use pob_build::{CorruptItemRequest, CorruptMode, ItemCorruptOptions};
 use pob_core::Game;
 use pob_workbench::WorkbenchError;
 use pob_workbench::views::items::mod_dialogs::corrupt::{

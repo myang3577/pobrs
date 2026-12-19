@@ -13,7 +13,7 @@ use gpui::{
     Context, Entity, EventEmitter, IntoElement, Render, ScrollHandle, Subscription, Window, div,
     prelude::*, px, relative,
 };
-use pob_app::MonsterLibrary;
+use pob_build::MonsterLibrary;
 use rubigo::{Button, Tab, Tabs, Theme};
 
 use breakdown_popover::SidebarBreakdownState;

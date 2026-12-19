@@ -2,7 +2,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::{CustomModifierInput, PreviewStatDelta};
+use pob_build::{CustomModifierInput, PreviewStatDelta};
 use pob_data_gen::game_data::ConfigOptionValue;
 
 use crate::{BuildView, Workbench};

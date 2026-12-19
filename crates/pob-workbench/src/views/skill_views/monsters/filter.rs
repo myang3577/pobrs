@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use pob_app::{MonsterLibrary, MonsterOption};
+use pob_build::{MonsterLibrary, MonsterOption};
 use pob_core::Game;
 use pob_data_gen::game_data::MonsterCategory;
 

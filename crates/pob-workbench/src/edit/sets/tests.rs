@@ -1,6 +1,6 @@
 //! Tests for the desktop commands that switch sets and weapon swap.
 
-use pob_app::{LoadoutEdit, LoadoutSelection, SetKind};
+use pob_build::{LoadoutEdit, LoadoutSelection, SetKind};
 
 use crate::tests::loaded_state;
 

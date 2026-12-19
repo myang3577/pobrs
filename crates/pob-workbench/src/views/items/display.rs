@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use pob_app::{DisplayItem, GameData, ItemControlsMeta, ItemCraftState, ItemReader};
+use pob_build::{DisplayItem, GameData, ItemControlsMeta, ItemCraftState, ItemReader};
 use pob_core::build_xml::BuildDocument;
 use pob_core::item::card::ItemCard;
 

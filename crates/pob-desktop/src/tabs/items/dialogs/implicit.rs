@@ -6,7 +6,7 @@ use gpui::{
     AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Subscription,
     Task, Window,
 };
-use pob_app::{
+use pob_build::{
     AddImplicitRequest, ImplicitModOption, ImplicitSourceId, ImplicitSourceOptions,
     ItemImplicitOptions,
 };

@@ -6,7 +6,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use pob_app::{BuildState, SessionStatus};
+use pob_build::{BuildState, SessionStatus};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 

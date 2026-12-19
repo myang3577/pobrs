@@ -6,7 +6,7 @@ use gpui::{
     App, Context, Div, Entity, EventEmitter, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, ParentElement, Render, Styled, Subscription, Task, Window, div, px,
 };
-use pob_app::SetKind;
+use pob_build::SetKind;
 use pob_workbench::library::shared_item_sets::{SharedItemSetEdit, SharedItemSetView};
 
 use super::core::BuildSetCore;

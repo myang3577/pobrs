@@ -6,7 +6,7 @@ use std::rc::Rc;
 use gpui::{
     App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div, prelude::*, px,
 };
-use pob_app::TreeSpecTooltip;
+use pob_build::TreeSpecTooltip;
 use pob_workbench::BuildView;
 use pob_workbench::views::set_views::TreeSpecSummary;
 use rubigo::{Select, SelectEvent, SelectPlacement, Theme};
@@ -251,7 +251,7 @@ pub(crate) fn render_spec_tooltip(tooltip: &TreeSpecTooltip, cx: &App) -> impl I
     )
 }
 
-fn render_spec_refund(refund: pob_app::SpecRefund) -> impl IntoElement {
+fn render_spec_refund(refund: pob_build::SpecRefund) -> impl IntoElement {
     let gold_text = format!("{} Gold", format_thousands(refund.gold));
     let mut refund_block = div()
         .mt(px(3.5))

@@ -1,6 +1,6 @@
 //! The send of the groups to their config set.
 
-use pob_app::CustomModifierInput;
+use pob_build::CustomModifierInput;
 use pob_fixtures::DesktopFixture;
 use pob_workbench::Workbench;
 

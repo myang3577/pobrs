@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, point, px};
-use pob_app::{PowerMetric, SetKind};
+use pob_build::{PowerMetric, SetKind};
 use pob_core::Game;
 use pob_tree_model::search::MatchStep;
 use pob_workbench::settings::view_state::ViewStateChange;

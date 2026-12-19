@@ -1,6 +1,6 @@
 //! The rows that show and the columns of the sections.
 
-use pob_app::{ConfigHeadingView, ConfigOptionView, ConfigSectionView};
+use pob_build::{ConfigHeadingView, ConfigOptionView, ConfigSectionView};
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 
 use super::{TestResult, build, option, saved, section, uses};

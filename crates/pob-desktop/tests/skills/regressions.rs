@@ -1,7 +1,7 @@
 //! Regression tests for Skills tab editing, imbued supports, ranking, and shortcuts.
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
-use pob_app::{PatchField, SkillGroupUpdate};
+use pob_build::{PatchField, SkillGroupUpdate};
 use pob_desktop::WorkbenchStore;
 use pob_workbench::views::skill_views::SkillGroupView;
 

@@ -7,7 +7,7 @@ mod messages;
 mod render;
 
 use gpui::{App, AppContext, Context, Entity, Global, Pixels, Size, Subscription, Task, Window};
-use pob_app::{BuildPlannerSets, build_planner_display_path};
+use pob_build::{BuildPlannerSets, build_planner_display_path};
 use pob_workbench::BuildView;
 use rubigo::{Select, SelectEntry, SelectEvent, TextArea, TextInput, TextInputEvent};
 

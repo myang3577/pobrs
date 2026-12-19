@@ -7,7 +7,7 @@ mod tests;
 
 use std::collections::HashSet;
 
-use pob_app::GroupGemStates;
+use pob_build::GroupGemStates;
 use pob_core::Game;
 
 use crate::views::skill_views::display::supports_by_active;

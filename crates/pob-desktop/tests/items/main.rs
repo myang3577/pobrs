@@ -17,7 +17,7 @@ use gpui::{
     Bounds, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, TestAppContext,
     VisualTestContext,
 };
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_desktop::actions::SelectTab3;
 use pob_desktop::tabs::items::ItemsTab;

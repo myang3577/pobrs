@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use pob_app::GameData;
+use pob_build::GameData;
 use pob_core::Game;
 
 use super::{evaluate_output, round_trip};

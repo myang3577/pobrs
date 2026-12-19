@@ -36,7 +36,7 @@ Rules:
 ## Architecture and Parity Boundaries
 
 - Keep PoE 1 (`pob-poe1`) and PoE 2 (`pob-poe2`) game rules separate; share only game-neutral
-  primitives in `pob-core` and unify game switching in `pob-app`.
+  primitives in `pob-core` and unify game switching in `pob-build`.
 - New builds use the `target_tree` of `docs/upstream-pins.toml`. Its `trees` lists the passive trees
   that exports and releases contain. A build of another tree version is an error.
 - `task dev:desktop` loads game data from the workspace `data/`. Packaged builds load their

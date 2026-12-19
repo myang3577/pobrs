@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_app::{EquippedSlot, ItemChange, ItemComparison, item_craft_state};
+use pob_build::{EquippedSlot, ItemChange, ItemComparison, item_craft_state};
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 
@@ -59,7 +59,7 @@ fn pool_item(spec: &Spec<'_>) -> BuildItemView {
         first_equipped,
         is_jewel: spec.jewel,
         compatible_slots: spec.slots.iter().map(|slot| (*slot).to_owned()).collect(),
-        controls: pob_app::ItemControlsMeta::default(),
+        controls: pob_build::ItemControlsMeta::default(),
     }
 }
 

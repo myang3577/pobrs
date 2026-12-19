@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui::{App, Entity};
-use pob_app::BuildError;
+use pob_build::BuildError;
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
 
 use super::WorkbenchStore;

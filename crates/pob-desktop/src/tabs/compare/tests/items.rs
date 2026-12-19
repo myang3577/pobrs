@@ -2,7 +2,7 @@
 //! hover previews of an item card, the stat changes of `Equip`, and the tree around a jewel socket.
 
 use gpui::{KeyUpEvent, Keystroke, Modifiers, TestAppContext, point, px, size};
-use pob_app::ComparedItemPlace;
+use pob_build::ComparedItemPlace;
 use pob_workbench::BuildView;
 
 use super::CompareTest;

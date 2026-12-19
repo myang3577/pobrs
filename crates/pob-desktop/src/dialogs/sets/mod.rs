@@ -9,7 +9,7 @@ pub mod shared_items;
 pub mod tree_specs;
 pub mod tree_url;
 
-use pob_app::SetKind;
+use pob_build::SetKind;
 use pob_workbench::BuildView;
 
 pub(crate) use list::render_inline_error as render_error_box;

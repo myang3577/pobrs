@@ -1,7 +1,7 @@
 //! Tests for desktop passive tree viewport, toggle, weapon-set, refund preview, anoint ranking,
 //! tree URL, and spec compare commands.
 
-use pob_app::{
+use pob_build::{
     AnointRankResult, BuildError, CancelToken, NodePowerRequest, NodePowerResult, PowerMetric,
     PowerStat, SetKind,
 };
@@ -223,7 +223,7 @@ fn rank_anoints_ranks_unallocated_notables_and_caches_results() -> TestResult {
     let filtered = state.rank_anoints(PowerStat::Life, 0, Some("brute"), &CancelToken::new())?;
     assert_eq!(filtered.entries.len(), 1);
     let empty = state.rank_anoints(PowerStat::Life, 0, Some("missing"), &CancelToken::new())?;
-    assert_eq!(empty.entries, [] as [pob_app::AnointRankEntry; 0]);
+    assert_eq!(empty.entries, [] as [pob_build::AnointRankEntry; 0]);
 
     state.toggle_passive_node(2, 0)?;
     assert_eq!(cached(PowerStat::Life, None)?, None);
@@ -231,7 +231,7 @@ fn rank_anoints_ranks_unallocated_notables_and_caches_results() -> TestResult {
         state
             .rank_anoints(PowerStat::Life, 0, None, &CancelToken::new())?
             .entries,
-        [] as [pob_app::AnointRankEntry; 0]
+        [] as [pob_build::AnointRankEntry; 0]
     );
     Ok(())
 }
@@ -405,7 +405,7 @@ fn desktop_mastery_effect_and_cluster_counts_update_view_and_undo() -> TestResul
 
 /// `PoE 1` test game data with mastery node 4 (linked to node 2) that offers effects 101
 /// (`+50 to maximum Life`) and 102 (`+30 to Strength`).
-fn mastery_test_data() -> Result<pob_app::GameData, Box<dyn std::error::Error>> {
+fn mastery_test_data() -> Result<pob_build::GameData, Box<dyn std::error::Error>> {
     let mut game_data = test_data_internal(Game::Poe1)?;
     let mastery_tree = pob_fixtures::desktop_mastery_tree()?;
     game_data

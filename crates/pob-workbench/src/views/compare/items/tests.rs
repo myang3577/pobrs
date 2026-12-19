@@ -1,6 +1,6 @@
 //! The rows, marks, and expanded lines of the Items view of the Compare tab.
 
-use pob_app::ComparedItemPlace;
+use pob_build::ComparedItemPlace;
 use pob_core::Game;
 
 use super::{

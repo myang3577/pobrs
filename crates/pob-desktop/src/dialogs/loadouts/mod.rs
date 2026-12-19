@@ -8,7 +8,7 @@ use gpui::{
     App, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, Window, px,
 };
-use pob_app::{LoadoutEdit, LoadoutSelection};
+use pob_build::{LoadoutEdit, LoadoutSelection};
 use pob_workbench::views::set_views::NamedLoadoutView;
 use rubigo::Modal;
 

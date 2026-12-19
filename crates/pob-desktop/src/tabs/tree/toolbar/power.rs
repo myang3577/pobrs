@@ -5,7 +5,7 @@ use gpui::{
     App, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Subscription, Window,
     div, prelude::*, px,
 };
-use pob_app::{CancelToken, NodePowerRequest, NodePowerResult, PowerMetric};
+use pob_build::{CancelToken, NodePowerRequest, NodePowerResult, PowerMetric};
 use pob_core::Game;
 use pob_tree_model::color::Rgba;
 use pob_tree_model::overlay::heatmap_colors;

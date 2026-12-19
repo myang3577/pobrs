@@ -4,7 +4,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::BuildError;
+use pob_build::BuildError;
 use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, TimelessFinderState, TreeViewState};
 

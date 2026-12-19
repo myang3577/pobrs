@@ -3,7 +3,7 @@
 //! skill group or gem edit.
 
 use crate::WorkbenchError;
-use pob_app::{
+use pob_build::{
     GemUpdate, MonsterLibrary, PreviewStatDelta, SkillChoicesUpdate, SkillEditPreview,
     SkillGroupPaste, SkillGroupUpdate,
 };
@@ -107,7 +107,7 @@ impl Workbench {
     ///
     /// Returns an error if the active build cannot apply the edit or calculate the result.
     pub fn remove_all_skill_groups(&self) -> Result<BuildView, WorkbenchError> {
-        self.edit(pob_app::BuildState::remove_all_skill_groups)
+        self.edit(pob_build::BuildState::remove_all_skill_groups)
     }
 
     /// Optimizes the sockets of a skill group.

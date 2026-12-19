@@ -8,7 +8,7 @@ use gpui::{
     Context, Entity, IntoElement, SharedString, Subscription, Task, Window, deferred, div,
     prelude::*, px,
 };
-use pob_app::{
+use pob_build::{
     GroupGemStates, MinionChoices, MinionSource, MonsterLibrary, SkillChoices, SkillChoicesUpdate,
 };
 use pob_workbench::BuildView;

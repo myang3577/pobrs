@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::{BuildError, BuildState, GameData, decode_tree_url, evaluate_build};
+use pob_build::{BuildError, BuildState, GameData, decode_tree_url, evaluate_build};
 use pob_core::Game;
 use pob_core::build_xml::{CalculatedResults, lua_tostring};
 use pob_data_gen::tree::PassiveTreeData;

@@ -5,7 +5,7 @@ use crate::WorkbenchError;
 
 use std::collections::BTreeMap;
 
-use pob_app::{
+use pob_build::{
     BuildError, CalcSectionView, CalcsSkillTarget, CalcsView, CellBreakdownView, GameData,
     SkillChoices,
 };
@@ -54,7 +54,7 @@ impl Workbench {
         &self,
         key: &str,
     ) -> Result<Option<CellBreakdownView>, WorkbenchError> {
-        self.read_active_build(|doc, game_data| pob_app::sidebar_breakdown(doc, game_data, key))
+        self.read_active_build(|doc, game_data| pob_build::sidebar_breakdown(doc, game_data, key))
     }
 
     /// Calculates the active build with the main skill of `target`. The build stays unchanged.
@@ -82,7 +82,7 @@ pub(crate) fn calcs_inspect_view(
     target: &CalcsSkillTarget,
     cell: Option<&str>,
 ) -> Result<CalcsInspectView, WorkbenchError> {
-    let view = pob_app::calcs_view(doc, game_data, target, cell)?;
+    let view = pob_build::calcs_view(doc, game_data, target, cell)?;
     Ok(calcs_inspect_view_from(view))
 }
 

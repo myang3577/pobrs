@@ -8,7 +8,7 @@ mod render;
 use std::collections::{BTreeMap, BTreeSet};
 
 use gpui::{AppContext, Context, Subscription};
-use pob_app::PlannerNoteTarget;
+use pob_build::PlannerNoteTarget;
 use pob_workbench::BuildView;
 use pob_workbench::edit::tree_choices::TreeChoice;
 use pob_workbench::views::items::pool::{slot_choices, socket_choices, socketed_ids};

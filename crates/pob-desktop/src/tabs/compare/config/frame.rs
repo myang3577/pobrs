@@ -1,6 +1,6 @@
 //! The sections and rows that a frame of the Config view draws, copied out of both builds.
 
-use pob_app::ConfigSectionView;
+use pob_build::ConfigSectionView;
 use pob_workbench::BuildView;
 use pob_workbench::views::compare::config::compare_config_sections;
 use pob_workbench::views::config_tab::OptionRow;

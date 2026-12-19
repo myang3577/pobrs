@@ -9,7 +9,7 @@ mod tests;
 use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, Pixels, Subscription, Window, px,
 };
-use pob_app::{BuildError, CustomModifierInput};
+use pob_build::{BuildError, CustomModifierInput};
 use pob_core::Game;
 use pob_workbench::views::config_tab::custom_mods::{
     append_line, default_group, new_group, save_groups,
@@ -356,7 +356,7 @@ impl CustomMods {
             return;
         }
         let check = cx.background_executor().spawn(async move {
-            let results = pob_app::check_custom_mod_lines(game, &missing);
+            let results = pob_build::check_custom_mod_lines(game, &missing);
             (missing, results)
         });
         cx.spawn(async move |this, cx| {

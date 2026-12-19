@@ -1,6 +1,6 @@
 //! A snapshot of the paths and contents of a planner export.
 
-use pob_app::{BuildPlannerFile, BuildPlannerSets, BuildPlannerText};
+use pob_build::{BuildPlannerFile, BuildPlannerSets, BuildPlannerText};
 
 use super::{BuildPlannerWrite, WrittenFile, write_files};
 use crate::{Workbench, WorkbenchError};

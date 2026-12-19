@@ -1,6 +1,6 @@
 //! Character details and starting a build.
 
-use pob_app::GemPick;
+use pob_build::GemPick;
 use pob_core::Game;
 
 use crate::tests::loaded_state;

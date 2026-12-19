@@ -1,6 +1,6 @@
 use std::io;
 
-use pob_app::BuildError;
+use pob_build::BuildError;
 
 use super::outcome::{BuildPlannerOutcome, loadout_outcome, single_file_outcome};
 use super::{BuildPlannerWrite, BuildPlannerWriteError, WrittenFile};

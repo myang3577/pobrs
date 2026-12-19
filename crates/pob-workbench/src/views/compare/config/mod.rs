@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use pob_app::{ConfigOptionView, ConfigSectionView};
+use pob_build::{ConfigOptionView, ConfigSectionView};
 use pob_data_gen::game_data::ConfigOptionKind;
 
 use crate::BuildView;

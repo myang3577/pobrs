@@ -1,6 +1,6 @@
 //! Base items and affix pools of a ring for the crafting tests.
 
-use pob_app::{AffixGroupOption, AffixSource, AffixTierOption, AffixType, BaseItemOption};
+use pob_build::{AffixGroupOption, AffixSource, AffixTierOption, AffixType, BaseItemOption};
 
 /// A level 1 ring base named `name`.
 pub(super) fn ring_base(name: &str) -> BaseItemOption {

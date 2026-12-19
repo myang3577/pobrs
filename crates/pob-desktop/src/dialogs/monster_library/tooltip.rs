@@ -1,7 +1,7 @@
 //! Monster row hover tooltip rendering for the Monster Library modal.
 
 use gpui::{App, Div, FontWeight, ParentElement, Styled, div, px};
-use pob_app::MonsterOption;
+use pob_build::MonsterOption;
 use pob_core::Game;
 use pob_workbench::views::skill_views::monsters::{MonsterTooltipLine, monster_tooltip_lines};
 use rubigo::Theme;

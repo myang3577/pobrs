@@ -152,7 +152,7 @@ impl TempDir {
     pub(crate) fn new(prefix: &str) -> Result<Self, Box<dyn std::error::Error>> {
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         let path =
-            std::env::temp_dir().join(format!("pob_app_{prefix}_{}_{nanos}", std::process::id()));
+            std::env::temp_dir().join(format!("pob_build_{prefix}_{}_{nanos}", std::process::id()));
         fs::create_dir_all(&path)?;
         Ok(Self(path))
     }

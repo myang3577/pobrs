@@ -14,7 +14,7 @@ mod tests;
 
 use crate::WorkbenchError;
 
-use pob_app::{
+use pob_build::{
     BuildError, ComparedItem, ItemComparison, ItemCraftPatch, VariantSlot,
     compatible_build_item_slots,
 };
@@ -221,7 +221,7 @@ impl Workbench {
     ///
     /// Returns an error if the active build cannot apply the edit or calculate the result.
     pub fn sort_item_list(&self) -> Result<BuildView, WorkbenchError> {
-        self.edit(pob_app::BuildState::sort_item_list)
+        self.edit(pob_build::BuildState::sort_item_list)
     }
 
     /// Moves an item to another position in the item pool.

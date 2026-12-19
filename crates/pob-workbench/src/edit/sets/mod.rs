@@ -6,7 +6,7 @@ pub mod compare;
 
 use crate::WorkbenchError;
 
-use pob_app::{LoadoutEdit, LoadoutSelection, SetKind};
+use pob_build::{LoadoutEdit, LoadoutSelection, SetKind};
 
 use crate::views::set_views::resolved;
 use crate::{BuildView, Workbench};

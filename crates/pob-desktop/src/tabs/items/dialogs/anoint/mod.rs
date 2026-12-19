@@ -13,7 +13,7 @@ use gpui::{
     AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Task, Window, div, px,
 };
-use pob_app::{AnointPatch, ItemCraftPatch, PowerStat};
+use pob_build::{AnointPatch, ItemCraftPatch, PowerStat};
 use pob_workbench::WorkbenchError;
 use pob_workbench::views::items::crafting::anoint::{
     ANOINT_RANK_STATS, AnointOption, AnointRankSettings, apply_label, filter_notables,

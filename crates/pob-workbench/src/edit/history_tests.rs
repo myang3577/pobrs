@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use pob_app::{SavedBuildList, SavedKind};
+use pob_build::{SavedBuildList, SavedKind};
 
 use crate::Workbench;
 use crate::tests::loaded_state;

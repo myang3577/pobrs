@@ -6,7 +6,7 @@ use std::io;
 use std::path::Path;
 use std::sync::MutexGuard;
 
-use pob_app::{BuildError, BuildState, SharedItemSet};
+use pob_build::{BuildError, BuildState, SharedItemSet};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 

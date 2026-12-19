@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, App, Context, ElementId, Entity, SharedString, Subscription, Window, div,
     prelude::*, px,
 };
-use pob_app::{MinionChoices, PatchField, SkillChoices, SkillChoicesUpdate};
+use pob_build::{MinionChoices, PatchField, SkillChoices, SkillChoicesUpdate};
 use pob_core::{CalcMode, Game};
 use pob_workbench::BuildView;
 use pob_workbench::views::calcs_tab::{CALC_MODE_HELP, CALC_MODES, CalcsOptions};

@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use pob_app::{
+use pob_build::{
     BuildPlannerSets, BuildPlannerText, GameData, build_planner_file, import_build_input,
     settle_imported_build,
 };

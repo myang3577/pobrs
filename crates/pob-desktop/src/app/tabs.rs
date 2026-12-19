@@ -72,7 +72,8 @@ impl DesktopApp {
     /// its own question before an import to the active build.
     pub fn request_import(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
         self.commit_party_draft(cx);
-        if request.target == pob_app::ImportTarget::New && self.store.read(cx).has_unsaved_work() {
+        if request.target == pob_build::ImportTarget::New && self.store.read(cx).has_unsaved_work()
+        {
             self.pending_guard = Some(PendingGuard::Import(request));
             cx.notify();
             return;

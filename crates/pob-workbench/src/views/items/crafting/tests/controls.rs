@@ -1,4 +1,4 @@
-use pob_app::{
+use pob_build::{
     AltVariantControl, FoulbornMod, ItemControlsMeta, ItemRollableMod, VariantOption, VariantSlot,
 };
 

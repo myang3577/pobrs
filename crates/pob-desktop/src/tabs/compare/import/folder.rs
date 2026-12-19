@@ -9,7 +9,7 @@ use gpui::{
     AppContext, Context, Entity, EventEmitter, FocusHandle, IntoElement, ParentElement, Render,
     Subscription, Task, Window, div, prelude::*, px,
 };
-use pob_app::{SavedBuildList, SavedKind};
+use pob_build::{SavedBuildList, SavedKind};
 use pob_core::Game;
 use rubigo::{
     Button, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent,

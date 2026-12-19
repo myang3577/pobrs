@@ -4182,7 +4182,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pob-app"
+name = "pob-build"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.4.3",
@@ -4233,7 +4233,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "image",
- "pob-app",
+ "pob-build",
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
@@ -4261,7 +4261,7 @@ dependencies = [
 name = "pob-parity"
 version = "0.1.0"
 dependencies = [
- "pob-app",
+ "pob-build",
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
@@ -4300,7 +4300,7 @@ version = "0.1.0"
 dependencies = [
  "fancy-regex",
  "image",
- "pob-app",
+ "pob-build",
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
@@ -4313,7 +4313,7 @@ name = "pob-workbench"
 version = "0.1.0"
 dependencies = [
  "image",
- "pob-app",
+ "pob-build",
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",

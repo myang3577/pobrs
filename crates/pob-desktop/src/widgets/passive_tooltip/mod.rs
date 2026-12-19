@@ -12,7 +12,7 @@ use gpui::{
     App, Div, FontWeight, ImageSource, IntoElement, ObjectFit, ParentElement, RenderOnce,
     SharedString, Styled, StyledImage, Window, div, img, prelude::FluentBuilder, px, rgb, rgba,
 };
-use pob_app::NodeDiffPreview;
+use pob_build::NodeDiffPreview;
 use pob_core::item::card::ItemCard;
 use pob_core::tree_annotations::{ThresholdAttribute, TimelessNodeAnnotation};
 use pob_data_gen::assets::GameAssetManifest;

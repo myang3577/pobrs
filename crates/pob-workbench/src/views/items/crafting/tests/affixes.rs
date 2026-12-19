@@ -1,4 +1,4 @@
-use pob_app::{AffixType, ItemAffixSlot};
+use pob_build::{AffixType, ItemAffixSlot};
 
 use super::fixtures::{armor, bench_life, life, strength};
 use crate::views::items::crafting::affixes::{

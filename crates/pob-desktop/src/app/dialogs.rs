@@ -2,7 +2,7 @@
 //! `Loadouts` help.
 
 use gpui::{Context, Entity, Window};
-use pob_app::MonsterLibrary;
+use pob_build::MonsterLibrary;
 
 use super::DesktopApp;
 use super::guard::PendingGuard;

@@ -11,7 +11,7 @@ use gpui::{
     AnyElement, App, Context, Entity, IntoElement, KeyBinding, ParentElement, Render, ScrollHandle,
     Styled, Subscription, WeakEntity, Window, actions, div, prelude::*, px,
 };
-use pob_app::PlannerNoteTarget;
+use pob_build::PlannerNoteTarget;
 use pob_core::Game;
 use pob_workbench::views::skill_views::clipboard::parse_skill_group_text;
 use pob_workbench::views::skill_views::display::socket_group_display_label;
@@ -166,7 +166,7 @@ impl SkillsTab {
         &self,
         gem_index: usize,
         cx: &App,
-    ) -> Option<pob_app::CancelToken> {
+    ) -> Option<pob_build::CancelToken> {
         self.detail
             .read(cx)
             .running_ranking_cancel_token(gem_index, cx)

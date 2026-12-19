@@ -2,7 +2,7 @@
 //! quick-save (`Ctrl/Cmd+S`), and guarded unnamed-build saving (`UnsavedChanges` / `SaveAndClose`).
 
 use gpui::{ClipboardItem, Entity, Modifiers, TestAppContext, VisualTestContext};
-use pob_app::SavedKind;
+use pob_build::SavedKind;
 use pob_desktop::actions::Save;
 use pob_desktop::dialogs::builds::rules::SelectedRow;
 use pob_desktop::{DesktopApp, WorkbenchStore};

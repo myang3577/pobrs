@@ -3,7 +3,7 @@
 //! the card of an item beside its name.
 
 use gpui::{AnyElement, App, Context, Div, Task, Window, div, prelude::*, px};
-use pob_app::{ComparedItemPlace, ItemDiffPreview};
+use pob_build::{ComparedItemPlace, ItemDiffPreview};
 use pob_workbench::BuildView;
 use pob_workbench::views::compare::items::ItemRow;
 use rubigo::Theme;

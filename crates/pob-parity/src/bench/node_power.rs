@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use pob_app::{
+use pob_build::{
     BuildError, BuildState, CancelToken, GameData, NodePowerRequest, NodePowerResult, PowerMetric,
 };
 

@@ -1,10 +1,10 @@
 //! Passive nodes of the active tree spec that a choice of the user replaces.
 
-use pob_app::{PassiveAttribute, is_attribute_node};
+use pob_build::{PassiveAttribute, is_attribute_node};
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec, VariantOverride};
 use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 
-use pob_app::active_spec;
+use pob_build::active_spec;
 
 /// The text and art that a node shows instead of its own.
 #[derive(Debug, Clone, PartialEq, Eq)]

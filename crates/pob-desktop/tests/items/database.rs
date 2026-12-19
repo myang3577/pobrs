@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use gpui::{Modifiers, TestAppContext};
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_data_gen::game_data::UniqueItemDef;
 use pob_desktop::actions::{SelectTab1, SelectTab3};

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use pob_app::{BuildState, SetKind, SkillGroupUpdate};
+use pob_build::{BuildState, SetKind, SkillGroupUpdate};
 use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
 use pob_core::tree_url::decode_tree_url;
 

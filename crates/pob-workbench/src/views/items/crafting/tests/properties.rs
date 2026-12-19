@@ -1,4 +1,4 @@
-use pob_app::{RuneOption, RuneSlotOption, TaggedModLine};
+use pob_build::{RuneOption, RuneSlotOption, TaggedModLine};
 use pob_core::Game;
 
 use crate::views::items::crafting::properties::{

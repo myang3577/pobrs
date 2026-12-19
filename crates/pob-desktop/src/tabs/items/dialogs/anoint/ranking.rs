@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use gpui::Context;
-use pob_app::{AnointRankEntry, AnointRankResult, CancelToken, PowerStat};
+use pob_build::{AnointRankEntry, AnointRankResult, CancelToken, PowerStat};
 
 use super::AnointDialog;
 use crate::workbench::CancelableTask;

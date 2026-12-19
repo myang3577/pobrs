@@ -1,6 +1,6 @@
 //! Desktop anoint and instill ranking over the recipe-bearing notables of one build.
 
-use pob_app::{BuildState, CancelToken, PowerStat};
+use pob_build::{BuildState, CancelToken, PowerStat};
 
 use super::summary::{Workload, measure_passes};
 

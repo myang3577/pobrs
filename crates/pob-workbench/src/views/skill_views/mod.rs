@@ -6,7 +6,7 @@ pub mod gem_search;
 pub mod monsters;
 pub mod options;
 
-use pob_app::{
+use pob_build::{
     GemCorruption, GroupSockets, GroupSource, GroupSpiritReservation, GroupWeaponSets, ItemSockets,
     OptimizeSockets, gem_error, gem_is_support, gem_skill, gem_spec_color,
     group_active_skill_options, group_display_label, group_sockets, group_source, is_granted_gem,

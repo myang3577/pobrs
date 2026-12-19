@@ -1,6 +1,6 @@
 //! The computed content of item cards: weapon and armor values, requirements, and rolled lines.
 
-use pob_app::ItemReader;
+use pob_build::ItemReader;
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::ItemCard;

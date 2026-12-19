@@ -15,7 +15,7 @@ use gpui::{
     App, Context, Entity, EventEmitter, Focusable, IntoElement, Render, ScrollHandle, Subscription,
     Window, div, prelude::*,
 };
-use pob_app::MonsterLibrary;
+use pob_build::MonsterLibrary;
 use pob_core::Game;
 use pob_workbench::settings::view_state::{CalcsSkillView, ViewStateChange};
 use pob_workbench::views::calcs_tab::{CalcsOptions, CalcsSelection, clamped_group_index};
@@ -198,7 +198,7 @@ impl CalcsTab {
             .inspected(self.query.as_ref(), build)
             .choices
             .and_then(|choices| choices.minion.as_ref())
-            .is_some_and(|minion| minion.source == pob_app::MinionSource::ItemSets)
+            .is_some_and(|minion| minion.source == pob_build::MinionSource::ItemSets)
     }
 
     fn details_collapsed(&self, cx: &App) -> bool {

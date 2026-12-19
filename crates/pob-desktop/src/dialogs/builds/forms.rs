@@ -4,7 +4,7 @@ use gpui::{
     App, Context, Div, Entity, FocusHandle, ParentElement, Styled, Subscription, Window, div,
     prelude::*, px,
 };
-use pob_app::{SavedBuildList, SavedKind};
+use pob_build::{SavedBuildList, SavedKind};
 use rubigo::{Button, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, Theme};
 
 use super::rules::{

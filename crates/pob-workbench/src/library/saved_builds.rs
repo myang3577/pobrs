@@ -4,7 +4,7 @@ use crate::WorkbenchError;
 
 use std::sync::Arc;
 
-use pob_app::{
+use pob_build::{
     GameData, SavedBuildList, SavedKind, active_spec, allocation_counts, evaluate_shown_build,
 };
 use pob_core::build_xml::BuildDocument;

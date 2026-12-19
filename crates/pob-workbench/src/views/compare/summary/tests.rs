@@ -1,4 +1,4 @@
-use pob_app::SidebarRow;
+use pob_build::SidebarRow;
 
 use super::{SummaryRow, summary_blocks};
 use crate::BuildView;

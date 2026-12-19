@@ -1,4 +1,4 @@
-use pob_app::AnointRankEntry;
+use pob_build::AnointRankEntry;
 use pob_data_gen::tree::{NodeKind, TreeNode};
 
 use crate::views::DeltaDirection;

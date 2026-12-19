@@ -6,7 +6,7 @@ use gpui::{
     AppContext, Context, Div, Entity, InteractiveElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Subscription, Window, div, px,
 };
-use pob_app::{ClusterPatch, ItemCraftPatch};
+use pob_build::{ClusterPatch, ItemCraftPatch};
 use pob_core::Game;
 use pob_workbench::views::DisplayItemView;
 use pob_workbench::views::items::crafting::properties::{
@@ -248,7 +248,7 @@ impl PropertyControls {
     /// Shows the Added Passives: slider of `cluster`.
     fn sync_passives(
         controls: &mut ItemControls,
-        cluster: &pob_app::ClusterState,
+        cluster: &pob_build::ClusterState,
         busy: bool,
         cx: &mut Context<ItemControls>,
     ) {

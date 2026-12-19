@@ -1,6 +1,6 @@
 //! Unit tests for `Saved builds` list filtering, natural sorting, path helpers, and move rules.
 
-use pob_app::{SavedBuildEntry, SavedBuildList, SavedFolderEntry, SavedKind};
+use pob_build::{SavedBuildEntry, SavedBuildList, SavedFolderEntry, SavedKind};
 use pob_core::Game;
 
 use super::rules::{

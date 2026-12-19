@@ -1,6 +1,6 @@
 //! Tests of the ring colors of the power heatmap.
 
-use pob_app::{NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric};
+use pob_build::{NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric};
 
 use super::{
     NEUTRAL, dual_power_color, dual_power_colors, heatmap_colors, power_color, power_colors,

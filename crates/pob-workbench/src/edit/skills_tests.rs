@@ -1,7 +1,7 @@
 //! Tests for desktop views and commands for skill group and gem calculation controls.
 
-use pob_app::GemPick;
-use pob_app::{
+use pob_build::GemPick;
+use pob_build::{
     GemPaste, GemUpdate, PatchField, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate,
 };
 use pob_core::build_xml::SkillWeaponSets;
@@ -167,7 +167,7 @@ fn desktop_move_and_paste_skill_groups_keep_the_main_group() -> TestResult {
             quality: 0,
             enabled: true,
             count: 1,
-            corruption: pob_app::GemCorruption::None,
+            corruption: pob_build::GemCorruption::None,
         }],
     })?;
     assert_eq!(labels(&view).last(), Some(&Some("Pasted")));

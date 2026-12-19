@@ -1,7 +1,7 @@
 //! Numeric field edit-binding and flushing for [`super::GemRowControls`].
 
 use gpui::{Context, Entity, Window, prelude::*};
-use pob_app::GemUpdate;
+use pob_build::GemUpdate;
 use pob_workbench::views::skill_views::GemView;
 use rubigo::{NumberField, NumberFieldEvent, TextInputEvent};
 

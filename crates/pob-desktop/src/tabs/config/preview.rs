@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use gpui::{App, Context, Div, Entity, Styled, Task, px};
-use pob_app::{BuildError, CancelToken, PreviewStatDelta};
+use pob_build::{BuildError, CancelToken, PreviewStatDelta};
 use pob_data_gen::game_data::ConfigOptionValue;
 use pob_workbench::{Workbench, WorkbenchError};
 use rubigo::Theme;

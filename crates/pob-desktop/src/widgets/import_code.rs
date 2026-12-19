@@ -5,7 +5,7 @@ use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render,
     SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
-use pob_app::BuildInputKind;
+use pob_build::BuildInputKind;
 use pob_workbench::{Workbench, WorkbenchError};
 use rubigo::{TextArea, TextAreaEvent, Theme};
 
@@ -320,7 +320,7 @@ impl Render for ImportCodeBox {
 
 #[cfg(test)]
 mod tests {
-    use pob_app::BuildInputKind;
+    use pob_build::BuildInputKind;
 
     use super::kind_state;
 

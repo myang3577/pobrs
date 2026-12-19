@@ -1,7 +1,7 @@
 //! The sources and the modifier entries of upstream "Add Modifier to Item"
 //! (`ItemsTabClass:AddCustomModifierToDisplayItem`).
 
-use pob_app::{AffixGroupOption, AffixQuery, AffixSource, AffixTierOption, AffixType};
+use pob_build::{AffixGroupOption, AffixQuery, AffixSource, AffixTierOption, AffixType};
 use pob_core::Game;
 
 use super::affixes::{affix_type_label, is_base_pool};

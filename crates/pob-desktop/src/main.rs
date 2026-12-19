@@ -12,7 +12,7 @@ use gpui::{
     WindowOptions, px, size,
 };
 use gpui_platform::application;
-use pob_app::build_planner_default_dir;
+use pob_build::build_planner_default_dir;
 use pob_desktop::bundled_data;
 use pob_desktop::tabs::import::opened_link::OpenedLinkQueue;
 use pob_desktop::tabs::import::planner::BuildPlannerDir;

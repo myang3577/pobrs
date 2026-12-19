@@ -3,7 +3,7 @@
 use std::io::Read;
 use std::time::{Duration, Instant};
 
-use pob_app::is_build_site_url;
+use pob_build::is_build_site_url;
 
 use super::DownloadError;
 use ureq::Agent;

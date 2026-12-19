@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, App, Bounds, ClickEvent, Context, Div, Entity, FontWeight, Hsla, Pixels, Role,
     SharedString, Stateful, Window, div, prelude::*, px,
 };
-use pob_app::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView};
+use pob_build::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView};
 use pob_workbench::views::calcs_tab::{label_matches_search, section_width_px};
 use rubigo::Theme;
 

@@ -2,7 +2,7 @@
 //! [`super::BuildsModal`].
 
 use gpui::{App, Context, Window};
-use pob_app::{SavedBuildList, SavedKind};
+use pob_build::{SavedBuildList, SavedKind};
 
 use super::forms::{EntryMode, PendingAction};
 use super::rules::{

@@ -2,7 +2,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::{BaseItemOption, CancelToken, RareItemOption, RuneOption, UniqueItemOption};
+use pob_build::{BaseItemOption, CancelToken, RareItemOption, RuneOption, UniqueItemOption};
 use pob_core::Game;
 
 use crate::Workbench;

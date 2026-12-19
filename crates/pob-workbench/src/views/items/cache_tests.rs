@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use pob_app::{AllocationCounts, GameData};
+use pob_build::{AllocationCounts, GameData};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ModRange};
 use serde_json::json;

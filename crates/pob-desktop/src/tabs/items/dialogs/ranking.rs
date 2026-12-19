@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use gpui::{Context, Entity, Task};
-use pob_app::{CancelToken, ItemAffixPreviews};
+use pob_build::{CancelToken, ItemAffixPreviews};
 use pob_workbench::views::items::mod_dialogs::ModPreviews;
 use pob_workbench::{Workbench, WorkbenchError};
 

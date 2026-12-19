@@ -6,7 +6,7 @@ use gpui::{
     Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement, Render,
     SharedString, StatefulInteractiveElement, Subscription, Task, Window, div,
 };
-use pob_app::{CrucibleNode, ItemCraftPatch};
+use pob_build::{CrucibleNode, ItemCraftPatch};
 use pob_workbench::WorkbenchError;
 
 use super::{
