@@ -3,6 +3,7 @@
 //! Also Mirage Archer copies of the main skill, minions of summoning skills, and the `FullDPS`
 //! sum of skill groups.
 
+use pob_core::build_xml::SkillCount;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
 
@@ -34,7 +35,7 @@ pub(in crate::calc) use totems::totems_summoned;
 
 pub(super) fn enabled_skills<'a, 'e>(
     env: &'e Env<'a>,
-) -> impl Iterator<Item = (MainSkill<'a>, u32)> + use<'a, 'e> {
+) -> impl Iterator<Item = (MainSkill<'a>, SkillCount)> + use<'a, 'e> {
     enabled_skills_where(env, |_| true)
 }
 
@@ -43,7 +44,7 @@ pub(super) fn enabled_skills<'a, 'e>(
 pub(super) fn enabled_skills_where<'a, 'e, F: Fn(&SkillDef) -> bool + Copy>(
     env: &'e Env<'a>,
     accepts: F,
-) -> impl Iterator<Item = (MainSkill<'a>, u32)> + use<'a, 'e, F> {
+) -> impl Iterator<Item = (MainSkill<'a>, SkillCount)> + use<'a, 'e, F> {
     skill_groups(env.doc)
         .filter(|_| !env.is_minion)
         .flat_map(move |(_, group)| MainSkill::resolve_group_where(env, group, accepts))
