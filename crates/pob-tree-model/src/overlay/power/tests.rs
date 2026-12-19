@@ -7,8 +7,8 @@ use super::{
 };
 use crate::color::Rgba;
 
-const OFFENCE: Rgba = Rgba::rgb(255, 92, 0);
-const DEFENCE: Rgba = Rgba::rgb(0, 92, 255);
+const OFFENSE: Rgba = Rgba::rgb(255, 92, 0);
+const DEFENSE: Rgba = Rgba::rgb(0, 92, 255);
 const BOTH: Rgba = Rgba::rgb(255, 185, 255);
 
 fn entry(node_id: u32, power: f64) -> NodePowerEntry {
@@ -17,7 +17,7 @@ fn entry(node_id: u32, power: f64) -> NodePowerEntry {
         mastery_effect: None,
         allocated: false,
         power,
-        defence: None,
+        defense: None,
         points: Some(1),
         per_point: power,
         power_text: String::new(),
@@ -86,30 +86,30 @@ fn scales_the_unallocated_nodes_and_shows_the_best_mastery_effect() {
 }
 
 #[test]
-fn blends_red_for_offence_blue_for_defence_and_magenta_for_both() {
+fn blends_red_for_offense_blue_for_defense_and_magenta_for_both() {
     let max = (100.0, 100.0);
-    assert_eq!(dual_power_color(100.0, 0.0, max), Some(OFFENCE));
-    assert_eq!(dual_power_color(0.0, 100.0, max), Some(DEFENCE));
+    assert_eq!(dual_power_color(100.0, 0.0, max), Some(OFFENSE));
+    assert_eq!(dual_power_color(0.0, 100.0, max), Some(DEFENSE));
     assert_eq!(dual_power_color(100.0, 100.0, max), Some(BOTH));
     assert_eq!(dual_power_color(0.0, 0.0, max), None);
     assert_eq!(dual_power_color(f64::NAN, 50.0, max), None);
 }
 
 #[test]
-fn blends_the_offence_and_defence_of_each_node() {
-    let with_defence = |id: u32, power: f64, defence: f64| NodePowerEntry {
-        defence: Some(defence),
+fn blends_the_offense_and_defense_of_each_node() {
+    let with_defense = |id: u32, power: f64, defense: f64| NodePowerEntry {
+        defense: Some(defense),
         ..entry(id, power)
     };
     let entries = vec![
-        with_defence(1, 0.2, 0.0),
-        with_defence(2, 0.1, 0.4),
-        with_defence(3, 0.0, 0.4),
-        with_defence(4, -0.05, 0.0),
+        with_defense(1, 0.2, 0.0),
+        with_defense(2, 0.1, 0.4),
+        with_defense(3, 0.0, 0.4),
+        with_defense(4, -0.05, 0.0),
     ];
-    let colors = heatmap_colors(&result(PowerMetric::OffenceDefence, entries));
+    let colors = heatmap_colors(&result(PowerMetric::OffenseDefense, entries));
     let mixed = dual_power_color(0.1, 0.4, (0.2, 0.4));
-    let expected: Vec<_> = [(1, Some(OFFENCE)), (2, mixed), (3, Some(DEFENCE))]
+    let expected: Vec<_> = [(1, Some(OFFENSE)), (2, mixed), (3, Some(DEFENSE))]
         .into_iter()
         .filter_map(|(id, color)| Some((id, color?)))
         .collect();

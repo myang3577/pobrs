@@ -54,8 +54,8 @@ impl ItemRankingSnapshot {
     ///
     /// # Errors
     ///
-    /// Returns an error if the calculation of the build fails, or [`AppError::Cancelled`] when
-    /// `cancel` is cancelled.
+    /// Returns an error if the calculation of the build fails, or [`AppError::Canceled`] when
+    /// `cancel` is canceled.
     pub fn compute(&self, cancel: &CancelToken) -> Result<Vec<Option<f64>>, AppError> {
         cancel.check()?;
         let baseline = evaluate_build(&self.doc, &self.bundle)?;
@@ -81,7 +81,7 @@ impl ItemRankingSnapshot {
             available_workers(MAX_WORKERS),
             || (),
             |(), (index, item, candidate)| {
-                if cancel.is_cancelled() {
+                if cancel.is_canceled() {
                     return None;
                 }
                 let output = item.evaluate(candidate)?;

@@ -20,7 +20,7 @@ pub enum GemTextColor {
     Warning,
     /// `UNSUPPORTED`: stats that the calculation does not support.
     Unsupported,
-    /// `UNIQUE`: flavour text.
+    /// `UNIQUE`: flavor text.
     Unique,
     /// `GEMDESCRIPTION` (`PoE` 2): the description of the skill.
     Description,
@@ -46,7 +46,7 @@ pub enum GemLineStyle {
     Title,
     /// A line in the body font.
     Body,
-    /// A line in the italic font: flavour text, and the `PoE` 2 skill description.
+    /// A line in the italic font: flavor text, and the `PoE` 2 skill description.
     Italic,
     /// A separator between the sections. It has no text.
     Separator,

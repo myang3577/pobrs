@@ -22,8 +22,8 @@ pub use choices::SkillChoicesUpdate;
 pub(crate) use choices::{find_choice_group, main_group_index};
 pub use edits::{GemCorruption, GemUpdate, PatchField, SkillGroupUpdate};
 pub use group_detail::{
-    GroupSockets, ItemSockets, OptimiseSockets, SkillEditPreview, gem_error, group_sockets,
-    optimise_sockets_states,
+    GroupSockets, ItemSockets, OptimizeSockets, SkillEditPreview, gem_error, group_sockets,
+    optimize_sockets_states,
 };
 pub(crate) use group_detail::{chosen_gem_spec, place_gem, unplace_gem};
 pub use groups::{GemPaste, SkillGroupPaste};

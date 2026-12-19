@@ -37,7 +37,7 @@ fn skill_set_element(game: Game, set: &SkillSet) -> Element {
         .attr("id", set.id)
         .attr_opt("title", set.title.as_ref())
         .children(set.groups.iter().map(|group| group_element(game, group)))
-        .unmodelled(&set.unmodelled)
+        .unmodeled(&set.unmodeled)
 }
 
 fn group_element(game: Game, group: &SkillGroup) -> Element {
@@ -56,7 +56,7 @@ fn group_element(game: Game, group: &SkillGroup) -> Element {
         .attr_opt("set2", sets.map(|s| s.set2).as_ref())
         .attr_opt("set3", sets.map(|s| s.set3).as_ref())
         .children(group.gems.iter().map(gem_element))
-        .unmodelled(&group.unmodelled)
+        .unmodeled(&group.unmodeled)
 }
 
 fn gem_element(gem: &GemSpec) -> Element {
@@ -101,7 +101,7 @@ fn gem_element(gem: &GemSpec) -> Element {
         ))
         .children(minion_stat_sets(gem, main))
         .children(minion_stat_sets(gem, calcs))
-        .unmodelled(&gem.unmodelled)
+        .unmodeled(&gem.unmodeled)
 }
 
 fn stat_sets<'a>(
@@ -113,7 +113,7 @@ fn stat_sets<'a>(
         Element::new(name)
             .attr("grantedEffect", effect)
             .attr("index", index)
-            .unmodelled_part(&gem.unmodelled, &part_key(name, effect))
+            .unmodeled_part(&gem.unmodeled, &part_key(name, effect))
     })
 }
 
@@ -129,6 +129,6 @@ fn minion_stat_sets<'a>(
                     .attr("skillIndex", skill)
                     .attr("statSetIndex", set)
             }))
-            .unmodelled_part(&gem.unmodelled, &part_key(names.stat_sets, effect))
+            .unmodeled_part(&gem.unmodeled, &part_key(names.stat_sets, effect))
     })
 }

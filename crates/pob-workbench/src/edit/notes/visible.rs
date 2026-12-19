@@ -1,4 +1,4 @@
-//! Edits of the notes while the text area shows the text without its colour codes.
+//! Edits of the notes while the text area shows the text without its color codes.
 //!
 //! Positions are UTF-8 byte offsets.
 
@@ -17,7 +17,7 @@ pub struct TextEdit {
     pub inserted: String,
 }
 
-/// The notes and the caret in them, both with the colour codes.
+/// The notes and the caret in them, both with the color codes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotesText {
     /// The text with its codes.
@@ -35,7 +35,7 @@ impl NotesText {
     }
 }
 
-/// The text without its colour codes: what the notes show when the codes are hidden.
+/// The text without its color codes: what the notes show when the codes are hidden.
 #[must_use]
 pub fn visible_text(text: &str) -> String {
     colored_parts(text)
@@ -45,8 +45,8 @@ pub fn visible_text(text: &str) -> String {
         .collect()
 }
 
-/// The offset in `text` of an offset in its visible text. At a place with colour codes,
-/// `after_codes` gives the offset after them, so that new text gets their colour.
+/// The offset in `text` of an offset in its visible text. At a place with color codes,
+/// `after_codes` gives the offset after them, so that new text gets their color.
 fn text_index(text: &str, index: usize, after_codes: bool) -> usize {
     let mut visible = 0;
     for part in colored_parts(text) {
@@ -65,7 +65,7 @@ fn text_index(text: &str, index: usize, after_codes: bool) -> usize {
     text.len()
 }
 
-/// The part of `text` that a selection of the visible text covers. A selection keeps the colour
+/// The part of `text` that a selection of the visible text covers. A selection keeps the color
 /// codes at its two ends, except when it covers the whole visible text.
 #[must_use]
 pub fn text_range(text: &str, start: usize, end: usize) -> Range<usize> {
@@ -131,7 +131,7 @@ pub fn visible_index(text: &str, index: usize) -> usize {
     visible_text(&text[..index]).len()
 }
 
-/// The notes after a colour button, like upstream `SetColor`, for the selected `range` of the
+/// The notes after a color button, like upstream `SetColor`, for the selected `range` of the
 /// text with its codes.
 #[must_use]
 pub fn colored_text(text: &str, range: Range<usize>, code: &str) -> NotesText {

@@ -139,8 +139,8 @@ impl WorkbenchStore {
     }
 
     /// Rebuilds the equipped item's sockets to match the groups assigned to `group_index`.
-    pub fn optimise_sockets(&mut self, group_index: usize, cx: &mut Context<Self>) {
-        self.run_edit(move |wb| wb.optimise_sockets(group_index), cx);
+    pub fn optimize_sockets(&mut self, group_index: usize, cx: &mut Context<Self>) {
+        self.run_edit(move |wb| wb.optimize_sockets(group_index), cx);
     }
 
     /// Appends a gem to `group_index`.
@@ -188,7 +188,7 @@ impl WorkbenchStore {
         self.run_edit(move |wb| wb.set_gem_options(options), cx);
     }
 
-    /// Saves the build's Spectre or Beast library list in one undoable edit.
+    /// Saves the build's Specter or Beast library list in one undoable edit.
     pub fn set_monster_library(
         &mut self,
         library: MonsterLibrary,

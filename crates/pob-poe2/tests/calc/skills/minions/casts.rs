@@ -13,7 +13,7 @@ use crate::common::{
 
 /// A skill of a minion whose stat of `value` gives the modifier `name` of `kind` with the global
 /// effect `effect_type`. `data` is the skill data, such as `enable`, which the options of the
-/// Configuration tab give to the buffs and the curses of spectres and companions.
+/// Configuration tab give to the buffs and the curses of specters and companions.
 fn minion_skill(
     (id, types): (&str, &[&str]),
     (effect_type, name, kind, value): (&str, &str, &str, f64),
@@ -96,8 +96,8 @@ fn an_aura_of_a_minion_affects_the_player() -> Result<(), String> {
 }
 
 #[test]
-fn a_spectre_exports_its_aura_with_its_source() -> Result<(), String> {
-    // The source of the aura of a spectre names the aura and the spectre (`setSpectreSource`,
+fn a_specter_exports_its_aura_with_its_source() -> Result<(), String> {
+    // The source of the aura of a specter names the aura and the specter (`setSpectreSource`,
     // `CalcPerform.lua:1241-1253`). The aura has 100% effect.
     let glow = ("Aura", "Life", "INC", 20.0);
     let glow = minion_skill(

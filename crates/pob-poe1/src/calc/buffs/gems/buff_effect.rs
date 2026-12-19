@@ -293,7 +293,7 @@ impl ActiveSkillMeta {
     }
 }
 
-/// Defence and resistance bonuses that active auras grant to the main skill's totem.
+/// Defense and resistance bonuses that active auras grant to the main skill's totem.
 pub(in crate::calc::buffs) struct TotemAuras {
     enabled: bool,
     mods: BTreeMap<String, Vec<Mod>>,
@@ -307,14 +307,14 @@ impl TotemAuras {
                 "SelfAuraSkillsCannotAffectAllies",
             ],
             &EvalConfig::default(),
-        ) && crate::calc::offence::main_skill_is_totem(env);
+        ) && crate::calc::offense::main_skill_is_totem(env);
         Self {
             enabled,
             mods: BTreeMap::new(),
         }
     }
 
-    /// Copies an aura modifier to the totem when it grants armour, evasion, energy shield, or a
+    /// Copies an aura modifier to the totem when it grants armor, evasion, energy shield, or a
     /// resistance (`CalcPerform.lua:2629`).
     pub(in crate::calc::buffs) fn add(
         &mut self,
@@ -357,7 +357,7 @@ mod tests {
     use super::{TotemAuras, buff_scale};
 
     #[test]
-    fn totems_receive_defence_and_resistance_auras_with_aura_effect() {
+    fn totems_receive_defense_and_resistance_auras_with_aura_effect() {
         let mut totem = TotemAuras {
             enabled: true,
             mods: BTreeMap::new(),

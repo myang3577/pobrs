@@ -4,7 +4,7 @@ use pob_data_gen::game_data::{GameDataBundle, PlannerModOrder};
 
 use super::{Item, LineFlag, ModLine, Rarity};
 
-fn normalise(line: &str) -> String {
+fn normalize(line: &str) -> String {
     let mut key = String::with_capacity(line.len());
     let mut chars = line.chars().peekable();
     while let Some(c) = chars.next() {
@@ -26,7 +26,7 @@ fn order(line: &str, orders: &PlannerModOrder) -> f64 {
     orders
         .exact
         .get(&key)
-        .or_else(|| orders.normalised.get(&normalise(&key)))
+        .or_else(|| orders.normalized.get(&normalize(&key)))
         .copied()
         .unwrap_or(f64::INFINITY)
 }

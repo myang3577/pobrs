@@ -68,10 +68,10 @@ fn cluster_notables_are_cluster_rows_at_every_depth() -> TestResult {
 }
 
 #[test]
-fn offence_defence_has_no_cluster_rows() -> TestResult {
+fn offense_defense_has_no_cluster_rows() -> TestResult {
     let snapshot = cluster_state()?.node_power_snapshot()?;
     let request = crate::NodePowerRequest {
-        metric: PowerMetric::OffenceDefence,
+        metric: PowerMetric::OffenseDefense,
         ..life(None)
     };
     assert_eq!(

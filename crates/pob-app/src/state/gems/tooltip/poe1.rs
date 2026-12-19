@@ -76,9 +76,9 @@ pub(super) fn lines(data: &TooltipData<'_>, instance: &GemInstance<'_>) -> Vec<G
             common_info(&mut lines, data, instance, primary, &parts);
         }
     }
-    if !primary.flavour_text.is_empty() {
+    if !primary.flavor_text.is_empty() {
         lines.separator();
-        for line in &primary.flavour_text {
+        for line in &primary.flavor_text {
             lines.text(GemLineStyle::Italic, GemTextColor::Unique, line);
         }
     }
@@ -105,7 +105,7 @@ const QUALITY_SOURCES: [(GemBonusSource, &str); 4] = [
     (GemBonusSource::Item, "Item"),
     (GemBonusSource::Global, "Global Modifiers"),
     (GemBonusSource::Supports, "Supports"),
-    (GemBonusSource::Socket, "Socket Colour"),
+    (GemBonusSource::Socket, "Socket Color"),
 ];
 
 fn level_lines(lines: &mut Lines, instance: &GemInstance<'_>) {

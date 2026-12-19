@@ -218,7 +218,7 @@ Inflict Corrupted Blood for 5 seconds on Block, dealing 50% of your maximum Life
             </PathOfBuilding2>"#;
         let (synced, again) = sync_with_skills(&skills, xml)?;
         // Upstream drops the stale Bloodbarrier group whose gemId is unknown and appends the
-        // replacement after Spectre, matching what a full calculation does so a second sync is a
+        // replacement after Specter, matching what a full calculation does so a second sync is a
         // no-op.
         assert_eq!(synced.meta.main_socket_group, 2);
         assert!(again.is_none());

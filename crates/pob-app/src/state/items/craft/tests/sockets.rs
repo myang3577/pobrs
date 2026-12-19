@@ -1,4 +1,4 @@
-//! `PoE` 1 sockets of the socket colour controls: the base fill, the limit, and abyssal sockets.
+//! `PoE` 1 sockets of the socket color controls: the base fill, the limit, and abyssal sockets.
 
 use pob_core::Game;
 use serde_json::json;

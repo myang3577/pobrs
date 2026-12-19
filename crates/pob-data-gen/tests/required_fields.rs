@@ -268,7 +268,7 @@ fn game_data_without_legion_passives_does_not_load() -> TestResult {
 }
 
 #[test]
-fn poe2_minion_without_spectre_or_companion_stats_does_not_load() -> TestResult {
+fn poe2_minion_without_specter_or_companion_stats_does_not_load() -> TestResult {
     let load = |data: &Value| serde_json::from_value::<GameDataBundle>(data.clone());
     let mut data = game_data();
     load(&data)?;

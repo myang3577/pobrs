@@ -29,8 +29,8 @@ impl PreviewTarget {
         workbench: &Workbench,
         cancel: &CancelToken,
     ) -> Result<Vec<StatDelta>, WorkbenchError> {
-        if cancel.is_cancelled() {
-            return Err(AppError::Cancelled.into());
+        if cancel.is_canceled() {
+            return Err(AppError::Canceled.into());
         }
         match self {
             Self::Option(id, value) => workbench.preview_config_value(&id, value),

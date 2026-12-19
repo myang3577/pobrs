@@ -8,7 +8,7 @@ use gpui::{
 
 use super::control::TextControl;
 
-/// Behaviour hooks implemented by single-line and multi-line text painting surfaces.
+/// Behavior hooks implemented by single-line and multi-line text painting surfaces.
 pub(super) trait TextSurface {
     type Prepaint;
 

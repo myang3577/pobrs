@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use pob_core::Game;
 use pob_core::build_xml::{
-    BuildDocument, GemSpec, SkillGroup, SkillSet, SkillWeaponSets, TreeSpec, Unmodelled,
+    BuildDocument, GemSpec, SkillGroup, SkillSet, SkillWeaponSets, TreeSpec, Unmodeled,
 };
 use pob_core::codec::encode_share_code;
 
@@ -180,7 +180,7 @@ pub(super) fn ensure_active_skill_set_mut(doc: &mut BuildDocument) -> &mut Skill
             id: doc.active_skill_set,
             title: None,
             groups: Vec::new(),
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         });
     }
     let index = doc
@@ -268,7 +268,7 @@ impl AppState {
                 group_count: None,
                 weapon_sets: SkillWeaponSets::ALL,
                 gems: Vec::new(),
-                unmodelled: Unmodelled::default(),
+                unmodeled: Unmodeled::default(),
             });
             Ok(())
         })

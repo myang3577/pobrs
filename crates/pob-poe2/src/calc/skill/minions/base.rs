@@ -88,7 +88,7 @@ pub(super) fn minion_weapon(
 fn monster_damage_more(level: u32, constants: &Poe2Constants) -> f64 {
     let tables = &constants.monster_tables;
     let ratio = tables.ally_damage.at_level(level) / tables.damage.at_level(level);
-    (round_2(ratio * constants.misc.spectre_beast_damage_fixup) - 1.0) * 100.0
+    (round_2(ratio * constants.misc.specter_beast_damage_fixup) - 1.0) * 100.0
 }
 
 /// Base modifiers of a minion of `kind` at `level` that the skill `summon` summons.
@@ -111,7 +111,7 @@ pub(super) fn base_mods(
         ),
         base(
             "Armour",
-            (tables.armour.at_level(level) * def.armour.unwrap_or(1.0)).round(),
+            (tables.armor.at_level(level) * def.armor.unwrap_or(1.0)).round(),
         ),
         base(
             "Evasion",
@@ -293,8 +293,8 @@ mod tests {
         let summoned = weapon(&def, Origin::Summoned);
         assert_eq!(summoned.damage[0], (3.0, 31.0));
         assert_eq!(summoned.attack_rate, 0.5);
-        // A spectre uses the monster damage table: floor(100.9) = 100.
-        assert_eq!(weapon(&def, Origin::Spectre).damage[0], (6.0, 63.0));
+        // A specter uses the monster damage table: floor(100.9) = 100.
+        assert_eq!(weapon(&def, Origin::Specter).damage[0], (6.0, 63.0));
         def.base_damage_ignores_attack_speed = false;
         assert_eq!(weapon(&def, Origin::Summoned).damage[0], (6.0, 63.0));
         Ok(())

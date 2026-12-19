@@ -247,7 +247,7 @@ impl GemRankingSnapshot {
     ///
     /// # Errors
     ///
-    /// Returns an error if the baseline calculation fails or `cancel` is cancelled (stopping
+    /// Returns an error if the baseline calculation fails or `cancel` is canceled (stopping
     /// before the next candidate).
     pub fn compute(
         &self,
@@ -262,7 +262,7 @@ impl GemRankingSnapshot {
     ///
     /// # Errors
     ///
-    /// Returns an error if the baseline calculation fails or `cancel` is cancelled (stopping
+    /// Returns an error if the baseline calculation fails or `cancel` is canceled (stopping
     /// before the next candidate).
     pub fn compute_batch(
         &self,
@@ -303,8 +303,7 @@ impl GemRankingSnapshot {
             workers,
             || self.doc.clone(),
             |doc, candidate| {
-                (!cancel.is_cancelled())
-                    .then(|| self.evaluate_candidate(doc, candidate, &baselines))
+                (!cancel.is_canceled()).then(|| self.evaluate_candidate(doc, candidate, &baselines))
             },
         );
         cancel.check()?;

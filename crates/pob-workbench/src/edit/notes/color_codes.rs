@@ -1,27 +1,27 @@
-//! The colour codes of upstream texts: `^` and a digit, or `^x` and six hexadecimal digits.
+//! The color codes of upstream texts: `^` and a digit, or `^x` and six hexadecimal digits.
 
 use std::ops::Range;
 
-/// The colour of `^` and a digit.
+/// The color of `^` and a digit.
 const DIGIT_COLORS: [u32; 10] = [
     0x00_00_00, 0xff_00_00, 0x00_ff_00, 0x00_00_ff, 0xff_ff_00, 0xff_00_ff, 0x00_ff_ff, 0xff_ff_ff,
     0xb3_b3_b3, 0x66_66_66,
 ];
 
-/// The code that sets the default colour.
+/// The code that sets the default color.
 const DEFAULT_CODE: &str = "^7";
-/// The colour of text before the first code.
+/// The color of text before the first code.
 pub const DEFAULT_COLOR: u32 = 0xff_ff_ff;
 const HEX_DIGITS: usize = 6;
 
-/// A colour button of the Notes tab.
+/// A color button of the Notes tab.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ColorButton {
     /// Button label.
     pub label: &'static str,
     /// The code that the button inserts.
     pub code: &'static str,
-    /// The colour of the code as `0xRRGGBB`.
+    /// The color of the code as `0xRRGGBB`.
     pub color: u32,
 }
 
@@ -29,7 +29,7 @@ const fn button(label: &'static str, code: &'static str, color: u32) -> ColorBut
     ColorButton { label, code, color }
 }
 
-/// The colour buttons of the upstream Notes tab, from `colorCodes` in `Global.lua`.
+/// The color buttons of the upstream Notes tab, from `colorCodes` in `Global.lua`.
 pub const COLOR_BUTTONS: [ColorButton; 12] = [
     button("NORMAL", "^xC8C8C8", 0xc8_c8_c8),
     button("MAGIC", "^x8888FF", 0x88_88_ff),
@@ -45,18 +45,18 @@ pub const COLOR_BUTTONS: [ColorButton; 12] = [
     button("DEFAULT", DEFAULT_CODE, DEFAULT_COLOR),
 ];
 
-/// A part of a text with one colour.
+/// A part of a text with one color.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ColoredPart {
     /// Byte range in the whole text.
     pub range: Range<usize>,
-    /// Colour as `0xRRGGBB`.
+    /// Color as `0xRRGGBB`.
     pub color: u32,
-    /// Whether the part is a colour code.
+    /// Whether the part is a color code.
     pub is_code: bool,
 }
 
-/// The colour code at the start of `rest`: its length and colour.
+/// The color code at the start of `rest`: its length and color.
 fn code_at(rest: &str) -> Option<(usize, u32)> {
     let bytes = rest.as_bytes();
     if bytes.first() != Some(&b'^') {
@@ -77,7 +77,7 @@ fn code_at(rest: &str) -> Option<(usize, u32)> {
     }
 }
 
-/// Byte ranges of the colour codes in `text` and their colours, in text order.
+/// Byte ranges of the color codes in `text` and their colors, in text order.
 fn codes(text: &str) -> impl Iterator<Item = (Range<usize>, u32)> + '_ {
     let mut at = 0;
     std::iter::from_fn(move || {
@@ -93,7 +93,7 @@ fn codes(text: &str) -> impl Iterator<Item = (Range<usize>, u32)> + '_ {
     })
 }
 
-/// Splits a text at its colour codes. Joined, the parts are the text.
+/// Splits a text at its color codes. Joined, the parts are the text.
 #[must_use]
 pub fn colored_parts(text: &str) -> Vec<ColoredPart> {
     let mut parts = Vec::new();
@@ -122,8 +122,8 @@ pub fn colored_parts(text: &str) -> Vec<ColoredPart> {
     parts
 }
 
-/// The text for a colour button, like upstream `SetColor`: the code at the caret, or the
-/// selected text in the colour and then the last colour of the selected text.
+/// The text for a color button, like upstream `SetColor`: the code at the caret, or the
+/// selected text in the color and then the last color of the selected text.
 #[must_use]
 pub fn color_selection(selected: &str, code: &str) -> String {
     if selected.is_empty() {

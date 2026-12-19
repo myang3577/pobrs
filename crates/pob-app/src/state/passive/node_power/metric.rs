@@ -46,15 +46,15 @@ fn full_dps(output: &UnifiedCalcOutput) -> f64 {
     }
 }
 
-/// Offence and defence power of `with` against `base` (`CalcsTab:CalculateCombinedOffDefStat`).
-pub(super) fn offence_defence(with: &UnifiedCalcOutput, base: &UnifiedCalcOutput) -> (f64, f64) {
+/// Offense and defense power of `with` against `base` (`CalcsTab:CalculateCombinedOffDefStat`).
+pub(super) fn offense_defense(with: &UnifiedCalcOutput, base: &UnifiedCalcOutput) -> (f64, f64) {
     let gain = |key: &str| stat_or_zero(with, key) - stat_or_zero(base, key);
     let recoverable_es = |output: &UnifiedCalcOutput| {
         output
             .stat("EnergyShieldRecoveryCap")
             .unwrap_or_else(|| stat_or_zero(output, "EnergyShield"))
     };
-    let defence = gain("LifeUnreserved") / stat_or_zero(base, "Life").max(3000.0)
+    let defense = gain("LifeUnreserved") / stat_or_zero(base, "Life").max(3000.0)
         + gain("Armour") / stat_or_zero(base, "Armour").max(10000.0)
         + (recoverable_es(with) - recoverable_es(base)) / recoverable_es(base).max(3000.0)
         + gain("Evasion") / stat_or_zero(base, "Evasion").max(10000.0)
@@ -64,7 +64,7 @@ pub(super) fn offence_defence(with: &UnifiedCalcOutput, base: &UnifiedCalcOutput
         stat_or_zero(output, "CombinedDPS") + minion_stat(output, "CombinedDPS")
     };
     let base_dps = dps(base);
-    ((dps(with) - base_dps) / base_dps, defence)
+    ((dps(with) - base_dps) / base_dps, defense)
 }
 
 /// How the power report shows a stat: the format of its sidebar line (`BuildPowerReportList`).

@@ -165,7 +165,7 @@ impl Select {
     }
 
     /// Set whether a disabled select dims and shows the unavailable cursor. With `false`, it
-    /// keeps the normal colours and arrow cursor. The default is `true`.
+    /// keeps the normal colors and arrow cursor. The default is `true`.
     #[must_use]
     pub const fn dim_when_disabled(mut self, dim: bool) -> Self {
         self.dim_when_disabled = dim;

@@ -242,7 +242,7 @@ fn monster_library_modal_adds_removes_saves_and_undoes(cx: &mut TestAppContext) 
     };
 
     app.update_in(visual, |a, window, cx| {
-        a.open_monster_library(MonsterLibrary::Spectres, window, cx);
+        a.open_monster_library(MonsterLibrary::Specters, window, cx);
     });
     visual.run_until_parked();
     assert!(app.read_with(visual, |a, _| a.is_monster_library_open()));
@@ -264,13 +264,13 @@ fn monster_library_modal_adds_removes_saves_and_undoes(cx: &mut TestAppContext) 
     click_selector("monster-library-save-btn", visual);
     assert!(!app.read_with(visual, |a, _| a.is_monster_library_open()));
 
-    let saved = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.spectres.len()));
+    let saved = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.specters.len()));
     assert_eq!(saved, 1);
 
     // Undo reverts the library edit in a single step.
     visual.dispatch_action(Undo);
     visual.run_until_parked();
-    let undone = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.spectres.len()));
+    let undone = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.specters.len()));
     assert_eq!(undone, 0);
 
     // Verify PoE 2 Beasts library opens cleanly as well.

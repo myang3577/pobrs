@@ -7,7 +7,7 @@ use super::tests::{build_xml, state_for};
 use crate::{AppError, CancelToken};
 
 #[test]
-fn cancelled_token_aborts_anoint_ranking() -> TestResult {
+fn canceled_token_aborts_anoint_ranking() -> TestResult {
     let state = state_for(Game::Poe1, true, &build_xml(Game::Poe1, None, "", ""))?;
     let snapshot = state.anoint_ranking_snapshot(0)?;
     let cancel = CancelToken::new();
@@ -15,15 +15,15 @@ fn cancelled_token_aborts_anoint_ranking() -> TestResult {
 
     assert!(matches!(
         rank_anoints(&snapshot, PowerStat::Life, None, &cancel),
-        Err(AppError::Cancelled)
+        Err(AppError::Canceled)
     ));
     assert!(matches!(
         rank_anoints(&snapshot, PowerStat::Life, Some("titan"), &cancel),
-        Err(AppError::Cancelled)
+        Err(AppError::Canceled)
     ));
     assert!(matches!(
         snapshot.compute_batch(PowerStat::Life, &cancel),
-        Err(AppError::Cancelled)
+        Err(AppError::Canceled)
     ));
     Ok(())
 }

@@ -2,7 +2,7 @@
 
 use std::fmt::{Display, Write};
 
-use pob_core::build_xml::{Unmodelled, XmlContent, XmlElement};
+use pob_core::build_xml::{Unmodeled, XmlContent, XmlElement};
 
 /// An XML element with attributes, text, and child elements.
 pub(crate) struct Element {
@@ -67,17 +67,17 @@ impl Element {
     }
 
     /// Adds the attributes and child elements that the model does not read.
-    pub(crate) fn unmodelled(mut self, data: &Unmodelled) -> Self {
+    pub(crate) fn unmodeled(mut self, data: &Unmodeled) -> Self {
         for (key, value) in &data.attributes {
             self = self.attr_raw_newlines(key, value);
         }
         self.children(data.children.iter().map(Self::from))
     }
 
-    /// Adds the unmodelled data in part `key` of the parent of this element.
-    pub(crate) fn unmodelled_part(self, parent: &Unmodelled, key: &str) -> Self {
+    /// Adds the unmodeled data in part `key` of the parent of this element.
+    pub(crate) fn unmodeled_part(self, parent: &Unmodeled, key: &str) -> Self {
         match parent.parts.get(key) {
-            Some(data) => self.unmodelled(data),
+            Some(data) => self.unmodeled(data),
             None => self,
         }
     }

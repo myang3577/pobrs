@@ -16,7 +16,7 @@ fn cell() -> Div {
 }
 
 impl CompareItems {
-    /// The name of an item in its rarity colour, whose hover shows its card. A jewel in a socket
+    /// The name of an item in its rarity color, whose hover shows its card. A jewel in a socket
     /// that the build does not allocate has the warning of upstream.
     pub(super) fn render_name(
         &self,

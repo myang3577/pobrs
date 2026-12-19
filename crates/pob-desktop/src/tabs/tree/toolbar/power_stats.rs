@@ -39,7 +39,7 @@ const POWER_STATS: &[(&str, &str, &str)] = &[
     ("Life", "Life", "Life"),
     ("Life regen", "LifeRegen", "LifeRegen"),
     ("Life leech", "LifeLeechRate", "LifeLeechRateTotal"),
-    ("Armour", "Armour", "Armour"),
+    ("Armor", "Armour", "Armour"),
     ("Evasion", "Evasion", "Evasion"),
     ("Energy Shield", "EnergyShield", "EnergyShield"),
     (
@@ -135,14 +135,14 @@ fn has_minion_copy(stat: &str) -> bool {
     !stat.contains("DPS") && !NOT_ON_MINIONS.contains(&stat)
 }
 
-/// All node power stat options for `game`, starting with `Offence/Defence`.
+/// All node power stat options for `game`, starting with `Offense/Defense`.
 #[must_use]
 pub(crate) fn power_stat_options(game: Game) -> Vec<PowerStatOption> {
     let known = item_sort_stats(game);
     let mut out = Vec::with_capacity(1 + known.len() * 2);
     out.push(PowerStatOption {
-        label: "Offence/Defence".to_owned(),
-        metric: PowerMetric::OffenceDefence,
+        label: "Offense/Defense".to_owned(),
+        metric: PowerMetric::OffenseDefense,
     });
     for &(label, stat) in &known {
         out.push(PowerStatOption {
@@ -162,14 +162,14 @@ pub(crate) fn power_stat_options(game: Game) -> Vec<PowerStatOption> {
 }
 
 /// `PoE` 1 stats available for Timeless Jewel fallback weight generation (excludes
-/// `Offence/Defence`).
+/// `Offense/Defense`).
 #[must_use]
 pub(crate) fn timeless_fallback_stats() -> Vec<(String, String)> {
     power_stat_options(Game::Poe1)
         .into_iter()
         .filter_map(|opt| match opt.metric {
             PowerMetric::Stat(stat) => Some((opt.label, stat)),
-            PowerMetric::OffenceDefence => None,
+            PowerMetric::OffenseDefense => None,
         })
         .collect()
 }
@@ -182,7 +182,7 @@ pub(crate) fn metric_label(game: Game, metric: &PowerMetric) -> String {
         .find(|opt| &opt.metric == metric)
         .map_or_else(
             || match metric {
-                PowerMetric::OffenceDefence => "Offence/Defence".to_owned(),
+                PowerMetric::OffenseDefense => "Offense/Defense".to_owned(),
                 PowerMetric::Stat(stat) => stat.clone(),
             },
             |opt| opt.label,

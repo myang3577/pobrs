@@ -55,7 +55,7 @@ fn the_blocks_keep_their_gaps_and_a_label_only_row_shows_apart_from_its_stat() -
     let primary = build(
         vec![
             vec![sidebar_row("Life", "Life", "100")],
-            vec![sidebar_row("Armour", "Armour", "50")],
+            vec![sidebar_row("Armour", "Armor", "50")],
             vec![sidebar_row("ChaosResist", "Chaos Resistance", "30%")],
         ],
         &[("Armour", 50.0), ("ChaosResist", 30.0), ("Life", 100.0)],

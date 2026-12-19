@@ -263,8 +263,9 @@ skill_def! {
     pub name: String,
     /// Upstream `description`: what the skill does.
     pub description: Option<String>,
-    /// Upstream `flavourText`: the lines of the flavour text of the gem.
-    pub flavour_text: Vec<String>,
+    /// Upstream `flavourText`: the lines of the flavor text of the gem.
+    #[serde(rename = "flavour_text")]
+    pub flavor_text: Vec<String>,
     /// Upstream `legacy`: the gem exists only in the Standard league.
     pub legacy: bool,
     /// Upstream `hidden` (`PoE` 2): an effect that the gem tooltip does not describe in full.

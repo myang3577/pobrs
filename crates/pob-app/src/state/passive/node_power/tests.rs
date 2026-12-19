@@ -152,10 +152,10 @@ fn allocated_nodes_get_the_power_of_removing_them_and_their_dependents() -> Test
 }
 
 #[test]
-fn offence_defence_measures_unallocated_nodes_only() -> TestResult {
+fn offense_defense_measures_unallocated_nodes_only() -> TestResult {
     let snapshot = poe1_state_with("1,2")?.node_power_snapshot()?;
     let request = NodePowerRequest {
-        metric: PowerMetric::OffenceDefence,
+        metric: PowerMetric::OffenseDefense,
         max_depth: None,
         weapon_set: 0,
     };
@@ -164,9 +164,9 @@ fn offence_defence_measures_unallocated_nodes_only() -> TestResult {
 
     assert_eq!(entry_ids(&result), vec![3, 6, 7]);
     let notable = entry(&result, 3)?;
-    // The build has no damage, so the offence is zero. 30 life over at least 3000 life.
+    // The build has no damage, so the offense is zero. 30 life over at least 3000 life.
     assert_close(notable.power, 0.0);
-    assert_close(notable.defence.ok_or("no defence")?, 30.0 / 3000.0);
+    assert_close(notable.defense.ok_or("no defence")?, 30.0 / 3000.0);
     assert_eq!(notable.power_text, "");
     Ok(())
 }
@@ -376,7 +376,7 @@ fn parallel_power_matches_sequential_evaluation() -> TestResult {
     ];
     for (snapshot, weapon_set) in cases {
         for metric in [
-            PowerMetric::OffenceDefence,
+            PowerMetric::OffenseDefense,
             PowerMetric::Stat("Life".to_owned()),
         ] {
             let request = NodePowerRequest {
@@ -423,12 +423,12 @@ fn poe2_max_hit_power_stats_compute_ehp() -> TestResult {
 }
 
 #[test]
-fn cancelled_power_stops_with_an_error() -> TestResult {
+fn canceled_power_stops_with_an_error() -> TestResult {
     let snapshot = poe1_state_with("1,2")?.node_power_snapshot()?;
     let cancel = CancelToken::new();
     cancel.cancel();
     let result = snapshot.compute(&life(None), &cancel);
-    assert!(matches!(result, Err(AppError::Cancelled)), "{result:?}");
+    assert!(matches!(result, Err(AppError::Canceled)), "{result:?}");
     assert!(snapshot.compute(&life(None), &CancelToken::new()).is_ok());
     Ok(())
 }

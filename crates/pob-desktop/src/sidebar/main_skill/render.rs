@@ -1,4 +1,4 @@
-//! Minion choice row rendering (with optional `Manage Spectres...` / `Manage Beasts...` button)
+//! Minion choice row rendering (with optional `Manage Specters...` / `Manage Beasts...` button)
 //! for [`super::MainSkillControls`].
 
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, prelude::*, px};
@@ -18,7 +18,7 @@ pub(super) fn render_minion_section<V: 'static>(
     let minion = choices.minion.as_ref()?;
     let theme = Theme::get(cx);
     let library_btn = match minion.source {
-        MinionSource::Spectres => Some((MonsterLibrary::Spectres, "Manage Spectres...")),
+        MinionSource::Specters => Some((MonsterLibrary::Specters, "Manage Specters...")),
         MinionSource::Beasts => Some((MonsterLibrary::Beasts, "Manage Beasts...")),
         MinionSource::Skill | MinionSource::ItemSets => None,
     };

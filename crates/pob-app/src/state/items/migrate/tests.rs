@@ -123,7 +123,7 @@ fn a_new_weapon_takes_a_saved_crafted_enchantment_of_the_worn_one() -> TestResul
 }
 
 #[test]
-fn new_armour_takes_the_eldritch_implicits_unless_it_has_an_influence() -> TestResult {
+fn new_armor_takes_the_eldritch_implicits_unless_it_has_an_influence() -> TestResult {
     let state = poe1_state(&[("Helmet", ELDRITCH)])?;
     let text = state
         .migrated_item_text("Rarity: RARE\nNew Hat\nIron Hat\nImplicits: 0\n+40 to maximum Life")?;
@@ -144,7 +144,7 @@ fn new_armour_takes_the_eldritch_implicits_unless_it_has_an_influence() -> TestR
 }
 
 #[test]
-fn a_new_body_armour_takes_the_enchantment_of_the_worn_one() -> TestResult {
+fn a_new_body_armor_takes_the_enchantment_of_the_worn_one() -> TestResult {
     let worn = "Rarity: RARE\nOld Vest\nPlate Vest\nImplicits: 1\n{enchant}+1 to Level of Socketed Gems\n+20 to Strength";
     let state = poe1_state(&[("Body Armour", worn)])?;
     let text = state.migrated_item_text(
@@ -158,7 +158,7 @@ fn a_new_body_armour_takes_the_enchantment_of_the_worn_one() -> TestResult {
 }
 
 #[test]
-fn a_new_poe2_armour_takes_the_runes_and_the_sockets_of_the_worn_one() -> TestResult {
+fn a_new_poe2_armor_takes_the_runes_and_the_sockets_of_the_worn_one() -> TestResult {
     let mut state = AppState::new();
     let mut bundle = poe2_rune_bundle()?;
     if let Some(robe) = bundle.data.bases.first_mut() {

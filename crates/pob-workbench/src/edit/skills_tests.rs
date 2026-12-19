@@ -37,7 +37,7 @@ fn build_view_exposes_gem_and_group_calc_controls() -> TestResult {
     // The test game data has no Cleave.
     assert_eq!(
         gem.err_msg.as_deref(),
-        Some("Unrecognised gem name 'Cleave'")
+        Some("Unrecognized gem name 'Cleave'")
     );
     assert_eq!(group.item_sockets, None);
     assert_eq!(group.socket_matches, [false, false]);

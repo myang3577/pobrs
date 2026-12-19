@@ -3,7 +3,7 @@
 use pob_core::Game;
 use pob_core::mod_parser::strip_escapes;
 
-/// Returns whether `raw` parses completely for `game`, after stripping colour codes and
+/// Returns whether `raw` parses completely for `game`, after stripping color codes and
 /// whitespace.
 #[must_use]
 pub(crate) fn is_supported_mod_line(game: Game, raw: &str) -> bool {

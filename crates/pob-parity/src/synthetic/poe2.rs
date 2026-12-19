@@ -71,7 +71,7 @@ const fn weapon(base: &'static str, lines: &'static [&'static str]) -> [Syntheti
     }]
 }
 
-const SCEPTRE: &[SyntheticItem] = &weapon("Rattling Sceptre", &["+30 to Spirit"]);
+const SCEPTER: &[SyntheticItem] = &weapon("Rattling Sceptre", &["+30 to Spirit"]);
 const BOW: &[SyntheticItem] = &weapon("Crude Bow", &["Adds 5 to 9 Physical Damage"]);
 const CROSSBOW: &[SyntheticItem] = &weapon("Makeshift Crossbow", &["+10% increased Attack Speed"]);
 const SHIELD: &[SyntheticItem] = &[SyntheticItem {
@@ -190,7 +190,7 @@ pub(super) const BUILDS: &[SyntheticBuild] = &[
     SyntheticBuild {
         id: "spirit_quests_sceptre_buff",
         class_name: "Witch",
-        items: SCEPTRE,
+        items: SCEPTER,
         skills: SPIRIT_BUFF,
         config: &[("conditionFullLife", Bool(true))],
         custom_mods: &["+60 to Spirit"],

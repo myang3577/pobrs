@@ -7,7 +7,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 
 use crate::calc::cluster::is_child_expansion_socket;
 
-/// Orbit radii of the tree. Orbit 0 is the group centre.
+/// Orbit radii of the tree. Orbit 0 is the group center.
 const ORBIT_RADII: [f64; 7] = [0.0, 82.0, 162.0, 335.0, 493.0, 662.0, 846.0];
 /// Node count of each orbit.
 const SKILLS_PER_ORBIT: [u32; 7] = [1, 6, 16, 16, 40, 72, 72];

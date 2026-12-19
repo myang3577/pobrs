@@ -7,6 +7,7 @@ use pob_data_gen::display::{
 
 use super::actor::Actor;
 use super::breakdown_index::breakdown_cell;
+use super::labels::display_label;
 use super::warnings;
 use crate::evaluate::{AllocationCounts, UnifiedCalcOutput};
 
@@ -244,7 +245,7 @@ impl<'a> ActorSidebar<'a> {
         let format = stat.fmt.as_ref()?;
         Some(SidebarRow {
             key: self.actor.key(&name),
-            label: stat.label.clone(),
+            label: display_label(&stat.label).to_owned(),
             color: stat.color.clone(),
             text: format.format(stat.scale.apply(value), self.strip_zeros),
             note: self.note(stat, value),
@@ -307,7 +308,7 @@ impl<'a> ActorSidebar<'a> {
             breakdown: None,
             // The numeric row of the stat has the stat key, so this label-only row has its own.
             key: format!("{}:{}", self.actor.key(&note.label_stat), note.val),
-            label: note.label.clone(),
+            label: display_label(&note.label).to_owned(),
             color: note.color.clone(),
             text: format!("{}%", group_thousands(&value.to_string())),
             note: Some(note.val.clone()),

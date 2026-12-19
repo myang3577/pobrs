@@ -25,7 +25,7 @@ fn rarity() {
 }
 
 #[test]
-fn superior_and_synthesised_base_prefixes() {
+fn superior_and_synthesized_base_prefixes() {
     let options = sample_bases();
     for base in [
         "Superior Plate Vest",
@@ -96,14 +96,14 @@ fn talisman_tier() {
 }
 
 #[test]
-fn defences() {
-    assert_eq!(parse("Armour: 25").armour_base, Some(25));
-    assert_eq!(parse("Armour: 25 (augmented)").armour_base, Some(25));
+fn defenses() {
+    assert_eq!(parse("Armour: 25").armor_base, Some(25));
+    assert_eq!(parse("Armour: 25 (augmented)").armor_base, Some(25));
     assert_eq!(parse("Evasion Rating: 35").evasion_base, Some(35));
     assert_eq!(parse("Energy Shield: 15").energy_shield_base, Some(15));
     assert_eq!(parse("Ward: 180").ward_base, Some(180));
     assert_eq!(
-        parse("ArmourBasePercentile: 0.5").armour_base_percentile,
+        parse("ArmourBasePercentile: 0.5").armor_base_percentile,
         Some(0.5)
     );
     assert_eq!(
@@ -248,7 +248,7 @@ fn influences() {
         ("Redeemer Item", Redeemer),
         ("Searing Exarch Item", SearingExarch),
         ("Eater of Worlds Item", EaterOfWorlds),
-        ("Synthesised Item", ItemInfluence::Synthesised),
+        ("Synthesised Item", ItemInfluence::Synthesized),
         ("Fractured Item", ItemInfluence::Fractured),
     ];
     for (line, expected) in cases {
@@ -399,7 +399,7 @@ fn base_data_sets_requirements_sockets_and_quality() {
 }
 
 #[test]
-fn text_sanitising_and_markup() {
+fn text_sanitizing_and_markup() {
     let item = parse("Item Level: 5\n\u{2013}\u{2013}\n[Armour|Armour Rating]: 5");
     assert_eq!(item.item_level, Some(5));
     let item = ParsedItem::parse("Rarity: Rare\n<b>Fancy Name</b>\nPlate Vest\n");

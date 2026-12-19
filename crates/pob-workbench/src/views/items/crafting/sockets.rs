@@ -3,16 +3,16 @@
 
 use pob_app::SocketLimits;
 
-/// A socket of a `PoE` 1 item: its colour and the linked group that it is in.
+/// A socket of a `PoE` 1 item: its color and the linked group that it is in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Socket {
-    /// The colour letter.
+    /// The color letter.
     pub color: String,
     /// The linked group, from 0.
     pub group: usize,
 }
 
-/// The colours of the socket drop-downs of upstream `ItemsTab` (`socketDropList`).
+/// The colors of the socket drop-downs of upstream `ItemsTab` (`socketDropList`).
 pub const SOCKET_COLORS: [&str; 4] = ["R", "G", "B", "W"];
 
 /// Most sockets of a `PoE` 2 item of each kind.
@@ -55,13 +55,13 @@ pub fn format_sockets(sockets: &[Socket]) -> String {
         .join(" ")
 }
 
-/// Whether the socket has a colour drop-down: abyssal sockets have none.
+/// Whether the socket has a color drop-down: abyssal sockets have none.
 #[must_use]
 pub fn is_colored(socket: &Socket) -> bool {
     socket.color != ABYSSAL
 }
 
-/// The positions of the sockets that have a colour drop-down, up to the selectable sockets.
+/// The positions of the sockets that have a color drop-down, up to the selectable sockets.
 #[must_use]
 pub fn colored_indexes(sockets: &[Socket], selectable: u32) -> Vec<usize> {
     sockets
@@ -75,7 +75,7 @@ pub fn colored_indexes(sockets: &[Socket], selectable: u32) -> Vec<usize> {
 }
 
 /// Whether the socket at `index` has a link check box to the next socket: the next socket has a
-/// colour and is selectable.
+/// color and is selectable.
 #[must_use]
 pub fn has_link_box(sockets: &[Socket], index: usize, selectable: u32) -> bool {
     sockets.get(index + 1).is_some_and(is_colored)
@@ -118,7 +118,7 @@ pub fn with_link(sockets: &[Socket], index: usize, linked: bool) -> Vec<Socket> 
     next
 }
 
-/// `sockets` with a new unlinked socket of the base colour before the abyssal sockets, as the "+"
+/// `sockets` with a new unlinked socket of the base color before the abyssal sockets, as the "+"
 /// button adds it.
 #[must_use]
 pub fn with_new_socket(sockets: &[Socket], limits: &SocketLimits) -> Vec<Socket> {

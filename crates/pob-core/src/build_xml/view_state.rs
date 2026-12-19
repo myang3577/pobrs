@@ -2,7 +2,7 @@
 //! passive tree view (`<TreeView>`, `PassiveTreeView:Load` and `PassiveTreeView:Save`).
 
 use super::reader::Reader;
-use super::{BuildXmlError, ConfigInput, Unmodelled};
+use super::{BuildXmlError, ConfigInput, Unmodeled};
 use crate::CalcMode;
 
 /// The state of the Calcs tab.
@@ -20,7 +20,7 @@ pub struct CalcsTabState {
     /// Collapsed state of the sub-sections, in file order (`<Section>`).
     pub sections: Vec<CalcsSectionState>,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 impl Default for CalcsTabState {
@@ -31,7 +31,7 @@ impl Default for CalcsTabState {
             show_minion: None,
             other_inputs: Vec::new(),
             sections: Vec::new(),
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         }
     }
 }
@@ -121,7 +121,7 @@ impl CalcsTabState {
                 state.set_collapsed(&id, &subsection, collapsed);
             }
         }
-        state.unmodelled = node.unmodelled()?;
+        state.unmodeled = node.unmodeled()?;
         Ok(state)
     }
 }
@@ -169,7 +169,7 @@ pub struct TreeViewState {
     /// Whether node tooltips show the stat differences (`showStatDifferences`). Ctrl+D toggles it.
     pub show_stat_differences: bool,
     /// XML data of the element that the model does not read.
-    pub unmodelled: Unmodelled,
+    pub unmodeled: Unmodeled,
 }
 
 impl Default for TreeViewState {
@@ -181,7 +181,7 @@ impl Default for TreeViewState {
             zoom_y: 0.0,
             search: String::new(),
             show_stat_differences: true,
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         }
     }
 }
@@ -206,7 +206,7 @@ impl TreeViewState {
             state.search = search;
         }
         state.show_stat_differences = node.flag("showStatDifferences", true);
-        state.unmodelled = node.unmodelled()?;
+        state.unmodeled = node.unmodeled()?;
         Ok(state)
     }
 }

@@ -115,7 +115,7 @@ fn filters_by_slot_type_league_requirement_and_query() {
     );
     assert_eq!(
         any(DatabaseFilters {
-            item_type: "Jewellery".to_owned(),
+            item_type: "Jewelry".to_owned(),
             ..DatabaseFilters::default()
         })
         .len(),
@@ -197,8 +197,8 @@ fn lists_type_groups_leagues_and_game_choices() {
     assert_eq!(
         type_options(&items),
         [
-            "Armour",
-            "Jewellery",
+            "Armor",
+            "Jewelry",
             "One Handed Melee",
             "Two Handed Melee",
             "Belt",

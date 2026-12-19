@@ -1,0 +1,235 @@
+//! Damage reduction and the damage taken multiplier of hits (`CalcDefence.lua:2575-2697`).
+
+use pob_core::breakdown::Breakdowns;
+use pob_core::breakdown::defense::HitReduction;
+use pob_core::breakdown::lua_format::{d, f, ne};
+
+/// The defenses that count as armor against one damage type.
+pub(in crate::calc) struct AppliedArmor {
+    /// Percent of armor that applies.
+    pub percent: f64,
+    /// Armor that applies.
+    pub from_armor: f64,
+    /// Other defenses that apply as armor: the name, the percent, and the amount.
+    pub others: Vec<(&'static str, f64, f64)>,
+    /// All defenses that apply as armor.
+    pub total: f64,
+}
+
+/// The mitigation of a hit of one damage type.
+pub(in crate::calc) struct HitMitigation<'a> {
+    pub damage_type: &'a str,
+    /// Incoming damage of the type.
+    pub damage: f64,
+    pub armor: &'a AppliedArmor,
+    /// Damage reduction from armor.
+    pub armor_reduct: f64,
+    /// Base damage reduction.
+    pub reduction: f64,
+    pub overwhelm: f64,
+    pub reduct_mult: f64,
+    pub resist: f64,
+    pub pen: f64,
+    pub res_mult: f64,
+    pub flat: f64,
+    pub taken_mult: f64,
+    pub suppress_mult: f64,
+    pub deflect_mult: f64,
+    pub impale: f64,
+    /// Damage taken over incoming damage.
+    pub total_mult: f64,
+}
+
+impl HitMitigation<'_> {
+    /// The reductions, as both games show them.
+    fn reduction(&self) -> HitReduction<'_> {
+        HitReduction {
+            kind: self.damage_type,
+            reduction: self.reduction,
+            armor_reduct: self.armor_reduct,
+            overwhelm: self.overwhelm,
+            reduct_mult: self.reduct_mult,
+            res_mult: self.res_mult,
+        }
+    }
+
+    /// Whether to show the percent of armor that applies.
+    fn partial_armor(&self) -> bool {
+        let usual = if self.damage_type == "Physical" {
+            100.0
+        } else {
+            0.0
+        };
+        ne(self.armor.percent, usual) && self.armor.percent > 0.0
+    }
+
+    fn only_armor(&self) -> bool {
+        !ne(self.armor.from_armor, self.armor.total)
+    }
+
+    fn others(&self, lines: &mut Vec<String>) {
+        for (source, percent, amount) in &self.armor.others {
+            let label = if *source == "EnergyShield" {
+                "Energy Shield"
+            } else {
+                source
+            };
+            lines.push(format!("{}% percent of {label} applies", d(*percent)));
+            lines.push(format!("{label} contributing to reduction: {}", d(*amount)));
+        }
+        lines.push(format!(
+            "Combined Defense used for reduction: {}",
+            d(self.armor.total)
+        ));
+    }
+}
+
+/// `breakdown[damageType.."DamageReduction"]` (`CalcDefence.lua:2575-2610`).
+pub(in crate::calc) fn damage_reduction(b: &mut Breakdowns, hit: &HitMitigation<'_>) {
+    let name = hit.damage_type;
+    let mut lines = Vec::new();
+    if hit.armor_reduct != 0.0 {
+        if hit.partial_armor() {
+            lines.push(format!(
+                "{}% percent of Armor applies",
+                d(hit.armor.percent)
+            ));
+            lines.push(format!(
+                "Armor contributing to reduction: {}",
+                d(hit.armor.from_armor)
+            ));
+        }
+        if hit.only_armor() {
+            lines.push(format!("Reduction from Armor: {}%", d(hit.armor_reduct)));
+        } else {
+            hit.others(&mut lines);
+            lines.push(format!(
+                "Reduction from combined Defense: {}%",
+                d(hit.armor_reduct)
+            ));
+        }
+        if ne(hit.res_mult, 1.0) {
+            lines.push(format!(
+                "Enemy Hit Damage After Resistance: {} ^8(total incoming damage)",
+                d(hit.damage * hit.res_mult)
+            ));
+        } else {
+            lines.push(format!(
+                "Enemy Hit Damage: {} ^8(total incoming damage)",
+                d(hit.damage)
+            ));
+        }
+    }
+    if hit.reduction != 0.0 {
+        lines.push(format!(
+            "Base {name} Damage Reduction: {}%",
+            d(hit.reduction)
+        ));
+    }
+    if hit.overwhelm != 0.0 {
+        lines.push(format!(
+            "Enemy Overwhelm {name} Damage: {}%",
+            d(hit.overwhelm)
+        ));
+    }
+    let parts = [hit.armor_reduct, hit.reduction, hit.overwhelm]
+        .iter()
+        .filter(|value| **value != 0.0)
+        .count();
+    if parts >= 2 {
+        lines.push(format!(
+            "Total {name} Damage Reduction: {}%",
+            d(100.0 - hit.reduct_mult * 100.0)
+        ));
+    }
+    b.set(format!("{name}DamageReduction"), lines);
+}
+
+/// `breakdown[damageType.."TakenHitMult"]` (`CalcDefence.lua:2635-2686`).
+pub(in crate::calc) fn taken_hit_mult(b: &mut Breakdowns, hit: &HitMitigation<'_>) {
+    let mut lines = reduction_lines(hit);
+    resistance_lines(hit, &mut lines);
+    hit.reduction().combined_line(&mut lines);
+    if hit.flat != 0.0 {
+        lines.push(format!("+ Flat: {}", d(hit.flat)));
+    }
+    let factors = [
+        ("Taken", hit.taken_mult),
+        ("Spell Suppression", hit.suppress_mult),
+        ("Deflection", hit.deflect_mult),
+    ];
+    for (label, value) in factors {
+        if ne(value, 1.0) {
+            lines.push(format!("x {label}: {}", f(value, 3)));
+        }
+    }
+    if hit.impale != 0.0 {
+        lines.push(format!("+ Impale: {}", f(hit.impale, 1)));
+    }
+    let after_reduction = hit.taken_mult * hit.suppress_mult * hit.deflect_mult;
+    if hit.flat != 0.0 || ne(after_reduction, 1.0) || hit.impale != 0.0 {
+        lines.push(format!("= {}", f(hit.total_mult, 3)));
+    }
+    b.set(format!("{}TakenHitMult", hit.damage_type), lines);
+}
+
+fn reduction_lines(hit: &HitMitigation<'_>) -> Vec<String> {
+    let name = hit.damage_type;
+    let mut lines = Vec::new();
+    if hit.reduction != 0.0 {
+        lines.push(format!(
+            "Base {name} Damage Taken: {}",
+            f(1.0 - hit.reduction / 100.0, 2)
+        ));
+    }
+    if hit.armor_reduct != 0.0 {
+        if hit.partial_armor() {
+            lines.push(format!(
+                "{}% percent of Armor applies",
+                d(hit.armor.percent)
+            ));
+        }
+        if hit.only_armor() {
+            lines.push(format!(
+                "Reduction from Armor: {}",
+                f(1.0 - hit.armor_reduct / 100.0, 2)
+            ));
+        } else {
+            if hit.armor.from_armor > 0.0 {
+                lines.push(format!(
+                    "Armor contributing to reduction: {}",
+                    d(hit.armor.from_armor)
+                ));
+            }
+            hit.others(&mut lines);
+            lines.push(format!(
+                "Reduction from combined Defense: {}",
+                f(1.0 - hit.armor_reduct / 100.0, 2)
+            ));
+        }
+    }
+    hit.reduction().overwhelm_lines(&mut lines);
+    lines
+}
+
+fn resistance_lines(hit: &HitMitigation<'_>, lines: &mut Vec<String>) {
+    if hit.resist != 0.0 {
+        lines.push(format!("Resistance: {}", f(1.0 - hit.resist / 100.0, 2)));
+    }
+    if hit.pen != 0.0 {
+        lines.push(format!("+ Enemy Pen: {}", f(hit.pen / 100.0, 2)));
+    }
+    if hit.resist <= 0.0 && hit.pen != 0.0 {
+        lines.push(format!(
+            "= {} ^8(Negative resistance unaffected by penetration)",
+            f(hit.res_mult, 2)
+        ));
+    } else if hit.resist - hit.pen < 0.0 {
+        lines.push(format!(
+            "= {} ^8(Penetration cannot bring resistances below 0)",
+            f(hit.res_mult, 2)
+        ));
+    } else if hit.resist != 0.0 {
+        lines.push(format!("= {}", f(hit.res_mult, 2)));
+    }
+}

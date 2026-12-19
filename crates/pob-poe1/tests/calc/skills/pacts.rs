@@ -54,7 +54,7 @@ fn pact_outputs(
 }
 
 #[test]
-fn lycia_scales_self_cast_channelling_by_pact_uptime() -> TestResult {
+fn lycia_scales_self_cast_channeling_by_pact_uptime() -> TestResult {
     let mut channel = SkillSpec::spell("Channel", "channel_damage", [100.0, 100.0], "FireMax");
     channel.types = &["Spell", "Damage", "Channel"];
     let damage = json!({"mod": {"name": "Damage", "mod_type": "MORE", "value": 40,

@@ -1,4 +1,4 @@
-//! The text model of the Notes tab: upstream colour codes, edits of the text without its codes,
+//! The text model of the Notes tab: upstream color codes, edits of the text without its codes,
 //! and the undo history of the notes editor (`NotesTab.lua`, `EditControl.lua`).
 
 mod color_codes;

@@ -21,7 +21,7 @@ fn drops_jewel_instruction_section() {
 }
 
 #[test]
-fn drops_unique_flavour_text() {
+fn drops_unique_flavor_text() {
     let item = ParsedItem::parse(
         "Item Class: Rings\nRarity: Unique\nTest Band\nIron Ring\n--------\nItem Level: 80\n\
          --------\n+20 to Strength\n--------\nThe Black Sun rises,\nand the world forgets.\n\

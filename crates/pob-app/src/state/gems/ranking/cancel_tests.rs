@@ -9,17 +9,17 @@ use crate::{AppError, CancelToken, GemRankStat};
 type Failure = Box<dyn std::error::Error>;
 
 #[test]
-fn cancelled_gem_ranking_stops_with_an_error_and_does_not_cache() -> Result<(), Failure> {
+fn canceled_gem_ranking_stops_with_an_error_and_does_not_cache() -> Result<(), Failure> {
     let mut state = ranking_state(&[])?;
     let snapshot = state.gem_ranking_snapshot(0, 1)?;
     let cancel = CancelToken::new();
     cancel.cancel();
 
     let computed = snapshot.compute(GemRankStat::CombinedDps, &cancel);
-    assert!(matches!(computed, Err(AppError::Cancelled)), "{computed:?}");
+    assert!(matches!(computed, Err(AppError::Canceled)), "{computed:?}");
 
     let ranked = state.rank_gems(0, 1, GemRankStat::CombinedDps, &cancel);
-    assert!(matches!(ranked, Err(AppError::Cancelled)), "{ranked:?}");
+    assert!(matches!(ranked, Err(AppError::Canceled)), "{ranked:?}");
     assert_eq!(
         state.cached_gem_ranking(0, 1, GemRankStat::CombinedDps)?,
         None
@@ -44,7 +44,7 @@ fn cancel_token_stops_parallel_evaluation_between_candidates() {
         1,
         || (),
         |(), &item| {
-            (!cancel.is_cancelled()).then(|| {
+            (!cancel.is_canceled()).then(|| {
                 evaluated.fetch_add(1, Ordering::Relaxed);
                 cancel.cancel();
                 item
@@ -54,5 +54,5 @@ fn cancel_token_stops_parallel_evaluation_between_candidates() {
 
     assert_eq!(evaluated.load(Ordering::Relaxed), 1);
     assert_eq!(results, [1]);
-    assert!(matches!(cancel.check(), Err(AppError::Cancelled)));
+    assert!(matches!(cancel.check(), Err(AppError::Canceled)));
 }

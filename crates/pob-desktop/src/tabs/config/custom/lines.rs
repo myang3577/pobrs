@@ -1,4 +1,4 @@
-//! Whether the mod parser of the game reads each custom modifier line. Upstream colours a line
+//! Whether the mod parser of the game reads each custom modifier line. Upstream colors a line
 //! that it reads blue and a line that it does not read red.
 
 use std::collections::{HashMap, HashSet};
@@ -7,7 +7,7 @@ use std::ops::Range;
 use gpui::{Hsla, rgb};
 use pob_core::Game;
 
-/// Colour of a line that the mod parser reads (`--stat-mana`).
+/// Color of a line that the mod parser reads (`--stat-mana`).
 fn supported() -> Hsla {
     rgb(0x78_a8_ff).into()
 }
@@ -57,7 +57,7 @@ impl LineSupport {
         }
     }
 
-    /// The colour of each line of `text` that has a result, by byte range.
+    /// The color of each line of `text` that has a result, by byte range.
     pub(super) fn spans(&self, text: &str, unsupported: Hsla) -> Vec<(Range<usize>, Hsla)> {
         let mut spans = Vec::new();
         let mut start = 0;
@@ -81,7 +81,7 @@ mod tests {
     use super::LineSupport;
 
     #[test]
-    fn checks_each_new_line_once_and_colours_the_known_lines() {
+    fn checks_each_new_line_once_and_colors_the_known_lines() {
         let red = rgb(0xff_00_00).into();
         let mut support = LineSupport::default();
         let text = "+10 to Strength\n\nnonsense\n+10 to Strength";

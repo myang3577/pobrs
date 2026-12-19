@@ -1,5 +1,5 @@
 //! The data of the selected skill group of the Skills tab: the item sockets of its slot and
-//! Optimise Sockets (`PoE` 1), the gem that the gem combobox of a gem slot chooses, the error of
+//! Optimize Sockets (`PoE` 1), the gem that the gem combobox of a gem slot chooses, the error of
 //! each gem, and the stat changes of a group or gem edit.
 
 mod chosen;
@@ -16,4 +16,4 @@ pub(crate) use chosen::{chosen_gem_spec, place_gem, unplace_gem};
 pub use gem_errors::gem_error;
 pub use preview::SkillEditPreview;
 pub use slot_sockets::{GroupSockets, ItemSockets, group_sockets};
-pub use sockets::{OptimiseSockets, optimise_sockets_states};
+pub use sockets::{OptimizeSockets, optimize_sockets_states};

@@ -181,7 +181,7 @@ fn node_power_is_cached_until_the_build_changes() -> TestResult {
 }
 
 #[test]
-fn cancelled_node_power_stops_without_caching() -> TestResult {
+fn canceled_node_power_stops_without_caching() -> TestResult {
     let state = loaded_state()?;
     let cancel = CancelToken::new();
     cancel.cancel();
@@ -189,7 +189,7 @@ fn cancelled_node_power_stops_without_caching() -> TestResult {
     assert!(
         matches!(
             result,
-            Err(crate::WorkbenchError::Application(AppError::Cancelled))
+            Err(crate::WorkbenchError::Application(AppError::Canceled))
         ),
         "{result:?}"
     );
@@ -235,14 +235,14 @@ fn rank_anoints_ranks_unallocated_notables_and_caches_results() -> TestResult {
 }
 
 #[test]
-fn cancelled_anoint_ranking_returns_no_results_and_does_not_fill_the_cache() -> TestResult {
+fn canceled_anoint_ranking_returns_no_results_and_does_not_fill_the_cache() -> TestResult {
     let state = loaded_state()?;
     state.toggle_passive_node(2, 0)?;
     let cancel = CancelToken::new();
     cancel.cancel();
     assert!(matches!(
         state.rank_anoints(PowerStat::Life, 0, None, &cancel),
-        Err(crate::WorkbenchError::Application(AppError::Cancelled))
+        Err(crate::WorkbenchError::Application(AppError::Canceled))
     ));
     assert_eq!(
         state
@@ -253,7 +253,7 @@ fn cancelled_anoint_ranking_returns_no_results_and_does_not_fill_the_cache() -> 
     state.rank_anoints(PowerStat::Life, 0, None, &CancelToken::new())?;
     assert!(matches!(
         state.rank_anoints(PowerStat::Life, 0, None, &cancel),
-        Err(crate::WorkbenchError::Application(AppError::Cancelled))
+        Err(crate::WorkbenchError::Application(AppError::Canceled))
     ));
     Ok(())
 }

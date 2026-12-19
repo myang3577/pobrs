@@ -141,19 +141,19 @@ local function encode_weapon(w)
 end
 
 -- PoE 1 stores `<Stat>BaseMin`/`<Stat>BaseMax`. PoE 2 stores one fixed value per stat.
-local function armour_range(a, poe1_name, poe2_name)
+local function armor_range(a, poe1_name, poe2_name)
 	local fixed = a[poe2_name] or 0
 	return num(a[poe1_name .. "BaseMin"] or fixed), num(a[poe1_name .. "BaseMax"] or fixed)
 end
 
-local function encode_armour(a)
-	local armour_min, armour_max = armour_range(a, "Armour", "Armour")
-	local evasion_min, evasion_max = armour_range(a, "Evasion", "Evasion")
-	local es_min, es_max = armour_range(a, "EnergyShield", "EnergyShield")
-	local ward_min, ward_max = armour_range(a, "Ward", "Ward")
+local function encode_armor(a)
+	local armor_min, armor_max = armor_range(a, "Armour", "Armour")
+	local evasion_min, evasion_max = armor_range(a, "Evasion", "Evasion")
+	local es_min, es_max = armor_range(a, "EnergyShield", "EnergyShield")
+	local ward_min, ward_max = armor_range(a, "Ward", "Ward")
 	return obj({
-		{ "armour_min", armour_min },
-		{ "armour_max", armour_max },
+		{ "armour_min", armor_min },
+		{ "armour_max", armor_max },
 		{ "evasion_min", evasion_min },
 		{ "evasion_max", evasion_max },
 		{ "energy_shield_min", es_min },
@@ -213,7 +213,7 @@ local function encode_base(key, base)
 		-- Only the bases that have it write it.
 		{ "granted_skills_have_no_reservation", base.grantedSkillsHaveNoReservation and "true" or "false" },
 		{ "weapon", opt(base.weapon, encode_weapon) },
-		{ "armour", opt(base.armour, encode_armour) },
+		{ "armour", opt(base.armour, encode_armor) },
 		{ "flask", opt(base.flask, encode_flask) },
 		{ "charm", opt(base.charm, encode_flask) },
 		{ "tincture", opt(base.tincture, encode_tincture) },
@@ -589,7 +589,7 @@ local function encode_companion(minion)
 	})
 end
 
--- A monster that the player can raise as a spectre or tame as a companion. The library of upstream
+-- A monster that the player can raise as a specter or tame as a companion. The library of upstream
 -- lists the monsters by category.
 local function encode_monster(minion)
 	local flags = minion.extraFlags or {}
@@ -636,13 +636,13 @@ local function encode_minion(minion)
 	})
 end
 
--- Like upstream `Data.lua`, a spectre is a minion with the spectre limit, and it replaces a minion
+-- Like upstream `Data.lua`, a specter is a minion with the specter limit, and it replaces a minion
 -- with the same id.
 local function load_minions()
 	local minions = dofile(src .. "/Data/Minions.lua")(codec.make_mod, codec.make_flag)
-	for id, spectre in pairs(dofile(src .. "/Data/Spectres.lua")(codec.make_mod, codec.make_flag)) do
-		spectre.limit = "ActiveSpectreLimit"
-		minions[id] = spectre
+	for id, specter in pairs(dofile(src .. "/Data/Spectres.lua")(codec.make_mod, codec.make_flag)) do
+		specter.limit = "ActiveSpectreLimit"
+		minions[id] = specter
 	end
 	return minions
 end

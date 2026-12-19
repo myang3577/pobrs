@@ -3,7 +3,7 @@
 //! box of generated item text (`ImportTab.lua:385`). Node notes are tree choices.
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, SlotAssignment, Unmodelled};
+use pob_core::build_xml::{BuildDocument, SlotAssignment, Unmodeled};
 use pob_poe2::calc::build_planner_item_text;
 
 use super::content::INVENTORY_SLOTS;
@@ -68,7 +68,7 @@ fn slot_mut<'a>(
             name: name.to_owned(),
             item_id: 0,
             active: false,
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         });
         set.slots.len() - 1
     });

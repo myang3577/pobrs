@@ -1,6 +1,6 @@
 //! Variant, version, and variant group selection (`CheckModLineVariant` and friends).
 //!
-//! The group tables and their normalisation live in [`pob_core::item::variant`].
+//! The group tables and their normalization live in [`pob_core::item::variant`].
 
 use super::types::{ItemModTags, ParsedItem};
 
@@ -78,8 +78,8 @@ impl ParsedItem {
     }
 
     /// Clamps version and group selections to valid values (`NormaliseVariantSelections`).
-    pub(super) fn normalise_variant_selections(&mut self) {
+    pub(super) fn normalize_variant_selections(&mut self) {
         let counts = (self.variant_list.len(), self.version_list.len());
-        self.variant_selection.normalise(counts.0, counts.1);
+        self.variant_selection.normalize(counts.0, counts.1);
     }
 }

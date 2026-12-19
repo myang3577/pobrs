@@ -270,14 +270,14 @@ fn a_new_power_request_cancels_the_running_calculation(cx: &mut TestAppContext) 
             .tab
             .read_with(opened.cx, |tab, _| tab.power.running_cancel_token())
             .ok_or("no running power calculation")?;
-        assert!(!running.is_cancelled());
+        assert!(!running.is_canceled());
 
         opened.tab.update(opened.cx, |tab, cx| {
             tab.power
                 .select_metric(PowerMetric::Stat("Life".to_owned()), cx);
             tab.on_power_settings_changed(cx);
         });
-        assert!(running.is_cancelled());
+        assert!(running.is_canceled());
         opened.cx.simulate_keystrokes("p");
         assert!(!opened.tab.read_with(opened.cx, |tab, _| tab.power.shown()));
         let latest = opened

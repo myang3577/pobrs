@@ -178,7 +178,7 @@ fn previews_and_node_power_use_the_path_attribute() -> TestResult {
 }
 
 #[test]
-fn traveller_s_wisdom_unlocks_the_other_attribute_options() -> TestResult {
+fn traveler_s_wisdom_unlocks_the_other_attribute_options() -> TestResult {
     let mut state = state("1,2,3,40,46454", "")?;
     state.set_node_attribute(2, PassiveAttribute::Damage)?;
     state.set_node_attribute(3, PassiveAttribute::CostEfficiency)?;
@@ -197,7 +197,7 @@ fn traveller_s_wisdom_unlocks_the_other_attribute_options() -> TestResult {
     state.toggle_passive_node(46454, 0)?;
     assert_eq!(spec(&state)?.attribute_overrides, NO_CHOICES);
     assert!(matches!(
-        state.set_node_attribute(2, PassiveAttribute::Defences),
+        state.set_node_attribute(2, PassiveAttribute::Defenses),
         Err(AppError::InvalidInput(_))
     ));
     Ok(())
@@ -233,13 +233,13 @@ fn a_load_drops_the_attribute_options_that_the_nodes_do_not_unlock() -> TestResu
     let unlocked = state("1,2,3,40,46454", overrides)?;
     assert_eq!(
         PassiveAttribute::chosen(spec(&unlocked)?, 2),
-        Some(PassiveAttribute::Defences)
+        Some(PassiveAttribute::Defenses)
     );
     Ok(())
 }
 
 #[test]
-fn an_ascendancy_change_without_traveller_s_wisdom_drops_its_options() -> TestResult {
+fn an_ascendancy_change_without_traveler_s_wisdom_drops_its_options() -> TestResult {
     let pathfinder = |ascendancy: &str| -> Result<AppState, Box<dyn std::error::Error>> {
         let mut state = state_of(
             "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" \

@@ -19,7 +19,7 @@ pub(crate) use mod_browser::ModBrowserCache;
 pub use mod_browser::ModBrowserEntry;
 pub use mod_lines::check_custom_mod_lines;
 pub use options::{ConfigChoiceView, ConfigHeadingView, ConfigOptionView, ConfigSectionView};
-use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet, Unmodelled};
+use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet, Unmodeled};
 
 use super::AppState;
 use crate::AppError;
@@ -46,7 +46,7 @@ pub(in crate::state) fn active_config_set_mut(doc: &mut BuildDocument) -> &mut C
             inputs: Vec::new(),
             placeholders: Vec::new(),
             custom_modifier_blocks: Vec::new(),
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         });
     }
     let index = doc

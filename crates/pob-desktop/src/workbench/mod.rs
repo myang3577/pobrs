@@ -24,7 +24,7 @@ use pob_core::Game;
 use pob_workbench::settings::DesktopStatus;
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
 
-pub(crate) use cancel::CancellableTask;
+pub(crate) use cancel::CancelableTask;
 use commands::read_ascendancies;
 use queue::{OpCallback, OpOutput, OpResult, PendingOp};
 pub use shared_items::SharedItemList;

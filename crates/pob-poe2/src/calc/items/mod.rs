@@ -22,7 +22,7 @@ pub(super) use breakdown::{breakdown_item_source, colored_item_name};
 pub use card::{build_planner_item_text, item_card};
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
 use consumables::{record_active_consumable, record_flask};
-pub(super) use gear::{FlaskInputs, Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
+pub(super) use gear::{FlaskInputs, Gear, SlotDefense, WEAPON_DAMAGE, Weapon};
 use gear::{Locals, record_base_equipment};
 use local_mods::{is_local_item_mod, needs_hand_condition};
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
@@ -260,7 +260,7 @@ struct ItemContext {
     source: String,
     slot: String,
     sockets: u32,
-    is_armour: bool,
+    is_armor: bool,
     is_shield: bool,
     held: Held,
     spirit_source: SpiritSource,
@@ -345,9 +345,9 @@ fn apply_read_item(
         source: format!("Item:{}", item.name),
         slot: plain_slot.to_owned(),
         sockets: u32::try_from(filled.count()).unwrap_or(0),
-        is_armour: base.is_some_and(|b| b.armour.is_some()),
+        is_armor: base.is_some_and(|b| b.armor.is_some()),
         is_shield: base
-            .and_then(|b| b.armour.as_ref())
+            .and_then(|b| b.armor.as_ref())
             .is_some_and(|a| a.block_chance > 0.0),
         held: if base.is_some_and(|b| b.weapon.is_some()) {
             Held::Weapon

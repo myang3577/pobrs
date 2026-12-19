@@ -31,7 +31,7 @@ const NOTE_WIDTH: f32 = 24.;
 /// Labels of the weapon set buttons.
 const WEAPON_SET_LABELS: [&str; 3] = ["I", "II", "III"];
 
-/// A slot row: `Label:` in the muted text colour, the check box column, the drop-down, and the
+/// A slot row: `Label:` in the muted text color, the check box column, the drop-down, and the
 /// note column.
 fn slot_row(
     cx: &App,

@@ -29,7 +29,7 @@ use crate::widgets::colors;
 use crate::widgets::focus_within::{BoundsCell, FocusTargets};
 use crate::workbench::WorkbenchStore;
 
-/// The colour of the mark between the items of a row.
+/// The color of the mark between the items of a row.
 fn diff_color(diff: SlotDiff, cx: &App) -> Hsla {
     match diff {
         SlotDiff::Match => colors::ok(),

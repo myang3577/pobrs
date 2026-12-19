@@ -31,10 +31,10 @@ mod tests {
             spawn_locations: vec!["Act 1".to_owned(), "Act 6".to_owned()],
             skill_names: vec!["Fireball".to_owned()],
             recommended,
-            itemised_corpse: false,
+            itemized_corpse: false,
             life,
             energy_shield: Some(0.5),
-            armour: Some(0.25),
+            armor: Some(0.25),
             evasion: None,
             damage: 1.5,
             attack_time: 1.25,
@@ -45,7 +45,7 @@ mod tests {
             cold_resist: 20.0,
             lightning_resist: 0.0,
             chaos_resist: 0.0,
-            spectre_reservation: Some(60.0),
+            specter_reservation: Some(60.0),
             companion_reservation: Some(35.5),
         }
     }
@@ -53,7 +53,7 @@ mod tests {
     #[test]
     fn filters_sorts_computes_stats_and_formats_tooltips() {
         let mut corpse = sample_monster("c", "Corpse", 2.0, true);
-        corpse.itemised_corpse = true;
+        corpse.itemized_corpse = true;
         let regular = sample_monster("r", "Regular", 3.0, true);
         let hidden = sample_monster("h", "Hidden", 4.0, false);
         let all = vec![corpse.clone(), regular, hidden];
@@ -63,11 +63,11 @@ mod tests {
 
         let mut filter = MonsterFilter::default();
         let default_vis =
-            filter_monsters(&all, &filter, Game::Poe1, MonsterLibrary::Spectres, 40.0);
+            filter_monsters(&all, &filter, Game::Poe1, MonsterLibrary::Specters, 40.0);
         assert_eq!(default_vis.len(), 2);
 
         filter.corpses_only = true;
-        let corpses = filter_monsters(&all, &filter, Game::Poe1, MonsterLibrary::Spectres, 40.0);
+        let corpses = filter_monsters(&all, &filter, Game::Poe1, MonsterLibrary::Specters, 40.0);
         assert_eq!(corpses.len(), 1);
         assert_eq!(corpses[0].id, "c");
 
@@ -76,14 +76,14 @@ mod tests {
         filter.sort_mode = MonsterSortMode::Life;
         filter.search_mode = MonsterSearchMode::Skills;
         filter.query = "fire".to_owned();
-        let by_life = filter_monsters(&all, &filter, Game::Poe1, MonsterLibrary::Spectres, 40.0);
+        let by_life = filter_monsters(&all, &filter, Game::Poe1, MonsterLibrary::Specters, 40.0);
         assert_eq!(by_life[0].id, "h");
 
         let catalog = MonsterLibraryCatalog {
             monsters: all,
             level_tables: vec![MonsterLevelBase {
                 life: 1000.0,
-                armour: 100.0,
+                armor: 100.0,
                 evasion: 200.0,
             }],
             es_ratio: 40.0,
@@ -97,12 +97,12 @@ mod tests {
         let poe2 = compute_monster_stats(&corpse, Game::Poe2, &catalog, 20);
         assert_eq!(poe2.life, 1000);
         assert_eq!(poe2.energy_shield, 1000);
-        assert_eq!(poe2.armour, 125);
+        assert_eq!(poe2.armor, 125);
         assert_eq!(poe2.block, "20");
 
         let tip = monster_tooltip_lines(&corpse, Game::Poe2);
         assert!(tip.contains(&MonsterTooltipLine::Text(
-            "Spectre Reservation: 60".to_owned()
+            "Specter Reservation: 60".to_owned()
         )));
         assert!(tip.contains(&MonsterTooltipLine::Text("Spawn: Act 1".to_owned())));
         assert!(tip.contains(&MonsterTooltipLine::Indent("Act 6".to_owned())));

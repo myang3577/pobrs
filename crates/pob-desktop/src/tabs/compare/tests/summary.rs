@@ -194,7 +194,7 @@ fn hiding_the_summary_cancels_the_report_and_showing_it_calculates_again(cx: &mu
     test.tab
         .update(test.cx, |tab, cx| tab.show(CompareSubView::Items, cx));
     assert!(
-        token.is_some_and(|token| token.is_cancelled()),
+        token.is_some_and(|token| token.is_canceled()),
         "hiding the view cancels the report"
     );
 

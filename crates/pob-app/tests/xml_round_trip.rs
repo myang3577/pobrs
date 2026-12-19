@@ -246,9 +246,9 @@ fn an_edited_element_keeps_its_data() -> TestResult {
     state.set_config_bool("a".to_owned(), false)?;
     let saved = BuildDocument::parse(&state.export_build_xml()?)?;
     let group = &saved.skill_sets[0].groups[1];
-    assert_eq!(group.unmodelled.attributes[0].1, "first");
+    assert_eq!(group.unmodeled.attributes[0].1, "first");
     assert!(!group.gems[0].enabled);
-    assert_eq!(group.gems[0].unmodelled.attributes[0].1, "Zombie");
+    assert_eq!(group.gems[0].unmodeled.attributes[0].1, "Zombie");
     for (text, count) in [("note=\"my bow\"", 1), ("x=\"input\"", 1)] {
         assert_eq!(saved_count(&state, text)?, count, "{text}");
     }

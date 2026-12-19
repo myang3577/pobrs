@@ -88,10 +88,10 @@ impl Rect {
 pub struct ArcSweep {
     /// The angle of the start point.
     pub start: f64,
-    /// The angle of the end point. It is below `start` for an anticlockwise sweep.
+    /// The angle of the end point. It is below `start` for an counterclockwise sweep.
     pub end: f64,
-    /// Whether the arc runs anticlockwise from `start` to `end`.
-    pub anticlockwise: bool,
+    /// Whether the arc runs counterclockwise from `start` to `end`.
+    pub counterclockwise: bool,
 }
 
 /// The sweep from `from` to `to` around `center`, on the shorter side of the circle.
@@ -104,7 +104,7 @@ pub fn arc_sweep(center: Point, from: Point, to: Point) -> ArcSweep {
     ArcSweep {
         start,
         end: start + delta,
-        anticlockwise: delta < 0.0,
+        counterclockwise: delta < 0.0,
     }
 }
 
@@ -138,13 +138,13 @@ mod tests {
     fn sweeps_the_shorter_side_of_the_circle() {
         let center = Point::new(0.0, 0.0);
         let sweep = arc_sweep(center, Point::new(1.0, 0.0), Point::new(0.0, 1.0));
-        assert!(!sweep.anticlockwise);
+        assert!(!sweep.counterclockwise);
         assert!((sweep.end - sweep.start - FRAC_PI_2).abs() < 1e-9);
         let back = arc_sweep(center, Point::new(0.0, 1.0), Point::new(1.0, 0.0));
-        assert!(back.anticlockwise);
+        assert!(back.counterclockwise);
         // Across the negative X axis, the sweep wraps instead of turning the long way.
         let wrap = arc_sweep(center, Point::new(-1.0, -0.1), Point::new(-1.0, 0.1));
-        assert!(wrap.anticlockwise);
+        assert!(wrap.counterclockwise);
         assert!((wrap.start - wrap.end).abs() < PI / 4.0);
     }
 

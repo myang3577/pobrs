@@ -54,12 +54,12 @@ where
 }
 
 /// A shared flag that asks a long calculation to stop. The calculation checks the flag before
-/// each work item, such as a node or a seed, and then returns [`AppError::Cancelled`].
+/// each work item, such as a node or a seed, and then returns [`AppError::Canceled`].
 #[derive(Debug, Clone, Default)]
 pub struct CancelToken(Arc<AtomicBool>);
 
 impl CancelToken {
-    /// A token that is not cancelled.
+    /// A token that is not canceled.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -72,14 +72,14 @@ impl CancelToken {
 
     /// Whether [`Self::cancel`] was called.
     #[must_use]
-    pub fn is_cancelled(&self) -> bool {
+    pub fn is_canceled(&self) -> bool {
         self.0.load(Ordering::Relaxed)
     }
 
-    /// [`AppError::Cancelled`] when the token is cancelled.
+    /// [`AppError::Canceled`] when the token is canceled.
     pub(crate) fn check(&self) -> Result<(), AppError> {
-        if self.is_cancelled() {
-            Err(AppError::Cancelled)
+        if self.is_canceled() {
+            Err(AppError::Canceled)
         } else {
             Ok(())
         }

@@ -1,4 +1,4 @@
-//! The libraries of monsters that the player raises as spectres or tames as companions
+//! The libraries of monsters that the player raises as specters or tames as companions
 //! (`Build.lua`, `OpenSpectreLibrary`).
 
 use pob_core::Game;
@@ -19,8 +19,8 @@ const MAX_MONSTER_LEVEL: u32 = 100;
 /// A list of monsters of a build.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MonsterLibrary {
-    /// Monsters that the player raises as spectres.
-    Spectres,
+    /// Monsters that the player raises as specters.
+    Specters,
     /// Beasts that the player tames as companions (`PoE` 2).
     Beasts,
 }
@@ -28,7 +28,7 @@ pub enum MonsterLibrary {
 impl MonsterLibrary {
     const fn list_mut(self, meta: &mut BuildMeta) -> &mut Vec<String> {
         match self {
-            Self::Spectres => &mut meta.spectres,
+            Self::Specters => &mut meta.specters,
             Self::Beasts => &mut meta.beast_companions,
         }
     }
@@ -39,8 +39,8 @@ impl MonsterLibrary {
 pub struct MonsterLevelBase {
     /// Base life (`monsterLifeTable` in `PoE` 1, `monsterAllyLifeTable` in `PoE` 2).
     pub life: f64,
-    /// Base armour (`monsterArmourTable`).
-    pub armour: f64,
+    /// Base armor (`monsterArmourTable`).
+    pub armor: f64,
     /// Base evasion (`monsterEvasionTable`).
     pub evasion: f64,
 }
@@ -72,20 +72,20 @@ pub struct MonsterOption {
     /// Whether upstream recommends the monster.
     pub recommended: bool,
     /// Whether players trade the corpse (`PoE` 1).
-    pub itemised_corpse: bool,
+    pub itemized_corpse: bool,
     /// Base life multiplier.
     pub life: f64,
     /// Energy shield fraction (`energyShield`), if any.
     pub energy_shield: Option<f64>,
-    /// Armour modifier (`armour`), if any.
-    pub armour: Option<f64>,
+    /// Armor modifier (`armor`), if any.
+    pub armor: Option<f64>,
     /// Evasion modifier (`evasion`), if any.
     pub evasion: Option<f64>,
     /// Base damage multiplier.
     pub damage: f64,
     /// Base attack time in seconds.
     pub attack_time: f64,
-    /// Base movement speed in tenths of a metre per second (`baseMovementSpeed`), if exported.
+    /// Base movement speed in tenths of a meter per second (`baseMovementSpeed`), if exported.
     pub base_movement_speed: Option<f64>,
     /// Base attack block chance from `mod_list`.
     pub block_chance: f64,
@@ -99,8 +99,8 @@ pub struct MonsterOption {
     pub lightning_resist: f64,
     /// Base chaos resistance.
     pub chaos_resist: f64,
-    /// Flat Spirit reserved as a spectre (`PoE` 2).
-    pub spectre_reservation: Option<f64>,
+    /// Flat Spirit reserved as a specter (`PoE` 2).
+    pub specter_reservation: Option<f64>,
     /// Percent Spirit reserved as a companion (`PoE` 2).
     pub companion_reservation: Option<f64>,
 }
@@ -146,11 +146,11 @@ impl MonsterOption {
             category: monster.category,
             spawn_locations: monster.spawn_locations.clone(),
             skill_names: skill_names(data, minion),
-            recommended: monster.recommended_spectre,
-            itemised_corpse: monster.itemised_corpse,
+            recommended: monster.recommended_specter,
+            itemized_corpse: monster.itemized_corpse,
             life: minion.life,
             energy_shield: minion.energy_shield,
-            armour: minion.armour,
+            armor: minion.armor,
             evasion: minion.evasion,
             damage: minion.damage,
             attack_time: minion.attack_time,
@@ -161,7 +161,7 @@ impl MonsterOption {
             cold_resist: minion.cold_resist,
             lightning_resist: minion.lightning_resist,
             chaos_resist: minion.chaos_resist,
-            spectre_reservation: minion.spectre_reservation,
+            specter_reservation: minion.specter_reservation,
             companion_reservation: minion.companion.map(|companion| companion.reservation),
         };
         if library == MonsterLibrary::Beasts {
@@ -178,7 +178,7 @@ impl MonsterOption {
     }
 }
 
-fn poe1_spectre_level(bundle: &GameBundle, gem_level: u32) -> u32 {
+fn poe1_specter_level(bundle: &GameBundle, gem_level: u32) -> u32 {
     if let Some(skill) = bundle.data.skill_by_id("RaiseSpectre")
         && let Some(stat_set) = skill.stat_sets.first()
         && let Some(stat_idx) = stat_set
@@ -207,10 +207,10 @@ fn level_tables_and_es_ratio(bundle: &GameBundle) -> (Vec<MonsterLevelBase>, f64
             let tables = &constants.monster_tables;
             let entries = (1..=POE1_MAX_GEM_LEVEL)
                 .map(|gem_level| {
-                    let level = poe1_spectre_level(bundle, gem_level);
+                    let level = poe1_specter_level(bundle, gem_level);
                     MonsterLevelBase {
                         life: tables.life.at_level(level),
-                        armour: tables.armour.at_level(level),
+                        armor: tables.armor.at_level(level),
                         evasion: tables.evasion.at_level(level),
                     }
                 })
@@ -227,7 +227,7 @@ fn level_tables_and_es_ratio(bundle: &GameBundle) -> (Vec<MonsterLevelBase>, f64
                     let level = gem_level.saturating_mul(2).min(MAX_MONSTER_LEVEL);
                     MonsterLevelBase {
                         life: tables.ally_life.at_level(level),
-                        armour: tables.armour.at_level(level),
+                        armor: tables.armor.at_level(level),
                         evasion: tables.evasion.at_level(level),
                     }
                 })

@@ -89,8 +89,8 @@ pub struct TreeNodeView {
     pub connection_art: Option<String>,
     /// Reminder lines shown under the stats in the node tooltip.
     pub reminder_text: Vec<String>,
-    /// Flavour lines shown at the end of the node tooltip.
-    pub flavour_text: Vec<String>,
+    /// Flavor lines shown at the end of the node tooltip.
+    pub flavor_text: Vec<String>,
     /// Ascendancy of a `PoE` 2 Oracle unlock constraint (upstream `unlockConstraint.ascendancy`).
     /// It selects the Oracle tooltip art (`PassiveTreeView:AddNodeName`).
     pub unlock_ascendancy: Option<String>,
@@ -195,7 +195,7 @@ pub fn tree_node_view(tree: &PassiveTreeData, node: &TreeNode, (x, y): (f64, f64
         node_overlay: node.node_overlay.clone(),
         connection_art: node.connection_art.clone(),
         reminder_text: node.reminder_text.clone(),
-        flavour_text: node.flavour_text.clone(),
+        flavor_text: node.flavor_text.clone(),
         unlock_ascendancy: node
             .unlock_ascendancy
             .clone()

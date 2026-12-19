@@ -1,4 +1,4 @@
-//! Values of weapons and armour, and the conditions that the weapons set.
+//! Values of weapons and armor, and the conditions that the weapons set.
 
 use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
@@ -74,7 +74,7 @@ fn skills_that_hit_with_both_weapons_deal_twice_the_damage() -> Result<(), Strin
 }
 
 #[test]
-fn lines_replace_the_energy_shield_of_armour() -> Result<(), String> {
+fn lines_replace_the_energy_shield_of_armor() -> Result<(), String> {
     let bases = json!([{
         "implicit_mod_types": [],
         "name": "Silk Robe", "item_type": "Body Armour", "tags": [], "req_level": 1,

@@ -23,7 +23,7 @@
 - **Variations**: Two or more changes per case to a real build or a matrix case. See
   [Variations](#variations).
 - **Synthetic build matrix**: Deterministic PoB XML builds generated from compiled PoE 1 and PoE 2
-  data covering every ascendancy, skill archetype, defence layer, keystone, jewel type, and PoE 2
+  data covering every ascendancy, skill archetype, defense layer, keystone, jewel type, and PoE 2
   mechanic (spirit, charms, weapon-set passive trees, meta gems).
 - **No anti-bot scraping**: Do not scrape Cloudflare-challenged ladder pages.
 
@@ -106,7 +106,7 @@ For the self load-and-save check, a build fails if the saved file has lost, chan
 data. Elements with the same name must have the same order. These differences are not failures:
 
 - The calculated results that a save does not keep. See [Build Files](architecture.md#build-files).
-- The spelling of a modelled attribute, for the attributes in `RULES` of
+- The spelling of a modeled attribute, for the attributes in `RULES` of
   `crates/pob-parity/src/verify/round_trip/normalize.rs` only:
   - A value that is absent, or that the reader treats as absent (empty or `nil`), and the default
     value are equal.
@@ -419,7 +419,7 @@ tools/parity/capture_build_export.sh <PathOfBuilding-PoE2> <pobrs-parity>
 
 Upstream keeps the stats of the minion of the main skill in the `Minion` table of `mainOutput`.
 `pobrs` writes them with the prefix `Minion.`, for example `Minion.TotalDPS`. Both engines do this
-for the minions of skills and for spectres, and the PoE 2 engine also for companions. The golden
+for the minions of skills and for specters, and the PoE 2 engine also for companions. The golden
 files have only the scalar keys of `mainOutput`, so `verify` does not compare these stats. It
 compares `FullDPS`, which includes the minions.
 

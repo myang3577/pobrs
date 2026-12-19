@@ -10,7 +10,7 @@ use pob_app::{
 use super::saved::{MILITANT_FAITH, RECLAIMED_MALEVOLENCE};
 use super::search_list::{format_search_list, parse_search_list, valid_filter};
 use super::state::{PendingOp, SearchListTab, TimelessFinderEntity};
-use crate::workbench::{CancellableTask, EditOutcome};
+use crate::workbench::{CancelableTask, EditOutcome};
 
 impl TimelessFinderEntity {
     pub(crate) fn load_catalog(&mut self, cx: &mut Context<Self>) {
@@ -176,7 +176,7 @@ impl TimelessFinderEntity {
                 cx.notify();
             });
         });
-        self.op_task = Some(CancellableTask::new(cancel, task));
+        self.op_task = Some(CancelableTask::new(cancel, task));
         cx.notify();
     }
 

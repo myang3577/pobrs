@@ -93,10 +93,10 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 all of its data, also the data that `pobrs` does not use.
 
 - **Model and the rest**: `pob_core::build_xml` has a type for each element that `pobrs` uses. Each
-  type has an `unmodelled` field with the attributes and child elements that the reader did not
+  type has an `unmodeled` field with the attributes and child elements that the reader did not
   read. `pob-app` writes them back on the same element. Comments and the blank space between
   elements are not data.
-- **Edits**: Unmodelled data is part of its element. A delete removes it, a copy copies it, and an
+- **Edits**: Unmodeled data is part of its element. A delete removes it, a copy copies it, and an
   undo restores it. A pasted skill group is a new group, so it has none. An edit of the custom
   modifier blocks sends only the title, state, and text of each block. A block keeps the data of the
   old block with the same title, or else of the old block at the same position.
@@ -176,7 +176,7 @@ Implemented:
 - **Core data and codecs**: Share-code and XML codec, `pob-data-gen` bundles for PoE 1 and
   PoE 2, the `ModDB` core, and the `pob-parity` diff engine.
 - **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
-  offence and defence calculations, checked against upstream PoB output. See
+  offense and defense calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
 - **Desktop workbench**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-workbench`). It has
   the Import/Export Build, Notes, Configuration, Tree, Skills, Items, Calcs, Party, and Compare

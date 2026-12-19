@@ -5,19 +5,19 @@
 //! ailments,
 //! dual-wielding weapon alternation, enemy modifier lists (curses, exposure),
 //! and the iterative `TotalEHP` pools (only life, energy
-//! shield, and mind over matter are modelled).
+//! shield, and mind over matter are modeled).
 
 mod breakdown;
 mod buffs;
 mod cluster;
 mod config;
 pub(crate) mod constants;
-mod defence;
+mod defense;
 mod enemy;
 mod error;
 mod gear;
 mod modlib;
-mod offence;
+mod offense;
 mod output;
 mod setup;
 mod shrines;
@@ -33,12 +33,12 @@ pub use cluster::{
     cluster_notable_positions, cluster_subgraphs, expansion_socket_max_size,
     is_child_expansion_socket, legacy_cluster_node_map,
 };
-pub use defence::gem_stat_requirement;
+pub use defense::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};
 pub use gear::{
     ReplacedJewel, SocketLayout, equipment_off_hand_compatible, item_card, item_socket_layout,
 };
-pub use offence::skill::{gem_states, group_active_skill_entries, group_display_label};
+pub use offense::skill::{gem_states, group_active_skill_entries, group_display_label};
 pub use output::Poe1CalcOutput;
 use pob_data_gen::game_data::ConfigUsage;
 pub use setup::{
@@ -185,18 +185,18 @@ fn calculate_with(
         breakdowns: (request.purpose == CalcPurpose::Calcs).then(Default::default),
         ..Poe1CalcOutput::default()
     };
-    defence::calculate(&mut env, &mut output);
+    defense::calculate(&mut env, &mut output);
     if let Some(exports) = env.party_exports.take() {
         output.party_exports = Some(buffs::party::export::finish(&env, &output, exports));
     }
     let mut queries = ModQueries::new(request);
     let hand_tables = request.purpose != CalcPurpose::Summary;
-    offence::calculate(&mut env, hand_tables, &mut output, &mut queries);
+    offense::calculate(&mut env, hand_tables, &mut output, &mut queries);
     if env.db.flag(&["AdditionalRingSlot"], &EvalConfig::default()) {
         output.set_flag("AdditionalRingSlot", true);
     }
     if request.lists.unpayable_skills {
-        offence::list_unpayable_skills(&env, &mut output);
+        offense::list_unpayable_skills(&env, &mut output);
     }
     if request.lists.effects {
         buffs::effect_lists::add_player_lists(&env, &mut output);

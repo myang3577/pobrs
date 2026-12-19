@@ -25,5 +25,5 @@ pub(super) fn party_element(party: &PartySection) -> Element {
         .attr("ShowAdvanceTools", party.show_advanced_tools)
         .children(boxes)
         .children(exported)
-        .unmodelled(&party.unmodelled)
+        .unmodeled(&party.unmodeled)
 }

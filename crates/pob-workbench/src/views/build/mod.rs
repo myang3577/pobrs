@@ -83,8 +83,8 @@ pub struct BuildView {
     pub strings: BTreeMap<String, String>,
     /// Choices of the main skill. `None` when no gem grants it or the build was not calculated.
     pub skill_choices: Option<SkillChoices>,
-    /// Minion types of the spectres of the build.
-    pub spectres: Vec<String>,
+    /// Minion types of the specters of the build.
+    pub specters: Vec<String>,
     /// Minion types of the tamed beasts of the build (`PoE` 2).
     pub beast_companions: Vec<String>,
     /// Rows of the stat sidebar. Empty when the build was not calculated.
@@ -264,7 +264,7 @@ pub(crate) fn build_view(
         character_runes: character_runes(doc, data, &output.flags),
         strings: output.strings,
         skill_choices: output.skill_choices,
-        spectres: doc.meta.spectres.clone(),
+        specters: doc.meta.specters.clone(),
         beast_companions: doc.meta.beast_companions.clone(),
         skills: skills_view(
             doc,

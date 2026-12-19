@@ -19,7 +19,7 @@ use super::ComparedBuilds;
 use super::bars::LIST_MAX_WIDTH;
 use crate::tabs::tree::toolbar::power_stats::power_stat_options;
 use crate::widgets::focus_within::FocusTargets;
-use crate::workbench::CancellableTask;
+use crate::workbench::CancelableTask;
 
 /// The first entry of the metric list, which calculates nothing.
 const NO_METRIC: &str = "-- Select Metric --";
@@ -66,7 +66,7 @@ pub(crate) struct CompareSummary {
     active: bool,
     report: ReportState,
     request: Option<ReportRequest>,
-    task: Option<CancellableTask>,
+    task: Option<CancelableTask>,
     hovered: Option<HoveredRow>,
     /// The names of the rows with a tooltip, whose focus counts as a hover.
     focus: FocusTargets<usize>,
@@ -143,7 +143,7 @@ impl CompareSummary {
     /// The token that cancels the report while it calculates.
     #[cfg(test)]
     pub(crate) fn report_cancel(&self) -> Option<&CancelToken> {
-        self.task.as_ref().map(CancellableTask::cancel_token)
+        self.task.as_ref().map(CancelableTask::cancel_token)
     }
 
     /// The revision of the active build that the report belongs to.
@@ -221,7 +221,7 @@ impl CompareSummary {
             .into_iter()
             .filter_map(|option| match option.metric {
                 pob_app::PowerMetric::Stat(stat) => Some((option.label, stat)),
-                pob_app::PowerMetric::OffenceDefence => None,
+                pob_app::PowerMetric::OffenseDefense => None,
             })
             .collect();
         let entries = std::iter::once(SelectEntry::option(NO_METRIC))
@@ -303,7 +303,7 @@ impl CompareSummary {
                 cx.notify();
             });
         });
-        self.task = Some(CancellableTask::new(cancel, task));
+        self.task = Some(CancelableTask::new(cancel, task));
         cx.notify();
     }
 }

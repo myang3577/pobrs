@@ -3,16 +3,16 @@
 use pob_core::build_xml::RawItem;
 use serde_json::json;
 
-use super::charms_and_runes::{energy_shield_armour, plain_base, rune_data};
+use super::charms_and_runes::{energy_shield_armor, plain_base, rune_data};
 use crate::common::standard_constants;
 
 #[test]
 fn shield_override_applies_the_targe_bonus_once_per_soul_core_slot() -> Result<(), String> {
     let mut shield = plain_base("Hardwood Targe", "Shield", &["armour", "targe"]);
     shield["sub_type"] = json!("Armour/Evasion");
-    shield["armour"] = energy_shield_armour();
+    shield["armour"] = energy_shield_armor();
     let mut body = plain_base("Rusted Cuirass", "Body Armour", &["armour"]);
-    body["armour"] = energy_shield_armour();
+    body["armour"] = energy_shield_armor();
     let slot = |kind, line| {
         json!({
             "slot": kind, "kind": "SoulCore", "lines": [line], "bonded": [],

@@ -1,4 +1,4 @@
-//! Stat lines of keystones that change how pools, costs, and defences work.
+//! Stat lines of keystones that change how pools, costs, and defenses work.
 
 use pob_core::mod_db::{KeywordFlags as KF, ModFlags as MF, ModValue};
 

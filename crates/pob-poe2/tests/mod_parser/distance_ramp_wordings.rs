@@ -1,4 +1,4 @@
-//! Parser tests for projectile damage that ramps with the distance travelled.
+//! Parser tests for projectile damage that ramps with the distance traveled.
 
 use pob_core::mod_db::{ModFlags, ModTag, ModType, ModValue};
 use pob_poe2::mod_parser::parse_mod;

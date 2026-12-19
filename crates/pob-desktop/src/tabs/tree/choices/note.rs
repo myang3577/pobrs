@@ -1,4 +1,4 @@
-//! `PoE` 2 node note editor modal (`Shift + Right-Click`) with `BuildPlanner` font and colour
+//! `PoE` 2 node note editor modal (`Shift + Right-Click`) with `BuildPlanner` font and color
 //! markup buttons.
 
 use gpui::{
@@ -11,7 +11,7 @@ use rubigo::{Button, TextArea, Theme};
 use super::{GenerationScoped, ModalContext, TargetSlot, cancel_modal_button, closeable_modal};
 #[cfg(test)]
 pub(crate) use crate::dialogs::note_markup::wrap_selection;
-use crate::dialogs::note_markup::{render_colour_markup_row, render_font_markup_row};
+use crate::dialogs::note_markup::{render_color_markup_row, render_font_markup_row};
 
 /// Open note modal target.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,7 +88,7 @@ impl NodeNoteState {
                         ),
                 )
                 .child(render_font_markup_row("note-font", &self.input, theme))
-                .child(render_colour_markup_row("note-color", &self.input, theme))
+                .child(render_color_markup_row("note-color", &self.input, theme))
                 .child(self.input.clone())
                 .footer(Button::new("node-note-save", "Save").on_click(move |_, _, cx| {
                     let text = save_input.read(cx).text().to_string();

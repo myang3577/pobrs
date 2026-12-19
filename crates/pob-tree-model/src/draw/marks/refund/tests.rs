@@ -112,7 +112,7 @@ fn draws_a_refund_edge_along_its_orbit_arc() -> TestResult {
         Segment::Arc {
             center,
             radius,
-            anticlockwise,
+            counterclockwise,
             ..
         },
     ] = edge.segments[..]
@@ -121,7 +121,7 @@ fn draws_a_refund_edge_along_its_orbit_arc() -> TestResult {
     };
     assert_eq!(center, Point::new(50.0, 200.0));
     assert!((radius - 100.0).abs() < 1e-9);
-    assert!(!anticlockwise);
+    assert!(!counterclockwise);
     Ok(())
 }
 

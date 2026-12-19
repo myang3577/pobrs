@@ -75,8 +75,8 @@ pub(super) fn render_stats_panel(
                 ))
                 .child(stat_row(
                     (
-                        "ARMOUR",
-                        stats.as_ref().map(|s| s.armour.to_string()).as_deref(),
+                        "ARMOR",
+                        stats.as_ref().map(|s| s.armor.to_string()).as_deref(),
                     ),
                     (
                         "EVASION",

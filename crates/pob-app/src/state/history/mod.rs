@@ -109,7 +109,7 @@ impl AppState {
                 let changed = before.as_ref().map(|(doc, _)| doc) != self.active_build();
                 if let Some((doc, _)) = before.filter(|_| changed) {
                     if let Some((edited, _)) = &mut self.build {
-                        edited.discard_orphaned_unmodelled();
+                        edited.discard_orphaned_unmodeled();
                     }
                     let output = self.follow_points();
                     if output.is_some() {

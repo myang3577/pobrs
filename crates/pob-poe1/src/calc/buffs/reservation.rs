@@ -18,7 +18,7 @@ pub(in crate::calc) struct Reserved {
     pub(in crate::calc) flat: f64,
     pub(in crate::calc) percent: f64,
     /// Part of `percent` from skills with `HasUncancellableReservation`.
-    pub(super) uncancellable_percent: f64,
+    pub(super) uncancelable_percent: f64,
 }
 
 /// Mana and life that one skill reserves.
@@ -35,7 +35,7 @@ pub(super) fn add_reserved(total: [Reserved; 2], add: &[Reserved; 2]) -> [Reserv
     std::array::from_fn(|pool| Reserved {
         flat: total[pool].flat + add[pool].flat,
         percent: total[pool].percent + add[pool].percent,
-        uncancellable_percent: total[pool].uncancellable_percent + add[pool].uncancellable_percent,
+        uncancelable_percent: total[pool].uncancelable_percent + add[pool].uncancelable_percent,
     })
 }
 
@@ -159,7 +159,7 @@ fn reservation(
         "Blood Sacrament" => blood_sacrament_stages(gem, skill_db, cfg),
         _ => 1.0,
     };
-    let uncancellable = skill_db.flag(&["HasUncancellableReservation"], cfg);
+    let uncancelable = skill_db.flag(&["HasUncancellableReservation"], cfg);
     let calc = |r: Reserved, forced: (Option<f64>, Option<f64>), pool: &str| {
         let terms = ReservationTerms::read(skill_db, cfg, pool, r);
         let mut flat = forced.0.unwrap_or_else(|| terms.reserve(r.flat));
@@ -172,7 +172,7 @@ fn reservation(
         let reserved = Reserved {
             flat,
             percent,
-            uncancellable_percent: if uncancellable { percent } else { 0.0 },
+            uncancelable_percent: if uncancelable { percent } else { 0.0 },
         };
         (reserved, terms)
     };
@@ -244,7 +244,7 @@ pub(in crate::calc) fn output_reservation(
             0.0
         };
         let reserved = total.flat + (max * (total.percent + extra) / 100.0).ceil();
-        let uncancellable = total.uncancellable_percent
+        let uncancelable = total.uncancelable_percent
             + env
                 .db
                 .sum(ModType::Base, &[&format!("Extra{pool}Reserved")], &cfg);
@@ -255,11 +255,11 @@ pub(in crate::calc) fn output_reservation(
             .set_stat(&format!("{pool}Reserved"), capped_reserved);
         out.set(
             &format!("{pool}UncancellableReservation"),
-            uncancellable.min(0.0),
+            uncancelable.min(0.0),
         );
         out.set(
             &format!("{pool}CancellableReservation"),
-            100.0 - uncancellable,
+            100.0 - uncancelable,
         );
         out.set(
             &format!("{pool}ReservedPercent"),

@@ -133,8 +133,8 @@ pub enum ItemInfluence {
     SearingExarch,
     /// Eater of Worlds (`tangle`).
     EaterOfWorlds,
-    /// Synthesised item.
-    Synthesised,
+    /// Synthesized item.
+    Synthesized,
     /// Fractured item.
     Fractured,
 }
@@ -163,7 +163,7 @@ impl ItemInfluence {
             "Redeemer Item" => Some(Self::Redeemer),
             "Searing Exarch Item" => Some(Self::SearingExarch),
             "Eater of Worlds Item" => Some(Self::EaterOfWorlds),
-            "Synthesised Item" => Some(Self::Synthesised),
+            "Synthesised Item" => Some(Self::Synthesized),
             "Fractured Item" => Some(Self::Fractured),
             _ => None,
         }
@@ -285,7 +285,7 @@ pub struct ParsedItem {
     pub unique_id: Option<String>,
     /// Item level.
     pub item_level: Option<u32>,
-    /// Quality percent. Normalised for known bases like upstream `NormaliseQuality`.
+    /// Quality percent. Normalized for known bases like upstream `NormaliseQuality`.
     pub quality: Option<i32>,
     /// Required level.
     pub level_req: Option<u32>,
@@ -338,8 +338,8 @@ pub struct ParsedItem {
     pub variant_selection: VariantSelection,
     /// Roll positions for mod lines, keyed by mod line ID (1-based `<ModRange id>`).
     pub mod_ranges: BTreeMap<u32, f64>,
-    /// Displayed armour.
-    pub armour_base: Option<u32>,
+    /// Displayed armor.
+    pub armor_base: Option<u32>,
     /// Displayed evasion.
     pub evasion_base: Option<u32>,
     /// Displayed energy shield.
@@ -347,7 +347,7 @@ pub struct ParsedItem {
     /// Displayed ward.
     pub ward_base: Option<u32>,
     /// `ArmourBasePercentile`.
-    pub armour_base_percentile: Option<f64>,
+    pub armor_base_percentile: Option<f64>,
     /// `EvasionBasePercentile`.
     pub evasion_base_percentile: Option<f64>,
     /// `EnergyShieldBasePercentile`.

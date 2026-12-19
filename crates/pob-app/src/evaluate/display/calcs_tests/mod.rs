@@ -60,12 +60,12 @@ fn rows_show_outputs_and_totals_of_modifiers() -> TestResult {
     let data = pob_fixtures::display(Game::Poe1)?;
     let mut output =
         UnifiedCalcOutput::poe1_stats([("Life", 4321.0), ("LifeRegenRecovery", 12.34)]);
-    let defence = [
+    let defense = [
         ("Inc. from Tree", "125%"),
         ("Total", "4,321"),
         ("Regen", "12.3"),
     ];
-    assert_eq!(rows(&view(&data, &output, false, 125.0)), pairs(&defence));
+    assert_eq!(rows(&view(&data, &output, false, 125.0)), pairs(&defense));
 
     output.skill.set_flag("hit", true);
     output.stats.insert("LifeRecoverable".to_owned(), 1.0);

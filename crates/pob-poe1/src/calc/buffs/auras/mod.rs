@@ -29,7 +29,7 @@ use super::party::export::{self, SkillExport};
 use super::party::{PartyEffects, party_effects};
 use super::reservation::{Reserved, set_reserved_stats};
 use crate::calc::modlib::{scale_mod_with, skill_data_flag};
-use crate::calc::offence::skill::groups::keeps_modifiers;
+use crate::calc::offense::skill::groups::keeps_modifiers;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 pub(in crate::calc) use reservation::reserved_percent;
@@ -490,7 +490,7 @@ pub(in crate::calc) fn apply(
         skill_effects(env, gem, group, percents, constants, &mut pass);
         minion_casts::add_skill(env, group, active, &mut pass);
     }
-    minion_casts::add_spectre_mods(env, &mut pass);
+    minion_casts::add_specter_mods(env, &mut pass);
     commit::commit_buff_pass(env, pass, out);
     super::named::share_hallowing_flame(env);
     super::apply_extra_auras(env);

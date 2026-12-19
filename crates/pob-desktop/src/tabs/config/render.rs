@@ -52,7 +52,7 @@ fn notice(catalog: &Catalog) -> Option<String> {
     }
 }
 
-/// The colour of a label: green when a source grants the condition, red when invalid.
+/// The color of a label: green when a source grants the condition, red when invalid.
 fn label_color(option: &OptionModel, normal: Hsla) -> Hsla {
     if option.invalid {
         colors::danger()

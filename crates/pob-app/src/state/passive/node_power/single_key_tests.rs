@@ -1,4 +1,4 @@
-use pob_core::build_xml::{NodeOverride, TreeSpec, Unmodelled};
+use pob_core::build_xml::{NodeOverride, TreeSpec, Unmodeled};
 use pob_core::tree_annotations::{JewelRadiusHighlight, PassiveTreeAnnotations};
 use pob_data_gen::tree::NodeKind;
 
@@ -42,7 +42,7 @@ fn nodes_with_the_same_stats_share_a_key_unless_a_jewel_changes_one() {
         icon: None,
         active_effect_image: None,
         lines: Vec::new(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     });
     let keys = KeySource::new(&annotations, &spec);
     let key = |id| keys.key(id, small(&stats), None, false);

@@ -79,7 +79,7 @@ fn puts_grafts_before_the_flasks_and_wickerman_slots_last() {
 }
 
 #[test]
-fn shows_only_the_active_weapon_set_labelled_like_the_first_set() {
+fn shows_only_the_active_weapon_set_labeled_like_the_first_set() {
     let rows = equipment_rows(Game::Poe1, &basic_poe1_slots(), 2);
     assert_eq!(rows[0].slot, "Weapon 1 Swap");
     assert_eq!(rows[1].slot, "Weapon 2 Swap");

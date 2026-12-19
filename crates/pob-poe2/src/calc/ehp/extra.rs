@@ -4,8 +4,8 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModTag, ModType, ModValue};
 
 use super::{cfg, modifier};
-use crate::calc::breakdown::calcs::defence as calcs;
-use crate::calc::breakdown::calcs::defence::attributes::RequirementRow as Row;
+use crate::calc::breakdown::calcs::defense as calcs;
+use crate::calc::breakdown::calcs::defense::attributes::RequirementRow as Row;
 use crate::calc::config::{has_condition, shock_stack_count};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -131,7 +131,7 @@ fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
         base_charges + sum_before_global_effects(env, "UtilityFlaskChargesGenerated"),
     );
 
-    let (charm_limit, empty_charms) = super::super::defence::charm_limits(env);
+    let (charm_limit, empty_charms) = super::super::defense::charm_limits(env);
     out.set("CharmEffect", inc_on_player(env, "CharmEffect"));
     out.set("CharmLimit", charm_limit);
     out.set("EmptyCharms", empty_charms);
@@ -161,7 +161,7 @@ fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
 
 fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
     let c = cfg();
-    out.set("WarcryPower", super::super::defence::warcry_power(env));
+    out.set("WarcryPower", super::super::defense::warcry_power(env));
 
     let max_chill = match env.db.override_val(&["ChillMax"], &c) {
         Some(ModValue::Number(n)) => n,
@@ -180,9 +180,9 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
     }
 }
 
-/// Emits weapon base stats and item/gem attribute requirements before defence calculation. A minion
+/// Emits weapon base stats and item/gem attribute requirements before defense calculation. A minion
 /// has base stats only for a weapon that is an item.
-pub(in crate::calc) fn emit_pre_defence_gear(env: &mut Env, out: &mut CalcOutput) {
+pub(in crate::calc) fn emit_pre_defense_gear(env: &mut Env, out: &mut CalcOutput) {
     if env.is_minion {
         if has_condition(env, "UsingMartialWeapon", &EvalConfig::default()) {
             emit_weapon_base_stats(env, out);

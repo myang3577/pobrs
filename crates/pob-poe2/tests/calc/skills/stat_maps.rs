@@ -46,7 +46,7 @@ fn tree_node(
         variant_requirement: None,
         recipe: Vec::new(),
         reminder_text: Vec::new(),
-        flavour_text: Vec::new(),
+        flavor_text: Vec::new(),
         unlock_nodes: Vec::new(),
         unlock_ascendancy: None,
         string_id: None,

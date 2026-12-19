@@ -2,7 +2,7 @@
 
 use pob_core::CalcMode;
 use pob_core::breakdown::StatBreakdown;
-use pob_core::build_xml::{BuildDocument, SkillSet, Unmodelled};
+use pob_core::build_xml::{BuildDocument, SkillSet, Unmodeled};
 use pob_core::mod_db::ModType;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::{
@@ -100,7 +100,7 @@ Implicits: 0
         id: 1,
         title: None,
         groups: Vec::new(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     });
     let constants = standard_constants()?;
     let input = Poe2GameData {
@@ -450,7 +450,7 @@ fn physical_reduction_breakdown_uses_the_when_hit_inputs() -> TestResult {
         };
         assert_eq!(component("Additional reduction"), Some(expected_base));
         assert_eq!(component("Enemy overwhelm"), Some(7.0));
-        assert_eq!(component("Armour reduction"), Some(50.0));
+        assert_eq!(component("Armor reduction"), Some(50.0));
         assert_eq!(component("Damage reduction cap"), Some(90.0));
         assert_eq!(
             component("Base physical reduction disabled"),

@@ -1,4 +1,4 @@
-//! The Notes tab: the notes of the build with upstream colour codes, colour buttons, zoom, and
+//! The Notes tab: the notes of the build with upstream color codes, color buttons, zoom, and
 //! the undo history of the notes editor (upstream `NotesTab.lua`).
 
 mod render;
@@ -21,7 +21,7 @@ use zoom::{DEFAULT_SIZE, Zoom, zoomed};
 
 /// Key context of the notes editor.
 const NOTES_CONTEXT: &str = "NotesEditor";
-/// Opacity of a shown colour code.
+/// Opacity of a shown color code.
 const CODE_OPACITY: f32 = 0.55;
 
 actions!(
@@ -72,7 +72,7 @@ fn color(rgb_value: u32, alpha: f32) -> Hsla {
 pub struct NotesTab {
     store: Entity<WorkbenchStore>,
     area: Entity<TextArea>,
-    /// The notes with their colour codes.
+    /// The notes with their color codes.
     text: String,
     show_codes: bool,
     history: NotesHistory,
@@ -120,13 +120,13 @@ impl NotesTab {
         &self.area
     }
 
-    /// The notes with their colour codes, as the tab has them.
+    /// The notes with their color codes, as the tab has them.
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
     }
 
-    /// Whether the text area shows the colour codes.
+    /// Whether the text area shows the color codes.
     #[must_use]
     pub const fn shows_codes(&self) -> bool {
         self.show_codes
@@ -169,7 +169,7 @@ impl NotesTab {
         cx.notify();
     }
 
-    /// The text that the text area has: with the colour codes, or without them.
+    /// The text that the text area has: with the color codes, or without them.
     fn shown_text(&self) -> String {
         if self.show_codes {
             self.text.clone()
@@ -178,7 +178,7 @@ impl NotesTab {
         }
     }
 
-    /// The colour spans of the shown text.
+    /// The color spans of the shown text.
     fn spans(&self) -> Vec<ColorSpan> {
         let mut at = 0;
         colored_parts(&self.text)
@@ -273,7 +273,7 @@ impl NotesTab {
         }
     }
 
-    /// Colours the selected text, or puts the code at the caret, like upstream `SetColor`.
+    /// Colors the selected text, or puts the code at the caret, like upstream `SetColor`.
     pub fn color_selection(&mut self, code: &str, window: &mut Window, cx: &mut Context<Self>) {
         let selection = self.area.read(cx).selection();
         let range = if self.show_codes {
@@ -287,7 +287,7 @@ impl NotesTab {
         window.focus(&handle, cx);
     }
 
-    /// Shows or hides the colour codes.
+    /// Shows or hides the color codes.
     pub fn toggle_codes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let selection = self.area.read(cx).selection();
         let caret = if self.show_codes {

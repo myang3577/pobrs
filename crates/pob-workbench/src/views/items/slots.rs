@@ -128,10 +128,13 @@ fn weapon_set_slot(slot: &str) -> (&str, u32) {
         .unwrap_or((slot, 1))
 }
 
-/// Upstream's label of a slot: `Weapon 1` for the first weapon of every weapon set, and
+/// Label of a slot: `Weapon 1` for the first weapon of every weapon set, and
 /// `Abyssal #N` or `Jewel #N` for gear sockets.
 #[must_use]
 pub fn slot_label(slot: &str) -> String {
+    if slot == "Body Armour" {
+        return "Body Armor".to_owned();
+    }
     match parse_gear_socket_slot(slot) {
         Some(socket) if socket.abyssal => format!("Abyssal #{}", socket.index),
         Some(socket) => format!("Jewel #{}", socket.index),

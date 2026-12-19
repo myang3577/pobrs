@@ -289,7 +289,7 @@ impl ComparePowerSnapshot {
     ///
     /// # Errors
     ///
-    /// Returns an error if the calculation of the active build fails, or `cancel` is cancelled
+    /// Returns an error if the calculation of the active build fails, or `cancel` is canceled
     /// (the work stops before the next change).
     pub fn compute(
         &self,
@@ -341,7 +341,7 @@ impl ComparePowerSnapshot {
             available_workers(MAX_WORKERS),
             || (),
             |(), (index, change)| {
-                if cancel.is_cancelled() {
+                if cancel.is_canceled() {
                     return None;
                 }
                 let impact = self.impact(change, stat, before)?;

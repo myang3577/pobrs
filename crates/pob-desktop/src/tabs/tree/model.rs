@@ -366,7 +366,7 @@ pub(crate) fn test_tree_node(id: u32, kind: TreeNodeKind, name: &str) -> TreeNod
         choice: None,
         variant_requirement: None,
         unlock_ascendancy: None,
-        flavour_text: Vec::new(),
+        flavor_text: Vec::new(),
         reminder_text: Vec::new(),
         connection_art: None,
         node_overlay: None,

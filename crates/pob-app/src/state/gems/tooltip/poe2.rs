@@ -56,9 +56,9 @@ pub(super) fn lines(data: &TooltipData<'_>, instance: &GemInstance<'_>) -> Vec<G
         effect_info(&mut lines, data, instance, effect, false);
         effect_stats(&mut lines, data, instance, effect, false);
     }
-    if !skill.flavour_text.is_empty() {
+    if !skill.flavor_text.is_empty() {
         lines.separator();
-        for line in &skill.flavour_text {
+        for line in &skill.flavor_text {
             lines.text(GemLineStyle::Italic, GemTextColor::Unique, line);
         }
     }

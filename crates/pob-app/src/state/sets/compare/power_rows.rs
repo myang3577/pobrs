@@ -123,7 +123,7 @@ pub(super) fn normalized(option: &ConfigOption, input: Option<&ConfigInput>) -> 
     }
 }
 
-/// How upstream `FormatConfigValue` shows a config value, without colours.
+/// How upstream `FormatConfigValue` shows a config value, without colors.
 pub(super) fn config_value_text(option: &ConfigOption, input: Option<&ConfigInput>) -> String {
     let Some(input) = input else {
         return "(not set)".to_owned();

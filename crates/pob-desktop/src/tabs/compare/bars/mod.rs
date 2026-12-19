@@ -17,7 +17,7 @@ use crate::sidebar::main_skill::{MainSkillControls, MainSkillNames, MainSkillTar
 /// Most width of a list of the bars, as a native drop-down that fits its widest option.
 pub(crate) const LIST_MAX_WIDTH: f32 = 360.;
 
-/// A row of labelled controls with the hairline under it (`.compare-bar`).
+/// A row of labeled controls with the hairline under it (`.compare-bar`).
 pub(super) fn bar(cx: &App) -> Div {
     div()
         .flex()

@@ -67,7 +67,7 @@ fn adds_a_node_next_to_the_last_traced_node_for_a_longer_route() {
 }
 
 #[test]
-fn moves_a_traced_node_to_the_end_on_a_new_hover_from_a_neighbour() {
+fn moves_a_traced_node_to_the_end_on_a_new_hover_from_a_neighbor() {
     assert_eq!(hover_ids(&[3, 4, 5, 2]).nodes, [3, 4, 5, 2]);
 }
 

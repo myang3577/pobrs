@@ -40,7 +40,7 @@ fn shows_the_linked_sockets_of_the_base_and_no_plus_at_its_socket_limit() {
 }
 
 #[test]
-fn adds_a_socket_of_the_base_colour_below_the_limit() {
+fn adds_a_socket_of_the_base_color_below_the_limit() {
     let sockets = parse_sockets("R-G");
     assert!(can_add_socket(&sockets, &limits(3, 0)));
     assert_eq!(
@@ -50,7 +50,7 @@ fn adds_a_socket_of_the_base_colour_below_the_limit() {
 }
 
 #[test]
-fn adds_a_socket_before_the_abyssal_sockets_which_have_no_colour_box() {
+fn adds_a_socket_before_the_abyssal_sockets_which_have_no_color_box() {
     let sockets = parse_sockets("R A");
     assert_eq!(colored_indexes(&sockets, 2), [0]);
     assert!(!has_link_box(&sockets, 0, 2));

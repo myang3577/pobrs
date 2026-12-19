@@ -53,7 +53,7 @@ pub(super) fn calcs_element(doc: &BuildDocument, display: Option<&DisplayData>) 
     Element::new("Calcs")
         .children(inputs)
         .children(sections)
-        .unmodelled(&calcs.unmodelled)
+        .unmodeled(&calcs.unmodeled)
 }
 
 fn section_states(
@@ -98,7 +98,7 @@ pub(super) fn tree_view_element(view: &TreeViewState) -> Element {
         .attr("zoomY", lua_tostring(view.zoom_y))
         .attr("searchStr", &view.search)
         .attr("showStatDifferences", view.show_stat_differences)
-        .unmodelled(&view.unmodelled)
+        .unmodeled(&view.unmodeled)
 }
 
 /// `<TimelessData>`. Upstream writes it for every build, and `socketAllocate` only in `PoE` 1.
@@ -124,5 +124,5 @@ pub(super) fn timeless_element(game: Game, state: &TimelessFinderState) -> Eleme
             element = element.attr_raw_newlines(name, list);
         }
     }
-    element.unmodelled(&state.unmodelled)
+    element.unmodeled(&state.unmodeled)
 }

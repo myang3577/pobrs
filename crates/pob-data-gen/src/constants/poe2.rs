@@ -65,8 +65,9 @@ pub struct Poe2MiscConstants {
     pub uber_boss_pen: f64,
     /// Maximum resistance of an enemy in percent.
     pub enemy_max_resist: f64,
-    /// Highest damage bonus against negative armour in percent.
-    pub neg_armour_dmg_bonus_cap: f64,
+    /// Highest damage bonus against negative armor in percent.
+    #[serde(rename = "NegArmourDmgBonusCap")]
+    pub neg_armor_dmg_bonus_cap: f64,
     /// Server ticks per second.
     pub server_tick_rate: f64,
     /// Base radius in which enemies surround the player.
@@ -142,8 +143,9 @@ pub struct Poe2MiscConstants {
     pub companion_revival_time_base: f64,
     /// Base stun duration of minions in seconds.
     pub minion_base_stun_duration: f64,
-    /// Damage multiplier of spectres and tamed beasts.
-    pub spectre_beast_damage_fixup: f64,
+    /// Damage multiplier of specters and tamed beasts.
+    #[serde(rename = "SpectreBeastDamageFixup")]
+    pub specter_beast_damage_fixup: f64,
     /// Number of passes of the maximum hit search.
     #[serde(rename = "maxHitSmoothingPasses")]
     pub max_hit_smoothing_passes: f64,
@@ -258,9 +260,9 @@ pub struct Poe2MonsterTables {
     /// Ailment threshold.
     #[serde(rename = "monsterAilmentThresholdTable")]
     pub ailment_threshold: MonsterTable,
-    /// Armour.
+    /// Armor.
     #[serde(rename = "monsterArmourTable")]
-    pub armour: MonsterTable,
+    pub armor: MonsterTable,
     /// Accuracy rating.
     #[serde(rename = "monsterAccuracyTable")]
     pub accuracy: MonsterTable,

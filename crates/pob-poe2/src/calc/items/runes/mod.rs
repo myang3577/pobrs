@@ -109,11 +109,11 @@ pub fn compatible_runes<'a>(item: &Item, data: &'a GameDataBundle) -> Vec<&'a Ru
     let types = item_types(base, item);
     let only = only_kind(item);
     let unique = matches!(item.rarity, Rarity::Unique | Rarity::Relic);
-    let jewellery = matches!(base.item_type.as_str(), "Ring" | "Amulet" | "Belt");
+    let jewelry = matches!(base.item_type.as_str(), "Ring" | "Amulet" | "Belt");
     let allows = |slot: &RuneSlotMods| {
         only.is_none_or(|kind| slot.kind == kind)
             && (!unique || slot.can_socket_in_unique_items)
-            && (!jewellery || slot.can_socket_in_jewellery)
+            && (!jewelry || slot.can_socket_in_jewelry)
     };
     data.runes
         .iter()

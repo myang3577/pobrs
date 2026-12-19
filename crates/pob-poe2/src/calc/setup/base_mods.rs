@@ -9,7 +9,7 @@ use pob_data_gen::tree::TreeClass;
 
 use super::Env;
 use crate::calc::config::condition_effects::implied_conditions;
-use crate::calc::offence;
+use crate::calc::offense;
 
 /// Life per character level (`life_per_level`).
 const LIFE_PER_LEVEL: f64 = 12.0;
@@ -245,7 +245,7 @@ pub(super) fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Po
     mods.extend([base("SkillSlots", 9.0), base("MaxLineageCount", 1.0)]);
     mods.extend(soul_eater_mods());
     mods.push(aggravated_bleed_mod());
-    mods.extend(offence::ancestral_boost_mods());
+    mods.extend(offense::ancestral_boost_mods());
     mods.extend(combat_constant_mods(constants));
     for element in ["Fire", "Cold", "Lightning"] {
         mods.push(base(&format!("{element}Resist"), penalty));

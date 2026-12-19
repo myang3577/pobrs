@@ -106,7 +106,7 @@ fn summon_skill_still_needs_a_shield() -> Result<(), String> {
     Ok(())
 }
 
-/// An item base without weapon or armour stats.
+/// An item base without weapon or armor stats.
 pub(crate) fn plain_base(name: &str, item_type: &str, tags: &[&str]) -> Value {
     json!({
         "implicit_mod_types": [],
@@ -115,8 +115,8 @@ pub(crate) fn plain_base(name: &str, item_type: &str, tags: &[&str]) -> Value {
     })
 }
 
-/// Armour stats of a base with 1 energy shield and no other defence.
-pub(crate) fn energy_shield_armour() -> Value {
+/// Armor stats of a base with 1 energy shield and no other defense.
+pub(crate) fn energy_shield_armor() -> Value {
     json!({ "armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0,
         "energy_shield_min": 1, "energy_shield_max": 1, "ward_min": 0, "ward_max": 0,
         "block_chance": 0, "movement_penalty": 0 })
@@ -200,11 +200,11 @@ fn rune_metadata_resolves_empty_explicit_and_inferred_sockets() -> Result<(), St
 
 #[test]
 fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), String> {
-    let armour = energy_shield_armour();
+    let armor = energy_shield_armor();
     let mut body = plain_base("Silk Robe", "Body Armour", &["armour"]);
-    body["armour"] = armour.clone();
+    body["armour"] = armor.clone();
     let mut focus = plain_base("Antler Focus", "Focus", &["armour", "focus"]);
-    focus["armour"] = armour;
+    focus["armour"] = armor;
     let sword = weapon_base("Broadsword", "One Handed Sword", 1.0, 5.0, 1.2, None);
     let shield = |name: &str, sub_type: &str| {
         let mut base = plain_base(name, "Shield", &["armour", "shield"]);

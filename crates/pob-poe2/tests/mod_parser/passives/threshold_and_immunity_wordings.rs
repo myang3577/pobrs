@@ -1,4 +1,4 @@
-//! Parser tests for thresholds from energy shield and for the support colours of Gemling skills.
+//! Parser tests for thresholds from energy shield and for the support colors of Gemling skills.
 
 use pob_core::mod_db::{ModTag, ModType, ModValue};
 use pob_core::mod_parser::tags::percent_stat;
@@ -35,7 +35,7 @@ fn a_share_of_energy_shield_adds_to_a_threshold() {
 }
 
 #[test]
-fn the_majority_support_colour_grants_an_ailment_immunity() {
+fn the_majority_support_color_grants_an_ailment_immunity() {
     let header = "Gain immunity to an Elemental Ailment if you have more Socketed Support Gems of one colour than any other:";
     assert_eq!(parse_ok(header), []);
     for (line, name, color) in [

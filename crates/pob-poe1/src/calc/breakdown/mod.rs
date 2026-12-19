@@ -9,11 +9,11 @@ use pob_core::build_xml::BuildDocument;
 use crate::calc::{CalcError, Poe1CalcOutput, Poe1GameData, setup};
 
 pub(super) mod calcs;
-pub(super) mod defence;
-pub(super) mod offence;
+pub(super) mod defense;
+pub(super) mod offense;
 pub(super) mod survivability;
 
-pub(super) use self::defence::{DefenceStage, item_source};
+pub(super) use self::defense::{DefenseStage, item_source};
 
 /// Calculated stats for which the breakdown API can report modifiers and formula inputs.
 pub const SUPPORTED_BREAKDOWN_STATS: &[&str] = &[
@@ -107,12 +107,12 @@ pub fn stat_breakdown_with(
     let mut env = setup::build_env(build, &own_doc, data, (mode, None))?;
     let mut out = Poe1CalcOutput::default();
     let mut breakdown = StatBreakdown::new(stat_key);
-    if offence::is_offence(stat_key) {
-        super::defence::calculate(&mut env, &mut out);
-        super::offence::breakdown(&mut env, &mut out, &mut breakdown);
-        offence::capture_output(&mut breakdown, &out);
+    if offense::is_offense(stat_key) {
+        super::defense::calculate(&mut env, &mut out);
+        super::offense::breakdown(&mut env, &mut out, &mut breakdown);
+        offense::capture_output(&mut breakdown, &out);
     } else {
-        super::defence::calculate_with(&mut env, &mut out, Some(&mut breakdown));
+        super::defense::calculate_with(&mut env, &mut out, Some(&mut breakdown));
     }
     // An attack has some stats for its weapons only.
     let mut values = ["", "MainHand.", "OffHand."]

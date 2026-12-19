@@ -1,4 +1,4 @@
-//! The layout of the Notes tab: the description, the colour buttons, and the notes.
+//! The layout of the Notes tab: the description, the color buttons, and the notes.
 
 use std::cmp::Ordering;
 
@@ -13,16 +13,16 @@ use super::zoom::Zoom;
 use super::{NOTES_CONTEXT, NotesRedo, NotesTab, NotesUndo, ZoomIn, ZoomOut, ZoomReset};
 use crate::widgets::form::muted;
 
-/// The text of upstream above the colour buttons.
+/// The text of upstream above the color buttons.
 const DESCRIPTION: [&str; 3] = [
     "You can use Ctrl +/- (or Ctrl+Scroll) to zoom in and out and Ctrl+0 to reset.",
     "This field also supports different colors.  Using the caret symbol (^) followed by a Hex code \
      or a number (0-9) will set the color.",
     "Below are some common color codes PoB uses:",
 ];
-/// Width of a colour button (`8rem`).
+/// Width of a color button (`8rem`).
 const COLOR_BUTTON_WIDTH: f32 = 128.;
-/// Colour buttons in each row, as upstream.
+/// Color buttons in each row, as upstream.
 const BUTTONS_PER_ROW: usize = 4;
 /// Lowest height of the notes (`16rem`).
 const MIN_NOTES_HEIGHT: f32 = 256.;

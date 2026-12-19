@@ -238,7 +238,7 @@ fn gem_ranking_is_cached_for_every_stat_until_a_skill_edit() -> TestResult {
 }
 
 #[test]
-fn cancelled_gem_ranking_stops_without_caching() -> TestResult {
+fn canceled_gem_ranking_stops_without_caching() -> TestResult {
     let state = ranking_state()?;
     let cancel = CancelToken::new();
     cancel.cancel();
@@ -246,7 +246,7 @@ fn cancelled_gem_ranking_stops_without_caching() -> TestResult {
     assert!(
         matches!(
             result,
-            Err(crate::WorkbenchError::Application(AppError::Cancelled))
+            Err(crate::WorkbenchError::Application(AppError::Canceled))
         ),
         "{result:?}"
     );

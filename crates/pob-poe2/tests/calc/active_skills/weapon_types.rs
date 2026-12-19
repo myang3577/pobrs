@@ -173,8 +173,9 @@ fn a_disabled_skill_gives_no_modifier_and_no_condition() -> Result<(), String> {
 }
 
 #[test]
-fn a_disabled_channelling_skill_still_channels() -> Result<(), String> {
-    // Upstream keeps the types of a disabled skill, so Channelling applies (`CalcPerform.lua:460`).
+fn a_disabled_channeling_skill_still_channels() -> Result<(), String> {
+    // Upstream keeps the types of a disabled skill, so `Channelling` applies
+    // (`CalcPerform.lua:460`).
     let threshold = |weapon_types: &[&str]| -> Result<f64, String> {
         let mut skill = attack(weapon_types);
         skill["skill_types"] = json!(["Attack", "Melee", "Channel"]);

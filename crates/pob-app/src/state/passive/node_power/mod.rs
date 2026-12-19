@@ -43,7 +43,7 @@ use crate::{AppError, AppState, CancelToken, GameBundle, UnifiedCalcOutput, eval
 pub(in crate::state) use cache::NodePowerCache;
 use candidates::{Candidate, CandidateSource};
 pub(in crate::state) use metric::stat_value;
-use metric::{StatFormat, offence_defence};
+use metric::{StatFormat, offense_defense};
 use paths::{NodePaths, PowerGraph};
 use single_key::KeySource;
 use types::NodePowerCacheKey;
@@ -128,11 +128,11 @@ struct Job<'a> {
     change: Change<'a>,
 }
 
-/// The stat value, or the offence and defence, of one calculation against the baseline.
+/// The stat value, or the offense and defense, of one calculation against the baseline.
 #[derive(Debug, Clone, Copy)]
 struct Power {
     power: f64,
-    defence: Option<f64>,
+    defense: Option<f64>,
 }
 
 impl NodePowerSnapshot {
@@ -158,7 +158,7 @@ impl NodePowerSnapshot {
     /// # Errors
     ///
     /// Returns an error if the weapon set is invalid, the build has no passive spec, the
-    /// baseline calculation fails, or `cancel` is cancelled (the work stops before the next node).
+    /// baseline calculation fails, or `cancel` is canceled (the work stops before the next node).
     pub fn compute(
         &self,
         request: &NodePowerRequest,
@@ -184,7 +184,7 @@ impl NodePowerSnapshot {
         let paths = NodePaths::build(&graph, spec, request.weapon_set);
         let stat = match &request.metric {
             PowerMetric::Stat(stat) => Some(stat.as_str()),
-            PowerMetric::OffenceDefence => None,
+            PowerMetric::OffenseDefense => None,
         };
         let keys = KeySource::new(&passive_tree_annotations(&self.doc, &self.bundle)?, spec);
         let source = CandidateSource {
@@ -219,7 +219,7 @@ impl NodePowerSnapshot {
                 stat_entries(&measure, &candidates, &singles, format, workers),
                 cluster_entries(&graph, &candidates, &singles, format),
             ),
-            _ => (offence_defence_entries(&candidates, &singles), Vec::new()),
+            _ => (offense_defense_entries(&candidates, &singles), Vec::new()),
         };
         cancel.check()?;
         Ok(NodePowerResult {
@@ -237,10 +237,10 @@ struct Measure<'a> {
     spec: &'a TreeSpec,
     tree: &'a PassiveTreeData,
     base: &'a UnifiedCalcOutput,
-    /// The measured stat. `None` measures the offence and defence.
+    /// The measured stat. `None` measures the offense and defense.
     stat: Option<&'a str>,
     weapon_set: u32,
-    /// Skips the remaining jobs when cancelled.
+    /// Skips the remaining jobs when canceled.
     cancel: &'a CancelToken,
 }
 
@@ -275,7 +275,7 @@ impl Measure<'_> {
             workers,
             || self.snapshot.doc.clone(),
             |doc, &(index, job)| {
-                (!self.cancel.is_cancelled())
+                (!self.cancel.is_canceled())
                     .then(|| (index, self.one(doc, job.candidate, job.change)))
             },
         );
@@ -327,15 +327,15 @@ impl Measure<'_> {
         }
         let output = evaluate_for_stat(doc, &self.snapshot.bundle, self.stat).ok()?;
         let Some(stat) = self.stat else {
-            let (offence, defence) = offence_defence(&output, self.base);
+            let (offense, defense) = offense_defense(&output, self.base);
             return Some(Power {
-                power: offence,
-                defence: Some(defence),
+                power: offense,
+                defense: Some(defense),
             });
         };
         Some(Power {
             power: stat_value(&output, stat) - stat_value(self.base, stat),
-            defence: None,
+            defense: None,
         })
     }
 }
@@ -405,7 +405,7 @@ fn stat_entry(
         mastery_effect: candidate.effect,
         allocated: candidate.allocated,
         power,
-        defence: None,
+        defense: None,
         points: candidate.points,
         per_point,
         power_text: format.text(power),
@@ -443,8 +443,8 @@ fn cluster_entries(
 /// Path distance of a node that no path reaches (`node.pathDist or 1000`).
 const UNREACHABLE_DISTANCE: f64 = 1000.0;
 
-/// Entries of `Offence/Defence`: the offence and defence of each unallocated candidate.
-fn offence_defence_entries(
+/// Entries of `Offense/Defense`: the offense and defense of each unallocated candidate.
+fn offense_defense_entries(
     candidates: &[Candidate],
     singles: &[Option<Power>],
 ) -> Vec<NodePowerEntry> {
@@ -457,9 +457,9 @@ fn offence_defence_entries(
                 node_id: candidate.node_id,
                 mastery_effect: candidate.effect,
                 allocated: candidate.allocated,
-                // A build without damage divides by zero. Its defence still counts.
+                // A build without damage divides by zero. Its defense still counts.
                 power: finite_or_zero(single.power),
-                defence: single.defence.map(finite_or_zero),
+                defense: single.defense.map(finite_or_zero),
                 points: candidate.points,
                 per_point: 0.0,
                 power_text: String::new(),

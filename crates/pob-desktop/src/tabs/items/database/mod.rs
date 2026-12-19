@@ -18,7 +18,7 @@ use rubigo::TextInput;
 use self::picker::Picker;
 use super::choice::{self, Choice};
 use crate::widgets::item_card::ItemPreview;
-use crate::workbench::{CancellableTask, WorkbenchEvent, WorkbenchStore};
+use crate::workbench::{CancelableTask, WorkbenchEvent, WorkbenchStore};
 
 /// Window height from which `PoE` 2 shows both databases (`ItemsTab.lua`).
 const STACKED_MIN_HEIGHT: f32 = 980.;
@@ -53,7 +53,7 @@ pub struct DatabaseBrowser {
     lists: HashMap<DatabaseKind, ListState>,
     list_tasks: HashMap<DatabaseKind, Task<()>>,
     pickers: HashMap<DatabaseKind, Picker>,
-    rank_tasks: HashMap<DatabaseKind, CancellableTask>,
+    rank_tasks: HashMap<DatabaseKind, CancelableTask>,
     /// The databases that the Items tab draws. Empty while the tab is hidden.
     shown_kinds: Vec<DatabaseKind>,
     revision: u64,

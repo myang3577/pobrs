@@ -24,7 +24,7 @@ pub(crate) const fn attribute_label(attribute: PassiveAttribute) -> &'static str
         PassiveAttribute::Dexterity => "Dexterity",
         PassiveAttribute::Intelligence => "Intelligence",
         PassiveAttribute::Damage => "Damage",
-        PassiveAttribute::Defences => "Defences",
+        PassiveAttribute::Defenses => "Defenses",
         PassiveAttribute::CostEfficiency => "Cost Efficiency",
     }
 }

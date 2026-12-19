@@ -4,7 +4,7 @@ use pob_core::calc_mode::{ConditionFlags, PlayerCombat};
 use pob_core::mod_db::ModStore;
 
 use crate::calc::config::usage::used_multipliers;
-use crate::calc::offence::skill::MainSkill;
+use crate::calc::offense::skill::MainSkill;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 

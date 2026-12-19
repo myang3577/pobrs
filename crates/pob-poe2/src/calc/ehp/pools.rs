@@ -10,7 +10,7 @@ use super::super::setup::Env;
 use super::buffers::Buffers;
 use super::life_loss::{HitTotals, LifeLossRule};
 use super::reduce::{HitState, reduce_pools_one_hit};
-use super::{ARMOUR_RATIO, Mitigation, TYPE_COUNT, TYPE_NAMES, cfg, number};
+use super::{ARMOR_RATIO, Mitigation, TYPE_COUNT, TYPE_NAMES, cfg, number};
 
 /// Effective life, mana, and energy shield pools for hit survivability.
 #[derive(Debug, Clone, Copy)]
@@ -84,7 +84,7 @@ fn solve_part_max_hit(
     if mit.taken <= 0.0 || mit.resist_mult <= 0.0 || convert_mult <= 0.0 {
         return (f64::INFINITY, false);
     }
-    if mit.applied_armour <= 0.0 && (convert_mult - 1.0).abs() < 1e-9 {
+    if mit.applied_armor <= 0.0 && (convert_mult - 1.0).abs() < 1e-9 {
         if dr_kept <= 0.0 {
             return (f64::INFINITY, false);
         }
@@ -95,10 +95,10 @@ fn solve_part_max_hit(
     }
     let one_minus_flat_plus_ovw = 1.0 - mit.flat_reduction / 100.0 + mit.overwhelm / 100.0;
     let hp_term = (pool / mit.taken - mit.flat) / (convert_mult * mit.resist_mult);
-    let quad_a = ARMOUR_RATIO * convert_mult * one_minus_flat_plus_ovw;
-    let quad_b = mit.applied_armour * (one_minus_flat_plus_ovw - 1.0)
-        - hp_term * ARMOUR_RATIO * convert_mult;
-    let quad_c = -hp_term * mit.applied_armour;
+    let quad_a = ARMOR_RATIO * convert_mult * one_minus_flat_plus_ovw;
+    let quad_b =
+        mit.applied_armor * (one_minus_flat_plus_ovw - 1.0) - hp_term * ARMOR_RATIO * convert_mult;
+    let quad_c = -hp_term * mit.applied_armor;
     let raw = if quad_a == 0.0 {
         f64::INFINITY
     } else {
@@ -248,7 +248,7 @@ pub(super) fn max_hit_for_type(
                         m.resist_mult,
                         Multiplier,
                     ),
-                    (&format!("{name} armour applied"), m.applied_armour, Number),
+                    (&format!("{name} armor applied"), m.applied_armor, Number),
                     (
                         &format!("{name} additional damage reduction"),
                         m.flat_reduction,

@@ -42,7 +42,7 @@ pub const POE1_GROUP_SLOTS: &[(&str, &str)] = &[
     ("Weapon 1 Swap", "Weapon 1 (Swap)"),
     ("Weapon 2 Swap", "Weapon 2 (Swap)"),
     ("Helmet", "Helmet"),
-    ("Body Armour", "Body Armour"),
+    ("Body Armour", "Body Armor"),
     ("Gloves", "Gloves"),
     ("Boots", "Boots"),
     ("Amulet", "Amulet"),

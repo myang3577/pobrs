@@ -336,7 +336,7 @@ fn skills_that_share_a_trigger_take_turns() -> TestResult {
 }
 
 #[test]
-fn cast_while_channelling_triggers_at_its_interval() -> TestResult {
+fn cast_while_channeling_triggers_at_its_interval() -> TestResult {
     let mut bundle = linked_spell_bundle("Cast while Channelling", &["triggeredWhileChannelling"])?;
     let mut channel = SkillSpec::spell("ChannelSpell", "spell_min_cold", [1.0, 1.0], "ColdMin");
     channel.types = &["Spell", "Damage", "Channel"];

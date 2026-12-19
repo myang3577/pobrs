@@ -43,7 +43,7 @@ pub use pool::{
 pub use reader::ItemReader;
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment, Unmodelled};
+use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment, Unmodeled};
 
 use super::AppState;
 use super::edit::not_found;
@@ -59,7 +59,7 @@ fn ensure_active_item_set_mut(doc: &mut BuildDocument) -> &mut ItemSet {
             weapon_set: 1,
             slots: Vec::new(),
             character_runes: Vec::new(),
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         });
     }
     let index = doc
@@ -218,7 +218,7 @@ pub(in crate::state) fn assign_item_slot(doc: &mut BuildDocument, slot: &str, it
             name: slot.to_owned(),
             item_id,
             active: true,
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         });
     }
 }

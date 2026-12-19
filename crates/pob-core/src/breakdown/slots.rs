@@ -1,11 +1,11 @@
-//! The sources of armour, evasion, energy shield, ward, and the converted pools (`breakdown.slot`
+//! The sources of armor, evasion, energy shield, ward, and the converted pools (`breakdown.slot`
 //! of `CalcBreakdown.lua`, `breakdown.slots` of `CalcDefence.lua`).
 
 use super::calc::{BreakdownTable, CalcBreakdown};
 use super::lua_format::{f, ne, num};
 use crate::mod_db::{EvalConfig, ModStore, ModType};
 
-/// One source of a defence or a pool.
+/// One source of a defense or a pool.
 #[derive(Debug, Clone)]
 pub struct SlotRow {
     /// Base value of the source.
@@ -20,7 +20,7 @@ pub struct SlotRow {
     pub source: String,
     /// Colored name of the item, or the name of the conversion.
     pub name: String,
-    /// Whether an armour item gives the row (`row.item`).
+    /// Whether an armor item gives the row (`row.item`).
     pub item: bool,
 }
 
@@ -54,7 +54,7 @@ impl SlotRow {
         self
     }
 
-    /// Sets the slot and the colored name of the armour item that gives the row.
+    /// Sets the slot and the colored name of the armor item that gives the row.
     #[must_use]
     pub fn with_item(mut self, slot: &str, name: &str) -> Self {
         self.item = true;
@@ -110,9 +110,9 @@ pub fn slot_table(mut rows: Vec<SlotRow>) -> BreakdownTable {
     table
 }
 
-/// The breakdown that a cell of the base from armours shows (`gearOnly`,
-/// `CalcBreakdownControl.lua:244-257`): the slots table has only the armour items, and their base,
-/// source, and name. `PoE` 1 requires a positive base; `PoE` 2 includes listed armour items
+/// The breakdown that a cell of the base from armors shows (`gearOnly`,
+/// `CalcBreakdownControl.lua:244-257`): the slots table has only the armor items, and their base,
+/// source, and name. `PoE` 1 requires a positive base; `PoE` 2 includes listed armor items
 /// regardless of base.
 #[must_use]
 pub fn gear_only(breakdown: &CalcBreakdown, require_positive_base: bool) -> CalcBreakdown {
@@ -150,7 +150,7 @@ mod tests {
     use crate::mod_db::{EvalConfig, ModDB};
 
     #[test]
-    fn the_gear_only_view_has_the_armour_items_alone() {
+    fn the_gear_only_view_has_the_armor_items_alone() {
         let db = ModDB::new();
         let row = |base| SlotRow::new(&db, &EvalConfig::default(), (base, None), &["Armour"]);
         let table = slot_table(vec![
@@ -158,7 +158,7 @@ mod tests {
             row(0.0).with_item("Gloves", "^xC8C8C8Rawhide Gloves"),
             row(2300.0).with_source("Global", ""),
             row(400.0).with_item("Body Armour", "^xFFFF77Plate"),
-            row(50.0).with_source("Conversion", "Evasion to Armour"),
+            row(50.0).with_source("Conversion", "Evasion to Armor"),
         ]);
         let breakdown = CalcBreakdown {
             lines: Vec::new(),
@@ -166,7 +166,7 @@ mod tests {
             radius: None,
             mods: Vec::new(),
         };
-        // `PoE` 1 `CalcBreakdownControl.lua:254`: positive-base armour items only.
+        // `PoE` 1 `CalcBreakdownControl.lua:254`: positive-base armor items only.
         let gear_poe1 = gear_only(&breakdown, true);
         assert_eq!(gear_poe1.tables.len(), 1);
         assert_eq!(gear_poe1.tables[0].columns, ["Value", "Source", "Name"]);
@@ -178,7 +178,7 @@ mod tests {
                 ["120", "Helmet", "^xC8C8C8Iron Hat"],
             ]
         );
-        // `PoE` 2 `CalcBreakdownControl.lua:254`: listed armour items regardless of base.
+        // `PoE` 2 `CalcBreakdownControl.lua:254`: listed armor items regardless of base.
         let gear_poe2 = gear_only(&breakdown, false);
         assert_eq!(
             gear_poe2.tables[0].rows,
@@ -188,7 +188,7 @@ mod tests {
                 ["0", "Gloves", "^xC8C8C8Rawhide Gloves"],
             ]
         );
-        // Without an armour item, the cell shows no table.
+        // Without an armor item, the cell shows no table.
         let global = CalcBreakdown {
             tables: vec![slot_table(vec![row(10.0).with_source("Global", "")])],
             ..CalcBreakdown::default()

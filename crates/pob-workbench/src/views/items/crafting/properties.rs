@@ -55,7 +55,7 @@ pub const fn max_catalyst_quality(game: Game) -> u32 {
     }
 }
 
-/// The quality of a new catalyst: Breach Rings of `PoE` 2 hold more than other jewellery.
+/// The quality of a new catalyst: Breach Rings of `PoE` 2 hold more than other jewelry.
 #[must_use]
 pub fn full_catalyst_quality(game: Game, base_name: &str) -> u32 {
     if game == Game::Poe2 && base_name == "Breach Ring" {

@@ -7,7 +7,7 @@
 -- Modifiers that only the Well of Souls reveals.
 local DESECRATED_TAGS = { ulaman_mod = true, amanamu_mod = true, kurgal_mod = true, unveiled_mod = true }
 
-local JEWEL_COLOURS = { "Ruby", "Emerald", "Sapphire", "Diamond" }
+local JEWEL_COLORS = { "Ruby", "Emerald", "Sapphire", "Diamond" }
 
 local function sorted_keys(tbl)
 	local keys = {}
@@ -135,15 +135,15 @@ end
 local function add_emotions(list, emotions, jewel_mods)
 	for _, key in ipairs(sorted_keys(emotions)) do
 		local emotion = emotions[key]
-		for _, colour in ipairs(JEWEL_COLOURS) do
-			local base = emotion.radiusJewel and ("Time-Lost " .. colour) or colour
-			for _, affix_type in ipairs(sorted_keys(emotion.mods[colour] or {})) do
-				local mod_id = emotion.mods[colour][affix_type]
+		for _, color in ipairs(JEWEL_COLORS) do
+			local base = emotion.radiusJewel and ("Time-Lost " .. color) or color
+			for _, affix_type in ipairs(sorted_keys(emotion.mods[color] or {})) do
+				local mod_id = emotion.mods[color][affix_type]
 				local mod = jewel_mods[mod_id]
 				if mod then
 					list[#list + 1] = {
 						source = "emotion",
-						id = table.concat({ key:match("([^/]+)$"), colour, mod_id }, ":"),
+						id = table.concat({ key:match("([^/]+)$"), color, mod_id }, ":"),
 						key = mod_id,
 						mod = restricted(mod, { base }, { affix = emotion.name }),
 					}

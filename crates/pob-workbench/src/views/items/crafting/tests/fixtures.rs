@@ -68,8 +68,8 @@ pub(super) fn life() -> AffixGroupOption {
     )
 }
 
-/// One tier of an armour prefix.
-pub(super) fn armour() -> AffixGroupOption {
+/// One tier of an armor prefix.
+pub(super) fn armor() -> AffixGroupOption {
     group(
         AffixType::Prefix,
         AffixSource::Explicit,

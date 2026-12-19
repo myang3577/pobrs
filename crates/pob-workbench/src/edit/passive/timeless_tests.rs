@@ -133,7 +133,7 @@ fn desktop_timeless_catalog_and_off_lock_search() -> TestResult {
     cancel.cancel();
     assert!(matches!(
         desktop.find_timeless_seeds(&request, &cancel),
-        Err(crate::WorkbenchError::Application(AppError::Cancelled))
+        Err(crate::WorkbenchError::Application(AppError::Canceled))
     ));
     assert_eq!(result.seeds_scanned, LETHAL_PRIDE_TABLE_SIZE);
     let [found] = result.results.as_slice() else {

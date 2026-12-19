@@ -491,7 +491,7 @@ mod tests {
             .map(|entry| (entry.mod_name.as_str(), entry.mod_type, entry.value))
             .collect();
         // Upstream AddModSection sorts untyped queries by modType asc (BASE < INC),
-        // then stat name desc ("Life" > "Armour"), then value desc.
+        // then stat name desc ("Life" > "Armor"), then value desc.
         assert_eq!(
             ordered,
             vec![

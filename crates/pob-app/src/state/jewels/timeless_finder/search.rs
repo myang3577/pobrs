@@ -221,7 +221,7 @@ impl TimelessSeedSearchSnapshot {
     /// # Errors
     ///
     /// Returns an error if the build has no passive spec or the lookup table of the jewel type
-    /// is not in the timeless data directory, or `cancel` is cancelled (the search stops before
+    /// is not in the timeless data directory, or `cancel` is canceled (the search stops before
     /// the next seed).
     pub fn run(&self, cancel: &CancelToken) -> Result<TimelessSeedSearchResult, AppError> {
         let request = &self.request;
@@ -264,7 +264,7 @@ impl TimelessSeedSearchSnapshot {
             workers,
             || (),
             |(), &seed| {
-                if cancel.is_cancelled() {
+                if cancel.is_canceled() {
                     return None;
                 }
                 score_seed(&scan, (&wanted, &protection), seed)

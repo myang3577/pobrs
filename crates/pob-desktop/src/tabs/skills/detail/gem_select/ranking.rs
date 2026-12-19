@@ -1,11 +1,11 @@
-//! Revision-scoped, cancellable background DPS ranking for [`super::GemSelect`].
+//! Revision-scoped, cancelable background DPS ranking for [`super::GemSelect`].
 
 use gpui::{App, Context};
 use pob_app::{CancelToken, GemRankEntry, GemRankStat};
 use pob_workbench::views::skill_views::options::sort_field_rank_stat;
 
 use super::GemSelect;
-use crate::workbench::CancellableTask;
+use crate::workbench::CancelableTask;
 
 /// Build revision, slot, and stat that a cached gem ranking belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,13 +17,13 @@ pub(super) struct GemRankingKey {
     pub(super) stat: GemRankStat,
 }
 
-/// Ranking entries and in-flight cancellable task owned by a [`GemSelect`].
+/// Ranking entries and in-flight cancelable task owned by a [`GemSelect`].
 #[derive(Default)]
 pub(super) struct GemRankingState {
     pub(super) key: Option<GemRankingKey>,
     pub(super) entries: Vec<GemRankEntry>,
     pub(super) loading: bool,
-    pub(super) task: Option<CancellableTask>,
+    pub(super) task: Option<CancelableTask>,
 }
 
 impl GemRankingState {
@@ -64,7 +64,7 @@ impl GemSelect {
         })
     }
 
-    /// Starts a cancellable background DPS ranking for the current slot and build revision.
+    /// Starts a cancelable background DPS ranking for the current slot and build revision.
     pub(super) fn start_ranking(&mut self, cx: &mut Context<Self>) {
         self.ranking.clear();
         let Some(key) = self.current_ranking_key(cx) else {
@@ -96,7 +96,7 @@ impl GemSelect {
                 cx.notify();
             });
         });
-        self.ranking.task = Some(CancellableTask::new(cancel, task));
+        self.ranking.task = Some(CancelableTask::new(cancel, task));
     }
 
     /// Cancel token of the running DPS ranking task, if any.

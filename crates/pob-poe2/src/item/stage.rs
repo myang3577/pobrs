@@ -1,6 +1,6 @@
 //! Section tracking of in-game item text (`gameModeStage` in upstream `Item.lua`).
 //!
-//! In-game text has implicit lines, explicit lines, and then flavour or usage text. Upstream keeps
+//! In-game text has implicit lines, explicit lines, and then flavor or usage text. Upstream keeps
 //! a line it cannot parse only while it is in an implicit or explicit section.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

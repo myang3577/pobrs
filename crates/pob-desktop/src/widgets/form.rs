@@ -1,4 +1,4 @@
-//! Layout pieces of the form tabs: headings, labelled fields, banners, and tooltips.
+//! Layout pieces of the form tabs: headings, labeled fields, banners, and tooltips.
 
 use gpui::{
     App, AppContext, Div, ElementId, FontWeight, Hsla, IntoElement, SharedString, Stateful, div,

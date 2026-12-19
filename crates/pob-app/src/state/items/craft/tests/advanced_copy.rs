@@ -154,12 +154,12 @@ fn removing_first_hybrid_line_keeps_group_header() -> TestResult {
     let text = &raw(&state)?.text;
     assert!(text.ends_with("{ Prefix Modifier \"Hybrid\" - Life, Defences }\n+30 to Armour"));
     let parsed = ParsedItem::parse(text);
-    let armour = parsed
+    let armor = parsed
         .explicit_mods
         .iter()
         .find(|line| line.text == "+30 to Armour")
         .ok_or("missing armour mod")?;
-    assert!(!armour.tags.crafted);
+    assert!(!armor.tags.crafted);
     assert!(
         item_craft_state(Game::Poe1, raw(&state)?)
             .mods

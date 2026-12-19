@@ -1,4 +1,4 @@
-//! Multi-line text area with optional soft wrap, scrolling, undo grouping, IME, and colour spans.
+//! Multi-line text area with optional soft wrap, scrolling, undo grouping, IME, and color spans.
 
 mod colors;
 mod element;
@@ -80,7 +80,7 @@ enum FieldLook {
 }
 
 /// A multi-line text area with soft wrap, scrollbars, multi-step undo/redo, IME, and optional
-/// per-run colouring.
+/// per-run coloring.
 ///
 /// Create it with `cx.new(|cx| TextArea::new(window, cx))` and place it inside a container with a
 /// bounded height, or give it a fixed height with [`TextArea::rows`]. Only visible visual rows are
@@ -318,7 +318,7 @@ impl TextArea {
         self
     }
 
-    /// Set initial per-run foreground colour spans.
+    /// Set initial per-run foreground color spans.
     #[must_use]
     pub fn color_spans(mut self, spans: Vec<ColorSpan>) -> Self {
         self.color_spans = if self.core.buffer.text().is_empty() {
@@ -341,7 +341,7 @@ impl TextArea {
         self.core.buffer.selected_range.clone()
     }
 
-    /// The current colour spans, shifted by edits, undo, and redo since the caller set them.
+    /// The current color spans, shifted by edits, undo, and redo since the caller set them.
     #[must_use]
     pub fn spans(&self) -> &[ColorSpan] {
         &self.color_spans
@@ -389,7 +389,7 @@ impl TextArea {
         replace_text(&mut self.aria_label, label.into(), cx);
     }
 
-    /// Replace the per-run foreground colour spans.
+    /// Replace the per-run foreground color spans.
     pub fn set_color_spans(&mut self, spans: Vec<ColorSpan>, cx: &mut Context<Self>) {
         let next = normalize_spans(self.core.buffer.text(), spans);
         if self.color_spans != next {

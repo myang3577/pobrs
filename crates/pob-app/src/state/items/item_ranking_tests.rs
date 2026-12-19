@@ -40,9 +40,6 @@ fn each_item_has_the_change_of_its_best_slot() -> TestResult {
     let cancel = CancelToken::new();
     cancel.cancel();
     let snapshot = state.item_ranking_snapshot("Life", texts.clone(), None)?;
-    assert!(matches!(
-        snapshot.compute(&cancel),
-        Err(AppError::Cancelled)
-    ));
+    assert!(matches!(snapshot.compute(&cancel), Err(AppError::Canceled)));
     Ok(())
 }

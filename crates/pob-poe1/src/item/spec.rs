@@ -48,7 +48,7 @@ impl Parser<'_> {
         };
         let handled = self.spec_identity(name, value)
             || self.spec_variant(name, value)
-            || self.spec_defence(name, value)
+            || self.spec_defense(name, value)
             || self.spec_weapon(name, value)
             || self.spec_requirement(name, value)
             || self.spec_misc(name, value);
@@ -152,10 +152,10 @@ impl Parser<'_> {
         true
     }
 
-    fn spec_defence(&mut self, name: &str, value: &str) -> bool {
+    fn spec_defense(&mut self, name: &str, value: &str) -> bool {
         let number = spec_to_u32(value);
         match name {
-            "Armour" => self.item.armour_base = number,
+            "Armour" => self.item.armor_base = number,
             "Evasion Rating" | "Evasion" => {
                 if self.item.base_name.as_deref() == Some("Two-Toned Boots (Armour/Energy Shield)")
                 {
@@ -171,7 +171,7 @@ impl Parser<'_> {
             }
             "Ward" => self.item.ward_base = number,
             "ArmourBasePercentile" => {
-                self.item.armour_base_percentile = Some(spec_to_number(value).unwrap_or(0.0));
+                self.item.armor_base_percentile = Some(spec_to_number(value).unwrap_or(0.0));
             }
             "EvasionBasePercentile" => {
                 self.item.evasion_base_percentile = Some(spec_to_number(value).unwrap_or(0.0));
@@ -188,7 +188,7 @@ impl Parser<'_> {
         true
     }
 
-    /// Upstream renames the Two-Toned Boots base when the second defence property appears.
+    /// Upstream renames the Two-Toned Boots base when the second defense property appears.
     fn set_two_toned(&mut self, base_name: &str) {
         self.item.base_name = Some(base_name.to_owned());
         self.base = self

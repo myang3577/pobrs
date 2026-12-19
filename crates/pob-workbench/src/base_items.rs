@@ -58,7 +58,7 @@ impl Workbench {
     /// # Errors
     ///
     /// Returns an error if the required build data is unavailable, the calculation fails, or
-    /// `cancel` is cancelled.
+    /// `cancel` is canceled.
     pub fn rank_items(
         &self,
         stat: &str,

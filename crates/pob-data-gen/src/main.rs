@@ -52,7 +52,7 @@ fn inspect_game_data(path: &Path, out: &mut impl Write) -> Result<(), String> {
         "upstream_commit": data.upstream_commit,
         "base_count": data.bases.len(),
         "weapon_base_count": data.bases.iter().filter(|b| b.weapon.is_some()).count(),
-        "armour_base_count": data.bases.iter().filter(|b| b.armour.is_some()).count(),
+        "armour_base_count": data.bases.iter().filter(|b| b.armor.is_some()).count(),
         "gem_count": data.gems.len(),
         "support_gem_count": data.gems.iter().filter(|g| g.is_support).count(),
         "skill_count": data.skills.len(),

@@ -11,7 +11,7 @@ use crate::BuildView;
 /// The base values and the modifier lines of an item.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ItemDetails {
-    /// Weapon, armour, or flask values, for example `Armour: 120`.
+    /// Weapon, armor, or flask values, for example `Armor: 120`.
     pub properties: Vec<String>,
     /// The modifier lines of each section with lines: enchants, implicits, then explicits.
     pub mod_sections: Vec<Vec<String>>,

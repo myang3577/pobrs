@@ -35,7 +35,7 @@ fn attached_brands_multiply_the_damage() -> TestResult {
 }
 
 #[test]
-fn channelled_stages_lengthen_the_hit_time() -> TestResult {
+fn channeled_stages_lengthen_the_hit_time() -> TestResult {
     let bundle = bundle_with("Flameblast", |skill| {
         skill["base_mods"] = json!([base_mod(
             "Multiplier:FlameblastMaxStages",

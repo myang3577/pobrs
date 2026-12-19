@@ -26,7 +26,7 @@ fn drops_jewel_instruction_section() {
 }
 
 #[test]
-fn drops_unique_flavour_text() {
+fn drops_unique_flavor_text() {
     let item = parse_item(
         "Item Class: Amulets\nRarity: Unique\nTest Necklace\nJade Amulet\n--------\n\
          Item Level: 80\n--------\n+20 to Strength\n--------\nThe Black Sun rises,\n\

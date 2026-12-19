@@ -119,7 +119,7 @@ fn monster_row(
     row
 }
 
-/// Renders Column 1: `Spectres in Build:` / `Beasts in Build:` + `Remove` + list.
+/// Renders Column 1: `Specters in Build:` / `Beasts in Build:` + `Remove` + list.
 pub(super) fn render_chosen_column(
     modal: &MonsterLibraryModal,
     chosen_monsters: &[(String, Option<&MonsterOption>)],
@@ -127,7 +127,7 @@ pub(super) fn render_chosen_column(
     cx: &Context<MonsterLibraryModal>,
 ) -> Div {
     let heading = match modal.library {
-        MonsterLibrary::Spectres => "Spectres in Build:",
+        MonsterLibrary::Specters => "Specters in Build:",
         MonsterLibrary::Beasts => "Beasts in Build:",
     };
     let can_remove = modal.selected_chosen.is_some();
@@ -182,7 +182,7 @@ pub(super) fn render_chosen_column(
         .child(list)
 }
 
-/// Renders Column 2: `Available Spectres:` / `Available Beasts:`, sort/search, list, and filters.
+/// Renders Column 2: `Available Specters:` / `Available Beasts:`, sort/search, list, and filters.
 pub(super) fn render_available_column(
     modal: &MonsterLibraryModal,
     visible: &[&MonsterOption],
@@ -191,7 +191,7 @@ pub(super) fn render_available_column(
 ) -> Div {
     let theme = Theme::get(cx);
     let heading = match modal.library {
-        MonsterLibrary::Spectres => "Available Spectres:",
+        MonsterLibrary::Specters => "Available Specters:",
         MonsterLibrary::Beasts => "Available Beasts:",
     };
     let can_add = modal.can_add_selected(visible);
@@ -282,12 +282,12 @@ fn render_filter_controls(
 ) -> Div {
     let show_all_label = match (game, modal.library) {
         (Game::Poe1, _) => "Show All:",
-        (Game::Poe2, MonsterLibrary::Spectres) => "Show All Spectres:",
+        (Game::Poe2, MonsterLibrary::Specters) => "Show All Specters:",
         (Game::Poe2, MonsterLibrary::Beasts) => "Show All Beasts:",
     };
     let show_all_tip = match modal.library {
-        MonsterLibrary::Spectres => {
-            "By default only recommended Spectres are shown. Enable this box to show all Spectres."
+        MonsterLibrary::Specters => {
+            "By default only recommended Specters are shown. Enable this box to show all Specters."
         }
         MonsterLibrary::Beasts => {
             "By default only recommended Beasts are shown. Enable this box to show all Beasts."
@@ -308,7 +308,7 @@ fn render_filter_controls(
                 .tooltip(|_, cx| {
                     cx.new(|_| {
                         TextTooltip(SharedString::from(
-                            "Hide Spectres found in Acts or Maps and only show Itemised Corpses \
+                            "Hide Specters found in Acts or Maps and only show Itemized Corpses \
                              obtainable through trade or Rituals.",
                         ))
                     })
@@ -348,7 +348,7 @@ fn render_filter_controls(
 
     let mut box_el = div().flex().flex_col().gap(px(6.)).child(flags);
 
-    if modal.library == MonsterLibrary::Spectres {
+    if modal.library == MonsterLibrary::Specters {
         let mut row1 = div().flex().gap(px(6.));
         let mut row2 = div().flex().gap(px(6.));
         for (idx, &category) in MONSTER_CATEGORIES.iter().enumerate() {

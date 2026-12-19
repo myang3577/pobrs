@@ -76,7 +76,7 @@ impl Workbench {
 
     /// Returns the cached gem ranking, or computes and caches it. The state lock is held
     /// only to read the cache, copy the build, and store the result. The calculation stops
-    /// before the next candidate when `cancel` is cancelled.
+    /// before the next candidate when `cancel` is canceled.
     ///
     /// # Errors
     ///

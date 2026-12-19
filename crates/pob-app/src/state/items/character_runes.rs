@@ -1,7 +1,7 @@
 //! Runes on the character, without an item (`PoE` 2).
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, CharacterRune, Unmodelled};
+use pob_core::build_xml::{BuildDocument, CharacterRune, Unmodeled};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::character_runes::{CHARACTER_RUNE_SLOTS, character_rune_options};
 
@@ -92,7 +92,7 @@ impl AppState {
                 runes.push(CharacterRune {
                     slot: slot.to_owned(),
                     rune: name.to_owned(),
-                    unmodelled: Unmodelled::default(),
+                    unmodeled: Unmodeled::default(),
                 });
             }
             Ok(())

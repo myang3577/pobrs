@@ -1,6 +1,6 @@
 use pob_core::breakdown::FullDpsPart;
 
-use super::metric::{StatFormat, offence_defence, stat_value};
+use super::metric::{StatFormat, offense_defense, stat_value};
 use crate::UnifiedCalcOutput;
 use crate::tests::bundle;
 
@@ -44,7 +44,7 @@ fn damage_taken_is_negative_so_that_higher_is_better() {
 }
 
 #[test]
-fn offence_is_the_relative_damage_gain_and_defence_a_weighted_sum() {
+fn offense_is_the_relative_damage_gain_and_defense_a_weighted_sum() {
     let base = UnifiedCalcOutput::poe1_stats([
         ("CombinedDPS", 100.0),
         ("Minion.CombinedDPS", 100.0),
@@ -64,10 +64,10 @@ fn offence_is_the_relative_damage_gain_and_defence_a_weighted_sum() {
         ("Evasion", 22000.0),
         ("LifeRegenRecovery", 50.0),
     ]);
-    let (offence, defence) = offence_defence(&with, &base);
-    assert!((offence - 0.25).abs() < 1e-12);
+    let (offense, defense) = offense_defense(&with, &base);
+    assert!((offense - 0.25).abs() < 1e-12);
     // 500 / 5000 + 1000 / 10000 + 300 / 3000 + 2000 / 20000 + 50 / 500.
-    assert!((defence - 0.5).abs() < 1e-12);
+    assert!((defense - 0.5).abs() < 1e-12);
 }
 
 #[test]

@@ -1,4 +1,4 @@
-//! The computed content of item cards: weapon and armour values, requirements, and rolled lines.
+//! The computed content of item cards: weapon and armor values, requirements, and rolled lines.
 
 use pob_app::ItemReader;
 use pob_core::Game;
@@ -78,7 +78,7 @@ fn poe1_weapon_card_shows_local_values_and_rolls() -> TestResult {
             "Physical Damage: 54-180 (200.1 DPS)",
             "Critical Strike Chance: 6.00%",
             "Attacks per Second: 1.71",
-            "Weapon Range: 1.1 metres",
+            "Weapon Range: 1.1 meters",
         ]
     );
     assert!(!card.properties[3].modified);

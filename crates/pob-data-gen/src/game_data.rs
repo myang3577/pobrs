@@ -39,9 +39,7 @@ pub use config_options::{
     config_condition_sources, config_mods, config_with_defaults,
 };
 use items::BaseNames;
-pub use items::{
-    ArmourStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats,
-};
+pub use items::{ArmorStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats};
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
@@ -330,14 +328,14 @@ fn check_skills(
     Ok(())
 }
 
-/// Checks that every minion of `PoE` 2 has the stats of a spectre and of a companion.
+/// Checks that every minion of `PoE` 2 has the stats of a specter and of a companion.
 fn check_minions(game: Game, minions: &BTreeMap<String, MinionDef>) -> Result<(), String> {
     if game == Game::Poe1 {
         return Ok(());
     }
     for (id, minion) in minions {
         for (stat, missing) in [
-            ("spectre_reservation", minion.spectre_reservation.is_none()),
+            ("spectre_reservation", minion.specter_reservation.is_none()),
             ("companion", minion.companion.is_none()),
         ] {
             if missing {
@@ -476,7 +474,7 @@ impl GameDataBundle {
     /// duplicate levels, has a gem that grants an unknown skill, or has no Legion passives. Also
     /// returns a message if a `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or
     /// lookup tables, or if a `PoE` 2 bundle lacks jewel radii or a minion lacks the stats of a
-    /// spectre or of a companion.
+    /// specter or of a companion.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;

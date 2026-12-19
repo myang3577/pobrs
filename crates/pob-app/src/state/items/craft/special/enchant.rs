@@ -43,7 +43,7 @@ pub struct EnchantmentSkillGroup {
 pub struct ItemEnchantmentCatalog {
     /// Non-empty for Helmets (skill-grouped enchantments).
     pub skills: Vec<EnchantmentSkillGroup>,
-    /// Non-empty for Boots, Gloves, Belt, Body Armour, Weapons, and Flasks.
+    /// Non-empty for Boots, Gloves, Belt, Body Armor, Weapons, and Flasks.
     pub sources: Vec<EnchantmentSourceEntry>,
 }
 

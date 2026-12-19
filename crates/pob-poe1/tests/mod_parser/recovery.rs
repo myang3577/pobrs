@@ -154,12 +154,12 @@ fn regeneration_conversion_lines() {
         ModType::Max,
         40.0,
     );
-    let armour = parse_complete(
+    let armor = parse_complete(
         "Increases and Reductions to Armour also apply to Energy Shield Recharge Rate at 20% \
          of their value",
     );
     assert_eq!(
-        armour
+        armor
             .mods
             .iter()
             .map(|m| m.name.as_str())

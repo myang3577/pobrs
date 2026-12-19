@@ -75,7 +75,7 @@ fn item_condition_searches_modifier_lines() {
 }
 
 #[test]
-fn item_condition_excludes_non_life_body_armour_lines() {
+fn item_condition_excludes_non_life_body_armor_lines() {
     let body_tag = ItemConditionTag {
         item_slot: "Body Armour".into(),
         search_cond: Some("life".into()),
@@ -114,8 +114,8 @@ fn item_condition_excludes_non_life_body_armour_lines() {
 }
 
 #[test]
-fn item_condition_counts_keystones_as_body_armour_life_lines() {
-    // "15% increased maximum Life if there are no Life Modifiers on Equipped Body Armour"
+fn item_condition_counts_keystones_as_body_armor_life_lines() {
+    // "15% increased maximum Life if there are no Life Modifiers on Equipped Body Armor"
     let tag = ItemConditionTag {
         item_slot: "body armour".into(),
         search_cond: Some("life".into()),
@@ -134,15 +134,15 @@ fn item_condition_counts_keystones_as_body_armour_life_lines() {
         db.state.items.insert(slot.into(), item);
         sum_with(&db, &EvalConfig::default())
     };
-    // Upstream's `data.itemTagSpecial`: these lines count only on a body armour.
-    let armour = "Body Armour";
+    // Upstream's `data.itemTagSpecial`: these lines count only on a body armor.
+    let armor = "Body Armour";
     assert!(close(
-        life_inc(armour, "You have Vaal Pact while all Socketed Gems are Red"),
+        life_inc(armor, "You have Vaal Pact while all Socketed Gems are Red"),
         0.0
     ));
-    assert!(close(life_inc(armour, "Cannot Leech"), 0.0));
-    assert!(close(life_inc(armour, "Cannot Leech Mana"), 10.0));
-    assert!(close(life_inc(armour, "+20 to Strength"), 10.0));
+    assert!(close(life_inc(armor, "Cannot Leech"), 0.0));
+    assert!(close(life_inc(armor, "Cannot Leech Mana"), 10.0));
+    assert!(close(life_inc(armor, "+20 to Strength"), 10.0));
     assert!(close(life_inc("Helmet", "Vaal Pact"), 10.0));
     // Exclusions of the weapon slots.
     assert!(close(

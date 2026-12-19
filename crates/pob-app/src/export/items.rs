@@ -40,9 +40,9 @@ fn item_element(item: &RawItem) -> Element {
             Element::new("ModRange")
                 .attr("id", range.id)
                 .attr("range", range.range)
-                .unmodelled_part(&item.unmodelled, &part_key("ModRange", range.id))
+                .unmodeled_part(&item.unmodeled, &part_key("ModRange", range.id))
         }))
-        .unmodelled(&item.unmodelled)
+        .unmodeled(&item.unmodeled)
 }
 
 fn item_set_element(game: Game, set: &ItemSet) -> Element {
@@ -59,13 +59,13 @@ fn item_set_element(game: Game, set: &ItemSet) -> Element {
                 .attr("name", &slot.name)
                 .attr("itemId", slot.item_id)
                 .attr("active", slot.active)
-                .unmodelled(&slot.unmodelled)
+                .unmodeled(&slot.unmodeled)
         }))
         .children(set.character_runes.iter().map(|rune| {
             Element::new("RuneSlot")
                 .attr("slotName", &rune.slot)
                 .attr("runeName", &rune.rune)
-                .unmodelled(&rune.unmodelled)
+                .unmodeled(&rune.unmodeled)
         }))
-        .unmodelled(&set.unmodelled)
+        .unmodeled(&set.unmodeled)
 }
