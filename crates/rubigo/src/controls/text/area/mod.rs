@@ -138,6 +138,14 @@ impl TextControl for TextArea {
         true
     }
 
+    fn history_steps(&self) -> (bool, bool) {
+        match self.undo_history {
+            UndoHistory::Area => self.core.buffer.history_steps(),
+            // The owner keeps the history, so the area cannot tell whether a step exists.
+            UndoHistory::Owner => (true, true),
+        }
+    }
+
     fn on_selection_updated(&mut self, _: &mut Window, _: &mut Context<Self>) {
         self.affinity = CaretAffinity::Downstream;
         self.goal_x = None;

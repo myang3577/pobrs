@@ -114,7 +114,7 @@ impl ItemsTab {
             slots: SlotsState::default(),
             pool,
             database,
-            shared: SharedState::new(cx),
+            shared: SharedState::default(),
             hover: HoverState::default(),
             display_preview: ItemPreview::default(),
             confirm: None,
@@ -251,6 +251,7 @@ impl Focusable for ItemsTab {
 impl Render for ItemsTab {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_controls(window, cx);
+        self.sync_row_focus(window, cx);
         self.render_layout(window, cx)
     }
 }

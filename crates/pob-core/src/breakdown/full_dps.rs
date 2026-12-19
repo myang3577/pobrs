@@ -1,5 +1,9 @@
 //! Contributions to Full DPS.
 
+use std::fmt::Write as _;
+
+use pob_format::localize_number;
+
 use crate::build_xml::SkillGroup;
 
 /// Contribution of a skill and its actors to Full DPS.
@@ -128,6 +132,28 @@ impl FullDpsSkillRow {
             combined_dps: 0.0,
             share_percent: 0.0,
         }
+    }
+
+    pub(super) fn detail(&self) -> String {
+        let mut detail = self.group_label.clone();
+        if self.count.is_finite() {
+            let _ = write!(
+                detail,
+                " · Count {}",
+                localize_number(&self.count.to_string())
+            );
+        }
+        for (label, value, suffix) in [
+            ("Hit ", self.hit_dps, ""),
+            ("DoT ", self.dot_dps, ""),
+            ("", self.share_percent, "%"),
+        ] {
+            if value.is_finite() {
+                let text = localize_number(&format!("{value:.2}"));
+                let _ = write!(detail, " · {label}{text}{suffix}");
+            }
+        }
+        detail
     }
 
     /// Returns the group label used by the rows for a socket group.

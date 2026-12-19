@@ -106,13 +106,14 @@ fn click_outside_blurs_and_context_menu_edits(cx: &mut TestAppContext) {
     assert!(is_focused(&area, cx));
     assert_eq!(selection(&area, cx), 0..7);
 
-    // Right-click again and cut via context menu (first item).
+    // Right-click again and cut via context menu: the typing made Undo the first enabled item,
+    // and Cut is the next one.
     cx.simulate_mouse_down(
         point(px(20.), px(16.)),
         MouseButton::Right,
         Modifiers::default(),
     );
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("down down enter");
     assert_eq!(text(&area, cx), "");
     assert_eq!(
         cx.read_from_clipboard().and_then(|item| item.text()),

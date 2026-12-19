@@ -23,6 +23,12 @@ const SHORTCUTS: &[(&str, &str)] = &[
         "Ctrl+W",
         "Close the build (asks to save changes) and open Saved builds",
     ),
+    ("Cmd+W", "Close the window (asks to save changes) (macOS)"),
+    (
+        "Cmd+M or Cmd+H",
+        "Minimize the window, or hide pobrs (macOS)",
+    ),
+    ("Ctrl+Cmd+F", "Enter or exit full screen (macOS)"),
     ("Ctrl/Cmd+Z", "Undo"),
     ("Ctrl/Cmd+Shift+Z or Ctrl+Y", "Redo"),
     (
@@ -38,6 +44,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ),
     ("Escape", "Close a dialog"),
     ("F1 or ?", "Show or hide About and help"),
+    ("Ctrl+M", "Manage the passive trees"),
     ("Drag", "Pan the passive tree"),
     ("Mouse wheel", "Zoom the passive tree"),
     ("Click a node", "Allocate a path, or unallocate a node"),

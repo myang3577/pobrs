@@ -18,7 +18,7 @@ use super::card::{CardCells, CardContext, CollapseOverrides, header_button, rend
 use super::cells::CellFocus;
 use super::inspection::{CalcsSource, InspectQuery};
 use crate::session::SessionController;
-use crate::widgets::breakdown_art::BreakdownArt;
+use crate::widgets::breakdown::art::BreakdownArt;
 use crate::widgets::colors;
 
 const BAR_HEIGHT: f32 = 22.0;

@@ -1,0 +1,108 @@
+//! The menu bar of the app. On macOS it has the standard App, Edit, View, and Window menus.
+
+use gpui::{App, Menu};
+
+use crate::actions::{NewWindow, Quit};
+
+/// Sets the menus of the app and registers the app actions of their items.
+pub fn init(cx: &mut App) {
+    #[cfg(target_os = "macos")]
+    macos::register_app_actions(cx);
+    cx.set_menus(menus());
+}
+
+/// The menus of the menu bar.
+#[must_use]
+pub fn menus() -> Vec<Menu> {
+    #[cfg(target_os = "macos")]
+    {
+        macos::menus()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        use gpui::MenuItem;
+
+        vec![
+            Menu::new("pobrs").items([MenuItem::action("Quit pobrs", Quit)]),
+            Menu::new("File").items([MenuItem::action("New Window", NewWindow)]),
+        ]
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) use macos::handle_window_actions;
+
+#[cfg(target_os = "macos")]
+mod macos {
+    use gpui::{
+        App, Context, Div, InteractiveElement, Menu, MenuItem, OsAction, Stateful, SystemMenuType,
+    };
+    use rubigo::controls::text_edit;
+
+    use super::{NewWindow, Quit};
+    use crate::actions::{
+        CloseWindow, Hide, HideOthers, MergeAllWindows, Minimize, MoveTabToNewWindow, Redo,
+        ShowAll, ShowAllTabs, ShowNextTab, ShowPreviousTab, ToggleAbout, ToggleFullScreen, Undo,
+        ZoomWindow,
+    };
+    use crate::app::DesktopApp;
+
+    pub(super) fn register_app_actions(cx: &mut App) {
+        cx.on_action(|_: &Hide, cx| cx.hide());
+        cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
+        cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
+    }
+
+    /// Handles the window items of the menus on the shell root of a window.
+    pub(crate) fn handle_window_actions(
+        root: Stateful<Div>,
+        cx: &mut Context<DesktopApp>,
+    ) -> Stateful<Div> {
+        root.on_action(|_: &Minimize, window, _| window.minimize_window())
+            .on_action(|_: &ZoomWindow, window, _| window.zoom_window())
+            .on_action(|_: &ToggleFullScreen, window, _| window.toggle_fullscreen())
+            .on_action(cx.listener(|app, _: &CloseWindow, window, cx| {
+                app.request_close_window(window, cx);
+            }))
+    }
+
+    /// The standard macOS menus. Undo and Redo edit the focused text field, or else the build. Cut,
+    /// Copy, Paste, and Select All edit the focused text field.
+    pub(super) fn menus() -> Vec<Menu> {
+        vec![
+            Menu::new("pobrs").items([
+                MenuItem::action("About pobrs", ToggleAbout),
+                MenuItem::separator(),
+                MenuItem::os_submenu("Services", SystemMenuType::Services),
+                MenuItem::separator(),
+                MenuItem::action("Hide pobrs", Hide),
+                MenuItem::action("Hide Others", HideOthers),
+                MenuItem::action("Show All", ShowAll),
+                MenuItem::separator(),
+                MenuItem::action("Quit pobrs", Quit),
+            ]),
+            Menu::new("File").items([MenuItem::action("New Window", NewWindow)]),
+            Menu::new("Edit").items([
+                MenuItem::os_action("Undo", Undo, OsAction::Undo),
+                MenuItem::os_action("Redo", Redo, OsAction::Redo),
+                MenuItem::separator(),
+                MenuItem::os_action("Cut", text_edit::Cut, OsAction::Cut),
+                MenuItem::os_action("Copy", text_edit::Copy, OsAction::Copy),
+                MenuItem::os_action("Paste", text_edit::Paste, OsAction::Paste),
+                MenuItem::os_action("Select All", text_edit::SelectAll, OsAction::SelectAll),
+            ]),
+            Menu::new("View").items([MenuItem::action("Enter Full Screen", ToggleFullScreen)]),
+            Menu::new("Window").items([
+                MenuItem::action("Minimize", Minimize),
+                MenuItem::action("Zoom", ZoomWindow),
+                MenuItem::action("Close Window", CloseWindow),
+                MenuItem::separator(),
+                MenuItem::action("Show Next Tab", ShowNextTab),
+                MenuItem::action("Show Previous Tab", ShowPreviousTab),
+                MenuItem::action("Merge All Windows", MergeAllWindows),
+                MenuItem::action("Move Tab to New Window", MoveTabToNewWindow),
+                MenuItem::action("Show All Tabs", ShowAllTabs),
+            ]),
+        ]
+    }
+}

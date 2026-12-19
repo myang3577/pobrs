@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, Context, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement,
     SharedString, Styled, div, prelude::*, px, white,
 };
-use rubigo::{Scrollbar, Theme};
+use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::results::{result_label, result_tooltip, search_order};
 use super::state::{SearchListTab, TimelessFinderEntity};
@@ -173,12 +173,14 @@ fn render_results_pane(
                 .border_color(colors::border())
                 .child(
                     div()
-                        .id("tf-results-list")
+                        .scroll_area(
+                            "tf-results-list",
+                            ScrollAxes::Vertical,
+                            &state.results_scroll,
+                        )
                         .flex_1()
                         .h_full()
                         .min_w_0()
-                        .overflow_y_scroll()
-                        .track_scroll(&state.results_scroll)
                         .children(rows),
                 )
                 .child(Scrollbar::vertical("tf-results-scroll", &state.results_scroll).auto_hide()),

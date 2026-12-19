@@ -6,6 +6,10 @@ pub enum DownloadError {
     /// The site could not be reached.
     #[error(transparent)]
     Request(#[from] ureq::Error),
+    /// The Windows HTTP transport failed.
+    #[cfg(windows)]
+    #[error("the download failed: {0}")]
+    SystemRequest(#[source] Box<dyn std::error::Error + Send + Sync>),
     /// The response could not be read.
     #[error("the download failed: {0}")]
     Read(#[source] std::io::Error),

@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use gpui::{Modifiers, TestAppContext};
+use gpui::{Modifiers, TestAppContext, point, px};
 use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_data_gen::game_data::UniqueItemDef;
@@ -91,6 +91,52 @@ fn the_search_filters_the_uniques_and_ctrl_click_adds_and_equips(cx: &mut TestAp
             .any(|item| item.name == "The Taming, Prismatic Ring")
     });
     assert!(added, "Ctrl+click adds the unique to the build");
+}
+
+/// Tab moves the focus along the rows; Ctrl+C copies the focused row like a hovered one.
+#[gpui::test]
+fn ctrl_c_copies_the_focused_database_row(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items_with("items_database_focus", ITEMS_XML, with_uniques, cx)
+    else {
+        return;
+    };
+    shell.click("db-row-Unique-Andvarius, Gold Ring");
+    shell
+        .cx
+        .simulate_mouse_move(point(px(1.), px(1.)), None, Modifiers::default());
+    shell.keys("tab ctrl-c");
+    let tab = shell.tab();
+    let status = tab.read_with(shell.cx, |tab, _| tab.clipboard_status().map(str::to_owned));
+    assert_eq!(
+        status.as_deref(),
+        Some("Copied item: Kaom's Heart"),
+        "the next row has the focus"
+    );
+}
+
+#[gpui::test]
+fn macos_ctrl_click_adds_a_unique_to_the_build(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items_with(
+        "items_database_macos_ctrl_click",
+        ITEMS_XML,
+        with_uniques,
+        cx,
+    ) else {
+        return;
+    };
+    let added = |shell: &mut ItemsShell<'_>| {
+        shell.build().is_some_and(|build| {
+            build
+                .all_items
+                .iter()
+                .any(|item| item.name == "The Taming, Prismatic Ring")
+        })
+    };
+    let row = "db-row-Unique-The Taming, Prismatic Ring";
+    shell.right_click(row);
+    assert!(!added(&mut shell), "a right click adds nothing");
+    shell.macos_ctrl_click(row);
+    assert!(added(&mut shell), "Ctrl+click adds the unique to the build");
 }
 
 #[gpui::test]

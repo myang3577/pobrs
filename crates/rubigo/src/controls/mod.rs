@@ -2,6 +2,7 @@
 
 mod button;
 mod checkbox;
+mod focusable_row;
 mod label;
 mod list;
 mod menu;
@@ -26,17 +27,25 @@ use crate::Theme;
 
 pub use button::Button;
 pub use checkbox::Checkbox;
+pub use focusable_row::FocusableRow;
 pub use label::Label;
 pub use list::{List, ListEvent, ListRowState};
 pub use menu::{ContextMenu, Menu, MenuAction, MenuItem};
 pub use number_field::{NumberField, NumberFieldEvent};
 pub use overlay::{Modal, TextTooltip, ToastId, ToastStack, Toasts, Tooltip};
-pub use scroll::{ScrollAxis, Scrollbar, ScrollbarHandle, scroll_x, scroll_y};
+pub use scroll::{
+    ScrollArea, ScrollAxes, ScrollAxis, ScrollKeys, Scrollbar, ScrollbarHandle, scroll_x, scroll_y,
+};
 pub use section_header::SectionHeader;
 pub use select::{Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement};
 pub use slider::{Slider, SliderEvent};
 pub use tabs::{Tab, Tabs};
 pub use text::{ColorSpan, TextArea, TextAreaEvent, TextInput, TextInputEvent};
+
+/// The edit actions of the focused text control, for the Edit menu of an application.
+pub mod text_edit {
+    pub use super::text::keys::{Copy, Cut, Paste, Redo, SelectAll, Undo};
+}
 
 /// Sizing variant for controls that support regular and compact toolbar layouts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

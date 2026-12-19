@@ -1,26 +1,124 @@
+mod keys;
 mod metrics;
 mod scrollbar;
+mod wheel;
 
-use gpui::{App, Div, ElementId, Stateful, div, prelude::*};
+use std::{cell::RefCell, rc::Rc};
+
+use gpui::{
+    App, Div, ElementId, FocusHandle, KeyDownEvent, ScrollHandle, Stateful, div, prelude::*,
+};
 
 use crate::Theme;
 
 pub use scrollbar::{ScrollAxis, Scrollbar, ScrollbarHandle};
 
-/// Create a horizontal scroll viewport. Give it a width and add nonshrinking children.
-pub fn scroll_x(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
-    viewport(id, cx).flex().overflow_x_scroll()
+use keys::PaneScroll;
+use wheel::WheelState;
+
+/// The axes on which a [`ScrollArea`] scrolls.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScrollAxes {
+    /// Scroll along the Y axis.
+    Vertical,
+    /// Scroll along the X axis.
+    Horizontal,
+    /// Scroll along both axes.
+    Both,
 }
 
-/// Create a vertical scroll viewport. Give it a height and add nonshrinking children.
-pub fn scroll_y(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
-    viewport(id, cx).flex().flex_col().overflow_y_scroll()
+/// Turns a [`Div`] into a scroll viewport with wheel behaviors on top of GPUI's overflow scrolling.
+pub trait ScrollArea {
+    /// Give this element `id`, scroll it on `axes`, and track `handle`. Shift+wheel scrolls
+    /// horizontally when the area scrolls on both axes, and a notched mouse wheel glides to its
+    /// target unless the app reduces motion. It uses the children-prepainted listener of the div.
+    #[must_use]
+    fn scroll_area(
+        self,
+        id: impl Into<ElementId>,
+        axes: ScrollAxes,
+        handle: &ScrollHandle,
+    ) -> Stateful<Div>;
 }
 
-fn viewport(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
+impl ScrollArea for Div {
+    fn scroll_area(
+        self,
+        id: impl Into<ElementId>,
+        axes: ScrollAxes,
+        handle: &ScrollHandle,
+    ) -> Stateful<Div> {
+        // GPUI runs its scroll listener before this element's listeners, so the wheel listener
+        // corrects the change it made. The state lives across frames in the element state.
+        let state: Rc<RefCell<Option<Rc<WheelState>>>> = Rc::default();
+        let prepainted = (Rc::clone(&state), handle.clone());
+        let wheel_handle = handle.clone();
+        let area = self
+            .on_children_prepainted(move |_, window, cx| {
+                let (slot, handle) = &prepainted;
+                let wheel = wheel::wheel_state(window);
+                wheel.step(handle, window, cx);
+                *slot.borrow_mut() = Some(wheel);
+            })
+            .id(id)
+            .track_scroll(handle)
+            .on_scroll(move |event, window, cx| {
+                let wheel = state.borrow().clone();
+                if let Some(wheel) = wheel {
+                    wheel.on_wheel(event, axes, &wheel_handle, window, cx);
+                }
+            });
+        match axes {
+            ScrollAxes::Vertical => area.overflow_y_scroll(),
+            ScrollAxes::Horizontal => area.overflow_x_scroll(),
+            ScrollAxes::Both => area.overflow_scroll(),
+        }
+    }
+}
+
+/// Keyboard scrolling of a focusable read-only pane.
+pub trait ScrollKeys: InteractiveElement + Sized {
+    /// Make this pane focusable with `focus`. While focus is in the pane, Page Up, Page Down,
+    /// Home, and End scroll `handle` vertically, unless a focused control in the pane handles the
+    /// key. Space and Shift+Space also scroll while the pane itself has focus.
+    #[must_use]
+    fn scroll_keys(self, focus: &FocusHandle, handle: &ScrollHandle) -> Self {
+        let pane = focus.clone();
+        let handle = handle.clone();
+        self.track_focus(focus)
+            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                let pane_focused = pane.is_focused(window);
+                if let Some(scroll) = PaneScroll::for_key(&event.keystroke, pane_focused) {
+                    scroll.apply(&handle);
+                    window.refresh();
+                    cx.stop_propagation();
+                }
+            })
+    }
+}
+
+impl<E: InteractiveElement> ScrollKeys for E {}
+
+/// Create a horizontal scroll viewport that tracks `handle`. Give it a width and add
+/// nonshrinking children.
+pub fn scroll_x(id: impl Into<ElementId>, handle: &ScrollHandle, cx: &App) -> Stateful<Div> {
+    viewport(cx)
+        .scroll_area(id, ScrollAxes::Horizontal, handle)
+        .flex()
+}
+
+/// Create a vertical scroll viewport that tracks `handle`. Give it a height and add nonshrinking
+/// children.
+pub fn scroll_y(id: impl Into<ElementId>, handle: &ScrollHandle, cx: &App) -> Stateful<Div> {
+    viewport(cx)
+        .scroll_area(id, ScrollAxes::Vertical, handle)
+        .flex()
+        .flex_col()
+}
+
+fn viewport(cx: &App) -> Div {
     let theme = Theme::get(cx);
     div()
-        .id(id)
         .min_w_0()
         .min_h_0()
         .bg(theme.colors.surface)

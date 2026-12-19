@@ -13,7 +13,7 @@ use gpui::{
 };
 use pob_build::ImportTarget;
 use pob_core::Game;
-use rubigo::{Select, TextInput, Theme};
+use rubigo::{ScrollArea, ScrollAxes, Select, TextInput, Theme};
 
 use crate::session::SessionController;
 use crate::widgets::form::heading;
@@ -68,7 +68,12 @@ impl ImportTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let code_field = cx.new(|cx| TextInput::new(window, cx).placeholder("Code").read_only());
+        let code_field = cx.new(|cx| {
+            TextInput::new(window, cx)
+                .placeholder("Code")
+                .read_only()
+                .select_all_on_click()
+        });
         let code_box = cx.new(|cx| {
             ImportCodeBox::new(
                 session.clone(),
@@ -180,15 +185,13 @@ impl Render for ImportTab {
             .build()
             .is_some_and(|build| build.game == Game::Poe2);
         div()
-            .id("import-tab")
+            .scroll_area("import-tab", ScrollAxes::Vertical, &self.scroll)
             .flex()
             .flex_1()
             .flex_col()
             .gap(px(12.))
             .p(px(16.))
             .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll)
             .text_size(theme.text.size)
             .line_height(gpui::relative(theme.text.line_height))
             .child(heading("Build Sharing"))

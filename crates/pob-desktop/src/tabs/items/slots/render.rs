@@ -94,6 +94,7 @@ impl ItemsTab {
                 tagged(
                     format!("weapon-set-{set}"),
                     Tab::new(SharedString::from(format!("weapon-set-{set}")), *label)
+                        .aria_label(format!("Weapon set {set}"))
                         .selected(active == set)
                         .px(px(4.8))
                         .on_click(cx.listener(move |tab, _, _, cx| {
@@ -158,6 +159,7 @@ impl ItemsTab {
                     "",
                     active.unwrap_or(false),
                 )
+                .aria_label(format!("Activate {slot}"))
                 .disabled(active.is_none())
                 .on_change(cx.listener(move |tab, _, _, cx| {
                     let slot = toggle_slot.clone();
@@ -182,6 +184,7 @@ impl ItemsTab {
             })
             .child(
                 Button::new(SharedString::from(format!("note-{slot}")), "~")
+                    .aria_label(format!("Note for {slot}"))
                     .compact()
                     .w_full()
                     .px_0()

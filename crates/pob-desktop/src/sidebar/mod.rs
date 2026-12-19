@@ -11,8 +11,8 @@ mod tests;
 mod warnings;
 
 use gpui::{
-    Context, Entity, EventEmitter, IntoElement, Render, ScrollHandle, Subscription, Window, div,
-    prelude::*, px, relative,
+    Context, Entity, EventEmitter, FocusHandle, IntoElement, Render, ScrollHandle, Subscription,
+    Window, div, prelude::*, px, relative,
 };
 use pob_build::MonsterLibrary;
 use rubigo::{Button, Tab, Tabs, Theme};
@@ -46,12 +46,14 @@ pub struct SidebarPanel {
     main_skill: MainSkillControls,
     breakdown: SidebarBreakdownState,
     stats_scroll: ScrollHandle,
+    /// The keyboard focus of the stat list, whose page keys scroll it.
+    stats_pane_focus: FocusHandle,
     /// The stat rows with a breakdown, whose keyboard focus shows it, by breakdown key.
     stat_focus: FocusTargets<String>,
     warnings_open: bool,
     /// The keyboard focus of the warnings line, which shows the warnings as a hover does.
     warnings_focus: FocusWithin,
-    _subscription: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl EventEmitter<SidebarEvent> for SidebarPanel {}
@@ -70,14 +72,22 @@ impl SidebarPanel {
             cx,
             |view| &mut view.main_skill,
         );
-        let breakdown = SidebarBreakdownState::new(session.clone());
-        let subscription = cx.observe(&session, |this, _, cx| this.sync_from_session(cx));
+        let breakdown = SidebarBreakdownState::new(session.clone(), cx);
+        let subscriptions = [
+            cx.observe(&session, |this, _, cx| this.sync_from_session(cx)),
+            cx.observe_window_activation(window, |this, window, cx| {
+                if !window.is_window_active() && this.breakdown.clear_hover() {
+                    cx.notify();
+                }
+            }),
+        ];
         let mut view = Self {
             session,
             active_tab: None,
             main_skill,
             breakdown,
             stats_scroll: ScrollHandle::new(),
+            stats_pane_focus: cx.focus_handle(),
             stat_focus: FocusTargets::default(),
             warnings_open: false,
             warnings_focus: FocusWithin::new(window, cx, |view: &mut Self, focused, cx| {
@@ -85,7 +95,7 @@ impl SidebarPanel {
                 cx.notify();
             })
             .tab_stop(true),
-            _subscription: subscription,
+            _subscriptions: subscriptions,
         };
         view.sync_from_session(cx);
         view

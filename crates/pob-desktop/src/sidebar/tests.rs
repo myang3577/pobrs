@@ -1,13 +1,16 @@
-//! Keyboard access to the sidebar: the focus of a stat row shows its breakdown, Enter and Space
-//! pin it, and the focus of the warnings line shows the warnings.
+//! The stat breakdowns of the sidebar and keyboard access to it: the focus of a stat row shows its
+//! breakdown, Enter and Space pin it, a click while one is pinned unpins it, a scroll or another
+//! window closes the hover breakdown, and the focus of the warnings line shows the warnings.
 
 use gpui::{
-    Context, IntoElement, KeyUpEvent, Keystroke, Modifiers, Render, TestAppContext,
-    VisualTestContext, Window, div, prelude::*, px,
+    Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers, Pixels, Point, Render,
+    ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, Window, div, point, prelude::*,
+    px,
 };
 
+use super::SidebarPanel;
 use super::warnings::render_warnings;
-use crate::tabs::test_shell::open_test_shell;
+use crate::tabs::test_shell::{TestShell, open_test_shell};
 use crate::widgets::focus_within::FocusWithin;
 
 /// Presses and lets go of `key`, as a keyboard click needs.
@@ -30,28 +33,62 @@ fn settle(cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-#[gpui::test]
-fn the_focus_of_a_stat_row_shows_its_breakdown_and_enter_or_space_pins_it(cx: &mut TestAppContext) {
-    let Some(shell) = open_test_shell("sidebar_stat_keys", (1512., 827.), cx) else {
-        return;
-    };
-    let key = shell.session.read_with(shell.cx, |session, _| {
-        session.build().and_then(|build| {
+/// The breakdown keys of the player stat rows of the build of `shell`. The test build has one.
+fn stat_keys(shell: &mut TestShell<'_>) -> Vec<String> {
+    shell.session.read_with(shell.cx, |session, _| {
+        session.build().map_or_default(|build| {
             build
                 .sidebar
                 .player
                 .iter()
                 .flatten()
-                .find_map(|row| row.breakdown.clone())
+                .filter_map(|row| row.breakdown.clone())
+                .collect()
         })
-    });
+    })
+}
+
+/// The hovered and the pinned breakdown keys.
+fn breakdown_keys(
+    sidebar: &Entity<SidebarPanel>,
+    cx: &mut VisualTestContext,
+) -> (Option<String>, Option<String>) {
+    sidebar.read_with(cx, |sidebar, _| {
+        (
+            sidebar.breakdown.hovered_key().map(str::to_owned),
+            sidebar.pinned_breakdown_key().map(str::to_owned),
+        )
+    })
+}
+
+/// The center of the stat row of `key`.
+fn row_center(key: &str, cx: &mut VisualTestContext) -> Point<Pixels> {
+    let selector: &'static str = Box::leak(format!("sidebar-stat-{key}").into_boxed_str());
+    let bounds = cx.debug_bounds(selector);
+    assert!(bounds.is_some(), "{selector} is painted");
+    bounds.unwrap_or_default().center()
+}
+
+/// The shell and its sidebar, with the key of the first stat row with a breakdown.
+fn open_sidebar<'a>(
+    name: &str,
+    cx: &'a mut TestAppContext,
+) -> Option<(TestShell<'a>, Entity<SidebarPanel>, String)> {
+    let mut shell = open_test_shell(name, (1512., 827.), cx)?;
+    settle(shell.cx);
+    let key = stat_keys(&mut shell).into_iter().next();
     assert!(key.is_some(), "a stat row has a breakdown");
-    let Some(key) = key else {
-        return;
-    };
     let sidebar = shell
         .app
         .read_with(shell.cx, |app, _| app.sidebar().clone());
+    Some((shell, sidebar, key?))
+}
+
+#[gpui::test]
+fn the_focus_of_a_stat_row_shows_its_breakdown_and_enter_or_space_pins_it(cx: &mut TestAppContext) {
+    let Some((shell, sidebar, key)) = open_sidebar("sidebar_stat_keys", cx) else {
+        return;
+    };
     let handle = sidebar.read_with(shell.cx, |sidebar, _| {
         sidebar.stat_focus.handle(|row| *row == key)
     });
@@ -59,29 +96,84 @@ fn the_focus_of_a_stat_row_shows_its_breakdown_and_enter_or_space_pins_it(cx: &m
     let Some(handle) = handle else {
         return;
     };
-    let hovered = |cx: &mut VisualTestContext| {
-        sidebar.read_with(cx, |sidebar, _| {
-            sidebar.breakdown.hovered_key().map(str::to_owned)
-        })
-    };
-    let pinned = |cx: &mut VisualTestContext| {
-        sidebar.read_with(cx, |sidebar, _| {
-            sidebar.pinned_breakdown_key().map(str::to_owned)
-        })
-    };
 
     shell.cx.update(|window, cx| window.focus(&handle, cx));
     settle(shell.cx);
-    assert_eq!(hovered(shell.cx).as_ref(), Some(&key), "the focus shows it");
+    assert_eq!(
+        breakdown_keys(&sidebar, shell.cx).0,
+        Some(key.clone()),
+        "the focus shows it"
+    );
 
     press("enter", shell.cx);
-    assert_eq!(pinned(shell.cx).as_ref(), Some(&key), "Enter pins it");
+    assert_eq!(
+        breakdown_keys(&sidebar, shell.cx).1,
+        Some(key),
+        "Enter pins it"
+    );
     press("space", shell.cx);
-    assert_eq!(pinned(shell.cx), None, "Space unpins it");
+    assert_eq!(
+        breakdown_keys(&sidebar, shell.cx).1,
+        None,
+        "Space unpins it"
+    );
 
     shell.cx.update(Window::blur);
     settle(shell.cx);
-    assert_eq!(hovered(shell.cx), None);
+    assert_eq!(breakdown_keys(&sidebar, shell.cx).0, None);
+}
+
+/// As in upstream, a click while a breakdown is pinned only unpins it.
+#[gpui::test]
+fn a_second_click_on_the_pinned_row_unpins_it(cx: &mut TestAppContext) {
+    let Some((shell, sidebar, key)) = open_sidebar("sidebar_stat_unpin", cx) else {
+        return;
+    };
+    let at = row_center(&key, shell.cx);
+    let click = |cx: &mut VisualTestContext| {
+        cx.simulate_click(at, Modifiers::default());
+        settle(cx);
+        breakdown_keys(&sidebar, cx).1
+    };
+    assert_eq!(click(shell.cx), Some(key.clone()));
+    assert_eq!(click(shell.cx), None, "a second click unpins");
+    assert_eq!(click(shell.cx), Some(key), "a third click pins again");
+}
+
+#[gpui::test]
+fn a_scroll_or_another_window_closes_the_hover_breakdown(cx: &mut TestAppContext) {
+    let Some((shell, sidebar, key)) = open_sidebar("sidebar_stat_hover_end", cx) else {
+        return;
+    };
+    let at = row_center(&key, shell.cx);
+    // From another part of the window, so that the row sees the pointer enter.
+    let hover = |cx: &mut VisualTestContext| {
+        cx.simulate_mouse_move(point(px(1400.), px(800.)), None, Modifiers::default());
+        cx.simulate_mouse_move(at, None, Modifiers::default());
+        settle(cx);
+        breakdown_keys(&sidebar, cx).0
+    };
+    assert_eq!(hover(shell.cx), Some(key.clone()));
+    shell.cx.simulate_event(ScrollEvent {
+        position: at,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-10.))),
+        ..ScrollEvent::default()
+    });
+    settle(shell.cx);
+    assert_eq!(
+        breakdown_keys(&sidebar, shell.cx).0,
+        None,
+        "a scroll closes it"
+    );
+
+    assert_eq!(hover(shell.cx), Some(key));
+    shell.cx.deactivate_window();
+    settle(shell.cx);
+    assert_eq!(
+        breakdown_keys(&sidebar, shell.cx).0,
+        None,
+        "another window closes it"
+    );
 }
 
 /// A warnings line, as the sidebar shows it.
@@ -130,4 +222,32 @@ fn the_focus_of_the_warnings_line_shows_the_warnings(cx: &mut TestAppContext) {
     cx.update(Window::blur);
     settle(cx);
     assert!(cx.debug_bounds("sidebar-warnings-list").is_none());
+}
+
+#[gpui::test]
+fn page_keys_scroll_the_focused_stat_list(cx: &mut TestAppContext) {
+    let Some(shell) = open_test_shell("sidebar_stat_page_keys", (1512., 300.), cx) else {
+        return;
+    };
+    let sidebar = shell
+        .app
+        .read_with(shell.cx, |app, _| app.sidebar().clone());
+    let (focus, scroll) = sidebar.read_with(shell.cx, |sidebar, _| {
+        (
+            sidebar.stats_pane_focus.clone(),
+            sidebar.stats_scroll.clone(),
+        )
+    });
+    settle(shell.cx);
+    assert!(scroll.max_offset().y > px(0.), "the stat list overflows");
+    shell.cx.update(|window, cx| window.focus(&focus, cx));
+    settle(shell.cx);
+
+    press("pagedown", shell.cx);
+    let page = -scroll.offset().y;
+    assert!(page > px(0.), "Page Down scrolls the list");
+    press("space", shell.cx);
+    assert!(-scroll.offset().y > page, "Space scrolls the focused list");
+    press("home", shell.cx);
+    assert_eq!(scroll.offset().y, px(0.));
 }

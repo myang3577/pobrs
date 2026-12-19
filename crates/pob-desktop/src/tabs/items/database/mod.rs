@@ -18,6 +18,7 @@ use rubigo::TextInput;
 use self::picker::Picker;
 use super::choice::{self, Choice};
 use crate::session::{CancelableTask, SessionController, SessionEvent};
+use crate::widgets::focus_within::FocusTargets;
 use crate::widgets::item_card::ItemPreview;
 
 /// Window height from which `PoE` 2 shows both databases (`ItemsTab.lua`).
@@ -58,6 +59,8 @@ pub struct DatabaseBrowser {
     shown_kinds: Vec<DatabaseKind>,
     revision: u64,
     hovered: Option<(DatabaseKind, usize)>,
+    /// The drawn rows, by database and item index.
+    row_focus: FocusTargets<(DatabaseKind, usize)>,
     preview: ItemPreview,
     _subscriptions: Vec<Subscription>,
 }
@@ -110,6 +113,7 @@ impl DatabaseBrowser {
             shown_kinds: Vec::new(),
             revision: 0,
             hovered: None,
+            row_focus: FocusTargets::default(),
             preview: ItemPreview::default(),
             _subscriptions: subscriptions,
         };

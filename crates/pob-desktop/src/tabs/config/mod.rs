@@ -103,8 +103,12 @@ impl ConfigTab {
             cx.observe(&selector, |_, _, cx| cx.notify()),
             cx.observe(&custom, |_, _, cx| cx.notify()),
             cx.observe(&preview, |_, _, cx| cx.notify()),
-            cx.subscribe(&search, |tab, _, event, cx| {
-                if *event == TextInputEvent::Change {
+            cx.subscribe(&search, |tab, search, event, cx| {
+                // Escape empties the search, as a search field of a web page does.
+                if *event == TextInputEvent::Cancel {
+                    search.update(cx, |search, cx| search.set_text("", cx));
+                }
+                if matches!(event, TextInputEvent::Change | TextInputEvent::Cancel) {
                     tab.scroll.set_offset(point(px(0.), px(0.)));
                     cx.notify();
                 }

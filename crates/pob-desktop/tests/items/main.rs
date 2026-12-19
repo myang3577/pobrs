@@ -6,6 +6,8 @@ mod database;
 mod dialogs;
 mod display;
 mod hover;
+#[path = "../support/keys.rs"]
+mod keys;
 mod pool;
 mod shared;
 mod shortcuts;
@@ -130,6 +132,39 @@ impl ItemsShell<'_> {
         self.click_with(selector, Modifiers::default());
     }
 
+    /// Presses and releases `button` at the center of the element with `selector`, without
+    /// modifiers.
+    fn press_and_release(&mut self, selector: &str, button: MouseButton) {
+        let position = self.bounds(selector).center();
+        self.cx.simulate_event(MouseDownEvent {
+            button,
+            position,
+            modifiers: Modifiers::default(),
+            click_count: 1,
+            first_mouse: false,
+        });
+        self.cx.simulate_event(MouseUpEvent {
+            button,
+            position,
+            modifiers: Modifiers::default(),
+            click_count: 1,
+        });
+        self.cx.run_until_parked();
+    }
+
+    /// Right-clicks the element with `selector`.
+    pub(crate) fn right_click(&mut self, selector: &str) {
+        self.press_and_release(selector, MouseButton::Right);
+    }
+
+    /// Ctrl+clicks the element with `selector` as macOS delivers it: the Ctrl key goes down, and
+    /// the press and release come as the Right button without Ctrl.
+    pub(crate) fn macos_ctrl_click(&mut self, selector: &str) {
+        self.cx.simulate_modifiers_change(Modifiers::control());
+        self.press_and_release(selector, MouseButton::Right);
+        self.cx.simulate_modifiers_change(Modifiers::default());
+    }
+
     /// Double-clicks the element with `selector`.
     pub(crate) fn double_click(&mut self, selector: &str) {
         let position = self.bounds(selector).center();
@@ -157,6 +192,12 @@ impl ItemsShell<'_> {
         self.cx
             .simulate_mouse_move(center, None, Modifiers::default());
         self.cx.run_until_parked();
+    }
+
+    /// Presses and releases `key`, as a real key press does: the shell ignores the repeats of a
+    /// held key.
+    pub(crate) fn press(&mut self, key: &'static str) {
+        keys::press(self.cx, key);
     }
 
     /// Types `keys` and lets the edits run.

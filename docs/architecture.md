@@ -131,6 +131,15 @@ flowchart TD
     and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+8` select tab 1 to 8 of the tab group
     and `Cmd+9` selects the last tab. A number past the last tab, or a window that is alone, does
     nothing. On macOS, the app tabs (Tree to Party) use `Ctrl+1` to `Ctrl+7` as upstream.
+  - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
+    Quit), File, Edit, View, and Window menus. `Cmd+W` closes the window (a window with unsaved
+    changes asks first), `Cmd+M` minimizes it, `Cmd+H` hides the app, and `Ctrl+Cmd+F` enters
+    full screen. The upstream Ctrl keys stay: `Ctrl+W` closes the build and `Ctrl+M` manages the
+    passive trees. Undo and Redo of the Edit menu edit the focused text field, or else the build.
+  - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
+    state of the Ctrl key from modifier changes and restores the Ctrl+Left click
+    (`widgets::pointer`), so Ctrl+click zooms the tree in, toggles a socket group, and allocates
+    in PoE 2 weapon set 1 (with Shift), as upstream.
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
     Cancel stops the quit. Before the app quits, it checks every window again. A window whose build
@@ -176,8 +185,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
   load on first use: the load checks that their files exist, and a calculation or a seed search
   that needs a damaged table fails and names the file.
-- **No bulk game data in Git**: Full compiled game data stays out of `pobrs` Git history. Commit
-  only small synthetic fixtures for unit and smoke tests.
+- **Committed game data**: The repository includes the exported data and art in `data/`. Builds,
+  development runs, and packages use this copy. Re-export it during a data sync, which uses the
+  pinned upstream checkouts, Docker, and Lua. The full parity corpus stays in `pobrs-parity`.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 
 ## Build Files
@@ -254,7 +264,7 @@ all of its data, also the data that `pobrs` does not use.
 
 `crates/pob-desktop` configures `cargo-packager` metadata under `[package.metadata.packager]` to
 build native desktop bundles for product `pobrs` (`com.myang3577.pobrs`) using the workspace
-version, application icons in `crates/pob-desktop/icons/`, the exported `data/` resource tree, and
+version, application icons in `crates/pob-desktop/icons/`, the committed `data/` resource tree, and
 the `pob` and `pob2` URL schemes.
 
 - **Package formats**: macOS `.app` and `.dmg`, Windows NSIS installer, and Linux `.deb` and
@@ -265,8 +275,8 @@ the `pob` and `pob2` URL schemes.
   (`Contents/Resources/data` on macOS, `<install_dir>/data` on Windows, and
   `usr/lib/pobrs/data` on Linux `.deb` and `.AppImage`). The Import/Export tab shows the load
   status and any startup data errors for each game.
-- **Release workflow**: `.github/workflows/release.yml` exports pinned PoE 1 and PoE 2 game data
-  and packages the GPUI desktop app on Linux, macOS, and Windows on `v*` tags and manual dispatch.
+- **Release workflow**: `.github/workflows/release.yml` packages the GPUI desktop app with the
+  committed `data/` on Linux, macOS, and Windows on `v*` tags and manual dispatch.
 
 ## Implementation Status
 

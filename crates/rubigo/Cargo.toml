@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+pob-format.workspace = true
 gpui.workspace = true
 unicode-segmentation.workspace = true
 
