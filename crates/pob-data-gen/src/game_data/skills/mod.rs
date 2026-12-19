@@ -99,6 +99,9 @@ pub struct SkillLevelDef {
     pub base_multiplier: Option<f64>,
     /// Attack speed multiplier.
     pub attack_speed_multiplier: Option<f64>,
+    /// Extra weapon attack time in seconds, before the skill's attack speed multiplier (`PoE 2`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub additional_attack_time: Option<f64>,
     /// More damage modifier of the level in player versus player combat, in percent.
     #[serde(deserialize_with = "Option::deserialize")]
     pub pvp_damage_multiplier: Option<f64>,
@@ -180,6 +183,9 @@ pub struct StatSetDef {
     pub damage_incremental_effectiveness: Option<f64>,
     /// Sorted base skill flags (`baseFlags`), for example `"spell"` or `"attack"`.
     pub base_flags: Vec<String>,
+    /// The stat set explicitly disables hits with `baseFlags.hit = false` (`PoE 2`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cannot_hit: bool,
     /// Keys of the level dependent stats.
     pub stat_keys: Vec<String>,
     /// Stats that do not change with level.
@@ -257,8 +263,9 @@ skill_def! {
     pub name: String,
     /// Upstream `description`: what the skill does.
     pub description: Option<String>,
-    /// Upstream `flavourText`: the lines of the flavour text of the gem.
-    pub flavour_text: Vec<String>,
+    /// Upstream `flavourText`: the lines of the flavor text of the gem.
+    #[serde(rename = "flavour_text")]
+    pub flavor_text: Vec<String>,
     /// Upstream `legacy`: the gem exists only in the Standard league.
     pub legacy: bool,
     /// Upstream `hidden` (`PoE` 2): an effect that the gem tooltip does not describe in full.

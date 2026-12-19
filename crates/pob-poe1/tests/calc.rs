@@ -37,13 +37,13 @@ mod calc {
         mod states;
         pub(super) mod tinctures;
     }
-    mod defence {
+    mod defense {
         mod ally_pools;
         mod attributes;
         mod block;
         mod boss_skills;
         mod damage_taken;
-        mod defences;
+        mod defenses;
         mod enemy_defaults;
         mod life_pools;
         mod map_affixes;
@@ -59,7 +59,7 @@ mod calc {
         mod timeless_seed_scan;
         mod tree_annotations;
     }
-    mod offence {
+    mod offense {
         mod calcs_tab;
         mod config;
         mod costs {
@@ -157,12 +157,12 @@ fn tree(nodes: &[Node]) -> Result<PassiveTreeData, serde_json::Error> {
     serde_json::from_value(value)
 }
 
-fn base_json(name: &str, item_type: &str, armour: &Value, weapon: &Value) -> Value {
+fn base_json(name: &str, item_type: &str, armor: &Value, weapon: &Value) -> Value {
     json!({
         "implicit_mod_types": [],
         "name": name, "base_id": null, "item_type": item_type, "sub_type": null,
         "socket_limit": null, "tags": [], "implicit": null, "req_level": 1, "req_str": 0,
-        "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "weapon": weapon, "armour": armour,
+        "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "weapon": weapon, "armour": armor,
         "flask": null, "charm": null, "tincture": null
     })
 }
@@ -221,7 +221,7 @@ fn stat_set(stat: &str, values: [f64; 2]) -> Value {
             "levels": [level(1, values[0]), level(2, values[1])]}])
 }
 
-/// Determination: an aura of 100 (level 1) or 120 (level 2) armour. It reserves 50 percent of mana.
+/// Determination: an aura of 100 (level 1) or 120 (level 2) armor. It reserves 50 percent of mana.
 fn aura_skill() -> Value {
     let stat = "base_physical_damage_reduction_rating";
     let mut stat_sets = stat_set(stat, [100.0, 120.0]);
@@ -318,7 +318,7 @@ fn attack_support(name: &str, stat: &str, values: &[f64; 2]) -> Value {
 
 /// Game data with a Plate Vest, a Buckler, a Rusted Sword, and the `TestStrike` gem.
 fn data() -> Result<GameDataBundle, serde_json::Error> {
-    let armour = |a: f64, e: f64, es: f64, block: f64| {
+    let armor = |a: f64, e: f64, es: f64, block: f64| {
         json!({"armour_min": a, "armour_max": a, "evasion_min": e, "evasion_max": e,
                "energy_shield_min": es, "energy_shield_max": es, "ward_min": 0, "ward_max": 0,
                "block_chance": block, "movement_penalty": 0})
@@ -341,12 +341,12 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
         "game": "poe1", "upstream_commit": "test",
         "bases": [
             flask,
-            base_json("Plate Vest", "Body Armour", &armour(100.0, 0.0, 0.0, 0.0), &Value::Null),
+            base_json("Plate Vest", "Body Armour", &armor(100.0, 0.0, 0.0, 0.0), &Value::Null),
             base_json("Heavy Plate", "Body Armour", &json!({"armour_min": 100, "armour_max": 100,
                 "evasion_min": 0, "evasion_max": 0, "energy_shield_min": 0, "energy_shield_max": 0,
                 "ward_min": 0, "ward_max": 0, "block_chance": 0, "movement_penalty": 5}), &Value::Null),
-            base_json("Shagreen Vest", "Body Armour", &armour(0.0, 100.0, 0.0, 0.0), &Value::Null),
-            base_json("Buckler", "Shield", &armour(0.0, 50.0, 0.0, 20.0), &Value::Null),
+            base_json("Shagreen Vest", "Body Armour", &armor(0.0, 100.0, 0.0, 0.0), &Value::Null),
+            base_json("Buckler", "Shield", &armor(0.0, 50.0, 0.0, 20.0), &Value::Null),
             base_json("Rusted Sword", "One Handed Sword", &Value::Null, &sword),
             base_json("Test Wand", "Wand", &Value::Null, &sword),
         ],

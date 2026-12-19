@@ -102,7 +102,7 @@ fn a_disabled_skill_gets_no_level_from_its_supports() -> TestResult {
 
 #[test]
 fn a_weapon_that_cannot_use_a_buff_disables_it() -> TestResult {
-    let armour = |weapon_types: &[&str]| -> Res<f64> {
+    let armor = |weapon_types: &[&str]| -> Res<f64> {
         let mut bundle = crate::data()?;
         for skill in bundle.skills.iter_mut().filter(|s| s.id == "Determination") {
             skill.weapon_types = weapon_types.iter().map(|t| (*t).to_owned()).collect();
@@ -118,8 +118,8 @@ fn a_weapon_that_cannot_use_a_buff_disables_it() -> TestResult {
         };
         Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("Armour"))
     };
-    assert_eq!(armour(&["One Handed Sword"])?, 100.0);
-    assert_eq!(armour(&["Bow"])?, 0.0);
+    assert_eq!(armor(&["One Handed Sword"])?, 100.0);
+    assert_eq!(armor(&["Bow"])?, 0.0);
     Ok(())
 }
 

@@ -89,7 +89,7 @@ fn loads_fixture_and_looks_up_entries() {
     );
     let vest = data.base_by_name("Plate Vest");
     assert_eq!(
-        vest.and_then(|b| b.armour.as_ref()).map(|a| a.armour_max),
+        vest.and_then(|b| b.armor.as_ref()).map(|a| a.armor_max),
         Some(27.0)
     );
     assert!(data.base_by_name("Missing").is_none());
@@ -351,11 +351,11 @@ fn loads_additional_granted_effects_and_base_fields() {
         gem.map(|g| g.additional_granted_effect_ids.as_slice()),
         Some(&["FlameTotem".to_owned(), "FlameBlast".to_owned()][..])
     );
-    let sceptre = data.base_by_name("Shrine Sceptre");
-    assert_eq!(sceptre.and_then(|b| b.spirit), Some(100.0));
-    assert_eq!(sceptre.and_then(|b| b.quality), Some(20.0));
+    let scepter = data.base_by_name("Shrine Sceptre");
+    assert_eq!(scepter.and_then(|b| b.spirit), Some(100.0));
+    assert_eq!(scepter.and_then(|b| b.quality), Some(20.0));
     assert_eq!(
-        sceptre.map(|b| b.implicit_mod_types.clone()),
+        scepter.map(|b| b.implicit_mod_types.clone()),
         Some(vec![vec!["aura".to_owned()], vec!["drop".to_owned()]])
     );
     let belt = data.base_by_name("Heavy Belt");

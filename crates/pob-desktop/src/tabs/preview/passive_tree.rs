@@ -4,8 +4,8 @@
 use gpui::{
     AnyElement, App, AppContext, Context, Div, FontWeight, IntoElement, Window, div, prelude::*, px,
 };
-use pob_workbench::BuildView;
-use pob_workbench::views::preview::{
+use pob_session::BuildView;
+use pob_session::views::preview::{
     PreviewPassive, PreviewPassives, has_allocated_tree, preview_passives,
 };
 use rubigo::Theme;
@@ -113,12 +113,17 @@ fn render_lists(passives: &PreviewPassives<'_>, theme: &Theme) -> Option<Div> {
 impl PreviewTab {
     /// Makes the tree of the section the first time that the shown tab has a tree to show.
     pub(super) fn ensure_tree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let wanted = self.shown && self.store.read(cx).build().is_some_and(has_allocated_tree);
+        let wanted = self.shown
+            && self
+                .session
+                .read(cx)
+                .build()
+                .is_some_and(has_allocated_tree);
         if !wanted || self.tree.is_some() {
             return;
         }
-        let store = self.store.clone();
-        let tree = cx.new(|cx| TreeTab::preview(store, window, cx));
+        let session = self.session.clone();
+        let tree = cx.new(|cx| TreeTab::preview(session, window, cx));
         // The lists take the names of the tree nodes when the tree loads.
         let subscription = cx.observe(&tree, |_, _, cx| cx.notify());
         self.tree = Some((tree, subscription));

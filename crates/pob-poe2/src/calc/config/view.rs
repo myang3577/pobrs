@@ -19,9 +19,7 @@ pub(in crate::calc) struct ConfigView {
 /// `count` and `countAllowZero` options (`ConfigOptions.lua`) whose inputs and placeholders
 /// the view resolves.
 fn uses_count_placeholder(name: &str) -> bool {
-    name.starts_with("multiplier")
-        || name == "conditionCorruptingCryStages"
-        || ALLOW_ZERO_COUNTS.contains(&name)
+    name.starts_with("multiplier") || ALLOW_ZERO_COUNTS.contains(&name)
 }
 
 /// `countAllowZero` inputs keep an explicit zero (`ConfigOptions.lua`).

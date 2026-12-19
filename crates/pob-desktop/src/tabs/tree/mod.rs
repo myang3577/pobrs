@@ -57,7 +57,7 @@ use self::toolbar::version::TreeVersionState;
 use self::view::TreeView;
 use crate::dialogs::sets::{SetManagerEvent, TreeSpecManagerModal};
 use crate::header::PendingClassChange;
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 pub(crate) const EMPTY_TEXT: &str =
     "Game data is unavailable for the active game. See Import/Export for details.";
@@ -78,7 +78,7 @@ pub(crate) struct LoadedTree {
 
 /// The Tree tab view.
 pub struct TreeTab {
-    pub(crate) store: Entity<WorkbenchStore>,
+    pub(crate) session: Entity<SessionController>,
     pub(crate) role: TreeRole,
     compared_marks: Option<ComparedMarks>,
     pub(crate) tree: Option<LoadedTree>,
@@ -122,20 +122,24 @@ pub struct TreeTab {
 impl EventEmitter<TreeTabEvent> for TreeTab {}
 
 impl TreeTab {
-    /// The Tree tab of `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_role(store, TreeRole::Tab, window, cx)
+    /// The Tree tab of `session`.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::with_role(session, TreeRole::Tab, window, cx)
     }
 
     pub(crate) fn with_role(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         role: TreeRole,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let initial_game = store.read(cx).active_game();
+        let initial_game = session.read(cx).active_game();
         let search_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Search").compact());
-        let specs = SpecSelectState::new(&store, Self::open_spec_manager, cx);
+        let specs = SpecSelectState::new(&session, Self::open_spec_manager, cx);
         let compare = SpecCompareState::new(
             |t: &mut Self| &mut t.compare,
             Self::on_compare_changed,
@@ -158,7 +162,7 @@ impl TreeTab {
             window,
             cx,
         );
-        let mut subscriptions = wire_tab_subscriptions(&store, &search_input, window, cx);
+        let mut subscriptions = wire_tab_subscriptions(&session, &search_input, window, cx);
         if let TreeRole::Compare { compared, .. } | TreeRole::Compared(compared) = &role {
             subscriptions.push(cx.observe(compared, |tab, _, cx| {
                 tab.sync_compared_marks(cx);
@@ -167,7 +171,7 @@ impl TreeTab {
         }
 
         let mut tab = Self {
-            store,
+            session,
             role,
             compared_marks: None,
             tree: None,
@@ -250,8 +254,8 @@ impl TreeTab {
         if self.spec_manager.is_some() {
             return;
         }
-        let store = self.store.clone();
-        let modal = cx.new(|cx| TreeSpecManagerModal::new(store, true, cx));
+        let session = self.session.clone();
+        let modal = cx.new(|cx| TreeSpecManagerModal::new(session, true, cx));
         let sub = cx.subscribe(&modal, |this, _, _: &SetManagerEvent, cx| {
             this.spec_manager = None;
             cx.notify();
@@ -273,7 +277,7 @@ impl TreeTab {
             && let Some(saved) = self.view.saved(&tree.build.graph)
         {
             self.saved_view
-                .schedule_camera(self.store.clone(), saved, cx);
+                .schedule_camera(self.session.clone(), saved, cx);
         }
     }
 
@@ -287,7 +291,7 @@ impl TreeTab {
 
     pub(crate) fn on_compare_changed(&mut self, cx: &mut Context<Self>) {
         self.compare.sync(
-            &self.store,
+            &self.session,
             |t: &mut Self| &mut t.compare,
             Self::on_compare_loaded,
             cx,
@@ -322,7 +326,7 @@ impl TreeTab {
 
     fn refresh_power(&mut self, cx: &mut Context<Self>) {
         self.power.refresh(
-            &self.store,
+            &self.session,
             self.alloc_mode,
             |t: &mut Self| &mut t.power,
             Self::on_power_loaded,
@@ -350,15 +354,15 @@ impl TreeTab {
 
     fn sync(&mut self, cx: &mut Context<Self>) {
         let (game, loaded, version, generation) = {
-            let store = self.store.read(cx);
-            let game = store.active_game();
+            let session = self.session.read(cx);
+            let game = session.active_game();
             // A compared build shows on the tree of the active build.
-            let version = store.build().and_then(|b| b.tree_version.clone());
+            let version = session.build().and_then(|b| b.tree_version.clone());
             (
                 game,
-                store.is_data_loaded(game),
+                session.is_data_loaded(game),
                 version,
-                store.build_generation(),
+                session.build_generation(),
             )
         };
         let revision = self.shown_revision(cx);
@@ -393,7 +397,7 @@ impl TreeTab {
             is_alloc,
         );
         self.compare.sync(
-            &self.store,
+            &self.session,
             |t: &mut Self| &mut t.compare,
             Self::on_compare_loaded,
             cx,
@@ -426,9 +430,9 @@ impl TreeTab {
             return;
         };
         let task = self
-            .store
+            .session
             .read(cx)
-            .query(move |workbench| TreeData::load(workbench, game), cx);
+            .query(move |session| TreeData::load(session, game), cx);
         self.loading = Some(cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |tab, cx| {
@@ -448,8 +452,8 @@ impl TreeTab {
                         tab.bump_base();
                     }
                     Ok(None) => {}
-                    Err(err) => tab.store.update(cx, |store, cx| {
-                        store.set_error(format!("Could not load the passive tree: {err}"), cx);
+                    Err(err) => tab.session.update(cx, |session, cx| {
+                        session.set_error(format!("Could not load the passive tree: {err}"), cx);
                     }),
                 }
                 cx.notify();
@@ -510,13 +514,13 @@ impl Focusable for TreeTab {
 }
 
 fn wire_tab_subscriptions(
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     search_input: &Entity<TextInput>,
     window: &mut Window,
     cx: &mut Context<TreeTab>,
 ) -> Vec<Subscription> {
     vec![
-        cx.observe(store, |this, _, cx| this.sync(cx)),
+        cx.observe(session, |this, _, cx| this.sync(cx)),
         cx.subscribe_in(
             search_input,
             window,

@@ -2,7 +2,7 @@
 
 use super::eval_skill;
 use crate::common::builders::num;
-use crate::common::skill_def;
+use crate::common::{eval_build, gem_slot, skill_def};
 use serde_json::json;
 
 #[test]
@@ -40,14 +40,12 @@ fn attack_explosion_of_a_herald_hits() -> Result<(), String> {
 }
 
 #[test]
-fn attack_type_derives_attack_flag_unless_non_weapon_attack() -> Result<(), String> {
-    // A stat set with empty base_flags derives `attack` from SkillType.Attack so weapon/unarmed
-    // attack stats apply (`CalcActiveSkill.lua:182`).
+fn a_stat_set_requires_the_attack_flag_to_use_weapon_stats() -> Result<(), String> {
     let skill = skill_def("UtilityTest", Some(1.0), &["Attack"], &[], &json!([]));
     let out = eval_skill(&skill)?;
-    assert!(num(&out, "PhysicalStoredCombinedAvg")? > 0.0);
-    assert!(num(&out, "AverageDamage")? > 0.0);
-    assert_eq!(num(&out, "Speed")?, 1.65);
+    assert_eq!(num(&out, "PhysicalStoredCombinedAvg")?, 0.0);
+    assert_eq!(num(&out, "AverageDamage")?, 0.0);
+    assert_eq!(num(&out, "Speed")?, 1.0);
 
     // Skills with `nonWeaponAttack` do not derive `attack` and keep their own damage.
     let non_weapon = skill_def(
@@ -60,6 +58,42 @@ fn attack_type_derives_attack_flag_unless_non_weapon_attack() -> Result<(), Stri
     let out = eval_skill(&non_weapon)?;
     assert_eq!(num(&out, "FireMinBase")?, 50.0);
     assert_eq!(num(&out, "PhysicalMinBase")?, 0.0);
+    Ok(())
+}
+
+#[test]
+fn the_skill_attack_speed_multiplier_scales_the_added_base_attack_time() -> Result<(), String> {
+    let mut attack = skill_def("SlowAttack", None, &["Attack"], &["attack"], &json!([]));
+    attack["levels"][0]["attack_speed_multiplier"] = json!(-20.0);
+    attack["levels"][0]["additional_attack_time"] = json!(0.2);
+    let out = eval_skill(&attack)?;
+    assert!((num(&out, "Time")? - (1.0 / 1.65 + 0.2) / 0.8).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn loading_crossbow_ammunition_does_not_deal_attack_damage() -> Result<(), String> {
+    let mut ammo = skill_def(
+        "LoadAmmunition",
+        None,
+        &["Attack", "Damage", "CrossbowAmmoSkill"],
+        &["attack"],
+        &json!([]),
+    );
+    let line = r#"<Input name="customMods" string="Adds 10 to 20 Fire Damage to Attacks"/>"#;
+    let hit = |skill: &serde_json::Value| -> Result<f64, String> {
+        let output = eval_build(
+            &json!([skill]),
+            &json!([]),
+            "",
+            &gem_slot("LoadAmmunition", false),
+            line,
+        )?;
+        num(&output, "TotalDPS")
+    };
+    assert!(hit(&ammo)? > 0.0);
+    ammo["stat_sets"][0]["cannot_hit"] = json!(true);
+    assert_eq!(hit(&ammo)?, 0.0);
     Ok(())
 }
 

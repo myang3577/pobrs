@@ -15,7 +15,7 @@ timeless LUT files. Use `tools/data-gen/export_tree.sh` to refresh trees with mi
 - LuaJIT runs in the `pobrs-lua-parity` Docker image on a Linux VM. `pobrs` runs natively on macOS.
   The full-suite peak RSS comes from `VmHWM` inside the container and `/usr/bin/time -l` on the host.
 - Each engine warms up on the same real builds before sampling the core calculations. Startup
-  measures the headless wrapper load in LuaJIT and the whole exported game bundle load in `pobrs`.
+  measures the headless wrapper load in LuaJIT and the complete `GameData` load in `pobrs`.
   Batch throughput compares LuaJIT opening each XML file with `pobrs` evaluating parsed builds.
   The warm LuaJIT MAIN and MAIN + CALCS rows reuse the loaded build.
 - Each sweep runs once on the build with the most allocated nodes. LuaJIT uses the misc

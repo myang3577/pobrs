@@ -79,9 +79,9 @@ pub(super) fn push_arc(
 
 /// The end angle of a canvas `arc` from `start` to `end`: canvas arcs always run one way, and
 /// a full turn or more draws a circle.
-fn arc_end(start: f64, end: f64, anticlockwise: bool) -> f64 {
+fn arc_end(start: f64, end: f64, counterclockwise: bool) -> f64 {
     let turn = std::f64::consts::TAU;
-    if anticlockwise {
+    if counterclockwise {
         if start - end >= turn {
             return start - turn;
         }
@@ -108,9 +108,9 @@ pub(super) fn segments_path(segments: &[Segment]) -> Option<Path> {
                 radius,
                 start,
                 end,
-                anticlockwise,
+                counterclockwise,
             } => {
-                let end = arc_end(start, end, anticlockwise);
+                let end = arc_end(start, end, counterclockwise);
                 push_arc(&mut builder, (center, radius), (start, end), true);
             }
             Segment::Circle { center, radius } => {

@@ -262,7 +262,7 @@ fn a_keystone_of_a_custom_modifier_does_not_disable_skills() -> TestResult {
     let aura = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"Determination\" \
         skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
     let line = r#"<Input name="customMods" string="Lone Messenger"/>"#;
-    let armour = |nodes: &[u32], config: &[&str]| {
+    let armor = |nodes: &[u32], config: &[&str]| {
         let spec = Spec {
             nodes,
             groups: aura,
@@ -271,9 +271,9 @@ fn a_keystone_of_a_custom_modifier_does_not_disable_skills() -> TestResult {
         };
         run(&spec, &[START_NODE, LONE_MESSENGER]).map(|out| out.stat("Armour"))
     };
-    assert_eq!(armour(&[], &[])?, 100.0);
-    assert_eq!(armour(&[3], &[])?, 0.0);
-    assert_eq!(armour(&[], &[line])?, 100.0);
+    assert_eq!(armor(&[], &[])?, 100.0);
+    assert_eq!(armor(&[3], &[])?, 0.0);
+    assert_eq!(armor(&[], &[line])?, 100.0);
     Ok(())
 }
 
@@ -338,7 +338,7 @@ fn bonuses_from_equipment_scale() -> TestResult {
 
 #[test]
 fn an_item_or_a_passive_can_disable_an_item() -> TestResult {
-    let armour = |line: &str, nodes: &[u32], config: &[&str]| {
+    let armor = |line: &str, nodes: &[u32], config: &[&str]| {
         let gear = [
             Gear {
                 slot: "Weapon 1",
@@ -358,18 +358,18 @@ fn an_item_or_a_passive_can_disable_an_item() -> TestResult {
         let node = Node(2, "Bare", "notable", &["Can't use Chest armour"]);
         run(&spec, &[START_NODE, node]).map(|out| out.stat("Armour"))
     };
-    assert_eq!(armour("", &[], &[])?, 100.0);
-    assert_eq!(armour("Can't use Chest armour", &[], &[])?, 0.0);
-    assert_eq!(armour("", &[2], &[])?, 0.0);
+    assert_eq!(armor("", &[], &[])?, 100.0);
+    assert_eq!(armor("Can't use Chest armour", &[], &[])?, 0.0);
+    assert_eq!(armor("", &[2], &[])?, 0.0);
     let ignore = r#"<Input name="ignoreItemDisablers" boolean="true"/>"#;
-    assert_eq!(armour("", &[2], &[ignore])?, 100.0);
+    assert_eq!(armor("", &[2], &[ignore])?, 100.0);
     Ok(())
 }
 
 #[test]
 fn an_item_in_a_slot_of_another_type_is_not_worn() -> TestResult {
     // Upstream unequips it when it loads the build (`ItemSlotControl:Populate`).
-    let armour = |slot: &'static str| {
+    let armor = |slot: &'static str| {
         let gear = [Gear {
             slot,
             text: item("Plate Vest", &[]),
@@ -380,8 +380,8 @@ fn an_item_in_a_slot_of_another_type_is_not_worn() -> TestResult {
         };
         run(&spec, &[START_NODE]).map(|out| out.stat("Armour"))
     };
-    assert_eq!(armour("Body Armour")?, 100.0);
-    assert_eq!(armour("Helmet")?, 0.0);
+    assert_eq!(armor("Body Armour")?, 100.0);
+    assert_eq!(armor("Helmet")?, 0.0);
     Ok(())
 }
 

@@ -71,12 +71,12 @@ impl TreeTab {
         };
         let graph = Arc::clone(&tree.build.graph);
         self.view.resize(view, &graph);
-        let generation = self.store.read(cx).build_generation();
+        let generation = self.session.read(cx).build_generation();
         if self.shown_generation != Some(generation) && !view.is_empty() {
             self.shown_generation = Some(generation);
             self.saved_view.clear();
             if self.role.edits_active()
-                && let Some(build) = self.store.read(cx).build().cloned()
+                && let Some(build) = self.session.read(cx).build().cloned()
             {
                 let saved = &build.view_state.tree_view;
                 self.view

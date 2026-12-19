@@ -42,7 +42,7 @@ fn presence_exposure_lists_the_three_elements() {
 }
 
 #[test]
-fn elemental_damage_taken_and_channelling_threshold_parse() {
+fn elemental_damage_taken_and_channeling_threshold_parse() {
     let mods = parse_complete("10% less Elemental Damage taken");
     assert_eq!(mods[0].name, "ElementalDamageTaken");
     assert_eq!(mods[0].mod_type, ModType::More);
@@ -180,7 +180,7 @@ fn lucky_hit_wordings_name_the_damage_type() {
 }
 
 #[test]
-fn non_channelling_spells_deal_damage_needs_a_spell_hit_without_channelling() {
+fn non_channeling_spells_deal_damage_needs_a_spell_hit_without_channeling() {
     let mods =
         parse_complete("Non-Channelling Spells deal 6% increased Damage per 100 maximum Mana");
     assert_eq!(mods.len(), 1);

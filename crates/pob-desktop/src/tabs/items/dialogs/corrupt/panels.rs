@@ -2,11 +2,11 @@
 //! Item dialog.
 
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, px};
-use pob_app::CorruptModOption;
-use pob_workbench::views::items::mod_dialogs::corrupt::{
+use pob_build::CorruptModOption;
+use pob_session::views::items::mod_dialogs::corrupt::{
     active_source, roll_label, roll_value, slot_label, slot_options, takes_downside,
 };
-use pob_workbench::views::items::mod_dialogs::sort_by_score;
+use pob_session::views::items::mod_dialogs::sort_by_score;
 use rubigo::Theme;
 
 use super::super::{control_group, control_row, dialog_select, muted, sort_options};
@@ -112,7 +112,7 @@ impl CorruptDialog {
         let item_id = self.item_id;
         self.ranking.request(
             keys,
-            move |wb, ids| wb.corrupt_mod_previews(item_id, &name, ids),
+            move |session, ids| session.corrupt_mod_previews(item_id, &name, ids),
             cx,
         );
     }

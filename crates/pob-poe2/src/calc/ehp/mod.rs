@@ -22,11 +22,11 @@ use pob_data_gen::constants::Poe2Constants;
 use self::avoidance::{deflection, evasion};
 use self::damage_chance::configured_damage_chance;
 pub(in crate::calc) use self::enemy_defaults::options as enemy_option_defaults;
-pub(in crate::calc) use self::extra::emit_pre_defence_gear;
+pub(in crate::calc) use self::extra::emit_pre_defense_gear;
 pub(super) use self::hitpool::life_recoverable as calculate_life_recoverable;
 pub(super) use self::hitpool::reservations as calculate_reservations;
 use self::life_loss::{HitTotals, record_life_loss, record_net_life};
-pub(super) use self::misc::{apply_proximity_conditions, emit_misc_defence};
+pub(super) use self::misc::{apply_proximity_conditions, emit_misc_defense};
 use self::pools::{
     PoolInfo, max_hit_for_type, mitigated_hits_to_die, number_of_hits_to_die, pools_info,
 };
@@ -34,8 +34,8 @@ pub(super) use self::recovery::calculate as calculate_recovery;
 use super::output::CalcOutput;
 use super::setup::Env;
 
-/// Armour ratio of the armour formula (`data.misc.ArmourRatio`).
-pub(super) const ARMOUR_RATIO: f64 = 10.0;
+/// Armor ratio of the armor formula (`data.misc.ArmourRatio`).
+pub(super) const ARMOR_RATIO: f64 = 10.0;
 /// Number of incoming hit damage types in `[Physical, Lightning, Cold, Fire, Chaos]`.
 pub(super) const TYPE_COUNT: usize = 5;
 
@@ -67,19 +67,19 @@ pub(super) fn number(out: &CalcOutput, name: &str) -> f64 {
     out.number(name).unwrap_or(0.0)
 }
 
-fn armour_reduction(armour: f64, raw: f64) -> f64 {
-    // Armour removes all of a hit without damage (`calcs.armourReductionF`).
-    if armour > 0.0 && raw <= 0.0 {
+fn armor_reduction(armor: f64, raw: f64) -> f64 {
+    // Armor removes all of a hit without damage (`calcs.armourReductionF`).
+    if armor > 0.0 && raw <= 0.0 {
         return 100.0;
     }
-    armour_reduction_fractional(armour, raw).round()
+    armor_reduction_fractional(armor, raw).round()
 }
 
-fn armour_reduction_fractional(armour: f64, raw: f64) -> f64 {
-    if armour <= 0.0 || raw <= 0.0 {
+fn armor_reduction_fractional(armor: f64, raw: f64) -> f64 {
+    if armor <= 0.0 || raw <= 0.0 {
         return 0.0;
     }
-    armour / (armour + raw * ARMOUR_RATIO) * 100.0
+    armor / (armor + raw * ARMOR_RATIO) * 100.0
 }
 
 /// Whether the enemy only deals damage over time, and has no hits.
@@ -89,7 +89,7 @@ fn damage_over_time(env: &Env) -> bool {
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Mitigation {
-    pub applied_armour: f64,
+    pub applied_armor: f64,
     pub flat_reduction: f64,
     pub resist_mult: f64,
     pub taken: f64,
@@ -103,7 +103,7 @@ pub(super) struct Mitigation {
 impl Mitigation {
     /// Damage taken from `raw_damage` of the type (`calcs.takenHitFromDamage`).
     pub(super) fn damage_taken(self, raw_damage: f64) -> f64 {
-        let total_reduct = (armour_reduction_fractional(self.applied_armour, raw_damage)
+        let total_reduct = (armor_reduction_fractional(self.applied_armor, raw_damage)
             + self.flat_reduction)
             .min(self.max_reduction);
         let dr = (total_reduct - self.overwhelm).clamp(0.0, self.max_reduction);
@@ -190,7 +190,7 @@ fn mitigation_of(
 ) -> Mitigation {
     let c = cfg();
     let name = TYPE_NAMES[index];
-    let applied_armour = taken::applied_defence(env, out, index);
+    let applied_armor = taken::applied_defense(env, out, index);
     let cap = env.misc.damage_reduction_cap;
     let global_max = env.db.max_val(&["DamageReductionMax"], &c).unwrap_or(cap);
     let max_reduction = env
@@ -215,15 +215,15 @@ fn mitigation_of(
             .clamp(0.0, max_reduction)
     };
     let ovw = if index == 0 { overwhelm } else { 0.0 };
-    let armour_dr = armour_reduction(applied_armour, incoming).min(max_reduction);
+    let armor_dr = armor_reduction(applied_armor, incoming).min(max_reduction);
     let total_dr = if ignore_dr {
         0.0
     } else {
-        ((armour_dr + flat_reduction).min(max_reduction) - ovw).clamp(0.0, max_reduction)
+        ((armor_dr + flat_reduction).min(max_reduction) - ovw).clamp(0.0, max_reduction)
     };
     let (resist_mult, taken) = resist_and_taken_mult(env, out, index);
     Mitigation {
-        applied_armour,
+        applied_armor,
         flat_reduction,
         resist_mult,
         taken: taken * deflect_multi,
@@ -276,7 +276,7 @@ pub(super) fn calculate(
         taken::taken_damage_breakdown(out, &enemy_damage, &percents, &converted);
     }
     let mut mits = [Mitigation {
-        applied_armour: 0.0,
+        applied_armor: 0.0,
         flat_reduction: 0.0,
         resist_mult: 1.0,
         taken: 1.0,

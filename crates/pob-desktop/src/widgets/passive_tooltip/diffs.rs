@@ -1,7 +1,7 @@
 //! Stat-difference preview blocks and gold refund cost formatting for [`PassiveTooltip`].
 
 use gpui::{AnyElement, IntoElement, ParentElement, Styled, div, px};
-use pob_app::NodeDiffPreview;
+use pob_build::NodeDiffPreview;
 use rubigo::Theme;
 
 use super::PassiveTooltip;

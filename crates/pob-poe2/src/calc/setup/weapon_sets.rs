@@ -10,7 +10,7 @@ use pob_core::build_xml::{BuildDocument, SkillGroup, SkillWeaponSets};
 use super::{Env, active_item_set, apply_group_gems, build_env_for_set};
 use crate::calc::items::weapon_slot_set;
 use crate::calc::skill::{self, MainSkill};
-use crate::calc::{Performed, Poe2GameData, offence, perform};
+use crate::calc::{Performed, Poe2GameData, offense, perform};
 
 /// Source of the group of a weapon's default attack.
 pub(in crate::calc) const DEFAULT_ATTACK_SOURCE: &str = "Default Attack";
@@ -246,7 +246,7 @@ impl<'a> SetEnvs<'a> {
     fn can_use(&self, group: &SkillGroup, set: WeaponSet) -> bool {
         skill::group_main_skill(group, self.game.data).is_none_or(|main| {
             let env = self.get(set);
-            !offence::weapon_disabled(main.skill, &self.setup(&main, env), env)
+            !offense::weapon_disabled(main.skill, &self.setup(&main, env), env)
         })
     }
 

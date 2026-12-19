@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{Modifiers, MouseButton, TestAppContext};
-use pob_app::PlannerNoteTarget;
+use pob_build::PlannerNoteTarget;
 
 use crate::{ITEMS_XML, ItemsShell, open_items};
 
@@ -75,10 +75,10 @@ Iron Crown
 fn helmet_note(shell: &mut ItemsShell<'_>) -> String {
     let saved = Rc::new(RefCell::new(None));
     let out = Rc::clone(&saved);
-    let query = shell.store.read_with(shell.cx, |store, cx| {
-        store.query(
-            |wb| {
-                wb.build_planner_note(&PlannerNoteTarget::Slot {
+    let query = shell.session.read_with(shell.cx, |session, cx| {
+        session.query(
+            |session| {
+                session.build_planner_note(&PlannerNoteTarget::Slot {
                     slot: "Helmet".to_owned(),
                 })
             },

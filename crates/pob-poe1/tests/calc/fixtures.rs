@@ -435,7 +435,7 @@ pub(in crate::calc) fn run_with_extra_bases(
     nodes: &[Node],
     bases: &[(&str, &str)],
 ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
-    // The base lookup index is built when the bundle is deserialised.
+    // The base lookup index is built when the bundle is deserialized.
     let mut value = serde_json::to_value(data()?)?;
     let list = value["bases"].as_array_mut().ok_or("missing bases")?;
     // A weapon needs weapon stats to fit the main hand (`ItemsTabClass:IsItemValidForSlot`).

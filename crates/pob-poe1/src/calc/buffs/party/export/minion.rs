@@ -7,7 +7,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore};
 use super::lines::{buff_line, plain_line};
 use super::{debuff_key, effect, exported, insert_aura, merged_list};
 use crate::calc::buffs::{enemy::debuffs::stack_count, gems::GlobalEffectMeta};
-use crate::calc::offence::skill::minions::MinionCast;
+use crate::calc::offense::skill::minions::MinionCast;
 use crate::calc::setup::Env;
 
 /// The modifiers of one buff of a minion skill, in the order of the skill.
@@ -38,17 +38,17 @@ fn cast_buffs<'c>(cast: &'c MinionCast<'_>) -> Vec<CastBuff<'c>> {
 
 impl CastBuff<'_> {
     /// The lines of the modifiers, with upstream's source: `Skill:<id>`, or
-    /// `Spectre:<buff> - <minion>` for an aura of a spectre (`setSpectreSource`).
-    fn lines(&self, cast: &MinionCast<'_>, spectre_source: bool) -> Vec<String> {
+    /// `Spectre:<buff> - <minion>` for an aura of a specter (`setSpectreSource`).
+    fn lines(&self, cast: &MinionCast<'_>, specter_source: bool) -> Vec<String> {
         self.mods
             .iter()
-            .map(|(m, meta)| buff_line(&self.with_source(m, cast, spectre_source), meta, None))
+            .map(|(m, meta)| buff_line(&self.with_source(m, cast, specter_source), meta, None))
             .collect()
     }
 
-    fn with_source(&self, m: &Mod, cast: &MinionCast<'_>, spectre_source: bool) -> Mod {
+    fn with_source(&self, m: &Mod, cast: &MinionCast<'_>, specter_source: bool) -> Mod {
         let mut m = m.clone();
-        if let Some(minion) = cast.spectre.filter(|_| spectre_source) {
+        if let Some(minion) = cast.specter.filter(|_| specter_source) {
             m.source = Some(format!("Spectre:{} - {minion}", self.name));
         } else if let Some((_, id)) = cast
             .skill_ids

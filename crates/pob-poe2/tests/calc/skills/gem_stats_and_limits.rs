@@ -446,7 +446,7 @@ fn limit_data() -> Value {
 }
 
 /// A group with the label `label`, the spell, and the supports `Aid1` to `Aid<supports>`.
-fn labelled_group(label: &str, supports: usize) -> String {
+fn labeled_group(label: &str, supports: usize) -> String {
     let aids: Vec<String> = (1..=supports).map(|index| format!("Aid{index}")).collect();
     let gems: Vec<(&str, &str)> = std::iter::once("Bolt")
         .chain(aids.iter().map(String::as_str))
@@ -462,13 +462,13 @@ fn groups_and_gems_over_their_limits_warn() -> Result<(), String> {
         Ok(eval_build_with_data(&data, "", groups, "")?.calc_warnings)
     };
     // Five supports fit in a group (`CalcSetup.lua:2615`).
-    let five = warnings(&labelled_group("A", 5))?;
+    let five = warnings(&labeled_group("A", 5))?;
     assert_eq!(five, pob_core::CalcWarnings::default());
-    let six = warnings(&labelled_group("A", 6))?;
+    let six = warnings(&labeled_group("A", 6))?;
     assert_eq!(six.socket_limit, ["A"]);
 
     // One copy of a lineage support (`CalcPerform.lua:3778-3783`).
-    let two = [labelled_group("A", 1), labelled_group("B", 1)].concat();
+    let two = [labeled_group("A", 1), labeled_group("B", 1)].concat();
     let lineage = warnings(&two)?.lineage_limit;
     assert_eq!(lineage.len(), 1);
     assert_eq!(
@@ -479,7 +479,7 @@ fn groups_and_gems_over_their_limits_warn() -> Result<(), String> {
     // Nine skill slots (`CalcSetup.lua:1033`).
     let groups = |count: usize| {
         (0..count)
-            .map(|_| labelled_group("G", 0))
+            .map(|_| labeled_group("G", 0))
             .collect::<String>()
     };
     assert_eq!(warnings(&groups(9))?.gem_groups, None);

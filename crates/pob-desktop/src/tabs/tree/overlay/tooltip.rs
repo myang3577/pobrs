@@ -5,16 +5,16 @@ use gpui::{
     deferred, point, px,
 };
 use pob_core::Game;
+use pob_session::BuildView;
+use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 use pob_tree_model::path::PathFinder;
 use pob_tree_model::path::locked::locked_nodes;
-use pob_workbench::BuildView;
-use pob_workbench::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 
 use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::interaction::weapon_set;
 use crate::widgets::passive_tooltip::columns::tooltip_max_height;
-use crate::widgets::passive_tooltip::{HeaderArt, JewelCardData, NodeNoteState, PassiveTooltip};
+use crate::widgets::passive_tooltip::{HeaderSlices, JewelCardData, NodeNoteState, PassiveTooltip};
 
 const TOOLTIP_OFFSET: f32 = 14.0;
 const TOOLTIP_MARGIN: f32 = 8.0;
@@ -69,15 +69,16 @@ impl TreeTab {
         let (mastery_effect, compared_mastery_effect, taken_mastery_ids) =
             self.mastery_tooltip_info(build.as_ref(), &node);
         let manifest = self
-            .store
+            .session
             .read(cx)
-            .workbench()
+            .build_session()
+            .assets()
             .game_asset_manifest(game)
             .ok()
             .flatten();
         let header = manifest
             .as_ref()
-            .and_then(|m| HeaderArt::of(m, &node, mastery_effect.is_some()));
+            .and_then(|m| HeaderSlices::of(m, &node, mastery_effect.is_some()));
         let art = tree
             .data
             .art
@@ -146,8 +147,8 @@ impl TreeTab {
         build: Option<&BuildView>,
         node: &TreeNodeView,
     ) -> (
-        Option<pob_workbench::views::tree::nodes::MasteryEffectView>,
-        Option<pob_workbench::views::tree::nodes::MasteryEffectView>,
+        Option<pob_session::views::tree::nodes::MasteryEffectView>,
+        Option<pob_session::views::tree::nodes::MasteryEffectView>,
         Vec<u32>,
     ) {
         let active = build
@@ -176,7 +177,7 @@ impl TreeTab {
         self.diff.granted_skill_states(
             game,
             &node.granted_skills,
-            &self.store,
+            &self.session,
             |t: &mut Self| &mut t.diff,
             cx,
         )

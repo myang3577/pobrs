@@ -9,17 +9,17 @@ use gpui::{
     App, AppContext, Context, Entity, IntoElement, Pixels, Point, Render, Subscription, Window,
     div, prelude::*, px,
 };
-use pob_app::{CancelToken, ComparePowerCategories, ComparePowerReport};
+use pob_build::{CancelToken, ComparePowerCategories, ComparePowerReport};
 use pob_core::Game;
-use pob_workbench::views::compare::power::PowerColumn;
+use pob_session::views::compare::power::PowerColumn;
 use rubigo::{Select, SelectEntry, SelectEvent};
 
 use self::tooltip::NodeViews;
 use super::ComparedBuilds;
 use super::bars::LIST_MAX_WIDTH;
+use crate::session::CancelableTask;
 use crate::tabs::tree::toolbar::power_stats::power_stat_options;
 use crate::widgets::focus_within::FocusTargets;
-use crate::workbench::CancellableTask;
 
 /// The first entry of the metric list, which calculates nothing.
 const NO_METRIC: &str = "-- Select Metric --";
@@ -66,7 +66,7 @@ pub(crate) struct CompareSummary {
     active: bool,
     report: ReportState,
     request: Option<ReportRequest>,
-    task: Option<CancellableTask>,
+    task: Option<CancelableTask>,
     hovered: Option<HoveredRow>,
     /// The names of the rows with a tooltip, whose focus counts as a hover.
     focus: FocusTargets<usize>,
@@ -88,10 +88,10 @@ impl CompareSummary {
                 .filterable(true)
                 .fit_widest_option(px(LIST_MAX_WIDTH))
         });
-        let store = model.read(cx).store().clone();
+        let session = model.read(cx).session().clone();
         let subscriptions = vec![
             cx.observe(&model, |summary, _, cx| summary.sync(cx)),
-            cx.observe(&store, |summary, _, cx| summary.sync(cx)),
+            cx.observe(&session, |summary, _, cx| summary.sync(cx)),
             cx.subscribe(&metric, |summary, _, event, cx| {
                 if let SelectEvent::Change(index) = *event {
                     summary.choose_metric(index, cx);
@@ -143,7 +143,7 @@ impl CompareSummary {
     /// The token that cancels the report while it calculates.
     #[cfg(test)]
     pub(crate) fn report_cancel(&self) -> Option<&CancelToken> {
-        self.task.as_ref().map(CancellableTask::cancel_token)
+        self.task.as_ref().map(CancelableTask::cancel_token)
     }
 
     /// The revision of the active build that the report belongs to.
@@ -220,8 +220,8 @@ impl CompareSummary {
         let stats: Vec<(String, String)> = power_stat_options(game)
             .into_iter()
             .filter_map(|option| match option.metric {
-                pob_app::PowerMetric::Stat(stat) => Some((option.label, stat)),
-                pob_app::PowerMetric::OffenceDefence => None,
+                pob_build::PowerMetric::Stat(stat) => Some((option.label, stat)),
+                pob_build::PowerMetric::OffenseDefense => None,
             })
             .collect();
         let entries = std::iter::once(SelectEntry::option(NO_METRIC))
@@ -252,15 +252,15 @@ impl CompareSummary {
             return;
         }
         let model = self.model.read(cx);
-        let store = model.store().read(cx);
-        let Some(game) = store.build().map(|build| build.game) else {
+        let session = model.session().read(cx);
+        let Some(game) = session.build().map(|build| build.game) else {
             return;
         };
         let request = model.active().map(|index| ReportRequest {
             stat: self.stat.clone(),
             categories: self.categories,
             index,
-            primary_revision: store.build_revision(),
+            primary_revision: session.build_revision(),
             compared_revision: model.revision(),
         });
         self.sync_metrics(game, cx);
@@ -285,8 +285,8 @@ impl CompareSummary {
         } = request.clone();
         let cancel = CancelToken::new();
         let token = cancel.clone();
-        let work = self.model.read(cx).store().read(cx).query(
-            move |workbench| workbench.compare_power_report(index, &stat, categories, &token),
+        let work = self.model.read(cx).session().read(cx).query(
+            move |session| session.compare_power_report(index, &stat, categories, &token),
             cx,
         );
         let task = cx.spawn(async move |summary, cx| {
@@ -303,7 +303,7 @@ impl CompareSummary {
                 cx.notify();
             });
         });
-        self.task = Some(CancellableTask::new(cancel, task));
+        self.task = Some(CancelableTask::new(cancel, task));
         cx.notify();
     }
 }
@@ -311,8 +311,8 @@ impl CompareSummary {
 impl Render for CompareSummary {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let model = self.model.read(cx);
-        let store = model.store().read(cx);
-        let (Some(primary), Some(compared)) = (store.build().cloned(), model.compared().cloned())
+        let session = model.session().read(cx);
+        let (Some(primary), Some(compared)) = (session.build().cloned(), model.compared().cloned())
         else {
             return div().into_any_element();
         };

@@ -76,7 +76,7 @@ pub struct CardLine {
 /// The computed content of an item card.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ItemCard {
-    /// Weapon and armour values. Empty for other items.
+    /// Weapon and armor values. Empty for other items.
     pub properties: Vec<CardProperty>,
     /// What a flask, charm, or tincture does when it is used. Empty for other items.
     pub usage: Vec<CardUsageLine>,
@@ -140,7 +140,7 @@ pub struct WeaponCard {
     pub crit_label: &'static str,
     /// Reload time and the reload time of the base, in seconds.
     pub reload_time: Option<(f64, f64)>,
-    /// Range, in tenths of a metre.
+    /// Range, in tenths of a meter.
     pub range: f64,
 }
 
@@ -217,13 +217,13 @@ impl WeaponCard {
     }
 }
 
-/// Values of an armour piece with the local modifiers of the item, each with its base value.
+/// Values of an armor piece with the local modifiers of the item, each with its base value.
 #[derive(Debug, Clone, Copy)]
-pub struct ArmourCard {
+pub struct ArmorCard {
     /// Chance to block, in percent.
     pub block: (f64, f64),
-    /// Armour.
-    pub armour: (f64, f64),
+    /// Armor.
+    pub armor: (f64, f64),
     /// Evasion rating.
     pub evasion: (f64, f64),
     /// Energy shield.
@@ -234,13 +234,13 @@ pub struct ArmourCard {
     pub ward_label: &'static str,
 }
 
-impl ArmourCard {
-    /// The lines that upstream shows for armour (`ItemsTabClass:AddItemTooltip`).
+impl ArmorCard {
+    /// The lines that upstream shows for armor (`ItemsTabClass:AddItemTooltip`).
     #[must_use]
     pub fn properties(&self) -> Vec<CardProperty> {
         [
             ("Chance to Block", self.block, "%"),
-            ("Armour", self.armour, ""),
+            ("Armour", self.armor, ""),
             ("Evasion Rating", self.evasion, ""),
             ("Energy Shield", self.energy_shield, ""),
             (self.ward_label, self.ward, ""),

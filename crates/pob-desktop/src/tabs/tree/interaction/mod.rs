@@ -294,7 +294,7 @@ impl TreeTab {
     }
 
     fn weapon_set_count(&self, cx: &Context<Self>) -> u32 {
-        self.store
+        self.session
             .read(cx)
             .build()
             .map_or(DEFAULT_WEAPON_SET_COUNT, |build| {

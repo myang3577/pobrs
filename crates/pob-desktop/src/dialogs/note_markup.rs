@@ -1,4 +1,4 @@
-//! Shared `BuildPlanner` font and colour markup toolbar helpers for note editor modals.
+//! Shared `BuildPlanner` font and color markup toolbar helpers for note editor modals.
 
 use std::ops::Range;
 
@@ -25,8 +25,8 @@ pub(crate) const FONT_TAGS: &[(&str, &str)] = &[
     ("Large", "<l>"),
 ];
 
-/// Colour formatting markup buttons (`(label, rgb_hex, open_tag)`).
-pub(crate) const COLOUR_TAGS: &[(&str, u32, &str)] = &[
+/// Color formatting markup buttons (`(label, rgb_hex, open_tag)`).
+pub(crate) const COLOR_TAGS: &[(&str, u32, &str)] = &[
     ("NORMAL", 0xc8_c8_c8, "<rgb(200, 200, 200)>"),
     ("MAGIC", 0x88_88_ff, "<rgb(136, 136, 255)>"),
     ("RARE", 0xff_ff_77, "<rgb(255, 255, 119)>"),
@@ -60,17 +60,17 @@ pub(crate) fn render_font_markup_row(
     render_markup_row("Font", input, &items, theme)
 }
 
-/// Renders the Colour markup row targeting `input`.
-pub(crate) fn render_colour_markup_row(
+/// Renders the Color markup row targeting `input`.
+pub(crate) fn render_color_markup_row(
     id_prefix: &'static str,
     input: &Entity<TextArea>,
     theme: &Theme,
 ) -> Div {
-    let items: Vec<_> = COLOUR_TAGS
+    let items: Vec<_> = COLOR_TAGS
         .iter()
         .map(|&(label, hex, tag)| (id_prefix, label, tag, rgb(hex).into()))
         .collect();
-    render_markup_row("Colour", input, &items, theme)
+    render_markup_row("Color", input, &items, theme)
 }
 
 fn render_markup_row(

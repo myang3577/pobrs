@@ -6,9 +6,9 @@ use gpui::{
     AnyElement, Context, Entity, FontWeight, Hsla, IntoElement, ParentElement, ScrollHandle,
     SharedString, Styled, Subscription, div, prelude::*, px, rgb,
 };
-use pob_app::{NodePowerResult, PowerMetric};
+use pob_build::{NodePowerResult, PowerMetric};
 use pob_core::Game;
-use pob_workbench::views::tree::nodes::TreeNodeView;
+use pob_session::views::tree::nodes::TreeNodeView;
 use rubigo::{Checkbox, Scrollbar, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};
 use rustc_hash::FxHashMap;
 
@@ -75,7 +75,7 @@ impl PowerReportState {
             sort: None,
             focused: None,
             hovered: None,
-            scope: (0, PowerMetric::OffenceDefence, false),
+            scope: (0, PowerMetric::OffenseDefense, false),
             filter_select,
             scroll_handle: ScrollHandle::new(),
             _subscription: subscription,
@@ -176,10 +176,10 @@ impl PowerReportState {
             && !loading
             && !matches!(
                 result.map(|r| &r.request.metric),
-                Some(PowerMetric::OffenceDefence)
+                Some(PowerMetric::OffenseDefense)
             );
         let rows = result
-            .filter(|r| !matches!(r.request.metric, PowerMetric::OffenceDefence))
+            .filter(|r| !matches!(r.request.metric, PowerMetric::OffenseDefense))
             .map_or_default(|r| {
                 power_report_rows(
                     r,
@@ -412,7 +412,7 @@ fn header_notice(
     error: Option<&str>,
     result: Option<&NodePowerResult>,
 ) -> String {
-    if result.is_some_and(|r| matches!(r.request.metric, PowerMetric::OffenceDefence)) {
+    if result.is_some_and(|r| matches!(r.request.metric, PowerMetric::OffenseDefense)) {
         return format!("\"{label}\" not supported.  Select a specific stat from the dropdown.");
     }
     if loading {

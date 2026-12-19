@@ -13,9 +13,9 @@ use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 
-/// One skill gem in a [`SkillGroup`].
+/// One skill gem in a [`SyntheticSkillGroup`].
 #[derive(Debug, Clone, Copy)]
-pub struct Gem {
+pub struct SyntheticGem {
     /// Display name (`nameSpec`).
     pub name: &'static str,
     /// Gem path (`gemId`).
@@ -30,11 +30,11 @@ pub struct Gem {
 
 /// Socket group with a slot and gems.
 #[derive(Debug, Clone, Copy)]
-pub struct SkillGroup {
+pub struct SyntheticSkillGroup {
     /// Item slot that holds the group.
     pub slot: &'static str,
     /// Gems in the group. The first gem is the main skill.
-    pub gems: &'static [Gem],
+    pub gems: &'static [SyntheticGem],
 }
 
 /// Item equipped in a slot.
@@ -52,7 +52,7 @@ pub struct SyntheticItem {
 
 /// Value of a config input.
 #[derive(Debug, Clone, Copy)]
-pub enum ConfigValue {
+pub enum SyntheticConfigValue {
     /// `boolean` input.
     Bool(bool),
     /// `number` input.
@@ -77,9 +77,9 @@ pub struct SyntheticBuild {
     /// Equipped items.
     pub items: &'static [SyntheticItem],
     /// Socket groups.
-    pub skills: &'static [SkillGroup],
+    pub skills: &'static [SyntheticSkillGroup],
     /// Config inputs, written in this order.
-    pub config: &'static [(&'static str, ConfigValue)],
+    pub config: &'static [(&'static str, SyntheticConfigValue)],
     /// Lines for the `customMods` config input.
     pub custom_mods: &'static [&'static str],
 }

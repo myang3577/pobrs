@@ -2,7 +2,7 @@
 //! for [`super::MainSkillControls`].
 
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, prelude::*, px};
-use pob_app::{MinionSource, MonsterLibrary, SkillChoices};
+use pob_build::{MinionSource, MonsterLibrary, SkillChoices};
 use rubigo::{Button, Theme};
 
 use super::MainSkillControls;
@@ -18,7 +18,7 @@ pub(super) fn render_minion_section<V: 'static>(
     let minion = choices.minion.as_ref()?;
     let theme = Theme::get(cx);
     let library_btn = match minion.source {
-        MinionSource::Spectres => Some((MonsterLibrary::Spectres, "Manage Spectres...")),
+        MinionSource::Specters => Some((MonsterLibrary::Specters, "Manage Spectres...")),
         MinionSource::Beasts => Some((MonsterLibrary::Beasts, "Manage Beasts...")),
         MinionSource::Skill | MinionSource::ItemSets => None,
     };

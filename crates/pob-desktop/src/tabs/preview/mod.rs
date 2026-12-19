@@ -14,9 +14,9 @@ use pob_core::Game;
 use rubigo::{TextArea, Theme};
 
 use self::gear::GearHover;
+use crate::session::{ExportFeedback, SessionController};
 use crate::tabs::config::catalog::Catalog;
 use crate::tabs::tree::TreeTab;
-use crate::workbench::{ExportFeedback, WorkbenchStore};
 
 /// The share code of a build revision. `None` when its export failed.
 struct ShareCode {
@@ -26,7 +26,7 @@ struct ShareCode {
 
 /// The Preview tab.
 pub struct PreviewTab {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     code_area: Entity<TextArea>,
     /// The last export.
     export: Option<ShareCode>,
@@ -49,8 +49,12 @@ pub struct PreviewTab {
 }
 
 impl PreviewTab {
-    /// Creates the tab for the build of `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// Creates the tab for the build of `session`.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let code_size = Theme::get(cx).text.small;
         let code_area = cx.new(|cx| {
             TextArea::new(window, cx)
@@ -60,9 +64,9 @@ impl PreviewTab {
                 .line_height(1.25)
                 .text_size(code_size)
         });
-        let subscriptions = vec![cx.observe(&store, |tab, _, cx| tab.sync(cx))];
+        let subscriptions = vec![cx.observe(&session, |tab, _, cx| tab.sync(cx))];
         let mut tab = Self {
-            store,
+            session,
             code_area,
             export: None,
             exporting: None,
@@ -102,25 +106,25 @@ impl PreviewTab {
     /// export, and while edits wait in the queue.
     #[must_use]
     pub fn share_code(&self, cx: &gpui::App) -> Option<&str> {
-        let store = self.store.read(cx);
-        if store.has_pending_edits() {
+        let session = self.session.read(cx);
+        if session.has_pending_edits() {
             return None;
         }
         self.export
             .as_ref()
-            .filter(|export| export.revision == store.build_revision())
+            .filter(|export| export.revision == session.build_revision())
             .and_then(|export| export.code.as_deref())
     }
 
     /// Whether the share code of the build waits for an export.
     fn is_exporting(&self, cx: &gpui::App) -> bool {
-        let store = self.store.read(cx);
-        store.build().is_some()
-            && (store.has_pending_edits()
+        let session = self.session.read(cx);
+        session.build().is_some()
+            && (session.has_pending_edits()
                 || self
                     .export
                     .as_ref()
-                    .is_none_or(|export| export.revision != store.build_revision()))
+                    .is_none_or(|export| export.revision != session.build_revision()))
     }
 
     /// Copies the share code.
@@ -141,32 +145,32 @@ impl PreviewTab {
 
     fn sync_catalog(&mut self, cx: &mut Context<Self>) {
         let wanted = {
-            let store = self.store.read(cx);
-            store
+            let session = self.session.read(cx);
+            session
                 .build()
                 .map(|build| build.game)
-                .filter(|game| *game == Game::Poe1 && store.is_data_loaded(*game))
+                .filter(|game| *game == Game::Poe1 && session.is_data_loaded(*game))
         };
         if wanted != self.catalog_game
             || (wanted.is_some() && matches!(self.catalog, Catalog::Unloaded))
         {
             self.catalog_game = wanted;
-            let store = self.store.clone();
-            self.catalog = Catalog::load(&store, wanted, cx, |tab| {
+            let session = self.session.clone();
+            self.catalog = Catalog::load(&session, wanted, cx, |tab| {
                 (&mut tab.catalog, tab.catalog_game)
             });
         }
     }
 
     /// Exports the build of the shown tab when its share code is stale. The export waits for the
-    /// edits in the queue and keeps the banners of the store.
+    /// edits in the queue and keeps the banners of the session.
     fn request_export(&mut self, cx: &mut Context<Self>) {
         let revision = {
-            let store = self.store.read(cx);
-            if !self.shown || store.build().is_none() || store.has_pending_edits() {
+            let session = self.session.read(cx);
+            if !self.shown || session.build().is_none() || session.has_pending_edits() {
                 return;
             }
-            store.build_revision()
+            session.build_revision()
         };
         let current = self
             .export
@@ -177,8 +181,8 @@ impl PreviewTab {
         }
         self.exporting = Some(revision);
         let tab = cx.weak_entity();
-        self.store.update(cx, |store, cx| {
-            store.export_for_sharing(
+        self.session.update(cx, |session, cx| {
+            session.export_for_sharing(
                 ExportFeedback::Quiet,
                 move |revision, exported, cx| {
                     let _ = tab.update(cx, |tab, cx| {

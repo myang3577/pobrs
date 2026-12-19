@@ -9,7 +9,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use serde_json::{Value, json};
 
 use super::{Minion, minion_modifiers};
-use crate::calc::defence;
+use crate::calc::defense;
 use crate::calc::setup::Env;
 use crate::calc::skill::{MainSkill, SkillSetup};
 
@@ -105,12 +105,12 @@ fn minion_life_applies_innate_mod_list() -> Result<(), String> {
         {"name": "Life", "mod_type": "OVERRIDE", "value": 1.0, "flags": 0, "keyword_flags": 0, "tags": []}
     ]))?;
     assert_eq!(
-        defence::life(&mut minion(&env, &data, &constants)?.env),
+        defense::life(&mut minion(&env, &data, &constants)?.env),
         1.0
     );
     let data = minion_data(&json!([]))?;
     assert_eq!(
-        defence::life(&mut minion(&env, &data, &constants)?.env),
+        defense::life(&mut minion(&env, &data, &constants)?.env),
         500.0
     );
     Ok(())

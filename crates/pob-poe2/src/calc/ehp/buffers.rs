@@ -42,7 +42,7 @@ impl Buffer {
 /// Everything that takes damage from hits before the player.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Buffers {
-    /// Spectres, totems, and companions.
+    /// Specters, totems, and companions.
     allies: [Buffer; 3],
     aegis: [Buffer; TYPE_COUNT],
     elemental_aegis: Buffer,

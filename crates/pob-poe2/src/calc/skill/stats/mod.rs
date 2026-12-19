@@ -2,6 +2,12 @@
 
 pub(in crate::calc) mod decay;
 
+mod flags;
+mod selections;
+
+pub(in crate::calc) use flags::base_flags;
+pub(in crate::calc) use selections::{resolved_index, with_valid_stat_sets};
+
 use std::collections::BTreeMap;
 
 use pob_data_gen::constants::Poe2Constants;

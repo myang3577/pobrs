@@ -4,8 +4,8 @@ use gpui::{
     AnyElement, ClickEvent, Context, Div, ElementId, IntoElement, KeyDownEvent, ParentElement,
     SharedString, Stateful, Styled, div, prelude::*, px,
 };
-use pob_workbench::BuildView;
-use pob_workbench::views::set_views::NamedLoadoutView;
+use pob_session::BuildView;
+use pob_session::views::set_views::NamedLoadoutView;
 use rubigo::{Button, Modal, Theme};
 
 use super::{LoadoutDrag, ManageLoadoutsModal};

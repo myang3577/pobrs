@@ -1,7 +1,7 @@
 //! Synthetic `PoE 2` builds.
 
-use super::ConfigValue::{Bool, Num};
-use super::{Gem, SkillGroup, SyntheticBuild, SyntheticItem};
+use super::SyntheticConfigValue::{Bool, Num};
+use super::{SyntheticBuild, SyntheticGem, SyntheticItem, SyntheticSkillGroup};
 
 const BARE: SyntheticBuild = SyntheticBuild::BARE;
 
@@ -10,8 +10,8 @@ const fn skill(
     gem_id: &'static str,
     variant_id: &'static str,
     skill_id: &'static str,
-) -> Gem {
-    Gem {
+) -> SyntheticGem {
+    SyntheticGem {
         name,
         gem_id,
         variant_id,
@@ -20,44 +20,44 @@ const fn skill(
     }
 }
 
-const FIREBALL: Gem = skill(
+const FIREBALL: SyntheticGem = skill(
     "Fireball",
     "Metadata/Items/Gem/SkillGemFireball",
     "Fireball",
     "FireballPlayer",
 );
-const HERALD: Gem = skill(
+const HERALD: SyntheticGem = skill(
     "Herald of Thunder",
     "Metadata/Items/Gems/SkillGemHeraldOfThunder",
     "HeraldOfThunder",
     "HeraldOfThunderPlayer",
 );
-const LIGHTNING_ARROW: Gem = skill(
+const LIGHTNING_ARROW: SyntheticGem = skill(
     "Lightning Arrow",
     "Metadata/Items/Gems/SkillGemLightningArrow",
     "LightningArrow",
     "LightningArrowPlayer",
 );
-const FLASH_GRENADE: Gem = skill(
+const FLASH_GRENADE: SyntheticGem = skill(
     "Flash Grenade",
     "Metadata/Items/Gem/SkillGemFlashGrenade",
     "FlashGrenade",
     "FlashGrenadePlayer",
 );
 
-const SPELL: &[SkillGroup] = &[SkillGroup {
+const SPELL: &[SyntheticSkillGroup] = &[SyntheticSkillGroup {
     slot: "Weapon 1",
     gems: &[FIREBALL],
 }];
-const SPIRIT_BUFF: &[SkillGroup] = &[SkillGroup {
+const SPIRIT_BUFF: &[SyntheticSkillGroup] = &[SyntheticSkillGroup {
     slot: "Weapon 1",
     gems: &[HERALD],
 }];
-const BOW_SKILL: &[SkillGroup] = &[SkillGroup {
+const BOW_SKILL: &[SyntheticSkillGroup] = &[SyntheticSkillGroup {
     slot: "Weapon 1",
     gems: &[LIGHTNING_ARROW],
 }];
-const CROSSBOW_SKILL: &[SkillGroup] = &[SkillGroup {
+const CROSSBOW_SKILL: &[SyntheticSkillGroup] = &[SyntheticSkillGroup {
     slot: "Weapon 1",
     gems: &[FLASH_GRENADE],
 }];
@@ -71,7 +71,7 @@ const fn weapon(base: &'static str, lines: &'static [&'static str]) -> [Syntheti
     }]
 }
 
-const SCEPTRE: &[SyntheticItem] = &weapon("Rattling Sceptre", &["+30 to Spirit"]);
+const SCEPTER: &[SyntheticItem] = &weapon("Rattling Sceptre", &["+30 to Spirit"]);
 const BOW: &[SyntheticItem] = &weapon("Crude Bow", &["Adds 5 to 9 Physical Damage"]);
 const CROSSBOW: &[SyntheticItem] = &weapon("Makeshift Crossbow", &["+10% increased Attack Speed"]);
 const SHIELD: &[SyntheticItem] = &[SyntheticItem {
@@ -190,7 +190,7 @@ pub(super) const BUILDS: &[SyntheticBuild] = &[
     SyntheticBuild {
         id: "spirit_quests_sceptre_buff",
         class_name: "Witch",
-        items: SCEPTRE,
+        items: SCEPTER,
         skills: SPIRIT_BUFF,
         config: &[("conditionFullLife", Bool(true))],
         custom_mods: &["+60 to Spirit"],

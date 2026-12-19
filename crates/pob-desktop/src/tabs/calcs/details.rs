@@ -6,10 +6,10 @@ use gpui::{
     AnyElement, App, Context, ElementId, Entity, SharedString, Subscription, Window, div,
     prelude::*, px,
 };
-use pob_app::{MinionChoices, PatchField, SkillChoices, SkillChoicesUpdate};
+use pob_build::{MinionChoices, PatchField, SkillChoices, SkillChoicesUpdate};
 use pob_core::{CalcMode, Game};
-use pob_workbench::BuildView;
-use pob_workbench::views::calcs_tab::{CALC_MODE_HELP, CALC_MODES, CalcsOptions};
+use pob_session::BuildView;
+use pob_session::views::calcs_tab::{CALC_MODE_HELP, CALC_MODES, CalcsOptions};
 use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent};
 
 use super::CalcsTab;
@@ -17,8 +17,8 @@ use super::CalcsTab;
 /// Most stages or mines a field takes.
 const MAX_COUNT: f64 = 999.0;
 
-/// Text shown by a minion list without spectres.
-const NO_SPECTRES: &str = "<No spectres in build>";
+/// Text shown by a minion list without specters.
+const NO_SPECTERS: &str = "<No spectres in build>";
 
 /// A view that shows a [`SkillDetails`] and applies what the user picks in it.
 pub(crate) trait SkillDetailsHost: Sized + 'static {
@@ -324,7 +324,7 @@ impl SkillDetails {
             .map(|option| option.id.clone())
             .collect();
         let labels: Vec<SharedString> = if minion.options.is_empty() {
-            vec![NO_SPECTRES.into()]
+            vec![NO_SPECTERS.into()]
         } else {
             minion
                 .options
@@ -412,10 +412,10 @@ impl SkillDetailsHost for CalcsTab {
         let Some(group_index) = self.group_index(cx) else {
             return;
         };
-        self.store.update(cx, |store, cx| {
-            store.run_edit(
-                move |workbench| {
-                    workbench.update_calcs_skill_choices(group_index, active_skill, &update)
+        self.session.update(cx, |session, cx| {
+            session.run_edit(
+                move |session| {
+                    session.update_calcs_skill_choices(group_index, active_skill, &update)
                 },
                 cx,
             );

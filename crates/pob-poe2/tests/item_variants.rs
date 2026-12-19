@@ -26,7 +26,7 @@ fn drops_jewel_instruction_section() {
 }
 
 #[test]
-fn drops_unique_flavour_text() {
+fn drops_unique_flavor_text() {
     let item = parse_item(
         "Item Class: Amulets\nRarity: Unique\nTest Necklace\nJade Amulet\n--------\n\
          Item Level: 80\n--------\n+20 to Strength\n--------\nThe Black Sun rises,\n\
@@ -188,7 +188,7 @@ fn from_raw_item_applies_mod_ranges_in_list_order() {
 }
 
 #[test]
-fn control_rolls_use_poe2_mod_range_ids_and_skip_rune_lines() {
+fn control_rolls_count_rune_lines_in_poe2_mod_range_ids() {
     let raw = RawItem {
         mod_ranges: vec![ModRange { id: 2, range: 0.25 }],
         ..raw_item(
@@ -200,14 +200,15 @@ fn control_rolls_use_poe2_mod_range_ids_and_skip_rune_lines() {
     let item = Item::from_raw_item(&raw, None);
     assert_eq!(item.rune_lines.len(), 1);
     let rolls = item.control_meta().rollable_mods;
-    assert_eq!(rolls.len(), 2);
-    assert_eq!(rolls[0].line_id, 2);
-    assert_eq!(rolls[0].text, "+(10-20) to Intelligence");
+    let ids: Vec<_> = rolls.iter().map(|roll| roll.line_id).collect();
+    assert_eq!(ids, [2, 3, 4]);
+    assert_eq!(rolls[0].text, "+(5-10) to Dexterity");
     assert_eq!(rolls[0].range, 0.25);
     assert!(rolls[0].uses_legacy_mod_range);
-    assert_eq!(rolls[1].line_id, 3);
+    assert_eq!(rolls[1].text, "+(10-20) to Intelligence");
     assert_eq!(rolls[1].range, 0.5);
     assert!(!rolls[1].uses_legacy_mod_range);
+    assert_eq!(rolls[2].range, 0.5);
 }
 
 /// Saved IDs of the rollable lines.

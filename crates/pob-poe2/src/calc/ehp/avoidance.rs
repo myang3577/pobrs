@@ -4,8 +4,8 @@ use pob_core::BreakdownUnit::Percent;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{ModStore, ModType};
 
-use super::super::breakdown::calcs::defence as calcs;
-use super::super::breakdown::defence as breakdown;
+use super::super::breakdown::calcs::defense as calcs;
+use super::super::breakdown::defense as breakdown;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::{cfg, modifier, number};

@@ -2,20 +2,20 @@
 //! (`CompareTab.lua`), or the read-only tree of the Preview tab.
 
 use gpui::{App, Context, Entity, Window};
+use pob_session::BuildView;
+use pob_session::edit::sets::compare::ComparedEdit;
+use pob_session::edit::tree_choices::TreeChoice;
+use pob_session::views::compare::compare_tree_diff;
+use pob_session::views::tree::nodes::TreeNodeKind;
 use pob_tree_model::overlay::SpecCompare;
 use pob_tree_model::path::NodeClick;
-use pob_workbench::BuildView;
-use pob_workbench::edit::sets::compare::ComparedEdit;
-use pob_workbench::edit::tree_choices::TreeChoice;
-use pob_workbench::views::compare::compare_tree_diff;
-use pob_workbench::views::tree::nodes::TreeNodeKind;
 use rustc_hash::FxHashMap;
 
 use super::TreeTab;
 use super::toolbar::spec_compare::spec_compare_overlay;
+use crate::session::SessionController;
 use crate::tabs::compare::ComparedBuilds;
 use crate::widgets::passive_tooltip::ComparedSocketState;
-use crate::workbench::WorkbenchStore;
 
 /// The build of a tree and the tools that it has.
 pub(crate) enum TreeRole {
@@ -84,7 +84,7 @@ pub(crate) struct ComparedMarks {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TreeEdits {
     /// The active build.
-    Active(Entity<WorkbenchStore>),
+    Active(Entity<SessionController>),
     /// The shown compared build.
     Compared(Entity<ComparedBuilds>),
 }
@@ -104,8 +104,8 @@ impl TreeEdits {
     /// Selects the effect `effect_id` of the mastery `node_id`.
     pub(crate) fn set_mastery(&self, node_id: u32, effect_id: u32, cx: &mut App) {
         match self {
-            Self::Active(store) => store.update(cx, |store, cx| {
-                store.make_tree_choice(
+            Self::Active(session) => session.update(cx, |session, cx| {
+                session.make_tree_choice(
                     TreeChoice::Mastery {
                         node_id,
                         effect_id: Some(effect_id),
@@ -126,12 +126,15 @@ impl TreeEdits {
     /// Allocates or unallocates the nodes of `click` in allocation mode `mode`.
     pub(crate) fn node_click(&self, click: NodeClick, mode: u32, cx: &mut App) {
         match self {
-            Self::Active(store) => store.update(cx, |store, cx| match click {
+            Self::Active(session) => session.update(cx, |session, cx| match click {
                 NodeClick::Toggle(id) => {
-                    store.run_edit(move |wb| wb.toggle_passive_node(id, mode), cx);
+                    session.run_edit(move |session| session.toggle_passive_node(id, mode), cx);
                 }
                 NodeClick::AllocatePath(path) => {
-                    store.run_edit(move |wb| wb.allocate_passive_nodes(&path, mode), cx);
+                    session.run_edit(
+                        move |session| session.allocate_passive_nodes(&path, mode),
+                        cx,
+                    );
                 }
             }),
             Self::Compared(compared) => {
@@ -154,7 +157,7 @@ impl TreeEdits {
 impl TreeTab {
     /// The tree of the active build in the Compare tab, which can show `compared` over it.
     pub(crate) fn compare(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         compared: Entity<ComparedBuilds>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -163,33 +166,33 @@ impl TreeTab {
             compared,
             overlay: true,
         };
-        Self::with_role(store, role, window, cx)
+        Self::with_role(session, role, window, cx)
     }
 
     /// The tree of the shown build of `compared` in the Compare tab.
     pub(crate) fn compared(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         compared: Entity<ComparedBuilds>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        Self::with_role(store, TreeRole::Compared(compared), window, cx)
+        Self::with_role(session, TreeRole::Compared(compared), window, cx)
     }
 
     /// The read-only tree of the active build in the Preview tab.
     pub(crate) fn preview(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        Self::with_role(store, TreeRole::Preview, window, cx)
+        Self::with_role(session, TreeRole::Preview, window, cx)
     }
 
     /// Keeps the search text in the active build, when the tree edits it.
     pub(crate) fn save_search(&mut self, query: String, cx: &mut Context<Self>) {
         if self.role.edits_active() {
             self.saved_view
-                .schedule_search(self.store.clone(), query, cx);
+                .schedule_search(self.session.clone(), query, cx);
         }
     }
 
@@ -197,7 +200,7 @@ impl TreeTab {
     pub(crate) fn shown_build<'a>(&self, cx: &'a App) -> Option<&'a BuildView> {
         match self.role.compared_build() {
             Some(compared) => compared.read(cx).compared(),
-            None => self.store.read(cx).build(),
+            None => self.session.read(cx).build(),
         }
     }
 
@@ -205,14 +208,14 @@ impl TreeTab {
     pub(crate) fn shown_revision(&self, cx: &App) -> u64 {
         match self.role.compared_build() {
             Some(compared) => compared.read(cx).revision(),
-            None => self.store.read(cx).build_revision(),
+            None => self.session.read(cx).build_revision(),
         }
     }
 
     /// Where the edits of the tree go.
     pub(crate) fn edits(&self) -> TreeEdits {
         self.role.compared_build().map_or_else(
-            || TreeEdits::Active(self.store.clone()),
+            || TreeEdits::Active(self.session.clone()),
             |compared| TreeEdits::Compared(compared.clone()),
         )
     }

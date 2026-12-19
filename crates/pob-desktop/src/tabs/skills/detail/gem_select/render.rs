@@ -9,7 +9,7 @@ use gpui::{
     uniform_list,
 };
 use pob_core::Game;
-use pob_workbench::views::skill_views::gem_search::{
+use pob_session::views::skill_views::gem_search::{
     GemKindFilter, GemMarkDirection, GemMarkKind, GemSort, gem_mark,
 };
 use rubigo::{TextTooltip, Theme};
@@ -275,7 +275,7 @@ impl Render for GemSelect {
         let show_kind_buttons = self.hovered_box && !self.open && !disabled;
         let show_sorting = self.open && self.ranking.loading;
         let has_gem = self.current_gem.is_some();
-        let is_poe2 = self.store.read(cx).active_game() == Game::Poe2;
+        let is_poe2 = self.session.read(cx).active_game() == Game::Poe2;
 
         div()
             .id(SharedString::from(format!(

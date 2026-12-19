@@ -2,7 +2,7 @@
 
 use pob_core::CalcMode;
 use pob_core::breakdown::StatBreakdown;
-use pob_core::build_xml::{BuildDocument, SkillSet, Unmodelled};
+use pob_core::build_xml::{BuildDocument, SkillSet, Unmodeled};
 use pob_core::mod_db::ModType;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::{
@@ -100,7 +100,7 @@ Implicits: 0
         id: 1,
         title: None,
         groups: Vec::new(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     });
     let constants = standard_constants()?;
     let input = Poe2GameData {
@@ -206,8 +206,8 @@ fn life_total_is_added_after_pool_scaling() -> TestResult {
     let data = data_with_skill(global_mod_skill(
         "LifeBuff",
         &["Spell"],
-        ("flat_life", 1.0),
-        ("LifeTotal", "BASE", Some(40.0)),
+        ("flat_life", 40.0),
+        ("LifeTotal", "BASE"),
         ("Buff", "Life Buff"),
     ))?;
     let config = r#"<Input name="customMods" string="100% increased maximum Life"/>"#;
@@ -268,8 +268,8 @@ fn rating_separates_per_slot_bases_and_post_scaling_modifiers() -> TestResult {
     let skill = global_mod_skill(
         "ShieldBuff",
         &["Spell"],
-        ("flat_shield", 1.0),
-        ("EnergyShieldTotal", "BASE", Some(40.0)),
+        ("flat_shield", 40.0),
+        ("EnergyShieldTotal", "BASE"),
         ("Buff", "Shield Buff"),
     );
     let data = data_with_skill(skill)?;
@@ -365,7 +365,7 @@ fn conditional_ailment_and_life_recharge_breakdowns_match_the_output() -> TestRe
         "LifeRecharge",
         &["Spell"],
         ("recharge_flag", 1.0),
-        ("EnergyShieldRechargeAppliesToLife", "FLAG", None),
+        ("EnergyShieldRechargeAppliesToLife", "FLAG"),
         ("Buff", "Life Recharge"),
     );
     recharge["stat_sets"][0]["stat_map"]["recharge_flag"]["mods"][0]["value"] = json!(true);
@@ -412,7 +412,7 @@ fn physical_reduction_breakdown_uses_the_when_hit_inputs() -> TestResult {
         "IgnoreBaseReduction",
         &["Spell"],
         ("ignore_base", 1.0),
-        ("SelfIgnoreBasePhysicalDamageReduction", "FLAG", None),
+        ("SelfIgnoreBasePhysicalDamageReduction", "FLAG"),
         ("Buff", "Ignore Base Reduction"),
     );
     ignore["stat_sets"][0]["stat_map"]["ignore_base"]["mods"][0]["value"] = json!(true);
@@ -473,7 +473,7 @@ fn effective_movement_speed_uses_the_override_before_action_speed() -> TestResul
         "FixedMovementSpeed",
         &["Spell"],
         ("fixed_speed", 1.5),
-        ("MovementSpeed", "OVERRIDE", Some(1.5)),
+        ("MovementSpeed", "OVERRIDE"),
         ("Buff", "Fixed Movement Speed"),
     );
     let data = data_with_skill(speed)?;

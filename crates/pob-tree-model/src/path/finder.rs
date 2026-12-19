@@ -3,7 +3,7 @@
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::locked::is_unlocked;
-use crate::layout::{GraphNode, NodeKind, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::overlay::{WeaponSet, WeaponSetNodes};
 use crate::scene::NodeSet;
 
@@ -50,7 +50,7 @@ fn stays_main(node: &GraphNode) -> bool {
     node.ascendancy_name.is_some()
         || matches!(
             node.kind,
-            NodeKind::Keystone | NodeKind::Socket | NodeKind::Start
+            NodeStyle::Keystone | NodeStyle::Socket | NodeStyle::Start
         )
 }
 
@@ -126,7 +126,7 @@ impl<'a> PathFinder<'a> {
             && self
                 .graph
                 .node(id)
-                .is_some_and(|node| node.kind != NodeKind::Mastery && !self.is_locked(node))
+                .is_some_and(|node| node.kind != NodeStyle::Mastery && !self.is_locked(node))
     }
 
     /// An allocated node that a path in `mode` can start from. In a weapon set, a path starts
@@ -155,9 +155,9 @@ impl<'a> PathFinder<'a> {
             return false;
         };
         let blocked = match node.kind {
-            NodeKind::Mastery | NodeKind::Start => true,
-            NodeKind::Keystone | NodeKind::Socket => in_set,
-            NodeKind::Normal | NodeKind::Notable => false,
+            NodeStyle::Mastery | NodeStyle::Start => true,
+            NodeStyle::Keystone | NodeStyle::Socket => in_set,
+            NodeStyle::Normal | NodeStyle::Notable => false,
         };
         !blocked && !self.is_locked(node)
     }
@@ -252,10 +252,10 @@ impl<'a> PathFinder<'a> {
             return Some(Vec::new());
         }
         let node = self.graph.node(target)?;
-        if self.allocated.is_empty() || node.kind == NodeKind::Start || self.is_locked(node) {
+        if self.allocated.is_empty() || node.kind == NodeStyle::Start || self.is_locked(node) {
             return None;
         }
-        if node.kind == NodeKind::Mastery {
+        if node.kind == NodeStyle::Mastery {
             let anchor = self.best_anchor(target, mode, false)?;
             return Some(self.with_promotion(anchor, mode, vec![target]));
         }

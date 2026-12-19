@@ -11,25 +11,26 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription,
     Window, div, px,
 };
-use pob_app::ComparedItem;
+use pob_build::ComparedItem;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_workbench::views::items::pool::DISPLAY_ITEM_TIP;
+use pob_session::views::items::pool::DISPLAY_ITEM_TIP;
 use rubigo::Theme;
 
 use super::ItemsTab;
 use super::controls::ItemControls;
+use crate::session::{EditOutcome, SessionController};
 use crate::widgets::item_card::{ItemCardView, PreviewTarget};
-use crate::workbench::{EditOutcome, WorkbenchStore};
 
-/// The asset manifest of the active game of `store`.
+/// The asset manifest of the active game of `session`.
 pub(super) fn game_manifest(
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     cx: &App,
 ) -> Option<Arc<GameAssetManifest>> {
-    let store = store.read(cx);
-    store
-        .workbench()
-        .game_asset_manifest(store.active_game())
+    let session = session.read(cx);
+    session
+        .build_session()
+        .assets()
+        .game_asset_manifest(session.active_game())
         .ok()
         .flatten()
 }
@@ -61,8 +62,8 @@ impl ItemsTab {
         if current {
             return;
         }
-        let store = self.store.clone();
-        let view = cx.new(|cx| ItemControls::new(store, item_id, window, cx));
+        let session = self.session.clone();
+        let view = cx.new(|cx| ItemControls::new(session, item_id, window, cx));
         let subscription = cx.subscribe_in(&view, window, |tab, _, event, window, cx| {
             tab.on_controls_event(event, window, cx);
         });
@@ -76,16 +77,16 @@ impl ItemsTab {
 
     /// The asset manifest of the active game.
     pub(super) fn manifest(&self, cx: &App) -> Option<Arc<GameAssetManifest>> {
-        game_manifest(&self.store, cx)
+        game_manifest(&self.session, cx)
     }
 
     /// Shows a copy of build item `id` as the display item.
     pub(super) fn open_build_item(&mut self, id: u32, cx: &mut Context<Self>) {
         let tab = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.run_edit_then(
-                move |wb| wb.open_build_item(id),
-                move |outcome, store, cx| opened(&tab, &outcome, store, cx),
+        self.session.update(cx, |session, cx| {
+            session.run_edit_then(
+                move |session| session.open_build_item(id),
+                move |outcome, session, cx| opened(&tab, &outcome, session, cx),
                 cx,
             );
         });
@@ -95,13 +96,13 @@ impl ItemsTab {
     /// item of its slot (`ItemsTabClass:CreateDisplayItemFromRaw`).
     pub(super) fn open_item_text(&mut self, raw: String, cx: &mut Context<Self>) {
         let tab = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.run_edit_then(
-                move |wb| {
-                    let text = wb.updated_item_text(&raw).unwrap_or(raw);
-                    wb.open_item_text(&text)
+        self.session.update(cx, |session, cx| {
+            session.run_edit_then(
+                move |session| {
+                    let text = session.updated_item_text(&raw).unwrap_or(raw);
+                    session.open_item_text(&text)
                 },
-                move |outcome, store, cx| opened(&tab, &outcome, store, cx),
+                move |outcome, session, cx| opened(&tab, &outcome, session, cx),
                 cx,
             );
         });
@@ -121,11 +122,11 @@ impl ItemsTab {
                 base: None,
             })
         });
-        let store = self.store.clone();
+        let session = self.session.clone();
         self.display_preview.set(
             target.as_ref(),
             show,
-            &store,
+            &session,
             |tab: &mut Self| &mut tab.display_preview,
             cx,
         );
@@ -164,18 +165,21 @@ impl ItemsTab {
             }
             return column.into_any_element();
         };
-        let busy = self.store.read(cx).has_pending_edits();
+        let busy = self.session.read(cx).has_pending_edits();
         let buttons = Self::render_display_buttons(&item, busy, cx);
         let controls = self
             .controls
             .as_ref()
             .filter(|controls| controls.item_id == item.id)
             .map(|controls| controls.view.clone());
-        let store = self.store.clone();
+        let session = self.session.clone();
         let item_id = item.id;
         let toggle = Rc::new(move |line: usize, _: &mut Window, cx: &mut App| {
-            store.update(cx, |store, cx| {
-                store.run_edit(move |wb| wb.toggle_item_mod_line(item_id, line), cx);
+            session.update(cx, |session, cx| {
+                session.run_edit(
+                    move |session| session.toggle_item_mod_line(item_id, line),
+                    cx,
+                );
             });
         });
         let card = ItemCardView::new(item.raw.clone(), self.display_preview.card().cloned())
@@ -200,8 +204,8 @@ impl ItemsTab {
 fn opened(
     tab: &gpui::WeakEntity<ItemsTab>,
     outcome: &EditOutcome,
-    store: &mut WorkbenchStore,
-    cx: &mut Context<WorkbenchStore>,
+    session: &mut SessionController,
+    cx: &mut Context<SessionController>,
 ) {
     match outcome {
         EditOutcome::Applied => {
@@ -210,7 +214,7 @@ fn opened(
                 cx.notify();
             });
         }
-        EditOutcome::Failed(message) => store.set_error(message.clone(), cx),
+        EditOutcome::Failed(message) => session.set_error(message.clone(), cx),
         EditOutcome::Dropped => {}
     }
 }

@@ -8,8 +8,8 @@ use serde_json::json;
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill};
 use crate::{Node, TestResult, data, item, tree};
 
-/// Item set 1 is empty. Item set 2 holds the body armour.
-const BODY_ARMOUR_IN_SECOND_SET: &str =
+/// Item set 1 is empty. Item set 2 holds the body armor.
+const BODY_ARMOR_IN_SECOND_SET: &str =
     "<ItemSet id=\"1\"/><ItemSet id=\"2\"><Slot name=\"Body Armour\" itemId=\"1\"/></ItemSet>";
 
 fn guardian_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
@@ -63,7 +63,7 @@ fn guardian_build_with_nodes(
     Ok(BuildDocument::parse(&xml)?)
 }
 
-/// The player wears `active_set`. Item 1 is a body armour with `lines`.
+/// The player wears `active_set`. Item 1 is a body armor with `lines`.
 fn run_guardian_in_sets(
     gem_attrs: &str,
     lines: &[&str],
@@ -87,7 +87,7 @@ fn run_guardian(
     gem_attrs: &str,
     lines: &[&str],
 ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
-    run_guardian_in_sets(gem_attrs, lines, 1, BODY_ARMOUR_IN_SECOND_SET)
+    run_guardian_in_sets(gem_attrs, lines, 1, BODY_ARMOR_IN_SECOND_SET)
 }
 
 const AURA: &[&str] = &["You and Nearby Allies have +25 to Maximum Life"];
@@ -113,7 +113,7 @@ fn guardian_uses_the_active_skill_index_after_a_disabled_vaal_effect() -> TestRe
         <Gem nameSpec="AnimateGuardian" enabled="true" skillMinionItemSet="1"/>
         <Gem nameSpec="AnimateGuardian" enabled="true" skillMinionItemSet="2"/>
     </Skill>"#;
-    let doc = guardian_build(group, AURA, 1, BODY_ARMOUR_IN_SECOND_SET)?;
+    let doc = guardian_build(group, AURA, 1, BODY_ARMOR_IN_SECOND_SET)?;
     assert_eq!(
         group_active_skill_entries(&bundle, &doc.skill_sets[0].groups[0])
             .iter()
@@ -123,7 +123,7 @@ fn guardian_uses_the_active_skill_index_after_a_disabled_vaal_effect() -> TestRe
     );
     let tree = tree(&[START_NODE])?;
     let out = calculate_build(&doc, &tree, &bundle, &crate::constants()?)?;
-    let baseline = guardian_build(group, &[], 1, BODY_ARMOUR_IN_SECOND_SET)?;
+    let baseline = guardian_build(group, &[], 1, BODY_ARMOR_IN_SECOND_SET)?;
     let baseline = calculate_build(&baseline, &tree, &bundle, &crate::constants()?)?;
     assert_eq!(out.stat("Life") - baseline.stat("Life"), 25.0);
     Ok(())
@@ -179,7 +179,7 @@ fn guardian_with_missing_item_set_falls_back_to_the_first_item_set() -> TestResu
 }
 
 #[test]
-fn guardian_item_per_socket_colour_auras_count_the_item_sockets() -> TestResult {
+fn guardian_item_per_socket_color_auras_count_the_item_sockets() -> TestResult {
     let gem = "enabled=\"true\" skillMinionItemSet=\"2\"";
     let base = life(gem, &["Sockets: B-B R"])?;
     let per_blue = life(
@@ -204,7 +204,7 @@ fn aura_gain(group: &str, nodes: &str) -> Result<f64, Box<dyn std::error::Error>
         Node(2, "NoSpells", "notable", &["Your Spells are disabled"]),
     ])?;
     let life = |lines: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
-        let doc = guardian_build_with_nodes(group, lines, 1, BODY_ARMOUR_IN_SECOND_SET, nodes)?;
+        let doc = guardian_build_with_nodes(group, lines, 1, BODY_ARMOR_IN_SECOND_SET, nodes)?;
         Ok(calculate_build(&doc, &tree, &bundle, &crate::constants()?)?.stat("Life"))
     };
     Ok(life(AURA)? - life(&[])?)

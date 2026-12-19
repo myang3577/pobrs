@@ -5,7 +5,7 @@ use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::SkillDef;
 
 use super::{lacks_required_item, skill_disabled};
-use crate::calc::breakdown::calcs::defence::reservation as reservation_breakdown;
+use crate::calc::breakdown::calcs::defense::reservation as reservation_breakdown;
 use crate::calc::buffs::gems::buff_effect::{build_skill_buff_setup, skill_cfg};
 use crate::calc::buffs::gems::{self, ActiveGem, GemEffect, GemGroup};
 use crate::calc::buffs::reservation::{

@@ -2,7 +2,7 @@
 
 use gpui::{Div, FontWeight, div, prelude::*, px};
 use pob_core::Game;
-use pob_workbench::settings::DesktopStatus;
+use pob_session::settings::DesktopStatus;
 
 use crate::header::game_metadata::{GAMES, game_label};
 use crate::widgets::colors;
@@ -18,7 +18,7 @@ pub(super) fn render_data_status(status: Option<&DesktopStatus>) -> Div {
 
 fn render_game_status(game: Game, status: Option<&DesktopStatus>) -> Div {
     let label = game_label(game);
-    let loaded = status.is_some_and(|s| s.status.loaded_games.contains(&game));
+    let loaded = status.is_some_and(|s| s.session_status.loaded_games.contains(&game));
     let restore_error = status
         .and_then(|s| s.restore_errors.iter().find(|error| error.game == game))
         .map(|error| format!("The {label} game data did not load: {}", error.message));

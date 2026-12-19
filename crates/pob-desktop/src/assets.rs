@@ -1,11 +1,10 @@
-//! GPUI [`AssetSource`] backed by [`pob_workbench::Workbench`] game assets.
+//! GPUI [`AssetSource`] backed by the process-wide [`pob_session::assets::AssetStore`].
 
 use std::borrow::Cow;
 
 use gpui::{AssetSource, Result, SharedString};
 use pob_core::Game;
-use pob_workbench::Workbench;
-use pob_workbench::assets::AssetError;
+use pob_session::assets::{AssetError, AssetStore};
 
 /// Formats a canonical GPUI asset path for `game` and a path relative to `<data>/assets/<game>/`.
 #[must_use]
@@ -24,26 +23,26 @@ fn parse_asset_path(path: &str) -> Option<(Game, &str)> {
     (!rel.is_empty()).then_some((game, rel))
 }
 
-/// Loads exported visual assets through [`Workbench::resolve_asset`].
+/// Loads exported visual assets through [`AssetStore::resolve_asset`].
 #[derive(Clone, Debug)]
-pub struct WorkbenchAssets {
-    workbench: Workbench,
+pub struct GameAssets {
+    assets: AssetStore,
 }
 
-impl WorkbenchAssets {
-    /// Creates an asset source backed by `workbench`.
+impl GameAssets {
+    /// Creates an asset source backed by `assets`.
     #[must_use]
-    pub const fn new(workbench: Workbench) -> Self {
-        Self { workbench }
+    pub const fn new(assets: AssetStore) -> Self {
+        Self { assets }
     }
 }
 
-impl AssetSource for WorkbenchAssets {
+impl AssetSource for GameAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         let Some((game, rel_path)) = parse_asset_path(path) else {
             return Ok(None);
         };
-        match self.workbench.resolve_asset(game, rel_path) {
+        match self.assets.resolve_asset(game, rel_path) {
             Ok(resolved) => {
                 let bytes = std::fs::read(resolved)?;
                 Ok(Some(Cow::Owned(bytes)))

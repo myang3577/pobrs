@@ -9,15 +9,15 @@ use gpui::{
     IntoElement, KeyBinding, MouseButton, Pixels, Render, ScrollHandle, Subscription, Task, Window,
     actions, anchored, deferred, div, point, prelude::*, px, rgb,
 };
-use pob_app::{BreakdownCellTooltip, CellBreakdownView};
+use pob_build::{BreakdownCellTooltip, CellBreakdownView};
 use pob_core::Game;
-use pob_workbench::views::calcs_tab::NodePreview;
+use pob_session::views::calcs_tab::NodePreview;
 use rubigo::{Scrollbar, Theme, layers};
 
+use crate::session::SessionController;
 use crate::widgets::breakdown::{BreakdownOptions, CellTooltipHover, render_breakdown_parts};
 use crate::widgets::breakdown_art::{BreakdownArt, render_cell_tooltip};
 use crate::widgets::item_card::ItemCardView;
-use crate::workbench::WorkbenchStore;
 
 actions!(
     calcs_breakdown,
@@ -66,7 +66,7 @@ struct PreviewKey {
 
 /// The popup of the breakdown of one cell.
 pub(crate) struct BreakdownPopup {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     breakdown: Option<CellBreakdownView>,
     anchor: Bounds<Pixels>,
     pinned: bool,
@@ -77,7 +77,7 @@ pub(crate) struct BreakdownPopup {
     preview_task: Option<Task<()>>,
     scroll: ScrollHandle,
     focus: FocusHandle,
-    _store_subscription: Subscription,
+    _session_subscription: Subscription,
 }
 
 impl EventEmitter<DismissBreakdown> for BreakdownPopup {}
@@ -89,12 +89,12 @@ impl Focusable for BreakdownPopup {
 }
 
 impl BreakdownPopup {
-    pub(super) fn new(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
-        let store_subscription = cx.observe(&store, |this, _, cx| {
+    pub(super) fn new(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
+        let session_subscription = cx.observe(&session, |this, _, cx| {
             this.refresh_preview(cx);
         });
         Self {
-            store,
+            session,
             breakdown: None,
             anchor: Bounds::default(),
             pinned: false,
@@ -105,7 +105,7 @@ impl BreakdownPopup {
             preview_task: None,
             scroll: ScrollHandle::new(),
             focus: cx.focus_handle(),
-            _store_subscription: store_subscription,
+            _session_subscription: session_subscription,
         }
     }
 
@@ -172,17 +172,17 @@ impl BreakdownPopup {
 
     /// The key of the preview of `node_id` in the current build.
     fn preview_key(&self, node_id: u32, cx: &App) -> Option<PreviewKey> {
-        let store = self.store.read(cx);
-        store.build().map(|build| PreviewKey {
+        let session = self.session.read(cx);
+        session.build().map(|build| PreviewKey {
             game: build.game,
             node_id,
-            revision: store.build_revision(),
+            revision: session.build_revision(),
         })
     }
 
     fn load_preview(&mut self, node_id: u32, cx: &mut Context<Self>) {
-        let store = self.store.read(cx);
-        let (Some(key), Some(build)) = (self.preview_key(node_id, cx), store.build()) else {
+        let session = self.session.read(cx);
+        let (Some(key), Some(build)) = (self.preview_key(node_id, cx), session.build()) else {
             self.preview = None;
             self.preview_task = None;
             return;
@@ -191,8 +191,8 @@ impl BreakdownPopup {
             return;
         }
         let allocated = build.allocated_nodes.clone();
-        let fetch = store.query(
-            move |workbench| workbench.passive_node_preview(key.game, node_id, &allocated),
+        let fetch = session.query(
+            move |session| session.passive_node_preview(key.game, node_id, &allocated),
             cx,
         );
         self.preview = Some((key, None));
@@ -244,11 +244,12 @@ impl BreakdownPopup {
     fn render_tooltip(&self, cx: &App) -> Option<AnyElement> {
         let hover = self.hover.as_ref()?;
         if let BreakdownCellTooltip::Item { item_id } = hover.tooltip {
-            let store = self.store.read(cx);
-            let build = store.build()?;
+            let session = self.session.read(cx);
+            let build = session.build()?;
             let item = build.all_items.iter().find(|item| item.id == item_id)?;
-            let manifest = store
-                .workbench()
+            let manifest = session
+                .build_session()
+                .assets()
                 .game_asset_manifest(build.game)
                 .ok()
                 .flatten();

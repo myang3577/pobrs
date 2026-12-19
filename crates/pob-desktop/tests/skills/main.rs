@@ -6,19 +6,22 @@ mod regressions;
 mod support;
 
 use gpui::{ClipboardItem, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
-use pob_app::MonsterLibrary;
+use pob_build::MonsterLibrary;
 use pob_core::Game;
 use pob_desktop::actions::{SelectTab2, Undo};
 use pob_desktop::tabs::TabId;
 use pob_desktop::tabs::skills::PasteSkillGroup;
-use pob_desktop::{DesktopApp, WorkbenchStore};
+use pob_desktop::{DesktopApp, SessionController};
 use pob_fixtures::DesktopFixture;
 
 use fixture::{click_row, click_selector, click_selector_with, write_skills_games};
 use support::{new_fixture, open_shell, write_both_games};
 
-fn last_group_label(store: &Entity<WorkbenchStore>, visual: &VisualTestContext) -> Option<String> {
-    store.read_with(visual, |s, _| {
+fn last_group_label(
+    session: &Entity<SessionController>,
+    visual: &VisualTestContext,
+) -> Option<String> {
+    session.read_with(visual, |s, _| {
         s.build()
             .and_then(|b| b.skills.last())
             .and_then(|g| g.label.clone())
@@ -31,7 +34,7 @@ fn open_skills_tab<'a>(
 ) -> Option<(
     DesktopFixture,
     Entity<DesktopApp>,
-    Entity<WorkbenchStore>,
+    Entity<SessionController>,
     &'a mut VisualTestContext,
 )> {
     let fixture = new_fixture(name)?;
@@ -42,35 +45,36 @@ fn open_skills_tab<'a>(
         data_dir.as_ref().err()
     );
     let data_dir = data_dir.ok()?;
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
     visual.dispatch_action(SelectTab2);
     visual.run_until_parked();
     assert_eq!(
         app.read_with(visual, |a, _| a.active_tab()),
         Some(TabId::Skills)
     );
-    Some((fixture, app, store, visual))
+    Some((fixture, app, session, visual))
 }
 
 #[gpui::test]
 fn new_group_focuses_gem_select_adds_gem_edits_level_and_deletes_all(cx: &mut TestAppContext) {
-    let Some((_fixture, app, store, visual)) = open_skills_tab("skills_new_and_add_gem", cx) else {
+    let Some((_fixture, app, session, visual)) = open_skills_tab("skills_new_and_add_gem", cx)
+    else {
         return;
     };
 
-    let initial_groups = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
+    let initial_groups = session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
     click_selector("skills-new-btn", visual);
     let _ = visual.refresh();
     visual.run_until_parked();
 
-    let after_new = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
+    let after_new = session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
     assert_eq!(after_new, initial_groups + 1);
 
     // Slot 1 gem combobox is auto-focused after clicking New; pick Fireball via Enter.
     visual.simulate_keystrokes("f i r e enter");
     visual.run_until_parked();
 
-    let first_gem = store.read_with(visual, |s, _| {
+    let first_gem = session.read_with(visual, |s, _| {
         s.build()
             .and_then(|b| b.skills.last())
             .and_then(|g| g.gems.first())
@@ -82,11 +86,11 @@ fn new_group_focuses_gem_select_adds_gem_edits_level_and_deletes_all(cx: &mut Te
     click_selector("skills-group-label", visual);
     visual.simulate_keystrokes("B o s s enter");
     visual.run_until_parked();
-    assert_eq!(last_group_label(&store, visual).as_deref(), Some("Boss"));
+    assert_eq!(last_group_label(&session, visual).as_deref(), Some("Boss"));
 
     // Remove gem via `x` button, then re-add via gem-select click + Delete All confirm modal.
     click_selector("skills-gem-remove-0", visual);
-    let after_remove = store.read_with(visual, |s, _| {
+    let after_remove = session.read_with(visual, |s, _| {
         s.build()
             .and_then(|b| b.skills.last())
             .map_or(0, |g| g.gems.len())
@@ -97,13 +101,14 @@ fn new_group_focuses_gem_select_adds_gem_edits_level_and_deletes_all(cx: &mut Te
     assert!(app.read_with(visual, DesktopApp::has_open_modal));
     click_selector("skills-confirm-delete-all-btn", visual);
     assert!(!app.read_with(visual, DesktopApp::has_open_modal));
-    let after_delete_all = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
+    let after_delete_all =
+        session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
     assert_eq!(after_delete_all, 0);
 }
 
 #[gpui::test]
 fn socket_list_click_modifiers_and_delete_confirmations_work(cx: &mut TestAppContext) {
-    let Some((_fixture, app, store, visual)) = open_skills_tab("skills_list_actions", cx) else {
+    let Some((_fixture, app, session, visual)) = open_skills_tab("skills_list_actions", cx) else {
         return;
     };
 
@@ -118,19 +123,19 @@ fn socket_list_click_modifiers_and_delete_confirmations_work(cx: &mut TestAppCon
     let _ = visual.refresh();
     visual.run_until_parked();
 
-    let count = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
+    let count = session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
     assert!(count >= 2);
     let last_idx = count - 1;
     let prev_idx = count - 2;
 
     // Ctrl+Click toggles enabled on prev_idx.
-    let was_enabled = store.read_with(visual, |s, _| {
+    let was_enabled = session.read_with(visual, |s, _| {
         s.build()
             .and_then(|b| b.skills.get(prev_idx))
             .is_some_and(|g| g.enabled)
     });
     click_row(prev_idx, MouseButton::Left, Modifiers::control(), visual);
-    let now_enabled = store.read_with(visual, |s, _| {
+    let now_enabled = session.read_with(visual, |s, _| {
         s.build()
             .and_then(|b| b.skills.get(prev_idx))
             .is_some_and(|g| g.enabled)
@@ -139,12 +144,12 @@ fn socket_list_click_modifiers_and_delete_confirmations_work(cx: &mut TestAppCon
 
     // Right-click sets main socket group.
     click_row(last_idx, MouseButton::Right, Modifiers::none(), visual);
-    let main_group = store.read_with(visual, |s, _| s.build().map(|b| b.main_socket_group));
+    let main_group = session.read_with(visual, |s, _| s.build().map(|b| b.main_socket_group));
     assert_eq!(main_group, u32::try_from(last_idx + 1).ok());
 
     // Ctrl+Right-click toggles Include in Full DPS.
     click_row(last_idx, MouseButton::Right, Modifiers::control(), visual);
-    let full_dps = store.read_with(visual, |s, _| {
+    let full_dps = session.read_with(visual, |s, _| {
         s.build()
             .and_then(|b| b.skills.get(last_idx))
             .is_some_and(|g| g.include_in_full_dps)
@@ -155,7 +160,7 @@ fn socket_list_click_modifiers_and_delete_confirmations_work(cx: &mut TestAppCon
     click_row(last_idx, MouseButton::Left, Modifiers::none(), visual);
     click_selector("skills-delete-btn", visual);
     assert!(!app.read_with(visual, DesktopApp::has_open_modal));
-    let after_empty_del = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
+    let after_empty_del = session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
     assert_eq!(after_empty_del, count - 1);
 
     // Deleting a non-empty group opens the confirmation modal, and confirming deletes it.
@@ -164,13 +169,15 @@ fn socket_list_click_modifiers_and_delete_confirmations_work(cx: &mut TestAppCon
     assert!(app.read_with(visual, DesktopApp::has_open_modal));
     click_selector("skills-confirm-delete-btn", visual);
     assert!(!app.read_with(visual, DesktopApp::has_open_modal));
-    let after_confirm_del = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
+    let after_confirm_del =
+        session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
     assert_eq!(after_confirm_del, count - 2);
 }
 
 #[gpui::test]
 fn copy_paste_and_diff_toggle_respect_text_controls_and_modals(cx: &mut TestAppContext) {
-    let Some((_fixture, app, store, visual)) = open_skills_tab("skills_paste_and_diffs", cx) else {
+    let Some((_fixture, app, session, visual)) = open_skills_tab("skills_paste_and_diffs", cx)
+    else {
         return;
     };
 
@@ -180,7 +187,7 @@ fn copy_paste_and_diff_toggle_respect_text_controls_and_modals(cx: &mut TestAppC
     visual.simulate_keystrokes("a r c enter");
     visual.run_until_parked();
 
-    let count_before = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
+    let count_before = session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
     let last_idx = count_before - 1;
     click_row(last_idx, MouseButton::Left, Modifiers::none(), visual);
 
@@ -193,18 +200,21 @@ fn copy_paste_and_diff_toggle_respect_text_controls_and_modals(cx: &mut TestAppC
     visual.dispatch_action(PasteSkillGroup);
     visual.run_until_parked();
 
-    let count_after = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
+    let count_after = session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
     assert_eq!(count_after, count_before + 1);
-    assert_eq!(last_group_label(&store, visual).as_deref(), Some("Pasted"));
+    assert_eq!(
+        last_group_label(&session, visual).as_deref(),
+        Some("Pasted")
+    );
 
     // Ctrl+D toggles the stat diff visibility.
-    let diffs_before = store.read_with(visual, |s, _| {
+    let diffs_before = session.read_with(visual, |s, _| {
         s.build()
             .is_some_and(|b| b.view_state.show_item_stat_differences)
     });
     visual.simulate_keystrokes("ctrl-d");
     visual.run_until_parked();
-    let diffs_after = store.read_with(visual, |s, _| {
+    let diffs_after = session.read_with(visual, |s, _| {
         s.build()
             .is_some_and(|b| b.view_state.show_item_stat_differences)
     });
@@ -224,7 +234,8 @@ fn copy_paste_and_diff_toggle_respect_text_controls_and_modals(cx: &mut TestAppC
     // Paste is blocked while a modal is open.
     visual.dispatch_action(PasteSkillGroup);
     visual.run_until_parked();
-    let count_while_modal = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
+    let count_while_modal =
+        session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
     assert_eq!(count_while_modal, count_after);
 
     selector.update(
@@ -237,12 +248,13 @@ fn copy_paste_and_diff_toggle_respect_text_controls_and_modals(cx: &mut TestAppC
 
 #[gpui::test]
 fn monster_library_modal_adds_removes_saves_and_undoes(cx: &mut TestAppContext) {
-    let Some((_fixture, app, store, visual)) = open_skills_tab("skills_monster_library", cx) else {
+    let Some((_fixture, app, session, visual)) = open_skills_tab("skills_monster_library", cx)
+    else {
         return;
     };
 
     app.update_in(visual, |a, window, cx| {
-        a.open_monster_library(MonsterLibrary::Spectres, window, cx);
+        a.open_monster_library(MonsterLibrary::Specters, window, cx);
     });
     visual.run_until_parked();
     assert!(app.read_with(visual, |a, _| a.is_monster_library_open()));
@@ -264,17 +276,17 @@ fn monster_library_modal_adds_removes_saves_and_undoes(cx: &mut TestAppContext) 
     click_selector("monster-library-save-btn", visual);
     assert!(!app.read_with(visual, |a, _| a.is_monster_library_open()));
 
-    let saved = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.spectres.len()));
+    let saved = session.read_with(visual, |s, _| s.build().map_or(0, |b| b.specters.len()));
     assert_eq!(saved, 1);
 
     // Undo reverts the library edit in a single step.
     visual.dispatch_action(Undo);
     visual.run_until_parked();
-    let undone = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.spectres.len()));
+    let undone = session.read_with(visual, |s, _| s.build().map_or(0, |b| b.specters.len()));
     assert_eq!(undone, 0);
 
     // Verify PoE 2 Beasts library opens cleanly as well.
-    store.update(visual, |s, cx| s.switch_game(Game::Poe2, cx));
+    session.update(visual, |s, cx| s.switch_game(Game::Poe2, cx));
     visual.run_until_parked();
     app.update_in(visual, |a, window, cx| {
         a.open_monster_library(MonsterLibrary::Beasts, window, cx);
@@ -288,12 +300,12 @@ fn monster_library_modal_adds_removes_saves_and_undoes(cx: &mut TestAppContext) 
 
 #[gpui::test]
 fn poe2_shift_right_click_opens_planner_note_and_empty_data_stays_safe(cx: &mut TestAppContext) {
-    let Some((_fixture, app, store, visual)) = open_skills_tab("skills_poe2_planner_note", cx)
+    let Some((_fixture, app, session, visual)) = open_skills_tab("skills_poe2_planner_note", cx)
     else {
         return;
     };
 
-    store.update(visual, |s, cx| s.switch_game(Game::Poe2, cx));
+    session.update(visual, |s, cx| s.switch_game(Game::Poe2, cx));
     visual.run_until_parked();
     click_selector("skills-new-btn", visual);
     let _ = visual.refresh();

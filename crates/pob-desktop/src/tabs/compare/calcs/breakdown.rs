@@ -6,8 +6,8 @@ use gpui::{
     AnyElement, App, Div, FontWeight, IntoElement, Pixels, SharedString, Window, deferred, div,
     prelude::*, px,
 };
-use pob_app::{BreakdownEntry, CellBreakdownPart, CellBreakdownView};
-use pob_workbench::views::compare::calcs::{common_value, entry_value, group_mods, mod_type_label};
+use pob_build::{BreakdownEntry, CellBreakdownPart, CellBreakdownView};
+use pob_session::views::compare::calcs::{common_value, entry_value, group_mods, mod_type_label};
 use rubigo::{Theme, layers};
 
 use super::CompareCalcs;

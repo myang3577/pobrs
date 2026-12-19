@@ -11,10 +11,10 @@ mod support;
 mod text;
 
 use gpui::{Bounds, Entity, Focusable, Modifiers, Pixels, TestAppContext, VisualTestContext};
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use pob_desktop::actions::SelectTab5;
 use pob_desktop::tabs::config::ConfigTab;
-use pob_desktop::{DesktopApp, WorkbenchStore};
+use pob_desktop::{DesktopApp, SessionController};
 use pob_fixtures::DesktopFixture;
 
 use support::{open_shell, write_both_games};
@@ -24,7 +24,7 @@ const CONFIG_XML: &str = r#"<PathOfBuilding><Build level="90" className="Maraude
 /// The shell on the Configuration tab of a calculated build.
 struct Config<'a> {
     app: Entity<DesktopApp>,
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     cx: &'a mut VisualTestContext,
 }
 
@@ -81,8 +81,8 @@ impl Config<'_> {
 
     /// The saved value of the config input `name`.
     fn saved(&mut self, name: &str) -> Option<String> {
-        self.store.read_with(self.cx, |store, _| {
-            store.build().and_then(|build| {
+        self.session.read_with(self.cx, |session, _| {
+            session.build().and_then(|build| {
                 build
                     .config
                     .iter()
@@ -100,16 +100,16 @@ impl Config<'_> {
 /// A shell with a calculated build, on the Configuration tab.
 fn open_config<'a>(fixture: &DesktopFixture, cx: &'a mut TestAppContext) -> Config<'a> {
     let data_dir = write_both_games(fixture);
-    let (app, store, visual) = open_shell(fixture, data_dir, cx);
-    store.update(visual, |store, cx| {
-        store.import_build(CONFIG_XML.to_owned(), ImportTarget::New, None, cx);
+    let (app, session, visual) = open_shell(fixture, data_dir, cx);
+    session.update(visual, |session, cx| {
+        session.import_build(CONFIG_XML.to_owned(), ImportTarget::New, None, cx);
     });
     visual.run_until_parked();
     visual.dispatch_action(SelectTab5);
     visual.run_until_parked();
     Config {
         app,
-        store,
+        session,
         cx: visual,
     }
 }

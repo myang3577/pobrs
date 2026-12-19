@@ -22,13 +22,14 @@ pub(super) use breakdown::{breakdown_item_source, colored_item_name};
 pub use card::{build_planner_item_text, item_card};
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
 use consumables::{record_active_consumable, record_flask};
-pub(super) use gear::{FlaskInputs, Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
+pub(super) use gear::{FlaskInputs, Gear, SlotDefense, WEAPON_DAMAGE, Weapon};
 use gear::{Locals, record_base_equipment};
 use local_mods::{is_local_item_mod, needs_hand_condition};
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
+pub(crate) use runes::prepare_saved_rune_lines;
 pub use runes::{character as character_runes, compatible_runes, resolved_runes, rune_influences};
 pub use slots::{
     SlotUnlocks, base_weapon_slot_name, equipment_off_hand_compatible, equipment_slot_available,
@@ -45,12 +46,8 @@ pub(super) use worn::worn_items;
 use self::lines::parse_per_socket;
 use super::setup::{Env, active_item_set};
 use super::tree::RadiusLine;
-use crate::item::{Item, LineFlag, ModLine};
+use crate::item::{Item, LineFlag};
 use crate::mod_parser::parse_mod_with_source;
-
-/// Line of an item whose idols do not need `CanUseBonded`.
-const BONDED_IDOLS: &str =
-    "Idols socketed in this item gain the benefits of their Bonded modifiers";
 
 /// An equipped item whose `Bonded:` lines and gear totals await `CanUseBonded` resolution.
 pub(super) struct DeferredBondedItem {
@@ -217,16 +214,6 @@ pub(super) fn allocated_name(text: &str) -> Option<&str> {
     text.trim().strip_prefix("Allocates ").map(str::trim)
 }
 
-/// Enabled modifier lines of an item. Catalysts, magnitudes, and runes do not scale their values.
-pub(super) fn unscaled_lines(raw: &RawItem) -> Vec<String> {
-    Item::from_raw_item(raw, None)
-        .active_lines()
-        .into_iter()
-        .filter(|line| !line.has(LineFlag::Disabled))
-        .map(ModLine::text)
-        .collect()
-}
-
 /// Enabled modifier lines of an item, with rune scaling applied. Rune lines stay as the item
 /// lists them.
 pub(super) fn enabled_lines(raw: &RawItem, data: &GameDataBundle) -> Vec<String> {
@@ -273,7 +260,7 @@ struct ItemContext {
     source: String,
     slot: String,
     sockets: u32,
-    is_armour: bool,
+    is_armor: bool,
     is_shield: bool,
     held: Held,
     spirit_source: SpiritSource,
@@ -358,9 +345,9 @@ fn apply_read_item(
         source: format!("Item:{}", item.name),
         slot: plain_slot.to_owned(),
         sockets: u32::try_from(filled.count()).unwrap_or(0),
-        is_armour: base.is_some_and(|b| b.armour.is_some()),
+        is_armor: base.is_some_and(|b| b.armor.is_some()),
         is_shield: base
-            .and_then(|b| b.armour.as_ref())
+            .and_then(|b| b.armor.as_ref())
             .is_some_and(|a| a.block_chance > 0.0),
         held: if base.is_some_and(|b| b.weapon.is_some()) {
             Held::Weapon
@@ -409,7 +396,7 @@ fn apply_item_lines(
     lines.retain(|line| !line.has(LineFlag::Disabled));
     let idols_are_bonded = lines
         .iter()
-        .any(|line| line.line.trim().eq_ignore_ascii_case(BONDED_IDOLS));
+        .any(|line| runes::unlocks_other_idols(&line.line));
     for line in lines {
         let text = scaling.line_text(line);
         if text.trim().eq_ignore_ascii_case("Reflects opposite Ring") {
@@ -417,7 +404,7 @@ fn apply_item_lines(
         }
         let is_idol = line.augment_kind.as_deref() == Some("Idol");
         if let Some(body) = strip_bonded(&text) {
-            if idols_are_bonded && is_idol {
+            if idols_are_bonded && is_idol && !line.from_idol_unlock_source {
                 apply_line(env, ctx, body, locals, scaling.mod_scale(line));
                 continue;
             }

@@ -1,14 +1,20 @@
 //! GPUI interaction tests for the `pob-desktop` shell, actions, close guard, game switching,
 //! background evaluation, startup build restore, and asset loading.
 
+mod activity;
+mod agents;
 mod builds;
 mod help;
 mod loadouts;
+#[cfg(target_os = "macos")]
+mod native_tabs;
 mod regressions;
 mod sets;
 #[path = "../support/mod.rs"]
 mod support;
 mod unsaved_import;
+mod window_tabs;
+mod windows;
 
 use std::path::Path;
 
@@ -16,9 +22,9 @@ use gpui::{AssetSource, Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::actions::{Redo, Save, ToggleAbout, Undo};
 use pob_desktop::assets::asset_path;
-use pob_desktop::{DesktopApp, WorkbenchAssets, WorkbenchStore};
+use pob_desktop::{DesktopApp, GameAssets, SessionController};
 use pob_fixtures::{DesktopFixture, write_desktop_asset};
-use pob_workbench::Workbench;
+use pob_session::{SessionKind, Sessions};
 pub(crate) use support::{new_fixture, open_shell, write_both_games};
 
 pub(crate) fn seed_saved_build(
@@ -28,11 +34,12 @@ pub(crate) fn seed_saved_build(
     level: Option<u32>,
     name: &str,
 ) {
-    let seed = Workbench::new(
+    let sessions = Sessions::new(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     );
-    seed.load_startup_data(&Ok(data_dir.to_path_buf()));
+    sessions.load_game_data(&Ok(data_dir.to_path_buf()));
+    let (_, seed) = sessions.open(SessionKind::Window, Game::Poe1);
     if game != Game::Poe1 {
         assert!(seed.switch_game(game).is_ok());
     }
@@ -43,10 +50,10 @@ pub(crate) fn seed_saved_build(
 }
 
 pub(crate) fn level_and_history(
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     visual: &VisualTestContext,
 ) -> (u32, bool, bool) {
-    store.read_with(visual, |s, _| {
+    session.read_with(visual, |s, _| {
         s.build().map_or((0, false, false), |b| {
             (b.level, b.session.can_undo, b.session.can_redo)
         })
@@ -59,9 +66,9 @@ fn background_evaluate_updates_sidebar(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (_app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (_app, session, visual) = open_shell(&fixture, data_dir, cx);
 
-    let (loaded_poe1, evaluated, player_blocks) = store.read_with(visual, |s, _| {
+    let (loaded_poe1, evaluated, player_blocks) = session.read_with(visual, |s, _| {
         let loaded = s.is_data_loaded(Game::Poe1);
         let build = s.build();
         let evaluated = build.is_some_and(|b| b.evaluated);
@@ -82,24 +89,24 @@ fn undo_and_redo_through_actions(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (_app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (_app, session, visual) = open_shell(&fixture, data_dir, cx);
 
-    let initial_level = store.read_with(visual, |s, _| s.build().map(|b| b.level));
+    let initial_level = session.read_with(visual, |s, _| s.build().map(|b| b.level));
     assert_eq!(initial_level, Some(1));
 
-    store.update(visual, |s, cx| {
+    session.update(visual, |s, cx| {
         s.set_build_header(Some(50), "Marauder".to_owned(), None, None, cx);
     });
     visual.run_until_parked();
-    assert_eq!(level_and_history(&store, visual), (50, true, false));
+    assert_eq!(level_and_history(&session, visual), (50, true, false));
 
     visual.dispatch_action(Undo);
     visual.run_until_parked();
-    assert_eq!(level_and_history(&store, visual), (1, false, true));
+    assert_eq!(level_and_history(&session, visual), (1, false, true));
 
     visual.dispatch_action(Redo);
     visual.run_until_parked();
-    assert_eq!(level_and_history(&store, visual), (50, true, false));
+    assert_eq!(level_and_history(&session, visual), (50, true, false));
 }
 
 #[gpui::test]
@@ -108,25 +115,25 @@ fn close_guard_asks_when_dirty_and_closes_when_clean(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
     // A clean build closes immediately without prompting.
     assert!(visual.simulate_close(), "clean build must allow closing");
     assert!(!app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
 
     // Edit the build to make it dirty.
-    store.update(visual, |s, cx| {
+    session.update(visual, |s, cx| {
         s.set_build_header(Some(42), "Marauder".to_owned(), None, None, cx);
     });
     visual.run_until_parked();
-    assert!(store.read_with(visual, |s, _| s.is_dirty()));
+    assert!(session.read_with(visual, |s, _| s.is_dirty()));
 
     // Closing a dirty build is blocked and opens the unsaved-changes modal.
     assert!(!visual.simulate_close(), "dirty build must block close");
     visual.run_until_parked();
     assert!(app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
 
-    // Cancelling closes the modal and keeps guarding future close requests.
+    // Canceling closes the modal and keeps guarding future close requests.
     app.update(visual, DesktopApp::cancel_pending_guard);
     visual.run_until_parked();
     assert!(!app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
@@ -151,9 +158,12 @@ fn game_switch_updates_header_and_sidebar(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
-    assert_eq!(store.read_with(visual, |s, _| s.active_game()), Game::Poe1);
+    assert_eq!(
+        session.read_with(visual, |s, _| s.active_game()),
+        Game::Poe1
+    );
 
     // Clean switch moves directly to PoE 2 and evaluates the new build.
     app.update(visual, |view, cx| {
@@ -161,7 +171,7 @@ fn game_switch_updates_header_and_sidebar(cx: &mut TestAppContext) {
     });
     visual.run_until_parked();
 
-    let (game, evaluated, sidebar_non_empty) = store.read_with(visual, |s, _| {
+    let (game, evaluated, sidebar_non_empty) = session.read_with(visual, |s, _| {
         let game = s.active_game();
         let build = s.build();
         let evaluated = build.is_some_and(|b| b.evaluated && b.game == Game::Poe2);
@@ -173,8 +183,8 @@ fn game_switch_updates_header_and_sidebar(cx: &mut TestAppContext) {
     assert!(sidebar_non_empty);
 
     // Dirty switch prompts before switching back to PoE 1.
-    store.update(visual, |s, cx| {
-        s.run_edit(|wb| wb.update_notes("Draft".to_owned()), cx);
+    session.update(visual, |s, cx| {
+        s.run_edit(|session| session.update_notes("Draft".to_owned()), cx);
     });
     visual.run_until_parked();
     app.update(visual, |view, cx| {
@@ -182,14 +192,20 @@ fn game_switch_updates_header_and_sidebar(cx: &mut TestAppContext) {
     });
     visual.run_until_parked();
     assert!(app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
-    assert_eq!(store.read_with(visual, |s, _| s.active_game()), Game::Poe2);
+    assert_eq!(
+        session.read_with(visual, |s, _| s.active_game()),
+        Game::Poe2
+    );
 
     // Discarding proceeds with the game switch.
     app.update_in(visual, |view, window, cx| {
         view.discard_pending_guard(window, cx);
     });
     visual.run_until_parked();
-    assert_eq!(store.read_with(visual, |s, _| s.active_game()), Game::Poe1);
+    assert_eq!(
+        session.read_with(visual, |s, _| s.active_game()),
+        Game::Poe1
+    );
 }
 
 #[gpui::test]
@@ -203,8 +219,8 @@ fn last_saved_build_reopens_at_launch(cx: &mut TestAppContext) {
     seed_saved_build(&fixture, &data_dir, Game::Poe2, Some(77), "Saved Witch");
 
     // Second session: launching DesktopApp reopens "Saved Witch" automatically.
-    let (_app, store, visual) = open_shell(&fixture, data_dir, cx);
-    let (game, level, name) = store.read_with(visual, |s, _| {
+    let (_app, session, visual) = open_shell(&fixture, data_dir, cx);
+    let (game, level, name) = session.read_with(visual, |s, _| {
         s.build().map_or((Game::Poe1, 0, None), |b| {
             (b.game, b.level, b.session.active_build_name.clone())
         })
@@ -220,7 +236,7 @@ fn about_modal_toggles_through_action(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, _store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, _session, visual) = open_shell(&fixture, data_dir, cx);
 
     assert!(!app.read_with(visual, |view, _| view.is_about_open()));
     visual.dispatch_action(ToggleAbout);
@@ -233,7 +249,7 @@ fn about_modal_toggles_through_action(cx: &mut TestAppContext) {
 }
 
 #[test]
-fn workbench_assets_loads_resolved_asset() {
+fn game_assets_loads_resolved_asset() {
     let Some(fixture) = new_fixture("assets") else {
         return;
     };
@@ -241,12 +257,12 @@ fn workbench_assets_loads_resolved_asset() {
     let expected = b"\x89PNG\r\n\x1a\ntest";
     assert!(write_desktop_asset(&data_dir, Game::Poe1, "sprites/test.png", expected).is_ok());
 
-    let workbench = Workbench::new(
+    let sessions = Sessions::new(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     );
-    workbench.load_startup_data(&Ok(data_dir));
-    let source = WorkbenchAssets::new(workbench);
+    sessions.load_game_data(&Ok(data_dir));
+    let source = GameAssets::new(sessions.assets().clone());
 
     let loaded = source.load(&asset_path(Game::Poe1, "sprites/test.png"));
     assert!(loaded.is_ok());
@@ -263,21 +279,21 @@ fn failed_edit_sets_error_banner_and_next_edit_clears_it(cx: &mut TestAppContext
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (_app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (_app, session, visual) = open_shell(&fixture, data_dir, cx);
 
-    assert!(store.read_with(visual, |s, _| s.error().is_none()));
+    assert!(session.read_with(visual, |s, _| s.error().is_none()));
 
-    store.update(visual, |s, cx| {
+    session.update(visual, |s, cx| {
         s.set_build_header(Some(50), "NonexistentClass".to_owned(), None, None, cx);
     });
     visual.run_until_parked();
-    assert!(store.read_with(visual, |s, _| s.error().is_some()));
+    assert!(session.read_with(visual, |s, _| s.error().is_some()));
 
-    store.update(visual, |s, cx| {
+    session.update(visual, |s, cx| {
         s.set_build_header(Some(50), "Marauder".to_owned(), None, None, cx);
     });
     visual.run_until_parked();
-    assert!(store.read_with(visual, |s, _| s.error().is_none()));
+    assert!(session.read_with(visual, |s, _| s.error().is_none()));
 }
 
 #[gpui::test]
@@ -290,16 +306,19 @@ fn save_action_saves_named_build_and_clears_dirty(cx: &mut TestAppContext) {
     // Seed a named build so Save writes directly to its file.
     seed_saved_build(&fixture, &data_dir, Game::Poe1, None, "Named Build");
 
-    let (_app, store, visual) = open_shell(&fixture, data_dir, cx);
-    assert!(!store.read_with(visual, |s, _| s.is_dirty()));
+    let (_app, session, visual) = open_shell(&fixture, data_dir, cx);
+    assert!(!session.read_with(visual, |s, _| s.is_dirty()));
 
-    store.update(visual, |s, cx| {
-        s.run_edit(|wb| wb.update_notes("Updated notes".to_owned()), cx);
+    session.update(visual, |s, cx| {
+        s.run_edit(
+            |session| session.update_notes("Updated notes".to_owned()),
+            cx,
+        );
     });
     visual.run_until_parked();
-    assert!(store.read_with(visual, |s, _| s.is_dirty()));
+    assert!(session.read_with(visual, |s, _| s.is_dirty()));
 
     visual.dispatch_action(Save);
     visual.run_until_parked();
-    assert!(!store.read_with(visual, |s, _| s.is_dirty()));
+    assert!(!session.read_with(visual, |s, _| s.is_dirty()));
 }

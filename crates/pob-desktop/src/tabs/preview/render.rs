@@ -5,8 +5,8 @@ use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, Render, SharedString, Window, div,
     prelude::*, px, relative,
 };
-use pob_workbench::BuildView;
-use pob_workbench::views::preview::{
+use pob_session::BuildView;
+use pob_session::views::preview::{
     PreviewHeader, PreviewStat, PreviewStatGroup, preview_header, preview_stat_groups,
 };
 use rubigo::{Button, TextTooltip, Theme};
@@ -226,7 +226,7 @@ impl Render for PreviewTab {
             .track_scroll(&self.scroll)
             .text_size(theme.text.size)
             .line_height(relative(theme.text.line_height));
-        let Some(build) = self.store.read(cx).build() else {
+        let Some(build) = self.session.read(cx).build() else {
             return panel.child(muted("Import a build to preview it.", cx));
         };
         let loadout = div()

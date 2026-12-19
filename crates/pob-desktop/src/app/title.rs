@@ -1,0 +1,93 @@
+//! The window title, which is also the label of the window tab. It names the build and the
+//! session ID of the window, so that the user can tell which window an agent means.
+
+use gpui::{App, SystemWindowTabController, Window};
+use pob_core::Game;
+use pob_session::SessionId;
+
+use super::DesktopApp;
+use crate::header::current_class_name;
+use crate::header::game_metadata::display_build_name;
+use crate::session::SessionController;
+use crate::sidebar::main_skill::main_skill_name;
+
+impl DesktopApp {
+    /// Sets the window title and its tab label when the label changed.
+    pub(super) fn sync_window_title(&mut self, window: &mut Window, cx: &mut App) {
+        let title = window_title(self.session.read(cx));
+        if title != self.window_title {
+            window.set_window_title(&title);
+            // GPUI does not pass a new window title to the tabs that the app draws.
+            let id = window.window_handle().window_id();
+            SystemWindowTabController::update_tab_title(cx, id, title.clone().into());
+            self.window_title = title;
+        }
+    }
+}
+
+/// The parts of a build that its window label shows.
+#[derive(Debug, Clone, Copy)]
+struct BuildLabel<'a> {
+    game: Game,
+    /// The saved build path, for example `folder/My Build`.
+    saved_name: Option<&'a str>,
+    /// The display name of the main skill, as the sidebar shows it.
+    main_skill: Option<&'a str>,
+    class: &'a str,
+    ascendancy: Option<&'a str>,
+    level: u32,
+}
+
+fn window_title(controller: &SessionController) -> String {
+    let id = controller.build_session().id();
+    let dirty = controller.is_dirty();
+    let Some(build) = controller.build() else {
+        return window_label(id, None, dirty);
+    };
+    let class = current_class_name(build);
+    let label = BuildLabel {
+        game: build.game,
+        saved_name: build.session.active_build_name.as_deref(),
+        main_skill: main_skill_name(build),
+        class: &class,
+        ascendancy: build.ascend_class_name.as_deref(),
+        level: build.level,
+    };
+    window_label(id, Some(&label), dirty)
+}
+
+/// The window label of session `id`, for example `• PoE 2 · Spark Stormweaver 90 · w4`:
+///
+/// - `•` when the build has unsaved changes;
+/// - `PoE 2` for a `PoE` 2 build;
+/// - the saved build name, else the main skill with the ascendancy (else the class) and the
+///   level, else `New <class> build`;
+/// - the session ID. Before the window has a build, the label is only the session ID.
+fn window_label(id: SessionId, build: Option<&BuildLabel<'_>>, dirty: bool) -> String {
+    let mut label = String::new();
+    if dirty {
+        label.push_str("• ");
+    }
+    if let Some(build) = build {
+        if build.game == Game::Poe2 {
+            label.push_str("PoE 2 · ");
+        }
+        let character = build
+            .ascendancy
+            .filter(|name| !name.is_empty() && *name != "None")
+            .unwrap_or(build.class);
+        let name = match (build.saved_name, build.main_skill) {
+            (Some(name), _) => display_build_name(name).to_owned(),
+            (None, Some(skill)) => format!("{skill} {character} {}", build.level),
+            (None, None) => format!("New {} build", build.class),
+        };
+        label.push_str(&name);
+        label.push_str(" · ");
+    }
+    label.push_str(&id.to_string());
+    label
+}
+
+#[cfg(test)]
+#[path = "title_tests.rs"]
+mod tests;

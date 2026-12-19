@@ -160,9 +160,9 @@ pub struct Poe1MonsterTables {
     /// Life of a monster with the life scaling `AltLife2`.
     #[serde(rename = "monsterLifeTable3")]
     pub life_alt_2: MonsterTable,
-    /// Armour.
+    /// Armor.
     #[serde(rename = "monsterArmourTable")]
-    pub armour: MonsterTable,
+    pub armor: MonsterTable,
     /// Evasion rating.
     #[serde(rename = "monsterEvasionTable")]
     pub evasion: MonsterTable,

@@ -22,7 +22,7 @@ impl TreeTab {
     pub(crate) fn render_dialogs(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let mut out = Vec::new();
         let build = self.shown_build(cx);
-        let game = self.store.read(cx).active_game();
+        let game = self.session.read(cx).active_game();
 
         if let Some(target) = self.mastery.target()
             && let Some(tree) = &self.tree
@@ -37,7 +37,7 @@ impl TreeTab {
                 &taken,
                 self.diff.show_diffs() && self.role.edits_active(),
                 ModalContext {
-                    store: &self.store,
+                    session: &self.session,
                     access: |t: &mut Self| &mut t.mastery,
                     cx,
                 },
@@ -52,18 +52,21 @@ impl TreeTab {
             tattoo: |t: &mut Self| &mut t.choices.tattoo,
             note: |t: &mut Self| &mut t.choices.note,
         };
-        if let Some(modal) = self.choices.render(build, &self.store, &choice_access, cx) {
+        if let Some(modal) = self
+            .choices
+            .render(build, &self.session, &choice_access, cx)
+        {
             out.push(modal);
         }
         if let Some(modal) =
             self.reset
-                .render_modal(game, self.store.clone(), |t: &mut Self| &mut t.reset, cx)
+                .render_modal(game, self.session.clone(), |t: &mut Self| &mut t.reset, cx)
         {
             out.push(modal);
         }
         if let Some(modal) =
             self.version
-                .render_modals(&self.store, |t: &mut Self| &mut t.version, cx)
+                .render_modals(&self.session, |t: &mut Self| &mut t.version, cx)
         {
             out.push(modal);
         }
@@ -101,7 +104,7 @@ impl TreeTab {
             },
             |t: &mut Self, cx| t.step_search(MatchStep::Previous, cx),
             |t: &mut Self, window, cx| {
-                t.timeless.open(t.store.clone(), window, cx);
+                t.timeless.open(t.session.clone(), window, cx);
                 cx.notify();
             },
             |t: &mut Self, checked, cx| t.set_power_shown(checked, cx),
@@ -113,11 +116,11 @@ impl TreeTab {
     fn toggle_power_report(&mut self, cx: &mut Context<Self>) {
         self.power.toggle_report();
         self.power_report.sync(
-            self.store.read(cx).build_generation(),
+            self.session.read(cx).build_generation(),
             self.power.metric(),
             self.power.report_open(),
             |id| {
-                self.store
+                self.session
                     .read(cx)
                     .build()
                     .is_some_and(|b| b.allocated_nodes.contains(&id))
@@ -189,12 +192,12 @@ impl TreeTab {
         let editable = self
             .role
             .edits_active()
-            .then(|| self.store.read(cx).build());
+            .then(|| self.session.read(cx).build());
         let socket_popover = editable.flatten().and_then(|build| {
             self.socket_popover.render(
                 build,
                 ModalContext {
-                    store: &self.store,
+                    session: &self.session,
                     access: |t: &mut Self| &mut t.socket_popover,
                     cx,
                 },
@@ -256,13 +259,13 @@ impl Render for TreeTab {
             });
             return tab_frame().child(stage).children(footer).into_any_element();
         }
-        let game = self.store.read(cx).active_game();
-        let has_build = self.store.read(cx).build().is_some();
+        let game = self.session.read(cx).active_game();
+        let has_build = self.session.read(cx).build().is_some();
         let toolbar_el = self.render_toolbar_bar(game, has_build, has_tree, cx);
         let convert_bar = has_tree
             .then(|| {
                 self.version.render_convert_bar(
-                    self.store.clone(),
+                    self.session.clone(),
                     |t: &mut Self| &mut t.version,
                     cx,
                 )

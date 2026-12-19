@@ -187,17 +187,17 @@ fn render_results_pane(
 
 struct ResultRowMeta<'a> {
     jewel_name: &'a str,
-    socket: Option<&'a pob_app::TimelessSocketOption>,
+    socket: Option<&'a pob_build::TimelessSocketOption>,
     socket_allocate: bool,
     order: &'a [String],
-    mods: &'a [pob_app::TimelessModOption],
+    mods: &'a [pob_build::TimelessModOption],
     is_added: bool,
     disabled: bool,
 }
 
 fn render_result_row(
     ix: usize,
-    seed_match: &pob_app::TimelessSeedMatch,
+    seed_match: &pob_build::TimelessSeedMatch,
     meta: &ResultRowMeta<'_>,
     theme: &Theme,
     cx: &Context<TimelessFinderEntity>,

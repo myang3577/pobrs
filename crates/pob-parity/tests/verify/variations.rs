@@ -43,7 +43,7 @@ fn a_failing_variation_goes_in_the_ledger_file_of_its_kind() -> TestResult {
     let report = fixture.verify(game)?;
     assert_eq!(items(&report)?, [0, 1, 0]);
     assert_eq!(report.ledger.new_failures, std::slice::from_ref(&id));
-    let count = write_ledger(&fixture.corpus, &fixture.ledger, &fixture.bundle(game)?)?;
+    let count = write_ledger(&fixture.corpus, &fixture.ledger, &fixture.game_data(game)?)?;
     assert_eq!(count, 1);
     let text = fs::read_to_string(fixture.ledger.join("poe1/variations/items.txt"))?;
     assert_eq!(text, format!("{id}\n"));

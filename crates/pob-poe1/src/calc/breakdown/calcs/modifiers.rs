@@ -2,7 +2,7 @@
 
 use pob_core::breakdown::Breakdowns;
 use pob_core::breakdown::lua_format::ne;
-use pob_core::breakdown::offence;
+use pob_core::breakdown::offense;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 /// `breakdown.mod`: increased and more modifiers of `names`, when they change the value.
@@ -14,7 +14,7 @@ pub(in crate::calc) fn mod_lines(
 ) -> Option<Vec<String>> {
     let inc = db.sum(ModType::Inc, names, cfg);
     let more = db.more(names, cfg);
-    (inc != 0.0 || ne(more, 1.0)).then(|| offence::mod_lines(inc, more))
+    (inc != 0.0 || ne(more, 1.0)).then(|| offense::mod_lines(inc, more))
 }
 
 /// `breakdown[name] = breakdown.mod(...)`, which removes the breakdown when the modifiers do not

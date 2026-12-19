@@ -68,7 +68,7 @@ fn passive_point_grants_add_extra_points() {
 }
 
 #[test]
-fn energy_shield_on_block_scales_with_armour() {
+fn energy_shield_on_block_scales_with_armor() {
     let m = single("Recover Energy Shield equal to 2% of Armour when you Block");
     assert_eq!(m.name, "EnergyShieldOnBlock");
     assert!(m.tags.iter().any(|t| matches!(

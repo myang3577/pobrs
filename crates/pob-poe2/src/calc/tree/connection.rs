@@ -78,7 +78,7 @@ pub fn disconnected_nodes(
     let in_keystone_radius = |id: u32, radius: usize| {
         keystones
             .iter()
-            .any(|(_, centre)| *centre != id && geometry.within(data, *centre, radius, id))
+            .any(|(_, center)| *center != id && geometry.within(data, *center, radius, id))
     };
     let supported = |id: u32| {
         let kind = tree.node(id).map(|node| node.kind);
@@ -95,10 +95,10 @@ pub fn disconnected_nodes(
                 }
                 Unconnected::Keystone(name, radius) => {
                     kind != Some(NodeKind::JewelSocket)
-                        && keystones.iter().any(|(keystone, centre)| {
+                        && keystones.iter().any(|(keystone, center)| {
                             keystone == name
-                                && *centre != id
-                                && geometry.within(data, *centre, *radius, id)
+                                && *center != id
+                                && geometry.within(data, *center, *radius, id)
                         })
                 }
             })

@@ -7,8 +7,8 @@ use gpui::{
     AnyElement, App, Bounds, Context, Div, FontWeight, IntoElement, Pixels, SharedString, Window,
     div, prelude::*, px,
 };
-use pob_workbench::BuildView;
-use pob_workbench::views::preview::{PreviewGearEntry, preview_gear};
+use pob_session::BuildView;
+use pob_session::views::preview::{PreviewGearEntry, preview_gear};
 use rubigo::Theme;
 
 use super::PreviewTab;
@@ -116,13 +116,14 @@ impl PreviewTab {
     /// The card of the hovered Gear item, beside its row.
     pub(super) fn render_gear_card(&self, window: &Window, cx: &App) -> Option<AnyElement> {
         let hover = self.gear_hover.as_ref()?;
-        let store = self.store.read(cx);
-        let build = store.build()?;
+        let session = self.session.read(cx);
+        let build = session.build()?;
         let entries = preview_gear(build);
         let entry = entries.iter().find(|entry| entry.key == hover.key)?;
         let item = entry.item;
-        let manifest = store
-            .workbench()
+        let manifest = session
+            .build_session()
+            .assets()
             .game_asset_manifest(build.game)
             .ok()
             .flatten();

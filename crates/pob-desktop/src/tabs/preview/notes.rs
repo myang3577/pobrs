@@ -1,7 +1,7 @@
 //! The Notes section of the Preview tab: the build notes in their colours.
 
 use gpui::{App, Div, HighlightStyle, Hsla, ParentElement, Styled, StyledText, px, rgb};
-use pob_workbench::views::preview::preview_notes;
+use pob_session::views::preview::preview_notes;
 use rubigo::Theme;
 
 use super::render::{panel, titled_section};

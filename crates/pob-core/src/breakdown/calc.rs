@@ -11,7 +11,7 @@ pub struct CalcBreakdown {
     pub lines: Vec<String>,
     /// Tables, in the order that upstream shows them.
     pub tables: Vec<BreakdownTable>,
-    /// Radius of an area, in tenths of a metre, for upstream's picture of the area.
+    /// Radius of an area, in tenths of a meter, for upstream's picture of the area.
     pub radius: Option<f64>,
     /// Modifiers that the breakdown lists (`modList`).
     pub mods: Vec<BreakdownEntry>,
@@ -28,10 +28,10 @@ pub struct BreakdownTable {
     pub columns: Vec<String>,
     /// Cells of each row. An empty cell has no value.
     pub rows: Vec<Vec<String>>,
-    /// Indexes of the rows of a slots table that an armour item with a positive base gives
+    /// Indexes of the rows of a slots table that an armor item with a positive base gives
     /// (`PoE` 1 `gearOnly`).
     pub gear_rows: Vec<usize>,
-    /// Indexes of all rows of a slots table that an armour item gives regardless of base
+    /// Indexes of all rows of a slots table that an armor item gives regardless of base
     /// (`PoE` 2 `gearOnly`).
     pub gear_rows_all: Vec<usize>,
     /// Zero-based column indexes whose numeric cells right-align (`col.right`).
@@ -123,7 +123,7 @@ impl BreakdownTable {
         table
     }
 
-    /// The slots table of upstream (`breakdown.slots`), for the defences of gear.
+    /// The slots table of upstream (`breakdown.slots`), for the defenses of gear.
     #[must_use]
     pub fn slots() -> Self {
         let mut table = Self::new(&["Base", "Inc/red", "More/less", "Total", "Source", "Name"]);

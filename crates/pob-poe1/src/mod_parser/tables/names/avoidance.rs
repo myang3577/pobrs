@@ -6,7 +6,7 @@ use crate::mod_parser::tag::{cond, global};
 use super::{NameEntry, name, name_with};
 
 pub(super) static AVOIDANCE_NAMES: &[NameEntry] = &[
-    // Other defences
+    // Other defenses
     name("to dodge attacks", &["AttackDodgeChance"]),
     name("to dodge attack hits", &["AttackDodgeChance"]),
     name("to dodge spells", &["SpellDodgeChance"]),

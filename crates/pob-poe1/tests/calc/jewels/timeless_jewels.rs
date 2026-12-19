@@ -291,7 +291,7 @@ fn might_of_the_vaal_sums_the_rolls_of_equal_additions() -> TestResult {
 }
 
 #[test]
-fn legacy_of_the_vaal_uses_the_defence_base_for_a_negative_bias() -> TestResult {
+fn legacy_of_the_vaal_uses_the_defense_base_for_a_negative_bias() -> TestResult {
     let nodes = &[1, 10, 15];
     let (str_base, dex_base, int_base) = base(nodes)?;
     let bundle = vaal_data("vaal-eight")?;
@@ -397,7 +397,7 @@ fn a_tattoo_that_a_timeless_jewel_replaces_does_not_count() -> TestResult {
     tattoo.name = "Tattoo of the Valako".to_owned();
     tattoo.override_type = "ValakoTattoo".to_owned();
     bundle.tattoos.push(tattoo);
-    // A buff of +1 Armour for each allocated Valako tattoo.
+    // A buff of +1 Armor for each allocated Valako tattoo.
     add_skill(
         &mut bundle,
         &SkillSpec {
@@ -421,7 +421,7 @@ fn a_tattoo_that_a_timeless_jewel_replaces_does_not_count() -> TestResult {
     write_vanity(&bundle, &[0, 0], &[0, 15])?;
     let tattoos = r#"<Overrides><Override nodeId="11" dn="Tattoo of the Valako"></Override><Override nodeId="13" dn="Tattoo of the Valako"></Override></Overrides>"#;
     let counter = group(&["TattooCounter"]);
-    let armour = |line: &'static str, groups: &str| -> Result<f64, Box<dyn std::error::Error>> {
+    let armor = |line: &'static str, groups: &str| -> Result<f64, Box<dyn std::error::Error>> {
         let scenario = Scenario {
             lines: line,
             nodes: &[1, 10, 11, 13],
@@ -431,7 +431,7 @@ fn a_tattoo_that_a_timeless_jewel_replaces_does_not_count() -> TestResult {
         };
         Ok(scenario.run_with(&bundle)?.stat("Armour"))
     };
-    assert_eq!(armour("", &counter)? - armour("", "")?, 2.0);
-    assert_eq!(armour(VAAL, &counter)? - armour(VAAL, "")?, 1.0);
+    assert_eq!(armor("", &counter)? - armor("", "")?, 2.0);
+    assert_eq!(armor(VAAL, &counter)? - armor(VAAL, "")?, 1.0);
     Ok(())
 }

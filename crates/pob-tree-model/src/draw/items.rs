@@ -146,8 +146,8 @@ pub enum Segment {
         start: f64,
         /// The end angle.
         end: f64,
-        /// Whether the arc runs anticlockwise from `start` to `end`.
-        anticlockwise: bool,
+        /// Whether the arc runs counterclockwise from `start` to `end`.
+        counterclockwise: bool,
     },
     /// A whole circle.
     Circle {

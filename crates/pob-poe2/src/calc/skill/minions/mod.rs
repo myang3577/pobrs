@@ -19,12 +19,12 @@ use pob_data_gen::constants::{Poe2Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
 use super::{MainSkill, MinionUse, enabled_groups, group_active_skills};
-use crate::calc::breakdown::calcs::defence::hit_pool;
+use crate::calc::breakdown::calcs::defense::hit_pool;
 use crate::calc::config::equipment::weapon_conditions;
-use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve_skill};
+use crate::calc::offense::{ResolvedSkill, apply_minion_skill_conditions, resolve_skill};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
-use crate::calc::{defence, ehp};
+use crate::calc::{defense, ehp};
 pub(in crate::calc) use base::minion_level;
 pub(in crate::calc) use buffs::{
     MinionBuff, MinionCastBuffs, inner_mods, list_entry_mod, listed_mods, minion_modifiers,
@@ -258,7 +258,7 @@ fn enemy_copy(env: &Env) -> ModDB<'static> {
     db
 }
 
-/// Adds the life of the damageable spectres and companions, which take a part of the hits before
+/// Adds the life of the damageable specters and companions, which take a part of the hits before
 /// the player (`CalcPerform.lua:3459-3510`).
 pub(in crate::calc) fn add_ally_life(
     env: &mut Env,
@@ -266,13 +266,13 @@ pub(in crate::calc) fn add_ally_life(
     (data, constants): (&GameDataBundle, &Poe2Constants),
     out: &mut CalcOutput,
 ) {
-    let is_spectre = |minion: &Minion<'_>| minion.kind.origin == Origin::Spectre;
+    let is_specter = |minion: &Minion<'_>| minion.kind.origin == Origin::Specter;
     let is_companion = |minion: &Minion<'_>| minion.summon_types.contains("Companion");
     for (total, names, is_ally) in [
         (
             "TotalSpectreLife",
             &["TakenFromSpectresBeforeYou"][..],
-            &is_spectre as &dyn Fn(&Minion<'_>) -> bool,
+            &is_specter as &dyn Fn(&Minion<'_>) -> bool,
         ),
         (
             "TotalCompanionLife",
@@ -317,7 +317,7 @@ fn ally_lives(
             };
             if is_ally(&minion) && !minion.summon_types.contains("MinionsAreUndamagable") {
                 let name = minion.kind.def.name.clone();
-                lives.push((name, defence::life(&mut minion.env)));
+                lives.push((name, defense::life(&mut minion.env)));
             }
         }
     }

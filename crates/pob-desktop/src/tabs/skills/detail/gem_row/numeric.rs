@@ -1,8 +1,8 @@
 //! Numeric field edit-binding and flushing for [`super::GemRowControls`].
 
 use gpui::{Context, Entity, Window, prelude::*};
-use pob_app::GemUpdate;
-use pob_workbench::views::skill_views::GemView;
+use pob_build::GemUpdate;
+use pob_session::views::skill_views::GemView;
 use rubigo::{NumberField, NumberFieldEvent, TextInputEvent};
 
 use super::GemRowControls;
@@ -119,7 +119,7 @@ impl GemRowControls {
         let Some(edit) = edit else {
             return;
         };
-        if !edit.group.is_current_in(self.store.read(cx)) {
+        if !edit.group.is_current_in(self.session.read(cx)) {
             return;
         }
         let next = clamp_u32(val, spec.min, spec.max);
@@ -127,8 +127,8 @@ impl GemRowControls {
             return;
         }
         let (gi, idx) = (edit.group.group_index, edit.gem_index);
-        self.store.update(cx, |store, cx| {
-            store.update_gem(gi, idx, (spec.build_patch)(next), cx);
+        self.session.update(cx, |session, cx| {
+            session.update_gem(gi, idx, (spec.build_patch)(next), cx);
         });
     }
 }

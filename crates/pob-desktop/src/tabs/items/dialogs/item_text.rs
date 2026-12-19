@@ -6,15 +6,15 @@ use gpui::{
     AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, div, px,
 };
-use pob_workbench::views::items::item_text::{RARITIES, dialog_item_text, edited_text, rarity_of};
+use pob_session::views::items::item_text::{RARITIES, dialog_item_text, edited_text, rarity_of};
 use rubigo::{TextArea, TextAreaEvent};
 
 use super::{
     EditingDialog, ItemDialogEvent, apply_edit, cancel_button, dialog_body, footer_button,
     item_modal,
 };
+use crate::session::SessionController;
 use crate::tabs::items::choice::{self, Choice};
-use crate::workbench::WorkbenchStore;
 
 /// Width of the rarity drop-down: its longest rarity.
 const RARITY_WIDTH: f32 = 80.;
@@ -23,7 +23,7 @@ const TEXT_ROWS: usize = 24;
 
 /// The item text dialog.
 pub struct ItemTextDialog {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     /// Whether the dialog creates a new item, else it edits the display item.
     creating: bool,
     rarity: Choice<&'static str>,
@@ -48,7 +48,7 @@ impl EditingDialog for ItemTextDialog {
 impl ItemTextDialog {
     /// The dialog of the display item text `raw`, or of a new item when `raw` is `None`.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         raw: Option<&str>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -78,7 +78,7 @@ impl ItemTextDialog {
             }
         });
         let mut dialog = Self {
-            store,
+            session,
             creating: raw.is_none(),
             rarity,
             chosen_rarity: rarity_of(raw_text),
@@ -110,14 +110,14 @@ impl ItemTextDialog {
 
     fn submit(&mut self, cx: &mut Context<Self>) {
         let raw = dialog_item_text(self.text.read(cx).text().as_ref(), self.chosen_rarity);
-        let store = self.store.clone();
+        let session = self.session.clone();
         if self.creating {
             apply_edit(
                 self,
-                &store,
-                move |wb| {
-                    let text = wb.updated_item_text(&raw).unwrap_or(raw);
-                    wb.open_item_text(&text)
+                &session,
+                move |session| {
+                    let text = session.updated_item_text(&raw).unwrap_or(raw);
+                    session.open_item_text(&text)
                 },
                 ItemDialogEvent::Opened,
                 cx,
@@ -125,8 +125,8 @@ impl ItemTextDialog {
         } else {
             apply_edit(
                 self,
-                &store,
-                move |wb| wb.set_display_item_text(&raw),
+                &session,
+                move |session| session.set_display_item_text(&raw),
                 ItemDialogEvent::Closed,
                 cx,
             );

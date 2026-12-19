@@ -5,8 +5,8 @@ use gpui::{
     Styled, Window, deferred, div, prelude::*, px, relative,
 };
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
-use pob_workbench::views::config_tab::layout::{SECTION_GAP, SECTION_WIDTH};
-use pob_workbench::views::config_tab::tooltip::{TooltipLine, TooltipTone};
+use pob_session::views::config_tab::layout::{SECTION_GAP, SECTION_WIDTH};
+use pob_session::views::config_tab::tooltip::{TooltipLine, TooltipTone};
 use rubigo::{Button, Checkbox, Theme};
 
 use super::ConfigTab;
@@ -52,7 +52,7 @@ fn notice(catalog: &Catalog) -> Option<String> {
     }
 }
 
-/// The colour of a label: green when a source grants the condition, red when invalid.
+/// The color of a label: green when a source grants the condition, red when invalid.
 fn label_color(option: &OptionModel, normal: Hsla) -> Hsla {
     if option.invalid {
         colors::danger()
@@ -165,7 +165,7 @@ impl ConfigTab {
         if !self.hover.shows(id) {
             return None;
         }
-        let build = self.store.read(cx).build()?;
+        let build = self.session.read(cx).build()?;
         let theme = Theme::get(cx);
         let lines = tooltip_lines(option, self.hover.pointed(id), build);
         let diff = self.preview.read(cx).diff(option.diff_heading(), cx);
@@ -328,8 +328,8 @@ impl ConfigTab {
         let sections = self.catalog.sections()?;
         let query = self.query(cx);
         let frame = {
-            let store = self.store.read(cx);
-            let build = store
+            let session = self.session.read(cx);
+            let build = session
                 .build()
                 .filter(|build| Some(build.game) == self.catalog_game)?;
             section_models(&sections, build, &query, self.show_all)

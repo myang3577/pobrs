@@ -426,7 +426,7 @@ fn vaal_combination(data: &GameDataBundle, entry: &[u32]) -> Option<Change> {
     Some(Change::Replace(base.name.clone(), lines))
 }
 
-/// The fixed passive of a Might or Legacy of the Vaal entry: offence when most addition ids
+/// The fixed passive of a Might or Legacy of the Vaal entry: offense when most addition ids
 /// are offensive.
 pub(super) fn vaal_base<'a>(data: &'a GameDataBundle, ids: &[u32]) -> Option<&'a LegionNodeDef> {
     let bias: i32 = ids.iter().map(|id| if *id <= 21 { 1 } else { -1 }).sum();

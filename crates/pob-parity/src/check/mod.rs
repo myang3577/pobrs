@@ -69,14 +69,14 @@ pub fn check(options: &CheckOptions) -> Result<CliOutcome, String> {
         text.push_str(&summary::new_entries(added.len()));
         text.push_str(&summary::added_non_matrix(&report, &added));
         for game in &inputs {
-            let prefix = format!("{}/", game.bundle.game);
+            let prefix = format!("{}/", game.game_data.game);
             let ids: BTreeSet<String> = added
                 .iter()
                 .filter(|id| id.starts_with(&prefix) && ledger::entry_kind(id) == EntryKind::Matrix)
                 .cloned()
                 .collect();
             if !ids.is_empty() {
-                text.push_str(&list_entries(&game.matrix, &ids, &game.bundle));
+                text.push_str(&list_entries(&game.matrix, &ids, &game.game_data));
             }
         }
     }
@@ -88,11 +88,11 @@ pub fn check(options: &CheckOptions) -> Result<CliOutcome, String> {
 
 /// Rejects data of another upstream commit. All its differences would look like engine errors.
 fn check_data(inputs: &GameInputs, pins: &Pins, options: &CheckOptions) -> Result<(), String> {
-    let game = inputs.bundle.game;
+    let game = inputs.game_data.game;
     let pin = pins
         .get(game.as_str())
         .ok_or_else(|| format!("no pinned commit of {game}"))?;
-    let commit = &inputs.bundle.data.upstream_commit;
+    let commit = &inputs.game_data.data.upstream_commit;
     if commit == pin {
         return Ok(());
     }

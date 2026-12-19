@@ -3,7 +3,9 @@
 use pob_core::Game;
 use pob_data_gen::default_tree_version;
 
-use super::{ConfigValue, Gem, SkillGroup, SyntheticBuild, SyntheticItem};
+use super::{
+    SyntheticBuild, SyntheticConfigValue, SyntheticGem, SyntheticItem, SyntheticSkillGroup,
+};
 
 /// Escapes text for XML attributes (`attribute = true`) or element bodies (`attribute = false`).
 fn escape_xml(text: &str, attribute: bool) -> String {
@@ -52,7 +54,7 @@ fn class_id(game: Game, class_name: &str) -> Option<usize> {
     }
 }
 
-fn gem_xml(gem: &Gem) -> String {
+fn gem_xml(gem: &SyntheticGem) -> String {
     format!(
         "\t\t\t\t<Gem level=\"{}\" quality=\"0\" enabled=\"true\" count=\"1\" gemId=\"{}\" \
          variantId=\"{}\" nameSpec=\"{}\" skillId=\"{}\" enableGlobal1=\"true\" \
@@ -65,7 +67,7 @@ fn gem_xml(gem: &Gem) -> String {
     )
 }
 
-fn skill_xml(game: Game, group: &SkillGroup) -> String {
+fn skill_xml(game: Game, group: &SyntheticSkillGroup) -> String {
     let gems: Vec<String> = group.gems.iter().map(gem_xml).collect();
     let weapon_sets = match game {
         Game::Poe1 => "",
@@ -94,9 +96,11 @@ fn config_xml(build: &SyntheticBuild) -> String {
         .config
         .iter()
         .map(|(name, value)| match value {
-            ConfigValue::Bool(v) => format!("<Input boolean=\"{v}\" name=\"{name}\"/>"),
-            ConfigValue::Num(v) => format!("<Input number=\"{v}\" name=\"{name}\"/>"),
-            ConfigValue::Text(v) => format!("<Input string=\"{}\" name=\"{name}\"/>", escape(v)),
+            SyntheticConfigValue::Bool(v) => format!("<Input boolean=\"{v}\" name=\"{name}\"/>"),
+            SyntheticConfigValue::Num(v) => format!("<Input number=\"{v}\" name=\"{name}\"/>"),
+            SyntheticConfigValue::Text(v) => {
+                format!("<Input string=\"{}\" name=\"{name}\"/>", escape(v))
+            }
         })
         .collect();
     if !build.custom_mods.is_empty() {

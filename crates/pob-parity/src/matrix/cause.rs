@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_app::GameBundle;
+use pob_build::GameData;
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 
@@ -127,14 +127,14 @@ fn is_parsed(game: Game, line: &str) -> bool {
 
 /// Finds the causes of failing cases.
 pub(super) struct Causes<'a> {
-    bundle: &'a GameBundle,
+    game_data: &'a GameData,
     /// Wordings that upstream parses and the engine does not.
     unparsed: BTreeSet<String>,
 }
 
 impl<'a> Causes<'a> {
     /// Checks every line of the `mods` cases.
-    pub(super) fn new(matrix: &Matrix, bundle: &'a GameBundle) -> Self {
+    pub(super) fn new(matrix: &Matrix, game_data: &'a GameData) -> Self {
         let unparsed = matrix
             .cases
             .iter()
@@ -145,7 +145,10 @@ impl<'a> Causes<'a> {
             })
             .map(|case| case.name().to_owned())
             .collect();
-        Self { bundle, unparsed }
+        Self {
+            game_data,
+            unparsed,
+        }
     }
 
     fn unparsed_wordings(&self, case: &MatrixCase) -> Vec<String> {
@@ -165,7 +168,7 @@ impl<'a> Causes<'a> {
         let wordings: BTreeSet<String> = case
             .regions()
             .flat_map(|(region, text)| match region {
-                "Tree" => tree_lines(text, &self.bundle.tree),
+                "Tree" => tree_lines(text, &self.game_data.tree),
                 _ if text.contains("<Item ") => item_lines(text),
                 _ => Vec::new(),
             })

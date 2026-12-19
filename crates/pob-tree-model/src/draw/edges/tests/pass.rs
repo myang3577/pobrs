@@ -10,7 +10,7 @@ use super::{
 };
 use crate::art::Tint;
 use crate::geometry::{Point, Size};
-use crate::layout::{GraphNode, NodeKind, OrbitArc, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, OrbitArc, TreeGraph};
 use crate::overlay::{SpecCompare, WeaponSet};
 use crate::test_support::node;
 
@@ -41,8 +41,8 @@ fn strokes_the_edges_whose_art_is_missing() -> TestResult {
     let poe2 = TreeGraph::from_parts(
         Game::Poe2,
         vec![
-            node(1, NodeKind::Normal, 0.0, 0.0),
-            node(2, NodeKind::Normal, 90.0, 0.0),
+            node(1, NodeStyle::Normal, 0.0, 0.0),
+            node(2, NodeStyle::Normal, 90.0, 0.0),
         ],
         vec![edge(1, 2, None)],
     );
@@ -58,8 +58,8 @@ fn strokes_the_edges_whose_art_is_missing() -> TestResult {
 fn strokes_each_bucket_once_in_painting_order_without_art() {
     let graph = connected(
         vec![
-            node(4, NodeKind::Normal, 0.0, 100.0),
-            node(5, NodeKind::Normal, 0.0, 200.0),
+            node(4, NodeStyle::Normal, 0.0, 100.0),
+            node(5, NodeStyle::Normal, 0.0, 200.0),
         ],
         &[edge(1, 4, None), edge(4, 5, None)],
     );
@@ -128,12 +128,12 @@ fn skips_edges_across_ascendancies_to_locked_nodes_and_to_missing_nodes() -> Tes
     let art = poe1_art()?;
     let locked = GraphNode {
         unlock_nodes: vec![99],
-        ..node(13, NodeKind::Normal, 100.0, 100.0)
+        ..node(13, NodeStyle::Normal, 100.0, 100.0)
     };
     let graph = connected(
         vec![
             GraphNode {
-                kind: NodeKind::Start,
+                kind: NodeStyle::Start,
                 ..ascendancy_node(10, "Juggernaut", 500.0)
             },
             ascendancy_node(11, "Juggernaut", 620.0),
@@ -181,8 +181,8 @@ fn tints_the_art_of_ascendancies_that_are_not_the_builds_own() -> TestResult {
 fn culls_edges_by_the_box_of_their_ends_or_of_their_orbit() {
     let far = |y: f64| {
         vec![
-            node(1, NodeKind::Normal, -5000.0, y),
-            node(2, NodeKind::Normal, 5000.0, y),
+            node(1, NodeStyle::Normal, -5000.0, y),
+            node(2, NodeStyle::Normal, 5000.0, y),
         ]
     };
     let mut marks = Marks::new(&[]);
