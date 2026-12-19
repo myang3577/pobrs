@@ -18,6 +18,13 @@ pub struct SkillState {
     pub flags: BTreeSet<String>,
     /// Names of the skill data that is set (upstream `skillData`).
     pub data: BTreeSet<String>,
+    /// How the calculation uses the skill (`infoMessage`), such as "3 Mirage Archers using
+    /// Lightning Arrow". A `:` separates the lines of a long message.
+    pub info_message: Option<String>,
+    /// Second message, which the sidebar shows in grey (`infoMessage2`).
+    pub info_message2: Option<String>,
+    /// Why the skill cannot be used (`disableReason`), such as "This skill requires a Shield".
+    pub disable_reason: Option<String>,
 }
 
 impl SkillState {
@@ -34,6 +41,23 @@ impl SkillState {
     #[must_use]
     pub fn has_flag(&self, name: &str) -> bool {
         self.flags.contains(name)
+    }
+
+    /// Disables the skill for the reason `reason` (`skillFlags.disable` and `disableReason`).
+    pub fn disable(&mut self, reason: Option<&str>) {
+        self.set_flag("disable", true);
+        self.disable_reason = reason.map(str::to_owned);
+    }
+
+    /// Sets the message, unless the skill has one (`infoMessage = infoMessage or message`).
+    pub fn set_info_if_none(&mut self, message: impl Into<String>) {
+        self.info_message.get_or_insert_with(|| message.into());
+    }
+
+    /// Sets the message of a skill that the player casts because nothing triggers it.
+    pub fn set_self_cast_info(&mut self, message: impl Into<String>) {
+        self.info_message = Some(message.into());
+        self.info_message2 = Some("DPS reported assuming Self-Cast".to_owned());
     }
 
     /// Sets the flags of the rows of player versus player damage, from the flags of the skill

@@ -2,7 +2,7 @@
 
 use pob_core::breakdown::Breakdowns;
 
-use super::{MainSkill, SkillState, support_gem_bonuses};
+use super::{MainSkill, support_gem_bonuses};
 use crate::calc::{breakdown::calcs::defense::gem, setup::Env};
 
 impl MainSkill<'_> {
@@ -19,7 +19,7 @@ impl MainSkill<'_> {
             Some((group, index))
         });
         // A disabled skill has no modifiers (`skillModList`), so each source is 0.
-        let disabled = self.state == SkillState::Disabled;
+        let disabled = self.lacks_modifiers();
         let socket = socket.filter(|_| !disabled);
         let sources = |key| {
             socket.map_or((0.0, 0.0), |socket| {

@@ -49,7 +49,10 @@ pub(in crate::calc) fn keeps_modifiers<'a>(
     spec: &'a GemSpec,
     skill: &'a SkillDef,
 ) -> bool {
-    skill_state(env, group, spec, skill) != SkillState::Disabled
+    !matches!(
+        skill_state(env, group, spec, skill),
+        SkillState::Disabled(_)
+    )
 }
 
 /// Whether the skill `skill` of the gem `spec` is enabled (`not skillFlags.disable`). A skill with

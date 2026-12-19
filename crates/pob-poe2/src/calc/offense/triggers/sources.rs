@@ -3,7 +3,7 @@
 use pob_core::build_xml::GemSpec;
 use pob_data_gen::game_data::SkillDef;
 
-use super::{PreparedSkill, SkillInstance, TriggerContext};
+use super::{PreparedSkill, SkillInstance, Trigger, TriggerContext};
 use crate::calc::damage::is_elemental;
 use crate::calc::offense::hands::{CombinedHandStats, HandResult};
 use crate::calc::offense::{SkillEvaluation, evaluate_skill, extra};
@@ -159,7 +159,8 @@ pub(super) fn is_disabled(
     main: &MainSkill<'_>,
     skill: &PreparedSkill<'_>,
 ) -> bool {
-    skill.has_flag("disable") || extra::skill_disabled(main.skill, &skill.setup, ctx.env)
+    skill.has_flag("disable")
+        || extra::skill_disable_reason(main.skill, &skill.setup, ctx.env).is_some()
 }
 
 impl SourceRule {
@@ -234,7 +235,7 @@ impl<'a> TriggerContext<'a> {
                 self.action_speed,
                 SkillEvaluation {
                     stats: Some(&mut out),
-                    trigger: trigger.as_ref(),
+                    trigger: trigger.as_ref().and_then(Trigger::effect),
                     ..SkillEvaluation::default()
                 },
             );
