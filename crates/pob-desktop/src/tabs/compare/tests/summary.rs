@@ -1,6 +1,6 @@
 //! The Summary view: the stats of both builds and the Compare Power Report.
 
-use gpui::{Entity, Modifiers, TestAppContext, point, px};
+use gpui::{Entity, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, point, px, size};
 use rubigo::SelectEvent;
 
 use super::{CompareTest, OTHER_XML};
@@ -205,5 +205,38 @@ fn hiding_the_summary_cancels_the_report_and_showing_it_calculates_again(cx: &mu
     assert!(
         test.shows("compare-power-row-0"),
         "the report calculates again"
+    );
+}
+
+#[gpui::test]
+fn a_narrow_window_scrolls_the_tables_sideways(cx: &mut TestAppContext) {
+    let Some(mut test) = CompareTest::open("compare_summary_narrow", None, cx) else {
+        return;
+    };
+    test.compare(OTHER_XML, "Rival");
+    test.show(CompareSubView::Summary);
+    test.cx.simulate_resize(size(px(900.), px(600.)));
+    test.cx.run_until_parked();
+    let scroll = test
+        .summary()
+        .read_with(test.cx, |summary, _| summary.scroll().clone());
+    assert!(
+        scroll.max_offset().x > px(0.),
+        "the tables keep their width"
+    );
+
+    let Some(stats) = test.bounds("compare-stats") else {
+        return;
+    };
+    test.cx.simulate_event(ScrollEvent {
+        position: stats.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(-40.))),
+        modifiers: Modifiers::shift(),
+        ..ScrollEvent::default()
+    });
+    assert_eq!(
+        scroll.offset(),
+        point(px(-40.), px(0.)),
+        "Shift+wheel scrolls sideways"
     );
 }

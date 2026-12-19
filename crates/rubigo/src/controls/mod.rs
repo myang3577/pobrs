@@ -33,7 +33,9 @@ pub use list::{List, ListEvent, ListRowState};
 pub use menu::{ContextMenu, Menu, MenuAction, MenuItem};
 pub use number_field::{NumberField, NumberFieldEvent};
 pub use overlay::{Modal, TextTooltip, ToastId, ToastStack, Toasts, Tooltip};
-pub use scroll::{ScrollAxis, Scrollbar, ScrollbarHandle, scroll_x, scroll_y};
+pub use scroll::{
+    ScrollArea, ScrollAxes, ScrollAxis, ScrollKeys, Scrollbar, ScrollbarHandle, scroll_x, scroll_y,
+};
 pub use section_header::SectionHeader;
 pub use select::{Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement};
 pub use slider::{Slider, SliderEvent};

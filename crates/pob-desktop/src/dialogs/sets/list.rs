@@ -6,7 +6,7 @@ use gpui::{
     App, Div, ElementId, FocusHandle, KeyDownEvent, ParentElement, Role, ScrollHandle,
     SharedString, Stateful, Styled, Window, div, prelude::*, px,
 };
-use rubigo::{Button, Theme};
+use rubigo::{Button, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::{SetDrag, SetListRow, SetSource};
 use crate::actions::in_text_control;
@@ -173,6 +173,23 @@ pub(crate) fn render_set_list(
     handlers: &SetListHandlers,
     window: &Window,
     cx: &App,
+) -> Div {
+    let scrollbar_id = ElementId::Name(format!("{}-scrollbar", spec.id_prefix).into());
+    div()
+        .flex()
+        .child(
+            render_set_rows(spec, handlers, window, cx)
+                .flex_1()
+                .min_w_0(),
+        )
+        .child(Scrollbar::vertical(scrollbar_id, &spec.handles.scroll))
+}
+
+fn render_set_rows(
+    spec: &SetListSpec<'_>,
+    handlers: &SetListHandlers,
+    window: &Window,
+    cx: &App,
 ) -> Stateful<Div> {
     let theme = Theme::get(cx);
     let keys = ListKeys {
@@ -188,7 +205,11 @@ pub(crate) fn render_set_list(
     let bg_drop = Rc::clone(&handlers.drop);
 
     let mut list = div()
-        .id(ElementId::Name(format!("{}-list", spec.id_prefix).into()))
+        .scroll_area(
+            ElementId::Name(format!("{}-list", spec.id_prefix).into()),
+            ScrollAxes::Vertical,
+            &spec.handles.scroll,
+        )
         .role(Role::ListBox)
         .aria_label(SharedString::from(spec.aria_label.to_owned()))
         .track_focus(&spec.handles.focus)
@@ -196,8 +217,6 @@ pub(crate) fn render_set_list(
         .flex_col()
         .min_h(px(168.))
         .max_h(window.viewport_size().height / 2.)
-        .overflow_y_scroll()
-        .track_scroll(&spec.handles.scroll)
         .border_1()
         .border_color(colors::border())
         .bg(theme.colors.background)

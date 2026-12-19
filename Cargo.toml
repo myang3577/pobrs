@@ -49,9 +49,11 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 image-webp = "0.2.5"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+  "NSAccessibility",
   "NSApplication",
   "NSEvent",
   "NSResponder",
+  "NSWorkspace",
   "std",
 ] }
 png = "0.18.1"

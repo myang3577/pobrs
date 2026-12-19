@@ -7,7 +7,7 @@ use gpui::{
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 use pob_session::views::config_tab::layout::{SECTION_GAP, SECTION_WIDTH};
 use pob_session::views::config_tab::tooltip::{TooltipLine, TooltipTone};
-use rubigo::{Button, Checkbox, FocusableRow, Theme};
+use rubigo::{Button, Checkbox, FocusableRow, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::ConfigTab;
 use super::catalog::Catalog;
@@ -391,21 +391,24 @@ impl Render for ConfigTab {
             .child(self.layout.measure_view(cx, |tab| &mut tab.layout))
             .child(
                 div()
-                    .id("config-tab-scroll")
+                    .scroll_area("config-tab-scroll", ScrollAxes::Vertical, &self.scroll)
                     .flex()
                     .flex_col()
                     .flex_1()
                     .min_h_0()
                     .gap(px(PANEL_GAP))
                     .p(px(PANEL_PADDING))
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
                     .child(self.selector.clone())
                     .children(notice.map(|notice| muted(notice, cx)))
                     .when(catalog.is_some(), |panel| {
                         panel.child(self.render_search_row(cx))
                     })
                     .children(catalog),
+            )
+            .child(
+                Scrollbar::vertical("config-tab-scrollbar", &self.scroll)
+                    .overlay()
+                    .auto_hide(),
             )
     }
 }

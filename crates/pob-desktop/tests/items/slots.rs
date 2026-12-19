@@ -146,3 +146,20 @@ fn the_planner_note_returns_focus_to_its_note_button(cx: &mut TestAppContext) {
         "the text area has focus when the editor opens"
     );
 }
+
+#[gpui::test]
+fn symbol_slot_controls_have_accessible_names(cx: &mut TestAppContext) {
+    let Some(shell) = open_items("items_slot_names", ITEMS_XML, cx) else {
+        return;
+    };
+    shell.cx.simulate_accessibility_activation();
+    assert!(shell.cx.refresh().is_ok());
+    let tree = shell
+        .cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .unwrap_or_default();
+    for name in ["Activate Flask 1", "Weapon set 1", "Weapon set 2"] {
+        let label = format!("\"label\": \"{name}\"");
+        assert!(tree.contains(&label), "{name} names its control");
+    }
+}

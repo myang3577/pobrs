@@ -21,6 +21,7 @@ use rubigo::{
 };
 
 use super::GroupIdentity;
+use super::preview_trigger::PreviewTrigger;
 use super::previews::{HoverDiffState, SharedGemCatalog};
 use crate::session::{EditOutcome, SessionController};
 
@@ -49,6 +50,7 @@ pub(crate) struct GroupHeaderControls {
     pub(super) imbued_scroll: ScrollHandle,
     pub(super) imbued_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) enabled_hover: HoverDiffState,
+    pub(super) enabled_trigger: PreviewTrigger<Self>,
     pub(super) suppress_input: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -144,6 +146,12 @@ impl GroupHeaderControls {
             imbued_scroll: ScrollHandle::new(),
             imbued_bounds: Rc::new(Cell::new(Bounds::default())),
             enabled_hover: HoverDiffState::default(),
+            enabled_trigger: PreviewTrigger::new(
+                |controls: &mut Self| &mut controls.enabled_trigger,
+                Self::on_hover_enabled,
+                window,
+                cx,
+            ),
             suppress_input: false,
             _subscriptions: subscriptions,
         }

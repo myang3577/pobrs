@@ -52,7 +52,7 @@ pub(crate) struct SocketGroupsList {
     tooltip_task: Option<Task<()>>,
     pub(super) manifest: Option<Arc<GameAssetManifest>>,
     pub(super) focus_handle: FocusHandle,
-    /// Scrolls the row that the keys select into view.
+    /// Scrolls the list, and scrolls the row that the keys select into view.
     pub(super) scroll_handle: ScrollHandle,
     _subscription: Subscription,
 }

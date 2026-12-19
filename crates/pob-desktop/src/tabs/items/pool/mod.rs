@@ -3,7 +3,7 @@
 
 mod render;
 
-pub(super) use self::render::{is_delete_key, list_row, list_section};
+pub(super) use self::render::{LIST_MAX_HEIGHT, is_delete_key, list_row, list_section};
 
 use gpui::{App, Context, Modifiers, ScrollHandle, Subscription};
 use pob_session::views::items::BuildItemView;

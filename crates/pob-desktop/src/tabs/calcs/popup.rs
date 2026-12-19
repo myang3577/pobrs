@@ -5,18 +5,18 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    IntoElement, KeyBinding, MouseButton, Pixels, Render, ScrollHandle, Subscription, Task, Window,
-    actions, anchored, deferred, div, point, prelude::*, px, rgb,
+    Anchor, AnyElement, App, Bounds, Context, Div, Entity, EventEmitter, FocusHandle, Focusable,
+    IntoElement, KeyBinding, MouseButton, Pixels, Render, ScrollHandle, Stateful, Subscription,
+    Task, Window, actions, anchored, deferred, div, point, prelude::*, px, rgb,
 };
 use pob_build::{BreakdownCellTooltip, CellBreakdownView};
 use pob_core::Game;
 use pob_session::views::calcs_tab::NodePreview;
-use rubigo::{Scrollbar, Theme, layers};
+use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme, layers};
 
 use crate::session::SessionController;
+use crate::widgets::breakdown::art::{BreakdownArt, render_cell_tooltip};
 use crate::widgets::breakdown::{BreakdownOptions, CellTooltipHover, render_breakdown_parts};
-use crate::widgets::breakdown_art::{BreakdownArt, render_cell_tooltip};
 use crate::widgets::item_card::ItemCardView;
 
 actions!(
@@ -285,6 +285,43 @@ impl BreakdownPopup {
         render_cell_tooltip(&hover.tooltip, hover.bounds, self.current_preview(cx), cx)
             .map(IntoElement::into_any_element)
     }
+
+    /// The listeners of a pinned popup: a click outside it or Escape closes it, and the keys
+    /// scroll it.
+    fn listen_while_pinned(
+        popup: Stateful<Div>,
+        anchor: Bounds<Pixels>,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        popup
+            .occlude()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down_out(cx.listener(move |_, event: &gpui::MouseDownEvent, _, cx| {
+                if !anchor.contains(&event.position) {
+                    cx.emit(DismissBreakdown);
+                }
+            }))
+            .on_action(cx.listener(|this, _: &CloseBreakdown, window, cx| {
+                if let Some(focus) = this.return_focus.take() {
+                    window.focus(&focus, cx);
+                }
+                cx.emit(DismissBreakdown);
+            }))
+            .on_action(cx.listener(|this, _: &ScrollBreakdownUp, _, cx| {
+                this.scroll_by(px(-SCROLL_STEP), cx);
+            }))
+            .on_action(cx.listener(|this, _: &ScrollBreakdownDown, _, cx| {
+                this.scroll_by(px(SCROLL_STEP), cx);
+            }))
+            .on_action(cx.listener(|this, _: &PageBreakdownUp, _, cx| {
+                let page = this.page();
+                this.scroll_by(-page, cx);
+            }))
+            .on_action(cx.listener(|this, _: &PageBreakdownDown, _, cx| {
+                let page = this.page();
+                this.scroll_by(page, cx);
+            }))
+    }
 }
 
 impl Render for BreakdownPopup {
@@ -316,7 +353,7 @@ impl Render for BreakdownPopup {
             .id("calcs-cell-breakdown")
             .debug_selector(|| "calcs-cell-breakdown".to_owned())
             .key_context(CONTEXT)
-            .track_focus(&self.focus)
+            .scroll_keys(&self.focus, &self.scroll)
             .flex()
             .max_w(viewport.width - px(WINDOW_MARGIN))
             .max_h(viewport.height)
@@ -325,12 +362,14 @@ impl Render for BreakdownPopup {
             .border_color(border)
             .child(
                 div()
-                    .id("calcs-cell-breakdown-scroll")
+                    .scroll_area(
+                        "calcs-cell-breakdown-scroll",
+                        ScrollAxes::Vertical,
+                        &self.scroll,
+                    )
                     .flex_1()
                     .min_w_0()
                     .max_h(viewport.height - px(4.))
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
                     .px(px(6.))
                     .py(px(4.))
                     .child(
@@ -341,36 +380,7 @@ impl Render for BreakdownPopup {
             )
             .child(Scrollbar::vertical("calcs-cell-breakdown-scrollbar", &self.scroll).overlay())
             .when(self.pinned, |popup| {
-                popup
-                    .occlude()
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_mouse_down_out(cx.listener(
-                        move |_, event: &gpui::MouseDownEvent, _, cx| {
-                            if !anchor.contains(&event.position) {
-                                cx.emit(DismissBreakdown);
-                            }
-                        },
-                    ))
-                    .on_action(cx.listener(|this, _: &CloseBreakdown, window, cx| {
-                        if let Some(focus) = this.return_focus.take() {
-                            window.focus(&focus, cx);
-                        }
-                        cx.emit(DismissBreakdown);
-                    }))
-                    .on_action(cx.listener(|this, _: &ScrollBreakdownUp, _, cx| {
-                        this.scroll_by(px(-SCROLL_STEP), cx);
-                    }))
-                    .on_action(cx.listener(|this, _: &ScrollBreakdownDown, _, cx| {
-                        this.scroll_by(px(SCROLL_STEP), cx);
-                    }))
-                    .on_action(cx.listener(|this, _: &PageBreakdownUp, _, cx| {
-                        let page = this.page();
-                        this.scroll_by(-page, cx);
-                    }))
-                    .on_action(cx.listener(|this, _: &PageBreakdownDown, _, cx| {
-                        let page = this.page();
-                        this.scroll_by(page, cx);
-                    }))
+                Self::listen_while_pinned(popup, anchor, cx)
             });
         div()
             .child(

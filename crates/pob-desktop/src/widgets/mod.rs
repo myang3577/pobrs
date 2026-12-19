@@ -1,7 +1,6 @@
 //! PoB-specific widgets shared across the desktop shell and tabs.
 
 pub mod breakdown;
-pub mod breakdown_art;
 pub mod colors;
 pub mod focus_within;
 pub mod form;
@@ -14,6 +13,7 @@ pub mod resize_grip;
 pub mod sets;
 pub mod slot_icon;
 pub mod stat_deltas;
+pub mod toggle_button;
 
 use gpui::{App, Div, Styled, div, px, relative};
 use rubigo::Theme;

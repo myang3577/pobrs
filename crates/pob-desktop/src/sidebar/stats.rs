@@ -10,11 +10,12 @@ use gpui::{
 use pob_build::{SidebarBlocks, SidebarRow};
 use pob_core::Game;
 use pob_session::BuildView;
-use rubigo::{Scrollbar, Theme};
+use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
 
 use super::SidebarPanel;
 use crate::header::game_metadata::game_label;
 use crate::widgets::colors;
+use crate::widgets::toggle_button::ToggleButton;
 
 impl SidebarPanel {
     pub(super) fn render_stats_area(
@@ -28,11 +29,14 @@ impl SidebarPanel {
         let pinned_key = self.breakdown.pinned_key();
 
         let mut content = div()
-            .id("sidebar-stats-scroll")
+            .scroll_area(
+                "sidebar-stats-scroll",
+                ScrollAxes::Vertical,
+                &self.stats_scroll,
+            )
+            .scroll_keys(&self.stats_pane_focus, &self.stats_scroll)
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.stats_scroll)
             .on_scroll(cx.listener(|view, _, _, cx| {
                 if view.breakdown.clear_hover() {
                     cx.notify();
@@ -191,6 +195,8 @@ impl SidebarPanel {
             let (hover_key, key_key, debug_key) = (key.clone(), key.clone(), key.clone());
             item = tracked
                 .debug_selector(move || format!("sidebar-stat-{debug_key}"))
+                .toggle_button(is_pinned)
+                .aria_label(row.label.clone())
                 .cursor_pointer()
                 .hover(|style| style.bg(theme.controls.button.bg.hover))
                 .on_hover(cx.listener(move |view, hovered, _, cx| {

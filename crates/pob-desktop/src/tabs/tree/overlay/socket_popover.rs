@@ -11,6 +11,7 @@ use rubigo::{Button, FocusableRow, Theme};
 use super::super::choices::ModalContext;
 use crate::session::SessionController;
 use crate::widgets::colors;
+use crate::widgets::toggle_button::ToggleButton;
 
 /// Target socket for [`SocketPopoverState`].
 #[derive(Debug, Clone, PartialEq)]
@@ -207,6 +208,8 @@ fn option_button(
 ) -> impl IntoElement {
     div()
         .id(id.into())
+        .toggle_button(active)
+        .aria_label(label.to_owned())
         .w_full()
         .px(px(7.))
         .py(px(4.))

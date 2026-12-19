@@ -5,14 +5,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    App, Bounds, ContentMask, Context, Corners, Entity, Hitbox, HitboxBehavior, MouseDownEvent,
-    MouseExitEvent, MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, RenderImage, ScrollEvent,
-    Window, point, px, size,
+    App, BorderStyle, Bounds, ContentMask, Context, Corners, CursorStyle, Entity, Hitbox,
+    HitboxBehavior, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, PinchEvent,
+    Pixels, RenderImage, ScrollEvent, Window, outline, point, px, size,
 };
 use pob_tree_model::camera::Camera;
 use pob_tree_model::draw::{BasePointer, RING_FRAME_MS, has_turning_rings};
 use pob_tree_model::geometry::{Point, Size};
 use pob_tree_model::scene::TreeScene;
+use rubigo::Theme;
 
 use super::TreeTab;
 use super::tiles::grid::{TileGrid, TileIndex};
@@ -242,6 +243,34 @@ fn paint_tiles(draws: &[TileDraw], origin: gpui::Point<Pixels>, window: &mut Win
     }
 }
 
+/// Paints the ring of the keyboard focus, and sets the open hand cursor, or the closed hand while
+/// the pointer pans the tree.
+fn paint_focus_and_cursor(
+    tab: &Entity<TreeTab>,
+    bounds: Bounds<Pixels>,
+    hitbox: &Hitbox,
+    window: &mut Window,
+    cx: &App,
+) {
+    let (panning, focused) = {
+        let tab = tab.read(cx);
+        (
+            tab.pointer.is_panning(),
+            tab.focus_handle.is_focused(window),
+        )
+    };
+    // The canvas covers the focus ring of its parent, so it paints the ring of the keyboard focus.
+    if focused && window.last_input_was_keyboard() {
+        let accent = Theme::get(cx).colors.accent;
+        window.paint_quad(outline(bounds, accent, BorderStyle::Solid).border_widths(px(2.)));
+    }
+    if panning {
+        window.set_window_cursor_style(CursorStyle::ClosedHand);
+    } else {
+        window.set_cursor_style(CursorStyle::OpenHand, hitbox);
+    }
+}
+
 /// Paints the tiles of `frame` into `bounds` and listens to the pointer on the canvas.
 pub(crate) fn paint(
     tab: &Entity<TreeTab>,
@@ -258,9 +287,9 @@ pub(crate) fn paint(
         paint_tiles(&frame.overlay, bounds.origin, window);
     });
     let hitbox = frame.hitbox;
+    paint_focus_and_cursor(tab, bounds, &hitbox, window, cx);
     listen_to_pointer(tab, &hitbox, window);
     listen_to_zoom(tab, &hitbox, window);
-    let _ = cx;
 }
 
 /// Listens to the presses, moves, and exit of the pointer on the canvas.

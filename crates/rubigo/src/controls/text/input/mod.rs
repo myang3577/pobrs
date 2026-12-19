@@ -10,6 +10,7 @@ use gpui::{
     prelude::*, px, relative,
 };
 
+use super::a11y::accessible_text;
 use super::control::{
     TextControl, TextCore, attach_shared_handlers, move_to, notify_selection, paste_primary_at,
     select_range, select_to, shared_context_menu, stop_selecting,
@@ -330,8 +331,7 @@ impl Render for TextInput {
         } else {
             self.aria_label.clone()
         };
-        let mut field = div()
-            .id("text-input")
+        let mut field = accessible_text(div().id("text-input"), &self.core.buffer)
             .role(Role::TextInput)
             .when(!label.is_empty(), |field| field.aria_label(label))
             .w_full()
