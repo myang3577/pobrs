@@ -43,9 +43,9 @@ fn a_skill_that_assumes_self_cast_has_no_trigger() -> Result<(), String> {
     Ok(())
 }
 
-/// The trigger names of a skill `name` with the stat of The Saviour, which upstream maps to
+/// A build with the skill `name` with the stat of The Saviour, which upstream maps to
 /// `skill("triggeredBySaviour", true, { type = "SkillType", skillType = SkillType.Attack })`.
-fn savior_triggers(name: &str, kind: &str) -> Result<Vec<Option<String>>, String> {
+fn eval_savior(name: &str, kind: &str) -> Result<CalcOutput, String> {
     let savior = "display_mirage_warriors_no_spirit_strikes";
     let data = json!({ "key": "triggeredBySaviour", "value": true });
     let attacks = json!([{ "type": "SkillType", "skillType": "Attack" }]);
@@ -69,8 +69,12 @@ fn savior_triggers(name: &str, kind: &str) -> Result<Vec<Option<String>>, String
     skill["name"] = Value::from(name);
     let xml = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true"><Gem nameSpec="Skill" skillId="Skill" level="1" enabled="true"/></Skill>"#;
     let (skills, none) = (json!([skill]), json!([]));
-    let out = eval_fixture(&tree, &constants, (&none, &none, &skills), "", xml, "")?;
-    Ok(triggers(&out)
+    eval_fixture(&tree, &constants, (&none, &none, &skills), "", xml, "")
+}
+
+/// The trigger names of [`eval_savior`].
+fn savior_triggers(name: &str, kind: &str) -> Result<Vec<Option<String>>, String> {
+    Ok(triggers(&eval_savior(name, kind)?)
         .into_iter()
         .map(|(_, trigger)| trigger.map(str::to_owned))
         .collect())
@@ -84,5 +88,18 @@ fn the_savior_triggers_attacks_and_reflection() -> Result<(), String> {
     assert_eq!(savior_triggers("Strike", "Attack")?, savior);
     assert_eq!(savior_triggers("Bolt", "Spell")?, [None]);
     assert_eq!(savior_triggers("Reflection", "Spell")?, savior);
+    Ok(())
+}
+
+#[test]
+fn the_main_skill_tells_that_the_savior_triggers_it() -> Result<(), String> {
+    // `CalcPerform.lua:1647`.
+    let message = |name: &str, kind: &str| -> Result<Option<String>, String> {
+        Ok(eval_savior(name, kind)?.skill.info_message)
+    };
+    let savior = Some("Triggered by a Crit from The Saviour".to_owned());
+    assert_eq!(message("Strike", "Attack")?, savior);
+    assert_eq!(message("Reflection", "Spell")?, savior);
+    assert_eq!(message("Bolt", "Spell")?, None);
     Ok(())
 }

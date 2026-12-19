@@ -3,6 +3,7 @@
 pub(super) mod controls;
 pub(super) mod gem_row;
 pub(super) mod gem_select;
+pub(super) mod preview_trigger;
 pub(super) mod previews;
 
 use std::collections::HashSet;

@@ -43,7 +43,7 @@ fn the_life_leech_of_a_hit_shows_its_amount_rate_and_duration() {
     assert_eq!(
         lines(&b, "LifeLeechAmount"),
         [
-            "4210 ^8(effective base leech)",
+            "4,210 ^8(effective base leech)",
             "x 0.0684 ^8(level 82 enemy leech resistance: 93.16%)",
             "= 288.0",
         ]

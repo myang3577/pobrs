@@ -49,8 +49,8 @@ enum SkillState {
     /// The skill is calculated.
     Enabled,
     /// Weapon rules or `DisableSkill` disable the skill before upstream adds the modifiers of the
-    /// skill and its supports (`CalcActiveSkill.lua:546`).
-    Disabled,
+    /// skill and its supports (`CalcActiveSkill.lua:546`), for the reason (`disableReason`).
+    Disabled(&'static str),
     /// More than one support triggers the skill. Upstream disables it after it adds the
     /// modifiers of the supports (`CalcActiveSkill.lua:568`).
     DisabledByTriggers,
@@ -151,15 +151,19 @@ fn build_active_skill<'a>(
     };
     main.resolve_flags(env);
     let cfg = main.config();
-    let disabled = auras::skill_disabled(&env.db, &cfg, group.source.is_some(), &main.skill_types)
-        || !main.equipment_usable(env);
-    if disabled {
-        main.disable();
+    let disabled =
+        if auras::skill_disabled(&env.db, &cfg, group.source.is_some(), &main.skill_types) {
+            Some("Skills of this type are disabled")
+        } else {
+            main.equipment_disable_reason(env)
+        };
+    if let Some(reason) = disabled {
+        main.disable(reason);
     } else if is_gem {
         let (level, quality) = support_gem_bonuses(env, &main.supports, &cfg);
         main.effect.add_support_bonus(level, quality);
     }
-    if !disabled && main.has_two_triggers() {
+    if disabled.is_none() && main.has_two_triggers() {
         main.state = SkillState::DisabledByTriggers;
     }
     main.level = main.effect.level_def();
@@ -175,8 +179,8 @@ fn build_active_skill<'a>(
 impl<'a> MainSkill<'a> {
     /// A disabled skill has no flags, supports, support bonuses, or modifiers of its own
     /// (`CalcActiveSkill.lua` returns before it adds them).
-    fn disable(&mut self) {
-        self.state = SkillState::Disabled;
+    fn disable(&mut self, reason: &'static str) {
+        self.state = SkillState::Disabled(reason);
         self.flags.clear();
         self.supports.clear();
         self.actor_mods.clear();
@@ -185,6 +189,22 @@ impl<'a> MainSkill<'a> {
     /// False when upstream does not calculate the skill.
     pub(in super::super) fn enabled(&self) -> bool {
         self.state == SkillState::Enabled
+    }
+
+    /// Why upstream does not calculate the skill (`disableReason`). `None` when it does.
+    pub(in super::super) const fn disable_reason(&self) -> Option<&'static str> {
+        match self.state {
+            SkillState::Enabled => None,
+            SkillState::Disabled(reason) => Some(reason),
+            SkillState::DisabledByTriggers => {
+                Some("This skill is supported by more than one trigger")
+            }
+        }
+    }
+
+    /// Whether the skill has no modifiers of its own or of its supports.
+    fn lacks_modifiers(&self) -> bool {
+        matches!(self.state, SkillState::Disabled(_))
     }
 
     /// Removes the cost of the skill. A skill that an item triggers has none
@@ -265,7 +285,9 @@ impl<'a> MainSkill<'a> {
         };
         main.resolve_flags(env);
         main.level = main.effect.level_def();
-        main.weapons_usable(env).then_some(main)
+        main.weapon_disable_reason(env, None)
+            .is_none()
+            .then_some(main)
     }
 
     /// Whether the skill has a minion.
@@ -353,7 +375,7 @@ impl<'a> MainSkill<'a> {
     ) -> ModDB<'e> {
         let mut db = ModDB::with_parent(parent);
         db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
-        if self.state == SkillState::Disabled {
+        if self.lacks_modifiers() {
             return db;
         }
         if let Some(reservation) = env.skill_reservations.get(&self.skill.name) {

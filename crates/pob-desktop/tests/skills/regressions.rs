@@ -164,6 +164,11 @@ fn picking_imbued_support_after_clearing_filter_replaces_existing_support(cx: &m
     visual.run_until_parked();
     click_selector("skills-group-label", visual);
     assert_imbued(None, visual);
+
+    // Up and Down move through the suggestions, and Enter picks the highlighted one.
+    click_selector("skills-imbued-input", visual);
+    visual.simulate_keystrokes("down down up down enter");
+    assert_imbued(Some("Spell Echo Support"), visual);
 }
 
 #[gpui::test]

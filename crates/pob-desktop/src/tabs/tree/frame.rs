@@ -5,14 +5,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    App, Bounds, ContentMask, Context, Corners, Entity, Hitbox, HitboxBehavior, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, RenderImage, ScrollEvent, Window, point, px,
-    size,
+    App, BorderStyle, Bounds, ContentMask, Context, Corners, CursorStyle, Entity, Hitbox,
+    HitboxBehavior, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, PinchEvent,
+    Pixels, RenderImage, ScrollEvent, Window, outline, point, px, size,
 };
 use pob_tree_model::camera::Camera;
 use pob_tree_model::draw::{BasePointer, RING_FRAME_MS, has_turning_rings};
 use pob_tree_model::geometry::{Point, Size};
 use pob_tree_model::scene::TreeScene;
+use rubigo::Theme;
 
 use super::TreeTab;
 use super::tiles::grid::{TileGrid, TileIndex};
@@ -242,6 +243,34 @@ fn paint_tiles(draws: &[TileDraw], origin: gpui::Point<Pixels>, window: &mut Win
     }
 }
 
+/// Paints the ring of the keyboard focus, and sets the open hand cursor, or the closed hand while
+/// the pointer pans the tree.
+fn paint_focus_and_cursor(
+    tab: &Entity<TreeTab>,
+    bounds: Bounds<Pixels>,
+    hitbox: &Hitbox,
+    window: &mut Window,
+    cx: &App,
+) {
+    let (panning, focused) = {
+        let tab = tab.read(cx);
+        (
+            tab.pointer.is_panning(),
+            tab.focus_handle.is_focused(window),
+        )
+    };
+    // The canvas covers the focus ring of its parent, so it paints the ring of the keyboard focus.
+    if focused && window.last_input_was_keyboard() {
+        let accent = Theme::get(cx).colors.accent;
+        window.paint_quad(outline(bounds, accent, BorderStyle::Solid).border_widths(px(2.)));
+    }
+    if panning {
+        window.set_window_cursor_style(CursorStyle::ClosedHand);
+    } else {
+        window.set_cursor_style(CursorStyle::OpenHand, hitbox);
+    }
+}
+
 /// Paints the tiles of `frame` into `bounds` and listens to the pointer on the canvas.
 pub(crate) fn paint(
     tab: &Entity<TreeTab>,
@@ -258,6 +287,13 @@ pub(crate) fn paint(
         paint_tiles(&frame.overlay, bounds.origin, window);
     });
     let hitbox = frame.hitbox;
+    paint_focus_and_cursor(tab, bounds, &hitbox, window, cx);
+    listen_to_pointer(tab, &hitbox, window);
+    listen_to_zoom(tab, &hitbox, window);
+}
+
+/// Listens to the presses, moves, and exit of the pointer on the canvas.
+fn listen_to_pointer(tab: &Entity<TreeTab>, hitbox: &Hitbox, window: &mut Window) {
     let entity = tab.clone();
     let down_hitbox = hitbox.clone();
     window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
@@ -280,6 +316,16 @@ pub(crate) fn paint(
         }
     });
     let entity = tab.clone();
+    window.on_mouse_event(move |_: &MouseExitEvent, phase, _, cx| {
+        if phase.bubble() {
+            entity.update(cx, TreeTab::pointer_left_window);
+        }
+    });
+}
+
+/// Listens to the trackpad pinch and the scroll wheel, which zoom the canvas.
+fn listen_to_zoom(tab: &Entity<TreeTab>, hitbox: &Hitbox, window: &mut Window) {
+    let entity = tab.clone();
     let pinch_hitbox = hitbox.clone();
     window.on_mouse_event(move |event: &PinchEvent, phase, window, cx| {
         if phase.bubble() && pinch_hitbox.is_hovered(window) {
@@ -287,12 +333,12 @@ pub(crate) fn paint(
         }
     });
     let entity = tab.clone();
+    let scroll_hitbox = hitbox.clone();
     window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
-        if phase.bubble() && hitbox.should_handle_scroll(window) {
+        if phase.bubble() && scroll_hitbox.should_handle_scroll(window) {
             entity.update(cx, |tab, cx| tab.scroll(event, window, cx));
             // The wheel zooms the tree, so a scrolled view around the tree stays still.
             cx.stop_propagation();
         }
     });
-    let _ = cx;
 }

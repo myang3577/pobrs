@@ -15,7 +15,7 @@ use pob_build::PlannerNoteTarget;
 use pob_core::Game;
 use pob_session::views::skill_views::clipboard::parse_skill_group_text;
 use pob_session::views::skill_views::display::socket_group_display_label;
-use rubigo::Scrollbar;
+use rubigo::{ScrollArea, ScrollAxes, Scrollbar};
 
 use confirm_modal::{ConfirmModalKind, render_confirm_modal};
 use detail::{SkillGroupDetail, SkillGroupDetailEvent};
@@ -74,6 +74,7 @@ pub struct SkillsTab {
     confirm_modal: Option<ConfirmModalKind>,
     planner_note: Option<(Entity<PlannerNoteModal>, Subscription)>,
     scroll_handle: ScrollHandle,
+    detail_scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -108,6 +109,7 @@ impl SkillsTab {
             confirm_modal: None,
             planner_note: None,
             scroll_handle: ScrollHandle::new(),
+            detail_scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
         tab.sync(cx);
@@ -387,11 +389,13 @@ fn resolve_selection(selection: Option<SelectionTarget>, count: usize) -> Option
 impl Render for SkillsTab {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let content = div()
-            .id("skills-tab-scroll")
+            .scroll_area(
+                "skills-tab-scroll",
+                ScrollAxes::Vertical,
+                &self.scroll_handle,
+            )
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll_handle)
             .p(px(14.))
             .child(
                 div()
@@ -413,11 +417,26 @@ impl Render for SkillsTab {
                     )
                     .child(
                         div()
-                            .id("skills-detail-pane")
+                            .relative()
                             .flex_1()
                             .min_w_0()
-                            .overflow_x_scroll()
-                            .child(self.detail.clone()),
+                            .child(
+                                div()
+                                    .scroll_area(
+                                        "skills-detail-pane",
+                                        ScrollAxes::Horizontal,
+                                        &self.detail_scroll,
+                                    )
+                                    .child(self.detail.clone()),
+                            )
+                            .child(
+                                Scrollbar::horizontal(
+                                    "skills-detail-scrollbar",
+                                    &self.detail_scroll,
+                                )
+                                .overlay()
+                                .auto_hide(),
+                            ),
                     ),
             );
 

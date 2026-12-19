@@ -24,6 +24,13 @@ type HoverCompute = (
 );
 
 impl TreeTab {
+    /// Ends the hover when the pointer leaves the window, which sends no move off the canvas.
+    pub(crate) fn pointer_left_window(&mut self, cx: &mut Context<Self>) {
+        if self.pointer.hover.is_some() {
+            self.set_hover(None, cx);
+        }
+    }
+
     /// Hovers `hover` (a node and the window position of the pointer), or nothing.
     pub(crate) fn set_hover(
         &mut self,

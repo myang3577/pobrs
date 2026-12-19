@@ -8,13 +8,14 @@ use crate::color::Rgba;
 /// The color of a zero delta.
 const NEUTRAL: Rgba = Rgba::rgb(184, 190, 201);
 const NEUTRAL_RGB: [f64; 3] = [184.0, 190.0, 201.0];
-const NEGATIVE_RGB: [f64; 3] = [229.0, 72.0, 77.0];
-const POSITIVE_RGB: [f64; 3] = [63.0, 208.0, 122.0];
+// Okabe–Ito orange and sky blue stay distinct with protanopia or deuteranopia.
+const ORANGE_RGB: [f64; 3] = [230.0, 159.0, 0.0];
+const BLUE_RGB: [f64; 3] = [86.0, 180.0, 233.0];
 /// The share of the end color of the smallest non-zero delta, so that it differs from zero.
 const MIN_STRENGTH: f64 = 0.35;
 /// Upstream boosts each channel of the dual heatmap before its square root.
 const DUAL_CHANNEL_BOOST: f64 = 1.5;
-/// A channel above this share adds green, so that both channels together glow magenta.
+/// Above this strength on both channels, brighten the overlap toward white.
 const DUAL_MIX_THRESHOLD: f64 = 0.5;
 
 /// The 8-bit channel of a share of `0.0..=255.0`, rounded.
@@ -32,7 +33,7 @@ fn mix(from: [f64; 3], to: [f64; 3], share: f64) -> Rgba {
     Rgba::rgb(channel(0), channel(1), channel(2))
 }
 
-/// The color of `delta` on a scale symmetric about zero: red below, neutral at zero, and green
+/// The color of `delta` on a scale symmetric about zero: orange below, neutral at zero, and blue
 /// above, at full strength for `max_abs_delta`. `None` for a delta that is not finite.
 #[must_use]
 pub fn power_color(delta: f64, max_abs_delta: f64) -> Option<Rgba> {
@@ -43,11 +44,7 @@ pub fn power_color(delta: f64, max_abs_delta: f64) -> Option<Rgba> {
         return Some(NEUTRAL);
     }
     let strength = MIN_STRENGTH + (1.0 - MIN_STRENGTH) * (delta.abs() / max_abs_delta).min(1.0);
-    let end = if delta > 0.0 {
-        POSITIVE_RGB
-    } else {
-        NEGATIVE_RGB
-    };
+    let end = if delta > 0.0 { BLUE_RGB } else { ORANGE_RGB };
     Some(mix(NEUTRAL_RGB, end, strength))
 }
 
@@ -73,26 +70,25 @@ fn dual_channel(score: f64, max: f64) -> f64 {
     (score / max * DUAL_CHANNEL_BOOST).sqrt()
 }
 
-/// The color of the dual Offense (red) and Defense (blue) heatmap, as the upstream RED/BLUE
-/// formula: pure offense glows red, pure defense blue, and both magenta. `max` is the largest
-/// offense and defense. `None` without a gain or for a value that is not finite.
+/// The color of the dual Offense (orange) and Defense (blue) heatmap. `max` holds the largest
+/// offense and defense gains. `None` without a gain or for a value that is not finite.
 #[must_use]
 pub fn dual_power_color(offense: f64, defense: f64, max: (f64, f64)) -> Option<Rgba> {
     let values = [offense, defense, max.0, max.1];
     if !values.iter().all(|value| value.is_finite()) {
         return None;
     }
-    let red = dual_channel(offense, max.0);
-    let blue = dual_channel(defense, max.1);
-    if red <= 0.0 && blue <= 0.0 {
+    let offense = dual_channel(offense, max.0).min(1.0);
+    let defense = dual_channel(defense, max.1).min(1.0);
+    if offense <= 0.0 && defense <= 0.0 {
         return None;
     }
-    let green = f64::midpoint(
-        (red - DUAL_MIX_THRESHOLD).max(0.0),
-        (blue - DUAL_MIX_THRESHOLD).max(0.0),
-    );
-    let channel = |share: f64| byte(share.clamp(0.0, 1.0) * 255.0);
-    Some(Rgba::rgb(channel(red), channel(green), channel(blue)))
+    let overlap = (offense.min(defense) - DUAL_MIX_THRESHOLD).max(0.0);
+    let channel = |index: usize| {
+        let mixed = (offense * ORANGE_RGB[index] + defense * BLUE_RGB[index]).min(255.0);
+        byte(mixed + (255.0 - mixed) * overlap)
+    };
+    Some(Rgba::rgb(channel(0), channel(1), channel(2)))
 }
 
 /// The largest positive score, or 0.
@@ -141,8 +137,7 @@ fn keep_max(scores: &mut Vec<(u32, f64)>, index: &mut FxHashMap<u32, usize>, id:
 }
 
 /// The heatmap ring color of each unallocated node of `result`, for [`BuildMarks::power`]. One
-/// stat uses the diverging scale of [`power_colors`]. Offense/Defense blends the two channels
-/// as upstream does.
+/// stat uses the diverging scale of [`power_colors`]. Offense/Defense blends the same palette.
 ///
 /// [`BuildMarks::power`]: crate::scene::BuildMarks::power
 #[must_use]

@@ -5,6 +5,7 @@ use gpui::{
     AnyElement, Context, Div, IntoElement, ParentElement, Render, Role, Stateful, Styled, Window,
     canvas, div, prelude::*,
 };
+use pob_build::PowerMetric;
 use pob_core::Game;
 use pob_tree_model::search::MatchStep;
 use rubigo::Theme;
@@ -150,6 +151,22 @@ impl TreeTab {
         ))
     }
 
+    fn sync_power_report_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let result = self
+            .tree
+            .as_ref()
+            .filter(|_| self.power.report_open())
+            .and_then(|tree| Some((self.power.result()?, &tree.data.nodes)))
+            .filter(|(result, _)| !matches!(result.request.metric, PowerMetric::OffenseDefense));
+        self.power_report.sync_row_focus(
+            result,
+            |t: &mut Self| &mut t.power_report,
+            Self::hover_power_report_node,
+            window,
+            cx,
+        );
+    }
+
     fn focus_power_report_node(&mut self, node_id: u32, allocated: bool, cx: &mut Context<Self>) {
         self.power_report.set_focused(node_id, allocated);
         self.center_on_node(node_id, cx);
@@ -241,7 +258,8 @@ impl TreeTab {
 }
 
 impl Render for TreeTab {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_power_report_focus(window, cx);
         let has_tree = self.tree.is_some();
         let tooltip = if has_tree {
             self.render_tooltip(cx)

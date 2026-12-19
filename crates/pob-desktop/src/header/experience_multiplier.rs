@@ -53,12 +53,13 @@ pub fn experience_multiplier_tooltip(player_level: u32) -> String {
     for area_level in 1..=MAX_AREA_LEVEL {
         let mult = experience_multiplier(player_level, area_level);
         if mult > MIN_DISPLAYED_MULTIPLIER {
-            let pct = mult * PERCENT_SCALE;
+            let percent = mult * PERCENT_SCALE;
+            let percent = pob_format::localize_number(&format!("{percent:.1}"));
             if area_level >= FIRST_MAP_LEVEL {
                 let tier = area_level - MAP_TIER_OFFSET;
-                let _ = write!(out, "\n{area_level} (Tier {tier}): {pct:.1}%");
+                let _ = write!(out, "\n{area_level} (Tier {tier}): {percent}%");
             } else {
-                let _ = write!(out, "\n{area_level}: {pct:.1}%");
+                let _ = write!(out, "\n{area_level}: {percent}%");
             }
         }
     }

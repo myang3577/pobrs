@@ -2,7 +2,7 @@
 //!
 //! Marks binaries built through `cargo-packager` with `cfg(packaged_bundle)` so runtime game data
 //! resolution selects the packaged resource directory deterministically, and embeds the Windows
-//! application icon into the `pobrs` executable.
+//! application icon and manifest into the `pobrs` executable.
 
 use std::ffi::OsStr;
 use std::io::{self, Write};
@@ -23,11 +23,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     if std::env::var_os("CARGO_CFG_TARGET_OS").as_deref() == Some(OsStr::new("windows")) {
         emit("cargo::rerun-if-changed=packaging/pobrs.rc")?;
+        emit("cargo::rerun-if-changed=packaging/pobrs.manifest")?;
         emit("cargo::rerun-if-changed=icons/icon.ico")?;
         let result = embed_resource::compile_for(
             "packaging/pobrs.rc",
             ["pobrs"],
-            embed_resource::ParamsIncludeDirs(&["icons"]),
+            embed_resource::ParamsIncludeDirs(&["icons", "packaging"]),
         );
         if packaged {
             result.manifest_required()?;

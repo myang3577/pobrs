@@ -2,6 +2,7 @@
 
 mod analysis;
 mod edits;
+mod number_format;
 mod reads;
 mod search;
 mod sessions;
@@ -13,7 +14,9 @@ use pob_fixtures::DesktopFixture;
 use pob_session::{SessionKind, Sessions};
 use serde_json::{Value, json};
 
-use super::Tools;
+use pob_format::NumberLocale;
+
+use super::{NumberFormat, Tools};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -39,10 +42,15 @@ struct Fixture {
 
 impl Fixture {
     fn new(label: &str) -> Result<Self, Box<dyn std::error::Error>> {
+        Self::with_locale(label, &NumberLocale::default())
+    }
+
+    /// Sessions whose number text uses `locale`.
+    fn with_locale(label: &str, locale: &NumberLocale) -> Result<Self, Box<dyn std::error::Error>> {
         let files = DesktopFixture::new(label)?;
         let root = files.root();
         let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
-        let tools = Tools::new(sessions.clone());
+        let tools = Tools::new(sessions.clone(), NumberFormat::from(locale));
         Ok(Self {
             files,
             sessions,

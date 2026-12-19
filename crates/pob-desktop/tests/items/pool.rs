@@ -47,6 +47,25 @@ fn ctrl_click_equips_a_pool_item_and_takes_it_off_again(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
+fn macos_ctrl_click_equips_a_pool_item_and_a_right_click_does_not(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_pool_macos_ctrl_click", ITEMS_XML, cx) else {
+        return;
+    };
+    let equipped = |shell: &mut ItemsShell<'_>| {
+        shell.build().is_some_and(|build| {
+            build
+                .all_items
+                .iter()
+                .any(|item| item.id == 3 && item.equipped_slot.is_some())
+        })
+    };
+    shell.right_click("pool-row-3");
+    assert!(!equipped(&mut shell), "a right click does not equip");
+    shell.macos_ctrl_click("pool-row-3");
+    assert!(equipped(&mut shell), "Ctrl+click equips the item");
+}
+
+#[gpui::test]
 fn delete_removes_an_unused_item_and_asks_before_an_equipped_one(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_pool_delete", ITEMS_XML, cx) else {
         return;

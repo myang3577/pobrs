@@ -7,7 +7,9 @@ mod render;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{Bounds, Context, Entity, Focusable, Pixels, Subscription, Window, prelude::*};
+use gpui::{
+    Bounds, Context, Entity, Focusable, Pixels, ScrollHandle, Subscription, Window, prelude::*,
+};
 use pob_build::{GroupGemStates, PatchField, SkillEditPreview, SkillGroupUpdate};
 use pob_core::Game;
 use pob_core::build_xml::SkillCount;
@@ -19,6 +21,7 @@ use rubigo::{
 };
 
 use super::GroupIdentity;
+use super::preview_trigger::PreviewTrigger;
 use super::previews::{HoverDiffState, SharedGemCatalog};
 use crate::session::{EditOutcome, SessionController};
 
@@ -42,8 +45,12 @@ pub(crate) struct GroupHeaderControls {
     pub(super) imbued_input: Entity<TextInput>,
     pub(super) imbued_edit: Option<(GroupIdentity, Option<String>)>,
     pub(super) imbued_open: bool,
+    /// The suggestion that Up and Down highlight, which Enter picks.
+    pub(super) imbued_highlight: Option<usize>,
+    pub(super) imbued_scroll: ScrollHandle,
     pub(super) imbued_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) enabled_hover: HoverDiffState,
+    pub(super) enabled_trigger: PreviewTrigger<Self>,
     pub(super) suppress_input: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -135,8 +142,16 @@ impl GroupHeaderControls {
             imbued_input,
             imbued_edit: None,
             imbued_open: false,
+            imbued_highlight: None,
+            imbued_scroll: ScrollHandle::new(),
             imbued_bounds: Rc::new(Cell::new(Bounds::default())),
             enabled_hover: HoverDiffState::default(),
+            enabled_trigger: PreviewTrigger::new(
+                |controls: &mut Self| &mut controls.enabled_trigger,
+                Self::on_hover_enabled,
+                window,
+                cx,
+            ),
             suppress_input: false,
             _subscriptions: subscriptions,
         }

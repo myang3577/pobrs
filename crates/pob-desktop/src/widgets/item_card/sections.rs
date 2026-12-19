@@ -14,6 +14,7 @@ use rubigo::Theme;
 
 use super::LineToggle;
 use crate::widgets::colors;
+use crate::widgets::toggle_button::ToggleButton;
 use rubigo::TextTooltip;
 
 /// Color of a modified value and of an explicit modifier.
@@ -146,7 +147,10 @@ fn mod_line(
             } else {
                 "Click to turn this line off".into()
             };
-            row.cursor_pointer()
+            // Pressed turns the line off, as upstream's toggle does.
+            row.toggle_button(item.disabled)
+                .aria_label(item.text.clone())
+                .cursor_pointer()
                 .hover(|style| style.bg(rgba(0xff_ff_ff_26)))
                 .tooltip(move |_, cx| cx.new(|_| TextTooltip(tip.clone())).into())
                 .on_click(move |_, window, cx| toggle(source, window, cx))

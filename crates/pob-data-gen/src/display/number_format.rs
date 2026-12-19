@@ -1,5 +1,6 @@
 //! Number formats of upstream (`string.format` specifiers without the `%`).
 
+use pob_format::localize_number;
 use serde::Deserialize;
 
 /// A number format, such as `.2f%%`, `d`, or `+.1f`.
@@ -71,7 +72,7 @@ impl NumberFormat {
         } else {
             ""
         };
-        format!("{sign}{}{}", group_thousands(&digits), self.suffix)
+        format!("{sign}{}{}", localize_number(&digits), self.suffix)
     }
 }
 
@@ -85,25 +86,6 @@ const fn non_finite_text(value: f64) -> &'static str {
     } else {
         "-inf"
     }
-}
-
-/// Puts separators between the thousands of a number in decimal digits.
-#[must_use]
-pub fn group_thousands(number: &str) -> String {
-    let (sign, rest) = number
-        .strip_prefix('-')
-        .map_or(("", number), |rest| ("-", rest));
-    let (integer, fraction) = rest
-        .find('.')
-        .map_or((rest, ""), |point| rest.split_at(point));
-    let mut grouped = String::with_capacity(number.len() + integer.len() / 3);
-    for (index, digit) in integer.chars().enumerate() {
-        if index > 0 && (integer.len() - index).is_multiple_of(3) {
-            grouped.push(',');
-        }
-        grouped.push(digit);
-    }
-    format!("{sign}{grouped}{fraction}")
 }
 
 #[cfg(test)]

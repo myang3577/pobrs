@@ -49,4 +49,9 @@ impl TestShell<'_> {
         self.cx.executor().advance_clock(Duration::from_secs(1));
         self.cx.run_until_parked();
     }
+
+    /// Presses and releases `key`, as a real key press does.
+    pub(crate) fn press(&mut self, key: &'static str) {
+        super::test_keys::press(self.cx, key);
+    }
 }
