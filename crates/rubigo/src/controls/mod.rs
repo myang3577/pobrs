@@ -2,6 +2,7 @@
 
 mod button;
 mod checkbox;
+mod focusable_row;
 mod label;
 mod list;
 mod menu;
@@ -26,6 +27,7 @@ use crate::Theme;
 
 pub use button::Button;
 pub use checkbox::Checkbox;
+pub use focusable_row::FocusableRow;
 pub use label::Label;
 pub use list::{List, ListEvent, ListRowState};
 pub use menu::{ContextMenu, Menu, MenuAction, MenuItem};
