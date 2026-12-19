@@ -56,7 +56,7 @@ impl RenderOnce for Tabs {
 }
 
 /// A labeled tab with an underline when selected, and a close button when it has a close
-/// listener.
+/// listener. A label wider than the tab ends in an ellipsis.
 #[derive(IntoElement)]
 #[must_use]
 pub struct Tab {
@@ -151,7 +151,16 @@ impl RenderOnce for Tab {
             .text_size(theme.text.size)
             .line_height(relative(theme.text.line_height))
             .font_weight(weight)
-            .child(self.label)
+            // A label wider than the tab shrinks and ends in an ellipsis, so that the close
+            // button stays in the tab.
+            .child(
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(self.label),
+            )
             .when_some(close, |tab, close| tab.gap(theme.space.xs).child(close));
 
         let mut shadows = Vec::new();

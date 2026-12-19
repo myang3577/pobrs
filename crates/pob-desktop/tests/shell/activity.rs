@@ -74,20 +74,21 @@ fn show_agent_activity(sessions: &Sessions, cx: &mut TestAppContext) -> TestResu
         visual,
         session,
     } = open_agent_window(sessions, cx)?;
-    assert_eq!(visual.window_title().as_deref(), Some("pobrs (w1)"));
+    assert_eq!(
+        visual.window_title().as_deref(),
+        Some("New Marauder build · w1")
+    );
     assert!(!shows_status_line(visual)?, "no agent changed the build");
 
     session.save_build("Agent Build")?;
     notify_agent_change(&session, "save_build");
     visual.run_until_parked();
-    assert_eq!(
-        visual.window_title().as_deref(),
-        Some("pobrs — Agent Build (w1)")
-    );
+    assert_eq!(visual.window_title().as_deref(), Some("Agent Build · w1"));
     let expected = session.revision()?;
     session.apply_edits(&[BuildEdit::SetLevel { level: 42 }], expected)?;
     notify_agent_change(&session, "Level 42");
     visual.run_until_parked();
+    assert_eq!(visual.window_title().as_deref(), Some("• Agent Build · w1"));
     let activity = controller.read_with(visual, |controller, _| {
         controller.agent_activity().map(str::to_owned)
     });

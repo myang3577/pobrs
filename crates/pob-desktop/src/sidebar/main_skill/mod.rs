@@ -510,6 +510,14 @@ pub(crate) fn main_group_index(build: &BuildView) -> Option<usize> {
     Some(idx)
 }
 
+/// The display name of the main active skill of the main skill group, as the active skill
+/// select shows it. `None` when the group has no active skill.
+pub(crate) fn main_skill_name(build: &BuildView) -> Option<&str> {
+    let group = build.skills.get(main_group_index(build)?)?;
+    let index = one_based_index(group.main_active_skill, group.active_skills.len());
+    group.active_skills.get(index).map(String::as_str)
+}
+
 fn one_based_index(value: u32, len: usize) -> usize {
     usize::try_from(value).unwrap_or(1).clamp(1, len.max(1)) - 1
 }

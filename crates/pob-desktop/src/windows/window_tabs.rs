@@ -56,7 +56,6 @@ fn window_tab(tab: SystemWindowTab, current: WindowId) -> Tab {
         .selected(tab.id == current)
         .flex_1()
         .min_w_0()
-        .truncate()
         .on_click(move |_, _, cx| cx.defer(move |cx| activate(handle, cx)))
         .on_close(move |_, _, cx| cx.defer(move |cx| close(handle, cx)))
 }

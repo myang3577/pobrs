@@ -3,7 +3,7 @@
 
 use gpui::{
     AnyWindowHandle, App, Entity, Modifiers, SystemWindowTab, SystemWindowTabController,
-    TestAppContext, VisualTestContext,
+    TestAppContext, VisualTestContext, px, size,
 };
 use pob_core::Game;
 use pob_desktop::{DesktopApp, SessionController, StartupBuild};
@@ -14,6 +14,9 @@ use crate::agents::notify_agent_change;
 use crate::support::{init_app, new_fixture, open_app_window, write_both_games};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+const LONG_NAME: &str = "Righteous Fire Chieftain with the Pyre of the Ascended and Every Flask \
+    of the League Start, for Mapping and for Pinnacle Bosses";
 
 struct TabWindow {
     handle: AnyWindowHandle,
@@ -123,10 +126,22 @@ fn the_tab_bar_shows_one_tab_per_window_of_the_group(cx: &mut TestAppContext) {
     for window in [&mut first, &mut second] {
         window.cx.simulate_accessibility_activation();
     }
-    assert_eq!(first.tab_selected("pobrs (w1)"), Ok(Some(true)));
-    assert_eq!(first.tab_selected("pobrs (w2)"), Ok(Some(false)));
-    assert_eq!(second.tab_selected("pobrs (w1)"), Ok(Some(false)));
-    assert_eq!(second.tab_selected("pobrs (w2)"), Ok(Some(true)));
+    assert_eq!(
+        first.tab_selected("New Marauder build · w1"),
+        Ok(Some(true))
+    );
+    assert_eq!(
+        first.tab_selected("New Marauder build · w2"),
+        Ok(Some(false))
+    );
+    assert_eq!(
+        second.tab_selected("New Marauder build · w1"),
+        Ok(Some(false))
+    );
+    assert_eq!(
+        second.tab_selected("New Marauder build · w2"),
+        Ok(Some(true))
+    );
 }
 
 #[gpui::test]
@@ -186,7 +201,10 @@ fn tab_labels_follow_the_window_titles(cx: &mut TestAppContext) {
     };
     group(&mut [&mut first, &mut second], cx);
     first.cx.simulate_accessibility_activation();
-    assert_eq!(first.tab_selected("pobrs (w2)"), Ok(Some(false)));
+    assert_eq!(
+        first.tab_selected("New Marauder build · w2"),
+        Ok(Some(false))
+    );
 
     let renamed = (|| -> TestResult {
         let session = sessions.get(&"w2".parse()?).ok_or("no session w2")?;
@@ -196,10 +214,48 @@ fn tab_labels_follow_the_window_titles(cx: &mut TestAppContext) {
     })();
     assert!(renamed.is_ok(), "{renamed:?}");
     cx.run_until_parked();
-    assert_eq!(second.title(), "pobrs — Second Build (w2)");
+    assert_eq!(second.title(), "Second Build · w2");
+    assert_eq!(first.tab_selected("Second Build · w2"), Ok(Some(false)));
+    assert_eq!(first.tab_selected("New Marauder build · w2"), Ok(None));
+}
+
+#[gpui::test]
+fn a_long_tab_label_keeps_its_close_button_in_the_tab(cx: &mut TestAppContext) {
+    let Some((_fixture, sessions, [mut first, mut second, _])) = open_three("tab_bar_long", cx)
+    else {
+        return;
+    };
+    let renamed = (|| -> TestResult {
+        let session = sessions.get(&"w2".parse()?).ok_or("no session w2")?;
+        session.save_build(LONG_NAME)?;
+        notify_agent_change(&session, "save_build");
+        Ok(())
+    })();
+    assert!(renamed.is_ok(), "{renamed:?}");
+    cx.run_until_parked();
     assert_eq!(
-        first.tab_selected("pobrs — Second Build (w2)"),
-        Ok(Some(false))
+        second.title(),
+        format!("{LONG_NAME} · w2"),
+        "the full title"
     );
-    assert_eq!(first.tab_selected("pobrs (w2)"), Ok(None));
+    group(&mut [&mut first, &mut second], cx);
+    first.cx.simulate_resize(size(px(480.), px(600.)));
+
+    let fits = (|| -> TestResult {
+        first.cx.refresh()?;
+        let selector = tab_selector(second.handle);
+        let tab = first.cx.debug_bounds(selector).ok_or(selector)?;
+        let selector = tab_selector_part(second.handle, "-close");
+        let close = first.cx.debug_bounds(selector).ok_or(selector)?;
+        assert!(
+            tab.right() <= px(480.),
+            "the tab {tab:?} ends in the window"
+        );
+        assert!(
+            close.left() >= tab.left() && close.right() <= tab.right(),
+            "the close button {close:?} is in the tab {tab:?}"
+        );
+        Ok(())
+    })();
+    assert!(fits.is_ok(), "{fits:?}");
 }

@@ -136,9 +136,16 @@ flowchart TD
     changed after the user answered asks again.
   - New Window does not apply in `Saved builds`, where Ctrl/Cmd+N starts a new build.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
-  - Each window title shows the saved build name and the session ID: `pobrs — <build name> (w1)`,
-    or `pobrs (w1)` for a build without a saved name. An agent never switches tabs or moves the
-    view of a window.
+  - The window title, which is also its tab label, names the build and ends in the session ID:
+    - a saved build: `<build name> · w1`, for example `Cyclone Slayer · w1`;
+    - an unsaved build: `<main skill> <ascendancy, else class> <level> · w3`, for example
+      `Dual Strike Gladiator 100 · w3`, or `New Marauder build · w2` without a main skill;
+    - a PoE 2 build starts with `PoE 2 ·`, for example `PoE 2 · Spark Stormweaver 90 · w4`;
+    - a build with unsaved changes (also agent edits) starts with `•`, for example
+      `• Cyclone Slayer · w1`;
+    - the label changes at each change of these parts, and a long label ends in an ellipsis in
+      the tab.
+  - An agent never switches tabs or moves the view of a window.
   - The app starts the `pob-mcp` endpoint at launch and stops it at quit, in development and
     release builds alike. When the port is in use, the app runs without it and the first window
     shows a toast with the port. `Sessions` records which window is active, for `list_sessions`.
