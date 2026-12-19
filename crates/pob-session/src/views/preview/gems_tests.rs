@@ -149,9 +149,9 @@ fn a_gem_without_name_or_skill_takes_the_group_label() -> TestResult {
     let mut nameless = gem(&template, "", false);
     nameless.skill_id = None;
     group.gems = vec![nameless.clone()];
-    let mut unlabelled = bare_group(&group);
-    unlabelled.gems = vec![nameless];
-    build.skills = vec![group, unlabelled];
+    let mut unlabeled = bare_group(&group);
+    unlabeled.gems = vec![nameless];
+    build.skills = vec![group, unlabeled];
     let names: Vec<_> = preview_gem_groups(&build)
         .iter()
         .flat_map(|group| group.gems.iter().map(|gem| gem.name))
