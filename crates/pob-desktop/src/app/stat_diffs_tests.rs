@@ -17,6 +17,13 @@ fn show(shell: &mut TestShell<'_>, tab: TabId) {
     shell.cx.run_until_parked();
 }
 
+/// Opens the shell on the Items tab, whose item changes Ctrl/Cmd+D toggles.
+fn open_on_items<'a>(name: &str, cx: &'a mut TestAppContext) -> Option<TestShell<'a>> {
+    let mut shell = open_test_shell(name, (1512., 827.), cx)?;
+    show(&mut shell, TabId::Items);
+    Some(shell)
+}
+
 fn item_diffs(shell: &mut TestShell<'_>) -> bool {
     shell.session.read_with(shell.cx, |session, _| {
         session
@@ -98,12 +105,12 @@ fn ctrl_d_on_the_tree_tab_hides_the_node_stat_changes(cx: &mut TestAppContext) {
 
 /// The platform repeats the key-down of a held key with no key-up between; the repeats do not
 /// toggle again.
+#[cfg(not(target_os = "macos"))]
 #[gpui::test]
 fn a_held_ctrl_d_toggles_the_stat_changes_once(cx: &mut TestAppContext) {
-    let Some(mut shell) = open_test_shell("stat_diffs_held", (1512., 827.), cx) else {
+    let Some(mut shell) = open_on_items("stat_diffs_held", cx) else {
         return;
     };
-    show(&mut shell, TabId::Items);
     shell.cx.simulate_keystrokes("ctrl-d ctrl-d ctrl-d");
     shell.cx.run_until_parked();
     assert!(!item_diffs(&mut shell), "the repeats do not toggle back");
@@ -115,4 +122,37 @@ fn a_held_ctrl_d_toggles_the_stat_changes_once(cx: &mut TestAppContext) {
     );
     shell.press("ctrl-d");
     assert!(item_diffs(&mut shell), "a new press toggles");
+}
+
+/// `AppKit` marks the key-down events of a held key as repeats; they do not toggle again.
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn a_held_cmd_d_toggles_the_stat_changes_once(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_on_items("stat_diffs_held", cx) else {
+        return;
+    };
+    shell.cx.simulate_keystrokes("cmd-d");
+    for _ in 0..3 {
+        shell
+            .cx
+            .update(|_, cx| crate::key_repeat::mark_next_repeat(cx));
+        shell.cx.simulate_keystrokes("cmd-d");
+    }
+    shell.cx.run_until_parked();
+    assert!(!item_diffs(&mut shell), "the repeats do not toggle back");
+}
+
+/// macOS sends no key-up for a key pressed with Cmd: two taps of D with Cmd held are two presses.
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn a_second_tap_of_cmd_d_with_cmd_held_toggles_again(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_on_items("stat_diffs_cmd_held", cx) else {
+        return;
+    };
+    shell.cx.simulate_keystrokes("cmd-d");
+    shell.cx.run_until_parked();
+    assert!(!item_diffs(&mut shell), "the first tap toggles");
+    shell.cx.simulate_keystrokes("cmd-d");
+    shell.cx.run_until_parked();
+    assert!(item_diffs(&mut shell), "the second tap toggles back");
 }

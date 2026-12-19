@@ -387,6 +387,8 @@ impl Render for DesktopApp {
         let root = self.route_items_events(root, cx);
         #[cfg(target_os = "macos")]
         let root = crate::windows::native_tabs::handle_actions(root);
+        #[cfg(not(target_os = "macos"))]
+        let root = crate::key_repeat::end_on_release(root);
         let theme = Theme::get(cx);
         root.flex()
             .flex_col()
@@ -394,8 +396,6 @@ impl Render for DesktopApp {
             .bg(theme.colors.background)
             .text_color(theme.colors.text)
             .font_family(theme.text.family.clone())
-            .capture_key_up(|_, _, cx| crate::key_repeat::release(cx))
-            .on_modifiers_changed(|_, _, cx| crate::key_repeat::release(cx))
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
             .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
             .on_action(cx.listener(Self::handle_focus_config_search))

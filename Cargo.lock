@@ -4422,6 +4422,8 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "image",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
  "pob-build",
  "pob-core",
  "pob-data-gen",

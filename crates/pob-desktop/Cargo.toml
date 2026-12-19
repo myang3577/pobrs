@@ -55,6 +55,10 @@ serde_json.workspace = true
 tiny-skia.workspace = true
 ttf-parser.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-app-kit.workspace = true
+
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
 pob-fixtures.workspace = true
