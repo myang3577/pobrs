@@ -1,6 +1,6 @@
 //! HTTPS requests to build sites: the system proxy, the TLS roots of the platform, and limits.
 
-use std::io::{ErrorKind, Read};
+use std::io::Read;
 use std::time::Duration;
 #[cfg(windows)]
 use std::time::Instant;
@@ -111,6 +111,15 @@ fn request_error(error: ureq::Error) -> TransferError {
     }
 }
 
+/// The ureq body reader wraps its errors, a timeout too, in `io::Error`.
+fn read_error(error: std::io::Error) -> TransferError {
+    match ureq::Error::from(error) {
+        ureq::Error::Timeout(_) => TransferError::Timeout,
+        ureq::Error::Io(error) => TransferError::Read(error),
+        error => TransferError::Request(error),
+    }
+}
+
 #[cfg(windows)]
 fn system_error(error: impl std::error::Error + Send + Sync + 'static) -> TransferError {
     TransferError::SystemRequest(Box::new(error))
@@ -121,10 +130,7 @@ pub(super) fn read_text(body: impl Read) -> Result<String, TransferError> {
     let mut bytes = Vec::new();
     body.take(MAX_BYTES as u64 + 1)
         .read_to_end(&mut bytes)
-        .map_err(|error| match error.kind() {
-            ErrorKind::TimedOut => TransferError::Timeout,
-            _ => TransferError::Read(error),
-        })?;
+        .map_err(read_error)?;
     if bytes.len() > MAX_BYTES {
         return Err(TransferError::TooLarge);
     }
@@ -137,6 +143,8 @@ pub(super) fn read_text(body: impl Read) -> Result<String, TransferError> {
 #[cfg(test)]
 mod tests {
     use std::io;
+
+    use ureq::Timeout;
 
     use super::*;
 
@@ -156,9 +164,20 @@ mod tests {
         struct Slow;
         impl Read for Slow {
             fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
-                Err(io::Error::new(ErrorKind::TimedOut, "slow"))
+                Err(ureq::Error::Timeout(Timeout::Global).into_io())
             }
         }
         assert!(matches!(read_text(Slow), Err(TransferError::Timeout)));
+    }
+
+    #[test]
+    fn a_read_that_fails_is_a_read_error() {
+        struct Broken;
+        impl Read for Broken {
+            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+                Err(io::Error::new(io::ErrorKind::ConnectionReset, "reset"))
+            }
+        }
+        assert!(matches!(read_text(Broken), Err(TransferError::Read(_))));
     }
 }
