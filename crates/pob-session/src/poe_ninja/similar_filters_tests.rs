@@ -1,6 +1,7 @@
 //! Tests for the poe.ninja filters that match a build.
 
 use pob_core::Game;
+use pob_core::build_xml::SkillCount;
 use pob_core::tree_annotations::TimelessNodeAnnotation;
 use pob_data_gen::tree::PassiveTreeData;
 use serde_json::{Value, json};
@@ -42,7 +43,7 @@ fn active(name: &str) -> GemView {
         level: Some(20),
         quality: None,
         enabled: true,
-        count: 1,
+        count: SkillCount::ONE,
         is_support: false,
         skill_id: None,
         color: None,
