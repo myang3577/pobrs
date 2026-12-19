@@ -79,6 +79,7 @@ impl HeaderView {
             NumberField::new(Some(initial_level), window, cx)
                 .integer()
                 .range(MIN_LEVEL, MAX_LEVEL)
+                .step_buttons()
                 .compact(cx)
         });
 
@@ -411,7 +412,7 @@ impl HeaderView {
             .child(
                 div()
                     .id("header-level-field")
-                    .w(px(58.))
+                    .w(px(92.))
                     .tooltip(move |_, cx| {
                         let text = xp_tooltip.clone();
                         cx.new(|_| TextTooltip(text)).into()

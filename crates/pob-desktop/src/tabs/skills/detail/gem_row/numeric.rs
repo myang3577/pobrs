@@ -143,6 +143,7 @@ pub(super) fn int_number_field(
         NumberField::new(None, window, cx)
             .integer()
             .range(min, max)
+            .step_buttons()
             .compact(cx)
     })
 }
