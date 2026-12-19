@@ -1,3 +1,8 @@
+# .gitattributes excludes the generated bundles in data/ from repoctl's file inventory.
+# The exporters own the format of the JSON and image files. The notice stays in scope.
+# The single-line game-data bundles use binary Git diffs. Their generated skill, minion,
+# and stat identifiers cause false positives in patch-based secret scans.
+
 [[licenses]]
 license = "BSD-2-Clause"
 reason = "Required by arrayref, used by tiny-skia to render SVGs through resvg in GPUI."
