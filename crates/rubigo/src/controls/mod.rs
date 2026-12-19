@@ -38,6 +38,11 @@ pub use slider::{Slider, SliderEvent};
 pub use tabs::{Tab, Tabs};
 pub use text::{ColorSpan, TextArea, TextAreaEvent, TextInput, TextInputEvent};
 
+/// The edit actions of the focused text control, for the Edit menu of an application.
+pub mod text_edit {
+    pub use super::text::keys::{Copy, Cut, Paste, Redo, SelectAll, Undo};
+}
+
 /// Sizing variant for controls that support regular and compact toolbar layouts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum ControlSize {

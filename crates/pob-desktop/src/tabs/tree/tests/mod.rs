@@ -1,7 +1,9 @@
 //! Shared fixtures and helpers for passive tree GPUI tests.
 
 mod canvas;
+mod ctrl_click;
 mod interactions;
+mod mastery;
 mod shortcuts;
 mod timeless;
 mod tools;
@@ -238,6 +240,15 @@ pub(super) fn allocated(opened: &Opened<'_>) -> Vec<u32> {
         session
             .build()
             .map_or_else(Vec::new, |build| build.allocated_nodes.clone())
+    })
+}
+
+/// The nodes of weapon set `index` (0 for weapon set 1).
+pub(super) fn weapon_set_nodes(opened: &Opened<'_>, index: usize) -> Vec<u32> {
+    opened.session.read_with(opened.cx, |session, _| {
+        session
+            .build()
+            .map_or_else(Vec::new, |b| b.weapon_set_nodes[index].clone())
     })
 }
 

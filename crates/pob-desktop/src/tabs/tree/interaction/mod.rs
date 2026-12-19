@@ -160,6 +160,7 @@ impl TreeTab {
             return;
         }
         window.focus(&self.focus_handle, cx);
+        let event = crate::widgets::pointer::pressed(event, cx);
         let at = self.local(event.position);
         let modified = is_modified(event.modifiers);
         let is_poe2 = self
@@ -206,6 +207,7 @@ impl TreeTab {
         if self.has_open_modal() {
             return;
         }
+        let event = crate::widgets::pointer::released(event, cx);
         let at = self.local(event.position);
         if press.button != event.button || at.distance(press.at) > CLICK_SLOP {
             return;

@@ -8,7 +8,7 @@ mod field_line;
 mod history;
 mod ime;
 mod input;
-mod keys;
+pub(super) mod keys;
 mod offsets;
 mod surface;
 

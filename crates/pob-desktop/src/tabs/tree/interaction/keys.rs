@@ -53,7 +53,7 @@ actions!(
         NextSpec,
         /// Copy the hovered passive node's text (`Ctrl/Cmd+C`).
         CopyNode,
-        /// Open the `Manage Passive Trees` dialog (`Ctrl/Cmd+M`).
+        /// Open the `Manage Passive Trees` dialog (`Ctrl+M`; `Cmd+M` minimizes on macOS).
         ManageTrees,
     ]
 );
@@ -90,7 +90,6 @@ pub fn bind_keys(cx: &mut App) {
         cx.bind_keys([
             KeyBinding::new("cmd-f", FocusSearch, tab_non_text),
             KeyBinding::new("cmd-c", CopyNode, tab_non_text),
-            KeyBinding::new("cmd-m", ManageTrees, tab_non_text),
         ]);
     }
 }
