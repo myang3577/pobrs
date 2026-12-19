@@ -7,8 +7,8 @@
 //! platforms always report Ctrl, so the rule changes nothing there.
 
 use gpui::{
-    App, Global, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseUpEvent,
-    Window,
+    App, ClickEvent, Global, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent,
+    MouseUpEvent, Window,
 };
 
 /// Whether the Ctrl key is down in the active window.
@@ -64,4 +64,16 @@ pub(crate) fn released(event: &MouseUpEvent, cx: &App) -> MouseUpEvent {
         modifiers,
         ..*event
     }
+}
+
+/// The modifiers of a Ctrl+Left click that arrives as a secondary click, for an `on_aux_click`
+/// listener. GPUI runs `on_click` only for the Left button, so a macOS Ctrl+click needs this.
+/// `None` for a real right or middle click.
+#[must_use]
+pub(crate) fn ctrl_click_modifiers(event: &ClickEvent, cx: &App) -> Option<Modifiers> {
+    let ClickEvent::Mouse(click) = event else {
+        return None;
+    };
+    let down = pressed(&click.down, cx);
+    (down.button == MouseButton::Left).then_some(down.modifiers)
 }
