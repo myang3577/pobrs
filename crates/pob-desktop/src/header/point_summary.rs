@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 use std::rc::Rc;
 
-use gpui::{App, ClickEvent, IntoElement, MouseButton, SharedString, Window, div, prelude::*, px};
+use gpui::{App, IntoElement, MouseButton, SharedString, Window, div, prelude::*, px};
 use pob_build::{AllocationCounts, Labyrinth, PlayerProgress};
 use pob_core::Game;
 use rubigo::{FocusableRow, TextTooltip, Theme};
@@ -138,7 +138,7 @@ pub fn render_point_summary(
             })
             // The mouse cycles on the press; Enter and Space on the focused pill on the click.
             .on_click(move |event, window, cx| {
-                if matches!(event, ClickEvent::Keyboard(_)) {
+                if event.is_keyboard() {
                     on_key(window, cx);
                 }
             });

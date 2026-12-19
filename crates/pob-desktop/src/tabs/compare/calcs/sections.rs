@@ -127,7 +127,7 @@ impl CompareCalcs {
         )
         // The mouse pins on the press; Enter and Space on the focused row pin on the click.
         .on_click(cx.listener(move |view, event: &ClickEvent, _, cx| {
-            if matches!(event, ClickEvent::Keyboard(_)) {
+            if event.is_keyboard() {
                 view.click_row(Some(&key), cx);
             }
         }))

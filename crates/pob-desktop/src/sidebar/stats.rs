@@ -33,6 +33,11 @@ impl SidebarPanel {
             .min_h_0()
             .overflow_y_scroll()
             .track_scroll(&self.stats_scroll)
+            .on_scroll(cx.listener(|view, _, _, cx| {
+                if view.breakdown.clear_hover() {
+                    cx.notify();
+                }
+            }))
             .px(px(12.))
             .pb(px(12.))
             .pt(px(6.))

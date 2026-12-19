@@ -50,7 +50,7 @@ pub struct SidebarPanel {
     warnings_open: bool,
     /// The keyboard focus of the warnings line, which shows the warnings as a hover does.
     warnings_focus: FocusWithin,
-    _subscription: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl EventEmitter<SidebarEvent> for SidebarPanel {}
@@ -70,7 +70,14 @@ impl SidebarPanel {
             |view| &mut view.main_skill,
         );
         let breakdown = SidebarBreakdownState::new(session.clone());
-        let subscription = cx.observe(&session, |this, _, cx| this.sync_from_session(cx));
+        let subscriptions = [
+            cx.observe(&session, |this, _, cx| this.sync_from_session(cx)),
+            cx.observe_window_activation(window, |this, window, cx| {
+                if !window.is_window_active() && this.breakdown.clear_hover() {
+                    cx.notify();
+                }
+            }),
+        ];
         let mut view = Self {
             session,
             active_tab: None,
@@ -84,7 +91,7 @@ impl SidebarPanel {
                 cx.notify();
             })
             .tab_stop(true),
-            _subscription: subscription,
+            _subscriptions: subscriptions,
         };
         view.sync_from_session(cx);
         view
