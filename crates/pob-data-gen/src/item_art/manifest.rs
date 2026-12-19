@@ -1,0 +1,40 @@
+//! The manifest of the item art that `pob-data-gen export-item-art` reads from a game install
+//! (`assets/{game}/items/manifest.json`).
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use pob_core::Game;
+use serde::{Deserialize, Serialize};
+
+use crate::assets::manifest::read_json;
+
+/// The folder of the item art under `assets/{game}/`.
+pub const ITEM_ART_DIR: &str = "items";
+
+/// The item art of one game.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemArtManifest {
+    /// Game this manifest belongs to.
+    pub game: Game,
+    /// The build number of the game client that the art comes from (`client_build` of
+    /// `docs/upstream-pins.toml`).
+    pub client_build: u32,
+    /// Base item metadata path (for example `Metadata/Items/Rings/Ring1`) to the relative path of
+    /// its art under `assets/{game}/`.
+    pub bases: BTreeMap<String, String>,
+    /// Unique item name (for example `Bramblejack`) to the relative path of its art under
+    /// `assets/{game}/`.
+    pub uniques: BTreeMap<String, String>,
+}
+
+impl ItemArtManifest {
+    /// Loads an item art manifest from a JSON file.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be read or is not valid manifest JSON.
+    pub fn from_path(path: &Path) -> Result<Self, String> {
+        read_json(path)
+    }
+}

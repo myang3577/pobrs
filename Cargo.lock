@@ -4545,6 +4545,7 @@ dependencies = [
  "pob-data-gen",
  "pob-fixtures",
  "pob-format",
+ "pob-game-files",
  "ruzstd",
  "serde",
  "serde_json",
@@ -4603,9 +4604,8 @@ name = "pob-game-files"
 version = "0.1.0"
 dependencies = [
  "oozextract",
- "pob-data-gen",
+ "pob-game-files",
  "thiserror 2.0.21",
- "webp",
 ]
 
 [[package]]

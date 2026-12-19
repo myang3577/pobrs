@@ -9,11 +9,12 @@ use crate::bundle::{BundleHead, FIXED_HEAD_LEN};
 use crate::error::Error;
 use crate::ggpk::Ggpk;
 use crate::index::{BundleIndex, FileLocation};
+use crate::reader::to_usize;
 
-const INDEX_PATH: &str = "Bundles2/_.index.bin";
+pub(crate) const INDEX_PATH: &str = "Bundles2/_.index.bin";
 
 /// Where the `Bundles2` folder is.
-pub enum Source {
+enum Source {
     /// A `Content.ggpk` pack (the standalone client on Windows and macOS).
     Ggpk(Ggpk),
     /// The install folder that holds `Bundles2` (the Steam client).
@@ -21,12 +22,7 @@ pub enum Source {
 }
 
 impl Source {
-    /// Opens `path`: a `Content.ggpk` file, or a folder that holds `Bundles2`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the pack does not open.
-    pub fn open(path: &Path) -> Result<Self, Error> {
+    fn open(path: &Path) -> Result<Self, Error> {
         if path.is_dir() {
             Ok(Self::Folder(path.to_path_buf()))
         } else {
@@ -62,38 +58,51 @@ impl Source {
     }
 }
 
-/// The files of a game install, by their path in the bundle index.
+/// The files of a game install, by their path in the bundle index. It only reads the install.
 pub struct GameFiles {
     source: Source,
     index: BundleIndex,
 }
 
 impl GameFiles {
-    /// Opens a game install and reads its bundle index.
+    /// Opens a game install and reads its bundle index. `path` is a `Content.ggpk` pack, or a
+    /// folder that holds `Bundles2` (the Steam client).
     ///
     /// # Errors
     ///
-    /// Returns an error if the install or its bundle index does not read.
+    /// Returns [`Error::UpdateNotFinished`] if the client has not finished its update, and
+    /// another error if the install or its bundle index does not read.
     pub fn open(path: &Path) -> Result<Self, Error> {
         let source = Source::open(path)?;
         let index = BundleIndex::parse(&source.read(INDEX_PATH)?)?;
         Ok(Self { source, index })
     }
 
-    /// The bundle index.
+    /// The number of files in the bundle index.
     #[must_use]
-    pub const fn index(&self) -> &BundleIndex {
-        &self.index
+    pub const fn file_count(&self) -> usize {
+        self.index.file_count()
     }
 
-    /// The source of the bundles.
-    #[must_use]
-    pub const fn source(&self) -> &Source {
-        &self.source
+    /// Every path of the path list of the bundle index. It builds the list on each call, which
+    /// takes seconds; reads by path do not need it. The list also holds paths that are not in
+    /// the file table.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the path list does not decompress or parse.
+    pub fn paths(&self) -> Result<Vec<String>, Error> {
+        self.index.paths()
     }
 
-    /// Reads a file by its path (for example `Data/BaseItemTypes.datc64`). It reads and
-    /// decompresses only the bundle blocks that hold the file.
+    /// Whether the bundle index has a file. Paths are case-insensitive.
+    #[must_use]
+    pub fn contains(&self, path: &str) -> bool {
+        self.index.find(path).is_some()
+    }
+
+    /// Reads a file by its path (for example `Data/BaseItemTypes.datc64`). Paths are
+    /// case-insensitive. It reads and decompresses only the bundle blocks that hold the file.
     ///
     /// # Errors
     ///
@@ -119,8 +128,9 @@ impl GameFiles {
         let head_bytes = self
             .source
             .read_range(&bundle_path, 0..BundleHead::len(&fixed)?)?;
-        let head = BundleHead::parse(&head_bytes)?;
-        let range = location.offset..location.offset + location.len;
+        let head = BundleHead::parse(&bundle_path, &head_bytes)?;
+        let offset = to_usize(location.offset)?;
+        let range = offset..offset + to_usize(location.len)?;
         let span = head.span(&range)?;
         let compressed = self
             .source

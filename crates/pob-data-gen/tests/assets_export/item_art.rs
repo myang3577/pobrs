@@ -1,0 +1,239 @@
+//! The item art export from a synthetic game install.
+
+use std::collections::BTreeMap;
+use std::fs::{self, File};
+use std::io::BufReader;
+use std::path::Path;
+
+use image_webp::WebPDecoder;
+use pob_core::Game;
+use pob_data_gen::assets::export_assets;
+use pob_data_gen::item_art::{ItemArtConfig, ItemArtManifest, export_item_art};
+use pob_game_files::testing::{Layout, datc64, spec_lua, write_install};
+use pob_game_files::{ColumnType, DatColumn, Value};
+
+use crate::fixtures::{write_file, write_poe1_fixture};
+use crate::support::{build_dx10_dds, fresh_temp_dir};
+
+const CLIENT_BUILD: u32 = 333_804;
+const RED: [u8; 4] = [220, 20, 20, 255];
+const BLUE: [u8; 4] = [20, 20, 220, 255];
+
+fn column(name: &str, ty: ColumnType) -> DatColumn {
+    DatColumn {
+        name: name.to_owned(),
+        ty,
+        list: false,
+    }
+}
+
+fn text(value: &str) -> Value {
+    Value::String(value.to_owned())
+}
+
+/// A `4x4` `RGBA8` `DDS` file of one color.
+fn solid_dds(rgba: [u8; 4]) -> Vec<u8> {
+    build_dx10_dds(4, 4, 1, 28, 1, &rgba.repeat(16))
+}
+
+/// The tables of a `PoE 1` install: two bases share the ring art, a unique has a base art and an
+/// alternate art, and one base and one unique name art that the install does not hold.
+fn tables() -> Result<Vec<(String, Vec<u8>)>, String> {
+    let visuals = [
+        column("Id", ColumnType::String),
+        column("DDSFile", ColumnType::String),
+    ];
+    let bases = [
+        column("Id", ColumnType::String),
+        column("Name", ColumnType::String),
+        column("ItemVisualIdentityKey", ColumnType::Key),
+    ];
+    let words = [
+        column("Wordlist", ColumnType::Int),
+        column("Text", ColumnType::String),
+    ];
+    let layout = [
+        column("WordsKey", ColumnType::Key),
+        column("ItemVisualIdentity", ColumnType::Key),
+        column("IsAlternateArt", ColumnType::Bool),
+    ];
+    let visual_rows = [
+        ("Ring", "Art/2DItems/Rings/IronRing.dds"),
+        ("Bramble", "Art/2DItems/Armours/Uniques/Bramblejack.dds"),
+        ("Gone", "Art/2DItems/Gone.dds"),
+        ("None", ""),
+    ]
+    .map(|(id, file)| vec![text(id), text(file)]);
+    let base_rows = [
+        ("Metadata/Items/Rings/Ring1", "Iron Ring", Some(0)),
+        ("Metadata/Items/Rings/Ring1Copy", "Iron Ring", Some(0)),
+        ("Metadata/Items/Rings/Hidden", "", Some(0)),
+        ("Metadata/Items/Gone", "Gone", Some(2)),
+        ("Metadata/Items/NoArt", "No Art", Some(3)),
+        ("Metadata/Items/NoVisual", "No Visual", None),
+    ]
+    .map(|(id, name, key)| vec![text(id), text(name), Value::Key(key)]);
+    let word_rows = ["Bramblejack", "Gone Unique"].map(|word| vec![Value::Int(6), text(word)]);
+    let layout_rows = [(0, 1, false), (0, 0, true), (1, 2, false)].map(|(word, visual, alt)| {
+        vec![
+            Value::Key(Some(word)),
+            Value::Key(Some(visual)),
+            Value::Bool(alt),
+        ]
+    });
+    let spec = spec_lua(&[
+        ("ItemVisualIdentity", &visuals),
+        ("BaseItemTypes", &bases),
+        ("Words", &words),
+        ("UniqueStashLayout", &layout),
+    ]);
+    Ok(vec![
+        ("spec.lua".to_owned(), spec.into_bytes()),
+        (
+            "Data/ItemVisualIdentity.datc64".to_owned(),
+            datc64(&visuals, &visual_rows)?,
+        ),
+        (
+            "Data/BaseItemTypes.datc64".to_owned(),
+            datc64(&bases, &base_rows)?,
+        ),
+        ("Data/Words.datc64".to_owned(), datc64(&words, &word_rows)?),
+        (
+            "Data/UniqueStashLayout.datc64".to_owned(),
+            datc64(&layout, &layout_rows)?,
+        ),
+    ])
+}
+
+/// Writes a `PoE 1` pack (version 3) with its client app, and returns the export config.
+fn write_poe1_install(root: &Path) -> Result<ItemArtConfig, String> {
+    let tables = tables()?;
+    let (spec, tables) = tables.split_first().ok_or("no spec")?;
+    // The ring art is a link to the file that holds the image.
+    let mut files: Vec<(&str, Vec<u8>)> = vec![
+        (
+            "Art/2DItems/Rings/IronRing.dds",
+            b"*Art/2DItems/Rings/IronRingArt.dds".to_vec(),
+        ),
+        ("Art/2DItems/Rings/IronRingArt.dds", solid_dds(RED)),
+        (
+            "Art/2DItems/Armours/Uniques/Bramblejack.dds",
+            solid_dds(BLUE),
+        ),
+    ];
+    files.extend(
+        tables
+            .iter()
+            .map(|(path, bytes)| (path.as_str(), bytes.clone())),
+    );
+    let files: Vec<(&str, &[u8])> = files
+        .iter()
+        .map(|(path, bytes)| (*path, &bytes[..]))
+        .collect();
+    let install = root.join("install");
+    fs::create_dir_all(&install).map_err(|err| err.to_string())?;
+    write_install(&install, Layout::GgpkV3, &files).map_err(|err| err.to_string())?;
+    write_file(
+        &install.join("Path of Exile.app/Contents/Info.plist"),
+        format!("<dict><key>CFBundleVersion</key><string>{CLIENT_BUILD}</string></dict>")
+            .as_bytes(),
+    )?;
+    write_file(&root.join(&spec.0), &spec.1)?;
+    Ok(ItemArtConfig {
+        game: Game::Poe1,
+        install: install.join("Content.ggpk"),
+        spec: root.join(&spec.0),
+        client_build: CLIENT_BUILD,
+        out_dir: root.join("out/assets/poe1/items"),
+    })
+}
+
+fn decode_webp(path: &Path) -> Result<(u32, u32, Vec<u8>), String> {
+    let file = File::open(path).map_err(|err| format!("{}: {err}", path.display()))?;
+    let mut decoder = WebPDecoder::new(BufReader::new(file)).map_err(|err| err.to_string())?;
+    let (width, height) = decoder.dimensions();
+    let mut pixels = vec![0; decoder.output_buffer_size().ok_or("no size")?];
+    decoder
+        .read_image(&mut pixels)
+        .map_err(|err| err.to_string())?;
+    Ok((width, height, pixels))
+}
+
+/// Whether every pixel is within a lossy encoding error of `rgba`.
+fn near(pixels: &[u8], channels: usize, rgba: [u8; 4]) -> bool {
+    pixels
+        .chunks(channels)
+        .all(|pixel| pixel.iter().zip(rgba).all(|(a, b)| a.abs_diff(b) <= 24))
+}
+
+#[test]
+fn exports_base_and_unique_art() -> Result<(), String> {
+    let root = fresh_temp_dir("item-art")?;
+    let config = write_poe1_install(&root)?;
+    let summary = export_item_art(&config)?;
+    assert_eq!(
+        (
+            summary.base_count,
+            summary.unique_count,
+            summary.image_count
+        ),
+        (2, 1, 2)
+    );
+    assert_eq!(summary.missing, ["Art/2DItems/Gone.dds"]);
+
+    let manifest = ItemArtManifest::from_path(&config.out_dir.join("manifest.json"))?;
+    let ring = "items/Rings/IronRing.webp".to_owned();
+    let bramblejack = "items/Armours/Uniques/Bramblejack.webp".to_owned();
+    assert_eq!(
+        manifest,
+        ItemArtManifest {
+            game: Game::Poe1,
+            client_build: CLIENT_BUILD,
+            bases: BTreeMap::from([
+                ("Metadata/Items/Rings/Ring1".to_owned(), ring.clone()),
+                ("Metadata/Items/Rings/Ring1Copy".to_owned(), ring.clone()),
+            ]),
+            uniques: BTreeMap::from([("Bramblejack".to_owned(), bramblejack.clone())]),
+        }
+    );
+    let assets = config.out_dir.parent().ok_or("no assets folder")?;
+    for (file, rgba) in [(ring, RED), (bramblejack, BLUE)] {
+        let (width, height, pixels) = decode_webp(&assets.join(&file))?;
+        let channels = pixels.len() / 16;
+        assert_eq!((width, height), (4, 4), "{file}");
+        assert!(near(&pixels, channels, rgba), "{file}: {pixels:?}");
+    }
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn client_build_must_match_the_pin() -> Result<(), String> {
+    let root = fresh_temp_dir("item-art-build")?;
+    let config = ItemArtConfig {
+        client_build: CLIENT_BUILD + 1,
+        ..write_poe1_install(&root)?
+    };
+    let err = export_item_art(&config).err().unwrap_or_default();
+    assert!(err.contains("build 333804"), "{err}");
+    assert!(!config.out_dir.exists());
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn asset_export_keeps_the_item_art() -> Result<(), String> {
+    let root = fresh_temp_dir("item-art-kept")?;
+    let config = write_poe1_fixture(&root)?;
+    write_file(&config.out_dir.join("items/manifest.json"), b"{}")?;
+    write_file(&config.out_dir.join("items/Rings/IronRing.webp"), b"webp")?;
+    export_assets(&config)?;
+    assert_eq!(
+        fs::read(config.out_dir.join("items/Rings/IronRing.webp")).map_err(|e| e.to_string())?,
+        b"webp"
+    );
+    assert!(config.out_dir.join("items/manifest.json").is_file());
+    assert!(config.out_dir.join("manifest.json").is_file());
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}

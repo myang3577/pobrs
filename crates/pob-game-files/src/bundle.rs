@@ -7,7 +7,8 @@ use std::ops::Range;
 
 use oozextract::Extractor;
 
-use crate::error::{Error, Reader, to_usize};
+use crate::error::Error;
+use crate::reader::{Reader, to_usize};
 
 /// The fixed part of the bundle header, before the block size table.
 pub(crate) const FIXED_HEAD_LEN: usize = 60;
@@ -36,12 +37,10 @@ impl BundleHead {
         Ok(FIXED_HEAD_LEN + reader.len_u32()? * 4)
     }
 
-    pub(crate) fn parse(head: &[u8]) -> Result<Self, Error> {
-        // The patcher allocates a bundle before it downloads it.
+    /// Parses the head of the bundle `name` (for error messages).
+    pub(crate) fn parse(name: &str, head: &[u8]) -> Result<Self, Error> {
         if head.iter().take(FIXED_HEAD_LEN).all(|byte| *byte == 0) {
-            return Err(Error::format(
-                "bundle is all zero bytes: the game client has not finished its update",
-            ));
+            return Err(Error::UpdateNotFinished(name.to_owned()));
         }
         let mut reader = Reader::new(head);
         let _decompressed_len = reader.u32()?;
@@ -123,9 +122,9 @@ impl BundleHead {
     }
 }
 
-/// Decompresses a whole bundle that is already in memory.
-pub(crate) fn decompress_all(data: &[u8]) -> Result<Vec<u8>, Error> {
-    let head = BundleHead::parse(data)?;
+/// Decompresses the whole bundle `name` (for error messages) that is already in memory.
+pub(crate) fn decompress_all(name: &str, data: &[u8]) -> Result<Vec<u8>, Error> {
+    let head = BundleHead::parse(name, data)?;
     if head.decompressed_len == 0 {
         return Ok(Vec::new());
     }

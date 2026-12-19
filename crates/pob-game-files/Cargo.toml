@@ -4,13 +4,16 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[features]
+# Writers of synthetic game files for the tests of this crate and of `pob-data-gen`.
+test-support = []
+
 [dependencies]
 oozextract = { version = "0.5.7", default-features = false }
 thiserror.workspace = true
 
 [dev-dependencies]
-pob-data-gen.workspace = true
-webp.workspace = true
+pob-game-files = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

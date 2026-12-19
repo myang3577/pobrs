@@ -9,12 +9,13 @@ use std::fs::File;
 use std::path::Path;
 use std::sync::Mutex;
 
-use crate::error::{Error, Reader};
+use crate::error::Error;
+use crate::reader::Reader;
 
 const HASH_LEN: usize = 32;
 
 /// A read-only `Content.ggpk` pack.
-pub struct Ggpk {
+pub(crate) struct Ggpk {
     file: File,
     version: u32,
     root: u64,
@@ -41,7 +42,7 @@ impl Ggpk {
     /// # Errors
     ///
     /// Returns an error if the file cannot be opened or does not start with a `GGPK` record.
-    pub fn open(path: &Path) -> Result<Self, Error> {
+    pub(crate) fn open(path: &Path) -> Result<Self, Error> {
         let file = File::open(path).map_err(|err| Error::io(path.display().to_string(), err))?;
         let mut head = [0u8; 28];
         read_exact_at(&file, &mut head, 0)?;
@@ -63,18 +64,12 @@ impl Ggpk {
         })
     }
 
-    /// The pack format version: 3 (Windows) or 4 (macOS).
-    #[must_use]
-    pub const fn version(&self) -> u32 {
-        self.version
-    }
-
     /// Reads a file by its path in the pack (for example `Bundles2/_.index.bin`).
     ///
     /// # Errors
     ///
     /// Returns an error if the path is not in the pack or a read fails.
-    pub fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
+    pub(crate) fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
         let data = self.find_file(path)?;
         let mut out = vec![0; data.len];
         read_exact_at(&self.file, &mut out, data.offset)?;
@@ -87,7 +82,12 @@ impl Ggpk {
     ///
     /// Returns an error if the path is not in the pack, the range is past the end of the file,
     /// or a read fails.
-    pub fn read_range(&self, path: &str, offset: usize, len: usize) -> Result<Vec<u8>, Error> {
+    pub(crate) fn read_range(
+        &self,
+        path: &str,
+        offset: usize,
+        len: usize,
+    ) -> Result<Vec<u8>, Error> {
         let data = self.find_file(path)?;
         if offset.checked_add(len).is_none_or(|end| end > data.len) {
             return Err(Error::format(format!("range past the end of {path}")));

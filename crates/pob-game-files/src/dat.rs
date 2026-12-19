@@ -2,7 +2,8 @@
 //! data section that starts with eight `0xBB` bytes. Strings and lists in a row are offsets into
 //! the variable data section. The file does not hold its column layout; a schema gives it.
 
-use crate::error::{Error, Reader, to_usize};
+use crate::error::Error;
+use crate::reader::{Reader, to_usize};
 
 const DATA_MARKER: [u8; 8] = [0xBB; 8];
 const NULL_KEY: u64 = 0xFEFE_FEFE_FEFE_FEFE;

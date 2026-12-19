@@ -28,6 +28,7 @@ pob-core = { version = "0.1.0", path = "crates/pob-core" }
 pob-data-gen = { version = "0.1.0", path = "crates/pob-data-gen" }
 pob-fixtures = { version = "0.1.0", path = "crates/pob-fixtures" }
 pob-format = { version = "0.1.0", path = "crates/pob-format" }
+pob-game-files = { version = "0.1.0", path = "crates/pob-game-files" }
 pob-mcp = { version = "0.1.0", path = "crates/pob-mcp" }
 pob-poe1 = { version = "0.1.0", path = "crates/pob-poe1" }
 pob-poe2 = { version = "0.1.0", path = "crates/pob-poe2" }

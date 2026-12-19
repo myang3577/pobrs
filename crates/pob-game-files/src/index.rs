@@ -1,26 +1,28 @@
 //! The bundle index (`Bundles2/_.index.bin`): the bundle names, a location for each file path
 //! hash, and the compressed path list.
 
-use std::collections::HashMap;
-
 use crate::bundle::decompress_all;
-use crate::error::{Error, Reader};
+use crate::error::Error;
+use crate::reader::Reader;
+use crate::source::INDEX_PATH;
 
 /// Where a file is: a byte range of a decompressed bundle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FileLocation {
+pub(crate) struct FileLocation {
     /// The index of the bundle in [`BundleIndex::bundle_name`].
-    pub bundle: usize,
+    pub(crate) bundle: u32,
     /// The byte offset in the decompressed bundle.
-    pub offset: usize,
+    pub(crate) offset: u32,
     /// The byte length of the file.
-    pub len: usize,
+    pub(crate) len: u32,
 }
 
 /// The parsed bundle index.
-pub struct BundleIndex {
+pub(crate) struct BundleIndex {
     bundles: Vec<String>,
-    files: HashMap<u64, FileLocation>,
+    /// The location of each file, sorted by path hash. A game has about 5 million files, so the
+    /// table uses a sorted list of `u32` fields, not a hash map.
+    files: Vec<(u64, FileLocation)>,
     /// The compressed path list. Reads by path need only the hashes, so the index builds the
     /// path strings only when [`Self::paths`] asks for them.
     path_list: Vec<u8>,
@@ -34,8 +36,8 @@ impl BundleIndex {
     /// # Errors
     ///
     /// Returns an error if the index or its path list does not decompress or parse.
-    pub fn parse(compressed: &[u8]) -> Result<Self, Error> {
-        let data = decompress_all(compressed)?;
+    pub(crate) fn parse(compressed: &[u8]) -> Result<Self, Error> {
+        let data = decompress_all(INDEX_PATH, compressed)?;
         let mut reader = Reader::new(&data);
         let bundle_count = reader.len_u32()?;
         let mut bundles = Vec::with_capacity(bundle_count);
@@ -47,16 +49,17 @@ impl BundleIndex {
             bundles.push(name.to_owned());
         }
         let file_count = reader.len_u32()?;
-        let mut files = HashMap::with_capacity(file_count);
+        let mut files = Vec::with_capacity(file_count);
         for _ in 0..file_count {
             let hash = reader.u64()?;
             let location = FileLocation {
-                bundle: reader.len_u32()?,
-                offset: reader.len_u32()?,
-                len: reader.len_u32()?,
+                bundle: reader.u32()?,
+                offset: reader.u32()?,
+                len: reader.u32()?,
             };
-            files.insert(hash, location);
+            files.push((hash, location));
         }
+        files.sort_unstable_by_key(|(hash, _)| *hash);
         let folder_count = reader.len_u32()?;
         let mut folders = Vec::with_capacity(folder_count);
         for _ in 0..folder_count {
@@ -76,20 +79,14 @@ impl BundleIndex {
     }
 
     /// The name of a bundle, without the `Bundles2/` prefix and the `.bundle.bin` suffix.
-    #[must_use]
-    pub fn bundle_name(&self, bundle: usize) -> Option<&str> {
-        self.bundles.get(bundle).map(String::as_str)
-    }
-
-    /// The number of bundles.
-    #[must_use]
-    pub const fn bundle_count(&self) -> usize {
-        self.bundles.len()
+    pub(crate) fn bundle_name(&self, bundle: u32) -> Option<&str> {
+        self.bundles
+            .get(usize::try_from(bundle).ok()?)
+            .map(String::as_str)
     }
 
     /// The number of files.
-    #[must_use]
-    pub fn file_count(&self) -> usize {
+    pub(crate) const fn file_count(&self) -> usize {
         self.files.len()
     }
 
@@ -99,8 +96,8 @@ impl BundleIndex {
     /// # Errors
     ///
     /// Returns an error if the path list does not decompress or parse.
-    pub fn paths(&self) -> Result<Vec<String>, Error> {
-        let data = decompress_all(&self.path_list)?;
+    pub(crate) fn paths(&self) -> Result<Vec<String>, Error> {
+        let data = decompress_all("the path list of the bundle index", &self.path_list)?;
         let mut paths = Vec::with_capacity(self.files.len());
         for &(offset, len) in &self.folders {
             let chunk = data
@@ -112,9 +109,13 @@ impl BundleIndex {
     }
 
     /// The location of a file path. Paths are case-insensitive.
-    #[must_use]
-    pub fn find(&self, path: &str) -> Option<FileLocation> {
-        self.files.get(&path_hash(path)).copied()
+    pub(crate) fn find(&self, path: &str) -> Option<FileLocation> {
+        let hash = path_hash(path);
+        let at = self
+            .files
+            .binary_search_by_key(&hash, |(file_hash, _)| *file_hash)
+            .ok()?;
+        Some(self.files[at].1)
     }
 }
 
@@ -149,7 +150,6 @@ fn read_paths(chunk: &[u8], out: &mut Vec<String>) -> Result<(), Error> {
 }
 
 /// The file path hash of the index: `MurmurHash64A` with seed `0x1337b33f` of the lower-case path.
-#[must_use]
 pub(crate) fn path_hash(path: &str) -> u64 {
     murmur_hash_64a(path.to_ascii_lowercase().as_bytes(), 0x1337_b33f)
 }
