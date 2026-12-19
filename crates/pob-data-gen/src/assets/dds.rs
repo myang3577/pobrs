@@ -4,7 +4,7 @@ use std::fs::{self, File};
 use std::io::{BufWriter, Read};
 use std::path::Path;
 
-use bcn_decode::{Format as BcnFormat, decode_rgba8};
+use dds::{ColorFormat, DecodeOptions, Format, ImageViewMut, Size, decode};
 use png::{BitDepth, ColorType, Compression, Encoder};
 use ruzstd::decoding::StreamingDecoder;
 
@@ -40,6 +40,16 @@ impl DxgiFormat {
             28 | 29 => Ok(Self::Rgba8),
             87 | 91 => Ok(Self::Bgra8),
             other => Err(format!("unsupported DXGI format code {other}")),
+        }
+    }
+
+    /// The `dds` format that decodes the pixels of this format.
+    const fn surface_format(self) -> Format {
+        match self {
+            Self::Bc1 => Format::BC1_UNORM,
+            Self::Bc7 => Format::BC7_UNORM,
+            Self::Rgba8 => Format::R8G8B8A8_UNORM,
+            Self::Bgra8 => Format::B8G8R8A8_UNORM,
         }
     }
 
@@ -214,42 +224,16 @@ pub fn slice_byte_stride(header: DdsHeader) -> Result<usize, String> {
 }
 
 fn decode_mip0_slice(header: DdsHeader, mip0: &[u8]) -> Result<RgbaImage, String> {
-    let w = header.width as usize;
-    let h = header.height as usize;
-    let pixel_bytes = w
-        .checked_mul(h)
-        .and_then(|n| n.checked_mul(4))
-        .ok_or_else(|| format!("image size overflow for {}x{}", header.width, header.height))?;
+    let size = Size::new(header.width, header.height);
+    let overflow = || format!("image size overflow for {}x{}", header.width, header.height);
+    let pixel_bytes = ColorFormat::RGBA_U8
+        .buffer_size(size)
+        .ok_or_else(overflow)?;
     let mut pixels = vec![0u8; pixel_bytes];
-    match header.format {
-        DxgiFormat::Bc1 => {
-            decode_rgba8(BcnFormat::Bc1Alpha, mip0, w, h, &mut pixels)
-                .map_err(|err| format!("BC1 decode failed: {err}"))?;
-        }
-        DxgiFormat::Bc7 => {
-            decode_rgba8(BcnFormat::Bc7, mip0, w, h, &mut pixels)
-                .map_err(|err| format!("BC7 decode failed: {err}"))?;
-        }
-        DxgiFormat::Rgba8 => {
-            if mip0.len() < pixel_bytes {
-                return Err("truncated RGBA8 slice payload".to_owned());
-            }
-            pixels.copy_from_slice(&mip0[..pixel_bytes]);
-        }
-        DxgiFormat::Bgra8 => {
-            if mip0.len() < pixel_bytes {
-                return Err("truncated BGRA8 slice payload".to_owned());
-            }
-            let (dst_px, _) = pixels.as_chunks_mut::<4>();
-            let (src_px, _) = mip0[..pixel_bytes].as_chunks::<4>();
-            for (dst, src) in dst_px.iter_mut().zip(src_px) {
-                dst[0] = src[2];
-                dst[1] = src[1];
-                dst[2] = src[0];
-                dst[3] = src[3];
-            }
-        }
-    }
+    let view = ImageViewMut::new(&mut pixels, size, ColorFormat::RGBA_U8).ok_or_else(overflow)?;
+    let format = header.format.surface_format();
+    decode(&mut &*mip0, view, format, &DecodeOptions::default())
+        .map_err(|err| format!("{format:?} decode failed: {err}"))?;
     Ok(RgbaImage {
         width: header.width,
         height: header.height,

@@ -1,6 +1,6 @@
 # repoctl generates this file. A manual edit fails `repoctl check`. Run `repoctl fix`.
 [advisories]
-ignore = [{ id = "RUSTSEC-2026-0192", reason = "GPUI 0.3.0 uses the unmaintained ttf-parser 0.25.1 directly and through gpui_renderer_wgpu and fontdb; pob-desktop reads the glyph outlines of the tree labels with the same version." }, { id = "RUSTSEC-2026-0370", reason = "GPUI 0.3.0 Linux Wayland/X11 backends pull the unmaintained zvariant 5.15.1 through accesskit_unix and ashpd (via zbus 5.19.0)." }, { id = "RUSTSEC-2026-0371", reason = "GPUI 0.3.0 Linux Wayland/X11 backends pull the unmaintained zbus_names 4.3.5 through accesskit_unix and ashpd (via zbus 5.19.0)." }, { id = "RUSTSEC-2026-0372", reason = "GPUI 0.3.0 Linux Wayland/X11 backends pull the unmaintained zvariant_derive 5.15.1 through zvariant 5.15.1 in accesskit_unix and ashpd." }]
+ignore = [{ id = "RUSTSEC-2026-0192", reason = "GPUI 0.3.0 uses the unmaintained ttf-parser 0.25.1 directly and through gpui_renderer_wgpu and fontdb." }, { id = "RUSTSEC-2026-0370", reason = "GPUI 0.3.0 Linux Wayland/X11 backends pull the unmaintained zvariant 5.15.1 through accesskit_unix and ashpd (via zbus 5.19.0)." }, { id = "RUSTSEC-2026-0371", reason = "GPUI 0.3.0 Linux Wayland/X11 backends pull the unmaintained zbus_names 4.3.5 through accesskit_unix and ashpd (via zbus 5.19.0)." }, { id = "RUSTSEC-2026-0372", reason = "GPUI 0.3.0 Linux Wayland/X11 backends pull the unmaintained zvariant_derive 5.15.1 through zvariant 5.15.1 in accesskit_unix and ashpd." }]
 yanked = "deny"
 
 [licenses]
