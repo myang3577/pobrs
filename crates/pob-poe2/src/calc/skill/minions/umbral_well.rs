@@ -1,7 +1,7 @@
 //! Umbral Well of the Abyssal Lich: skeletal minions deal no damage, and each one gives the player
 //! an Umbral Soul (`CalcPerform.lua:1431-1460`).
 
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, SkillCount};
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
@@ -71,9 +71,10 @@ pub(in crate::calc) fn apply_umbral_souls(
             };
             let count = group
                 .group_count
-                .unwrap_or_else(|| entry.gem.map_or(1, |gem| gem.count.max(1)));
+                .or_else(|| entry.gem.map(|gem| gem.count))
+                .unwrap_or(SkillCount::ONE);
             souls.extend(soul_stats(&entry.skill.id).iter().map(|(name, flags)| {
-                Mod::number(name, ModType::Inc, effect * f64::from(count))
+                Mod::number(name, ModType::Inc, effect * count.get())
                     .with_source("Umbral Well")
                     .with_flags(*flags)
             }));

@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use pob_core::Game;
 use pob_core::build_xml::TreeSpec;
+use pob_core::tree_annotations::UnconnectedNodes;
 use pob_data_gen::tree::{NodeKind, TreeNode};
 
 use super::paths::{NodeInfo, NodePaths, PowerGraph, depends};
@@ -79,6 +80,8 @@ pub(super) struct CandidateSource<'a> {
     pub(super) spec: &'a TreeSpec,
     pub(super) paths: &'a NodePaths,
     pub(super) keys: &'a KeySource,
+    /// The nodes that jewels let the spec allocate without a path.
+    pub(super) unconnected: &'a [UnconnectedNodes],
     pub(super) max_depth: Option<u32>,
     /// Whether allocated nodes get a power. Only a single stat measures them.
     pub(super) allocated: bool,
@@ -119,7 +122,7 @@ impl CandidateSource<'_> {
     }
 
     fn allocated_candidate(&self, id: u32, info: NodeInfo<'_>, effect: Option<u32>) -> Candidate {
-        let path = depends(self.graph, self.spec, id);
+        let path = depends(self.graph, self.spec, self.unconnected, id);
         Candidate {
             node_id: id,
             effect,

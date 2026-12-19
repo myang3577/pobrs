@@ -1,6 +1,7 @@
 //! Tests for gem and skill group calculation control edits, evaluation, and undo/redo.
 
 use pob_core::Game;
+use pob_core::build_xml::SkillCount;
 use serde_json::json;
 
 use super::{GemUpdate, PatchField, SkillGroupUpdate};
@@ -132,7 +133,7 @@ fn gem_count_and_group_count_scale_full_dps_and_undo_redo() -> TestResult {
         0,
         0,
         GemUpdate {
-            count: Some(3),
+            count: Some(SkillCount::from(3)),
             ..GemUpdate::default()
         },
     )?;
@@ -141,7 +142,7 @@ fn gem_count_and_group_count_scale_full_dps_and_undo_redo() -> TestResult {
     state.update_skill_group(
         0,
         SkillGroupUpdate {
-            group_count: PatchField::Set(5),
+            group_count: PatchField::Set(SkillCount::from(5)),
             ..SkillGroupUpdate::default()
         },
     )?;
@@ -162,7 +163,7 @@ fn gem_count_and_group_count_scale_full_dps_and_undo_redo() -> TestResult {
         0,
         0,
         GemUpdate {
-            count: Some(0),
+            count: Some(SkillCount::from(0)),
             ..GemUpdate::default()
         },
     )?;
@@ -192,7 +193,7 @@ fn main_active_skill_and_slot_update_calculations_and_export_xml() -> TestResult
         SkillGroupUpdate {
             label: PatchField::Set("  Bossing  ".to_owned()),
             main_active_skill: Some(2),
-            group_count: PatchField::Set(2),
+            group_count: PatchField::Set(SkillCount::from(2)),
             ..SkillGroupUpdate::default()
         },
     )?;
@@ -291,7 +292,7 @@ fn slot_change_manages_imbued_support_and_rejects_item_group_slot_changes() -> T
         2,
         SkillGroupUpdate {
             label: PatchField::Set("Chest Skill".to_owned()),
-            group_count: PatchField::Set(2),
+            group_count: PatchField::Set(SkillCount::from(2)),
             ..SkillGroupUpdate::default()
         },
     )?;
@@ -312,7 +313,7 @@ fn updates_validate_bounds_and_deserialize_patch_fields() -> TestResult {
     for bad_gem in [
         GemUpdate::default(),
         GemUpdate {
-            count: Some(1000),
+            count: Some(SkillCount::from(1000)),
             ..GemUpdate::default()
         },
     ] {
@@ -325,7 +326,7 @@ fn updates_validate_bounds_and_deserialize_patch_fields() -> TestResult {
     for bad_group in [
         SkillGroupUpdate::default(),
         SkillGroupUpdate {
-            group_count: PatchField::Set(1000),
+            group_count: PatchField::Set(SkillCount::from(1000)),
             ..SkillGroupUpdate::default()
         },
         SkillGroupUpdate {
