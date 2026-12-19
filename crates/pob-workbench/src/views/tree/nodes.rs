@@ -1,6 +1,6 @@
 //! Passive node views.
 
-use pob_app::{GameData, PassiveAttribute};
+use pob_build::{GameData, PassiveAttribute};
 use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_data_gen::tree::{NodeKind, NodeOverlay, PassiveTreeData, TreeNode, VariantRequirement};
 

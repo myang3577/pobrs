@@ -2,7 +2,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::{PlannerNote, PlannerNoteTarget};
+use pob_build::{PlannerNote, PlannerNoteTarget};
 
 use crate::{BuildView, Workbench};
 

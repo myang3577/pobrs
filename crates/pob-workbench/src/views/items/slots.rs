@@ -82,7 +82,7 @@ const WEAPON_SET_SUFFIXES: &[(u32, &str)] = &[(2, " Swap"), (3, " Set 3")];
 pub const fn slots_for_game(game: Game) -> &'static [&'static str] {
     match game {
         Game::Poe1 => POE1_SLOTS,
-        Game::Poe2 => pob_app::equip_slots(Game::Poe2),
+        Game::Poe2 => pob_build::equip_slots(Game::Poe2),
     }
 }
 
@@ -191,7 +191,7 @@ pub fn equipment_rows(game: Game, slots: &[String], weapon_set: u32) -> Vec<Equi
 /// Whether a slot has the activation check box of a flask or a charm.
 #[must_use]
 pub fn is_toggleable_consumable_slot(game: Game, slot: &str) -> bool {
-    pob_app::is_toggleable_consumable_slot(game, slot)
+    pob_build::is_toggleable_consumable_slot(game, slot)
 }
 
 /// Upstream's tooltip of the check box of a flask or charm slot.

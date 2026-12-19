@@ -3,7 +3,7 @@
 use gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div, px,
 };
-use pob_app::LoadoutSelection;
+use pob_build::LoadoutSelection;
 use pob_workbench::BuildView;
 use pob_workbench::views::set_views::NamedLoadoutView;
 use rubigo::{Select, SelectEntry, SelectEvent, SelectPlacement};

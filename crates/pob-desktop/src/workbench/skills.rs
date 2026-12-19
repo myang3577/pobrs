@@ -2,7 +2,7 @@
 //! [`WorkbenchStore`].
 
 use gpui::Context;
-use pob_app::{
+use pob_build::{
     GemPick, GemUpdate, MonsterLibrary, PlannerNoteTarget, SkillGroupPaste, SkillGroupUpdate,
 };
 use pob_core::build_xml::GemOptions;

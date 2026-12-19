@@ -13,7 +13,7 @@ use gpui::{
     AnyElement, App, Context, Div, Entity, FontWeight, Hsla, IntoElement, Render, ScrollHandle,
     SharedString, Stateful, Subscription, Window, div, prelude::*, px, rgb,
 };
-use pob_app::ComparedItemPlace;
+use pob_build::ComparedItemPlace;
 use pob_workbench::BuildView;
 use pob_workbench::views::compare::items::{ItemRow, SlotDiff, equipment_rows, jewel_rows};
 use pob_workbench::views::compare::primary_label;

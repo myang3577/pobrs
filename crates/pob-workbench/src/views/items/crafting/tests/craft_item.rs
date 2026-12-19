@@ -5,7 +5,7 @@ use crate::views::items::crafting::craft_item::{
     CraftRarity, base_types, bases_of_type, crafted_item_text, needs_text_edit,
 };
 
-fn ring() -> pob_app::BaseItemOption {
+fn ring() -> pob_build::BaseItemOption {
     base(
         "Steel Ring",
         "Ring",
@@ -18,12 +18,12 @@ fn ring() -> pob_app::BaseItemOption {
 
 #[test]
 fn lists_the_types_with_their_sub_types_and_the_bases_of_a_type_highest_level_first() {
-    let opal = pob_app::BaseItemOption {
+    let opal = pob_build::BaseItemOption {
         req_level: 80,
         ..ring_base("Opal Ring")
     };
     let sword = base("Rusted Sword", "One Handed Sword", &[]);
-    let charm = pob_app::BaseItemOption {
+    let charm = pob_build::BaseItemOption {
         sub_type: Some("Charm".to_owned()),
         ..base("Ursine Charm", "Jewel", &[])
     };
@@ -73,7 +73,7 @@ fn makes_a_rare_flask_or_charm_magic_and_a_viscera_normal() {
         crafted_item_text(Game::Poe1, &flask, CraftRarity::Rare, "")
             .starts_with("Rarity: MAGIC\nDivine Life Flask")
     );
-    let charm = pob_app::BaseItemOption {
+    let charm = pob_build::BaseItemOption {
         sub_type: Some("Charm".to_owned()),
         ..base("Ursine Charm", "Jewel", &[])
     };
@@ -112,7 +112,7 @@ fn follows_the_poe2_rules_for_charms_coins_and_transcendent_limbs() {
 
 #[test]
 fn names_the_base_id_of_a_base_that_shares_its_name() {
-    let shared = pob_app::BaseItemOption {
+    let shared = pob_build::BaseItemOption {
         base_type_id: Some("Rings/Steel2".to_owned()),
         ..ring()
     };

@@ -1,7 +1,7 @@
 //! Planner file snapshots and overwrite confirmation.
 
 use gpui::{App, Context, Task};
-use pob_app::BuildPlannerText;
+use pob_build::BuildPlannerText;
 use pob_workbench::WorkbenchError;
 use pob_workbench::library::build_planner::{
     BuildPlannerWrite, PreparedPlannerExport, WrittenFile, loadout_outcome, single_file_outcome,

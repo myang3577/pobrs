@@ -151,7 +151,7 @@ fn a_hidden_summary_calculates_the_report_only_when_it_shows_again(cx: &mut Test
     assert!(test.shows("compare-power-row-0"), "the ring adds Strength");
 
     test.show(CompareSubView::Items);
-    let ring = pob_app::ComparedItemPlace::Slot("Ring 1".to_owned());
+    let ring = pob_build::ComparedItemPlace::Slot("Ring 1".to_owned());
     test.store.update(test.cx, |store, cx| {
         store.run_edit(move |wb| wb.copy_compared_item(0, &ring, true), cx);
     });

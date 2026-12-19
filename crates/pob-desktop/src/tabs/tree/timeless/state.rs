@@ -1,7 +1,7 @@
 //! Core state and catalog synchronization for the Timeless Jewel Finder modal.
 
 use gpui::{App, Context, Entity, ScrollHandle, Subscription, Task, Window};
-use pob_app::{
+use pob_build::{
     TimelessConquerorOption, TimelessFinderCatalog, TimelessJewelTypeOption, TimelessModOption,
     TimelessNodeOption, TimelessSeedSearchRequest, TimelessSeedSearchResult, TimelessSocketOption,
 };

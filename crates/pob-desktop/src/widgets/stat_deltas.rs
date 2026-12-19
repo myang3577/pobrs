@@ -1,7 +1,7 @@
 //! Shared stat delta lists and gold formatting for tooltips and pickers.
 
 use gpui::{AnyElement, Div, Hsla, IntoElement, ParentElement, Styled, div, px, rgb};
-use pob_app::PreviewStatDelta;
+use pob_build::PreviewStatDelta;
 use rubigo::Theme;
 
 use super::colors;

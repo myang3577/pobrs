@@ -9,7 +9,7 @@
 use std::fs;
 use std::path::Path;
 
-use pob_app::{GameData, export_xml, settle_imported_build};
+use pob_build::{GameData, export_xml, settle_imported_build};
 use pob_core::build_xml::BuildDocument;
 use roxmltree::{Document, Node};
 

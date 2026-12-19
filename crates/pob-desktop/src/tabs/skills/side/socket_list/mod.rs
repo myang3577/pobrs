@@ -11,7 +11,7 @@ use gpui::{
     Bounds, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, Pixels,
     Subscription, Task, Window, px,
 };
-use pob_app::GroupGemStates;
+use pob_build::GroupGemStates;
 use pob_data_gen::assets::GameAssetManifest;
 use pob_workbench::views::skill_views::clipboard::format_skill_group;
 

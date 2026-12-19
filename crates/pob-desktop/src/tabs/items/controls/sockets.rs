@@ -5,7 +5,7 @@ use gpui::{
     App, AppContext, Context, Div, Entity, ParentElement, SharedString, Styled, Subscription,
     Window, div, px,
 };
-use pob_app::ItemCraftPatch;
+use pob_build::ItemCraftPatch;
 use pob_core::Game;
 use pob_workbench::views::DisplayItemView;
 use pob_workbench::views::items::crafting::sockets::{

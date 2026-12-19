@@ -143,7 +143,7 @@ fn desktop_item_controls_expose_metadata_and_apply_variant_roll_and_rune_edits()
     assert!(state.set_item_rune(7, 0, None).is_err());
     assert_eq!(
         state.list_runes(pob_core::Game::Poe1)?,
-        [] as [pob_app::RuneOption; 0]
+        [] as [pob_build::RuneOption; 0]
     );
 
     let undone = state.undo_build()?;
@@ -168,12 +168,12 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
         state
             .update_item_craft(
                 1,
-                pob_app::ItemCraftPatch {
-                    anoint: Some(pob_app::AnointPatch {
+                pob_build::ItemCraftPatch {
+                    anoint: Some(pob_build::AnointPatch {
                         slot: 0,
                         notable: Some("Brute".to_owned())
                     }),
-                    ..pob_app::ItemCraftPatch::default()
+                    ..pob_build::ItemCraftPatch::default()
                 },
             )
             .is_err()
@@ -181,16 +181,16 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
 
     let crafted = state.update_item_craft(
         1,
-        pob_app::ItemCraftPatch {
+        pob_build::ItemCraftPatch {
             quality: Some(20),
             catalyst: Some(Some("Fertile".to_owned())),
             catalyst_quality: Some(20),
             influences: Some(vec!["Shaper".to_owned()]),
-            add_mod: Some(pob_app::TaggedModLine {
+            add_mod: Some(pob_build::TaggedModLine {
                 tag: "crafted".to_owned(),
                 text: "+40 to maximum Life".to_owned(),
             }),
-            ..pob_app::ItemCraftPatch::default()
+            ..pob_build::ItemCraftPatch::default()
         },
     )?;
     let craft = &crafted.items[0].craft_state;
@@ -231,7 +231,7 @@ fn desktop_set_item_variant_slot_and_pool_equip_duplicate_work() -> TestResult {
         Some(2)
     );
 
-    let switched = state.set_item_variant_slot(7, pob_app::VariantSlot::Alt(1), 3)?;
+    let switched = state.set_item_variant_slot(7, pob_build::VariantSlot::Alt(1), 3)?;
     assert_eq!(
         switched.all_items[0].controls.alt_variants[0].selected,
         Some(3)

@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::hash::BuildHasher;
 
-use pob_app::{
+use pob_build::{
     CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit, CorruptRollRangeLine,
     CorruptSourceOptions, ItemCorruptOptions,
 };

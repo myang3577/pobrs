@@ -14,7 +14,7 @@ mod timeless;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use pob_app::{BuildState, GameData, evaluate_build};
+use pob_build::{BuildState, GameData, evaluate_build};
 use pob_core::Game;
 
 use load::{CorpusBuild, Failed, LoadTimes, elapsed_ms, load_game_data, read_builds};

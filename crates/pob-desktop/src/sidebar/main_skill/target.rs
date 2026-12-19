@@ -1,7 +1,7 @@
 //! The build whose main skill the controls show and change, and the names of the controls.
 
 use gpui::{App, Entity};
-use pob_app::{SkillChoicesUpdate, SkillGroupUpdate};
+use pob_build::{SkillChoicesUpdate, SkillGroupUpdate};
 use pob_workbench::BuildView;
 use pob_workbench::edit::sets::compare::ComparedEdit;
 

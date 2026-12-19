@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{Modifiers, MouseButton, TestAppContext};
-use pob_app::PlannerNoteTarget;
+use pob_build::PlannerNoteTarget;
 
 use crate::{ITEMS_XML, ItemsShell, open_items};
 

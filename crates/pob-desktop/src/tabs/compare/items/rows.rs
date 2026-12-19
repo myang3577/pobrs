@@ -2,7 +2,7 @@
 //! them, and the copies of the compared item.
 
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, div, prelude::*, px};
-use pob_app::ComparedItemPlace;
+use pob_build::ComparedItemPlace;
 use pob_workbench::views::compare::items::{ItemRow, ItemSide, MISSING_NODE_TEXT, SlotDiff};
 use rubigo::{Button, Theme};
 

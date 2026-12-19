@@ -4,7 +4,7 @@ use gpui::{
     App, AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render,
     SharedString, Subscription, Task, Window,
 };
-use pob_app::{SetKind, TreeSpecRow};
+use pob_build::{SetKind, TreeSpecRow};
 use pob_core::Game;
 use rubigo::Button;
 

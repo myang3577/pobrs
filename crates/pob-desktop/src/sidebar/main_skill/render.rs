@@ -2,7 +2,7 @@
 //! for [`super::MainSkillControls`].
 
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, prelude::*, px};
-use pob_app::{MinionSource, MonsterLibrary, SkillChoices};
+use pob_build::{MinionSource, MonsterLibrary, SkillChoices};
 use rubigo::{Button, Theme};
 
 use super::MainSkillControls;

@@ -5,7 +5,7 @@
 pub(crate) mod tests;
 
 use crate::WorkbenchError;
-use pob_app::{
+use pob_build::{
     CancelToken, GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, GroupGemStates,
     MonsterLibrary, MonsterLibraryCatalog,
 };

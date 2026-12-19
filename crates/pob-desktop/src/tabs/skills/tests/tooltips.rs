@@ -1,7 +1,7 @@
 //! The tooltips of the remove buttons and of the `A` and `S` buttons of a gem box.
 
 use gpui::TestAppContext;
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 
 use crate::actions::SelectTab2;
 use crate::tabs::test_shell::open_test_shell;

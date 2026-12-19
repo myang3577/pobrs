@@ -5,7 +5,7 @@ use gpui::{
     AppContext, Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement,
     Render, StatefulInteractiveElement, Subscription, Task, Window, div,
 };
-use pob_app::ItemEnchantmentCatalog;
+use pob_build::ItemEnchantmentCatalog;
 use pob_core::Game;
 use pob_workbench::WorkbenchError;
 use pob_workbench::views::items::mod_dialogs::enchant::{

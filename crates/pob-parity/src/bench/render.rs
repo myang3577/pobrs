@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use pob_app::node_power_workers;
+use pob_build::node_power_workers;
 
 use super::node_power::NodePowerBench;
 use super::summary::{Summary, format_ms, ms_per_item, per_second, summary_row};

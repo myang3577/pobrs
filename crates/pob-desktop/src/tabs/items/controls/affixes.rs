@@ -3,7 +3,7 @@
 //! `displayItemAffixRange`).
 
 use gpui::{AppContext, Context, Div, Entity, ParentElement, Styled, Subscription, Task, div, px};
-use pob_app::{AffixGroupOption, AffixQuery, AffixType, ItemAffixSlot};
+use pob_build::{AffixGroupOption, AffixQuery, AffixType, ItemAffixSlot};
 use pob_workbench::views::DisplayItemView;
 use pob_workbench::views::items::crafting::affixes::{
     ROLL_STEPS, affix_type_label, group_key, group_label, group_of_tier, has_roll, middle_tier_id,

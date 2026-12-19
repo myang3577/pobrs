@@ -9,7 +9,7 @@ mod node_choice_tests;
 mod node_choices;
 pub mod nodes;
 
-use pob_app::GameData;
+use pob_build::GameData;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use self::node_choices::TattooView;

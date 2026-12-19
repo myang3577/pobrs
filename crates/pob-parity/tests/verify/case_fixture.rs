@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use pob_app::GameData;
+use pob_build::GameData;
 use pob_core::Game;
 use pob_parity::matrix::{MatrixReport, verify_matrix};
 use pob_parity::verify::{DiffOptions, diff_build};

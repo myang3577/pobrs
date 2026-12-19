@@ -1,6 +1,6 @@
 //! Search lists and fallback weights of the timeless jewel finder on corpus builds.
 
-use pob_app::{TimelessFallbackWeightsRequest, TimelessModFilter, TimelessSeedSearchRequest};
+use pob_build::{TimelessFallbackWeightsRequest, TimelessModFilter, TimelessSeedSearchRequest};
 use pob_core::Game;
 
 use crate::TestResult;

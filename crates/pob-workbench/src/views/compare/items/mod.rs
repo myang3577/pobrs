@@ -7,7 +7,7 @@ mod tests;
 
 use std::collections::BTreeSet;
 
-use pob_app::ComparedItemPlace;
+use pob_build::ComparedItemPlace;
 use pob_core::Game;
 
 use crate::BuildView;

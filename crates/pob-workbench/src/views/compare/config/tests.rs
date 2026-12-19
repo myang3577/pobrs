@@ -1,6 +1,6 @@
 //! Tests of the rows of the config comparison.
 
-use pob_app::{ConfigOptionView, ConfigSectionView};
+use pob_build::{ConfigOptionView, ConfigSectionView};
 use pob_data_gen::game_data::ConfigOptionKind;
 
 use super::{CompareConfigSection, compare_config_sections};

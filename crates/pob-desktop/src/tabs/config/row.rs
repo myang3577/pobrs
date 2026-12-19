@@ -1,6 +1,6 @@
 //! The sections and rows that a frame draws, copied out of the build.
 
-use pob_app::{ConfigChoiceView, ConfigOptionView, ConfigSectionView};
+use pob_build::{ConfigChoiceView, ConfigOptionView, ConfigSectionView};
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 use pob_workbench::BuildView;
 use pob_workbench::views::config_tab::tooltip::{TooltipLine, locked, preview_value, shown};

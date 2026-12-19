@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
-use pob_app::{GameData, ItemControlsMeta, ItemCraftState, ItemReader, is_jewel_text};
+use pob_build::{GameData, ItemControlsMeta, ItemCraftState, ItemReader, is_jewel_text};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_core::item::card::ItemCard;

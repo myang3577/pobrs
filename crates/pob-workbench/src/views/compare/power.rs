@@ -3,7 +3,7 @@
 
 use std::cmp::Ordering;
 
-use pob_app::{ComparePowerCategory, ComparePowerRow};
+use pob_build::{ComparePowerCategory, ComparePowerRow};
 
 use super::number::signed_change;
 use crate::BuildView;
@@ -141,7 +141,7 @@ pub fn shown_rows(
 
 #[cfg(test)]
 mod tests {
-    use pob_app::{ComparePowerCategory, ComparePowerRow};
+    use pob_build::{ComparePowerCategory, ComparePowerRow};
 
     use super::{PowerColumn, PowerStatFormat, impact_text, per_point_text, shown_rows};
 

@@ -1,7 +1,7 @@
 //! The variant drop-downs and the modifier range lines of the display item (upstream `ItemsTab`
 //! `displayItemVariant*` and `rangeLineList`).
 
-use pob_app::{FoulbornMod, ItemControlsMeta, ItemRollableMod, VariantOption, VariantSlot};
+use pob_build::{FoulbornMod, ItemControlsMeta, ItemRollableMod, VariantOption, VariantSlot};
 
 /// A variant drop-down of the display item.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,7 +32,7 @@ fn alt_label(slot: u8, grouped: bool) -> String {
 #[must_use]
 pub fn variant_selectors(controls: &ItemControlsMeta) -> Vec<VariantSelector> {
     let mut selectors = Vec::new();
-    let mut push_control = |slot, label: &str, control: Option<&pob_app::AltVariantControl>| {
+    let mut push_control = |slot, label: &str, control: Option<&pob_build::AltVariantControl>| {
         if let Some(control) = control.filter(|control| !control.options.is_empty()) {
             selectors.push(VariantSelector {
                 slot,

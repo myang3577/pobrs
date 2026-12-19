@@ -2,7 +2,7 @@
 //! and alternate or grouped variants.
 
 use gpui::{Context, Div, ParentElement, Subscription};
-use pob_app::VariantSlot;
+use pob_build::VariantSlot;
 use pob_workbench::views::DisplayItemView;
 use pob_workbench::views::items::crafting::controls::variant_selectors;
 

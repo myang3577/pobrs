@@ -3,7 +3,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use pob_app::BuildError;
+use pob_build::BuildError;
 
 use crate::assets::AssetError;
 use crate::import::DownloadError;

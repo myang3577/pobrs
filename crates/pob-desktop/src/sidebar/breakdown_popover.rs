@@ -7,7 +7,7 @@ use gpui::{
     Anchor, Context, Entity, IntoElement, MouseButton, Pixels, ScrollHandle, Task, anchored,
     deferred, div, point, prelude::*, px,
 };
-use pob_app::{CellBreakdownView, SidebarBlocks};
+use pob_build::{CellBreakdownView, SidebarBlocks};
 use pob_workbench::BuildView;
 use rubigo::{Scrollbar, Theme, layers};
 

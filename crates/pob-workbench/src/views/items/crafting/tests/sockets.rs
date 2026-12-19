@@ -1,4 +1,4 @@
-use pob_app::SocketLimits;
+use pob_build::SocketLimits;
 
 use crate::views::items::crafting::sockets::{
     can_add_socket, colored_indexes, format_socket_counts, format_sockets, has_link_box,

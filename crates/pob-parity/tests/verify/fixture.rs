@@ -5,7 +5,7 @@ use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pob_app::{GameData, evaluate_build, import_build_input};
+use pob_build::{GameData, evaluate_build, import_build_input};
 use pob_core::Game;
 use ruzstd::encoding::{CompressionLevel, compress_to_vec};
 use serde_json::{Value, json};

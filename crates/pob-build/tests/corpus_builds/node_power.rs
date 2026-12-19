@@ -1,6 +1,6 @@
 //! Node power (`CalcsTab:PowerBuilder`) on corpus builds.
 
-use pob_app::{CancelToken, NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric};
+use pob_build::{CancelToken, NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric};
 use pob_core::Game;
 
 use crate::TestResult;

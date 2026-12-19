@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use pob_app::{CalcRowView, CalcSectionView, CalcSubSectionView, TextSpan};
+use pob_build::{CalcRowView, CalcSectionView, CalcSubSectionView, TextSpan};
 
 /// A row with the value of each build. `None` where the build does not show the row.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -2,7 +2,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::BuildError;
+use pob_build::BuildError;
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 

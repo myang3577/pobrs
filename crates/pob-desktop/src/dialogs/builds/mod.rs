@@ -17,7 +17,7 @@ use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div, px,
 };
-use pob_app::{SavedBuildList, SavedKind};
+use pob_build::{SavedBuildList, SavedKind};
 use pob_core::Game;
 use rubigo::{
     Modal, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent, Theme,

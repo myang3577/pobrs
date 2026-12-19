@@ -6,7 +6,7 @@ use gpui::{
     AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Subscription,
     Task, Window,
 };
-use pob_app::{AffixSource, ApplyAffixRequest, ItemAffixPool, ItemCraftPatch, TaggedModLine};
+use pob_build::{AffixSource, ApplyAffixRequest, ItemAffixPool, ItemCraftPatch, TaggedModLine};
 use pob_core::Game;
 use pob_workbench::WorkbenchError;
 use pob_workbench::views::items::crafting::add_modifier::{

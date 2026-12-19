@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use pob_app::{ConfigHeadingView, ConfigSectionView};
+use pob_build::{ConfigHeadingView, ConfigSectionView};
 
 use super::{OptionRow, option_rows};
 use crate::BuildView;

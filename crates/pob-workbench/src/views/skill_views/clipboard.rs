@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use pob_app::{GemCorruption, GemPaste, GroupWeaponSets, SkillGroupPaste};
+use pob_build::{GemCorruption, GemPaste, GroupWeaponSets, SkillGroupPaste};
 use pob_core::build_xml::SkillWeaponSets;
 use serde_json::Value;
 
@@ -380,7 +380,7 @@ pub fn parse_skill_group_text(text: &str) -> Option<SkillGroupPaste> {
 
 #[cfg(test)]
 mod tests {
-    use pob_app::{GemCorruption, GroupWeaponSets};
+    use pob_build::{GemCorruption, GroupWeaponSets};
     use pob_core::build_xml::SkillWeaponSets;
 
     use super::{format_skill_group, parse_skill_group_text};

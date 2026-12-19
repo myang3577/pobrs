@@ -11,7 +11,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription,
     Window, div, px,
 };
-use pob_app::ComparedItem;
+use pob_build::ComparedItem;
 use pob_data_gen::assets::GameAssetManifest;
 use pob_workbench::views::items::pool::DISPLAY_ITEM_TIP;
 use rubigo::Theme;

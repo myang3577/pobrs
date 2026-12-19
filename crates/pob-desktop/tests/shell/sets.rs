@@ -2,7 +2,7 @@
 //! `TreeSpecManagerModal`, `ImportTreeDialog`, `ExportTreeDialog`, and Tree tab `Ctrl+M`.
 
 use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
-use pob_app::{SetKind, TreeSpecRow};
+use pob_build::{SetKind, TreeSpecRow};
 use pob_desktop::dialogs::sets::tree_specs::format_spec_row;
 use pob_desktop::dialogs::sets::{ItemSetManagerModal, SetManagerModal, TreeSpecManagerModal};
 use pob_desktop::tabs::tree::ManageTrees;

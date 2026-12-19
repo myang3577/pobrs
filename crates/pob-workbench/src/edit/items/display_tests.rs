@@ -16,7 +16,7 @@ fn the_view_has_the_opened_item_with_its_source_slot_and_card() -> TestResult {
     let view = state.open_build_item(id)?;
 
     let display = view.display_item.ok_or("missing display item")?;
-    assert_eq!(display.id, pob_app::DISPLAY_ITEM_ID);
+    assert_eq!(display.id, pob_build::DISPLAY_ITEM_ID);
     assert_eq!(display.saved_id, Some(id));
     assert_eq!(display.equipped_slot.as_deref(), Some("Amulet"));
     assert!(display.raw.contains("Pandemonium Choker"));

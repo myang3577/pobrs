@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pob_app::{
+use pob_build::{
     AllocationCounts, BuildError, CharacterRuneSlot, GameData, PassiveTreeAnnotations, SidebarView,
     SkillChoices, UnifiedCalcOutput, active_spec, build_planner_generated_item_text,
     character_rune_slots, equipment_slots, passive_tree_annotations, sidebar_view,

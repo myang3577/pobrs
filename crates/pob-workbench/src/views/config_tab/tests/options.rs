@@ -7,7 +7,7 @@ use crate::edit::config::ConfigValue;
 use crate::tests::loaded_state;
 use crate::views::config_tab::{CharacterChoice, ConfigEdit, NOT_SET, config_edit, list_choices};
 use crate::views::config_views::{ConfigKind, ConfigView};
-use pob_app::ConfigOptionView;
+use pob_build::ConfigOptionView;
 
 #[test]
 fn marks_a_saved_value_that_differs_from_the_default_as_changed() -> TestResult {

@@ -14,7 +14,7 @@ mod tests;
 use std::collections::HashMap;
 use std::hash::BuildHasher;
 
-use pob_app::{ItemAffixPreviews, ItemCraftState};
+use pob_build::{ItemAffixPreviews, ItemCraftState};
 
 use super::crafting::anoint::{anoint_button_count, anoint_button_label};
 

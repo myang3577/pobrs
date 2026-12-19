@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::Context;
-use pob_app::CancelToken;
+use pob_build::CancelToken;
 use pob_workbench::WorkbenchError;
 use pob_workbench::views::items::database::DatabaseKind;
 

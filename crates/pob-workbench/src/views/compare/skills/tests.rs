@@ -1,6 +1,6 @@
 //! Tests of the group matching, the gem texts, and the support highlight of the Skills view.
 
-use pob_app::GroupGemStates;
+use pob_build::GroupGemStates;
 use pob_core::Game;
 use pob_core::skills::gem_state::{ActiveSkillEffects, SkillEffect};
 

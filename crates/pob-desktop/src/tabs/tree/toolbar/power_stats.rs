@@ -1,7 +1,7 @@
 //! Power stat definitions matching upstream `data.powerStatList` for node power and timeless
 //! fallback weight generation.
 
-use pob_app::PowerMetric;
+use pob_build::PowerMetric;
 use pob_core::Game;
 
 /// One selectable stat in the node power dropdown.
@@ -191,7 +191,7 @@ pub(crate) fn metric_label(game: Game, metric: &PowerMetric) -> String {
 
 #[cfg(test)]
 mod tests {
-    use pob_app::PowerMetric;
+    use pob_build::PowerMetric;
     use pob_core::Game;
 
     use super::{power_stat_options, timeless_fallback_stats};

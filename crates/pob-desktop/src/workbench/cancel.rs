@@ -1,7 +1,7 @@
 //! Background calculations that stop when their owner drops them.
 
 use gpui::Task;
-use pob_app::CancelToken;
+use pob_build::CancelToken;
 
 /// A task that cancels its calculation when dropped, for example when a newer request replaces
 /// it or its dialog closes. Dropping a GPUI task only stops the delivery of the result.
@@ -33,7 +33,7 @@ impl Drop for CancelableTask {
 #[cfg(test)]
 mod tests {
     use gpui::Task;
-    use pob_app::CancelToken;
+    use pob_build::CancelToken;
 
     use super::CancelableTask;
 

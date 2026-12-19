@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use gpui::{Context, Entity, Task};
-use pob_app::{GemPick, NodeDiffPreview};
+use pob_build::{GemPick, NodeDiffPreview};
 use pob_core::Game;
 use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_tree_model::layout::NodeStyle;

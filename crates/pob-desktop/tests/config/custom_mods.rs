@@ -1,7 +1,7 @@
 //! The custom modifier groups: live edits, groups, the enable check box, and its stat change.
 
 use gpui::TestAppContext;
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use pob_desktop::actions::{SelectTab5, SelectTab6};
 use pob_workbench::views::config_views::CustomModBlockView;
 

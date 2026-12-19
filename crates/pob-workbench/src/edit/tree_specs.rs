@@ -3,7 +3,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::{NodeDiffPreview, TreeSpecRow, TreeSpecTooltip};
+use pob_build::{NodeDiffPreview, TreeSpecRow, TreeSpecTooltip};
 
 use crate::Workbench;
 

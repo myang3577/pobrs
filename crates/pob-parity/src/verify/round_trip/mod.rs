@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use pob_app::{GameData, convert_legacy_formats, export_xml};
+use pob_build::{GameData, convert_legacy_formats, export_xml};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;

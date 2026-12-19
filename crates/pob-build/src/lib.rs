@@ -1,4 +1,5 @@
-//! Unified application facade for switching seamlessly between `PoE` 1 and `PoE` 2.
+//! The game-neutral build facade: one build in either game, import and export, undo, passive tree
+//! edits, node power, and summary views.
 
 mod build_error;
 mod build_state;

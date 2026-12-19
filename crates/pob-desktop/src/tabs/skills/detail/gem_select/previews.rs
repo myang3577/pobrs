@@ -1,7 +1,7 @@
 //! Background tooltip and candidate preview loading for [`super::GemSelect`].
 
 use gpui::Context;
-use pob_app::GemOption;
+use pob_build::GemOption;
 use pob_workbench::gems::GemSocket;
 
 use super::super::previews::{query_choice_preview, query_socketed_tooltip};

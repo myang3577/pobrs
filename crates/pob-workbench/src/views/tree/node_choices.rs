@@ -1,6 +1,6 @@
 //! The choices that passive nodes offer besides a mastery effect or a jewel.
 
-use pob_app::{GameData, PassiveAttribute, is_attribute_node, node_tattoos};
+use pob_build::{GameData, PassiveAttribute, is_attribute_node, node_tattoos};
 use pob_core::Game;
 use pob_data_gen::game_data::TattooDef;
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};

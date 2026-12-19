@@ -8,7 +8,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{Bounds, Context, Entity, Focusable, Pixels, Subscription, Window, prelude::*};
-use pob_app::{GroupGemStates, PatchField, SkillEditPreview, SkillGroupUpdate};
+use pob_build::{GroupGemStates, PatchField, SkillEditPreview, SkillGroupUpdate};
 use pob_core::Game;
 use pob_workbench::views::skill_views::SkillGroupView;
 use pob_workbench::views::skill_views::display::POE1_GROUP_SLOTS;

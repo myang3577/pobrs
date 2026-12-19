@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div,
     px,
 };
-use pob_app::PassiveAttribute;
+use pob_build::PassiveAttribute;
 use pob_tree_model::scene::NodeSet;
 use pob_workbench::edit::tree_choices::TreeChoice;
 use pob_workbench::views::tree::nodes::AttributeOptionView;
@@ -243,7 +243,7 @@ fn render_attribute_tips(theme: &Theme) -> impl IntoElement {
 
 #[cfg(test)]
 mod tests {
-    use pob_app::PassiveAttribute;
+    use pob_build::PassiveAttribute;
     use pob_tree_model::scene::NodeSet;
     use pob_workbench::views::tree::nodes::AttributeOptionView;
 

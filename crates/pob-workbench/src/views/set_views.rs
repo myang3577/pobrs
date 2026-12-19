@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pob_app::{
+use pob_build::{
     GameData, TreeVersions, loadout_spec_info, named_loadouts, older_tree_version, tree_versions,
 };
 use pob_core::Game;
@@ -99,7 +99,7 @@ pub struct SetViews {
 fn summary(id: u32, title: Option<&str>, kind: &str) -> NamedSetSummary {
     NamedSetSummary {
         id,
-        title: pob_app::set_display_title(title, id, kind),
+        title: pob_build::set_display_title(title, id, kind),
     }
 }
 
@@ -156,7 +156,7 @@ pub(crate) fn set_views(
     let item_sets: Vec<_> = (doc.item_sets.iter())
         .map(|set| ItemSetSummary {
             id: set.id,
-            title: pob_app::set_display_title(set.title.as_deref(), set.id, "Set"),
+            title: pob_build::set_display_title(set.title.as_deref(), set.id, "Set"),
             slots: item_set_slots(doc, set, item_metas, equipment_slots),
         })
         .collect();

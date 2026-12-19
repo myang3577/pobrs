@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use gpui::{Context, Entity, Task};
-use pob_app::CellBreakdownView;
+use pob_build::CellBreakdownView;
 
 use super::super::ComparedBuilds;
 use crate::tabs::calcs::inspection::{CalcsSource, InspectQuery};

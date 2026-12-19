@@ -1,6 +1,6 @@
 //! Tests for desktop config input and custom modifier block commands.
 
-use pob_app::CustomModifierInput;
+use pob_build::CustomModifierInput;
 
 use crate::Workbench;
 use crate::edit::ConfigValue;

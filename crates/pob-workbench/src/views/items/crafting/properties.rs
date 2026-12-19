@@ -1,7 +1,7 @@
 //! The property controls of the display item: influences, quality, catalysts, runes, and the
 //! list of crafted and custom modifiers.
 
-use pob_app::{ItemCraftState, RuneOption, TaggedModLine};
+use pob_build::{ItemCraftState, RuneOption, TaggedModLine};
 use pob_core::Game;
 
 /// The tooltip of both influence drop-downs (upstream `influenceTipText`).

@@ -4,7 +4,7 @@ use gpui::{
     App, Context, Div, ElementId, Entity, EventEmitter, IntoElement, ParentElement, Render,
     SharedString, Stateful, Styled, Subscription, Task, Window, div, prelude::*, px,
 };
-use pob_app::{SavedBuildList, SavedFolderEntry};
+use pob_build::{SavedBuildList, SavedFolderEntry};
 use rubigo::{
     Button, Modal, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent,
     Theme,

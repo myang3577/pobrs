@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, BoxShadow, Context, Div, FontWeight, IntoElement, SharedString, Window, div,
     prelude::*, px, white,
 };
-use pob_app::{ComparePowerCategories, ComparePowerCategory, ComparePowerRow};
+use pob_build::{ComparePowerCategories, ComparePowerCategory, ComparePowerRow};
 use pob_workbench::BuildView;
 use pob_workbench::views::DeltaDirection;
 use pob_workbench::views::compare::power::{

@@ -6,7 +6,7 @@ use std::time::Duration;
 use gpui::{
     AnyElement, Context, Entity, IntoElement, ParentElement, Styled, Task, div, prelude::*, px,
 };
-use pob_app::NodeDiffPreview;
+use pob_build::NodeDiffPreview;
 use pob_workbench::edit::tree_choices::TreeChoicePreview;
 use pob_workbench::views::tree::nodes::{MasteryEffectView, TreeNodeView};
 use rubigo::Theme;

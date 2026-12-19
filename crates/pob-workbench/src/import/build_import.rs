@@ -3,7 +3,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::{BuildInputKind, ImportTarget};
+use pob_build::{BuildInputKind, ImportTarget};
 
 use super::BuildImportSummary;
 use crate::Workbench;
@@ -33,14 +33,14 @@ impl Workbench {
     /// Returns an error if the session is unavailable.
     pub fn check_build_input(&self, input: &str) -> Result<BuildInputKind, WorkbenchError> {
         let game = self.lock()?.active_game();
-        Ok(pob_app::check_build_input(input, game))
+        Ok(pob_build::check_build_input(input, game))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use crate::tests::{POE1_XML, test_state};
-    use pob_app::{BuildInputKind, ImportTarget};
+    use pob_build::{BuildInputKind, ImportTarget};
 
     #[test]
     fn an_import_to_this_build_needs_a_saved_file() {

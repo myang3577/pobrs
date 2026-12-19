@@ -1,6 +1,6 @@
 //! Tests for the base item and unique item list commands.
 
-use pob_app::CancelToken;
+use pob_build::CancelToken;
 use pob_core::Game;
 use serde_json::json;
 
@@ -21,7 +21,7 @@ fn lists_sorted_visible_bases_of_the_requested_game() -> TestResult {
     let state = test_state();
     assert_eq!(
         state.list_base_items(Game::Poe1)?,
-        [] as [pob_app::BaseItemOption; 0]
+        [] as [pob_build::BaseItemOption; 0]
     );
 
     let mut game_data = test_data_internal(Game::Poe1)?;
@@ -54,7 +54,7 @@ fn lists_sorted_visible_bases_of_the_requested_game() -> TestResult {
     );
     assert_eq!(
         state.list_base_items(Game::Poe2)?,
-        [] as [pob_app::BaseItemOption; 0]
+        [] as [pob_build::BaseItemOption; 0]
     );
     Ok(())
 }

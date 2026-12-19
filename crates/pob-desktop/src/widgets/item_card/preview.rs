@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use gpui::{AsyncApp, Context, Entity, Task};
-use pob_app::ComparedItem;
+use pob_build::ComparedItem;
 use pob_core::item::card::ItemCard;
 use pob_workbench::{Workbench, WorkbenchError};
 

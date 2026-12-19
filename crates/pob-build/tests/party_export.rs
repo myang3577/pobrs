@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::{UnifiedCalcOutput, export_xml};
+use pob_build::{UnifiedCalcOutput, export_xml};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ExportedBuff, PartyBox, PartyExports};
 

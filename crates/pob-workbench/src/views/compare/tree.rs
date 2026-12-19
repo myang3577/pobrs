@@ -1,7 +1,7 @@
 //! The tree differences that the Compare tab marks on the tree of the active build
 //! (`GetCompareNodeColor` of upstream `PassiveTreeView.lua`).
 
-use pob_app::TreeSpecDiff;
+use pob_build::TreeSpecDiff;
 use pob_core::Game;
 
 /// The differences of `diff` that the Tree view marks. Added nodes are allocated by the compared
@@ -26,7 +26,7 @@ pub fn compare_tree_diff(
 
 #[cfg(test)]
 mod tests {
-    use pob_app::{MasteryChange, TreeSpecDiff, WeaponSetDiff};
+    use pob_build::{MasteryChange, TreeSpecDiff, WeaponSetDiff};
     use pob_core::Game;
 
     use super::compare_tree_diff;

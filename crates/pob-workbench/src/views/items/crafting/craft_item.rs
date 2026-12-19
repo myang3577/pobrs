@@ -3,7 +3,7 @@
 
 use std::cmp::Ordering;
 
-use pob_app::BaseItemOption;
+use pob_build::BaseItemOption;
 use pob_core::Game;
 
 /// A rarity of upstream `rarityDropList`.

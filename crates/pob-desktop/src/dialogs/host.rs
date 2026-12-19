@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use gpui::{AnyElement, AppContext, Context, Entity, IntoElement, Subscription, Window};
 
-use pob_app::MonsterLibrary;
+use pob_build::MonsterLibrary;
 
 use crate::dialogs::builds::{BuildsModal, BuildsModalEvent, BuildsModalOptions, DialogBanner};
 use crate::dialogs::loadouts::{

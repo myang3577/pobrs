@@ -1,7 +1,7 @@
 //! The Enchant Item dialog (upstream `ItemsTab.lua` `EnchantDisplayItem`): Skill and All skills
 //! for a helmet, Source, Sort by, and Enchantment.
 
-use pob_app::{EnchantmentSkillGroup, EnchantmentSourceEntry, ItemEnchantmentCatalog};
+use pob_build::{EnchantmentSkillGroup, EnchantmentSourceEntry, ItemEnchantmentCatalog};
 
 /// What the user chose. An empty or unknown value chooses the first entry.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

@@ -9,7 +9,7 @@ use gpui::{
     AppContext, Context, Div, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
     Subscription, Task, Window, div, px,
 };
-use pob_app::BaseItemOption;
+use pob_build::BaseItemOption;
 use pob_core::Game;
 use pob_workbench::WorkbenchError;
 use pob_workbench::views::items::crafting::craft_item::{

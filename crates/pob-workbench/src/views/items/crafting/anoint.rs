@@ -1,7 +1,7 @@
 //! The Anoint Item dialog of upstream `ItemsTab`: the notables of the passive tree that an item
 //! can be anointed with, their search, and their ranking by the change of a stat.
 
-use pob_app::{AnointRankEntry, PowerStat};
+use pob_build::{AnointRankEntry, PowerStat};
 use pob_core::Game;
 use pob_data_gen::tree::{NodeKind, TreeNode};
 

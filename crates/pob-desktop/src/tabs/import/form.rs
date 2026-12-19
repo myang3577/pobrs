@@ -1,7 +1,7 @@
 //! The import part of upstream "Build Sharing": the import box, the import mode, and Import.
 
 use gpui::{AnyElement, App, Context, Entity, IntoElement, WeakEntity, div, prelude::*, px};
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use rubigo::{Button, Modal, Select, SelectEvent};
 
 use super::mode::ImportMode;

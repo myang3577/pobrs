@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, App, Context, Div, Entity, FocusHandle, InteractiveElement, KeyDownEvent,
     ParentElement, Styled, Window, div, px,
 };
-use pob_app::SetKind;
+use pob_build::SetKind;
 
 use super::list::{
     SetListHandlers, SetListSpec, handle_pane_key, list_focus_handle, render_build_actions,

@@ -4,7 +4,7 @@
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
-use pob_app::BreakdownEntry;
+use pob_build::BreakdownEntry;
 use pob_core::mod_db::ModType;
 
 /// A modifier of both builds, with the entry of each.

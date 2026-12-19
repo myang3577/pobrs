@@ -2,7 +2,7 @@
 //! the build ask first, as they do for unsaved changes.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_desktop::{DesktopApp, WorkbenchStore};
 

@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, App, AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Pixels,
     Styled, Task, anchored, canvas, deferred, div, point, px, rgb,
 };
-use pob_app::{GemPick, GemTooltip, PreviewStatDelta, SkillEditPreview};
+use pob_build::{GemPick, GemTooltip, PreviewStatDelta, SkillEditPreview};
 use pob_core::Game;
 use pob_workbench::gems::GemSocket;
 use rubigo::Theme;
@@ -261,4 +261,4 @@ impl HoverDiffState {
 }
 
 /// Wrapper keeping an `Arc<Vec<GemOption>>` cache cheaply cloneable across gem rows.
-pub(super) type SharedGemCatalog = Arc<Vec<pob_app::GemOption>>;
+pub(super) type SharedGemCatalog = Arc<Vec<pob_build::GemOption>>;

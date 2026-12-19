@@ -1,6 +1,6 @@
 //! Structured item affix pool queries and affix crafting.
 
-use pob_app::{
+use pob_build::{
     AffixQuery, AffixSlotPatch, ApplyAffixRequest, CrucibleNode, ItemAffixPool, ItemAffixPreviews,
 };
 

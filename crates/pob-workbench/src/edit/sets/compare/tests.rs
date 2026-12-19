@@ -1,6 +1,6 @@
 //! The commands of the Compare tab.
 
-use pob_app::{CancelToken, ComparePowerCategories, ComparedItemPlace, LoadoutSelection};
+use pob_build::{CancelToken, ComparePowerCategories, ComparedItemPlace, LoadoutSelection};
 
 use super::{ComparedEdit, saved_label};
 use crate::edit::config::ConfigValue;
@@ -112,7 +112,7 @@ fn copies_change_the_active_build() -> TestResult {
 fn the_calcs_and_the_power_report_of_a_compared_build_calculate() -> TestResult {
     let state = loaded_state()?;
     state.add_compared_build(&compared_xml(), "Other")?;
-    let calcs = state.inspect_compared_calcs(0, &pob_app::CalcsSkillTarget::default(), None)?;
+    let calcs = state.inspect_compared_calcs(0, &pob_build::CalcsSkillTarget::default(), None)?;
     assert_ne!(calcs.sections.len(), 0);
     let categories = ComparePowerCategories {
         tree: true,
@@ -192,7 +192,7 @@ fn the_bandit_of_a_compared_build_changes_without_the_active_build() -> TestResu
 fn the_same_build_has_no_calcs_differences() -> TestResult {
     let state = loaded_state()?;
     state.add_compared_build(POE1_XML, "Same")?;
-    let target = pob_app::CalcsSkillTarget::default();
+    let target = pob_build::CalcsSkillTarget::default();
     assert_eq!(
         state.compare_calcs_differences(0, &target, &target)?,
         [] as [String; 0]

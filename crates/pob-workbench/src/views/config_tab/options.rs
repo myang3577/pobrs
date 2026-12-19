@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::{ConfigChoiceView, ConfigOptionView, ConfigSectionView};
+use pob_build::{ConfigChoiceView, ConfigOptionView, ConfigSectionView};
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 
 use crate::edit::config::ConfigValue;

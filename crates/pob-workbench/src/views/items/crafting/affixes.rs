@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use pob_app::{AffixGroupOption, AffixSlotPatch, AffixSource, AffixType, ItemAffixSlot};
+use pob_build::{AffixGroupOption, AffixSlotPatch, AffixSource, AffixType, ItemAffixSlot};
 
 /// The steps of the "Roll:" slider.
 pub const ROLL_STEPS: f64 = 1000.0;

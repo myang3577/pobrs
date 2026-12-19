@@ -1,7 +1,7 @@
 //! Revision-scoped, cancelable background DPS ranking for [`super::GemSelect`].
 
 use gpui::{App, Context};
-use pob_app::{CancelToken, GemRankEntry, GemRankStat};
+use pob_build::{CancelToken, GemRankEntry, GemRankStat};
 use pob_workbench::views::skill_views::options::sort_field_rank_stat;
 
 use super::GemSelect;

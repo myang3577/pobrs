@@ -6,7 +6,7 @@ use gpui::{
     App, Context, Div, InteractiveElement, ParentElement, SharedString, StatefulInteractiveElement,
     Styled, Task, div, px,
 };
-use pob_app::{ClusterNotablePlace, ClusterNotablePosition, ItemCraftPatch};
+use pob_build::{ClusterNotablePlace, ClusterNotablePosition, ItemCraftPatch};
 use pob_core::Game;
 use pob_workbench::views::DisplayItemView;
 use pob_workbench::views::items::crafting::properties::{

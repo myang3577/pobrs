@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::{AnyElement, Bounds, Context, Div, Pixels, Size, Stateful, Window, div, prelude::*, px};
-use pob_app::CalcSectionView;
+use pob_build::CalcSectionView;
 use pob_workbench::views::calcs_tab::{
     CalcsLayout, LayoutCard, estimate_card_height, layout_calc_cards,
 };

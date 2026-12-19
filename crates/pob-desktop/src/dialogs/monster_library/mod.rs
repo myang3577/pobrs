@@ -11,7 +11,7 @@ use gpui::{
     Context, Entity, EventEmitter, FocusHandle, IntoElement, ParentElement, Render, Styled,
     Subscription, Task, Window, div, prelude::*, px,
 };
-use pob_app::{MonsterLibrary, MonsterLibraryCatalog, MonsterOption};
+use pob_build::{MonsterLibrary, MonsterLibraryCatalog, MonsterOption};
 use pob_core::Game;
 use pob_workbench::views::skill_views::monsters::{
     DEFAULT_MONSTER_GEM_LEVEL, MonsterFilter, MonsterSearchMode, filter_monsters,

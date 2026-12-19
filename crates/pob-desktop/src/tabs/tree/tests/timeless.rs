@@ -2,7 +2,7 @@
 //! whole window, saved settings, the locked form while a request runs, and seed application.
 
 use gpui::{Entity, Focusable, Modifiers, TestAppContext};
-use pob_app::TimelessSeedSearchRequest;
+use pob_build::TimelessSeedSearchRequest;
 use pob_core::Game;
 
 use super::{Opened, TestResult, open_rich, settle};

@@ -1,6 +1,6 @@
 //! The skill group and the options that the Calcs tab calculates.
 
-use pob_app::CalcsSkillTarget;
+use pob_build::CalcsSkillTarget;
 use pob_core::{CalcMode, Game};
 
 use crate::views::BuildView;

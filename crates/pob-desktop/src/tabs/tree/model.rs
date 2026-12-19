@@ -103,7 +103,7 @@ impl TreeData {
                 .map(|node| (node.id, (node.position.x, node.position.y)));
             let views = tree_node_views(tree, bundle, shown);
             let ascendancies = tree_ascendancies(tree);
-            (graph, views, ascendancies, pob_app::jewel_radii(bundle))
+            (graph, views, ascendancies, pob_build::jewel_radii(bundle))
         })?;
         let Some((graph, views, ascendancies, radii)) = read else {
             return Ok(None);

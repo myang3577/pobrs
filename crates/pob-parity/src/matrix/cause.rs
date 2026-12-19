@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_app::GameData;
+use pob_build::GameData;
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 

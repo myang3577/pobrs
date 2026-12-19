@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use pob_app::{
+use pob_build::{
     AddImplicitRequest, AffixType, CorruptItemRequest, CorruptModOption, CorruptMode,
     CorruptRollRangeEdit, CorruptRollRangeLine, CorruptSourceOptions, EnchantmentSkillGroup,
     EnchantmentSourceEntry, ImplicitGroupOption, ImplicitModOption, ImplicitSourceId,

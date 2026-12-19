@@ -2,7 +2,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::BuildState;
+use pob_build::BuildState;
 
 use crate::{BuildView, Workbench};
 

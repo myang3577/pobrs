@@ -1,6 +1,6 @@
 //! Tests for the gem list and support gem ranking commands.
 
-use pob_app::{
+use pob_build::{
     BuildError, CancelToken, GemLineStyle, GemPick, GemRankStat, GemRankingResult, GemTextColor,
 };
 use pob_core::Game;

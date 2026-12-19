@@ -1,6 +1,6 @@
 //! Custom modifier group defaults and save values.
 
-use pob_app::CustomModifierInput;
+use pob_build::CustomModifierInput;
 
 use crate::views::config_views::CustomModBlockView;
 

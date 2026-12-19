@@ -1,6 +1,6 @@
 //! Tests for the sidebar breakdowns and the Calcs inspection of other skills.
 
-use pob_app::{CalcsSkillTarget, SkillChoicesUpdate};
+use pob_build::{CalcsSkillTarget, SkillChoicesUpdate};
 use pob_core::Game;
 use serde_json::json;
 
@@ -26,7 +26,7 @@ fn sidebar_breakdown_shows_the_calcs_cell_of_the_stat() -> TestResult {
         .and_then(|row| row.breakdown.clone())
         .ok_or("no Life breakdown")?;
     let breakdown = state.sidebar_breakdown(&key)?.ok_or("missing breakdown")?;
-    assert_ne!(breakdown.parts, [] as [pob_app::CellBreakdownPart; 0]);
+    assert_ne!(breakdown.parts, [] as [pob_build::CellBreakdownPart; 0]);
     Ok(())
 }
 
@@ -251,9 +251,9 @@ fn the_active_skill_of_an_item_group_changes_the_main_output() -> TestResult {
     let select = |active: u32| {
         state.update_skill_group(
             0,
-            pob_app::SkillGroupUpdate {
+            pob_build::SkillGroupUpdate {
                 main_active_skill: Some(active),
-                ..pob_app::SkillGroupUpdate::default()
+                ..pob_build::SkillGroupUpdate::default()
             },
         )
     };

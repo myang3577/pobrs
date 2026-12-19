@@ -8,7 +8,7 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::hash::BuildHasher;
 
-use pob_app::{RareItemOption, UniqueItemOption};
+use pob_build::{RareItemOption, UniqueItemOption};
 use pob_core::Game;
 
 pub use self::filters::{

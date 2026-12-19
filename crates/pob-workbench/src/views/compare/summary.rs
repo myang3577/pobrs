@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use pob_app::SidebarRow;
+use pob_build::SidebarRow;
 
 use super::number::{grouped_number, signed_change};
 use crate::BuildView;

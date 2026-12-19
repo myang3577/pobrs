@@ -6,7 +6,7 @@ publish.workspace = true
 
 [dependencies]
 image.workspace = true
-pob-app.workspace = true
+pob-build.workspace = true
 pob-core.workspace = true
 pob-data-gen.workspace = true
 serde.workspace = true

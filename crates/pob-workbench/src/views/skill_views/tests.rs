@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use pob_app::{AllocationCounts, FixedWeaponSets, GroupWeaponSets, SkillGroupUpdate};
+use pob_build::{AllocationCounts, FixedWeaponSets, GroupWeaponSets, SkillGroupUpdate};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
 use pob_data_gen::game_data::GameDataBundle;
@@ -310,22 +310,22 @@ fn skill_views_align_poe2_group_spirit_reservations_and_omit_for_poe1_or_unevalu
     assert_eq!(unevaluated.skills[0].spirit_reserved_flat, None);
     assert_eq!(unevaluated.skills[0].spirit_reservation_active, None);
 
-    let output = pob_app::UnifiedCalcOutput {
+    let output = pob_build::UnifiedCalcOutput {
         group_spirit_reservations: Some(vec![
-            pob_app::GroupSpiritReservation {
+            pob_build::GroupSpiritReservation {
                 group_index: 0,
                 flat: 30.0,
                 percent: 15.0,
                 active: true,
             },
-            pob_app::GroupSpiritReservation {
+            pob_build::GroupSpiritReservation {
                 group_index: 1,
                 flat: 0.0,
                 percent: 0.0,
                 active: false,
             },
         ]),
-        ..pob_app::UnifiedCalcOutput::empty(Game::Poe2)
+        ..pob_build::UnifiedCalcOutput::empty(Game::Poe2)
     };
     let evaluated = build_view(
         &doc,

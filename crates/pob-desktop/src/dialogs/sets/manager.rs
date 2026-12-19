@@ -4,7 +4,7 @@ use gpui::{
     App, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, SharedString,
     Subscription, Window,
 };
-use pob_app::SetKind;
+use pob_build::SetKind;
 
 use super::core::BuildSetCore;
 use super::prompt::SetPrompt;

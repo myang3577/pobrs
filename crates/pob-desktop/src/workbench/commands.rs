@@ -1,7 +1,7 @@
 //! Shell build edit commands and passive-tree ascendancy lookup for [`WorkbenchStore`].
 
 use gpui::Context;
-use pob_app::{SkillChoicesUpdate, SkillGroupUpdate};
+use pob_build::{SkillChoicesUpdate, SkillGroupUpdate};
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_workbench::Workbench;

@@ -4,7 +4,7 @@ use gpui::{
     AnyElement, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window,
     div, prelude::*, px,
 };
-use pob_app::{GroupWeaponSets, ItemSockets, OptimizeSockets, SkillGroupUpdate};
+use pob_build::{GroupWeaponSets, ItemSockets, OptimizeSockets, SkillGroupUpdate};
 use pob_core::Game;
 use pob_core::build_xml::SkillWeaponSets;
 use pob_workbench::views::skill_views::SkillGroupView;

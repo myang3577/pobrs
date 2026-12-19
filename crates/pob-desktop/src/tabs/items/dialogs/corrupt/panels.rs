@@ -2,7 +2,7 @@
 //! Item dialog.
 
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, px};
-use pob_app::CorruptModOption;
+use pob_build::CorruptModOption;
 use pob_workbench::views::items::mod_dialogs::corrupt::{
     active_source, roll_label, roll_value, slot_label, slot_options, takes_downside,
 };

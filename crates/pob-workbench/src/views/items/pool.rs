@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use pob_app::{ItemChange, ItemComparison};
+use pob_build::{ItemChange, ItemComparison};
 use pob_core::Game;
 
 use super::BuildItemView;

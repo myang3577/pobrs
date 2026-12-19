@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use pob_app::{
+use pob_build::{
     ApplyTimelessSeedRequest, BuildError, CancelToken, TimelessFallbackWeightsRequest,
     TimelessModFilter, TimelessSeedSearchRequest,
 };

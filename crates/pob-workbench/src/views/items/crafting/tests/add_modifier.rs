@@ -1,4 +1,4 @@
-use pob_app::AffixSource;
+use pob_build::AffixSource;
 use pob_core::Game;
 
 use super::fixtures::{bench_life, life, strength};

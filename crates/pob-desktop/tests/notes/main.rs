@@ -12,7 +12,7 @@ use gpui::{
     Entity, Focusable, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
     point, px,
 };
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use pob_desktop::actions::{OpenImport, SelectTab6};
 use pob_desktop::tabs::import::ImportRequest;
 use pob_desktop::tabs::notes::NotesTab;

@@ -1,6 +1,6 @@
 //! First and repeated `PoE` 1 seed searches through the desktop finder.
 
-use pob_app::{BuildState, CancelToken, GameData, TimelessModFilter, TimelessSeedSearchRequest};
+use pob_build::{BuildState, CancelToken, GameData, TimelessModFilter, TimelessSeedSearchRequest};
 use pob_data_gen::game_data::TimelessLuts;
 
 use super::load::CorpusBuild;

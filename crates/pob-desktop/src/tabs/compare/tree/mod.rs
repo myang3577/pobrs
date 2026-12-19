@@ -10,7 +10,7 @@ use gpui::{
     AnyElement, App, Context, Entity, IntoElement, Render, Subscription, Window, div, prelude::*,
     px,
 };
-use pob_app::{LoadoutSelection, SetKind};
+use pob_build::{LoadoutSelection, SetKind};
 use pob_workbench::BuildView;
 use pob_workbench::edit::sets::compare::ComparedEdit;
 use rubigo::{Select, SelectEntry, SelectEvent};

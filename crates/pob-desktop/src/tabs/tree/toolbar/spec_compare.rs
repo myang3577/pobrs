@@ -4,7 +4,7 @@ use gpui::{
     App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, Task, div, prelude::*,
     px,
 };
-use pob_app::TreeSpecDiff;
+use pob_build::TreeSpecDiff;
 use pob_tree_model::overlay::SpecCompare;
 use pob_tree_model::scene::NodeSet;
 use pob_workbench::BuildView;
@@ -272,7 +272,7 @@ impl SpecCompareState {
 
 #[cfg(test)]
 mod tests {
-    use pob_app::{MasteryChange, TreeSpecDiff, WeaponSetDiff};
+    use pob_build::{MasteryChange, TreeSpecDiff, WeaponSetDiff};
 
     use super::spec_compare_overlay;
 

@@ -4,7 +4,7 @@ use crate::WorkbenchError;
 
 use std::collections::BTreeMap;
 
-use pob_app::{ConfigSectionView, ModBrowserEntry};
+use pob_build::{ConfigSectionView, ModBrowserEntry};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
 

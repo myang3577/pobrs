@@ -1,7 +1,7 @@
 //! The "Rune #i" drop-downs of a `PoE` 2 item, with the runes that fit it.
 
 use gpui::{Context, Div, ParentElement, Subscription};
-use pob_app::RuneOption;
+use pob_build::RuneOption;
 use pob_core::Game;
 use pob_workbench::views::DisplayItemView;
 use pob_workbench::views::items::crafting::properties::rune_entries;

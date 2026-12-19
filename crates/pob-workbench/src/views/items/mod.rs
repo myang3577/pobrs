@@ -22,7 +22,7 @@ mod slots_tests;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pob_app::{
+use pob_build::{
     EquippedSlot, GameData, ItemControlsMeta, ItemCraftState, compatible_build_item_slots,
     first_equipped_slots,
 };

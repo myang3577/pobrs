@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use gpui::{AppContext, Bounds, Modifiers, TestAppContext, VisualTestContext, point, px, size};
-use pob_app::{
+use pob_build::{
     BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
     BreakdownView, CellBreakdownPart, CellBreakdownView, TextSpan,
 };

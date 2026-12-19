@@ -1,7 +1,7 @@
 //! The socket layouts that the socket controls of the display item edit: `R-G-B B` in `PoE` 1,
 //! `S S J` in `PoE` 2.
 
-use pob_app::SocketLimits;
+use pob_build::SocketLimits;
 
 /// A socket of a `PoE` 1 item: its color and the linked group that it is in.
 #[derive(Debug, Clone, PartialEq, Eq)]

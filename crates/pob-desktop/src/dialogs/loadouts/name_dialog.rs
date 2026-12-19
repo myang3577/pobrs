@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription,
     Window, px,
 };
-use pob_app::LoadoutEdit;
+use pob_build::LoadoutEdit;
 use pob_workbench::BuildView;
 use pob_workbench::views::set_views::NamedLoadoutView;
 use rubigo::{Button, Modal, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput};
