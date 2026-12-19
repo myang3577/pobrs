@@ -1,5 +1,6 @@
 //! Annotations of the active passive tree: anointed nodes, timeless jewel changes, jewel radii,
-//! and the sockets that support threshold jewels.
+//! the sockets that support threshold jewels, and the nodes that jewels let the spec allocate
+//! without a path.
 
 use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -19,6 +20,7 @@ use super::node_tooltip::threshold_sockets;
 use super::radius::RadiusJewels;
 use super::radius_geometry::{TreeGeometry, jewel_ring};
 use super::timeless::Conquests;
+use super::unconnected::jewel_unconnected_nodes;
 use crate::calc::cluster::{ClusterJewels, class_start_id, path_to_class_start, subgraph_links};
 use crate::calc::config::Config;
 use crate::calc::error::CalcError;
@@ -42,9 +44,7 @@ pub fn passive_tree_annotations(
     let Some(spec) = active_spec(doc) else {
         return Ok(PassiveTreeAnnotations::default());
     };
-    let options = gear::item_bases(data);
-    let config = Config::new(doc.active_config());
-    let items = usable_items(doc, spec, tree, data, (&options, &config), None).entries;
+    let items = used_items(doc, spec, tree, data);
     let class = find_class(tree, spec, doc).ok();
     let node_index = OnceCell::new();
     let parsed = || items.iter().map(|(_, parsed, _)| parsed);
@@ -91,7 +91,20 @@ pub fn passive_tree_annotations(
             &final_mods,
             (&conquests, data),
         ),
+        unconnected_nodes: jewel_unconnected_nodes(&items, tree, geometry),
     })
+}
+
+/// The items that the calculation of `spec`, a spec of `doc`, uses.
+pub(super) fn used_items(
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+) -> Vec<(SlotItem, ParsedItem, Vec<Mod>)> {
+    let options = gear::item_bases(data);
+    let config = Config::new(doc.active_config());
+    usable_items(doc, spec, tree, data, (&options, &config), None).entries
 }
 
 /// Paths from the allocated jewel sockets of `spec` to the class start `start`, by socket id.

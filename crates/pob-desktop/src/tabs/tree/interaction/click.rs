@@ -111,7 +111,12 @@ impl TreeTab {
         let marks = &tree.build.marks;
         let allocated = marks.allocated.contains(&id);
         let generation = self.session.read(cx).build_generation();
-        let finder = PathFinder::new(&tree.build.graph, &marks.allocated, &marks.weapon_sets);
+        let finder = PathFinder::new(
+            &tree.build.graph,
+            &marks.allocated,
+            &marks.weapon_sets,
+            &marks.unconnected,
+        );
         let ws = weapon_set(mode);
         let path_opt = trace_nodes
             .filter(|t| t.last() == Some(&id))
@@ -250,7 +255,12 @@ impl TreeTab {
             return;
         };
         let marks = &tree.build.marks;
-        let finder = PathFinder::new(&tree.build.graph, &marks.allocated, &marks.weapon_sets);
+        let finder = PathFinder::new(
+            &tree.build.graph,
+            &marks.allocated,
+            &marks.weapon_sets,
+            &marks.unconnected,
+        );
         let Some(click) = finder.click(id, weapon_set(mode), trace_nodes) else {
             return;
         };
@@ -384,6 +394,7 @@ impl TreeTab {
             &tree.build.graph,
             &tree.build.marks.allocated,
             &tree.build.marks.weapon_sets,
+            &tree.build.marks.unconnected,
         );
         let mode = self.alloc_mode;
         if let Some(click) = finder.click(id, weapon_set(mode), None) {
