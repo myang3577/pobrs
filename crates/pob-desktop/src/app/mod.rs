@@ -379,6 +379,8 @@ impl Render for DesktopApp {
             .track_focus(&self.focus_handle);
         let root = self.route_tree_events(root, cx);
         let root = self.route_items_events(root, cx);
+        #[cfg(target_os = "macos")]
+        let root = crate::windows::native_tabs::handle_actions(root);
         let theme = Theme::get(cx);
         root.flex()
             .flex_col()

@@ -71,6 +71,23 @@ actions!(
     ]
 );
 
+#[cfg(target_os = "macos")]
+actions!(
+    pob_desktop,
+    [
+        /// Select the next native window tab.
+        ShowNextTab,
+        /// Select the previous native window tab.
+        ShowPreviousTab,
+        /// Put all open windows in one native tab group.
+        MergeAllWindows,
+        /// Move the active tab to its own window.
+        MoveTabToNewWindow,
+        /// Toggle the native tab overview.
+        ShowAllTabs,
+    ]
+);
+
 /// Register all desktop shell keyboard bindings.
 pub fn bind_keys(cx: &mut App) {
     crate::tabs::tree::bind_keys(cx);
@@ -103,6 +120,9 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-f", FocusSearch, Some(CALCS_CONTEXT)),
     ]);
     crate::tabs::calcs::bind_keys(cx);
+
+    #[cfg(target_os = "macos")]
+    crate::windows::native_tabs::bind_keys(cx);
 
     if cfg!(target_os = "macos") {
         cx.bind_keys([

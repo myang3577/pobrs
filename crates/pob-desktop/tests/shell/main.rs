@@ -6,6 +6,8 @@ mod agents;
 mod builds;
 mod help;
 mod loadouts;
+#[cfg(target_os = "macos")]
+mod native_tabs;
 mod regressions;
 mod sets;
 #[path = "../support/mod.rs"]
