@@ -11,7 +11,7 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 use super::RestoreError;
-use crate::BuildSession;
+use crate::{BuildSession, SessionKind};
 
 #[cfg(test)]
 #[path = "settings_tests.rs"]
@@ -162,8 +162,12 @@ impl BuildSession {
     }
 
     /// Remembers the saved build of the active build for the next launch. `state` is the locked
-    /// session of `self`. A settings file that cannot be written must not fail the action.
+    /// session of `self`. A settings file that cannot be written must not fail the action. Only a
+    /// session with a window remembers it, because the next launch reopens it in a window.
     pub(crate) fn remember_last_build(&self, state: &BuildState) {
+        if self.kind != SessionKind::Window {
+            return;
+        }
         self.settings
             .remember_last_build(state.active_build_name())
             .ok();

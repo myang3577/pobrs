@@ -22,7 +22,7 @@ use assets::AssetStore;
 pub use error::SessionError;
 pub use import::BuildImportSummary;
 use library::Library;
-pub use sessions::{SessionEntry, SessionId, SessionKind, Sessions};
+pub use sessions::{SessionEntry, SessionId, SessionIdError, SessionKind, Sessions};
 use settings::data_load::LoadedGameData;
 use settings::store::SettingsStore;
 use views::DisplayItemView;
@@ -34,6 +34,7 @@ pub struct BuildSession {
     state: Arc<Mutex<BuildState>>,
     /// Item view metadata of the last view of the active build.
     item_views: Arc<Mutex<views::ItemViewCache>>,
+    kind: SessionKind,
     library: Library,
     settings: SettingsStore,
     assets: AssetStore,
@@ -56,6 +57,7 @@ impl BuildSession {
     /// build is renamed or deleted.
     fn new(
         state: BuildState,
+        kind: SessionKind,
         library: Library,
         settings: SettingsStore,
         assets: AssetStore,
@@ -66,6 +68,7 @@ impl BuildSession {
         Self {
             state,
             item_views: Arc::default(),
+            kind,
             library,
             settings,
             assets,
@@ -110,18 +113,26 @@ impl BuildSession {
         }
     }
 
-    /// The list entry of this session, which has ID `id`. The entry reads a poisoned session,
-    /// because a list must show every session.
-    fn entry(&self, id: SessionId) -> SessionEntry {
+    /// The list entry of this session, which has ID `id`. `focused` tells whether its window is
+    /// the last active window. The entry reads a poisoned session, because a list must show every
+    /// session.
+    fn entry(&self, id: SessionId, focused: bool) -> SessionEntry {
         let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let doc = state.active_build();
         SessionEntry {
             id,
             kind: id.kind(),
-            game: state
-                .active_build()
-                .map_or_else(|| state.active_game(), |doc| doc.game),
+            focused,
+            game: doc.map_or_else(|| state.active_game(), |doc| doc.game),
             build_name: state.active_build_name().map(str::to_owned),
+            class_name: doc.and_then(|doc| doc.meta.class_name.clone()),
+            ascendancy: doc.and_then(|doc| doc.meta.ascend_class_name.clone()),
+            level: doc.map(|doc| doc.meta.level),
             is_dirty: state.is_dirty(),
+            revision: BuildRevision {
+                generation: state.build_generation(),
+                revision: state.revision(),
+            },
         }
     }
 

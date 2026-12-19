@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
 
-use gpui::{App, AsyncApp, Menu, MenuItem, TaskExt};
+use gpui::{App, AsyncApp, Menu, MenuItem};
 use gpui_platform::application;
 use pob_build::build_planner_default_dir;
 use pob_core::Game;
@@ -100,6 +100,7 @@ fn main() -> ExitCode {
 /// Runs the app as the first process, which serves later launches through `instance`.
 fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
     let sessions = Sessions::new(data_dir.join("builds"), data_dir.join("settings.json"));
+    let endpoint = pob_mcp::start(sessions.clone());
     let asset_source = GameAssets::new(sessions.assets().clone());
     let opened_links = OpenedLinks::from_args(links);
     let (launch_sender, launches) = async_channel::unbounded();
@@ -129,7 +130,8 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
             cx.set_global(BuildPlannerDir(dir));
         }
         windows::init(sessions, bundled_data::dir(), cx);
-        windows::open_window(Game::Poe1, StartupBuild::LastBuild, cx).detach_and_log_err(cx);
+        let first_window = windows::open_window(Game::Poe1, StartupBuild::LastBuild, cx);
+        windows::serve_agents(endpoint, first_window, cx);
         windows::serve_launches(launches, cx);
         cx.activate(true);
     });

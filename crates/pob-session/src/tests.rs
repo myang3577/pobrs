@@ -140,14 +140,14 @@ fn build_view_includes_calculated_stats_once_data_is_loaded() -> TestResult {
     Ok(())
 }
 
-/// A new session of new sessions, with saved builds in `builds_dir` and settings in the file
-/// `settings_path`.
+/// A new window session of new sessions, with saved builds in `builds_dir` and settings in the
+/// file `settings_path`.
 pub(crate) fn open_session(
     builds_dir: std::path::PathBuf,
     settings_path: std::path::PathBuf,
 ) -> BuildSession {
     Sessions::new(builds_dir, settings_path)
-        .open(SessionKind::Windowless, Game::Poe1)
+        .open(SessionKind::Window, Game::Poe1)
         .1
 }
 

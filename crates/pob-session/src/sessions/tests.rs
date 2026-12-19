@@ -6,7 +6,7 @@ use pob_build::SavedKind;
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
-use super::{SessionKind, Sessions};
+use super::{SessionId, SessionKind, Sessions};
 use crate::BuildSession;
 use crate::tests::POE1_XML;
 
@@ -166,5 +166,62 @@ fn revision_counts_edits_and_build_replacements() -> TestResult {
     let replaced = session.revision()?;
     assert!(replaced.generation > edited.generation);
     assert!(replaced.revision > edited.revision);
+    Ok(())
+}
+
+#[test]
+fn session_ids_parse_from_their_text() {
+    for text in ["w1", "s12"] {
+        assert_eq!(
+            text.parse::<SessionId>().map(|id| id.to_string()),
+            Ok(text.to_owned())
+        );
+    }
+    for text in ["", "w", "x1", "w-1", "w+1", "s1a", "W1"] {
+        assert!(text.parse::<SessionId>().is_err(), "{text}");
+    }
+}
+
+#[test]
+fn the_list_shows_the_build_and_the_active_window() -> TestResult {
+    let fixture = DesktopFixture::new("session_list")?;
+    let sessions = sessions(&fixture);
+    let (w1, window) = sessions.open(SessionKind::Window, Game::Poe1);
+    let (w2, _) = sessions.open(SessionKind::Window, Game::Poe1);
+    let (s1, _) = sessions.open(SessionKind::Windowless, Game::Poe2);
+    window.import_build(POE1_XML)?;
+
+    sessions.set_window_focused(w1);
+    sessions.set_window_focused(w2);
+    let list = sessions.list();
+    let focused: Vec<_> = list.iter().map(|entry| entry.focused).collect();
+    assert_eq!(focused, [false, true, false]);
+    let first = list.first().ok_or("missing entry")?;
+    assert_eq!(first.class_name.as_deref(), Some("Marauder"));
+    assert_eq!(first.level, Some(30));
+    assert_eq!(first.revision, window.revision()?);
+    let windowless = list.last().ok_or("missing entry")?;
+    assert_eq!((windowless.id, windowless.game), (s1, Game::Poe2));
+
+    assert!(sessions.list().iter().any(|entry| entry.focused));
+    assert!(sessions.close(&w2));
+    assert!(sessions.list().iter().all(|entry| !entry.focused));
+    Ok(())
+}
+
+#[test]
+fn only_a_window_session_sets_the_build_of_the_next_launch() -> TestResult {
+    let fixture = DesktopFixture::new("windowless_last_build")?;
+    let sessions = sessions(&fixture);
+    let (_, window) = sessions.open(SessionKind::Window, Game::Poe1);
+    window.import_build(POE1_XML)?;
+    window.save_build("Alpha")?;
+    let (_, windowless) = sessions.open(SessionKind::Windowless, Game::Poe1);
+    windowless.import_build(POE1_XML)?;
+    windowless.new_build(Game::Poe2)?;
+
+    let (_, next) = sessions.open(SessionKind::Window, Game::Poe1);
+    assert_eq!(next.reopen_last_build(), None);
+    assert_eq!(build_name(&next)?.as_deref(), Some("Alpha"));
     Ok(())
 }
