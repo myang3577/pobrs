@@ -322,6 +322,7 @@ fn render_tattoo_tip(node: &TreeNodeView, theme: &Theme) -> Option<(f32, AnyElem
 
 fn render_path_section(
     path_length: usize,
+    without_path: bool,
     traced_nodes: Option<usize>,
     theme: &Theme,
 ) -> Option<(f32, AnyElement)> {
@@ -344,7 +345,19 @@ fn render_path_section(
                 .mt(px(3.5))
                 .text_color(rgb(0x4f_d8_eb))
                 .text_size(px(11.9))
-                .child(format!("{path_length} points to node"))
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(4.))
+                        .child(format!("{path_length} points to node"))
+                        .when(without_path, |el| {
+                            el.child(
+                                div()
+                                    .text_color(theme.colors.text_muted)
+                                    .child("(Can be allocated without pathing to it)"),
+                            )
+                        }),
+                )
                 .when(path_length > 1, |el| {
                     el.child(
                         section(theme)
@@ -410,7 +423,12 @@ pub(super) fn build_body_blocks(
         blocks.push(b);
     }
     blocks.extend(render_diff_blocks(tooltip, theme));
-    if let Some(b) = render_path_section(tooltip.path_length, tooltip.traced_nodes, theme) {
+    if let Some(b) = render_path_section(
+        tooltip.path_length,
+        tooltip.without_path,
+        tooltip.traced_nodes,
+        theme,
+    ) {
         blocks.push(b);
     }
     if let Some(b) = render_gold_section(

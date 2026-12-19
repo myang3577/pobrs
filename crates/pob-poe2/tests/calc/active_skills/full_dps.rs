@@ -59,3 +59,23 @@ fn full_dps_includes_the_selected_group_when_it_is_disabled() -> Result<(), Stri
     assert_eq!(eval(&excluded)?.number("FullDPS"), Some(0.0));
     Ok(())
 }
+
+#[test]
+fn fractional_gem_and_group_counts_scale_full_dps() -> Result<(), String> {
+    let skills = json!([fire_spell("Bolt", 100.0, 100.0)]);
+    // The count and the hit DPS of the Full DPS row of Bolt.
+    let row = |skills_xml: &str| {
+        let out = eval_build(&skills, &json!([]), "", skills_xml, "")?;
+        let row = out.full_dps_skills.first().ok_or("no Full DPS row")?;
+        Ok::<_, String>((row.count, row.hit_dps / num(&out, "TotalDPS")?))
+    };
+    // Upstream `calcs.getActiveSkillCount` uses the count without a lower limit.
+    let gem_count = group("Bolt").replace(r#"level="1""#, r#"level="1" count="0.5""#);
+    assert_eq!(row(&gem_count)?, (0.5, 0.5));
+    let group_count = gem_count.replace(
+        r#"includeInFullDPS="true""#,
+        r#"includeInFullDPS="true" groupCount="2.5""#,
+    );
+    assert_eq!(row(&group_count)?, (2.5, 2.5));
+    Ok(())
+}

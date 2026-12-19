@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use pob_core::build_xml::{BuildDocument, GemSpec};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillCount};
 use pob_core::mod_db::ModValue;
 use pob_data_gen::game_data::SkillOrigin;
 
@@ -15,7 +15,7 @@ fn gem(corrupted: bool, corrupt_level: i32) -> GemSpec {
         corrupt_level,
         corrupted,
         enabled: true,
-        count: 1,
+        count: SkillCount::ONE,
         enable_global1: true,
         enable_global2: true,
         ..GemSpec::default()
