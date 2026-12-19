@@ -58,9 +58,6 @@ fn jewel_nodes(
     tree: &PassiveTreeData,
     geometry: &TreeGeometry,
 ) -> Vec<u32> {
-    if !geometry.has_radius(socket) {
-        return Vec::new();
-    }
     let lines = gear::active_item_lines(parsed);
     let Some(ring) = parsed
         .jewel_radius_label
