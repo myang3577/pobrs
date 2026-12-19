@@ -3,6 +3,7 @@
 
 mod agents;
 mod changes;
+mod motion;
 #[cfg(target_os = "macos")]
 pub(crate) mod native_tabs;
 pub(crate) mod quit;
@@ -45,6 +46,7 @@ impl Global for WindowSessions {}
 pub fn init(sessions: Sessions, data_dir: Result<PathBuf, SessionError>, cx: &mut App) {
     let game_data = GameDataLoad::new(sessions.clone(), data_dir);
     changes::show_agent_changes(&sessions, cx);
+    motion::sync_reduce_motion(cx);
     cx.set_global(WindowSessions {
         sessions,
         game_data,
@@ -66,7 +68,8 @@ pub fn init(sessions: Sessions, data_dir: Result<PathBuf, SessionError>, cx: &mu
 }
 
 /// Opens a window with a new session, whose build is a clean build of `game` or the `startup`
-/// build. The sessions know whether the window is active. Closing the window closes the session.
+/// build. The sessions know whether the window is active, and the activation of the window applies
+/// the reduce motion setting of the system. Closing the window closes the session.
 pub fn open_window(
     game: Game,
     startup: StartupBuild,
@@ -80,9 +83,10 @@ pub fn open_window(
         let game_data = state.game_data.clone();
         let controller = cx.new(|cx| SessionController::new(session, game_data, startup, cx));
         cx.new(|cx| {
-            cx.observe_window_activation(window, move |_, window, _| {
+            cx.observe_window_activation(window, move |_, window, cx| {
                 if window.is_window_active() {
                     sessions.set_window_focused(id);
+                    motion::sync_reduce_motion(cx);
                 }
             })
             .detach();
