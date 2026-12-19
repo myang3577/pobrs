@@ -68,7 +68,12 @@ impl ImportTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let code_field = cx.new(|cx| TextInput::new(window, cx).placeholder("Code").read_only());
+        let code_field = cx.new(|cx| {
+            TextInput::new(window, cx)
+                .placeholder("Code")
+                .read_only()
+                .select_all_on_click()
+        });
         let code_box = cx.new(|cx| {
             ImportCodeBox::new(
                 session.clone(),

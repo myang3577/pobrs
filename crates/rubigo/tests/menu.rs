@@ -158,7 +158,7 @@ fn context_menu_opens_on_right_click_and_dismisses_on_outside_click(cx: &mut Tes
 }
 
 #[gpui::test]
-fn text_input_context_menu_runs_select_all_copy_cut_and_paste(cx: &mut TestAppContext) {
+fn text_input_context_menu_runs_edit_commands(cx: &mut TestAppContext) {
     let (view, cx) = mount_menu_harness(cx);
     let input = view.read_with(cx, |v, _| v.input.clone());
     let input_pos = point(px(40.), px(90.));
@@ -173,7 +173,8 @@ fn text_input_context_menu_runs_select_all_copy_cut_and_paste(cx: &mut TestAppCo
     let handle = input.read_with(cx, Focusable::focus_handle);
     assert!(cx.update(|window, _| handle.is_focused(window)));
 
-    // Right-click with full selection: First item is Cut, second is Copy.
+    // Right-click with full selection: Undo and Redo are disabled with no edit, so the first item
+    // is Cut and the second is Copy.
     right_click(cx, input_pos);
     cx.simulate_keystrokes("down down enter");
     assert_eq!(
@@ -190,10 +191,18 @@ fn text_input_context_menu_runs_select_all_copy_cut_and_paste(cx: &mut TestAppCo
     cx.simulate_keystrokes("down enter");
     assert_eq!(input.read_with(cx, |i, _| i.text().to_string()), "");
 
-    // Paste inserts the clipboard text.
+    // Paste inserts the clipboard text. The cut made Undo the first enabled item.
     cx.write_to_clipboard(ClipboardItem::new_string("pasted".to_owned()));
     right_click(cx, input_pos);
+    cx.simulate_keystrokes("down down enter");
+    assert_eq!(input.read_with(cx, |i, _| i.text().to_string()), "pasted");
+
+    // Undo reverts the paste, and Redo, the second enabled item after an undo, applies it again.
+    right_click(cx, input_pos);
     cx.simulate_keystrokes("down enter");
+    assert_eq!(input.read_with(cx, |i, _| i.text().to_string()), "");
+    right_click(cx, input_pos);
+    cx.simulate_keystrokes("down down enter");
     assert_eq!(input.read_with(cx, |i, _| i.text().to_string()), "pasted");
 
     // Read-only input: Select All works, Cut and Paste remain disabled.

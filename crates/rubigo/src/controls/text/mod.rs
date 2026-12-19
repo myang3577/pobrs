@@ -10,6 +10,7 @@ mod ime;
 mod input;
 mod keys;
 mod offsets;
+mod primary;
 mod surface;
 
 pub use area::{ColorSpan, TextArea, TextAreaEvent};
