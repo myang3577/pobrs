@@ -10,7 +10,7 @@ use gpui::{
 use pob_build::{SidebarBlocks, SidebarRow};
 use pob_core::Game;
 use pob_session::BuildView;
-use rubigo::{Scrollbar, Theme};
+use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
 
 use super::SidebarPanel;
 use crate::header::game_metadata::game_label;
@@ -28,11 +28,14 @@ impl SidebarPanel {
         let pinned_key = self.breakdown.pinned_key();
 
         let mut content = div()
-            .id("sidebar-stats-scroll")
+            .scroll_area(
+                "sidebar-stats-scroll",
+                ScrollAxes::Vertical,
+                &self.stats_scroll,
+            )
+            .scroll_keys(&self.stats_pane_focus, &self.stats_scroll)
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.stats_scroll)
             .px(px(12.))
             .pb(px(12.))
             .pt(px(6.))

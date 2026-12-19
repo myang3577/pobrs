@@ -1,15 +1,16 @@
 //! Power Report drawer displayed under the tree toolbar when `Show Power Report` is active.
 
 pub(crate) mod rows;
+mod table;
 
 use gpui::{
-    AnyElement, Context, Entity, FontWeight, Hsla, IntoElement, ParentElement, ScrollHandle,
-    SharedString, Styled, Subscription, div, prelude::*, px, rgb,
+    AnyElement, Context, Entity, FocusHandle, FontWeight, Hsla, IntoElement, ParentElement,
+    ScrollHandle, SharedString, Styled, Subscription, div, prelude::*, px, rgb,
 };
 use pob_build::{NodePowerResult, PowerMetric};
 use pob_core::Game;
 use pob_session::views::tree::nodes::TreeNodeView;
-use rubigo::{Checkbox, Scrollbar, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};
+use rubigo::{Checkbox, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};
 use rustc_hash::FxHashMap;
 
 use self::rows::{
@@ -32,6 +33,8 @@ const COL_NAME: f32 = 344.0;
 const COL_POWER: f32 = 96.0;
 const COL_POINTS: f32 = 60.0;
 const COL_PER_POINT: f32 = 84.0;
+/// The width of the table; a narrower drawer scrolls it horizontally.
+const TABLE_WIDTH: f32 = COL_TYPE + COL_NAME + COL_POWER + COL_POINTS + COL_PER_POINT;
 
 /// Interactive state of the Power Report drawer.
 pub(crate) struct PowerReportState {
@@ -43,6 +46,8 @@ pub(crate) struct PowerReportState {
     scope: (u64, PowerMetric, bool),
     filter_select: Entity<Select>,
     scroll_handle: ScrollHandle,
+    /// The keyboard focus of the rows, whose page keys scroll them.
+    rows_focus: FocusHandle,
     _subscription: Subscription,
 }
 
@@ -78,6 +83,7 @@ impl PowerReportState {
             scope: (0, PowerMetric::OffenseDefense, false),
             filter_select,
             scroll_handle: ScrollHandle::new(),
+            rows_focus: cx.focus_handle(),
             _subscription: subscription,
         }
     }
@@ -277,46 +283,6 @@ impl PowerReportState {
             )
     }
 
-    fn render_table_shell(
-        &self,
-        table_header: impl IntoElement,
-        row_elements: Vec<AnyElement>,
-    ) -> impl IntoElement {
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_h_0()
-            .border_1()
-            .border_color(colors::border())
-            .child(table_header)
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .child(
-                        div()
-                            .id("power-report-rows")
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .w_full()
-                            .min_w_0()
-                            .min_h_0()
-                            .overflow_y_scroll()
-                            .track_scroll(&self.scroll_handle)
-                            .children(row_elements),
-                    )
-                    .child(
-                        Scrollbar::vertical("power-report-scroll", &self.scroll_handle).auto_hide(),
-                    ),
-            )
-    }
-
     fn render_sort_header<V: 'static>(
         &self,
         stat_label: &str,
@@ -362,6 +328,7 @@ impl PowerReportState {
             .flex()
             .items_center()
             .w_full()
+            .min_w(px(TABLE_WIDTH))
             .border_b_1()
             .border_color(colors::border())
             .bg(theme.colors.background)
@@ -456,6 +423,7 @@ fn render_row<V: 'static>(
         .flex()
         .items_center()
         .w_full()
+        .min_w(px(TABLE_WIDTH))
         .border_b_1()
         .border_color(colors::border())
         .when(is_focused, |el| {

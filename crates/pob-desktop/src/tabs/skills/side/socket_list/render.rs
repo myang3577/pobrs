@@ -10,7 +10,7 @@ use gpui::{
 use pob_session::BuildView;
 use pob_session::views::skill_views::SkillGroupView;
 use pob_session::views::skill_views::display::{SocketGroupRowDisplay, format_socket_group_row};
-use rubigo::{Button, Theme};
+use rubigo::{Button, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::{SocketGroupsEvent, SocketGroupsList};
 use crate::sidebar::group_tooltip::render_group_tooltip;
@@ -142,7 +142,7 @@ impl Render for SocketGroupsList {
         let last_index = groups_len.saturating_sub(1);
 
         let mut list = div()
-            .id("socket-group-list")
+            .scroll_area("socket-group-list", ScrollAxes::Vertical, &self.scroll)
             .debug_selector(|| "socket-group-list".to_owned())
             .relative()
             .role(Role::ListBox)
@@ -150,7 +150,6 @@ impl Render for SocketGroupsList {
             .track_focus(&self.focus_handle)
             .h(px(LIST_HEIGHT_PX))
             .w_full()
-            .overflow_y_scroll()
             .bg(theme.colors.background)
             .border_1()
             .border_color(colors::border())
@@ -201,7 +200,12 @@ impl Render for SocketGroupsList {
                 selected_for_delete,
                 cx,
             ))
-            .child(list)
+            .child(
+                div()
+                    .relative()
+                    .child(list)
+                    .child(Scrollbar::vertical("socket-group-scrollbar", &self.scroll).overlay()),
+            )
             .when_some(tooltip_lines, |el, lines| {
                 el.child(
                     deferred(

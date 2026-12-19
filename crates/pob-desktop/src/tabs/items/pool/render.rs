@@ -13,7 +13,7 @@ use pob_session::views::items::card::build_item_icon;
 use pob_session::views::items::pool::{
     ANY_LOADOUT, EMPTY_POOL_TEXT, NO_FILTER_MATCH_TEXT, socketed_ids, unused_item_ids, usage_suffix,
 };
-use rubigo::{Button, Theme};
+use rubigo::{Button, ScrollArea, ScrollAxes, Theme};
 
 use super::super::ItemsTab;
 use super::super::drag::{DraggedItem, drag_ghost};
@@ -21,8 +21,8 @@ use super::super::hover::{HoverPlace, probe, tagged};
 use crate::assets::asset_path;
 use crate::widgets::item_card::item_name_color;
 
-/// Height of the scrolling list.
-const LIST_MAX_HEIGHT: f32 = 308.;
+/// Height of the scrolling pool and shared lists (`19.25rem`).
+pub(in super::super) const LIST_MAX_HEIGHT: f32 = 308.;
 
 /// The flex weights of the toolbar controls.
 const TOOLBAR_WEIGHTS: [f32; 5] = [110., 42., 84., 58., 50.];
@@ -194,13 +194,11 @@ impl ItemsTab {
                     .child(probe(&self.pool.list_bounds))
                     .child(
                         div()
-                            .id("pool-rows")
+                            .scroll_area("pool-rows", ScrollAxes::Vertical, &self.pool.scroll)
                             .flex()
                             .flex_col()
                             .gap(px(4.))
                             .max_h(px(LIST_MAX_HEIGHT))
-                            .overflow_y_scroll()
-                            .track_scroll(&self.pool.scroll)
                             .children(rows),
                     ),
             )

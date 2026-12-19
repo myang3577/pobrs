@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use gpui::{
     App, Context, Div, Entity, EventEmitter, FocusHandle, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, Render, Styled, Subscription, Task, Window, div, px,
+    KeyDownEvent, ParentElement, Render, ScrollHandle, Styled, Subscription, Task, Window, div, px,
 };
 use pob_build::SetKind;
 use pob_session::library::shared_item_sets::{SharedItemSetEdit, SharedItemSetView};
@@ -39,6 +39,7 @@ pub struct ItemSetManagerModal {
     shared_error: Option<String>,
     shared_busy: bool,
     shared_focus: FocusHandle,
+    shared_scroll: ScrollHandle,
     _load_task: Option<Task<()>>,
     _subscription: Subscription,
 }
@@ -78,6 +79,7 @@ impl ItemSetManagerModal {
             shared_error: None,
             shared_busy: false,
             shared_focus,
+            shared_scroll: ScrollHandle::new(),
             _load_task: Some(load_task),
             _subscription: subscription,
         }
@@ -402,6 +404,7 @@ impl ItemSetManagerModal {
                 can_delete: true,
                 empty_text,
                 focus_handle: &self.shared_focus,
+                scroll: &self.shared_scroll,
             },
             &handlers,
             cx,

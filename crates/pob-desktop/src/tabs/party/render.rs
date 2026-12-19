@@ -3,7 +3,7 @@
 use gpui::{Context, FontWeight, IntoElement, Render, Role, Window, div, prelude::*, px, relative};
 use pob_core::build_xml::PartyBox;
 use pob_session::views::party_view::{PartyBoxView, PartyView};
-use rubigo::{Scrollbar, Theme};
+use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::PartyTab;
 use crate::widgets::form::muted;
@@ -35,13 +35,11 @@ impl PartyTab {
             .min_w_0()
             .child(
                 div()
-                    .id(("party-column", index))
+                    .scroll_area(("party-column", index), ScrollAxes::Vertical, scroll)
                     .flex()
                     .flex_col()
                     .size_full()
                     .gap(px(8.))
-                    .overflow_y_scroll()
-                    .track_scroll(scroll)
                     .when(index == 0, |column| {
                         column
                             .child(div().flex_none().child(NOTES))

@@ -3,7 +3,7 @@
 
 mod render;
 
-pub(super) use self::render::{list_row, list_section};
+pub(super) use self::render::{LIST_MAX_HEIGHT, list_row, list_section};
 
 use gpui::{App, Context, FocusHandle, Modifiers, ScrollHandle, Subscription};
 use pob_session::views::items::BuildItemView;

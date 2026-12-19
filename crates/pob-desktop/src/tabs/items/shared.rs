@@ -4,17 +4,18 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    KeyDownEvent, ParentElement, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
+    Window, div, px,
 };
 use pob_session::library::SharedItemView;
 use pob_session::views::items::pool::EMPTY_SHARED_TEXT;
-use rubigo::{Button, Theme};
+use rubigo::{Button, ScrollArea, ScrollAxes, Theme};
 
 use super::ItemsTab;
 use super::confirm::ConfirmAction;
 use super::drag::{DraggedItem, drag_ghost};
 use super::hover::{BoundsCell, HoverPlace, probe};
-use super::pool::{list_row, list_section};
+use super::pool::{LIST_MAX_HEIGHT, list_row, list_section};
 use crate::session::{SessionController, SharedItemList};
 use crate::widgets::colors;
 use crate::widgets::item_card::item_name_color;
@@ -33,6 +34,7 @@ pub(super) struct SharedState {
     selected: Option<u32>,
     list_bounds: BoundsCell,
     focus: FocusHandle,
+    scroll: ScrollHandle,
 }
 
 impl SharedState {
@@ -43,6 +45,7 @@ impl SharedState {
             selected: None,
             list_bounds: BoundsCell::default(),
             focus: cx.focus_handle(),
+            scroll: ScrollHandle::new(),
         }
     }
 }
@@ -231,9 +234,6 @@ impl ItemsTab {
                 div()
                     .id("shared-list")
                     .relative()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.))
                     .track_focus(&self.shared.focus)
                     .on_key_down(cx.listener(|tab, event: &KeyDownEvent, _, cx| {
                         if matches!(event.keystroke.key.as_str(), "delete" | "backspace") {
@@ -241,7 +241,15 @@ impl ItemsTab {
                         }
                     }))
                     .child(probe(&self.shared.list_bounds))
-                    .children(rows),
+                    .child(
+                        div()
+                            .scroll_area("shared-rows", ScrollAxes::Vertical, &self.shared.scroll)
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.))
+                            .max_h(px(LIST_MAX_HEIGHT))
+                            .children(rows),
+                    ),
             )
             .children(card)
             .into_any_element()

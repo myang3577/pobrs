@@ -12,7 +12,7 @@ use pob_core::Game;
 use pob_session::views::skill_views::gem_search::{
     GemKindFilter, GemMarkDirection, GemMarkKind, GemSort, gem_mark,
 };
-use rubigo::{TextTooltip, Theme};
+use rubigo::{Scrollbar, TextTooltip, Theme};
 
 use super::super::previews::bounds_probe;
 use super::{GemSelect, GemSelectEvent};
@@ -52,7 +52,7 @@ impl GemSelect {
                 .child("<No matches>")
                 .into_any_element()
         } else {
-            uniform_list(
+            let list = uniform_list(
                 SharedString::from(format!(
                     "gem-select-list-{}-{}",
                     self.group_index, self.gem_index
@@ -70,9 +70,23 @@ impl GemSelect {
             )
             .track_scroll(&self.scroll_handle)
             .h(list_height)
-            .w_full()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .into_any_element()
+            .flex_1()
+            .min_w_0()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
+            div()
+                .flex()
+                .w_full()
+                .child(list)
+                .when(count > MAX_VISIBLE_ROWS, |el| {
+                    el.child(Scrollbar::vertical(
+                        SharedString::from(format!(
+                            "gem-select-scrollbar-{}-{}",
+                            self.group_index, self.gem_index
+                        )),
+                        &self.scroll_handle,
+                    ))
+                })
+                .into_any_element()
         };
 
         deferred(

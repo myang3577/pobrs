@@ -3,10 +3,10 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Context, Div, ElementId, FocusHandle, KeyDownEvent, ParentElement, Role, SharedString,
-    Stateful, Styled, Window, div, prelude::*, px,
+    App, Context, Div, ElementId, FocusHandle, KeyDownEvent, ParentElement, Role, ScrollHandle,
+    SharedString, Stateful, Styled, Window, div, prelude::*, px,
 };
-use rubigo::{Button, Theme};
+use rubigo::{Button, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::{SetDrag, SetListRow, SetSource};
 use crate::actions::in_text_control;
@@ -43,6 +43,7 @@ pub(crate) struct SetListSpec<'a> {
     pub(crate) can_delete: bool,
     pub(crate) empty_text: Option<&'a str>,
     pub(crate) focus_handle: &'a FocusHandle,
+    pub(crate) scroll: &'a ScrollHandle,
 }
 
 fn compact_action_button(
@@ -168,11 +169,15 @@ pub(crate) fn handle_pane_key(
 
 /// Renders the scrollable set list with keyboard navigation, double-click activation, row
 /// tooltips, and drag-and-drop support.
-pub(crate) fn render_set_list(
-    spec: &SetListSpec<'_>,
-    handlers: &SetListHandlers,
-    cx: &App,
-) -> Stateful<Div> {
+pub(crate) fn render_set_list(spec: &SetListSpec<'_>, handlers: &SetListHandlers, cx: &App) -> Div {
+    let scrollbar_id = ElementId::Name(format!("{}-scrollbar", spec.id_prefix).into());
+    div()
+        .flex()
+        .child(render_set_rows(spec, handlers, cx).flex_1().min_w_0())
+        .child(Scrollbar::vertical(scrollbar_id, spec.scroll))
+}
+
+fn render_set_rows(spec: &SetListSpec<'_>, handlers: &SetListHandlers, cx: &App) -> Stateful<Div> {
     let theme = Theme::get(cx);
     let ids: Rc<Vec<u32>> = Rc::new(spec.rows.iter().map(|row| row.id).collect());
     let selected = spec.selected;
@@ -184,7 +189,11 @@ pub(crate) fn render_set_list(
     let bg_drop = Rc::clone(&handlers.drop);
 
     let mut list = div()
-        .id(ElementId::Name(format!("{}-list", spec.id_prefix).into()))
+        .scroll_area(
+            ElementId::Name(format!("{}-list", spec.id_prefix).into()),
+            ScrollAxes::Vertical,
+            spec.scroll,
+        )
         .role(Role::ListBox)
         .aria_label(SharedString::from(spec.aria_label.to_owned()))
         .track_focus(spec.focus_handle)
@@ -192,7 +201,6 @@ pub(crate) fn render_set_list(
         .flex_col()
         .min_h(px(168.))
         .max_h(px(360.))
-        .overflow_y_scroll()
         .border_1()
         .border_color(colors::border())
         .bg(theme.colors.background)

@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use gpui::{
     Bounds, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, Pixels,
-    Subscription, Task, Window, px,
+    ScrollHandle, Subscription, Task, Window, px,
 };
 use pob_build::GroupGemStates;
 use pob_data_gen::assets::GameAssetManifest;
@@ -52,6 +52,7 @@ pub(crate) struct SocketGroupsList {
     tooltip_task: Option<Task<()>>,
     pub(super) manifest: Option<Arc<GameAssetManifest>>,
     pub(super) focus_handle: FocusHandle,
+    pub(super) scroll: ScrollHandle,
     _subscription: Subscription,
 }
 
@@ -72,6 +73,7 @@ impl SocketGroupsList {
             tooltip_task: None,
             manifest: None,
             focus_handle: cx.focus_handle().tab_stop(true),
+            scroll: ScrollHandle::new(),
             _subscription: subscription,
         };
         list.sync_session(cx);

@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Context, Div, Entity, FocusHandle, InteractiveElement, KeyDownEvent,
-    ParentElement, Styled, Window, div, px,
+    ParentElement, ScrollHandle, Styled, Window, div, px,
 };
 use pob_build::SetKind;
 
@@ -43,6 +43,7 @@ pub(crate) struct BuildSetCore {
     pub(crate) selected_id: Option<u32>,
     pub(crate) prompt: Option<SetPrompt<BuildSetAction>>,
     pub(crate) list_focus: FocusHandle,
+    list_scroll: ScrollHandle,
 }
 
 impl BuildSetCore {
@@ -57,6 +58,7 @@ impl BuildSetCore {
             selected_id: None,
             prompt: None,
             list_focus: list_focus_handle(cx),
+            list_scroll: ScrollHandle::new(),
         }
     }
 
@@ -397,6 +399,7 @@ impl BuildSetCore {
                 can_delete,
                 empty_text: None,
                 focus_handle: &self.list_focus,
+                scroll: &self.list_scroll,
             },
             &handlers,
             cx,

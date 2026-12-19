@@ -12,7 +12,7 @@ use gpui::{
 use pob_build::{BreakdownCellTooltip, CellBreakdownView};
 use pob_core::Game;
 use pob_session::views::calcs_tab::NodePreview;
-use rubigo::{Scrollbar, Theme, layers};
+use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme, layers};
 
 use crate::session::SessionController;
 use crate::widgets::breakdown::{BreakdownOptions, CellTooltipHover, render_breakdown_parts};
@@ -309,7 +309,7 @@ impl Render for BreakdownPopup {
             .id("calcs-cell-breakdown")
             .debug_selector(|| "calcs-cell-breakdown".to_owned())
             .key_context(CONTEXT)
-            .track_focus(&self.focus)
+            .scroll_keys(&self.focus, &self.scroll)
             .flex()
             .max_w(viewport.width - px(WINDOW_MARGIN))
             .max_h(viewport.height)
@@ -318,12 +318,14 @@ impl Render for BreakdownPopup {
             .border_color(border)
             .child(
                 div()
-                    .id("calcs-cell-breakdown-scroll")
+                    .scroll_area(
+                        "calcs-cell-breakdown-scroll",
+                        ScrollAxes::Vertical,
+                        &self.scroll,
+                    )
                     .flex_1()
                     .min_w_0()
                     .max_h(viewport.height - px(4.))
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
                     .px(px(6.))
                     .py(px(4.))
                     .child(

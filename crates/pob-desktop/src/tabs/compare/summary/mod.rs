@@ -6,13 +6,13 @@ mod stats;
 mod tooltip;
 
 use gpui::{
-    App, AppContext, Context, Entity, IntoElement, Pixels, Point, Render, Subscription, Window,
-    div, prelude::*, px,
+    App, AppContext, Context, Entity, IntoElement, Pixels, Point, Render, ScrollHandle,
+    Subscription, Window, div, prelude::*, px,
 };
 use pob_build::{CancelToken, ComparePowerCategories, ComparePowerReport};
 use pob_core::Game;
 use pob_session::views::compare::power::PowerColumn;
-use rubigo::{Select, SelectEntry, SelectEvent};
+use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Select, SelectEntry, SelectEvent};
 
 use self::tooltip::NodeViews;
 use super::ComparedBuilds;
@@ -71,6 +71,7 @@ pub(crate) struct CompareSummary {
     /// The names of the rows with a tooltip, whose focus counts as a hover.
     focus: FocusTargets<usize>,
     node_views: NodeViews,
+    scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -118,6 +119,7 @@ impl CompareSummary {
             hovered: None,
             focus: FocusTargets::default(),
             node_views: NodeViews::default(),
+            scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
         summary.sync(cx);
@@ -319,16 +321,33 @@ impl Render for CompareSummary {
         let compared_label = model.active_label().unwrap_or_default().to_owned();
         self.sync_focus(&primary, window, cx);
         let tooltip = self.render_tooltip(&primary, &compared, window, cx);
-        div()
-            .id("compare-summary")
+        // The tables keep their width, so a narrow window scrolls them horizontally.
+        let content = div()
+            .scroll_area("compare-summary", ScrollAxes::Both, &self.scroll)
             .flex()
             .flex_col()
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
+            .items_start()
+            .size_full()
             .child(stats::render(&primary, &compared, &compared_label, cx))
             .child(self.render_report(&primary, cx))
-            .children(tooltip)
+            .children(tooltip);
+        div()
+            .relative()
+            .flex()
+            .flex_1()
+            .min_h_0()
+            .min_w_0()
+            .child(content)
+            .child(
+                Scrollbar::vertical("compare-summary-scrollbar-y", &self.scroll)
+                    .overlay()
+                    .auto_hide(),
+            )
+            .child(
+                Scrollbar::horizontal("compare-summary-scrollbar-x", &self.scroll)
+                    .overlay()
+                    .auto_hide(),
+            )
             .into_any_element()
     }
 }

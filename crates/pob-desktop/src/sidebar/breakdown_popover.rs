@@ -4,12 +4,12 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use gpui::{
-    Anchor, Context, Entity, IntoElement, MouseButton, Pixels, ScrollHandle, Task, anchored,
-    deferred, div, point, prelude::*, px,
+    Anchor, App, Context, Entity, FocusHandle, IntoElement, MouseButton, Pixels, ScrollHandle,
+    Task, anchored, deferred, div, point, prelude::*, px,
 };
 use pob_build::{CellBreakdownView, SidebarBlocks};
 use pob_session::BuildView;
-use rubigo::{Scrollbar, Theme, layers};
+use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme, layers};
 
 use super::SIDEBAR_WIDTH_PX;
 use crate::session::SessionController;
@@ -38,11 +38,13 @@ pub(super) struct SidebarBreakdownState {
     hovered: Option<Target>,
     pinned: Option<Target>,
     scroll_handle: ScrollHandle,
+    /// The keyboard focus of the breakdown, whose page keys scroll it.
+    focus: FocusHandle,
     fetch_task: Option<Task<()>>,
 }
 
 impl SidebarBreakdownState {
-    pub(super) fn new(session: Entity<SessionController>) -> Self {
+    pub(super) fn new(session: Entity<SessionController>, cx: &App) -> Self {
         Self {
             session,
             cache_revision: 0,
@@ -51,6 +53,7 @@ impl SidebarBreakdownState {
             hovered: None,
             pinned: None,
             scroll_handle: ScrollHandle::new(),
+            focus: cx.focus_handle(),
             fetch_task: None,
         }
     }
@@ -250,13 +253,16 @@ impl SidebarBreakdownState {
             .shadow_md()
             .child(
                 div()
-                    .id("sidebar-breakdown-scroll")
+                    .scroll_area(
+                        "sidebar-breakdown-scroll",
+                        ScrollAxes::Vertical,
+                        &self.scroll_handle,
+                    )
+                    .scroll_keys(&self.focus, &self.scroll_handle)
                     .flex_1()
                     .min_w_0()
                     .min_h_0()
                     .max_h(max_height)
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll_handle)
                     .px(px(10.))
                     .py(px(8.))
                     .child(render_cell_breakdown(breakdown, &options, cx)),
