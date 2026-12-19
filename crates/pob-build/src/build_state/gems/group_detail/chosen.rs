@@ -2,7 +2,7 @@
 //! combobox (`SkillsTab.lua` gem `nameSpec`, `GemSelectControl:CalcOutputWithThisGem`). The slot
 //! after the last gem adds a gem. The other slots replace their gem.
 
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillCount, SkillGroup};
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
 
 use super::super::{GemPick, new_gem_defaults, picked_gem};
@@ -23,7 +23,7 @@ pub(crate) fn chosen_gem_spec(
     let mut spec = current.cloned().unwrap_or_else(|| {
         let mut gem = GemSpec {
             enabled: true,
-            count: 1,
+            count: SkillCount::ONE,
             enable_global1: true,
             enable_global2: true,
             ..GemSpec::default()

@@ -3,7 +3,8 @@
 use super::tests::{BASE_XML, config_rows, parse, spec};
 use super::*;
 use crate::build_xml::{
-    BuildDocument, BuildXmlError, ConfigInput, GemSpec, SkillGroup, SlotAssignment, Unmodeled,
+    BuildDocument, BuildXmlError, ConfigInput, GemSpec, SkillCount, SkillGroup, SlotAssignment,
+    Unmodeled,
 };
 
 fn text_input(name: &str, value: &str) -> ConfigInput {
@@ -19,7 +20,7 @@ fn gem(name: &str, level: u32) -> GemSpec {
         level: Some(level),
         quality: Some(0),
         enabled: true,
-        count: 1,
+        count: SkillCount::ONE,
         enable_global1: true,
         ..GemSpec::default()
     }
@@ -157,7 +158,7 @@ fn skill_group_diff_ignores_label_and_gem_order_but_keeps_settings() -> Result<(
         |group| group.imbued_support = Some("Added Fire Damage".to_owned()),
         |group| group.slot = Some("Weapon 1 Swap".to_owned()),
         |group| group.main_active_skill += 1,
-        |group| group.group_count = Some(3),
+        |group| group.group_count = Some(SkillCount::from(3)),
         |group| group.source = Some("Item:10:Skull Call".to_owned()),
     ];
     for edit in edits {

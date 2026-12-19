@@ -5,7 +5,7 @@ pub(in crate::calc) mod explode_sources;
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, Unmodeled};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillCount, SkillGroup, SkillSet, Unmodeled};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
@@ -84,7 +84,7 @@ impl GrantedSkill {
                 level: Some(self.level),
                 quality: Some(0),
                 enabled: true,
-                count: 1,
+                count: SkillCount::ONE,
                 enable_global1: true,
                 ..GemSpec::default()
             }],
@@ -244,7 +244,7 @@ fn explosion_group(saved: Option<&SkillGroup>, sources: &[String]) -> SkillGroup
                 level: Some(1),
                 quality: Some(0),
                 enabled: true,
-                count: 1,
+                count: SkillCount::ONE,
                 enable_global1: true,
                 ..GemSpec::default()
             })

@@ -1,6 +1,7 @@
 //! Skill group and gem view types for the desktop UI.
 
 pub mod clipboard;
+pub mod count_input;
 pub mod display;
 pub mod gem_search;
 pub mod monsters;
@@ -13,7 +14,7 @@ use pob_build::{
     optimize_sockets_states, vaal_gem_skills,
 };
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, SkillGroup};
+use pob_core::build_xml::{BuildDocument, SkillCount, SkillGroup};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
@@ -39,8 +40,8 @@ pub struct GemView {
     pub quality: Option<u32>,
     /// Whether the gem is enabled.
     pub enabled: bool,
-    /// Gem count.
-    pub count: u32,
+    /// Gem count. `PoE` 2 counts can have a fraction.
+    pub count: SkillCount,
     /// Whether the gem is a support gem.
     pub is_support: bool,
     /// Granted effect id of the resolved skill (for example `"FireballPlayer"`). `None` when the
@@ -82,7 +83,7 @@ pub struct SkillGroupView {
     /// The item or the passive that grants the group. `None` for a group of the user.
     pub granted_by: Option<GroupSource>,
     /// Socket-group skill count override (`groupCount`).
-    pub group_count: Option<u32>,
+    pub group_count: Option<SkillCount>,
     /// 1-based index of the main active skill in the group.
     pub main_active_skill: u32,
     /// The same for the Calcs tab.
@@ -228,7 +229,7 @@ pub(crate) fn test_gem(name: &str, color: &str, is_support: bool) -> GemView {
         level: Some(20),
         quality: Some(0),
         enabled: true,
-        count: 1,
+        count: SkillCount::ONE,
         is_support,
         skill_id: None,
         color: Some(color.to_owned()),

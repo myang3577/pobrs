@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use pob_core::Game;
-use pob_core::build_xml::SkillWeaponSets;
+use pob_core::build_xml::{SkillCount, SkillWeaponSets};
 use serde_json::json;
 
 use super::edits_tests::{active_gem, spell_skill};
@@ -141,7 +141,7 @@ fn gem_paste(name: &str, level: u32, enabled: bool) -> GemPaste {
         level,
         quality: 150,
         enabled,
-        count: 0,
+        count: SkillCount::from(0),
         corruption: GemCorruption::None,
     }
 }
@@ -158,7 +158,7 @@ fn paste_appends_a_resolved_group_in_one_undo_step() -> TestResult {
     state.load_game_data(data);
 
     let mut over_count = gem_paste("Unknown Support", 0, false);
-    over_count.count = 5_000;
+    over_count.count = SkillCount::from(5_000);
     let index =
         state.paste_skill_group(paste(vec![gem_paste("Fireball", 99, true), over_count]))?;
     assert_eq!(index, 4);
@@ -171,10 +171,10 @@ fn paste_appends_a_resolved_group_in_one_undo_step() -> TestResult {
     assert_eq!(fireball.gem_id.as_deref(), Some("Gems/Fireball"));
     assert_eq!(fireball.skill_id.as_deref(), Some("Fireball"));
     assert_eq!((fireball.level, fireball.quality), (Some(40), Some(100)));
-    assert_eq!(fireball.count, 1);
+    assert_eq!(fireball.count, SkillCount::from(0));
     let unknown = &group.gems[1];
     assert_eq!((unknown.gem_id.clone(), unknown.level), (None, Some(1)));
-    assert_eq!(unknown.count, 999);
+    assert_eq!(unknown.count, SkillCount::from(999));
     assert!(!unknown.enabled);
     assert_eq!(main_group(&state)?, 2);
 

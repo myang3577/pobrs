@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillCount, SkillGroup};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
@@ -295,8 +295,11 @@ fn effect_reserved(
     let (skills, count) = if setup.types.contains("MultipleReservation") || totem_bond {
         let free = skill_db.sum(ModType::Base, &["MinionFreeSpiritCount"], &cfg);
         // `groupCount` overrides the gem count, as in `calcs.getActiveSkillCount`.
-        let gem_count = main.gem.map_or(1, |gem| gem.count.max(1));
-        let skills = f64::from(group.group_count.unwrap_or(gem_count));
+        let skills = group
+            .group_count
+            .or_else(|| main.gem.map(|gem| gem.count))
+            .unwrap_or(SkillCount::ONE)
+            .get();
         (Some(skills), (skills - free).max(0.0))
     } else {
         (None, 1.0)
