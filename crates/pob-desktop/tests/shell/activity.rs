@@ -1,7 +1,7 @@
 //! What a window shows of agents: its session ID and build name in the title, and the last agent
-//! change in its status line until the next change. A user edit tells the sessions too.
+//! change in its header until the next change. A user edit tells the sessions too.
 
-use gpui::{TestAppContext, VisualTestContext};
+use gpui::{TestAppContext, VisualTestContext, px, size};
 use pob_session::edit::build_edits::BuildEdit;
 use pob_session::{ChangeSource, SessionChange, Sessions};
 
@@ -10,7 +10,23 @@ use crate::support::{init_app, new_fixture, write_both_games};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-const STATUS_LINE: &str = "agent-activity";
+const STATUS_LINE: &str = "header-agent-activity";
+
+/// The header controls next to which the status line shows.
+const HEADER_CONTROLS: [&str; 9] = [
+    "game-poe1",
+    "game-poe2",
+    "header-builds",
+    "header-save",
+    "header-save-as",
+    "header-undo",
+    "header-redo",
+    "header-build-name",
+    "header-level-mode",
+];
+
+const LONG_LABEL: &str = "Allocate 24 passive nodes on the path to Resolute Technique, then equip \
+    the two-handed axe of the clipboard and set the level of the main skill gem to 21";
 
 #[gpui::test]
 fn a_window_names_its_session_and_shows_the_last_agent_change(cx: &mut TestAppContext) {
@@ -20,6 +36,30 @@ fn a_window_names_its_session_and_shows_the_last_agent_change(cx: &mut TestAppCo
     let sessions = init_app(&fixture, write_both_games(&fixture), cx);
     let result = show_agent_activity(&sessions, cx);
     assert!(result.is_ok(), "{result:?}");
+}
+
+/// Asserts that the status line of a long label is at most its maximum width and is clear of
+/// each header control. The app sets no minimum window size, so it checks the default window
+/// width and a narrow width, at which the status line and the build name are at their minimum
+/// widths.
+fn assert_status_line_fits(visual: &mut VisualTestContext) -> TestResult {
+    for width in [1280., 800.] {
+        visual.simulate_resize(size(px(width), px(800.)));
+        visual.refresh()?;
+        let line = visual.debug_bounds(STATUS_LINE).ok_or("no status line")?;
+        assert!(
+            line.size.width <= px(280.),
+            "the status line is {line:?} at {width}"
+        );
+        for control in HEADER_CONTROLS {
+            let bounds = visual.debug_bounds(control).ok_or(control)?;
+            assert!(
+                !line.intersects(&bounds),
+                "the status line {line:?} covers {control} {bounds:?} at {width}"
+            );
+        }
+    }
+    Ok(())
 }
 
 /// Whether the window draws the status line of agents.
@@ -53,6 +93,9 @@ fn show_agent_activity(sessions: &Sessions, cx: &mut TestAppContext) -> TestResu
     });
     assert_eq!(activity.as_deref(), Some("Level 42"));
     assert!(shows_status_line(visual)?);
+    notify_agent_change(&session, LONG_LABEL);
+    visual.run_until_parked();
+    assert_status_line_fits(visual)?;
 
     let changes = sessions.changes();
     controller.update(visual, |controller, cx| {

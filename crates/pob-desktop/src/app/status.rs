@@ -1,7 +1,6 @@
-//! Status banners, the agent status line, and data-load diagnostics for the desktop workspace
-//! area.
+//! Status banners and data-load diagnostics for the desktop workspace area.
 
-use gpui::{AnyElement, App, Div, Entity, FontWeight, Hsla, IntoElement, div, prelude::*, px};
+use gpui::{App, Div, Entity, FontWeight, Hsla, IntoElement, div, prelude::*, px};
 use pob_core::Game;
 use pob_session::settings::{DesktopStatus, RestoreError};
 use rubigo::{Button, SectionHeader, Theme};
@@ -39,35 +38,6 @@ pub(super) fn render_banners(session: &Entity<SessionController>, cx: &App) -> D
         ));
     }
     container
-}
-
-/// Renders the status line of the last agent change at the bottom left of the workspace area,
-/// until the next change. It covers the workspace, so the view does not move.
-pub(super) fn render_agent_activity(
-    session: &Entity<SessionController>,
-    cx: &App,
-) -> Option<AnyElement> {
-    let label = session.read(cx).agent_activity()?;
-    let theme = Theme::get(cx);
-    Some(
-        div()
-            .id("agent-activity")
-            .debug_selector(|| "agent-activity".to_owned())
-            .absolute()
-            .left(px(12.))
-            .bottom(px(12.))
-            .max_w(px(480.))
-            .px(px(8.))
-            .py(px(3.))
-            .bg(theme.colors.surface)
-            .border_1()
-            .border_color(theme.colors.hairline)
-            .text_color(theme.colors.text_muted)
-            .text_size(px(11.))
-            .truncate()
-            .child(format!("Agent: {label}"))
-            .into_any_element(),
-    )
 }
 
 fn render_banner(

@@ -1,5 +1,6 @@
 //! Top application header bar matching upstream `Build.lua` with Hairline 4a styling.
 
+mod agent_activity;
 mod class_selects;
 pub mod experience_multiplier;
 pub mod game_metadata;
@@ -51,8 +52,8 @@ pub enum HeaderEvent {
     OpenLoadoutsHelp,
 }
 
-/// Top bar with game switcher, file/history actions, build name, point summary, level, and
-/// class/ascendancy/bloodline selectors.
+/// Top bar with game switcher, file/history actions, the last agent change, build name, point
+/// summary, level, and class/ascendancy/bloodline selectors.
 pub struct HeaderView {
     session: Entity<SessionController>,
     level_field: Entity<NumberField>,
@@ -352,6 +353,7 @@ impl HeaderView {
 
         div()
             .id("header-build-name")
+            .debug_selector(|| "header-build-name".to_owned())
             .flex()
             .items_center()
             .gap(px(4.))
@@ -448,6 +450,7 @@ impl Render for HeaderView {
             .text_color(theme.colors.text)
             .child(Self::render_game_switcher(game, cx))
             .child(self.render_actions(build.as_ref(), cx))
+            .children(agent_activity::render_agent_activity(&self.session, cx))
             .when_some(build.as_ref(), |bar, build| {
                 bar.child(Self::render_build_name(build, cx)).child(
                     div()

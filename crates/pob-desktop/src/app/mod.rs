@@ -444,7 +444,6 @@ impl Render for DesktopApp {
                             .min_h_0()
                             .child(status::render_banners(&self.session, cx))
                             .child(self.render_active_tab(cx))
-                            .children(status::render_agent_activity(&self.session, cx))
                             .children(self.render_diffs_hidden_chip(cx)),
                     ),
             )

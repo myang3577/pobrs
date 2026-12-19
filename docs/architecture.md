@@ -83,7 +83,7 @@ flowchart TD
     write of an agent calls `BuildSession::notify_change` with `ChangeSource::Agent` and a label,
     and each queued window operation that changes the build calls it with `ChangeSource::User`.
     After an agent change, the desktop app reads the build of that window again through its
-    `SessionController` queue and shows the label in the status line until the next change.
+    `SessionController` queue and shows the label in the header until the next change.
   - The resource `pobrs://session/<id>/build.xml` of each open session is its build XML. A change
     of a build sends a resource update, and a session that opens or closes sends a resource list
     change. A client with a connection (protocol before 2026-07-28) subscribes with
