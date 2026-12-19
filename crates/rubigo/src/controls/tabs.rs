@@ -62,6 +62,7 @@ impl RenderOnce for Tabs {
 pub struct Tab {
     id: ElementId,
     label: SharedString,
+    aria_label: Option<SharedString>,
     selected: bool,
     disabled: bool,
     on_click: Option<ClickListener>,
@@ -75,6 +76,7 @@ impl Tab {
         Self {
             id: id.into(),
             label: label.into(),
+            aria_label: None,
             selected: false,
             disabled: false,
             on_click: None,
@@ -98,6 +100,13 @@ impl Tab {
         listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_click = Some(Box::new(listener));
+        self
+    }
+
+    /// Name the tab for assistive technology with `label` instead of its visible label, for a tab
+    /// whose label is a symbol or a number.
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.aria_label = Some(label.into());
         self
     }
 
@@ -140,7 +149,7 @@ impl RenderOnce for Tab {
             .id(self.id)
             .debug_selector(move || selector.to_string())
             .role(Role::Tab)
-            .aria_label(self.label.clone())
+            .aria_label(self.aria_label.unwrap_or_else(|| self.label.clone()))
             .aria_selected(self.selected)
             .flex()
             .items_center()

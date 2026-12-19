@@ -3,7 +3,7 @@
 
 mod area_overlap;
 mod base_damage;
-mod brands;
+pub(in crate::calc::offense) mod brands;
 mod explosion;
 mod hit_time;
 mod projectiles;

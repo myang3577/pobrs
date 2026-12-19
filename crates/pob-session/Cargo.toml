@@ -10,12 +10,19 @@ image.workspace = true
 pob-build.workspace = true
 pob-core.workspace = true
 pob-data-gen.workspace = true
+pob-format.workspace = true
 percent-encoding.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 ureq.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+system-configuration = "0.8.0"
+
+[target.'cfg(windows)'.dependencies]
+winhttp = { version = "0.1.3", default-features = false }
 
 [dev-dependencies]
 pob-fixtures.workspace = true

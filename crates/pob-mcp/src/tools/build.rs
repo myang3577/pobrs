@@ -7,7 +7,7 @@ use pob_session::BuildView;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{GameName, SessionRead, ToolResult, Tools, require_calculated};
+use super::{GameName, NumberFormat, SessionRead, ToolResult, Tools, require_calculated};
 
 /// What the sidebar of pobrs shows about a build.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -38,6 +38,8 @@ pub(crate) struct Summary {
     pub(crate) minion_stats: Vec<SummaryStat>,
     /// Problems of the build, such as too many allocated points.
     pub(crate) warnings: Vec<String>,
+    /// The separators of the numbers in the text of the answer.
+    pub(crate) number_format: NumberFormat,
 }
 
 /// Allocated and available passive points.
@@ -128,7 +130,7 @@ impl From<f64> for StatValue {
 impl Tools {
     /// The summary of the build of the session `id`.
     pub(crate) fn get_summary(&self, id: &str) -> ToolResult<SessionRead<Summary>> {
-        self.read_view(id, |_, view| Ok(summary(&view)))
+        self.read_view(id, |_, view| Ok(summary(&view, self.number_format.clone())))
     }
 
     /// The calculated stats of the build of the session `id` whose names contain `filter`.
@@ -162,7 +164,7 @@ impl Tools {
     }
 }
 
-fn summary(view: &BuildView) -> Summary {
+fn summary(view: &BuildView, number_format: NumberFormat) -> Summary {
     let stats =
         |blocks: &[Vec<SidebarRow>]| blocks.iter().flatten().map(SummaryStat::from).collect();
     let main_skill = view
@@ -190,5 +192,6 @@ fn summary(view: &BuildView) -> Summary {
         stats: stats(&view.sidebar.player),
         minion_stats: view.sidebar.minion.as_deref().map_or_else(Vec::new, stats),
         warnings: view.sidebar.warnings.clone(),
+        number_format,
     }
 }

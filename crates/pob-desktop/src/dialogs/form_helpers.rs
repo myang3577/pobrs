@@ -1,12 +1,28 @@
 //! Shared form field, input, row selection, and modal chrome helpers used across desktop dialogs.
 
 use gpui::{
-    App, AppContext, Context, Div, Entity, Focusable, IntoElement, ParentElement, SharedString,
-    Stateful, Styled, Subscription, Window, div, prelude::*, px, white,
+    App, AppContext, Context, Div, Entity, FocusHandle, Focusable, IntoElement, ParentElement,
+    ScrollHandle, SharedString, Stateful, Styled, Subscription, Window, div, prelude::*, px, white,
 };
 use rubigo::{Button, Modal, TextInput, TextInputEvent, Theme};
 
 use crate::widgets::sets::{MAX_NAME_CHARS, clamp_max_chars};
+
+/// The focus and the scroll position of a dialog list.
+pub(crate) struct ListHandles {
+    pub(crate) focus: FocusHandle,
+    /// Scrolls the row that the keys select into view.
+    pub(crate) scroll: ScrollHandle,
+}
+
+impl ListHandles {
+    pub(crate) fn new<V: 'static>(cx: &mut Context<V>) -> Self {
+        Self {
+            focus: cx.focus_handle().tab_stop(true),
+            scroll: ScrollHandle::new(),
+        }
+    }
+}
 
 /// Renders a vertical field wrapper (`muted label` above `control`).
 pub(crate) fn labeled_field(
@@ -100,20 +116,22 @@ pub(crate) fn clamped_name_input<V: 'static>(
     dialog_text_input(initial, Some(MAX_NAME_CHARS), false, callbacks, window, cx)
 }
 
-/// Applies selected vs hovered Hairline row colors to a listbox option element.
+/// Applies selected vs hovered Hairline row colors and the selected state to a listbox option
+/// element.
 pub(crate) fn style_selectable_row(
     el: Stateful<Div>,
     is_selected: bool,
     cx: &App,
 ) -> Stateful<Div> {
     let theme = Theme::get(cx);
-    el.when(is_selected, |el| {
-        el.bg(theme.colors.selection_fill).text_color(white())
-    })
-    .when(!is_selected, |el| {
-        el.text_color(theme.colors.text)
-            .hover(|style| style.bg(theme.controls.button.bg.hover))
-    })
+    el.aria_selected(is_selected)
+        .when(is_selected, |el| {
+            el.bg(theme.colors.selection_fill).text_color(white())
+        })
+        .when(!is_selected, |el| {
+            el.text_color(theme.colors.text)
+                .hover(|style| style.bg(theme.controls.button.bg.hover))
+        })
 }
 
 /// Builds a frameless-header (`close_button(false)`) modal with an Escape close callback.

@@ -155,7 +155,7 @@ pub(super) fn number_field(
     cx.new(|cx| {
         let field = NumberField::new(None, window, cx);
         let field = if whole { field.integer() } else { field };
-        field.range(min, max).compact(cx)
+        field.range(min, max).step_buttons().compact(cx)
     })
 }
 

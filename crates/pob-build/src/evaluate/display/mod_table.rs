@@ -6,8 +6,9 @@ use pob_core::Game;
 use pob_core::breakdown::{BreakdownEntry, ModMetadata};
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModType, SourceTotal, keyword_flag_names, mod_flag_names};
-use pob_data_gen::display::{NumberFormat, group_thousands};
+use pob_data_gen::display::NumberFormat;
 use pob_data_gen::tree::PassiveTreeData;
+use pob_format::localize_number;
 
 use super::breakdown_view::{
     BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
@@ -300,7 +301,7 @@ pub(crate) fn format_mod_name(mod_name: &str) -> String {
 pub(super) fn format_general(value: f64) -> String {
     let rounded = (value * 10_000.0).round() / 10_000.0;
     let normalized = if rounded == 0.0 { 0.0 } else { rounded };
-    normalized.to_string()
+    localize_number(&normalized.to_string())
 }
 
 /// Formats a numeric value rounded to `places` decimals without trailing zeros (`formatRound`).
@@ -309,7 +310,7 @@ fn format_round(value: f64, places: usize) -> String {
     let rounded = (value * scale).round() / scale;
     let normalized = if rounded == 0.0 { 0.0 } else { rounded };
     NumberFormat::try_from(format!(".{places}f")).map_or_else(
-        |_| group_thousands(&normalized.to_string()),
+        |_| localize_number(&normalized.to_string()),
         |format| format.format(normalized, true),
     )
 }

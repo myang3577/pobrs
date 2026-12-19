@@ -128,6 +128,16 @@ fn keyboard_opens_skips_non_selectable_entries_and_returns_focus(cx: &mut TestAp
 }
 
 #[gpui::test]
+fn a_typed_letter_on_the_closed_select_chooses_the_next_match(cx: &mut TestAppContext) {
+    let (view, standard, cx) = setup_select(cx, |h| &h.standard);
+
+    // "b" skips the disabled "Blocked" and stays closed, as a native select does.
+    cx.simulate_keystrokes("b");
+    assert_closed_and_focused(&standard, Some(4), "Bravo", cx);
+    assert!(view.read_with(cx, |v, _| v.events.contains(&SelectEvent::Change(4))));
+}
+
+#[gpui::test]
 fn escape_and_click_outside_close_without_changing_selection(cx: &mut TestAppContext) {
     let (_, standard, cx) = setup_select(cx, |h| &h.standard);
 

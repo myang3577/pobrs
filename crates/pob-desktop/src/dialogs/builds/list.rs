@@ -3,8 +3,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Div, ElementId, FocusHandle, FontWeight, KeyDownEvent, ParentElement, Role, SharedString,
-    Stateful, Styled, Window, div, prelude::*, px, rgb, white,
+    App, Div, ElementId, FocusHandle, FontWeight, KeyDownEvent, ParentElement, Role, ScrollHandle,
+    SharedString, Stateful, Styled, Window, div, prelude::*, px, rgb, white,
 };
 use pob_build::SavedKind;
 use rubigo::{Button, Theme};
@@ -13,7 +13,7 @@ use super::rules::{
     BuildRowEntry, SelectedRow, breadcrumbs, can_move_to, character_text, join_path,
 };
 use crate::actions::in_text_control;
-use crate::dialogs::form_helpers::style_selectable_row;
+use crate::dialogs::form_helpers::{ListHandles, style_selectable_row};
 use crate::widgets::colors;
 use crate::widgets::sets::DragGhost;
 
@@ -115,7 +115,7 @@ pub(crate) fn render_build_list(
     rows: &[BuildRowEntry],
     selected: Option<&SelectedRow>,
     cut_row: Option<&SelectedRow>,
-    focus_handle: &FocusHandle,
+    list_handles: &ListHandles,
     handlers: &BuildListHandlers,
     cx: &App,
 ) -> Div {
@@ -134,6 +134,7 @@ pub(crate) fn render_build_list(
         Rc::new(rows.iter().map(BuildRowEntry::selection).collect());
     let selected_clone = selected.cloned();
     let key_handlers = ListKeyHandlers {
+        scroll: list_handles.scroll.clone(),
         select: Rc::clone(&handlers.select),
         open: Rc::clone(&handlers.open),
         edits: handlers.edits.as_ref().map(|edits| ListKeyEdits {
@@ -148,11 +149,12 @@ pub(crate) fn render_build_list(
         .id("builds-list")
         .role(Role::ListBox)
         .aria_label("Saved builds list")
-        .track_focus(focus_handle)
+        .track_focus(&list_handles.focus)
         .flex()
         .flex_col()
         .max_h(px(360.))
         .overflow_y_scroll()
+        .track_scroll(&list_handles.scroll)
         .border_1()
         .border_color(colors::border())
         .bg(theme.colors.background)
@@ -179,7 +181,7 @@ pub(crate) fn render_build_list(
             prefix_len,
             is_selected,
             is_cut,
-            focus_handle.clone(),
+            list_handles.focus.clone(),
             handlers,
             cx,
         ));
@@ -287,6 +289,8 @@ fn render_build_row(
 
 /// The row callbacks of the keyboard of the list.
 struct ListKeyHandlers {
+    /// Scrolls the row that the keys select into view.
+    scroll: ScrollHandle,
     select: BuildRowCallback,
     open: BuildRowCallback,
     edits: Option<ListKeyEdits>,
@@ -339,8 +343,8 @@ fn handle_build_list_key(
     }
 
     match key {
-        "down" => step_selection(rows, selected, 1, &handlers.select, window, cx),
-        "up" => step_selection(rows, selected, -1, &handlers.select, window, cx),
+        "down" => step_selection(rows, selected, 1, handlers, window, cx),
+        "up" => step_selection(rows, selected, -1, handlers, window, cx),
         "enter" => selected.is_some_and(|row| {
             (handlers.open)(row.clone(), window, cx);
             true
@@ -355,7 +359,7 @@ fn step_selection(
     rows: &[SelectedRow],
     selected: Option<&SelectedRow>,
     delta: isize,
-    on_select: &BuildRowCallback,
+    handlers: &ListKeyHandlers,
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
@@ -378,6 +382,7 @@ fn step_selection(
             }
         }
     };
-    on_select(rows[next_ix].clone(), window, cx);
+    (handlers.select)(rows[next_ix].clone(), window, cx);
+    handlers.scroll.scroll_to_item(next_ix);
     true
 }

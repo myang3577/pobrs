@@ -17,8 +17,11 @@ pub(super) enum Handler<'h> {
     WhileChanneling,
     Focus,
     Snipe,
-    /// The skill cannot be used.
-    Disabled,
+    /// A condition of the trigger does not hold, so nothing triggers the skill. The text tells
+    /// why (`infoMessage`).
+    Untriggered(&'static str),
+    /// The skill cannot be used, for the reason (`disableReason`).
+    Disabled(&'static str),
 }
 
 impl<'h> From<Rule<'h>> for Handler<'h> {

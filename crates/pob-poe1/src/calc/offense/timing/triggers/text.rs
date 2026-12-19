@@ -4,6 +4,7 @@ use pob_core::breakdown::Breakdowns;
 use pob_core::mod_db::{ModStore, ModType};
 
 use super::super::super::skill::{MainSkill, SkillActor};
+use super::super::super::skill_funcs::brands::attached_text;
 use super::engine::{Cooldowns, Rule, Trait};
 use super::sources::Source;
 use super::{TriggerContext, added_cast_time};
@@ -46,6 +47,51 @@ pub(super) fn trigger_name(ctx: &TriggerContext<'_, '_>, rule: &Rule<'_>) -> Str
         .trigger_name
         .clone()
         .unwrap_or_else(|| support_or_skill_name(ctx.skill))
+}
+
+/// `infoMessage` of a triggered skill (`CalcTriggers.lua:900-909`): the trigger and the skill
+/// that triggers, or the trigger alone.
+pub(super) fn info_message(
+    ctx: &TriggerContext<'_, '_>,
+    text: &TriggerText,
+    trigger_name: &str,
+    source: Option<&Source<'_, '_>>,
+) -> String {
+    let message = match source {
+        Some(source) => {
+            let source_name = &source.candidate.skill.skill.name;
+            let prefix = text.custom_trigger_name.map_or_else(
+                || {
+                    let minion = ctx.skill.actor == SkillActor::Minion;
+                    let name = if trigger_name == source_name {
+                        if minion {
+                            "Triggered skill"
+                        } else {
+                            ctx.skill.skill.name.as_str()
+                        }
+                    } else {
+                        trigger_name
+                    };
+                    let trigger = if minion {
+                        "'s attack Trigger: "
+                    } else {
+                        "'s Trigger: "
+                    };
+                    format!("{name}{trigger}")
+                },
+                str::to_owned,
+            );
+            format!("{prefix}{source_name}")
+        }
+        None => ctx.skill.trigger_support().map_or_else(
+            || format!("{trigger_name} Trigger"),
+            |support| support.skill.name.clone(),
+        ),
+    };
+    match &text.brand {
+        Some(brand) => format!("{message}:{}", attached_text(brand.attached)),
+        None => message,
+    }
 }
 
 /// `breakdown.TriggerRateCap` of a rule.

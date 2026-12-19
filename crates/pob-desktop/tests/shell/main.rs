@@ -4,11 +4,15 @@
 mod activity;
 mod agents;
 mod builds;
+mod header_controls;
 mod help;
+#[path = "../support/keys.rs"]
+mod keys;
+mod list_scroll;
 mod loadouts;
-#[cfg(target_os = "macos")]
-mod native_tabs;
 mod regressions;
+#[path = "../support/scroll.rs"]
+mod scroll;
 mod sets;
 mod similar_builds;
 #[path = "../support/mod.rs"]
@@ -16,7 +20,7 @@ mod support;
 #[path = "../support/text.rs"]
 mod text;
 mod unsaved_import;
-mod window_tabs;
+mod unsaved_prompt;
 mod windows;
 
 use std::path::Path;
@@ -29,6 +33,24 @@ use pob_desktop::{DesktopApp, GameAssets, SessionController};
 use pob_fixtures::{DesktopFixture, write_desktop_asset};
 use pob_session::{SessionKind, Sessions};
 pub(crate) use support::{new_fixture, open_shell, write_both_games};
+
+/// The shell of `fixture` on a build with an unsaved change: level 42.
+pub(crate) fn open_dirty_shell<'a>(
+    fixture: &DesktopFixture,
+    cx: &'a mut TestAppContext,
+) -> (
+    Entity<DesktopApp>,
+    Entity<SessionController>,
+    &'a mut VisualTestContext,
+) {
+    let data_dir = write_both_games(fixture);
+    let (app, session, visual) = open_shell(fixture, data_dir, cx);
+    session.update(visual, |s, cx| {
+        s.set_build_header(Some(42), "Marauder".to_owned(), None, None, cx);
+    });
+    visual.run_until_parked();
+    (app, session, visual)
+}
 
 pub(crate) fn seed_saved_build(
     fixture: &DesktopFixture,

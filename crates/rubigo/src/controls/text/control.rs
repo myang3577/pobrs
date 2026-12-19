@@ -11,11 +11,12 @@ use super::blink::Blink;
 use super::buffer::{Access, TextBuffer};
 use super::history::EditKind;
 use super::keys::{
-    Backspace, Copy, Cut, Delete, DeleteWordLeft, DeleteWordRight, Left, Paste, Redo, Right,
-    SelectAll, SelectLeft, SelectRight, SelectWordLeft, SelectWordRight, ShowCharacterPalette,
-    Undo, WordLeft, WordRight,
+    Backspace, Copy, Cut, Delete, DeleteToParagraphEnd, DeleteWordLeft, DeleteWordRight, Left,
+    Paste, Redo, Right, SelectAll, SelectLeft, SelectRight, SelectWordLeft, SelectWordRight,
+    ShowCharacterPalette, Undo, WordLeft, WordRight,
 };
 use super::offsets::{next_boundary, next_word_end, previous_boundary, previous_word_start};
+use super::primary;
 use crate::controls::MenuItem;
 
 /// Shared state owned by both [`super::TextInput`] and [`super::TextArea`].
@@ -82,6 +83,11 @@ pub(super) trait TextControl: Sized + 'static {
     /// buffer history.
     fn take_history_step(&mut self, _redo: bool, _cx: &mut Context<Self>) -> bool {
         false
+    }
+
+    /// Whether Undo and Redo can act, for the context menu.
+    fn history_steps(&self) -> (bool, bool) {
+        self.core().buffer.history_steps()
     }
 
     fn start_blinking(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -157,6 +163,11 @@ pub(super) fn attach_shared_handlers<T: TextControl>(
                     delete_word_right(this, window, cx);
                 }),
             )
+            .on_action(
+                cx.listener(|this: &mut T, _: &DeleteToParagraphEnd, window, cx| {
+                    delete_to_paragraph_end(this, window, cx);
+                }),
+            )
             .on_action(cx.listener(|this: &mut T, _: &Cut, window, cx| cut(this, window, cx)))
             .on_action(cx.listener(|this: &mut T, _: &Paste, window, cx| paste(this, window, cx)))
             .on_action(cx.listener(|this: &mut T, _: &Undo, window, cx| undo(this, window, cx)))
@@ -166,7 +177,8 @@ pub(super) fn attach_shared_handlers<T: TextControl>(
     el
 }
 
-/// Build the standard Cut / Copy / Paste / Select All context menu for any [`TextControl`].
+/// Build the standard Undo / Redo / Cut / Copy / Paste / Select All context menu for any
+/// [`TextControl`].
 pub(super) fn shared_context_menu<T: TextControl>(
     entity: &WeakEntity<T>,
     window: &mut Window,
@@ -175,13 +187,15 @@ pub(super) fn shared_context_menu<T: TextControl>(
     let Some(strong) = entity.upgrade() else {
         return Vec::new();
     };
-    let (focus_handle, editable, has_selection, has_text) = {
-        let core = strong.read(cx).core();
+    let (focus_handle, editable, has_selection, has_text, (can_undo, can_redo)) = {
+        let control = strong.read(cx);
+        let core = control.core();
         (
             core.focus_handle.clone(),
             core.editable(),
             !core.buffer.selected_range.is_empty(),
             !core.buffer.text().is_empty(),
+            control.history_steps(),
         )
     };
     window.focus(&focus_handle, cx);
@@ -189,16 +203,36 @@ pub(super) fn shared_context_menu<T: TextControl>(
         .read_from_clipboard()
         .and_then(|item| item.text())
         .is_some();
-    let (cut_key, copy_key, paste_key, select_all_key) = if cfg!(target_os = "macos") {
-        ("⌘X", "⌘C", "⌘V", "⌘A")
+    let [
+        undo_key,
+        redo_key,
+        cut_key,
+        copy_key,
+        paste_key,
+        select_all_key,
+    ] = if cfg!(target_os = "macos") {
+        ["⌘Z", "⇧⌘Z", "⌘X", "⌘C", "⌘V", "⌘A"]
     } else {
-        ("Ctrl+X", "Ctrl+C", "Ctrl+V", "Ctrl+A")
+        ["Ctrl+Z", "Ctrl+Y", "Ctrl+X", "Ctrl+C", "Ctrl+V", "Ctrl+A"]
     };
+    let undo_entity = entity.clone();
+    let redo_entity = entity.clone();
     let cut_entity = entity.clone();
     let copy_entity = entity.clone();
     let paste_entity = entity.clone();
     let select_all_entity = entity.clone();
     vec![
+        MenuItem::action("Undo", move |window, cx| {
+            let _ = undo_entity.update(cx, |this, cx| undo(this, window, cx));
+        })
+        .shortcut(undo_key)
+        .disabled(!editable || !can_undo),
+        MenuItem::action("Redo", move |window, cx| {
+            let _ = redo_entity.update(cx, |this, cx| redo(this, window, cx));
+        })
+        .shortcut(redo_key)
+        .disabled(!editable || !can_redo),
+        MenuItem::separator(),
         MenuItem::action("Cut", move |window, cx| {
             let _ = cut_entity.update(cx, |this, cx| cut(this, window, cx));
         })
@@ -267,6 +301,10 @@ pub(super) fn notify_selection<T: TextControl>(
     cx: &mut Context<T>,
 ) {
     window.notify_text_selection_changed(&this.core().focus_handle);
+    let buffer = &this.core().buffer;
+    if primary::SUPPORTED && !buffer.selected_range.is_empty() {
+        primary::write(&buffer.text()[buffer.selected_range.clone()], cx);
+    }
     this.pause_blinking(window, cx);
     this.on_selection_updated(window, cx);
     cx.notify();
@@ -402,6 +440,18 @@ fn delete_word_right<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut
     delete_to(this, offset, window, cx);
 }
 
+fn delete_to_paragraph_end<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>) {
+    let buffer = &this.core().buffer;
+    let (text, cursor) = (buffer.text(), buffer.cursor_offset());
+    let offset = match text[cursor..].find('\n') {
+        // At the end of a paragraph, the line break goes.
+        Some(0) => cursor + 1,
+        Some(len) => cursor + len,
+        None => text.len(),
+    };
+    delete_to(this, offset, window, cx);
+}
+
 fn copy<T: TextControl>(this: &mut T, cx: &mut Context<T>) {
     let buffer = &this.core().buffer;
     if !buffer.selected_range.is_empty() {
@@ -426,6 +476,22 @@ fn paste<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>)
         let normalized = this.normalize_input(&text, range.clone()).into_owned();
         edit(this, range, &normalized, EditKind::Other, window, cx);
     }
+}
+
+/// Pastes the primary selection at `offset`, as a middle click does in the text fields of Linux.
+pub(super) fn paste_primary_at<T: TextControl>(
+    this: &mut T,
+    offset: usize,
+    window: &mut Window,
+    cx: &mut Context<T>,
+) {
+    window.focus(&this.core().focus_handle, cx);
+    let Some(text) = primary::read(cx) else {
+        return;
+    };
+    let range = offset..offset;
+    let normalized = this.normalize_input(&text, range.clone()).into_owned();
+    edit(this, range, &normalized, EditKind::Other, window, cx);
 }
 
 fn undo<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>) {

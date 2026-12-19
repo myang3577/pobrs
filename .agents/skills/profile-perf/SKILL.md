@@ -11,16 +11,15 @@ argument-hint: "<all | build | export | backend | desktop | ci>"
 
 Argument: target area (`all`, `build`, `export`, `backend`, `desktop`, or `ci`; required).
 
-Follow `AGENTS.md`: run profiling in an isolated worktree or temporary scratch directory, never
-commit temporary benchmarks or compiled game data (`data/`), and always verify
-correctness and parity before claiming a speedup.
+Follow `AGENTS.md`: run profiling in an isolated worktree or temporary scratch directory, keep
+temporary benchmark files and benchmark exports out of commits, and verify correctness and parity
+before claiming a speedup.
 
 ## Prerequisites
 
-- `task dev:desktop` loads exported game data from the workspace `data/`. Run
-  `task export:data` if it is absent. Packaged builds load data from their platform resources.
-- For `export`: sibling `../PathOfBuilding` and `../PathOfBuilding-PoE2` checkouts and Docker
-  Desktop running.
+- `task dev:desktop` loads committed game data from the workspace `data/`. If the directory is
+  missing, run `git restore -- data/` from the repository root. Packaged builds load data from
+  their platform resources.
 - For `backend`: representative PoE 1 and PoE 2 build XMLs in `../pobrs-parity/{poe1,poe2}/builds/`.
 
 ## Core Loop
@@ -52,8 +51,9 @@ Measure each development loop separately:
 
 ### 2. Data Export (`export`)
 
-1. Benchmark `task export:data`. It writes to `data`. To keep an existing
-   export, move that directory aside first and restore it afterward.
+1. With Docker Desktop running, benchmark
+   `task export:data POB1_DIR=../PathOfBuilding POB2_DIR=../PathOfBuilding-PoE2`.
+   Move `data/` aside before the benchmark and restore it afterward.
 2. Measure both:
    - First run after a workspace build (catches Cargo feature-unification recompiles between
      `--workspace` and `-p pob-data-gen`).

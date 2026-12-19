@@ -3,7 +3,8 @@
 use gpui::{App, Div, Entity, ParentElement, Styled, div, prelude::*, px};
 use pob_build::{MonsterLibraryCatalog, MonsterOption};
 use pob_core::Game;
-use pob_session::views::skill_views::monsters::compute_monster_stats;
+use pob_format::localize_number;
+use pob_session::views::skill_views::monsters::{ComputedMonsterStats, compute_monster_stats};
 use rubigo::{TextInput, Theme};
 
 use crate::widgets::colors;
@@ -23,18 +24,6 @@ pub(super) fn render_stats_panel(
         .map(|(monster, cat)| compute_monster_stats(monster, game, cat, gem_level));
 
     let title = inspected.map_or("Minion Stats", |m| m.name.as_str());
-    let resists = inspected.map_or_else(
-        || "—".to_owned(),
-        |m| {
-            format!(
-                "{} / {} / {} / {}",
-                format_resist(m.fire_resist),
-                format_resist(m.cold_resist),
-                format_resist(m.lightning_resist),
-                format_resist(m.chaos_resist)
-            )
-        },
-    );
 
     div()
         .flex()
@@ -54,47 +43,7 @@ pub(super) fn render_stats_panel(
                 .text_size(theme.text.compact)
                 .child(title.to_owned()),
         )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(5.))
-                .child(stat_row(
-                    (
-                        "LIFE",
-                        stats.as_ref().map(|s| s.life.to_string()).as_deref(),
-                    ),
-                    (
-                        "ENERGY SHIELD",
-                        stats
-                            .as_ref()
-                            .map(|s| s.energy_shield.to_string())
-                            .as_deref(),
-                    ),
-                    theme,
-                ))
-                .child(stat_row(
-                    (
-                        "ARMOUR",
-                        stats.as_ref().map(|s| s.armor.to_string()).as_deref(),
-                    ),
-                    (
-                        "EVASION",
-                        stats.as_ref().map(|s| s.evasion.to_string()).as_deref(),
-                    ),
-                    theme,
-                ))
-                .child(stat_row(
-                    ("BLOCK", stats.as_ref().map(|s| s.block.as_str())),
-                    ("RESISTS", inspected.is_some().then_some(resists.as_str())),
-                    theme,
-                ))
-                .child(stat_box(
-                    "MOVEMENT SPEED",
-                    stats.as_ref().map(|s| s.movement_speed.as_str()),
-                    theme,
-                )),
-        )
+        .child(stat_grid(inspected, stats.as_ref(), theme))
         .child(
             div()
                 .flex()
@@ -109,6 +58,70 @@ pub(super) fn render_stats_panel(
                 .child(div().w(px(56.)).child(gem_level_input.clone())),
         )
         .child(render_spawns(inspected, theme))
+}
+
+fn stat_grid(
+    monster: Option<&MonsterOption>,
+    stats: Option<&ComputedMonsterStats>,
+    theme: &Theme,
+) -> Div {
+    let resists = monster.map_or_else(
+        || "—".to_owned(),
+        |m| {
+            format!(
+                "{} / {} / {} / {}",
+                format_resist(m.fire_resist),
+                format_resist(m.cold_resist),
+                format_resist(m.lightning_resist),
+                format_resist(m.chaos_resist)
+            )
+        },
+    );
+
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(5.))
+        .child(stat_row(
+            (
+                "LIFE",
+                stats
+                    .map(|s| localize_number(&s.life.to_string()))
+                    .as_deref(),
+            ),
+            (
+                "ENERGY SHIELD",
+                stats
+                    .map(|s| localize_number(&s.energy_shield.to_string()))
+                    .as_deref(),
+            ),
+            theme,
+        ))
+        .child(stat_row(
+            (
+                "ARMOUR",
+                stats
+                    .map(|s| localize_number(&s.armor.to_string()))
+                    .as_deref(),
+            ),
+            (
+                "EVASION",
+                stats
+                    .map(|s| localize_number(&s.evasion.to_string()))
+                    .as_deref(),
+            ),
+            theme,
+        ))
+        .child(stat_row(
+            ("BLOCK", stats.map(|s| s.block.as_str())),
+            ("RESISTS", monster.is_some().then_some(resists.as_str())),
+            theme,
+        ))
+        .child(stat_box(
+            "MOVEMENT SPEED",
+            stats.map(|s| s.movement_speed.as_str()),
+            theme,
+        ))
 }
 
 fn stat_row(
@@ -190,9 +203,10 @@ fn render_spawns(inspected: Option<&MonsterOption>, theme: &Theme) -> Div {
     reason = "Resist percentages are small finite display numbers."
 )]
 fn format_resist(value: f64) -> String {
-    if value.fract().abs() < 1e-9 {
+    let text = if value.fract().abs() < 1e-9 {
         format!("{}", value.round() as i64)
     } else {
         format!("{value:.1}")
-    }
+    };
+    localize_number(&text)
 }

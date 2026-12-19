@@ -1,5 +1,7 @@
 //! What the card of an item shows: the values that the calculation uses for the item.
 
+use pob_format::localize_number;
+
 use super::usage::CardUsageLine;
 
 /// A computed property of an item, for example `Attacks per Second`.
@@ -100,7 +102,7 @@ pub fn requirement_texts(level: u32, attributes: [f64; 3], class_attribute: f64)
         .into_iter()
         .zip(attributes)
         .filter(|(_, value)| *value > class_attribute)
-        .map(|(name, value)| format!("{value:.0} {name}"));
+        .map(|(name, value)| format!("{} {name}", localize_number(&format!("{value:.0}"))));
     level.into_iter().chain(attributes).collect()
 }
 
@@ -150,7 +152,13 @@ impl WeaponCard {
     pub fn properties(&self) -> Vec<CardProperty> {
         let dps = |(min, max): (f64, f64)| f64::midpoint(min, max) * self.attack_rate;
         let shown = |damage: (f64, f64)| damage.1 > 0.0;
-        let range = |(min, max): (f64, f64)| format!("{min:.0}-{max:.0}");
+        let range = |(min, max): (f64, f64)| {
+            format!(
+                "{}-{}",
+                localize_number(&format!("{min:.0}")),
+                localize_number(&format!("{max:.0}"))
+            )
+        };
         let changed = |label: &str, value: String| CardProperty {
             label: label.to_owned(),
             value,
@@ -160,7 +168,11 @@ impl WeaponCard {
         let mut totals = Vec::new();
         if shown(self.physical) {
             let total = dps(self.physical);
-            let text = format!("{} ({total:.1} DPS)", range(self.physical));
+            let text = format!(
+                "{} ({} DPS)",
+                range(self.physical),
+                localize_number(&format!("{total:.1}"))
+            );
             out.push(changed("Physical Damage", text));
             totals.push(total);
         }
@@ -169,43 +181,53 @@ impl WeaponCard {
             let total: f64 = elements.iter().copied().map(dps).sum();
             let ranges: Vec<_> = elements.into_iter().map(range).collect();
             out.push(changed("Elemental Damage", ranges.join(", ")));
-            out.push(changed("Elemental DPS", format!("{total:.1}")));
+            out.push(changed(
+                "Elemental DPS",
+                localize_number(&format!("{total:.1}")),
+            ));
             totals.push(total);
         }
         if shown(self.chaos) {
             let total = dps(self.chaos);
-            let text = format!("{} ({total:.1} DPS)", range(self.chaos));
+            let text = format!(
+                "{} ({} DPS)",
+                range(self.chaos),
+                localize_number(&format!("{total:.1}"))
+            );
             out.push(changed("Chaos Damage", text));
             totals.push(total);
         }
         if totals.len() > 1 {
             out.push(changed(
                 "Total DPS",
-                format!("{:.1}", totals.iter().sum::<f64>()),
+                localize_number(&format!("{:.1}", totals.iter().sum::<f64>())),
             ));
         }
         out.push(CardProperty::number(
             self.crit_label,
             self.crit_chance,
             self.base_crit_chance,
-            format!("{:.2}%", self.crit_chance),
+            format!("{}%", localize_number(&format!("{:.2}", self.crit_chance))),
         ));
         out.push(CardProperty::number(
             "Attacks per Second",
             self.attack_rate,
             self.base_attack_rate,
-            format!("{:.2}", self.attack_rate),
+            localize_number(&format!("{:.2}", self.attack_rate)),
         ));
         if let Some((time, base)) = self.reload_time {
             out.push(CardProperty::number(
                 "Reload Time",
                 time,
                 base,
-                format!("{time:.2}"),
+                localize_number(&format!("{time:.2}")),
             ));
         }
         if self.range < SHOWN_RANGE {
-            let text = format!("{:.1} metres", self.range / 10.0);
+            let text = format!(
+                "{} metres",
+                localize_number(&format!("{:.1}", self.range / 10.0))
+            );
             out.push(CardProperty::number(
                 "Weapon Range",
                 self.range,
@@ -248,7 +270,12 @@ impl ArmorCard {
         .into_iter()
         .filter(|(_, (value, _), _)| *value > 0.0)
         .map(|(label, (value, base), unit)| {
-            CardProperty::number(label, value, base, format!("{value:.0}{unit}"))
+            CardProperty::number(
+                label,
+                value,
+                base,
+                format!("{}{unit}", localize_number(&format!("{value:.0}"))),
+            )
         })
         .collect()
     }

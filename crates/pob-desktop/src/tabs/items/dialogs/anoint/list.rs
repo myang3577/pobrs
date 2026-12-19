@@ -2,7 +2,7 @@
 //! ranked notables with their stat changes. Each one is a button that chooses it.
 
 use gpui::{
-    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
+    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div, px,
 };
 use pob_session::views::DeltaDirection;
@@ -14,6 +14,7 @@ use rubigo::Theme;
 use super::AnointDialog;
 use crate::widgets::colors;
 use crate::widgets::passive_tooltip::recipe_line;
+use crate::widgets::toggle_button::ToggleButton;
 
 /// The most height of a list before it scrolls.
 const LIST_MAX_HEIGHT: f32 = 180.;
@@ -42,7 +43,7 @@ impl AnointDialog {
         let selector = format!("anoint-option-{name}");
         let mut row = div()
             .id(SharedString::from(selector.clone()))
-            .role(Role::Button)
+            .toggle_button(selected)
             .aria_label(name.to_owned())
             .debug_selector(move || selector.clone())
             .w_full()

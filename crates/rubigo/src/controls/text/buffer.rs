@@ -137,6 +137,11 @@ impl TextBuffer {
         range
     }
 
+    /// Whether an undo step and a redo step exist.
+    pub(super) fn history_steps(&self) -> (bool, bool) {
+        self.history.steps()
+    }
+
     /// Apply the top undo step if available. Returns the replaced range and the inserted length.
     pub(super) fn undo(&mut self) -> Option<(Range<usize>, usize)> {
         let patch = self.history.undo()?;

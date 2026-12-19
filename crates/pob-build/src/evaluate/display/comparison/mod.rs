@@ -5,6 +5,7 @@ mod tests;
 
 use pob_core::Game;
 use pob_data_gen::display::{DisplayData, DisplayLine, DisplayStat};
+use pob_format::localize_number;
 
 use super::actor::Actor;
 use super::sidebar::has_flags;
@@ -78,7 +79,8 @@ impl Comparison<'_> {
         let change = format.format_change(delta * stat.scale.factor(), self.game == Game::Poe1);
         let has_percent = before != 0.0 && after != 0.0 && delta.is_finite();
         let percent = if stat.comp_percent && has_percent {
-            format!(" ({:+.1}%)", after / before * 100.0 - 100.0)
+            let percent = after / before * 100.0 - 100.0;
+            format!(" ({}%)", localize_number(&format!("{percent:+.1}")))
         } else {
             String::new()
         };

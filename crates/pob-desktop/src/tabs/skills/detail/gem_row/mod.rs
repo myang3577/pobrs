@@ -19,6 +19,7 @@ use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, Te
 
 use super::GroupIdentity;
 use super::gem_select::{GemSelect, GemSelectEvent};
+use super::preview_trigger::PreviewTrigger;
 use super::previews::{
     HoverDiffState, SharedGemCatalog, query_skill_edit_preview, query_socketed_tooltip,
     show_skill_diffs,
@@ -64,6 +65,8 @@ pub(crate) struct GemRowControls {
     pub(super) quality_deltas: Vec<PreviewStatDelta>,
     quality_task: Option<Task<()>>,
     pub(super) enabled_hover: HoverDiffState,
+    pub(super) quality_trigger: PreviewTrigger<Self>,
+    pub(super) enabled_trigger: PreviewTrigger<Self>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -147,6 +150,18 @@ impl GemRowControls {
             quality_deltas: Vec::new(),
             quality_task: None,
             enabled_hover: HoverDiffState::default(),
+            quality_trigger: PreviewTrigger::new(
+                |row: &mut Self| &mut row.quality_trigger,
+                Self::on_hover_quality,
+                window,
+                cx,
+            ),
+            enabled_trigger: PreviewTrigger::new(
+                |row: &mut Self| &mut row.enabled_trigger,
+                Self::on_hover_enabled,
+                window,
+                cx,
+            ),
             _subscriptions: subscriptions,
         }
     }

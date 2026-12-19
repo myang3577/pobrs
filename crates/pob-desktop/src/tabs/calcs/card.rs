@@ -11,7 +11,7 @@ use gpui::{
 };
 use pob_build::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView};
 use pob_session::views::calcs_tab::{label_matches_search, section_width_px};
-use rubigo::Theme;
+use rubigo::{FocusableRow, TextTooltip, Theme};
 
 use super::cells::{CellFocus, active_outline, breakdown_button, search_match_color};
 use super::overlays::CalcsOverlays;
@@ -86,6 +86,7 @@ pub(super) fn header_button(
         .size(px(16.))
         .text_size(px(12.))
         .text_color(theme.controls.button.text.normal)
+        .focusable_row(theme)
         .cursor_pointer()
         .hover(|style| {
             style
@@ -226,16 +227,13 @@ fn sub_header(
     if let Some(pop_out) = context.pop_out.clone().filter(|_| index == 0) {
         let probe = Rc::new(std::cell::Cell::new(Bounds::default()));
         let read = Rc::clone(&probe);
+        let tip = SharedString::from(format!("Pop out {}", sub.label));
         actions.push(
-            header_button(
-                format!("{prefix}-pop-out"),
-                "^",
-                format!("Pop out {}", sub.label),
-                theme,
-            )
-            .on_click(move |_: &ClickEvent, window, cx| pop_out(read.get(), window, cx))
-            .child(bounds_probe(move |area, _| probe.set(area)))
-            .into_any_element(),
+            header_button(format!("{prefix}-pop-out"), "^", tip.clone(), theme)
+                .tooltip(move |_, cx| cx.new(|_| TextTooltip(tip.clone())).into())
+                .on_click(move |_: &ClickEvent, window, cx| pop_out(read.get(), window, cx))
+                .child(bounds_probe(move |area, _| probe.set(area)))
+                .into_any_element(),
         );
     }
     let (overlays, section_id, sub_id) =
@@ -383,6 +381,7 @@ fn render_value<V: 'static>(
                 SharedString::from(id.to_owned()),
                 cell_id,
                 text,
+                cells.focus,
                 cx,
                 cells.get,
             ))

@@ -1,5 +1,5 @@
-//! The hovered item of the Items tab: its floating card with the stat changes, the `E` key, and
-//! the copy target.
+//! The hovered or focused item of the Items tab: its floating card with the stat changes, the `E`
+//! key, and the copy target.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -10,10 +10,11 @@ use gpui::{
 };
 
 use super::ItemsTab;
+use crate::widgets::focus_within::FocusTargets;
 use crate::widgets::item_card::{ItemCardView, ItemPreview, PreviewTarget, floating_card};
 
 /// Where the hovered item is.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) enum HoverPlace {
     /// An equipment slot.
     Slot(String),
@@ -50,6 +51,9 @@ pub(super) struct HoverState {
     /// The item text of the hovered database row, from the database browser.
     pub(super) database_raw: Option<String>,
     pub(super) preview: ItemPreview,
+    /// The rows of the item pool and the shared items: a focused row shows its item like a
+    /// hovered row.
+    pub(super) rows: FocusTargets<HoverPlace>,
 }
 
 impl HoverState {
@@ -84,6 +88,27 @@ impl ItemsTab {
             self.set_hover_preview(None, cx);
         }
         cx.notify();
+    }
+
+    /// Keeps a focus target for each row of the item pool and the shared items.
+    pub(super) fn sync_row_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut rows: Vec<HoverPlace> = self
+            .visible_pool_items(cx)
+            .into_iter()
+            .map(|item| HoverPlace::Pool(item.id))
+            .collect();
+        rows.extend(self.shared_ids().map(HoverPlace::Shared));
+        self.hover
+            .rows
+            .sync(rows, window, cx, |tab, place, focused, _, cx| {
+                // The card of a row shows beside its list, as on hover.
+                let list = match place {
+                    HoverPlace::Pool(_) => &tab.pool.list_bounds,
+                    HoverPlace::Shared(_) => tab.shared_list_bounds(),
+                    HoverPlace::Slot(_) | HoverPlace::Socket(_) => return,
+                };
+                tab.set_hover(place.clone(), focused, Rc::clone(list), cx);
+            });
     }
 
     /// Reads the item of the hovered place again from the current views. A row hover event comes

@@ -1,7 +1,7 @@
 //! The Calcs view: the rows that differ, the skill header of each build, the breakdown of a
 //! hovered row for both builds, and the pinned row of `PoE` 2.
 
-use gpui::{Modifiers, TestAppContext, point, px};
+use gpui::{KeyUpEvent, Keystroke, Modifiers, TestAppContext, point, px};
 use pob_core::CalcMode;
 
 use super::CompareTest;
@@ -21,6 +21,20 @@ const POE2_XML: &str = r#"<PathOfBuilding2><Build level="12" className="Sorceres
 const LIFE_TOTAL: &str = "compare-calcs-row-Life-Life-Total";
 const LIFE_REGEN: &str = "compare-calcs-row-Life-Details-Regen";
 const PANEL: &str = "compare-calcs-breakdown";
+
+/// The focus handle of the `Total` row of `Life`.
+fn life_total_focus(test: &mut CompareTest<'_>) -> Option<gpui::FocusHandle> {
+    view(test).read_with(test.cx, |view, cx| {
+        let sections = view.sections(cx);
+        let life = sections
+            .iter()
+            .filter(|section| section.id == "Life")
+            .flat_map(|section| &section.sub_sections)
+            .flat_map(|sub| &sub.rows)
+            .find(|row| row.label == "Total")?;
+        view.row_focus(life)
+    })
+}
 
 /// The Compare tab with `xml` as the active build and as the compared build, on its Calcs view.
 fn open<'a>(name: &str, xml: &str, cx: &'a mut TestAppContext) -> Option<CompareTest<'a>> {
@@ -190,23 +204,38 @@ fn a_poe_2_click_pins_the_row_until_another_click(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn enter_pins_the_focused_poe_2_row(cx: &mut TestAppContext) {
+    let Some(mut test) = open("compare_calcs_pin_key", POE2_XML, cx) else {
+        return;
+    };
+    show_all_rows(&mut test);
+    let focus = life_total_focus(&mut test);
+    test.focus(focus);
+    test.cx.simulate_keystrokes("enter");
+    test.cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke {
+            key: "enter".to_owned(),
+            key_char: None,
+            modifiers: Modifiers::default(),
+        },
+    });
+    settle(&mut test);
+    let calcs = view(&mut test);
+    let pinned = calcs.read_with(test.cx, |view, _| {
+        view.pinned.as_ref().map(|row| row.label.clone())
+    });
+    assert_eq!(pinned.as_deref(), Some("Total"));
+}
+
+#[gpui::test]
 fn a_focused_row_shows_its_breakdown_until_it_loses_the_focus(cx: &mut TestAppContext) {
     let Some(mut test) = open("compare_calcs_focus", SKILL_XML, cx) else {
         return;
     };
     show_all_rows(&mut test);
     let calcs = view(&mut test);
-    let handle = calcs.read_with(test.cx, |view, cx| {
-        let sections = view.sections(cx);
-        let life = sections
-            .iter()
-            .filter(|section| section.id == "Life")
-            .flat_map(|section| &section.sub_sections)
-            .flat_map(|sub| &sub.rows)
-            .find(|row| row.label == "Total")?;
-        view.row_focus(life)
-    });
-    test.focus(handle);
+    let focus = life_total_focus(&mut test);
+    test.focus(focus);
     assert!(test.shows(PANEL));
     let shown = calcs.read_with(test.cx, |view, _| {
         view.shown_row().map(|row| row.label.clone())

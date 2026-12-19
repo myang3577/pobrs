@@ -15,6 +15,8 @@ actions!(
         DeleteWordRight,
         /// Delete from the caret to the start of the current visual line.
         DeleteToLineStart,
+        /// Delete from the caret to the end of the current paragraph, or the line break at its end.
+        DeleteToParagraphEnd,
         /// Move the caret one character left.
         Left,
         /// Move the caret one character right.
@@ -133,6 +135,12 @@ fn bind_shared_keys(cx: &mut App) {
             KeyBinding::new("cmd-z", Undo, shared),
             KeyBinding::new("cmd-shift-z", Redo, shared),
             KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, shared),
+            // The Emacs keys of the macOS text system.
+            KeyBinding::new("ctrl-a", Home, shared),
+            KeyBinding::new("ctrl-e", End, shared),
+            KeyBinding::new("ctrl-f", Right, shared),
+            KeyBinding::new("ctrl-b", Left, shared),
+            KeyBinding::new("ctrl-k", DeleteToParagraphEnd, shared),
         ]);
     } else {
         cx.bind_keys([
@@ -182,6 +190,8 @@ fn bind_area_keys(cx: &mut App) {
             KeyBinding::new("cmd-down", DocumentEnd, area),
             KeyBinding::new("cmd-shift-up", SelectToDocumentStart, area),
             KeyBinding::new("cmd-shift-down", SelectToDocumentEnd, area),
+            KeyBinding::new("ctrl-p", Up, area),
+            KeyBinding::new("ctrl-n", Down, area),
         ]);
     } else {
         cx.bind_keys([

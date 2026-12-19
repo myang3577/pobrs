@@ -1,7 +1,7 @@
 //! Canvas interaction tests of the Tree tab on the small fixture tree, without art.
 
 use gpui::{
-    Modifiers, MouseButton, PinchEvent, ScrollDelta, ScrollEvent, TestAppContext,
+    Modifiers, MouseButton, MouseExitEvent, PinchEvent, ScrollDelta, ScrollEvent, TestAppContext,
     VisualTestContext, point, px,
 };
 use pob_core::Game;
@@ -9,7 +9,10 @@ use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
 use pob_tree_model::camera::{Camera, MAX_SCALE, MIN_SCALE};
 use pob_tree_model::geometry::Point;
 
-use super::{Opened, TestResult, allocated, camera, make_session, node_position, open, settle};
+use super::{
+    Opened, TestResult, allocated, camera, hover_node, make_session, node_position, open,
+    open_rich, settle,
+};
 use crate::app::DesktopApp;
 use crate::tabs::tree::{TreeTab, bind_keys};
 
@@ -82,10 +85,23 @@ fn check_dragging_pans_the_tree(cx: &mut TestAppContext) -> TestResult {
     let nodes = allocated(&opened);
     let from = opened.tab.read_with(opened.cx, |tab, _| tab.pointer.origin) + point(px(5.), px(5.));
     let to = from + point(px(50.), px(20.));
-    let cx = &mut *opened.cx;
-    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
-    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
-    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
+    let panning = |opened: &Opened<'_>| {
+        opened
+            .tab
+            .read_with(&*opened.cx, |tab, _| tab.pointer.is_panning())
+    };
+    opened
+        .cx
+        .simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
+    assert!(!panning(&opened), "a press alone keeps the open hand");
+    opened
+        .cx
+        .simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+    assert!(panning(&opened), "a drag shows the closed hand");
+    opened
+        .cx
+        .simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
+    assert!(!panning(&opened));
     let after = camera(&opened)?;
     assert!((after.offset.x - before.offset.x - 50.0).abs() < 1e-6);
     assert!((after.offset.y - before.offset.y - 20.0).abs() < 1e-6);
@@ -315,4 +331,28 @@ fn check_alt_wheel_steps_poe2_alloc_mode_and_notifies_desktop_app(
     assert_eq!(app.read_with(visual, |app, _| app.alloc_mode()), 0);
     assert_eq!(tree.read_with(visual, |tab, _| tab.alloc_mode), 0);
     Ok(())
+}
+
+/// The window sends no move off the canvas when the pointer leaves it; the exit ends the hover.
+#[gpui::test]
+fn the_hover_ends_when_the_pointer_leaves_the_window(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe1, cx)?;
+        hover_node(&mut opened, 2)?;
+        let hovered = |opened: &Opened<'_>| {
+            opened.tab.read_with(opened.cx, |tab, _| {
+                tab.pointer.hover.as_ref().map(|h| h.node)
+            })
+        };
+        assert_eq!(hovered(&opened), Some(2));
+        opened.cx.simulate_event(MouseExitEvent {
+            position: point(px(-1.), px(-1.)),
+            pressed_button: None,
+            modifiers: Modifiers::none(),
+        });
+        settle(opened.cx);
+        assert_eq!(hovered(&opened), None);
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
 }

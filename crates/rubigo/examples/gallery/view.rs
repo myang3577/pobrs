@@ -55,8 +55,7 @@ impl Render for Gallery {
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
             .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
             .child(
-                scroll_y("gallery", cx)
-                    .track_scroll(&self.page_scroll)
+                scroll_y("gallery", &self.page_scroll, cx)
                     .flex_1()
                     .h_full()
                     .border_0()
@@ -191,8 +190,7 @@ impl Gallery {
                         .border(theme.border.width)
                         .border_color(theme.colors.hairline)
                         .child(
-                            scroll_y("rows", cx)
-                                .track_scroll(&self.rows_scroll)
+                            scroll_y("rows", &self.rows_scroll, cx)
                                 .flex_1()
                                 .h_full()
                                 .border_0()
@@ -214,8 +212,7 @@ impl Gallery {
                         .border(theme.border.width)
                         .border_color(theme.colors.hairline)
                         .child(
-                            scroll_x("columns", cx)
-                                .track_scroll(&self.cols_scroll)
+                            scroll_x("columns", &self.cols_scroll, cx)
                                 .flex_1()
                                 .w_full()
                                 .border_0()

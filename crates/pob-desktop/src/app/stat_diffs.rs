@@ -24,7 +24,7 @@ impl DesktopApp {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.has_open_modal(cx) {
+        if !self.has_open_modal(cx) && !crate::key_repeat::is_repeat(cx) {
             self.toggle_stat_diffs(cx);
         }
     }

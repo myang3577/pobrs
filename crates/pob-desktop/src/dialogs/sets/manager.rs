@@ -116,7 +116,7 @@ impl SetManagerModal {
 }
 
 impl Render for SetManagerModal {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(prompt) =
             self.core
                 .render_prompt("set-manager-prompt", |this: &mut Self| &mut this.core, cx)
@@ -135,6 +135,7 @@ impl Render for SetManagerModal {
             &rows,
             |this: &mut Self| &mut this.core,
             None,
+            window,
             cx,
         );
         let emit_close = |_: &mut Self, cx: &mut Context<Self>| cx.emit(SetManagerEvent::Close);

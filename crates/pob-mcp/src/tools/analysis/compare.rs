@@ -8,7 +8,7 @@ use pob_session::{BuildSession, BuildView};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::tools::{SessionRead, ToolError, ToolResult, Tools, require_calculated};
+use crate::tools::{NumberFormat, SessionRead, ToolError, ToolResult, Tools, require_calculated};
 
 /// The arguments of `compare`.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -34,6 +34,8 @@ pub(crate) enum OtherBuild {
 pub(crate) struct Comparison {
     /// The sidebar stats that differ, in the order of the Summary view of the Compare tab.
     pub(crate) stats: Vec<ComparedStat>,
+    /// The separators of the numbers in the text of the answer.
+    pub(crate) number_format: NumberFormat,
 }
 
 /// A sidebar stat that differs between the two builds.
@@ -64,7 +66,7 @@ impl Tools {
                 OtherBuild::Code(code) => code_view(session, code)?,
             };
             require_calculated(&other)?;
-            Ok(comparison(&view, &other))
+            Ok(comparison(&view, &other, self.number_format.clone()))
         })
     }
 
@@ -96,7 +98,7 @@ fn code_view(session: &BuildSession, code: &str) -> ToolResult<BuildView> {
     }
 }
 
-fn comparison(view: &BuildView, other: &BuildView) -> Comparison {
+fn comparison(view: &BuildView, other: &BuildView, number_format: NumberFormat) -> Comparison {
     Comparison {
         stats: summary_blocks(view, other)
             .into_iter()
@@ -104,6 +106,7 @@ fn comparison(view: &BuildView, other: &BuildView) -> Comparison {
             .filter(|row| row.change.is_some() || row.primary_text != row.compared_text)
             .map(compared_stat)
             .collect(),
+        number_format,
     }
 }
 

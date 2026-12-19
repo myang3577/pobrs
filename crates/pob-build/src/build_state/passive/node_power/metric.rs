@@ -1,7 +1,8 @@
 //! Values of a power stat in a calculation output, and the format of the power report.
 
 use pob_core::MINION_STAT_PREFIX;
-use pob_data_gen::display::{DisplayData, DisplayLine, NumberFormat, group_thousands};
+use pob_data_gen::display::{DisplayData, DisplayLine, NumberFormat};
+use pob_format::localize_number;
 
 use crate::UnifiedCalcOutput;
 
@@ -104,7 +105,7 @@ impl StatFormat {
     pub(super) fn text(&self, value: f64) -> String {
         match &self.fmt {
             Some(fmt) => fmt.format(value, false),
-            None => group_thousands(&format!("{value:.1}")),
+            None => localize_number(&format!("{value:.1}")),
         }
     }
 }
