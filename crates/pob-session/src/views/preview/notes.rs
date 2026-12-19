@@ -1,4 +1,4 @@
-//! The Notes section of the Preview tab: the build notes in their colours, without the colour
+//! The Notes section of the Preview tab: the build notes in their colors, without the color
 //! codes.
 
 use std::ops::Range;
@@ -8,13 +8,13 @@ use crate::edit::notes::colored_parts;
 /// The notes as the Preview tab shows them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreviewNotes {
-    /// The text without its colour codes.
+    /// The text without its color codes.
     pub text: String,
-    /// The colour of each part of `text` as `0xRRGGBB`, in text order.
+    /// The color of each part of `text` as `0xRRGGBB`, in text order.
     pub colors: Vec<(Range<usize>, u32)>,
 }
 
-/// The notes of the build without their colour codes. `None` when no visible text is left.
+/// The notes of the build without their color codes. `None` when no visible text is left.
 #[must_use]
 pub fn preview_notes(notes: &str) -> Option<PreviewNotes> {
     let mut shown = PreviewNotes {

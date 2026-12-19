@@ -1,4 +1,4 @@
-//! The Notes section of the Preview tab: the build notes in their colours.
+//! The Notes section of the Preview tab: the build notes in their colors.
 
 use gpui::{App, Div, HighlightStyle, Hsla, ParentElement, Styled, StyledText, px, rgb};
 use pob_session::views::preview::preview_notes;

@@ -192,7 +192,7 @@ fn shows_the_gear_with_item_cards_and_the_gem_groups(cx: &mut TestAppContext) {
     );
 }
 
-/// A build that allocates the start and the notable `Brute`, with notes in two colours.
+/// A build that allocates the start and the notable `Brute`, with notes in two colors.
 const TREE_NOTES_XML: &str = r#"<PathOfBuilding>
   <Build level="12" className="Marauder"/>
   <Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
