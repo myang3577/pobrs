@@ -179,7 +179,8 @@ impl BuildState {
         let tree = game_data.tree_for_version(spec.tree_version.as_deref())?;
         let path = path(tree, spec)?;
         ensure_allocatable(spec, tree, &path)?;
-        apply_nodes_allocation(spec, Some(tree), &path, mode)
+        apply_nodes_allocation(spec, Some(tree), &path, mode)?;
+        Ok(())
     }
 
     /// Selects a class and ascendancy. Nodes that lose their link to the class start go, as in

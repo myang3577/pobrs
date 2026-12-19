@@ -186,12 +186,14 @@ impl NodePowerSnapshot {
             PowerMetric::Stat(stat) => Some(stat.as_str()),
             PowerMetric::OffenseDefense => None,
         };
-        let keys = KeySource::new(&passive_tree_annotations(&self.doc, &self.game_data)?, spec);
+        let annotations = passive_tree_annotations(&self.doc, &self.game_data)?;
+        let keys = KeySource::new(&annotations, spec);
         let source = CandidateSource {
             graph: &graph,
             spec,
             paths: &paths,
             keys: &keys,
+            unconnected: &annotations.unconnected_nodes,
             max_depth: request.max_depth,
             allocated: stat.is_some(),
         };
