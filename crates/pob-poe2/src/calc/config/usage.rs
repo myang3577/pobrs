@@ -88,7 +88,7 @@ fn with_visibility<R>(
     }
     buffs::visit_skills(env, doc, data, &mut |env, _, main| {
         let (setup, _) = buffs::build_group_skill(env, main, data, constants);
-        if !offense::skill_disabled(main.skill, &setup, env) {
+        if offense::skill_disable_reason(main.skill, &setup, env).is_none() {
             visibility.record_skill(&config_skill(&setup));
         }
     });

@@ -4,6 +4,7 @@
 mod breakdown_popover;
 pub mod group_tooltip;
 pub(crate) mod main_skill;
+mod skill_messages;
 mod stats;
 #[cfg(test)]
 mod tests;

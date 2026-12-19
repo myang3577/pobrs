@@ -53,6 +53,35 @@ fn both_weapons_need_a_type_that_the_skill_accepts() -> Result<(), String> {
 }
 
 #[test]
+fn a_disabled_skill_tells_which_weapon_it_cannot_use() -> Result<(), String> {
+    let reason = |skill: &Value, kinds: [&str; 2]| -> Result<Option<String>, String> {
+        Ok(eval_dual(skill, kinds)?.skill.disable_reason)
+    };
+    let skill = attack(&["One Hand Mace"]);
+    assert_eq!(reason(&skill, ["One Hand Mace", "One Hand Mace"])?, None);
+    assert_eq!(
+        reason(&skill, ["One Hand Mace", "One Hand Sword"])?.as_deref(),
+        Some("Off Hand weapon is not usable with this skill")
+    );
+    // The reason of the main hand stays (`disableReason or ...`, `CalcActiveSkill.lua:584`).
+    assert_eq!(
+        reason(&skill, ["One Hand Sword", "One Hand Sword"])?.as_deref(),
+        Some("Main Hand weapon is not usable with this skill")
+    );
+    let mut different = attack(&["One Hand Mace", "One Hand Sword"]);
+    different["skill_types"] = json!(["Attack", "Melee", "DualWieldRequiresDifferentTypes"]);
+    assert_eq!(
+        reason(&different, ["One Hand Mace", "One Hand Mace"])?.as_deref(),
+        Some("Weapon Types Need to be Different")
+    );
+    assert_eq!(
+        reason(&different, ["One Hand Mace", "One Hand Sword"])?,
+        None
+    );
+    Ok(())
+}
+
+#[test]
 fn dual_maces_with_no_fire_damage_have_zero_ignite_chance() -> Result<(), String> {
     let out = eval_dual(
         &attack(&["One Hand Mace"]),

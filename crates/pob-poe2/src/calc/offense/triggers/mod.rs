@@ -8,6 +8,7 @@ mod freeze;
 mod on_hit;
 mod sources;
 
+use pob_core::SkillState;
 use pob_core::breakdown::CalcBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModValue};
@@ -37,11 +38,72 @@ pub(super) fn triggered_by_savior(skill: &SkillDef, setup: &SkillSetup) -> bool 
             .is_some_and(|value| *value != 0.0)
 }
 
+/// The trigger of a skill that has one.
+#[derive(Debug)]
+pub(super) enum Trigger {
+    /// The skill is triggered.
+    Effect(TriggerEffect),
+    /// Nothing triggers the skill, so the calculation assumes that the player uses it
+    /// (`assumeSelfCast`). The text tells why (`infoMessage`).
+    SelfCast(String),
+}
+
+impl Trigger {
+    /// A skill that the player uses for the reason `message`.
+    fn self_cast(message: String) -> Self {
+        Self::SelfCast(message)
+    }
+
+    /// How the trigger changes the calculation. `None` when the player uses the skill.
+    pub(super) const fn effect(&self) -> Option<&TriggerEffect> {
+        match self {
+            Self::Effect(effect) => Some(effect),
+            Self::SelfCast(_) => None,
+        }
+    }
+
+    /// Sets the messages of the trigger on the state of the skill (`infoMessage` and
+    /// `infoMessage2`).
+    fn set_messages(&self, state: &mut SkillState) {
+        match self {
+            Self::Effect(effect) => state.info_message = Some(effect.info.clone()),
+            Self::SelfCast(message) => state.set_self_cast_info(message.clone()),
+        }
+    }
+}
+
+/// What makes the main skill of the player special, before the messages of its trigger.
+pub(super) struct SkillInfo {
+    /// Umbral Well replaces the minions of the skill (`CalcPerform.lua:1578`).
+    pub umbral_well: bool,
+    /// The Saviour triggers the skill (`CalcPerform.lua:1647`).
+    pub savior: bool,
+}
+
+impl SkillInfo {
+    /// Sets the messages of the main skill (`infoMessage` and `infoMessage2`). Its trigger
+    /// replaces the other messages. A disabled skill has no trigger (`calcs.triggers`).
+    pub(super) fn set_messages(&self, trigger: Option<&Trigger>, state: &mut SkillState) {
+        if self.umbral_well {
+            state.info_message = Some("Disabled by Umbral Well".to_owned());
+        }
+        if self.savior {
+            state.info_message = Some("Triggered by a Crit from The Saviour".to_owned());
+        }
+        if let Some(trigger) = trigger.filter(|_| !state.has_flag("disable")) {
+            trigger.set_messages(state);
+        }
+    }
+}
+
 /// How a trigger changes the calculation of the triggered skill.
 #[derive(Debug, Default)]
 pub(super) struct TriggerEffect {
     /// Name of the trigger (`infoTrigger`): the meta gem, or the triggered skill itself.
     name: String,
+    /// What triggers the skill (`infoMessage`), such as "Cast on Critical's Trigger: Ice
+    /// Strike".
+    info: String,
     /// Triggers per second (`skillData.triggerRate`).
     rate: f64,
     /// Average number of earlier triggers that still hit, for a skill whose triggers overlap.
@@ -174,12 +236,8 @@ impl PreparedSkill<'_> {
 }
 
 impl<'a> TriggerContext<'a> {
-    /// Returns the trigger of a skill, or `None` for a skill that the player uses.
-    pub(super) fn resolve(
-        &self,
-        main: &MainSkill<'_>,
-        slot: Option<&str>,
-    ) -> Option<TriggerEffect> {
+    /// Returns the trigger of a skill, or `None` for a skill without one.
+    pub(super) fn resolve(&self, main: &MainSkill<'_>, slot: Option<&str>) -> Option<Trigger> {
         self.resolve_limited(&SkillInstance { main, slot }, &[])
     }
 
@@ -189,11 +247,11 @@ impl<'a> TriggerContext<'a> {
         &self,
         triggered: &SkillInstance<'_, '_>,
         waiting: &[SkillKey],
-    ) -> Option<TriggerEffect> {
+    ) -> Option<Trigger> {
         let mut waiting = waiting.to_vec();
         waiting.push(triggered.key());
         if let Some(config) = on_hit::config(&triggered.main.skill.id) {
-            return self.skill_trigger(triggered, config, &waiting);
+            return Some(self.skill_trigger(triggered, config, &waiting));
         }
         self.meta_gem_trigger(triggered, &waiting)
     }

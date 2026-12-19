@@ -192,8 +192,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
   load on first use: the load checks that their files exist, and a calculation or a seed search
   that needs a damaged table fails and names the file.
-- **No bulk game data in Git**: Full compiled game data stays out of `pobrs` Git history. Commit
-  only small synthetic fixtures for unit and smoke tests.
+- **Committed game data**: The repository includes the exported data and art in `data/`. Builds,
+  development runs, and packages use this copy. Re-export it during a data sync, which uses the
+  pinned upstream checkouts, Docker, and Lua. The full parity corpus stays in `pobrs-parity`.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 
 ## Build Files
@@ -270,7 +271,7 @@ all of its data, also the data that `pobrs` does not use.
 
 `crates/pob-desktop` configures `cargo-packager` metadata under `[package.metadata.packager]` to
 build native desktop bundles for product `pobrs` (`com.myang3577.pobrs`) using the workspace
-version, application icons in `crates/pob-desktop/icons/`, the exported `data/` resource tree, and
+version, application icons in `crates/pob-desktop/icons/`, the committed `data/` resource tree, and
 the `pob` and `pob2` URL schemes.
 
 - **Package formats**: macOS `.app` and `.dmg`, Windows NSIS installer, and Linux `.deb` and
@@ -281,8 +282,8 @@ the `pob` and `pob2` URL schemes.
   (`Contents/Resources/data` on macOS, `<install_dir>/data` on Windows, and
   `usr/lib/pobrs/data` on Linux `.deb` and `.AppImage`). The Import/Export tab shows the load
   status and any startup data errors for each game.
-- **Release workflow**: `.github/workflows/release.yml` exports pinned PoE 1 and PoE 2 game data
-  and packages the GPUI desktop app on Linux, macOS, and Windows on `v*` tags and manual dispatch.
+- **Release workflow**: `.github/workflows/release.yml` packages the GPUI desktop app with the
+  committed `data/` on Linux, macOS, and Windows on `v*` tags and manual dispatch.
 
 ## Implementation Status
 

@@ -43,6 +43,8 @@ pub(in crate::calc) struct Minion<'a> {
     pub kind: MinionKind<'a>,
     /// How many of the minions can be active. `None` for a minion without a limit.
     pub limit: Option<f64>,
+    /// Umbral Well replaces the minions with Umbral Souls, so they deal no damage.
+    pub umbral_well: bool,
     skill: MinionSkill<'a>,
     summon: &'a SkillDef,
     summon_types: BTreeSet<String>,
@@ -83,16 +85,18 @@ impl<'a> Minion<'a> {
         } else {
             resolved.level
         };
+        let umbral_well = umbral_well::soul_effect(env, &kind, &resolved).is_some();
         let mut minion = Self {
             env: minion_env(
                 env,
                 &kind,
                 summon.skill,
-                (&resolved, level),
+                (&resolved, level, umbral_well),
                 items,
                 constants,
             ),
             limit: active_limit(env, &kind, &resolved),
+            umbral_well,
             kind,
             skill,
             summon: summon.skill,
@@ -179,7 +183,7 @@ fn minion_env<'a>(
     env: &'a Env<'a>,
     kind: &MinionKind<'_>,
     summon: &SkillDef,
-    (resolved, skill_level): (&ResolvedSkill, u32),
+    (resolved, skill_level, umbral_well): (&ResolvedSkill, u32, bool),
     items: Option<Env<'static>>,
     constants: &Poe2Constants,
 ) -> Env<'a> {
@@ -220,7 +224,7 @@ fn minion_env<'a>(
         &resolved.cfg,
     ));
     db.add_list(&env.talisman_mods);
-    if umbral_well::soul_effect(env, kind, resolved).is_some() {
+    if umbral_well {
         db.add_mod(Mod::flag("DealNoDamage").with_source("Umbral Well"));
     }
     // `doActorMisc` applies it in the combat modes only (`CalcPerform.lua:534-537`).

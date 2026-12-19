@@ -1,3 +1,38 @@
 # repoctl generates this file. A manual edit fails `repoctl check`. Run `repoctl fix`.
 [extend]
 useDefault = true
+
+# From the gitleaks `allowlists` rules of repoctl.toml. A finding is allowed only when its file,
+# its exact secret, and its rule (when given) match one table.
+
+[[allowlists]]
+description = "A monster skill id and a stat id from src/Data of the pinned PathOfBuilding commit."
+condition = "AND"
+regexTarget = "secret"
+paths = ['^data/game-data-poe1\.json$', '^repoctl\.toml$']
+regexes = ["^BetrayalSecretPoliceCurveDagger2$", "^skill_effect_duration_per_100_int$"]
+targetRules = ["generic-api-key"]
+
+[[allowlists]]
+description = "A monster skill id from src/Data/Spectres.lua of the pinned PathOfBuilding commit."
+condition = "AND"
+regexTarget = "secret"
+paths = ['^data/game-data-poe1\.json$', '^repoctl\.toml$']
+regexes = ["^EAAAzmeriReaperComboAttack$"]
+targetRules = ["square-access-token"]
+
+[[allowlists]]
+description = "Stat ids from src/Data of the pinned PathOfBuilding-PoE2 commit."
+condition = "AND"
+regexTarget = "secret"
+paths = ['^data/game-data-poe2\.json$', '^repoctl\.toml$']
+regexes = ["^additional_thorns_critical_strike_chance_permyriad_per_50_tribute$", "^feral_invocation_gain_1_energy_per_X_mana_spent$", "^maximum_rage_per_50_tribute$", "^x_scrap_parts_become_1_ordnance$"]
+targetRules = ["generic-api-key"]
+
+[[allowlists]]
+description = "A monster skill id from src/Data/Spectres.lua of the pinned PathOfBuilding-PoE2 commit."
+condition = "AND"
+regexTarget = "secret"
+paths = ['^data/game-data-poe2\.json$', '^repoctl\.toml$']
+regexes = ["^EAAVaalGoliathLivingDestabiliser$"]
+targetRules = ["algolia-api-key"]

@@ -5,7 +5,8 @@ use crate::SessionError;
 use pob_build::BuildLink;
 use pob_core::Game;
 
-use super::download::{download_text, https_get};
+use super::download::download_text;
+use super::transport::https_request;
 use crate::BuildSession;
 
 /// A link to a build that the user must confirm before the app downloads it.
@@ -57,7 +58,7 @@ impl BuildSession {
         let link = self
             .find_build_link(input)?
             .ok_or(SessionError::NotBuildLink)?;
-        download_text(&link.url, https_get).map_err(|source| SessionError::Download {
+        download_text(&link.url, https_request).map_err(|source| SessionError::Download {
             site: link.site,
             source,
         })

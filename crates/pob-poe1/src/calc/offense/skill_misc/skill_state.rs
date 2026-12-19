@@ -46,7 +46,7 @@ pub(in crate::calc::offense) struct CalculatedSkill<'a> {
 /// before it stops at a disabled skill (`CalcOffence.lua:362`).
 pub(in crate::calc::offense) fn disabled(skill: &MainSkill<'_>, db: &dyn ModStore) -> SkillState {
     let mut state = SkillState::default();
-    state.set_flag("disable", true);
+    state.disable(skill.disable_reason());
     let show_average = skill_data_flag(db, &skill.config(), "showAverage");
     state.set_flag("showAverage", show_average);
     state.set_flag("notAverage", !show_average);
@@ -54,9 +54,13 @@ pub(in crate::calc::offense) fn disabled(skill: &MainSkill<'_>, db: &dyn ModStor
 }
 
 impl CalculatedSkill<'_> {
-    /// The state after the calculation of `out`.
+    /// The state after the calculation of `out`, with the messages that the calculation set.
     pub(in crate::calc::offense) fn state(&self, out: &Poe1CalcOutput) -> SkillState {
-        let mut state = SkillState::default();
+        let mut state = SkillState {
+            info_message: out.skill.info_message.clone(),
+            info_message2: out.skill.info_message2.clone(),
+            ..SkillState::default()
+        };
         self.set_skill_flags(&mut state);
         for flag in TRIGGER_FLAGS {
             if out.skill.has_flag(flag) {
