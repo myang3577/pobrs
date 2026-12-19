@@ -15,7 +15,7 @@ path = "src/main.rs"
 required-features = ["webp-encoder"]
 
 [dependencies]
-bcn-decode.workspace = true
+dds.workspace = true
 flate2.workspace = true
 image-webp.workspace = true
 png.workspace = true
