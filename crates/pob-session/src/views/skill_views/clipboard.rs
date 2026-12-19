@@ -213,7 +213,7 @@ fn parse_json_gem(value: &Value) -> Option<GemPaste> {
             .get("count")
             .and_then(Value::as_f64)
             .and_then(SkillCount::new)
-            .map_or(SkillCount::ONE, |count| count.max(SkillCount::ONE)),
+            .unwrap_or(SkillCount::ONE),
         corruption: parse_corruption_json(map.get("corruption")),
     })
 }
@@ -261,7 +261,7 @@ fn parse_count_token(token: &str) -> Option<(SkillCount, Option<&str>)> {
         return None;
     }
     let count = num_part.parse::<SkillCount>().ok()?;
-    Some((count.max(SkillCount::ONE), suffix))
+    Some((count, suffix))
 }
 
 fn parse_level_quality_token(token: &str) -> Option<(u32, u32)> {
@@ -476,9 +476,19 @@ mod tests {
         };
         assert_eq!(counts(&text), Some(vec![1.5]));
         assert_eq!(counts("Spark 20/0  2.25C\r\n"), Some(vec![2.25]));
+        assert_eq!(counts("Spark 20/0  0.5\r\n"), Some(vec![0.5]));
+        assert_eq!(counts("Spark 20/0  0\r\n"), Some(vec![0.0]));
         assert_eq!(
             counts(r#"{"gems":[{"name_spec":"Spark","count":2.5}]}"#),
             Some(vec![2.5])
+        );
+        assert_eq!(
+            counts(r#"{"gems":[{"name_spec":"Spark","count":0.5},{"name_spec":"Arc","count":0}]}"#),
+            Some(vec![0.5, 0.0])
+        );
+        assert_eq!(
+            counts(r#"{"gems":[{"name_spec":"Spark"},{"name_spec":"Arc","count":-1}]}"#),
+            Some(vec![1.0, 1.0])
         );
     }
 
@@ -508,7 +518,7 @@ mod tests {
         assert!(parsed.include_in_full_dps);
         assert_eq!(parsed.weapon_sets, SkillWeaponSets::only(2));
         assert_eq!(parsed.gems[0].level, 1);
-        assert_eq!(parsed.gems[0].count, SkillCount::ONE);
+        assert_eq!(parsed.gems[0].count, SkillCount::from(0));
         assert_eq!(parsed.gems[0].corruption, GemCorruption::LevelDown);
 
         assert!(parse_skill_group_text("https://pobb.in/abc").is_none());

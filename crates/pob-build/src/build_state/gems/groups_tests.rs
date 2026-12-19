@@ -171,7 +171,7 @@ fn paste_appends_a_resolved_group_in_one_undo_step() -> TestResult {
     assert_eq!(fireball.gem_id.as_deref(), Some("Gems/Fireball"));
     assert_eq!(fireball.skill_id.as_deref(), Some("Fireball"));
     assert_eq!((fireball.level, fireball.quality), (Some(40), Some(100)));
-    assert_eq!(fireball.count, SkillCount::ONE);
+    assert_eq!(fireball.count, SkillCount::from(0));
     let unknown = &group.gems[1];
     assert_eq!((unknown.gem_id.clone(), unknown.level), (None, Some(1)));
     assert_eq!(unknown.count, SkillCount::from(999));
