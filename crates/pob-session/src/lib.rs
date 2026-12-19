@@ -36,6 +36,9 @@ pub struct BuildSession {
     state: Arc<Mutex<BuildState>>,
     /// Item view metadata of the last view of the active build.
     item_views: Arc<Mutex<views::ItemViewCache>>,
+    /// The build generation that this handle is for. Each lock fails when another build replaced
+    /// it. `None` for a handle of whichever build is active.
+    generation: Option<u64>,
     kind: SessionKind,
     library: Library,
     settings: SettingsStore,
@@ -80,11 +83,24 @@ impl BuildSession {
         Self {
             state,
             item_views: Arc::default(),
+            generation: None,
             kind,
             library,
             settings,
             assets,
             game_data,
+        }
+    }
+
+    /// A handle of this session for only the build of `generation`. When another build replaced
+    /// that build, each call of the handle fails with [`SessionError::BuildReplaced`] before it
+    /// reads or changes the build. The check runs under the session lock, so a replacement cannot
+    /// come between the check and the call.
+    #[must_use]
+    pub fn for_generation(&self, generation: u64) -> Self {
+        Self {
+            generation: Some(generation),
+            ..self.clone()
         }
     }
 
@@ -142,9 +158,17 @@ impl BuildSession {
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, BuildState>, SessionError> {
-        self.state
+        let state = self
+            .state
             .lock()
-            .map_err(|_| SessionError::SessionUnavailable)
+            .map_err(|_| SessionError::SessionUnavailable)?;
+        if self
+            .generation
+            .is_some_and(|generation| generation != state.build_generation())
+        {
+            return Err(SessionError::BuildReplaced);
+        }
+        Ok(state)
     }
 
     /// Imports a build as the new active build.

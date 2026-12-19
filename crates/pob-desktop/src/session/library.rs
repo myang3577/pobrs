@@ -124,7 +124,7 @@ impl SessionController {
         on_done: impl FnOnce(Result<SavedBuildList, String>, &mut App) + 'static,
         cx: &mut Context<Self>,
     ) {
-        let generation = self.build_generation();
+        let generation = self.session_generation;
         let notice = format!("Saved build \"{path}\".");
         self.run_saved_list_op(
             Some(generation),
@@ -268,7 +268,7 @@ impl SessionController {
         on_done: impl FnOnce(Result<String, String>, &mut App) + 'static,
         cx: &mut Context<Self>,
     ) {
-        let generation = self.build_generation();
+        let generation = self.session_generation;
         self.run_serialized(
             false,
             Some(generation),
@@ -390,7 +390,7 @@ impl SessionController {
         on_done: impl FnOnce(Result<Vec<SharedItemSetView>, String>, &mut App) + 'static,
         cx: &mut Context<Self>,
     ) {
-        let generation = self.build_generation();
+        let generation = self.session_generation;
         self.run_serialized(
             false,
             Some(generation),

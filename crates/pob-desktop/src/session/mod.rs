@@ -123,7 +123,8 @@ pub struct SessionController {
     queued_edits: u64,
     build_generation: u64,
     /// The build replacement count of the session when the controller last read it. An agent can
-    /// replace the build, so a new count means a replaced build.
+    /// replace the build, so a new count means a replaced build. Queued operations are for the
+    /// build of this count.
     session_generation: u64,
     source: BuildSource,
     error: Option<String>,
@@ -366,7 +367,7 @@ impl SessionController {
         on_complete: Option<OpCallback>,
         cx: &mut Context<Self>,
     ) {
-        let expected_generation = (!replaces_build).then_some(self.build_generation);
+        let expected_generation = (!replaces_build).then_some(self.session_generation);
         let error_banner = on_complete.is_none();
         self.enqueue(
             PendingOp {

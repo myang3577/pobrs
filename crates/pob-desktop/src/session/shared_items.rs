@@ -48,7 +48,7 @@ impl SessionController {
         on_done: impl FnOnce(Result<SharedItemList, String>, &mut App) + 'static,
         cx: &mut Context<Self>,
     ) {
-        let generation = self.build_generation();
+        let generation = self.session_generation;
         let change = move |session: &BuildSession| session.share_item(id);
         self.change_shared_items(Some(generation), change, slots, on_done, cx);
     }

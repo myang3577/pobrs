@@ -1,6 +1,6 @@
 //! The serialized background operation queue of [`SessionController`]: every edit, build
-//! replacement, save, and view state write runs in order, and operations of a replaced build are
-//! dropped.
+//! replacement, save, and view state write runs in order, and the session drops operations of a
+//! replaced build.
 
 use gpui::Context;
 use pob_session::settings::DesktopStatus;
@@ -127,8 +127,8 @@ pub(super) struct PendingOp {
     pub(super) clear_error: bool,
     /// Whether a failure shows the error banner. Otherwise only the callback gets the error.
     pub(super) error_banner: bool,
-    /// The build generation that the operation edits. The queue drops the operation when another
-    /// build replaced it first.
+    /// The session build generation that the operation is for. The session drops the operation
+    /// when another build replaced that build first, also when an agent replaced it.
     pub(super) expected_generation: Option<u64>,
     /// Whether the operation edits the active build, which makes it dirty.
     pub(super) build_edit: bool,
@@ -160,22 +160,16 @@ impl SessionController {
     }
 
     fn start_next(&mut self, cx: &mut Context<Self>) {
-        while let Some(op) = self.queue.pop_front() {
-            if op
-                .expected_generation
-                .is_some_and(|expected| expected != self.build_generation)
-            {
-                if let Some(callback) = op.on_complete {
-                    callback(OpStatus::dropped(self.build_revision), self, cx);
-                }
-                continue;
-            }
+        if let Some(op) = self.queue.pop_front() {
             self.running = true;
             self.running_edit = op.build_edit;
             if op.clear_error {
                 self.error = None;
             }
-            let session = self.session.clone();
+            let session = match op.expected_generation {
+                Some(generation) => self.session.for_generation(generation),
+                None => self.session.clone(),
+            };
             let bg = cx
                 .background_executor()
                 .spawn(async move { (op.work)(&session) });
@@ -225,6 +219,7 @@ impl SessionController {
                 error: None,
                 revision: self.build_revision,
             },
+            Err(SessionError::BuildReplaced) => OpStatus::dropped(self.build_revision),
             Err(err) => {
                 let message = err.to_string();
                 if error_banner {
