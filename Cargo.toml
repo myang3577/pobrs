@@ -101,8 +101,8 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
-# The passive tree art decoders. Unoptimized, they make the first PoE 2 tree job about 2.5 times
-# slower.
+# The passive tree art decoders and the tile painter. Unoptimized, they make the first PoE 2 tree
+# job about 3 times slower.
 [profile.dev.package.crc32fast]
 opt-level = 3
 
@@ -119,6 +119,9 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.simd-adler32]
+opt-level = 3
+
+[profile.dev.package.tiny-skia]
 opt-level = 3
 
 [profile.dev.package.zune-jpeg]
