@@ -6,8 +6,7 @@ and PoE 2 builds inside one application.
 
 ## Design Goals
 
-1. **Calculation parity first**: Match upstream PoB1 and PoB2 outputs before expanding desktop UI
-   tabs or external integrations.
+1. **Calculation parity**: Match upstream PoB1 and PoB2 outputs.
 2. **Clean game separation**: Share domain-neutral primitives while keeping PoE 1 and PoE 2 rules
    in separate crates so diverging mechanics do not leak across games.
 3. **Decoupled game data**: Compile upstream Lua data into a versioned internal schema so the data
@@ -186,7 +185,7 @@ Implemented:
   heatmap, and anoint and timeless jewel annotations.
 - **UI tests**: GPUI interaction and rendering tests in `rubigo` and `pob-desktop`.
 
-Deferred:
+Not implemented:
 
 - GGG OAuth character import, live trade search with rate limiting, historical passive tree
   versions, and an auto-updater.

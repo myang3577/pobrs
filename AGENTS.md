@@ -43,8 +43,6 @@ Rules:
   bundled game data from the platform resource directory.
 - Never commit full compiled upstream game data or bulk parity corpora to `pobrs`. Keep small smoke
   fixtures in-repo and store full parity builds and golden snapshots in `pobrs-parity`.
-- External integrations (GGG OAuth import, live trade search, auto-updater) are deferred until core
-  import/export, calculation parity, and desktop UI parity are complete.
 
 ## Repo-Wide Invariants
 
