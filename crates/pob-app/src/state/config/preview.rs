@@ -5,7 +5,7 @@ use pob_core::build_xml::{BuildDocument, ConfigInput, CustomModifierBlock, Unmod
 use pob_data_gen::game_data::{ConfigOption, ConfigOptionKind, ConfigOptionValue};
 
 use super::{AppState, CUSTOM_MODS_INPUT, active_config_set_mut, write_input};
-use crate::{AppError, StatDelta};
+use crate::{AppError, PreviewStatDelta};
 
 /// The input that sets `option` to `value`. Upstream previews only checkboxes and lists, as the
 /// value of a number field applies while the user types.
@@ -76,7 +76,7 @@ impl AppState {
         &self,
         id: &str,
         value: ConfigOptionValue,
-    ) -> Result<Vec<StatDelta>, AppError> {
+    ) -> Result<Vec<PreviewStatDelta>, AppError> {
         self.preview_edit(|bundle, candidate| {
             let option = bundle
                 .data
@@ -101,7 +101,7 @@ impl AppState {
         &self,
         index: usize,
         enabled: bool,
-    ) -> Result<Vec<StatDelta>, AppError> {
+    ) -> Result<Vec<PreviewStatDelta>, AppError> {
         self.preview_edit(|_bundle, candidate| {
             Ok(toggle_custom_mod_block(candidate, index, enabled))
         })

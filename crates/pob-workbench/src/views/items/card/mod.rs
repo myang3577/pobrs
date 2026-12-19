@@ -17,7 +17,7 @@ use pob_core::item::card::{CardLineKind, CardSection, ItemCard};
 use pob_core::item::usage::CardUsageLine;
 
 pub use self::art::{
-    HeaderArt, build_item_icon, flanking_badges, item_header_art, item_type_icon,
+    HeaderArtKeys, build_item_icon, flanking_badges, item_header_art_keys, item_type_icon,
     poe2_item_type_icon,
 };
 use self::header::Header;

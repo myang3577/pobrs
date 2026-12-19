@@ -6,7 +6,7 @@ use super::{POE1_ICON, icon_node, input, name_of};
 use crate::art::TreeArt;
 use crate::art::nodes::jewels::poe1_jewel_socket;
 use crate::art::nodes::{FrameState, NodeArtInput};
-use crate::layout::{GraphNode, MasteryEffect, NodeKind};
+use crate::layout::{GraphNode, MasteryEffect, NodeStyle};
 use crate::test_support;
 
 /// The frame of the node of `input`, as its category and key.
@@ -17,14 +17,14 @@ fn frame_of<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> Option<(&'a str, 
 fn ascendancy_node(id: u32, ascendancy: &str) -> GraphNode {
     GraphNode {
         ascendancy_name: Some(ascendancy.to_owned()),
-        ..icon_node(id, NodeKind::Normal, POE1_ICON)
+        ..icon_node(id, NodeStyle::Normal, POE1_ICON)
     }
 }
 
 #[test]
 fn picks_active_or_inactive_icons_and_the_frame_of_each_state() -> Result<(), Box<dyn Error>> {
     let art = TreeArt::poe1_node_fixture()?;
-    let normal = icon_node(1, NodeKind::Normal, POE1_ICON);
+    let normal = icon_node(1, NodeStyle::Normal, POE1_ICON);
     let allocated = art.pick_node_art(&input(&normal, FrameState::Alloc));
     assert!(allocated.clip_icon);
     assert_eq!(
@@ -54,7 +54,7 @@ fn picks_active_or_inactive_icons_and_the_frame_of_each_state() -> Result<(), Bo
 #[test]
 fn uses_notable_keystone_and_anointed_notable_frames() -> Result<(), Box<dyn Error>> {
     let art = TreeArt::poe1_node_fixture()?;
-    let notable = icon_node(2, NodeKind::Notable, POE1_ICON);
+    let notable = icon_node(2, NodeStyle::Notable, POE1_ICON);
     assert_eq!(
         frame_of(&art, &input(&notable, FrameState::Unalloc)),
         Some(("frame", "NotableFrameUnallocated"))
@@ -76,7 +76,7 @@ fn uses_notable_keystone_and_anointed_notable_frames() -> Result<(), Box<dyn Err
         frame_of(&art, &anointed_unallocated),
         Some(("frame", "NotableFrameUnallocated"))
     );
-    let keystone = icon_node(3, NodeKind::Keystone, POE1_ICON);
+    let keystone = icon_node(3, NodeStyle::Keystone, POE1_ICON);
     let path = art.pick_node_art(&input(&keystone, FrameState::Path));
     assert_eq!(
         name_of(&art, path.frame),
@@ -123,7 +123,7 @@ fn uses_the_ascendancy_frames_from_a_bloodline_sheet_with_the_ascendancy()
         Some(("azmeriBloodline", "AscendancyFrameSmallAllocated"))
     );
     let large = GraphNode {
-        kind: NodeKind::Notable,
+        kind: NodeStyle::Notable,
         ..ascendancy_node(15, "Slayer")
     };
     assert_eq!(
@@ -145,7 +145,7 @@ fn picks_the_mastery_icon_of_each_state_and_the_effect_of_an_allocated_mastery()
             id: 1,
             stats: Vec::new(),
         }],
-        ..test_support::node(6, NodeKind::Mastery, 0.0, 0.0)
+        ..test_support::node(6, NodeStyle::Mastery, 0.0, 0.0)
     };
     let allocated = art.pick_node_art(&input(&mastery, FrameState::Alloc));
     assert!(!allocated.clip_icon);
@@ -175,7 +175,7 @@ fn picks_the_mastery_icon_of_each_state_and_the_effect_of_an_allocated_mastery()
     );
     let blank = icon_node(
         7,
-        NodeKind::Mastery,
+        NodeStyle::Mastery,
         "Art/2DArt/SkillIcons/passives/MasteryBlank.png",
     );
     assert_eq!(
@@ -189,7 +189,7 @@ fn picks_the_mastery_icon_of_each_state_and_the_effect_of_an_allocated_mastery()
 fn frames_sockets_and_shows_the_jewel_with_alternate_art_in_cluster_sockets()
 -> Result<(), Box<dyn Error>> {
     let art = TreeArt::poe1_node_fixture()?;
-    let socket = test_support::node(8, NodeKind::Socket, 0.0, 0.0);
+    let socket = test_support::node(8, NodeStyle::Socket, 0.0, 0.0);
     let keys = |input: &NodeArtInput<'_>| {
         let picked = art.pick_node_art(input);
         let key = |part| name_of(&art, part).map(|(_, key)| key);
@@ -221,7 +221,7 @@ fn frames_sockets_and_shows_the_jewel_with_alternate_art_in_cluster_sockets()
     );
     let expansion = GraphNode {
         is_expansion_socket: true,
-        ..test_support::node(13, NodeKind::Socket, 0.0, 0.0)
+        ..test_support::node(13, NodeStyle::Socket, 0.0, 0.0)
     };
     assert_eq!(
         keys(&with_jewel(&expansion, "Crimson Jewel")),
@@ -248,7 +248,7 @@ fn uses_azmeri_frames_and_charm_art_for_charm_sockets() -> Result<(), Box<dyn Er
     let charm = GraphNode {
         name: "Charm Socket".to_owned(),
         ascendancy_name: Some("Primalist".to_owned()),
-        ..test_support::node(15, NodeKind::Socket, 0.0, 0.0)
+        ..test_support::node(15, NodeStyle::Socket, 0.0, 0.0)
     };
     let keys = |state, jewel| {
         let picked = art.pick_node_art(&NodeArtInput {
@@ -323,7 +323,7 @@ fn uses_the_class_art_of_an_allocated_start_and_the_middle_emblem_of_ascendancy_
     let art = TreeArt::poe1_node_fixture()?;
     let start = GraphNode {
         name: "MARAUDER".to_owned(),
-        ..test_support::node(9, NodeKind::Start, 0.0, 0.0)
+        ..test_support::node(9, NodeStyle::Start, 0.0, 0.0)
     };
     assert_eq!(
         frame_of(&art, &input(&start, FrameState::Alloc)),
@@ -335,7 +335,7 @@ fn uses_the_class_art_of_an_allocated_start_and_the_middle_emblem_of_ascendancy_
     );
     let ascendancy_start = GraphNode {
         ascendancy_name: Some("Slayer".to_owned()),
-        ..test_support::node(10, NodeKind::Start, 0.0, 0.0)
+        ..test_support::node(10, NodeStyle::Start, 0.0, 0.0)
     };
     assert_eq!(
         frame_of(&art, &input(&ascendancy_start, FrameState::Alloc)),
@@ -347,7 +347,7 @@ fn uses_the_class_art_of_an_allocated_start_and_the_middle_emblem_of_ascendancy_
 #[test]
 fn leaves_out_art_that_the_manifest_lacks() -> Result<(), Box<dyn Error>> {
     let art = TreeArt::poe1_node_fixture()?;
-    let missing = icon_node(11, NodeKind::Keystone, "Art/Missing.png");
+    let missing = icon_node(11, NodeStyle::Keystone, "Art/Missing.png");
     let picked = art.pick_node_art(&input(&missing, FrameState::Alloc));
     assert!(picked.icon.is_none());
     assert!(picked.frame.is_none());

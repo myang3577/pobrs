@@ -3,7 +3,7 @@
 use pob_core::Game;
 
 use super::{ids, pairs};
-use crate::layout::{ClusterGraph, NodeKind, TreeGraph};
+use crate::layout::{ClusterGraph, NodeStyle, TreeGraph};
 use crate::test_support::{graph, node};
 
 /// The class start 1, the outer socket 2491, and the child socket 10532.
@@ -11,9 +11,9 @@ fn base_graph() -> TreeGraph {
     graph(
         Game::Poe1,
         vec![
-            node(1, NodeKind::Start, 0.0, 0.0),
-            node(2491, NodeKind::Socket, 100.0, 0.0),
-            node(10_532, NodeKind::Socket, 999.0, 0.0),
+            node(1, NodeStyle::Start, 0.0, 0.0),
+            node(2491, NodeStyle::Socket, 100.0, 0.0),
+            node(10_532, NodeStyle::Socket, 999.0, 0.0),
         ],
         &[(1, 2491), (2491, 10_532)],
     )
@@ -23,8 +23,8 @@ fn base_graph() -> TreeGraph {
 fn cluster(edges: Vec<(u32, u32)>) -> ClusterGraph {
     ClusterGraph {
         nodes: vec![
-            node(65_536, NodeKind::Normal, 200.0, 0.0),
-            node(10_532, NodeKind::Socket, 300.0, 0.0),
+            node(65_536, NodeStyle::Normal, 200.0, 0.0),
+            node(10_532, NodeStyle::Socket, 300.0, 0.0),
         ],
         edges,
     }

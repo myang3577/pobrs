@@ -4,7 +4,7 @@ use pob_core::Game;
 use pob_data_gen::tree::VariantRequirement;
 
 use super::{ids, pairs};
-use crate::layout::{GraphNode, GraphVariant, NodeKind, NodeOverride, TreeGraph};
+use crate::layout::{GraphNode, GraphVariant, NodeStyle, NodeTextOverride, TreeGraph};
 use crate::scene::NodeSet;
 use crate::test_support::{graph, node};
 
@@ -15,7 +15,7 @@ fn variant(id: u32, effect_id: Option<u32>) -> GraphNode {
             node_id: 10,
             effect_id,
         }),
-        ..node(id, NodeKind::Notable, f64::from(id), 0.0)
+        ..node(id, NodeStyle::Notable, f64::from(id), 0.0)
     }
 }
 
@@ -24,8 +24,8 @@ fn variant_graph() -> TreeGraph {
     graph(
         Game::Poe2,
         vec![
-            node(1, NodeKind::Start, 1.0, 0.0),
-            node(10, NodeKind::Notable, 10.0, 0.0),
+            node(1, NodeStyle::Start, 1.0, 0.0),
+            node(10, NodeStyle::Notable, 10.0, 0.0),
             variant(11, Some(101)),
             variant(12, Some(102)),
             variant(14, None),
@@ -34,8 +34,8 @@ fn variant_graph() -> TreeGraph {
     )
 }
 
-fn choice(node_id: u32) -> NodeOverride {
-    NodeOverride {
+fn choice(node_id: u32) -> NodeTextOverride {
+    NodeTextOverride {
         node_id,
         name: "Chosen".to_owned(),
         icon: None,
@@ -45,14 +45,14 @@ fn choice(node_id: u32) -> NodeOverride {
     }
 }
 
-fn chose(effect: u32) -> Vec<NodeOverride> {
-    vec![NodeOverride {
+fn chose(effect: u32) -> Vec<NodeTextOverride> {
+    vec![NodeTextOverride {
         variant_effect_id: Some(effect),
         ..choice(10)
     }]
 }
 
-fn shown(allocated: &[u32], choices: &[NodeOverride]) -> Vec<u32> {
+fn shown(allocated: &[u32], choices: &[NodeTextOverride]) -> Vec<u32> {
     let allocated: NodeSet = allocated.iter().copied().collect();
     ids(&variant_graph().with_choices(&allocated, choices))
 }
@@ -77,18 +77,18 @@ fn shows_the_nodes_of_the_chosen_variant_and_their_edges() {
 
 #[test]
 fn shows_the_text_and_the_art_of_a_choice() -> Result<(), Box<dyn std::error::Error>> {
-    let mut base = node(2, NodeKind::Notable, 0.0, 0.0);
+    let mut base = node(2, NodeStyle::Notable, 0.0, 0.0);
     base.icon = Some("own.png".to_owned());
     base.active_effect_image = Some("own_effect.png".to_owned());
     let mut kept = base.clone();
     kept.id = 3;
     let tree = graph(Game::Poe2, vec![base, kept], &[(2, 3)]);
     let choices = [
-        NodeOverride {
+        NodeTextOverride {
             icon: Some("chosen.png".to_owned()),
             ..choice(2)
         },
-        NodeOverride {
+        NodeTextOverride {
             active_effect_image: Some("chosen_effect.png".to_owned()),
             ..choice(3)
         },

@@ -1,7 +1,7 @@
 use pob_core::Game;
 
 use super::ItemArtRarity;
-use super::art::{flanking_badges, item_header_art, item_type_icon, poe2_item_type_icon};
+use super::art::{flanking_badges, item_header_art_keys, item_type_icon, poe2_item_type_icon};
 
 const POE2_ICONS: &[&str] = &[
     "runicitemsheaderrareleft",
@@ -30,22 +30,22 @@ fn owned(left: &str, right: &str) -> (Option<String>, Option<String>) {
 
 #[test]
 fn maps_item_header_keys_and_heights() {
-    let rare = item_header_art(Game::Poe1, ItemArtRarity::Rare, false, any_icon);
+    let rare = item_header_art_keys(Game::Poe1, ItemArtRarity::Rare, false, any_icon);
     assert_eq!(
         (rare.left.as_str(), rare.height),
         ("itemsheaderrareleft", 54.0)
     );
     assert_eq!(rare.separator, "itemsseparatorrare");
-    let magic = item_header_art(Game::Poe1, ItemArtRarity::Magic, false, any_icon);
+    let magic = item_header_art_keys(Game::Poe1, ItemArtRarity::Magic, false, any_icon);
     assert!((magic.height - 38.0).abs() < f32::EPSILON);
-    let normal = item_header_art(Game::Poe1, ItemArtRarity::Normal, false, any_icon);
+    let normal = item_header_art_keys(Game::Poe1, ItemArtRarity::Normal, false, any_icon);
     assert_eq!(normal.middle, "itemsheaderwhitemiddle");
-    let runic = item_header_art(Game::Poe2, ItemArtRarity::Rare, true, poe2_icon);
+    let runic = item_header_art_keys(Game::Poe2, ItemArtRarity::Rare, true, poe2_icon);
     assert_eq!(
         (runic.left.as_str(), runic.height),
         ("runicitemsheaderrareleft", 58.0)
     );
-    let no_runic_art = item_header_art(Game::Poe2, ItemArtRarity::Unique, true, poe2_icon);
+    let no_runic_art = item_header_art_keys(Game::Poe2, ItemArtRarity::Unique, true, poe2_icon);
     assert_eq!(no_runic_art.right, "itemsheaderuniqueright");
 }
 

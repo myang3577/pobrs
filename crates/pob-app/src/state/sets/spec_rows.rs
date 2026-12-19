@@ -7,7 +7,7 @@ use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::{spec_class_names, spec_pos};
-use crate::evaluate::{CLUSTER_NODE_ID_MIN, StatDelta, count_nodes, stat_deltas};
+use crate::evaluate::{CLUSTER_NODE_ID_MIN, PreviewStatDelta, count_nodes, stat_deltas};
 use crate::state::AppState;
 use crate::state::passive::{cluster_subgraphs_for, spec_class};
 use crate::{AppError, GameBundle, evaluate_build};
@@ -50,7 +50,7 @@ pub struct SpecRefund {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpecSwitch {
     /// Stat changes of the build with the other spec active.
-    pub deltas: Vec<StatDelta>,
+    pub deltas: Vec<PreviewStatDelta>,
     /// Refund of the switch. `None` for another class or when no node refunds.
     pub refund: Option<SpecRefund>,
 }

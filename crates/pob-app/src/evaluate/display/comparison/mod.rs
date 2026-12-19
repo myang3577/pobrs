@@ -8,7 +8,7 @@ use pob_data_gen::display::{DisplayData, DisplayLine, DisplayStat};
 
 use super::actor::Actor;
 use super::sidebar::has_flags;
-use crate::evaluate::{StatDelta, UnifiedCalcOutput};
+use crate::evaluate::{PreviewStatDelta, UnifiedCalcOutput};
 
 /// Changes up to this size do not show.
 const SMALLEST_CHANGE: f64 = 0.001;
@@ -19,7 +19,7 @@ pub(crate) fn stat_deltas(
     data: &DisplayData,
     before: &UnifiedCalcOutput,
     after: &UnifiedCalcOutput,
-) -> Vec<StatDelta> {
+) -> Vec<PreviewStatDelta> {
     let mut deltas = Vec::new();
     if let (Some(before), Some(after)) = (Actor::minion(before), Actor::minion(after)) {
         let comparison = Comparison {
@@ -50,14 +50,14 @@ struct Comparison<'a> {
 }
 
 impl Comparison<'_> {
-    fn deltas(&self, lines: &[DisplayLine]) -> impl Iterator<Item = StatDelta> {
+    fn deltas(&self, lines: &[DisplayLine]) -> impl Iterator<Item = PreviewStatDelta> {
         lines.iter().filter_map(|line| match line {
             DisplayLine::Stat(stat) | DisplayLine::Comparison(stat) => self.delta(stat),
             _ => None,
         })
     }
 
-    fn delta(&self, stat: &DisplayStat) -> Option<StatDelta> {
+    fn delta(&self, stat: &DisplayStat) -> Option<PreviewStatDelta> {
         let format = stat.fmt.as_ref()?;
         if stat.child_stat.is_some() || !has_flags(stat, &self.before) {
             return None;
@@ -82,7 +82,7 @@ impl Comparison<'_> {
         } else {
             String::new()
         };
-        Some(StatDelta {
+        Some(PreviewStatDelta {
             stat: self.after.key(&stat.stat),
             before,
             after,

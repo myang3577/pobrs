@@ -8,7 +8,7 @@ use super::place_gem;
 use crate::state::AppState;
 use crate::state::edit::{not_found, skill_group_mut};
 use crate::state::gems::GemPick;
-use crate::{AppError, StatDelta};
+use crate::{AppError, PreviewStatDelta};
 
 /// The quality that the stat comparison of the gem quality tooltip sets.
 const PREVIEW_GEM_QUALITY: u32 = 20;
@@ -65,7 +65,10 @@ impl AppState {
     ///
     /// Returns an error if no build is imported, the game data is not loaded, the group or the gem
     /// does not exist, or the calculation fails.
-    pub fn preview_skill_edit(&self, edit: SkillEditPreview) -> Result<Vec<StatDelta>, AppError> {
+    pub fn preview_skill_edit(
+        &self,
+        edit: SkillEditPreview,
+    ) -> Result<Vec<PreviewStatDelta>, AppError> {
         self.preview_edit(|_bundle, candidate| {
             match edit {
                 SkillEditPreview::ChooseGem {

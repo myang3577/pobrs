@@ -6,7 +6,7 @@ use gpui::{
     SharedString, Styled, StyledImage, div, img, prelude::FluentBuilder, px,
 };
 use pob_data_gen::assets::GameAssetManifest;
-use pob_workbench::views::items::card::{ItemDisplay, flanking_badges, item_header_art};
+use pob_workbench::views::items::card::{ItemDisplay, flanking_badges, item_header_art_keys};
 
 use crate::assets::asset_path;
 
@@ -17,7 +17,7 @@ const SEPARATOR_HEIGHT: f32 = 6.;
 const SEPARATOR_MAX_WIDTH: f32 = 260.;
 
 /// The resolved header slices and badges of a card.
-pub(super) struct HeaderSlices {
+pub(super) struct ItemHeaderSlices {
     left: SharedString,
     middle: SharedString,
     right: SharedString,
@@ -27,7 +27,7 @@ pub(super) struct HeaderSlices {
 
 /// The art of a card, when the manifest has it.
 pub(super) struct CardArt {
-    pub(super) header: Option<HeaderSlices>,
+    pub(super) header: Option<ItemHeaderSlices>,
     pub(super) separator: Option<SharedString>,
 }
 
@@ -46,7 +46,7 @@ impl CardArt {
                 .map(|rel| SharedString::from(asset_path(manifest.game, rel)))
         };
         let has_icon = |key: &str| manifest.ui_icons.contains_key(key);
-        let art = item_header_art(
+        let art = item_header_art_keys(
             manifest.game,
             display.art_rarity,
             display.is_runic,
@@ -55,7 +55,7 @@ impl CardArt {
         let (left_badge, right_badge) =
             flanking_badges(manifest.game, &display.badge_markers, has_icon);
         let header = match (path(&art.left), path(&art.middle), path(&art.right)) {
-            (Some(left), Some(middle), Some(right)) => Some(HeaderSlices {
+            (Some(left), Some(middle), Some(right)) => Some(ItemHeaderSlices {
                 left,
                 middle,
                 right,
@@ -140,7 +140,11 @@ fn badge(path: Option<SharedString>, left: bool) -> Option<AnyElement> {
 }
 
 /// The header of the card in the rarity color `color`.
-pub(super) fn render(display: &ItemDisplay, art: Option<&HeaderSlices>, color: Hsla) -> AnyElement {
+pub(super) fn render(
+    display: &ItemDisplay,
+    art: Option<&ItemHeaderSlices>,
+    color: Hsla,
+) -> AnyElement {
     let Some(art) = art else {
         return div()
             .pb(px(5.6))

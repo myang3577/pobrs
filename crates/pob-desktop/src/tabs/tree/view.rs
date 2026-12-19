@@ -144,14 +144,14 @@ fn base_scale(size: Size, graph: &TreeGraph) -> f64 {
 mod tests {
     use pob_core::Game;
     use pob_tree_model::geometry::{Point, Size};
-    use pob_tree_model::layout::{GraphNode, NodeKind, TreeGraph};
+    use pob_tree_model::layout::{GraphNode, NodeStyle, TreeGraph};
 
     use super::{TreeView, wheel_zoom_factor};
 
     type TestResult = Result<(), &'static str>;
 
     fn graph() -> TreeGraph {
-        let node = |id, x, y| GraphNode::new(id, NodeKind::Normal, Point::new(x, y));
+        let node = |id, x, y| GraphNode::new(id, NodeStyle::Normal, Point::new(x, y));
         TreeGraph::from_parts(
             Game::Poe1,
             vec![node(1, -1000.0, -500.0), node(2, 1000.0, 500.0)],
@@ -233,7 +233,7 @@ mod tests {
         view.pan(25.0, -15.0);
         assert!(view.custom.is_some());
 
-        let node = |id, x, y| GraphNode::new(id, NodeKind::Normal, Point::new(x, y));
+        let node = |id, x, y| GraphNode::new(id, NodeStyle::Normal, Point::new(x, y));
         let other = TreeGraph::from_parts(
             Game::Poe2,
             vec![node(1, -5000.0, -3000.0), node(2, 15000.0, 9000.0)],

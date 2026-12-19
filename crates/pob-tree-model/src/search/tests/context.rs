@@ -3,22 +3,22 @@
 use pob_core::tree_annotations::TimelessNodeAnnotation;
 
 use super::{Build, check, named, search, three};
-use crate::layout::{GraphNode, GraphVariant, MasteryEffect, NodeKind};
+use crate::layout::{GraphNode, GraphVariant, MasteryEffect, NodeStyle};
 
 fn typed() -> Vec<GraphNode> {
-    let mut mastery = named(7, NodeKind::Mastery, "Life Mastery", &[]);
+    let mut mastery = named(7, NodeStyle::Mastery, "Life Mastery", &[]);
     mastery.mastery_effects = vec![MasteryEffect {
         id: 1,
         stats: vec!["Regenerate 2% of Life per second while moving".to_owned()],
     }];
     vec![
-        named(1, NodeKind::Normal, "Small", &[]),
-        named(2, NodeKind::Notable, "Notable", &[]),
-        named(3, NodeKind::Keystone, "Keystone", &[]),
-        named(4, NodeKind::Mastery, "Mastery", &[]),
-        named(5, NodeKind::Socket, "Socket", &[]),
-        named(65_537, NodeKind::Notable, "Cluster", &[]),
-        named(6, NodeKind::Start, "is:odd", &[]),
+        named(1, NodeStyle::Normal, "Small", &[]),
+        named(2, NodeStyle::Notable, "Notable", &[]),
+        named(3, NodeStyle::Keystone, "Keystone", &[]),
+        named(4, NodeStyle::Mastery, "Mastery", &[]),
+        named(5, NodeStyle::Socket, "Socket", &[]),
+        named(65_537, NodeStyle::Notable, "Cluster", &[]),
+        named(6, NodeStyle::Start, "is:odd", &[]),
         mastery,
     ]
 }
@@ -43,8 +43,8 @@ fn matches_by_node_kind_unknown_flag_text_or_mastery_effect() {
 #[test]
 fn matches_mounted_cluster_child_sockets_with_tree_ids_as_cluster_nodes() {
     let nodes = [
-        named(10_532, NodeKind::Socket, "Socket", &[]),
-        named(5, NodeKind::Socket, "Socket", &[]),
+        named(10_532, NodeStyle::Socket, "Socket", &[]),
+        named(5, NodeStyle::Socket, "Socket", &[]),
     ];
     let build = Build {
         cluster_sockets: [10_532].into_iter().collect(),
@@ -126,7 +126,7 @@ fn skips_the_nodes_whose_unlock_constraint_is_unmet() {
 
 #[test]
 fn matches_the_names_and_stats_of_the_variants_of_a_variant_node() {
-    let mut node = named(1, NodeKind::Notable, "Ancestral Bond", &[]);
+    let mut node = named(1, NodeStyle::Notable, "Ancestral Bond", &[]);
     node.variants = vec![
         GraphVariant {
             name: "Redblade".to_owned(),
@@ -138,7 +138,7 @@ fn matches_the_names_and_stats_of_the_variants_of_a_variant_node() {
         },
     ];
     check(
-        &[node, named(2, NodeKind::Notable, "Other", &[])],
+        &[node, named(2, NodeStyle::Notable, "Other", &[])],
         &[
             ("redblade", &[1]),
             ("to dexterity", &[1]),

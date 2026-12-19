@@ -4,7 +4,7 @@ use pob_core::Game;
 use pob_data_gen::tree::VariantRequirement;
 
 use super::{chain_graph, locked_graph, path, set};
-use crate::layout::NodeKind;
+use crate::layout::NodeStyle;
 use crate::path::count_unallocated_nodes;
 use crate::test_support::{graph, node};
 
@@ -88,7 +88,7 @@ fn counts_only_the_unallocated_nodes_of_a_path() {
 
 #[test]
 fn cannot_allocate_a_variant_preview_or_cross_it() {
-    let mut preview = node(14, NodeKind::Notable, 14.0, 0.0);
+    let mut preview = node(14, NodeStyle::Notable, 14.0, 0.0);
     preview.variant_requirement = Some(VariantRequirement {
         node_id: 10,
         effect_id: None,
@@ -96,10 +96,10 @@ fn cannot_allocate_a_variant_preview_or_cross_it() {
     let tree = graph(
         Game::Poe2,
         vec![
-            node(1, NodeKind::Start, 1.0, 0.0),
-            node(10, NodeKind::Notable, 10.0, 0.0),
+            node(1, NodeStyle::Start, 1.0, 0.0),
+            node(10, NodeStyle::Notable, 10.0, 0.0),
             preview,
-            node(15, NodeKind::Normal, 15.0, 0.0),
+            node(15, NodeStyle::Normal, 15.0, 0.0),
         ],
         &[(1, 10), (10, 14), (14, 15)],
     );

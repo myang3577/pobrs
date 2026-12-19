@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, App, AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Pixels,
     Styled, Task, anchored, canvas, deferred, div, point, px, rgb,
 };
-use pob_app::{GemPick, GemTooltip, SkillEditPreview, StatDelta};
+use pob_app::{GemPick, GemTooltip, PreviewStatDelta, SkillEditPreview};
 use pob_core::Game;
 use pob_workbench::gems::GemSocket;
 use rubigo::Theme;
@@ -31,7 +31,7 @@ pub(super) fn bounds_probe(slot: Rc<Cell<Bounds<Pixels>>>) -> AnyElement {
 pub(super) fn render_anchored_diff_tooltip(
     bounds: Bounds<Pixels>,
     heading: &str,
-    deltas: &[StatDelta],
+    deltas: &[PreviewStatDelta],
     cx: &App,
 ) -> Option<AnyElement> {
     let diff = render_stat_diff_section(heading, deltas, Theme::get(cx))?;
@@ -75,7 +75,7 @@ pub(super) struct LoadedGemTooltip {
 pub(super) struct LoadedChoicePreview {
     pub(super) tooltip: Result<GemTooltip, String>,
     pub(super) art: Option<GemTooltipArt>,
-    pub(super) deltas: Vec<StatDelta>,
+    pub(super) deltas: Vec<PreviewStatDelta>,
 }
 
 /// Loads the socketed gem tooltip and optional `PoE` 2 art for `(group_index, gem_index)`.
@@ -165,7 +165,7 @@ pub(super) fn query_skill_edit_preview(
     store: &WorkbenchStore,
     edit: SkillEditPreview,
     cx: &App,
-) -> Task<Vec<StatDelta>> {
+) -> Task<Vec<PreviewStatDelta>> {
     let task = store.query(move |wb| wb.preview_skill_edit(edit), cx);
     cx.background_spawn(async move { task.await.unwrap_or_default() })
 }
@@ -177,7 +177,7 @@ pub(super) fn start_diff_preview(
     should_query: bool,
     edit: SkillEditPreview,
     cx: &App,
-) -> Option<(u64, Task<Vec<StatDelta>>)> {
+) -> Option<(u64, Task<Vec<PreviewStatDelta>>)> {
     if !should_query || !show_skill_diffs(store) {
         return None;
     }
@@ -189,7 +189,7 @@ pub(super) fn start_diff_preview(
 pub(super) struct HoverDiffState {
     pub(super) hovered: bool,
     pub(super) bounds: Rc<Cell<Bounds<Pixels>>>,
-    pub(super) deltas: Vec<StatDelta>,
+    pub(super) deltas: Vec<PreviewStatDelta>,
     pub(super) task: Option<Task<()>>,
 }
 

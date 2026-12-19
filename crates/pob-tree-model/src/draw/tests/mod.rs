@@ -12,7 +12,7 @@ use super::test_items::{camera, circles_in, line_with_locked_end, row, strokes};
 use super::{DrawList, palette};
 use crate::color::Rgba;
 use crate::geometry::{Point, Size};
-use crate::layout::{NodeKind, TreeGraph};
+use crate::layout::{NodeStyle, TreeGraph};
 use crate::overlay::{SocketRadius, test_radii};
 use crate::scene::{BuildMarks, PointerMarks, TreeScene};
 
@@ -192,7 +192,7 @@ fn disc_centers(items: &[DrawItem]) -> Vec<Point> {
 
 #[test]
 fn hides_the_nodes_and_edges_of_an_unmet_unlock_constraint() -> TestResult {
-    let graph = line_with_locked_end(NodeKind::Normal, &[(1, 2), (2, 3)]);
+    let graph = line_with_locked_end(NodeStyle::Normal, &[(1, 2), (2, 3)]);
     let build = BuildMarks {
         allocated: [1].into_iter().collect(),
         ..BuildMarks::default()

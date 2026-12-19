@@ -14,7 +14,7 @@ use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::interaction::weapon_set;
 use crate::widgets::passive_tooltip::columns::tooltip_max_height;
-use crate::widgets::passive_tooltip::{HeaderArt, JewelCardData, NodeNoteState, PassiveTooltip};
+use crate::widgets::passive_tooltip::{HeaderSlices, JewelCardData, NodeNoteState, PassiveTooltip};
 
 const TOOLTIP_OFFSET: f32 = 14.0;
 const TOOLTIP_MARGIN: f32 = 8.0;
@@ -77,7 +77,7 @@ impl TreeTab {
             .flatten();
         let header = manifest
             .as_ref()
-            .and_then(|m| HeaderArt::of(m, &node, mastery_effect.is_some()));
+            .and_then(|m| HeaderSlices::of(m, &node, mastery_effect.is_some()));
         let art = tree
             .data
             .art

@@ -10,7 +10,7 @@ use crate::art::TreeArt;
 use crate::draw::frame::Frame;
 use crate::draw::items::{DrawItem, SpriteDraw};
 use crate::geometry::{Point, Size, is_box_offscreen};
-use crate::layout::{ClassBackground, GraphNode, NodeKind};
+use crate::layout::{ClassBackground, GraphNode, NodeStyle};
 
 /// The opacity of the art of an ascendancy that the build does not have.
 const INACTIVE_ALPHA: f32 = 0.5;
@@ -62,7 +62,7 @@ pub(super) fn push_poe1_class_art(out: &mut Vec<DrawItem>, frame: &Frame<'_>, ar
         let Some(name) = node.ascendancy_name.as_deref() else {
             continue;
         };
-        if node.kind != NodeKind::Start {
+        if node.kind != NodeStyle::Start {
             continue;
         }
         let Some(sprite) = art

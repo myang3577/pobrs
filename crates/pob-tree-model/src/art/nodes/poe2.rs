@@ -10,7 +10,7 @@ use super::{
     SKILL_FRAME,
 };
 use crate::art::TreeArt;
-use crate::layout::{GraphNode, NodeKind};
+use crate::layout::{GraphNode, NodeStyle};
 
 /// Upstream `GetNodeTargetSize`: the icon and frame half sizes, in tree units.
 #[derive(Debug, Clone, Copy)]
@@ -36,13 +36,13 @@ fn target_size(node: &GraphNode) -> TargetSize {
     }
     let ascendancy = node.ascendancy_name.is_some();
     match node.kind {
-        NodeKind::Normal if ascendancy => TargetSize::new(37.0, 80.0),
-        NodeKind::Notable if ascendancy => TargetSize::new(54.0, 100.0),
-        NodeKind::Keystone => TargetSize::new(82.0, 120.0),
-        NodeKind::Mastery | NodeKind::Notable => TargetSize::new(54.0, 80.0),
-        NodeKind::Normal => TargetSize::new(37.0, 54.0),
-        NodeKind::Socket => TargetSize::new(76.0, 76.0),
-        NodeKind::Start => TargetSize::new(37.0, 50.0),
+        NodeStyle::Normal if ascendancy => TargetSize::new(37.0, 80.0),
+        NodeStyle::Notable if ascendancy => TargetSize::new(54.0, 100.0),
+        NodeStyle::Keystone => TargetSize::new(82.0, 120.0),
+        NodeStyle::Mastery | NodeStyle::Notable => TargetSize::new(54.0, 80.0),
+        NodeStyle::Normal => TargetSize::new(37.0, 54.0),
+        NodeStyle::Socket => TargetSize::new(76.0, 76.0),
+        NodeStyle::Start => TargetSize::new(37.0, 50.0),
     }
 }
 
@@ -50,7 +50,7 @@ fn target_size(node: &GraphNode) -> TargetSize {
 /// else the frame of its kind. Class starts have no frame, and ascendancy starts show the
 /// middle emblem.
 fn frame_key(node: &GraphNode, state: FrameState) -> Option<&str> {
-    if node.kind == NodeKind::Start {
+    if node.kind == NodeStyle::Start {
         return node.ascendancy_name.as_ref().map(|_| "AscendancyMiddle");
     }
     if let Some(overlay) = &node.node_overlay {
@@ -61,11 +61,11 @@ fn frame_key(node: &GraphNode, state: FrameState) -> Option<&str> {
         });
     }
     let keys = match node.kind {
-        NodeKind::Keystone => &KEYSTONE_FRAME,
-        NodeKind::Normal => &SKILL_FRAME,
-        NodeKind::Notable => &NOTABLE_FRAME,
-        NodeKind::Socket => &JEWEL_FRAME,
-        NodeKind::Mastery | NodeKind::Start => return None,
+        NodeStyle::Keystone => &KEYSTONE_FRAME,
+        NodeStyle::Normal => &SKILL_FRAME,
+        NodeStyle::Notable => &NOTABLE_FRAME,
+        NodeStyle::Socket => &JEWEL_FRAME,
+        NodeStyle::Mastery | NodeStyle::Start => return None,
     };
     Some(state.pick(keys))
 }
@@ -75,19 +75,19 @@ fn frame_key(node: &GraphNode, state: FrameState) -> Option<&str> {
 /// its icon (`shouldFadeOut`).
 fn frame_category(input: &NodeArtInput<'_>) -> &'static str {
     let node = input.node;
-    let faded = (node.kind == NodeKind::Start && !input.allocated)
+    let faded = (node.kind == NodeStyle::Start && !input.allocated)
         || (node.contain_jewel_socket && !input.full_icon);
     if faded { "frameDisabled" } else { "frame" }
 }
 
 /// Upstream draws a socket, or a notable that holds a jewel, as its frame without an icon.
 fn is_socket_art(node: &GraphNode) -> bool {
-    node.kind == NodeKind::Socket || node.contain_jewel_socket
+    node.kind == NodeStyle::Socket || node.contain_jewel_socket
 }
 
 fn icon<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> Option<NodePart<'a>> {
     let node = input.node;
-    if is_socket_art(node) || node.kind == NodeKind::Start {
+    if is_socket_art(node) || node.kind == NodeStyle::Start {
         return None;
     }
     let category = if input.full_icon {
@@ -125,7 +125,7 @@ pub(super) fn node_art<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> NodeAr
         hidden: false,
         effect: art.sized_part("masteryActiveEffect", effect, EFFECT_RADIUS),
         icon: icon(art, input),
-        clip_icon: node.kind != NodeKind::Mastery && !is_socket_art(node),
+        clip_icon: node.kind != NodeStyle::Mastery && !is_socket_art(node),
         frame: art.sized_part(
             frame_category(input),
             frame_key(node, input.state),

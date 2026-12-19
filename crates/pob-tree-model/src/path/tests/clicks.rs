@@ -3,18 +3,18 @@
 use pob_core::Game;
 
 use super::{chain_graph, kinds_graph, set};
-use crate::layout::{GraphNode, NodeKind, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::overlay::{WeaponSet, WeaponSetNodes};
 use crate::path::{GlobalNodeBlock, NodeClick, PathFinder};
 use crate::test_support::{graph, node};
 
 /// 1 - 10 (a node of `kind`), 3 - 10, and 7 with no edge.
-fn global_graph(kind: NodeKind) -> TreeGraph {
+fn global_graph(kind: NodeStyle) -> TreeGraph {
     kinds_graph(
         &[
-            (1, NodeKind::Normal),
-            (3, NodeKind::Normal),
-            (7, NodeKind::Normal),
+            (1, NodeStyle::Normal),
+            (3, NodeStyle::Normal),
+            (7, NodeStyle::Normal),
             (10, kind),
         ],
         &[(1, 10), (3, 10)],
@@ -41,7 +41,7 @@ fn blocked(warning: &str, tip: &str) -> GlobalNodeBlock {
 
 #[test]
 fn blocks_a_global_node_in_a_weapon_set() {
-    let keystone = global_graph(NodeKind::Keystone);
+    let keystone = global_graph(NodeStyle::Keystone);
     let none = WeaponSetNodes::default();
     let set1 = Some(WeaponSet::First);
     assert_eq!(
@@ -51,7 +51,7 @@ fn blocks_a_global_node_in_a_weapon_set() {
             "Tip: Switch to main tree (Alt+scroll) to allocate keystones",
         ))
     );
-    let notable = global_graph(NodeKind::Notable);
+    let notable = global_graph(NodeStyle::Notable);
     assert_eq!(block(&notable, &[1], &none, set1), None);
     // No path reaches the keystone from 7.
     assert_eq!(block(&keystone, &[7], &none, set1), None);
@@ -64,21 +64,21 @@ fn blocks_a_global_node_next_to_the_nodes_of_a_weapon_set() {
         ..WeaponSetNodes::default()
     };
     assert_eq!(
-        block(&global_graph(NodeKind::Socket), &[1, 3], &sets, None),
+        block(&global_graph(NodeStyle::Socket), &[1, 3], &sets, None),
         Some(blocked(
             "Cannot allocate jewel sockets - connected to weapon set nodes",
             "Tip: Deallocate weapon set nodes in the connection path to allow allocation",
         ))
     );
     assert_eq!(
-        block(&global_graph(NodeKind::Keystone), &[1, 7], &sets, None),
+        block(&global_graph(NodeStyle::Keystone), &[1, 7], &sets, None),
         None
     );
 }
 
 #[test]
 fn keeps_an_allocated_main_tree_global_node_from_a_weapon_set() {
-    let keystone = global_graph(NodeKind::Keystone);
+    let keystone = global_graph(NodeStyle::Keystone);
     let none = WeaponSetNodes::default();
     assert_eq!(
         block(&keystone, &[10], &none, Some(WeaponSet::Second)),
@@ -101,7 +101,7 @@ fn keeps_an_allocated_main_tree_global_node_from_a_weapon_set() {
 #[test]
 fn allocates_a_keystone_from_the_main_tree_only() {
     let graph = kinds_graph(
-        &[(1, NodeKind::Start), (10, NodeKind::Keystone)],
+        &[(1, NodeStyle::Start), (10, NodeStyle::Keystone)],
         &[(1, 10)],
     );
     let (allocated, sets) = (set(&[1]), WeaponSetNodes::default());
@@ -138,10 +138,10 @@ fn allocates_a_path_or_the_trace_that_ends_at_the_node() {
 
 #[test]
 fn allocates_an_ascendancy_node_in_the_main_tree_on_a_weapon_set_click() {
-    let mut nodes = vec![node(1, NodeKind::Normal, 0.0, 0.0)];
+    let mut nodes = vec![node(1, NodeStyle::Normal, 0.0, 0.0)];
     nodes.push(GraphNode {
         ascendancy_name: Some("Oracle".to_owned()),
-        ..node(2, NodeKind::Normal, 1.0, 0.0)
+        ..node(2, NodeStyle::Normal, 1.0, 0.0)
     });
     let graph = graph(Game::Poe2, nodes, &[]);
     let (allocated, sets) = (set(&[]), WeaponSetNodes::default());

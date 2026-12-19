@@ -26,7 +26,7 @@ use crate::actions::{
 };
 use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
-use crate::sidebar::{SidebarEvent, SidebarView};
+use crate::sidebar::{SidebarEvent, SidebarPanel};
 use crate::tabs::TabId;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
 use crate::tabs::compare::CompareTab;
@@ -70,7 +70,7 @@ pub fn register_quit_handler(cx: &mut App) {
 pub struct DesktopApp {
     store: Entity<WorkbenchStore>,
     header: Entity<HeaderView>,
-    sidebar: Entity<SidebarView>,
+    sidebar: Entity<SidebarPanel>,
     tree: Entity<TreeTab>,
     skills: Entity<SkillsTab>,
     items: Entity<ItemsTab>,
@@ -99,7 +99,7 @@ impl DesktopApp {
     /// Creates the desktop shell bound to `store` and registers the window close guard.
     pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let header = cx.new(|cx| HeaderView::new(store.clone(), window, cx));
-        let sidebar = cx.new(|cx| SidebarView::new(store.clone(), window, cx));
+        let sidebar = cx.new(|cx| SidebarPanel::new(store.clone(), window, cx));
         let tree = cx.new(|cx| TreeTab::new(store.clone(), window, cx));
         let skills = cx.new(|cx| SkillsTab::new(store.clone(), window, cx));
         let items = cx.new(|cx| ItemsTab::new(store.clone(), tree.clone(), window, cx));
@@ -198,9 +198,9 @@ impl DesktopApp {
         &self.store
     }
 
-    /// Left sidebar view entity.
+    /// Left sidebar panel entity.
     #[must_use]
-    pub const fn sidebar(&self) -> &Entity<SidebarView> {
+    pub const fn sidebar(&self) -> &Entity<SidebarPanel> {
         &self.sidebar
     }
 

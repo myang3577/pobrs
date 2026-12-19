@@ -6,7 +6,7 @@ use gpui::{Context, Entity, Task};
 use pob_app::{GemPick, NodeDiffPreview};
 use pob_core::Game;
 use pob_core::tree_annotations::NodeGrantedSkill;
-use pob_tree_model::layout::NodeKind;
+use pob_tree_model::layout::NodeStyle;
 use pob_tree_model::path::{PreviewRequest, needs_alone_preview, preview_request};
 use pob_workbench::settings::view_state::ViewStateChange;
 use rustc_hash::FxHashMap;
@@ -109,7 +109,7 @@ impl DiffState {
         revision: u64,
         alloc_mode: u32,
         node_id: u32,
-        kind: NodeKind,
+        kind: NodeStyle,
         path: Option<&[u32]>,
         access: fn(&mut V) -> &mut Self,
         on_updated: fn(&mut V, &mut Context<V>),

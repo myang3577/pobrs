@@ -19,7 +19,7 @@ use rubigo::layers;
 use super::CompareSummary;
 use super::report::has_tooltip;
 use crate::widgets::item_card::ItemCardView;
-use crate::widgets::passive_tooltip::{HeaderArt, PassiveTooltip};
+use crate::widgets::passive_tooltip::{HeaderSlices, PassiveTooltip};
 
 /// Gap between the pointer and the tooltip.
 const GAP: f32 = 12.;
@@ -93,7 +93,7 @@ impl CompareSummary {
                 let manifest = self.node_views.manifest.clone();
                 let header = manifest
                     .as_deref()
-                    .and_then(|manifest| HeaderArt::of(manifest, &node, false));
+                    .and_then(|manifest| HeaderSlices::of(manifest, &node, false));
                 Some(
                     PassiveTooltip::new(node)
                         .header(header)

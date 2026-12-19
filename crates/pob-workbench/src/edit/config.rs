@@ -2,7 +2,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::{CustomModifierInput, StatDelta};
+use pob_app::{CustomModifierInput, PreviewStatDelta};
 use pob_data_gen::game_data::ConfigOptionValue;
 
 use crate::{BuildView, Workbench};
@@ -77,7 +77,7 @@ impl Workbench {
         &self,
         id: &str,
         value: ConfigOptionValue,
-    ) -> Result<Vec<StatDelta>, WorkbenchError> {
+    ) -> Result<Vec<PreviewStatDelta>, WorkbenchError> {
         self.lock()?
             .preview_config_value(id, value)
             .map_err(WorkbenchError::from)
@@ -92,7 +92,7 @@ impl Workbench {
         &self,
         index: usize,
         enabled: bool,
-    ) -> Result<Vec<StatDelta>, WorkbenchError> {
+    ) -> Result<Vec<PreviewStatDelta>, WorkbenchError> {
         self.lock()?
             .preview_custom_mod_block(index, enabled)
             .map_err(WorkbenchError::from)

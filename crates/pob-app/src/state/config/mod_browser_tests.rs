@@ -8,7 +8,7 @@ use pob_data_gen::tree::{NodeKind, TreeAlternateAscendancy, TreeNode};
 use super::mod_browser::{ModBrowserEntry, build_mod_browser_entries, mod_template, sort_key};
 use super::mod_lines::check_custom_mod_lines;
 use super::tests::mod_block;
-use crate::{AppState, StatDelta};
+use crate::{AppState, PreviewStatDelta};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -286,11 +286,11 @@ fn preview_custom_mod_block_computes_toggle_delta_without_mutating_build() -> Te
     // Same-state or empty block returns no deltas.
     assert_eq!(
         state.preview_custom_mod_block(0, true)?,
-        [] as [StatDelta; 0]
+        [] as [PreviewStatDelta; 0]
     );
     assert_eq!(
         state.preview_custom_mod_block(9, false)?,
-        [] as [StatDelta; 0]
+        [] as [PreviewStatDelta; 0]
     );
 
     // Build must remain untouched.
@@ -298,7 +298,7 @@ fn preview_custom_mod_block_computes_toggle_delta_without_mutating_build() -> Te
     state.set_custom_modifier_blocks(vec![mod_block("Default", true, "")])?;
     assert_eq!(
         state.preview_custom_mod_block(0, false)?,
-        [] as [StatDelta; 0]
+        [] as [PreviewStatDelta; 0]
     );
     Ok(())
 }
