@@ -1,31 +1,31 @@
-//! Failures when downloading a shared build.
+//! Failures of a download from a build site or an upload to it.
 
-/// The reason a build download failed.
+/// The reason a download or an upload of a build failed.
 #[derive(Debug, thiserror::Error)]
-pub enum DownloadError {
+pub enum TransferError {
     /// The site could not be reached.
     #[error(transparent)]
     Request(#[from] ureq::Error),
     /// The Windows HTTP transport failed.
     #[cfg(windows)]
-    #[error("the download failed: {0}")]
+    #[error("the request failed: {0}")]
     SystemRequest(#[source] Box<dyn std::error::Error + Send + Sync>),
     /// The response could not be read.
-    #[error("the download failed: {0}")]
+    #[error("the answer of the site could not be read: {0}")]
     Read(#[source] std::io::Error),
     /// The response exceeded the build code size limit.
-    #[error("the download is too large for a build")]
+    #[error("the answer of the site is too large for a build")]
     TooLarge,
     /// The response had no body.
     #[error("the site sent no data")]
     Empty,
     /// The response was not UTF-8 text.
-    #[error("the download is not text")]
+    #[error("the answer of the site is not text")]
     Encoding,
     /// A redirect points outside the supported build sites.
     #[error("the site sent the app to an address that is not a build site")]
     RedirectSite,
-    /// The download exceeded its time limit.
+    /// The transfer exceeded its time limit.
     #[error("the site took too long")]
     Timeout,
     /// The redirect destination could not be parsed.
@@ -40,4 +40,7 @@ pub enum DownloadError {
     /// The download exceeded its redirect limit.
     #[error("the site sent too many redirects")]
     RedirectLimit,
+    /// The answer to an upload is not the ID of a build.
+    #[error("the site did not send a link to the build")]
+    InvalidBuildId,
 }
