@@ -24,7 +24,7 @@ pub struct PreviewGem<'a> {
 pub struct PreviewGemGroup<'a> {
     /// The group label, else its slot, else the name of its first gem.
     pub title: &'a str,
-    /// The slot of a labelled group, when it is not the label.
+    /// The slot of a labeled group, when it is not the label.
     pub slot_badge: Option<&'a str>,
     /// The name of the item or passive that grants the group.
     pub source: Option<&'a str>,
