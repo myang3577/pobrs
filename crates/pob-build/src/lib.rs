@@ -105,6 +105,8 @@ pub use saved_builds::{
 };
 
 #[cfg(test)]
+mod edit_and_preview_tests;
+#[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
 mod history_tests;
@@ -112,5 +114,3 @@ mod history_tests;
 mod notes_tests;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod workbench_edit_tests;

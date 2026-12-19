@@ -37,19 +37,36 @@ fn build_name(session: &BuildSession) -> Result<Option<String>, Box<dyn std::err
 fn ids_count_each_kind_and_are_never_reused() -> TestResult {
     let fixture = DesktopFixture::new("session_ids")?;
     let sessions = sessions(&fixture);
-    let (w1, _) = sessions.open(SessionKind::Window);
-    let (w2, _) = sessions.open(SessionKind::Window);
-    let (s1, _) = sessions.open(SessionKind::Windowless);
+    let (w1, _) = sessions.open(SessionKind::Window, Game::Poe1);
+    let (w2, _) = sessions.open(SessionKind::Window, Game::Poe1);
+    let (s1, _) = sessions.open(SessionKind::Windowless, Game::Poe1);
     assert_eq!([w1, w2, s1].map(|id| id.to_string()), ["w1", "w2", "s1"]);
     assert_eq!(s1.kind(), SessionKind::Windowless);
 
     assert!(sessions.close(&w2));
     assert!(!sessions.close(&w2), "a closed session closes once");
     assert!(sessions.get(&w2).is_none());
-    let (w3, _) = sessions.open(SessionKind::Window);
+    let (w3, _) = sessions.open(SessionKind::Window, Game::Poe1);
     assert_eq!(w3.to_string(), "w3");
     assert_eq!(ids(&sessions), ["w1", "s1", "w3"]);
     assert!(sessions.get(&s1).is_some());
+    Ok(())
+}
+
+#[test]
+fn a_session_opens_with_a_clean_build_of_its_game() -> TestResult {
+    let fixture = DesktopFixture::new("session_open_game")?;
+    let data = fixture.write_game_data(Game::Poe2, "data")?;
+    let sessions = sessions(&fixture);
+    let (_, before) = sessions.open(SessionKind::Window, Game::Poe2);
+    sessions.load_game_data(&Ok(data));
+    let (_, after) = sessions.open(SessionKind::Window, Game::Poe2);
+    for session in [&before, &after] {
+        let view = session.build_view()?.ok_or("missing view")?;
+        assert_eq!(view.game, Game::Poe2);
+        assert!(view.evaluated, "the blank build gets the loaded data");
+        assert!(!view.session.is_dirty);
+    }
     Ok(())
 }
 
@@ -58,7 +75,7 @@ fn sessions_share_one_copy_of_the_game_data() -> TestResult {
     let fixture = DesktopFixture::new("shared_game_data")?;
     let data = fixture.write_game_data(Game::Poe1, "data")?;
     let sessions = sessions(&fixture);
-    let (_, before) = sessions.open(SessionKind::Window);
+    let (_, before) = sessions.open(SessionKind::Window, Game::Poe1);
     let blank = before.build_view()?.ok_or("missing view")?;
     assert_eq!(blank.allocated_nodes, Vec::<u32>::new());
 
@@ -68,7 +85,7 @@ fn sessions_share_one_copy_of_the_game_data() -> TestResult {
         .game_data_shared(Game::Poe1)
         .ok_or("the first load did not reach the open session")?;
     sessions.clone().load_game_data(&Ok(data));
-    let (_, after) = sessions.open(SessionKind::Windowless);
+    let (_, after) = sessions.open(SessionKind::Windowless, Game::Poe1);
     for session in [&before, &after] {
         let view = session.build_view()?.ok_or("missing view")?;
         assert!(view.evaluated);
@@ -87,8 +104,8 @@ fn sessions_share_one_copy_of_the_game_data() -> TestResult {
 fn renaming_or_deleting_a_saved_build_updates_every_session() -> TestResult {
     let fixture = DesktopFixture::new("shared_saved_build")?;
     let sessions = sessions(&fixture);
-    let (_, first) = sessions.open(SessionKind::Window);
-    let (other_id, other) = sessions.open(SessionKind::Window);
+    let (_, first) = sessions.open(SessionKind::Window, Game::Poe1);
+    let (other_id, other) = sessions.open(SessionKind::Window, Game::Poe1);
     first.import_build(POE1_XML)?;
     first.save_build("Alpha")?;
     other.load_saved_build("Alpha")?;
@@ -116,7 +133,7 @@ fn concurrent_shared_item_writes_keep_every_item() -> TestResult {
     let sessions = sessions(&fixture);
     let writers: Vec<_> = (0..2)
         .map(|writer| {
-            let (_, session) = sessions.open(SessionKind::Windowless);
+            let (_, session) = sessions.open(SessionKind::Windowless, Game::Poe1);
             std::thread::spawn(move || {
                 for item in 0..ITEMS {
                     let text = format!("Rarity: NORMAL\nItem {writer}-{item}\nIron Ring");
@@ -129,7 +146,7 @@ fn concurrent_shared_item_writes_keep_every_item() -> TestResult {
     for writer in writers {
         writer.join().map_err(|_| "writer panicked")??;
     }
-    let (_, reader) = sessions.open(SessionKind::Window);
+    let (_, reader) = sessions.open(SessionKind::Window, Game::Poe1);
     assert_eq!(reader.list_shared_items()?.len(), 2 * ITEMS);
     Ok(())
 }
@@ -137,7 +154,7 @@ fn concurrent_shared_item_writes_keep_every_item() -> TestResult {
 #[test]
 fn revision_counts_edits_and_build_replacements() -> TestResult {
     let fixture = DesktopFixture::new("session_revision")?;
-    let (_, session) = sessions(&fixture).open(SessionKind::Window);
+    let (_, session) = sessions(&fixture).open(SessionKind::Window, Game::Poe1);
     let start = session.revision()?;
 
     session.set_build_header(Some(10), "Marauder", None, None)?;

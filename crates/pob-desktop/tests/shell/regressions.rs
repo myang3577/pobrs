@@ -4,7 +4,7 @@
 use gpui::{Entity, Focusable, Modifiers, TestAppContext, VisualTestContext, Window};
 use pob_core::Game;
 use pob_desktop::actions::{CloseBuild, Quit, Redo, Undo};
-use pob_desktop::{DesktopApp, SessionController};
+use pob_desktop::{DesktopApp, SessionController, windows};
 
 use super::{level_and_history, open_shell, seed_saved_build, write_both_games};
 use crate::support::new_fixture;
@@ -43,7 +43,11 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
     visual.run_until_parked();
     assert!(!app.read_with(visual, |view, _| view.is_about_open()));
 
-    // Clean Quit after window.blur does not open an unsaved-changes prompt.
+    // Dirty Quit while focus is None still routes through the guarded quit prompt.
+    session.update(visual, |s, cx| {
+        s.run_edit(|session| session.update_notes("Unsaved".to_owned()), cx);
+    });
+    visual.run_until_parked();
     visual.update(|window, cx| {
         window.blur(cx);
         assert!(
@@ -53,7 +57,13 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
     });
     visual.dispatch_action(Quit);
     visual.run_until_parked();
-    assert!(!app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
+    assert!(
+        app.read_with(visual, |view, _| view.is_unsaved_prompt_open()),
+        "dirty Quit must prompt even when window focus is None"
+    );
+    app.update(visual, DesktopApp::cancel_pending_guard);
+    visual.run_until_parked();
+    assert!(!visual.update(|_, cx| windows::is_quitting(cx)));
 
     // After blur + frame settle, DesktopApp restores root focus so shortcuts keep working.
     visual.update(Window::blur);
@@ -67,18 +77,14 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
     visual.simulate_keystrokes("f1");
     visual.run_until_parked();
 
-    // Dirty Quit while focus is None still routes through the guarded quit prompt.
-    session.update(visual, |s, cx| {
-        s.run_edit(|session| session.update_notes("Unsaved".to_owned()), cx);
-    });
+    // Clean Quit after window.blur quits without an unsaved-changes prompt.
+    session.update(visual, |s, cx| s.new_build(Game::Poe1, cx));
     visual.run_until_parked();
     visual.update(Window::blur);
     visual.dispatch_action(Quit);
     visual.run_until_parked();
-    assert!(
-        app.read_with(visual, |view, _| view.is_unsaved_prompt_open()),
-        "dirty Quit must prompt even when window focus is None"
-    );
+    assert!(!app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
+    assert!(visual.update(|_, cx| windows::is_quitting(cx)));
 }
 
 #[gpui::test]

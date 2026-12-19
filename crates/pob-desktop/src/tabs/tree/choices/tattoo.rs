@@ -360,7 +360,7 @@ mod tests {
 
         let dir = std::env::temp_dir().join("pobrs-tattoo-test");
         let mut build = Sessions::new(dir.join("builds"), dir.join("settings.json"))
-            .open(SessionKind::Window)
+            .open(SessionKind::Window, Game::Poe1)
             .1
             .new_build(Game::Poe1)?;
         build.node_overrides = vec![

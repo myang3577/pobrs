@@ -3,13 +3,11 @@
 
 mod tooltips;
 
-use gpui::{AppContext, Modifiers, MouseButton, TestAppContext, VisualTestContext};
+use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use pob_core::Game;
-use pob_session::{SessionKind, Sessions};
 
-use crate::actions::{self, SelectTab2};
-use crate::tabs::test_support::new_fixture;
-use crate::{DesktopApp, SessionController, register_quit_handler};
+use crate::actions::SelectTab2;
+use crate::tabs::test_support::{new_fixture, open_shell};
 
 fn press_selector(selector: &'static str, visual: &mut VisualTestContext) {
     let _ = visual.refresh();
@@ -31,23 +29,7 @@ fn closing_gem_picker_and_switching_groups_cancel_running_ranking(cx: &mut TestA
     assert!(fixture.write_game_data(Game::Poe1, "data").is_ok());
     assert!(fixture.write_game_data(Game::Poe2, "data").is_ok());
 
-    assert!(cx.update(rubigo::init).is_ok());
-    cx.update(actions::bind_keys);
-    cx.update(register_quit_handler);
-    let session = cx.new(|cx| {
-        let sessions = Sessions::new(
-            fixture.root().join("builds"),
-            fixture.root().join("settings.json"),
-        );
-        let (_, session) = sessions.open(SessionKind::Window);
-        SessionController::new(sessions, session, Ok(data_dir), cx)
-    });
-    let app_session = session.clone();
-    let (app, visual) = cx.add_window_view(move |window, cx| {
-        window.activate_window();
-        DesktopApp::new(app_session, window, cx)
-    });
-    visual.run_until_parked();
+    let (app, _, visual) = open_shell(&fixture, data_dir, cx);
     visual.dispatch_action(SelectTab2);
     visual.run_until_parked();
 

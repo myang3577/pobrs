@@ -19,7 +19,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 pub(super) fn load_poe1_data(sessions: &Sessions, data_dir: PathBuf) -> TestResult {
     sessions.load_game_data(&Ok(data_dir));
-    let (_, session) = sessions.open(SessionKind::Windowless);
+    let (_, session) = sessions.open(SessionKind::Windowless, Game::Poe1);
     assert_eq!(session.status()?.session_status.loaded_games, [Game::Poe1]);
     Ok(())
 }
@@ -180,7 +180,7 @@ fn decodes_exported_sprite_sheet_to_rgba_pixels() -> TestResult {
 
     let sessions = sessions(&temp);
     sessions.load_game_data(&Ok(data));
-    let (_, session) = sessions.open(SessionKind::Windowless);
+    let (_, session) = sessions.open(SessionKind::Windowless, Game::Poe1);
     assert!(
         session
             .status()?

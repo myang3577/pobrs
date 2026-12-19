@@ -27,8 +27,8 @@ impl TempDir {
 
     pub(super) fn open_pair(&self) -> (BuildSession, BuildSession) {
         let sessions = self.sessions();
-        let (_, first) = sessions.open(SessionKind::Window);
-        let (_, other) = sessions.open(SessionKind::Window);
+        let (_, first) = sessions.open(SessionKind::Window, Game::Poe1);
+        let (_, other) = sessions.open(SessionKind::Window, Game::Poe1);
         (first, other)
     }
 }
@@ -82,7 +82,7 @@ fn an_item_of_one_build_can_go_into_another_build_of_the_game() -> TestResult {
 #[test]
 fn a_stale_shared_item_delete_keeps_the_replacement() -> TestResult {
     let dir = TempDir::new("stale_shared_item")?;
-    let (_, original) = dir.sessions().open(SessionKind::Window);
+    let (_, original) = dir.sessions().open(SessionKind::Window, Game::Poe1);
     original.share_item_text(RING)?;
 
     let (first, other) = dir.open_pair();

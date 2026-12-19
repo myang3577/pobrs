@@ -1,10 +1,11 @@
-//! Toasts: short messages in a stack at the bottom left of the window, each with a Dismiss button.
+//! Toasts: short messages in a stack at the bottom left of the window that raised them, each with a
+//! Dismiss button.
 
 use std::time::Duration;
 
 use gpui::{
     Animation, AnimationExt, App, ElementId, FontWeight, Global, IntoElement, Role, SharedString,
-    StyleRefinement, Window, div, ease_out_quint, prelude::*, relative,
+    StyleRefinement, Window, WindowId, div, ease_out_quint, prelude::*, relative,
 };
 
 use crate::Theme;
@@ -17,53 +18,71 @@ const SHOW_DURATION: Duration = Duration::from_millis(250);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ToastId(u64);
 
-/// The shown toasts, oldest first. [`crate::init`] sets this global; a view that shows a
-/// [`ToastStack`] observes it.
+/// A shown toast and the window that shows it.
+struct Toast {
+    id: ToastId,
+    window: WindowId,
+    message: SharedString,
+}
+
+/// The shown toasts of all windows, oldest first. [`crate::init`] sets this global and removes
+/// the toasts of a window when it closes; a view that shows a [`ToastStack`] observes it.
 #[derive(Default)]
 pub struct Toasts {
-    shown: Vec<(ToastId, SharedString)>,
+    shown: Vec<Toast>,
     next_id: u64,
 }
 
 impl Global for Toasts {}
 
 impl Toasts {
-    /// Shows a toast. The first line of `message` is its title, and the other lines its body.
-    pub fn add(message: impl Into<SharedString>, cx: &mut App) -> ToastId {
+    /// Shows a toast in the window `window`. The first line of `message` is its title, and the
+    /// other lines its body.
+    pub fn add(window: WindowId, message: impl Into<SharedString>, cx: &mut App) -> ToastId {
         let message = message.into();
         cx.update_global(|toasts: &mut Self, _| {
             toasts.next_id += 1;
             let id = ToastId(toasts.next_id);
-            toasts.shown.push((id, message));
+            toasts.shown.push(Toast {
+                id,
+                window,
+                message,
+            });
             id
         })
     }
 
     /// Hides the toast `id`. An ID that is not shown does nothing.
     pub fn remove(id: ToastId, cx: &mut App) {
-        if !cx
-            .global::<Self>()
-            .shown
-            .iter()
-            .any(|(shown, _)| *shown == id)
-        {
-            return;
-        }
-        cx.update_global(|toasts: &mut Self, _| toasts.shown.retain(|(shown, _)| *shown != id));
+        Self::remove_where(|toast| toast.id == id, cx);
     }
 
-    /// The messages of the shown toasts, oldest first.
+    /// Hides the toasts of the window `window`, which closed.
+    pub(crate) fn remove_window(window: WindowId, cx: &mut App) {
+        Self::remove_where(|toast| toast.window == window, cx);
+    }
+
+    /// Hides the matching toasts. It notifies observers only when a toast hides.
+    fn remove_where(matches: impl Fn(&Toast) -> bool, cx: &mut App) {
+        if !cx.global::<Self>().shown.iter().any(&matches) {
+            return;
+        }
+        cx.update_global(|toasts: &mut Self, _| toasts.shown.retain(|toast| !matches(toast)));
+    }
+
+    /// The messages of the shown toasts of the window `window`, oldest first.
     #[must_use]
-    pub fn messages(cx: &App) -> Vec<SharedString> {
+    pub fn messages(window: WindowId, cx: &App) -> Vec<SharedString> {
         cx.global::<Self>()
             .shown
             .iter()
-            .map(|(_, message)| message.clone())
+            .filter(|toast| toast.window == window)
+            .map(|toast| toast.message.clone())
             .collect()
     }
 }
 
-/// The shown [`Toasts`], at the bottom left of the parent, the oldest at the bottom.
+/// The shown [`Toasts`] of its window, at the bottom left of the parent, the oldest at the bottom.
 #[derive(IntoElement)]
 #[must_use]
 pub struct ToastStack {
@@ -88,13 +107,15 @@ impl Styled for ToastStack {
 }
 
 impl RenderOnce for ToastStack {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = Theme::get(cx);
+        let window = window.window_handle().window_id();
         let cards: Vec<_> = cx
             .global::<Toasts>()
             .shown
             .iter()
-            .map(|(id, message)| toast_card(*id, message, theme))
+            .filter(|toast| toast.window == window)
+            .map(|toast| toast_card(toast.id, &toast.message, theme))
             .collect();
         let mut stack = div()
             .id(self.id)

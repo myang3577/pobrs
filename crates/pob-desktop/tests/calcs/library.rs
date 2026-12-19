@@ -32,7 +32,7 @@ fn monster_session(
     let root = fixture.root();
     let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
     sessions.load_game_data(&Ok(data_dir));
-    let (_, session) = sessions.open(SessionKind::Window);
+    let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
     assert!(
         session
             .status()?

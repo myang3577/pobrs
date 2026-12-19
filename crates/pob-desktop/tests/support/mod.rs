@@ -2,11 +2,11 @@
 
 use std::path::PathBuf;
 
-use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
+use gpui::{Bounds, Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
-use pob_desktop::{DesktopApp, SessionController, actions, register_quit_handler};
+use pob_desktop::{DesktopApp, SessionController, StartupBuild, actions, windows};
 use pob_fixtures::DesktopFixture;
-use pob_session::{SessionKind, Sessions};
+use pob_session::Sessions;
 
 /// Creates the fixture `label`. A failure fails the test: callers return early on `None` only
 /// because the lints forbid `expect`.
@@ -29,6 +29,7 @@ pub(crate) fn write_both_games(fixture: &DesktopFixture) -> PathBuf {
     dir
 }
 
+/// Sets up the app as [`init_app`] does and opens its first window.
 pub(crate) fn open_shell<'a>(
     fixture: &DesktopFixture,
     data_dir: PathBuf,
@@ -38,18 +39,54 @@ pub(crate) fn open_shell<'a>(
     Entity<SessionController>,
     &'a mut VisualTestContext,
 ) {
+    let _ = init_app(fixture, data_dir, cx);
+    open_app_window(Game::Poe1, StartupBuild::LastBuild, cx)
+}
+
+/// Sets up the app as `main` does, with the sessions of `fixture` and the game data in
+/// `data_dir`. Returns the sessions of the app.
+pub(crate) fn init_app(
+    fixture: &DesktopFixture,
+    data_dir: PathBuf,
+    cx: &mut TestAppContext,
+) -> Sessions {
     assert!(cx.update(rubigo::init).is_ok());
     cx.update(actions::bind_keys);
-    cx.update(register_quit_handler);
     let sessions = Sessions::new(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     );
-    let (_, session) = sessions.open(SessionKind::Window);
-    let session = cx.new(|cx| SessionController::new(sessions, session, Ok(data_dir), cx));
-    let session_for_window = session.clone();
-    let (app, visual) =
-        cx.add_window_view(move |window, cx| DesktopApp::new(session_for_window, window, cx));
+    let app_sessions = sessions.clone();
+    cx.update(|cx| windows::init(app_sessions, Ok(data_dir), cx));
+    sessions
+}
+
+/// Opens a window of the app that [`open_shell`] set up, as New Window does.
+pub(crate) fn open_app_window(
+    game: Game,
+    startup: StartupBuild,
+    cx: &mut TestAppContext,
+) -> (
+    Entity<DesktopApp>,
+    Entity<SessionController>,
+    &mut VisualTestContext,
+) {
+    let opening = cx.update(|cx| windows::open_window(game, startup, cx));
+    let window = cx.foreground_executor().block_test(opening);
+    assert!(
+        window.is_ok(),
+        "open the window: {:?}",
+        window.as_ref().err()
+    );
+    let window = window.unwrap_or_else(|_| unreachable!("the window opened"));
+    let visual = VisualTestContext::from_window(window.into(), cx).into_mut();
+    let app = window
+        .root(visual)
+        .unwrap_or_else(|_| unreachable!("the window is open"));
+    let session = app.read_with(visual, |app, _| app.session().clone());
+    // The size of a test window that `add_window_view` opens, which the layout tests expect.
+    let maximized = visual.update(|_, cx| Bounds::maximized(None, cx));
+    visual.simulate_resize(maximized.size);
     visual.update(|window, _| window.activate_window());
     visual.run_until_parked();
     (app, session, visual)

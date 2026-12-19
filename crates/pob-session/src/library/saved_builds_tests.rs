@@ -102,8 +102,8 @@ fn save_and_load_update_active_build_name_and_dirty_state() -> TestResult {
 fn deleting_a_build_waits_for_its_save_to_update_the_session() -> TestResult {
     let dir = TempDir::new("save_delete")?;
     let sessions = Sessions::new(dir.0.join("builds"), dir.0.join("settings.json"));
-    let (_, saving) = sessions.open(SessionKind::Window);
-    let (_, deleting) = sessions.open(SessionKind::Window);
+    let (_, saving) = sessions.open(SessionKind::Window, Game::Poe1);
+    let (_, deleting) = sessions.open(SessionKind::Window, Game::Poe1);
     saving.import_build(BUILD_A)?;
     saving.save_build("Alpha")?;
     deleting.load_saved_build("Alpha")?;
@@ -136,7 +136,7 @@ fn deleting_a_build_waits_for_its_save_to_update_the_session() -> TestResult {
         assert_eq!(view.session.active_build_name, None);
         assert!(view.session.is_dirty);
     }
-    let (_, reopened) = sessions.open(SessionKind::Window);
+    let (_, reopened) = sessions.open(SessionKind::Window, Game::Poe1);
     assert_eq!(reopened.reopen_last_build(), None);
     Ok(())
 }

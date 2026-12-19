@@ -13,7 +13,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
         "Ctrl/Cmd+I",
         "Open the Import/Export tab with the focus in the import box",
     ),
-    ("Ctrl/Cmd+N", "New build (in Saved builds)"),
+    ("Ctrl/Cmd+N", "New window, or new build in Saved builds"),
     ("Ctrl/Cmd+S", "Save the build, or name it in Saved builds"),
     (
         "Ctrl+W",

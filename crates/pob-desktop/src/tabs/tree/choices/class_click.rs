@@ -101,7 +101,7 @@ mod tests {
     ) -> Result<BuildView, Box<dyn std::error::Error>> {
         let dir = std::env::temp_dir().join("pobrs-class-click-test");
         let session = Sessions::new(dir.join("builds"), dir.join("settings.json"))
-            .open(SessionKind::Window)
+            .open(SessionKind::Window, Game::Poe1)
             .1;
         let mut view = session.new_build(Game::Poe1)?;
         view.class_name = Some(class_name.to_owned());

@@ -22,7 +22,7 @@ use guard::PendingGuard;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastStack, Toasts};
 
 use crate::actions::{
-    Quit, SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
+    SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
 };
 use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
@@ -44,27 +44,6 @@ const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
 
 /// The width of the toasts at the bottom left, as upstream `ToastNotification`.
 const TOAST_WIDTH_PX: f32 = 312.;
-
-/// Registers the global [`Quit`] handler so `Cmd-Q`, `Ctrl-Q`, and the macOS Quit menu item run
-/// the active shell's unsaved-changes guard regardless of keyboard focus.
-pub fn register_quit_handler(cx: &mut App) {
-    cx.on_action(|_: &Quit, cx| {
-        let desktop_windows: Vec<_> = cx
-            .windows()
-            .into_iter()
-            .filter_map(|handle| handle.downcast::<DesktopApp>())
-            .collect();
-        if desktop_windows.is_empty() {
-            cx.quit();
-            return;
-        }
-        for handle in desktop_windows {
-            let _ = handle.update(cx, |app, _, cx| {
-                app.request_quit(cx);
-            });
-        }
-    });
-}
 
 /// Root view of the `pobrs` GPUI desktop application.
 pub struct DesktopApp {
@@ -409,7 +388,6 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_undo))
             .on_action(cx.listener(Self::handle_redo))
             .on_action(cx.listener(Self::handle_save))
-            .on_action(cx.listener(Self::handle_quit))
             .on_action(cx.listener(Self::handle_close_build))
             .on_action(cx.listener(Self::handle_dismiss_popover))
             .on_action(cx.listener(Self::handle_toggle_about))

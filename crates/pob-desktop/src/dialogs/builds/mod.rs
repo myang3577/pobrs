@@ -14,8 +14,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui::{
-    App, AppContext, Context, Entity, EventEmitter, FocusHandle, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div, px,
+    App, AppContext, Context, Entity, EventEmitter, FocusHandle, IntoElement, KeyDownEvent,
+    ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div, px,
 };
 use pob_build::{SavedBuildList, SavedKind};
 use pob_core::Game;
@@ -23,7 +23,7 @@ use rubigo::{
     Modal, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent, Theme,
 };
 
-use crate::actions::in_text_control;
+use crate::actions::{BUILDS_DIALOG_CONTEXT, in_text_control};
 use crate::session::SessionController;
 use crate::widgets::colors;
 use forms::PendingAction;
@@ -448,7 +448,6 @@ impl Render for BuildsModal {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .on_key_down(cx.listener(Self::on_dialog_key_down))
             .child(self.render_toolbar(cx));
 
         if let Some(banner) = &self.banner {
@@ -494,6 +493,8 @@ impl Render for BuildsModal {
         }
 
         Modal::new("saved-builds-modal", "Saved builds")
+            .key_context(BUILDS_DIALOG_CONTEXT)
+            .on_key_down(cx.listener(Self::on_dialog_key_down))
             .w(px(720.))
             .on_close(move |_, cx| {
                 let _ = close_v.update(cx, |_, cx| cx.emit(BuildsModalEvent::Close));

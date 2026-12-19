@@ -29,6 +29,7 @@ pob-poe2 = { version = "0.1.0", path = "crates/pob-poe2" }
 pob-session = { version = "0.1.0", path = "crates/pob-session" }
 pob-tree-model = { version = "0.1.0", path = "crates/pob-tree-model" }
 rubigo = { version = "0.1.0", path = "crates/rubigo" }
+async-channel = "2.5.0"
 base64 = "0.23.1"
 bcn-decode = "0.1.0"
 embed-resource = "3.0.12"

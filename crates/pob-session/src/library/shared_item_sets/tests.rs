@@ -72,7 +72,7 @@ fn shares_equipment_across_builds_and_launches_with_the_selected_slot_data()
 fn a_stale_shared_item_set_delete_keeps_the_replacement() -> Result<(), Box<dyn std::error::Error>>
 {
     let dir = TempDir::new("stale_shared_item_set")?;
-    let (_, original) = dir.sessions().open(SessionKind::Window);
+    let (_, original) = dir.sessions().open(SessionKind::Window, Game::Poe1);
     original.share_item_set(1, 1)?;
 
     let (first, other) = dir.open_pair();
