@@ -4,7 +4,7 @@ use gpui::{
     Context, FocusHandle, IntoElement, KeyUpEvent, Keystroke, Modifiers, Render, TestAppContext,
     VisualTestContext, Window, div, prelude::*, px,
 };
-use rubigo::FocusableRow;
+use rubigo::{FocusableRow, Theme};
 
 #[gpui::test]
 fn tab_focuses_rows_and_enter_or_space_clicks_them(cx: &mut TestAppContext) {
@@ -51,8 +51,8 @@ impl Render for Rows {
                     cx.notify();
                 }))
         };
-        let first = row(0, cx).focusable_row(cx);
-        let second = row(1, cx).focusable_row_with(&self.handle, cx);
+        let first = row(0, cx).focusable_row(Theme::get(cx));
+        let second = row(1, cx).focusable_row_with(&self.handle, Theme::get(cx));
         div().flex().flex_col().child(first).child(second)
     }
 }

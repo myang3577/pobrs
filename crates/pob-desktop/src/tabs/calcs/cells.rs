@@ -9,6 +9,8 @@ use gpui::{
     Task, Window, div, prelude::*, rgb,
 };
 
+use rubigo::{FocusableRow, Theme};
+
 use super::inspection::InspectQuery;
 use super::popup::{BreakdownPopup, DismissBreakdown};
 use crate::session::SessionController;
@@ -218,7 +220,8 @@ fn hover_target<V: 'static>(
     (target, bounds)
 }
 
-/// A cell value that opens the breakdown of `cell`: hover previews it, and a click pins it.
+/// A cell value that opens the breakdown of `cell`: hover previews it, and a click, Enter, or Space
+/// pins it.
 pub(super) fn breakdown_button<V: 'static>(
     element_id: SharedString,
     cell: &str,
@@ -229,6 +232,7 @@ pub(super) fn breakdown_button<V: 'static>(
     let (target, bounds) = hover_target(element_id, cell, content, cx, get);
     let cell = cell.to_owned();
     target
+        .focusable_row(Theme::get(cx))
         .cursor_pointer()
         .on_click(cx.listener(move |view, _, window, cx| {
             get(view).on_click(&cell, bounds.get(), window, cx, get);

@@ -77,6 +77,8 @@ pub(crate) struct BreakdownPopup {
     preview_task: Option<Task<()>>,
     scroll: ScrollHandle,
     focus: FocusHandle,
+    /// The focus before the popup took it, which Escape gives back.
+    return_focus: Option<FocusHandle>,
     _session_subscription: Subscription,
 }
 
@@ -105,6 +107,7 @@ impl BreakdownPopup {
             preview_task: None,
             scroll: ScrollHandle::new(),
             focus: cx.focus_handle(),
+            return_focus: None,
             _session_subscription: session_subscription,
         }
     }
@@ -142,12 +145,16 @@ impl BreakdownPopup {
     /// Pins the popup. A pinned popup takes the focus for its keys.
     pub(super) fn pin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.pinned = true;
+        if !self.focus.is_focused(window) {
+            self.return_focus = window.focused(cx);
+        }
         window.focus(&self.focus, cx);
         cx.notify();
     }
 
     /// Unpins the popup.
     pub(super) fn pinned_off(&mut self, cx: &mut Context<Self>) {
+        self.return_focus = None;
         if self.pinned {
             self.pinned = false;
             cx.notify();
@@ -344,9 +351,12 @@ impl Render for BreakdownPopup {
                             }
                         },
                     ))
-                    .on_action(
-                        cx.listener(|_, _: &CloseBreakdown, _, cx| cx.emit(DismissBreakdown)),
-                    )
+                    .on_action(cx.listener(|this, _: &CloseBreakdown, window, cx| {
+                        if let Some(focus) = this.return_focus.take() {
+                            window.focus(&focus, cx);
+                        }
+                        cx.emit(DismissBreakdown);
+                    }))
                     .on_action(cx.listener(|this, _: &ScrollBreakdownUp, _, cx| {
                         this.scroll_by(px(-SCROLL_STEP), cx);
                     }))
