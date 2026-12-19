@@ -54,11 +54,12 @@ flowchart TD
   - `BuildSession` is one open build (a `BuildState`) with its views, edits, import, save, and
     load.
   - `Library` has the saved builds, shared items, and shared item sets. All sessions share it, and
-    one lock serializes the changes of the shared item and item set files.
+    it uses separate locks for saved builds and shared item files.
   - `Sessions` opens, lists, and closes sessions. A session with a window has the ID `w1`, `w2`,
     ...; a session without a window has the ID `s1`, `s2`, .... A process never reuses an ID.
     `Sessions` loads the game data of each game once and gives the same `GameData` to every
-    session. It also has the settings file and the asset store that all sessions share.
+    session. Concurrent callers wait until that load reaches the open sessions. It also has the
+    settings file and the asset store that all sessions share.
 - **`crates/pob-tree-model`**: The passive tree as data, without a UI toolkit: the positioned
   graph with orbit arcs and background art, the camera (pan, zoom, fit), the hit test, paths and
   Shift traces, the search, the art of each node and connector state, and the draw list. The draw
@@ -138,12 +139,14 @@ all of its data, also the data that `pobrs` does not use.
   path that exists is an error, as in upstream. No operation leaves the directory or follows a
   symlink in it. At launch, the first window opens the last saved build again. A rename or
   delete of a saved build changes the build name in every open session that has that build. When
-  two sessions save the same build, the last save wins, as with two upstream instances.
+  two sessions save the same build, the last save wins, as with two upstream instances. The
+  library holds its saved-build lock from path lookup through disk I/O and session updates.
 - **Shared items**: `SharedItemsStore` keeps one file for each game. It is a build that has only
   items, so a shared item keeps all of its data. The Items tab also has a shared item-set list
   in Manage Item Sets. It keeps copies of slotted equipment in an app-data file for each game.
   The `Library` lock serializes each read-modify-write of these files, so two sessions that change
-  them at the same time keep both changes.
+  them at the same time keep both changes. The library remembers the highest ID used for each
+  game and file while the process runs, so a stale selection cannot refer to a replacement.
   Dragging a shared set into a build adds fresh item IDs in one undoable edit.
 - **Items layout**: The Items tab has the 3 columns of upstream. The left column has the item set
   drop-down, one item drop-down for each slot of the active weapon set (with flask and charm check

@@ -1,5 +1,6 @@
 //! The local build library that every session of the process shares.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
@@ -16,14 +17,21 @@ pub struct Library {
 #[derive(Debug)]
 struct LibraryInner {
     builds: SavedBuildsStore,
+    saved_builds: Mutex<()>,
     shared_items: SharedItemsStore,
     shared_item_sets: PathBuf,
     /// Serializes every read-modify-write of the shared items and shared item sets files. The
     /// files have no file lock, and many sessions change them.
-    shared_files: Mutex<()>,
+    shared_files: Mutex<SharedFiles>,
     /// The builds of the sessions that use this library. A rename or delete of a saved build
     /// updates each of them.
     open_builds: Mutex<Vec<Weak<Mutex<BuildState>>>>,
+}
+
+#[derive(Debug, Default)]
+pub(super) struct SharedFiles {
+    pub(super) item_ids: HashMap<Game, u32>,
+    pub(super) item_set_ids: HashMap<Game, u32>,
 }
 
 impl Library {
@@ -35,6 +43,7 @@ impl Library {
                 shared_items: SharedItemsStore::new(builds_dir.with_file_name("shared-items")),
                 shared_item_sets: builds_dir.with_file_name("shared-item-sets"),
                 builds: SavedBuildsStore::new(builds_dir),
+                saved_builds: Mutex::default(),
                 shared_files: Mutex::default(),
                 open_builds: Mutex::default(),
             }),
@@ -47,8 +56,15 @@ impl Library {
         self.inner.builds.dir()
     }
 
-    pub(crate) fn builds(&self) -> &SavedBuildsStore {
-        &self.inner.builds
+    /// Runs a saved-build operation from path lookup through disk I/O and session updates.
+    /// Acquire this lock before any build lock.
+    pub(crate) fn with_saved_builds<T>(&self, access: impl FnOnce(&SavedBuildsStore) -> T) -> T {
+        let _saved_builds = self
+            .inner
+            .saved_builds
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        access(&self.inner.builds)
     }
 
     pub(crate) fn shared_items(&self) -> &SharedItemsStore {
@@ -61,7 +77,7 @@ impl Library {
 
     /// Holds the lock of the shared items and shared item sets files. Each file write is atomic,
     /// so the files stay valid after a panic that poisons the lock.
-    pub(crate) fn lock_shared_files(&self) -> MutexGuard<'_, ()> {
+    pub(super) fn lock_shared_files(&self) -> MutexGuard<'_, SharedFiles> {
         self.inner
             .shared_files
             .lock()

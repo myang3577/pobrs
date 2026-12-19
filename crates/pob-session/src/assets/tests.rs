@@ -67,7 +67,7 @@ fn sample_manifest(game: Game, commit: &str) -> GameAssetManifest {
 }
 
 #[test]
-fn manifest_returns_none_when_unloaded_or_absent_caches_and_invalidates_on_reload() -> TestResult {
+fn manifest_caches_results_until_the_asset_directory_changes() -> TestResult {
     let temp = DesktopFixture::new("manifest")?;
     let dir_a = temp.write_game_data(Game::Poe1, "dir_a")?;
     let dir_b = temp.write_game_data(Game::Poe1, "dir_b")?;
@@ -80,7 +80,6 @@ fn manifest_returns_none_when_unloaded_or_absent_caches_and_invalidates_on_reloa
     load_poe1_data(&sessions, dir_a.clone())?;
     assert_eq!(sessions.assets().game_asset_manifest(Game::Poe1)?, None);
 
-    // Write manifest in dir_b and load dir_b -> returns Some and caches Arc.
     let manifest_b = sample_manifest(Game::Poe1, "commit-b");
     write_desktop_asset(
         &dir_b,
@@ -88,7 +87,9 @@ fn manifest_returns_none_when_unloaded_or_absent_caches_and_invalidates_on_reloa
         "manifest.json",
         &serde_json::to_vec(&manifest_b)?,
     )?;
-    load_poe1_data(&sessions, dir_b)?;
+    sessions.load_game_data(&Ok(dir_b.clone()));
+    assert_eq!(sessions.assets().game_asset_manifest(Game::Poe1)?, None);
+    sessions.assets().set_data_dir(Game::Poe1, &dir_b);
 
     let first = sessions
         .assets()
@@ -101,7 +102,7 @@ fn manifest_returns_none_when_unloaded_or_absent_caches_and_invalidates_on_reloa
     assert_eq!(*first, manifest_b);
     assert!(Arc::ptr_eq(&first, &second), "manifest should be cached");
 
-    // Reloading dir_a (which has a different manifest) invalidates the cache.
+    // Changing back to dir_a invalidates the cache.
     let manifest_a = sample_manifest(Game::Poe1, "commit-a");
     write_desktop_asset(
         &dir_a,
@@ -109,7 +110,7 @@ fn manifest_returns_none_when_unloaded_or_absent_caches_and_invalidates_on_reloa
         "manifest.json",
         &serde_json::to_vec(&manifest_a)?,
     )?;
-    load_poe1_data(&sessions, dir_a)?;
+    sessions.assets().set_data_dir(Game::Poe1, &dir_a);
     let reloaded = sessions
         .assets()
         .game_asset_manifest(Game::Poe1)?

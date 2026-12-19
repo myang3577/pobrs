@@ -86,6 +86,8 @@ fn an_unresolved_bundled_data_dir_is_reported_for_both_games() -> TestResult {
     sessions.load_game_data(&Err(SessionError::ResourceDirectory(
         "no resource directory".to_owned(),
     )));
+    let data = fixture.write_game_data(Game::Poe1, "bundled")?;
+    sessions.load_game_data(&Ok(data));
     let status = state.status()?;
     assert_eq!(status.session_status.loaded_games, []);
     let expected = [Game::Poe1, Game::Poe2].map(|game| RestoreError {

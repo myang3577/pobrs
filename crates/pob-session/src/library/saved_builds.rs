@@ -2,10 +2,11 @@
 
 use crate::SessionError;
 
-use std::sync::Arc;
+use std::sync::{Arc, MutexGuard};
 
 use pob_build::{
-    GameData, SavedBuildList, SavedKind, active_spec, allocation_counts, evaluate_shown_build,
+    BuildState, GameData, SavedBuildList, SavedBuildsStore, SavedKind, active_spec,
+    allocation_counts, evaluate_shown_build,
 };
 use pob_core::build_xml::BuildDocument;
 
@@ -19,7 +20,7 @@ impl Library {
     ///
     /// Returns an error if the requested data cannot be read or the operation fails.
     pub fn list_saved_builds(&self) -> Result<SavedBuildList, SessionError> {
-        self.builds().list().map_err(SessionError::from)
+        self.with_saved_builds(|builds| builds.list().map_err(SessionError::from))
     }
 
     /// Creates a folder of saved builds.
@@ -28,8 +29,10 @@ impl Library {
     ///
     /// Returns an error if the requested data cannot be read or the operation fails.
     pub fn create_saved_folder(&self, path: &str) -> Result<SavedBuildList, SessionError> {
-        self.builds().create_folder(path)?;
-        self.list_saved_builds()
+        self.with_saved_builds(|builds| {
+            builds.create_folder(path)?;
+            builds.list().map_err(SessionError::from)
+        })
     }
 
     /// Copies a saved build or folder.
@@ -43,11 +46,13 @@ impl Library {
         from: &str,
         to: &str,
     ) -> Result<SavedBuildList, SessionError> {
-        match kind {
-            SavedKind::Build => self.builds().copy(from, to),
-            SavedKind::Folder => self.builds().copy_folder(from, to),
-        }?;
-        self.list_saved_builds()
+        self.with_saved_builds(|builds| {
+            match kind {
+                SavedKind::Build => builds.copy(from, to),
+                SavedKind::Folder => builds.copy_folder(from, to),
+            }?;
+            builds.list().map_err(SessionError::from)
+        })
     }
 }
 
@@ -63,28 +68,33 @@ impl BuildSession {
     ///
     /// Returns an error if the requested data cannot be read or the operation fails.
     pub fn save_build(&self, path: &str) -> Result<SavedBuildList, SessionError> {
-        let (snapshot, own_path) = {
-            let state = self.lock()?;
-            let snapshot = state.save_snapshot()?;
-            let own_path = state
-                .active_build_name()
-                .filter(|own| *own == path || *own == path.trim())
-                .map(str::to_owned);
-            (snapshot, own_path)
-        };
+        self.library
+            .with_saved_builds(|builds| self.save_build_at(builds, self.lock()?, path))
+    }
+
+    fn save_build_at(
+        &self,
+        builds: &SavedBuildsStore,
+        state: MutexGuard<'_, BuildState>,
+        path: &str,
+    ) -> Result<SavedBuildList, SessionError> {
+        let snapshot = state.save_snapshot()?;
+        let own_path = state
+            .active_build_name()
+            .filter(|own| *own == path || *own == path.trim())
+            .map(str::to_owned);
+        drop(state);
         let path = match own_path {
-            Some(own) => self
-                .library
-                .builds()
-                .save(&own, &snapshot.xml)
-                .map(|()| own),
-            None => self.library.builds().save_new(path, &snapshot.xml),
+            Some(own) => builds.save(&own, &snapshot.xml).map(|()| own),
+            None => builds.save_new(path, &snapshot.xml),
         }?;
+        #[cfg(test)]
+        super::saved_builds_tests::after_save_write();
         let mut state = self.lock()?;
         state.mark_saved_snapshot(&path, &snapshot);
         self.remember_last_build(&state);
         drop(state);
-        self.library.list_saved_builds()
+        builds.list().map_err(SessionError::from)
     }
 
     /// Saves the active build at its own path. Returns `false` when it has no saved build yet.
@@ -93,8 +103,13 @@ impl BuildSession {
     ///
     /// Returns an error if the requested data cannot be read or the operation fails.
     pub fn save_active_build(&self) -> Result<bool, SessionError> {
-        let path = self.lock()?.active_build_name().map(str::to_owned);
-        path.map_or(Ok(false), |path| self.save_build(&path).map(|_| true))
+        self.library.with_saved_builds(|builds| {
+            let state = self.lock()?;
+            let Some(path) = state.active_build_name().map(str::to_owned) else {
+                return Ok(false);
+            };
+            self.save_build_at(builds, state, &path).map(|_| true)
+        })
     }
 
     /// Makes a saved build the active build. It clears the undo history.
@@ -103,7 +118,16 @@ impl BuildSession {
     ///
     /// Returns an error if the active build cannot apply the edit or calculate the result.
     pub fn load_saved_build(&self, name: &str) -> Result<BuildView, SessionError> {
-        let xml = self.library.builds().load(name)?;
+        self.library
+            .with_saved_builds(|builds| self.load_saved_build_from(builds, name))
+    }
+
+    pub(crate) fn load_saved_build_from(
+        &self,
+        builds: &SavedBuildsStore,
+        name: &str,
+    ) -> Result<BuildView, SessionError> {
+        let xml = builds.load(name)?;
         let mut state = self.lock()?;
         let import = state.import_build(&xml)?;
         state.mark_saved(name);
@@ -124,14 +148,16 @@ impl BuildSession {
         from: &str,
         to: &str,
     ) -> Result<SavedBuildList, SessionError> {
-        let to = match kind {
-            SavedKind::Build => self.library.builds().rename(from, to),
-            SavedKind::Folder => self.library.builds().rename_folder(from, to),
-        }?;
-        self.library
-            .update_open_builds(|state| state.rename_saved(kind, from, &to));
-        self.remember_last_build(&*self.lock()?);
-        self.library.list_saved_builds()
+        self.library.with_saved_builds(|builds| {
+            let to = match kind {
+                SavedKind::Build => builds.rename(from, to),
+                SavedKind::Folder => builds.rename_folder(from, to),
+            }?;
+            self.library
+                .update_open_builds(|state| state.rename_saved(kind, from, &to));
+            self.remember_last_build(&*self.lock()?);
+            builds.list().map_err(SessionError::from)
+        })
     }
 
     /// Deletes a saved build, or a folder with all its builds.
@@ -147,14 +173,16 @@ impl BuildSession {
         kind: SavedKind,
         path: &str,
     ) -> Result<SavedBuildList, SessionError> {
-        match kind {
-            SavedKind::Build => self.library.builds().delete(path),
-            SavedKind::Folder => self.library.builds().delete_folder(path),
-        }?;
-        self.library
-            .update_open_builds(|state| state.forget_saved(kind, path));
-        self.remember_last_build(&*self.lock()?);
-        self.library.list_saved_builds()
+        self.library.with_saved_builds(|builds| {
+            match kind {
+                SavedKind::Build => builds.delete(path),
+                SavedKind::Folder => builds.delete_folder(path),
+            }?;
+            self.library
+                .update_open_builds(|state| state.forget_saved(kind, path));
+            self.remember_last_build(&*self.lock()?);
+            builds.list().map_err(SessionError::from)
+        })
     }
 }
 

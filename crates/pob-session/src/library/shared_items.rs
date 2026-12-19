@@ -47,8 +47,9 @@ impl Library {
         item: &RawItem,
     ) -> Result<Vec<SharedItemView>, SessionError> {
         {
-            let _files = self.lock_shared_files();
-            self.shared_items().add(game, item)?;
+            let mut files = self.lock_shared_files();
+            self.shared_items()
+                .add(game, item, files.item_ids.entry(game).or_default())?;
         }
         self.shared_item_views(game)
     }
@@ -56,8 +57,9 @@ impl Library {
     /// Removes a shared item of a game, then lists the shared items.
     fn remove_shared_item(&self, game: Game, id: u32) -> Result<Vec<SharedItemView>, SessionError> {
         {
-            let _files = self.lock_shared_files();
-            self.shared_items().remove(game, id)?;
+            let mut files = self.lock_shared_files();
+            self.shared_items()
+                .remove(game, id, files.item_ids.entry(game).or_default())?;
         }
         self.shared_item_views(game)
     }

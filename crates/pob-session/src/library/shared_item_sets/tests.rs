@@ -1,4 +1,5 @@
 use super::*;
+use crate::SessionKind;
 use crate::library::shared_items_tests::TempDir;
 
 #[test]
@@ -21,14 +22,9 @@ fn shares_equipment_across_builds_and_launches_with_the_selected_slot_data()
     assert_eq!(desktop.library().list_shared_item_sets(Game::Poe2)?, []);
     let id = shared[0].id;
     let relaunched = make_state();
-    let renamed = relaunched.change_shared_item_sets(|_, sets| {
-        edit_set(
-            sets,
-            SharedItemSetEdit::Rename {
-                id,
-                title: "Wand".to_owned(),
-            },
-        )
+    let renamed = relaunched.edit_shared_item_set(SharedItemSetEdit::Rename {
+        id,
+        title: "Wand".to_owned(),
     })?;
     assert_eq!(renamed[0].title, "Wand");
 
@@ -58,8 +54,7 @@ fn shares_equipment_across_builds_and_launches_with_the_selected_slot_data()
             .len(),
         1
     );
-    let removed = relaunched
-        .change_shared_item_sets(|_, sets| edit_set(sets, SharedItemSetEdit::Delete { id }))?;
+    let removed = relaunched.edit_shared_item_set(SharedItemSetEdit::Delete { id })?;
     assert_eq!(removed, []);
     assert_eq!(
         relaunched
@@ -69,6 +64,27 @@ fn shares_equipment_across_builds_and_launches_with_the_selected_slot_data()
             .items
             .len(),
         1
+    );
+    Ok(())
+}
+
+#[test]
+fn a_stale_shared_item_set_delete_keeps_the_replacement() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = TempDir::new("stale_shared_item_set")?;
+    let (_, original) = dir.sessions().open(SessionKind::Window, Game::Poe1);
+    original.share_item_set(1, 1)?;
+
+    let (first, other) = dir.open_pair();
+    let stale_id = first.library().list_shared_item_sets(Game::Poe1)?[0].id;
+    let delete = || SharedItemSetEdit::Delete { id: stale_id };
+    other.edit_shared_item_set(delete())?;
+    let replacement = other.share_item_set(1, 1)?;
+    assert!(replacement[0].id > stale_id);
+    assert!(first.edit_shared_item_set(delete()).is_err());
+    assert_eq!(
+        first.library().list_shared_item_sets(Game::Poe1)?,
+        replacement
     );
     Ok(())
 }

@@ -173,9 +173,11 @@ impl BuildSession {
     /// Returns why the build did not open. The session then keeps its new build.
     #[must_use]
     pub fn reopen_last_build(&self) -> Option<String> {
-        let path = self.settings.snapshot().last_build?;
-        self.load_saved_build(&path)
-            .err()
-            .map(|message| format!("The last build did not open: {message}"))
+        self.library.with_saved_builds(|builds| {
+            let path = self.settings.snapshot().last_build?;
+            self.load_saved_build_from(builds, &path)
+                .err()
+                .map(|message| format!("The last build did not open: {message}"))
+        })
     }
 }
