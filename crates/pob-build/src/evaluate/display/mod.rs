@@ -14,6 +14,7 @@ mod mod_table_tests;
 mod sidebar;
 #[cfg(test)]
 mod sidebar_tests;
+mod skill_messages;
 mod warnings;
 #[cfg(test)]
 mod warnings_tests;
@@ -34,6 +35,7 @@ pub(super) use calcs::{CalcSections, CellBreakdown, CellPart};
 pub(crate) use comparison::stat_deltas;
 pub(super) use mod_table::{ModTableSpec, mod_section_table};
 pub use sidebar::{SidebarBlocks, SidebarRow, SidebarView, sidebar_view};
+pub use skill_messages::SkillMessages;
 
 /// The sections of the Calcs tab for a calculation. `show_minion` shows the minion of the skill.
 pub(super) fn calc_sections<'a>(
