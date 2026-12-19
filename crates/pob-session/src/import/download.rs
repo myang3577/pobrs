@@ -6,8 +6,18 @@ use std::time::{Duration, Instant};
 use pob_build::is_build_site_url;
 
 use super::DownloadError;
-use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
+use ureq::{Agent, Proxy};
+
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(windows)]
+mod windows;
+
+#[cfg(target_os = "macos")]
+use macos as native;
+#[cfg(windows)]
+use windows as native;
 
 /// Time limit of a download with all its redirects.
 const TIME_LIMIT: Duration = Duration::from_secs(20);
@@ -23,11 +33,16 @@ pub(super) struct Answer {
     status: u16,
     /// Address of a redirect.
     location: Option<String>,
-    body: Box<dyn Read>,
+    body: Box<dyn Read + Send>,
 }
 
 /// Sends one HTTPS request. It does not follow a redirect.
 pub(super) fn https_get(url: &str, time_limit: Duration) -> Result<Answer, DownloadError> {
+    let proxy = Proxy::try_from_env();
+    #[cfg(any(target_os = "macos", windows))]
+    if proxy.is_none() {
+        return native::https_get(url, Instant::now() + time_limit);
+    }
     let tls = TlsConfig::builder()
         .provider(TlsProvider::NativeTls)
         .root_certs(RootCerts::PlatformVerifier)
@@ -41,6 +56,7 @@ pub(super) fn https_get(url: &str, time_limit: Duration) -> Result<Answer, Downl
             .timeout_global(Some(time_limit))
             .user_agent(USER_AGENT)
             .tls_config(tls)
+            .proxy(proxy)
             .build(),
     );
     let response = agent.get(url).call().map_err(DownloadError::Request)?;
@@ -54,6 +70,11 @@ pub(super) fn https_get(url: &str, time_limit: Duration) -> Result<Answer, Downl
         location,
         body: Box::new(response.into_body().into_reader()),
     })
+}
+
+#[cfg(any(target_os = "macos", windows))]
+fn system_error(error: impl std::error::Error + Send + Sync + 'static) -> DownloadError {
+    DownloadError::SystemRequest(Box::new(error))
 }
 
 /// Returns the address of a redirect from `url`.

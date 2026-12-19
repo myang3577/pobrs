@@ -176,9 +176,9 @@ mod tests {
         assert_eq!(
             lines.unwrap_or_default(),
             [
-                "1980.00 ^8(base threshold)",
+                "1,980.00 ^8(base threshold)",
                 "x 0.95 ^8(threshold modifier)",
-                "= 1881.00",
+                "= 1,881.00",
             ]
         );
     }

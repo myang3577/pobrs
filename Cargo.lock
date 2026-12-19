@@ -1416,6 +1416,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "doom-fish-utils"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b17b6b508be066ed1f17547113c170b9105d9b7d9ba0a9c86b6dc767167ec0f3"
+
+[[package]]
 name = "downcast-rs"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1812,6 +1818,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
+]
+
+[[package]]
+name = "foundation-rs"
+version = "0.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "25b1d65c39fb87fe5f440b1273456485f35600e464ea4a9a27c84bda6a5e650f"
+dependencies = [
+ "doom-fish-utils",
 ]
 
 [[package]]
@@ -4396,6 +4411,7 @@ dependencies = [
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
+ "pob-format",
  "pob-poe1",
  "pob-poe2",
  "roxmltree",
@@ -4409,6 +4425,7 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "flate2",
+ "pob-format",
  "roxmltree",
  "rustc-hash 2.1.3",
  "serde",
@@ -4426,6 +4443,7 @@ dependencies = [
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
+ "pob-format",
  "ruzstd",
  "serde",
  "serde_json",
@@ -4445,6 +4463,7 @@ dependencies = [
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
+ "pob-format",
  "pob-mcp",
  "pob-session",
  "pob-tree-model",
@@ -4465,6 +4484,15 @@ dependencies = [
  "pob-data-gen",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "pob-format"
+version = "0.1.0"
+dependencies = [
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "windows-registry",
 ]
 
 [[package]]
@@ -4520,6 +4548,7 @@ dependencies = [
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
+ "pob-format",
  "serde",
  "serde_json",
 ]
@@ -4529,16 +4558,19 @@ name = "pob-session"
 version = "0.1.0"
 dependencies = [
  "async-channel",
+ "foundation-rs",
  "image",
  "pob-build",
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
+ "pob-format",
  "schemars",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "ureq",
+ "winhttp",
 ]
 
 [[package]]
@@ -5174,6 +5206,7 @@ version = "0.1.0"
 dependencies = [
  "gpui",
  "gpui_platform",
+ "pob-format",
  "unicode-segmentation",
 ]
 
@@ -7287,6 +7320,15 @@ name = "windows_x86_64_msvc"
 version = "0.52.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
+
+[[package]]
+name = "winhttp"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "08419d98585822b720f2eab010082c8604dc98d7ef4f482bdf9b3aa209cef9e0"
+dependencies = [
+ "windows 0.62.2",
+]
 
 [[package]]
 name = "winnow"

@@ -168,7 +168,7 @@ impl CorruptDialog {
                     div()
                         .text_size(theme.text.compact)
                         .text_color(theme.colors.text_muted)
-                        .child(format!("{value:.2}")),
+                        .child(pob_format::localize_number(&format!("{value:.2}"))),
                 )
                 .child(div().w(px(SLIDER_WIDTH)).child(roll.slider.clone()))
                 .child(div().flex_1().child(roll_label(line, value).to_owned()))

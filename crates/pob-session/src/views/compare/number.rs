@@ -1,4 +1,6 @@
-//! Numbers of the Compare tab: grouped with commas, and signed changes with their percentage.
+//! Numbers of the Compare tab: localized, and signed changes with their percentage.
+
+use pob_format::localize_number;
 
 use super::summary::StatChange;
 use crate::views::DeltaDirection;
@@ -18,29 +20,30 @@ fn rounded_text(value: f64, digits: usize) -> String {
     }
 }
 
-/// `value` with at most `digits` fraction digits, without trailing zeros, and with commas between
-/// the thousands of its whole part, for example `-12,345.5`. Halves round away from zero.
+/// `value` with at most `digits` fraction digits, without trailing zeros, using the locale’s
+/// separators. Halves round away from zero.
 #[must_use]
 pub fn grouped_number(value: f64, digits: usize) -> String {
     let fixed = rounded_text(value.abs(), digits);
-    let rounded_to_zero = fixed.trim_matches(|c| c == '0' || c == '.').is_empty();
-    let (whole, fraction) = fixed.split_once('.').unwrap_or((&fixed, ""));
-    let fraction = fraction.trim_end_matches('0');
-    let mut text = String::with_capacity(fixed.len() + whole.len() / 3 + 1);
-    if value < 0.0 && !rounded_to_zero {
-        text.push('-');
+    format_rounded(value, &fixed)
+}
+
+fn format_rounded(value: f64, fixed: &str) -> String {
+    let text = if fixed.contains('.') {
+        fixed.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        fixed
+    };
+    let text = localize_number(text);
+    if value < 0.0 && !is_zero(fixed) {
+        format!("-{text}")
+    } else {
+        text
     }
-    for (index, digit) in whole.chars().enumerate() {
-        if index > 0 && (whole.len() - index).is_multiple_of(3) {
-            text.push(',');
-        }
-        text.push(digit);
-    }
-    if !fraction.is_empty() {
-        text.push('.');
-        text.push_str(fraction);
-    }
-    text
+}
+
+fn is_zero(fixed: &str) -> bool {
+    fixed.bytes().all(|byte| matches!(byte, b'0' | b'.'))
 }
 
 const fn sign_of(value: f64) -> char {
@@ -61,10 +64,11 @@ pub fn signed_change(current: f64, baseline: f64) -> Option<StatChange> {
     } else {
         2
     };
-    let magnitude = grouped_number(delta.abs(), digits);
-    if magnitude.replace(',', "").parse::<f64>() == Ok(0.0) {
+    let fixed = rounded_text(delta.abs(), digits);
+    if is_zero(&fixed) {
         return None;
     }
+    let magnitude = format_rounded(delta.abs(), &fixed);
     let percent = if baseline == 0.0 {
         String::new()
     } else {

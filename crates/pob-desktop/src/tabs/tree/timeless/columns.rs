@@ -315,12 +315,9 @@ fn render_weight_rows(state: &TimelessFinderEntity, theme: &Theme) -> [Div; 3] {
                 .items_center()
                 .gap(px(6.))
                 .child(state.primary_slider.clone())
-                .child(
-                    div()
-                        .w(px(52.))
-                        .text_size(theme.text.compact)
-                        .child(format!("{:.3}", state.weights.primary)),
-                ),
+                .child(div().w(px(52.)).text_size(theme.text.compact).child(
+                    pob_format::localize_number(&format!("{:.3}", state.weights.primary)),
+                )),
             theme,
         ),
         setting_row(
@@ -332,12 +329,9 @@ fn render_weight_rows(state: &TimelessFinderEntity, theme: &Theme) -> [Div; 3] {
                 .items_center()
                 .gap(px(6.))
                 .child(state.secondary_slider.clone())
-                .child(
-                    div()
-                        .w(px(52.))
-                        .text_size(theme.text.compact)
-                        .child(format!("{:.3}", state.weights.secondary)),
-                ),
+                .child(div().w(px(52.)).text_size(theme.text.compact).child(
+                    pob_format::localize_number(&format!("{:.3}", state.weights.secondary)),
+                )),
             theme,
         ),
         setting_row(

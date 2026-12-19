@@ -363,10 +363,10 @@ mod tests {
         assert_eq!(
             lines(&b, "IceCrystalLife"),
             [
-                "16227 ^8(Base Crystal Life)",
+                "16,227 ^8(Base Crystal Life)",
                 "x 1.00 ^8(effect modifiers)",
                 "\n",
-                "= 16227 ^8(Ice Crystal Life)",
+                "= 16,227 ^8(Ice Crystal Life)",
             ]
         );
     }
@@ -401,10 +401,10 @@ mod tests {
             lines(&b, "TotemLife"),
             [
                 "Totem level: 48",
-                "3438 ^8(base life for a level 48 monster)",
+                "3,438 ^8(base life for a level 48 monster)",
                 "x 1 ^8(life multiplier for this totem type)",
                 "x 1 ^8(totem life modifier)",
-                "= 3438",
+                "= 3,438",
             ]
         );
     }
