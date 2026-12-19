@@ -1,33 +1,4 @@
-use gpui::{App, KeyBinding, Pixels, ScrollHandle, actions, px};
-
-actions!(
-    scroll,
-    [
-        /// Scroll a focused pane up by one viewport.
-        ScrollPageUp,
-        /// Scroll a focused pane down by one viewport.
-        ScrollPageDown,
-        /// Scroll a focused pane to its top.
-        ScrollToTop,
-        /// Scroll a focused pane to its bottom.
-        ScrollToBottom,
-    ]
-);
-
-/// Key context of a pane that [`super::ScrollArea::scroll_keys`] makes focusable.
-pub(super) const CONTEXT: &str = "ScrollPane";
-
-pub(in crate::controls) fn bind_keys(cx: &mut App) {
-    let context = Some(CONTEXT);
-    cx.bind_keys([
-        KeyBinding::new("pageup", ScrollPageUp, context),
-        KeyBinding::new("pagedown", ScrollPageDown, context),
-        KeyBinding::new("shift-space", ScrollPageUp, context),
-        KeyBinding::new("space", ScrollPageDown, context),
-        KeyBinding::new("home", ScrollToTop, context),
-        KeyBinding::new("end", ScrollToBottom, context),
-    ]);
-}
+use gpui::{Keystroke, Pixels, ScrollHandle, px};
 
 /// A vertical scroll position change of a focused pane.
 #[derive(Clone, Copy, Debug)]
@@ -39,6 +10,24 @@ pub(super) enum PaneScroll {
 }
 
 impl PaneScroll {
+    /// Returns the change for `keystroke`. Space and Shift+Space scroll only when the pane itself
+    /// has focus, because a focused control in the pane uses them.
+    pub(super) fn for_key(keystroke: &Keystroke, pane_focused: bool) -> Option<Self> {
+        let modifiers = keystroke.modifiers;
+        if modifiers.control || modifiers.alt || modifiers.platform || modifiers.function {
+            return None;
+        }
+        match (keystroke.key.as_str(), modifiers.shift) {
+            ("pageup", false) => Some(Self::PageUp),
+            ("pagedown", false) => Some(Self::PageDown),
+            ("home", false) => Some(Self::Top),
+            ("end", false) => Some(Self::Bottom),
+            ("space", true) if pane_focused => Some(Self::PageUp),
+            ("space", false) if pane_focused => Some(Self::PageDown),
+            _ => None,
+        }
+    }
+
     /// Applies this change to the vertical offset of `handle`.
     pub(super) fn apply(self, handle: &ScrollHandle) {
         let max = handle.max_offset().y;

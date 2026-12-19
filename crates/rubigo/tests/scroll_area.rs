@@ -14,6 +14,7 @@ struct Pane {
     axes: ScrollAxes,
     handle: ScrollHandle,
     focus: FocusHandle,
+    control: FocusHandle,
 }
 
 impl Render for Pane {
@@ -23,7 +24,13 @@ impl Render for Pane {
             .scroll_keys(&self.focus, &self.handle)
             .w(px(200.))
             .h(px(100.))
-            .child(div().w(px(800.)).h(px(1000.)).flex_none())
+            .child(
+                div()
+                    .track_focus(&self.control)
+                    .w(px(800.))
+                    .h(px(1000.))
+                    .flex_none(),
+            )
     }
 }
 
@@ -33,6 +40,7 @@ fn open(axes: ScrollAxes, cx: &mut TestAppContext) -> (Entity<Pane>, &mut Visual
         axes,
         handle: ScrollHandle::new(),
         focus: cx.focus_handle(),
+        control: cx.focus_handle(),
     });
     cx.run_until_parked();
     (view, cx)
@@ -168,4 +176,17 @@ fn focused_pane_scrolls_by_page_keys(cx: &mut TestAppContext) {
     assert_eq!(offset(&view, cx).y, px(-800.));
     cx.simulate_keystrokes("home");
     assert_eq!(offset(&view, cx).y, px(0.));
+}
+
+#[gpui::test]
+fn space_stays_with_a_focused_control_in_the_pane(cx: &mut TestAppContext) {
+    let (view, cx) = open(ScrollAxes::Vertical, cx);
+    cx.update(|window, cx| {
+        let control = view.read(cx).control.clone();
+        window.focus(&control, cx);
+    });
+    cx.simulate_keystrokes("space");
+    assert_eq!(offset(&view, cx).y, px(0.));
+    cx.simulate_keystrokes("pagedown");
+    assert_eq!(offset(&view, cx).y, px(-100.));
 }

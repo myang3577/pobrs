@@ -5,12 +5,12 @@ mod wheel;
 
 use std::{cell::RefCell, rc::Rc};
 
-use gpui::{App, Div, ElementId, FocusHandle, ScrollHandle, Stateful, Window, div, prelude::*};
+use gpui::{
+    App, Div, ElementId, FocusHandle, KeyDownEvent, ScrollHandle, Stateful, div, prelude::*,
+};
 
 use crate::Theme;
 
-pub(in crate::controls) use keys::bind_keys;
-pub use keys::{ScrollPageDown, ScrollPageUp, ScrollToBottom, ScrollToTop};
 pub use scrollbar::{ScrollAxis, Scrollbar, ScrollbarHandle};
 
 use keys::PaneScroll;
@@ -79,27 +79,21 @@ impl ScrollArea for Div {
 /// Keyboard scrolling of a focusable read-only pane.
 pub trait ScrollKeys: InteractiveElement + Sized {
     /// Make this pane focusable with `focus`. While focus is in the pane, Page Up, Page Down,
-    /// Space, Shift+Space, Home, and End scroll `handle` vertically, unless a focused control in
-    /// the pane handles the key.
+    /// Home, and End scroll `handle` vertically, unless a focused control in the pane handles the
+    /// key. Space and Shift+Space also scroll while the pane itself has focus.
     #[must_use]
     fn scroll_keys(self, focus: &FocusHandle, handle: &ScrollHandle) -> Self {
-        let pane_action = |scroll: PaneScroll| {
-            let handle = handle.clone();
-            move |window: &mut Window| {
-                scroll.apply(&handle);
-                window.refresh();
-            }
-        };
-        let page_up = pane_action(PaneScroll::PageUp);
-        let page_down = pane_action(PaneScroll::PageDown);
-        let top = pane_action(PaneScroll::Top);
-        let bottom = pane_action(PaneScroll::Bottom);
-        self.key_context(keys::CONTEXT)
-            .track_focus(focus)
-            .on_action(move |_: &ScrollPageUp, window, _| page_up(window))
-            .on_action(move |_: &ScrollPageDown, window, _| page_down(window))
-            .on_action(move |_: &ScrollToTop, window, _| top(window))
-            .on_action(move |_: &ScrollToBottom, window, _| bottom(window))
+        let pane = focus.clone();
+        let handle = handle.clone();
+        self.track_focus(focus)
+            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                let pane_focused = pane.is_focused(window);
+                if let Some(scroll) = PaneScroll::for_key(&event.keystroke, pane_focused) {
+                    scroll.apply(&handle);
+                    window.refresh();
+                    cx.stop_propagation();
+                }
+            })
     }
 }
 
