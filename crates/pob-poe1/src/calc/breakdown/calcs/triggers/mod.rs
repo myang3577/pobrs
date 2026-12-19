@@ -12,6 +12,8 @@ use pob_core::breakdown::lua_format::{f, ne};
 pub(in crate::calc) struct TriggerText {
     /// `config.triggerName`, when it is not the name of the support gem or of the skill.
     pub trigger_name: Option<String>,
+    /// `config.customTriggerName`: the start of `infoMessage`, instead of the name of the trigger.
+    pub custom_trigger_name: Option<&'static str>,
     /// `config.sourceName`: the name of the source instead of the name of the skill.
     pub source_name: Option<&'static str>,
     /// `config.useCastRate`.

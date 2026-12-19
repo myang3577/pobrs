@@ -376,6 +376,11 @@ fn arcanist_brand_triggers_with_triggerbots_brand_speed_and_eye_of_winter_ramp()
     // With 6% spell crit at 1.5x mult: 200 * (1 + 0.06 * 0.5) = 206.
     assert_close(no_bots.stat("AverageHit"), 206.0);
     assert_eq!(no_bots.trigger_name.as_deref(), Some("Arcanist Brand"));
+    // `CalcTriggers.lua:902-908`
+    assert_eq!(
+        no_bots.skill.info_message.as_deref(),
+        Some("EyeOfWinter's Trigger: Arcanist Brand:1 attached Brand")
+    );
 
     let with_bots = eval_main(
         &bundle,
@@ -447,7 +452,7 @@ fn lioneyes_paws_gives_the_skill_that_it_triggers_a_cooldown() -> TestResult {
     shot["skill_types"] = json!(types);
     shot["stat_sets"][0]["base_flags"] = json!(crate::skill_flags(&types));
     skills.push(shot);
-    super::trigger_sources::add_short_bow(&mut value)?;
+    super::sources::add_short_bow(&mut value)?;
     let bundle = serde_json::from_value(value)?;
     let paws = "Rarity: UNIQUE\nLioneye's Paws\nPlate Vest\nItem Level: 80\nImplicits: 0\n\
         Trigger Level 1 RainShot when you Attack with a Bow";

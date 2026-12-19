@@ -7,6 +7,9 @@ use crate::calc::breakdown::calcs::triggers::skill_rate::{self, Channeling};
 use crate::calc::buffs::gems::can_support;
 use crate::calc::output::Poe1CalcOutput;
 
+/// Name of the trigger (`triggerName`).
+pub(super) const NAME: &str = "Cast While Channeling";
+
 /// The channeling skill triggers the skill at a fixed interval.
 pub(super) fn calculate(ctx: &TriggerContext<'_, '_>, out: &mut Poe1CalcOutput) -> Option<Trigger> {
     let support = ctx.skill.trigger_support()?;
@@ -70,5 +73,6 @@ pub(super) fn calculate(ctx: &TriggerContext<'_, '_>, out: &mut Poe1CalcOutput) 
         skill_rate::channeling(b, &cwc, &sim.named(names));
     }
     out.set("ChannelTimeToTrigger", interval);
+    out.skill.info_message = Some(format!("{NAME}'s Trigger: {channeled}"));
     Some(Trigger::at_rate(rate, ctx.db, ctx.cfg))
 }

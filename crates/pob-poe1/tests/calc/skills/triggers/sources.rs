@@ -11,7 +11,7 @@ use crate::calc::fixtures::{
 };
 use crate::{Gear, Node, Spec, TestResult, data, item};
 
-type CalcResult = Result<Poe1CalcOutput, Box<dyn std::error::Error>>;
+pub(super) type CalcResult = Result<Poe1CalcOutput, Box<dyn std::error::Error>>;
 
 fn skill_mut<'a>(
     bundle: &'a mut GameDataBundle,
@@ -46,7 +46,7 @@ fn add_trigger_support(
     Ok(())
 }
 
-fn group(slot: &str, gems: &[&str]) -> String {
+pub(super) fn group(slot: &str, gems: &[&str]) -> String {
     let gems: String = gems.iter().map(|name| gem(name)).collect();
     format!(r#"<Skill enabled="true" mainActiveSkill="1" slot="{slot}">{gems}</Skill>"#)
 }
@@ -229,7 +229,7 @@ fn assert_simulated(actual: f64, expected: f64) {
 }
 
 /// `TestStrike` and a spell that `support` triggers. `data` is the `SkillData` of the spell.
-fn linked_spell_bundle(
+pub(super) fn linked_spell_bundle(
     support: &str,
     data_keys: &[&str],
 ) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
@@ -245,7 +245,7 @@ fn linked_spell_bundle(
     Ok(bundle)
 }
 
-fn with_sword(bundle: &GameDataBundle, groups: &[String]) -> CalcResult {
+pub(super) fn with_sword(bundle: &GameDataBundle, groups: &[String]) -> CalcResult {
     let gear = [Gear {
         slot: "Weapon 1",
         text: item("Rusted Sword", &["Quality: 0"]),
@@ -267,7 +267,12 @@ fn cast_on_critical_strike_triggers_at_the_crit_rate_of_the_attack() -> TestResu
     let attack = with_sword(&bundle, &[group("", &["TestStrike"])])?;
     let links = ["LinkedSpell", "SupportLinkedTrigger", "TestStrike"];
     let out = with_sword(&bundle, &[group("", &links)])?;
-    assert!(!out.assumes_self_cast);
+    // `CalcTriggers.lua:902`
+    assert_eq!(
+        out.skill.info_message.as_deref(),
+        Some("Cast On Critical Strike's Trigger: TestStrike")
+    );
+    assert_eq!(out.skill.info_message2, None);
     assert_close(out.stat("EffectiveSourceRate"), attack.stat("Speed"));
     // 0.15 seconds rounds up to 5 server ticks.
     assert_close(out.stat("TriggerRateCap"), 1.0 / ticks(0.15));
@@ -290,10 +295,17 @@ fn a_linked_trigger_needs_a_skill_in_the_same_group() -> TestResult {
     )?;
     let links = group("", &["LinkedSpell", "SupportLinkedTrigger"]);
     let out = with_sword(&bundle, &[links, group("", &["TestStrike"])])?;
-    // Without a source, the player casts the spell ("DPS reported assuming Self-Cast").
+    // Without a source, the player casts the spell (`CalcTriggers.lua:436`).
     assert!(!out.stats.contains_key("SkillTriggerRate"));
     assert_close(out.stat("Speed"), 1.0);
-    assert!(out.assumes_self_cast);
+    assert_eq!(
+        out.skill.info_message.as_deref(),
+        Some("No Cast On Critical Strike Triggering Skill Found")
+    );
+    assert_eq!(
+        out.skill.info_message2.as_deref(),
+        Some("DPS reported assuming Self-Cast")
+    );
     Ok(())
 }
 
@@ -362,6 +374,10 @@ fn cast_while_channeling_triggers_at_its_interval() -> TestResult {
     let links = ["LinkedSpell", "SupportChannel", "ChannelSpell"];
     let out = with_sword(&bundle, &[group("", &links)])?;
     assert_close(out.stat("ChannelTimeToTrigger"), 0.5);
+    assert_eq!(
+        out.skill.info_message.as_deref(),
+        Some("Cast While Channeling's Trigger: ChannelSpell")
+    );
     assert_close(out.stat("TriggerRateCap"), 2.0);
     assert_simulated(out.stat("SkillTriggerRate"), 2.0);
     Ok(())
@@ -380,7 +396,12 @@ fn two_trigger_supports_disable_a_skill() -> TestResult {
         1.0,
         None,
     )?;
-    assert_close(with_sword(&bundle, &groups)?.stat("CombinedDPS"), 0.0);
+    let out = with_sword(&bundle, &groups)?;
+    assert_close(out.stat("CombinedDPS"), 0.0);
+    assert_eq!(
+        out.skill.disable_reason.as_deref(),
+        Some("This skill is supported by more than one trigger")
+    );
     Ok(())
 }
 
@@ -437,6 +458,10 @@ fn a_skill_that_triggers_on_death_adds_one_poison_to_full_dps() -> TestResult {
         eval_bundle(&spec, &nodes, &bundle)
     };
     let alone = evaluate(&spell)?;
+    assert_eq!(
+        alone.skill.info_message.as_deref(),
+        Some("LinkedSpell Triggered on Death")
+    );
     let poison = alone.stat("PoisonDPS");
     assert!(poison > 1.0);
     assert!(alone.stat("PoisonStacks") < 0.01);
