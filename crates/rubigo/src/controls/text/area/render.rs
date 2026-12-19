@@ -10,7 +10,7 @@ use super::{FieldLook, FontFamilyKind, TextArea};
 use crate::Theme;
 use crate::controls::text::control::{shared_context_menu, stop_selecting};
 use crate::controls::text::field_line::{LineState, field_line};
-use crate::controls::{ContextMenu, Scrollbar};
+use crate::controls::{ContextMenu, ScrollArea, ScrollAxes, Scrollbar};
 
 impl TextArea {
     /// Horizontal and vertical padding around the text.
@@ -99,19 +99,18 @@ impl TextArea {
 
     /// The scrolled viewport that holds the text element.
     fn viewport(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let axes = if self.soft_wrap {
+            ScrollAxes::Vertical
+        } else {
+            ScrollAxes::Both
+        };
         let viewport = div()
-            .id("text-area-viewport")
+            .scroll_area("text-area-viewport", axes, &self.scroll_handle)
             .flex_1()
             .h_full()
             .min_w_0()
             .min_h_0()
-            .track_scroll(&self.scroll_handle)
             .child(text_area_element(cx.entity()));
-        let viewport = if self.soft_wrap {
-            viewport.overflow_y_scroll()
-        } else {
-            viewport.overflow_scroll()
-        };
         if self.core.access.disabled {
             return viewport;
         }

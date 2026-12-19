@@ -31,7 +31,10 @@ pub use list::{List, ListEvent, ListRowState};
 pub use menu::{ContextMenu, Menu, MenuAction, MenuItem};
 pub use number_field::{NumberField, NumberFieldEvent};
 pub use overlay::{Modal, TextTooltip, ToastId, ToastStack, Toasts, Tooltip};
-pub use scroll::{ScrollAxis, Scrollbar, ScrollbarHandle, scroll_x, scroll_y};
+pub use scroll::{
+    ScrollArea, ScrollAxes, ScrollAxis, ScrollKeys, ScrollPageDown, ScrollPageUp, ScrollToBottom,
+    ScrollToTop, Scrollbar, ScrollbarHandle, scroll_x, scroll_y,
+};
 pub use section_header::SectionHeader;
 pub use select::{Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement};
 pub use slider::{Slider, SliderEvent};
@@ -103,6 +106,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
     menu::bind_keys(cx);
     select::bind_keys(cx);
     overlay::bind_keys(cx);
+    scroll::bind_keys(cx);
 }
 
 /// Add the accent focus ring of the controls to `style`, for example in `focus_visible`.

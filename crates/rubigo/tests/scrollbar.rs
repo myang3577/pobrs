@@ -37,8 +37,7 @@ impl Render for ScrollShowcase {
                     .w(px(200.))
                     .h(px(100.))
                     .child(
-                        scroll_y("v-pane", cx)
-                            .track_scroll(&self.vertical)
+                        scroll_y("v-pane", &self.vertical, cx)
                             .flex_1()
                             .h_full()
                             .border_0()
@@ -58,8 +57,7 @@ impl Render for ScrollShowcase {
                     .w(px(200.))
                     .h(px(60.))
                     .child(
-                        scroll_x("h-pane", cx)
-                            .track_scroll(&self.horizontal)
+                        scroll_x("h-pane", &self.horizontal, cx)
                             .flex_1()
                             .w_full()
                             .border_0()
@@ -98,9 +96,8 @@ impl Render for ScrollShowcase {
                     .w(px(200.))
                     .h(px(100.))
                     .child(
-                        scroll_y("overlay-pane", cx)
+                        scroll_y("overlay-pane", &self.overlay, cx)
                             .debug_selector(|| "overlay-viewport".to_owned())
-                            .track_scroll(&self.overlay)
                             .flex_1()
                             .h_full()
                             .border_0()
