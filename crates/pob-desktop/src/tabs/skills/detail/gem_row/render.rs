@@ -95,18 +95,16 @@ impl GemRowControls {
                 .into_any_element()
             });
 
-        div()
-            .id(SharedString::from(format!(
-                "gem-qual-{}-{}",
-                self.group_index, self.gem_index
-            )))
+        let cell = div().id(SharedString::from(format!(
+            "gem-qual-{}-{}",
+            self.group_index, self.gem_index
+        )));
+        self.quality_trigger
+            .track(cell, cx)
             .relative()
             .w(px(NUM_COL_W))
             .flex_none()
             .when_some(socket_border, |el, col| el.border_1().border_color(col))
-            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                this.on_hover_quality(*hovered, cx);
-            }))
             .child(bounds_probe(Rc::clone(&self.quality_bounds)))
             .child(self.quality_field.clone())
             .when_some(tip, ParentElement::child)
@@ -140,17 +138,15 @@ impl GemRowControls {
         };
         let tip = self.enabled_hover.render_tooltip(show_diffs, heading, cx);
 
-        div()
-            .id(SharedString::from(format!("gem-enabled-{gi}-{idx}")))
+        let cell = div().id(SharedString::from(format!("gem-enabled-{gi}-{idx}")));
+        self.enabled_trigger
+            .track(cell, cx)
             .relative()
             .w(px(ENABLED_COL_W))
             .flex_none()
             .flex()
             .justify_center()
             .items_center()
-            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                this.on_hover_enabled(*hovered, cx);
-            }))
             .child(self.enabled_hover.bounds_probe())
             .child(
                 Checkbox::new(
