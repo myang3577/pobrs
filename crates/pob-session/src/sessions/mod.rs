@@ -87,8 +87,8 @@ pub struct SessionEntry {
     pub id: SessionId,
     /// Whether the session shows in a window.
     pub kind: SessionKind,
-    /// Whether the window of the session is the active window of the app. Always `false` for a
-    /// session without a window.
+    /// Whether the window of the session is the last active window of the app. The flag stays
+    /// when the user switches to another app. Always `false` for a session without a window.
     pub focused: bool,
     /// Game of the active build, or the active game when the session has no build.
     pub game: Game,
@@ -125,8 +125,8 @@ struct SessionsInner {
     changes: ChangeListeners,
 }
 
-/// The open sessions in the order in which they opened, the session of the active window, and
-/// the last ID number of each kind.
+/// The open sessions in the order in which they opened, the session of the last active window,
+/// and the last ID number of each kind.
 #[derive(Debug, Default)]
 pub(crate) struct OpenSessions {
     sessions: Vec<(SessionId, BuildSession)>,
@@ -239,16 +239,11 @@ impl Sessions {
             .collect()
     }
 
-    /// Records whether the window of the session `id` is the active window of the app. Only one
-    /// window is active at a time.
-    pub fn set_window_active(&self, id: SessionId, active: bool) {
-        self.with_open_sessions(|open| {
-            if active {
-                open.focused = Some(id);
-            } else if open.focused == Some(id) {
-                open.focused = None;
-            }
-        });
+    /// Records that the window of the session `id` became the active window of the app. The
+    /// window stays the focused one when it loses activity, so an agent can find the window that
+    /// the user used last while the user works in another app.
+    pub fn set_window_focused(&self, id: SessionId) {
+        self.with_open_sessions(|open| open.focused = Some(id));
     }
 
     /// Returns a receiver of each later change that [`Self::notify_change`] reports.

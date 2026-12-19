@@ -191,9 +191,8 @@ fn the_list_shows_the_build_and_the_active_window() -> TestResult {
     let (s1, _) = sessions.open(SessionKind::Windowless, Game::Poe2);
     window.import_build(POE1_XML)?;
 
-    sessions.set_window_active(w1, true);
-    sessions.set_window_active(w2, true);
-    sessions.set_window_active(w1, false);
+    sessions.set_window_focused(w1);
+    sessions.set_window_focused(w2);
     let list = sessions.list();
     let focused: Vec<_> = list.iter().map(|entry| entry.focused).collect();
     assert_eq!(focused, [false, true, false]);
@@ -204,9 +203,7 @@ fn the_list_shows_the_build_and_the_active_window() -> TestResult {
     let windowless = list.last().ok_or("missing entry")?;
     assert_eq!((windowless.id, windowless.game), (s1, Game::Poe2));
 
-    sessions.set_window_active(w2, false);
-    assert!(sessions.list().iter().all(|entry| !entry.focused));
-    sessions.set_window_active(w2, true);
+    assert!(sessions.list().iter().any(|entry| entry.focused));
     assert!(sessions.close(&w2));
     assert!(sessions.list().iter().all(|entry| !entry.focused));
     Ok(())

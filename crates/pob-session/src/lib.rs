@@ -122,7 +122,7 @@ impl BuildSession {
     }
 
     /// The list entry of this session, which has ID `id`. `focused` tells whether its window is
-    /// the active window. The entry reads a poisoned session, because a list must show every
+    /// the last active window. The entry reads a poisoned session, because a list must show every
     /// session.
     fn entry(&self, id: SessionId, focused: bool) -> SessionEntry {
         let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
