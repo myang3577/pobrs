@@ -59,8 +59,8 @@ impl PobMcp {
     #[tool(
         description = "List the open sessions: the windows of pobrs and the sessions \
         without a window. Each entry has the session ID, whether it has a window and is the \
-        active window, the game, the saved build name, the class, the ascendancy, the level, \
-        whether it has unsaved changes, and its generation and revision."
+        last active window of pobrs, the game, the saved build name, the class, the ascendancy, \
+        the level, whether it has unsaved changes, and its generation and revision."
     )]
     async fn list_sessions(&self) -> Answer<SessionList> {
         self.run(|tools| Ok(tools.list_sessions())).await

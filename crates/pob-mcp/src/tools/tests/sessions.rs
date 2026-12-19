@@ -12,7 +12,7 @@ fn the_list_shows_each_session_and_its_build() -> TestResult {
     let fixture = Fixture::new("mcp_list")?;
     let window = fixture.open_window_build()?;
     let (s1, _) = fixture.sessions.open(SessionKind::Windowless, Game::Poe2);
-    fixture.sessions.set_window_active(window.parse()?, true);
+    fixture.sessions.set_window_focused(window.parse()?);
 
     let list = fixture.tools.list_sessions().sessions;
     let ids: Vec<_> = list.iter().map(|entry| entry.session.as_str()).collect();

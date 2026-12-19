@@ -22,7 +22,7 @@ pub(crate) struct SessionInfo {
     pub(crate) session: String,
     /// Whether the session shows in a window of pobrs.
     pub(crate) has_window: bool,
-    /// Whether the window of the session is the active window of pobrs.
+    /// Whether the window of the session is the last active window of pobrs.
     pub(crate) focused: bool,
     /// Game of the build.
     pub(crate) game: GameName,

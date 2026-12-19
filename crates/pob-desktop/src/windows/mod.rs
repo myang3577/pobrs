@@ -86,7 +86,9 @@ pub fn open_window(
             let controller = cx.new(|cx| SessionController::new(session, game_data, startup, cx));
             cx.new(|cx| {
                 cx.observe_window_activation(window, move |_, window, _| {
-                    sessions.set_window_active(id, window.is_window_active());
+                    if window.is_window_active() {
+                        sessions.set_window_focused(id);
+                    }
                 })
                 .detach();
                 DesktopApp::new(controller, window, cx)
