@@ -2,6 +2,7 @@
 //! summoning skills (`Calcs.lua:176-330`).
 
 use crate::calc::offense::skill::groups::skill_groups;
+use pob_core::build_xml::SkillCount;
 use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_core::{FullDpsPart, FullDpsSkillRow};
 
@@ -154,7 +155,7 @@ pub(in super::super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
                     env,
                     &player,
                     (skill, selected),
-                    (index, label, f64::from(*count)),
+                    (index, label, count.get()),
                     &mut sums,
                     out,
                 );
@@ -169,7 +170,10 @@ pub(in super::super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 
 /// `CalcActiveSkill.lua` writes the choice to `srcInstance.skillMinion`, which the effects of one
 /// gem share. The Full DPS setup starts with the choice left by the main setup.
-fn full_dps_minion_choice<'a>(env: &Env<'a>, effects: &[(MainSkill<'a>, u32)]) -> Option<&'a str> {
+fn full_dps_minion_choice<'a>(
+    env: &Env<'a>,
+    effects: &[(MainSkill<'a>, SkillCount)],
+) -> Option<&'a str> {
     let mut choice = effects.first()?.0.saved_minion_choice();
     if effects.len() > 1 {
         for (skill, _) in effects {

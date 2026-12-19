@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use pob_core::build_xml::{GemSpec, SkillGroup};
+use pob_core::build_xml::{GemSpec, SkillCount, SkillGroup};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::{ConfigSkill, SkillDef, SkillLevelDef};
 
@@ -302,7 +302,7 @@ impl<'a> MainSkill<'a> {
     pub(in crate::calc) fn resolve_group_all(
         env: &Env<'a>,
         group: &'a SkillGroup,
-    ) -> Vec<(Self, u32)> {
+    ) -> Vec<(Self, SkillCount)> {
         Self::resolve_group_where(env, group, |_| true)
     }
 
@@ -311,7 +311,7 @@ impl<'a> MainSkill<'a> {
         env: &Env<'a>,
         group: &'a SkillGroup,
         accepts: impl Fn(&SkillDef) -> bool,
-    ) -> Vec<(Self, u32)> {
+    ) -> Vec<(Self, SkillCount)> {
         let mut actives = group_active_skills(env.data, group);
         actives.retain(|(_, skill)| accepts(skill));
         if actives.is_empty() {

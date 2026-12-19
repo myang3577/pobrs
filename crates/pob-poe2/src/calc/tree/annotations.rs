@@ -11,6 +11,7 @@ use pob_data_gen::tree::PassiveTreeData;
 use super::node_tooltip::threshold_sockets;
 use super::radius::socketed_radii;
 use super::timeless::timeless_annotations;
+use super::unconnected_nodes;
 use super::{
     active_sockets, active_spec, allocated_node, inactive_weapon_set_nodes, tree_node_inc_totals,
     tree_slot_flags,
@@ -56,6 +57,7 @@ pub fn passive_tree_annotations(
             (&skipped, &active),
             inc_totals,
         ),
+        unconnected_nodes: unconnected_nodes(doc, tree, bundle),
     }
 }
 

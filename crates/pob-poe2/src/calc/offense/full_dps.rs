@@ -1,6 +1,6 @@
 //! `FullDPS` aggregation across enabled skill groups (`CalcOffence.lua`).
 
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillCount, SkillGroup};
 use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_core::{FullDpsPart, FullDpsSkillRow};
 
@@ -165,8 +165,9 @@ impl GroupRows<'_> {
         let count = self
             .group
             .group_count
-            .unwrap_or_else(|| gem.map_or(1, |gem| gem.count.max(1)));
-        FullDpsSkillRow::new(self.index, self.label, name, f64::from(count))
+            .or_else(|| gem.map(|gem| gem.count))
+            .unwrap_or(SkillCount::ONE);
+        FullDpsSkillRow::new(self.index, self.label, name, count.get())
     }
 }
 

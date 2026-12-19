@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use pob_core::Game;
 use pob_core::build_xml::{
-    BuildDocument, GemSpec, SkillGroup, SkillSet, SkillWeaponSets, TreeSpec, Unmodeled,
+    BuildDocument, GemSpec, SkillCount, SkillGroup, SkillSet, SkillWeaponSets, TreeSpec, Unmodeled,
 };
 use pob_core::codec::encode_share_code;
 
@@ -338,7 +338,7 @@ impl BuildState {
                     level: Some(UNKNOWN_GEM_LEVEL),
                     quality: Some(doc.gem_options.default_gem_quality),
                     enabled: true,
-                    count: 1,
+                    count: SkillCount::ONE,
                     enable_global1: true,
                     enable_global2: true,
                     ..GemSpec::default()

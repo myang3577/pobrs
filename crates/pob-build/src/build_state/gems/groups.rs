@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{
-    BuildDocument, GemSpec, SkillGroup, SkillSet, SkillWeaponSets, Unmodeled,
+    BuildDocument, GemSpec, SkillCount, SkillGroup, SkillSet, SkillWeaponSets, Unmodeled,
 };
 use pob_data_gen::game_data::GemListing;
 
@@ -29,8 +29,8 @@ pub struct GemPaste {
     pub quality: u32,
     /// Whether the gem is enabled.
     pub enabled: bool,
-    /// Gem count, limited to `1..=999`.
-    pub count: u32,
+    /// Gem count, limited to `0..=999`. It can have a fraction.
+    pub count: SkillCount,
     /// Corruption of the gem. Only `PoE` 2 gems have one.
     pub corruption: GemCorruption,
 }
@@ -157,7 +157,7 @@ impl BuildState {
                     level: Some(gem.level.clamp(1, MAX_FORM_LEVEL)),
                     quality: Some(gem.quality.min(100)),
                     enabled: gem.enabled,
-                    count: gem.count.clamp(1, MAX_SKILL_COUNT),
+                    count: gem.count.min(SkillCount::from(MAX_SKILL_COUNT)),
                     enable_global1: true,
                     enable_global2: true,
                     ..GemSpec::default()

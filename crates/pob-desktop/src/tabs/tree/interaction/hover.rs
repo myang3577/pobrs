@@ -42,7 +42,12 @@ impl TreeTab {
         };
         let marks = &tree.build.marks;
         let mode = weapon_set(self.alloc_mode);
-        let finder = PathFinder::new(&tree.build.graph, &marks.allocated, &marks.weapon_sets);
+        let finder = PathFinder::new(
+            &tree.build.graph,
+            &marks.allocated,
+            &marks.weapon_sets,
+            &marks.unconnected,
+        );
         let trace_out = step_trace(&mut self.pointer.trace, hover, &tree.build.graph, |id| {
             finder.path_in(id, mode)
         });

@@ -252,7 +252,12 @@ impl TreeTab {
         };
         let Some(mode) = self.tree.as_ref().and_then(|tree| {
             let marks = &tree.build.marks;
-            let finder = PathFinder::new(&tree.build.graph, &marks.allocated, &marks.weapon_sets);
+            let finder = PathFinder::new(
+                &tree.build.graph,
+                &marks.allocated,
+                &marks.weapon_sets,
+                &marks.unconnected,
+            );
             weapon_set(set).map(|ws| weapon_set_mode_number(finder.weapon_set_click_mode(id, ws)))
         }) else {
             return;

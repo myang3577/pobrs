@@ -62,6 +62,17 @@ pub struct ClassStartPath {
     pub nodes: Vec<u32>,
 }
 
+/// The nodes that a jewel in an allocated socket lets the spec allocate without a path to them:
+/// Intuitive Leap, Thread of Hope, and Impossible Escape (`PoE` 2 From Nothing)
+/// (`node.intuitiveLeapLikesAffecting`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnconnectedNodes {
+    /// Node id of the jewel socket.
+    pub socket_id: u32,
+    /// Ids of the nodes, in ascending order.
+    pub node_ids: Vec<u32>,
+}
+
 /// All annotations of the active passive tree of a build.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PassiveTreeAnnotations {
@@ -75,6 +86,8 @@ pub struct PassiveTreeAnnotations {
     pub class_start_paths: Vec<ClassStartPath>,
     /// Tree sockets that can support threshold jewels, in socket id order.
     pub threshold_sockets: Vec<ThresholdSocket>,
+    /// Nodes that jewels let the spec allocate without a path, by socket in socket id order.
+    pub unconnected_nodes: Vec<UnconnectedNodes>,
 }
 
 /// An attribute of a threshold jewel that a socket can support.

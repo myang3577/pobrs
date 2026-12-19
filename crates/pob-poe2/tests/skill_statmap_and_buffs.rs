@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::{
-    BuildDocument, ConfigInput, ConfigSet, GemSpec, SkillGroup, SkillSet, Unmodeled,
+    BuildDocument, ConfigInput, ConfigSet, GemSpec, SkillCount, SkillGroup, SkillSet, Unmodeled,
 };
 use pob_data_gen::constants::{SkillStatMapping, StatModTemplate};
 use pob_data_gen::game_data::{
@@ -330,7 +330,7 @@ fn gem_entry(skill_id: &str, quality: u32) -> GemSpec {
         level: Some(1),
         quality: Some(quality),
         enabled: true,
-        count: 1,
+        count: SkillCount::ONE,
         enable_global1: true,
         enable_global2: true,
         ..GemSpec::default()

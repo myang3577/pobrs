@@ -12,7 +12,9 @@ use gpui::{
 };
 use pob_build::{GroupGemStates, PatchField, SkillEditPreview, SkillGroupUpdate};
 use pob_core::Game;
+use pob_core::build_xml::SkillCount;
 use pob_session::views::skill_views::SkillGroupView;
+use pob_session::views::skill_views::count_input::{MAX_COUNT_INPUT, count_input};
 use pob_session::views::skill_views::display::POE1_GROUP_SLOTS;
 use rubigo::{
     NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, TextInput, TextInputEvent,
@@ -76,8 +78,7 @@ impl GroupHeaderControls {
         });
         let group_count_field = cx.new(|cx| {
             NumberField::new(Some(1.0), window, cx)
-                .integer()
-                .range(0.0, 999.0)
+                .range(0.0, MAX_COUNT_INPUT)
                 .clearable()
                 .compact(cx)
         });
@@ -214,7 +215,7 @@ impl GroupHeaderControls {
         }
         self.sync_slot_select(group, cx);
         if reset_all || self.group_count_edit.is_none() {
-            let count_val = Some(f64::from(group.group_count.unwrap_or(1)));
+            let count_val = Some(group.group_count.unwrap_or(SkillCount::ONE).get());
             self.group_count_field.update(cx, |f, cx| {
                 if reset_all || f.value() != count_val {
                     f.set_value(count_val, cx);
@@ -392,20 +393,19 @@ impl GroupHeaderControls {
         let Some(target) = self.group_count_edit.take().or(self.identity) else {
             return;
         };
-        if !target.is_current_in(self.session.read(cx)) {
+        let session = self.session.read(cx);
+        if !target.is_current_in(session) {
             return;
         }
         let patch_count = match val {
-            Some(num) if num.is_finite() => {
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    clippy::cast_sign_loss,
-                    reason = "Clamped integer within 0..=999."
-                )]
-                let count = num.round().clamp(0.0, 999.0) as u32;
+            Some(num) => {
+                let count = count_input(session.active_game(), num);
+                // A `PoE` 1 count field shows the whole number that it stores.
+                self.group_count_field
+                    .update(cx, |field, cx| field.set_value(Some(count.get()), cx));
                 PatchField::Set(count)
             }
-            _ => PatchField::Clear,
+            None => PatchField::Clear,
         };
         let gi = target.group_index;
         self.session.update(cx, |session, cx| {
