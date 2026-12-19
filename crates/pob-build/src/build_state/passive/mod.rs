@@ -5,7 +5,7 @@ mod anoint;
 mod choices;
 mod class_switch;
 mod cluster;
-mod disconnected;
+mod connection;
 mod node_alone;
 mod node_power;
 mod node_tooltip;
@@ -24,7 +24,6 @@ mod weapon_sets_tests;
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
-use pob_poe1::calc::ClusterSubgraphs;
 
 pub(super) use anoint::AnointRankingCache;
 pub use anoint::{
@@ -35,7 +34,7 @@ pub(crate) use choices::settle_loaded_choices;
 pub use choices::{PassiveAttribute, accepts_tattoos, is_attribute_node, node_tattoos};
 use choices::{
     choose_attribute, choose_first_variants, clear_attributes, clear_variants, ensure_allocatable,
-    restore_variants_from_allocations, settle_choices,
+    other_options, restore_variants_from_allocations, settle_choices,
 };
 pub use class_switch::ClassChange;
 use class_switch::class_start_node;
@@ -44,8 +43,9 @@ pub(super) use class_switch::{OldClassState, migrate_class_nodes, spec_class, st
 pub(super) use cluster::cluster_subgraphs_for;
 pub(crate) use cluster::convert_legacy_cluster_ids;
 use cluster::{neighbors_with_clusters, validate_node_target};
-pub use disconnected::drop_disconnected_nodes;
-pub(in crate::build_state) use disconnected::drop_disconnected_spec_nodes;
+pub use connection::drop_disconnected_nodes;
+pub(in crate::build_state) use connection::drop_disconnected_spec_nodes;
+use connection::{UnallocationGraph, toggle_unconnected_nodes, unallocate_node};
 pub use node_power::{
     ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot,
     PowerMetric, node_power_workers,
@@ -97,51 +97,6 @@ pub(super) fn root_nodes(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<u32> {
     root_nodes_for(tree, spec, class_start_node(tree, spec))
 }
 
-/// Unallocates `node_id` and the nodes that were linked to a root only through it.
-///
-/// Returns every removed node ID (`node_id` first, then orphaned nodes in sorted order).
-/// Nodes that were not linked to a root before stay as they are.
-fn unallocate_node(
-    spec: &mut TreeSpec,
-    tree: Option<&PassiveTreeData>,
-    subgraphs: Option<&ClusterSubgraphs>,
-    node_id: u32,
-) -> Result<Vec<u32>, BuildError> {
-    let roots = tree.map(|tree| (tree, root_nodes(tree, spec)));
-    if roots
-        .as_ref()
-        .is_some_and(|(_, roots)| roots.contains(&node_id))
-    {
-        return Err(BuildError::InvalidInput(
-            "the class start node cannot be unallocated".to_owned(),
-        ));
-    }
-    let linked_before = roots.as_ref().map(|(tree, roots)| {
-        reachable_allocated_with(tree, roots, spec, |id| {
-            neighbors_with_clusters(tree, subgraphs, id)
-        })
-    });
-    spec.nodes.retain(|&id| id != node_id);
-    remove_from_weapon_sets(spec, &[node_id]);
-    let mut removed = vec![node_id];
-    if let (Some((tree, roots)), Some(before)) = (&roots, linked_before) {
-        let after = reachable_allocated_with(tree, roots, spec, |id| {
-            neighbors_with_clusters(tree, subgraphs, id)
-        });
-        removed.extend(
-            before
-                .into_iter()
-                .filter(|&id| id != node_id && !after.contains(&id)),
-        );
-        spec.nodes.retain(|id| !removed.contains(id));
-    }
-    forget_node_choices(spec, &removed);
-    if let Some((tree, _)) = roots {
-        removed.extend(settle_choices(spec, tree, subgraphs));
-    }
-    Ok(removed)
-}
-
 /// Removes the weapon sets, mastery effects, attributes, and variants of unallocated nodes.
 fn forget_node_choices(spec: &mut TreeSpec, removed: &[u32]) {
     remove_from_weapon_sets(spec, removed);
@@ -154,31 +109,29 @@ fn forget_node_choices(spec: &mut TreeSpec, removed: &[u32]) {
 /// Toggles one node. Returns whether it is allocated afterwards and any removed node IDs.
 fn toggle_spec_node(
     spec: &mut TreeSpec,
-    tree: Option<&PassiveTreeData>,
-    subgraphs: Option<&ClusterSubgraphs>,
+    graph: UnallocationGraph<'_>,
     node_id: u32,
     mode: AllocationMode,
 ) -> Result<(bool, Vec<u32>), BuildError> {
     if spec.nodes.contains(&node_id) {
-        let removed = unallocate_node(spec, tree, subgraphs, node_id)?;
+        let removed = unallocate_node(spec, graph, node_id)?;
         return Ok((false, removed));
     }
-    apply_nodes_allocation(spec, tree, &[node_id], mode)?;
-    Ok((true, Vec::new()))
+    let removed = apply_nodes_allocation(spec, graph.tree, &[node_id], mode)?;
+    Ok((true, removed))
 }
 
 /// Computes the active spec of `doc` after toggling a node.
 fn toggled_spec(
     doc: &BuildDocument,
-    tree: Option<&PassiveTreeData>,
-    subgraphs: Option<&ClusterSubgraphs>,
+    graph: UnallocationGraph<'_>,
     node_id: u32,
     mode: AllocationMode,
 ) -> Result<ToggledSpec, BuildError> {
     let mut spec = active_spec(doc)
         .cloned()
         .ok_or_else(|| not_found("passive tree spec"))?;
-    let (allocated, removed) = toggle_spec_node(&mut spec, tree, subgraphs, node_id, mode)?;
+    let (allocated, removed) = toggle_spec_node(&mut spec, graph, node_id, mode)?;
     Ok(ToggledSpec {
         spec,
         allocated,
@@ -187,13 +140,14 @@ fn toggled_spec(
 }
 
 /// Adds missing nodes to `spec` and applies weapon-set assignment or main-tree promotion. New
-/// attribute nodes give the attribute of `mode`.
+/// attribute nodes give the attribute of `mode`. A new multiple-choice option unallocates the
+/// other options of its parent. Returns the unallocated options.
 fn apply_nodes_allocation(
     spec: &mut TreeSpec,
     tree: Option<&PassiveTreeData>,
     node_ids: &[u32],
     mode: AllocationMode,
-) -> Result<(), BuildError> {
+) -> Result<Vec<u32>, BuildError> {
     let mut new_ids = Vec::new();
     for &id in node_ids {
         if !spec.nodes.contains(&id) {
@@ -202,15 +156,19 @@ fn apply_nodes_allocation(
         }
     }
     choose_attribute(spec, tree, &new_ids, mode.attribute);
+    let mut removed = Vec::new();
     if let Some(tree) = tree {
         choose_first_variants(spec, tree, &new_ids);
+        removed = other_options(spec, tree, &new_ids);
+        spec.nodes.retain(|id| !removed.contains(id));
+        forget_node_choices(spec, &removed);
     }
     if mode.weapon_set == 0 {
         promote_branch(spec, tree, node_ids);
     } else {
         assign_weapon_set(spec, tree, &new_ids, mode.weapon_set)?;
     }
-    Ok(())
+    Ok(removed)
 }
 
 pub(super) fn spec_and_tree<'a>(
@@ -316,11 +274,11 @@ impl BuildState {
         }
     }
 
-    /// Allocates a passive node of the active spec, or unallocates it. Returns the new state.
-    ///
-    /// `weapon_set` is `0` for the main tree, or `1`/`2` for `PoE` 2 weapon-set points.
-    /// Unallocating a node also unallocates nodes that lose their link to the class start,
-    /// along with any mastery effects and weapon-set entries among them.
+    /// Allocates a passive node of the active spec, or unallocates it and the nodes that it holds:
+    /// the nodes that lose their link to the class start or the last jewel that lets the spec
+    /// allocate them without a path. A new `PoE` 1 multiple-choice option replaces the other
+    /// options of its parent. `weapon_set` is `0` for the main tree, or `1`/`2` for `PoE` 2
+    /// weapon-set points. Returns the new state.
     ///
     /// # Errors
     ///
@@ -344,13 +302,16 @@ impl BuildState {
             if let (Some(tree), Some(spec)) = (tree, active_spec(doc)) {
                 ensure_allocatable(spec, tree, &[node_id])?;
             }
-            let toggled = toggled_spec(
-                doc,
+            let game_data = state.game_data(doc.game);
+            let unconnected = tree.zip(game_data).map_or_default(|(tree, game_data)| {
+                toggle_unconnected_nodes(doc, tree, game_data, node_id)
+            });
+            let graph = UnallocationGraph {
                 tree,
-                subgraphs.as_ref(),
-                node_id,
-                state.allocation_mode(weapon_set),
-            )?;
+                subgraphs: subgraphs.as_ref(),
+                unconnected: &unconnected,
+            };
+            let toggled = toggled_spec(doc, graph, node_id, state.allocation_mode(weapon_set))?;
             *active_spec_mut(state.active_build_mut()?)
                 .ok_or_else(|| not_found("passive tree spec"))? = toggled.spec;
             Ok(toggled.allocated)
@@ -376,13 +337,13 @@ impl BuildState {
             .flatten();
         validate_node_target(Some(tree), subgraphs.as_ref(), node_id)?;
         let before = self.evaluate_cached_output(doc, game_data)?;
-        let toggled = toggled_spec(
-            doc,
-            Some(tree),
-            subgraphs.as_ref(),
-            node_id,
-            self.allocation_mode(weapon_set),
-        )?;
+        let unconnected = toggle_unconnected_nodes(doc, tree, game_data, node_id);
+        let graph = UnallocationGraph {
+            tree: Some(tree),
+            subgraphs: subgraphs.as_ref(),
+            unconnected: &unconnected,
+        };
+        let toggled = toggled_spec(doc, graph, node_id, self.allocation_mode(weapon_set))?;
         let mut preview_doc = doc.clone();
         *active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))? =
             toggled.spec;
@@ -396,7 +357,8 @@ impl BuildState {
         ))
     }
 
-    /// Allocates passive nodes of the active spec. Nodes that are already allocated stay.
+    /// Allocates passive nodes of the active spec. Nodes that are already allocated stay, except
+    /// the `PoE` 1 multiple-choice options that a new option of the same parent replaces.
     ///
     /// `weapon_set` is `0` for main tree (promoting any weapon-set nodes on the path back to
     /// main), or `1`/`2` for `PoE` 2 weapon-set points.
@@ -463,12 +425,13 @@ impl BuildState {
         let mut preview_doc = doc.clone();
         let spec =
             active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))?;
-        apply_nodes_allocation(spec, Some(tree), node_ids, self.allocation_mode(weapon_set))?;
+        let removed =
+            apply_nodes_allocation(spec, Some(tree), node_ids, self.allocation_mode(weapon_set))?;
         let after = evaluate_build(&preview_doc, game_data)?;
         Ok(diff_outputs(
             target,
             true,
-            Vec::new(),
+            removed,
             &game_data.display,
             (&before, &after),
         ))

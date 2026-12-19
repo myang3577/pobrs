@@ -41,7 +41,7 @@ pub use self::party::{
 };
 use self::reader::Reader;
 pub use self::results::{CalculatedResults, SavedBuffs, SavedFullDpsSkill, SavedStat};
-pub use self::skills::SkillWeaponSets;
+pub use self::skills::{InvalidSkillCount, SkillCount, SkillWeaponSets};
 pub use self::timeless::TimelessFinderState;
 pub use self::tree::{ClusterHashFormat, OtherAttribute, VariantOverride};
 pub use self::unmodeled::{CALCULATED_RESULTS, Unmodeled, XmlContent, XmlElement, part_key};
@@ -306,7 +306,7 @@ pub struct SkillGroup {
     /// Whether the group counts toward Full DPS.
     pub include_in_full_dps: bool,
     /// Socket-group skill count override (`groupCount`).
-    pub group_count: Option<u32>,
+    pub group_count: Option<SkillCount>,
     /// Weapon sets that the group uses. `PoE` 2 only.
     pub weapon_sets: SkillWeaponSets,
     /// Gems in file order.
@@ -343,7 +343,7 @@ pub struct GemSpec {
     /// Whether the gem is enabled. Defaults to true.
     pub enabled: bool,
     /// Gem count. Defaults to 1.
-    pub count: u32,
+    pub count: SkillCount,
     /// First global-effect toggle (`enableGlobal1`). Defaults to true.
     pub enable_global1: bool,
     /// Second global-effect toggle (`enableGlobal2`). Defaults to false; new gems set it to true.

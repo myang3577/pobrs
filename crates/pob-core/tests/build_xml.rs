@@ -1,7 +1,7 @@
 //! Integration tests for the build XML parser and the share-code codec.
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, BuildXmlError, ConfigInput};
+use pob_core::build_xml::{BuildDocument, BuildXmlError, ConfigInput, SkillCount};
 use pob_core::codec::{decode_share_code, encode_share_code};
 
 const POE1_SMOKE: &str = include_str!("fixtures/poe1_smoke.xml");
@@ -113,7 +113,10 @@ fn parses_poe1_skills_items_and_config() -> TestResult {
         gem.gem_id.as_deref(),
         Some("Metadata/Items/Gems/SkillGemLeapSlam")
     );
-    assert_eq!((gem.level, gem.quality, gem.count), (Some(21), Some(20), 1));
+    assert_eq!(
+        (gem.level, gem.quality, gem.count),
+        (Some(21), Some(20), SkillCount::ONE)
+    );
     assert!(gem.enabled && gem.enable_global1 && gem.enable_global2);
     assert_eq!(groups[1].gems[2].name_spec, "Vaal Haste");
     assert!(!groups[1].gems[2].enable_global1);
@@ -321,7 +324,7 @@ fn treats_lua_nil_optional_attributes_as_absent() -> TestResult {
     assert_eq!(doc.specs[0].secondary_ascend_class_id, 0);
     let group = &doc.skill_sets[0].groups[0];
     assert_eq!(group.main_active_skill, 1);
-    assert_eq!(group.gems[0].count, 1);
+    assert_eq!(group.gems[0].count, SkillCount::ONE);
     Ok(())
 }
 
