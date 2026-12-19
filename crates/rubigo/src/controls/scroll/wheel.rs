@@ -21,6 +21,19 @@ struct Glide {
     last: Point<Pixels>,
 }
 
+impl Glide {
+    /// Returns the eased offset at `now` and whether the glide has ended.
+    fn position(&self, now: Instant) -> (Point<Pixels>, bool) {
+        let elapsed = now.saturating_duration_since(self.start);
+        let progress = elapsed.as_secs_f32() / GLIDE_DURATION.as_secs_f32();
+        if progress >= 1. {
+            return (self.to, true);
+        }
+        let eased = 1. - (1. - progress).powi(3);
+        (self.from + (self.to - self.from) * eased, false)
+    }
+}
+
 /// Wheel state of one scroll viewport that lives across frames.
 #[derive(Default)]
 pub(super) struct WheelState {
@@ -43,20 +56,10 @@ impl WheelState {
             self.rest.set(offset);
             return;
         }
-        let elapsed = cx
-            .background_executor()
-            .now()
-            .saturating_duration_since(glide.start);
-        let progress = (elapsed.as_secs_f32() / GLIDE_DURATION.as_secs_f32()).min(1.);
-        let next = if progress >= 1. {
-            glide.to
-        } else {
-            let eased = 1. - (1. - progress).powi(3);
-            glide.from + (glide.to - glide.from) * eased
-        };
+        let (next, ended) = glide.position(cx.background_executor().now());
         handle.set_offset(next);
         self.rest.set(next);
-        if progress >= 1. {
+        if ended {
             self.glide.set(None);
         } else {
             self.glide.set(Some(Glide {
@@ -90,7 +93,13 @@ impl WheelState {
             self.rest.set(target);
             return;
         }
-        let base = self.glide.get().map_or(before, |glide| glide.to);
+        let now = cx.background_executor().now();
+        // A new step continues from where the running glide is now, not from its last frame, so
+        // fast wheel spins do not lose the time between that frame and this event.
+        let (from, base) = self
+            .glide
+            .get()
+            .map_or((before, before), |glide| (glide.position(now).0, glide.to));
         let to = clamp_offset(base + applied, handle);
         handle.set_offset(before);
         if to == before {
@@ -98,9 +107,9 @@ impl WheelState {
             return;
         }
         self.glide.set(Some(Glide {
-            from: before,
+            from,
             to,
-            start: cx.background_executor().now(),
+            start: now,
             last: before,
         }));
         window.refresh();

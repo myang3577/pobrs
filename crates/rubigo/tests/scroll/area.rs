@@ -134,6 +134,28 @@ fn notched_wheel_steps_add_up_during_a_glide(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn fast_notched_wheel_steps_keep_the_glide_moving(cx: &mut TestAppContext) {
+    let (view, cx) = open(ScrollAxes::Vertical, cx);
+
+    notch(-2., cx);
+    draw_frame_after(Duration::from_millis(10), cx);
+    let after_first = offset(&view, cx).y;
+
+    // The next notch arrives between frames.
+    cx.executor().advance_clock(Duration::from_millis(10));
+    notch(-2., cx);
+    draw_frame_after(Duration::from_millis(2), cx);
+    let after_second = offset(&view, cx).y;
+
+    let first_move = -after_first;
+    let second_move = after_first - after_second;
+    assert!(
+        second_move >= first_move,
+        "first frame moved {first_move:?}, second frame moved {second_move:?}"
+    );
+}
+
+#[gpui::test]
 fn trackpad_scroll_applies_at_once(cx: &mut TestAppContext) {
     let (view, cx) = open(ScrollAxes::Vertical, cx);
     pixels(-40., Modifiers::default(), cx);
