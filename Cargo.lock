@@ -4505,6 +4505,7 @@ dependencies = [
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
+ "pob-format",
  "pob-session",
  "rmcp",
  "schemars",

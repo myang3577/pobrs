@@ -4,7 +4,7 @@ use pob_build::{BreakdownCellView, BreakdownTableView, CellBreakdownView, TextSp
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{SessionRead, ToolError, ToolResult, Tools, require_calculated};
+use super::{NumberFormat, SessionRead, ToolError, ToolResult, Tools, require_calculated};
 
 /// The arguments of `get_breakdown`.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -25,6 +25,8 @@ pub(crate) struct Breakdown {
     pub(crate) label: String,
     /// Parts of the breakdown.
     pub(crate) parts: Vec<BreakdownPart>,
+    /// The separators of the numbers in the text of the answer.
+    pub(crate) number_format: NumberFormat,
 }
 
 /// A part of a breakdown.
@@ -63,12 +65,16 @@ impl Tools {
                      takes"
                 ))
             })?;
-            Ok(breakdown_of(stat, breakdown))
+            Ok(breakdown_of(stat, breakdown, self.number_format.clone()))
         })
     }
 }
 
-fn breakdown_of(stat: &str, breakdown: CellBreakdownView) -> Breakdown {
+fn breakdown_of(
+    stat: &str,
+    breakdown: CellBreakdownView,
+    number_format: NumberFormat,
+) -> Breakdown {
     let parts = breakdown
         .parts
         .into_iter()
@@ -90,6 +96,7 @@ fn breakdown_of(stat: &str, breakdown: CellBreakdownView) -> Breakdown {
         stat: stat.to_owned(),
         label: breakdown.label,
         parts,
+        number_format,
     }
 }
 

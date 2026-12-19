@@ -42,3 +42,12 @@ fn rejects_the_grouping_separator_in_number_fields() {
     assert_eq!(locale.parse_input("1.5"), Some(1.5));
     assert_eq!(locale.parse_input("1,000"), None);
 }
+
+#[test]
+fn reports_the_separators_that_it_writes() {
+    let locale = NumberLocale::new(",".into(), ".".into(), vec![3], true);
+    assert_eq!((locale.decimal(), locale.grouping_separator()), (",", "."));
+    let locale = NumberLocale::new(",".into(), ".".into(), Vec::new(), true);
+    assert_eq!(locale.grouping_separator(), "");
+    assert_eq!(locale.format("1234"), "1234");
+}

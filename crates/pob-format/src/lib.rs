@@ -63,6 +63,22 @@ impl NumberLocale {
         }
     }
 
+    /// The decimal separator.
+    #[must_use]
+    pub fn decimal(&self) -> &str {
+        &self.decimal
+    }
+
+    /// The grouping separator. Empty when the locale does not group digits.
+    #[must_use]
+    pub fn grouping_separator(&self) -> &str {
+        if self.groups.first().is_some_and(|&size| size > 0) {
+            &self.separator
+        } else {
+            ""
+        }
+    }
+
     /// Localize decimal and grouping separators. Keep the sign, digits and exponent as given.
     #[must_use]
     pub fn format(&self, number: &str) -> String {
@@ -97,7 +113,8 @@ impl NumberLocale {
     /// silently store a value 1,000 times too small.
     #[must_use]
     pub fn parse_input(&self, text: &str) -> Option<f64> {
-        if !self.separator.is_empty() && text.contains(self.separator.as_ref()) {
+        let grouping = self.grouping_separator();
+        if !grouping.is_empty() && text.contains(grouping) {
             return None;
         }
         let normalized = if self.decimal == "." || !text.contains(self.decimal.as_ref()) {
