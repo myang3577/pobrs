@@ -7,8 +7,8 @@ use pob_desktop::actions::{
 use pob_desktop::tabs::tree::ManageTrees;
 use pob_desktop::windows::menus;
 
-use super::{level_and_history, open_dirty_shell, open_shell, write_both_games};
 use crate::support::new_fixture;
+use crate::{level_and_history, open_dirty_shell, open_shell, write_both_games};
 
 /// The action of the first binding of `key` in the focused context.
 fn bound_action(key: &'static str, visual: &mut VisualTestContext) -> Option<&'static str> {

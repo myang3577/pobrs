@@ -1,11 +1,12 @@
 //! Top-bar passive point summary (`PointSummary`) and progress tooltip.
 
 use std::fmt::Write as _;
+use std::rc::Rc;
 
 use gpui::{App, IntoElement, MouseButton, SharedString, Window, div, prelude::*, px};
 use pob_build::{AllocationCounts, Labyrinth, PlayerProgress};
 use pob_core::Game;
-use rubigo::{TextTooltip, Theme};
+use rubigo::{FocusableRow, TextTooltip, Theme};
 
 use crate::widgets::colors;
 
@@ -126,11 +127,20 @@ pub fn render_point_summary(
     if game == Game::Poe2
         && let Some(on_cycle) = on_cycle_alloc_mode
     {
+        let on_cycle = Rc::new(on_cycle);
+        let on_key = Rc::clone(&on_cycle);
         pill = pill
+            .focusable_row(theme)
             .cursor_pointer()
             .hover(|style| style.bg(theme.controls.button.bg.hover))
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 on_cycle(window, cx);
+            })
+            // The mouse cycles on the press; Enter and Space on the focused pill on the click.
+            .on_click(move |event, window, cx| {
+                if event.is_keyboard() {
+                    on_key(window, cx);
+                }
             });
     }
 

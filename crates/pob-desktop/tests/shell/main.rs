@@ -4,19 +4,20 @@
 mod activity;
 mod agents;
 mod builds;
+mod header_controls;
 mod help;
+#[path = "../support/keys.rs"]
+mod keys;
+mod list_scroll;
 mod loadouts;
-#[cfg(target_os = "macos")]
-mod menus;
-#[cfg(target_os = "macos")]
-mod native_tabs;
 mod regressions;
+#[path = "../support/scroll.rs"]
+mod scroll;
 mod sets;
 #[path = "../support/mod.rs"]
 mod support;
 mod unsaved_import;
 mod unsaved_prompt;
-mod window_tabs;
 mod windows;
 
 use std::path::Path;

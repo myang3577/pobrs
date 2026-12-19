@@ -4,6 +4,8 @@ mod dialogs;
 mod guard;
 mod items_routing;
 mod modals;
+#[cfg(test)]
+mod save_tests;
 mod shortcuts;
 mod stat_diffs;
 #[cfg(test)]
@@ -214,6 +216,8 @@ impl DesktopApp {
         let root = crate::windows::native_tabs::handle_actions(root);
         #[cfg(target_os = "macos")]
         let root = crate::windows::menus::handle_window_actions(root, cx);
+        #[cfg(not(target_os = "macos"))]
+        let root = crate::key_repeat::end_on_release(root);
         root
     }
 

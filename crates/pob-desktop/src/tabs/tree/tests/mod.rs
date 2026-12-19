@@ -4,6 +4,7 @@ mod canvas;
 mod ctrl_click;
 mod interactions;
 mod mastery;
+mod power_report;
 mod shortcuts;
 mod timeless;
 mod tools;
@@ -62,6 +63,12 @@ pub(super) fn make_session(
         session.switch_game(initial)?;
     }
     Ok(cx.new(|_| SessionController::from_session(session)))
+}
+
+/// Presses and releases `key`, as a real key press does, and draws the result.
+pub(super) fn press(cx: &mut VisualTestContext, key: &'static str) {
+    crate::tabs::test_keys::press(cx, key);
+    settle(cx);
 }
 
 pub(super) fn settle(cx: &mut VisualTestContext) {

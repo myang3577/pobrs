@@ -159,16 +159,12 @@ impl Render for SocketGroupsList {
             .h(px(LIST_HEIGHT_PX))
             .w_full()
             .overflow_y_scroll()
+            .track_scroll(&self.scroll_handle)
             .bg(theme.colors.background)
             .border_1()
             .border_color(colors::border())
             .flex()
             .flex_col()
-            .child(
-                canvas(move |bounds, _, _| list_probe.set(bounds), |_, (), _, _| {})
-                    .absolute()
-                    .inset_0(),
-            )
             .on_key_down(cx.listener(Self::handle_key_down))
             .can_drop(|dragged, _, _| dragged.is::<SkillGroupDrag>())
             .on_drop(cx.listener(move |_, drag: &SkillGroupDrag, _, cx| {
@@ -185,6 +181,12 @@ impl Render for SocketGroupsList {
                 list = list.child(self.render_row(index, group, build, cx));
             }
         }
+        // After the rows, so that the child index of a row is its group index for the scroll.
+        list = list.child(
+            canvas(move |bounds, _, _| list_probe.set(bounds), |_, (), _, _| {})
+                .absolute()
+                .inset_0(),
+        );
 
         let tooltip_lines = self.hovered_index.and_then(|hovered| {
             self.tooltip_cache

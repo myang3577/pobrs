@@ -1,7 +1,7 @@
 //! The section cards of the Calcs comparison: each part with the summary of both builds, and the
 //! rows with the value of the active build, then the compared build.
 
-use gpui::{AnyElement, Context, Div, MouseButton, div, prelude::*, px};
+use gpui::{AnyElement, ClickEvent, Context, Div, MouseButton, div, prelude::*, px};
 use pob_build::TextSpan;
 use pob_session::views::compare::calcs::{
     CompareCalcRow, CompareCalcSection, CompareCalcSubSection,
@@ -100,7 +100,7 @@ impl CompareCalcs {
         let theme = Theme::get(cx);
         let color = colors::tone_color(row.color.as_deref(), theme.colors.text_muted);
         let pinned = self.pinned.as_ref().is_some_and(|pinned| pinned.is(row));
-        let (hover, click) = (row.clone(), row.clone());
+        let (hover, click, key) = (row.clone(), row.clone(), row.clone());
         let selector = id.clone();
         let line = div()
             .id(gpui::ElementId::Name(id.into()))
@@ -125,6 +125,12 @@ impl CompareCalcs {
                 view.click_row(Some(&click), cx);
             }),
         )
+        // The mouse pins on the press; Enter and Space on the focused row pin on the click.
+        .on_click(cx.listener(move |view, event: &ClickEvent, _, cx| {
+            if event.is_keyboard() {
+                view.click_row(Some(&key), cx);
+            }
+        }))
         .into_any_element()
     }
 }

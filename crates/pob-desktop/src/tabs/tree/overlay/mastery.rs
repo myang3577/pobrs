@@ -9,7 +9,7 @@ use gpui::{
 use pob_build::NodeDiffPreview;
 use pob_session::edit::tree_choices::TreeChoicePreview;
 use pob_session::views::tree::nodes::{MasteryEffectView, TreeNodeView};
-use rubigo::Theme;
+use rubigo::{FocusableRow, Theme};
 
 use super::super::choices::{ModalContext, cancel_modal_button, closeable_modal};
 use super::super::role::TreeEdits;
@@ -296,6 +296,7 @@ fn render_effect_button<V: 'static>(
         } else {
             theme.colors.text
         })
+        .focusable_row(theme)
         .cursor_pointer()
         .hover(|style| style.bg(theme.controls.button.bg.hover))
         .on_hover(move |hovered, _, cx| {

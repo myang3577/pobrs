@@ -1,7 +1,7 @@
 //! GPUI interaction tests for the Loadouts header dropdown, `Manage Loadouts`,
 //! `Create Custom Loadout`, and `Loadouts` help modal.
 
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use pob_desktop::dialogs::loadouts::ManageLoadoutsModal;
 use pob_desktop::{DesktopApp, SessionController};
 
@@ -163,4 +163,26 @@ fn loadouts_activate_delete_and_custom_creation_work(cx: &mut TestAppContext) {
     });
     visual.run_until_parked();
     assert_eq!(loadout_names(&session, visual), vec!["Default", "Bossing"]);
+}
+
+#[gpui::test]
+fn f2_renames_the_focused_loadout_row(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("loadouts_f2") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (app, _, visual) = open_shell(&fixture, data_dir, cx);
+    let Some(modal) = open_manage_loadouts(&app, visual) else {
+        return;
+    };
+    let row = visual.debug_bounds("loadout-row-0");
+    assert!(row.is_some(), "the Default row shows");
+    visual.simulate_click(row.unwrap_or_default().center(), Modifiers::default());
+    visual.simulate_keystrokes("f2");
+    visual.run_until_parked();
+    assert!(modal.read_with(visual, |m, _| m.has_sub_dialog()));
+    assert_eq!(
+        modal.read_with(visual, |m, _| m.selected_name().map(str::to_owned)),
+        Some("Default".to_owned())
+    );
 }

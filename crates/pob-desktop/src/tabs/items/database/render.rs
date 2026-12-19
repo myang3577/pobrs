@@ -1,6 +1,7 @@
 //! Drawing of the item databases. A database can list more than a thousand items, so the list
 //! draws only the rows near the window.
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use gpui::{
@@ -32,6 +33,25 @@ const IMPORT_FROM_WIDTH: f32 = 110.;
 const OVERSCAN: usize = 8;
 /// Indent of the database list.
 const LIST_INDENT: f32 = 40.;
+
+/// The positions of the rows of `picker` that the window can show, with some rows beyond its
+/// edges.
+fn drawn_rows(picker: &Picker, window: &Window) -> Range<usize> {
+    let count = picker.rows.len();
+    let top = f32::from(picker.list_bounds.get().top());
+    let height = f32::from(window.viewport_size().height);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "Row positions are small non-negative counts."
+    )]
+    let (first, last) = {
+        let first = ((-top) / ROW_HEIGHT).floor().max(0.) as usize;
+        let last = ((height - top) / ROW_HEIGHT).ceil().max(0.) as usize;
+        (first.saturating_sub(OVERSCAN), (last + OVERSCAN).min(count))
+    };
+    first..last.max(first)
+}
 
 fn pair(left: impl IntoElement, right: impl IntoElement) -> Div {
     div()
@@ -194,19 +214,7 @@ impl DatabaseBrowser {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let count = picker.rows.len();
-        let top = f32::from(picker.list_bounds.get().top());
-        let height = f32::from(window.viewport_size().height);
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "Row positions are small non-negative counts."
-        )]
-        let (first, last) = {
-            let first = ((-top) / ROW_HEIGHT).floor().max(0.) as usize;
-            let last = ((height - top) / ROW_HEIGHT).ceil().max(0.) as usize;
-            (first.saturating_sub(OVERSCAN), (last + OVERSCAN).min(count))
-        };
-        let rows: Vec<AnyElement> = (first..last.max(first))
+        let rows: Vec<AnyElement> = drawn_rows(picker, window)
             .filter_map(|at| {
                 let index = *picker.rows.get(at)?;
                 Some(self.render_row(picker.kind, at, index, &items[index], cx))
@@ -256,12 +264,12 @@ impl DatabaseBrowser {
             game,
             item: Arc::new(item.clone()),
         };
-        div()
-            .id(SharedString::from(format!(
-                "db-{}-row-{index}",
-                kind.noun()
-            )))
-            .absolute()
+        let row = div().id(SharedString::from(format!(
+            "db-{}-row-{index}",
+            kind.noun()
+        )));
+        let (row, _) = self.row_focus.track(&(kind, index), row, cx);
+        row.absolute()
             .top(px(y))
             .left_0()
             .right_0()
@@ -356,6 +364,27 @@ impl DatabaseBrowser {
         cx.notify();
     }
 
+    /// Keeps a focus target for each drawn row: a focused row shows its item like a hovered row.
+    fn sync_row_focus(
+        &mut self,
+        shown: &[DatabaseKind],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let rows: Vec<(DatabaseKind, usize)> = shown
+            .iter()
+            .filter_map(|kind| self.pickers.get(kind))
+            .flat_map(|picker| {
+                drawn_rows(picker, window)
+                    .filter_map(|at| picker.rows.get(at).map(|&index| (picker.kind, index)))
+            })
+            .collect();
+        self.row_focus
+            .sync(rows, window, cx, |this, &(kind, index), focused, _, cx| {
+                this.hover_row(kind, index, focused, cx);
+            });
+    }
+
     fn click_row(
         &mut self,
         kind: DatabaseKind,
@@ -420,6 +449,7 @@ impl Render for DatabaseBrowser {
         let stacked = self.stacked(window);
         let shown = self.shown(window);
         self.set_shown(shown.clone(), cx);
+        self.sync_row_focus(&shown, window, cx);
         let mut section = div().id("item-database").flex().flex_col().gap(px(8.));
         if !stacked {
             section = section.child(self.render_selector(cx));
