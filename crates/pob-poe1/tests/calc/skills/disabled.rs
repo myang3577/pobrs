@@ -240,6 +240,10 @@ fn a_disabled_skill_keeps_the_average_flag_of_its_data() -> TestResult {
     };
     let out = eval_bundle(&spec, &nodes, &bundle)?;
     assert!(out.skill.has_flag("disable"));
+    assert_eq!(
+        out.skill.disable_reason.as_deref(),
+        Some("Skills of this type are disabled")
+    );
     assert!(out.skill.has_flag("notAverage"));
     assert!(!out.skill.has_flag("showAverage"));
     assert_eq!(out.stat("CombinedDPS"), 0.0);

@@ -3,7 +3,10 @@
 
 use std::time::Duration;
 
-use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, point, px};
+use gpui::{
+    KeyUpEvent, Keystroke, Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, point,
+    px,
+};
 use pob_build::{PowerMetric, SetKind};
 use pob_core::Game;
 use pob_session::settings::view_state::ViewStateChange;
@@ -266,6 +269,9 @@ fn a_new_power_request_cancels_the_running_calculation(cx: &mut TestAppContext) 
     let result: TestResult = (|| {
         let opened = open_rich(Game::Poe1, cx)?;
         opened.cx.simulate_keystrokes("p");
+        opened.cx.simulate_event(KeyUpEvent {
+            keystroke: Keystroke::parse("p")?,
+        });
         let running = opened
             .tab
             .read_with(opened.cx, |tab, _| tab.power.running_cancel_token())

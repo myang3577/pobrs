@@ -103,6 +103,20 @@ actions!(
         SelectWindowTab8,
         /// Select the last native window tab of the tab group.
         SelectLastWindowTab,
+        /// Hide the app.
+        Hide,
+        /// Hide the other apps.
+        HideOthers,
+        /// Show all apps.
+        ShowAll,
+        /// Minimize the active window to the Dock.
+        Minimize,
+        /// Zoom the active window, or return it to its previous size.
+        ZoomWindow,
+        /// Enter or exit full screen.
+        ToggleFullScreen,
+        /// Close the active window. A window with unsaved changes asks first.
+        CloseWindow,
     ]
 );
 
@@ -116,6 +130,33 @@ pub fn bind_keys(cx: &mut App) {
     crate::tabs::items::bind_keys(cx);
     let shell = Some(SHELL_CONTEXT);
     let non_text = Some(NON_TEXT_CONTEXT);
+
+    // A menu item shows the first key of its action, so the macOS keys come first.
+    if cfg!(target_os = "macos") {
+        cx.bind_keys([
+            KeyBinding::new("cmd-z", Undo, non_text),
+            KeyBinding::new("cmd-shift-z", Redo, non_text),
+            KeyBinding::new("cmd-s", Save, shell),
+            KeyBinding::new("cmd-i", OpenImport, shell),
+            KeyBinding::new("cmd-d", ToggleStatDiffs, non_text),
+            KeyBinding::new("cmd-q", Quit, None),
+            KeyBinding::new("cmd-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
+            KeyBinding::new("cmd-f", FocusSearch, Some(CALCS_CONTEXT)),
+        ]);
+    } else {
+        cx.bind_keys([
+            KeyBinding::new("ctrl-q", Quit, None),
+            KeyBinding::new("ctrl-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
+        ]);
+    }
+    #[cfg(target_os = "macos")]
+    cx.bind_keys([
+        KeyBinding::new("cmd-h", Hide, None),
+        KeyBinding::new("alt-cmd-h", HideOthers, None),
+        KeyBinding::new("cmd-m", Minimize, None),
+        KeyBinding::new("ctrl-cmd-f", ToggleFullScreen, None),
+        KeyBinding::new("cmd-w", CloseWindow, None),
+    ]);
 
     cx.bind_keys([
         KeyBinding::new("ctrl-z", Undo, non_text),
@@ -141,22 +182,4 @@ pub fn bind_keys(cx: &mut App) {
 
     #[cfg(target_os = "macos")]
     crate::windows::native_tabs::bind_keys(cx);
-
-    if cfg!(target_os = "macos") {
-        cx.bind_keys([
-            KeyBinding::new("cmd-z", Undo, non_text),
-            KeyBinding::new("cmd-shift-z", Redo, non_text),
-            KeyBinding::new("cmd-s", Save, shell),
-            KeyBinding::new("cmd-i", OpenImport, shell),
-            KeyBinding::new("cmd-d", ToggleStatDiffs, non_text),
-            KeyBinding::new("cmd-q", Quit, None),
-            KeyBinding::new("cmd-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
-            KeyBinding::new("cmd-f", FocusSearch, Some(CALCS_CONTEXT)),
-        ]);
-    } else {
-        cx.bind_keys([
-            KeyBinding::new("ctrl-q", Quit, None),
-            KeyBinding::new("ctrl-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
-        ]);
-    }
 }

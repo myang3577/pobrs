@@ -27,6 +27,10 @@ fn attached_brands_multiply_the_damage() -> TestResult {
     })?;
     let out = calculate(&bundle, "StormBrand", 1)?;
     assert_eq!(out.stat("AttachedBrandCount"), 2.0);
+    assert_eq!(
+        out.skill.info_message.as_deref(),
+        Some("DPS for 2 attached Brands")
+    );
     assert_eq!(out.stat("SkillDPSMultiplier"), 2.0);
     assert_eq!(out.stat("BrandTicks"), 10.0);
     // Two brands that deal 10 damage twice each second.

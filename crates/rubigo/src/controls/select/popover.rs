@@ -187,6 +187,7 @@ impl Select {
                 let row = div()
                     .id(("select-opt", entry_ix))
                     .role(Role::ListBoxOption)
+                    .aria_selected(self.selected == Some(entry_ix))
                     .aria_label(option.detail.as_ref().map_or_else(
                         || option.label.clone(),
                         |detail| format!("{} {detail}", option.label).into(),

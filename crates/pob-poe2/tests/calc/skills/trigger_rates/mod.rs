@@ -3,6 +3,7 @@
 mod average;
 mod breakdowns;
 mod full_dps;
+mod messages;
 mod support_fixtures;
 mod support_triggers;
 
@@ -62,6 +63,7 @@ fn meta_support(id: &str) -> Value {
     support["require_skill_types"] = json!(["Spell", "Triggerable", "AND"]);
     support["add_skill_types"] = json!(["Triggered"]);
     support["exclude_skill_types"] = json!(["InbuiltTrigger"]);
+    support["supported_actor"] = json!("player");
     support
 }
 

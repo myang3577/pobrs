@@ -6,11 +6,12 @@ use gpui::{
 };
 use pob_session::BuildView;
 use pob_session::edit::tree_choices::TreeChoice;
-use rubigo::{Button, Theme};
+use rubigo::{Button, FocusableRow, Theme};
 
 use super::super::choices::ModalContext;
 use crate::session::SessionController;
 use crate::widgets::colors;
+use crate::widgets::toggle_button::ToggleButton;
 
 /// Target socket for [`SocketPopoverState`].
 #[derive(Debug, Clone, PartialEq)]
@@ -207,6 +208,8 @@ fn option_button(
 ) -> impl IntoElement {
     div()
         .id(id.into())
+        .toggle_button(active)
+        .aria_label(label.to_owned())
         .w_full()
         .px(px(7.))
         .py(px(4.))
@@ -223,6 +226,7 @@ fn option_button(
         })
         .text_size(theme.text.compact)
         .text_color(if active { white() } else { theme.colors.text })
+        .focusable_row(theme)
         .cursor_pointer()
         .hover(|style| style.bg(theme.controls.button.bg.hover))
         .on_click(move |_, _, cx| on_pick(cx))

@@ -3,18 +3,17 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, FocusHandle, InteractiveElement, KeyDownEvent,
-    ParentElement, Styled, Window, div, px,
+    AnyElement, App, Context, Div, Entity, InteractiveElement, KeyDownEvent, ParentElement, Styled,
+    Window, div, px,
 };
 use pob_build::SetKind;
 
 use super::list::{
-    SetListHandlers, SetListSpec, handle_pane_key, list_focus_handle, render_build_actions,
-    render_set_list,
+    SetListHandlers, SetListSpec, handle_pane_key, render_build_actions, render_set_list,
 };
 use super::prompt::SetPrompt;
 use super::{SetDrag, SetListRow, SetMeta, SetSource, sets_in_build};
-use crate::dialogs::form_helpers::InputCallbacks;
+use crate::dialogs::form_helpers::{InputCallbacks, ListHandles};
 use crate::session::SessionController;
 use crate::widgets::sets::set_title;
 
@@ -42,7 +41,7 @@ pub(crate) struct BuildSetCore {
     pub(crate) kind: SetKind,
     pub(crate) selected_id: Option<u32>,
     pub(crate) prompt: Option<SetPrompt<BuildSetAction>>,
-    pub(crate) list_focus: FocusHandle,
+    pub(crate) list: ListHandles,
 }
 
 impl BuildSetCore {
@@ -56,7 +55,7 @@ impl BuildSetCore {
             kind,
             selected_id: None,
             prompt: None,
-            list_focus: list_focus_handle(cx),
+            list: ListHandles::new(cx),
         }
     }
 
@@ -208,7 +207,7 @@ impl BuildSetCore {
     pub(crate) fn cancel_prompt<V: 'static>(&mut self, window: &mut Window, cx: &mut Context<V>) {
         self.prompt = None;
         if self.selected_id.is_some() {
-            window.focus(&self.list_focus, cx);
+            window.focus(&self.list.focus, cx);
         }
         cx.notify();
     }
@@ -286,7 +285,7 @@ impl BuildSetCore {
                     self.selected_id = None;
                 }
                 if self.selected_id.is_some() {
-                    window.focus(&self.list_focus, cx);
+                    window.focus(&self.list.focus, cx);
                 }
             }
             Err(err) => {
@@ -355,6 +354,7 @@ impl BuildSetCore {
         rows: &[SetListRow],
         access: fn(&mut V) -> &mut Self,
         on_shared_drop: Option<SharedDropCallback<V>>,
+        window: &Window,
         cx: &Context<V>,
     ) -> Div {
         let has_selection = self.selected_id.is_some();
@@ -396,9 +396,10 @@ impl BuildSetCore {
                 selected: self.selected_id,
                 can_delete,
                 empty_text: None,
-                focus_handle: &self.list_focus,
+                handles: &self.list,
             },
             &handlers,
+            window,
             cx,
         );
 

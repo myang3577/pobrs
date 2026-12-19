@@ -1,6 +1,7 @@
 //! Brands: activation rate and the number of attached Brands.
 
 use super::SkillFunc;
+use pob_core::breakdown::lua_format::{d, ne};
 use pob_core::mod_db::{ModStore, ModType};
 
 const ATTACHMENT_RANGE_BASE: f64 = 30.0;
@@ -48,12 +49,22 @@ pub(super) fn set_attached(func: &mut SkillFunc<'_, '_>) {
     func.out.set("AttachedBrandCount", count);
     set_activation_time(func);
     // Wintertide Brand adds the damage of its attached Brands to its stages.
-    if func.id() == "WintertideBrand" && func.part() == 1 {
+    let label = if func.id() == "WintertideBrand" && func.part() == 1 {
         func.set("countsAttachedBrandsInDamage", 1.0);
         wintertide(func, count);
+        "Average Damage"
     } else {
         func.scale_shown_dps(count);
-    }
+        "DPS"
+    };
+    // `CalcOffence.lua:1932-1935`
+    func.out.skill.info_message = Some(format!("{label} for {}", attached_text(count)));
+}
+
+/// "N attached Brands" of `infoMessage`, for the number `count`.
+pub(in crate::calc::offense) fn attached_text(count: f64) -> String {
+    let plural = if ne(count, 1.0) { "s" } else { "" };
+    format!("{} attached Brand{plural}", d(count))
 }
 
 fn set_activation_time(func: &mut SkillFunc<'_, '_>) {

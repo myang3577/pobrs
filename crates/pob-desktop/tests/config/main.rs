@@ -4,6 +4,8 @@
 mod a11y;
 mod catalog;
 mod custom_mods;
+#[path = "../support/keys.rs"]
+mod keys;
 mod mod_browser;
 #[path = "../support/mod.rs"]
 mod support;

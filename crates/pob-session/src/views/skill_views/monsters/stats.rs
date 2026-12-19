@@ -2,6 +2,7 @@
 
 use pob_build::{MonsterLevelBase, MonsterLibraryCatalog, MonsterOption};
 use pob_core::Game;
+use pob_format::localize_number;
 
 use super::filter::monster_category_label;
 
@@ -34,7 +35,7 @@ fn to_i64(value: f64) -> i64 {
 }
 
 fn format_trim_f64(value: f64) -> String {
-    if value.fract().abs() < 1e-9 {
+    let text = if value.fract().abs() < 1e-9 {
         format!("{}", to_i64(value.round()))
     } else {
         let formatted = format!("{value:.4}");
@@ -42,7 +43,8 @@ fn format_trim_f64(value: f64) -> String {
             .trim_end_matches('0')
             .trim_end_matches('.')
             .to_owned()
-    }
+    };
+    localize_number(&text)
 }
 
 fn movement_speed_text(base_speed: Option<f64>) -> String {
@@ -122,7 +124,7 @@ fn push_poe2_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLine>)
     if let Some(res) = monster.specter_reservation {
         lines.push(MonsterTooltipLine::Text(format!(
             "Spectre Reservation: {}",
-            to_i64(res.trunc())
+            localize_number(&to_i64(res.trunc()).to_string())
         )));
     }
     if let Some(res) = monster.companion_reservation {
@@ -139,25 +141,25 @@ fn push_poe2_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLine>)
 
 fn push_defense_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLine>) {
     lines.push(MonsterTooltipLine::Text(format!(
-        "Life Multiplier: x{:.2}",
-        monster.life
+        "Life Multiplier: x{}",
+        localize_number(&format!("{:.2}", monster.life))
     )));
     if let Some(es) = monster.energy_shield {
         lines.push(MonsterTooltipLine::Text(format!(
             "Energy Shield: {}% of base Life",
-            to_i64((es * 100.0).trunc())
+            localize_number(&to_i64((es * 100.0).trunc()).to_string())
         )));
     }
     if let Some(armor) = monster.armor {
         lines.push(MonsterTooltipLine::Text(format!(
-            "Armour Multiplier: x{:.2}",
-            1.0 + armor
+            "Armour Multiplier: x{}",
+            localize_number(&format!("{:.2}", 1.0 + armor))
         )));
     }
     if let Some(evasion) = monster.evasion {
         lines.push(MonsterTooltipLine::Text(format!(
-            "Evasion Multiplier: x{:.2}",
-            1.0 + evasion
+            "Evasion Multiplier: x{}",
+            localize_number(&format!("{:.2}", 1.0 + evasion))
         )));
     }
     lines.push(MonsterTooltipLine::Text(format!(
@@ -171,8 +173,8 @@ fn push_defense_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLin
 
 fn push_offense_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLine>) {
     lines.push(MonsterTooltipLine::Text(format!(
-        "Base Damage: x{:.2}",
-        monster.damage
+        "Base Damage: x{}",
+        localize_number(&format!("{:.2}", monster.damage))
     )));
     let attack_speed = if monster.attack_time > 0.0 {
         1.0 / monster.attack_time
@@ -180,12 +182,13 @@ fn push_offense_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLin
         0.0
     };
     lines.push(MonsterTooltipLine::Text(format!(
-        "Base Attack Speed: {attack_speed:.2}"
+        "Base Attack Speed: {}",
+        localize_number(&format!("{attack_speed:.2}"))
     )));
     if let Some(speed) = monster.base_movement_speed {
         lines.push(MonsterTooltipLine::Text(format!(
-            "Base Movement Speed: {:.2}",
-            speed / 10.0
+            "Base Movement Speed: {}",
+            localize_number(&format!("{:.2}", speed / 10.0))
         )));
     }
 }

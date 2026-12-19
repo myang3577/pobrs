@@ -13,7 +13,7 @@ use pob_session::views::items::card::build_item_icon;
 use pob_session::views::items::pool::{
     ANY_LOADOUT, EMPTY_POOL_TEXT, NO_FILTER_MATCH_TEXT, socketed_ids, unused_item_ids, usage_suffix,
 };
-use rubigo::{Button, Theme};
+use rubigo::{Button, ScrollArea, ScrollAxes, Theme};
 
 use super::super::ItemsTab;
 use super::super::drag::{DraggedItem, drag_ghost};
@@ -21,8 +21,8 @@ use super::super::hover::{HoverPlace, probe, tagged};
 use crate::assets::asset_path;
 use crate::widgets::item_card::item_name_color;
 
-/// Height of the scrolling list.
-const LIST_MAX_HEIGHT: f32 = 308.;
+/// Height of the scrolling pool and shared lists (`19.25rem`).
+pub(in super::super) const LIST_MAX_HEIGHT: f32 = 308.;
 
 /// The flex weights of the toolbar controls.
 const TOOLBAR_WEIGHTS: [f32; 5] = [110., 42., 84., 58., 50.];
@@ -38,6 +38,12 @@ pub(in super::super) fn list_section(cx: &App) -> Div {
         .bg(theme.colors.surface)
         .border_1()
         .border_color(crate::widgets::colors::border())
+}
+
+/// Whether `event` is the Delete or Backspace key with no modifier, which deletes the focused row.
+pub(in super::super) fn is_delete_key(event: &KeyDownEvent) -> bool {
+    let keystroke = &event.keystroke;
+    matches!(keystroke.key.as_str(), "delete" | "backspace") && !keystroke.modifiers.modified()
 }
 
 /// A row of an item list: `selected` rows have an accent border.
@@ -185,22 +191,14 @@ impl ItemsTab {
                 div()
                     .id("pool-list")
                     .relative()
-                    .track_focus(&self.pool.focus)
-                    .on_key_down(cx.listener(|tab, event: &KeyDownEvent, _, cx| {
-                        if matches!(event.keystroke.key.as_str(), "delete" | "backspace") {
-                            tab.delete_selected_pool_item(cx);
-                        }
-                    }))
                     .child(probe(&self.pool.list_bounds))
                     .child(
                         div()
-                            .id("pool-rows")
+                            .scroll_area("pool-rows", ScrollAxes::Vertical, &self.pool.scroll)
                             .flex()
                             .flex_col()
                             .gap(px(4.))
                             .max_h(px(LIST_MAX_HEIGHT))
-                            .overflow_y_scroll()
-                            .track_scroll(&self.pool.scroll)
                             .children(rows),
                     ),
             )
@@ -224,6 +222,7 @@ impl ItemsTab {
         let id = item.id;
         let bounds = Rc::clone(&self.pool.list_bounds);
         let click_item = item.clone();
+        let aux_item = item.clone();
         let can_reorder = self.pool.choice == ANY_LOADOUT;
         let drag = DraggedItem::Pool {
             id,
@@ -231,51 +230,63 @@ impl ItemsTab {
             slots: item.compatible_slots.clone(),
         };
         let icon = row_icon(game, build_item_icon(game, item), cx, self);
-        list_row(
+        let row = list_row(
             SharedString::from(format!("pool-row-{id}")),
             self.pool.selected == Some(id),
             cx,
-        )
-        .debug_selector(move || format!("pool-row-{id}"))
-        .text_color(item_name_color(&item.raw))
-        .children(icon)
-        .child(div().min_w_0().truncate().child(item.name.clone()))
-        .children(suffix.map(|suffix| {
-            div()
-                .flex_none()
-                .whitespace_nowrap()
-                .text_color(theme.colors.text_muted)
-                .child(suffix)
-        }))
-        .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
-            tab.set_hover(HoverPlace::Pool(id), *hovered, Rc::clone(&bounds), cx);
-        }))
-        .on_click(cx.listener(move |tab, event: &ClickEvent, window, cx| {
-            window.focus(&tab.pool.focus, cx);
-            tab.click_pool_item(&click_item, event.modifiers(), cx);
-            if event.click_count() == 2 && can_edit {
-                tab.open_build_item(id, cx);
-            }
-        }))
-        .when(can_edit, |row| row.on_drag(drag, drag_ghost))
-        .can_drop(move |dragged, _, _| {
-            dragged
-                .downcast_ref::<DraggedItem>()
-                .is_some_and(|dragged| match dragged {
-                    DraggedItem::Pool { id: dragged, .. } => can_reorder && *dragged != id,
-                    DraggedItem::Catalog { .. } | DraggedItem::Shared { .. } => can_edit,
-                })
-        })
-        .on_drop(cx.listener(move |tab, dragged: &DraggedItem, _, cx| {
-            cx.stop_propagation();
-            match dragged {
-                DraggedItem::Pool { id: dragged, .. } => tab.move_pool_item(*dragged, id, cx),
-                DraggedItem::Catalog { .. } | DraggedItem::Shared { .. } => {
-                    tab.add_dropped_item(dragged, cx);
+        );
+        let (row, _) = self.hover.rows.track(&HoverPlace::Pool(id), row, cx);
+        row.debug_selector(move || format!("pool-row-{id}"))
+            .text_color(item_name_color(&item.raw))
+            .children(icon)
+            .child(div().min_w_0().truncate().child(item.name.clone()))
+            .children(suffix.map(|suffix| {
+                div()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .text_color(theme.colors.text_muted)
+                    .child(suffix)
+            }))
+            .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
+                tab.set_hover(HoverPlace::Pool(id), *hovered, Rc::clone(&bounds), cx);
+            }))
+            .on_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
+                tab.click_pool_item(&click_item, event.modifiers(), cx);
+                if event.click_count() == 2 && can_edit {
+                    tab.open_build_item(id, cx);
                 }
-            }
-        }))
-        .into_any_element()
+            }))
+            .on_aux_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
+                if let Some(modifiers) = crate::widgets::pointer::ctrl_click_modifiers(event, cx) {
+                    tab.click_pool_item(&aux_item, modifiers, cx);
+                }
+            }))
+            .on_key_down(cx.listener(move |tab, event: &KeyDownEvent, _, cx| {
+                if is_delete_key(event) {
+                    cx.stop_propagation();
+                    tab.pool.selected = Some(id);
+                    tab.delete_selected_pool_item(cx);
+                }
+            }))
+            .when(can_edit, |row| row.on_drag(drag, drag_ghost))
+            .can_drop(move |dragged, _, _| {
+                dragged
+                    .downcast_ref::<DraggedItem>()
+                    .is_some_and(|dragged| match dragged {
+                        DraggedItem::Pool { id: dragged, .. } => can_reorder && *dragged != id,
+                        DraggedItem::Catalog { .. } | DraggedItem::Shared { .. } => can_edit,
+                    })
+            })
+            .on_drop(cx.listener(move |tab, dragged: &DraggedItem, _, cx| {
+                cx.stop_propagation();
+                match dragged {
+                    DraggedItem::Pool { id: dragged, .. } => tab.move_pool_item(*dragged, id, cx),
+                    DraggedItem::Catalog { .. } | DraggedItem::Shared { .. } => {
+                        tab.add_dropped_item(dragged, cx);
+                    }
+                }
+            }))
+            .into_any_element()
     }
 
     /// Adds an item dropped from a database or the shared items to the pool.

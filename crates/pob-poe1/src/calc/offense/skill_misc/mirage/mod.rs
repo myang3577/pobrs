@@ -5,10 +5,11 @@ mod warriors;
 
 use pob_core::BreakdownUnit::PerSecond;
 use pob_core::breakdown::StatBreakdown;
+use pob_core::breakdown::lua_format::num;
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 
 pub(in super::super) use self::generals_cry::{exclusive_mods, is_only_used_by_mirages};
-pub(in super::super) use self::warriors::{is_mirage_skill, use_skill};
+pub(in super::super) use self::warriors::{SAVIOUR_TRIGGER, is_mirage_skill, use_skill};
 use super::super::ailments::AilmentSummary;
 use super::super::dot::DOT_DPS_CAP;
 use super::super::skill::MainSkill;
@@ -24,6 +25,8 @@ use crate::calc::setup::Env;
 pub(in super::super) struct MirageSummary {
     /// Skill flag that the mirages give the skill (`mirageArcher` or `wisp`).
     pub(in super::super) flag: &'static str,
+    /// `infoMessage` of the skill, unless its trigger set one.
+    pub(in super::super) message: String,
     pub(in super::super) count: f64,
     pub(in super::super) total_dps: f64,
     pub(in super::super) summary: AilmentSummary,
@@ -52,19 +55,28 @@ impl MirageSummary {
 struct Mirages {
     source: &'static str,
     flag: &'static str,
+    message: String,
     count: f64,
     damage: f64,
     speed: f64,
 }
 
 /// The mirages that use the skill besides the player.
-fn mirages(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Option<Mirages> {
+fn mirages(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> Option<Mirages> {
     let sum = |name: &str| db.sum(ModType::Base, &[name], cfg);
+    let name = &skill.skill.name;
     if skill_data_flag(db, cfg, "triggeredByMirageArcher") {
+        let count = sum("MirageArcherMaxCount");
         return Some(Mirages {
             source: "Mirage Archer",
             flag: "mirageArcher",
-            count: sum("MirageArcherMaxCount"),
+            message: format!("{} Mirage Archers using {name}", num(count)),
+            count,
             damage: sum("MirageArcherLessDamage"),
             speed: sum("MirageArcherLessAttackSpeed"),
         });
@@ -74,12 +86,19 @@ fn mirages(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Option<Mirages
     }
     let (wisps, _) =
         enabled_skills_where(env, |skill| skill.name == "Summon Sacred Wisps").next()?;
-    let wisps = wisps.mod_db(env);
-    let chance = wisps.sum(ModType::Base, &["SacredWispsChance"], cfg);
+    let wisps_db = wisps.mod_db(env);
+    let chance = wisps_db.sum(ModType::Base, &["SacredWispsChance"], cfg);
+    let count = wisps_db.sum(ModType::Base, &["SacredWispsMaxCount"], cfg);
+    let summoned = 2.0 + wisps_db.sum(ModType::Base, &["SacredWispsSummoned"], &wisps.config());
     Some(Mirages {
         source: "Sacred Wisps",
         flag: "wisp",
-        count: wisps.sum(ModType::Base, &["SacredWispsMaxCount"], cfg),
+        message: format!(
+            "{} Sacred Wisps using {name} ({} summoned per trigger)",
+            num(count),
+            num(summoned)
+        ),
+        count,
         damage: sum("SacredWispsLessDamage"),
         speed: chance - 100.0,
     })
@@ -94,7 +113,7 @@ pub(in super::super) fn calculate(
     cfg: &EvalConfig,
     out: &Poe1CalcOutput,
 ) -> Option<MirageSummary> {
-    let mirages = mirages(env, db, cfg)?;
+    let mirages = mirages(env, skill, db, cfg)?;
     // Upstream passes the undefined `mainSkill.ModFlags`, so these modifiers have no flags.
     let extra_mods = [
         Mod::number("Damage", ModType::More, mirages.damage).with_source(mirages.source),
@@ -120,6 +139,7 @@ pub(in super::super) fn calculate(
     );
     Some(MirageSummary {
         flag: mirages.flag,
+        message: mirages.message,
         count: mirages.count,
         total_dps,
         summary,

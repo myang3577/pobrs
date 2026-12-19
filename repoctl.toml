@@ -1,3 +1,7 @@
+# .gitattributes excludes the generated bundles in data/ from repoctl's file inventory.
+# The exporters own the format of the JSON and image files. The notice stays in scope.
+# Gitleaks still scans the bundles.
+
 [[licenses]]
 license = "BSD-2-Clause"
 reason = "Required by arrayref, used by tiny-skia to render SVGs through resvg in GPUI."
@@ -81,6 +85,40 @@ value = [
   { crate = "zbus_macros@5.19.0", reason = "gpui_platform_linux 0.3.0 pulls zbus_macros 5 via zbus 5 alongside zbus_macros 6." },
 ]
 reason = "Transitive duplicate versions required by GPUI 0.3.0, native-tls, image, and fancy-regex."
+
+[[rules]]
+tool = "gitleaks"
+key = "allowlists"
+reason = "The exported game-data bundles contain upstream identifiers that gitleaks reads as keys. repoctl.toml lists the same identifiers."
+
+[[rules.value]]
+paths = ["data/game-data-poe1.json", "repoctl.toml"]
+secrets = ["BetrayalSecretPoliceCurveDagger2", "skill_effect_duration_per_100_int"]
+rules = ["generic-api-key"]
+reason = "A monster skill id and a stat id from src/Data of the pinned PathOfBuilding commit."
+
+[[rules.value]]
+paths = ["data/game-data-poe1.json", "repoctl.toml"]
+secrets = ["EAAAzmeriReaperComboAttack"]
+rules = ["square-access-token"]
+reason = "A monster skill id from src/Data/Spectres.lua of the pinned PathOfBuilding commit."
+
+[[rules.value]]
+paths = ["data/game-data-poe2.json", "repoctl.toml"]
+secrets = [
+  "additional_thorns_critical_strike_chance_permyriad_per_50_tribute",
+  "feral_invocation_gain_1_energy_per_X_mana_spent",
+  "maximum_rage_per_50_tribute",
+  "x_scrap_parts_become_1_ordnance",
+]
+rules = ["generic-api-key"]
+reason = "Stat ids from src/Data of the pinned PathOfBuilding-PoE2 commit."
+
+[[rules.value]]
+paths = ["data/game-data-poe2.json", "repoctl.toml"]
+secrets = ["EAAVaalGoliathLivingDestabiliser"]
+rules = ["algolia-api-key"]
+reason = "A monster skill id from src/Data/Spectres.lua of the pinned PathOfBuilding-PoE2 commit."
 
 [[words]]
 word = "implicits"

@@ -8,7 +8,7 @@ use gpui::{
 use pob_build::{MonsterLibrary, MonsterOption};
 use pob_core::Game;
 use pob_session::views::skill_views::monsters::{MONSTER_CATEGORIES, monster_category_label};
-use rubigo::{Button, Checkbox, Theme};
+use rubigo::{Button, Checkbox, FocusableRow, Theme};
 
 use super::MonsterLibraryModal;
 use super::tooltip::render_monster_tooltip;
@@ -101,6 +101,7 @@ fn monster_row(
             .px(px(5.))
             .py(px(2.))
             .text_size(theme.text.compact)
+            .focusable_row(theme)
             .cursor_pointer(),
         spec.is_selected,
         cx,
@@ -155,10 +156,8 @@ pub(super) fn render_chosen_column(
                 hover_monster: (*monster_opt).cloned(),
                 game,
             },
-            move |this, _, window, cx| {
-                window.focus(&this.chosen_focus, cx);
-                this.select_chosen(row_id.clone(), cx);
-            },
+            // The row keeps the focus; Delete reaches the list through it.
+            move |this, _, _, cx| this.select_chosen(row_id.clone(), cx),
             cx,
         ));
     }

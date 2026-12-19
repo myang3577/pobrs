@@ -19,7 +19,7 @@ use pob_session::views::compare::calcs::{
     CompareCalcRow, CompareCalcSection, EffectLine, compare_calc_sections, next_pinned,
     shown_effect_lines,
 };
-use rubigo::{Checkbox, Scrollbar, Theme};
+use rubigo::{Checkbox, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use self::fetch::{Differences, RowBreakdowns};
 use self::focus::FocusKey;
@@ -275,12 +275,10 @@ impl Render for CompareCalcs {
             view.set_only_differences(*checked, cx);
         }));
         let content = div()
-            .id("compare-calcs")
+            .scroll_area("compare-calcs", ScrollAxes::Vertical, &self.scroll)
             .flex()
             .flex_col()
             .size_full()
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll)
             .text_color(theme.colors.text)
             .child(
                 div()

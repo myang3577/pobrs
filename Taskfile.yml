@@ -34,7 +34,7 @@ tasks:
     desc: Build the GPUI desktop release package for the current platform
     preconditions:
       - sh: test -d data
-        msg: "Missing data/. Run task export:data first."
+        msg: "Missing data/. Restore the committed data directory from Git."
     cmds:
       - platforms: [darwin]
         cmd: cargo packager --release --formats app,dmg
