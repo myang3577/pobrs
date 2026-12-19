@@ -5,8 +5,8 @@ use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType};
 use super::gear::{Locals, WEAPON_DAMAGE};
 use super::{ItemContext, SpiritSource};
 
-/// Stat names that change the defences of an armour piece when they are local to it.
-const LOCAL_DEFENCES: &[&str] = &[
+/// Stat names that change the defenses of an armor piece when they are local to it.
+const LOCAL_DEFENSES: &[&str] = &[
     "Armour",
     "Evasion",
     "EnergyShield",
@@ -64,7 +64,7 @@ pub(super) fn is_local_item_mod(
         return true;
     }
     if ctx.is_weapon() && locals.add_base_data("WeaponData", m)
-        || ctx.is_armour && locals.add_base_data("ArmourData", m)
+        || ctx.is_armor && locals.add_base_data("ArmourData", m)
     {
         return true;
     }
@@ -72,7 +72,7 @@ pub(super) fn is_local_item_mod(
         return true;
     }
     if is_local_req(m)
-        || (ctx.is_armour && is_local_defence(m, lower))
+        || (ctx.is_armor && is_local_defense(m, lower))
         || (ctx.is_shield && is_local_block(m, lower))
         || (ctx.is_weapon() && is_local_weapon(m, lower))
     {
@@ -122,8 +122,8 @@ fn is_local_spirit(m: &Mod) -> bool {
         && m.tags.is_empty()
 }
 
-fn is_local_defence(m: &Mod, lower_text: &str) -> bool {
-    LOCAL_DEFENCES.contains(&m.name.as_str())
+fn is_local_defense(m: &Mod, lower_text: &str) -> bool {
+    LOCAL_DEFENSES.contains(&m.name.as_str())
         && matches!(m.mod_type, ModType::Base | ModType::Inc)
         && m.flags.is_empty()
         && m.keyword_flags.is_empty()

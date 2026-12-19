@@ -6,8 +6,8 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
-use pob_workbench::library::SharedItemView;
-use pob_workbench::views::items::pool::EMPTY_SHARED_TEXT;
+use pob_session::library::SharedItemView;
+use pob_session::views::items::pool::EMPTY_SHARED_TEXT;
 use rubigo::{Button, Theme};
 
 use super::ItemsTab;
@@ -15,9 +15,9 @@ use super::confirm::ConfirmAction;
 use super::drag::{DraggedItem, drag_ghost};
 use super::hover::{BoundsCell, HoverPlace, probe};
 use super::pool::{list_row, list_section};
+use crate::session::{SessionController, SharedItemList};
 use crate::widgets::colors;
 use crate::widgets::item_card::item_name_color;
-use crate::workbench::{SharedItemList, WorkbenchStore};
 
 /// A shared item and the slots of the build that accept it.
 #[derive(Debug, Clone)]
@@ -51,7 +51,7 @@ impl ItemsTab {
     /// Reads the shared items again.
     pub(super) fn reload_shared(&mut self, cx: &mut Context<Self>) {
         self.change_shared(
-            |store, slots, done, cx| store.list_shared_items(slots, done, cx),
+            |session, slots, done, cx| session.list_shared_items(slots, done, cx),
             cx,
         );
     }
@@ -60,10 +60,10 @@ impl ItemsTab {
     fn change_shared(
         &mut self,
         change: impl FnOnce(
-            &mut WorkbenchStore,
+            &mut SessionController,
             Vec<String>,
             Box<dyn FnOnce(Result<SharedItemList, String>, &mut App)>,
-            &mut Context<WorkbenchStore>,
+            &mut Context<SessionController>,
         ),
         cx: &mut Context<Self>,
     ) {
@@ -77,8 +77,8 @@ impl ItemsTab {
                 let _ = tab.update(cx, |tab, cx| tab.show_shared(result, cx));
             },
         );
-        self.store
-            .update(cx, |store, cx| change(store, slots, on_done, cx));
+        self.session
+            .update(cx, |session, cx| change(session, slots, on_done, cx));
     }
 
     fn show_shared(&mut self, result: Result<SharedItemList, String>, cx: &mut Context<Self>) {
@@ -127,7 +127,7 @@ impl ItemsTab {
     /// Adds a copy of build item `id` to the shared items.
     fn share_item(&mut self, id: u32, cx: &mut Context<Self>) {
         self.change_shared(
-            move |store, slots, done, cx| store.share_item(id, slots, done, cx),
+            move |session, slots, done, cx| session.share_item(id, slots, done, cx),
             cx,
         );
     }
@@ -135,7 +135,7 @@ impl ItemsTab {
     /// Adds item text to the shared items.
     fn share_text(&mut self, raw: String, cx: &mut Context<Self>) {
         self.change_shared(
-            move |store, slots, done, cx| store.share_item_text(raw, slots, done, cx),
+            move |session, slots, done, cx| session.share_item_text(raw, slots, done, cx),
             cx,
         );
     }
@@ -146,7 +146,7 @@ impl ItemsTab {
             self.shared.selected = None;
         }
         self.change_shared(
-            move |store, slots, done, cx| store.delete_shared_item(id, slots, done, cx),
+            move |session, slots, done, cx| session.delete_shared_item(id, slots, done, cx),
             cx,
         );
     }

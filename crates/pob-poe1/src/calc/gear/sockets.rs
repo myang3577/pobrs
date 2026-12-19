@@ -15,7 +15,7 @@ pub struct SocketLayout {
     pub selectable: usize,
     /// Abyssal sockets that the modifiers give (`abyssalSocketCount`).
     pub abyssal: usize,
-    /// The colour of a new socket: the colour of the highest attribute requirement of the base.
+    /// The color of a new socket: the color of the highest attribute requirement of the base.
     pub default_color: SocketColor,
 }
 

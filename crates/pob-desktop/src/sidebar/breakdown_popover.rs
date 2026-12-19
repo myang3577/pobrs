@@ -7,14 +7,14 @@ use gpui::{
     Anchor, Context, Entity, IntoElement, MouseButton, Pixels, ScrollHandle, Task, anchored,
     deferred, div, point, prelude::*, px,
 };
-use pob_app::{CellBreakdownView, SidebarBlocks};
-use pob_workbench::BuildView;
+use pob_build::{CellBreakdownView, SidebarBlocks};
+use pob_session::BuildView;
 use rubigo::{Scrollbar, Theme, layers};
 
 use super::SIDEBAR_WIDTH_PX;
+use crate::session::SessionController;
 use crate::widgets::breakdown::{BreakdownOptions, render_cell_breakdown};
 use crate::widgets::breakdown_art::BreakdownArt;
-use crate::workbench::WorkbenchStore;
 
 /// Hover delay before requesting a sidebar stat breakdown.
 const HOVER_DELAY_MS: u64 = 180;
@@ -31,7 +31,7 @@ struct Target {
 
 /// Manages hover/pin state and per-revision caching for sidebar stat breakdowns.
 pub(super) struct SidebarBreakdownState {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     cache_revision: u64,
     cache_generation: u64,
     cache: HashMap<String, Option<CellBreakdownView>>,
@@ -42,9 +42,9 @@ pub(super) struct SidebarBreakdownState {
 }
 
 impl SidebarBreakdownState {
-    pub(super) fn new(store: Entity<WorkbenchStore>) -> Self {
+    pub(super) fn new(session: Entity<SessionController>) -> Self {
         Self {
-            store,
+            session,
             cache_revision: 0,
             cache_generation: 0,
             cache: HashMap::new(),
@@ -171,7 +171,7 @@ impl SidebarBreakdownState {
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
     ) {
-        let revision = self.store.read(cx).build_revision();
+        let revision = self.session.read(cx).build_revision();
         if self.cache_revision != revision {
             self.cache_revision = revision;
             self.cache.clear();
@@ -180,21 +180,21 @@ impl SidebarBreakdownState {
         if self.cache.contains_key(&key) {
             return;
         }
-        let store = self.store.clone();
+        let session = self.session.clone();
         let bg = cx.background_executor().clone();
         let task = cx.spawn(async move |this, cx| {
             if !immediate {
                 bg.timer(Duration::from_millis(HOVER_DELAY_MS)).await;
             }
             let query_key = key.clone();
-            let query_task = store.read_with(cx, |store, cx| {
-                store.query(move |wb| wb.sidebar_breakdown(&query_key), cx)
+            let query_task = session.read_with(cx, |session, cx| {
+                session.query(move |session| session.sidebar_breakdown(&query_key), cx)
             });
             let loaded = query_task.await.ok().flatten();
             let _ = this.update(cx, |view, cx| {
                 let state = get(view);
                 if state.cache_revision == revision
-                    && state.store.read(cx).build_revision() == revision
+                    && state.session.read(cx).build_revision() == revision
                 {
                     if loaded.is_none()
                         && state
@@ -225,9 +225,9 @@ impl SidebarBreakdownState {
         };
         let breakdown = self.cache.get(&target.key)?.as_ref()?;
         let theme = Theme::get(cx);
-        let store = self.store.read(cx);
+        let session = self.session.read(cx);
         let options = BreakdownOptions {
-            art: BreakdownArt::of_game(store.workbench(), store.active_game()),
+            art: BreakdownArt::of_game(session.build_session(), session.active_game()),
             on_cell_tooltip: None,
         };
         let max_width = (window_size.width - px(POPOVER_LEFT_PX + WINDOW_GAP_PX)).max(px(280.));

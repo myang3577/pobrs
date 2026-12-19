@@ -4,7 +4,7 @@ use pob_core::build_xml::ModRange;
 use pob_core::item::variant::{VariantOption, VariantSelection};
 
 use super::range::has_range;
-use super::{Item, LineFlag};
+use super::{Item, LineFlag, ModLine};
 
 /// Effective roll of an item modifier with a numeric range.
 #[derive(Debug, Clone, PartialEq)]
@@ -47,6 +47,7 @@ macro_rules! mod_range_lists {
     ($item:ident, $($borrow:tt)*) => {
         [
             $($borrow)* $item.enchant_lines,
+            $($borrow)* $item.rune_lines,
             $($borrow)* $item.implicit_lines,
             $($borrow)* $item.explicit_lines,
         ]
@@ -54,8 +55,11 @@ macro_rules! mod_range_lists {
 }
 
 impl Item {
-    /// Applies legacy `<ModRange>` values. IDs count enchant, implicit, and explicit lines
-    /// in that order. Rune and bonded lines have no saved roll IDs.
+    pub(super) fn saved_mod_lines(&self) -> impl Iterator<Item = &ModLine> {
+        mod_range_lists!(self, &).into_iter().flatten()
+    }
+
+    /// Applies legacy `<ModRange>` values in enchant, rune, implicit, and explicit order.
     pub fn apply_mod_ranges(&mut self, ranges: &[ModRange]) {
         let mut lists = mod_range_lists!(self, &mut);
         for range in ranges {
@@ -75,7 +79,7 @@ impl Item {
     #[must_use]
     pub fn control_meta(&self) -> ItemControlMeta {
         let rollable_mods = (1..)
-            .zip(mod_range_lists!(self, &).into_iter().flatten())
+            .zip(self.saved_mod_lines())
             .filter(|(_, line)| {
                 !line.has(LineFlag::Disabled) && self.is_line_active(line) && has_range(&line.line)
             })

@@ -175,7 +175,7 @@ pub(super) fn arc_segments(
     to: Point,
 ) -> impl Iterator<Item = (f64, f64)> {
     let sweep = arc_sweep(center, from, to);
-    let (start, end) = if sweep.anticlockwise {
+    let (start, end) = if sweep.counterclockwise {
         (sweep.end, sweep.start)
     } else {
         (sweep.start, sweep.end)

@@ -7,9 +7,9 @@ use gpui::{
     Bounds, Context, IntoElement, MouseButton, MouseDownEvent, ParentElement, Render, Role,
     SharedString, Styled, Window, anchored, canvas, deferred, div, point, prelude::*, px,
 };
-use pob_workbench::BuildView;
-use pob_workbench::views::skill_views::SkillGroupView;
-use pob_workbench::views::skill_views::display::{SocketGroupRowDisplay, format_socket_group_row};
+use pob_session::BuildView;
+use pob_session::views::skill_views::SkillGroupView;
+use pob_session::views::skill_views::display::{SocketGroupRowDisplay, format_socket_group_row};
 use rubigo::{Button, Theme};
 
 use super::{SocketGroupsEvent, SocketGroupsList};
@@ -33,7 +33,7 @@ impl SocketGroupsList {
         cx: &Context<Self>,
     ) -> impl IntoElement {
         let theme = Theme::get(cx);
-        let game = self.store.read(cx).active_game();
+        let game = self.session.read(cx).active_game();
         let is_selected = self.selected_index == Some(index);
         let is_main = usize::try_from(build.main_socket_group).ok() == Some(index + 1);
         let parts =
@@ -86,8 +86,8 @@ impl SocketGroupsList {
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                     window.focus(&this.focus_handle, cx);
                     if event.modifiers.control || event.modifiers.platform {
-                        this.store
-                            .update(cx, |store, cx| store.toggle_skill_group(index, cx));
+                        this.session
+                            .update(cx, |session, cx| session.toggle_skill_group(index, cx));
                     } else {
                         cx.emit(SocketGroupsEvent::Select(index));
                     }
@@ -99,12 +99,12 @@ impl SocketGroupsList {
                     window.focus(&this.focus_handle, cx);
                     cx.stop_propagation();
                     if event.modifiers.control || event.modifiers.platform {
-                        this.store.update(cx, |store, cx| {
-                            store.set_skill_group_full_dps(index, !include_full_dps, cx);
+                        this.session.update(cx, |session, cx| {
+                            session.set_skill_group_full_dps(index, !include_full_dps, cx);
                         });
                     } else if let Ok(one_based) = u32::try_from(index + 1) {
-                        this.store.update(cx, |store, cx| {
-                            store.set_main_socket_group(one_based, cx);
+                        this.session.update(cx, |session, cx| {
+                            session.set_main_socket_group(one_based, cx);
                         });
                     }
                 }),
@@ -129,7 +129,7 @@ impl SocketGroupsList {
 impl Render for SocketGroupsList {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
-        let build = self.store.read(cx).build().cloned();
+        let build = self.session.read(cx).build().cloned();
         let can_edit = build.is_some();
         let groups_len = build.as_ref().map_or(0, |b| b.skills.len());
         let selected_group = build

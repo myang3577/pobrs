@@ -1,7 +1,7 @@
-//! Reusable Spectre / Beast Library modal dialog (`Manage Spectres...` / `Manage Beasts...`).
+//! Reusable Specter / Beast Library modal dialog (`Manage Spectres...` / `Manage Beasts...`).
 //!
 //! Shared by the Sidebar main-skill choices, the Calcs tab, and any other surface that edits the
-//! build's Spectre or Beast companion library.
+//! build's Specter or Beast companion library.
 
 mod columns;
 mod stats;
@@ -11,9 +11,9 @@ use gpui::{
     Context, Entity, EventEmitter, FocusHandle, IntoElement, ParentElement, Render, Styled,
     Subscription, Task, Window, div, prelude::*, px,
 };
-use pob_app::{MonsterLibrary, MonsterLibraryCatalog, MonsterOption};
+use pob_build::{MonsterLibrary, MonsterLibraryCatalog, MonsterOption};
 use pob_core::Game;
-use pob_workbench::views::skill_views::monsters::{
+use pob_session::views::skill_views::monsters::{
     DEFAULT_MONSTER_GEM_LEVEL, MonsterFilter, MonsterSearchMode, filter_monsters,
     monster_sort_options,
 };
@@ -22,8 +22,8 @@ use rubigo::{Button, Modal, Select, SelectEntry, SelectEvent, TextInput, TextInp
 use columns::{render_available_column, render_chosen_column};
 use stats::render_stats_panel;
 
+use crate::session::{EditOutcome, SessionController};
 use crate::widgets::colors;
-use crate::workbench::{EditOutcome, WorkbenchStore};
 
 /// Events emitted by [`MonsterLibraryModal`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,9 +32,9 @@ pub enum MonsterLibraryEvent {
     Close,
 }
 
-/// Reusable 3-column Monster Library modal for editing build Spectres or Beasts.
+/// Reusable 3-column Monster Library modal for editing build Specters or Beasts.
 pub struct MonsterLibraryModal {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     pub(super) library: MonsterLibrary,
     game: Game,
     catalog: Option<MonsterLibraryCatalog>,
@@ -62,12 +62,12 @@ impl EventEmitter<MonsterLibraryEvent> for MonsterLibraryModal {}
 impl MonsterLibraryModal {
     /// Creates a new Monster Library modal for `library`, loading the catalog asynchronously.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         library: MonsterLibrary,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let (game, initial_draft) = read_initial_library(&store, library, cx);
+        let (game, initial_draft) = read_initial_library(&session, library, cx);
         let (sort_select, search_input, search_mode_select, gem_level_input) =
             build_library_controls(game, window, cx);
         let subscriptions = subscribe_library_controls(
@@ -78,9 +78,9 @@ impl MonsterLibraryModal {
             cx,
         );
 
-        let query = store
+        let query = session
             .read(cx)
-            .query(move |wb| wb.list_monsters(game, library), cx);
+            .query(move |session| session.list_monsters(game, library), cx);
         let load_task = cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |modal, cx| {
@@ -100,7 +100,7 @@ impl MonsterLibraryModal {
 
         let first_chosen = initial_draft.first().cloned();
         Self {
-            store,
+            session,
             library,
             game,
             catalog: None,
@@ -213,8 +213,8 @@ impl MonsterLibraryModal {
         let library = self.library;
         let ids = self.draft.clone();
         let modal = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.set_monster_library(
+        self.session.update(cx, |session, cx| {
+            session.set_monster_library(
                 library,
                 ids,
                 move |outcome, _, cx| {
@@ -257,11 +257,11 @@ impl Render for MonsterLibraryModal {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let title = match self.library {
-            MonsterLibrary::Spectres => "Spectre Library",
+            MonsterLibrary::Specters => "Spectre Library",
             MonsterLibrary::Beasts => "Beast Library",
         };
         let note = match self.library {
-            MonsterLibrary::Spectres => {
+            MonsterLibrary::Specters => {
                 "Spectres in your Library must be assigned to an active Raise Spectre gem for \
                  their buffs and curses to activate"
             }
@@ -360,16 +360,16 @@ impl Render for MonsterLibraryModal {
 }
 
 fn read_initial_library(
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     library: MonsterLibrary,
     cx: &gpui::App,
 ) -> (Game, Vec<String>) {
-    let store_ref = store.read(cx);
-    let game = store_ref.active_game();
-    let ids = store_ref
+    let session_ref = session.read(cx);
+    let game = session_ref.active_game();
+    let ids = session_ref
         .build()
         .map_or_else(Vec::new, |build| match library {
-            MonsterLibrary::Spectres => build.spectres.clone(),
+            MonsterLibrary::Specters => build.specters.clone(),
             MonsterLibrary::Beasts => build.beast_companions.clone(),
         });
     (game, ids)

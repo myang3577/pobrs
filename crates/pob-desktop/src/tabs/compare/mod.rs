@@ -29,9 +29,9 @@ use self::items::CompareItems;
 use self::skills::CompareSkills;
 use self::summary::CompareSummary;
 use self::tree::CompareTree;
+use crate::session::SessionController;
 use crate::tabs::tree::TreeTab;
 use crate::widgets::form;
-use crate::workbench::WorkbenchStore;
 
 /// Side padding of a view button (`0.5rem`).
 const TAB_X: f32 = 8.;
@@ -80,7 +80,7 @@ impl CompareSubView {
 
 /// The Compare tab view. The views keep their state while another view shows.
 pub struct CompareTab {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     model: Entity<ComparedBuilds>,
     shown: CompareSubView,
     visible: bool,
@@ -96,15 +96,15 @@ pub struct CompareTab {
 }
 
 impl CompareTab {
-    /// The Compare tab of the build of `store`. `passive_tree` draws the tree of the active build
+    /// The Compare tab of the build of `session`. `passive_tree` draws the tree of the active build
     /// around a jewel socket.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         passive_tree: Entity<TreeTab>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let model = cx.new(|cx| ComparedBuilds::new(store.clone(), cx));
+        let model = cx.new(|cx| ComparedBuilds::new(session.clone(), cx));
         let summary = cx.new(|cx| CompareSummary::new(model.clone(), window, cx));
         let tree = cx.new(|cx| CompareTree::new(model.clone(), window, cx));
         let skills = cx.new(|cx| CompareSkills::new(model.clone(), cx));
@@ -116,9 +116,9 @@ impl CompareTab {
             tab.bars.sync(&model, cx);
             cx.notify();
         }));
-        subscriptions.push(cx.observe(&store, |_, _, cx| cx.notify()));
+        subscriptions.push(cx.observe(&session, |_, _, cx| cx.notify()));
         Self {
-            store,
+            session,
             model,
             shown: CompareSubView::Summary,
             visible: false,
@@ -190,7 +190,7 @@ impl CompareTab {
 
     /// Opens the "Import Comparison Build" popup for the game of the active build.
     pub fn open_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(game) = self.store.read(cx).build().map(|build| build.game) else {
+        let Some(game) = self.session.read(cx).build().map(|build| build.game) else {
             return;
         };
         let model = self.model.clone();
@@ -267,7 +267,7 @@ impl Render for CompareTab {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let model = self.model.read(cx);
-        let has_build = self.store.read(cx).build().is_some();
+        let has_build = self.session.read(cx).build().is_some();
         let shows = has_build && model.compared().is_some();
         let has_compared = model.active().is_some();
         let error = model.error().map(str::to_owned);

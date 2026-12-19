@@ -91,7 +91,7 @@ compiled game data (`data/`), and never merge a pull request automatically.
 2. Port mechanic, formula, or parser updates into `crates/pob-poe1`, `crates/pob-poe2`, or
    `crates/pob-core` (only for game-neutral primitives). Add new PoE 1 active skill gems to
    `crates/pob-poe1/src/mod_parser/skills.txt`.
-3. Add domain-named regression tests (`offence/`, `defence/`, `skills/`, `jewels/`, `mod_parser/`)
+3. Add domain-named regression tests (`offense/`, `defense/`, `skills/`, `jewels/`, `mod_parser/`)
    covering each changed rule.
 4. Parity only verifies mechanics that a corpus build, an effect matrix case, or a variation uses.
    For each changed mechanic that none of them covers, port the upstream `spec/System/` tests and
@@ -119,8 +119,11 @@ compiled game data (`data/`), and never merge a pull request automatically.
    ```
 
 3. Resolve every mismatch, unimplemented key, and build failure until verification succeeds.
-4. Commit, push, and open a PR for updated golden snapshots in `pobrs-parity` (if refreshed), then
-   update `[parity] commit` in `docs/upstream-pins.toml` and the status summary in `docs/parity.md`.
+4. Commit, push, and open a PR for updated golden snapshots in `pobrs-parity` (if refreshed). When
+   verification passes, merge that PR yourself (the owner allows merges in `pobrs-parity` as needed;
+   squash merge). Then set `[parity] commit` in `docs/upstream-pins.toml` to its merge commit and
+   update the status summary in `docs/parity.md`. Move the shared `../pobrs-parity` checkout to the
+   new pin only after the `pobrs` PR merges; until then pass the corpus worktree to `--corpus`.
 5. List the new ledger entries. An upstream mechanic that `pobrs` lacks becomes an entry, and nobody
    sees it unless you report it. Check out the new pin in the sibling `../pobrs-parity`, and run
    `task parity`. Because the pins changed, it lists the new entries of each game by cause: lines

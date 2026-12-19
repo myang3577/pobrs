@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 
-use crate::layout::NodeKind;
+use crate::layout::NodeStyle;
 
 /// A radius in tree units for each node kind.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,14 +58,14 @@ impl NodeRadii {
 
     /// The radius of `kind`.
     #[must_use]
-    pub const fn of(&self, kind: NodeKind) -> f64 {
+    pub const fn of(&self, kind: NodeStyle) -> f64 {
         match kind {
-            NodeKind::Normal => self.normal,
-            NodeKind::Notable => self.notable,
-            NodeKind::Keystone => self.keystone,
-            NodeKind::Mastery => self.mastery,
-            NodeKind::Socket => self.socket,
-            NodeKind::Start => self.start,
+            NodeStyle::Normal => self.normal,
+            NodeStyle::Notable => self.notable,
+            NodeStyle::Keystone => self.keystone,
+            NodeStyle::Mastery => self.mastery,
+            NodeStyle::Socket => self.socket,
+            NodeStyle::Start => self.start,
         }
     }
 

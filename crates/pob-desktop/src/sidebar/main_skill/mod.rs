@@ -8,11 +8,11 @@ use gpui::{
     Context, Entity, IntoElement, SharedString, Subscription, Task, Window, deferred, div,
     prelude::*, px,
 };
-use pob_app::{
+use pob_build::{
     GroupGemStates, MinionChoices, MinionSource, MonsterLibrary, SkillChoices, SkillChoicesUpdate,
 };
-use pob_workbench::BuildView;
-use pob_workbench::views::one_based_index;
+use pob_session::BuildView;
+use pob_session::views::one_based_index;
 use rubigo::{NumberField, Select, SelectEntry, Theme, layers};
 
 use render::render_minion_section;
@@ -322,12 +322,12 @@ impl MainSkillControls {
             return;
         }
         // Only the sidebar shows the tooltip of the main skill group.
-        let MainSkillTarget::Active(store) = self.target.clone() else {
+        let MainSkillTarget::Active(session) = self.target.clone() else {
             return;
         };
         let (group_index, group, revision) = {
-            let store = store.read(cx);
-            let Some(build) = store.build() else {
+            let session = session.read(cx);
+            let Some(build) = session.build() else {
                 return;
             };
             let Some(group_index) = build.main_group_index() else {
@@ -336,7 +336,7 @@ impl MainSkillControls {
             let Some(group) = build.skills.get(group_index).cloned() else {
                 return;
             };
-            (group_index, group, store.build_revision())
+            (group_index, group, session.build_revision())
         };
 
         if self
@@ -349,14 +349,15 @@ impl MainSkillControls {
         }
 
         self.tooltip_revision = revision;
-        let query = store
-            .read(cx)
-            .query(move |wb| wb.skill_group_gem_states(group_index), cx);
+        let query = session.read(cx).query(
+            move |session| session.skill_group_gem_states(group_index),
+            cx,
+        );
         let task = cx.spawn(async move |this, cx| {
             let result: Result<GroupGemStates, _> = query.await;
             let _ = this.update(cx, |view, cx| {
                 let controls = get(view);
-                if store.read(cx).build_revision() != revision
+                if session.read(cx).build_revision() != revision
                     || controls.tooltip_revision != revision
                 {
                     return;
@@ -497,4 +498,12 @@ fn render_count_row(
         .text_size(theme.text.compact)
         .child(div().text_color(theme.colors.text_muted).child(label))
         .child(div().w(px(72.)).child(field.clone()))
+}
+
+/// The display name of the main active skill of the main skill group, as the active skill
+/// select shows it. `None` when the group has no active skill.
+pub(crate) fn main_skill_name(build: &BuildView) -> Option<&str> {
+    let group = build.skills.get(build.main_group_index()?)?;
+    let index = one_based_index(group.main_active_skill, group.active_skills.len());
+    group.active_skills.get(index).map(String::as_str)
 }

@@ -11,13 +11,13 @@ use gpui::{
     Bounds, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, Pixels,
     Subscription, Task, Window, px,
 };
-use pob_app::GroupGemStates;
+use pob_build::GroupGemStates;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_workbench::views::skill_views::clipboard::format_skill_group;
+use pob_session::views::skill_views::clipboard::format_skill_group;
 
 use crate::actions::in_text_control;
+use crate::session::SessionController;
 use crate::sidebar::group_tooltip::{GroupTooltipLine, group_tooltip_lines};
-use crate::workbench::WorkbenchStore;
 
 /// Events emitted by [`SocketGroupsList`] to [`crate::tabs::skills::SkillsTab`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,7 +42,7 @@ pub(super) struct HoverTooltipCache {
 
 /// Scrollable Socket Groups listbox with header buttons and hover tooltip.
 pub(crate) struct SocketGroupsList {
-    pub(super) store: Entity<WorkbenchStore>,
+    pub(super) session: Entity<SessionController>,
     pub(super) selected_index: Option<usize>,
     pub(super) hovered_index: Option<usize>,
     pub(super) hovered_top: Pixels,
@@ -58,11 +58,11 @@ pub(crate) struct SocketGroupsList {
 impl EventEmitter<SocketGroupsEvent> for SocketGroupsList {}
 
 impl SocketGroupsList {
-    /// Creates the Socket Groups list bound to `store`.
-    pub(crate) fn new(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
-        let subscription = cx.observe(&store, |this, _, cx| this.sync_store(cx));
+    /// Creates the Socket Groups list bound to `session`.
+    pub(crate) fn new(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
+        let subscription = cx.observe(&session, |this, _, cx| this.sync_session(cx));
         let mut list = Self {
-            store,
+            session,
             selected_index: None,
             hovered_index: None,
             hovered_top: px(0.),
@@ -74,7 +74,7 @@ impl SocketGroupsList {
             focus_handle: cx.focus_handle().tab_stop(true),
             _subscription: subscription,
         };
-        list.sync_store(cx);
+        list.sync_session(cx);
         list
     }
 
@@ -86,12 +86,17 @@ impl SocketGroupsList {
         }
     }
 
-    fn sync_store(&mut self, cx: &mut Context<Self>) {
+    fn sync_session(&mut self, cx: &mut Context<Self>) {
         let (revision, manifest) = {
-            let store = self.store.read(cx);
-            let game = store.active_game();
-            let manifest = store.workbench().game_asset_manifest(game).ok().flatten();
-            (store.build_revision(), manifest)
+            let session = self.session.read(cx);
+            let game = session.active_game();
+            let manifest = session
+                .build_session()
+                .assets()
+                .game_asset_manifest(game)
+                .ok()
+                .flatten();
+            (session.build_revision(), manifest)
         };
         self.manifest = manifest;
         if self.tooltip_revision != revision {
@@ -121,11 +126,11 @@ impl SocketGroupsList {
         self.hovered_top = row_top;
 
         let (group, revision) = {
-            let store = self.store.read(cx);
-            let Some(group) = store.build().and_then(|b| b.skills.get(index)).cloned() else {
+            let session = self.session.read(cx);
+            let Some(group) = session.build().and_then(|b| b.skills.get(index)).cloned() else {
                 return;
             };
-            (group, store.build_revision())
+            (group, session.build_revision())
         };
 
         if self
@@ -139,13 +144,13 @@ impl SocketGroupsList {
 
         self.tooltip_revision = revision;
         let query = self
-            .store
+            .session
             .read(cx)
-            .query(move |wb| wb.skill_group_gem_states(index), cx);
+            .query(move |session| session.skill_group_gem_states(index), cx);
         self.tooltip_task = Some(cx.spawn(async move |this, cx| {
             let result: Result<GroupGemStates, _> = query.await;
             let _ = this.update(cx, |list, cx| {
-                if list.store.read(cx).build_revision() != revision
+                if list.session.read(cx).build_revision() != revision
                     || list.tooltip_revision != revision
                 {
                     return;
@@ -178,7 +183,7 @@ impl SocketGroupsList {
         if primary && !mods.alt && !mods.shift && event.keystroke.key.eq_ignore_ascii_case("c") {
             if let Some(index) = self.selected_index
                 && let Some(group) = self
-                    .store
+                    .session
                     .read(cx)
                     .build()
                     .and_then(|b| b.skills.get(index))
@@ -193,7 +198,7 @@ impl SocketGroupsList {
         if primary || mods.alt || mods.shift {
             return;
         }
-        let count = self.store.read(cx).build().map_or(0, |b| b.skills.len());
+        let count = self.session.read(cx).build().map_or(0, |b| b.skills.len());
         if count == 0 {
             return;
         }

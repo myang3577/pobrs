@@ -2,18 +2,21 @@
 //! `TreeSpecManagerModal`, `ImportTreeDialog`, `ExportTreeDialog`, and Tree tab `Ctrl+M`.
 
 use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
-use pob_app::{SetKind, TreeSpecRow};
+use pob_build::{SetKind, TreeSpecRow};
 use pob_desktop::dialogs::sets::tree_specs::format_spec_row;
 use pob_desktop::dialogs::sets::{ItemSetManagerModal, SetManagerModal, TreeSpecManagerModal};
 use pob_desktop::tabs::tree::ManageTrees;
 use pob_desktop::widgets::sets::BuildSetSelector;
-use pob_desktop::{DesktopApp, WorkbenchStore};
+use pob_desktop::{DesktopApp, SessionController};
 
 use crate::support::new_fixture;
 use crate::{open_shell, write_both_games};
 
-fn skill_set_titles(store: &Entity<WorkbenchStore>, visual: &VisualTestContext) -> Vec<String> {
-    store.read_with(visual, |s, _| {
+fn skill_set_titles(
+    session: &Entity<SessionController>,
+    visual: &VisualTestContext,
+) -> Vec<String> {
+    session.read_with(visual, |s, _| {
         s.build().map_or_else(Vec::new, |b| {
             b.sets
                 .skill_sets
@@ -57,19 +60,19 @@ fn set_selector_disables_single_set_and_manages_skill_set_lifecycle(cx: &mut Tes
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (_app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (_app, session, visual) = open_shell(&fixture, data_dir, cx);
 
-    let store_ref = store.clone();
-    let selector = visual.update(|_, cx| cx.new(|cx| BuildSetSelector::skill_set(store_ref, cx)));
+    let session_ref = session.clone();
+    let selector = visual.update(|_, cx| cx.new(|cx| BuildSetSelector::skill_set(session_ref, cx)));
     visual.run_until_parked();
 
     selector.update(visual, BuildSetSelector::open_manager);
     assert!(selector.read_with(visual, |s, _| s.is_manager_open()));
     selector.update(visual, BuildSetSelector::close_manager);
 
-    let store_ref = store.clone();
-    let modal =
-        visual.update(|_, cx| cx.new(|cx| SetManagerModal::new(store_ref, SetKind::SkillSet, cx)));
+    let session_ref = session.clone();
+    let modal = visual
+        .update(|_, cx| cx.new(|cx| SetManagerModal::new(session_ref, SetKind::SkillSet, cx)));
     visual.run_until_parked();
 
     modal.update_in(visual, |m, window, cx| {
@@ -79,9 +82,12 @@ fn set_selector_disables_single_set_and_manages_skill_set_lifecycle(cx: &mut Tes
         m.submit_prompt(window, cx);
     });
     visual.run_until_parked();
-    assert_eq!(skill_set_titles(&store, visual), vec!["Default", "Bossing"]);
+    assert_eq!(
+        skill_set_titles(&session, visual),
+        vec!["Default", "Bossing"]
+    );
 
-    let second_id = store.read_with(visual, |s, _| {
+    let second_id = session.read_with(visual, |s, _| {
         s.build()?.sets.skill_sets.get(1).map(|set| set.id)
     });
     assert!(second_id.is_some(), "the second skill set exists");
@@ -97,7 +103,7 @@ fn set_selector_disables_single_set_and_manages_skill_set_lifecycle(cx: &mut Tes
     });
     visual.run_until_parked();
 
-    let third_id = store.read_with(visual, |s, _| {
+    let third_id = session.read_with(visual, |s, _| {
         s.build()?.sets.skill_sets.get(2).map(|set| set.id)
     });
     assert!(third_id.is_some(), "the third skill set exists");
@@ -112,7 +118,7 @@ fn set_selector_disables_single_set_and_manages_skill_set_lifecycle(cx: &mut Tes
     });
     visual.run_until_parked();
     assert_eq!(
-        skill_set_titles(&store, visual),
+        skill_set_titles(&session, visual),
         vec!["Default", "Bossing", "Mapping"]
     );
 
@@ -120,7 +126,7 @@ fn set_selector_disables_single_set_and_manages_skill_set_lifecycle(cx: &mut Tes
     modal.update(visual, |m, cx| m.move_row(third_id, Some(second_id), cx));
     visual.run_until_parked();
     assert_eq!(
-        skill_set_titles(&store, visual),
+        skill_set_titles(&session, visual),
         vec!["Default", "Mapping", "Bossing"]
     );
 
@@ -131,11 +137,11 @@ fn set_selector_disables_single_set_and_manages_skill_set_lifecycle(cx: &mut Tes
         m.submit_prompt(window, cx);
     });
     visual.run_until_parked();
-    assert_eq!(skill_set_titles(&store, visual).len(), 2);
+    assert_eq!(skill_set_titles(&session, visual).len(), 2);
 
-    store.update(visual, WorkbenchStore::undo);
+    session.update(visual, SessionController::undo);
     visual.run_until_parked();
-    assert_eq!(skill_set_titles(&store, visual).len(), 3);
+    assert_eq!(skill_set_titles(&session, visual).len(), 3);
 }
 
 #[gpui::test]
@@ -144,17 +150,17 @@ fn item_set_manager_shares_and_restores_sets_across_panes(cx: &mut TestAppContex
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (_app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (_app, session, visual) = open_shell(&fixture, data_dir, cx);
 
-    let store_ref = store.clone();
-    let modal = visual.update(|_, cx| cx.new(|cx| ItemSetManagerModal::new(store_ref, cx)));
+    let session_ref = session.clone();
+    let modal = visual.update(|_, cx| cx.new(|cx| ItemSetManagerModal::new(session_ref, cx)));
     visual.run_until_parked();
     assert_eq!(
         modal.read_with(visual, |m, _| m.shared_sets().map(<[_]>::len)),
         Some(0)
     );
 
-    let build_set_id = store.read_with(visual, |s, _| {
+    let build_set_id = session.read_with(visual, |s, _| {
         s.build()?.sets.item_sets.first().map(|set| set.id)
     });
     assert!(build_set_id.is_some(), "the build has an item set");
@@ -180,7 +186,7 @@ fn item_set_manager_shares_and_restores_sets_across_panes(cx: &mut TestAppContex
     modal.update(visual, |m, cx| m.add_to_build(shared_id, 2, cx));
     visual.run_until_parked();
     assert_eq!(
-        store.read_with(visual, |s, _| s.build().map(|b| b.sets.item_sets.len())),
+        session.read_with(visual, |s, _| s.build().map(|b| b.sets.item_sets.len())),
         Some(2)
     );
 
@@ -205,7 +211,7 @@ fn tree_spec_manager_handles_ctrl_m_copy_export_and_import_url(cx: &mut TestAppC
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
     let tree = app.read_with(visual, |a, _| a.tree_tab().clone());
     assert!(!tree.read_with(visual, |t, _| t.is_spec_manager_open()));
@@ -215,8 +221,9 @@ fn tree_spec_manager_handles_ctrl_m_copy_export_and_import_url(cx: &mut TestAppC
     assert!(tree.read_with(visual, |t, _| t.has_open_modal()));
     let _ = ManageTrees;
 
-    let store_ref = store.clone();
-    let modal = visual.update(|_, cx| cx.new(|cx| TreeSpecManagerModal::new(store_ref, true, cx)));
+    let session_ref = session.clone();
+    let modal =
+        visual.update(|_, cx| cx.new(|cx| TreeSpecManagerModal::new(session_ref, true, cx)));
     visual.run_until_parked();
     assert_eq!(modal.read_with(visual, |m, _| m.spec_rows().len()), 1);
 
@@ -228,7 +235,7 @@ fn tree_spec_manager_handles_ctrl_m_copy_export_and_import_url(cx: &mut TestAppC
     });
     visual.run_until_parked();
     assert_eq!(
-        store.read_with(visual, |s, _| {
+        session.read_with(visual, |s, _| {
             let b = s.build()?;
             Some((b.sets.tree_specs.len(), b.sets.active_spec))
         }),
@@ -274,7 +281,7 @@ fn tree_spec_manager_handles_ctrl_m_copy_export_and_import_url(cx: &mut TestAppC
     visual.run_until_parked();
     assert!(modal.read_with(visual, |m, _| m.import_dialog().is_none()));
     assert_eq!(
-        store.read_with(visual, |s, _| s.build().map(|b| b.sets.tree_specs.len())),
+        session.read_with(visual, |s, _| s.build().map(|b| b.sets.tree_specs.len())),
         Some(3)
     );
 }
@@ -285,11 +292,11 @@ fn a_queued_set_edit_makes_new_build_ask_to_save(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
-    assert!(!store.read_with(visual, |s, _| s.is_dirty()));
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
+    assert!(!session.read_with(visual, |s, _| s.is_dirty()));
 
     // The guard must see the set edit while it still waits in the queue.
-    store.update(visual, |s, cx| {
+    session.update(visual, |s, cx| {
         s.create_set(
             SetKind::SkillSet,
             "Bossing".to_owned(),
@@ -303,5 +310,8 @@ fn a_queued_set_edit_makes_new_build_ask_to_save(cx: &mut TestAppContext) {
 
     app.update(visual, DesktopApp::cancel_pending_guard);
     visual.run_until_parked();
-    assert_eq!(skill_set_titles(&store, visual), vec!["Default", "Bossing"]);
+    assert_eq!(
+        skill_set_titles(&session, visual),
+        vec!["Default", "Bossing"]
+    );
 }

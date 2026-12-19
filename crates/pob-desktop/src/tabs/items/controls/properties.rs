@@ -6,10 +6,10 @@ use gpui::{
     AppContext, Context, Div, Entity, InteractiveElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Subscription, Window, div, px,
 };
-use pob_app::{ClusterPatch, ItemCraftPatch};
+use pob_build::{ClusterPatch, ItemCraftPatch};
 use pob_core::Game;
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::properties::{
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::properties::{
     INFLUENCE_TIP, MAX_QUALITY, catalysts, chosen_influences, full_catalyst_quality,
     max_catalyst_quality, picked_influences,
 };
@@ -55,7 +55,7 @@ fn whole(event: &NumberFieldEvent) -> Option<u32> {
     Some(value.max(0.) as u32)
 }
 
-/// An integer box from 0 to `max` labelled `label`.
+/// An integer box from 0 to `max` labeled `label`.
 fn number_box(
     label: &'static str,
     max: u32,
@@ -248,7 +248,7 @@ impl PropertyControls {
     /// Shows the Added Passives: slider of `cluster`.
     fn sync_passives(
         controls: &mut ItemControls,
-        cluster: &pob_app::ClusterState,
+        cluster: &pob_build::ClusterState,
         busy: bool,
         cx: &mut Context<ItemControls>,
     ) {

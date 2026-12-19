@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Context, Div, ElementId, FocusHandle, FontWeight, IntoElement, KeyBinding,
-    MouseButton, ParentElement, Role, SharedString, Stateful, StyleRefinement, Styled, WeakEntity,
-    Window, actions, deferred, div, prelude::*, px, relative,
+    KeyContext, KeyDownEvent, MouseButton, ParentElement, Role, SharedString, Stateful,
+    StyleRefinement, Styled, WeakEntity, Window, actions, deferred, div, prelude::*, px, relative,
 };
 
 use crate::controls::{Button, FocusNext, FocusPrevious, style_overlay_surface};
@@ -24,6 +24,7 @@ pub(in crate::controls) fn bind_keys(cx: &mut App) {
 }
 
 type CloseListener = Rc<dyn Fn(&mut Window, &mut App)>;
+type KeyDownListener = Box<dyn Fn(&KeyDownEvent, &mut Window, &mut App)>;
 
 struct ModalState {
     focus_handle: FocusHandle,
@@ -126,6 +127,8 @@ pub struct Modal {
     close_on_escape: bool,
     on_close: Option<CloseListener>,
     initial_focus: Option<FocusHandle>,
+    key_context: Option<SharedString>,
+    on_key_down: Option<KeyDownListener>,
     style: StyleRefinement,
 }
 
@@ -141,6 +144,8 @@ impl Modal {
             close_on_escape: true,
             on_close: None,
             initial_focus: None,
+            key_context: None,
+            on_key_down: None,
             style: StyleRefinement::default(),
         }
     }
@@ -161,6 +166,22 @@ impl Modal {
     /// tab stop. The dialog still returns focus to the element that held it before.
     pub fn initial_focus(mut self, handle: FocusHandle) -> Self {
         self.initial_focus = Some(handle);
+        self
+    }
+
+    /// Add the key context `context` to the whole dialog, title bar included, so that key bindings
+    /// can tell this dialog from others.
+    pub fn key_context(mut self, context: impl Into<SharedString>) -> Self {
+        self.key_context = Some(context.into());
+        self
+    }
+
+    /// Callback run for a key that is pressed anywhere in the dialog, title bar included.
+    pub fn on_key_down(
+        mut self,
+        listener: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_key_down = Some(Box::new(listener));
         self
     }
 
@@ -235,13 +256,18 @@ impl Modal {
         );
         let close_on_escape = self.close_on_escape;
         let close_escape = self.on_close;
+        let mut key_context = KeyContext::default();
+        key_context.add(CONTEXT);
+        if let Some(context) = self.key_context {
+            key_context.add(context);
+        }
 
         let mut dialog = style_overlay_surface(
             div()
                 .id(self.id.clone())
                 .role(Role::Dialog)
                 .aria_label(self.title)
-                .key_context(CONTEXT)
+                .key_context(key_context)
                 .track_focus(focus_handle)
                 .flex()
                 .flex_col()
@@ -273,6 +299,9 @@ impl Modal {
                 let _ = weak_state.update(cx, |s, cx| s.restore_focus(window, cx));
                 on_close(window, cx);
             }
+        })
+        .when_some(self.on_key_down, |el, listener| {
+            el.on_key_down(move |event, window, cx| listener(event, window, cx))
         })
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())

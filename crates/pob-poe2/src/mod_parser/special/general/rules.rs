@@ -34,6 +34,12 @@ special_lines! {
         "triple attribute requirements of martial weapons" => [
             more("GlobalWeaponAttributeRequirements", 200.0),
         ],
+        "martial weapons have (%d+)%% reduced attribute requirements" => [
+            inc("GlobalWeaponAttributeRequirements", -c.num(1)),
+        ],
+        "martial weapons have (%d+)%% increased attribute requirements" => [
+            inc("GlobalWeaponAttributeRequirements", c.num(1)),
+        ],
         "strength can satisfy other attribute requirements of melee weapons and melee skills" => [
             flag("StrengthSatisfiesMeleeWeaponsAndSkills"),
         ],

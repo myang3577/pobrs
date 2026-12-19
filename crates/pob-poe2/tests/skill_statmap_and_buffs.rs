@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::{
-    BuildDocument, ConfigInput, ConfigSet, GemSpec, SkillGroup, SkillSet, Unmodelled,
+    BuildDocument, ConfigInput, ConfigSet, GemSpec, SkillGroup, SkillSet, Unmodeled,
 };
 use pob_data_gen::constants::{SkillStatMapping, StatModTemplate};
 use pob_data_gen::game_data::{
@@ -145,6 +145,7 @@ fn override_spell_skill() -> SkillDef {
             incremental_effectiveness: Some(0.0),
             damage_incremental_effectiveness: None,
             base_flags: Vec::new(),
+            cannot_hit: false,
             stat_keys: vec![
                 "spell_minimum_base_fire_damage".to_owned(),
                 "spell_maximum_base_fire_damage".to_owned(),
@@ -202,6 +203,7 @@ fn spirit_aura_skill() -> SkillDef {
             incremental_effectiveness: None,
             damage_incremental_effectiveness: None,
             base_flags: Vec::new(),
+            cannot_hit: false,
             stat_keys: Vec::new(),
             constant_stats: vec![ConstantStat {
                 key: "aura_fire_damage".to_owned(),
@@ -235,6 +237,7 @@ fn plain_stat_set(
         incremental_effectiveness: None,
         damage_incremental_effectiveness: None,
         base_flags: Vec::new(),
+        cannot_hit: false,
         stat_keys: Vec::new(),
         constant_stats,
         levels: vec![StatLevelDef {
@@ -283,6 +286,7 @@ fn attack_strike_skill() -> SkillDef {
         Vec::new(),
         vec![StatSetDef {
             base_flags: vec!["attack".to_owned(), "melee".to_owned()],
+            cannot_hit: false,
             ..plain_stat_set(None, Vec::new(), BTreeMap::new())
         }],
     )
@@ -346,7 +350,7 @@ fn skill_group(skill_id: &str, quality: u32) -> SkillGroup {
         include_in_full_dps: false,
         group_count: None,
         gems: vec![gem_entry(skill_id, quality)],
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }
 }
 
@@ -372,7 +376,7 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
         id: 1,
         title: None,
         groups,
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }];
     doc.config_sets = vec![ConfigSet {
         id: 1,
@@ -380,7 +384,7 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
         inputs: all_inputs,
         placeholders: Vec::new(),
         custom_modifier_blocks: Vec::new(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     }];
 
     Ok(calculate_build(&doc, &tree, &game_data()?, &constants).output)

@@ -159,7 +159,7 @@ fn minion_and_golem_prefixes_wrap_as_minion_modifiers() -> Result<(), Box<dyn st
 }
 
 #[test]
-fn ally_redirect_specials_parse_spectre_totem_and_void_spawn_lines() {
+fn ally_redirect_specials_parse_specter_totem_and_void_spawn_lines() {
     for line in [
         "10% of Damage from Hits is taken from your Spectres' Life before you",
         "10% of Damage from Hits is taken from your Raised Spectres' Life before you",
@@ -333,14 +333,14 @@ fn physical_damage_reduction_ignore_and_reflect_immunity_lines() {
 }
 
 #[test]
-fn per_socket_colour_lines_use_the_slot_socket_multiplier() {
-    for (colour, var) in [
+fn per_socket_color_lines_use_the_slot_socket_multiplier() {
+    for (color, var) in [
         ("Red", "RedSocketIn{SlotName}"),
         ("Green", "GreenSocketIn{SlotName}"),
         ("Blue", "BlueSocketIn{SlotName}"),
         ("White", "WhiteSocketIn{SlotName}"),
     ] {
-        let line = format!("Adds 1 to 10 Lightning Damage to Attacks per {colour} Socket");
+        let line = format!("Adds 1 to 10 Lightning Damage to Attacks per {color} Socket");
         let mods = parse_complete(&line).mods;
         assert!(
             mods.iter().all(|m| m.tags.iter().any(|t| matches!(

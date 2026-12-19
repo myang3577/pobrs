@@ -5,8 +5,7 @@ use std::collections::BTreeMap;
 use super::*;
 use crate::Game;
 use crate::build_xml::{
-    AttributeOverride, BuildDocument, BuildXmlError, ConfigInput, NodeOverride, TreeSpec,
-    Unmodelled,
+    AttributeOverride, BuildDocument, BuildXmlError, ConfigInput, NodeOverride, TreeSpec, Unmodeled,
 };
 
 pub(super) const BASE_XML: &str = r#"<PathOfBuilding>
@@ -136,7 +135,7 @@ fn attributes_and_tattoos_that_differ_are_listed() {
         icon: None,
         active_effect_image: None,
         lines: Vec::new(),
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     };
     let mut base = spec(&[1, 2, 3, 4, 5], &[]);
     base.attribute_overrides = vec![AttributeOverride {

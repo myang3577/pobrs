@@ -2,8 +2,8 @@
 //! them, and the copies of the compared item.
 
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, div, prelude::*, px};
-use pob_app::ComparedItemPlace;
-use pob_workbench::views::compare::items::{ItemRow, ItemSide, MISSING_NODE_TEXT, SlotDiff};
+use pob_build::ComparedItemPlace;
+use pob_session::views::compare::items::{ItemRow, ItemSide, MISSING_NODE_TEXT, SlotDiff};
 use rubigo::{Button, Theme};
 
 use super::{CompareItems, HoverTarget, diff_color, place_key};
@@ -16,7 +16,7 @@ fn cell() -> Div {
 }
 
 impl CompareItems {
-    /// The name of an item in its rarity colour, whose hover shows its card. A jewel in a socket
+    /// The name of an item in its rarity color, whose hover shows its card. A jewel in a socket
     /// that the build does not allocate has the warning of upstream.
     pub(super) fn render_name(
         &self,

@@ -2,16 +2,17 @@
 //! the flask and charm check boxes, the rune slots of a `PoE` 2 character, and the passive tree
 //! with a "Socket #N:" row for each allocated jewel socket.
 
+mod options;
 mod render;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use gpui::{AppContext, Context, Subscription};
-use pob_app::PlannerNoteTarget;
-use pob_workbench::BuildView;
-use pob_workbench::edit::tree_choices::TreeChoice;
-use pob_workbench::views::items::pool::{slot_choices, socket_choices, socketed_ids};
-use pob_workbench::views::items::slots::{
+use pob_build::PlannerNoteTarget;
+use pob_session::BuildView;
+use pob_session::edit::tree_choices::TreeChoice;
+use pob_session::views::items::pool::{slot_choices, socket_choices, socketed_ids};
+use pob_session::views::items::slots::{
     EquipmentRow, equipment_rows, rune_slot_label, tree_socket_rows,
 };
 use rubigo::Select;
@@ -53,12 +54,6 @@ pub(super) struct SlotsState {
     runes: Vec<String>,
     rune_controls: BTreeMap<String, RuneControl>,
     pub(super) preview: SocketPreview,
-}
-
-fn none_and<T>(choices: impl IntoIterator<Item = (String, Option<T>)>) -> Vec<(String, Option<T>)> {
-    std::iter::once(("None".to_owned(), None))
-        .chain(choices)
-        .collect()
 }
 
 impl ItemsTab {
@@ -115,8 +110,8 @@ impl ItemsTab {
                         .map(|control| &control.choice)
                 },
                 move |tab, item_id: Option<u32>, cx| {
-                    tab.store.update(cx, |store, cx| {
-                        store.make_tree_choice(TreeChoice::Jewel { node_id, item_id }, cx);
+                    tab.session.update(cx, |session, cx| {
+                        session.make_tree_choice(TreeChoice::Jewel { node_id, item_id }, cx);
                     });
                 },
                 cx,
@@ -147,8 +142,11 @@ impl ItemsTab {
                 },
                 move |tab, rune: Option<String>, cx| {
                     let slot = edit_slot.clone();
-                    tab.store.update(cx, |store, cx| {
-                        store.run_edit(move |wb| wb.set_character_rune(&slot, rune.as_deref()), cx);
+                    tab.session.update(cx, |session, cx| {
+                        session.run_edit(
+                            move |session| session.set_character_rune(&slot, rune.as_deref()),
+                            cx,
+                        );
                     });
                 },
                 cx,
@@ -170,7 +168,7 @@ impl ItemsTab {
     /// Updates the slot, rune, and socket drop-downs for the build.
     pub(super) fn sync_slots(&mut self, cx: &mut Context<Self>) {
         let build = self.build(cx).cloned();
-        let game = self.store.read(cx).active_game();
+        let game = self.session.read(cx).active_game();
         let Some(build) = build else {
             self.slots = SlotsState::default();
             return;
@@ -190,10 +188,13 @@ impl ItemsTab {
                 .map(|item| item.id);
             let choices = slot_choices(&row.slot, &build.all_items, current, &socketed);
             let disabled = choices.is_empty();
-            let options = none_and(choices.into_iter().map(|c| (c.title, Some(c.id))));
-            self.slot_control(&row.slot, cx)
-                .choice
-                .set(options, Some(&current), disabled, cx);
+            let options = self.slot_options(&build, choices, &socketed, cx);
+            self.slot_control(&row.slot, cx).choice.set_entries(
+                options,
+                Some(&current),
+                disabled,
+                cx,
+            );
         }
         self.sync_sockets(&build, &socketed, cx);
         self.sync_runes(&build, cx);
@@ -228,10 +229,13 @@ impl ItemsTab {
             };
             let choices = socket_choices(build, socket, socketed);
             let disabled = choices.is_empty();
-            let options = none_and(choices.into_iter().map(|c| (c.title, Some(c.id))));
-            self.socket_control(row, cx)
-                .choice
-                .set(options, Some(&socket.item_id), disabled, cx);
+            let options = self.slot_options(build, choices, socketed, cx);
+            self.socket_control(row, cx).choice.set_entries(
+                options,
+                Some(&socket.item_id),
+                disabled,
+                cx,
+            );
         }
     }
 
@@ -270,9 +274,9 @@ impl ItemsTab {
     /// Equips build item `item` in `slot`, or empties the slot.
     pub(super) fn equip_slot(&mut self, slot: &str, item: Option<u32>, cx: &mut Context<Self>) {
         let slot = slot.to_owned();
-        self.store.update(cx, |store, cx| match item {
-            Some(id) => store.run_edit(move |wb| wb.equip_pool_item(id, &slot), cx),
-            None => store.run_edit(move |wb| wb.unequip_slot(&slot), cx),
+        self.session.update(cx, |session, cx| match item {
+            Some(id) => session.run_edit(move |session| session.equip_pool_item(id, &slot), cx),
+            None => session.run_edit(move |session| session.unequip_slot(&slot), cx),
         });
     }
 }
@@ -289,7 +293,7 @@ impl ItemsTab {
             slot: slot.to_owned(),
         };
         let modal = cx.new(|cx| {
-            PlannerNoteModal::new(self.store.clone(), target, slot.to_owned(), window, cx)
+            PlannerNoteModal::new(self.session.clone(), target, slot.to_owned(), window, cx)
         });
         let subscription = cx.subscribe(&modal, |tab, _, _: &PlannerNoteEvent, cx| {
             tab.note = None;

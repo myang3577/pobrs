@@ -2,7 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
-use crate::calc::breakdown::calcs::defence::ehp;
+use crate::calc::breakdown::calcs::defense::ehp;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 

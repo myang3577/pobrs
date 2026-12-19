@@ -93,7 +93,7 @@ mod tests {
             slot: slot.to_owned(),
             name: String::new(),
             item_type: item_type.to_owned(),
-            defences: None,
+            defenses: None,
             weapon: Some(WeaponData {
                 item_type: item_type.to_owned(),
                 damage: [(0.0, 0.0); 5],

@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use gpui::{
     AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Styled, div, prelude::*, px,
 };
-use pob_workbench::BuildView;
-use pob_workbench::views::compare::items::{
+use pob_session::BuildView;
+use pob_session::views::compare::items::{
     ItemDetails, ItemRow, ItemSide, MISSING_NODE_TEXT, ModMark, SlotDiff, item_details, mod_mark,
     mod_marks,
 };

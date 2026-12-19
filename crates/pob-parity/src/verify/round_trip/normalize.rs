@@ -11,7 +11,7 @@ use roxmltree::Node;
 
 use Rule::{Flag, Number, Optional};
 
-/// How the value of a modelled attribute changes on load.
+/// How the value of a modeled attribute changes on load.
 #[derive(Clone, Copy)]
 enum Rule {
     /// Only `true` is true. An absent attribute has the given value.

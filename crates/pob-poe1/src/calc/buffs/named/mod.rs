@@ -38,7 +38,7 @@ fn elusive(env: &mut Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
         .max_val(&["ElusiveEffect"], &skill_cfg)
         .unwrap_or(0.0);
     let mut inc = env.db.sum(ModType::Inc, &names, cfg);
-    if super::super::offence::main_skill_supported_by(env, "SupportNightblade") {
+    if super::super::offense::main_skill_supported_by(env, "SupportNightblade") {
         inc += env
             .db
             .sum(ModType::Inc, &["NightbladeSupportedElusiveEffect"], cfg);

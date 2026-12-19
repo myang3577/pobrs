@@ -2,7 +2,7 @@
 
 use super::pattern::{LineTest, escape_len};
 use super::subject::Subject;
-use crate::layout::NodeKind;
+use crate::layout::NodeStyle;
 
 /// A test of the state or the kind of a node (`is:` words).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -10,7 +10,7 @@ enum Flag {
     Allocated,
     Unallocated,
     Cluster,
-    Kind(NodeKind),
+    Kind(NodeStyle),
 }
 
 impl Flag {
@@ -19,11 +19,11 @@ impl Flag {
             "allocated" => Self::Allocated,
             "unallocated" => Self::Unallocated,
             "cluster" => Self::Cluster,
-            "keystone" => Self::Kind(NodeKind::Keystone),
-            "mastery" => Self::Kind(NodeKind::Mastery),
-            "notable" => Self::Kind(NodeKind::Notable),
-            "small" => Self::Kind(NodeKind::Normal),
-            "socket" => Self::Kind(NodeKind::Socket),
+            "keystone" => Self::Kind(NodeStyle::Keystone),
+            "mastery" => Self::Kind(NodeStyle::Mastery),
+            "notable" => Self::Kind(NodeStyle::Notable),
+            "small" => Self::Kind(NodeStyle::Normal),
+            "socket" => Self::Kind(NodeStyle::Socket),
             _ => return None,
         })
     }

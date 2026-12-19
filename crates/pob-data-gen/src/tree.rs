@@ -211,9 +211,10 @@ pub struct TreeNode {
     /// Reminder lines shown under the stats in the node tooltip (upstream `reminderText`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reminder_text: Vec<String>,
-    /// Flavour lines shown at the end of the node tooltip (upstream `flavourText`).
+    /// Flavor lines shown at the end of the node tooltip (upstream `flavourText`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub flavour_text: Vec<String>,
+    #[serde(rename = "flavour_text")]
+    pub flavor_text: Vec<String>,
     /// Nodes that must all be allocated before a path can reach this `PoE 2` node (upstream
     /// `unlockConstraint.nodes`). Empty for a node without the constraint.
     pub unlock_nodes: Vec<u32>,

@@ -96,8 +96,8 @@ fn imports_a_saved_build_from_the_folder_list_with_its_file_name(cx: &mut TestAp
     let Some(mut test) = CompareTest::open("compare_builds_folder", None, cx) else {
         return;
     };
-    let saved = test.store.read_with(test.cx, |store, _| {
-        store.workbench().save_build("Main build")
+    let saved = test.session.read_with(test.cx, |session, _| {
+        session.build_session().save_build("Main build")
     });
     assert!(saved.is_ok());
     test.open_folder_list();
@@ -115,9 +115,12 @@ fn opens_a_folder_of_the_folder_list_and_closes_it(cx: &mut TestAppContext) {
     let Some(mut test) = CompareTest::open("compare_builds_folders", None, cx) else {
         return;
     };
-    let saved = test.store.read_with(test.cx, |store, _| {
-        store.workbench().create_saved_folder("Leagues")?;
-        store.workbench().save_build("Leagues/Starter")
+    let saved = test.session.read_with(test.cx, |session, _| {
+        session
+            .build_session()
+            .library()
+            .create_saved_folder("Leagues")?;
+        session.build_session().save_build("Leagues/Starter")
     });
     assert!(saved.is_ok());
     test.open_folder_list();
@@ -170,8 +173,8 @@ fn shows_the_sets_and_the_main_skill_of_the_compared_build(cx: &mut TestAppConte
         model.compared().map(|b| b.sets.active_spec)
     });
     assert_eq!(spec, Some(1), "the set list edits the compared build");
-    let own = test.store.read_with(test.cx, |store, _| {
-        store.build().map(|b| b.sets.active_spec)
+    let own = test.session.read_with(test.cx, |session, _| {
+        session.build().map(|b| b.sets.active_spec)
     });
     assert_eq!(own, Some(1), "the active build keeps its tree");
     assert!(test.fixture.root().exists());

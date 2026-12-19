@@ -9,7 +9,7 @@ use super::hover::tagged;
 pub(crate) struct Choice<T> {
     select: Entity<Select>,
     values: Vec<T>,
-    labels: Vec<String>,
+    entries: Vec<SelectEntry>,
 }
 
 /// Creates a standard [`Select`] entity for a [`Choice`].
@@ -55,7 +55,7 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
             Self {
                 select,
                 values: Vec::new(),
-                labels: Vec::new(),
+                entries: Vec::new(),
             },
             subscription,
         )
@@ -80,16 +80,35 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
         disabled: bool,
         cx: &mut App,
     ) {
-        let (labels, values): (Vec<String>, Vec<T>) = options.into_iter().unzip();
+        self.set_entries(
+            options
+                .into_iter()
+                .map(|(label, value)| (SelectEntry::option(label), value))
+                .collect(),
+            selected,
+            disabled,
+            cx,
+        );
+    }
+
+    /// Shows options that carry their own presentation.
+    pub(crate) fn set_entries(
+        &mut self,
+        options: Vec<(SelectEntry, T)>,
+        selected: Option<&T>,
+        disabled: bool,
+        cx: &mut App,
+    ) {
+        let (entries, values): (Vec<_>, Vec<_>) = options.into_iter().unzip();
         let index = selected.and_then(|value| values.iter().position(|entry| entry == value));
-        let entries_changed = labels != self.labels;
+        let entries_changed = entries != self.entries;
         self.values = values;
         if entries_changed {
-            self.labels.clone_from(&labels);
+            self.entries.clone_from(&entries);
         }
         self.select.update(cx, |select, cx| {
             if entries_changed {
-                select.set_entries(labels.into_iter().map(SelectEntry::option).collect(), cx);
+                select.set_entries(entries, cx);
             }
             if select.selected_index() != index {
                 select.set_selected(index, cx);

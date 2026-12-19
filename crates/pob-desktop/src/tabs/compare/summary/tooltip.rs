@@ -9,17 +9,17 @@ use gpui::{
     Anchor, AnyElement, Context, IntoElement, Task, Window, anchored, deferred, div, point,
     prelude::*, px,
 };
-use pob_app::{ComparePowerCategory, ComparePowerRow};
+use pob_build::{ComparePowerCategory, ComparePowerRow};
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_workbench::BuildView;
-use pob_workbench::views::tree::nodes::{TreeNodeView, tree_node_view};
+use pob_session::BuildView;
+use pob_session::views::tree::nodes::{TreeNodeView, tree_node_view};
 use rubigo::layers;
 
 use super::CompareSummary;
 use super::report::has_tooltip;
 use crate::widgets::item_card::ItemCardView;
-use crate::widgets::passive_tooltip::{HeaderArt, PassiveTooltip};
+use crate::widgets::passive_tooltip::{HeaderSlices, PassiveTooltip};
 
 /// Gap between the pointer and the tooltip.
 const GAP: f32 = 12.;
@@ -56,13 +56,13 @@ impl CompareSummary {
         if self.node_views.loaded.contains_key(&node_id) || self.node_views.task.is_some() {
             return;
         }
-        let query = self.model.read(cx).store().read(cx).query(
-            move |workbench| {
-                let view = workbench.with_game_tree(game, |_, tree| {
+        let query = self.model.read(cx).session().read(cx).query(
+            move |session| {
+                let view = session.with_game_tree(game, |_, tree| {
                     tree.node(node_id)
                         .map(|node| tree_node_view(tree, node, (0.0, 0.0)))
                 })?;
-                Ok((view.flatten(), workbench.game_asset_manifest(game)?))
+                Ok((view.flatten(), session.assets().game_asset_manifest(game)?))
             },
             cx,
         );
@@ -93,7 +93,7 @@ impl CompareSummary {
                 let manifest = self.node_views.manifest.clone();
                 let header = manifest
                     .as_deref()
-                    .and_then(|manifest| HeaderArt::of(manifest, &node, false));
+                    .and_then(|manifest| HeaderSlices::of(manifest, &node, false));
                 Some(
                     PassiveTooltip::new(node)
                         .header(header)

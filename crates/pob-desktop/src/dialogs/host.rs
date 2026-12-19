@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use gpui::{AnyElement, AppContext, Context, Entity, IntoElement, Subscription, Window};
 
-use pob_app::MonsterLibrary;
-use pob_workbench::BuildView;
+use pob_build::MonsterLibrary;
+use pob_session::BuildView;
 
 use crate::dialogs::builds::{BuildsModal, BuildsModalEvent, BuildsModalOptions, DialogBanner};
 use crate::dialogs::loadouts::{
@@ -15,7 +15,7 @@ use crate::dialogs::loadouts::{
 use crate::dialogs::monster_library::{MonsterLibraryEvent, MonsterLibraryModal};
 use crate::dialogs::save_as::{SaveAsEvent, SaveAsModal};
 use crate::dialogs::similar_builds::{SimilarBuildsEvent, SimilarBuildsModal};
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// Callbacks bridging [`DialogHost`] events back into [`crate::DesktopApp`].
 pub(crate) struct ShellDialogCallbacks<V> {
@@ -23,7 +23,7 @@ pub(crate) struct ShellDialogCallbacks<V> {
     pub(crate) guarded_load: fn(&mut V, String, &mut Context<V>),
     pub(crate) guarded_open_xml: fn(&mut V, PathBuf, &mut Context<V>),
     pub(crate) guard_saved: fn(&mut V, &mut Window, &mut Context<V>),
-    pub(crate) guard_cancelled: fn(&mut V, &mut Context<V>),
+    pub(crate) guard_canceled: fn(&mut V, &mut Context<V>),
 }
 
 impl<V> Clone for ShellDialogCallbacks<V> {
@@ -143,7 +143,7 @@ impl DialogHost {
     /// Opens `Saved builds` in standard header mode (with `New` and XML file buttons).
     pub(crate) fn open_builds<V: 'static>(
         &mut self,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         initial_banner: Option<DialogBanner>,
         access: fn(&mut V) -> &mut Self,
         callbacks: ShellDialogCallbacks<V>,
@@ -155,20 +155,20 @@ impl DialogHost {
             show_xml_files: true,
             initial_banner,
         };
-        self.open_builds_inner(store, options, false, access, callbacks, window, cx);
+        self.open_builds_inner(session, options, false, access, callbacks, window, cx);
     }
 
     /// Opens `Saved builds` in naming mode to save an unnamed build before completing a guard.
     pub(crate) fn open_builds_for_guard<V: 'static>(
         &mut self,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         callbacks: ShellDialogCallbacks<V>,
         window: &mut Window,
         cx: &mut Context<V>,
     ) {
         self.open_builds_inner(
-            store,
+            session,
             BuildsModalOptions::default(),
             true,
             access,
@@ -180,11 +180,11 @@ impl DialogHost {
 
     #[expect(
         clippy::too_many_arguments,
-        reason = "Modal wiring passes store, options, mode flag, host accessor, callbacks, and window."
+        reason = "Modal wiring passes session, options, mode flag, host accessor, callbacks, and window."
     )]
     fn open_builds_inner<V: 'static>(
         &mut self,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         options: BuildsModalOptions,
         naming_for_guard: bool,
         access: fn(&mut V) -> &mut Self,
@@ -192,7 +192,7 @@ impl DialogHost {
         window: &mut Window,
         cx: &mut Context<V>,
     ) {
-        let modal = cx.new(|cx| BuildsModal::new(store, options, window, cx));
+        let modal = cx.new(|cx| BuildsModal::new(session, options, window, cx));
         let sub = cx.subscribe_in(
             &modal,
             window,
@@ -207,7 +207,7 @@ impl DialogHost {
                     );
                     access(view).close();
                     if was_naming {
-                        (callbacks.guard_cancelled)(view, cx);
+                        (callbacks.guard_canceled)(view, cx);
                     }
                     cx.notify();
                 }
@@ -249,12 +249,12 @@ impl DialogHost {
     /// Opens `Save As`.
     pub(crate) fn open_save_as<V: 'static>(
         &mut self,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         window: &mut Window,
         cx: &mut Context<V>,
     ) {
-        let modal = cx.new(|cx| SaveAsModal::new(store, window, cx));
+        let modal = cx.new(|cx| SaveAsModal::new(session, window, cx));
         let sub = cx.subscribe(&modal, move |view, _, _: &SaveAsEvent, cx| {
             access(view).close();
             cx.notify();
@@ -266,11 +266,11 @@ impl DialogHost {
     /// Opens `Manage Loadouts`.
     pub(crate) fn open_manage_loadouts<V: 'static>(
         &mut self,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         cx: &mut Context<V>,
     ) {
-        let modal = cx.new(|cx| ManageLoadoutsModal::new(store, cx));
+        let modal = cx.new(|cx| ManageLoadoutsModal::new(session, cx));
         let sub = cx.subscribe(&modal, move |view, _, _: &ManageLoadoutsEvent, cx| {
             access(view).close();
             cx.notify();
@@ -279,16 +279,16 @@ impl DialogHost {
         cx.notify();
     }
 
-    /// Opens the Spectre or Beast Library modal.
+    /// Opens the Specter or Beast Library modal.
     pub(crate) fn open_monster_library<V: 'static>(
         &mut self,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         library: MonsterLibrary,
         access: fn(&mut V) -> &mut Self,
         window: &mut Window,
         cx: &mut Context<V>,
     ) {
-        let modal = cx.new(|cx| MonsterLibraryModal::new(store, library, window, cx));
+        let modal = cx.new(|cx| MonsterLibraryModal::new(session, library, window, cx));
         let sub = cx.subscribe(&modal, move |view, _, _: &MonsterLibraryEvent, cx| {
             access(view).close();
             cx.notify();
@@ -300,13 +300,13 @@ impl DialogHost {
     /// Opens `Similar builds on poe.ninja` for `build`.
     pub(crate) fn open_similar_builds<V: 'static>(
         &mut self,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         build: BuildView,
         access: fn(&mut V) -> &mut Self,
         window: &mut Window,
         cx: &mut Context<V>,
     ) {
-        let modal = cx.new(|cx| SimilarBuildsModal::new(store, build, window, cx));
+        let modal = cx.new(|cx| SimilarBuildsModal::new(session, build, window, cx));
         let sub = cx.subscribe(&modal, move |view, _, _: &SimilarBuildsEvent, cx| {
             access(view).close();
             cx.notify();

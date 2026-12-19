@@ -3,12 +3,12 @@
 use gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div, px,
 };
-use pob_app::LoadoutSelection;
-use pob_workbench::BuildView;
-use pob_workbench::views::set_views::NamedLoadoutView;
+use pob_build::LoadoutSelection;
+use pob_session::BuildView;
+use pob_session::views::set_views::NamedLoadoutView;
 use rubigo::{Select, SelectEntry, SelectEvent, SelectPlacement};
 
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// Action emitted when the user selects a modal trigger from [`LoadoutsDropdown`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,9 +38,9 @@ pub struct LoadoutsDropdown {
 }
 
 impl LoadoutsDropdown {
-    /// Creates the always-enabled Loadouts dropdown bound to `store`.
+    /// Creates the always-enabled Loadouts dropdown bound to `session`.
     pub fn new<V: 'static>(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         on_action: fn(&mut V, LoadoutsAction, &mut Context<V>),
         cx: &mut Context<V>,
@@ -71,7 +71,7 @@ impl LoadoutsDropdown {
                     skill_set: Some(loadout.skill_set),
                     config_set: Some(loadout.config_set),
                 };
-                store.update(cx, |s, cx| s.switch_loadout(selection, cx));
+                session.update(cx, |s, cx| s.switch_loadout(selection, cx));
             } else {
                 let restore = this.active_index;
                 this.select

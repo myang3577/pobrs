@@ -111,7 +111,7 @@ impl Item {
         }
         selection.uses_variant_groups = !self.versions.is_empty() || !selection.groups.is_empty();
         if selection.uses_variant_groups {
-            selection.normalise(counts.0, counts.1);
+            selection.normalize(counts.0, counts.1);
         }
     }
 }

@@ -10,13 +10,13 @@ use gpui::{
     ParentElement, Render, ScrollStrategy, Styled, Subscription, Task, Window, actions, deferred,
     div, prelude::*, px, relative, rgb,
 };
-use pob_app::ModBrowserEntry;
+use pob_build::ModBrowserEntry;
 use pob_core::Game;
-use pob_workbench::views::config_tab::mod_search::filter;
+use pob_session::views::config_tab::mod_search::filter;
 use rubigo::{Button, List, ListEvent, Modal, TextInput, TextInputEvent, Theme};
 
+use crate::session::SessionController;
 use crate::widgets::form::muted;
-use crate::workbench::WorkbenchStore;
 
 /// Key context of the Mod Browser.
 const CONTEXT: &str = "ModBrowser";
@@ -85,7 +85,7 @@ impl EventEmitter<ModBrowserEvent> for ModBrowser {}
 
 impl ModBrowser {
     pub(super) fn new(
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         game: Game,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -146,10 +146,9 @@ impl ModBrowser {
                 }
             }),
         ];
-        let request = store.read(cx).query(
-            move |workbench| workbench.list_mod_browser_entries(game),
-            cx,
-        );
+        let request = session
+            .read(cx)
+            .query(move |session| session.list_mod_browser_entries(game), cx);
         let task = cx.spawn(async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {

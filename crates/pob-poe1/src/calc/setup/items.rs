@@ -196,7 +196,7 @@ pub(in crate::calc) fn is_for_sockets(m: &Mod) -> bool {
         .any(|tag| matches!(tag, ModTag::SocketedIn(_)))
 }
 
-/// Takes the defences and modifiers of the shield from the player if the player has allocated
+/// Takes the defenses and modifiers of the shield from the player if the player has allocated
 /// Necromantic Aegis.
 pub(super) fn give_shield_to_minions(
     allocated: &[String],
@@ -207,7 +207,7 @@ pub(super) fn give_shield_to_minions(
     }
     for (slot_item, _, mods) in entries {
         if slot_item.item_type == "Shield" {
-            slot_item.defences = None;
+            slot_item.defenses = None;
             mods.retain(is_for_sockets);
         }
     }
@@ -466,7 +466,7 @@ mod tests {
             slot: slot.to_owned(),
             name: String::new(),
             item_type: item_type.to_owned(),
-            defences: None,
+            defenses: None,
             weapon: None,
             off_weapon: None,
             abyssal_sockets: 0,

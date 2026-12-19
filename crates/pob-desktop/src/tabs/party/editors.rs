@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use gpui::{AppContext, Context, Entity, Focusable, SharedString, Subscription, Window, px};
 use pob_core::build_xml::PartyBox;
-use pob_workbench::edit::party::PartyEdit;
+use pob_session::edit::party::PartyEdit;
 use rubigo::TextArea;
 
 use super::PartyTab;
@@ -87,9 +87,9 @@ impl PartyTab {
     }
 
     pub(super) fn sync_editors(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let store = self.store.read(cx);
-        let pending = store.has_pending_edits();
-        let Some(build) = store
+        let session = self.session.read(cx);
+        let pending = session.has_pending_edits();
+        let Some(build) = session
             .build()
             .filter(|build| build.party.show_advanced_tools)
         else {
@@ -119,8 +119,8 @@ impl PartyTab {
     }
 
     fn commit_editor(&mut self, name: PartyBox, cx: &mut Context<Self>) {
-        let store = self.store.read(cx);
-        if self.generation == store.build_generation()
+        let session = self.session.read(cx);
+        if self.generation == session.build_generation()
             && let Some(text) = self
                 .editors
                 .0

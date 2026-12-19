@@ -1,10 +1,10 @@
 //! The "Rune #i" drop-downs of a `PoE` 2 item, with the runes that fit it.
 
 use gpui::{Context, Div, ParentElement, Subscription};
-use pob_app::RuneOption;
+use pob_build::RuneOption;
 use pob_core::Game;
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::properties::rune_entries;
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::properties::rune_entries;
 
 use super::ItemControls;
 use super::layout::{control_row, section, select};
@@ -54,7 +54,10 @@ impl RuneControls {
                 move |c: &ItemControls| c.runes.boxes.get(index).map(|rune| &rune.choice),
                 move |c: &mut ItemControls, rune: Option<String>, cx| {
                     let item_id = c.item_id;
-                    c.edit(move |wb| wb.set_item_rune(item_id, index, rune), cx);
+                    c.edit(
+                        move |session| session.set_item_rune(item_id, index, rune),
+                        cx,
+                    );
                 },
                 cx,
             );

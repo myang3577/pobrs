@@ -34,7 +34,7 @@ pub(super) static NAMES: LazyLock<Table<Phrase>> = LazyLock::new(|| {
             names::AVOIDANCE_AND_RECOVERY,
             names::DAMAGE,
             names::DAMAGE_TAKEN,
-            names::DEFENCES,
+            names::DEFENSES,
             names::EFFECTS,
             names::FLASKS_AND_MISC,
             names::SKILLS,

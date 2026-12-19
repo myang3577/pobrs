@@ -3,8 +3,8 @@
 use std::fs;
 use std::path::Path;
 
-use pob_app::{
-    BuildPlannerSets, BuildPlannerText, GameBundle, build_planner_file, import_build_input,
+use pob_build::{
+    BuildPlannerSets, BuildPlannerText, GameData, build_planner_file, import_build_input,
     settle_imported_build,
 };
 use pob_core::Game;
@@ -18,9 +18,9 @@ fn export_dir(corpus: &Path) -> std::path::PathBuf {
 }
 
 /// Writes the files that `capture.lua` writes for `xml`: those of `pobrs`, so that they match.
-fn write_files(dir: &Path, xml: &str, bundle: &GameBundle) -> TestResult {
+fn write_files(dir: &Path, xml: &str, game_data: &GameData) -> TestResult {
     let mut doc = import_build_input(xml)?;
-    settle_imported_build(&mut doc, bundle)?;
+    settle_imported_build(&mut doc, game_data)?;
     let selected = BuildPlannerText {
         name: "Unnamed Build".to_owned(),
         author: "Author".to_owned(),
@@ -39,11 +39,11 @@ fn write_files(dir: &Path, xml: &str, bundle: &GameBundle) -> TestResult {
         item_set: 1,
     };
     fs::create_dir_all(dir)?;
-    let selected = build_planner_file(&doc, bundle, &selected, sets)?;
+    let selected = build_planner_file(&doc, game_data, &selected, sets)?;
     fs::write(dir.join("selected.build"), selected)?;
     fs::write(
         dir.join("active.build"),
-        build_planner_file(&doc, bundle, &active, sets)?,
+        build_planner_file(&doc, game_data, &active, sets)?,
     )?;
     Ok(())
 }
@@ -51,16 +51,16 @@ fn write_files(dir: &Path, xml: &str, bundle: &GameBundle) -> TestResult {
 /// Writes an edited copy of the good build, and the files of upstream for each `PoE` 2 build.
 /// Upstream fails on the broken build.
 pub(crate) fn write_build_export(corpus: &Path, data: &Path) -> TestResult {
-    let bundle = GameBundle::load_from_dir(Game::Poe2, data)?;
+    let game_data = GameData::load_from_dir(Game::Poe2, data)?;
     let dir = export_dir(corpus);
     let edited = build_xml(Game::Poe2).replace("level=\"20\"", "level=\"30\"");
     fs::create_dir_all(dir.join("edited"))?;
     fs::write(dir.join("edited/a_good.level.xml"), &edited)?;
     let upstream = dir.join("upstream");
     for id in ["a_good", "c_no_golden"] {
-        write_files(&upstream.join(id), &build_xml(Game::Poe2), &bundle)?;
+        write_files(&upstream.join(id), &build_xml(Game::Poe2), &game_data)?;
     }
-    write_files(&upstream.join("a_good.level"), &edited, &bundle)?;
+    write_files(&upstream.join("a_good.level"), &edited, &game_data)?;
     fs::create_dir_all(upstream.join("b_broken"))?;
     fs::write(upstream.join("b_broken/error.txt"), "upstream fails\n")?;
     Ok(())

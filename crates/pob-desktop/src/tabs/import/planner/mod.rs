@@ -7,11 +7,11 @@ mod messages;
 mod render;
 
 use gpui::{App, AppContext, Context, Entity, Global, Pixels, Size, Subscription, Task, Window};
-use pob_app::{BuildPlannerSets, build_planner_display_path};
-use pob_workbench::BuildView;
+use pob_build::{BuildPlannerSets, build_planner_display_path};
+use pob_session::BuildView;
 use rubigo::{Select, SelectEntry, SelectEvent, TextArea, TextInput, TextInputEvent};
 
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 pub use export::ExportKind;
 use export::PendingExport;
 use messages::{PathForm, PlannerMessage, directory, folder_message};
@@ -60,7 +60,7 @@ fn or_placeholder(value: &str, placeholder: &str) -> String {
 
 /// The controls of the section. The tab keeps them when the user opens another tab.
 pub struct PlannerSection {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     name: Entity<TextInput>,
     author: Entity<TextInput>,
     description: Entity<TextArea>,
@@ -82,8 +82,12 @@ pub struct PlannerSection {
 }
 
 impl PlannerSection {
-    /// Creates the section for the build of `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// Creates the section for the build of `session`.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let name = cx.new(|cx| TextInput::new(window, cx).placeholder(NAME_PLACEHOLDER));
         let author = cx.new(|cx| TextInput::new(window, cx).placeholder(AUTHOR_PLACEHOLDER));
         let description = cx.new(|cx| {
@@ -96,7 +100,7 @@ impl PlannerSection {
         let set_selects = ["planner-tree", "planner-skill", "planner-item"]
             .map(|id| cx.new(|cx| Select::new(id, Vec::new(), cx)));
         let mut subscriptions = vec![
-            cx.observe(&store, |this, _, cx| this.sync(cx)),
+            cx.observe(&session, |this, _, cx| this.sync(cx)),
             cx.subscribe(&name, |this, _, event, cx| {
                 if *event == TextInputEvent::Change {
                     this.follow_name(cx);
@@ -116,7 +120,7 @@ impl PlannerSection {
             }));
         }
         let mut section = Self {
-            store,
+            session,
             name,
             author,
             description,
@@ -177,8 +181,8 @@ impl PlannerSection {
 
     fn sync(&mut self, cx: &mut Context<Self>) {
         let (generation, key) = {
-            let store = self.store.read(cx);
-            (store.build_generation(), store.build().map(sets_key))
+            let session = self.session.read(cx);
+            (session.build_generation(), session.build().map(sets_key))
         };
         if self.generation != Some(generation) {
             self.generation = Some(generation);
@@ -264,9 +268,9 @@ impl PlannerSection {
         self.path_source = Some(source);
         let tree_spec = self.sets.tree_spec;
         let current = (!self.path.is_empty()).then(|| self.path.clone());
-        let query = self.store.read(cx).query(
-            move |workbench| {
-                workbench.build_planner_file_path(&dir, &name, tree_spec, current.as_deref())
+        let query = self.session.read(cx).query(
+            move |session| {
+                session.build_planner_file_path(&dir, &name, tree_spec, current.as_deref())
             },
             cx,
         );

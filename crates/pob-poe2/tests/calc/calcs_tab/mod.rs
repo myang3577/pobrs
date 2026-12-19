@@ -1,8 +1,8 @@
 //! Calculations of the Calcs tab: the modes, the modifiers of its cells, and the breakdowns.
 
-mod defence_breakdowns;
+mod defense_breakdowns;
 mod effect_lists;
-mod offence_breakdowns;
+mod offense_breakdowns;
 mod pvp;
 
 use pob_core::mod_db::{ModQuery, ModType};
@@ -88,15 +88,15 @@ fn the_lists_name_the_buffs_combat_effects_and_curses() -> Result<(), String> {
     let buff = global_mod_skill(
         "BuffA",
         &["Spell", "Buff"],
-        ("buff_life", 1.0),
-        ("Life", "INC", Some(10.0)),
+        ("buff_life", 10.0),
+        ("Life", "INC"),
         ("Buff", "Buff A"),
     );
     let hex = global_mod_skill(
         "HexA",
         &["Spell", "AppliesCurse"],
-        ("hex_taken", 1.0),
-        ("DamageTaken", "INC", Some(10.0)),
+        ("hex_taken", 10.0),
+        ("DamageTaken", "INC"),
         ("Curse", "Hex A"),
     );
     let data = json!({ "skills": [fire_spell("Bolt", 1.0, 1.0), buff, hex] });
@@ -221,8 +221,8 @@ fn only_effective_dps_includes_the_curses_of_the_player() -> Result<(), String> 
         global_mod_skill(
             id,
             types,
-            ("hex_taken", 1.0),
-            ("DamageTaken", "INC", Some(10.0)),
+            ("hex_taken", 10.0),
+            ("DamageTaken", "INC"),
             ("Curse", name),
         )
     };
@@ -252,7 +252,7 @@ fn a_warcry_is_a_buff_of_the_player() -> Result<(), String> {
         "CryA",
         &["Warcry"],
         ("warcry_count_power_from_enemies", 1.0),
-        ("UsesWarcryPower", "FLAG", None),
+        ("UsesWarcryPower", "FLAG"),
         ("Warcry", "Test Cry"),
     );
     let data = json!({ "skills": [fire_spell("Bolt", 1.0, 1.0), cry] });

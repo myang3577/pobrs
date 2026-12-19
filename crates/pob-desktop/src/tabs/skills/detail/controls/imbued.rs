@@ -61,21 +61,21 @@ impl GroupHeaderControls {
         let Some((target, original)) = self.imbued_edit.take() else {
             return;
         };
-        if !target.is_current_in(self.store.read(cx)) {
+        if !target.is_current_in(self.session.read(cx)) {
             return;
         }
         let trimmed = self.imbued_input.read(cx).text().trim().to_owned();
         if trimmed.is_empty() {
             if original.is_some() {
                 let gi = target.group_index;
-                self.store
-                    .update(cx, |store, cx| store.set_imbued_support(gi, None, cx));
+                self.session
+                    .update(cx, |session, cx| session.set_imbued_support(gi, None, cx));
             }
         } else if let Some(matched) = self.find_imbued_match(&trimmed) {
             if original.as_deref() != Some(matched.as_str()) {
                 let gi = target.group_index;
-                self.store.update(cx, |store, cx| {
-                    store.set_imbued_support(gi, Some(matched), cx);
+                self.session.update(cx, |session, cx| {
+                    session.set_imbued_support(gi, Some(matched), cx);
                 });
             }
         } else if let Some(group) = self.group.clone() {
@@ -101,8 +101,8 @@ impl GroupHeaderControls {
             .and_then(|g| g.imbued_support.as_deref());
         if current != next.as_deref() {
             let gi = self.group_index;
-            self.store
-                .update(cx, |store, cx| store.set_imbued_support(gi, next, cx));
+            self.session
+                .update(cx, |session, cx| session.set_imbued_support(gi, next, cx));
         }
     }
 
@@ -147,8 +147,8 @@ impl GroupHeaderControls {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.imbued_open = false;
                         this.imbued_edit = None;
-                        this.store
-                            .update(cx, |store, cx| store.set_imbued_support(gi, None, cx));
+                        this.session
+                            .update(cx, |session, cx| session.set_imbued_support(gi, None, cx));
                     })),
             )
             .into_any_element()
@@ -219,8 +219,8 @@ impl GroupHeaderControls {
                                                 input.set_text(chosen.clone(), cx);
                                             });
                                             this.suppress_input = false;
-                                            this.store.update(cx, |store, cx| {
-                                                store.set_imbued_support(gi, Some(chosen), cx);
+                                            this.session.update(cx, |session, cx| {
+                                                session.set_imbued_support(gi, Some(chosen), cx);
                                             });
                                             cx.notify();
                                         }),

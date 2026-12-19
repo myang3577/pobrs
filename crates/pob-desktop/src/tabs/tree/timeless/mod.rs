@@ -16,8 +16,8 @@ use gpui::{
 use rubigo::{Button, Modal, Theme};
 
 pub(crate) use self::state::TimelessFinderEntity;
+use crate::session::SessionController;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
 
 /// Manages the open/closed lifecycle of the Timeless Jewel Finder modal scoped to a build
 /// generation.
@@ -40,11 +40,11 @@ impl TimelessFinderHost {
     /// Opens the Timeless Jewel Finder modal for the current build.
     pub(crate) fn open(
         &mut self,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         window: &mut Window,
         cx: &mut gpui::App,
     ) {
-        self.entity = Some(cx.new(|cx| TimelessFinderEntity::new(store, window, cx)));
+        self.entity = Some(cx.new(|cx| TimelessFinderEntity::new(session, window, cx)));
     }
 
     /// Closes the modal.

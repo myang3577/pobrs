@@ -27,7 +27,7 @@ use super::skill_types::skill_type_id;
 pub(in crate::calc) use super::stat_map::{GlobalEffectMeta, stat_map_entries, stat_map_mods};
 pub(in crate::calc) use super::supports::group_supports;
 use crate::calc::modlib::{round, skill_data};
-use crate::calc::offence::skill::groups::skill_groups;
+use crate::calc::offense::skill::groups::skill_groups;
 use crate::calc::setup::Env;
 
 /// `statInterpolation` value that interpolates a stat between two gem levels.

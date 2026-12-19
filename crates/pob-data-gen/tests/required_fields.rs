@@ -38,6 +38,7 @@ fn game_data() -> Value {
         "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 840.0, "color": "#bb6600",
             "increased": false}],
         "character_melee_skills": {"Bow": {"Any": ["MeleeBowPlayer"]}},
+        "character_skill_display_mods": {"Shield": {"grants skill: parry": {"skill_id": "ParryPlayer", "off_hand_only": false}}},
         "uniques": [], "rares": [],
         "config_options": [],
         "boss_skills": {},
@@ -267,7 +268,7 @@ fn game_data_without_legion_passives_does_not_load() -> TestResult {
 }
 
 #[test]
-fn poe2_minion_without_spectre_or_companion_stats_does_not_load() -> TestResult {
+fn poe2_minion_without_specter_or_companion_stats_does_not_load() -> TestResult {
     let load = |data: &Value| serde_json::from_value::<GameDataBundle>(data.clone());
     let mut data = game_data();
     load(&data)?;
@@ -380,4 +381,9 @@ fn poe2_bundle_without_jewel_radii_does_not_load() -> TestResult {
 #[test]
 fn poe2_bundle_without_character_melee_skills_does_not_load() -> TestResult {
     assert_poe2_table_required("character_melee_skills", json!({}))
+}
+
+#[test]
+fn poe2_bundle_without_character_skill_display_mods_does_not_load() -> TestResult {
+    assert_poe2_table_required("character_skill_display_mods", json!({}))
 }

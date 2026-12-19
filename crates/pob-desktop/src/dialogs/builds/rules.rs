@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
-use pob_app::{SavedBuildEntry, SavedBuildList, SavedKind};
+use pob_build::{SavedBuildEntry, SavedBuildList, SavedKind};
 use pob_core::Game;
 
 /// Display name of the root saved-builds folder.

@@ -7,16 +7,16 @@ use std::rc::Rc;
 use gpui::{
     ClickEvent, Context, Div, IntoElement, MouseButton, SharedString, Window, div, prelude::*, px,
 };
-use pob_app::{SidebarBlocks, SidebarRow};
+use pob_build::{SidebarBlocks, SidebarRow};
 use pob_core::Game;
-use pob_workbench::BuildView;
+use pob_session::BuildView;
 use rubigo::{Scrollbar, Theme};
 
-use super::SidebarView;
+use super::SidebarPanel;
 use crate::header::game_metadata::game_label;
 use crate::widgets::colors;
 
-impl SidebarView {
+impl SidebarPanel {
     pub(super) fn render_stats_area(
         &self,
         game: Game,

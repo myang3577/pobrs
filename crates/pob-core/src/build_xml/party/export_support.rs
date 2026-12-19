@@ -11,7 +11,7 @@ impl BuildDocument {
     /// The value of the attribute `name` of the `<Import>` element.
     #[must_use]
     pub fn import_attribute(&self, name: &str) -> Option<&str> {
-        self.unmodelled
+        self.unmodeled
             .children
             .iter()
             .find(|child| child.name == IMPORT_ELEMENT)?
@@ -24,7 +24,7 @@ impl BuildDocument {
     /// Sets the attribute `name` of the `<Import>` element, or removes it with `None`. Adds the
     /// element when the build has none.
     pub fn set_import_attribute(&mut self, name: &str, value: Option<&str>) {
-        let children = &mut self.unmodelled.children;
+        let children = &mut self.unmodeled.children;
         let index = children
             .iter()
             .position(|child| child.name == IMPORT_ELEMENT)

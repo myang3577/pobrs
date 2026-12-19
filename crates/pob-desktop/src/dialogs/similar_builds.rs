@@ -7,13 +7,13 @@ use gpui::{
     prelude::*, px,
 };
 use pob_core::Game;
-use pob_workbench::BuildView;
-use pob_workbench::poe_ninja::{FilterGroup, SimilarBuildFilters, league_slug};
+use pob_session::BuildView;
+use pob_session::poe_ninja::{FilterGroup, SimilarBuildFilters, league_slug};
 use rubigo::{Button, Checkbox, Modal, Scrollbar, TextInput, TextInputEvent, Theme};
 
 use crate::dialogs::form_helpers::labeled_field;
 use crate::dialogs::sets::render_error_box;
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// Events emitted by [`SimilarBuildsModal`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,7 +32,7 @@ const fn league_example(game: Game) -> &'static str {
 
 /// The dialog that makes a poe.ninja link to builds like the active build.
 pub struct SimilarBuildsModal {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     game: Game,
     /// The filters that match the build. `None` until they load.
     candidates: Option<SimilarBuildFilters>,
@@ -54,13 +54,13 @@ impl EventEmitter<SimilarBuildsEvent> for SimilarBuildsModal {}
 impl SimilarBuildsModal {
     /// Opens the dialog for `build` with the last league of its game.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         build: BuildView,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let game = build.game;
-        let league = store.read(cx).workbench().poe_ninja_league(game);
+        let league = session.read(cx).build_session().poe_ninja_league(game);
         let league_input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx)
                 .placeholder(league_example(game))
@@ -79,9 +79,9 @@ impl SimilarBuildsModal {
                 this.league_changed(cx);
             }
         });
-        let query = store
+        let query = session
             .read(cx)
-            .query(move |workbench| workbench.similar_build_filters(&build), cx);
+            .query(move |session| session.similar_build_filters(&build), cx);
         let load_task = cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |this, cx| {
@@ -97,7 +97,7 @@ impl SimilarBuildsModal {
             });
         });
         Self {
-            store,
+            session,
             game,
             candidates: None,
             selection: SimilarBuildFilters::default(),
@@ -188,8 +188,8 @@ impl SimilarBuildsModal {
     fn remember_league(&mut self, cx: &mut Context<Self>) {
         let (game, league) = (self.game, self.league(cx));
         self.error = None;
-        let query = self.store.read(cx).query(
-            move |workbench| workbench.remember_poe_ninja_league(game, &league),
+        let query = self.session.read(cx).query(
+            move |session| session.remember_poe_ninja_league(game, &league),
             cx,
         );
         self.remember_task = Some(cx.spawn(async move |this, cx| {

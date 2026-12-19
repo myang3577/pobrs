@@ -10,7 +10,7 @@ use pob_core::Game;
 
 use super::{Sprite, Tint, TreeArt};
 use crate::geometry::Size;
-use crate::layout::{GraphNode, NodeKind, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::path::locked::is_unlocked_by_unseen_path;
 use crate::scene::BuildMarks;
 
@@ -190,7 +190,7 @@ fn node_art_input<'a>(
             .and_then(|hover| graph.node(hover))
             .is_some_and(|hovered| hovered.name == node.name)
     };
-    let connected = node.kind == NodeKind::Mastery
+    let connected = node.kind == NodeStyle::Mastery
         && !allocated
         && graph
             .neighbors(id)

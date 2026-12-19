@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::build_xml::{ModRange, RawItem, Unmodelled};
-use pob_data_gen::game_data::{ArmourStats, BaseItemDef, FlaskStats};
+use pob_core::build_xml::{ModRange, RawItem, Unmodeled};
+use pob_data_gen::game_data::{ArmorStats, BaseItemDef, FlaskStats};
 use pob_poe1::item::{ItemBase, ItemBases, ParsedItem};
 
 fn def(name: &str, item_type: &str) -> BaseItemDef {
@@ -27,7 +27,7 @@ fn def(name: &str, item_type: &str) -> BaseItemDef {
         hidden: false,
         granted_skills_have_no_reservation: false,
         weapon: None,
-        armour: None,
+        armor: None,
         flask: None,
         charm: None,
         tincture: None,
@@ -45,9 +45,9 @@ fn options(defs: &[BaseItemDef]) -> ItemBases {
 fn plate_vest() -> BaseItemDef {
     BaseItemDef {
         req_str: 12,
-        armour: Some(ArmourStats {
-            armour_min: 19.0,
-            armour_max: 27.0,
+        armor: Some(ArmorStats {
+            armor_min: 19.0,
+            armor_max: 27.0,
             evasion_min: 0.0,
             evasion_max: 0.0,
             energy_shield_min: 0.0,
@@ -66,7 +66,7 @@ fn base_def_converts_requirements_and_stats() {
     let base = ItemBase::from_base_def(&plate_vest());
     assert_eq!((base.req_str, base.socket_limit), (12, Some(6)));
     assert!(base.has_quality);
-    assert_eq!(base.armour.map(|a| a.armour_max), Some(27.0));
+    assert_eq!(base.armor.map(|a| a.armor_max), Some(27.0));
     assert!(!ItemBase::from_base_def(&def("Cobalt Jewel", "Jewel")).has_quality);
 }
 
@@ -119,7 +119,7 @@ fn flask_item(ranges: Vec<ModRange>) -> ParsedItem {
                Grants Immunity to Bleeding\n+20 to Strength\n+30 to maximum Life"
             .to_owned(),
         mod_ranges: ranges,
-        unmodelled: Unmodelled::default(),
+        unmodeled: Unmodeled::default(),
     };
     ParsedItem::from_raw_item(&raw, &options(&[flask]))
 }

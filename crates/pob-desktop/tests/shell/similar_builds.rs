@@ -2,10 +2,10 @@
 //! filter checkboxes, the link, and its buttons.
 
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
-use pob_app::ImportTarget;
+use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_desktop::dialogs::similar_builds::SimilarBuildsModal;
-use pob_desktop::{DesktopApp, WorkbenchStore};
+use pob_desktop::{DesktopApp, SessionController};
 use pob_fixtures::DesktopFixture;
 
 use crate::support::new_fixture;
@@ -26,7 +26,7 @@ const BUILD_XML: &str = "<PathOfBuilding><Build level=\"90\" className=\"Maraude
 struct DialogShell<'a> {
     _fixture: DesktopFixture,
     app: Entity<DesktopApp>,
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     modal: Entity<SimilarBuildsModal>,
     visual: &'a mut VisualTestContext,
 }
@@ -41,16 +41,16 @@ fn open_with_build<'a>(
     let fixture = new_fixture(label)?;
     prepare(&fixture);
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
-    store.update(visual, |store, cx| {
-        store.import_build(BUILD_XML.to_owned(), ImportTarget::New, None, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
+    session.update(visual, |session, cx| {
+        session.import_build(BUILD_XML.to_owned(), ImportTarget::New, None, cx);
     });
     visual.run_until_parked();
     let modal = open_dialog(&app, visual)?;
     Some(DialogShell {
         _fixture: fixture,
         app,
-        store,
+        session,
         modal,
         visual,
     })
@@ -139,7 +139,7 @@ fn a_pasted_builds_url_becomes_the_league_and_the_league_is_remembered(cx: &mut 
     let Some(DialogShell {
         _fixture,
         app,
-        store,
+        session,
         modal,
         visual,
         ..
@@ -167,8 +167,8 @@ fn a_pasted_builds_url_becomes_the_league_and_the_league_is_remembered(cx: &mut 
         reopened.read_with(visual, SimilarBuildsModal::league),
         "mercenaries"
     );
-    let poe2 = store.read_with(visual, |store, _| {
-        store.workbench().poe_ninja_league(Game::Poe2)
+    let poe2 = session.read_with(visual, |session, _| {
+        session.build_session().poe_ninja_league(Game::Poe2)
     });
     assert_eq!(poe2, "", "each game has its own league");
 }

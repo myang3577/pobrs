@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
 use super::{TYPE_NAMES, cfg, modifier, number};
-use crate::calc::breakdown::calcs::defence::recovery as breakdown;
+use crate::calc::breakdown::calcs::defense::recovery as breakdown;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -66,18 +66,17 @@ pub(in crate::calc) fn calculate(env: &mut Env, out: &mut CalcOutput) {
 fn recovery_cap(env: &Env, out: &mut CalcOutput) {
     let c = cfg();
     let energy_shield = number(out, "EnergyShield");
-    let armour_cap = env.db.flag(&["ArmourESRecoveryCap"], &c);
+    let armor_cap = env.db.flag(&["ArmourESRecoveryCap"], &c);
     let evasion_cap = env.db.flag(&["EvasionESRecoveryCap"], &c);
-    let armour = number(out, "Armour");
+    let armor = number(out, "Armour");
     let evasion = number(out, "Evasion");
     let low = env.config.flag("conditionLowEnergyShield") == Some(true);
-    let capping =
-        (armour_cap && armour < energy_shield) || (evasion_cap && evasion < energy_shield);
+    let capping = (armor_cap && armor < energy_shield) || (evasion_cap && evasion < energy_shield);
     let cap = if capping || low {
         out.set_flag("CappingES", true);
-        let mut cap = match (armour_cap, evasion_cap) {
-            (true, true) => armour.min(evasion),
-            (true, false) => armour,
+        let mut cap = match (armor_cap, evasion_cap) {
+            (true, true) => armor.min(evasion),
+            (true, false) => armor,
             (false, true) => evasion,
             (false, false) => energy_shield,
         };
@@ -315,7 +314,7 @@ fn recoup(env: &Env, out: &mut CalcOutput) {
     }
 }
 
-/// Recoup of physical damage that armour prevented (`PhysicalDamageMitigated<res>PseudoRecoup`).
+/// Recoup of physical damage that armor prevented (`PhysicalDamageMitigated<res>PseudoRecoup`).
 fn pseudo_recoup(env: &Env, out: &mut CalcOutput, resource: &str) {
     let c = cfg();
     if env.db.flag(

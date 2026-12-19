@@ -1,13 +1,12 @@
 //! The computed content of an item card (`ItemsTabClass:AddItemTooltip`).
 
-mod planner_item;
 mod planner_text;
 
 pub use self::planner_text::build_planner_item_text;
 
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::{
-    ArmourCard, CardLine, CardLineKind, CardProperty, CardSection, ItemCard, WeaponCard,
+    ArmorCard, CardLine, CardLineKind, CardProperty, CardSection, ItemCard, WeaponCard,
     is_zero_line, requirement_texts,
 };
 use pob_core::item::usage::{CardUsageLine, ConsumableCard, Recovery, Stat};
@@ -195,13 +194,13 @@ fn equipment_properties(env: &Env, base: &BaseItemDef) -> Vec<CardProperty> {
         }
         .properties();
     }
-    if let (Some(defences), Some(base)) = (env.gear.slots.first(), &base.armour) {
-        return ArmourCard {
+    if let (Some(defenses), Some(base)) = (env.gear.slots.first(), &base.armor) {
+        return ArmorCard {
             block: (env.gear.block_chance, base.block_chance),
-            armour: (defences.armour, base.armour_min),
-            evasion: (defences.evasion, base.evasion_min),
-            energy_shield: (defences.energy_shield, base.energy_shield_min),
-            ward: (defences.ward, base.ward_min),
+            armor: (defenses.armor, base.armor_min),
+            evasion: (defenses.evasion, base.evasion_min),
+            energy_shield: (defenses.energy_shield, base.energy_shield_min),
+            ward: (defenses.ward, base.ward_min),
             ward_label: "Runic Ward",
         }
         .properties();

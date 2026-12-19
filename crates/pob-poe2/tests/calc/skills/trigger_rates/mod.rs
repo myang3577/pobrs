@@ -161,8 +161,8 @@ fn energy_costs_100_per_second_of_cast_time() -> Result<(), String> {
 }
 
 #[test]
-fn dodge_rolls_give_energy_for_each_whole_metre() -> Result<(), String> {
-    // A roll covers 4 whole metres of 4.6 in one second, and each metre gives 2 Energy.
+fn dodge_rolls_give_energy_for_each_whole_meter() -> Result<(), String> {
+    // A roll covers 4 whole meters of 4.6 in one second, and each meter gives 2 Energy.
     let out = eval_meta(DODGE_SUPPORT, &["First"], "")?;
     near(num(&out, "EnergyPerSecond")?, 8.0)?;
     near(num(&out, "SkillTriggerRate")?, 4.0 / 50.0)?;
@@ -184,7 +184,7 @@ fn energy_modifiers_round_down_and_discard_the_excess() -> Result<(), String> {
     let more = mods("Meta Skills gain 33% increased Energy");
     let out = eval_meta(DODGE_SUPPORT, &["First"], &more)?;
     near(num(&out, "EnergyPerSecond")?, 2.66 * 4.0)?;
-    // 38 metres give 101.08 Energy.
+    // 38 meters give 101.08 Energy.
     near(num(&out, "SkillTriggerRate")?, 4.0 / 38.0)
 }
 

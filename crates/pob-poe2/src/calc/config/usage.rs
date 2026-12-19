@@ -8,7 +8,7 @@ use pob_data_gen::game_data::{
 };
 
 use super::super::buffs;
-use super::super::offence;
+use super::super::offense;
 use super::super::setup::Env;
 use super::super::skill::minions::minion_kind;
 use super::super::skill::{self, SkillSetup};
@@ -74,11 +74,11 @@ fn with_visibility<R>(
     let Poe2GameData {
         data, constants, ..
     } = game;
-    let (setup, cfg) = offence::main_skill_setup(env, doc, data, constants).map_or_else(
+    let (setup, cfg) = offense::main_skill_setup(env, doc, data, constants).map_or_else(
         || (None, EvalConfig::default()),
         |(setup, cfg)| (Some(setup), cfg),
     );
-    let has_minion = offence::resolve_main_skill(doc, data)
+    let has_minion = offense::resolve_main_skill(doc, data)
         .and_then(|main| minion_kind(env, main.skill, main.gem.map(|gem| &gem.minion), data))
         .is_some();
     let mut visibility =
@@ -88,7 +88,7 @@ fn with_visibility<R>(
     }
     buffs::visit_skills(env, doc, data, &mut |env, _, main| {
         let (setup, _) = buffs::build_group_skill(env, main, data, constants);
-        if !offence::skill_disabled(main.skill, &setup, env) {
+        if !offense::skill_disabled(main.skill, &setup, env) {
             visibility.record_skill(&config_skill(&setup));
         }
     });

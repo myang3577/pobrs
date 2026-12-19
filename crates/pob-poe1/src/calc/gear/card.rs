@@ -2,7 +2,7 @@
 
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::{
-    ArmourCard, CardLine, CardLineKind, CardProperty, CardSection, ItemCard, WeaponCard,
+    ArmorCard, CardLine, CardLineKind, CardProperty, CardSection, ItemCard, WeaponCard,
     is_zero_line, requirement_texts,
 };
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
@@ -53,13 +53,13 @@ fn properties(item: &SlotItem, base: &BaseItemDef) -> Vec<CardProperty> {
         }
         .properties();
     }
-    if let (Some(defences), Some(base)) = (&item.defences, &base.armour) {
-        return ArmourCard {
-            block: (defences.block, base.block_chance),
-            armour: (defences.armour, base.armour_max),
-            evasion: (defences.evasion, base.evasion_max),
-            energy_shield: (defences.energy_shield, base.energy_shield_max),
-            ward: (defences.ward, base.ward_max),
+    if let (Some(defenses), Some(base)) = (&item.defenses, &base.armor) {
+        return ArmorCard {
+            block: (defenses.block, base.block_chance),
+            armor: (defenses.armor, base.armor_max),
+            evasion: (defenses.evasion, base.evasion_max),
+            energy_shield: (defenses.energy_shield, base.energy_shield_max),
+            ward: (defenses.ward, base.ward_max),
             ward_label: "Ward",
         }
         .properties();

@@ -6,7 +6,7 @@ use super::super::connector::ConnectorState;
 use super::{ArtFixture, LINE_SHEET, TestResult, ascendancy_node, close, poe1_art};
 use crate::art::{Sprite, TreeArt};
 use crate::geometry::Size;
-use crate::layout::{GraphNode, NodeKind};
+use crate::layout::{GraphNode, NodeStyle};
 use crate::test_support::node;
 
 /// The `PoE` 2 connector images of the main tree and of the ascendancies.
@@ -81,9 +81,9 @@ fn uses_the_art_of_an_end_node_before_the_art_of_the_tree() -> TestResult {
     let art = poe2_art(Some(Size::new(160.0, 160.0)))?;
     let planned = GraphNode {
         connection_art: Some("CharacterPlanned".to_owned()),
-        ..node(1, NodeKind::Normal, 0.0, 0.0)
+        ..node(1, NodeStyle::Normal, 0.0, 0.0)
     };
-    let plain = node(2, NodeKind::Normal, 0.0, 0.0);
+    let plain = node(2, NodeStyle::Normal, 0.0, 0.0);
     let lich = ascendancy_node(3, "Lich", 0.0);
     assert_eq!(art.connector_art_name(&planned, &plain), "CharacterPlanned");
     assert_eq!(art.connector_art_name(&plain, &planned), "CharacterPlanned");

@@ -1,4 +1,4 @@
-//! Colour buttons, hidden colour codes, and the undo history of the notes editor.
+//! Color buttons, hidden color codes, and the undo history of the notes editor.
 
 use gpui::{Hsla, TestAppContext, rgb};
 
@@ -8,7 +8,7 @@ use pob_desktop::tabs::notes::NotesTab;
 
 const FIRE: &str = "^xB97123";
 
-/// Types "a fire b" and colours "fire" with the FIRE button.
+/// Types "a fire b" and colors "fire" with the FIRE button.
 fn color_fire(notes: &mut Notes<'_>) {
     notes.type_text("a fire b");
     let (area, tab) = (notes.area.clone(), notes.tab.clone());
@@ -80,7 +80,7 @@ fn edits_without_the_codes_keep_them(cx: &mut TestAppContext) {
             .iter()
             .any(|span| span.range == (2..7) && span.color == fire)
     });
-    assert!(colored, "the new text has the colour of the code before it");
+    assert!(colored, "the new text has the color of the code before it");
 }
 
 #[gpui::test]

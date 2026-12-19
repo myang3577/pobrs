@@ -1,6 +1,6 @@
 //! Result row label and hover tooltip formatting for Timeless Jewel seed searches.
 
-use pob_app::{
+use pob_build::{
     TimelessModOption, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSocketOption,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -133,7 +133,7 @@ pub(crate) fn result_tooltip(
 
 #[cfg(test)]
 mod tests {
-    use pob_app::{TimelessMatchedNode, TimelessModOption, TimelessSeedMatch};
+    use pob_build::{TimelessMatchedNode, TimelessModOption, TimelessSeedMatch};
 
     use super::{result_label, result_tooltip};
 

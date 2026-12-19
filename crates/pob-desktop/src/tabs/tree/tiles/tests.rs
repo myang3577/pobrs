@@ -57,7 +57,7 @@ fn paints_tiles_that_join_without_seams() -> Result<(), &'static str> {
                     radius: 120.0,
                     start: 0.3,
                     end: 2.9,
-                    anticlockwise: false,
+                    counterclockwise: false,
                 },
             ],
             Rgba::rgb(232, 184, 74),

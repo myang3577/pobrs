@@ -1,9 +1,10 @@
 //! Node power heatmap timing: uncached and cached node power of each corpus build.
 
+use std::sync::Arc;
 use std::time::Instant;
 
-use pob_app::{
-    AppError, AppState, CancelToken, GameBundle, NodePowerRequest, NodePowerResult, PowerMetric,
+use pob_build::{
+    BuildError, BuildState, CancelToken, GameData, NodePowerRequest, NodePowerResult, PowerMetric,
 };
 
 use super::load::{CorpusBuild, Failed, elapsed_ms};
@@ -22,9 +23,9 @@ pub(super) fn power_request(stat: &str) -> NodePowerRequest {
 }
 
 /// Times a new desktop heatmap request, including publishing the result to the result cache.
-pub(super) fn run_heatmap(state: &mut AppState, iterations: usize) -> Result<Workload, String> {
+pub(super) fn run_heatmap(state: &mut BuildState, iterations: usize) -> Result<Workload, String> {
     let request = power_request("CombinedDPS");
-    let app = |err: AppError| err.to_string();
+    let app = |err: BuildError| err.to_string();
     let mut compute = || -> Result<usize, String> {
         let snapshot = state.node_power_snapshot().map_err(app)?;
         let result = snapshot
@@ -48,11 +49,11 @@ pub(super) struct NodePowerBench {
     pub(super) candidates: Option<(usize, usize)>,
     /// Build with the slowest uncached computation, and that time.
     pub(super) slowest: Option<(String, f64)>,
-    /// First `AppState::compute_node_power` of each build.
+    /// First `BuildState::compute_node_power` of each build.
     pub(super) cold: Option<Summary>,
     /// `NodePowerSnapshot::compute` passes, which never use the cache.
     pub(super) warm: Option<Summary>,
-    /// `AppState::cached_node_power` hits of the measured stat.
+    /// `BuildState::cached_node_power` hits of the measured stat.
     pub(super) cached: Option<Summary>,
     /// Builds that failed or measured no node, as `(id, reason)`.
     pub(super) skipped: Vec<Failed>,
@@ -74,7 +75,10 @@ fn timed<T, E>(run: impl FnOnce() -> Result<T, E>) -> Result<f64, E> {
 
 /// Cached node power of `request`. A miss is an error, so a cached figure never includes a
 /// computation.
-fn cache_hit(state: &mut AppState, request: &NodePowerRequest) -> Result<NodePowerResult, String> {
+fn cache_hit(
+    state: &mut BuildState,
+    request: &NodePowerRequest,
+) -> Result<NodePowerResult, String> {
     state
         .cached_node_power(request)
         .map_err(|err| err.to_string())?
@@ -84,12 +88,12 @@ fn cache_hit(state: &mut AppState, request: &NodePowerRequest) -> Result<NodePow
 /// Imports the build into `state` and times its node power of `stat`. A build without a
 /// measured node is skipped.
 fn time_build(
-    state: &mut AppState,
+    state: &mut BuildState,
     xml: &str,
     stat: &str,
     iterations: usize,
 ) -> Result<BuildTimes, String> {
-    let app = |err: AppError| err.to_string();
+    let app = |err: BuildError| err.to_string();
     let request = power_request(stat);
     state.import_build(xml).map_err(app)?;
     let mut candidates = 0;
@@ -121,12 +125,12 @@ fn time_build(
 /// Measures the node power of `stat` on each build with `iterations` passes per figure.
 pub(super) fn run_node_power(
     builds: &[&CorpusBuild],
-    bundle: &GameBundle,
+    game_data: &Arc<GameData>,
     stat: &str,
     iterations: usize,
 ) -> NodePowerBench {
-    let mut state = AppState::new();
-    state.load_bundle(bundle.clone());
+    let mut state = BuildState::new();
+    state.load_game_data(Arc::clone(game_data));
     let mut skipped = Vec::new();
     let mut times = Vec::new();
     for build in builds {
@@ -188,8 +192,8 @@ mod tests {
         })
     }
 
-    /// `PoE` 1 bundle: start node 1 next to life notable 2, and no skill data.
-    fn life_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+    /// `PoE` 1 test data: start node 1 next to life notable 2, and no skill data.
+    fn life_data() -> Result<GameData, Box<dyn std::error::Error>> {
         let tree: PassiveTreeData = serde_json::from_value(json!({
             "game": Game::Poe1, "tree_version": "test", "upstream_commit": "test",
             "classes": [{"id": 1, "name": "Marauder", "base_str": 15, "base_dex": 15,
@@ -200,7 +204,7 @@ mod tests {
                 tree_node(2, "notable", &[], &["+30 to maximum Life"]),
             ],
         }))?;
-        Ok(GameBundle {
+        Ok(GameData {
             game: Game::Poe1,
             trees: BTreeMap::from([("test".to_owned(), tree.clone())]),
             tree,
@@ -219,22 +223,22 @@ mod tests {
             xml: XML.to_owned(),
             doc: BuildDocument::parse(XML)?,
         };
-        let bundle = life_bundle()?;
+        let game_data = Arc::new(life_data()?);
 
         // The notable gives no damage, but a finite change of zero still counts.
-        let dps = run_node_power(&[&build], &bundle, "TotalDPS", 2);
+        let dps = run_node_power(&[&build], &game_data, "TotalDPS", 2);
         assert_eq!(dps.builds, 1);
 
-        let life = run_node_power(&[&build], &bundle, "Life", 2);
+        let life = run_node_power(&[&build], &game_data, "Life", 2);
         assert_eq!(life.builds, 1);
         assert_eq!(life.skipped, Vec::<Failed>::new());
         assert_eq!(life.candidates, Some((1, 1)));
         assert_eq!(life.cached.map(|s| s.count), Some(2));
 
-        let mut empty = life_bundle()?;
+        let mut empty = life_data()?;
         empty.tree.nodes.truncate(1);
         empty.trees.insert("test".to_owned(), empty.tree.clone());
-        let none = run_node_power(&[&build], &empty, "Life", 2);
+        let none = run_node_power(&[&build], &Arc::new(empty), "Life", 2);
         assert_eq!(none.builds, 0);
         assert_eq!(
             none.skipped,
@@ -245,8 +249,8 @@ mod tests {
 
     #[test]
     fn cache_misses_fail_without_computing() -> TestResult {
-        let mut state = AppState::new();
-        state.load_bundle(life_bundle()?);
+        let mut state = BuildState::new();
+        state.load_game_data(life_data()?);
         state.import_build(XML)?;
         let life = power_request("Life");
 

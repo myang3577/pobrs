@@ -4,25 +4,22 @@
 
 use std::cell::OnceCell;
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::rc::Rc;
 
-use gpui::{
-    App, AppContext, AsyncApp, Bounds, Menu, MenuItem, TaskExt, TitlebarOptions, WindowBounds,
-    WindowOptions, px, size,
-};
+use gpui::{App, AsyncApp, Menu, MenuItem};
 use gpui_platform::application;
-use pob_app::build_planner_default_dir;
-use pob_desktop::bundled_data;
+use pob_build::build_planner_default_dir;
+use pob_core::Game;
+use pob_desktop::instance::{self, Claim, Instance};
 use pob_desktop::tabs::import::opened_link::OpenedLinkQueue;
 use pob_desktop::tabs::import::planner::BuildPlannerDir;
-use pob_desktop::{DesktopApp, WorkbenchAssets, WorkbenchStore, actions, register_quit_handler};
-use pob_workbench::Workbench;
-use pob_workbench::import::OpenedLinks;
+use pob_desktop::{GameAssets, StartupBuild, actions, bundled_data, windows};
+use pob_session::Sessions;
+use pob_session::import::OpenedLinks;
 
 const APP_IDENTIFIER: &str = "com.myang3577.pobrs";
-const WINDOW_WIDTH: f32 = 1280.0;
-const WINDOW_HEIGHT: f32 = 800.0;
 
 fn app_data_dir() -> PathBuf {
     #[cfg(target_os = "macos")]
@@ -60,19 +57,66 @@ fn init_app(cx: &mut App) {
         std::process::exit(1);
     }
     actions::bind_keys(cx);
-    register_quit_handler(cx);
-    cx.set_menus(vec![Menu {
-        name: "pobrs".into(),
-        items: vec![MenuItem::action("Quit pobrs", actions::Quit)],
-        disabled: false,
-    }]);
+    cx.set_menus(vec![
+        Menu {
+            name: "pobrs".into(),
+            items: vec![MenuItem::action("Quit pobrs", actions::Quit)],
+            disabled: false,
+        },
+        Menu {
+            name: "File".into(),
+            items: vec![MenuItem::action("New Window", actions::NewWindow)],
+            disabled: false,
+        },
+        #[cfg(target_os = "macos")]
+        Menu {
+            name: "Window".into(),
+            items: vec![
+                MenuItem::action("Show Next Tab", actions::ShowNextTab),
+                MenuItem::action("Show Previous Tab", actions::ShowPreviousTab),
+                MenuItem::action("Merge All Windows", actions::MergeAllWindows),
+                MenuItem::action("Move Tab to New Window", actions::MoveTabToNewWindow),
+                MenuItem::action("Show All Tabs", actions::ShowAllTabs),
+            ],
+            disabled: false,
+        },
+    ]);
 }
 
-fn main() {
+fn main() -> ExitCode {
     let data_dir = app_data_dir();
-    let workbench = Workbench::new(data_dir.join("builds"), data_dir.join("settings.json"));
-    let asset_source = WorkbenchAssets::new(workbench.clone());
-    let opened_links = OpenedLinks::from_args(std::env::args().skip(1));
+    let links = OpenedLinks::from_args(std::env::args().skip(1)).take();
+    match instance::claim(&data_dir) {
+        Ok(Claim::First(instance)) => {
+            run(&data_dir, instance, links);
+            ExitCode::SUCCESS
+        }
+        Ok(Claim::Running) => match instance::hand_off(&data_dir, links) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                let _ = writeln!(io::stderr(), "{err}");
+                ExitCode::FAILURE
+            }
+        },
+        Err(err) => {
+            let _ = writeln!(
+                io::stderr(),
+                "cannot take the instance lock in {}: {err}",
+                data_dir.display()
+            );
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Runs the app as the first process, which serves later launches through `instance`.
+fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
+    let sessions = Sessions::new(data_dir.join("builds"), data_dir.join("settings.json"));
+    let endpoint = pob_mcp::start(sessions.clone());
+    let asset_source = GameAssets::new(sessions.assets().clone());
+    let opened_links = OpenedLinks::from_args(links);
+    let (launch_sender, launches) = async_channel::unbounded();
+    instance.serve(move |links| launch_sender.send_blocking(links).is_ok());
 
     let app = application().with_assets(asset_source);
     let received = opened_links.clone();
@@ -97,27 +141,10 @@ fn main() {
             let dir = build_planner_default_dir(&home.to_string_lossy());
             cx.set_global(BuildPlannerDir(dir));
         }
-        let store = cx.new(|cx| WorkbenchStore::new(workbench, bundled_data::dir(), cx));
-        let bounds = Bounds::centered(None, size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)), cx);
-        cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("pobrs".into()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
-            move |window, cx| cx.new(|cx| DesktopApp::new(store, window, cx)),
-        )
-        .detach_and_log_err(cx);
+        windows::init(sessions, bundled_data::dir(), cx);
+        let first_window = windows::open_window(Game::Poe1, StartupBuild::LastBuild, cx);
+        windows::serve_agents(endpoint, first_window, cx);
+        windows::serve_launches(launches, cx);
         cx.activate(true);
     });
 }

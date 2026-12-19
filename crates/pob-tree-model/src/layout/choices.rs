@@ -7,7 +7,7 @@ use super::{GraphNode, TreeGraph};
 
 /// A node that shows a choice of the user instead of its own text.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NodeOverride {
+pub struct NodeTextOverride {
     /// The node.
     pub node_id: u32,
     /// Display name.
@@ -22,10 +22,11 @@ pub struct NodeOverride {
     pub variant_effect_id: Option<u32>,
 }
 
-fn overridden(node: &GraphNode, choice: &NodeOverride) -> GraphNode {
+fn overridden(node: &GraphNode, choice: &NodeTextOverride) -> GraphNode {
     let mut node = node.clone();
     node.name.clone_from(&choice.name);
     node.stats.clone_from(&choice.stats);
+    node.variants.clear();
     if let Some(icon) = &choice.icon {
         node.icon = Some(icon.clone());
         node.active_icon = Some(icon.clone());
@@ -62,8 +63,8 @@ impl TreeGraph {
     /// the build did not choose (`PassiveTreeView.lua`), and with the text and art of the
     /// `choices` of the user.
     #[must_use]
-    pub fn with_choices(&self, allocated: &FxHashSet<u32>, choices: &[NodeOverride]) -> Self {
-        let by_id: FxHashMap<u32, &NodeOverride> = choices
+    pub fn with_choices(&self, allocated: &FxHashSet<u32>, choices: &[NodeTextOverride]) -> Self {
+        let by_id: FxHashMap<u32, &NodeTextOverride> = choices
             .iter()
             .map(|choice| (choice.node_id, choice))
             .collect();

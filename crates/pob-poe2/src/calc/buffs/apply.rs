@@ -103,7 +103,7 @@ pub(super) fn apply_global_mod(
     collector: &mut BuffCollector,
 ) {
     let applies = match gm.effect_type.as_str() {
-        "Buff" | "Aura" | "Warcry" => env.mode.buffs(),
+        "Buff" | "Aura" | "Guard" | "Warcry" => env.mode.buffs(),
         // Upstream applies marks in every mode (`CalcPerform.lua:2558`).
         "Curse" if types.contains("Mark") => true,
         _ => env.mode.effective(),
@@ -137,6 +137,7 @@ pub(super) fn apply_global_mod(
             }
         }
         "Debuff" | "AuraDebuff" => apply_enemy_debuff(env, skill_db, cfg, gm, collector),
+        "Guard" => collector.guards.collect(env, skill_db, cfg, gm),
         "Warcry" => warcry::apply(env, skill_db, gm, collector),
         _ => {}
     }
@@ -153,7 +154,12 @@ fn ally_aura_wins(env: &Env, collector: &BuffCollector, name: &str, mult: f64) -
             .is_some_and(|effect| effect / 100.0 > mult)
 }
 
-fn buff_multiplier(env: &Env, skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f64 {
+pub(super) fn buff_multiplier(
+    env: &Env,
+    skill_db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    gm: &GlobalMod,
+) -> f64 {
     let magnitude = |db: &ModDB<'_>, cfg: &EvalConfig| {
         (1.0 + db.sum(ModType::Inc, &["Magnitude"], cfg) / 100.0) * db.more(&["Magnitude"], cfg)
     };

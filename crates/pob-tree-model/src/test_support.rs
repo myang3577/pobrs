@@ -9,14 +9,14 @@ use serde_json::{Value, json};
 use crate::art::TreeArt;
 use crate::camera::Camera;
 use crate::geometry::{Point, Size};
-use crate::layout::{Edge, GraphNode, NodeKind, TreeGraph};
+use crate::layout::{Edge, GraphNode, NodeStyle, TreeGraph};
 use crate::scene::{BuildMarks, PointerMarks, TreeScene};
 
 /// The tree version of the art fixtures.
 pub(crate) const VERSION: &str = "3_30";
 
 /// A node of `kind` at `x`, `y`, named `n{id}`.
-pub(crate) fn node(id: u32, kind: NodeKind, x: f64, y: f64) -> GraphNode {
+pub(crate) fn node(id: u32, kind: NodeStyle, x: f64, y: f64) -> GraphNode {
     GraphNode {
         name: format!("n{id}"),
         ..GraphNode::new(id, kind, Point::new(x, y))

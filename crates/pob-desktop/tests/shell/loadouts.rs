@@ -3,13 +3,13 @@
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_desktop::dialogs::loadouts::ManageLoadoutsModal;
-use pob_desktop::{DesktopApp, WorkbenchStore};
+use pob_desktop::{DesktopApp, SessionController};
 
 use crate::support::new_fixture;
 use crate::{open_shell, write_both_games};
 
-fn loadout_names(store: &Entity<WorkbenchStore>, visual: &VisualTestContext) -> Vec<String> {
-    store.read_with(visual, |s, _| {
+fn loadout_names(session: &Entity<SessionController>, visual: &VisualTestContext) -> Vec<String> {
+    session.read_with(visual, |s, _| {
         s.build().map_or_else(Vec::new, |b| {
             b.sets.loadouts.iter().map(|l| l.name.clone()).collect()
         })
@@ -34,7 +34,7 @@ fn loadouts_dropdown_new_copy_rename_and_reorder_work(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
     let header = app.read_with(visual, |a, _| a.header().clone());
     let selected_label = header.read_with(visual, |h, cx| {
@@ -91,14 +91,14 @@ fn loadouts_dropdown_new_copy_rename_and_reorder_work(cx: &mut TestAppContext) {
     });
     visual.run_until_parked();
     assert_eq!(
-        loadout_names(&store, visual),
+        loadout_names(&session, visual),
         vec!["Default", "Bossing", "Clear"]
     );
 
     modal.update(visual, |m, cx| m.reorder(2, 0, cx));
     visual.run_until_parked();
     assert_eq!(
-        loadout_names(&store, visual),
+        loadout_names(&session, visual),
         vec!["Clear", "Default", "Bossing"]
     );
 }
@@ -109,7 +109,7 @@ fn loadouts_activate_delete_and_custom_creation_work(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
     let Some(modal) = open_manage_loadouts(&app, visual) else {
         return;
@@ -122,7 +122,7 @@ fn loadouts_activate_delete_and_custom_creation_work(cx: &mut TestAppContext) {
     });
     visual.run_until_parked();
 
-    let bossing = store.read_with(visual, |s, _| {
+    let bossing = session.read_with(visual, |s, _| {
         s.build()?
             .sets
             .loadouts
@@ -137,7 +137,7 @@ fn loadouts_activate_delete_and_custom_creation_work(cx: &mut TestAppContext) {
     modal.update(visual, |m, cx| m.activate(&bossing, cx));
     visual.run_until_parked();
     assert_eq!(
-        store.read_with(visual, |s, _| s.build().map(|b| b.sets.active_spec)),
+        session.read_with(visual, |s, _| s.build().map(|b| b.sets.active_spec)),
         Some(bossing.tree_spec)
     );
 
@@ -151,7 +151,7 @@ fn loadouts_activate_delete_and_custom_creation_work(cx: &mut TestAppContext) {
     });
     visual.run_until_parked();
     assert_eq!(
-        loadout_names(&store, visual),
+        loadout_names(&session, visual),
         vec!["Default", "Bossing", "Hybrid"]
     );
 
@@ -162,5 +162,5 @@ fn loadouts_activate_delete_and_custom_creation_work(cx: &mut TestAppContext) {
         m.submit_sub_dialog(cx);
     });
     visual.run_until_parked();
-    assert_eq!(loadout_names(&store, visual), vec!["Default", "Bossing"]);
+    assert_eq!(loadout_names(&session, visual), vec!["Default", "Bossing"]);
 }

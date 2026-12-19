@@ -13,17 +13,17 @@ use gpui::{
     App, Bounds, Context, Entity, EventEmitter, Focusable, KeyDownEvent, Pixels, ScrollStrategy,
     Subscription, Task, UniformListScrollHandle, Window, prelude::*,
 };
-use pob_app::GemOption;
+use pob_build::GemOption;
 use pob_core::build_xml::GemOptions;
-use pob_workbench::views::skill_views::GemView;
-use pob_workbench::views::skill_views::gem_search::{
+use pob_session::views::skill_views::GemView;
+use pob_session::views::skill_views::gem_search::{
     GemKindFilter, GemSort, GemVisibility, offered_gems, order_gems,
 };
 use rubigo::{TextInput, TextInputEvent, Theme};
 
 use super::previews::{LoadedChoicePreview, LoadedGemTooltip, SharedGemCatalog};
+use crate::session::{OwnedGemPick, SessionController};
 use crate::widgets::colors;
-use crate::workbench::{OwnedGemPick, WorkbenchStore};
 use ranking::GemRankingState;
 
 /// Events emitted by [`GemSelect`] to its owning row and detail pane.
@@ -41,7 +41,7 @@ pub(crate) enum GemSelectEvent {
 
 /// Interactive gem combobox for one row of the gem table.
 pub(crate) struct GemSelect {
-    pub(super) store: Entity<WorkbenchStore>,
+    pub(super) session: Entity<SessionController>,
     pub(super) group_index: usize,
     pub(super) gem_index: usize,
     pub(super) current_gem: Option<GemView>,
@@ -72,7 +72,7 @@ impl EventEmitter<GemSelectEvent> for GemSelect {}
 impl GemSelect {
     /// Creates a new [`GemSelect`] for `(group_index, gem_index)`.
     pub(crate) fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         group_index: usize,
         gem_index: usize,
         catalog: SharedGemCatalog,
@@ -90,7 +90,7 @@ impl GemSelect {
         ];
 
         Self {
-            store,
+            session,
             group_index,
             gem_index,
             current_gem: None,
@@ -136,7 +136,7 @@ impl GemSelect {
         catalog: SharedGemCatalog,
         cx: &mut Context<Self>,
     ) {
-        let rev = self.store.read(cx).build_revision();
+        let rev = self.session.read(cx).build_revision();
         let slot_changed = self.group_index != group_index || self.gem_index != gem_index;
         let gem_changed = self.current_gem != gem;
         let catalog_changed = !Arc::ptr_eq(&self.catalog, &catalog);
@@ -258,7 +258,7 @@ impl GemSelect {
     }
 
     pub(super) fn visibility(&self, cx: &App) -> GemVisibility {
-        let (options, level) = self.store.read(cx).build().map_or_else(
+        let (options, level) = self.session.read(cx).build().map_or_else(
             || (GemOptions::default(), 1),
             |build| (build.gem_options, build.level),
         );

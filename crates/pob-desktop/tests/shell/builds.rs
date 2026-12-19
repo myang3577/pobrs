@@ -2,28 +2,31 @@
 //! quick-save (`Ctrl/Cmd+S`), and guarded unnamed-build saving (`UnsavedChanges` / `SaveAndClose`).
 
 use gpui::{ClipboardItem, Entity, Modifiers, TestAppContext, VisualTestContext};
-use pob_app::SavedKind;
+use pob_build::SavedKind;
 use pob_desktop::actions::Save;
 use pob_desktop::dialogs::builds::rules::SelectedRow;
-use pob_desktop::{DesktopApp, WorkbenchStore};
+use pob_desktop::{DesktopApp, SessionController};
 
 use crate::support::new_fixture;
 use crate::{open_shell, write_both_games};
 
-fn active_build_name(store: &Entity<WorkbenchStore>, visual: &VisualTestContext) -> Option<String> {
-    store.read_with(visual, |s, _| {
+fn active_build_name(
+    session: &Entity<SessionController>,
+    visual: &VisualTestContext,
+) -> Option<String> {
+    session.read_with(visual, |s, _| {
         s.build().and_then(|b| b.session.active_build_name.clone())
     })
 }
 
 /// Creates saved-build `folders`, then saves the active build as each of `builds`.
 fn save_library(
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     visual: &mut VisualTestContext,
     folders: &[&str],
     builds: &[&str],
 ) {
-    store.update(visual, |s, cx| {
+    session.update(visual, |s, cx| {
         for folder in folders {
             s.create_saved_folder((*folder).to_owned(), |_, _| {}, cx);
         }
@@ -60,7 +63,7 @@ fn builds_dialog_folders_search_and_active_rename_work(cx: &mut TestAppContext) 
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
     // Save action on unnamed build opens Saved builds.
     visual.dispatch_action(Save);
@@ -101,7 +104,7 @@ fn builds_dialog_folders_search_and_active_rename_work(cx: &mut TestAppContext) 
     });
     visual.run_until_parked();
     assert_eq!(
-        active_build_name(&store, visual).as_deref(),
+        active_build_name(&session, visual).as_deref(),
         Some("Boss/Uber")
     );
 
@@ -140,10 +143,10 @@ fn builds_dialog_folders_search_and_active_rename_work(cx: &mut TestAppContext) 
     });
     visual.run_until_parked();
     assert_eq!(
-        active_build_name(&store, visual).as_deref(),
+        active_build_name(&session, visual).as_deref(),
         Some("Boss/Pinnacle")
     );
-    assert!(!store.read_with(visual, |s, _| s.is_dirty()));
+    assert!(!session.read_with(visual, |s, _| s.is_dirty()));
 }
 
 #[gpui::test]
@@ -152,9 +155,9 @@ fn builds_dialog_clipboard_and_folder_delete_rules_work(cx: &mut TestAppContext)
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
-    save_library(&store, visual, &["Boss", "EmptyDir"], &["Boss/Pinnacle"]);
+    save_library(&session, visual, &["Boss", "EmptyDir"], &["Boss/Pinnacle"]);
     visual.run_until_parked();
 
     let Some(modal) = open_builds_modal(&app, visual) else {
@@ -223,8 +226,8 @@ fn builds_dialog_clipboard_and_folder_delete_rules_work(cx: &mut TestAppContext)
         pob_desktop::dialogs::builds::BuildsModal::submit_pending,
     );
     visual.run_until_parked();
-    assert_eq!(active_build_name(&store, visual), None);
-    assert!(store.read_with(visual, |s, _| s.is_dirty()));
+    assert_eq!(active_build_name(&session, visual), None);
+    assert!(session.read_with(visual, |s, _| s.is_dirty()));
 }
 
 #[gpui::test]
@@ -233,9 +236,9 @@ fn paste_in_builds_search_types_text_and_keeps_the_cut_build(cx: &mut TestAppCon
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
-    save_library(&store, visual, &["Acts"], &["Pinnacle"]);
+    save_library(&session, visual, &["Acts"], &["Pinnacle"]);
     visual.run_until_parked();
     let Some(modal) = open_builds_modal(&app, visual) else {
         return;
@@ -287,9 +290,9 @@ fn save_as_modal_validates_duplicates_and_creates_folders(cx: &mut TestAppContex
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
-    store.update(visual, |s, cx| {
+    session.update(visual, |s, cx| {
         s.save_build("Starter".to_owned(), |_, _| {}, cx);
     });
     visual.run_until_parked();
@@ -340,7 +343,7 @@ fn save_as_modal_validates_duplicates_and_creates_folders(cx: &mut TestAppContex
 
     assert!(!app.read_with(visual, |a, _| a.is_save_as_open()));
     assert_eq!(
-        active_build_name(&store, visual).as_deref(),
+        active_build_name(&session, visual).as_deref(),
         Some("Bossers/Uber")
     );
 }
@@ -352,10 +355,13 @@ fn xml_file_export_import_and_dirty_guard_reopen_builds_with_banner(cx: &mut Tes
     };
     let data_dir = write_both_games(&fixture);
     let xml_path = fixture.root().join("exported.xml");
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
-    store.update(visual, |s, cx| {
-        s.run_edit(|wb| wb.update_notes("Exported note".to_owned()), cx);
+    session.update(visual, |s, cx| {
+        s.run_edit(
+            |session| session.update_notes("Exported note".to_owned()),
+            cx,
+        );
     });
     visual.run_until_parked();
 
@@ -375,7 +381,7 @@ fn xml_file_export_import_and_dirty_guard_reopen_builds_with_banner(cx: &mut Tes
         m.banner()
             .is_some_and(|b| !b.is_error && b.message.starts_with("Exported build XML"))
     }));
-    assert!(store.read_with(visual, |s, _| s.is_dirty()));
+    assert!(session.read_with(visual, |s, _| s.is_dirty()));
 
     let open_path = xml_path.clone();
     modal.update(
@@ -409,10 +415,10 @@ fn unsaved_guard_saves_unnamed_build_via_builds_dialog_before_continuing(cx: &mu
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
-    store.update(visual, |s, cx| {
-        s.run_edit(|wb| wb.update_notes("Keep me".to_owned()), cx);
+    session.update(visual, |s, cx| {
+        s.run_edit(|session| session.update_notes("Keep me".to_owned()), cx);
     });
     visual.run_until_parked();
 
@@ -434,9 +440,11 @@ fn unsaved_guard_saves_unnamed_build_via_builds_dialog_before_continuing(cx: &mu
 
     assert!(!app.read_with(visual, |a, _| a.is_builds_open()));
     assert!(!app.read_with(visual, |a, _| a.is_unsaved_prompt_open()));
-    assert_eq!(active_build_name(&store, visual), None);
-    assert!(!store.read_with(visual, |s, _| s.is_dirty()));
-    let saved = store.read_with(visual, |s, _| s.workbench().list_saved_builds());
+    assert_eq!(active_build_name(&session, visual), None);
+    assert!(!session.read_with(visual, |s, _| s.is_dirty()));
+    let saved = session.read_with(visual, |s, _| {
+        s.build_session().library().list_saved_builds()
+    });
     assert!(
         saved
             .as_ref()

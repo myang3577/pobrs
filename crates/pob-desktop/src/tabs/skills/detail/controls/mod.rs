@@ -1,5 +1,5 @@
 //! Top controls of a selected skill group: Label, Socketed in / Weapon sets, Enabled, Full DPS,
-//! granted Count, Item sockets + Optimise Sockets, Source note, and `PoE` 1 Imbued Support.
+//! granted Count, Item sockets + Optimize Sockets, Source note, and `PoE` 1 Imbued Support.
 
 mod imbued;
 mod render;
@@ -8,23 +8,23 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{Bounds, Context, Entity, Focusable, Pixels, Subscription, Window, prelude::*};
-use pob_app::{GroupGemStates, PatchField, SkillEditPreview, SkillGroupUpdate};
+use pob_build::{GroupGemStates, PatchField, SkillEditPreview, SkillGroupUpdate};
 use pob_core::Game;
-use pob_workbench::views::skill_views::SkillGroupView;
-use pob_workbench::views::skill_views::display::POE1_GROUP_SLOTS;
+use pob_session::views::skill_views::SkillGroupView;
+use pob_session::views::skill_views::display::POE1_GROUP_SLOTS;
 use rubigo::{
     NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, TextInput, TextInputEvent,
 };
 
 use super::GroupIdentity;
 use super::previews::{HoverDiffState, SharedGemCatalog};
-use crate::workbench::{EditOutcome, WorkbenchStore};
+use crate::session::{EditOutcome, SessionController};
 
 const LABEL_MAX_CHARS: usize = 50;
 
 /// Stateful group header controls for Rows 1..=5 of the Skills detail pane.
 pub(crate) struct GroupHeaderControls {
-    pub(super) store: Entity<WorkbenchStore>,
+    pub(super) session: Entity<SessionController>,
     pub(super) group_index: usize,
     pub(super) identity: Option<GroupIdentity>,
     pub(super) group: Option<SkillGroupView>,
@@ -49,7 +49,7 @@ pub(crate) struct GroupHeaderControls {
 impl GroupHeaderControls {
     /// Creates header controls for the selected skill group.
     pub(crate) fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         catalog: SharedGemCatalog,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -118,7 +118,7 @@ impl GroupHeaderControls {
         ];
 
         Self {
-            store,
+            session,
             group_index: 0,
             identity: None,
             group: None,
@@ -173,7 +173,7 @@ impl GroupHeaderControls {
         catalog: SharedGemCatalog,
         cx: &mut Context<Self>,
     ) {
-        let next_id = GroupIdentity::from_store(self.store.read(cx), group_index);
+        let next_id = GroupIdentity::from_session(self.session.read(cx), group_index);
         let group_changed = self.identity != next_id;
         let data_changed = self.group.as_ref() != Some(group);
         self.group_index = group_index;
@@ -311,7 +311,7 @@ impl GroupHeaderControls {
         let Some((target, original)) = self.label_edit.take() else {
             return;
         };
-        if !target.is_current_in(self.store.read(cx)) {
+        if !target.is_current_in(self.session.read(cx)) {
             return;
         }
         let trimmed = self.label_input.read(cx).text().trim().to_owned();
@@ -325,8 +325,8 @@ impl GroupHeaderControls {
             ..SkillGroupUpdate::default()
         };
         let entity = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.update_skill_group_then(
+        self.session.update(cx, |session, cx| {
+            session.update_skill_group_then(
                 gi,
                 patch,
                 move |outcome, _, cx| {
@@ -361,8 +361,8 @@ impl GroupHeaderControls {
             slot: next.map_or(PatchField::Clear, PatchField::Set),
             ..SkillGroupUpdate::default()
         };
-        self.store
-            .update(cx, |store, cx| store.update_skill_group(gi, patch, cx));
+        self.session
+            .update(cx, |session, cx| session.update_skill_group(gi, patch, cx));
     }
 
     fn on_group_count_input(&mut self, event: TextInputEvent) {
@@ -385,7 +385,7 @@ impl GroupHeaderControls {
         let Some(target) = self.group_count_edit.take().or(self.identity) else {
             return;
         };
-        if !target.is_current_in(self.store.read(cx)) {
+        if !target.is_current_in(self.session.read(cx)) {
             return;
         }
         let patch_count = match val {
@@ -401,8 +401,8 @@ impl GroupHeaderControls {
             _ => PatchField::Clear,
         };
         let gi = target.group_index;
-        self.store.update(cx, |store, cx| {
-            store.update_skill_group(
+        self.session.update(cx, |session, cx| {
+            session.update_skill_group(
                 gi,
                 SkillGroupUpdate {
                     group_count: patch_count,
@@ -414,7 +414,7 @@ impl GroupHeaderControls {
     }
 
     pub(super) fn on_hover_enabled(&mut self, hovered: bool, cx: &mut Context<Self>) {
-        let should_query = self.store.read(cx).active_game() == Game::Poe2;
+        let should_query = self.session.read(cx).active_game() == Game::Poe2;
         let edit = SkillEditPreview::ToggleGroup {
             group_index: self.group_index,
         };
@@ -424,7 +424,7 @@ impl GroupHeaderControls {
             should_query,
             edit,
             |ctrl| &mut ctrl.enabled_hover,
-            |ctrl| &ctrl.store,
+            |ctrl| &ctrl.session,
             cx,
         );
     }

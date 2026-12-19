@@ -5,7 +5,7 @@ pub(in crate::calc) mod explode_sources;
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, Unmodelled};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, Unmodeled};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
@@ -329,7 +329,7 @@ fn with_groups(
             id: doc.active_skill_set,
             title: None,
             groups,
-            unmodelled: Unmodelled::default(),
+            unmodeled: Unmodeled::default(),
         });
     }
     Some(doc)

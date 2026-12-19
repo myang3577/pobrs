@@ -1,6 +1,6 @@
 //! The ring colors of the power heatmap.
 
-use pob_app::{NodePowerResult, PowerMetric};
+use pob_build::{NodePowerResult, PowerMetric};
 use rustc_hash::FxHashMap;
 
 use crate::color::Rgba;
@@ -73,17 +73,17 @@ fn dual_channel(score: f64, max: f64) -> f64 {
     (score / max * DUAL_CHANNEL_BOOST).sqrt()
 }
 
-/// The color of the dual Offence (red) and Defence (blue) heatmap, as the upstream RED/BLUE
-/// formula: pure offence glows red, pure defence blue, and both magenta. `max` is the largest
-/// offence and defence. `None` without a gain or for a value that is not finite.
+/// The color of the dual Offense (red) and Defense (blue) heatmap, as the upstream RED/BLUE
+/// formula: pure offense glows red, pure defense blue, and both magenta. `max` is the largest
+/// offense and defense. `None` without a gain or for a value that is not finite.
 #[must_use]
-pub fn dual_power_color(offence: f64, defence: f64, max: (f64, f64)) -> Option<Rgba> {
-    let values = [offence, defence, max.0, max.1];
+pub fn dual_power_color(offense: f64, defense: f64, max: (f64, f64)) -> Option<Rgba> {
+    let values = [offense, defense, max.0, max.1];
     if !values.iter().all(|value| value.is_finite()) {
         return None;
     }
-    let red = dual_channel(offence, max.0);
-    let blue = dual_channel(defence, max.1);
+    let red = dual_channel(offense, max.0);
+    let blue = dual_channel(defense, max.1);
     if red <= 0.0 && blue <= 0.0 {
         return None;
     }
@@ -104,19 +104,19 @@ fn positive_max(scores: &[(u32, f64)]) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// The dual Offence and Defence ring color of each node with a positive gain: the nodes of
-/// `offence` in order, then the nodes only in `defence`.
+/// The dual Offense and Defense ring color of each node with a positive gain: the nodes of
+/// `offense` in order, then the nodes only in `defense`.
 #[must_use]
-pub fn dual_power_colors(offence: &[(u32, f64)], defence: &[(u32, f64)]) -> Vec<(u32, Rgba)> {
-    let max = (positive_max(offence), positive_max(defence));
-    let offence_of: FxHashMap<u32, f64> = offence.iter().copied().collect();
-    let defence_of: FxHashMap<u32, f64> = defence.iter().copied().collect();
-    let only_defence = defence
+pub fn dual_power_colors(offense: &[(u32, f64)], defense: &[(u32, f64)]) -> Vec<(u32, Rgba)> {
+    let max = (positive_max(offense), positive_max(defense));
+    let offense_of: FxHashMap<u32, f64> = offense.iter().copied().collect();
+    let defense_of: FxHashMap<u32, f64> = defense.iter().copied().collect();
+    let only_defense = defense
         .iter()
-        .filter(|(id, _)| !offence_of.contains_key(id));
-    offence
+        .filter(|(id, _)| !offense_of.contains_key(id));
+    offense
         .iter()
-        .chain(only_defence)
+        .chain(only_defense)
         .filter_map(|&(id, _)| {
             let gain = |scores: &FxHashMap<u32, f64>| {
                 let value = scores.get(&id).copied().unwrap_or(0.0);
@@ -124,7 +124,7 @@ pub fn dual_power_colors(offence: &[(u32, f64)], defence: &[(u32, f64)]) -> Vec<
                 // color.
                 if value < 0.0 { 0.0 } else { value }
             };
-            let color = dual_power_color(gain(&offence_of), gain(&defence_of), max)?;
+            let color = dual_power_color(gain(&offense_of), gain(&defense_of), max)?;
             Some((id, color))
         })
         .collect()
@@ -141,22 +141,22 @@ fn keep_max(scores: &mut Vec<(u32, f64)>, index: &mut FxHashMap<u32, usize>, id:
 }
 
 /// The heatmap ring color of each unallocated node of `result`, for [`BuildMarks::power`]. One
-/// stat uses the diverging scale of [`power_colors`]. Offence/Defence blends the two channels
+/// stat uses the diverging scale of [`power_colors`]. Offense/Defense blends the two channels
 /// as upstream does.
 ///
 /// [`BuildMarks::power`]: crate::scene::BuildMarks::power
 #[must_use]
 pub fn heatmap_colors(result: &NodePowerResult) -> Vec<(u32, Rgba)> {
     let (mut power, mut power_index) = (Vec::new(), FxHashMap::default());
-    let (mut defence, mut defence_index) = (Vec::new(), FxHashMap::default());
+    let (mut defense, mut defense_index) = (Vec::new(), FxHashMap::default());
     for entry in result.entries.iter().filter(|entry| !entry.allocated) {
         keep_max(&mut power, &mut power_index, entry.node_id, entry.power);
-        if let Some(value) = entry.defence {
-            keep_max(&mut defence, &mut defence_index, entry.node_id, value);
+        if let Some(value) = entry.defense {
+            keep_max(&mut defense, &mut defense_index, entry.node_id, value);
         }
     }
     match result.request.metric {
-        PowerMetric::OffenceDefence => dual_power_colors(&power, &defence),
+        PowerMetric::OffenseDefense => dual_power_colors(&power, &defense),
         PowerMetric::Stat(_) => power_colors(&power),
     }
 }

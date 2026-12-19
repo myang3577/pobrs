@@ -202,7 +202,14 @@ end
 
 local function encode_scalars(owner, parts)
 	for _, field in ipairs({ "div", "mult", "value", "base" }) do
-		parts[#parts + 1] = str(field) .. ":" .. (owner[field] == nil and "null" or num(owner[field]))
+		local val = owner[field]
+		-- A group of flags can have `value = true` (`base_skill_applies_parry`). The engines make a
+		-- flag from a nonzero value, so 1 gives the same flag. A false value would not replace the
+		-- stat value upstream (`map.value or ...`), so it is not accepted.
+		if field == "value" and val == true then
+			val = 1
+		end
+		parts[#parts + 1] = str(field) .. ":" .. (val == nil and "null" or num(val))
 	end
 end
 

@@ -10,7 +10,7 @@ use crate::art::TreeArt;
 use crate::draw::items::{DrawItem, Fill, Shape};
 use crate::draw::test_items::{camera, circles_in, run, sprites, strokes};
 use crate::geometry::{Point, Size};
-use crate::layout::{NodeKind, TreeGraph};
+use crate::layout::{NodeStyle, TreeGraph};
 use crate::overlay::SocketRadius;
 use crate::overlay::test_radii::jewel_radii;
 use crate::scene::{BuildMarks, PointerMarks};
@@ -25,7 +25,7 @@ const CHILD_SOCKET: u32 = 10_532;
 const POE1_PREVIEW_PIXELS: [f64; 5] = [96.0, 144.0, 180.0, 240.0, 288.0];
 
 fn sockets(game: Game) -> TreeGraph {
-    let socket = |id: u32, x: f64| node(id, NodeKind::Socket, x, 0.0);
+    let socket = |id: u32, x: f64| node(id, NodeStyle::Socket, x, 0.0);
     let nodes = vec![
         socket(HOVER_SOCKET, 1000.0),
         socket(JEWELED_SOCKET, 2000.0),
@@ -182,8 +182,8 @@ fn draws_art_rings_first_and_the_rings_without_art_plain() -> TestResult {
 #[test]
 fn turns_while_the_shaded_rings_of_a_socketed_jewel_show() -> TestResult {
     let nodes = vec![
-        node(1, NodeKind::Socket, 0.0, 0.0),
-        node(2, NodeKind::Socket, 100_000.0, 0.0),
+        node(1, NodeStyle::Socket, 0.0, 0.0),
+        node(2, NodeStyle::Socket, 100_000.0, 0.0),
     ];
     let graph = graph(Game::Poe1, nodes, &[]);
     let art = ring_art(true)?;

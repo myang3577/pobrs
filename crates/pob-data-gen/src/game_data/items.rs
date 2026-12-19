@@ -37,16 +37,18 @@ pub struct WeaponStats {
     pub reload_time_base: Option<f64>,
 }
 
-/// Armour base statistics.
+/// Armor base statistics.
 ///
 /// `PoE 1` bases roll between a minimum and maximum. `PoE 2` bases have one fixed value, which the
 /// exporter writes to both the minimum and the maximum.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ArmourStats {
-    /// Minimum base armour.
-    pub armour_min: f64,
-    /// Maximum base armour.
-    pub armour_max: f64,
+pub struct ArmorStats {
+    /// Minimum base armor.
+    #[serde(rename = "armour_min")]
+    pub armor_min: f64,
+    /// Maximum base armor.
+    #[serde(rename = "armour_max")]
+    pub armor_max: f64,
     /// Minimum base evasion.
     pub evasion_min: f64,
     /// Maximum base evasion.
@@ -113,7 +115,7 @@ pub struct BaseItemDef {
     pub implicit: Option<String>,
     /// Mod tags of each implicit line, used by catalyst scaling. One list per implicit line.
     pub implicit_mod_types: Vec<Vec<String>>,
-    /// Spirit the base grants (`PoE 2` sceptres).
+    /// Spirit the base grants (`PoE 2` scepters).
     #[serde(default)]
     pub spirit: Option<f64>,
     /// Charm slots the base grants (`PoE 2` belts).
@@ -137,8 +139,9 @@ pub struct BaseItemDef {
     pub granted_skills_have_no_reservation: bool,
     /// Weapon statistics.
     pub weapon: Option<WeaponStats>,
-    /// Armour statistics.
-    pub armour: Option<ArmourStats>,
+    /// Armor statistics.
+    #[serde(rename = "armour")]
+    pub armor: Option<ArmorStats>,
     /// Flask statistics.
     pub flask: Option<FlaskStats>,
     /// Charm statistics (`PoE 2`).
@@ -197,5 +200,6 @@ pub struct PlannerModOrder {
     /// Text with its numbers and ranges.
     pub exact: BTreeMap<String, f64>,
     /// Text with numbers and ranges replaced by `#`.
-    pub normalised: BTreeMap<String, f64>,
+    #[serde(rename = "normalised")]
+    pub normalized: BTreeMap<String, f64>,
 }

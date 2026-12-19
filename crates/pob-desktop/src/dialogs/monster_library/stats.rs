@@ -1,9 +1,9 @@
 //! Column 3 of [`super::MonsterLibraryModal`]: Minion Stats grid, Gem Level input, and Spawns list.
 
 use gpui::{App, Div, Entity, ParentElement, Styled, div, prelude::*, px};
-use pob_app::{MonsterLibraryCatalog, MonsterOption};
+use pob_build::{MonsterLibraryCatalog, MonsterOption};
 use pob_core::Game;
-use pob_workbench::views::skill_views::monsters::compute_monster_stats;
+use pob_session::views::skill_views::monsters::compute_monster_stats;
 use rubigo::{TextInput, Theme};
 
 use crate::widgets::colors;
@@ -76,7 +76,7 @@ pub(super) fn render_stats_panel(
                 .child(stat_row(
                     (
                         "ARMOUR",
-                        stats.as_ref().map(|s| s.armour.to_string()).as_deref(),
+                        stats.as_ref().map(|s| s.armor.to_string()).as_deref(),
                     ),
                     (
                         "EVASION",
