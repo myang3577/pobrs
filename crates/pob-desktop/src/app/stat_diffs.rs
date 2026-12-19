@@ -1,12 +1,12 @@
-//! Ctrl/Cmd+D on every tab: it shows or hides the stat changes of the previews, and a chip says
-//! when they are hidden. The Tree tab has the toggle of the tree view; the other tabs share the
-//! toggle of the items (upstream `PassiveTreeView` and `ItemsTab`). The build saves both.
+//! The stat changes of the previews on every tab, and a chip that says when they are hidden. A
+//! click on the chip shows them again. The Tree tab has the toggle of the tree view; the other
+//! tabs share the toggle of the items (upstream `PassiveTreeView` and `ItemsTab`). The build
+//! saves both.
 
-use gpui::{AnyElement, App, Context, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, div, prelude::*, px};
 use rubigo::Theme;
 
 use super::DesktopApp;
-use crate::actions::ToggleStatDiffs;
 use crate::session::SessionController;
 use crate::tabs::TabId;
 use crate::tabs::config::ConfigTab;
@@ -18,17 +18,6 @@ use rubigo::TextTooltip;
 const CHIP_TOOLTIP: &str = "Show stat diffs again";
 
 impl DesktopApp {
-    pub(super) fn handle_toggle_stat_diffs(
-        &mut self,
-        _: &ToggleStatDiffs,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.has_open_modal(cx) && !crate::key_repeat::is_repeat(cx) {
-            self.toggle_stat_diffs(cx);
-        }
-    }
-
     /// Shows or hides the stat changes of the active tab.
     fn toggle_stat_diffs(&mut self, cx: &mut Context<Self>) {
         match self.active_tab {
@@ -54,7 +43,7 @@ impl DesktopApp {
             .is_none_or(|build| build.view_state.show_item_stat_differences)
     }
 
-    /// The `Diffs hidden (Ctrl+D)` chip at the bottom right while stat changes are hidden. A click
+    /// The `Diffs hidden` chip at the bottom right while stat changes are hidden. A click
     /// shows them again.
     pub(super) fn render_diffs_hidden_chip(&self, cx: &Context<Self>) -> Option<AnyElement> {
         if self.shows_stat_diffs(cx) {
@@ -80,7 +69,7 @@ impl DesktopApp {
                 .cursor_pointer()
                 .tooltip(|_, cx| cx.new(|_| TextTooltip(CHIP_TOOLTIP.into())).into())
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_stat_diffs(cx)))
-                .child("Diffs hidden (Ctrl+D)")
+                .child("Diffs hidden")
                 .into_any_element(),
         )
     }

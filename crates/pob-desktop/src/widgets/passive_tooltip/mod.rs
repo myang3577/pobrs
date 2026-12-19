@@ -326,7 +326,7 @@ impl PassiveTooltip {
         self
     }
 
-    /// Whether stat differences are visible (`Ctrl+D` toggle).
+    /// Whether stat differences are visible.
     pub const fn show_diffs(mut self, show: bool) -> Self {
         self.show_diffs = show;
         self

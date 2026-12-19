@@ -28,9 +28,7 @@ use pob_session::BuildView;
 use pob_session::views::items::crafting::anoint::AnointRankSettings;
 use pob_session::views::items::crafting::craft_item::CraftChoice;
 
-pub use self::actions::{
-    CopyItem, FindInDatabase, ITEMS_TAB_CONTEXT, OpenHoveredItem, PasteItem, bind_keys,
-};
+pub use self::actions::{ITEMS_TAB_CONTEXT, OpenHoveredItem, bind_keys};
 use self::confirm::ConfirmState;
 use self::database::{DatabaseBrowser, DatabaseEvent};
 use self::display::OpenControls;

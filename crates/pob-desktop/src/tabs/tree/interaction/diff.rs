@@ -26,7 +26,7 @@ struct DiffKey {
     path: Vec<u32>,
 }
 
-/// Manages hover stat-diff previews (`Ctrl+D` toggle) and granted-skill gem tooltips.
+/// Manages hover stat-diff previews and granted-skill gem tooltips.
 pub(crate) struct DiffState {
     show_diffs: bool,
     key: Option<DiffKey>,
@@ -50,7 +50,7 @@ impl Default for DiffState {
 }
 
 impl DiffState {
-    /// Whether stat differences are visible (`Ctrl+D`).
+    /// Whether stat differences are visible.
     #[must_use]
     pub(crate) const fn show_diffs(&self) -> bool {
         self.show_diffs

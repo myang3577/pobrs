@@ -14,6 +14,7 @@ mod regressions;
 #[path = "../support/scroll.rs"]
 mod scroll;
 mod sets;
+mod shortcuts;
 #[path = "../support/mod.rs"]
 mod support;
 mod unsaved_import;
@@ -22,7 +23,7 @@ mod windows;
 
 use std::path::Path;
 
-use gpui::{AssetSource, Entity, TestAppContext, VisualTestContext};
+use gpui::{AssetSource, Entity, Keystroke, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::actions::{Redo, Save, ToggleAbout, Undo};
 use pob_desktop::assets::asset_path;
@@ -47,6 +48,20 @@ pub(crate) fn open_dirty_shell<'a>(
     });
     visual.run_until_parked();
     (app, session, visual)
+}
+
+/// The action of the first binding of `key` where the focus is.
+pub(crate) fn bound_action(
+    key: &'static str,
+    visual: &mut VisualTestContext,
+) -> Option<&'static str> {
+    visual.update(|window, cx| {
+        let keystroke = Keystroke::parse(key).ok()?;
+        let keymap = cx.key_bindings();
+        let keymap = keymap.borrow();
+        let (matches, _) = keymap.bindings_for_input(&[keystroke], &window.context_stack());
+        matches.first().map(|binding| binding.action().name())
+    })
 }
 
 pub(crate) fn seed_saved_build(

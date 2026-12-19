@@ -130,16 +130,23 @@ flowchart TD
     or `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
     and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+8` select tab 1 to 8 of the tab group
     and `Cmd+9` selects the last tab. A number past the last tab, or a window that is alone, does
-    nothing. On macOS, the app tabs (Tree to Party) use `Ctrl+1` to `Ctrl+7` as upstream.
+    nothing.
   - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
-    Quit), File, Edit, View, and Window menus. `Cmd+W` closes the window (a window with unsaved
-    changes asks first), `Cmd+M` minimizes it, `Cmd+H` hides the app, and `Ctrl+Cmd+F` enters
-    full screen. The upstream Ctrl keys stay: `Ctrl+W` closes the build and `Ctrl+M` manages the
-    passive trees. Undo and Redo of the Edit menu edit the focused text field, or else the build.
+    Quit), File (New Window, Open, Save, Save As), Edit, View, and Window menus. `Cmd+W` closes the
+    window (a window with unsaved changes asks first), `Cmd+M` minimizes it, `Cmd+H` hides the
+    app, and `Ctrl+Cmd+F` enters full screen. `Ctrl+W` closes the build. Undo and Redo of the Edit
+    menu edit the focused text field, or else the build. GPUI shows no menu bar on Windows and
+    Linux, so the sidebar keeps an About button there.
+  - pobrs has one small shortcut scheme (`actions.rs`). "Mod" is Cmd on macOS and Ctrl elsewhere.
+    Mod+N, Mod+O (Saved builds), Mod+S, Mod+Shift+S, Mod+Z, and Mod+Shift+Z do the same in every
+    view. Mod+F searches the active view, Mod+C copies the hovered object or else the selected
+    one, and Mod+V pastes where the clipboard fits (`app/view_shortcuts.rs`). A build code or link
+    pasted outside a text field opens the Import tab with it. Shift+F10 or the Menu key opens the
+    context menu of the focused element (`rubigo::ContextMenu`). Text fields keep their own keys.
   - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
-    (`widgets::pointer`), so Ctrl+click zooms the tree in, toggles a socket group, and allocates
-    in PoE 2 weapon set 1 (with Shift), as upstream.
+    (`widgets::pointer`), so Ctrl+click zooms the tree in and allocates in PoE 2 weapon set 1
+    (with Shift), as upstream.
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
     Cancel stops the quit. Before the app quits, it checks every window again. A window whose build

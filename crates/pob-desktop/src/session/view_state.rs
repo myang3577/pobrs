@@ -35,7 +35,7 @@ impl SessionController {
         cx.notify();
     }
 
-    /// Toggles `show_item_stat_differences` on the active build's view state (`Ctrl+D`).
+    /// Toggles `show_item_stat_differences` on the active build's view state.
     pub fn toggle_item_stat_differences(&mut self, cx: &mut Context<Self>) {
         let Some(current) = self
             .build

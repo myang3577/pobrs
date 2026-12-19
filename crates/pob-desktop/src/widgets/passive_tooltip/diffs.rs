@@ -97,19 +97,6 @@ pub(super) fn render_diff_blocks(
     if tooltip.show_diffs && !sections.is_empty() {
         push_diff_sections(&sections, tooltip.preview.as_ref(), theme, &mut blocks);
     }
-    let ctrl_d_tip = if tooltip.show_diffs {
-        "Tip: Press Ctrl+D to disable the display of stat differences."
-    } else {
-        "Tip: Press Ctrl+D to enable the display of stat differences."
-    };
-    blocks.push((
-        estimate_block_height(1),
-        section(theme)
-            .text_color(theme.colors.text_muted)
-            .text_size(px(10.9))
-            .child(ctrl_d_tip)
-            .into_any_element(),
-    ));
     blocks
 }
 

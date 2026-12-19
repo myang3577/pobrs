@@ -238,7 +238,6 @@ impl TreeTab {
             .on_action(cx.listener(Self::pan_left))
             .on_action(cx.listener(Self::pan_right))
             .on_action(cx.listener(Self::clear_pointer))
-            .on_action(cx.listener(Self::focus_search))
             .child(
                 canvas(
                     move |bounds, window, cx| {
