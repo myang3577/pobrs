@@ -75,6 +75,14 @@ pub(crate) struct PointerState {
     pub(crate) held_primary_ctrl: bool,
 }
 
+impl PointerState {
+    /// Whether a press drags the view.
+    pub(crate) fn is_panning(&self) -> bool {
+        self.press
+            .is_some_and(|press| press.drag_from.is_some_and(|from| from != press.at))
+    }
+}
+
 /// Steps the `PoE` 2 allocation mode up or down by one, clamped to `0..=weapon_set_count`
 /// (and at most [`MAX_ALLOC_MODE`]).
 pub(crate) fn step_alloc_mode(mode: u32, step_up: bool, weapon_set_count: u32) -> u32 {
