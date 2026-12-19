@@ -14,63 +14,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  export-data:
-    name: Export bundled game data
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: read
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install project tools
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        with:
-          cache: false
-          install_args: rust task
-      - name: Check out pinned upstream Path of Building repositories
-        shell: bash
-        run: |
-          set -euo pipefail
-          read_pin() {
-            awk -v sec="[$1]" -v key="$2" '
-              $0 == sec { in_sec = 1; next }
-              /^\[/ { in_sec = 0 }
-              in_sec && $1 == key && $2 == "=" { gsub(/"/, "", $3); print $3; exit }
-            ' docs/upstream-pins.toml
-          }
-          clone_pinned() {
-            local game="$1"
-            local dest="$2"
-            local repo commit
-            repo="$(read_pin "$game" repo)"
-            commit="$(read_pin "$game" commit)"
-            mkdir -p "$dest"
-            git -C "$dest" init --quiet
-            git -C "$dest" remote add origin "https://github.com/${repo}.git"
-            git -C "$dest" fetch --depth 1 origin "$commit"
-            git -C "$dest" checkout --quiet --detach FETCH_HEAD
-          }
-          clone_pinned poe1 "$RUNNER_TEMP/PathOfBuilding"
-          clone_pinned poe2 "$RUNNER_TEMP/PathOfBuilding-PoE2"
-      - name: Export pinned game data
-        shell: bash
-        run: |
-          task export:data \
-            POB1_DIR="$RUNNER_TEMP/PathOfBuilding" \
-            POB2_DIR="$RUNNER_TEMP/PathOfBuilding-PoE2"
-      - name: Upload bundled game data artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: bundled-game-data
-          path: data
-          retention-days: 1
-
   build:
     name: Build desktop bundle (${{ matrix.platform }})
-    needs: export-data
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     permissions:
@@ -112,11 +57,6 @@ jobs:
         with:
           cache: false
           install_args: rust task
-      - name: Download bundled game data
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: bundled-game-data
-          path: data
       - name: Fetch Cargo dependencies
         shell: bash
         run: cargo fetch --locked
