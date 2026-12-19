@@ -10,8 +10,8 @@ pub(crate) mod saved_view;
 pub(crate) mod search;
 
 use gpui::{
-    Context, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    ScrollEvent, Window, px,
+    Context, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PinchEvent,
+    Pixels, ScrollEvent, Window, px,
 };
 use pob_core::Game;
 use pob_tree_model::geometry::Point;
@@ -21,7 +21,7 @@ use pob_tree_model::path::locked::{is_unseen_path_hover, locked_nodes};
 use pob_tree_model::path::{PathFinder, Trace, is_tracing};
 use pob_tree_model::radii::NodeRadii;
 
-use super::view::{CLICK_ZOOM, wheel_zoom_factor};
+use super::view::{CLICK_ZOOM, pinch_zoom_factor, wheel_zoom_factor};
 use super::{TreeTab, TreeTabEvent};
 
 /// A press that moves less than this many pixels is a click.
@@ -283,6 +283,22 @@ impl TreeTab {
         self.socket_popover.close();
         let at = self.local(event.position);
         let factor = wheel_zoom_factor(-f64::from(delta.y));
+        self.view.update(|camera| camera.zoom_at(factor, at));
+        self.on_camera_changed(cx);
+        self.set_hover(None, cx);
+        cx.notify();
+    }
+
+    /// Zooms about the center of a trackpad pinch.
+    pub(crate) fn pinch(&mut self, event: &PinchEvent, cx: &mut Context<Self>) {
+        if self.has_open_modal() {
+            return;
+        }
+        let Some(factor) = pinch_zoom_factor(event.delta) else {
+            return;
+        };
+        self.socket_popover.close();
+        let at = self.local(event.position);
         self.view.update(|camera| camera.zoom_at(factor, at));
         self.on_camera_changed(cx);
         self.set_hover(None, cx);

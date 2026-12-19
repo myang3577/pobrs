@@ -1,13 +1,15 @@
 //! Canvas interaction tests of the Tree tab on the small fixture tree, without art.
 
 use gpui::{
-    Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px,
+    Modifiers, MouseButton, PinchEvent, ScrollDelta, ScrollEvent, TestAppContext,
+    VisualTestContext, point, px,
 };
 use pob_core::Game;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
-use pob_tree_model::camera::Camera;
+use pob_tree_model::camera::{Camera, MAX_SCALE, MIN_SCALE};
+use pob_tree_model::geometry::Point;
 
-use super::{TestResult, allocated, camera, make_session, node_position, open, settle};
+use super::{Opened, TestResult, allocated, camera, make_session, node_position, open, settle};
 use crate::app::DesktopApp;
 use crate::tabs::tree::{TreeTab, bind_keys};
 
@@ -125,6 +127,58 @@ fn check_the_wheel_and_the_keys_zoom(cx: &mut TestAppContext) -> TestResult {
         Some(reset),
         opened.tab.read_with(opened.cx, |tab, _| tab.view.fit)
     );
+    Ok(())
+}
+
+#[gpui::test]
+fn a_pinch_zooms_at_its_center(cx: &mut TestAppContext) {
+    let result = check_a_pinch_zooms_at_its_center(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_a_pinch_zooms_at_its_center(cx: &mut TestAppContext) -> TestResult {
+    let mut opened = open(cx)?;
+    let offset = point(px(120.), px(90.));
+    let at = opened.tab.read_with(opened.cx, |tab, _| tab.pointer.origin) + offset;
+    let view_at = Point::new(f64::from(offset.x), f64::from(offset.y));
+    opened
+        .cx
+        .simulate_mouse_move(at, None, Modifiers::default());
+    let pinch =
+        |opened: &mut Opened<'_>, delta: f32| -> Result<Camera, Box<dyn std::error::Error>> {
+            let before = camera(opened)?;
+            opened.cx.simulate_event(PinchEvent {
+                position: at,
+                delta,
+                ..PinchEvent::default()
+            });
+            let after = camera(opened)?;
+            assert!(
+                after.scale.is_finite() && after.offset.x.is_finite() && after.offset.y.is_finite()
+            );
+            assert!((MIN_SCALE..=MAX_SCALE).contains(&after.scale), "{after:?}");
+            let fixed = before.unproject(view_at).distance(after.unproject(view_at));
+            assert!(
+                fixed < 1e-6,
+                "the tree point under the pinch moved by {fixed}"
+            );
+            Ok(after)
+        };
+    let start = camera(&opened)?;
+    let out = pinch(&mut opened, -0.2)?;
+    assert!(
+        (out.scale / start.scale - 0.8).abs() < 1e-6,
+        "{start:?} {out:?}"
+    );
+    let back = pinch(&mut opened, 0.25)?;
+    assert!(
+        (back.scale / out.scale - 1.25).abs() < 1e-6,
+        "{out:?} {back:?}"
+    );
+    let huge_out = pinch(&mut opened, -50.0)?;
+    assert!(huge_out.scale < back.scale);
+    let huge_in = pinch(&mut opened, 50.0)?;
+    assert!(huge_in.scale > huge_out.scale);
     Ok(())
 }
 
