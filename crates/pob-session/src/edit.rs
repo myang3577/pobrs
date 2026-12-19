@@ -9,6 +9,8 @@ use pob_core::Game;
 
 use crate::{BuildSession, BuildView};
 
+/// Batches of build edits from agents.
+pub mod build_edits;
 #[cfg(test)]
 mod build_tests;
 

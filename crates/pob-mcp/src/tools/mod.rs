@@ -3,12 +3,14 @@
 
 mod breakdown;
 mod build;
+mod edits;
 mod export;
 mod items;
 mod search;
 mod sessions;
 mod skills;
 mod tree;
+mod writes;
 
 #[cfg(test)]
 mod tests;
@@ -16,19 +18,22 @@ mod tests;
 use pob_build::BuildError;
 use pob_core::Game;
 use pob_session::{
-    BuildRevision, BuildSession, BuildView, SessionError, SessionId, SessionIdError, Sessions,
+    BuildRevision, BuildSession, BuildView, ChangeSource, SessionChange, SessionError, SessionId,
+    SessionIdError, Sessions,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub(crate) use breakdown::{Breakdown, BreakdownParams};
 pub(crate) use build::{Stats, StatsParams, Summary};
+pub(crate) use edits::{ApplyEditsParams, EvaluateEditsParams, StatChanges};
 pub(crate) use export::ExportedBuild;
 pub(crate) use items::{BuildConfig, BuildItems};
 pub(crate) use search::{SearchParams, SearchResults};
 pub(crate) use sessions::{ClosedSession, OpenSessionParams, SessionInfo, SessionList};
 pub(crate) use skills::Skills;
 pub(crate) use tree::PassiveTree;
+pub(crate) use writes::{History, ImportBuildParams, SaveBuildParams};
 
 /// How many times a read starts again when the build changes while it reads.
 const READ_ATTEMPTS: usize = 3;
@@ -54,6 +59,13 @@ pub(crate) enum ToolError {
     /// The game data of the game of the build is not loaded.
     #[error("the game data of {} is not loaded, so pobrs cannot calculate the build", .0.display_name())]
     NoGameData(Game),
+    /// The build changed after the version that the edits expected.
+    #[error(
+        "conflict: the build of session `{0}` changed after the version that the edits expected. \
+         It is at generation {generation}, revision {revision}. Read the build again, then \
+         send edits for that version", generation = .1.generation, revision = .1.revision
+    )]
+    Conflict(SessionId, BuildRevision),
     /// The build changed during each attempt of a read.
     #[error("the build of session `{0}` changed during the read. Call the tool again")]
     Changed(SessionId),
@@ -126,7 +138,7 @@ pub(crate) struct SessionRead<T> {
     pub(crate) session: String,
     /// Count of build replacements of the session. A new, opened, or imported build increases it.
     pub(crate) generation: u64,
-    /// Count of changes of the build that can change a calculation.
+    /// Count of changes of the build. Each edit, undo, redo, or import increases it.
     pub(crate) revision: u64,
     /// The data that the read returns.
     #[serde(flatten)]
@@ -147,6 +159,16 @@ impl Tools {
             .get(&id)
             .ok_or(ToolError::UnknownSession(id))?;
         Ok((id, session))
+    }
+
+    /// Tells the window of the session `id`, if it has one, that an agent changed its build.
+    fn changed(&self, id: SessionId, label: &str) {
+        self.sessions.notify_change(&SessionChange {
+            id,
+            source: ChangeSource::Agent {
+                label: label.to_owned(),
+            },
+        });
     }
 
     /// Runs `read` on the session `id` and returns its result with the version of the build that

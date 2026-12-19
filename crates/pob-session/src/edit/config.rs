@@ -2,7 +2,7 @@
 
 use crate::SessionError;
 
-use pob_build::{CustomModifierInput, PreviewStatDelta};
+use pob_build::{BuildError, BuildState, CustomModifierInput, PreviewStatDelta};
 use pob_data_gen::game_data::ConfigOptionValue;
 
 use crate::{BuildSession, BuildView};
@@ -27,6 +27,19 @@ pub enum ConfigValue {
     },
 }
 
+/// Sets a configuration option of the active config set of `state`.
+pub(crate) fn set_config(
+    state: &mut BuildState,
+    name: String,
+    value: ConfigValue,
+) -> Result<(), BuildError> {
+    match value {
+        ConfigValue::Bool { value } => state.set_config_bool(name, value),
+        ConfigValue::Number { value } => state.set_config_number(name, value),
+        ConfigValue::Text { value } => state.set_config_text(&name, &value),
+    }
+}
+
 impl BuildSession {
     /// Sets a configuration value in the active configuration set.
     ///
@@ -38,11 +51,7 @@ impl BuildSession {
         name: String,
         value: ConfigValue,
     ) -> Result<BuildView, SessionError> {
-        self.edit(|state| match value {
-            ConfigValue::Bool { value } => state.set_config_bool(name, value),
-            ConfigValue::Number { value } => state.set_config_number(name, value),
-            ConfigValue::Text { value } => state.set_config_text(&name, &value),
-        })
+        self.edit(|state| set_config(state, name, value))
     }
 
     /// Clears a configuration value from the active configuration set.

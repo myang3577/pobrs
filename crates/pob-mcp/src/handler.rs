@@ -9,17 +9,20 @@ use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
 use rmcp::{Json, ServerHandler, tool, tool_handler, tool_router};
 
 use crate::tools::{
-    Breakdown, BreakdownParams, BuildConfig, BuildItems, ClosedSession, ExportedBuild,
-    OpenSessionParams, PassiveTree, SearchParams, SearchResults, SessionInfo, SessionList,
-    SessionParams, SessionRead, Skills, Stats, StatsParams, Summary, ToolResult, Tools,
+    ApplyEditsParams, Breakdown, BreakdownParams, BuildConfig, BuildItems, ClosedSession,
+    EvaluateEditsParams, ExportedBuild, History, ImportBuildParams, OpenSessionParams, PassiveTree,
+    SaveBuildParams, SearchParams, SearchResults, SessionInfo, SessionList, SessionParams,
+    SessionRead, Skills, StatChanges, Stats, StatsParams, Summary, ToolResult, Tools,
 };
 
 /// What the agent learns about the server at the start of a connection.
 const INSTRUCTIONS: &str = "pobrs is a Path of Building app for Path of Exile 1 and 2. Each \
     open build is a session: `w1`, `w2`, ... are the windows of the user, and `s1`, `s2`, ... are \
-    sessions without a window that `open_session` opens. Call `list_sessions` first. The tools \
-    read builds and do not change what the user sees. Each read returns the `generation` and \
-    `revision` of the build that it read.";
+    sessions without a window that `open_session` opens. Call `list_sessions` first. Each read \
+    returns the `generation` and `revision` of the build that it read. `evaluate_edits` \
+    calculates the stat changes of edits without a change to the build. `apply_edits` changes \
+    the build, and needs the `generation` and `revision` of the last read, so that it does not \
+    overwrite a change of the user. A window shows each change of its build at once.";
 
 /// The tool answer of the protocol: the JSON answer, or the error message as a tool error.
 type Answer<T> = Result<Json<T>, String>;
@@ -36,7 +39,7 @@ impl PobMcp {
     pub(crate) fn new(sessions: Sessions) -> Self {
         Self {
             tools: Arc::new(Tools::new(sessions)),
-            tool_router: Self::tool_router(),
+            tool_router: Self::tool_router() + Self::edit_router(),
         }
     }
 
@@ -195,6 +198,86 @@ impl PobMcp {
         Parameters(params): Parameters<SearchParams>,
     ) -> Answer<SessionRead<SearchResults>> {
         self.run(move |tools| tools.search_data(&params)).await
+    }
+}
+
+#[tool_router(router = edit_router)]
+impl PobMcp {
+    #[tool(
+        description = "Calculate the stat changes of edits on a copy of a build. The build \
+        does not change. `edits` is a list of edits, each with an `op`: `allocate_nodes` and \
+        `deallocate_nodes` (`nodes`: node IDs or names; `allocate_nodes` allocates only the \
+        listed nodes), `set_level`, `set_class`, `set_ascendancy`, `set_character_choices`, \
+        `add_skill_group`, `remove_skill_group`, `add_gem`, `remove_gem`, `replace_gem`, \
+        `set_gem`, `set_main_skill`, `equip_item` (`slot`, `item_text`), `unequip_slot`, \
+        `set_config` (`key`, `value`), `set_custom_modifiers`, and `set_notes`. A skill group is \
+        `{\"index\": 1-based position, \"label\": label}` as `get_skills` lists it; an edit \
+        fails when the label differs. A gem is its 1-based position in the group. When an edit \
+        fails, the answer names it. Returns the changes of the sidebar stats and the version \
+        of the build that the copy came from."
+    )]
+    async fn evaluate_edits(
+        &self,
+        Parameters(params): Parameters<EvaluateEditsParams>,
+    ) -> Answer<SessionRead<StatChanges>> {
+        self.run(move |tools| tools.evaluate_edits(&params.session, &params.edits))
+            .await
+    }
+
+    #[tool(
+        description = "Apply edits to a build as one undo step. The edits are as in \
+        `evaluate_edits`. `expected` is the `generation` and `revision` of the last read of the \
+        build; when the build changed after it, the tool fails with a conflict that names the \
+        current version, and changes nothing. When an edit fails, no edit changes the build. \
+        `label` describes the edits for the user. Returns the changes of the sidebar stats and \
+        the new version of the build."
+    )]
+    async fn apply_edits(
+        &self,
+        Parameters(params): Parameters<ApplyEditsParams>,
+    ) -> Answer<SessionRead<StatChanges>> {
+        self.run(move |tools| tools.apply_edits(&params)).await
+    }
+
+    #[tool(description = "Undo the last edit of a build, also an edit of the user.")]
+    async fn undo(
+        &self,
+        Parameters(params): Parameters<SessionParams>,
+    ) -> Answer<SessionRead<History>> {
+        self.run(move |tools| tools.undo(&params.session)).await
+    }
+
+    #[tool(description = "Apply the last undone edit of a build again.")]
+    async fn redo(
+        &self,
+        Parameters(params): Parameters<SessionParams>,
+    ) -> Answer<SessionRead<History>> {
+        self.run(move |tools| tools.redo(&params.session)).await
+    }
+
+    #[tool(
+        description = "Replace the build of a session with a build from `code` (a Path of \
+        Building share code) or `xml` (build XML). pobrs does not download links. The undo \
+        history of the old build goes. Returns the session."
+    )]
+    async fn import_build(
+        &self,
+        Parameters(params): Parameters<ImportBuildParams>,
+    ) -> Answer<SessionInfo> {
+        self.run(move |tools| tools.import_build(&params)).await
+    }
+
+    #[tool(
+        description = "Save the build of a session in the build library of pobrs. `name` is \
+        the path of the saved build without `.xml`, for example `Folder/My Build`; without \
+        `name`, the build saves at its own saved path. A save never replaces another saved \
+        build. Returns the session."
+    )]
+    async fn save_build(
+        &self,
+        Parameters(params): Parameters<SaveBuildParams>,
+    ) -> Answer<SessionInfo> {
+        self.run(move |tools| tools.save_build(&params)).await
     }
 }
 

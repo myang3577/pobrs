@@ -65,7 +65,22 @@ flowchart TD
 - **`crates/pob-mcp`**: The MCP endpoint for agents, without GPUI. Its tools list, open, and close
   sessions, read the views of a `BuildSession` (summary, stats, breakdowns, passive tree, items,
   skills, configuration, export), and search the game data. Each read returns the `generation`
-  and `revision` of the build that it read. The tools do not change what the user sees.
+  and `revision` of the build that it read.
+  - `evaluate_edits` and `apply_edits` take a list of `BuildEdit`s of `pob-session`. Each
+    `BuildEdit` calls an existing edit of `BuildState`. `evaluate_edits` edits a copy of the build
+    in a new `BuildState` that shares the `GameData`, and returns the stat changes.
+    `apply_edits` needs the version of the last read, else it fails with a conflict. It applies
+    the edits with `BuildState::edit_batch`, so they are one undo step, and a failed edit changes
+    nothing.
+  - `undo`, `redo`, `import_build`, and `save_build` use the same `BuildSession` operations as the
+    window.
+  - Each write tells `Sessions`, which sends a `SessionChange` to its receivers. The desktop app
+    then reads the build of that window again through its `SessionController` queue.
+  - Each queued window operation runs through `BuildSession::for_generation` with the generation
+    of the build it was made for. When an agent or another operation replaced that build first,
+    the session drops the operation under its lock, so an edit never changes the next build.
+  - The `revision` counts every change of the build, also a notes edit. The calculation caches
+    use a separate count that a notes edit does not change.
   - `rmcp` serves the tools over Streamable HTTP at `http://127.0.0.1:7627/mcp`, on its own thread
     with a single-thread Tokio runtime. Tools run on blocking threads, because they wait for
     session locks and calculate.

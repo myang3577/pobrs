@@ -2,6 +2,7 @@
 //! library, the settings, and the game data.
 
 mod agents;
+mod changes;
 pub(crate) mod quit;
 
 pub use agents::serve_agents;
@@ -36,10 +37,11 @@ struct WindowSessions {
 impl Global for WindowSessions {}
 
 /// Sets up the windows of `sessions`, whose game data loads from `data_dir` when the first window
-/// opens. It registers the [`NewWindow`] and [`crate::actions::Quit`] actions, and quits the app
-/// when the last window closes.
+/// opens. It registers the [`NewWindow`] and [`crate::actions::Quit`] actions, quits the app when
+/// the last window closes, and shows the changes of agents in the windows.
 pub fn init(sessions: Sessions, data_dir: Result<PathBuf, SessionError>, cx: &mut App) {
     let game_data = GameDataLoad::new(sessions.clone(), data_dir);
+    changes::show_agent_changes(&sessions, cx);
     cx.set_global(WindowSessions {
         sessions,
         game_data,

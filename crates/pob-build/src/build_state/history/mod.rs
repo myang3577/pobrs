@@ -1,5 +1,7 @@
 //! Undo and redo history of the active build.
 
+#[cfg(test)]
+mod batch_tests;
 mod view_state;
 #[cfg(test)]
 mod view_state_tests;
@@ -21,6 +23,8 @@ pub(super) struct History {
     clean: Option<BuildDocument>,
     /// Whether the last edit changed the notes, so the next change of the notes is the same edit.
     editing_notes: bool,
+    /// Whether a batch of edits runs. The batch records one entry when it ends.
+    batching: bool,
 }
 
 impl History {
@@ -30,6 +34,7 @@ impl History {
             redo: Vec::new(),
             clean: None,
             editing_notes: false,
+            batching: false,
         }
     }
 
@@ -46,6 +51,9 @@ impl History {
 
     /// Records the build from before an edit.
     fn record(&mut self, before: BuildDocument) {
+        if self.batching {
+            return;
+        }
         push_bounded(&mut self.undo, before);
         self.redo.clear();
         self.editing_notes = false;
@@ -117,6 +125,7 @@ impl BuildState {
                         self.sync_granted_groups();
                     }
                     self.history.record(doc);
+                    self.count_edit();
                     self.invalidate_eval_caches();
                     if let Some(output) = output {
                         self.store_active_output(&output);
@@ -126,6 +135,46 @@ impl BuildState {
             }
             Err(err) => {
                 self.build = before;
+                Err(err)
+            }
+        }
+    }
+
+    /// Runs `edits` as one edit: the undo history gets one entry for all of them, the entry of
+    /// the build from before the first edit.
+    ///
+    /// When an edit fails, the build, its undo history, and [`Self::edit_count`] return to their
+    /// state from before the batch.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the edit that failed.
+    pub fn edit_batch<T>(
+        &mut self,
+        edits: impl FnOnce(&mut Self) -> Result<T, BuildError>,
+    ) -> Result<T, BuildError> {
+        let before = self.build.clone();
+        let edit_count = self.edit_count;
+        let editing_notes = self.history.editing_notes;
+        self.history.batching = true;
+        let result = edits(self);
+        self.history.batching = false;
+        match result {
+            Ok(value) => {
+                if let Some((doc, _)) = before
+                    && self.active_build() != Some(&doc)
+                {
+                    self.history.record(doc);
+                }
+                Ok(value)
+            }
+            Err(err) => {
+                if self.active_build() != before.as_ref().map(|(doc, _)| doc) {
+                    self.build = before;
+                    self.invalidate_eval_caches();
+                }
+                self.history.editing_notes = editing_notes;
+                self.edit_count = edit_count;
                 Err(err)
             }
         }
@@ -190,6 +239,7 @@ impl BuildState {
         push_bounded(to, std::mem::replace(current, snapshot));
         self.history.editing_notes = false;
         *summary = BuildSummary::from_document(current);
+        self.count_edit();
         self.invalidate_eval_caches();
         Ok(())
     }

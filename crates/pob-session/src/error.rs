@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use pob_build::BuildError;
 
+use crate::BuildRevision;
 use crate::assets::AssetError;
 use crate::import::DownloadError;
 use crate::library::build_planner::BuildPlannerWriteError;
@@ -15,6 +16,35 @@ pub enum SessionError {
     /// The build session or calculation engine rejected the operation.
     #[error(transparent)]
     Build(#[from] BuildError),
+    /// An edit of a batch of edits failed, so the batch changed nothing.
+    #[error("edit {number} ({op}) failed, so no edit changed the build: {source}")]
+    BuildEdit {
+        /// 1-based position of the edit in the batch.
+        number: usize,
+        /// Name of the edit.
+        op: &'static str,
+        /// Why the edit failed.
+        source: BuildError,
+    },
+    /// The build changed after the version that an edit expected.
+    #[error(
+        "the build changed: the edits expected generation {}, revision {}, and the build is at \
+         generation {}, revision {}",
+        expected.generation,
+        expected.revision,
+        current.generation,
+        current.revision
+    )]
+    BuildChanged {
+        /// The version that the edit expected.
+        expected: BuildRevision,
+        /// The version of the build.
+        current: BuildRevision,
+    },
+    /// Another build replaced the build that the operation was for, so the operation did not
+    /// run.
+    #[error("another build replaced the build before the operation ran")]
+    BuildReplaced,
     /// The build session is unavailable.
     #[error("application session lock poisoned")]
     SessionUnavailable,

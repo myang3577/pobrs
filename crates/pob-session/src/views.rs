@@ -39,7 +39,7 @@ pub use items::display::DisplayItemView;
 use items::item_title;
 
 /// Picks the entry with the active id. Falls back to the first entry, as upstream does.
-fn active_by_id<T>(entries: &[T], active: u32, id: impl Fn(&T) -> u32) -> Option<&T> {
+pub(crate) fn active_by_id<T>(entries: &[T], active: u32, id: impl Fn(&T) -> u32) -> Option<&T> {
     entries
         .iter()
         .find(|entry| id(entry) == active)

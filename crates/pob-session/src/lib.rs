@@ -22,7 +22,9 @@ use assets::AssetStore;
 pub use error::SessionError;
 pub use import::BuildImportSummary;
 use library::Library;
-pub use sessions::{SessionEntry, SessionId, SessionIdError, SessionKind, Sessions};
+pub use sessions::{
+    ChangeSource, SessionChange, SessionEntry, SessionId, SessionIdError, SessionKind, Sessions,
+};
 use settings::data_load::LoadedGameData;
 use settings::store::SettingsStore;
 use views::DisplayItemView;
@@ -34,6 +36,9 @@ pub struct BuildSession {
     state: Arc<Mutex<BuildState>>,
     /// Item view metadata of the last view of the active build.
     item_views: Arc<Mutex<views::ItemViewCache>>,
+    /// The build generation that this handle is for. Each lock fails when another build replaced
+    /// it. `None` for a handle of whichever build is active.
+    generation: Option<u64>,
     kind: SessionKind,
     library: Library,
     settings: SettingsStore,
@@ -42,14 +47,24 @@ pub struct BuildSession {
 }
 
 /// The version of the active build of a session. Each build replacement increases `generation`.
-/// Each change that can change a calculation (an edit, undo, redo, build replacement, or game
-/// data load) increases `revision`. A notes edit does not.
+/// Each change of the build (an edit, also of the notes, undo, redo, build replacement, or game
+/// data load) increases `revision`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BuildRevision {
     /// Count of active build replacements.
     pub generation: u64,
-    /// Count of active build and game data changes that can change a calculation.
+    /// Count of active build changes.
     pub revision: u64,
+}
+
+impl BuildRevision {
+    /// The version of the active build of `state`.
+    fn of(state: &BuildState) -> Self {
+        Self {
+            generation: state.build_generation(),
+            revision: state.edit_count(),
+        }
+    }
 }
 
 impl BuildSession {
@@ -68,11 +83,24 @@ impl BuildSession {
         Self {
             state,
             item_views: Arc::default(),
+            generation: None,
             kind,
             library,
             settings,
             assets,
             game_data,
+        }
+    }
+
+    /// A handle of this session for only the build of `generation`. When another build replaced
+    /// that build, each call of the handle fails with [`SessionError::BuildReplaced`] before it
+    /// reads or changes the build. The check runs under the session lock, so a replacement cannot
+    /// come between the check and the call.
+    #[must_use]
+    pub fn for_generation(&self, generation: u64) -> Self {
+        Self {
+            generation: Some(generation),
+            ..self.clone()
         }
     }
 
@@ -94,11 +122,7 @@ impl BuildSession {
     ///
     /// Returns an error if the session is unavailable.
     pub fn revision(&self) -> Result<BuildRevision, SessionError> {
-        let state = self.lock()?;
-        Ok(BuildRevision {
-            generation: state.build_generation(),
-            revision: state.revision(),
-        })
+        Ok(BuildRevision::of(&*self.lock()?))
     }
 
     /// Gives the loaded game data to the build. A blank startup build of a game gets the data of
@@ -129,17 +153,22 @@ impl BuildSession {
             ascendancy: doc.and_then(|doc| doc.meta.ascend_class_name.clone()),
             level: doc.map(|doc| doc.meta.level),
             is_dirty: state.is_dirty(),
-            revision: BuildRevision {
-                generation: state.build_generation(),
-                revision: state.revision(),
-            },
+            revision: BuildRevision::of(&state),
         }
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, BuildState>, SessionError> {
-        self.state
+        let state = self
+            .state
             .lock()
-            .map_err(|_| SessionError::SessionUnavailable)
+            .map_err(|_| SessionError::SessionUnavailable)?;
+        if self
+            .generation
+            .is_some_and(|generation| generation != state.build_generation())
+        {
+            return Err(SessionError::BuildReplaced);
+        }
+        Ok(state)
     }
 
     /// Imports a build as the new active build.
