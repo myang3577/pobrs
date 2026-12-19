@@ -12,6 +12,9 @@ pub(crate) const PAN_STEP: f64 = 80.0;
 /// The wheel delta whose zoom is the largest, in pixels.
 const MAX_WHEEL_DELTA: f64 = 240.0;
 const WHEEL_ZOOM_SENSITIVITY: f64 = 0.0018;
+/// The zoom factor range of one pinch event, so that a large delta cannot flip or zero the scale.
+const MIN_PINCH_ZOOM: f64 = 0.5;
+const MAX_PINCH_ZOOM: f64 = 2.0;
 /// The zoom of a Ctrl-click: two upstream zoom steps.
 pub(crate) const CLICK_ZOOM: f64 = 1.2 * 1.2;
 /// The zoom of a saved camera is `1.2 ^ zoom_level` times the base scale.
@@ -125,6 +128,12 @@ pub(crate) fn wheel_zoom_factor(delta_y: f64) -> f64 {
     (-delta_y.clamp(-MAX_WHEEL_DELTA, MAX_WHEEL_DELTA) * WHEEL_ZOOM_SENSITIVITY).exp()
 }
 
+/// The zoom factor of a pinch event of `delta`, where 0.1 zooms in 10%. `None` for no zoom.
+pub(crate) fn pinch_zoom_factor(delta: f32) -> Option<f64> {
+    (delta.is_finite() && delta != 0.0)
+        .then(|| (1.0 + f64::from(delta)).clamp(MIN_PINCH_ZOOM, MAX_PINCH_ZOOM))
+}
+
 /// The scale at which the tree fills the shorter side of the view with a margin.
 fn base_scale(size: Size, graph: &TreeGraph) -> f64 {
     let mut nodes = graph.nodes().iter().map(|node| node.position);
@@ -146,7 +155,7 @@ mod tests {
     use pob_tree_model::geometry::{Point, Size};
     use pob_tree_model::layout::{GraphNode, NodeStyle, TreeGraph};
 
-    use super::{TreeView, wheel_zoom_factor};
+    use super::{TreeView, pinch_zoom_factor, wheel_zoom_factor};
 
     type TestResult = Result<(), &'static str>;
 
@@ -224,6 +233,19 @@ mod tests {
         assert!(wheel_zoom_factor(100.0) < 1.0);
         assert!(wheel_zoom_factor(-100.0) > 1.0);
         assert!((wheel_zoom_factor(1e6) - wheel_zoom_factor(240.0)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn limits_the_zoom_of_one_pinch_event() {
+        let factor = |delta: f32| pinch_zoom_factor(delta).unwrap_or(f64::NAN);
+        assert!((factor(0.5) - 1.5).abs() < 1e-12);
+        assert!((factor(-0.25) - 0.75).abs() < 1e-12);
+        assert!((factor(-1.0) - 0.5).abs() < 1e-12);
+        assert!((factor(-5.0) - 0.5).abs() < 1e-12);
+        assert!((factor(10.0) - 2.0).abs() < 1e-12);
+        for delta in [0.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(pinch_zoom_factor(delta), None);
+        }
     }
 
     #[test]
