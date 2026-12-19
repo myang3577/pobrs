@@ -1,7 +1,9 @@
 //! Tests for saved-build dirty state, non-mutating comparison evaluation, and XML file I/O.
 
+use std::cell::Cell;
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use pob_build::{GameData, SavedBuildList, SavedKind};
 use pob_core::Game;
@@ -9,8 +11,19 @@ use pob_data_gen::default_tree_version;
 
 use crate::settings::view_state::ViewStateChange;
 use crate::tests::test_data_internal;
+use crate::{SessionKind, Sessions};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+thread_local! {
+    static AFTER_SAVE_WRITE: Cell<Option<Box<dyn FnOnce()>>> = const { Cell::new(None) };
+}
+
+pub(super) fn after_save_write() {
+    if let Some(after_write) = AFTER_SAVE_WRITE.take() {
+        after_write();
+    }
+}
 
 const BUILD_A: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\" \
     mainSocketGroup=\"1\"/>\
@@ -82,6 +95,49 @@ fn save_and_load_update_active_build_name_and_dirty_state() -> TestResult {
     assert!(!reloaded.session.is_dirty);
     assert_eq!(reloaded.session.active_build_name.as_deref(), Some("Alpha"));
     assert_eq!(reloaded.notes, "Edited");
+    Ok(())
+}
+
+#[test]
+fn deleting_a_build_waits_for_its_save_to_update_the_session() -> TestResult {
+    let dir = TempDir::new("save_delete")?;
+    let sessions = Sessions::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let (_, saving) = sessions.open(SessionKind::Window);
+    let (_, deleting) = sessions.open(SessionKind::Window);
+    saving.import_build(BUILD_A)?;
+    saving.save_build("Alpha")?;
+    deleting.load_saved_build("Alpha")?;
+    saving.update_notes("Save in progress".to_owned())?;
+
+    let (written, wait_for_write) = mpsc::sync_channel(0);
+    let (deleted, wait_for_delete) = mpsc::channel();
+    std::thread::scope(|threads| -> TestResult {
+        let save = threads.spawn(|| {
+            AFTER_SAVE_WRITE.set(Some(Box::new(move || {
+                assert!(written.send(()).is_ok());
+                assert_eq!(
+                    wait_for_delete.recv_timeout(Duration::from_secs(1)),
+                    Err(RecvTimeoutError::Timeout),
+                    "delete completed before the saving session was updated"
+                );
+            })));
+            saving.save_active_build()
+        });
+        wait_for_write.recv()?;
+        let result = deleting.delete_saved(SavedKind::Build, "Alpha");
+        let _ = deleted.send(());
+        assert_eq!(result?, SavedBuildList::default());
+        assert!(save.join().map_err(|_| "save thread panicked")??);
+        Ok(())
+    })?;
+
+    for session in [&saving, &deleting] {
+        let view = session.build_view()?.ok_or("missing view")?;
+        assert_eq!(view.session.active_build_name, None);
+        assert!(view.session.is_dirty);
+    }
+    let (_, reopened) = sessions.open(SessionKind::Window);
+    assert_eq!(reopened.reopen_last_build(), None);
     Ok(())
 }
 
@@ -336,8 +392,7 @@ fn a_loaded_saved_build_drops_the_nodes_without_a_path() -> TestResult {
     let disconnected = POE2_BUILD.replace("nodes=\"1\"", "nodes=\"1,3\"");
     state
         .library()
-        .builds()
-        .save("Disconnected", &disconnected)?;
+        .with_saved_builds(|builds| builds.save("Disconnected", &disconnected))?;
     state
         .lock()?
         .load_game_data(poe2_data_with_strength_on_node_3()?);

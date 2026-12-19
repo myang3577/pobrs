@@ -143,15 +143,20 @@ impl BuildSession {
     // Keep the active build and the shared item sets file stable throughout a read-modify-write.
     fn change_shared_item_sets(
         &self,
-        change: impl FnOnce(&BuildState, &mut Vec<SavedItemSet>) -> Result<(), BuildError>,
+        change: impl FnOnce(&BuildState, &mut Vec<SavedItemSet>, &mut u32) -> Result<(), BuildError>,
     ) -> Result<Vec<SharedItemSetView>, SessionError> {
         let state = self.lock()?;
         let game = state.active_build().ok_or(BuildError::NoActiveBuild)?.game;
         let path = self.library.shared_item_sets_path(game);
-        let _files = self.library.lock_shared_files();
+        let mut files = self.library.lock_shared_files();
         let mut sets = read(&path)?;
-        change(&state, &mut sets)?;
+        let high_water = files.item_set_ids.entry(game).or_default();
+        let last_id = sets.iter().map(|entry| entry.id).max().unwrap_or(0);
+        *high_water = (*high_water).max(last_id);
+        let mut updated_high_water = *high_water;
+        change(&state, &mut sets, &mut updated_high_water)?;
         write(&path, &sets)?;
+        *high_water = updated_high_water;
         Ok(views(sets))
     }
 
@@ -165,19 +170,14 @@ impl BuildSession {
         id: u32,
         position: usize,
     ) -> Result<Vec<SharedItemSetView>, SessionError> {
-        self.change_shared_item_sets(|state, sets| {
+        self.change_shared_item_sets(|state, sets, high_water| {
             let target = checked_position(position, sets.len() + 1)?;
             let set = state.snapshot_item_set(id)?;
-            let id = sets
-                .iter()
-                .map(|entry| entry.id)
-                .max()
-                .unwrap_or(0)
-                .checked_add(1)
-                .ok_or_else(|| {
-                    BuildError::InvalidInput("shared item set ID overflow".to_owned())
-                })?;
+            let id = high_water.checked_add(1).ok_or_else(|| {
+                BuildError::InvalidInput("shared item set ID overflow".to_owned())
+            })?;
             sets.insert(target, SavedItemSet { id, set });
+            *high_water = id;
             Ok(())
         })
     }
@@ -216,6 +216,6 @@ impl BuildSession {
         &self,
         edit: SharedItemSetEdit,
     ) -> Result<Vec<SharedItemSetView>, SessionError> {
-        self.change_shared_item_sets(|_, sets| edit_set(sets, edit))
+        self.change_shared_item_sets(|_, sets, _| edit_set(sets, edit))
     }
 }

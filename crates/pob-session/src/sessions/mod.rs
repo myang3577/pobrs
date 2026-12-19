@@ -157,7 +157,7 @@ impl Sessions {
     pub fn open(&self, kind: SessionKind) -> (SessionId, BuildSession) {
         self.with_open_sessions(|open| {
             let mut state = BuildState::new();
-            for game_data in self.inner.game_data.games() {
+            for game_data in self.inner.game_data.games().iter().cloned() {
                 state.load_game_data(game_data);
             }
             let _ = state.new_build(Game::Poe1);

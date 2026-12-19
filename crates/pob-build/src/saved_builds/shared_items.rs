@@ -48,6 +48,17 @@ impl SharedItemsStore {
             .save(&doc.game.to_string(), &build_to_xml(doc, None))
     }
 
+    fn read_for_change(
+        &self,
+        game: Game,
+        high_water: &mut u32,
+    ) -> Result<BuildDocument, BuildError> {
+        let doc = self.read(game)?;
+        let last_id = doc.items.iter().map(|item| item.id).max().unwrap_or(0);
+        *high_water = (*high_water).max(last_id);
+        Ok(doc)
+    }
+
     /// Lists the items of a game in the order in which they were added.
     ///
     /// # Errors
@@ -57,28 +68,30 @@ impl SharedItemsStore {
         Ok(self.read(game)?.items)
     }
 
-    /// Adds a copy of an item.
+    /// Adds a copy of an item with an ID above the file's highest ID and the caller's
+    /// high-water mark for the game. Updates the mark.
     ///
     /// # Errors
     ///
-    /// Returns an error if the file cannot be read or written.
-    pub fn add(&self, game: Game, item: &RawItem) -> Result<(), BuildError> {
-        let mut doc = self.read(game)?;
-        let last_id = doc.items.iter().map(|item| item.id).max().unwrap_or(0);
-        doc.items.push(RawItem {
-            id: last_id.saturating_add(1),
-            ..item.clone()
-        });
-        self.write(&doc)
+    /// Returns an error if the file cannot be read or written or there are no IDs left.
+    pub fn add(&self, game: Game, item: &RawItem, high_water: &mut u32) -> Result<(), BuildError> {
+        let mut doc = self.read_for_change(game, high_water)?;
+        let id = high_water
+            .checked_add(1)
+            .ok_or_else(|| BuildError::InvalidInput("shared item ID overflow".to_owned()))?;
+        doc.items.push(RawItem { id, ..item.clone() });
+        self.write(&doc)?;
+        *high_water = id;
+        Ok(())
     }
 
-    /// Removes an item.
+    /// Removes an item. Updates the high-water mark before removing the ID.
     ///
     /// # Errors
     ///
     /// Returns an error if no item has the ID, or the file cannot be read or written.
-    pub fn remove(&self, game: Game, id: u32) -> Result<(), BuildError> {
-        let mut doc = self.read(game)?;
+    pub fn remove(&self, game: Game, id: u32, high_water: &mut u32) -> Result<(), BuildError> {
+        let mut doc = self.read_for_change(game, high_water)?;
         let count = doc.items.len();
         doc.items.retain(|item| item.id != id);
         if doc.items.len() == count {
@@ -117,9 +130,11 @@ mod tests {
         assert_eq!(store.list(Game::Poe1)?, []);
         assert!(!dir.0.join("shared").exists());
 
-        store.add(Game::Poe1, &item("First")?)?;
-        store.add(Game::Poe1, &item("Second")?)?;
-        store.add(Game::Poe2, &item("Other game")?)?;
+        let mut poe1_high_water = 0;
+        let mut poe2_high_water = 0;
+        store.add(Game::Poe1, &item("First")?, &mut poe1_high_water)?;
+        store.add(Game::Poe1, &item("Second")?, &mut poe1_high_water)?;
+        store.add(Game::Poe2, &item("Other game")?, &mut poe2_high_water)?;
         assert_eq!(
             store.list(Game::Poe1)?,
             [
@@ -134,8 +149,8 @@ mod tests {
             ]
         );
 
-        store.remove(Game::Poe1, 1)?;
-        assert!(store.remove(Game::Poe1, 1).is_err());
+        store.remove(Game::Poe1, 1, &mut poe1_high_water)?;
+        assert!(store.remove(Game::Poe1, 1, &mut poe1_high_water).is_err());
         assert_eq!(texts(&store, Game::Poe1)?, [(2, "Second".to_owned())]);
         assert_eq!(texts(&store, Game::Poe2)?, [(1, "Other game".to_owned())]);
         Ok(())
@@ -148,8 +163,13 @@ mod tests {
         let file = dir.0.join("poe1.xml");
         std::fs::write(&file, "<PathOfBuilding>")?;
         assert!(store.list(Game::Poe1).is_err());
-        assert!(store.add(Game::Poe1, &item("New")?).is_err());
-        assert!(store.remove(Game::Poe1, 1).is_err());
+        let mut high_water = 0;
+        assert!(
+            store
+                .add(Game::Poe1, &item("New")?, &mut high_water)
+                .is_err()
+        );
+        assert!(store.remove(Game::Poe1, 1, &mut high_water).is_err());
         assert_eq!(std::fs::read_to_string(&file)?, "<PathOfBuilding>");
         Ok(())
     }

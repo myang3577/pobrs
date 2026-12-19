@@ -62,20 +62,24 @@ fn sessions_share_one_copy_of_the_game_data() -> TestResult {
     let blank = before.build_view()?.ok_or("missing view")?;
     assert_eq!(blank.allocated_nodes, Vec::<u32>::new());
 
-    sessions.load_game_data(&Ok(data));
+    sessions.load_game_data(&Ok(data.clone()));
+    let first = before
+        .lock()?
+        .game_data_shared(Game::Poe1)
+        .ok_or("the first load did not reach the open session")?;
+    sessions.clone().load_game_data(&Ok(data));
     let (_, after) = sessions.open(SessionKind::Windowless);
     for session in [&before, &after] {
         let view = session.build_view()?.ok_or("missing view")?;
         assert!(view.evaluated);
         assert_eq!(view.allocated_nodes, vec![1], "class start from data");
         assert!(!view.session.is_dirty);
+        let current = session
+            .lock()?
+            .game_data_shared(Game::Poe1)
+            .ok_or("session has no game data")?;
+        assert!(Arc::ptr_eq(&first, &current));
     }
-    let first = before.lock()?.game_data_shared(Game::Poe1);
-    let second = after.lock()?.game_data_shared(Game::Poe1);
-    let (Some(first), Some(second)) = (first, second) else {
-        return Err("both sessions have the game data".into());
-    };
-    assert!(Arc::ptr_eq(&first, &second));
     Ok(())
 }
 

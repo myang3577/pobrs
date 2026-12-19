@@ -1,7 +1,7 @@
 //! Game data loading and diagnostics at startup.
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Once, OnceLock};
 
 use pob_build::GameData;
 use pob_core::Game;
@@ -23,53 +23,60 @@ pub struct RestoreError {
 /// Clones share the same data.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct LoadedGameData {
-    inner: Arc<Mutex<Loaded>>,
+    inner: Arc<GameDataLoad>,
 }
 
 #[derive(Debug, Default)]
+struct GameDataLoad {
+    initialize: Once,
+    loaded: OnceLock<Loaded>,
+}
+
+#[derive(Debug)]
 struct Loaded {
     games: Vec<Arc<GameData>>,
     errors: Vec<RestoreError>,
 }
 
 impl LoadedGameData {
-    // The values are only replaced whole, so a poisoned lock still holds valid data.
-    fn lock(&self) -> MutexGuard<'_, Loaded> {
-        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
     /// The loaded data of each game.
-    pub(crate) fn games(&self) -> Vec<Arc<GameData>> {
-        self.lock().games.clone()
+    pub(crate) fn games(&self) -> &[Arc<GameData>] {
+        self.inner
+            .loaded
+            .get()
+            .map_or(&[], |loaded| loaded.games.as_slice())
     }
 
     /// The games that did not load.
     pub(crate) fn restore_errors(&self) -> Vec<RestoreError> {
-        self.lock().errors.clone()
-    }
-
-    /// Replaces the data of each game in `games` and all load errors. A game that did not load
-    /// keeps its earlier data.
-    fn update(&self, games: &[Arc<GameData>], errors: Vec<RestoreError>) {
-        let mut loaded = self.lock();
-        loaded
-            .games
-            .retain(|kept| games.iter().all(|game_data| game_data.game != kept.game));
-        loaded.games.extend(games.iter().cloned());
-        loaded.errors = errors;
+        self.inner
+            .loaded
+            .get()
+            .map_or_else(Vec::new, |loaded| loaded.errors.clone())
     }
 }
 
 impl Sessions {
-    /// Loads both games from the app's resolved data directory once for the process and records
-    /// load errors. Every open session gets the data, and sessions that open later get it when
-    /// they open.
+    /// Loads both games from the first data directory and records the load errors. Later calls
+    /// wait for that load to finish, including the update of the open sessions.
     pub fn load_game_data(&self, data_dir: &Result<PathBuf, SessionError>) {
+        let load = &self.game_data().inner;
+        load.initialize.call_once(|| {
+            let loaded = self.read_game_data(data_dir);
+            // Publish while taking the list so a session opened later can start with the data.
+            let (loaded, open) = self
+                .with_open_sessions(|open| (load.loaded.get_or_init(|| loaded), open.sessions()));
+            for session in open {
+                session.load_game_data(&loaded.games);
+            }
+        });
+    }
+
+    fn read_game_data(&self, data_dir: &Result<PathBuf, SessionError>) -> Loaded {
         let mut games = Vec::new();
         let mut errors = Vec::new();
         for game in [Game::Poe1, Game::Poe2] {
             match data_dir {
-                // Load before locking because reading the data files is slow.
                 Ok(dir) => match GameData::load_from_dir(game, dir) {
                     Ok(game_data) => {
                         self.assets().set_data_dir(game, dir);
@@ -88,12 +95,6 @@ impl Sessions {
                 }),
             }
         }
-        let open = self.with_open_sessions(|open| {
-            self.game_data().update(&games, errors);
-            open.sessions()
-        });
-        for session in open {
-            session.load_game_data(&games);
-        }
+        Loaded { games, errors }
     }
 }
