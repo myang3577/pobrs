@@ -3,13 +3,17 @@
 use std::sync::LazyLock;
 
 use pob_tree_model::draw::TextLabel;
+use skrifa::font::Font;
+use skrifa::{DrawMemory, PathSink, ScalerFont};
 use tiny_skia::{Path, PathBuilder};
 
 use super::path::f;
 
-/// The face of the labels: the semi-bold of the app font, as the labels draw at weight 600.
-static FACE: LazyLock<Option<ttf_parser::Face<'static>>> =
-    LazyLock::new(|| ttf_parser::Face::parse(rubigo::theme::GEIST_SEMIBOLD, 0).ok());
+/// The face of the labels: the semi-bold of the app font, as the labels draw at weight 600. It
+/// draws in font units; `label_path` scales the outlines to the size of each label.
+static FACE: LazyLock<Option<ScalerFont>> = LazyLock::new(|| {
+    Font::new(rubigo::theme::GEIST_SEMIBOLD, 0).map(|font| ScalerFont::unhinted(font, None))
+});
 
 /// Adds the outline of one glyph, scaled and moved to the pen, with Y down.
 struct Outline<'a> {
@@ -24,7 +28,7 @@ impl Outline<'_> {
     }
 }
 
-impl ttf_parser::OutlineBuilder for Outline<'_> {
+impl PathSink for Outline<'_> {
     fn move_to(&mut self, x: f32, y: f32) {
         let (x, y) = self.at(x, y);
         self.builder.move_to(x, y);
@@ -57,29 +61,35 @@ impl ttf_parser::OutlineBuilder for Outline<'_> {
 /// `textAlign = "center"` and `textBaseline = "middle"`.
 pub(super) fn label_path(label: &TextLabel) -> Option<Path> {
     let face = FACE.as_ref()?;
-    let scale = f(label.size) / f32::from(face.units_per_em());
+    let font = face.font();
+    let scale = f(label.size) / f32::from(font.units_per_em());
+    let charmap = font.charmap();
     let glyphs: Vec<_> = label
         .text
         .chars()
-        .filter_map(|ch| face.glyph_index(ch))
+        .filter_map(|ch| charmap.map_unicode(ch))
         .collect();
+    let advances = face.linear_glyph_metrics();
     let width: f32 = glyphs
         .iter()
-        .filter_map(|&glyph| face.glyph_hor_advance(glyph))
-        .map(|advance| f32::from(advance) * scale)
+        .map(|&glyph| advances.h_advance(glyph) * scale)
         .sum();
     // The middle of the em box sits on the center.
-    let middle = f32::midpoint(f32::from(face.ascender()), f32::from(face.descender())) * scale;
+    let line = face.metrics().h_line()?;
+    let middle = f32::midpoint(line.ascender, line.descender) * scale;
     let mut builder = PathBuilder::new();
     let mut pen = (f(label.center.x) - width / 2.0, f(label.center.y) + middle);
     for glyph in glyphs {
-        let mut outline = Outline {
-            builder: &mut builder,
-            scale,
-            pen,
-        };
-        face.outline_glyph(glyph, &mut outline);
-        pen.0 += f32::from(face.glyph_hor_advance(glyph).unwrap_or(0)) * scale;
+        if let Some(outline) = face.outline(glyph) {
+            let mut sink = Outline {
+                builder: &mut builder,
+                scale,
+                pen,
+            };
+            // A glyph that fails to draw leaves its space empty, as a missing outline does.
+            let _ = outline.draw(DrawMemory::Scratch, &mut sink);
+        }
+        pen.0 += advances.h_advance(glyph) * scale;
     }
     builder.finish()
 }
@@ -91,6 +101,44 @@ mod tests {
     use pob_tree_model::geometry::Point;
 
     use super::label_path;
+
+    fn label(text: &str, size: f64) -> TextLabel {
+        TextLabel {
+            text: text.to_owned(),
+            center: Point::new(300.0, 40.0),
+            size,
+            weight: 600,
+            color: Rgba::rgb(255, 255, 255),
+        }
+    }
+
+    /// Pins the outline bounds of known labels, which follow from the glyph advances, the vertical
+    /// middle of the em box, and the glyph shapes.
+    #[test]
+    fn keeps_the_outline_bounds_of_the_face() -> Result<(), &'static str> {
+        let cases = [
+            ("Occultist", 20.0, [255.930_01, 32.58, 344.350_04, 47.42]),
+            ("Witchhunter", 12.0, [263.88, 35.632, 336.096, 44.404]),
+            (
+                "+25% 0123456789 () ,.'-:",
+                37.5,
+                [86.3625, 25.1875, 512.1375, 59.2375],
+            ),
+        ];
+        for (text, size, expected) in cases {
+            let bounds = label_path(&label(text, size))
+                .ok_or("no outlines")?
+                .bounds();
+            let actual = [bounds.left(), bounds.top(), bounds.right(), bounds.bottom()];
+            for (actual, expected) in actual.into_iter().zip(expected) {
+                assert!(
+                    (actual - expected).abs() < 1e-3,
+                    "{text}: bounds {actual:?}, expected {expected:?}"
+                );
+            }
+        }
+        Ok(())
+    }
 
     #[test]
     fn centers_the_text_on_its_point() -> Result<(), &'static str> {
