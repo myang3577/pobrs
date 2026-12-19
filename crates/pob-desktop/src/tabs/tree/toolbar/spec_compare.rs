@@ -5,15 +5,15 @@ use gpui::{
     px,
 };
 use pob_build::TreeSpecDiff;
+use pob_session::BuildView;
 use pob_tree_model::overlay::SpecCompare;
 use pob_tree_model::scene::NodeSet;
-use pob_workbench::BuildView;
 use rubigo::{Checkbox, Select, SelectEvent, Theme};
 use rustc_hash::FxHashMap;
 
 use super::spec_select::{MANAGE_TREES_LABEL, spec_list_text};
 use super::{compact_above_select, sync_select_labels};
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// Key identifying a `(base_spec, target_spec)` pair in a build generation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -152,17 +152,17 @@ impl SpecCompareState {
     /// Synchronizes available specs and fetches the spec diff when comparing two distinct specs.
     pub(crate) fn sync<V: 'static>(
         &mut self,
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         on_done: fn(&mut V, &mut Context<V>),
         cx: &mut Context<V>,
     ) {
         let (generation, revision, build) = {
-            let store = store.read(cx);
+            let session = session.read(cx);
             (
-                store.build_generation(),
-                store.build_revision(),
-                store.build().cloned(),
+                session.build_generation(),
+                session.build_revision(),
+                session.build().cloned(),
             )
         };
         if self.generation != generation {
@@ -200,7 +200,7 @@ impl SpecCompareState {
 
         let base = build.sets.active_spec;
         let target = self.compare_spec;
-        let query = store
+        let query = session
             .read(cx)
             .query(move |wb| wb.compare_tree_specs(base, target), cx);
         self.task = Some(cx.spawn(async move |this, cx| {

@@ -3,7 +3,7 @@
 
 use gpui::{AnyElement, Context, Div, MouseButton, div, prelude::*, px};
 use pob_build::TextSpan;
-use pob_workbench::views::compare::calcs::{
+use pob_session::views::compare::calcs::{
     CompareCalcRow, CompareCalcSection, CompareCalcSubSection,
 };
 use rubigo::Theme;

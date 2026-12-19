@@ -18,7 +18,7 @@ use pob_fixtures::DesktopFixture;
 use super::{CompareSubView, CompareTab, ComparedBuilds};
 use crate::sidebar::SidebarEvent;
 use crate::tabs::test_shell::{TestShell, open_test_shell};
-use crate::{DesktopApp, TabId, WorkbenchStore};
+use crate::{DesktopApp, SessionController, TabId};
 
 /// A level 42 `PoE` 1 Marauder with the class start only.
 pub(super) const OTHER_XML: &str = r#"<PathOfBuilding><Build level="42" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree></PathOfBuilding>"#;
@@ -27,7 +27,7 @@ pub(super) const OTHER_XML: &str = r#"<PathOfBuilding><Build level="42" classNam
 pub(super) struct CompareTest<'a> {
     pub(super) app: Entity<DesktopApp>,
     pub(super) tab: Entity<CompareTab>,
-    pub(super) store: Entity<WorkbenchStore>,
+    pub(super) session: Entity<SessionController>,
     pub(super) cx: &'a mut VisualTestContext,
     pub(super) fixture: DesktopFixture,
 }
@@ -38,12 +38,12 @@ impl<'a> CompareTest<'a> {
         let TestShell {
             fixture,
             app,
-            store,
+            session,
             cx,
         } = open_test_shell(name, (1500., 950.), cx)?;
         if let Some(xml) = xml {
-            store.update(cx, |store, cx| {
-                store.import_build(xml.to_owned(), pob_build::ImportTarget::New, None, cx);
+            session.update(cx, |session, cx| {
+                session.import_build(xml.to_owned(), pob_build::ImportTarget::New, None, cx);
             });
             cx.run_until_parked();
         }
@@ -58,7 +58,7 @@ impl<'a> CompareTest<'a> {
         Some(Self {
             app,
             tab,
-            store,
+            session,
             cx,
             fixture,
         })

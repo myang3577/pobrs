@@ -7,7 +7,7 @@ use gpui::{
 };
 use pob_build::{MonsterLibrary, MonsterOption};
 use pob_core::Game;
-use pob_workbench::views::skill_views::monsters::{MONSTER_CATEGORIES, monster_category_label};
+use pob_session::views::skill_views::monsters::{MONSTER_CATEGORIES, monster_category_label};
 use rubigo::{Button, Checkbox, Theme};
 
 use super::MonsterLibraryModal;

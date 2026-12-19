@@ -156,8 +156,8 @@ fn ctrl_d_hides_the_stat_changes_and_the_build_keeps_it(cx: &mut TestAppContext)
     };
     let mut config = open_config(&fixture, cx);
     let shown = |config: &mut super::Config<'_>| {
-        config.store.read_with(config.cx, |store, _| {
-            store
+        config.session.read_with(config.cx, |session, _| {
+            session
                 .build()
                 .is_some_and(|build| build.view_state.show_item_stat_differences)
         })

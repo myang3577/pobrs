@@ -7,8 +7,8 @@ use gpui::{
     Window, px,
 };
 use pob_build::LoadoutEdit;
-use pob_workbench::BuildView;
-use pob_workbench::views::set_views::NamedLoadoutView;
+use pob_session::BuildView;
+use pob_session::views::set_views::NamedLoadoutView;
 use rubigo::{Button, Modal, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput};
 
 use crate::dialogs::form_helpers::{InputCallbacks, clamped_name_input, labeled_field};

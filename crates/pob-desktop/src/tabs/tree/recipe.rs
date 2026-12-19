@@ -101,9 +101,9 @@ impl super::TreeTab {
         recipe: &[String],
         cx: &gpui::App,
     ) -> Vec<RecipeIngredient> {
-        let game = self.store.read(cx).active_game();
+        let game = self.session.read(cx).active_game();
         let manifest = self
-            .store
+            .session
             .read(cx)
             .workbench()
             .game_asset_manifest(game)

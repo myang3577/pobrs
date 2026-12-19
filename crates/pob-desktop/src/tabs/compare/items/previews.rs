@@ -4,8 +4,8 @@
 
 use gpui::{AnyElement, App, Context, Div, Task, Window, div, prelude::*, px};
 use pob_build::{ComparedItemPlace, ItemDiffPreview};
-use pob_workbench::BuildView;
-use pob_workbench::views::compare::items::ItemRow;
+use pob_session::BuildView;
+use pob_session::views::compare::items::ItemRow;
 use rubigo::Theme;
 
 use super::{CompareItems, HoverTarget};
@@ -45,7 +45,7 @@ impl CompareItems {
         };
         let asked = place.clone();
         let work = self
-            .store(cx)
+            .session(cx)
             .read(cx)
             .query(move |wb| wb.preview_compared_item(index, &asked), cx);
         self.equip.task = Some(cx.spawn(async move |view, cx| {
@@ -117,8 +117,8 @@ impl CompareItems {
             .then(|| build.item_cards.get(&side.id).cloned())
             .flatten();
         let manifest = {
-            let store = self.model.read(cx).store().read(cx);
-            store
+            let session = self.model.read(cx).session().read(cx);
+            session
                 .workbench()
                 .game_asset_manifest(build.game)
                 .ok()
@@ -161,7 +161,7 @@ impl CompareItems {
                 Placement::Beside,
             ),
             HoverTarget::Socket(node) => {
-                let revision = self.model.read(cx).store().read(cx).build_revision();
+                let revision = self.model.read(cx).session().read(cx).build_revision();
                 let tree = self.passive_tree.clone();
                 let image =
                     self.socket_preview

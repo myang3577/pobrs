@@ -3,8 +3,8 @@
 use gpui::{AnyElement, Context, Div, Entity, IntoElement, Task, deferred, div, prelude::*, px};
 use pob_build::{GroupGemStates, MinionSource, MonsterLibrary};
 use pob_core::Game;
-use pob_workbench::BuildView;
-use pob_workbench::views::calcs_tab::{
+use pob_session::BuildView;
+use pob_session::views::calcs_tab::{
     EFFECT_ROWS, MINION_PREFIX, label_matches_search, section_width_px, socket_group_row_label,
 };
 use rubigo::{Button, Checkbox, Select, Theme, layers};
@@ -39,9 +39,9 @@ impl CalcsTab {
         let (Some(group_index), true) = (self.group_index(cx), hovered) else {
             return;
         };
-        let store = self.store.read(cx);
-        let revision = store.build_revision();
-        let Some(group) = store
+        let session = self.session.read(cx);
+        let revision = session.build_revision();
+        let Some(group) = session
             .build()
             .and_then(|build| build.skills.get(group_index))
             .cloned()
@@ -56,7 +56,7 @@ impl CalcsTab {
         {
             return;
         }
-        let fetch = store.query(
+        let fetch = session.query(
             move |workbench| workbench.skill_group_gem_states(group_index),
             cx,
         );
@@ -77,7 +77,7 @@ impl CalcsTab {
         group_index: Option<usize>,
         cx: &Context<Self>,
     ) -> Option<&[GroupTooltipLine]> {
-        let revision = self.store.read(cx).build_revision();
+        let revision = self.session.read(cx).build_revision();
         let (index, at, lines) = self.group_tooltip.loaded.as_ref()?;
         let shown = self.group_tooltip.hovered
             && !self.details.group.read(cx).is_open()
@@ -195,7 +195,7 @@ impl CalcsTab {
                         .on_change(move |checked, _, cx| {
                             let checked = *checked;
                             let _ = tab.update(cx, |tab, cx| {
-                                let options = pob_workbench::views::calcs_tab::CalcsOptions {
+                                let options = pob_session::views::calcs_tab::CalcsOptions {
                                     show_minion: checked,
                                     ..tab.options
                                 };

@@ -8,15 +8,15 @@ use gpui::{
     App, AppContext, Context, Entity, Focusable, Hsla, KeyBinding, Subscription, Window, actions,
     px, rgb,
 };
-use pob_workbench::Workbench;
-use pob_workbench::edit::notes::{
+use pob_session::Workbench;
+use pob_session::edit::notes::{
     NotesHistory, NotesText, apply_visible_edit, colored_parts, colored_text, find_edit,
     text_range, visible_index, visible_text,
 };
 use rubigo::{ColorSpan, TextArea, TextAreaEvent};
 
-use crate::workbench::WorkbenchStore;
-use crate::workbench::outbox::Outbox;
+use crate::session::SessionController;
+use crate::session::outbox::Outbox;
 use zoom::{DEFAULT_SIZE, Zoom, zoomed};
 
 /// Key context of the notes editor.
@@ -70,7 +70,7 @@ fn color(rgb_value: u32, alpha: f32) -> Hsla {
 
 /// The Notes tab. Each change becomes part of the build at once.
 pub struct NotesTab {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     area: Entity<TextArea>,
     /// The notes with their color codes.
     text: String,
@@ -83,8 +83,12 @@ pub struct NotesTab {
 }
 
 impl NotesTab {
-    /// Creates the tab for the build of `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// Creates the tab for the build of `session`.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let area = cx.new(|cx| {
             TextArea::new(window, cx)
                 .aria_label("Build notes")
@@ -94,13 +98,13 @@ impl NotesTab {
                 .line_height(1.4)
         });
         let subscriptions = vec![
-            cx.observe(&store, |this, _, cx| this.sync(cx)),
+            cx.observe(&session, |this, _, cx| this.sync(cx)),
             cx.subscribe_in(&area, window, |this, area, event, window, cx| {
                 this.on_area_event(area, *event, window, cx);
             }),
         ];
         let mut tab = Self {
-            store,
+            session,
             area,
             text: String::new(),
             show_codes: false,
@@ -140,10 +144,10 @@ impl NotesTab {
 
     fn sync(&mut self, cx: &mut Context<Self>) {
         let (generation, notes) = {
-            let store = self.store.read(cx);
+            let session = self.session.read(cx);
             (
-                store.build_generation(),
-                store.build().map(|build| build.notes.clone()),
+                session.build_generation(),
+                session.build().map(|build| build.notes.clone()),
             )
         };
         let Some(notes) = notes else {
@@ -231,8 +235,12 @@ impl NotesTab {
     }
 
     fn send(&self, cx: &mut Context<Self>) {
-        self.outbox
-            .send(self.text.clone(), &self.store, Workbench::update_notes, cx);
+        self.outbox.send(
+            self.text.clone(),
+            &self.session,
+            Workbench::update_notes,
+            cx,
+        );
     }
 
     fn on_area_event(

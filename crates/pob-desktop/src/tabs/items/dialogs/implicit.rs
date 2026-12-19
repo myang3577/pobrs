@@ -11,8 +11,8 @@ use pob_build::{
     ItemImplicitOptions,
 };
 use pob_core::Game;
-use pob_workbench::WorkbenchError;
-use pob_workbench::views::items::mod_dialogs::implicit::{
+use pob_session::SessionError;
+use pob_session::views::items::mod_dialogs::implicit::{
     group_key, implicit_request, pick_group, pick_mod, preview_ids, sort_groups,
 };
 use rubigo::{TextInput, TextInputEvent};
@@ -23,10 +23,10 @@ use super::{
     control_row, dialog_body, dialog_error, dialog_select, footer_button, item_modal, muted,
     preview_card, show_preview, sort_options, start_mod_dialog, text_field_row,
 };
+use crate::session::SessionController;
 use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
 use crate::widgets::item_card::{ItemPreview, PreviewTarget};
-use crate::workbench::WorkbenchStore;
 
 /// The drop-downs and the text field of the dialog.
 struct Controls {
@@ -39,7 +39,7 @@ struct Controls {
 
 /// The Add Implicit to Item dialog of an item.
 pub struct ImplicitDialog {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     item_id: u32,
     options: Option<ItemImplicitOptions>,
     load_error: Option<String>,
@@ -88,14 +88,14 @@ fn choice<T: Clone + PartialEq + 'static>(
 impl ImplicitDialog {
     /// The dialog of item `item_id`.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         item_id: u32,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let custom = cx.new(|cx| TextInput::new(window, cx));
         let mut subs = vec![
-            cx.observe(&store, |dialog, _, cx| dialog.refresh(cx)),
+            cx.observe(&session, |dialog, _, cx| dialog.refresh(cx)),
             cx.subscribe(&custom, |_, _, event: &TextInputEvent, cx| {
                 if matches!(event, TextInputEvent::Change) {
                     cx.notify();
@@ -141,13 +141,13 @@ impl ImplicitDialog {
             custom,
         };
         let (load, ranking) = start_mod_dialog(
-            &store,
+            &session,
             move |wb| wb.item_implicit_options(item_id),
             (Self::loaded, |d: &mut Self| &mut d.ranking, Self::refresh),
             cx,
         );
         Self {
-            store,
+            session,
             item_id,
             options: None,
             load_error: None,
@@ -166,7 +166,7 @@ impl ImplicitDialog {
 
     fn loaded(
         &mut self,
-        result: Result<ItemImplicitOptions, WorkbenchError>,
+        result: Result<ItemImplicitOptions, SessionError>,
         cx: &mut Context<Self>,
     ) {
         match result {
@@ -253,7 +253,7 @@ impl ImplicitDialog {
         show_preview(
             &mut self.preview,
             target.as_ref(),
-            &self.store,
+            &self.session,
             |d: &mut Self| &mut d.preview,
             cx,
         );
@@ -273,10 +273,10 @@ impl ImplicitDialog {
             return;
         };
         let item_id = self.item_id;
-        let store = self.store.clone();
+        let session = self.session.clone();
         apply_edit(
             self,
-            &store,
+            &session,
             move |wb| wb.add_item_implicit(item_id, &request),
             ItemDialogEvent::Closed,
             cx,
@@ -322,7 +322,7 @@ impl Render for ImplicitDialog {
             }
             body = body.child(card_layout(
                 fields,
-                preview_card(&self.preview, &self.store, cx),
+                preview_card(&self.preview, &self.session, cx),
             ));
         }
         let error = self.load_error.as_deref().or(self.ranking.error());

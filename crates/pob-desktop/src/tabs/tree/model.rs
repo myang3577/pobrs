@@ -5,6 +5,10 @@ use std::sync::Arc;
 use pob_core::Game;
 use pob_data_gen::game_data::JewelRadiusDef;
 use pob_data_gen::tree::PassiveTreeData;
+use pob_session::views::override_views::NodeOverrideView;
+use pob_session::views::tree::nodes::{AttributeOptionView, TreeNodeKind, TreeNodeView};
+use pob_session::views::tree::{TattooView, TreeNodeViews, tree_node_views};
+use pob_session::{BuildView, SessionError, Workbench};
 use pob_tree_model::art::{ImageId, TreeArt};
 use pob_tree_model::color::Rgba;
 use pob_tree_model::geometry::{Point, Size};
@@ -13,10 +17,6 @@ use pob_tree_model::overlay::{
     AnnotationIndex, FixedJewelRadii, SpecCompare, WeaponSetNodes, socket_radii,
 };
 use pob_tree_model::scene::{BuildMarks, NodeSet};
-use pob_workbench::views::override_views::NodeOverrideView;
-use pob_workbench::views::tree::nodes::{AttributeOptionView, TreeNodeKind, TreeNodeView};
-use pob_workbench::views::tree::{TattooView, TreeNodeViews, tree_node_views};
-use pob_workbench::{BuildView, Workbench, WorkbenchError};
 use rustc_hash::FxHashMap;
 
 use super::raster::ArtPixmaps;
@@ -94,7 +94,7 @@ impl TreeData {
     /// # Errors
     ///
     /// Returns an error if the session is unavailable or the tree version is missing.
-    pub(crate) fn load(workbench: &Workbench, game: Game) -> Result<Option<Self>, WorkbenchError> {
+    pub(crate) fn load(workbench: &Workbench, game: Game) -> Result<Option<Self>, SessionError> {
         let read = workbench.with_game_tree(game, |bundle, tree| {
             let graph = TreeGraph::from_tree(tree);
             let shown = graph

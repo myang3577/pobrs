@@ -16,7 +16,7 @@ use pob_build::ImportTarget;
 use pob_desktop::actions::{OpenImport, SelectTab6};
 use pob_desktop::tabs::import::ImportRequest;
 use pob_desktop::tabs::notes::NotesTab;
-use pob_desktop::{DesktopApp, WorkbenchStore};
+use pob_desktop::{DesktopApp, SessionController};
 use pob_fixtures::DesktopFixture;
 use rubigo::TextArea;
 
@@ -26,7 +26,7 @@ const NOTES_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder
 
 struct Notes<'a> {
     app: Entity<DesktopApp>,
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     tab: Entity<NotesTab>,
     area: Entity<TextArea>,
     cx: &'a mut VisualTestContext,
@@ -46,8 +46,8 @@ impl Notes<'_> {
     }
 
     fn saved(&mut self) -> String {
-        self.store.read_with(self.cx, |store, _| {
-            store.build().map_or_default(|b| b.notes.clone())
+        self.session.read_with(self.cx, |session, _| {
+            session.build().map_or_default(|b| b.notes.clone())
         })
     }
 
@@ -59,9 +59,9 @@ impl Notes<'_> {
 /// A shell with a build with notes, on the Notes tab.
 fn open_notes<'a>(fixture: &DesktopFixture, cx: &'a mut TestAppContext) -> Notes<'a> {
     let data_dir = write_both_games(fixture);
-    let (app, store, visual) = open_shell(fixture, data_dir, cx);
-    store.update(visual, |store, cx| {
-        store.import_build(NOTES_XML.to_owned(), ImportTarget::New, None, cx);
+    let (app, session, visual) = open_shell(fixture, data_dir, cx);
+    session.update(visual, |session, cx| {
+        session.import_build(NOTES_XML.to_owned(), ImportTarget::New, None, cx);
     });
     visual.run_until_parked();
     visual.dispatch_action(SelectTab6);
@@ -70,7 +70,7 @@ fn open_notes<'a>(fixture: &DesktopFixture, cx: &'a mut TestAppContext) -> Notes
     let area = tab.read_with(visual, |tab, _| tab.area().clone());
     Notes {
         app,
-        store,
+        session,
         tab,
         area,
         cx: visual,
@@ -99,7 +99,11 @@ fn notes_become_part_of_the_build_while_the_user_types(cx: &mut TestAppContext) 
     let mut notes = open_notes(&fixture, cx);
     notes.type_text("Plan");
     assert_eq!(notes.saved(), "Plan");
-    assert!(notes.store.read_with(notes.cx, |store, _| store.is_dirty()));
+    assert!(
+        notes
+            .session
+            .read_with(notes.cx, |session, _| session.is_dirty())
+    );
     notes.type_text("");
     assert_eq!(notes.saved(), "");
     assert_eq!(notes.shown(), "");
@@ -111,9 +115,9 @@ fn an_import_asks_while_the_build_does_not_have_the_text_yet(cx: &mut TestAppCon
         return;
     };
     let notes = open_notes(&fixture, cx);
-    let saved = notes
-        .store
-        .read_with(notes.cx, |store, _| store.workbench().save_active_build());
+    let saved = notes.session.read_with(notes.cx, |session, _| {
+        session.workbench().save_active_build()
+    });
     assert!(saved.is_ok());
     notes.area.update_in(notes.cx, |area, window, cx| {
         use gpui::EntityInputHandler as _;
@@ -136,8 +140,8 @@ fn an_import_asks_while_the_build_does_not_have_the_text_yet(cx: &mut TestAppCon
     );
     notes.app.update(notes.cx, DesktopApp::cancel_pending_guard);
     notes.cx.run_until_parked();
-    let saved = notes.store.read_with(notes.cx, |store, _| {
-        store.build().map_or_default(|b| b.notes.clone())
+    let saved = notes.session.read_with(notes.cx, |session, _| {
+        session.build().map_or_default(|b| b.notes.clone())
     });
     assert!(saved.ends_with("Slow"), "{saved}");
 }
@@ -148,8 +152,8 @@ fn text_typed_during_a_replacement_does_not_go_to_the_new_build(cx: &mut TestApp
         return;
     };
     let mut notes = open_notes(&fixture, cx);
-    notes.store.update(notes.cx, |store, cx| {
-        store.new_build(pob_core::Game::Poe1, cx);
+    notes.session.update(notes.cx, |session, cx| {
+        session.new_build(pob_core::Game::Poe1, cx);
     });
     notes.area.update_in(notes.cx, |area, window, cx| {
         use gpui::EntityInputHandler as _;
@@ -158,7 +162,11 @@ fn text_typed_during_a_replacement_does_not_go_to_the_new_build(cx: &mut TestApp
     notes.cx.run_until_parked();
     assert_eq!(notes.saved(), "");
     assert_eq!(notes.shown(), "");
-    assert!(!notes.store.read_with(notes.cx, |store, _| store.is_dirty()));
+    assert!(
+        !notes
+            .session
+            .read_with(notes.cx, |session, _| session.is_dirty())
+    );
 
     notes.type_text("After the load");
     assert_eq!(notes.saved(), "After the load");
@@ -172,7 +180,7 @@ fn notes_follow_an_undo_of_the_build(cx: &mut TestAppContext) {
     let mut notes = open_notes(&fixture, cx);
     notes.type_text("New");
     notes.app.update(notes.cx, |app, cx| {
-        app.store().update(cx, WorkbenchStore::undo);
+        app.session().update(cx, SessionController::undo);
     });
     notes.cx.run_until_parked();
     assert_eq!(notes.shown(), "Leveling notes");

@@ -1,7 +1,7 @@
 //! Saved `<TimelessData>` view-state mapping and Militant Faith Devotion modifier constants.
 
 use pob_build::TimelessJewelTypeOption;
-use pob_workbench::settings::view_state::TimelessFinderView;
+use pob_session::settings::view_state::TimelessFinderView;
 
 pub(crate) const MILITANT_FAITH: u8 = 4;
 pub(crate) const RECLAIMED_MALEVOLENCE: u8 = 11;
@@ -89,7 +89,7 @@ pub(crate) fn initial_jewel_type(saved: &TimelessFinderView) -> u8 {
 #[cfg(test)]
 mod tests {
     use pob_build::{TimelessConquerorOption, TimelessJewelTypeOption};
-    use pob_workbench::settings::view_state::TimelessFinderView;
+    use pob_session::settings::view_state::TimelessFinderView;
 
     use super::{conqueror_saved_id, saved_conqueror_name};
 

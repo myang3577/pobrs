@@ -7,8 +7,8 @@ use gpui::{
 };
 use pob_build::ItemCraftPatch;
 use pob_core::Game;
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::sockets::{
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::sockets::{
     MAX_SOCKETS, SOCKET_COLORS, Socket, can_add_socket, colored_indexes, format_socket_counts,
     format_sockets, has_link_box, linked_to_next, parse_sockets, socket_counts, with_color,
     with_link, with_new_socket,

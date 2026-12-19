@@ -24,8 +24,8 @@ use rubigo::{
 };
 
 use crate::actions::in_text_control;
+use crate::session::SessionController;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
 use forms::PendingAction;
 use list::{
     BuildDropCallback, BuildListEdits, BuildListHandlers, render_build_list, render_folder_path,
@@ -84,7 +84,7 @@ pub(super) struct BuildClipboard {
 
 /// The `Saved builds` modal dialog.
 pub struct BuildsModal {
-    pub(super) store: Entity<WorkbenchStore>,
+    pub(super) session: Entity<SessionController>,
     pub(super) options: BuildsModalOptions,
     pub(super) list: SavedBuildList,
     pub(super) list_from_mutation: bool,
@@ -108,13 +108,13 @@ impl EventEmitter<BuildsModalEvent> for BuildsModal {}
 impl BuildsModal {
     /// Opens `Saved builds` initialized to the active build's folder and selection.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         options: BuildsModalOptions,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let (active_name, game) = {
-            let s = store.read(cx);
+            let s = session.read(cx);
             (
                 s.build().and_then(|b| b.session.active_build_name.clone()),
                 s.active_game(),
@@ -128,11 +128,11 @@ impl BuildsModal {
         let initial_save_name = active_name.as_deref().map_or_default(name_of).to_owned();
 
         let (sort_select, search_input, save_input, subscriptions) =
-            init_controls(&store, game, initial_save_name, window, cx);
-        let load_task = spawn_initial_list(&store, cx);
+            init_controls(&session, game, initial_save_name, window, cx);
+        let load_task = spawn_initial_list(&session, cx);
 
         Self {
-            store,
+            session,
             banner: options.initial_banner.clone(),
             options,
             list: SavedBuildList::default(),
@@ -239,7 +239,7 @@ impl BuildsModal {
     #[must_use]
     pub fn save_button_label(&self, cx: &App) -> &'static str {
         let active_name = self
-            .store
+            .session
             .read(cx)
             .build()
             .and_then(|b| b.session.active_build_name.clone());
@@ -321,7 +321,7 @@ impl BuildsModal {
 }
 
 fn init_controls(
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     game: Game,
     initial_save_name: String,
     window: &mut Window,
@@ -355,7 +355,7 @@ fn init_controls(
     });
 
     let subscriptions = vec![
-        cx.observe(store, |_, _, cx| cx.notify()),
+        cx.observe(session, |_, _, cx| cx.notify()),
         cx.subscribe(&sort_select, |this, _, event: &SelectEvent, cx| {
             if let SelectEvent::Change(ix) = *event
                 && let Some(&sort) = BuildSort::ALL.get(ix)
@@ -383,10 +383,13 @@ fn init_controls(
     (sort_select, search_input, save_input, subscriptions)
 }
 
-fn spawn_initial_list(store: &Entity<WorkbenchStore>, cx: &mut Context<BuildsModal>) -> Task<()> {
-    let query = store
+fn spawn_initial_list(
+    session: &Entity<SessionController>,
+    cx: &mut Context<BuildsModal>,
+) -> Task<()> {
+    let query = session
         .read(cx)
-        .query(pob_workbench::Workbench::list_saved_builds, cx);
+        .query(pob_session::Workbench::list_saved_builds, cx);
     cx.spawn(async move |this, cx| {
         let result = query.await;
         let _ = this.update(cx, |modal, cx| {

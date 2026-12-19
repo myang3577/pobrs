@@ -220,16 +220,16 @@ impl TreeTab {
             return;
         }
         let next = {
-            let store = self.store.read(cx);
-            let Some(build) = store.build() else {
+            let session = self.session.read(cx);
+            let Some(build) = session.build() else {
                 return;
             };
             let candidate = build.sets.active_spec.checked_add_signed(delta);
             candidate.filter(|id| build.sets.tree_specs.iter().any(|s| s.id == *id))
         };
         if let Some(spec_id) = next {
-            self.store.update(cx, |store, cx| {
-                store.run_edit(move |wb| wb.set_active_spec(spec_id), cx);
+            self.session.update(cx, |session, cx| {
+                session.run_edit(move |wb| wb.set_active_spec(spec_id), cx);
             });
         }
     }
@@ -263,7 +263,7 @@ impl TreeTab {
 
     /// Shows or hides the stat changes of the node previews (Ctrl/Cmd+D).
     pub(crate) fn toggle_show_diffs(&mut self, cx: &mut Context<Self>) {
-        self.diff.toggle_show_diffs(&self.store, cx);
+        self.diff.toggle_show_diffs(&self.session, cx);
         self.refresh_hover(cx);
         cx.notify();
     }

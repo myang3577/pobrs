@@ -6,9 +6,9 @@ use gpui::{
     prelude::*, px, white,
 };
 use pob_build::{ComparePowerCategories, ComparePowerCategory, ComparePowerRow};
-use pob_workbench::BuildView;
-use pob_workbench::views::DeltaDirection;
-use pob_workbench::views::compare::power::{
+use pob_session::BuildView;
+use pob_session::views::DeltaDirection;
+use pob_session::views::compare::power::{
     PowerColumn, category_label, impact_text, is_better, per_point_text, power_stat_format,
     shown_rows,
 };

@@ -10,7 +10,7 @@ use rubigo::{Button, Modal, TextArea, Theme};
 use super::note_markup::{
     insert_text_at_selection, render_color_markup_row, render_font_markup_row,
 };
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 use rubigo::TextTooltip;
 
 /// Events emitted by [`PlannerNoteModal`].
@@ -22,7 +22,7 @@ pub enum PlannerNoteEvent {
 
 /// Reusable modal for editing a `BuildPlanner` note on a gem, item, or equipment slot.
 pub struct PlannerNoteModal {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     target: PlannerNoteTarget,
     title: String,
     generated_text: Option<String>,
@@ -35,7 +35,7 @@ impl EventEmitter<PlannerNoteEvent> for PlannerNoteModal {}
 impl PlannerNoteModal {
     /// Creates the note editor modal for `target` with window title `title`.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         target: PlannerNoteTarget,
         title: impl Into<String>,
         window: &mut Window,
@@ -43,7 +43,7 @@ impl PlannerNoteModal {
     ) -> Self {
         let input = cx.new(|cx| TextArea::new(window, cx).aria_label("Note").mono().rows(12));
         let target_query = target.clone();
-        let query = store
+        let query = session
             .read(cx)
             .query(move |wb| wb.build_planner_note(&target_query), cx);
         let load_task = cx.spawn(async move |this, cx| {
@@ -59,7 +59,7 @@ impl PlannerNoteModal {
             });
         });
         Self {
-            store,
+            session,
             target,
             title: title.into(),
             generated_text: None,
@@ -77,8 +77,8 @@ impl PlannerNoteModal {
     fn save(&mut self, cx: &mut Context<Self>) {
         let text = self.input.read(cx).text().to_string();
         let target = self.target.clone();
-        self.store.update(cx, |store, cx| {
-            store.set_build_planner_note(target, text, cx);
+        self.session.update(cx, |session, cx| {
+            session.set_build_planner_note(target, text, cx);
         });
         cx.emit(PlannerNoteEvent::Close);
     }

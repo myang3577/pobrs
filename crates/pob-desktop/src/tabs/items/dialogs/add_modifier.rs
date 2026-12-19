@@ -8,11 +8,11 @@ use gpui::{
 };
 use pob_build::{AffixSource, ApplyAffixRequest, ItemAffixPool, ItemCraftPatch, TaggedModLine};
 use pob_core::Game;
-use pob_workbench::WorkbenchError;
-use pob_workbench::views::items::crafting::add_modifier::{
+use pob_session::SessionError;
+use pob_session::views::items::crafting::add_modifier::{
     ModifierEntry, ModifierSourceId, entry_tag, modifier_entries, modifier_sources, source_query,
 };
-use pob_workbench::views::items::mod_dialogs::sort_by_score;
+use pob_session::views::items::mod_dialogs::sort_by_score;
 use rubigo::{TextInput, TextInputEvent};
 
 use super::super::choice::Choice;
@@ -21,13 +21,13 @@ use super::ranking::ModRanking;
 use super::{EditingDialog, ItemDialogEvent, apply_edit, apply_patch, sort_options};
 use super::{cancel_button, card_layout, control_group, control_row, dialog_body, dialog_error};
 use super::{dialog_select, footer_button, item_modal, preview_card, show_preview, text_field_row};
+use crate::session::SessionController;
 use crate::widgets::item_card::{ItemPreview, PreviewTarget};
-use crate::workbench::WorkbenchStore;
 
 /// The Add Modifier to Item dialog of an item.
 pub struct AddModifierDialog {
     game: Game,
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     item_id: u32,
     /// Whether the affix drop-downs give the prefixes and suffixes of the item.
     crafted: bool,
@@ -62,13 +62,13 @@ impl EditingDialog for AddModifierDialog {
 impl AddModifierDialog {
     /// The dialog of item `item_id`. A `crafted` item has no Prefix or Suffix source.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         item_id: u32,
         crafted: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let game = store.read(cx).active_game();
+        let game = session.read(cx).active_game();
         let (source, source_sub) = Choice::new(
             dialog_select("modifier-source", "Source", cx),
             |d: &Self| Some(&d.source),
@@ -104,8 +104,12 @@ impl AddModifierDialog {
             }
         });
         let mut dialog = Self {
-            ranking: ModRanking::new(store.clone(), |d: &mut Self| &mut d.ranking, Self::refresh),
-            store,
+            ranking: ModRanking::new(
+                session.clone(),
+                |d: &mut Self| &mut d.ranking,
+                Self::refresh,
+            ),
+            session,
             item_id,
             game,
             crafted,
@@ -159,7 +163,7 @@ impl AddModifierDialog {
         }
         let (item_id, query) = (self.item_id, source_query(wanted));
         let task = self
-            .store
+            .session
             .read(cx)
             .query(move |wb| wb.available_item_affixes(item_id, &query), cx);
         let task = cx.spawn(async move |dialog, cx| {
@@ -173,7 +177,7 @@ impl AddModifierDialog {
     fn loaded(
         &mut self,
         source: Option<ModifierSourceId>,
-        result: Result<ItemAffixPool, WorkbenchError>,
+        result: Result<ItemAffixPool, SessionError>,
         cx: &mut Context<Self>,
     ) {
         self.load = None;
@@ -253,11 +257,11 @@ impl AddModifierDialog {
                 target.slot = self.ranking.slot().map(str::to_owned);
                 target
             });
-        let store = self.store.clone();
+        let session = self.session.clone();
         show_preview(
             &mut self.preview,
             target.as_ref(),
-            &store,
+            &session,
             |d: &mut Self| &mut d.preview,
             cx,
         );
@@ -275,7 +279,7 @@ impl AddModifierDialog {
 
     fn add(&mut self, cx: &mut Context<Self>) {
         let item_id = self.item_id;
-        let store = self.store.clone();
+        let session = self.session.clone();
         if self.shown_source() == Some(ModifierSourceId::Custom) {
             let text = self.custom.read(cx).text().trim().to_owned();
             let patch = ItemCraftPatch {
@@ -285,7 +289,7 @@ impl AddModifierDialog {
                 }),
                 ..ItemCraftPatch::default()
             };
-            apply_patch(self, &store, item_id, patch, cx);
+            apply_patch(self, &session, item_id, patch, cx);
             return;
         }
         let Some(entry) = self.selected() else {
@@ -297,7 +301,7 @@ impl AddModifierDialog {
         };
         apply_edit(
             self,
-            &store,
+            &session,
             move |wb| wb.apply_item_affix(item_id, &request),
             ItemDialogEvent::Closed,
             cx,
@@ -322,7 +326,7 @@ impl Render for AddModifierDialog {
         } else {
             body = body.child(card_layout(
                 control_row("Modifier:", self.modifier.tagged(cx), cx),
-                preview_card(&self.preview, &self.store, cx),
+                preview_card(&self.preview, &self.session, cx),
             ));
         }
         let error = self.load_error.as_deref().or(self.ranking.error());

@@ -2,10 +2,10 @@
 
 use gpui::{AnyElement, Context, Entity, IntoElement, ParentElement, Styled, div};
 use pob_core::Game;
-use pob_workbench::edit::tree_choices::TreeChoice;
+use pob_session::edit::tree_choices::TreeChoice;
 use rubigo::{Button, Modal, Theme};
 
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// State of the Reset Tree confirmation dialog, dismissed when switching builds or specs.
 #[derive(Debug, Default)]
@@ -62,7 +62,7 @@ impl ResetTreeState {
     pub(crate) fn render_modal<V: 'static>(
         &self,
         game: Game,
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         cx: &Context<V>,
     ) -> Option<AnyElement> {
@@ -84,7 +84,7 @@ impl ResetTreeState {
         let close_entity = cx.entity().downgrade();
         let cancel_entity = cx.entity().downgrade();
         let reset_entity = cx.entity().downgrade();
-        let reset_store = store.clone();
+        let reset_session = session.clone();
 
         let mut modal = Modal::new("reset-tree-modal", title)
             .close_button(false)
@@ -97,8 +97,8 @@ impl ResetTreeState {
             .child(div().child(warning))
             .footer(
                 Button::new("reset-tree-confirm", confirm_label).on_click(move |_, _, cx| {
-                    reset_store.update(cx, |store, cx| {
-                        store.run_edit(pob_workbench::Workbench::reset_tree, cx);
+                    reset_session.update(cx, |session, cx| {
+                        session.run_edit(pob_session::Workbench::reset_tree, cx);
                     });
                     let _ = reset_entity.update(cx, |view, cx| {
                         access(view).open = false;
@@ -112,8 +112,8 @@ impl ResetTreeState {
             modal = modal.footer(
                 Button::new("reset-remove-tattoos", "Remove All Tattoos").on_click(
                     move |_, _, cx| {
-                        store.update(cx, |store, cx| {
-                            store.make_tree_choice(TreeChoice::RemoveAllTattoos, cx);
+                        session.update(cx, |session, cx| {
+                            session.make_tree_choice(TreeChoice::RemoveAllTattoos, cx);
                         });
                         let _ = tattoo_entity.update(cx, |view, cx| {
                             access(view).open = false;

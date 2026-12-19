@@ -2,39 +2,39 @@
 
 use gpui::{App, Div, Entity, FontWeight, Hsla, IntoElement, div, prelude::*, px};
 use pob_core::Game;
-use pob_workbench::settings::{DesktopStatus, RestoreError};
+use pob_session::settings::{DesktopStatus, RestoreError};
 use rubigo::{Button, SectionHeader, Theme};
 
 use crate::header::game_metadata::game_label;
+use crate::session::SessionController;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
 
 /// Renders the error and notice banners above the active workspace content.
-pub(super) fn render_banners(store: &Entity<WorkbenchStore>, cx: &App) -> Div {
+pub(super) fn render_banners(session: &Entity<SessionController>, cx: &App) -> Div {
     let theme = Theme::get(cx);
     let (error, notice) = {
-        let s = store.read(cx);
+        let s = session.read(cx);
         (s.error().map(str::to_owned), s.notice().map(str::to_owned))
     };
     let mut container = div().flex().flex_col();
     if let Some(message) = error {
-        let target = store.clone();
+        let target = session.clone();
         container = container.child(render_banner(
             "dismiss-error",
             message,
             colors::danger(),
             colors::danger(),
-            move |cx| target.update(cx, WorkbenchStore::clear_error),
+            move |cx| target.update(cx, SessionController::clear_error),
         ));
     }
     if let Some(message) = notice {
-        let target = store.clone();
+        let target = session.clone();
         container = container.child(render_banner(
             "dismiss-notice",
             message,
             theme.colors.hairline,
             theme.colors.text_muted,
-            move |cx| target.update(cx, WorkbenchStore::clear_notice),
+            move |cx| target.update(cx, SessionController::clear_notice),
         ));
     }
     container
@@ -67,10 +67,13 @@ fn render_banner(
 }
 
 /// Renders game data load status and startup restore errors when no workspace tab is active.
-pub(super) fn render_status_area(store: &Entity<WorkbenchStore>, cx: &App) -> impl IntoElement {
+pub(super) fn render_status_area(
+    session: &Entity<SessionController>,
+    cx: &App,
+) -> impl IntoElement {
     let theme = Theme::get(cx);
     let (loading, status) = {
-        let s = store.read(cx);
+        let s = session.read(cx);
         (s.is_loading_startup(), s.status().cloned())
     };
 

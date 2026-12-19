@@ -3,10 +3,10 @@
 //! of the open item open.
 
 use gpui::{AppContext, Context, Div, ParentElement, Styled, Window, div, px};
-use pob_workbench::Workbench;
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::anoint::ranks_anoints;
-use pob_workbench::views::items::mod_dialogs::ItemDialogButton;
+use pob_session::Workbench;
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::anoint::ranks_anoints;
+use pob_session::views::items::mod_dialogs::ItemDialogButton;
 use rubigo::Button;
 
 use super::super::ItemsTab;
@@ -45,9 +45,9 @@ impl ItemsTab {
                 "Craft item...",
                 no_build,
                 cx.listener(|tab, _, window, cx| {
-                    let store = tab.store.clone();
+                    let session = tab.session.clone();
                     let kept = tab.craft_choice.clone();
-                    let dialog = cx.new(|cx| CraftItemDialog::new(store, kept, window, cx));
+                    let dialog = cx.new(|cx| CraftItemDialog::new(session, kept, window, cx));
                     tab.open_dialog(dialog, window, cx);
                 }),
             ))
@@ -98,8 +98,8 @@ impl ItemsTab {
 
     /// Opens the item text dialog of display item text `raw`, or of a new item.
     fn open_text_dialog(&mut self, raw: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
-        let store = self.store.clone();
-        let dialog = cx.new(|cx| ItemTextDialog::new(store, raw, window, cx));
+        let session = self.session.clone();
+        let dialog = cx.new(|cx| ItemTextDialog::new(session, raw, window, cx));
         self.open_dialog(dialog, window, cx);
     }
 
@@ -128,16 +128,16 @@ impl ItemsTab {
         let Some(item) = self.build(cx).and_then(|build| build.display_item.clone()) else {
             return;
         };
-        let store = self.store.clone();
+        let session = self.session.clone();
         match *event {
             ItemControlsEvent::Dialog(kind) => self.open_item_dialog(kind, &item, window, cx),
             ItemControlsEvent::AddModifier { crafted } => {
                 let dialog =
-                    cx.new(|cx| AddModifierDialog::new(store, item.id, crafted, window, cx));
+                    cx.new(|cx| AddModifierDialog::new(session, item.id, crafted, window, cx));
                 self.open_dialog(dialog, window, cx);
             }
             ItemControlsEvent::Crucible => {
-                let dialog = cx.new(|cx| CrucibleDialog::new(store, item.id, cx));
+                let dialog = cx.new(|cx| CrucibleDialog::new(session, item.id, cx));
                 self.open_dialog(dialog, window, cx);
             }
         }
@@ -151,15 +151,17 @@ impl ItemsTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let store = self.store.clone();
+        let session = self.session.clone();
         let item_id = item.id;
         match kind {
             ItemDialogButton::Enchant(slot) => {
-                let dialog = cx.new(|cx| EnchantDialog::new(store, item_id, slot, cx));
+                let dialog = cx.new(|cx| EnchantDialog::new(session, item_id, slot, cx));
                 self.open_dialog(dialog, window, cx);
             }
             ItemDialogButton::Anoint(slot) => {
-                let loaded = store.read(cx).is_data_loaded(store.read(cx).active_game());
+                let loaded = session
+                    .read(cx)
+                    .is_data_loaded(session.read(cx).active_game());
                 let target = AnointTarget {
                     item_id,
                     slot,
@@ -168,16 +170,16 @@ impl ItemsTab {
                 };
                 let (tree, settings) = (self.tree.clone(), self.anoint_settings.clone());
                 let dialog =
-                    cx.new(|cx| AnointDialog::new(store, tree, target, settings, window, cx));
+                    cx.new(|cx| AnointDialog::new(session, tree, target, settings, window, cx));
                 self.open_dialog(dialog, window, cx);
             }
             ItemDialogButton::Corrupt => {
-                let game = store.read(cx).active_game();
-                let dialog = cx.new(|cx| CorruptDialog::new(store, item_id, game, cx));
+                let game = session.read(cx).active_game();
+                let dialog = cx.new(|cx| CorruptDialog::new(session, item_id, game, cx));
                 self.open_dialog(dialog, window, cx);
             }
             ItemDialogButton::AddImplicit => {
-                let dialog = cx.new(|cx| ImplicitDialog::new(store, item_id, window, cx));
+                let dialog = cx.new(|cx| ImplicitDialog::new(session, item_id, window, cx));
                 self.open_dialog(dialog, window, cx);
             }
         }
@@ -185,15 +187,15 @@ impl ItemsTab {
 
     /// Saves the open item to the build: Save replaces its build item, Add to build adds it.
     fn save_display_item(&mut self, cx: &mut Context<Self>) {
-        self.store.update(cx, |store, cx| {
-            store.run_edit(Workbench::save_display_item, cx);
+        self.session.update(cx, |session, cx| {
+            session.run_edit(Workbench::save_display_item, cx);
         });
     }
 
     /// Closes the open item and drops its edits.
     fn close_display_item(&mut self, cx: &mut Context<Self>) {
-        self.store.update(cx, |store, cx| {
-            store.run_edit(Workbench::close_display_item, cx);
+        self.session.update(cx, |session, cx| {
+            session.run_edit(Workbench::close_display_item, cx);
         });
     }
 }

@@ -21,9 +21,9 @@ use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_desktop::actions::SelectTab3;
 use pob_desktop::tabs::items::ItemsTab;
-use pob_desktop::{DesktopApp, TabId, WorkbenchStore};
+use pob_desktop::{DesktopApp, SessionController, TabId};
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree};
-use pob_workbench::BuildView;
+use pob_session::BuildView;
 use serde_json::{Value, json};
 
 pub(crate) use support::{new_fixture, open_shell, write_both_games};
@@ -53,7 +53,7 @@ Iron Ring
 /// An open shell on the Items tab with [`ITEMS_XML`].
 pub(crate) struct ItemsShell<'a> {
     pub(crate) app: Entity<DesktopApp>,
-    pub(crate) store: Entity<WorkbenchStore>,
+    pub(crate) session: Entity<SessionController>,
     pub(crate) cx: &'a mut VisualTestContext,
     _fixture: DesktopFixture,
 }
@@ -76,10 +76,10 @@ pub(crate) fn open_items_with<'a>(
 ) -> Option<ItemsShell<'a>> {
     let fixture = new_fixture(label)?;
     let data_dir = data(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
     let input = xml.to_owned();
-    store.update(visual, |store, cx| {
-        store.import_build(input, ImportTarget::New, None, cx);
+    session.update(visual, |session, cx| {
+        session.import_build(input, ImportTarget::New, None, cx);
     });
     visual.run_until_parked();
     visual.dispatch_action(SelectTab3);
@@ -90,7 +90,7 @@ pub(crate) fn open_items_with<'a>(
     );
     Some(ItemsShell {
         app,
-        store,
+        session,
         cx: visual,
         _fixture: fixture,
     })
@@ -99,8 +99,8 @@ pub(crate) fn open_items_with<'a>(
 impl ItemsShell<'_> {
     /// The current build.
     pub(crate) fn build(&mut self) -> Option<BuildView> {
-        self.store
-            .read_with(self.cx, |store, _| store.build().cloned())
+        self.session
+            .read_with(self.cx, |session, _| session.build().cloned())
     }
 
     /// The Items tab.

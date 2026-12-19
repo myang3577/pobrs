@@ -75,7 +75,7 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         self.dialogs.open_builds(
-            self.store.clone(),
+            self.session.clone(),
             initial_banner,
             |this: &mut Self| &mut this.dialogs,
             Self::dialog_callbacks(),
@@ -87,7 +87,7 @@ impl DesktopApp {
     /// Opens the `Save As` dialog.
     pub fn open_save_as_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dialogs.open_save_as(
-            self.store.clone(),
+            self.session.clone(),
             |this: &mut Self| &mut this.dialogs,
             window,
             cx,
@@ -97,7 +97,7 @@ impl DesktopApp {
     /// Opens `Manage Loadouts`.
     pub fn open_manage_loadouts(&mut self, cx: &mut Context<Self>) {
         self.dialogs.open_manage_loadouts(
-            self.store.clone(),
+            self.session.clone(),
             |this: &mut Self| &mut this.dialogs,
             cx,
         );
@@ -111,7 +111,7 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         self.dialogs.open_monster_library(
-            self.store.clone(),
+            self.session.clone(),
             library,
             |this: &mut Self| &mut this.dialogs,
             window,

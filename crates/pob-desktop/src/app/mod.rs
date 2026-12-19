@@ -16,7 +16,7 @@ use gpui::{
     App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Subscription,
     Window, div, prelude::*, px,
 };
-use pob_workbench::settings::CloseGuard;
+use pob_session::settings::CloseGuard;
 
 use guard::PendingGuard;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastStack, Toasts};
@@ -26,6 +26,7 @@ use crate::actions::{
 };
 use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
+use crate::session::{SessionController, SessionEvent};
 use crate::sidebar::{SidebarEvent, SidebarPanel};
 use crate::tabs::TabId;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
@@ -38,7 +39,6 @@ use crate::tabs::notes::NotesTab;
 use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
-use crate::workbench::{WorkbenchEvent, WorkbenchStore};
 
 const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
 
@@ -68,7 +68,7 @@ pub fn register_quit_handler(cx: &mut App) {
 
 /// Root view of the `pobrs` GPUI desktop application.
 pub struct DesktopApp {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     header: Entity<HeaderView>,
     sidebar: Entity<SidebarPanel>,
     tree: Entity<TreeTab>,
@@ -96,29 +96,33 @@ pub struct DesktopApp {
 }
 
 impl DesktopApp {
-    /// Creates the desktop shell bound to `store` and registers the window close guard.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let header = cx.new(|cx| HeaderView::new(store.clone(), window, cx));
-        let sidebar = cx.new(|cx| SidebarPanel::new(store.clone(), window, cx));
-        let tree = cx.new(|cx| TreeTab::new(store.clone(), window, cx));
-        let skills = cx.new(|cx| SkillsTab::new(store.clone(), window, cx));
-        let items = cx.new(|cx| ItemsTab::new(store.clone(), tree.clone(), window, cx));
-        let import = cx.new(|cx| ImportTab::new(store.clone(), window, cx));
-        let config = cx.new(|cx| ConfigTab::new(store.clone(), window, cx));
-        let calcs_overlays = cx.new(|cx| CalcsOverlays::new(store.clone(), cx));
-        let calcs = cx.new(|cx| CalcsTab::new(store.clone(), calcs_overlays, window, cx));
-        let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
-        let party = cx.new(|cx| PartyTab::new(store.clone(), window, cx));
-        let compare = cx.new(|cx| CompareTab::new(store.clone(), tree.clone(), window, cx));
-        let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
+    /// Creates the desktop shell bound to `session` and registers the window close guard.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let header = cx.new(|cx| HeaderView::new(session.clone(), window, cx));
+        let sidebar = cx.new(|cx| SidebarPanel::new(session.clone(), window, cx));
+        let tree = cx.new(|cx| TreeTab::new(session.clone(), window, cx));
+        let skills = cx.new(|cx| SkillsTab::new(session.clone(), window, cx));
+        let items = cx.new(|cx| ItemsTab::new(session.clone(), tree.clone(), window, cx));
+        let import = cx.new(|cx| ImportTab::new(session.clone(), window, cx));
+        let config = cx.new(|cx| ConfigTab::new(session.clone(), window, cx));
+        let calcs_overlays = cx.new(|cx| CalcsOverlays::new(session.clone(), cx));
+        let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays, window, cx));
+        let notes = cx.new(|cx| NotesTab::new(session.clone(), window, cx));
+        let party = cx.new(|cx| PartyTab::new(session.clone(), window, cx));
+        let compare = cx.new(|cx| CompareTab::new(session.clone(), tree.clone(), window, cx));
+        let opened_link = cx.new(|cx| OpenedLinkImport::new(session.clone(), window, cx));
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
 
         let subscriptions = vec![
-            cx.subscribe(&store, |this, _, event, cx| {
-                this.on_workbench_event(*event, cx);
+            cx.subscribe(&session, |this, _, event, cx| {
+                this.on_session_event(*event, cx);
             }),
-            cx.observe(&store, |this, _, cx| {
+            cx.observe(&session, |this, _, cx| {
                 this.sync_startup_tab(cx);
                 cx.notify();
             }),
@@ -163,7 +167,7 @@ impl DesktopApp {
         Self::guard_window_close(window, cx);
 
         let mut app = Self {
-            store,
+            session,
             header,
             sidebar,
             tree,
@@ -192,10 +196,10 @@ impl DesktopApp {
         app
     }
 
-    /// Underlying workbench state store.
+    /// Session controller entity of the window.
     #[must_use]
-    pub const fn store(&self) -> &Entity<WorkbenchStore> {
-        &self.store
+    pub const fn session(&self) -> &Entity<SessionController> {
+        &self.session
     }
 
     /// Left sidebar panel entity.
@@ -262,14 +266,14 @@ impl DesktopApp {
             || self.opened_link.read(cx).is_open()
     }
 
-    fn on_workbench_event(&mut self, event: WorkbenchEvent, cx: &mut Context<Self>) {
+    fn on_session_event(&mut self, event: SessionEvent, cx: &mut Context<Self>) {
         match event {
-            WorkbenchEvent::BuildReplaced => self.set_alloc_mode(0, cx),
+            SessionEvent::BuildReplaced => self.set_alloc_mode(0, cx),
             // Upstream opens the Tree tab after an import that it calculated.
-            WorkbenchEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
-            WorkbenchEvent::Imported { evaluated: false }
-            | WorkbenchEvent::Updated
-            | WorkbenchEvent::Saved => {}
+            SessionEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
+            SessionEvent::Imported { evaluated: false }
+            | SessionEvent::Updated
+            | SessionEvent::Saved => {}
         }
         cx.notify();
     }
@@ -327,7 +331,7 @@ impl DesktopApp {
 
     fn cycle_alloc_mode(&mut self, cx: &mut Context<Self>) {
         let set_count = self
-            .store
+            .session
             .read(cx)
             .build()
             .and_then(|b| b.allocation_counts.weapon_sets.as_ref())
@@ -349,8 +353,8 @@ impl DesktopApp {
         let Some(pending) = self.pending_class_change.take() else {
             return;
         };
-        self.store.update(cx, |store, cx| {
-            store.change_class(
+        self.session.update(cx, |session, cx| {
+            session.change_class(
                 pending.class_name,
                 pending.ascendancy_name,
                 connect,
@@ -454,7 +458,7 @@ impl Render for DesktopApp {
                             .flex_col()
                             .min_w_0()
                             .min_h_0()
-                            .child(status::render_banners(&self.store, cx))
+                            .child(status::render_banners(&self.session, cx))
                             .child(self.render_active_tab(cx))
                             .children(self.render_diffs_hidden_chip(cx)),
                     ),

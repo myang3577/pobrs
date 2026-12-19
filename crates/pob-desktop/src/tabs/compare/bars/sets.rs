@@ -2,8 +2,8 @@
 
 use gpui::{App, Context, Entity, IntoElement, Subscription, prelude::*};
 use pob_build::LoadoutSelection;
-use pob_workbench::BuildView;
-use pob_workbench::edit::sets::compare::ComparedEdit;
+use pob_session::BuildView;
+use pob_session::edit::sets::compare::ComparedEdit;
 use rubigo::{Select, SelectEntry, SelectEvent};
 
 use super::{bar, bar_select, field, probe};

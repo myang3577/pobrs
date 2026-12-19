@@ -9,7 +9,7 @@ use gpui::{
     prelude::FluentBuilder, px, rgb, rgba,
 };
 use pob_core::item::card::CardLineKind;
-use pob_workbench::views::items::card::{DisplayMod, ItemDisplay};
+use pob_session::views::items::card::{DisplayMod, ItemDisplay};
 use rubigo::Theme;
 
 use super::LineToggle;

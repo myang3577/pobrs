@@ -5,7 +5,7 @@ use pob_build::{
     TimelessConquerorOption, TimelessFinderCatalog, TimelessJewelTypeOption, TimelessModOption,
     TimelessNodeOption, TimelessSeedSearchRequest, TimelessSeedSearchResult, TimelessSocketOption,
 };
-use pob_workbench::settings::view_state::TimelessFinderView;
+use pob_session::settings::view_state::TimelessFinderView;
 use rubigo::{Select, SelectEntry, SelectOption, Slider, TextArea, TextInput};
 use rustc_hash::FxHashSet;
 
@@ -14,8 +14,8 @@ use super::saved::{
     MILITANT_FAITH, RECLAIMED_MALEVOLENCE, initial_jewel_type, saved_conqueror_name,
 };
 use super::search_list::{NodeWeights, ascendancy_outcome, has_second_stat, is_ascendancy_outcome};
+use crate::session::{CancelableTask, SessionController};
 use crate::tabs::tree::toolbar::power_stats::timeless_fallback_stats;
-use crate::workbench::{CancelableTask, WorkbenchStore};
 
 /// Active list tab in the lower-left pane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,7 +43,7 @@ pub(crate) enum PendingOp {
 
 /// Entity owning all state and child controls for one open Timeless Jewel Finder dialog.
 pub(crate) struct TimelessFinderEntity {
-    pub(crate) store: Entity<WorkbenchStore>,
+    pub(crate) session: Entity<SessionController>,
     pub(crate) build_generation: u64,
     pub(crate) saved: TimelessFinderView,
     pub(crate) jewel_type: u8,
@@ -105,16 +105,16 @@ impl TimelessFinderEntity {
     /// Creates a new Timeless Jewel Finder modal initialized from the active build's saved
     /// `<TimelessData>`.
     pub(crate) fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let (generation, saved) = {
-            let store = store.read(cx);
-            let saved = store
+            let session = session.read(cx);
+            let saved = session
                 .build()
                 .map_or_else(default_timeless_view, |b| b.view_state.timeless.clone());
-            (store.build_generation(), saved)
+            (session.build_generation(), saved)
         };
         let jewel_type = initial_jewel_type(&saved);
         let socket_pick = saved
@@ -128,7 +128,7 @@ impl TimelessFinderEntity {
         let subscriptions = wire_subscriptions(&controls, cx);
 
         let mut entity = Self {
-            store,
+            session,
             build_generation: generation,
             saved,
             jewel_type,

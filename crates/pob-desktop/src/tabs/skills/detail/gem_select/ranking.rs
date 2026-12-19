@@ -2,10 +2,10 @@
 
 use gpui::{App, Context};
 use pob_build::{CancelToken, GemRankEntry, GemRankStat};
-use pob_workbench::views::skill_views::options::sort_field_rank_stat;
+use pob_session::views::skill_views::options::sort_field_rank_stat;
 
 use super::GemSelect;
-use crate::workbench::CancelableTask;
+use crate::session::CancelableTask;
 
 /// Build revision, slot, and stat that a cached gem ranking belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,11 +53,11 @@ impl GemRankingState {
 impl GemSelect {
     /// Current build revision, slot, and stat key for ranking this combobox.
     pub(super) fn current_ranking_key(&self, cx: &App) -> Option<GemRankingKey> {
-        let store = self.store.read(cx);
-        let build = store.build()?;
+        let session = self.session.read(cx);
+        let build = session.build()?;
         Some(GemRankingKey {
-            build_generation: store.build_generation(),
-            build_revision: store.build_revision(),
+            build_generation: session.build_generation(),
+            build_revision: session.build_revision(),
             group_index: self.group_index,
             gem_index: self.gem_index,
             stat: sort_field_rank_stat(build.gem_options.sort_gems_by_dps_field),
@@ -73,7 +73,7 @@ impl GemSelect {
         let cancel = CancelToken::new();
         let token = cancel.clone();
         self.ranking.loading = true;
-        let query = self.store.read(cx).query(
+        let query = self.session.read(cx).query(
             move |wb| wb.rank_gems(key.group_index, key.gem_index, key.stat, &token),
             cx,
         );

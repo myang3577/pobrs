@@ -5,10 +5,10 @@ use std::collections::BTreeMap;
 
 use gpui::{Context, Entity, Task};
 use pob_build::{CalcSectionView, CalcsSkillTarget, SkillChoices};
-use pob_workbench::views::breakdown::CalcsInspectView;
-use pob_workbench::{BuildView, Workbench, WorkbenchError};
+use pob_session::views::breakdown::CalcsInspectView;
+use pob_session::{BuildView, SessionError, Workbench};
 
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// The build that a query calculates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,7 +26,7 @@ impl CalcsSource {
         workbench: &Workbench,
         target: &CalcsSkillTarget,
         cell: Option<&str>,
-    ) -> Result<CalcsInspectView, WorkbenchError> {
+    ) -> Result<CalcsInspectView, SessionError> {
         match self {
             Self::Active => workbench.inspect_calcs(target, cell),
             Self::Compared(index) => workbench.inspect_compared_calcs(index, target, cell),
@@ -87,7 +87,7 @@ impl Inspection {
     /// Fetches `query` unless it is the last requested one.
     pub(crate) fn request<V: 'static>(
         &mut self,
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         query: Option<InspectQuery>,
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
@@ -102,7 +102,7 @@ impl Inspection {
             return;
         };
         let (source, target) = (query.source, query.target.clone());
-        let fetch = store.read(cx).query(
+        let fetch = session.read(cx).query(
             move |workbench| source.inspect(workbench, &target, None),
             cx,
         );

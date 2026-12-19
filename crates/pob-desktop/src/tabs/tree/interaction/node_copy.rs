@@ -2,9 +2,7 @@
 
 use pob_core::Game;
 use pob_core::tree_annotations::TimelessNodeAnnotation;
-use pob_workbench::views::tree::nodes::{
-    MasteryEffectView, NodeChoice, TreeNodeKind, TreeNodeView,
-};
+use pob_session::views::tree::nodes::{MasteryEffectView, NodeChoice, TreeNodeKind, TreeNodeView};
 
 /// The names and the extra stats of the variants that a variant node without a chosen variant
 /// lists.
@@ -77,7 +75,7 @@ pub(crate) fn format_node_copy(
 mod tests {
     use pob_core::Game;
     use pob_core::tree_annotations::TimelessNodeAnnotation;
-    use pob_workbench::views::tree::nodes::{
+    use pob_session::views::tree::nodes::{
         MasteryEffectView, NodeChoice, NodeVariantView, TreeNodeKind, TreeNodeView,
     };
 

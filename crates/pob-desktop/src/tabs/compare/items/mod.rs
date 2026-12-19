@@ -14,20 +14,20 @@ use gpui::{
     SharedString, Stateful, Subscription, Window, div, prelude::*, px, rgb,
 };
 use pob_build::ComparedItemPlace;
-use pob_workbench::BuildView;
-use pob_workbench::views::compare::items::{ItemRow, SlotDiff, equipment_rows, jewel_rows};
-use pob_workbench::views::compare::primary_label;
+use pob_session::BuildView;
+use pob_session::views::compare::items::{ItemRow, SlotDiff, equipment_rows, jewel_rows};
+use pob_session::views::compare::primary_label;
 use rubigo::{Checkbox, Scrollbar, Theme};
 
 use self::previews::EquipPreview;
 use self::sets::SideSets;
 use super::ComparedBuilds;
 use super::bars::sets::SetKind;
+use crate::session::SessionController;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::raster::SocketPreview;
 use crate::widgets::colors;
 use crate::widgets::focus_within::{BoundsCell, FocusTargets};
-use crate::workbench::WorkbenchStore;
 
 /// The color of the mark between the items of a row.
 fn diff_color(diff: SlotDiff, cx: &App) -> Hsla {
@@ -114,9 +114,9 @@ impl CompareItems {
         cx: &mut Context<Self>,
     ) -> Self {
         let (sets, mut subscriptions) = SideSets::new(cx);
-        let store = model.read(cx).store().clone();
+        let session = model.read(cx).session().clone();
         subscriptions.push(cx.observe(&model, |view, _, cx| view.sync(cx)));
-        subscriptions.push(cx.observe(&store, |view, _, cx| view.sync(cx)));
+        subscriptions.push(cx.observe(&session, |view, _, cx| view.sync(cx)));
         let mut view = Self {
             model,
             passive_tree,
@@ -133,13 +133,13 @@ impl CompareItems {
         view
     }
 
-    fn store(&self, cx: &App) -> Entity<WorkbenchStore> {
-        self.model.read(cx).store().clone()
+    fn session(&self, cx: &App) -> Entity<SessionController> {
+        self.model.read(cx).session().clone()
     }
 
     /// The active build and the compared build, when both show.
     fn builds(&self, cx: &App) -> Option<(BuildView, BuildView)> {
-        let primary = self.model.read(cx).store().read(cx).build()?.clone();
+        let primary = self.model.read(cx).session().read(cx).build()?.clone();
         Some((primary, self.model.read(cx).compared()?.clone()))
     }
 
@@ -241,8 +241,8 @@ impl CompareItems {
         let Some(index) = self.model.read(cx).active() else {
             return;
         };
-        self.store(cx).update(cx, |store, cx| {
-            store.run_edit(move |wb| wb.copy_compared_item(index, &place, equip), cx);
+        self.session(cx).update(cx, |session, cx| {
+            session.run_edit(move |wb| wb.copy_compared_item(index, &place, equip), cx);
         });
     }
 

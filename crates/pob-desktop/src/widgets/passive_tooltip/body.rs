@@ -5,10 +5,8 @@ use gpui::{
     AnyElement, Div, Hsla, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px, rgb,
 };
 use pob_core::tree_annotations::{ThresholdAttribute, TimelessNodeAnnotation};
+use pob_session::views::tree::nodes::{MasteryEffectView, NodeChoice, TreeNodeKind, TreeNodeView};
 use pob_tree_model::path::GlobalNodeBlock;
-use pob_workbench::views::tree::nodes::{
-    MasteryEffectView, NodeChoice, TreeNodeKind, TreeNodeView,
-};
 use rubigo::Theme;
 
 use super::columns::estimate_block_height;

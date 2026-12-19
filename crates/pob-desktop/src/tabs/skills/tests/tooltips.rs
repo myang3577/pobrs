@@ -13,8 +13,8 @@ fn the_remove_and_gem_kind_buttons_tell_what_they_do(cx: &mut TestAppContext) {
     let Some(mut shell) = open_test_shell("skills_tooltips", (1512., 827.), cx) else {
         return;
     };
-    shell.store.update(shell.cx, |store, cx| {
-        store.import_build(GROUP_XML.to_owned(), ImportTarget::New, None, cx);
+    shell.session.update(shell.cx, |session, cx| {
+        session.import_build(GROUP_XML.to_owned(), ImportTarget::New, None, cx);
     });
     shell.cx.run_until_parked();
     shell.cx.dispatch_action(SelectTab2);

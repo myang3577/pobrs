@@ -75,8 +75,8 @@ Iron Crown
 fn helmet_note(shell: &mut ItemsShell<'_>) -> String {
     let saved = Rc::new(RefCell::new(None));
     let out = Rc::clone(&saved);
-    let query = shell.store.read_with(shell.cx, |store, cx| {
-        store.query(
+    let query = shell.session.read_with(shell.cx, |session, cx| {
+        session.query(
             |wb| {
                 wb.build_planner_note(&PlannerNoteTarget::Slot {
                     slot: "Helmet".to_owned(),

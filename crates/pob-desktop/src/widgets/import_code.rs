@@ -6,11 +6,11 @@ use gpui::{
     SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_build::BuildInputKind;
-use pob_workbench::{Workbench, WorkbenchError};
+use pob_session::{SessionError, Workbench};
 use rubigo::{TextArea, TextAreaEvent, Theme};
 
+use crate::session::SessionController;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
 
 /// Width of the box (`22rem`).
 const BOX_WIDTH: f32 = 352.;
@@ -66,7 +66,7 @@ fn kind_state(kind: &BuildInputKind) -> CodeState {
 /// The text of an import box. The workbench checks each change, and a build site link downloads
 /// when the owner reads the box.
 pub struct ImportCodeBox {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     label: SharedString,
     area: Entity<TextArea>,
     input: String,
@@ -82,7 +82,7 @@ impl EventEmitter<ImportCodeEvent> for ImportCodeBox {}
 impl ImportCodeBox {
     /// Creates an empty box with `label` above it.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         label: impl Into<SharedString>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -106,7 +106,7 @@ impl ImportCodeBox {
             TextAreaEvent::Undo | TextAreaEvent::Redo => {}
         });
         Self {
-            store,
+            session,
             label,
             area,
             input: String::new(),
@@ -186,7 +186,7 @@ impl ImportCodeBox {
 
     pub(crate) fn read_with(
         &mut self,
-        download: impl FnOnce(&Workbench, &str) -> Result<String, WorkbenchError> + Send + 'static,
+        download: impl FnOnce(&Workbench, &str) -> Result<String, SessionError> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
         if !self.can_import() {
@@ -222,7 +222,7 @@ impl ImportCodeBox {
         if !text.is_empty() {
             let query = {
                 let text = text.clone();
-                self.store
+                self.session
                     .read(cx)
                     .query(move |workbench| workbench.check_build_input(&text), cx)
             };
@@ -247,13 +247,13 @@ impl ImportCodeBox {
     fn start_download(
         &mut self,
         link: String,
-        download: impl FnOnce(&Workbench, &str) -> Result<String, WorkbenchError> + Send + 'static,
+        download: impl FnOnce(&Workbench, &str) -> Result<String, SessionError> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
         let input = self.input.clone();
         let query = {
             let input = input.clone();
-            self.store
+            self.session
                 .read(cx)
                 .query(move |workbench| download(workbench, &input), cx)
         };

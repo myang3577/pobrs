@@ -6,7 +6,7 @@ use gpui::{
     Context, DispatchPhase, IntoElement, Render, ScrollEvent, Window, canvas, div, prelude::*, px,
     relative, rgb,
 };
-use pob_workbench::edit::notes::COLOR_BUTTONS;
+use pob_session::edit::notes::COLOR_BUTTONS;
 use rubigo::{Button, Theme};
 
 use super::zoom::Zoom;
@@ -90,7 +90,7 @@ impl NotesTab {
 
 impl Render for NotesTab {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let has_build = self.store.read(cx).build().is_some();
+        let has_build = self.session.read(cx).build().is_some();
         let theme = Theme::get(cx);
         let panel = div()
             .id("notes-tab")

@@ -4,8 +4,8 @@ use gpui::{
     App, ClickEvent, Context, Div, Entity, IntoElement, ParentElement, SharedString, Styled,
     Window, div, px,
 };
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::mod_dialogs::dialog_buttons;
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::mod_dialogs::dialog_buttons;
 use rubigo::{Button, NumberField, Select, Theme};
 
 use super::{ItemControls, ItemControlsEvent};

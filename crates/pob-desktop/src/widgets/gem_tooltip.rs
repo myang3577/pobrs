@@ -11,8 +11,8 @@ use gpui::{
 use pob_build::{GemLineStyle, GemTextColor, GemTooltip, GemTooltipLine, PreviewStatDelta};
 use pob_core::Game;
 use pob_data_gen::assets::SpriteRect;
-use pob_workbench::Workbench;
-use pob_workbench::assets::resolvers::{resolve_gem_background, resolve_gem_icon};
+use pob_session::Workbench;
+use pob_session::assets::resolvers::{resolve_gem_background, resolve_gem_icon};
 use rubigo::Theme;
 
 use super::colors;

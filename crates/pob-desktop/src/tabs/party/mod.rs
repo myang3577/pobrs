@@ -8,16 +8,16 @@ mod tests;
 
 use gpui::{AppContext, Context, Entity, ScrollHandle, Subscription, Window, point, px};
 use pob_core::build_xml::{PartyBox, PartyDestination};
-use pob_workbench::edit::party::PartyEdit;
+use pob_session::edit::party::PartyEdit;
 use rubigo::{Select, SelectEntry, SelectEvent};
 
+use crate::session::SessionController;
 use crate::widgets::import_code::{ImportCodeBox, ImportCodeEvent};
-use crate::workbench::WorkbenchStore;
 use editors::PartyEditors;
 
 /// The Party tab of the active build.
 pub struct PartyTab {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     code_box: Entity<ImportCodeBox>,
     destination: Entity<Select>,
     editors: PartyEditors,
@@ -28,10 +28,14 @@ pub struct PartyTab {
 }
 
 impl PartyTab {
-    /// Creates a Party tab that reads and edits the build of `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// Creates a Party tab that reads and edits the build of `session`.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let code_box = cx.new(|cx| {
-            ImportCodeBox::new(store.clone(), "Enter a build code/URL below:", window, cx)
+            ImportCodeBox::new(session.clone(), "Enter a build code/URL below:", window, cx)
         });
         let entries = PartyDestination::all()
             .map(|destination| SelectEntry::option(destination.label()))
@@ -39,7 +43,9 @@ impl PartyTab {
         let destination =
             cx.new(|cx| Select::new("party-destination", entries, cx).aria_label("Destination"));
         let subscriptions = vec![
-            cx.observe_in(&store, window, |this, _, window, cx| this.sync(window, cx)),
+            cx.observe_in(&session, window, |this, _, window, cx| {
+                this.sync(window, cx);
+            }),
             cx.observe(&code_box, |_, _, cx| cx.notify()),
             cx.subscribe(&code_box, |tab, _, event, cx| match event {
                 ImportCodeEvent::Submit => tab.submit_import(cx),
@@ -47,9 +53,9 @@ impl PartyTab {
             }),
             cx.subscribe(&destination, Self::on_destination_event),
         ];
-        let generation = store.read(cx).build_generation();
+        let generation = session.read(cx).build_generation();
         let mut tab = Self {
-            store,
+            session,
             code_box,
             destination,
             editors: PartyEditors::default(),
@@ -77,9 +83,11 @@ impl PartyTab {
     }
 
     fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let store = self.store.read(cx);
-        let generation = store.build_generation();
-        let destination = store.build().map(|build| build.party.destination.as_str());
+        let session = self.session.read(cx);
+        let generation = session.build_generation();
+        let destination = session
+            .build()
+            .map(|build| build.party.destination.as_str());
         let index = PartyDestination::all()
             .iter()
             .position(|item| Some(item.label()) == destination);
@@ -97,8 +105,8 @@ impl PartyTab {
     }
 
     fn edit(&self, edit: PartyEdit, cx: &mut Context<Self>) {
-        self.store.update(cx, |store, cx| {
-            store.run_edit(move |workbench| workbench.edit_party(edit), cx);
+        self.session.update(cx, |session, cx| {
+            session.run_edit(move |workbench| workbench.edit_party(edit), cx);
         });
     }
 
@@ -107,8 +115,8 @@ impl PartyTab {
     }
 
     fn import_support(&self, code: &str, cx: &mut Context<Self>) {
-        let store = self.store.read(cx);
-        if store.build_generation() == self.generation && store.build().is_some() {
+        let session = self.session.read(cx);
+        if session.build_generation() == self.generation && session.build().is_some() {
             self.edit(
                 PartyEdit::Import {
                     input: code.to_owned(),

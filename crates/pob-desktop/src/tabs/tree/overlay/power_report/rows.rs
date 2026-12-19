@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 
 use pob_build::{ClusterNotablePower, NodePowerEntry, NodePowerResult};
 use pob_data_gen::tree::NodeKind as DataNodeKind;
-use pob_workbench::views::tree::nodes::{TreeNodeKind, TreeNodeView};
+use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 use rustc_hash::FxHashMap;
 
 /// Filter dropdown selection for the Power Report.
@@ -262,7 +262,7 @@ mod tests {
         ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric,
     };
     use pob_data_gen::tree::NodeKind as DataNodeKind;
-    use pob_workbench::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeView};
+    use pob_session::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeView};
     use rustc_hash::FxHashMap;
 
     use super::{PowerReportFilter, PowerSortColumn, power_report_rows};

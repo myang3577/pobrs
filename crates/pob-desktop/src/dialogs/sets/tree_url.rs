@@ -8,7 +8,7 @@ use rubigo::{Button, TextInput, TextInputEvent};
 
 use super::list::render_inline_error;
 use crate::dialogs::form_helpers::{dialog_modal_no_close, done_button, labeled_field};
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// Events emitted by [`ImportTreeDialog`] and [`ExportTreeDialog`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,7 +19,7 @@ pub enum TreeUrlEvent {
 
 /// Modal dialog for importing a passive skill tree link as a new tree spec.
 pub struct ImportTreeDialog {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     title_input: Entity<TextInput>,
     url_input: Entity<TextInput>,
     error: Option<String>,
@@ -30,8 +30,12 @@ pub struct ImportTreeDialog {
 impl EventEmitter<TreeUrlEvent> for ImportTreeDialog {}
 
 impl ImportTreeDialog {
-    /// Creates an `Import Tree` dialog bound to `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// Creates an `Import Tree` dialog bound to `session`.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let title_input = cx.new(|cx| TextInput::new(window, cx));
         let url_input = cx.new(|cx| TextInput::new(window, cx));
         let subscriptions = vec![
@@ -43,7 +47,7 @@ impl ImportTreeDialog {
             }),
         ];
         Self {
-            store,
+            session,
             title_input,
             url_input,
             error: None,
@@ -92,8 +96,8 @@ impl ImportTreeDialog {
             .update(cx, |f, cx| f.set_disabled(true, cx));
         self.url_input.update(cx, |f, cx| f.set_disabled(true, cx));
         let weak = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.import_tree_url(
+        self.session.update(cx, |session, cx| {
+            session.import_tree_url(
                 url,
                 title,
                 move |result, cx| {
@@ -175,7 +179,7 @@ impl Render for ImportTreeDialog {
 
 /// Modal dialog exporting the active passive skill tree as a shareable link.
 pub struct ExportTreeDialog {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     url_input: Entity<TextInput>,
     url: String,
     loaded_revision: u64,
@@ -188,16 +192,20 @@ impl EventEmitter<TreeUrlEvent> for ExportTreeDialog {}
 
 impl ExportTreeDialog {
     /// Creates an `Export Tree` dialog and begins exporting the active spec's URL.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let url_input = cx.new(|cx| TextInput::new(window, cx).read_only());
-        let subscription = cx.observe(&store, |this, _, cx| {
-            let rev = this.store.read(cx).build_revision();
+        let subscription = cx.observe(&session, |this, _, cx| {
+            let rev = this.session.read(cx).build_revision();
             if rev != this.loaded_revision {
                 this.reload(cx);
             }
         });
         let mut dialog = Self {
-            store,
+            session,
             url_input,
             url: String::new(),
             loaded_revision: 0,
@@ -223,16 +231,16 @@ impl ExportTreeDialog {
     }
 
     fn reload(&mut self, cx: &mut Context<Self>) {
-        let revision = self.store.read(cx).build_revision();
+        let revision = self.session.read(cx).build_revision();
         self.loaded_revision = revision;
         self.url.clear();
         self.error = None;
         self.url_input
             .update(cx, |field, cx| field.set_text("", cx));
         let query = self
-            .store
+            .session
             .read(cx)
-            .query(pob_workbench::Workbench::export_active_tree_url, cx);
+            .query(pob_session::Workbench::export_active_tree_url, cx);
         self.export_task = Some(cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |dialog, cx| {

@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 
 use gpui::App;
 use pob_core::Game;
-use pob_workbench::BuildView;
-use pob_workbench::views::items::card::build_item_icon;
-use pob_workbench::views::items::pool::SlotChoice;
+use pob_session::BuildView;
+use pob_session::views::items::card::build_item_icon;
+use pob_session::views::items::pool::SlotChoice;
 use rubigo::{SelectEntry, SelectOption};
 
 use super::ItemsTab;

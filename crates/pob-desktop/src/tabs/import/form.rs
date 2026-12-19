@@ -17,7 +17,7 @@ impl ImportTab {
     }
 
     fn has_saved_file(&self, cx: &App) -> bool {
-        self.store
+        self.session
             .read(cx)
             .build()
             .is_some_and(|b| b.session.active_build_name.is_some())
@@ -95,8 +95,8 @@ impl ImportTab {
             })),
             ImportMode::Comparison => {
                 let tab = cx.weak_entity();
-                self.store.update(cx, |store, cx| {
-                    store.add_imported_comparison(
+                self.session.update(cx, |session, cx| {
+                    session.add_imported_comparison(
                         imported.code,
                         move |ok, cx| {
                             if ok {

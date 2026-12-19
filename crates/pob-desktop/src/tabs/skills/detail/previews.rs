@@ -11,13 +11,13 @@ use gpui::{
 };
 use pob_build::{GemPick, GemTooltip, PreviewStatDelta, SkillEditPreview};
 use pob_core::Game;
-use pob_workbench::gems::GemSocket;
+use pob_session::gems::GemSocket;
 use rubigo::Theme;
 
+use crate::session::SessionController;
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipArt, load_gem_art};
 use crate::widgets::stat_deltas::render_stat_diff_section;
-use crate::workbench::WorkbenchStore;
 
 /// Invisible full-size bounds probe canvas used to anchor hover tooltips.
 pub(super) fn bounds_probe(slot: Rc<Cell<Bounds<Pixels>>>) -> AnyElement {
@@ -57,8 +57,8 @@ pub(super) fn render_anchored_diff_tooltip(
 }
 
 /// Whether hover stat difference previews are currently enabled in build view state.
-pub(super) fn show_skill_diffs(store: &WorkbenchStore) -> bool {
-    store
+pub(super) fn show_skill_diffs(session: &SessionController) -> bool {
+    session
         .build()
         .is_none_or(|b| b.view_state.show_item_stat_differences)
 }
@@ -80,14 +80,14 @@ pub(super) struct LoadedChoicePreview {
 
 /// Loads the socketed gem tooltip and optional `PoE` 2 art for `(group_index, gem_index)`.
 pub(super) fn query_socketed_tooltip(
-    store: &WorkbenchStore,
+    session: &SessionController,
     game: Game,
     socket: GemSocket,
     name_spec: String,
     skill_id: Option<String>,
     cx: &App,
 ) -> Task<LoadedGemTooltip> {
-    let task = store.query(
+    let task = session.query(
         move |wb| {
             let tooltip = wb.socketed_gem_tooltip(socket).map_err(|e| e.to_string());
             let art = load_gem_art(wb, game, &name_spec, skill_id.as_deref());
@@ -109,7 +109,7 @@ pub(super) fn query_socketed_tooltip(
     reason = "Choice preview query captures game, socket coordinates, candidate gem identifiers, quality, and diff toggle."
 )]
 pub(super) fn query_choice_preview(
-    store: &WorkbenchStore,
+    session: &SessionController,
     game: Game,
     group_index: usize,
     gem_index: usize,
@@ -121,7 +121,7 @@ pub(super) fn query_choice_preview(
     show_diffs: bool,
     cx: &App,
 ) -> Task<LoadedChoicePreview> {
-    let task = store.query(
+    let task = session.query(
         move |wb| {
             let level = wb.chosen_gem_level(&gem_id).unwrap_or(default_level);
             let pick = GemPick {
@@ -162,27 +162,27 @@ pub(super) fn query_choice_preview(
 
 /// Loads a [`SkillEditPreview`] stat delta list on the background executor.
 pub(super) fn query_skill_edit_preview(
-    store: &WorkbenchStore,
+    session: &SessionController,
     edit: SkillEditPreview,
     cx: &App,
 ) -> Task<Vec<PreviewStatDelta>> {
-    let task = store.query(move |wb| wb.preview_skill_edit(edit), cx);
+    let task = session.query(move |wb| wb.preview_skill_edit(edit), cx);
     cx.background_spawn(async move { task.await.unwrap_or_default() })
 }
 
 /// Starts a diff preview task if `should_query` and hover stat diffs are enabled, returning the
 /// current build revision alongside the background task.
 pub(super) fn start_diff_preview(
-    store: &WorkbenchStore,
+    session: &SessionController,
     should_query: bool,
     edit: SkillEditPreview,
     cx: &App,
 ) -> Option<(u64, Task<Vec<PreviewStatDelta>>)> {
-    if !should_query || !show_skill_diffs(store) {
+    if !should_query || !show_skill_diffs(session) {
         return None;
     }
-    let revision = store.build_revision();
-    Some((revision, query_skill_edit_preview(store, edit, cx)))
+    let revision = session.build_revision();
+    Some((revision, query_skill_edit_preview(session, edit, cx)))
 }
 
 /// Hover state and cached stat-diff preview for an enabled toggle checkbox.
@@ -231,7 +231,7 @@ impl HoverDiffState {
         should_query: bool,
         edit: SkillEditPreview,
         field: fn(&mut T) -> &mut Self,
-        entity_store: fn(&T) -> &Entity<WorkbenchStore>,
+        entity_session: fn(&T) -> &Entity<SessionController>,
         cx: &mut Context<T>,
     ) {
         field(this).hovered = hovered;
@@ -240,8 +240,8 @@ impl HoverDiffState {
             cx.notify();
             return;
         }
-        let store_ref = entity_store(this).read(cx);
-        let Some((revision, task)) = start_diff_preview(store_ref, should_query, edit, cx) else {
+        let session_ref = entity_session(this).read(cx);
+        let Some((revision, task)) = start_diff_preview(session_ref, should_query, edit, cx) else {
             field(this).deltas.clear();
             field(this).task = None;
             cx.notify();
@@ -250,7 +250,7 @@ impl HoverDiffState {
         field(this).task = Some(cx.spawn(async move |weak, cx| {
             let deltas = task.await;
             let _ = weak.update(cx, |view, cx| {
-                if entity_store(view).read(cx).build_revision() == revision {
+                if entity_session(view).read(cx).build_revision() == revision {
                     field(view).deltas = deltas;
                     cx.notify();
                 }

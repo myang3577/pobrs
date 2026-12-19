@@ -2,11 +2,11 @@
 
 use gpui::{Context, Entity, Subscription, Window, div, prelude::*, px};
 use pob_core::Game;
-use pob_workbench::BuildView;
+use pob_session::BuildView;
 use rubigo::{Select, SelectEntry, SelectEvent};
 
 use super::game_metadata::{ascendancies_for_class, classes_for_game};
-use crate::workbench::{AscendancyEntry, AscendancyKind};
+use crate::session::{AscendancyEntry, AscendancyKind};
 
 /// A pending class change that requires user confirmation because allocated passive nodes would
 /// disconnect from the new class start.

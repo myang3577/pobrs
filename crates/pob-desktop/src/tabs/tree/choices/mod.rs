@@ -8,27 +8,27 @@ pub(crate) mod tattoo;
 pub(crate) mod variant;
 
 use gpui::{AnyElement, App, Context, Entity, SharedString, Window};
-use pob_workbench::BuildView;
+use pob_session::BuildView;
 use rubigo::{Button, Modal, Select, SelectEntry, SelectOption};
 
 use self::attribute::{AttributePickerState, HeldAttributeKeys};
 use self::note::NodeNoteState;
 use self::tattoo::TattooPickerState;
 use self::variant::VariantPickerState;
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// Allocates `path` when it spans multiple nodes, otherwise toggles `node_id`.
 pub(crate) fn allocate_path_or_node(
-    store: &mut WorkbenchStore,
+    session: &mut SessionController,
     node_id: u32,
     path: Vec<u32>,
     mode: u32,
-    cx: &mut Context<WorkbenchStore>,
+    cx: &mut Context<SessionController>,
 ) {
     if path.len() >= 2 {
-        store.run_edit(move |wb| wb.allocate_passive_nodes(&path, mode), cx);
+        session.run_edit(move |wb| wb.allocate_passive_nodes(&path, mode), cx);
     } else {
-        store.run_edit(move |wb| wb.toggle_passive_node(node_id, mode), cx);
+        session.run_edit(move |wb| wb.toggle_passive_node(node_id, mode), cx);
     }
 }
 
@@ -80,7 +80,7 @@ impl<T: GenerationScoped> TargetSlot<T> {
 
 /// Shared workbench and entity handles for rendering a tree modal or popover.
 pub(crate) struct ModalContext<'a, 'b, V: 'static, S> {
-    pub(crate) store: &'a Entity<WorkbenchStore>,
+    pub(crate) session: &'a Entity<SessionController>,
     pub(crate) access: fn(&mut V) -> &mut S,
     pub(crate) cx: &'a Context<'b, V>,
 }
@@ -217,19 +217,19 @@ impl ChoicesState {
     pub(crate) fn render<V: 'static>(
         &self,
         build: Option<&BuildView>,
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         access: &ChoiceModalAccess<V>,
         cx: &Context<V>,
     ) -> Option<AnyElement> {
         if let Some(el) = self.attribute.render(ModalContext {
-            store,
+            session,
             access: access.attribute,
             cx,
         }) {
             return Some(el);
         }
         if let Some(el) = self.variant.render(ModalContext {
-            store,
+            session,
             access: access.variant,
             cx,
         }) {
@@ -239,7 +239,7 @@ impl ChoicesState {
             && let Some(el) = self.tattoo.render(
                 build,
                 ModalContext {
-                    store,
+                    session,
                     access: access.tattoo,
                     cx,
                 },
@@ -248,7 +248,7 @@ impl ChoicesState {
             return Some(el);
         }
         self.note.render(ModalContext {
-            store,
+            session,
             access: access.note,
             cx,
         })

@@ -8,13 +8,14 @@ use gpui::{
 };
 use pob_build::{MinionSource, SkillChoicesUpdate};
 use pob_core::{CalcMode, Game};
-use pob_workbench::BuildView;
-use pob_workbench::views::calcs_tab::{CalcsOptions, CalcsSelection, clamped_group_index};
-use pob_workbench::views::compare::calcs::{SkillHeaderLabels, compared_calcs_edit};
-use pob_workbench::views::compare::primary_label;
+use pob_session::BuildView;
+use pob_session::views::calcs_tab::{CalcsOptions, CalcsSelection, clamped_group_index};
+use pob_session::views::compare::calcs::{SkillHeaderLabels, compared_calcs_edit};
+use pob_session::views::compare::primary_label;
 use rubigo::{Checkbox, Theme};
 
 use super::super::ComparedBuilds;
+use crate::session::SessionController;
 use crate::tabs::calcs::card::{LABEL_COLUMN_WIDTH, row_label};
 use crate::tabs::calcs::details::{GroupSummary, SkillDetails, SkillDetailsHost, shows_stat_sets};
 use crate::tabs::calcs::details_card::{SHOW_MINION_HELP, count_box, detail_row};
@@ -22,7 +23,6 @@ use crate::tabs::calcs::inspection::{
     CalcsSource, InspectQuery, InspectStatus, Inspected, Inspection,
 };
 use crate::widgets::{colors, form};
-use crate::workbench::WorkbenchStore;
 
 /// Which build a side shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -61,7 +61,7 @@ pub(super) struct SideChanged;
 pub(in crate::tabs::compare) struct CalcsSide {
     side: Side,
     model: Entity<ComparedBuilds>,
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     active: bool,
     /// What the shown choices belong to: the active build generation or the compared position.
     started: Option<(u64, Option<usize>)>,
@@ -82,15 +82,15 @@ impl CalcsSide {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let store = model.read(cx).store().clone();
+        let session = model.read(cx).session().clone();
         let (details, mut subscriptions) =
             SkillDetails::new(side.prefix(), "Calc Mode", window, cx);
-        subscriptions.push(cx.observe(&store, |side, _, cx| side.sync(cx)));
+        subscriptions.push(cx.observe(&session, |side, _, cx| side.sync(cx)));
         subscriptions.push(cx.observe(&model, |side, _, cx| side.sync(cx)));
         Self {
             side,
             model,
-            store,
+            session,
             active: false,
             started: None,
             selection: None,
@@ -111,7 +111,7 @@ impl CalcsSide {
     /// The build of the side.
     pub(in crate::tabs::compare) fn build<'a>(&self, cx: &'a App) -> Option<&'a BuildView> {
         match self.side {
-            Side::Primary => self.store.read(cx).build(),
+            Side::Primary => self.session.read(cx).build(),
             Side::Compared => self.model.read(cx).compared(),
         }
     }
@@ -153,7 +153,7 @@ impl CalcsSide {
 
     fn revision(&self, cx: &App) -> u64 {
         match self.side {
-            Side::Primary => self.store.read(cx).build_revision(),
+            Side::Primary => self.session.read(cx).build_revision(),
             Side::Compared => self.model.read(cx).revision(),
         }
     }
@@ -161,7 +161,7 @@ impl CalcsSide {
     /// The build the choices belong to: a new active build or another compared build starts over.
     fn start_key(&self, cx: &App) -> (u64, Option<usize>) {
         match self.side {
-            Side::Primary => (self.store.read(cx).build_generation(), None),
+            Side::Primary => (self.session.read(cx).build_generation(), None),
             Side::Compared => (0, self.model.read(cx).active()),
         }
     }
@@ -211,10 +211,15 @@ impl CalcsSide {
                 target: options.target(group_index),
                 revision: self.revision(cx),
             });
-        let store = self.store.clone();
+        let session = self.session.clone();
         let query = self.query.clone();
-        self.inspection
-            .request(&store, query, cx, |side| &mut side.inspection, Self::loaded);
+        self.inspection.request(
+            &session,
+            query,
+            cx,
+            |side| &mut side.inspection,
+            Self::loaded,
+        );
         self.loaded(cx);
     }
 
@@ -262,8 +267,8 @@ impl SkillDetailsHost for CalcsSide {
             return;
         };
         match self.side {
-            Side::Primary => self.store.update(cx, |store, cx| {
-                store.run_edit(
+            Side::Primary => self.session.update(cx, |session, cx| {
+                session.run_edit(
                     move |workbench| {
                         workbench.update_calcs_skill_choices(group_index, active_skill, &update)
                     },

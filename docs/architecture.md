@@ -14,16 +14,16 @@ and PoE 2 builds inside one application.
    producer (Lua export sync today, direct GGPK extraction if needed later) is replaceable without
    touching the engine or UI.
 4. **Native desktop shell**: Render the desktop application in GPUI (`crates/pob-desktop` and
-   `crates/rubigo`) directly over `pob-workbench` and `pob-tree-model`.
+   `crates/rubigo`) directly over `pob-session` and `pob-tree-model`.
 
 ## Crate Workspace Layout
 
 ```mermaid
 flowchart TD
-    DESKTOP["crates/pob-desktop (GPUI app shell)"] --> WORKBENCH["crates/pob-workbench (desktop state and views)"]
+    DESKTOP["crates/pob-desktop (GPUI app shell)"] --> SESSION["crates/pob-session (desktop state and views)"]
     DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
     DESKTOP --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
-    WORKBENCH --> APP["crates/pob-build (build facade for both games)"]
+    SESSION --> APP["crates/pob-build (build facade for both games)"]
     TREEMODEL --> APP
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
@@ -48,14 +48,14 @@ flowchart TD
 - **`crates/pob-build`**: `BuildState` manages the active build and the loaded `GameData` for both
   games. It handles game switching, build import/export, undo history, passive tree editing,
   node power, and summary view models.
-- **`crates/pob-workbench`**: Synchronous desktop API for build views, edits, saved builds, shared
+- **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, and visual assets. It runs on `pob-build` and lets the desktop
   shell choose how to schedule work.
 - **`crates/pob-tree-model`**: The passive tree as data, without a UI toolkit: the positioned
   graph with orbit arcs and background art, the camera (pan, zoom, fit), the hit test, paths and
   Shift traces, the search, the art of each node and connector state, and the draw list. The draw
   list is an ordered list of sprites, connectors, strokes, fills, and labels in view pixels,
-  culled to the view, that a renderer paints. `pob-tree-model` and `pob-workbench` do not depend
+  culled to the view, that a renderer paints. `pob-tree-model` and `pob-session` do not depend
   on each other: the desktop shell gives the tree model the marks of the build.
 - **`crates/pob-data-gen`**: Deterministic offline compiler that reads pinned upstream
   `PathOfBuilding` and `PathOfBuilding-PoE2` Lua `src/Data/` and `src/TreeData/` tables and emits
@@ -65,7 +65,7 @@ flowchart TD
   stat snapshots, runs `pob-build`, compares outputs under tolerance rules, and produces scorecards.
 - **`crates/rubigo`**: Shared theme, fonts, and generic GPUI controls.
 - **`crates/pob-desktop`**: Native GPUI desktop application (`pobrs` binary) built on `rubigo`,
-  `pob-workbench`, and `pob-tree-model`: window shell, header, sidebar, tabs, modals, keyboard
+  `pob-session`, and `pob-tree-model`: window shell, header, sidebar, tabs, modals, keyboard
   actions, and visual assets.
 
 ## Data Strategy
@@ -178,7 +178,7 @@ Implemented:
 - **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
   offense and defense calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
-- **Desktop workbench**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-workbench`). It has
+- **Desktop workbench**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-session`). It has
   the Import/Export Build, Notes, Configuration, Tree, Skills, Items, Calcs, Party, and Compare
   tabs, the sidebar stat list of upstream with its breakdowns, saved builds, and undo and redo.
 - **Passive tree**: `pob-tree-model` geometry and tiled CPU rasterizer in `pob-desktop` with search

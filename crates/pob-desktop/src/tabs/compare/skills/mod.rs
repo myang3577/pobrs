@@ -47,10 +47,10 @@ pub(crate) struct CompareSkills {
 impl CompareSkills {
     /// The view of the builds of `model`.
     pub(crate) fn new(model: Entity<ComparedBuilds>, cx: &mut Context<Self>) -> Self {
-        let store = model.read(cx).store().clone();
+        let session = model.read(cx).session().clone();
         let subscriptions = vec![
             cx.observe(&model, |_, _, cx| cx.notify()),
-            cx.observe(&store, |view, _, cx| view.sync_manifest(cx)),
+            cx.observe(&session, |view, _, cx| view.sync_manifest(cx)),
         ];
         let mut view = Self {
             model,
@@ -80,11 +80,11 @@ impl CompareSkills {
 
     /// Reads the art of the game of the active build when the game changes.
     fn sync_manifest(&mut self, cx: &mut Context<Self>) {
-        let store = self.model.read(cx).store().read(cx);
-        let game = store.build().map(|build| build.game);
+        let session = self.model.read(cx).session().read(cx);
+        let game = session.build().map(|build| build.game);
         if game != self.manifest_game {
             self.manifest =
-                game.and_then(|game| store.workbench().game_asset_manifest(game).ok().flatten());
+                game.and_then(|game| session.workbench().game_asset_manifest(game).ok().flatten());
             self.manifest_game = game;
         }
         cx.notify();
@@ -94,7 +94,7 @@ impl CompareSkills {
     fn revision(&self, primary: bool, cx: &App) -> u64 {
         let model = self.model.read(cx);
         if primary {
-            model.store().read(cx).build_revision()
+            model.session().read(cx).build_revision()
         } else {
             model.revision()
         }
@@ -133,7 +133,7 @@ impl CompareSkills {
             return;
         };
         let (primary, group_index) = (gem.primary, gem.group_index);
-        let query = model.store().read(cx).query(
+        let query = model.session().read(cx).query(
             move |workbench| {
                 if primary {
                     workbench.skill_group_gem_states(group_index)

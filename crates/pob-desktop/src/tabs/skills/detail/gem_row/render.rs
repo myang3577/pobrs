@@ -8,8 +8,8 @@ use gpui::{
 };
 use pob_build::GemUpdate;
 use pob_core::Game;
-use pob_workbench::views::skill_views::GemView;
-use pob_workbench::views::skill_views::display::{gem_count_tooltip, shows_gem_count};
+use pob_session::views::skill_views::GemView;
+use pob_session::views::skill_views::display::{gem_count_tooltip, shows_gem_count};
 use rubigo::{Button, Checkbox, Theme};
 
 use super::super::previews::{bounds_probe, show_skill_diffs};
@@ -52,8 +52,8 @@ impl GemRowControls {
                             ..GemUpdate::default()
                         }
                     };
-                    this.store
-                        .update(cx, |store, cx| store.update_gem(gi, idx, patch, cx));
+                    this.session
+                        .update(cx, |session, cx| session.update_gem(gi, idx, patch, cx));
                 })),
             );
         }
@@ -71,7 +71,7 @@ impl GemRowControls {
             .then(|| gem.and_then(|g| g.color.as_deref()))
             .flatten()
             .map(|c| colors::gem_color(Some(c), theme.colors.text));
-        let show_diffs = show_skill_diffs(self.store.read(cx));
+        let show_diffs = show_skill_diffs(self.session.read(cx));
         let tip: Option<AnyElement> = self
             .hovered_quality
             .then(|| {
@@ -132,7 +132,7 @@ impl GemRowControls {
                 )
                 .into_any_element();
         };
-        let show_diffs = show_skill_diffs(self.store.read(cx));
+        let show_diffs = show_skill_diffs(self.session.read(cx));
         let heading = if gem.enabled {
             "Disabling this gem will give you"
         } else {
@@ -160,8 +160,8 @@ impl GemRowControls {
                 )
                 .disabled(gem.is_granted)
                 .on_change(cx.listener(move |this, _, _, cx| {
-                    this.store
-                        .update(cx, |store, cx| store.toggle_gem(gi, idx, cx));
+                    this.session
+                        .update(cx, |session, cx| session.toggle_gem(gi, idx, cx));
                 })),
             )
             .when_some(tip, ParentElement::child)
@@ -172,7 +172,7 @@ impl GemRowControls {
 impl Render for GemRowControls {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
-        let game = self.store.read(cx).active_game();
+        let game = self.session.read(cx).active_game();
         let gem = self.gem.as_ref();
         let disabled_row = gem.is_some_and(|g| !g.enabled);
         let can_remove = gem.is_some_and(|g| !g.is_granted);
@@ -255,8 +255,8 @@ impl Render for GemRowControls {
                             .h(px(20.))
                             .disabled(!can_remove)
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.store
-                                    .update(cx, |store, cx| store.remove_gem(gi, idx, cx));
+                                this.session
+                                    .update(cx, |session, cx| session.remove_gem(gi, idx, cx));
                             })),
                     ),
             )

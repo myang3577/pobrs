@@ -19,9 +19,9 @@ use crate::dialogs::builds::list::{BuildListHandlers, render_build_list, render_
 use crate::dialogs::builds::rules::{
     BuildQuery, BuildSort, SelectedRow, search_placeholder, visible_rows,
 };
+use crate::session::SessionController;
 use crate::tabs::compare::bars::probe;
 use crate::widgets::form;
-use crate::workbench::WorkbenchStore;
 
 /// What the user did in the list.
 pub(super) enum FolderEvent {
@@ -62,7 +62,7 @@ fn game_list(list: SavedBuildList, game: Game) -> SavedBuildList {
 impl FolderList {
     pub(super) fn new(
         game: Game,
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -99,9 +99,9 @@ impl FolderList {
                 }
             }),
         ];
-        let load = store
+        let load = session
             .read(cx)
-            .query(pob_workbench::Workbench::list_saved_builds, cx);
+            .query(pob_session::Workbench::list_saved_builds, cx);
         let load = cx.spawn(async move |list, cx| {
             let result = load.await;
             let _ = list.update(cx, |list, cx| {

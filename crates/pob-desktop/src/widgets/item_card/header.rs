@@ -6,7 +6,7 @@ use gpui::{
     SharedString, Styled, StyledImage, div, img, prelude::FluentBuilder, px,
 };
 use pob_data_gen::assets::GameAssetManifest;
-use pob_workbench::views::items::card::{ItemDisplay, flanking_badges, item_header_art_keys};
+use pob_session::views::items::card::{ItemDisplay, flanking_badges, item_header_art_keys};
 
 use crate::assets::asset_path;
 

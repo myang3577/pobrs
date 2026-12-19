@@ -7,7 +7,7 @@ use gpui::{
     prelude::*, px,
 };
 use pob_build::{BreakdownEntry, CellBreakdownPart, CellBreakdownView};
-use pob_workbench::views::compare::calcs::{common_value, entry_value, group_mods, mod_type_label};
+use pob_session::views::compare::calcs::{common_value, entry_value, group_mods, mod_type_label};
 use rubigo::{Theme, layers};
 
 use super::CompareCalcs;

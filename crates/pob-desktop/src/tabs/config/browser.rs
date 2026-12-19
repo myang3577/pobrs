@@ -12,11 +12,11 @@ use gpui::{
 };
 use pob_build::ModBrowserEntry;
 use pob_core::Game;
-use pob_workbench::views::config_tab::mod_search::filter;
+use pob_session::views::config_tab::mod_search::filter;
 use rubigo::{Button, List, ListEvent, Modal, TextInput, TextInputEvent, Theme};
 
+use crate::session::SessionController;
 use crate::widgets::form::muted;
-use crate::workbench::WorkbenchStore;
 
 /// Key context of the Mod Browser.
 const CONTEXT: &str = "ModBrowser";
@@ -85,7 +85,7 @@ impl EventEmitter<ModBrowserEvent> for ModBrowser {}
 
 impl ModBrowser {
     pub(super) fn new(
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         game: Game,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -146,7 +146,7 @@ impl ModBrowser {
                 }
             }),
         ];
-        let request = store.read(cx).query(
+        let request = session.read(cx).query(
             move |workbench| workbench.list_mod_browser_entries(game),
             cx,
         );

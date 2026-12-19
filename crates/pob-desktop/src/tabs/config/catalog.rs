@@ -11,9 +11,9 @@ use gpui::{
 };
 use pob_build::ConfigSectionView;
 use pob_core::Game;
-use pob_workbench::views::config_tab::layout::{SectionSize, column_count, section_positions};
+use pob_session::views::config_tab::layout::{SectionSize, column_count, section_positions};
 
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 /// The height of a section before the first measure: a collapsed section.
 const UNMEASURED_HEIGHT: f32 = 34.;
@@ -43,7 +43,7 @@ impl Catalog {
     /// Loads the options of `game`, or forgets them for `None`. `get` finds the catalog and its
     /// game in the view, so that a late response of another game changes nothing.
     pub(crate) fn load<V: 'static>(
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         game: Option<Game>,
         cx: &mut Context<V>,
         get: fn(&mut V) -> (&mut Self, Option<Game>),
@@ -51,7 +51,7 @@ impl Catalog {
         let Some(game) = game else {
             return Self::Unloaded;
         };
-        let request = store
+        let request = session
             .read(cx)
             .query(move |workbench| workbench.list_config_options(game), cx);
         Self::Loading {

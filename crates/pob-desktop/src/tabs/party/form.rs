@@ -1,7 +1,7 @@
 //! The Party import form and effect controls.
 
 use gpui::{Context, IntoElement, div, prelude::*, px};
-use pob_workbench::{edit::party::PartyEdit, views::party_view::PartyView};
+use pob_session::{edit::party::PartyEdit, views::party_view::PartyView};
 use rubigo::{Button, Checkbox};
 
 use super::PartyTab;

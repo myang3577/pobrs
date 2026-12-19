@@ -1,10 +1,10 @@
 //! The stats of both builds under their names, in upstream's spacer blocks (`.compare-stats`).
 
 use gpui::{App, Div, FontWeight, Hsla, IntoElement, SharedString, div, prelude::*, px};
-use pob_workbench::BuildView;
-use pob_workbench::views::DeltaDirection;
-use pob_workbench::views::compare::primary_label;
-use pob_workbench::views::compare::summary::{SummaryRow, summary_blocks};
+use pob_session::BuildView;
+use pob_session::views::DeltaDirection;
+use pob_session::views::compare::primary_label;
+use pob_session::views::compare::summary::{SummaryRow, summary_blocks};
 use rubigo::Theme;
 
 use crate::widgets::colors;

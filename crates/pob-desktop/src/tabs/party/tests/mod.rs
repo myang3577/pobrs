@@ -5,16 +5,16 @@ mod layout;
 use gpui::{Bounds, ClipboardItem, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext};
 use pob_core::build_xml::PartyBox;
 use pob_fixtures::DesktopFixture;
-use pob_workbench::views::party_view::PartyView;
+use pob_session::views::party_view::PartyView;
 
 use super::PartyTab;
 use crate::tabs::test_shell::{TestShell, open_test_shell};
-use crate::{DesktopApp, TabId, WorkbenchStore};
+use crate::{DesktopApp, SessionController, TabId};
 
 struct PartyTest<'a> {
     app: Entity<DesktopApp>,
     tab: Entity<PartyTab>,
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     cx: &'a mut VisualTestContext,
     fixture: DesktopFixture,
 }
@@ -24,7 +24,7 @@ impl<'a> PartyTest<'a> {
         let TestShell {
             fixture,
             app,
-            store,
+            session,
             cx,
         } = open_test_shell(name, (1300., 900.), cx)?;
         let shortcut = if cfg!(target_os = "macos") {
@@ -42,7 +42,7 @@ impl<'a> PartyTest<'a> {
         Some(Self {
             app,
             tab,
-            store,
+            session,
             cx,
             fixture,
         })
@@ -70,8 +70,8 @@ impl<'a> PartyTest<'a> {
     }
 
     fn view(&mut self) -> Option<PartyView> {
-        let party = self.store.read_with(self.cx, |store, _| {
-            store.build().map(|build| build.party.clone())
+        let party = self.session.read_with(self.cx, |session, _| {
+            session.build().map(|build| build.party.clone())
         });
         assert!(party.is_some(), "the fixture has a Party view");
         party

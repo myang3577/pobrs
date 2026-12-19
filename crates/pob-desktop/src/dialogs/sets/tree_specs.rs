@@ -13,8 +13,8 @@ use super::manager::SetManagerEvent;
 use super::tree_url::{ExportTreeDialog, ImportTreeDialog, TreeUrlEvent};
 use super::{SetListRow, SetMeta};
 use crate::dialogs::form_helpers::{dialog_modal_no_close, done_button};
+use crate::session::SessionController;
 use crate::widgets::sets::set_title;
-use crate::workbench::WorkbenchStore;
 
 /// Formats one passive tree spec row for `Manage Passive Trees`.
 #[must_use]
@@ -59,16 +59,16 @@ impl EventEmitter<SetManagerEvent> for TreeSpecManagerModal {}
 impl TreeSpecManagerModal {
     /// Creates `Manage Passive Trees`.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         allow_url_tools: bool,
         cx: &mut Context<Self>,
     ) -> Self {
-        let subscription = cx.observe(&store, |this, _, cx| {
+        let subscription = cx.observe(&session, |this, _, cx| {
             this.core.sync_selection(cx);
             this.refresh_rows_if_needed(cx);
             cx.notify();
         });
-        let core = BuildSetCore::new(store, SetKind::TreeSpec, cx);
+        let core = BuildSetCore::new(session, SetKind::TreeSpec, cx);
         let mut modal = Self {
             core,
             rows: Vec::new(),
@@ -114,13 +114,13 @@ impl TreeSpecManagerModal {
         if !self.url_tools_enabled(cx) {
             return;
         }
-        let store = self.core.store.clone();
+        let session = self.core.session.clone();
         self.url_dialog = Some(if import {
-            let dialog = cx.new(|cx| ImportTreeDialog::new(store, window, cx));
+            let dialog = cx.new(|cx| ImportTreeDialog::new(session, window, cx));
             let sub = Self::subscribe_url_close(&dialog, cx);
             TreeUrlDialog::Import { dialog, _sub: sub }
         } else {
-            let dialog = cx.new(|cx| ExportTreeDialog::new(store, window, cx));
+            let dialog = cx.new(|cx| ExportTreeDialog::new(session, window, cx));
             let sub = Self::subscribe_url_close(&dialog, cx);
             TreeUrlDialog::Export { dialog, _sub: sub }
         });
@@ -193,14 +193,14 @@ impl TreeSpecManagerModal {
         if !self.allow_url_tools {
             return false;
         }
-        let store = self.core.store.read(cx);
-        store.active_game() == Game::Poe1 && store.build().is_some()
+        let session = self.core.session.read(cx);
+        session.active_game() == Game::Poe1 && session.build().is_some()
     }
 
     fn refresh_rows_if_needed(&mut self, cx: &mut Context<Self>) {
         let key = {
-            let store = self.core.store.read(cx);
-            (store.build_generation(), store.build_revision())
+            let session = self.core.session.read(cx);
+            (session.build_generation(), session.build_revision())
         };
         if key == self.rows_key {
             return;
@@ -208,9 +208,9 @@ impl TreeSpecManagerModal {
         self.rows_key = key;
         let query = self
             .core
-            .store
+            .session
             .read(cx)
-            .query(pob_workbench::Workbench::list_tree_spec_rows, cx);
+            .query(pob_session::Workbench::list_tree_spec_rows, cx);
         self.rows_task = Some(cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |modal, cx| {
@@ -225,7 +225,7 @@ impl TreeSpecManagerModal {
     }
 
     fn display_rows(&self, cx: &App) -> Vec<SetListRow> {
-        let Some(build) = self.core.store.read(cx).build() else {
+        let Some(build) = self.core.session.read(cx).build() else {
             return Vec::new();
         };
         let active = build.sets.active_spec;

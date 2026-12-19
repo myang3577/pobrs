@@ -33,7 +33,7 @@ fn link_completion_uses_the_mode_at_submit(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("import_link_mode") else {
         return;
     };
-    let (_, store, tab, cx) = open_import(&fixture, cx);
+    let (_, session, tab, cx) = open_import(&fixture, cx);
     let link = "https://pobb.in/abc";
     enter_code(&tab, link, cx);
     let code_box = tab.read_with(cx, |tab, _| tab.code_box().clone());
@@ -55,12 +55,12 @@ fn link_completion_uses_the_mode_at_submit(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
 
-    let labels = store.read_with(cx, |store, _| {
-        store.workbench().compare_view().map(|view| view.labels)
+    let labels = session.read_with(cx, |session, _| {
+        session.workbench().compare_view().map(|view| view.labels)
     });
     assert_eq!(labels.ok(), Some(vec!["Imported comparison".to_owned()]));
     assert_eq!(
-        store.read_with(cx, |store, _| store.build().map(|build| build.level)),
+        session.read_with(cx, |session, _| session.build().map(|build| build.level)),
         Some(1)
     );
 }

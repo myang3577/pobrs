@@ -7,11 +7,11 @@ use std::time::Duration;
 
 use gpui::Context;
 use pob_build::CancelToken;
-use pob_workbench::WorkbenchError;
-use pob_workbench::views::items::database::DatabaseKind;
+use pob_session::SessionError;
+use pob_session::views::items::database::DatabaseKind;
 
 use super::{DatabaseBrowser, ListState};
-use crate::workbench::CancelableTask;
+use crate::session::CancelableTask;
 
 /// Items of one request.
 const REQUEST_SIZE: usize = 32;
@@ -58,7 +58,7 @@ impl DatabaseBrowser {
         kind: DatabaseKind,
         key: &RankKey,
         texts: Vec<String>,
-        result: Result<Vec<Option<f64>>, WorkbenchError>,
+        result: Result<Vec<Option<f64>>, SessionError>,
         cx: &mut Context<Self>,
     ) {
         let Some(picker) = self.pickers.get_mut(&kind) else {
@@ -92,7 +92,7 @@ impl DatabaseBrowser {
             self.rank_tasks.remove(&kind);
             return;
         };
-        let store = self.store.clone();
+        let session = self.session.clone();
         let cancel = CancelToken::new();
         let token = cancel.clone();
         let task = cx.spawn(async move |this, cx| {
@@ -101,8 +101,8 @@ impl DatabaseBrowser {
             }
             let request = texts.clone();
             let stat = key.1.clone();
-            let query = store.read_with(cx, |store, cx| {
-                store.query(move |wb| wb.rank_items(&stat, request, None, &token), cx)
+            let query = session.read_with(cx, |session, cx| {
+                session.query(move |wb| wb.rank_items(&stat, request, None, &token), cx)
             });
             let result = query.await;
             let _ = this.update(cx, |this, cx| {
