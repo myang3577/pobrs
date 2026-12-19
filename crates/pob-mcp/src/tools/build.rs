@@ -64,7 +64,8 @@ pub(crate) struct SummaryStat {
     pub(crate) value: String,
     /// Text after the value.
     pub(crate) note: Option<String>,
-    /// The `stat` argument of `get_breakdown` for this stat. `null` when it has no breakdown.
+    /// The `stat` argument of `get_breakdown` for this stat. `null` when the sidebar has no
+    /// breakdown for it.
     pub(crate) breakdown: Option<String>,
 }
 

@@ -104,7 +104,12 @@ fn a_breakdown_lists_the_parts_of_a_stat() -> TestResult {
         .get_breakdown(&window, "NoSuchStat")
         .err()
         .ok_or("a breakdown of an unknown stat")?;
-    assert!(error.to_string().contains("has no breakdown"), "{error}");
+    assert!(
+        error
+            .to_string()
+            .contains("has no breakdown of `NoSuchStat`"),
+        "{error}"
+    );
     Ok(())
 }
 
