@@ -2,7 +2,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::AppError;
+use pob_app::BuildError;
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 
@@ -58,11 +58,11 @@ impl Workbench {
     pub fn share_item(&self, item_id: u32) -> Result<Vec<SharedItemView>, WorkbenchError> {
         let (game, item) = {
             let state = self.lock()?;
-            let doc = state.active_build().ok_or(AppError::NoActiveBuild)?;
+            let doc = state.active_build().ok_or(BuildError::NoActiveBuild)?;
             let item = doc.items.iter().find(|item| item.id == item_id).cloned();
             (doc.game, item)
         };
-        let item = item.ok_or_else(|| AppError::NotFound(format!("item {item_id}")))?;
+        let item = item.ok_or_else(|| BuildError::NotFound(format!("item {item_id}")))?;
         self.shared_items.add(game, &item)?;
         self.shared_item_views(game)
     }

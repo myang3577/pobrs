@@ -1,6 +1,6 @@
 //! First and repeated `PoE` 1 seed searches through the desktop finder.
 
-use pob_app::{AppState, CancelToken, GameBundle, TimelessModFilter, TimelessSeedSearchRequest};
+use pob_app::{BuildState, CancelToken, GameData, TimelessModFilter, TimelessSeedSearchRequest};
 use pob_data_gen::game_data::TimelessLuts;
 
 use super::load::CorpusBuild;
@@ -27,24 +27,24 @@ pub(super) struct SeedBench {
 /// Starts with a fresh reader because earlier evaluations can load LUTs for equipped jewels.
 pub(super) fn run_timeless(
     build: &CorpusBuild,
-    bundle: &GameBundle,
+    game_data: &GameData,
     iterations: usize,
 ) -> Result<TimelessBench, String> {
-    let mut bundle = bundle.clone();
-    bundle.data.timeless = TimelessLuts::new(
-        bundle
+    let mut game_data = game_data.clone();
+    game_data.data.timeless = TimelessLuts::new(
+        game_data
             .data
             .timeless
             .dir()
             .ok_or("missing timeless LUT directory")?
             .to_path_buf(),
     );
-    let mut state = AppState::new();
+    let mut state = BuildState::new();
     // Import without game data so equipped jewels cannot preload the search tables.
     state
         .import_build(&build.xml)
         .map_err(|err| err.to_string())?;
-    state.load_bundle(bundle);
+    state.load_game_data(game_data);
     let socket = select_socket(&state)?;
     let searches = SEARCHES
         .iter()
@@ -53,7 +53,7 @@ pub(super) fn run_timeless(
     Ok(TimelessBench { socket, searches })
 }
 
-fn select_socket(state: &AppState) -> Result<u32, String> {
+fn select_socket(state: &BuildState) -> Result<u32, String> {
     let sockets = state
         .timeless_finder_catalog(SEARCHES[0].0)
         .map_err(|err| err.to_string())?
@@ -66,7 +66,7 @@ fn select_socket(state: &AppState) -> Result<u32, String> {
 }
 
 fn measure_search(
-    state: &AppState,
+    state: &BuildState,
     socket: u32,
     (jewel_type, jewel, mod_id, seeds): (u8, &'static str, &'static str, usize),
     iterations: usize,

@@ -146,7 +146,7 @@ fn check_switching_games_at_the_same_view_size_recomputes_fit_and_reset_view(
         group.x = -3000.0;
         group.y = 5000.0;
     }
-    fixture.write_bundle("data", &poe2_tree, &desktop_game_data(Game::Poe2)?)?;
+    fixture.write_game_data_with_tree("data", &poe2_tree, &desktop_game_data(Game::Poe2)?)?;
     let store = make_store(&fixture, &data, &[Game::Poe1, Game::Poe2], Game::Poe1, cx)?;
     let for_tab = store.clone();
     let (tab, visual) = cx.add_window_view(move |window, cx| TreeTab::new(for_tab, window, cx));

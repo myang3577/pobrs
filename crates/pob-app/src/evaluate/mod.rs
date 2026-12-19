@@ -56,7 +56,7 @@ pub use progress::{Labyrinth, PlayerProgress};
 pub(crate) use replaced_jewel::evaluate_with_replaced_jewel;
 pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 
-use crate::{AppError, GameBundle};
+use crate::{BuildError, GameData};
 
 /// Damage stats of a skill that its minion also has.
 const MINION_DAMAGE_STATS: [&str; 8] = [
@@ -259,43 +259,43 @@ pub fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
 
 fn resolve_eval_tree<'a>(
     doc: &BuildDocument,
-    bundle: &'a GameBundle,
-) -> Result<&'a PassiveTreeData, AppError> {
-    if doc.game != bundle.game {
-        return Err(AppError::GameMismatch {
+    game_data: &'a GameData,
+) -> Result<&'a PassiveTreeData, BuildError> {
+    if doc.game != game_data.game {
+        return Err(BuildError::GameMismatch {
             build: doc.game,
-            bundle: bundle.game,
+            data_game: game_data.game,
         });
     }
     let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
-    bundle.tree_for_version(spec_version)
+    game_data.tree_for_version(spec_version)
 }
 
 /// Calculates a build with the engine of its game.
 ///
 /// # Errors
 ///
-/// Returns [`AppError::GameMismatch`] when `bundle` belongs to another game than `doc`,
-/// [`AppError::UnknownTreeVersion`] when `bundle` does not have the tree of the active spec, and
-/// [`AppError::Calc`] when the engine rejects the build.
+/// Returns [`BuildError::GameMismatch`] when `game_data` and `doc` belong to different games,
+/// [`BuildError::UnknownTreeVersion`] when the tree of the active spec is missing, and
+/// [`BuildError::Calc`] when the engine rejects the build.
 pub fn evaluate_build(
     doc: &BuildDocument,
-    bundle: &GameBundle,
-) -> Result<UnifiedCalcOutput, AppError> {
-    evaluate_request(doc, bundle, &CalcRequest::default(), None).map(|(output, _)| output)
+    game_data: &GameData,
+) -> Result<UnifiedCalcOutput, BuildError> {
+    evaluate_request(doc, game_data, &CalcRequest::default(), None).map(|(output, _)| output)
 }
 
 /// Calculates top-level and minion summary stats without per-hand tables or breakdowns, for batch
 /// sweeps such as node power and anoint ranking.
 pub(crate) fn evaluate_summary(
     doc: &BuildDocument,
-    bundle: &GameBundle,
-) -> Result<UnifiedCalcOutput, AppError> {
+    game_data: &GameData,
+) -> Result<UnifiedCalcOutput, BuildError> {
     let request = CalcRequest {
         purpose: CalcPurpose::Summary,
         ..CalcRequest::default()
     };
-    evaluate_request(doc, bundle, &request, None).map(|(output, _)| output)
+    evaluate_request(doc, game_data, &request, None).map(|(output, _)| output)
 }
 
 /// Calculates like [`evaluate_build`], with what the app shows besides the stats: the skills that
@@ -306,8 +306,8 @@ pub(crate) fn evaluate_summary(
 /// Returns the errors of [`evaluate_build`].
 pub fn evaluate_shown_build(
     doc: &BuildDocument,
-    bundle: &GameBundle,
-) -> Result<UnifiedCalcOutput, AppError> {
+    game_data: &GameData,
+) -> Result<UnifiedCalcOutput, BuildError> {
     let request = CalcRequest {
         lists: CalcLists {
             unpayable_skills: true,
@@ -316,20 +316,20 @@ pub fn evaluate_shown_build(
         config_usage: true,
         ..CalcRequest::default()
     };
-    evaluate_request(doc, bundle, &request, None).map(|(output, _)| output)
+    evaluate_request(doc, game_data, &request, None).map(|(output, _)| output)
 }
 
 /// Calculates a build, and returns the results of the queries of `request`. `replaced` takes the
 /// place of the jewel of its socket.
 fn evaluate_request(
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
     request: &CalcRequest<'_>,
     replaced: Option<ReplacedJewel<'_>>,
-) -> Result<(UnifiedCalcOutput, Vec<ModQueryResult>), AppError> {
-    let tree = resolve_eval_tree(doc, bundle)?;
-    let data = &bundle.data;
-    let (mut output, results) = match &bundle.constants {
+) -> Result<(UnifiedCalcOutput, Vec<ModQueryResult>), BuildError> {
+    let tree = resolve_eval_tree(doc, game_data)?;
+    let data = &game_data.data;
+    let (mut output, results) = match &game_data.constants {
         GameConstants::Poe1(constants) => {
             let game = pob_poe1::calc::Poe1GameData {
                 tree,
@@ -344,7 +344,7 @@ fn evaluate_request(
                 }
                 None => pob_poe1::calc::calculate_request(doc, &game, request),
             }
-            .map_err(|err| AppError::Calc(err.to_string()))?;
+            .map_err(|err| BuildError::Calc(err.to_string()))?;
             (
                 poe1_output(
                     result.output,
@@ -430,31 +430,31 @@ fn poe2_output(result: pob_poe2::calc::CalcResult) -> UnifiedCalcOutput {
 ///
 /// # Errors
 ///
-/// Returns [`AppError::GameMismatch`] when `bundle` belongs to another game than `doc`,
-/// [`AppError::UnknownTreeVersion`] when `bundle` does not have the tree of the active spec, and
-/// [`AppError::Calc`] when the lookup table of a timeless jewel cannot be read.
+/// Returns [`BuildError::GameMismatch`] when `game_data` and `doc` belong to different games,
+/// [`BuildError::UnknownTreeVersion`] when the tree of the active spec is missing, and
+/// [`BuildError::Calc`] when the lookup table of a timeless jewel cannot be read.
 pub fn passive_tree_annotations(
     doc: &BuildDocument,
-    bundle: &GameBundle,
-) -> Result<PassiveTreeAnnotations, AppError> {
-    let tree = resolve_eval_tree(doc, bundle)?;
+    game_data: &GameData,
+) -> Result<PassiveTreeAnnotations, BuildError> {
+    let tree = resolve_eval_tree(doc, game_data)?;
     match doc.game {
-        Game::Poe1 => pob_poe1::calc::passive_tree_annotations(doc, tree, &bundle.data)
-            .map_err(|err| AppError::Calc(err.to_string())),
+        Game::Poe1 => pob_poe1::calc::passive_tree_annotations(doc, tree, &game_data.data)
+            .map_err(|err| BuildError::Calc(err.to_string())),
         Game::Poe2 => Ok(pob_poe2::calc::passive_tree_annotations(
             doc,
             tree,
-            &bundle.data,
+            &game_data.data,
         )),
     }
 }
 
-/// Returns all jewel radii of `bundle`, in upstream `data.jewelRadii` order and tree units.
+/// Returns all jewel radii of `game_data`, in upstream `data.jewelRadii` order and tree units.
 #[must_use]
-pub fn jewel_radii(bundle: &GameBundle) -> Vec<JewelRadiusDef> {
-    match bundle.game {
+pub fn jewel_radii(game_data: &GameData) -> Vec<JewelRadiusDef> {
+    match game_data.game {
         Game::Poe1 => pob_poe1::calc::jewel_radii(),
-        Game::Poe2 => pob_poe2::calc::jewel_radii(&bundle.data),
+        Game::Poe2 => pob_poe2::calc::jewel_radii(&game_data.data),
     }
 }
 

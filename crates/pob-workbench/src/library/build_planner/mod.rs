@@ -122,11 +122,11 @@ impl Workbench {
         tree_spec: u32,
         current: Option<&str>,
     ) -> Result<String, WorkbenchError> {
-        let app_state = self.lock()?;
+        let build_state = self.lock()?;
         let index = usize::try_from(tree_spec)
             .ok()
             .and_then(|n| n.checked_sub(1));
-        let version = app_state.active_build().and_then(|doc| {
+        let version = build_state.active_build().and_then(|doc| {
             let spec = doc.specs.get(index?)?;
             let version = spec.tree_version.as_deref();
             Some(version.unwrap_or(default_tree_version(doc.game)).to_owned())

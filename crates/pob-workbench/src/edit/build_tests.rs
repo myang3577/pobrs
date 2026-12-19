@@ -118,7 +118,7 @@ fn desktop_new_build_starts_clean_build_for_each_game() -> TestResult {
     let poe2 = state.new_build(Game::Poe2)?;
     assert_eq!(poe2.class_name.as_deref(), Some("Warrior"));
     assert!(!poe2.evaluated);
-    assert_eq!(state.status()?.status.active_game, Game::Poe2);
+    assert_eq!(state.status()?.session_status.active_game, Game::Poe2);
     let exported = state.export_build()?;
     assert!(exported.xml.starts_with("<PathOfBuilding2"));
     Ok(())

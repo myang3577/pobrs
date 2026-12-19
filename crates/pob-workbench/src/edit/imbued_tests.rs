@@ -3,7 +3,7 @@
 use pob_core::Game;
 use serde_json::json;
 
-use crate::tests::{loaded_state, test_bundle_internal};
+use crate::tests::{loaded_state, test_data_internal};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -31,13 +31,13 @@ pub(super) fn skill_of(name: &str, is_support: bool) -> serde_json::Value {
 /// A loaded state whose game data has one support gem and one active gem.
 fn state_with_gems() -> Result<crate::Workbench, Box<dyn std::error::Error>> {
     let state = loaded_state()?;
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
-    bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+    let mut game_data = test_data_internal(Game::Poe1)?;
+    game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "bases": [], "upstream_commit": "test", "game": "poe1",
         "gems": [gem_of("Arrogance Support", true), gem_of("Cleave", false)],
         "skills": [skill_of("Arrogance Support", true), skill_of("Cleave", false)],
     })))?;
-    state.lock()?.load_bundle(bundle);
+    state.lock()?.load_game_data(game_data);
     Ok(state)
 }
 

@@ -73,21 +73,21 @@ const POE2_CHOICES_XML: &str = r#"<PathOfBuilding2><Build level="90" className="
 const MINIMAL_XML: &str = r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree></PathOfBuilding2>"#;
 
-pub(super) fn state_with(xml: &str) -> Result<AppState, AppError> {
-    let mut state = AppState::new();
+pub(super) fn state_with(xml: &str) -> Result<BuildState, BuildError> {
+    let mut state = BuildState::new();
     state.import_build(xml)?;
     Ok(state)
 }
 
-pub(super) fn doc(state: &AppState) -> Result<&BuildDocument, AppError> {
-    state.active_build().ok_or(AppError::NoActiveBuild)
+pub(super) fn doc(state: &BuildState) -> Result<&BuildDocument, BuildError> {
+    state.active_build().ok_or(BuildError::NoActiveBuild)
 }
 
-pub(super) fn expected_export(state: &AppState) -> Result<BuildDocument, AppError> {
+pub(super) fn expected_export(state: &BuildState) -> Result<BuildDocument, BuildError> {
     let active = doc(state)?;
     Ok(export::prepared_export_document(
         active,
-        state.bundle(active.game),
+        state.game_data(active.game),
         state.evaluate_active_build(),
     ))
 }
@@ -112,11 +112,11 @@ fn toggles_passive_node_in_active_spec_only() -> TestResult {
 #[test]
 fn rejects_unknown_passive_node_when_data_is_loaded() -> TestResult {
     let mut state = state_with(MINIMAL_XML)?;
-    // The test bundle only has node 1.
-    state.load_bundle(tests::bundle(Game::Poe2)?);
+    // The test game data has only node 1.
+    state.load_game_data(tests::game_data(Game::Poe2)?);
     assert!(matches!(
         state.toggle_passive_node(99, 0),
-        Err(AppError::NotFound(_))
+        Err(BuildError::NotFound(_))
     ));
     assert!(state.toggle_passive_node(2, 0)?);
     assert!(!state.toggle_passive_node(2, 0)?);
@@ -125,16 +125,16 @@ fn rejects_unknown_passive_node_when_data_is_loaded() -> TestResult {
 
 /// Tree `1 - 2 - 3 - 4` with the branch `2 - 5` and the mastery `6` at node 3. Node 1 is the
 /// class start.
-pub(super) fn tree_bundle(
-    tree: serde_json::Value,
-) -> Result<GameBundle, Box<dyn std::error::Error>> {
-    let mut bundle = tests::bundle(Game::Poe1)?;
-    bundle.tree = serde_json::from_value(tree)?;
-    bundle.trees.insert("3_30".to_owned(), bundle.tree.clone());
-    Ok(bundle)
+pub(super) fn tree_data(tree: serde_json::Value) -> Result<GameData, Box<dyn std::error::Error>> {
+    let mut game_data = tests::game_data(Game::Poe1)?;
+    game_data.tree = serde_json::from_value(tree)?;
+    game_data
+        .trees
+        .insert("3_30".to_owned(), game_data.tree.clone());
+    Ok(game_data)
 }
 
-fn chain_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+fn chain_data() -> Result<GameData, Box<dyn std::error::Error>> {
     let node = |id: u32, kind: &str, edges: &[u32]| {
         serde_json::json!({
             "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
@@ -152,7 +152,7 @@ fn chain_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
             node(4, "normal", &[]), node(5, "normal", &[]), node(6, "mastery", &[]),
         ]
     });
-    tree_bundle(tree)
+    tree_data(tree)
 }
 
 const CHAIN_BUILD: &str = r#"<PathOfBuilding><Build level="10" className="Marauder"/>
@@ -162,7 +162,7 @@ masteryEffects="{6,100}"/></Tree></PathOfBuilding>"#;
 #[test]
 fn unallocating_a_bridge_node_prunes_orphans_but_keeps_unknown_nodes() -> TestResult {
     let mut state = state_with(CHAIN_BUILD)?;
-    state.load_bundle(chain_bundle()?);
+    state.load_game_data(chain_data()?);
     let preview = state.preview_node_toggle(3, 0)?;
     assert!(!preview.allocated);
     assert_eq!(preview.removed_nodes, vec![3, 4, 6]);
@@ -184,14 +184,14 @@ fn unallocating_a_bridge_node_prunes_orphans_but_keeps_unknown_nodes() -> TestRe
 #[test]
 fn the_class_start_node_cannot_be_unallocated() -> TestResult {
     let mut state = state_with(CHAIN_BUILD)?;
-    state.load_bundle(chain_bundle()?);
+    state.load_game_data(chain_data()?);
     assert!(matches!(
         state.toggle_passive_node(1, 0),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     assert!(matches!(
         state.preview_node_toggle(1, 0),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2, 3, 4, 5, 6, 99]);
     assert!(!state.can_undo());
@@ -218,10 +218,16 @@ fn rejects_out_of_range_indexes() -> TestResult {
     let mut state = state_with(RICH_XML)?;
     assert!(matches!(
         state.toggle_skill_group(2),
-        Err(AppError::NotFound(_))
+        Err(BuildError::NotFound(_))
     ));
-    assert!(matches!(state.toggle_gem(0, 2), Err(AppError::NotFound(_))));
-    assert!(matches!(state.toggle_gem(5, 0), Err(AppError::NotFound(_))));
+    assert!(matches!(
+        state.toggle_gem(0, 2),
+        Err(BuildError::NotFound(_))
+    ));
+    assert!(matches!(
+        state.toggle_gem(5, 0),
+        Err(BuildError::NotFound(_))
+    ));
     Ok(())
 }
 
@@ -278,7 +284,7 @@ fn sets_text_config_inputs_by_updating_or_appending() -> TestResult {
     assert_eq!(reparsed, expected_export(&state)?);
     assert!(matches!(
         state.set_config_text(" ", "x"),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     Ok(())
 }
@@ -319,8 +325,8 @@ fn text_config_edit_creates_config_set_and_needs_a_build() -> TestResult {
     state.set_config_text("enemyIsBoss", "Uber")?;
     assert_eq!(doc(&state)?.config_sets.len(), 1);
     assert!(matches!(
-        AppState::new().set_config_text("a", "b"),
-        Err(AppError::NoActiveBuild)
+        BuildState::new().set_config_text("a", "b"),
+        Err(BuildError::NoActiveBuild)
     ));
     Ok(())
 }
@@ -340,12 +346,12 @@ fn rejects_invalid_config_values() -> TestResult {
     for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         assert!(matches!(
             state.set_config_number("enemyLevel".to_owned(), value),
-            Err(AppError::InvalidInput(_))
+            Err(BuildError::InvalidInput(_))
         ));
     }
     assert!(matches!(
         state.set_config_bool(" ".to_owned(), true),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     assert_eq!(
         doc(&state)?.config_sets,
@@ -366,30 +372,30 @@ fn updates_and_clears_notes() -> TestResult {
 
 #[test]
 fn edits_and_exports_need_an_active_build() {
-    let mut state = AppState::new();
+    let mut state = BuildState::new();
     assert!(matches!(
         state.toggle_passive_node(1, 0),
-        Err(AppError::NoActiveBuild)
+        Err(BuildError::NoActiveBuild)
     ));
     assert!(matches!(
         state.toggle_skill_group(0),
-        Err(AppError::NoActiveBuild)
+        Err(BuildError::NoActiveBuild)
     ));
     assert!(matches!(
         state.set_config_bool("a".to_owned(), true),
-        Err(AppError::NoActiveBuild)
+        Err(BuildError::NoActiveBuild)
     ));
     assert!(matches!(
         state.update_notes(String::new()),
-        Err(AppError::NoActiveBuild)
+        Err(BuildError::NoActiveBuild)
     ));
     assert!(matches!(
         state.export_build_xml(),
-        Err(AppError::NoActiveBuild)
+        Err(BuildError::NoActiveBuild)
     ));
     assert!(matches!(
         state.export_build_share_code(),
-        Err(AppError::NoActiveBuild)
+        Err(BuildError::NoActiveBuild)
     ));
 }
 
@@ -500,7 +506,7 @@ fn share_code_decodes_to_the_exported_xml_and_imports_back() -> TestResult {
     let code = state.export_build_share_code()?;
     assert_eq!(decode_share_code(&code)?, state.export_build_xml()?);
 
-    let mut other = AppState::new();
+    let mut other = BuildState::new();
     other.import_build(&code)?;
     assert_eq!(*doc(&other)?, expected_export(&state)?);
     Ok(())

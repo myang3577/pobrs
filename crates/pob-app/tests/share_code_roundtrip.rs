@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::{AppError, AppState, GameBundle, decode_tree_url, evaluate_build};
+use pob_app::{BuildError, BuildState, GameData, decode_tree_url, evaluate_build};
 use pob_core::Game;
 use pob_core::build_xml::{CalculatedResults, lua_tostring};
 use pob_data_gen::tree::PassiveTreeData;
@@ -35,7 +35,7 @@ fn node_entry(
     })
 }
 
-fn minimal_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> {
+fn minimal_data(game: Game) -> Result<GameData, Box<dyn std::error::Error>> {
     let (version, class_name, ascendancy_name, bonus_stat) = match game {
         Game::Poe1 => ("3_30", "Marauder", "Juggernaut", "+20 to Strength"),
         Game::Poe2 => ("0_5", "Sorceress", "Stormweaver", "+20 to Intelligence"),
@@ -61,7 +61,7 @@ fn minimal_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> 
         ]
     });
     let tree: PassiveTreeData = serde_json::from_value(tree_json)?;
-    Ok(GameBundle {
+    Ok(GameData {
         trees: BTreeMap::from([(version.to_owned(), tree.clone())]),
         data: serde_json::from_value(pob_fixtures::complete_game_data(json!({
             "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
@@ -87,14 +87,14 @@ fn starter_xml(game: Game) -> &'static str {
 }
 
 fn verify_game_roundtrip(game: Game) -> TestResult {
-    let bundle = minimal_bundle(game)?;
+    let game_data = minimal_data(game)?;
     let (class_name, ascendancy_name, bandit) = match game {
         Game::Poe1 => ("Marauder", "Juggernaut", Some("Oak".to_owned())),
         Game::Poe2 => ("Sorceress", "Stormweaver", None),
     };
 
-    let mut original = AppState::new();
-    original.load_bundle(bundle.clone());
+    let mut original = BuildState::new();
+    original.load_game_data(game_data.clone());
     original.import_build(starter_xml(game))?;
     original.set_build_header(Some(92), class_name, Some(ascendancy_name), bandit)?;
     original.toggle_passive_node(2, 0)?;
@@ -110,16 +110,16 @@ fn verify_game_roundtrip(game: Game) -> TestResult {
         .active_build()
         .ok_or("missing active build before export")?
         .clone();
-    let original_eval = evaluate_build(&original_doc, &bundle)?;
+    let original_eval = evaluate_build(&original_doc, &game_data)?;
     let share_code = original.export_build_share_code()?;
 
-    let mut reimported = AppState::new();
-    reimported.load_bundle(bundle.clone());
+    let mut reimported = BuildState::new();
+    reimported.load_game_data(game_data.clone());
     let imported = reimported.import_build(&share_code)?;
     let reimported_doc = reimported
         .active_build()
         .ok_or("missing active build after import")?;
-    let reimported_eval = evaluate_build(reimported_doc, &bundle)?;
+    let reimported_eval = evaluate_build(reimported_doc, &game_data)?;
 
     assert_eq!(imported.summary.game, game);
     let life = original_eval
@@ -166,13 +166,13 @@ fn poe2_share_code_roundtrip_preserves_document_and_evaluation() -> TestResult {
 
 #[test]
 fn invalid_share_code_and_xml_return_clear_errors() {
-    let mut state = AppState::new();
+    let mut state = BuildState::new();
     assert!(matches!(
         state.import_build("not-a-valid-share-code"),
-        Err(AppError::ShareCode(_))
+        Err(BuildError::ShareCode(_))
     ));
     assert!(matches!(
         state.import_build("<UnknownRoot/>"),
-        Err(AppError::BuildXml(_))
+        Err(BuildError::BuildXml(_))
     ));
 }

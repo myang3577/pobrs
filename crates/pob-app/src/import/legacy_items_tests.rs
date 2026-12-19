@@ -5,7 +5,7 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use crate::{AppState, BuildPlannerSets, BuildPlannerText, GameBundle, export_xml};
+use crate::{BuildPlannerSets, BuildPlannerText, BuildState, GameData, export_xml};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -15,15 +15,15 @@ fn base(name: &str, item_type: &str, tag: &str) -> Value {
         "granted_skills_have_no_reservation": false})
 }
 
-fn bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
-    let mut bundle = crate::tests::bundle(Game::Poe2)?;
+fn game_data() -> Result<GameData, Box<dyn std::error::Error>> {
+    let mut game_data = crate::tests::game_data(Game::Poe2)?;
     let data = pob_fixtures::complete_game_data(json!({"game": "poe2", "upstream_commit": "test",
         "skills": [], "gems": [],
         "bases": [base("Adorned Coat", "Body Armour", "body_armour"),
             base("Studded Boots", "Boots", "boots")],
         "renamed_bases": {"Armoured Vest": "Adorned Coat", "Steeltoe Boots": "Studded Boots"}}));
-    bundle.data = serde_json::from_value(data)?;
-    Ok(bundle)
+    game_data.data = serde_json::from_value(data)?;
+    Ok(game_data)
 }
 
 const BUILD: &str = r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
@@ -40,9 +40,9 @@ Implicits: 0
 <ItemSet id="1"><Slot name="Body Armour" itemId="1"/><Slot name="Boots" itemId="2"/></ItemSet>
 </Items></PathOfBuilding2>"#;
 
-fn loaded() -> Result<AppState, Box<dyn std::error::Error>> {
-    let mut state = AppState::new();
-    state.load_bundle(bundle()?);
+fn loaded() -> Result<BuildState, Box<dyn std::error::Error>> {
+    let mut state = BuildState::new();
+    state.load_game_data(game_data()?);
     state.import_build(BUILD)?;
     Ok(state)
 }
@@ -59,7 +59,7 @@ fn loaded_items_save_the_renamed_base() -> TestResult {
             "Rarity: MAGIC\nHale Studded Boots of Fire\nImplicits: 0\n+20 to maximum Life",
         ]
     );
-    let saved = export_xml(doc, state.bundle(Game::Poe2), Ok(None));
+    let saved = export_xml(doc, state.game_data(Game::Poe2), Ok(None));
     assert!(saved.contains("Doom Shell\nAdorned Coat"), "{saved}");
     assert!(saved.contains("Hale Studded Boots of Fire"), "{saved}");
     assert!(!saved.contains("Armoured Vest") && !saved.contains("Steeltoe"));

@@ -9,7 +9,7 @@ use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::json;
 
-use crate::tests::{test_bundle_internal, test_state};
+use crate::tests::{test_data_internal, test_state};
 use crate::views::{BuildView, ItemViewCache, SessionView, build_view};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -89,12 +89,12 @@ fn poe1_vaal_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
 
 fn view_for_xml(xml: &str, data: &GameDataBundle) -> Result<BuildView, Box<dyn std::error::Error>> {
     let doc = BuildDocument::parse(xml)?;
-    let mut bundle = test_bundle_internal(doc.game)?;
-    bundle.data = data.clone();
+    let mut game_data = test_data_internal(doc.game)?;
+    game_data.data = data.clone();
     Ok(build_view(
         &doc,
         None,
-        Some(&Arc::new(bundle)),
+        Some(&Arc::new(game_data)),
         None,
         AllocationCounts::default(),
         SessionView::default(),
@@ -104,8 +104,8 @@ fn view_for_xml(xml: &str, data: &GameDataBundle) -> Result<BuildView, Box<dyn s
 
 #[test]
 fn vaal_gem_yields_two_active_skills_and_selects_index_two() -> TestResult {
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
-    bundle.data = poe1_vaal_data()?;
+    let mut game_data = test_data_internal(Game::Poe1)?;
+    game_data.data = poe1_vaal_data()?;
     let xml = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">\
@@ -116,7 +116,7 @@ fn vaal_gem_yields_two_active_skills_and_selects_index_two() -> TestResult {
         </Skill></SkillSet></Skills></PathOfBuilding>";
     let state = test_state();
     state.import_build(xml)?;
-    state.lock()?.load_bundle(bundle);
+    state.lock()?.load_game_data(game_data);
 
     let initial = state.build_view()?.ok_or("missing build view")?;
     assert_eq!(

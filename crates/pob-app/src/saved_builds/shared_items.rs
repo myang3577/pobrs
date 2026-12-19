@@ -8,7 +8,7 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 
 use super::SavedBuildsStore;
-use crate::AppError;
+use crate::BuildError;
 use crate::export::build_to_xml;
 
 /// The shared items of both games in one directory.
@@ -28,7 +28,7 @@ impl SharedItemsStore {
 
     /// Reads the items of a game. A file that cannot be read is an error, so a change never
     /// replaces it.
-    fn read(&self, game: Game) -> Result<BuildDocument, AppError> {
+    fn read(&self, game: Game) -> Result<BuildDocument, BuildError> {
         let name = game.to_string();
         let exists = self.store.list()?.builds.iter().any(|b| b.path == name);
         let xml = if exists {
@@ -43,7 +43,7 @@ impl SharedItemsStore {
         Ok(BuildDocument::parse(&xml)?)
     }
 
-    fn write(&self, doc: &BuildDocument) -> Result<(), AppError> {
+    fn write(&self, doc: &BuildDocument) -> Result<(), BuildError> {
         self.store
             .save(&doc.game.to_string(), &build_to_xml(doc, None))
     }
@@ -53,7 +53,7 @@ impl SharedItemsStore {
     /// # Errors
     ///
     /// Returns an error if the file cannot be read.
-    pub fn list(&self, game: Game) -> Result<Vec<RawItem>, AppError> {
+    pub fn list(&self, game: Game) -> Result<Vec<RawItem>, BuildError> {
         Ok(self.read(game)?.items)
     }
 
@@ -62,7 +62,7 @@ impl SharedItemsStore {
     /// # Errors
     ///
     /// Returns an error if the file cannot be read or written.
-    pub fn add(&self, game: Game, item: &RawItem) -> Result<(), AppError> {
+    pub fn add(&self, game: Game, item: &RawItem) -> Result<(), BuildError> {
         let mut doc = self.read(game)?;
         let last_id = doc.items.iter().map(|item| item.id).max().unwrap_or(0);
         doc.items.push(RawItem {
@@ -77,12 +77,12 @@ impl SharedItemsStore {
     /// # Errors
     ///
     /// Returns an error if no item has the ID, or the file cannot be read or written.
-    pub fn remove(&self, game: Game, id: u32) -> Result<(), AppError> {
+    pub fn remove(&self, game: Game, id: u32) -> Result<(), BuildError> {
         let mut doc = self.read(game)?;
         let count = doc.items.len();
         doc.items.retain(|item| item.id != id);
         if doc.items.len() == count {
-            return Err(AppError::Storage(format!("shared item {id} not found")));
+            return Err(BuildError::Storage(format!("shared item {id} not found")));
         }
         self.write(&doc)
     }
@@ -94,7 +94,7 @@ mod tests {
     use crate::saved_builds::tests::TestResult;
     use crate::tests::TempDir;
 
-    fn item(text: &str) -> Result<RawItem, AppError> {
+    fn item(text: &str) -> Result<RawItem, BuildError> {
         let doc = BuildDocument::parse(&format!(
             "<PathOfBuilding><Build/><Items><Item id=\"7\" variant=\"2\" future=\"kept\">\
              {text}<ModRange id=\"1\" range=\"0.25\"/></Item></Items></PathOfBuilding>"
@@ -102,7 +102,7 @@ mod tests {
         Ok(doc.items[0].clone())
     }
 
-    fn texts(store: &SharedItemsStore, game: Game) -> Result<Vec<(u32, String)>, AppError> {
+    fn texts(store: &SharedItemsStore, game: Game) -> Result<Vec<(u32, String)>, BuildError> {
         Ok(store
             .list(game)?
             .into_iter()

@@ -3,7 +3,7 @@
 
 use pob_core::Game;
 
-use crate::AppError;
+use crate::BuildError;
 
 /// A site of the protocol handler: the `id` of upstream `buildSites.websiteList` and its links.
 struct ProtocolSite {
@@ -77,7 +77,7 @@ fn is_separator(c: char) -> bool {
 /// Returns the build site links of a protocol link, as upstream `ParseImportLinkFromURI` and
 /// `DownloadBuild` read `^pob:[/\\]*<id>[/\\]+(.+)`. `None` when the text is not a protocol link.
 /// An error when its site is not known.
-pub(super) fn find_protocol_link(uri: &str) -> Option<Result<ProtocolLink, AppError>> {
+pub(super) fn find_protocol_link(uri: &str) -> Option<Result<ProtocolLink, BuildError>> {
     let (game, rest) = split_scheme(uri)?;
     let rest = rest.trim_start_matches(is_separator);
     let found = PROTOCOL_SITES
@@ -95,7 +95,7 @@ pub(super) fn find_protocol_link(uri: &str) -> Option<Result<ProtocolLink, AppEr
             })
         });
     Some(found.ok_or_else(|| {
-        AppError::InvalidInput("this protocol link has no known build site".to_owned())
+        BuildError::InvalidInput("this protocol link has no known build site".to_owned())
     }))
 }
 

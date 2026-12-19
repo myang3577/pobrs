@@ -47,7 +47,7 @@ impl OpOutput {
         replaces_build: bool,
     ) -> Result<Self, WorkbenchError> {
         let status = workbench.status()?;
-        let ascendancies = read_ascendancies(workbench, status.status.active_game);
+        let ascendancies = read_ascendancies(workbench, status.session_status.active_game);
         Ok(Self::views(OpResult {
             status,
             build: Some(build),
@@ -74,7 +74,7 @@ impl OpOutput {
             Some(build) => Some(build),
             None => workbench.build_view()?,
         };
-        let ascendancies = read_ascendancies(workbench, status.status.active_game);
+        let ascendancies = read_ascendancies(workbench, status.session_status.active_game);
         Ok(Self::views(OpResult {
             status,
             build,

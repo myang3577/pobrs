@@ -3,8 +3,8 @@
 use pob_core::CalcMode;
 use pob_core::build_xml::BuildDocument;
 
-use crate::state::{active_skill_set_ref, find_choice_group};
-use crate::{AppError, GameBundle};
+use crate::build_state::{active_skill_set_ref, find_choice_group};
+use crate::{BuildError, GameData};
 
 /// What the Calcs tab calculates.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -45,11 +45,11 @@ impl CalcsSkillTarget {
 /// Returns an error when `target` selects a group that `doc` does not have.
 pub(crate) fn check_target(
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
     target: &CalcsSkillTarget,
-) -> Result<(), AppError> {
+) -> Result<(), BuildError> {
     if let Some(group_index) = target.group_index {
-        find_choice_group(doc, &bundle.data, group_index)?;
+        find_choice_group(doc, &game_data.data, group_index)?;
     }
     Ok(())
 }

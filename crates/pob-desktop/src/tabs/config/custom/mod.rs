@@ -9,7 +9,7 @@ mod tests;
 use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, Pixels, Subscription, Window, px,
 };
-use pob_app::{AppError, CustomModifierInput};
+use pob_app::{BuildError, CustomModifierInput};
 use pob_core::Game;
 use pob_workbench::views::config_tab::custom_mods::{
     append_line, default_group, new_group, save_groups,
@@ -91,7 +91,7 @@ fn send_groups(workbench: &Workbench, send: GroupsSend) -> Result<BuildView, Wor
     } else {
         workbench
             .build_view()?
-            .ok_or_else(|| AppError::NoActiveBuild.into())
+            .ok_or_else(|| BuildError::NoActiveBuild.into())
     }
 }
 

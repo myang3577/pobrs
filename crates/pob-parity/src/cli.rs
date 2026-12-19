@@ -4,7 +4,7 @@ use std::ffi::{OsStr, OsString};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use pob_app::GameBundle;
+use pob_app::GameData;
 use pob_core::Game;
 
 use crate::bench::{BenchOptions, run_bench};
@@ -40,8 +40,8 @@ fn parse_game(value: &OsStr) -> Result<Game, String> {
     }
 }
 
-fn load_bundle(game: Game, data: &Path) -> Result<GameBundle, String> {
-    GameBundle::load_from_dir(game, data).map_err(|err| err.to_string())
+fn load_game_data(game: Game, data: &Path) -> Result<GameData, String> {
+    GameData::load_from_dir(game, data).map_err(|err| err.to_string())
 }
 
 /// Runs the command line.
@@ -120,8 +120,8 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
             (text, true)
         }
         "gaps" => {
-            let bundle = load_bundle(parse_game(values["--game"])?, &path("--data"))?;
-            (list_gaps(&path("--corpus"), &bundle)?, true)
+            let game_data = load_game_data(parse_game(values["--game"])?, &path("--data"))?;
+            (list_gaps(&path("--corpus"), &game_data)?, true)
         }
         "bench" => (
             run_bench(&BenchOptions {

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 
 use pob_app::{
-    GameBundle, UnifiedCalcOutput, convert_legacy_formats, drop_disconnected_nodes, evaluate_build,
+    GameData, UnifiedCalcOutput, convert_legacy_formats, drop_disconnected_nodes, evaluate_build,
 };
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
@@ -45,7 +45,7 @@ pub struct VerifyOptions {
 
 /// The game data and the effect matrix of a game.
 pub(crate) struct GameInputs {
-    pub(crate) bundle: GameBundle,
+    pub(crate) game_data: GameData,
     pub(crate) matrix: Matrix,
 }
 
@@ -54,20 +54,20 @@ impl GameInputs {
     ///
     /// # Errors
     ///
-    /// Returns a message if a game bundle or a matrix file is missing or invalid.
+    /// Returns a message if game data or a matrix file is missing or invalid.
     pub(crate) fn load_all(options: &VerifyOptions) -> Result<Vec<Self>, String> {
         thread::scope(|scope| {
             let loading = [Game::Poe1, Game::Poe2].map(|game| {
                 (
-                    scope.spawn(move || GameBundle::load_from_dir(game, &options.data)),
+                    scope.spawn(move || GameData::load_from_dir(game, &options.data)),
                     scope.spawn(move || Matrix::load(&options.corpus, game)),
                 )
             });
             loading
                 .into_iter()
-                .map(|(bundle, matrix)| {
+                .map(|(game_data, matrix)| {
                     Ok(Self {
-                        bundle: bundle
+                        game_data: game_data
                             .join()
                             .map_err(|_| "the game data loader panicked".to_owned())?
                             .map_err(|err| format!("{err}. Run `task export:data`"))?,
@@ -89,7 +89,7 @@ impl GameInputs {
 ///
 /// # Errors
 ///
-/// Returns a message if a game bundle, a corpus directory, or the ledger cannot be read.
+/// Returns a message if game data, a corpus directory, or the ledger cannot be read.
 pub fn verify_corpus(options: &VerifyOptions) -> Result<VerifyReport, String> {
     verify_loaded(&GameInputs::load_all(options)?, options)
 }
@@ -119,17 +119,17 @@ pub(crate) fn verify_loaded(
         .iter()
         .map(|game| {
             let entries = ledger::filter_kind(
-                &entries_by_game[game_index(game.bundle.game)],
+                &entries_by_game[game_index(game.game_data.game)],
                 EntryKind::Matrix,
             );
-            matrix::verify_loaded_with_entries(&game.matrix, &entries, &game.bundle)
+            matrix::verify_loaded_with_entries(&game.matrix, &entries, &game.game_data)
         })
         .collect();
     let poe2 = inputs
         .iter()
-        .find(|game| game.bundle.game == Game::Poe2)
+        .find(|game| game.game_data.game == Game::Poe2)
         .ok_or("no PoE 2 game data")?;
-    let build_export = verify_build_export(&options.corpus, &poe2.bundle, &export_entries)?;
+    let build_export = verify_build_export(&options.corpus, &poe2.game_data, &export_entries)?;
     Ok(VerifyReport::new(games, matrix, build_export))
 }
 
@@ -141,8 +141,8 @@ fn verify_build_sections(
 ) -> Result<Vec<GameVerifyReport>, String> {
     let sections = [CorpusKind::Real, CorpusKind::Synthetic]
         .iter()
-        .flat_map(|&kind| inputs.iter().map(move |game| (kind, &game.bundle)))
-        .map(|(kind, bundle)| Section::open(kind, bundle, corpus))
+        .flat_map(|&kind| inputs.iter().map(move |game| (kind, &game.game_data)))
+        .map(|(kind, game_data)| Section::open(kind, game_data, corpus))
         .collect::<Result<Vec<_>, _>>()?;
     let builds: Vec<_> = sections
         .iter()
@@ -153,7 +153,7 @@ fn verify_build_sections(
         .iter()
         .map(|section| {
             let entries = ledger::filter_section(
-                &entries_by_game[game_index(section.bundle.game)],
+                &entries_by_game[game_index(section.game_data.game)],
                 section.kind,
             );
             section.report(results.by_ref(), &entries)
@@ -195,14 +195,14 @@ pub fn write_ledger(options: &VerifyOptions) -> Result<Vec<(Game, usize)>, Strin
         }
     }
     for game in &inputs {
-        let matrix_files = matrix::failing_ledger_files(&game.matrix, &game.bundle)?;
-        files_by_game[game_index(game.bundle.game)].extend(matrix_files);
+        let matrix_files = matrix::failing_ledger_files(&game.matrix, &game.game_data)?;
+        files_by_game[game_index(game.game_data.game)].extend(matrix_files);
     }
     let poe2 = inputs
         .iter()
-        .find(|game| game.bundle.game == Game::Poe2)
+        .find(|game| game.game_data.game == Game::Poe2)
         .ok_or("no PoE 2 game data")?;
-    let export = verify_build_export(&options.corpus, &poe2.bundle, &Entries::new())?;
+    let export = verify_build_export(&options.corpus, &poe2.game_data, &Entries::new())?;
     if let Some(failure) = export.case_failures.first() {
         return Err(format!("build planner export failed: {failure}"));
     }
@@ -222,7 +222,7 @@ pub fn write_ledger(options: &VerifyOptions) -> Result<Vec<(Game, usize)>, Strin
 /// The builds of one game in one part of the corpus.
 struct Section<'a> {
     kind: CorpusKind,
-    bundle: &'a GameBundle,
+    game_data: &'a GameData,
     builds: Vec<PathBuf>,
     golden_dir: PathBuf,
     /// Upstream saves of the builds, which `tools/parity/save.sh` writes. A build may have none.
@@ -231,10 +231,10 @@ struct Section<'a> {
 
 impl<'a> Section<'a> {
     /// Lists the builds. A golden file without a build is an error: the build was lost or renamed.
-    fn open(kind: CorpusKind, bundle: &'a GameBundle, corpus: &Path) -> Result<Self, String> {
+    fn open(kind: CorpusKind, game_data: &'a GameData, corpus: &Path) -> Result<Self, String> {
         let dir = match kind {
-            CorpusKind::Real => corpus.join(bundle.game.as_str()),
-            CorpusKind::Synthetic => corpus.join("synthetic").join(bundle.game.as_str()),
+            CorpusKind::Real => corpus.join(game_data.game.as_str()),
+            CorpusKind::Synthetic => corpus.join("synthetic").join(game_data.game.as_str()),
         };
         let builds = list_builds(&dir.join("builds"))?;
         let golden_dir = dir.join("golden");
@@ -253,7 +253,7 @@ impl<'a> Section<'a> {
         }
         Ok(Self {
             kind,
-            bundle,
+            game_data,
             builds,
             golden_dir,
             saved_dir: dir.join("saved"),
@@ -265,7 +265,7 @@ impl<'a> Section<'a> {
         let golden_path = self.golden_dir.join(format!("{}.json", file_stem(path)));
         let saved_path = self.saved_dir.join(format!("{}.xml", file_stem(path)));
         let saved = saved_path.exists().then_some(saved_path.as_path());
-        verify_build(path, (&golden_path, saved), self.bundle)
+        verify_build(path, (&golden_path, saved), self.game_data)
     }
 
     /// Takes the results of the builds of the section.
@@ -274,7 +274,7 @@ impl<'a> Section<'a> {
         results: impl Iterator<Item = Result<BuildOutcome, Failure>>,
         ledger_entries: &Entries,
     ) -> GameVerifyReport {
-        let mut report = GameVerifyReport::new(self.bundle.game, self.kind);
+        let mut report = GameVerifyReport::new(self.game_data.game, self.kind);
         for (path, result) in self.builds.iter().zip(results) {
             match result {
                 Ok(outcome) => report.add_build(file_stem(path), &outcome),
@@ -322,23 +322,25 @@ pub(crate) type Failure = (FailureStage, String);
 fn verify_build(
     build_path: &Path,
     (golden_path, saved_path): (&Path, Option<&Path>),
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> Result<BuildOutcome, Failure> {
     let golden = GoldenSnapshot::from_path(golden_path).map_err(|e| (FailureStage::Golden, e))?;
-    let (actual, warnings) = evaluate_output(build_path, bundle)?;
+    let (actual, warnings) = evaluate_output(build_path, game_data)?;
     let tally = compare_output(&golden, &actual, warnings.len());
     let mut hard_failures = Vec::new();
-    if let Err(failure) = round_trip::check_build(build_path, bundle) {
+    if let Err(failure) = round_trip::check_build(build_path, game_data) {
         hard_failures.push(failure);
     }
     let upstream_save_diff = match saved_path {
-        Some(saved_path) => match round_trip::check_upstream_save(build_path, saved_path, bundle) {
-            Ok(diff) => diff,
-            Err(failure) => {
-                hard_failures.push(failure);
-                None
+        Some(saved_path) => {
+            match round_trip::check_upstream_save(build_path, saved_path, game_data) {
+                Ok(diff) => diff,
+                Err(failure) => {
+                    hard_failures.push(failure);
+                    None
+                }
             }
-        },
+        }
         None => None,
     };
     Ok(BuildOutcome {
@@ -351,7 +353,7 @@ fn verify_build(
 /// Calculates a build. It returns the stat values and the calculation warnings.
 pub(super) fn evaluate_output(
     build_path: &Path,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> Result<(BTreeMap<String, StatValue>, Vec<String>), Failure> {
     let xml = fs::read_to_string(build_path).map_err(|e| {
         (
@@ -359,16 +361,16 @@ pub(super) fn evaluate_output(
             format!("{}: {e}", build_path.display()),
         )
     })?;
-    let output = evaluate_xml(&xml, bundle)?;
+    let output = evaluate_xml(&xml, game_data)?;
     Ok((actual_values(&output), output.warnings))
 }
 
 /// Calculates a build file without the passive nodes that a load of the file unallocates.
-pub(crate) fn evaluate_xml(xml: &str, bundle: &GameBundle) -> Result<UnifiedCalcOutput, Failure> {
+pub(crate) fn evaluate_xml(xml: &str, game_data: &GameData) -> Result<UnifiedCalcOutput, Failure> {
     let mut doc = BuildDocument::parse(xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
-    convert_legacy_formats(&mut doc, bundle);
-    drop_disconnected_nodes(&mut doc, bundle);
-    evaluate_build(&doc, bundle).map_err(|e| (FailureStage::Calc, e.to_string()))
+    convert_legacy_formats(&mut doc, game_data);
+    drop_disconnected_nodes(&mut doc, game_data);
+    evaluate_build(&doc, game_data).map_err(|e| (FailureStage::Calc, e.to_string()))
 }
 
 /// Returns the golden stat value of one key.

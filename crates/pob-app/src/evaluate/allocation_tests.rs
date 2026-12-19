@@ -5,7 +5,7 @@ use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::PassiveTreeData;
 
 use super::{AllocationCounts, PlayerProgress, UnifiedCalcOutput, WeaponSetPointCounts};
-use crate::AppState;
+use crate::BuildState;
 use crate::edit_tests::state_with;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -40,7 +40,7 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
     );
     assert_eq!(poe2.allocation_counts(None)?.max_points, 123);
     assert_eq!(
-        AppState::new().allocation_counts(None)?,
+        BuildState::new().allocation_counts(None)?,
         AllocationCounts::default()
     );
 

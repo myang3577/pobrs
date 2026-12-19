@@ -37,7 +37,7 @@ mod tests {
 
     #[test]
     fn a_link_replaces_the_link_of_the_import_element_and_keeps_its_other_attributes()
-    -> Result<(), crate::AppError> {
+    -> Result<(), crate::BuildError> {
         let mut doc = import_build_input(BUILD)?;
         set_import_link(&mut doc, "https://pobb.in/new");
         assert_eq!(import_link(&doc), Some("https://pobb.in/new"));
@@ -48,7 +48,7 @@ mod tests {
     }
 
     #[test]
-    fn a_build_without_an_import_element_gets_one() -> Result<(), crate::AppError> {
+    fn a_build_without_an_import_element_gets_one() -> Result<(), crate::BuildError> {
         let mut doc = import_build_input(r#"<PathOfBuilding><Build level="1"/></PathOfBuilding>"#)?;
         set_import_link(&mut doc, "https://pobb.in/abc");
         let xml = crate::export_xml(&doc, None, Ok(None));
@@ -60,7 +60,7 @@ mod tests {
     }
 
     #[test]
-    fn a_link_of_100_characters_removes_the_import_link() -> Result<(), crate::AppError> {
+    fn a_link_of_100_characters_removes_the_import_link() -> Result<(), crate::BuildError> {
         let mut doc = import_build_input(BUILD)?;
         set_import_link(&mut doc, &"x".repeat(MAX_IMPORT_LINK_LENGTH));
         assert_eq!(import_link(&doc), None);
@@ -71,8 +71,8 @@ mod tests {
 
     #[test]
     fn an_import_to_the_active_build_keeps_its_saved_file_and_is_unsaved()
-    -> Result<(), crate::AppError> {
-        let mut state = crate::AppState::new();
+    -> Result<(), crate::BuildError> {
+        let mut state = crate::BuildState::new();
         assert!(
             state
                 .import_build_to(BUILD, ImportTarget::Active, None)
@@ -83,7 +83,9 @@ mod tests {
         state.import_build_to(BUILD, ImportTarget::Active, Some("https://pobb.in/new"))?;
         assert_eq!(state.active_build_name(), Some("folder/Saved"));
         assert!(state.is_dirty());
-        let doc = state.active_build().ok_or(crate::AppError::NoActiveBuild)?;
+        let doc = state
+            .active_build()
+            .ok_or(crate::BuildError::NoActiveBuild)?;
         assert_eq!(import_link(doc), Some("https://pobb.in/new"));
 
         state.import_build_to(BUILD, ImportTarget::New, None)?;

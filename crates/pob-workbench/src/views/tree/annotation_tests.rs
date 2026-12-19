@@ -3,7 +3,7 @@
 use pob_core::Game;
 use serde_json::json;
 
-use crate::tests::{test_bundle_internal, test_state};
+use crate::tests::{test_data_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -16,11 +16,11 @@ const ANNOTATED_XML: &str = "<PathOfBuilding><Build level=\"30\" className=\"Mar
     <Item id=\"2\">Rarity: RARE\nRing Eye\nCrimson Jewel\nRadius: Small\n+5 to Strength</Item>\
     <ItemSet id=\"1\"><Slot name=\"Amulet\" itemId=\"1\"/></ItemSet></Items></PathOfBuilding>";
 
-/// The test bundle with each node in its own group: the socket at the origin, `Brute` inside the
+/// Test game data with each node in its own group: the socket at the origin, `Brute` inside the
 /// small radius, and the start far outside it.
-pub(crate) fn positioned_bundle() -> Result<pob_app::GameBundle, Box<dyn std::error::Error>> {
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
-    let mut tree = serde_json::to_value(&bundle.tree)?;
+pub(crate) fn positioned_data() -> Result<pob_app::GameData, Box<dyn std::error::Error>> {
+    let mut game_data = test_data_internal(Game::Poe1)?;
+    let mut tree = serde_json::to_value(&game_data.tree)?;
     tree["groups"] = json!([
         {"id": 1, "x": -5000.0, "y": 0.0, "orbits": [0], "nodes": [1]},
         {"id": 2, "x": 400.0, "y": 0.0, "orbits": [0], "nodes": [2]},
@@ -32,11 +32,11 @@ pub(crate) fn positioned_bundle() -> Result<pob_app::GameBundle, Box<dyn std::er
         node["orbit"] = json!(0);
         node["orbit_index"] = json!(0);
     }
-    bundle.tree = serde_json::from_value(tree)?;
-    bundle
+    game_data.tree = serde_json::from_value(tree)?;
+    game_data
         .trees
-        .insert(bundle.tree.tree_version.clone(), bundle.tree.clone());
-    Ok(bundle)
+        .insert(game_data.tree.tree_version.clone(), game_data.tree.clone());
+    Ok(game_data)
 }
 
 #[test]
@@ -49,7 +49,7 @@ fn view_lists_anointed_nodes_and_jewel_radii_once_game_data_loads() -> TestResul
         pob_app::PassiveTreeAnnotations::default()
     );
 
-    state.lock()?.load_bundle(positioned_bundle()?);
+    state.lock()?.load_game_data(positioned_data()?);
     let view = state.build_view()?.ok_or("missing view")?;
     let annotations = &view.tree_annotations;
     let [anointed] = annotations.anointed_nodes.as_slice() else {

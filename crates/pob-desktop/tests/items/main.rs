@@ -198,7 +198,11 @@ pub(crate) fn write_poe1_data(fixture: &DesktopFixture, tables: Value) -> std::p
     let (Ok(tree), Ok(data)) = (tree, data) else {
         return write_both_games(fixture);
     };
-    assert!(fixture.write_bundle("data", &tree, &data).is_ok());
+    assert!(
+        fixture
+            .write_game_data_with_tree("data", &tree, &data)
+            .is_ok()
+    );
     assert!(fixture.write_game_data(Game::Poe2, "data").is_ok());
     dir
 }

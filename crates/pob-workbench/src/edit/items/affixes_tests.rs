@@ -5,7 +5,7 @@ use pob_core::Game;
 use serde_json::{Value, json};
 
 use crate::Workbench;
-use crate::tests::{test_bundle_internal, test_state};
+use crate::tests::{test_data_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -210,16 +210,16 @@ fn poe1_affix_data() -> (Value, Value, Value) {
     (poe1_bases(), poe1_affixes(), poe1_clusters())
 }
 
-fn poe1_bundle_with_affixes() -> Result<pob_app::GameBundle, Box<dyn std::error::Error>> {
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
+fn poe1_data_with_affixes() -> Result<pob_app::GameData, Box<dyn std::error::Error>> {
+    let mut game_data = test_data_internal(Game::Poe1)?;
     let (bases, affixes, clusters) = poe1_affix_data();
-    let mut raw = serde_json::to_value(&bundle.data)?;
+    let mut raw = serde_json::to_value(&game_data.data)?;
     raw["bases"] = bases;
     raw["item_affixes"] = affixes;
     raw["cluster_jewels"] = clusters;
-    bundle.data = serde_json::from_value(raw)?;
+    game_data.data = serde_json::from_value(raw)?;
 
-    let mut raw_tree = serde_json::to_value(&bundle.tree)?;
+    let mut raw_tree = serde_json::to_value(&game_data.tree)?;
     raw_tree["groups"][0]["nodes"]
         .as_array_mut()
         .ok_or("group nodes")?
@@ -239,26 +239,26 @@ fn poe1_bundle_with_affixes() -> Result<pob_app::GameBundle, Box<dyn std::error:
         "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
         "stats": [], "grant_passive_points": 0
     }));
-    bundle.tree = serde_json::from_value(raw_tree)?;
-    bundle
+    game_data.tree = serde_json::from_value(raw_tree)?;
+    game_data
         .trees
-        .insert(bundle.tree.tree_version.clone(), bundle.tree.clone());
-    Ok(bundle)
+        .insert(game_data.tree.tree_version.clone(), game_data.tree.clone());
+    Ok(game_data)
 }
 
 fn state_with_poe1_affixes() -> Result<Workbench, Box<dyn std::error::Error>> {
     let state = test_state();
-    state.lock()?.load_bundle(poe1_bundle_with_affixes()?);
+    state.lock()?.load_game_data(poe1_data_with_affixes()?);
     state.import_build(POE1_BUILD_XML)?;
     Ok(state)
 }
 
 fn state_with_poe2_affixes() -> Result<Workbench, Box<dyn std::error::Error>> {
     let state = test_state();
-    // Load PoE 1 bundle too so PoE 2 cluster rejections prove the game check, not missing data.
-    state.lock()?.load_bundle(poe1_bundle_with_affixes()?);
-    let mut bundle = test_bundle_internal(Game::Poe2)?;
-    let mut raw = serde_json::to_value(&bundle.data)?;
+    // Load PoE 1 data too so PoE 2 cluster rejections prove the game check, not missing data.
+    state.lock()?.load_game_data(poe1_data_with_affixes()?);
+    let mut game_data = test_data_internal(Game::Poe2)?;
+    let mut raw = serde_json::to_value(&game_data.data)?;
     raw["bases"] = json!([
         {"implicit_mod_types": [], "name": "Iron Ring", "base_id": null, "item_type": "Ring", "sub_type": null,
          "socket_limit": null, "tags": ["ring", "default"], "influence_tags": {},
@@ -276,8 +276,8 @@ fn state_with_poe2_affixes() -> Result<Workbench, Box<dyn std::error::Error>> {
          "group": "FireResistance", "mod_tags": ["elemental", "fire", "resistance"],
          "weight_keys": ["ring", "default"], "weight_vals": [1000, 0]}
     ]);
-    bundle.data = serde_json::from_value(raw)?;
-    state.lock()?.load_bundle(bundle);
+    game_data.data = serde_json::from_value(raw)?;
+    state.lock()?.load_game_data(game_data);
     state.import_build(POE2_BUILD_XML)?;
     Ok(state)
 }

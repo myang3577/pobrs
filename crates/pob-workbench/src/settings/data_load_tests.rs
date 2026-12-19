@@ -20,12 +20,12 @@ fn startup_loads_bundled_data_without_creating_settings() -> TestResult {
     fixture.write_game_data(Game::Poe2, "bundled")?;
     let state = workbench(&fixture);
 
-    assert_eq!(state.status()?.status.loaded_games, []);
+    assert_eq!(state.status()?.session_status.loaded_games, []);
     state.load_startup_data(&Ok(bundled));
 
     let status = state.status()?;
     assert_eq!(status.app_version, env!("CARGO_PKG_VERSION"));
-    assert_eq!(status.status.loaded_games, [Game::Poe1, Game::Poe2]);
+    assert_eq!(status.session_status.loaded_games, [Game::Poe1, Game::Poe2]);
     assert_eq!(status.restore_errors, []);
     assert!(!fixture.root().join("settings.json").exists());
     Ok(())
@@ -47,7 +47,7 @@ fn startup_loads_bundled_data_with_old_settings() -> TestResult {
     state.load_startup_data(&Ok(bundled));
 
     let status = state.status()?;
-    assert_eq!(status.status.loaded_games, [Game::Poe1, Game::Poe2]);
+    assert_eq!(status.session_status.loaded_games, [Game::Poe1, Game::Poe2]);
     assert_eq!(status.restore_errors, []);
     assert_eq!(std::fs::read(settings)?, contents);
     Ok(())
@@ -61,7 +61,7 @@ fn bundled_data_that_does_not_load_is_reported() -> TestResult {
     let state = workbench(&fixture);
     state.load_startup_data(&Ok(bundled.clone()));
     let status = state.status()?;
-    assert_eq!(status.status.loaded_games, [Game::Poe1]);
+    assert_eq!(status.session_status.loaded_games, [Game::Poe1]);
     let [error] = status.restore_errors.as_slice() else {
         return Err("expected one restore error".into());
     };
@@ -84,7 +84,7 @@ fn an_unresolved_bundled_data_dir_is_reported_for_both_games() -> TestResult {
         "no resource directory".to_owned(),
     )));
     let status = state.status()?;
-    assert_eq!(status.status.loaded_games, []);
+    assert_eq!(status.session_status.loaded_games, []);
     let expected = [Game::Poe1, Game::Poe2].map(|game| RestoreError {
         game,
         dir: None,

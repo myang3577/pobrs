@@ -19,7 +19,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 pub(super) fn load_poe1_data(state: &Workbench, data_dir: PathBuf) -> TestResult {
     state.load_startup_data(&Ok(data_dir));
-    assert_eq!(state.status()?.status.loaded_games, [Game::Poe1]);
+    assert_eq!(state.status()?.session_status.loaded_games, [Game::Poe1]);
     Ok(())
 }
 
@@ -176,7 +176,7 @@ fn decodes_exported_sprite_sheet_to_rgba_pixels() -> TestResult {
     assert!(
         workbench
             .status()?
-            .status
+            .session_status
             .loaded_games
             .contains(&Game::Poe1)
     );

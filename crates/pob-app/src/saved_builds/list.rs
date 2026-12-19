@@ -9,7 +9,7 @@ use pob_core::Game;
 
 use super::files::is_regular_file;
 use super::path::{EXTENSION, validate_name};
-use crate::AppError;
+use crate::BuildError;
 
 /// Bytes of a build file that the list reads, like upstream `ReadBuildHeader`.
 const HEADER_BYTES: u64 = 2048;
@@ -134,10 +134,10 @@ impl SavedBuildList {
     }
 
     /// Reads the builds directory. A missing directory has no builds.
-    pub(super) fn read(dir: &Path) -> Result<Self, AppError> {
+    pub(super) fn read(dir: &Path) -> Result<Self, BuildError> {
         let mut list = Self::default();
         match list.add_dir(dir, "") {
-            Err(err) if err.kind() != ErrorKind::NotFound => Err(AppError::Storage(format!(
+            Err(err) if err.kind() != ErrorKind::NotFound => Err(BuildError::Storage(format!(
                 "cannot list saved builds: {err}"
             ))),
             _ => {

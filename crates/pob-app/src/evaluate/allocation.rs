@@ -10,7 +10,7 @@ use pob_data_gen::constants::GameConstants;
 
 use super::progress::{PlayerProgress, estimate_progress};
 use super::{CLUSTER_NODE_ID_MIN, UnifiedCalcOutput, active_spec};
-use crate::state::active_item_set_ref;
+use crate::build_state::active_item_set_ref;
 
 /// Passive points from character levels 2 to 100 (upstream `Build.lua` `99`).
 const LEVEL_POINTS: u32 = 99;

@@ -3,7 +3,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use pob_app::AppError;
+use pob_app::BuildError;
 
 use crate::assets::AssetError;
 use crate::import::DownloadError;
@@ -14,7 +14,7 @@ use crate::library::build_planner::BuildPlannerWriteError;
 pub enum WorkbenchError {
     /// The build session or calculation engine rejected the operation.
     #[error(transparent)]
-    Application(#[from] AppError),
+    Build(#[from] BuildError),
     /// The workbench cannot access its session.
     #[error("application session lock poisoned")]
     SessionUnavailable,

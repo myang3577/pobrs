@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use gpui::{App, Context, Div, Entity, Styled, Task, px};
-use pob_app::{AppError, CancelToken, PreviewStatDelta};
+use pob_app::{BuildError, CancelToken, PreviewStatDelta};
 use pob_data_gen::game_data::ConfigOptionValue;
 use pob_workbench::{Workbench, WorkbenchError};
 use rubigo::Theme;
@@ -30,7 +30,7 @@ impl PreviewTarget {
         cancel: &CancelToken,
     ) -> Result<Vec<PreviewStatDelta>, WorkbenchError> {
         if cancel.is_canceled() {
-            return Err(AppError::Canceled.into());
+            return Err(BuildError::Canceled.into());
         }
         match self {
             Self::Option(id, value) => workbench.preview_config_value(&id, value),

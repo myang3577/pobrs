@@ -6,7 +6,7 @@ use std::io;
 use std::path::Path;
 use std::sync::MutexGuard;
 
-use pob_app::{AppError, AppState, SharedItemSet};
+use pob_app::{BuildError, BuildState, SharedItemSet};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
@@ -55,34 +55,35 @@ pub enum SharedItemSetEdit {
     },
 }
 
-fn read(path: &Path) -> Result<Vec<SavedItemSet>, AppError> {
+fn read(path: &Path) -> Result<Vec<SavedItemSet>, BuildError> {
     match std::fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes),
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(AppError::Storage(error.to_string())),
+        Err(error) => return Err(BuildError::Storage(error.to_string())),
     }
-    .map_err(|error| AppError::Storage(error.to_string()))
+    .map_err(|error| BuildError::Storage(error.to_string()))
 }
 
-fn write(path: &Path, sets: &[SavedItemSet]) -> Result<(), AppError> {
-    let bytes = serde_json::to_vec(&sets).map_err(|error| AppError::Storage(error.to_string()))?;
+fn write(path: &Path, sets: &[SavedItemSet]) -> Result<(), BuildError> {
+    let bytes =
+        serde_json::to_vec(&sets).map_err(|error| BuildError::Storage(error.to_string()))?;
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|error| AppError::Storage(error.to_string()))?;
+        std::fs::create_dir_all(parent).map_err(|error| BuildError::Storage(error.to_string()))?;
     }
-    write_atomic(path, &bytes).map_err(|error| AppError::Storage(error.to_string()))
+    write_atomic(path, &bytes).map_err(|error| BuildError::Storage(error.to_string()))
 }
 
-fn position_of(sets: &[SavedItemSet], id: u32) -> Result<usize, AppError> {
+fn position_of(sets: &[SavedItemSet], id: u32) -> Result<usize, BuildError> {
     sets.iter()
         .position(|entry| entry.id == id)
-        .ok_or_else(|| AppError::InvalidInput(format!("shared item set {id} not found")))
+        .ok_or_else(|| BuildError::InvalidInput(format!("shared item set {id} not found")))
 }
 
-fn checked_position(position: usize, limit: usize) -> Result<usize, AppError> {
+fn checked_position(position: usize, limit: usize) -> Result<usize, BuildError> {
     position
         .checked_sub(1)
         .filter(|&index| index < limit)
-        .ok_or_else(|| AppError::InvalidInput("invalid shared item set position".to_owned()))
+        .ok_or_else(|| BuildError::InvalidInput("invalid shared item set position".to_owned()))
 }
 
 fn views(sets: Vec<SavedItemSet>) -> Vec<SharedItemSetView> {
@@ -100,13 +101,13 @@ fn views(sets: Vec<SavedItemSet>) -> Vec<SharedItemSetView> {
         .collect()
 }
 
-fn edit_set(sets: &mut Vec<SavedItemSet>, edit: SharedItemSetEdit) -> Result<(), AppError> {
+fn edit_set(sets: &mut Vec<SavedItemSet>, edit: SharedItemSetEdit) -> Result<(), BuildError> {
     match edit {
         SharedItemSetEdit::Rename { id, title } => {
             let position = position_of(sets, id)?;
             let title = title.trim();
             if title.is_empty() {
-                return Err(AppError::InvalidInput("set title is empty".to_owned()));
+                return Err(BuildError::InvalidInput("set title is empty".to_owned()));
             }
             title.clone_into(&mut sets[position].set.title);
         }
@@ -144,10 +145,10 @@ impl Workbench {
     // Keep the active build and library stable throughout a read-modify-write.
     fn change_shared_item_sets(
         &self,
-        change: impl FnOnce(&AppState, &mut Vec<SavedItemSet>) -> Result<(), AppError>,
+        change: impl FnOnce(&BuildState, &mut Vec<SavedItemSet>) -> Result<(), BuildError>,
     ) -> Result<Vec<SharedItemSetView>, WorkbenchError> {
-        let state: MutexGuard<'_, AppState> = self.lock()?;
-        let game = state.active_build().ok_or(AppError::NoActiveBuild)?.game;
+        let state: MutexGuard<'_, BuildState> = self.lock()?;
+        let game = state.active_build().ok_or(BuildError::NoActiveBuild)?.game;
         let path = self.shared_set_path(game);
         let mut sets = read(&path)?;
         change(&state, &mut sets)?;
@@ -174,7 +175,9 @@ impl Workbench {
                 .max()
                 .unwrap_or(0)
                 .checked_add(1)
-                .ok_or_else(|| AppError::InvalidInput("shared item set ID overflow".to_owned()))?;
+                .ok_or_else(|| {
+                    BuildError::InvalidInput("shared item set ID overflow".to_owned())
+                })?;
             sets.insert(target, SavedItemSet { id, set });
             Ok(())
         })
@@ -191,12 +194,12 @@ impl Workbench {
         position: usize,
     ) -> Result<BuildView, WorkbenchError> {
         self.edit(|state| {
-            let game = state.active_build().ok_or(AppError::NoActiveBuild)?.game;
+            let game = state.active_build().ok_or(BuildError::NoActiveBuild)?.game;
             let mut sets = read(&self.shared_set_path(game))?;
             let snapshot = sets.remove(position_of(&sets, id)?).set;
             let index = position
                 .checked_sub(1)
-                .ok_or_else(|| AppError::InvalidInput("invalid item set position".to_owned()))?;
+                .ok_or_else(|| BuildError::InvalidInput("invalid item set position".to_owned()))?;
             state.insert_shared_item_set(snapshot, index)
         })
     }

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 
-use crate::AppError;
+use crate::BuildError;
 
 /// Worker threads that one evaluation request uses on this host: the hardware parallelism, at
 /// most `max`.
@@ -54,7 +54,7 @@ where
 }
 
 /// A shared flag that asks a long calculation to stop. The calculation checks the flag before
-/// each work item, such as a node or a seed, and then returns [`AppError::Canceled`].
+/// each work item, such as a node or a seed, and then returns [`BuildError::Canceled`].
 #[derive(Debug, Clone, Default)]
 pub struct CancelToken(Arc<AtomicBool>);
 
@@ -76,10 +76,10 @@ impl CancelToken {
         self.0.load(Ordering::Relaxed)
     }
 
-    /// [`AppError::Canceled`] when the token is canceled.
-    pub(crate) fn check(&self) -> Result<(), AppError> {
+    /// [`BuildError::Canceled`] when the token is canceled.
+    pub(crate) fn check(&self) -> Result<(), BuildError> {
         if self.is_canceled() {
-            Err(AppError::Canceled)
+            Err(BuildError::Canceled)
         } else {
             Ok(())
         }

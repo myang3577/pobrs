@@ -3,16 +3,17 @@
 use pob_core::Game;
 
 use crate::edit_tests::doc;
-use crate::tests::bundle;
-use crate::{AppError, AppState};
+use crate::tests::game_data;
+use crate::{BuildError, BuildState};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 #[test]
 fn changes_of_the_notes_between_other_edits_are_one_undo_entry() -> TestResult {
-    let mut state = AppState::new();
+    let mut state = BuildState::new();
     state.new_build(Game::Poe1)?;
-    let notes = |state: &AppState| Ok::<_, AppError>(doc(state)?.notes.clone().unwrap_or_default());
+    let notes =
+        |state: &BuildState| Ok::<_, BuildError>(doc(state)?.notes.clone().unwrap_or_default());
     for text in ["a", "ab", "abc"] {
         state.update_notes(text.to_owned())?;
     }
@@ -38,8 +39,8 @@ fn changes_of_the_notes_between_other_edits_are_one_undo_entry() -> TestResult {
 
 #[test]
 fn changes_of_the_notes_keep_the_calculation() -> TestResult {
-    let mut state = AppState::new();
-    state.load_bundle(bundle(Game::Poe1)?);
+    let mut state = BuildState::new();
+    state.load_game_data(game_data(Game::Poe1)?);
     state.new_build(Game::Poe1)?;
     state.evaluate_active_build()?;
     state.update_notes("notes".to_owned())?;

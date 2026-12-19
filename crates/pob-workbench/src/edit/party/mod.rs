@@ -80,6 +80,6 @@ impl Workbench {
     }
 }
 
-fn unknown(kind: &str, name: &str) -> pob_app::AppError {
-    pob_app::AppError::InvalidInput(format!("unknown party {kind} '{name}'"))
+fn unknown(kind: &str, name: &str) -> pob_app::BuildError {
+    pob_app::BuildError::InvalidInput(format!("unknown party {kind} '{name}'"))
 }

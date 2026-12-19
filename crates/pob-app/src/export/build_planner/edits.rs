@@ -8,7 +8,7 @@ use pob_poe2::calc::build_planner_item_text;
 
 use super::content::INVENTORY_SLOTS;
 use super::notes::{gem_note, set_gem_note, set_generated_item_text, set_slot_note, slot_note};
-use crate::{AppError, AppState};
+use crate::{BuildError, BuildState};
 
 /// What a note of the build planner belongs to.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,8 +37,8 @@ pub struct PlannerNote {
     pub generated_text: Option<String>,
 }
 
-fn not_found(what: &str) -> AppError {
-    AppError::NotFound(what.to_owned())
+fn not_found(what: &str) -> BuildError {
+    BuildError::NotFound(what.to_owned())
 }
 
 fn active_index<T>(items: &[T], is_active: impl Fn(&T) -> bool) -> usize {
@@ -50,9 +50,9 @@ fn active_index<T>(items: &[T], is_active: impl Fn(&T) -> bool) -> usize {
 fn slot_mut<'a>(
     doc: &'a mut BuildDocument,
     name: &str,
-) -> Result<&'a mut SlotAssignment, AppError> {
+) -> Result<&'a mut SlotAssignment, BuildError> {
     if !INVENTORY_SLOTS.iter().any(|(slot, _, _)| *slot == name) {
-        return Err(AppError::InvalidInput(format!(
+        return Err(BuildError::InvalidInput(format!(
             "the build planner has no item slot {name}"
         )));
     }
@@ -75,24 +75,27 @@ fn slot_mut<'a>(
     Ok(&mut set.slots[position])
 }
 
-fn check_poe2(doc: &BuildDocument) -> Result<(), AppError> {
+fn check_poe2(doc: &BuildDocument) -> Result<(), BuildError> {
     if doc.game == Game::Poe2 {
         Ok(())
     } else {
-        Err(AppError::InvalidInput(
+        Err(BuildError::InvalidInput(
             "only Path of Exile 2 builds have build planner notes".to_owned(),
         ))
     }
 }
 
-impl AppState {
+impl BuildState {
     /// The note of `target`, with the generated text of the item in a slot.
     ///
     /// # Errors
     ///
     /// Returns an error when no build is active, the build is not a `PoE` 2 build, or the target
     /// does not exist.
-    pub fn build_planner_note(&self, target: &PlannerNoteTarget) -> Result<PlannerNote, AppError> {
+    pub fn build_planner_note(
+        &self,
+        target: &PlannerNoteTarget,
+    ) -> Result<PlannerNote, BuildError> {
         let doc = self.active_build_ref()?;
         check_poe2(doc)?;
         let mut generated_text = None;
@@ -116,8 +119,8 @@ impl AppState {
                 let item = slot
                     .filter(|slot| slot.item_id != 0)
                     .and_then(|slot| doc.items.iter().find(|item| item.id == slot.item_id));
-                if let (Some(item), Some(bundle)) = (item, self.bundle(Game::Poe2)) {
-                    generated_text = Some(build_planner_item_text(item, &bundle.data));
+                if let (Some(item), Some(game_data)) = (item, self.game_data(Game::Poe2)) {
+                    generated_text = Some(build_planner_item_text(item, &game_data.data));
                 }
                 slot.and_then(slot_note)
             }
@@ -138,7 +141,7 @@ impl AppState {
         &mut self,
         target: &PlannerNoteTarget,
         note: String,
-    ) -> Result<(), AppError> {
+    ) -> Result<(), BuildError> {
         check_poe2(self.active_build_ref()?)?;
         let note = Some(note).filter(|note| !note.is_empty());
         self.recorded(|state| {
@@ -170,7 +173,7 @@ impl AppState {
     /// # Errors
     ///
     /// Returns an error when no build is active or the build is not a `PoE` 2 build.
-    pub fn set_build_planner_generated_item_text(&mut self, on: bool) -> Result<(), AppError> {
+    pub fn set_build_planner_generated_item_text(&mut self, on: bool) -> Result<(), BuildError> {
         check_poe2(self.active_build_ref()?)?;
         self.recorded(|state| {
             set_generated_item_text(state.active_build_mut()?, on);

@@ -9,7 +9,7 @@ mod node_choice_tests;
 mod node_choices;
 pub mod nodes;
 
-use pob_app::GameBundle;
+use pob_app::GameData;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use self::node_choices::TattooView;
@@ -32,7 +32,7 @@ pub struct TreeNodeViews {
 #[must_use]
 pub fn tree_node_views(
     tree: &PassiveTreeData,
-    bundle: &GameBundle,
+    game_data: &GameData,
     shown: impl IntoIterator<Item = (u32, (f64, f64))>,
 ) -> TreeNodeViews {
     let nodes = shown
@@ -43,7 +43,7 @@ pub fn tree_node_views(
         nodes,
         ..TreeNodeViews::default()
     };
-    add_node_choices(&mut views, tree, bundle);
-    add_text_tooltips(&mut views.nodes, bundle);
+    add_node_choices(&mut views, tree, game_data);
+    add_text_tooltips(&mut views.nodes, game_data);
     views
 }

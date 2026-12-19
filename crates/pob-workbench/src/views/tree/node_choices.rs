@@ -1,6 +1,6 @@
 //! The choices that passive nodes offer besides a mastery effect or a jewel.
 
-use pob_app::{GameBundle, PassiveAttribute, is_attribute_node, node_tattoos};
+use pob_app::{GameData, PassiveAttribute, is_attribute_node, node_tattoos};
 use pob_core::Game;
 use pob_data_gen::game_data::TattooDef;
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
@@ -56,7 +56,7 @@ fn starting_class(tree: &PassiveTreeData, node_id: u32) -> Option<&TreeClass> {
 pub(super) fn add_node_choices(
     views: &mut TreeNodeViews,
     tree: &PassiveTreeData,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) {
     views.attribute_options = attribute_options(tree);
     for view in &mut views.nodes {
@@ -72,7 +72,7 @@ pub(super) fn add_node_choices(
                 effect_id: variant.effect_id,
                 name: variant.name.clone(),
                 stats: variant.stats.clone(),
-                unsupported_lines: bundle.unsupported_stat_lines(&variant.stats),
+                unsupported_lines: game_data.unsupported_stat_lines(&variant.stats),
             });
             view.choice = Some(NodeChoice::Variant {
                 variants: variants.collect(),
@@ -85,7 +85,7 @@ pub(super) fn add_node_choices(
             });
             continue;
         }
-        let tattoos: Vec<TattooView> = node_tattoos(&bundle.data.tattoos, tree, node)
+        let tattoos: Vec<TattooView> = node_tattoos(&game_data.data.tattoos, tree, node)
             .into_iter()
             .map(TattooView::from)
             .collect();

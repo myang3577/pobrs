@@ -1,4 +1,4 @@
-use pob_app::{GameBundle, PassiveAttribute};
+use pob_app::{GameData, PassiveAttribute};
 use pob_core::Game;
 use serde_json::json;
 
@@ -6,41 +6,41 @@ use super::nodes::NodeChoice;
 use super::{TreeNodeViews, tree_node_views};
 use crate::Workbench;
 use crate::edit::tree_choices::TreeChoice;
-use crate::tests::{test_bundle_internal, test_state};
+use crate::tests::{test_data_internal, test_state};
 use crate::views::override_views::NodeOverrideView;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-/// A workbench with `bundle` loaded and the build of `xml` open.
-fn loaded(bundle: GameBundle, xml: &str) -> Result<Workbench, Box<dyn std::error::Error>> {
+/// A workbench with `game_data` loaded and the build of `xml` open.
+fn loaded(game_data: GameData, xml: &str) -> Result<Workbench, Box<dyn std::error::Error>> {
     let state = test_state();
     state.import_build(xml)?;
-    state.lock()?.load_bundle(bundle);
+    state.lock()?.load_game_data(game_data);
     Ok(state)
 }
 
 /// The views of every node of the tree of `game`.
 fn node_views(state: &Workbench, game: Game) -> Result<TreeNodeViews, Box<dyn std::error::Error>> {
-    let views = state.with_game_tree(game, |bundle, tree| {
+    let views = state.with_game_tree(game, |game_data, tree| {
         let shown = tree.nodes.iter().map(|node| (node.id, (0.0, 0.0)));
-        tree_node_views(tree, bundle, shown)
+        tree_node_views(tree, game_data, shown)
     })?;
     Ok(views.ok_or("no tree")?)
 }
 
-/// Makes `tree` the tree of `bundle`.
-fn set_tree(bundle: &mut GameBundle, tree: serde_json::Value) -> Result<(), serde_json::Error> {
-    bundle.tree = serde_json::from_value(tree)?;
-    bundle
+/// Makes `tree` the tree of `game_data`.
+fn set_tree(game_data: &mut GameData, tree: serde_json::Value) -> Result<(), serde_json::Error> {
+    game_data.tree = serde_json::from_value(tree)?;
+    game_data
         .trees
-        .insert(bundle.tree.tree_version.clone(), bundle.tree.clone());
+        .insert(game_data.tree.tree_version.clone(), game_data.tree.clone());
     Ok(())
 }
 
-/// The `PoE` 2 test bundle with node 2 as an attribute node.
-fn attribute_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
-    let mut bundle = test_bundle_internal(Game::Poe2)?;
-    let mut tree = serde_json::to_value(&bundle.tree)?;
+/// The `PoE` 2 test data with node 2 as an attribute node.
+fn attribute_data() -> Result<GameData, Box<dyn std::error::Error>> {
+    let mut game_data = test_data_internal(Game::Poe2)?;
+    let mut tree = serde_json::to_value(&game_data.tree)?;
     let nodes = tree["nodes"].as_array_mut().ok_or("tree has no nodes")?;
     let node = nodes
         .iter_mut()
@@ -49,14 +49,14 @@ fn attribute_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
     node["name"] = json!("Attribute");
     node["stats"] = json!(["+5 to any Attribute"]);
     tree["attribute_options"] = pob_fixtures::poe2_attribute_options();
-    set_tree(&mut bundle, tree)?;
-    Ok(bundle)
+    set_tree(&mut game_data, tree)?;
+    Ok(game_data)
 }
 
 #[test]
 fn the_view_shows_the_chosen_attribute_of_a_node() -> TestResult {
     let state = loaded(
-        attribute_bundle()?,
+        attribute_data()?,
         "<PathOfBuilding2><Build level=\"5\" className=\"Warrior\"/><Tree activeSpec=\"1\">\
          <Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
     )?;
@@ -103,22 +103,22 @@ fn the_view_shows_the_chosen_attribute_of_a_node() -> TestResult {
 
 #[test]
 fn the_view_shows_the_tattoo_of_a_node() -> TestResult {
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
-    let mut tree = serde_json::to_value(&bundle.tree)?;
+    let mut game_data = test_data_internal(Game::Poe1)?;
+    let mut tree = serde_json::to_value(&game_data.tree)?;
     for node in tree["nodes"].as_array_mut().ok_or("tree has no nodes")? {
         if node["id"] == 2 {
             node["name"] = json!("Strength");
             node["kind"] = json!("normal");
         }
     }
-    set_tree(&mut bundle, tree)?;
-    bundle.data.tattoos = serde_json::from_value(json!([{
+    set_tree(&mut game_data, tree)?;
+    game_data.data.tattoos = serde_json::from_value(json!([{
         "name": "Tattoo", "icon": "icon.png", "active_effect_image": "bg.png",
         "stats": ["+20 to maximum Life"], "target_type": "Small Strength", "target_value": "",
         "min_connected": 0, "legacy": true, "override_type": "UnknownTattoo"
     }]))?;
     let state = loaded(
-        bundle,
+        game_data,
         "<PathOfBuilding><Build level=\"5\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
          <Spec classId=\"1\" nodes=\"1,2\"/></Tree></PathOfBuilding>",
     )?;
@@ -159,15 +159,15 @@ fn the_view_shows_the_tattoo_of_a_node() -> TestResult {
 
 #[test]
 fn the_view_shows_the_classes_and_selects_the_bloodline() -> TestResult {
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
-    let mut tree = serde_json::to_value(&bundle.tree)?;
+    let mut game_data = test_data_internal(Game::Poe1)?;
+    let mut tree = serde_json::to_value(&game_data.tree)?;
     tree["alternate_ascendancies"] = json!([
         {"id": 5, "upstream_id": "Oshabi", "name": "Oshabi Bloodline", "start_node": 3},
         {"id": 1, "upstream_id": "Warden", "name": "Warden of the Maji", "start_node": null}
     ]);
-    set_tree(&mut bundle, tree)?;
+    set_tree(&mut game_data, tree)?;
     let state = loaded(
-        bundle,
+        game_data,
         "<PathOfBuilding><Build level=\"5\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
          <Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
     )?;
@@ -201,8 +201,8 @@ fn the_view_shows_the_classes_and_selects_the_bloodline() -> TestResult {
 
 #[test]
 fn the_view_offers_the_variants_and_shows_the_chosen_one() -> TestResult {
-    let mut bundle = attribute_bundle()?;
-    let mut tree = serde_json::to_value(&bundle.tree)?;
+    let mut game_data = attribute_data()?;
+    let mut tree = serde_json::to_value(&game_data.tree)?;
     for node in tree["nodes"].as_array_mut().ok_or("tree has no nodes")? {
         if node["id"] == 2 {
             node["name"] = json!("Lessons in War");
@@ -218,9 +218,9 @@ fn the_view_offers_the_variants_and_shows_the_chosen_one() -> TestResult {
             node["variant_requirement"] = json!({"node_id": 2, "effect_id": 22});
         }
     }
-    set_tree(&mut bundle, tree)?;
+    set_tree(&mut game_data, tree)?;
     let state = loaded(
-        bundle,
+        game_data,
         "<PathOfBuilding2><Build level=\"5\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
          <Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
     )?;

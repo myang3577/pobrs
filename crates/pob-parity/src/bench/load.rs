@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 use std::time::Instant;
 
-use pob_app::GameBundle;
+use pob_app::GameData;
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::GameConstants;
@@ -29,8 +29,8 @@ pub(super) struct LoadTimes {
     pub(super) tree: f64,
     /// `GameConstants`.
     pub(super) constants: f64,
-    /// Whole `GameBundle`: the three files and every other tree version of the game.
-    pub(super) bundle: f64,
+    /// Total time to load `GameData`, including all available tree versions.
+    pub(super) total: f64,
 }
 
 fn timed<T>(load: impl FnOnce() -> Result<T, String>) -> Result<f64, String> {
@@ -41,8 +41,8 @@ fn timed<T>(load: impl FnOnce() -> Result<T, String>) -> Result<f64, String> {
     Ok(ms)
 }
 
-/// Times each data file of the game, then the whole bundle. It returns the bundle.
-pub(super) fn load_bundle(game: Game, dir: &Path) -> Result<(GameBundle, LoadTimes), String> {
+/// Times the load of each data file and the complete load of `GameData`.
+pub(super) fn load_game_data(game: Game, dir: &Path) -> Result<(GameData, LoadTimes), String> {
     let tree_path = dir.join(format!("tree-{game}-{}.json", default_tree_version(game)));
     let constants_path = dir.join(format!("constants-{game}.json"));
     let game_data =
@@ -50,15 +50,15 @@ pub(super) fn load_bundle(game: Game, dir: &Path) -> Result<(GameBundle, LoadTim
     let tree = timed(|| PassiveTreeData::from_path(&tree_path))?;
     let constants = timed(|| GameConstants::from_path(game, &constants_path))?;
     let start = Instant::now();
-    let loaded = GameBundle::load_from_dir(game, dir).map_err(|err| err.to_string())?;
-    let bundle = elapsed_ms(start);
+    let loaded = GameData::load_from_dir(game, dir).map_err(|err| err.to_string())?;
+    let total = elapsed_ms(start);
     Ok((
         loaded,
         LoadTimes {
             game_data,
             tree,
             constants,
-            bundle,
+            total,
         },
     ))
 }

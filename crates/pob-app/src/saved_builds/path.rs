@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use crate::AppError;
+use crate::BuildError;
 
 /// File extension of a saved build.
 pub(super) const EXTENSION: &str = "xml";
@@ -29,8 +29,8 @@ fn is_windows_reserved(name: &str) -> bool {
 }
 
 /// Returns an error if a file or folder name can leave its directory or is not portable.
-pub(super) fn validate_name(kind: &str, name: &str) -> Result<(), AppError> {
-    let invalid = |reason: &str| Err(AppError::InvalidInput(format!("{kind} name {reason}")));
+pub(super) fn validate_name(kind: &str, name: &str) -> Result<(), BuildError> {
+    let invalid = |reason: &str| Err(BuildError::InvalidInput(format!("{kind} name {reason}")));
     if name.trim().is_empty() {
         return invalid("is empty");
     }
@@ -64,7 +64,7 @@ pub(super) struct StorePath {
 }
 
 impl StorePath {
-    fn parse(kind: &str, text: &str, trim_name: bool) -> Result<Self, AppError> {
+    fn parse(kind: &str, text: &str, trim_name: bool) -> Result<Self, BuildError> {
         let (folder, name) = text.rsplit_once('/').unwrap_or(("", text));
         let name = if trim_name { name.trim() } else { name };
         if !folder.is_empty() {
@@ -72,7 +72,7 @@ impl StorePath {
                 .split('/')
                 .try_for_each(|part| validate_name("folder", part))?;
         } else if text.starts_with('/') {
-            return Err(AppError::InvalidInput("folder name is empty".to_owned()));
+            return Err(BuildError::InvalidInput("folder name is empty".to_owned()));
         }
         validate_name(kind, name)?;
         let text = if folder.is_empty() {
@@ -88,22 +88,22 @@ impl StorePath {
     }
 
     /// The path of a saved build that exists.
-    pub(super) fn build(text: &str) -> Result<Self, AppError> {
+    pub(super) fn build(text: &str) -> Result<Self, BuildError> {
         Self::parse("build", text, false)
     }
 
     /// The path of a new build. Blank space around its name goes away.
-    pub(super) fn new_build(text: &str) -> Result<Self, AppError> {
+    pub(super) fn new_build(text: &str) -> Result<Self, BuildError> {
         Self::parse("build", text, true)
     }
 
     /// The path of a folder that exists.
-    pub(super) fn folder(text: &str) -> Result<Self, AppError> {
+    pub(super) fn folder(text: &str) -> Result<Self, BuildError> {
         Self::parse("folder", text, false)
     }
 
     /// The path of a new folder. Blank space around its name goes away.
-    pub(super) fn new_folder(text: &str) -> Result<Self, AppError> {
+    pub(super) fn new_folder(text: &str) -> Result<Self, BuildError> {
         Self::parse("folder", text, true)
     }
 

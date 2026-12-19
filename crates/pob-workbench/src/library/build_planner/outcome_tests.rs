@@ -1,6 +1,6 @@
 use std::io;
 
-use pob_app::AppError;
+use pob_app::BuildError;
 
 use super::outcome::{BuildPlannerOutcome, loadout_outcome, single_file_outcome};
 use super::{BuildPlannerWrite, BuildPlannerWriteError, WrittenFile};
@@ -22,7 +22,7 @@ fn single_export_rejects_write_and_generation_failures() {
         write.err().map(|err| err.to_string()).as_deref(),
         Some("failed.build: Couldn't open the file for writing.")
     );
-    let generation = single_file_outcome(Err(AppError::NoActiveBuild.into()));
+    let generation = single_file_outcome(Err(BuildError::NoActiveBuild.into()));
     assert_eq!(
         generation.err().map(|err| err.to_string()).as_deref(),
         Some("no build is imported")
@@ -53,7 +53,7 @@ fn loadout_export_lists_failures_with_the_written_files() -> TestResult {
 
 #[test]
 fn loadout_export_lists_generation_failures_and_rejects_session_failures() -> TestResult {
-    let result = loadout_outcome(Err(AppError::NoActiveBuild.into()))?;
+    let result = loadout_outcome(Err(BuildError::NoActiveBuild.into()))?;
     assert_eq!(
         result,
         BuildPlannerOutcome::Written {

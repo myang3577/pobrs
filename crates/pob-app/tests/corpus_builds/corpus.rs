@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
-use pob_app::{AppState, GameBundle};
+use pob_app::{BuildState, GameData};
 use pob_core::Game;
 
 /// Data directory relative to a checkout.
@@ -33,11 +33,11 @@ fn inputs() -> Option<&'static (PathBuf, PathBuf)> {
 }
 
 /// The game data of `game`, loaded once for all tests.
-fn bundle(game: Game, data: &Path) -> Result<&'static GameBundle, String> {
-    static BUNDLES: [OnceLock<Result<GameBundle, String>>; 2] = [OnceLock::new(), OnceLock::new()];
+fn game_data(game: Game, data: &Path) -> Result<&'static GameData, String> {
+    static GAME_DATA: [OnceLock<Result<GameData, String>>; 2] = [OnceLock::new(), OnceLock::new()];
     let index = usize::from(game == Game::Poe2);
-    BUNDLES[index]
-        .get_or_init(|| GameBundle::load_from_dir(game, data).map_err(|error| error.to_string()))
+    GAME_DATA[index]
+        .get_or_init(|| GameData::load_from_dir(game, data).map_err(|error| error.to_string()))
         .as_ref()
         .map_err(Clone::clone)
 }
@@ -47,13 +47,13 @@ fn bundle(game: Game, data: &Path) -> Result<&'static GameBundle, String> {
 pub(crate) fn build(
     game: Game,
     name: &str,
-) -> Result<Option<AppState>, Box<dyn std::error::Error>> {
+) -> Result<Option<BuildState>, Box<dyn std::error::Error>> {
     let Some((corpus, data)) = inputs() else {
         return Ok(None);
     };
     let xml = std::fs::read_to_string(corpus.join(format!("{game}/builds/{name}.xml")))?;
-    let mut state = AppState::new();
-    state.load_bundle(bundle(game, data)?.clone());
+    let mut state = BuildState::new();
+    state.load_game_data(game_data(game, data)?.clone());
     state.import_build(&xml)?;
     Ok(Some(state))
 }

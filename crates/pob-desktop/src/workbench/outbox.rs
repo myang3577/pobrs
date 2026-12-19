@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui::{App, Entity};
-use pob_app::AppError;
+use pob_app::BuildError;
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
 
 use super::WorkbenchStore;
@@ -98,7 +98,7 @@ impl<T: Send + 'static> Outbox<T> {
                         Some(value) => apply(workbench, value),
                         None => workbench
                             .build_view()?
-                            .ok_or_else(|| AppError::NoActiveBuild.into()),
+                            .ok_or_else(|| BuildError::NoActiveBuild.into()),
                     };
                     outbox.finish();
                     sent

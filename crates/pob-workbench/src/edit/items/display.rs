@@ -2,7 +2,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::AppState;
+use pob_app::BuildState;
 
 use crate::{BuildView, Workbench};
 
@@ -52,6 +52,6 @@ impl Workbench {
     ///
     /// Returns an error if the requested data cannot be read or the operation fails.
     pub fn save_display_item(&self) -> Result<BuildView, WorkbenchError> {
-        self.edit(AppState::save_display_item)
+        self.edit(BuildState::save_display_item)
     }
 }

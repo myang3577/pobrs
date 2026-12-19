@@ -3,8 +3,8 @@
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, part_key};
 
+use crate::build_state::active_item_set_ref;
 use crate::element::Element;
-use crate::state::active_item_set_ref;
 
 pub(super) fn items_element(doc: &BuildDocument) -> Element {
     let active_weapon_set = active_item_set_ref(doc).map(|set| set.weapon_set);

@@ -108,7 +108,7 @@ pub(super) fn render_status_area(store: &Entity<WorkbenchStore>, cx: &App) -> im
 
 fn render_data_status_section(status: &DesktopStatus) -> Div {
     let game_row = |game: Game| {
-        let loaded = status.status.loaded_games.contains(&game);
+        let loaded = status.session_status.loaded_games.contains(&game);
         let state_label = if loaded { "Loaded" } else { "Not Loaded" };
         let state_color = if loaded { colors::ok() } else { colors::warn() };
         div()

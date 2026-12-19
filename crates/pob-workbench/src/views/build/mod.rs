@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{
-    AllocationCounts, AppError, CharacterRuneSlot, GameBundle, PassiveTreeAnnotations, SidebarView,
+    AllocationCounts, BuildError, CharacterRuneSlot, GameData, PassiveTreeAnnotations, SidebarView,
     SkillChoices, UnifiedCalcOutput, active_spec, build_planner_generated_item_text,
     character_rune_slots, equipment_slots, passive_tree_annotations, sidebar_view,
     skill_group_weapon_sets,
@@ -190,11 +190,11 @@ fn character_choice(doc: &BuildDocument, saved: Option<&String>, input: &str) ->
 /// The sidebar of a calculation. It is empty without a calculation or game data.
 fn sidebar_of(
     output: Option<&UnifiedCalcOutput>,
-    bundle: Option<&Arc<GameBundle>>,
+    game_data: Option<&Arc<GameData>>,
     counts: &AllocationCounts,
 ) -> SidebarView {
-    match (output, bundle) {
-        (Some(output), Some(bundle)) => sidebar_view(&bundle.display, output, counts),
+    match (output, game_data) {
+        (Some(output), Some(game_data)) => sidebar_view(&game_data.display, output, counts),
         _ => SidebarView::default(),
     }
 }
@@ -202,40 +202,40 @@ fn sidebar_of(
 /// The passive tree annotations of the active spec. They are empty without game data.
 fn tree_annotations_of(
     doc: &BuildDocument,
-    bundle: Option<&Arc<GameBundle>>,
-) -> Result<PassiveTreeAnnotations, AppError> {
-    Ok(bundle
-        .map(|bundle| passive_tree_annotations(doc, bundle))
+    game_data: Option<&Arc<GameData>>,
+) -> Result<PassiveTreeAnnotations, BuildError> {
+    Ok(game_data
+        .map(|game_data| passive_tree_annotations(doc, game_data))
         .transpose()?
         .unwrap_or_default())
 }
 
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` and
-/// `bundle` are `None` when the game data is not loaded. `item_cache` keeps the item metadata for
-/// the next view.
+/// `game_data` are `None` when the game data is not loaded.
+/// `item_cache` keeps the item metadata for the next view.
 ///
 /// # Errors
 ///
-/// Returns an error if `bundle` does not have the passive tree version of the active spec.
+/// Returns an error if `game_data` does not have the passive tree version of the active spec.
 pub(crate) fn build_view(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
-    bundle: Option<&Arc<GameBundle>>,
+    game_data: Option<&Arc<GameData>>,
     output: Option<UnifiedCalcOutput>,
     allocation_counts: AllocationCounts,
     session: SessionView,
     item_cache: &mut ItemViewCache,
-) -> Result<BuildView, AppError> {
+) -> Result<BuildView, BuildError> {
     let evaluated = output.is_some();
-    let data = bundle.map(|bundle| &bundle.data);
-    let sidebar = sidebar_of(output.as_ref(), bundle, &allocation_counts);
-    let item_metas = item_cache.item_metas(doc, bundle);
+    let data = game_data.map(|game_data| &game_data.data);
+    let sidebar = sidebar_of(output.as_ref(), game_data, &allocation_counts);
+    let item_metas = item_cache.item_metas(doc, game_data);
     let output = output.unwrap_or_else(|| UnifiedCalcOutput::empty(doc.game));
-    let equipment_slots = equipment_slots(doc, bundle.map(Arc::as_ref), &output);
+    let equipment_slots = equipment_slots(doc, game_data.map(Arc::as_ref), &output);
     let config_usage = output.config_usage.unwrap_or_default();
-    let sets = set_views(doc, bundle, &output.flags, &item_metas, &equipment_slots);
-    let weapon_sets = bundle
-        .map(|bundle| skill_group_weapon_sets(doc, bundle))
+    let sets = set_views(doc, game_data, &output.flags, &item_metas, &equipment_slots);
+    let weapon_sets = game_data
+        .map(|game_data| skill_group_weapon_sets(doc, game_data))
         .transpose()?
         .flatten();
     Ok(BuildView {
@@ -275,7 +275,12 @@ pub(crate) fn build_view(
         gem_options: doc.gem_options,
         sidebar,
         items: items_view(doc, &item_metas),
-        all_items: all_items(doc, &item_metas, bundle.map(Arc::as_ref), &equipment_slots),
+        all_items: all_items(
+            doc,
+            &item_metas,
+            game_data.map(Arc::as_ref),
+            &equipment_slots,
+        ),
         equipment_slots,
         item_cards: item_cards(doc, &item_metas),
         display_item: None,
@@ -299,8 +304,8 @@ pub(crate) fn build_view(
         jewel_sockets: jewel_sockets(doc, tree),
         unallocated_jewel_sockets: unallocated_jewel_sockets(doc, tree),
         jewel_items: jewel_items(doc),
-        cluster_graph: cluster_graph_view(doc, tree, bundle.map(Arc::as_ref)),
-        tree_annotations: tree_annotations_of(doc, bundle)?,
+        cluster_graph: cluster_graph_view(doc, tree, game_data.map(Arc::as_ref)),
+        tree_annotations: tree_annotations_of(doc, game_data)?,
         sets,
         session,
     })

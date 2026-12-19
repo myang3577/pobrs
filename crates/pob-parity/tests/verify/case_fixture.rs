@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use pob_app::GameBundle;
+use pob_app::GameData;
 use pob_core::Game;
 use pob_parity::matrix::{MatrixReport, verify_matrix};
 use pob_parity::verify::{DiffOptions, diff_build};
@@ -34,15 +34,15 @@ impl CaseFixture {
         })
     }
 
-    pub(crate) fn bundle(&self, game: Game) -> Result<GameBundle, Error> {
-        Ok(GameBundle::load_from_dir(game, &self.data)?)
+    pub(crate) fn game_data(&self, game: Game) -> Result<GameData, Error> {
+        Ok(GameData::load_from_dir(game, &self.data)?)
     }
 
     pub(crate) fn verify(&self, game: Game) -> Result<MatrixReport, Error> {
         Ok(verify_matrix(
             &self.corpus,
             &self.ledger,
-            &self.bundle(game)?,
+            &self.game_data(game)?,
         )?)
     }
 

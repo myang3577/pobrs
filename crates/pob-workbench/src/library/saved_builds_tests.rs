@@ -3,13 +3,13 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use pob_app::{GameBundle, SavedBuildList, SavedKind};
+use pob_app::{GameData, SavedBuildList, SavedKind};
 use pob_core::Game;
 use pob_data_gen::default_tree_version;
 
 use crate::Workbench;
 use crate::settings::view_state::ViewStateChange;
-use crate::tests::test_bundle_internal;
+use crate::tests::test_data_internal;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -150,7 +150,9 @@ fn saved_build_of_an_unknown_tree_version_is_an_error_and_keeps_the_active_build
     state.import_build(&BUILD_B.replace("<Spec ", "<Spec treeVersion=\"3_10\" "))?;
     state.save_build("Old")?;
     state.import_build(BUILD_A)?;
-    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
+    state
+        .lock()?
+        .load_game_data(test_data_internal(Game::Poe1)?);
 
     let error = unknown_tree_error();
     assert_eq!(
@@ -169,7 +171,9 @@ fn open_build_of_an_unknown_tree_version_is_an_error_after_the_data_loads() -> T
     let dir = TempDir::new("unknown_open_tree")?;
     let state = Workbench::new(dir.0.join("builds"), dir.0.join("settings.json"));
     state.import_build(&BUILD_B.replace("<Spec ", "<Spec treeVersion=\"3_10\" "))?;
-    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
+    state
+        .lock()?
+        .load_game_data(test_data_internal(Game::Poe1)?);
 
     let error = unknown_tree_error();
     assert_eq!(
@@ -310,14 +314,14 @@ fn export_and_import_build_file_round_trip_without_marking_saved() -> TestResult
     Ok(())
 }
 
-/// A `PoE` 2 bundle in which node 3, linked only from node 2, gives Strength.
-fn poe2_bundle_with_strength_on_node_3() -> Result<GameBundle, Box<dyn std::error::Error>> {
-    let mut bundle = test_bundle_internal(Game::Poe2)?;
-    for tree in std::iter::once(&mut bundle.tree).chain(bundle.trees.values_mut()) {
+/// A `PoE` 2 test data in which node 3, linked only from node 2, gives Strength.
+fn poe2_data_with_strength_on_node_3() -> Result<GameData, Box<dyn std::error::Error>> {
+    let mut game_data = test_data_internal(Game::Poe2)?;
+    for tree in std::iter::once(&mut game_data.tree).chain(game_data.trees.values_mut()) {
         let node = tree.nodes.iter_mut().find(|node| node.id == 3);
         node.ok_or("no node 3")?.stats = vec!["+10 to Strength".to_owned()];
     }
-    Ok(bundle)
+    Ok(game_data)
 }
 
 /// Like upstream, a loaded saved build drops the passive nodes without a path to a start node.
@@ -329,7 +333,7 @@ fn a_loaded_saved_build_drops_the_nodes_without_a_path() -> TestResult {
     state.builds.save("Disconnected", &disconnected)?;
     state
         .lock()?
-        .load_bundle(poe2_bundle_with_strength_on_node_3()?);
+        .load_game_data(poe2_data_with_strength_on_node_3()?);
     state.import_build(POE2_BUILD)?;
     let active = state.build_view()?.ok_or("missing view")?;
 

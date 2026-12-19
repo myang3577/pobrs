@@ -1,6 +1,6 @@
 //! Passive node views.
 
-use pob_app::{GameBundle, PassiveAttribute};
+use pob_app::{GameData, PassiveAttribute};
 use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_data_gen::tree::{NodeKind, NodeOverlay, PassiveTreeData, TreeNode, VariantRequirement};
 
@@ -206,12 +206,12 @@ pub fn tree_node_view(tree: &PassiveTreeData, node: &TreeNode, (x, y): (f64, f64
 }
 
 /// Adds the unsupported lines and the granted skills of `nodes` and of their mastery effects.
-pub fn add_text_tooltips(nodes: &mut [TreeNodeView], bundle: &GameBundle) {
+pub fn add_text_tooltips(nodes: &mut [TreeNodeView], game_data: &GameData) {
     for view in nodes {
-        view.unsupported_lines = bundle.unsupported_stat_lines(&view.stats);
-        view.granted_skills = bundle.node_granted_skills(&view.stats);
+        view.unsupported_lines = game_data.unsupported_stat_lines(&view.stats);
+        view.granted_skills = game_data.node_granted_skills(&view.stats);
         for effect in &mut view.mastery_effects {
-            effect.unsupported_lines = bundle.unsupported_stat_lines(&effect.stats);
+            effect.unsupported_lines = game_data.unsupported_stat_lines(&effect.stats);
         }
     }
 }

@@ -82,7 +82,7 @@ fn fails_on_a_base_build_that_does_not_match() -> TestResult {
         write_ledger(
             &fixture.corpus,
             &fixture.ledger,
-            &fixture.bundle(Game::Poe1)?
+            &fixture.game_data(Game::Poe1)?
         )
         .is_err()
     );
@@ -155,7 +155,7 @@ fn write_ledger_keeps_the_reasons() -> TestResult {
     assert!(report.is_clean());
     let ledger = &report.ledger;
     assert_eq!((ledger.with_reason, ledger.without_reason), (1, 0));
-    let count = write_ledger(&fixture.corpus, &fixture.ledger, &fixture.bundle(game)?)?;
+    let count = write_ledger(&fixture.corpus, &fixture.ledger, &fixture.game_data(game)?)?;
     assert_eq!(count, 1);
     let text = ledger_text(&fixture.ledger, "poe1/mods/attributes.txt")?;
     assert_eq!(text, entry);
@@ -183,7 +183,7 @@ fn reports_the_causes_and_the_keys_of_failing_cases() -> TestResult {
     let fixture = Fixture::new("matrix-gaps")?;
     let (game, id) = (Game::Poe1, case_id(Game::Poe1));
     write_case_golden(&fixture.corpus, game, &json!({"Str": 1.0}))?;
-    let text = list_gaps(&fixture.corpus, &fixture.bundle(game)?)?;
+    let text = list_gaps(&fixture.corpus, &fixture.game_data(game)?)?;
     assert!(text.contains("## Line not parsed: 0 groups"), "{text}");
     assert!(text.contains(&format!("    {id}\n")), "{text}");
     let diff = diff_build(&DiffOptions {

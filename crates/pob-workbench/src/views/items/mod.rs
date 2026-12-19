@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{
-    EquippedSlot, GameBundle, ItemControlsMeta, ItemCraftState, compatible_build_item_slots,
+    EquippedSlot, GameData, ItemControlsMeta, ItemCraftState, compatible_build_item_slots,
     first_equipped_slots,
 };
 use pob_core::build_xml::BuildDocument;
@@ -180,11 +180,11 @@ pub(super) fn item_cards(doc: &BuildDocument, metas: &[Arc<ItemMeta>]) -> BTreeM
 pub(super) fn all_items(
     doc: &BuildDocument,
     metas: &[Arc<ItemMeta>],
-    bundle: Option<&GameBundle>,
+    game_data: Option<&GameData>,
     equipment_slots: &[String],
 ) -> Vec<BuildItemView> {
     let active_set = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id);
-    let mut first_equipped = first_equipped_slots(doc, bundle);
+    let mut first_equipped = first_equipped_slots(doc, game_data);
     doc.items
         .iter()
         .zip(metas)
@@ -207,8 +207,8 @@ pub(super) fn all_items(
                 .map(|(spec_id, _)| spec_id)
                 .collect();
             BuildItemView {
-                item_type: bundle
-                    .and_then(|bundle| bundle.data.base_by_name(&meta.craft_state.base_name))
+                item_type: game_data
+                    .and_then(|game_data| game_data.data.base_by_name(&meta.craft_state.base_name))
                     .map(|base| base.item_type.clone()),
                 id: item.id,
                 title: meta.title.clone(),
@@ -219,7 +219,12 @@ pub(super) fn all_items(
                 used_in_specs,
                 first_equipped: first_equipped.remove(&item.id),
                 is_jewel: meta.is_jewel,
-                compatible_slots: compatible_build_item_slots(doc, bundle, item, equipment_slots),
+                compatible_slots: compatible_build_item_slots(
+                    doc,
+                    game_data,
+                    item,
+                    equipment_slots,
+                ),
                 controls: meta.controls.clone(),
                 craft_state: meta.craft_state.clone(),
             }

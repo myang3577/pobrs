@@ -11,7 +11,7 @@ use super::display::{
     breakdown_cell, calc_sections, mod_section_table,
 };
 use super::{CalcsSkillTarget, UnifiedCalcOutput, check_target, evaluate_request};
-use crate::{AppError, GameBundle};
+use crate::{BuildError, GameData};
 
 /// A calculation for the Calcs tab.
 #[derive(Debug, Clone, PartialEq)]
@@ -66,10 +66,10 @@ pub(crate) struct Calculation {
 impl Calculation {
     pub(crate) fn run(
         doc: &BuildDocument,
-        bundle: &GameBundle,
+        game_data: &GameData,
         target: &CalcsSkillTarget,
-    ) -> Result<Self, AppError> {
-        let queries = unique_mod_queries(&bundle.display);
+    ) -> Result<Self, BuildError> {
+        let queries = unique_mod_queries(&game_data.display);
         let request = CalcRequest {
             mode: target.mode,
             queries: &queries,
@@ -82,7 +82,7 @@ impl Calculation {
             },
             ..CalcRequest::default()
         };
-        let (output, mods) = evaluate_request(doc, bundle, &request, None)?;
+        let (output, mods) = evaluate_request(doc, game_data, &request, None)?;
         Ok(Self { output, mods })
     }
 
@@ -100,14 +100,14 @@ impl Calculation {
     pub(crate) fn view(
         &self,
         doc: &BuildDocument,
-        bundle: &GameBundle,
+        game_data: &GameData,
         target: &CalcsSkillTarget,
         cell: Option<&str>,
     ) -> CalcsView {
-        let sections = self.sections(&bundle.display, target);
-        let breakdown = cell.and_then(|id| sections.cell_breakdown(&bundle.display, id));
-        let cell_breakdown = breakdown.and_then(|b| cell_breakdown_view(b, doc, bundle));
-        let (has_minion, mut sections) = (sections.has_minion(), sections.view(&bundle.display));
+        let sections = self.sections(&game_data.display, target);
+        let breakdown = cell.and_then(|id| sections.cell_breakdown(&game_data.display, id));
+        let cell_breakdown = breakdown.and_then(|b| cell_breakdown_view(b, doc, game_data));
+        let (has_minion, mut sections) = (sections.has_minion(), sections.view(&game_data.display));
         for section in &mut sections {
             for sub in &mut section.sub_sections {
                 if let Some(collapsed) = doc.calcs.collapsed(&section.id, &sub.id) {
@@ -132,10 +132,10 @@ impl Calculation {
 /// Returns the errors of [`calcs_view`].
 pub(crate) fn calcs_output(
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
     target: &CalcsSkillTarget,
-) -> Result<UnifiedCalcOutput, AppError> {
-    check_target(doc, bundle, target)?;
+) -> Result<UnifiedCalcOutput, BuildError> {
+    check_target(doc, game_data, target)?;
     let request = CalcRequest {
         mode: target.mode,
         calcs_group: target.group_index,
@@ -145,7 +145,7 @@ pub(crate) fn calcs_output(
         },
         ..CalcRequest::default()
     };
-    Ok(evaluate_request(doc, bundle, &request, None)?.0)
+    Ok(evaluate_request(doc, game_data, &request, None)?.0)
 }
 
 /// Calculates `doc` with the skill of `target` for the Calcs tab, without changing `doc`. `cell` is
@@ -153,17 +153,17 @@ pub(crate) fn calcs_output(
 ///
 /// # Errors
 ///
-/// Returns [`AppError::InvalidInput`] when `target` selects a group, active skill, or skill part
+/// Returns [`BuildError::InvalidInput`] when `target` selects a group, active skill, or skill part
 /// that does not exist, and the errors of [`evaluate_build`](super::evaluate_build).
 pub fn calcs_view(
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
     target: &CalcsSkillTarget,
     cell: Option<&str>,
-) -> Result<CalcsView, AppError> {
-    check_target(doc, bundle, target)?;
-    let calculation = Calculation::run(doc, bundle, target)?;
-    Ok(calculation.view(doc, bundle, target, cell))
+) -> Result<CalcsView, BuildError> {
+    check_target(doc, game_data, target)?;
+    let calculation = Calculation::run(doc, game_data, target)?;
+    Ok(calculation.view(doc, game_data, target, cell))
 }
 
 /// The breakdown that the sidebar shows for a stat: the whole breakdown of the first Calcs cell of
@@ -176,9 +176,9 @@ pub fn calcs_view(
 /// Returns the errors of [`evaluate_build`](super::evaluate_build).
 pub fn sidebar_breakdown(
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
     key: &str,
-) -> Result<Option<CellBreakdownView>, AppError> {
+) -> Result<Option<CellBreakdownView>, BuildError> {
     let (key, show_minion) = match key.strip_prefix("Minion.") {
         Some(key) => (key, true),
         None => (key, false),
@@ -186,28 +186,28 @@ pub fn sidebar_breakdown(
     if key.is_empty() {
         return Ok(None);
     }
-    let cell = breakdown_cell(&bundle.display, key);
+    let cell = breakdown_cell(&game_data.display, key);
     let target = CalcsSkillTarget {
         show_minion,
         ..CalcsSkillTarget::default()
     };
-    let calculation = Calculation::run(doc, bundle, &target)?;
-    let sections = calculation.sections(&bundle.display, &target);
+    let calculation = Calculation::run(doc, game_data, &target)?;
+    let sections = calculation.sections(&game_data.display, &target);
     if show_minion && !sections.has_minion() {
         return Ok(None);
     }
     let breakdown = match cell {
-        Some(cell) => sections.cell_breakdown(&bundle.display, &cell),
-        None => sections.direct_breakdown(&bundle.display, key, show_minion),
+        Some(cell) => sections.cell_breakdown(&game_data.display, &cell),
+        None => sections.direct_breakdown(&game_data.display, key, show_minion),
     };
-    Ok(breakdown.and_then(|b| cell_breakdown_view(b, doc, bundle)))
+    Ok(breakdown.and_then(|b| cell_breakdown_view(b, doc, game_data)))
 }
 
 /// The parts of the breakdown of a cell. `None` when all of them are empty.
 fn cell_breakdown_view(
     breakdown: CellBreakdown<'_>,
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> Option<CellBreakdownView> {
     let parts: Vec<_> = breakdown
         .parts
@@ -229,7 +229,7 @@ fn cell_breakdown_view(
                         source_totals: Some(&mods.source_totals),
                     },
                     doc,
-                    bundle,
+                    game_data,
                 ),
                 (None, Some(recorded)) if !recorded.mods.is_empty() => mod_section_table(
                     &recorded.mods,
@@ -240,7 +240,7 @@ fn cell_breakdown_view(
                         source_totals: None,
                     },
                     doc,
-                    bundle,
+                    game_data,
                 ),
                 _ => None,
             };

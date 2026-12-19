@@ -14,26 +14,26 @@ use super::*;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-pub(crate) fn bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> {
+pub(crate) fn game_data(game: Game) -> Result<GameData, Box<dyn std::error::Error>> {
     let (class, version) = match game {
         Game::Poe1 => ("Marauder", "3_30"),
         Game::Poe2 => ("Sorceress", "0_5"),
     };
-    bundle_with_tree(game, tree_fixture(game, version, class, "+10 to Strength"))
+    data_with_tree(game, tree_fixture(game, version, class, "+10 to Strength"))
 }
 
-/// A bundle with the given tree JSON and no game data.
-pub(crate) fn bundle_with_tree(
+/// Game data with the supplied tree and empty item and skill tables.
+pub(crate) fn data_with_tree(
     game: Game,
     tree: serde_json::Value,
-) -> Result<GameBundle, Box<dyn std::error::Error>> {
+) -> Result<GameData, Box<dyn std::error::Error>> {
     let version = tree["tree_version"].as_str().unwrap_or_default().to_owned();
     let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(tree)?;
     let data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
     })))?;
     let trees = BTreeMap::from([(version, tree.clone())]);
-    Ok(GameBundle {
+    Ok(GameData {
         game,
         tree,
         trees,
@@ -69,11 +69,11 @@ fn imports_xml_and_share_code() -> TestResult {
 fn rejects_garbage_input() {
     assert!(matches!(
         import_build_input("not a build!"),
-        Err(AppError::ShareCode(_))
+        Err(BuildError::ShareCode(_))
     ));
     assert!(matches!(
         import_build_input("<Unknown/>"),
-        Err(AppError::BuildXml(_))
+        Err(BuildError::BuildXml(_))
     ));
 }
 
@@ -81,7 +81,7 @@ fn rejects_garbage_input() {
 fn evaluates_both_games() -> TestResult {
     for game in [Game::Poe1, Game::Poe2] {
         let doc = import_build_input(&xml(game))?;
-        let out = evaluate_build(&doc, &bundle(game)?)?;
+        let out = evaluate_build(&doc, &game_data(game)?)?;
         assert_eq!(out.game, game);
         assert!(out.stat("Life").is_some_and(|life| life > 0.0));
         assert_eq!(
@@ -93,17 +93,17 @@ fn evaluates_both_games() -> TestResult {
 }
 
 #[test]
-fn rejects_bundle_of_other_game() -> TestResult {
+fn rejects_game_data_for_other_game() -> TestResult {
     let doc = import_build_input(&xml(Game::Poe1))?;
-    let err = evaluate_build(&doc, &bundle(Game::Poe2)?);
-    assert!(matches!(err, Err(AppError::GameMismatch { .. })));
+    let err = evaluate_build(&doc, &game_data(Game::Poe2)?);
+    assert!(matches!(err, Err(BuildError::GameMismatch { .. })));
     Ok(())
 }
 
 #[test]
 fn import_switches_game_and_evaluates_when_loaded() -> TestResult {
-    let mut state = AppState::new();
-    state.load_bundle(bundle(Game::Poe2)?);
+    let mut state = BuildState::new();
+    state.load_game_data(game_data(Game::Poe2)?);
 
     let poe1 = state.import_build(&xml(Game::Poe1))?;
     assert_eq!(state.active_game(), Game::Poe1);
@@ -114,7 +114,7 @@ fn import_switches_game_and_evaluates_when_loaded() -> TestResult {
     assert!(poe2.output.is_some());
     assert_eq!(poe2.summary.class_name.as_deref(), Some("Sorceress"));
 
-    let status = state.status();
+    let status = state.session_status();
     assert_eq!(status.loaded_games, vec![Game::Poe2]);
     assert_eq!(status.active_build, Some(poe2.summary));
     Ok(())
@@ -122,7 +122,7 @@ fn import_switches_game_and_evaluates_when_loaded() -> TestResult {
 
 #[test]
 fn failed_import_keeps_state() {
-    let mut state = AppState::new();
+    let mut state = BuildState::new();
     state.switch_game(Game::Poe2);
     assert!(state.import_build("<broken").is_err());
     assert_eq!(state.active_game(), Game::Poe2);
@@ -131,7 +131,7 @@ fn failed_import_keeps_state() {
 
 #[test]
 fn switches_between_poe1_and_poe2() {
-    let mut state = AppState::new();
+    let mut state = BuildState::new();
     assert_eq!(state.active_game(), Game::Poe1);
 
     let status = state.switch_game(Game::Poe2);

@@ -3,14 +3,14 @@
 
 use std::sync::Arc;
 
-use pob_app::{AllocationCounts, GameBundle};
+use pob_app::{AllocationCounts, GameData};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ModRange};
 use serde_json::json;
 
 use super::super::{SessionView, build_view};
 use super::cache::{ItemMeta, ItemViewCache};
-use crate::tests::{loaded_state, test_bundle_internal};
+use crate::tests::{loaded_state, test_data_internal};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -43,9 +43,9 @@ Glinting Steel Ring of the Fox
   </Items>
 </PathOfBuilding>"#;
 
-fn bundle_with_bases(game: Game) -> Result<Arc<GameBundle>, Box<dyn std::error::Error>> {
-    let mut bundle = test_bundle_internal(game)?;
-    bundle.data.bases = serde_json::from_value(json!([
+fn data_with_bases(game: Game) -> Result<Arc<GameData>, Box<dyn std::error::Error>> {
+    let mut game_data = test_data_internal(game)?;
+    game_data.data.bases = serde_json::from_value(json!([
         {"implicit_mod_types": [], "name": "Steel Ring", "item_type": "Ring", "tags": ["ring", "default"],
          "implicit": "Adds (3-4) to (10-14) Physical Damage to Attacks",
          "req_level": 80, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false},
@@ -53,12 +53,12 @@ fn bundle_with_bases(game: Game) -> Result<Arc<GameBundle>, Box<dyn std::error::
          "implicit": "+(25-40) to maximum Life",
          "req_level": 8, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false}
     ]))?;
-    Ok(Arc::new(bundle))
+    Ok(Arc::new(game_data))
 }
 
 /// The metadata of each item read without a cache.
-fn uncached(doc: &BuildDocument, bundle: Option<&Arc<GameBundle>>) -> Vec<Arc<ItemMeta>> {
-    ItemViewCache::default().item_metas(doc, bundle)
+fn uncached(doc: &BuildDocument, game_data: Option<&Arc<GameData>>) -> Vec<Arc<ItemMeta>> {
+    ItemViewCache::default().item_metas(doc, game_data)
 }
 
 /// Whether each item of `after` reuses the cached metadata of the same item of `before`.
@@ -87,7 +87,7 @@ fn warm_view_equals_cold_view() -> TestResult {
     let uncached = build_view(
         doc,
         app.active_tree()?,
-        app.bundle_shared(doc.game).as_ref(),
+        app.game_data_shared(doc.game).as_ref(),
         None,
         AllocationCounts::default(),
         SessionView::default(),
@@ -102,19 +102,19 @@ fn warm_view_equals_cold_view() -> TestResult {
 #[test]
 fn reads_again_only_the_items_that_changed() -> TestResult {
     let mut doc = BuildDocument::parse(ITEMS_XML)?;
-    let bundle = bundle_with_bases(Game::Poe1)?;
+    let game_data = data_with_bases(Game::Poe1)?;
     let mut cache = ItemViewCache::default();
-    let first = cache.item_metas(&doc, Some(&bundle));
-    let unchanged = cache.item_metas(&doc, Some(&bundle));
+    let first = cache.item_metas(&doc, Some(&game_data));
+    let unchanged = cache.item_metas(&doc, Some(&game_data));
     assert_eq!(reused(&first, &unchanged), [true, true, true, true]);
 
     doc.items[0].text = doc.items[0].text.replace("Doom Bite", "Storm Loop");
-    let text_edit = cache.item_metas(&doc, Some(&bundle));
+    let text_edit = cache.item_metas(&doc, Some(&game_data));
     assert_eq!(reused(&unchanged, &text_edit), [false, true, true, true]);
     assert_eq!(text_edit[0].title, "Storm Loop — Steel Ring");
 
     doc.items[0].mod_ranges.push(ModRange { id: 1, range: 0.0 });
-    let range_edit = cache.item_metas(&doc, Some(&bundle));
+    let range_edit = cache.item_metas(&doc, Some(&game_data));
     assert_eq!(reused(&text_edit, &range_edit), [false, true, true, true]);
     assert_ne!(
         range_edit[0].controls.rollable_mods,
@@ -122,7 +122,7 @@ fn reads_again_only_the_items_that_changed() -> TestResult {
     );
 
     doc.items[1].variant = Some(2);
-    let variant_edit = cache.item_metas(&doc, Some(&bundle));
+    let variant_edit = cache.item_metas(&doc, Some(&game_data));
     assert_eq!(
         reused(&range_edit, &variant_edit),
         [true, false, true, true]
@@ -131,7 +131,7 @@ fn reads_again_only_the_items_that_changed() -> TestResult {
 
     assert_eq!(
         values(&variant_edit),
-        values(&uncached(&doc, Some(&bundle)))
+        values(&uncached(&doc, Some(&game_data)))
     );
     Ok(())
 }
@@ -139,20 +139,23 @@ fn reads_again_only_the_items_that_changed() -> TestResult {
 #[test]
 fn game_data_changes_read_all_items_again() -> TestResult {
     let doc = BuildDocument::parse(ITEMS_XML)?;
-    let bundle = bundle_with_bases(Game::Poe1)?;
+    let game_data = data_with_bases(Game::Poe1)?;
     let mut cache = ItemViewCache::default();
     let without_data = cache.item_metas(&doc, None);
 
-    let with_data = cache.item_metas(&doc, Some(&bundle));
+    let with_data = cache.item_metas(&doc, Some(&game_data));
     assert_eq!(
         reused(&without_data, &with_data),
         [false, false, false, false]
     );
-    assert_eq!(values(&with_data), values(&uncached(&doc, Some(&bundle))));
+    assert_eq!(
+        values(&with_data),
+        values(&uncached(&doc, Some(&game_data)))
+    );
     assert_ne!(values(&with_data), values(&without_data));
 
-    // A reloaded bundle can hold other data, even with equal contents.
-    let reloaded = bundle_with_bases(Game::Poe1)?;
+    // Reloaded game data can have a different address even with equal contents.
+    let reloaded = data_with_bases(Game::Poe1)?;
     let after_reload = cache.item_metas(&doc, Some(&reloaded));
     assert_eq!(
         reused(&with_data, &after_reload),

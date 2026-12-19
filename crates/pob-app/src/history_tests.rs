@@ -4,7 +4,7 @@ use pob_core::Game;
 
 use super::*;
 use crate::GemPick;
-use crate::edit_tests::{RICH_XML, doc, state_with, tree_bundle};
+use crate::edit_tests::{RICH_XML, doc, state_with, tree_data};
 use crate::evaluate::PlayerProgress;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -12,7 +12,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 const BUILD: &str = r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree></PathOfBuilding2>"#;
 
-fn nodes(state: &AppState) -> Result<Vec<u32>, AppError> {
+fn nodes(state: &BuildState) -> Result<Vec<u32>, BuildError> {
     Ok(doc(state)?.specs[0].nodes.clone())
 }
 
@@ -30,20 +30,26 @@ fn undoes_and_redoes_several_edits() -> TestResult {
     assert_eq!(doc(&state)?.notes, None);
     state.undo()?;
     assert_eq!(doc(&state)?.meta.level, 10);
-    assert_eq!(state.status().active_build.map(|b| b.level), Some(10));
+    assert_eq!(
+        state.session_status().active_build.map(|b| b.level),
+        Some(10)
+    );
     state.undo()?;
     assert_eq!(nodes(&state)?, vec![1]);
     assert!(!state.can_undo());
-    assert!(matches!(state.undo(), Err(AppError::InvalidInput(_))));
+    assert!(matches!(state.undo(), Err(BuildError::InvalidInput(_))));
 
     state.redo()?;
     assert_eq!(nodes(&state)?, vec![1, 2]);
     state.redo()?;
     state.redo()?;
     assert_eq!(doc(&state)?.notes.as_deref(), Some("note"));
-    assert_eq!(state.status().active_build.map(|b| b.level), Some(40));
+    assert_eq!(
+        state.session_status().active_build.map(|b| b.level),
+        Some(40)
+    );
     assert!(!state.can_redo());
-    assert!(matches!(state.redo(), Err(AppError::InvalidInput(_))));
+    assert!(matches!(state.redo(), Err(BuildError::InvalidInput(_))));
     Ok(())
 }
 
@@ -63,7 +69,7 @@ fn a_new_edit_clears_redo() -> TestResult {
 #[test]
 fn a_failed_edit_keeps_build_and_history() -> TestResult {
     let mut state = state_with(BUILD)?;
-    state.load_bundle(tests::bundle(Game::Poe2)?);
+    state.load_game_data(tests::game_data(Game::Poe2)?);
     state.toggle_passive_node(2, 0)?;
     state.undo()?;
     assert!(state.can_redo());
@@ -133,8 +139,8 @@ fn history_is_bounded_and_cleared_by_new_build_and_import() -> TestResult {
     assert!(!state.can_undo());
 
     assert!(matches!(
-        AppState::new().undo(),
-        Err(AppError::NoActiveBuild)
+        BuildState::new().undo(),
+        Err(BuildError::NoActiveBuild)
     ));
     Ok(())
 }
@@ -166,7 +172,7 @@ fn an_edit_that_changes_nothing_is_not_recorded() -> TestResult {
     Ok(())
 }
 
-fn mastery_and_cluster_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+fn mastery_and_cluster_data() -> Result<GameData, Box<dyn std::error::Error>> {
     let tree = serde_json::json!({
         "game": "poe1", "tree_version": "3_30", "upstream_commit": "t", "groups": [],
         "classes": [{"id": 1, "name": "Marauder", "base_str": 20, "base_dex": 10, "base_int": 10,
@@ -193,7 +199,7 @@ fn mastery_and_cluster_bundle() -> Result<GameBundle, Box<dyn std::error::Error>
              "mastery_effect_ids": [101, 102, 103], "unlock_nodes": [], "free_allocate": false}
         ]
     });
-    tree_bundle(tree)
+    tree_data(tree)
 }
 
 #[test]
@@ -201,7 +207,7 @@ fn sets_mastery_effect_with_undo_redo_and_validates_target() -> TestResult {
     let xml = r#"<PathOfBuilding><Build level="10" className="Marauder"/>
 <Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,4"/></Tree></PathOfBuilding>"#;
     let mut state = state_with(xml)?;
-    state.load_bundle(mastery_and_cluster_bundle()?);
+    state.load_game_data(mastery_and_cluster_data()?);
 
     state.set_mastery_effect(4, Some(101))?;
     assert_eq!(doc(&state)?.specs[0].mastery_effects, vec![(4, 101)]);
@@ -230,16 +236,16 @@ fn sets_mastery_effect_with_undo_redo_and_validates_target() -> TestResult {
 
     assert!(matches!(
         state.set_mastery_effect(2, Some(101)),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     assert!(matches!(
         state.set_mastery_effect(4, Some(999)),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     state.toggle_passive_node(4, 0)?;
     assert!(matches!(
         state.set_mastery_effect(4, Some(101)),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     Ok(())
 }
@@ -250,7 +256,7 @@ fn counts_passive_ascendancy_and_synthetic_cluster_jewel_nodes() -> TestResult {
 <Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,3,4,5,65536,65537,65536"/></Tree>
 </PathOfBuilding>"#;
     let mut state = state_with(xml)?;
-    state.load_bundle(mastery_and_cluster_bundle()?);
+    state.load_game_data(mastery_and_cluster_data()?);
 
     assert_eq!(
         state.allocation_counts(None)?,
@@ -282,14 +288,14 @@ fn deduplicates_mastery_entries_and_rejects_duplicate_effect_across_nodes() -> T
     let xml = r#"<PathOfBuilding><Build level="10" className="Marauder"/>
 <Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,4,6" masteryEffects="{4,101},{4,102}"/></Tree></PathOfBuilding>"#;
     let mut state = state_with(xml)?;
-    state.load_bundle(mastery_and_cluster_bundle()?);
+    state.load_game_data(mastery_and_cluster_data()?);
 
     state.set_mastery_effect(4, Some(102))?;
     assert_eq!(doc(&state)?.specs[0].mastery_effects, vec![(4, 102)]);
 
     assert!(matches!(
         state.set_mastery_effect(6, Some(102)),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     state.set_mastery_effect(6, Some(103))?;
     assert_eq!(
@@ -307,8 +313,8 @@ fn deduplicates_mastery_entries_and_rejects_duplicate_effect_across_nodes() -> T
 #[test]
 fn toggle_flask_validates_slots_and_supports_undo_redo() -> TestResult {
     assert!(matches!(
-        AppState::new().toggle_flask("Flask 1"),
-        Err(AppError::NoActiveBuild)
+        BuildState::new().toggle_flask("Flask 1"),
+        Err(BuildError::NoActiveBuild)
     ));
 
     let xml = r#"<PathOfBuilding><Build level="80" className="Marauder"/>
@@ -348,13 +354,13 @@ Prismatic Tincture</Item>
     ] {
         assert!(matches!(
             state.toggle_flask(invalid),
-            Err(AppError::InvalidInput(_))
+            Err(BuildError::InvalidInput(_))
         ));
     }
     for missing in ["Flask 2", "Flask 5"] {
         assert!(matches!(
             state.toggle_flask(missing),
-            Err(AppError::NotFound(_))
+            Err(BuildError::NotFound(_))
         ));
     }
     Ok(())
@@ -363,8 +369,8 @@ Prismatic Tincture</Item>
 #[test]
 fn remove_gem_validates_indexes_and_supports_undo_redo() -> TestResult {
     assert!(matches!(
-        AppState::new().remove_gem(0, 0),
-        Err(AppError::NoActiveBuild)
+        BuildState::new().remove_gem(0, 0),
+        Err(BuildError::NoActiveBuild)
     ));
 
     let mut state = state_with(BUILD)?;
@@ -385,15 +391,21 @@ fn remove_gem_validates_indexes_and_supports_undo_redo() -> TestResult {
     state.redo()?;
     assert_eq!(doc(&state)?.skill_sets[0].groups[0].gems.len(), 1);
 
-    assert!(matches!(state.remove_gem(0, 5), Err(AppError::NotFound(_))));
-    assert!(matches!(state.remove_gem(3, 0), Err(AppError::NotFound(_))));
+    assert!(matches!(
+        state.remove_gem(0, 5),
+        Err(BuildError::NotFound(_))
+    ));
+    assert!(matches!(
+        state.remove_gem(3, 0),
+        Err(BuildError::NotFound(_))
+    ));
     Ok(())
 }
 
 #[test]
 fn sets_clears_and_undoes_imbued_support() -> TestResult {
     let mut state = state_with(RICH_XML)?;
-    let imbued = |state: &AppState, index: usize| -> Result<Option<String>, AppError> {
+    let imbued = |state: &BuildState, index: usize| -> Result<Option<String>, BuildError> {
         Ok(doc(state)?.skill_sets[0].groups[index]
             .imbued_support
             .clone())
@@ -419,7 +431,8 @@ fn sets_clears_and_undoes_imbued_support() -> TestResult {
 #[test]
 fn imbued_support_follows_the_upstream_slot_rules() -> TestResult {
     let mut state = state_with(RICH_XML)?;
-    let invalid = |result: Result<(), AppError>| matches!(result, Err(AppError::InvalidInput(_)));
+    let invalid =
+        |result: Result<(), BuildError>| matches!(result, Err(BuildError::InvalidInput(_)));
     // Group 0 already has an imbued support, so no other group of its slot can take one.
     state.add_skill_group(None, Some("Weapon 1".to_owned()))?;
     assert!(invalid(
@@ -436,7 +449,7 @@ fn imbued_support_follows_the_upstream_slot_rules() -> TestResult {
     state.set_imbued_support(2, Some("Arrogance".to_owned()))?;
     assert!(matches!(
         state.set_imbued_support(9, None),
-        Err(AppError::NotFound(_))
+        Err(BuildError::NotFound(_))
     ));
     Ok(())
 }
@@ -451,19 +464,19 @@ fn imbued_support_is_poe1_only_and_needs_a_build() -> TestResult {
     )?;
     assert!(matches!(
         poe2.set_imbued_support(0, Some("Arrogance".to_owned())),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     assert!(!poe2.can_undo());
     assert!(matches!(
-        AppState::new().set_imbued_support(0, None),
-        Err(AppError::NoActiveBuild)
+        BuildState::new().set_imbued_support(0, None),
+        Err(BuildError::NoActiveBuild)
     ));
     Ok(())
 }
 
 #[test]
 fn tracks_dirty_state_and_active_build_name_across_edits_saves_and_resets() -> TestResult {
-    let empty = AppState::new();
+    let empty = BuildState::new();
     assert!(!empty.is_dirty());
     assert_eq!(empty.active_build_name(), None);
 

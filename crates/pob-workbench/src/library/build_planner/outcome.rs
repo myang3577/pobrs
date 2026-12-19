@@ -75,7 +75,7 @@ pub fn loadout_outcome(
 ) -> Result<BuildPlannerOutcome, BuildPlannerExportError> {
     match result {
         Ok(result) => Ok(result.into()),
-        Err(WorkbenchError::Application(err)) => Ok(BuildPlannerOutcome::Written {
+        Err(WorkbenchError::Build(err)) => Ok(BuildPlannerOutcome::Written {
             files: Vec::new(),
             errors: vec![err.to_string()],
         }),

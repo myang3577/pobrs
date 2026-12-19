@@ -1,6 +1,6 @@
 //! Active build session flags exposed flat on [`crate::BuildView`].
 
-use pob_app::{AppState, PassiveAttribute};
+use pob_app::{BuildState, PassiveAttribute};
 
 /// Undo/redo, unsaved-change, saved-name, attribute choice, and class state of the active build.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -22,7 +22,7 @@ pub struct SessionView {
 impl SessionView {
     /// Snapshots the active session state.
     #[must_use]
-    pub(crate) fn of(state: &AppState) -> Self {
+    pub(crate) fn of(state: &BuildState) -> Self {
         Self {
             can_undo: state.can_undo(),
             can_redo: state.can_redo(),

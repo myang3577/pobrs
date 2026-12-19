@@ -1,6 +1,8 @@
 //! Serializes a build to `PoB` XML. It is the inverse of `BuildDocument::parse`.
 
 mod build_planner;
+#[cfg(test)]
+mod build_xml_tests;
 mod items;
 mod party;
 mod skills;
@@ -28,11 +30,11 @@ pub use self::build_planner::{
 use self::items::items_element;
 use self::skills::skills_element;
 use self::view_state::{calcs_element, timeless_element, tree_view_element};
+use crate::build_state::is_start_node;
 use crate::element::Element;
 use crate::evaluate::calcs_output;
 use crate::import::is_url_only;
-use crate::state::is_start_node;
-use crate::{AppError, CalcsSkillTarget, GameBundle, UnifiedCalcOutput};
+use crate::{BuildError, CalcsSkillTarget, GameData, UnifiedCalcOutput};
 
 /// Encodes `spec` into an official passive tree URL, omitting start nodes when `tree` is loaded.
 pub(crate) fn encode_spec_url(
@@ -84,13 +86,13 @@ fn imported_url_is_current(game: Game, spec: &TreeSpec, tree: Option<&PassiveTre
 /// exported as current.
 pub(crate) fn prepared_export_document(
     doc: &BuildDocument,
-    bundle: Option<&GameBundle>,
-    evaluation: Result<Option<UnifiedCalcOutput>, AppError>,
+    game_data: Option<&GameData>,
+    evaluation: Result<Option<UnifiedCalcOutput>, BuildError>,
 ) -> BuildDocument {
     let mut export_doc = doc.clone();
     for spec in &mut export_doc.specs {
         // An inactive spec of an unknown tree version must not block the export of the build.
-        let tree = bundle.and_then(|b| b.tree_for_version(spec.tree_version.as_deref()).ok());
+        let tree = game_data.and_then(|b| b.tree_for_version(spec.tree_version.as_deref()).ok());
         match encode_spec_url(spec, tree) {
             Ok(url) => spec.url = Some(url),
             Err(_) if imported_url_is_current(doc.game, spec, tree) => {}
@@ -99,12 +101,12 @@ pub(crate) fn prepared_export_document(
     }
     match evaluation {
         Ok(Some(output)) => {
-            if let Some(bundle) = bundle {
+            if let Some(game_data) = game_data {
                 let calcs = (doc.game == Game::Poe2)
-                    .then(|| calcs_output(doc, bundle, &CalcsSkillTarget::saved(doc)).ok())
+                    .then(|| calcs_output(doc, game_data, &CalcsSkillTarget::saved(doc)).ok())
                     .flatten();
                 export_doc.meta.results =
-                    stats::calculated_results(&bundle.display, &output, calcs.as_ref());
+                    stats::calculated_results(&game_data.display, &output, calcs.as_ref());
             }
             if let Some(exports) = &output.party_exports {
                 export_doc.party.set_exported(exports);
@@ -123,11 +125,14 @@ pub(crate) fn prepared_export_document(
 #[must_use]
 pub fn export_xml(
     doc: &BuildDocument,
-    bundle: Option<&GameBundle>,
-    evaluation: Result<Option<UnifiedCalcOutput>, AppError>,
+    game_data: Option<&GameData>,
+    evaluation: Result<Option<UnifiedCalcOutput>, BuildError>,
 ) -> String {
-    let display = bundle.map(|bundle| &bundle.display);
-    build_to_xml(&prepared_export_document(doc, bundle, evaluation), display)
+    let display = game_data.map(|game_data| &game_data.display);
+    build_to_xml(
+        &prepared_export_document(doc, game_data, evaluation),
+        display,
+    )
 }
 
 /// Writes `doc` as `PoB` build XML that parses back to an equal document. `display` gives the
