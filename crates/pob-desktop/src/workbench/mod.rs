@@ -148,7 +148,7 @@ impl WorkbenchStore {
         let status = workbench.status().ok();
         let active_game = status
             .as_ref()
-            .map_or(Game::Poe1, |entry| entry.status.active_game);
+            .map_or(Game::Poe1, |entry| entry.session_status.active_game);
         let ascendancies = read_ascendancies(&workbench, active_game);
         let build = workbench.build_view().ok().flatten();
         Self {
@@ -186,7 +186,7 @@ impl WorkbenchStore {
     pub fn active_game(&self) -> Game {
         self.status
             .as_ref()
-            .map_or(Game::Poe1, |status| status.status.active_game)
+            .map_or(Game::Poe1, |status| status.session_status.active_game)
     }
 
     /// Active build view when it belongs to [`Self::active_game`].
@@ -268,7 +268,7 @@ impl WorkbenchStore {
     pub fn is_data_loaded(&self, game: Game) -> bool {
         self.status
             .as_ref()
-            .is_some_and(|status| status.status.loaded_games.contains(&game))
+            .is_some_and(|status| status.session_status.loaded_games.contains(&game))
     }
 
     /// Sets the error banner message and notifies observers.
@@ -417,7 +417,8 @@ impl WorkbenchStore {
                     workbench.reopen_last_build();
                     let status = workbench.status()?;
                     let build = workbench.build_view()?;
-                    let ascendancies = read_ascendancies(workbench, status.status.active_game);
+                    let ascendancies =
+                        read_ascendancies(workbench, status.session_status.active_game);
                     let startup_error = status.last_build_error.clone();
                     Ok(OpOutput::views(OpResult {
                         status,

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{
-    GameBundle, TreeVersions, loadout_spec_info, named_loadouts, older_tree_version, tree_versions,
+    GameData, TreeVersions, loadout_spec_info, named_loadouts, older_tree_version, tree_versions,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet};
@@ -140,7 +140,7 @@ pub(crate) fn resolved<T>(sets: &[T], active: u32, id: impl Fn(&T) -> u32) -> u3
 /// Lists the sets of a build.
 pub(crate) fn set_views(
     doc: &BuildDocument,
-    bundle: Option<&Arc<GameBundle>>,
+    game_data: Option<&Arc<GameData>>,
     flags: &BTreeMap<String, bool>,
     item_metas: &[Arc<ItemMeta>],
     equipment_slots: &[String],
@@ -150,7 +150,7 @@ pub(crate) fn set_views(
         .map(|(id, spec)| TreeSpecSummary {
             id,
             title: spec.title.clone().unwrap_or_else(|| "Default".to_owned()),
-            older_version: bundle.and_then(|bundle| older_tree_version(spec, bundle)),
+            older_version: game_data.and_then(|game_data| older_tree_version(spec, game_data)),
         })
         .collect();
     let item_sets: Vec<_> = (doc.item_sets.iter())
@@ -181,7 +181,7 @@ pub(crate) fn set_views(
     };
     SetViews {
         active_spec: resolved(&tree_specs, doc.active_spec, |set| set.id),
-        tree_versions: bundle.map(|bundle| tree_versions(doc, bundle)),
+        tree_versions: game_data.map(|game_data| tree_versions(doc, game_data)),
         weapon_set,
         weapon_set_count,
         active_item_set,
@@ -196,7 +196,7 @@ pub(crate) fn set_views(
             .into_iter()
             .map(|loadout| {
                 let (class_label, points_used) =
-                    loadout_spec_info(doc, bundle.map(Arc::as_ref), loadout.tree_spec);
+                    loadout_spec_info(doc, game_data.map(Arc::as_ref), loadout.tree_spec);
                 NamedLoadoutView {
                     name: loadout.name,
                     tree_spec: loadout.tree_spec,

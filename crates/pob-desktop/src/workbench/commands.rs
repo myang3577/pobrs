@@ -99,7 +99,8 @@ impl WorkbenchStore {
                     let saved = workbench.save_active_build()?;
                     let status = workbench.status()?;
                     let build = workbench.build_view()?;
-                    let ascendancies = read_ascendancies(workbench, status.status.active_game);
+                    let ascendancies =
+                        read_ascendancies(workbench, status.session_status.active_game);
                     let notice = saved.then(|| {
                         build
                             .as_ref()

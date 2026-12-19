@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
-use pob_app::{GameBundle, ItemControlsMeta, ItemCraftState, ItemReader, is_jewel_text};
+use pob_app::{GameData, ItemControlsMeta, ItemCraftState, ItemReader, is_jewel_text};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_core::item::card::ItemCard;
@@ -33,7 +33,7 @@ impl ItemMeta {
     fn read(
         reader: &ItemReader<'_>,
         raw: &RawItem,
-        bundle: Option<&GameBundle>,
+        game_data: Option<&GameData>,
         level: u32,
     ) -> Self {
         Self {
@@ -42,36 +42,36 @@ impl ItemMeta {
             is_jewel: is_jewel_text(&raw.text),
             controls: reader.controls(raw),
             craft_state: reader.craft_state(raw),
-            card: bundle.and_then(|bundle| reader.card(raw, &bundle.constants, level)),
+            card: game_data.and_then(|game_data| reader.card(raw, &game_data.constants, level)),
         }
     }
 }
 
 /// The game, character level, and game data that the cached metadata was read with. The weak
-/// reference keeps the bundle allocation, so a later bundle cannot get the same address while the
-/// cache holds it.
+/// reference keeps the game data allocation, so replacement data cannot use the same address
+/// while the cache holds it.
 #[derive(Debug)]
 struct Source {
     game: Game,
     level: u32,
-    bundle: Option<Weak<GameBundle>>,
+    game_data: Option<Weak<GameData>>,
 }
 
 impl Source {
-    fn new(doc: &BuildDocument, bundle: Option<&Arc<GameBundle>>) -> Self {
+    fn new(doc: &BuildDocument, game_data: Option<&Arc<GameData>>) -> Self {
         Self {
             game: doc.game,
             level: doc.meta.level,
-            bundle: bundle.map(Arc::downgrade),
+            game_data: game_data.map(Arc::downgrade),
         }
     }
 
-    fn matches(&self, doc: &BuildDocument, bundle: Option<&Arc<GameBundle>>) -> bool {
+    fn matches(&self, doc: &BuildDocument, game_data: Option<&Arc<GameData>>) -> bool {
         self.game == doc.game
             && self.level == doc.meta.level
-            && match (&self.bundle, bundle) {
+            && match (&self.game_data, game_data) {
                 (None, None) => true,
-                (Some(cached), Some(bundle)) => cached.as_ptr() == Arc::as_ptr(bundle),
+                (Some(cached), Some(game_data)) => cached.as_ptr() == Arc::as_ptr(game_data),
                 _ => false,
             }
     }
@@ -91,17 +91,17 @@ impl ItemViewCache {
     pub(crate) fn item_metas(
         &mut self,
         doc: &BuildDocument,
-        bundle: Option<&Arc<GameBundle>>,
+        game_data: Option<&Arc<GameData>>,
     ) -> Vec<Arc<ItemMeta>> {
         if !self
             .source
             .as_ref()
-            .is_some_and(|source| source.matches(doc, bundle))
+            .is_some_and(|source| source.matches(doc, game_data))
         {
             self.entries.clear();
-            self.source = Some(Source::new(doc, bundle));
+            self.source = Some(Source::new(doc, game_data));
         }
-        let data = bundle.map(|bundle| &bundle.data);
+        let data = game_data.map(|game_data| &game_data.data);
         // Building the reader builds the `PoE` 1 base table, so build it only on a cache miss.
         let mut reader = None;
         let mut kept = HashMap::with_capacity(doc.items.len());
@@ -125,7 +125,7 @@ impl ItemViewCache {
                             Arc::new(ItemMeta::read(
                                 reader,
                                 item,
-                                bundle.map(Arc::as_ref),
+                                game_data.map(Arc::as_ref),
                                 doc.meta.level,
                             )),
                         )

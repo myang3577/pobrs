@@ -6,12 +6,12 @@ use super::tests::{TestResult, build_paths};
 use super::*;
 use crate::tests::TempDir;
 
-fn folder_paths(store: &SavedBuildsStore) -> Result<Vec<String>, AppError> {
+fn folder_paths(store: &SavedBuildsStore) -> Result<Vec<String>, BuildError> {
     Ok(store.list()?.folders.into_iter().map(|f| f.path).collect())
 }
 
 /// A store with one build in the builds directory and one in a folder of a folder.
-fn store_with_folders(dir: &TempDir) -> Result<SavedBuildsStore, AppError> {
+fn store_with_folders(dir: &TempDir) -> Result<SavedBuildsStore, BuildError> {
     let store = SavedBuildsStore::new(dir.0.join("builds"));
     store.create_folder("A")?;
     store.create_folder("A/B")?;
@@ -21,8 +21,8 @@ fn store_with_folders(dir: &TempDir) -> Result<SavedBuildsStore, AppError> {
 }
 
 /// Returns true for the error of a name that is taken.
-fn is_taken<T>(result: &Result<T, AppError>) -> bool {
-    matches!(result, Err(AppError::Storage(message)) if message.contains("already exists"))
+fn is_taken<T>(result: &Result<T, BuildError>) -> bool {
+    matches!(result, Err(BuildError::Storage(message)) if message.contains("already exists"))
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn a_folder_cannot_go_into_itself_with_the_case_of_another_name() -> TestResult 
             assert!(result.is_err(), "{inside}");
             if ignores_case {
                 assert!(
-                    matches!(&result, Err(AppError::InvalidInput(message)) if message.contains("itself")),
+                    matches!(&result, Err(BuildError::InvalidInput(message)) if message.contains("itself")),
                     "{inside}: {result:?}"
                 );
             }

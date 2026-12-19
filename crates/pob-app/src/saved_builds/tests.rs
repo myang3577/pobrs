@@ -9,7 +9,7 @@ use crate::tests::TempDir;
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// The paths of the saved builds.
-pub(super) fn build_paths(store: &SavedBuildsStore) -> Result<Vec<String>, AppError> {
+pub(super) fn build_paths(store: &SavedBuildsStore) -> Result<Vec<String>, BuildError> {
     Ok(store.list()?.builds.into_iter().map(|b| b.path).collect())
 }
 
@@ -28,8 +28,8 @@ fn saves_lists_loads_and_deletes_builds() -> TestResult {
 
     store.delete("alpha")?;
     assert_eq!(build_paths(&store)?, ["Zeta build"]);
-    assert!(matches!(store.load("alpha"), Err(AppError::Storage(_))));
-    assert!(matches!(store.delete("alpha"), Err(AppError::Storage(_))));
+    assert!(matches!(store.load("alpha"), Err(BuildError::Storage(_))));
+    assert!(matches!(store.delete("alpha"), Err(BuildError::Storage(_))));
     Ok(())
 }
 
@@ -40,7 +40,7 @@ fn save_new_does_not_replace_a_saved_build() -> TestResult {
     store.save_new("mine", "<A/>")?;
     let taken = store.save_new(" mine ", "<B/>");
     assert!(
-        matches!(&taken, Err(AppError::Storage(message)) if message.contains("'mine' already exists")),
+        matches!(&taken, Err(BuildError::Storage(message)) if message.contains("'mine' already exists")),
         "{taken:?}"
     );
     assert_eq!(store.load("mine")?, "<A/>");
@@ -73,11 +73,14 @@ fn rejects_names_that_can_leave_the_directory() -> TestResult {
     ];
     for name in bad {
         assert!(
-            matches!(store.save(name, "<A/>"), Err(AppError::InvalidInput(_))),
+            matches!(store.save(name, "<A/>"), Err(BuildError::InvalidInput(_))),
             "save accepted {name:?}"
         );
-        assert!(matches!(store.load(name), Err(AppError::InvalidInput(_))));
-        assert!(matches!(store.delete(name), Err(AppError::InvalidInput(_))));
+        assert!(matches!(store.load(name), Err(BuildError::InvalidInput(_))));
+        assert!(matches!(
+            store.delete(name),
+            Err(BuildError::InvalidInput(_))
+        ));
     }
     assert!(!dir.0.join("builds").exists());
     assert!(!dir.0.join("evil.xml").exists());
@@ -119,7 +122,7 @@ fn failed_save_keeps_the_old_build_and_removes_the_temporary_file() -> TestResul
     fs::create_dir(dir.0.join("blocked.xml"))?;
     assert!(matches!(
         store.save("blocked", "<B/>"),
-        Err(AppError::Storage(_))
+        Err(BuildError::Storage(_))
     ));
     assert_eq!(store.load("mine")?, "<A/>");
     let leftovers = fs::read_dir(&dir.0)?
@@ -142,8 +145,8 @@ fn symlinks_are_not_listed_loaded_or_followed_by_save() -> TestResult {
     std::os::unix::fs::symlink(&outside, store_dir.join("link.xml"))?;
 
     assert_eq!(build_paths(&store)?, ["real"]);
-    assert!(matches!(store.load("link"), Err(AppError::Storage(_))));
-    assert!(matches!(store.delete("link"), Err(AppError::Storage(_))));
+    assert!(matches!(store.load("link"), Err(BuildError::Storage(_))));
+    assert!(matches!(store.delete("link"), Err(BuildError::Storage(_))));
     assert!(store_dir.join("link.xml").symlink_metadata().is_ok());
     store.save("link", "<B/>")?;
     assert_eq!(fs::read_to_string(&outside)?, "secret");
@@ -199,7 +202,7 @@ fn rejects_windows_reserved_device_names() -> TestResult {
         "nul.tar.gz",
     ] {
         assert!(
-            matches!(store.save(name, "<A/>"), Err(AppError::InvalidInput(_))),
+            matches!(store.save(name, "<A/>"), Err(BuildError::InvalidInput(_))),
             "save accepted {name:?}"
         );
     }
@@ -219,7 +222,7 @@ fn limits_names_by_utf8_bytes() -> TestResult {
     for name in ["漢".repeat(84), "😀".repeat(64)] {
         assert!(matches!(
             store.save(&name, "<A/>"),
-            Err(AppError::InvalidInput(_))
+            Err(BuildError::InvalidInput(_))
         ));
     }
     store.save(&"😀".repeat(62), "<A/>")?;

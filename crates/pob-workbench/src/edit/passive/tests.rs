@@ -2,13 +2,13 @@
 //! tree URL, and spec compare commands.
 
 use pob_app::{
-    AnointRankResult, AppError, CancelToken, NodePowerRequest, NodePowerResult, PowerMetric,
+    AnointRankResult, BuildError, CancelToken, NodePowerRequest, NodePowerResult, PowerMetric,
     PowerStat, SetKind,
 };
 use pob_core::Game;
 
 use crate::edit::tree_choices::{TreeChoice, TreeChoicePreview};
-use crate::tests::{loaded_state, test_bundle_internal, test_state};
+use crate::tests::{loaded_state, test_data_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -53,7 +53,7 @@ fn toggle_passive_node_updates_allocation_and_stats() -> TestResult {
 #[test]
 fn preview_mastery_effect_reports_deltas_without_changing_the_build() -> TestResult {
     let state = test_state();
-    state.lock()?.load_bundle(mastery_test_bundle()?);
+    state.lock()?.load_game_data(mastery_test_data()?);
     state.import_build(
         "<PathOfBuilding><Build level=\"30\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
          <Spec classId=\"1\" nodes=\"1,2,4\" masteryEffects=\"{4,102}\"/></Tree></PathOfBuilding>",
@@ -100,7 +100,9 @@ fn desktop_poe2_weapon_set_allocation_updates_view() -> TestResult {
         "<PathOfBuilding2><Build level=\"12\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
     )?;
-    state.lock()?.load_bundle(test_bundle_internal(Game::Poe2)?);
+    state
+        .lock()?
+        .load_game_data(test_data_internal(Game::Poe2)?);
 
     let after = state.allocate_passive_nodes(&[2, 3], 1)?;
     assert_eq!(after.allocated_nodes, vec![1, 2, 3]);
@@ -189,7 +191,7 @@ fn canceled_node_power_stops_without_caching() -> TestResult {
     assert!(
         matches!(
             result,
-            Err(crate::WorkbenchError::Application(AppError::Canceled))
+            Err(crate::WorkbenchError::Build(BuildError::Canceled))
         ),
         "{result:?}"
     );
@@ -242,7 +244,7 @@ fn canceled_anoint_ranking_returns_no_results_and_does_not_fill_the_cache() -> T
     cancel.cancel();
     assert!(matches!(
         state.rank_anoints(PowerStat::Life, 0, None, &cancel),
-        Err(crate::WorkbenchError::Application(AppError::Canceled))
+        Err(crate::WorkbenchError::Build(BuildError::Canceled))
     ));
     assert_eq!(
         state
@@ -253,7 +255,7 @@ fn canceled_anoint_ranking_returns_no_results_and_does_not_fill_the_cache() -> T
     state.rank_anoints(PowerStat::Life, 0, None, &CancelToken::new())?;
     assert!(matches!(
         state.rank_anoints(PowerStat::Life, 0, None, &cancel),
-        Err(crate::WorkbenchError::Application(AppError::Canceled))
+        Err(crate::WorkbenchError::Build(BuildError::Canceled))
     ));
     Ok(())
 }
@@ -367,7 +369,7 @@ fn desktop_allocates_and_previews_node_paths() -> TestResult {
 #[test]
 fn desktop_mastery_effect_and_cluster_counts_update_view_and_undo() -> TestResult {
     let state = loaded_state()?;
-    state.lock()?.load_bundle(mastery_test_bundle()?);
+    state.lock()?.load_game_data(mastery_test_data()?);
 
     state.import_build(
         "<PathOfBuilding><Build level=\"30\" className=\"Marauder\"/>\
@@ -401,14 +403,14 @@ fn desktop_mastery_effect_and_cluster_counts_update_view_and_undo() -> TestResul
     Ok(())
 }
 
-/// `PoE 1` test bundle with mastery node 4 (linked to node 2) that offers effects 101
+/// `PoE 1` test game data with mastery node 4 (linked to node 2) that offers effects 101
 /// (`+50 to maximum Life`) and 102 (`+30 to Strength`).
-fn mastery_test_bundle() -> Result<pob_app::GameBundle, Box<dyn std::error::Error>> {
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
+fn mastery_test_data() -> Result<pob_app::GameData, Box<dyn std::error::Error>> {
+    let mut game_data = test_data_internal(Game::Poe1)?;
     let mastery_tree = pob_fixtures::desktop_mastery_tree()?;
-    bundle
+    game_data
         .trees
         .insert(mastery_tree.tree_version.clone(), mastery_tree.clone());
-    bundle.tree = mastery_tree;
-    Ok(bundle)
+    game_data.tree = mastery_tree;
+    Ok(game_data)
 }

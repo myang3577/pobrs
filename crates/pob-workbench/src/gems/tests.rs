@@ -1,12 +1,12 @@
 //! Tests for the gem list and support gem ranking commands.
 
 use pob_app::{
-    AppError, CancelToken, GemLineStyle, GemPick, GemRankStat, GemRankingResult, GemTextColor,
+    BuildError, CancelToken, GemLineStyle, GemPick, GemRankStat, GemRankingResult, GemTextColor,
 };
 use pob_core::Game;
 use serde_json::json;
 
-use crate::tests::{test_bundle_internal, test_state};
+use crate::tests::{test_data_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -25,13 +25,13 @@ fn lists_sorted_gems_of_the_requested_game() -> TestResult {
     let state = test_state();
     assert_eq!(state.list_gems(Game::Poe1)?, []);
 
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
-    bundle.data.gems = serde_json::from_value(json!([
+    let mut game_data = test_data_internal(Game::Poe1)?;
+    game_data.data.gems = serde_json::from_value(json!([
         gem("Fireball", false, 100),
         gem("Added Fire Damage", true, 0),
         gem("Arc", false, 100)
     ]))?;
-    state.lock()?.load_bundle(bundle);
+    state.lock()?.load_game_data(game_data);
 
     let summary: Vec<_> = state
         .list_gems(Game::Poe1)?
@@ -107,11 +107,11 @@ pub(crate) fn spell_state(
 <Config><Input name="enemyFireResist" number="0"/></Config></PathOfBuilding>"#
     );
     let state = test_state();
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
-    bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+    let mut game_data = test_data_internal(Game::Poe1)?;
+    game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
     })))?;
-    state.lock()?.load_bundle(bundle);
+    state.lock()?.load_game_data(game_data);
     state.import_build(&xml)?;
     Ok(state)
 }
@@ -185,7 +185,7 @@ fn gem_ranking_needs_the_game_data_of_the_build() -> TestResult {
         state
             .rank_gems(0, 0, GemRankStat::CombinedDps, &CancelToken::new())
             .map_err(|err| err.to_string()),
-        Err(AppError::BundleNotLoaded(Game::Poe1).to_string())
+        Err(BuildError::GameDataNotLoaded(Game::Poe1).to_string())
     );
     Ok(())
 }
@@ -246,7 +246,7 @@ fn canceled_gem_ranking_stops_without_caching() -> TestResult {
     assert!(
         matches!(
             result,
-            Err(crate::WorkbenchError::Application(AppError::Canceled))
+            Err(crate::WorkbenchError::Build(BuildError::Canceled))
         ),
         "{result:?}"
     );
@@ -260,13 +260,13 @@ fn gem_tooltip_and_gem_view_color_come_from_the_game_data() -> TestResult {
     let pick = GemPick::named("Fireball");
     assert!(state.gem_tooltip(Game::Poe1, &pick, 1, 0).is_err());
 
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
-    bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+    let mut game_data = test_data_internal(Game::Poe1)?;
+    game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [],
         "gems": [ranking_gem("Fireball", false)],
         "skills": [skill("Fireball", 10.0, None)],
     })))?;
-    state.lock()?.load_bundle(bundle);
+    state.lock()?.load_game_data(game_data);
     let tooltip = state.gem_tooltip(Game::Poe1, &pick, 1, 20)?;
     assert_eq!(
         (tooltip.name.as_str(), tooltip.color.as_str()),

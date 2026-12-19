@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use pob_app::{
-    AppError, ApplyTimelessSeedRequest, CancelToken, TimelessFallbackWeightsRequest,
+    ApplyTimelessSeedRequest, BuildError, CancelToken, TimelessFallbackWeightsRequest,
     TimelessModFilter, TimelessSeedSearchRequest,
 };
 use pob_data_gen::game_data::{
@@ -14,7 +14,7 @@ use pob_data_gen::game_data::{
 
 use crate::Workbench;
 use crate::tests::{loaded_state, test_state};
-use crate::views::tree::annotation_tests::positioned_bundle;
+use crate::views::tree::annotation_tests::positioned_data;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -32,8 +32,8 @@ impl Drop for TimelessTableDir {
 fn timeless_desktop(
     name: &str,
 ) -> Result<(Workbench, TimelessTableDir), Box<dyn std::error::Error>> {
-    let mut bundle = positioned_bundle()?;
-    bundle.data.legion = LegionData {
+    let mut game_data = positioned_data()?;
+    game_data.data.legion = LegionData {
         nodes: vec![LegionNodeDef {
             id: DOUBLE_DAMAGE.to_owned(),
             name: "Double Damage".to_owned(),
@@ -43,7 +43,7 @@ fn timeless_desktop(
         }],
         ..LegionData::default()
     };
-    bundle.data.timeless_index = TimelessIndex {
+    game_data.data.timeless_index = TimelessIndex {
         size: 1,
         size_notable: 1,
         nodes: vec![TimelessNodeIndex {
@@ -61,14 +61,14 @@ fn timeless_desktop(
     let mut table = vec![1_u8; LETHAL_PRIDE_TABLE_SIZE];
     table[500] = 0;
     pob_fixtures::write_timeless_table(&dir.0.join("LethalPride.zip"), &table)?;
-    bundle.data.timeless = TimelessLuts::new(dir.0.clone());
+    game_data.data.timeless = TimelessLuts::new(dir.0.clone());
     let desktop = test_state();
     desktop.import_build(
         "<PathOfBuilding><Build level=\"90\" className=\"Marauder\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,5\"/>\
          </Tree></PathOfBuilding>",
     )?;
-    desktop.lock()?.load_bundle(bundle);
+    desktop.lock()?.load_game_data(game_data);
     Ok((desktop, dir))
 }
 
@@ -133,7 +133,7 @@ fn desktop_timeless_catalog_and_off_lock_search() -> TestResult {
     cancel.cancel();
     assert!(matches!(
         desktop.find_timeless_seeds(&request, &cancel),
-        Err(crate::WorkbenchError::Application(AppError::Canceled))
+        Err(crate::WorkbenchError::Build(BuildError::Canceled))
     ));
     assert_eq!(result.seeds_scanned, LETHAL_PRIDE_TABLE_SIZE);
     let [found] = result.results.as_slice() else {

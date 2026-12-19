@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use pob_app::GameBundle;
+use pob_app::GameData;
 
 use super::*;
 
@@ -19,10 +19,10 @@ pub(crate) const POE1_XML: &str = "<PathOfBuilding><Build level=\"30\" className
     <Input name=\"usePowerCharges\" boolean=\"true\"/></Config>\
     <Notes>Leveling notes</Notes></PathOfBuilding>";
 
-pub(crate) fn test_bundle_internal(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> {
+pub(crate) fn test_data_internal(game: Game) -> Result<GameData, Box<dyn std::error::Error>> {
     let tree = pob_fixtures::desktop_tree(game)?;
     let data = pob_fixtures::desktop_game_data(game)?;
-    Ok(GameBundle {
+    Ok(GameData {
         constants: pob_fixtures::constants(game)?,
         data,
         display: pob_fixtures::display(game)?,
@@ -40,11 +40,14 @@ const POE2_XML: &str = "<PathOfBuilding2><Build level=\"12\" className=\"Sorcere
 fn workbench_switches_games() {
     let state = test_state();
     let initial = state.status();
-    assert_eq!(initial.ok().map(|s| s.status.active_game), Some(Game::Poe1));
+    assert_eq!(
+        initial.ok().map(|s| s.session_status.active_game),
+        Some(Game::Poe1)
+    );
 
     let switched = state.switch_game(Game::Poe2);
     assert_eq!(
-        switched.ok().map(|s| s.status.active_game),
+        switched.ok().map(|s| s.session_status.active_game),
         Some(Game::Poe2)
     );
 }
@@ -64,7 +67,7 @@ fn import_build_switches_game_and_reports_metadata() {
         })
     );
     assert_eq!(
-        state.status().ok().map(|s| s.status.active_game),
+        state.status().ok().map(|s| s.session_status.active_game),
         Some(Game::Poe2)
     );
 }
@@ -75,7 +78,7 @@ fn import_build_rejects_invalid_input() {
     let err = state.import_build("not a build");
     assert!(err.is_err_and(|message| message.to_string().contains("share code")));
     assert_eq!(
-        state.status().ok().map(|s| s.status.active_game),
+        state.status().ok().map(|s| s.session_status.active_game),
         Some(Game::Poe1)
     );
 }
@@ -127,7 +130,9 @@ fn build_view_reports_sections_without_game_data() -> TestResult {
 fn build_view_includes_calculated_stats_once_data_is_loaded() -> TestResult {
     let state = test_state();
     state.import_build(POE1_XML)?;
-    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
+    state
+        .lock()?
+        .load_game_data(test_data_internal(Game::Poe1)?);
     let view = state.build_view()?.ok_or("missing build view")?;
 
     assert!(view.evaluated);
@@ -146,7 +151,9 @@ pub(crate) fn test_state() -> Workbench {
 pub(crate) fn loaded_state() -> Result<Workbench, Box<dyn std::error::Error>> {
     let state = test_state();
     state.import_build(POE1_XML)?;
-    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
+    state
+        .lock()?
+        .load_game_data(test_data_internal(Game::Poe1)?);
     Ok(state)
 }
 
@@ -181,7 +188,7 @@ fn switch_game_starts_a_blank_build_only_for_the_other_game() -> TestResult {
     assert_eq!((same.game, same.level), (Game::Poe1, 30));
 
     let status = state.switch_game(Game::Poe2)?;
-    assert_eq!(status.status.active_game, Game::Poe2);
+    assert_eq!(status.session_status.active_game, Game::Poe2);
     let other = state.build_view()?.ok_or("missing build view")?;
     assert_eq!(other.game, Game::Poe2);
     assert_eq!(other.class_name.as_deref(), Some("Warrior"));

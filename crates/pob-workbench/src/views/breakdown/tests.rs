@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::Workbench;
 use crate::gems::tests::{ranking_gem, skill, spell_state};
-use crate::tests::{loaded_state, test_bundle_internal, test_state};
+use crate::tests::{loaded_state, test_data_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -116,13 +116,13 @@ fn dual_effect_part_state(
 </SkillSet></Skills>
 <Config><Input name="enemyFireResist" number="0"/></Config></PathOfBuilding>"#
     );
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
-    let mut raw = serde_json::to_value(&bundle.data)?;
+    let mut game_data = test_data_internal(Game::Poe1)?;
+    let mut raw = serde_json::to_value(&game_data.data)?;
     raw["gems"] = json!([gem]);
     raw["skills"] = json!([primary, secondary]);
-    bundle.data = serde_json::from_value(raw)?;
+    game_data.data = serde_json::from_value(raw)?;
     let state = test_state();
-    state.lock()?.load_bundle(bundle);
+    state.lock()?.load_game_data(game_data);
     state.import_build(&xml)?;
     Ok(state)
 }
@@ -193,9 +193,9 @@ fn poe2_spell(id: &str, damage: f64, part_count: usize) -> serde_json::Value {
 
 /// State with a plain group that adopts the group of an item. Both have the skill `Sigil`.
 fn adopted_group_state() -> Result<Workbench, Box<dyn std::error::Error>> {
-    let mut bundle = test_bundle_internal(Game::Poe2)?;
-    bundle.tree.classes[0].name = "Sorceress".to_owned();
-    let mut raw = serde_json::to_value(&bundle.data)?;
+    let mut game_data = test_data_internal(Game::Poe2)?;
+    game_data.tree.classes[0].name = "Sorceress".to_owned();
+    let mut raw = serde_json::to_value(&game_data.data)?;
     raw["skills"] = json!([
         poe2_spell("Sigil", 50.0, 0),
         poe2_spell("LegacySpell", 100.0, 0),
@@ -209,9 +209,9 @@ fn adopted_group_state() -> Result<Workbench, Box<dyn std::error::Error>> {
         "granted_effect_display_order": [], "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
         "natural_max_level": 1, "tag_string": "", "is_lineage": false, "listing": "listed"
     }]);
-    bundle.data = serde_json::from_value(raw)?;
+    game_data.data = serde_json::from_value(raw)?;
     let state = test_state();
-    state.lock()?.load_bundle(bundle);
+    state.lock()?.load_game_data(game_data);
     state.import_build(
         r#"<PathOfBuilding2><Build level="30" className="Sorceress" mainSocketGroup="1"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>

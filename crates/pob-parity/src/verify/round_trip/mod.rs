@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use pob_app::{GameBundle, convert_legacy_formats, export_xml};
+use pob_app::{GameData, convert_legacy_formats, export_xml};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
@@ -31,7 +31,7 @@ const SHOWN_DIFFERENCES: usize = 5;
 ///
 /// Returns `(FailureStage::Parse, _)` if the build cannot be read or parsed (or the saved XML is
 /// invalid), and `(FailureStage::RoundTrip, _)` if loading and saving loses or changes data.
-pub(super) fn check_build(build_path: &Path, bundle: &GameBundle) -> Result<(), Failure> {
+pub(super) fn check_build(build_path: &Path, game_data: &GameData) -> Result<(), Failure> {
     let xml = fs::read_to_string(build_path).map_err(|e| {
         (
             FailureStage::Parse,
@@ -39,9 +39,9 @@ pub(super) fn check_build(build_path: &Path, bundle: &GameBundle) -> Result<(), 
         )
     })?;
     let mut doc = BuildDocument::parse(&xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
-    convert_legacy_formats(&mut doc, bundle);
-    let saved = export_xml(&doc, Some(bundle), Ok(None));
-    let differences = differences(doc.game, Some(&bundle.data), &xml, &saved)
+    convert_legacy_formats(&mut doc, game_data);
+    let saved = export_xml(&doc, Some(game_data), Ok(None));
+    let differences = differences(doc.game, Some(&game_data.data), &xml, &saved)
         .map_err(|e| (FailureStage::Parse, e))?;
     if differences.is_empty() {
         return Ok(());

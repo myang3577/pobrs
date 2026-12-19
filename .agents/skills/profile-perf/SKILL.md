@@ -65,18 +65,18 @@ Measure each development loop separately:
 
 ### 3. Rust Engine and Workbench (`backend`)
 
-Profile in `--release --locked` mode against real exported bundles in `data/`
+Profile in `--release --locked` mode against exported game data in `data/`
 and real endgame builds from `../pobrs-parity/{poe1,poe2}/builds/` (one large, one medium per
 game). Measure:
 
-1. **Startup / load**: `GameBundle::load_from_dir(game, data_dir)` and
-   `TreeGraph::from_tree(&bundle.tree)` build time.
+1. **Startup / load**: `GameData::load_from_dir(game, data_dir)` and
+   `TreeGraph::from_tree(&game_data.tree)` build time.
 2. **Import and calculation**:
    - `import_build_input(&xml)` (XML parse only).
-   - `evaluate_build(&doc, &bundle)` — 1st uncached (lazy mod-parser index, regex, and timeless LUT
+   - `evaluate_build(&doc, &game_data)` — 1st uncached (lazy mod-parser index, regex, and timeless LUT
      init) vs. 10-iter warm uncached average; isolate cold vs. warm `parse_mod` if the first calc
      dominates.
-   - `AppState::evaluate_active_build()` (cache hit check).
+   - `BuildState::evaluate_active_build()` (cache hit check).
    - For quick corpus-wide timings, run:
 
      ```sh
@@ -89,7 +89,7 @@ game). Measure:
 3. **Interactive edit, hover, and batch ranking**:
    - `Workbench::build_view()` (this runs on every single user edit; watch for uncached per-item or
      per-skill work).
-   - `passive_tree_annotations(doc, bundle)`.
+   - `passive_tree_annotations(doc, game_data)`.
    - `preview_node_toggle` (allocated and unallocated), `preview_equip_item`.
    - Batch evaluation loops: `compute_node_power`, `rank_anoints`, and `rank_uniques_for_slot`
      (cold and cached, with candidate count) — these amplify per-evaluation setup overhead.
@@ -99,7 +99,7 @@ game). Measure:
 ### 4. GPUI Desktop Rendering (`desktop`)
 
 Profile the passive tree model (`pob-tree-model`) and GPUI desktop app (`pob-desktop`) in
-`--release --locked` mode against real exported bundles and art in `data/`:
+`--release --locked` mode against exported game data and art in `data/`:
 
 1. **Draw list generation**: Time `DrawList::base(&scene)` and `DrawList::overlay(&scene)` across
    multiple scales:

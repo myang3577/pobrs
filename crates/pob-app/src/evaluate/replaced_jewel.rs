@@ -6,7 +6,7 @@ use pob_core::build_xml::BuildDocument;
 use pob_poe1::calc::ReplacedJewel;
 
 use super::{UnifiedCalcOutput, active_spec, active_spec_index, evaluate_request};
-use crate::{AppError, GameBundle};
+use crate::{BuildError, GameData};
 
 /// Calculates `doc` with `jewel` in place of the jewel of its socket. Only the items change: the
 /// passive tree keeps the jewels of the spec for its cluster subgraphs and conquered passives.
@@ -16,10 +16,10 @@ use crate::{AppError, GameBundle};
 /// Returns the errors of [`super::evaluate_build`].
 pub(crate) fn evaluate_with_replaced_jewel(
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
     jewel: ReplacedJewel<'_>,
-) -> Result<UnifiedCalcOutput, AppError> {
-    evaluate_request(doc, bundle, &CalcRequest::default(), Some(jewel)).map(|(output, _)| output)
+) -> Result<UnifiedCalcOutput, BuildError> {
+    evaluate_request(doc, game_data, &CalcRequest::default(), Some(jewel)).map(|(output, _)| output)
 }
 
 /// Adds a temporary allocation for the item calculation when the socket is unallocated.

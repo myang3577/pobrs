@@ -6,7 +6,7 @@ use crate::WorkbenchError;
 use std::collections::BTreeMap;
 
 use pob_app::{
-    AppError, CalcSectionView, CalcsSkillTarget, CalcsView, CellBreakdownView, GameBundle,
+    BuildError, CalcSectionView, CalcsSkillTarget, CalcsView, CellBreakdownView, GameData,
     SkillChoices,
 };
 use pob_core::build_xml::BuildDocument;
@@ -32,16 +32,16 @@ impl Workbench {
     /// Runs `read` on the active build and its game data. `None` without either.
     fn read_active_build<T>(
         &self,
-        read: impl FnOnce(&BuildDocument, &GameBundle) -> Result<Option<T>, AppError>,
+        read: impl FnOnce(&BuildDocument, &GameData) -> Result<Option<T>, BuildError>,
     ) -> Result<Option<T>, WorkbenchError> {
         let state = self.lock()?;
         let Some(doc) = state.active_build() else {
             return Ok(None);
         };
-        let Some(bundle) = state.bundle(doc.game) else {
+        let Some(game_data) = state.game_data(doc.game) else {
             return Ok(None);
         };
-        read(doc, bundle).map_err(WorkbenchError::from)
+        read(doc, game_data).map_err(WorkbenchError::from)
     }
 
     /// The breakdown that the sidebar shows for the stat with the breakdown `key`. `None` without
@@ -54,7 +54,7 @@ impl Workbench {
         &self,
         key: &str,
     ) -> Result<Option<CellBreakdownView>, WorkbenchError> {
-        self.read_active_build(|doc, bundle| pob_app::sidebar_breakdown(doc, bundle, key))
+        self.read_active_build(|doc, game_data| pob_app::sidebar_breakdown(doc, game_data, key))
     }
 
     /// Calculates the active build with the main skill of `target`. The build stays unchanged.
@@ -78,11 +78,11 @@ impl Workbench {
 /// whose breakdown is open.
 pub(crate) fn calcs_inspect_view(
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
     target: &CalcsSkillTarget,
     cell: Option<&str>,
 ) -> Result<CalcsInspectView, WorkbenchError> {
-    let view = pob_app::calcs_view(doc, bundle, target, cell)?;
+    let view = pob_app::calcs_view(doc, game_data, target, cell)?;
     Ok(calcs_inspect_view_from(view))
 }
 

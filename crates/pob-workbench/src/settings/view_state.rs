@@ -4,7 +4,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::AppError;
+use pob_app::BuildError;
 use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, TimelessFinderState, TreeViewState};
 
@@ -240,9 +240,9 @@ impl Workbench {
         let mut state = self.lock()?;
         let tree_view = state.active_build().map(|doc| doc.tree_view.clone());
         let tree_view = |update: &dyn Fn(&mut TreeViewState)| {
-            let mut view = tree_view.clone().ok_or(AppError::NoActiveBuild)?;
+            let mut view = tree_view.clone().ok_or(BuildError::NoActiveBuild)?;
             update(&mut view);
-            Ok::<_, AppError>(view)
+            Ok::<_, BuildError>(view)
         };
         match change {
             ViewStateChange::TreeCamera {

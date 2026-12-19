@@ -70,7 +70,7 @@ fn write_spell_data(fixture: &DesktopFixture) -> Result<PathBuf, Box<dyn std::er
         "gems": [gem("Firebolt"), gem("Blaze")],
         "skills": [spell("Firebolt", 100.0), spell("Blaze", 300.0)],
     })))?;
-    let dir = fixture.write_bundle("data", &desktop_tree(Game::Poe1)?, &data)?;
+    let dir = fixture.write_game_data_with_tree("data", &desktop_tree(Game::Poe1)?, &data)?;
     fixture.write_game_data(Game::Poe2, "data")?;
     // The hit of each skill, so that each group shows its own `HitDamage` card.
     let display_file = dir.join("display-poe1.json");
@@ -170,7 +170,7 @@ fn open_calcs<'a>(
     assert!(
         workbench
             .status()?
-            .status
+            .session_status
             .loaded_games
             .contains(&Game::Poe1)
     );

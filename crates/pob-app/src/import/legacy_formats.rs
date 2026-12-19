@@ -7,20 +7,20 @@ use pob_core::build_xml::{BuildDocument, TreeSpec};
 
 use super::legacy_config::convert_legacy_config;
 use super::legacy_items::convert_renamed_bases;
-use crate::GameBundle;
-use crate::state::{convert_legacy_cluster_ids, decode_legacy_url, settle_loaded_choices};
+use crate::GameData;
+use crate::build_state::{convert_legacy_cluster_ids, decode_legacy_url, settle_loaded_choices};
 
 /// Converts `doc` to the current format, as a load of upstream does: renamed config options get
 /// their current names, a spec with only a `<URL>` gets the class and the nodes of the URL, the
 /// cluster jewel nodes of a version 1 spec get their current IDs, and a `PoE` 2 spec keeps only
 /// the node choices that upstream keeps, and the items get the 1.0 names of renamed bases. A spec
-/// of a tree version that `bundle` does not have stays as it is.
-pub fn convert_legacy_formats(doc: &mut BuildDocument, bundle: &GameBundle) {
+/// of a tree version that `game_data` does not have stays as it is.
+pub fn convert_legacy_formats(doc: &mut BuildDocument, game_data: &GameData) {
     convert_legacy_config(doc);
-    convert_renamed_bases(doc, &bundle.data);
+    convert_renamed_bases(doc, &game_data.data);
     for index in 0..doc.specs.len() {
         let version = doc.specs[index].tree_version.as_deref();
-        let Ok(tree) = bundle.tree_for_version(version) else {
+        let Ok(tree) = game_data.tree_for_version(version) else {
             continue;
         };
         if is_url_only(&doc.specs[index]) {

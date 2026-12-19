@@ -105,7 +105,7 @@ impl Workbench {
     ///
     /// Returns an error if the active build cannot apply the edit or calculate the result.
     pub fn reset_tree(&self) -> Result<BuildView, WorkbenchError> {
-        self.edit(pob_app::AppState::reset_tree)
+        self.edit(pob_app::BuildState::reset_tree)
     }
 
     /// Returns the cached anoint ranking, or computes and caches it. The state lock is held only
@@ -123,7 +123,7 @@ impl Workbench {
     ) -> Result<AnointRankResult, WorkbenchError> {
         let snapshot = {
             if cancel.is_canceled() {
-                return Err(pob_app::AppError::Canceled.into());
+                return Err(pob_app::BuildError::Canceled.into());
             }
             let mut state = self.lock()?;
             if let Some(hit) = state.cached_anoint_ranking(stat, anoint, query)? {
@@ -134,7 +134,7 @@ impl Workbench {
         let batch = snapshot.compute_batch(stat, cancel)?;
         let mut state = self.lock()?;
         if cancel.is_canceled() {
-            return Err(pob_app::AppError::Canceled.into());
+            return Err(pob_app::BuildError::Canceled.into());
         }
         state.store_anoint_ranking(&batch);
         drop(state);

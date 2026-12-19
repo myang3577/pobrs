@@ -1,7 +1,7 @@
 use pob_core::Game;
 
 use super::{PlannerNote, PlannerNoteTarget, build_planner_generated_item_text};
-use crate::{AppError, AppState};
+use crate::{BuildError, BuildState};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -13,14 +13,14 @@ const BUILD: &str = r#"<PathOfBuilding2><Build level="20" className="Sorceress" 
 <Items activeItemSet="1"><ItemSet id="1"><Slot name="Helmet" itemId="0"/></ItemSet></Items>
 </PathOfBuilding2>"#;
 
-fn state() -> Result<AppState, Box<dyn std::error::Error>> {
-    let mut state = AppState::new();
-    state.load_bundle(crate::tests::bundle(Game::Poe2)?);
+fn state() -> Result<BuildState, Box<dyn std::error::Error>> {
+    let mut state = BuildState::new();
+    state.load_game_data(crate::tests::game_data(Game::Poe2)?);
     state.import_build(BUILD)?;
     Ok(state)
 }
 
-fn note(state: &AppState, target: &PlannerNoteTarget) -> Result<String, AppError> {
+fn note(state: &BuildState, target: &PlannerNoteTarget) -> Result<String, BuildError> {
     Ok(state.build_planner_note(target)?.note)
 }
 
@@ -40,7 +40,7 @@ fn notes_of_gems_and_slots_are_saved_with_the_build() -> TestResult {
 
     let xml = state.export_build_xml()?;
     assert!(xml.contains(r#"note="Use {it}""#), "{xml}");
-    let mut loaded = AppState::new();
+    let mut loaded = BuildState::new();
     loaded.import_build(&xml)?;
     assert_eq!(note(&loaded, &gem)?, "Use {it}");
     assert_eq!(note(&loaded, &slot)?, "Any chest\nthen more");
@@ -62,7 +62,7 @@ fn a_slot_that_the_game_inventory_does_not_have_has_no_note() -> TestResult {
         slot: "Jewel 1".to_owned(),
     };
     let result = state.set_build_planner_note(&jewel, "x".to_owned());
-    assert!(matches!(result, Err(AppError::InvalidInput(_))));
+    assert!(matches!(result, Err(BuildError::InvalidInput(_))));
     let empty = PlannerNote {
         note: String::new(),
         generated_text: None,
@@ -79,12 +79,12 @@ fn a_slot_that_the_game_inventory_does_not_have_has_no_note() -> TestResult {
 #[test]
 fn the_build_keeps_the_setting_of_generated_item_text() -> TestResult {
     let mut state = state()?;
-    let on = |state: &AppState| state.active_build().map(build_planner_generated_item_text);
+    let on = |state: &BuildState| state.active_build().map(build_planner_generated_item_text);
     assert_eq!(on(&state), Some(true));
     state.set_build_planner_generated_item_text(false)?;
     let xml = state.export_build_xml()?;
     assert!(xml.contains(r#"useGeneratedItemText="false""#), "{xml}");
-    let mut loaded = AppState::new();
+    let mut loaded = BuildState::new();
     loaded.import_build(&xml)?;
     assert_eq!(on(&loaded), Some(false));
     Ok(())

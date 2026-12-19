@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
-use pob_app::GameBundle;
+use pob_app::GameData;
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
@@ -79,9 +79,9 @@ impl KindScore {
     }
 }
 
-fn load_and_run(corpus: &Path, bundle: &GameBundle) -> Result<(Matrix, MatrixRun), String> {
-    let matrix = Matrix::load(corpus, bundle.game)?;
-    let run = evaluate::run(&matrix, bundle);
+fn load_and_run(corpus: &Path, game_data: &GameData) -> Result<(Matrix, MatrixRun), String> {
+    let matrix = Matrix::load(corpus, game_data.game)?;
+    let run = evaluate::run(&matrix, game_data);
     Ok((matrix, run))
 }
 
@@ -93,30 +93,37 @@ fn load_and_run(corpus: &Path, bundle: &GameBundle) -> Result<(Matrix, MatrixRun
 pub fn verify_matrix(
     corpus: &Path,
     ledger_dir: &Path,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> Result<MatrixReport, String> {
-    verify_loaded(&Matrix::load(corpus, bundle.game)?, ledger_dir, bundle)
+    verify_loaded(
+        &Matrix::load(corpus, game_data.game)?,
+        ledger_dir,
+        game_data,
+    )
 }
 
 /// Evaluates a loaded matrix and compares the failing cases with the ledger.
 pub(crate) fn verify_loaded(
     matrix: &Matrix,
     ledger_dir: &Path,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> Result<MatrixReport, String> {
-    let entries = ledger::filter_kind(&ledger::load(ledger_dir, bundle.game)?, EntryKind::Matrix);
-    Ok(verify_loaded_with_entries(matrix, &entries, bundle))
+    let entries = ledger::filter_kind(
+        &ledger::load(ledger_dir, game_data.game)?,
+        EntryKind::Matrix,
+    );
+    Ok(verify_loaded_with_entries(matrix, &entries, game_data))
 }
 
 /// Evaluates a loaded matrix against pre-filtered matrix ledger entries.
 pub(crate) fn verify_loaded_with_entries(
     matrix: &Matrix,
     entries: &Entries,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> MatrixReport {
-    let run = evaluate::run(matrix, bundle);
+    let run = evaluate::run(matrix, game_data);
     MatrixReport {
-        game: bundle.game,
+        game: game_data.game,
         kinds: report::kind_scores(matrix, &run),
         ledger: ledger::compare(&run.failing_ids(matrix), entries),
         base_failures: run.base_failures,
@@ -132,9 +139,9 @@ pub(crate) fn verify_loaded_with_entries(
 /// Returns a message if a base build does not match.
 pub(crate) fn failing_ledger_files(
     matrix: &Matrix,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> Result<BTreeMap<String, String>, String> {
-    let run = evaluate::run(matrix, bundle);
+    let run = evaluate::run(matrix, game_data);
     if let Some(failure) = run.base_failures.first() {
         return Err(format!("base build does not match: {failure}"));
     }
@@ -166,25 +173,25 @@ pub(crate) fn failing_ledger_files(
 pub fn write_ledger(
     corpus: &Path,
     ledger_dir: &Path,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> Result<usize, String> {
-    let matrix = Matrix::load(corpus, bundle.game)?;
-    let mut files = failing_ledger_files(&matrix, bundle)?;
+    let matrix = Matrix::load(corpus, game_data.game)?;
+    let mut files = failing_ledger_files(&matrix, game_data)?;
     let matrix_count = files.len();
-    for id in ledger::load(ledger_dir, bundle.game)?.into_keys() {
+    for id in ledger::load(ledger_dir, game_data.game)?.into_keys() {
         let file = match ledger::entry_kind(&id) {
             EntryKind::RealBuild | EntryKind::SyntheticBuild => {
-                format!("{}/builds", bundle.game)
+                format!("{}/builds", game_data.game)
             }
             EntryKind::RealSaved | EntryKind::SyntheticSaved => {
-                format!("{}/saved", bundle.game)
+                format!("{}/saved", game_data.game)
             }
-            EntryKind::BuildExport => format!("{}/build-export", bundle.game),
+            EntryKind::BuildExport => format!("{}/build-export", game_data.game),
             EntryKind::Matrix => continue,
         };
         files.insert(id, file);
     }
-    ledger::write_game(ledger_dir, bundle.game, &files)?;
+    ledger::write_game(ledger_dir, game_data.game, &files)?;
     Ok(matrix_count)
 }
 
@@ -193,18 +200,22 @@ pub fn write_ledger(
 /// # Errors
 ///
 /// Returns a message if a matrix file is missing or invalid.
-pub fn list_gaps(corpus: &Path, bundle: &GameBundle) -> Result<String, String> {
-    let (matrix, run) = load_and_run(corpus, bundle)?;
-    let causes = cause::group(&Causes::new(&matrix, bundle), &matrix, &run.outcomes);
+pub fn list_gaps(corpus: &Path, game_data: &GameData) -> Result<String, String> {
+    let (matrix, run) = load_and_run(corpus, game_data)?;
+    let causes = cause::group(&Causes::new(&matrix, game_data), &matrix, &run.outcomes);
     Ok(report::render_gaps(&matrix, causes))
 }
 
 /// Lists ledger entries of a game by cause.
-pub(crate) fn list_entries(matrix: &Matrix, ids: &BTreeSet<String>, bundle: &GameBundle) -> String {
-    let causes = Causes::new(matrix, bundle);
+pub(crate) fn list_entries(
+    matrix: &Matrix,
+    ids: &BTreeSet<String>,
+    game_data: &GameData,
+) -> String {
+    let causes = Causes::new(matrix, game_data);
     let mut listed = matrix.clone();
     listed.cases.retain(|case| ids.contains(&case.id));
-    let run = evaluate::run(&listed, bundle);
+    let run = evaluate::run(&listed, game_data);
     let groups = cause::group(&causes, &listed, &run.outcomes);
     let mut text = format!("\n# {}\n{}", matrix.game, report::render_groups(groups));
     let is_case = |id: &String| listed.cases.iter().any(|case| case.id == *id);
@@ -229,14 +240,14 @@ pub(crate) fn is_case_id(id: &str) -> bool {
 /// # Errors
 ///
 /// Returns a message if the matrix cannot be loaded or does not have the case.
-pub(crate) fn diff_case(corpus: &Path, id: &str, bundle: &GameBundle) -> Result<String, String> {
-    let mut matrix = Matrix::load(corpus, bundle.game)?;
+pub(crate) fn diff_case(corpus: &Path, id: &str, game_data: &GameData) -> Result<String, String> {
+    let mut matrix = Matrix::load(corpus, game_data.game)?;
     let total_keys = matrix.cases.len();
     matrix.cases.retain(|case| case.id == id);
     let Some(case) = matrix.cases.first().cloned() else {
         return Err(format!("no case {id} in {total_keys} cases"));
     };
-    let run = evaluate::run(&matrix, bundle);
+    let run = evaluate::run(&matrix, game_data);
     let mut text = format!("base: {}\n", case.base);
     for (region, value) in case.regions() {
         let _ = writeln!(text, "{region}: {}", value.trim());

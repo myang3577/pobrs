@@ -51,7 +51,7 @@ pub(super) fn make_store(
 ) -> Result<Entity<WorkbenchStore>, Box<dyn std::error::Error>> {
     let workbench = fixture_workbench(fixture);
     workbench.load_startup_data(&Ok(data.to_path_buf()));
-    assert_eq!(workbench.status()?.status.loaded_games, games);
+    assert_eq!(workbench.status()?.session_status.loaded_games, games);
     if initial == Game::Poe1 {
         workbench.new_build(initial)?;
     } else {
@@ -180,7 +180,8 @@ pub(super) fn open_rich(
     cx: &mut TestAppContext,
 ) -> Result<Opened<'_>, Box<dyn std::error::Error>> {
     let fixture = DesktopFixture::new("tree_tools")?;
-    let data = fixture.write_bundle("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
+    let data =
+        fixture.write_game_data_with_tree("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
     open_shell(fixture, &data, &[game], game, cx)
 }
 
@@ -191,7 +192,8 @@ pub(super) fn open_rich_after_startup(
     cx: &mut TestAppContext,
 ) -> Result<Opened<'_>, Box<dyn std::error::Error>> {
     let fixture = DesktopFixture::new("tree_startup")?;
-    let data = fixture.write_bundle("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
+    let data =
+        fixture.write_game_data_with_tree("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
     init_shell(cx)?;
     let store = cx.new(|cx| WorkbenchStore::new(fixture_workbench(&fixture), Ok(data), cx));
     Ok(open_window(fixture, store, cx))

@@ -46,7 +46,7 @@ fn view_reports_the_tree_version_of_the_active_spec() -> Result<(), Box<dyn std:
             SessionView::default(),
             &mut ItemViewCache::default(),
         )?;
-        Ok::<_, AppError>(view.tree_version)
+        Ok::<_, BuildError>(view.tree_version)
     };
     assert_eq!(version(&doc)?.as_deref(), Some("3_30"));
     doc.active_spec = 1;

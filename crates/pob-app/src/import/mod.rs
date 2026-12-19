@@ -15,9 +15,9 @@ use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_core::codec::decode_share_code;
 
+use crate::build_state::drop_disconnected_nodes;
 use crate::evaluate::{evaluate_with_auto_level, sync_granted_groups};
-use crate::state::drop_disconnected_nodes;
-use crate::{AppError, GameBundle, UnifiedCalcOutput};
+use crate::{BuildError, GameData, UnifiedCalcOutput};
 
 pub use build_link::{BuildLink, find_build_link, is_build_site_url};
 pub use import_link::ImportTarget;
@@ -60,14 +60,14 @@ impl BuildSummary {
 ///
 /// # Errors
 ///
-/// Returns [`AppError::ShareCode`] if a share code cannot be decoded, and
-/// [`AppError::BuildXml`] if the XML is not a valid build.
-pub fn import_build_input(input: &str) -> Result<BuildDocument, AppError> {
+/// Returns [`BuildError::ShareCode`] if a share code cannot be decoded, and
+/// [`BuildError::BuildXml`] if the XML is not a valid build.
+pub fn import_build_input(input: &str) -> Result<BuildDocument, BuildError> {
     let trimmed = input.trim();
     if trimmed.starts_with('<') {
         return Ok(BuildDocument::parse(trimmed)?);
     }
-    let xml = decode_share_code(trimmed).map_err(AppError::ShareCode)?;
+    let xml = decode_share_code(trimmed).map_err(BuildError::ShareCode)?;
     Ok(BuildDocument::parse(&xml)?)
 }
 
@@ -78,13 +78,13 @@ pub fn import_build_input(input: &str) -> Result<BuildDocument, AppError> {
 ///
 /// # Errors
 ///
-/// Returns an error if the bundle is of another game or the calculation fails.
+/// Returns an error if the data belongs to another game or the calculation fails.
 pub fn settle_imported_build(
     doc: &mut BuildDocument,
-    bundle: &GameBundle,
-) -> Result<UnifiedCalcOutput, AppError> {
-    convert_legacy_formats(doc, bundle);
-    drop_disconnected_nodes(doc, bundle);
-    sync_granted_groups(doc, bundle)?;
-    evaluate_with_auto_level(doc, bundle)
+    game_data: &GameData,
+) -> Result<UnifiedCalcOutput, BuildError> {
+    convert_legacy_formats(doc, game_data);
+    drop_disconnected_nodes(doc, game_data);
+    sync_granted_groups(doc, game_data)?;
+    evaluate_with_auto_level(doc, game_data)
 }

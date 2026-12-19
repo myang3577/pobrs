@@ -7,7 +7,7 @@ use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag, ModType, SourceTotal};
 
 use super::breakdown_view::BreakdownCellTooltip;
 use super::mod_table::{ModTableSpec, format_mod_name, format_mod_value, mod_section_table};
-use crate::tests::bundle;
+use crate::tests::game_data;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -61,8 +61,8 @@ fn sample_entries(tree_node_id: u32) -> Vec<BreakdownEntry> {
 
 #[test]
 fn mod_section_table_formats_columns_right_alignment_and_tooltips() -> TestResult {
-    let mut game_bundle = bundle(Game::Poe1)?;
-    let tree_node = game_bundle
+    let mut game_data = game_data(Game::Poe1)?;
+    let tree_node = game_data
         .tree
         .nodes
         .iter_mut()
@@ -91,7 +91,7 @@ fn mod_section_table_formats_columns_right_alignment_and_tooltips() -> TestResul
         show_stat_column: false,
         source_totals: Some(&totals),
     };
-    let table = mod_section_table(&entries, &spec, &doc, &game_bundle).ok_or("missing table")?;
+    let table = mod_section_table(&entries, &spec, &doc, &game_data).ok_or("missing table")?;
     let headers: Vec<&str> = table.columns.iter().map(|c| c.label.as_str()).collect();
     assert_eq!(
         headers,
@@ -132,7 +132,7 @@ fn mod_section_table_formats_columns_right_alignment_and_tooltips() -> TestResul
             source_totals: None,
         },
         &doc,
-        &game_bundle,
+        &game_data,
     )
     .ok_or("missing untyped table")?;
     assert!(!untyped.columns[0].right);
@@ -174,9 +174,9 @@ fn notes_column_texts(
     let doc = BuildDocument::parse(
         "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
     )?;
-    let game_bundle = bundle(game)?;
+    let game_data = game_data(game)?;
     let table =
-        mod_section_table(entries, &notes_spec(), &doc, &game_bundle).ok_or("missing mod table")?;
+        mod_section_table(entries, &notes_spec(), &doc, &game_data).ok_or("missing mod table")?;
     let notes_col = table
         .columns
         .iter()
@@ -308,7 +308,7 @@ fn normal_and_magic_items_do_not_include_metadata_lines_in_source_name_or_req_to
 fn source_name_resolves_poe1_tree_tooltip_from_real_calc_output() -> TestResult {
     use crate::evaluate::{CalcsSkillTarget, calcs_view};
 
-    let mut poe1 = bundle(Game::Poe1)?;
+    let mut poe1 = game_data(Game::Poe1)?;
     let poe1_life_node = poe1
         .tree
         .nodes
@@ -358,7 +358,7 @@ fn source_name_resolves_poe1_tree_tooltip_from_real_calc_output() -> TestResult 
 fn source_name_resolves_poe2_tree_and_item_tooltips_from_real_calc_output() -> TestResult {
     use crate::evaluate::{CalcsSkillTarget, calcs_view};
 
-    let mut poe2 = bundle(Game::Poe2)?;
+    let mut poe2 = game_data(Game::Poe2)?;
     let poe2_life_node = poe2
         .tree
         .nodes

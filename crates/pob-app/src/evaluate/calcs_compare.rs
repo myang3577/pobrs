@@ -9,7 +9,7 @@ use pob_core::build_xml::BuildDocument;
 use super::calcs_tab::Calculation;
 use super::display::{CalcSectionView, CellPart};
 use super::{CalcsSkillTarget, check_target};
-use crate::{AppError, GameBundle};
+use crate::{BuildError, GameData};
 
 /// A build of the Calcs comparison and the skill that it shows.
 #[derive(Debug, Clone, Copy)]
@@ -67,15 +67,15 @@ fn part_key(part: &CellPart<'_>) -> (Vec<ModRowKey>, Vec<String>) {
 ///
 /// Returns the errors of [`super::calcs_view`].
 pub fn calcs_breakdown_differences(
-    bundle: &GameBundle,
+    game_data: &GameData,
     primary: CalcsSide<'_>,
     compared: CalcsSide<'_>,
-) -> Result<BTreeSet<String>, AppError> {
-    check_target(primary.doc, bundle, primary.target)?;
-    check_target(compared.doc, bundle, compared.target)?;
-    let own = Calculation::run(primary.doc, bundle, primary.target)?;
-    let other = Calculation::run(compared.doc, bundle, compared.target)?;
-    let display = &bundle.display;
+) -> Result<BTreeSet<String>, BuildError> {
+    check_target(primary.doc, game_data, primary.target)?;
+    check_target(compared.doc, game_data, compared.target)?;
+    let own = Calculation::run(primary.doc, game_data, primary.target)?;
+    let other = Calculation::run(compared.doc, game_data, compared.target)?;
+    let display = &game_data.display;
     let (own, other) = (
         own.sections(display, primary.target),
         other.sections(display, compared.target),

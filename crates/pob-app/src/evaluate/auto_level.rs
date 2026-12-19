@@ -5,7 +5,7 @@ use pob_data_gen::tree::PassiveTreeData;
 
 use super::allocation::allocation_counts;
 use super::{UnifiedCalcOutput, active_spec, evaluate_shown_build};
-use crate::{AppError, GameBundle};
+use crate::{BuildError, GameData};
 
 /// Level of `doc` when it follows the allocated points, or `None` when the user sets it.
 /// `output` is the calculation of `doc`.
@@ -29,15 +29,15 @@ fn auto_level(
 /// Returns an error if the calculation fails.
 pub(crate) fn evaluate_with_auto_level(
     doc: &mut BuildDocument,
-    bundle: &GameBundle,
-) -> Result<UnifiedCalcOutput, AppError> {
-    let output = evaluate_shown_build(doc, bundle)?;
+    game_data: &GameData,
+) -> Result<UnifiedCalcOutput, BuildError> {
+    let output = evaluate_shown_build(doc, game_data)?;
     let version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
-    let level = auto_level(doc, bundle.tree_for_version(version)?, &output);
+    let level = auto_level(doc, game_data.tree_for_version(version)?, &output);
     match level.filter(|&level| level != doc.meta.level) {
         Some(level) => {
             doc.meta.level = level;
-            evaluate_shown_build(doc, bundle)
+            evaluate_shown_build(doc, game_data)
         }
         None => Ok(output),
     }

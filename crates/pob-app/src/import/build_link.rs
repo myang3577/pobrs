@@ -7,7 +7,7 @@ use pob_core::Game;
 
 use super::build_sites::{BUILD_SITES, BuildSite};
 use super::protocol_link::find_protocol_link;
-use crate::AppError;
+use crate::BuildError;
 
 /// The text of a share link up to the host.
 pub(super) const HTTPS: &str = "https://";
@@ -75,9 +75,9 @@ fn redirect_target(url: &str) -> Option<String> {
 
 /// The build of a link to a build site page. `game` selects the site list for a link that both
 /// lists have.
-fn site_link(url: &str, game: Game) -> Result<BuildLink, AppError> {
+fn site_link(url: &str, game: Game) -> Result<BuildLink, BuildError> {
     let (host, path) = split_https_url(url).ok_or_else(|| {
-        AppError::InvalidInput("a build link must start with \"https://\"".to_owned())
+        BuildError::InvalidInput("a build link must start with \"https://\"".to_owned())
     })?;
     let path = plain_path(path);
     let is_other_game = |site: &&BuildSite| site.game.is_some_and(|other| other != game);
@@ -94,7 +94,7 @@ fn site_link(url: &str, game: Game) -> Result<BuildLink, AppError> {
         .ok_or_else(|| {
             let mut labels: Vec<&str> = BUILD_SITES.iter().map(|site| site.label).collect();
             labels.dedup();
-            AppError::InvalidInput(format!(
+            BuildError::InvalidInput(format!(
                 "this is not a link to a build on a supported site ({})",
                 labels.join(", ")
             ))
@@ -107,9 +107,9 @@ fn site_link(url: &str, game: Game) -> Result<BuildLink, AppError> {
 ///
 /// # Errors
 ///
-/// Returns [`AppError::InvalidInput`] if the text is a link, but not an HTTPS link of a build site
+/// Returns [`BuildError::InvalidInput`] if the text is a link other than a build site HTTPS link
 /// or a protocol link of a known site.
-pub fn find_build_link(text: &str, active_game: Game) -> Result<Option<BuildLink>, AppError> {
+pub fn find_build_link(text: &str, active_game: Game) -> Result<Option<BuildLink>, BuildError> {
     let trimmed = text.trim_matches(|c: char| c.is_whitespace() || c == '?');
     if let Some(found) = find_protocol_link(trimmed) {
         let protocol = found?;
@@ -237,7 +237,7 @@ mod tests {
 
     #[test]
     fn a_link_keeps_its_page_link_and_a_protocol_link_reads_the_site_of_upstream()
-    -> Result<(), AppError> {
+    -> Result<(), BuildError> {
         let page = |text: &str, game| {
             find_build_link(text, game).map(|found| found.map(|link| (link.url, link.link)))
         };
@@ -300,7 +300,7 @@ mod tests {
             assert!(
                 matches!(
                     find_build_link(link, Game::Poe1),
-                    Err(AppError::InvalidInput(_))
+                    Err(BuildError::InvalidInput(_))
                 ),
                 "{link}"
             );

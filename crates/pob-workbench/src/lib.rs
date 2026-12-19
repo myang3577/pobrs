@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use pob_app::{
-    AppError, AppState, GameBundle, SavedBuildsStore, SharedItemsStore, UnifiedCalcOutput,
+    BuildError, BuildState, GameData, SavedBuildsStore, SharedItemsStore, UnifiedCalcOutput,
     active_spec,
 };
 use pob_core::Game;
@@ -30,7 +30,7 @@ pub use views::{BuildView, SessionView};
 /// Desktop session and its local build library. Clones share the same session and stores.
 #[derive(Debug, Clone)]
 pub struct Workbench {
-    session: Arc<Mutex<AppState>>,
+    session: Arc<Mutex<BuildState>>,
     /// Item view metadata of the last view of the active build.
     item_views: Arc<Mutex<views::ItemViewCache>>,
     builds: SavedBuildsStore,
@@ -46,7 +46,7 @@ impl Workbench {
     /// `settings_path`.
     #[must_use]
     pub fn new(builds_dir: PathBuf, settings_path: PathBuf) -> Self {
-        let mut session = AppState::new();
+        let mut session = BuildState::new();
         let _ = session.new_build(Game::Poe1);
         Self {
             session: Arc::new(Mutex::new(session)),
@@ -65,7 +65,7 @@ impl Workbench {
         self.builds.dir()
     }
 
-    fn lock(&self) -> Result<MutexGuard<'_, AppState>, WorkbenchError> {
+    fn lock(&self) -> Result<MutexGuard<'_, BuildState>, WorkbenchError> {
         self.session
             .lock()
             .map_err(|_| WorkbenchError::SessionUnavailable)
@@ -84,33 +84,33 @@ impl Workbench {
     /// the locked session of `self`.
     pub(crate) fn view_with_output(
         &self,
-        state: &AppState,
+        state: &BuildState,
         output: Option<UnifiedCalcOutput>,
-    ) -> Result<BuildView, AppError> {
-        let doc = state.active_build().ok_or(AppError::NoActiveBuild)?;
+    ) -> Result<BuildView, BuildError> {
+        let doc = state.active_build().ok_or(BuildError::NoActiveBuild)?;
         let counts = state.allocation_counts(output.as_ref())?;
         // Each cache entry is checked against its item before use, so a poisoned cache is valid.
         let mut item_views = self
             .item_views
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let bundle = state.bundle_shared(doc.game);
+        let game_data = state.game_data_shared(doc.game);
         let mut view = views::build_view(
             doc,
             state.active_tree()?,
-            bundle.as_ref(),
+            game_data.as_ref(),
             output,
             counts,
             SessionView::of(state),
             &mut item_views,
         )?;
-        DisplayItemView::show(&mut view, state.display_item(), doc, bundle.as_ref());
+        DisplayItemView::show(&mut view, state.display_item(), doc, game_data.as_ref());
         Ok(view)
     }
 
     /// Calculates the active build, if the game data is loaded, and builds its UI view. `state`
     /// is the locked session of `self`.
-    pub(crate) fn view_of(&self, state: &AppState) -> Result<Option<BuildView>, WorkbenchError> {
+    pub(crate) fn view_of(&self, state: &BuildState) -> Result<Option<BuildView>, WorkbenchError> {
         if state.active_build().is_none() {
             return Ok(None);
         }
@@ -127,7 +127,7 @@ impl Workbench {
         self.view_of(&*self.lock()?)
     }
 
-    /// Reads the requested game's bundle and the tree version selected for that game.
+    /// Reads the requested game's data and the tree version selected for that game.
     ///
     /// The reader runs after the session lock is released. Returns `None` when the game data
     /// is not loaded.
@@ -138,11 +138,11 @@ impl Workbench {
     pub fn with_game_tree<T>(
         &self,
         game: Game,
-        read: impl FnOnce(&GameBundle, &PassiveTreeData) -> T,
+        read: impl FnOnce(&GameData, &PassiveTreeData) -> T,
     ) -> Result<Option<T>, WorkbenchError> {
-        let (bundle, version) = {
+        let (game_data, version) = {
             let state = self.lock()?;
-            let Some(bundle) = state.bundle_shared(game) else {
+            let Some(game_data) = state.game_data_shared(game) else {
                 return Ok(None);
             };
             let version = state
@@ -150,10 +150,10 @@ impl Workbench {
                 .filter(|doc| doc.game == game)
                 .and_then(active_spec)
                 .and_then(|spec| spec.tree_version.clone());
-            (bundle, version)
+            (game_data, version)
         };
-        let tree = bundle.tree_for_version(version.as_deref())?;
-        Ok(Some(read(&bundle, tree)))
+        let tree = game_data.tree_for_version(version.as_deref())?;
+        Ok(Some(read(&game_data, tree)))
     }
 
     /// Returns whether the active build has unsaved changes.

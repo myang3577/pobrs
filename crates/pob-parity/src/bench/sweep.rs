@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::time::Instant;
 
-use pob_app::{AppState, GameBundle, active_spec, active_spec_index, evaluate_build};
+use pob_app::{BuildState, GameData, active_spec, active_spec_index, evaluate_build};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::load::{CorpusBuild, elapsed_ms};
@@ -66,19 +66,21 @@ fn time_successes(nodes: &[u32], mut step: impl FnMut(u32) -> Option<f64>) -> Sw
 /// returns `None` when no build or node qualifies.
 pub(super) fn run_sweep(
     build: &CorpusBuild,
-    bundle: &GameBundle,
-    state: &AppState,
+    game_data: &GameData,
+    state: &BuildState,
     limit: usize,
 ) -> Option<SweepResult> {
     let spec = active_spec(&build.doc)?;
-    let tree = bundle.tree_for_version(spec.tree_version.as_deref()).ok()?;
+    let tree = game_data
+        .tree_for_version(spec.tree_version.as_deref())
+        .ok()?;
     let nodes = candidate_nodes(tree, &spec.nodes, limit);
     let index = active_spec_index(&build.doc)?;
     let full = time_successes(&nodes, |node_id| {
         let mut preview = build.doc.clone();
         preview.specs.get_mut(index)?.nodes.push(node_id);
         let start = Instant::now();
-        evaluate_build(&preview, bundle)
+        evaluate_build(&preview, game_data)
             .is_ok()
             .then(|| elapsed_ms(start))
     });

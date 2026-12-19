@@ -11,7 +11,7 @@ use pob_data_gen::display::DisplayData;
 use super::sidebar_tests::pairs;
 use super::{CalcSectionView, calc_sections};
 use crate::evaluate::{CalcsSkillTarget, UnifiedCalcOutput, calcs_view};
-use crate::tests::bundle;
+use crate::tests::game_data;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -149,7 +149,7 @@ fn the_breakdown_of_a_cell_has_the_modifiers() -> TestResult {
              <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></{root}>"
         ))?;
         let target = CalcsSkillTarget::default();
-        let view = calcs_view(&doc, &bundle(game)?, &target, Some("1.0.1.0"))?;
+        let view = calcs_view(&doc, &game_data(game)?, &target, Some("1.0.1.0"))?;
         let breakdown = view.cell_breakdown.ok_or("no breakdown")?;
         assert_eq!(breakdown.label, "Total");
         let (recorded, modifiers) = match breakdown.parts.as_slice() {
@@ -220,7 +220,7 @@ fn the_target_selects_the_calculation_mode() -> TestResult {
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
          <Config><Input name=\"buffFortification\" boolean=\"true\"/></Config></PathOfBuilding>",
     )?;
-    let bundle = bundle(Game::Poe1)?;
+    let game_data = game_data(Game::Poe1)?;
     for (target, stacks) in [
         (CalcsSkillTarget::default(), Some(20.0)),
         (
@@ -231,21 +231,21 @@ fn the_target_selects_the_calculation_mode() -> TestResult {
             None,
         ),
     ] {
-        let output = calcs_view(&doc, &bundle, &target, None)?.output;
+        let output = calcs_view(&doc, &game_data, &target, None)?.output;
         assert_eq!(output.stat("FortificationStacks"), stacks);
     }
     Ok(())
 }
 
 #[test]
-fn app_state_calcs_view_caches_calculation_across_cell_hovers_and_invalidates_on_edit() -> TestResult
-{
+fn build_state_calcs_view_caches_calculation_across_cell_hovers_and_invalidates_on_edit()
+-> TestResult {
     use std::sync::Arc;
 
-    use crate::AppState;
+    use crate::BuildState;
 
-    let mut state = AppState::new();
-    state.load_bundle(bundle(Game::Poe1)?);
+    let mut state = BuildState::new();
+    state.load_game_data(game_data(Game::Poe1)?);
     state.import_build(
         "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding>",
@@ -280,10 +280,9 @@ fn app_state_calcs_view_caches_calculation_across_cell_hovers_and_invalidates_on
 
 #[test]
 fn single_element_mod_name_list_keeps_stat_column_and_source_total_name() -> TestResult {
-    let mut game_bundle = bundle(Game::Poe1)?;
+    let mut game_data = game_data(Game::Poe1)?;
     // Mark the Life Inc. from Tree query as a single-element list (`modName = { "Life" }`).
-    let entry =
-        &mut game_bundle.display.calc_sections[1].sub_sections[0].rows[0].cells[0].entries[0];
+    let entry = &mut game_data.display.calc_sections[1].sub_sections[0].rows[0].cells[0].entries[0];
     let query = entry.mods.as_mut().ok_or("missing Life query")?;
     query.is_list = true;
     query.source = None;
@@ -295,7 +294,7 @@ fn single_element_mod_name_list_keeps_stat_column_and_source_total_name() -> Tes
     )?;
     let view = calcs_view(
         &doc,
-        &game_bundle,
+        &game_data,
         &CalcsSkillTarget::default(),
         Some("1.0.0.0"),
     )?;

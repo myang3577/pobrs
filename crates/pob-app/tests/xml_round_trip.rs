@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use pob_app::{AppState, SetKind, SkillGroupUpdate};
+use pob_app::{BuildState, SetKind, SkillGroupUpdate};
 use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
 use pob_core::tree_url::decode_tree_url;
 
@@ -111,8 +111,8 @@ fn build_with_every_element() -> String {
     )
 }
 
-fn state_with(xml: &str) -> Result<AppState, Box<dyn std::error::Error>> {
-    let mut state = AppState::new();
+fn state_with(xml: &str) -> Result<BuildState, Box<dyn std::error::Error>> {
+    let mut state = BuildState::new();
     state.import_build(xml)?;
     Ok(state)
 }
@@ -188,7 +188,7 @@ Short Bow</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1" note="my bow"/>
     </PathOfBuilding>"#;
 
 /// How many times a save contains `text`.
-fn saved_count(state: &AppState, text: &str) -> Result<usize, Box<dyn std::error::Error>> {
+fn saved_count(state: &BuildState, text: &str) -> Result<usize, Box<dyn std::error::Error>> {
     Ok(state.export_build_xml()?.matches(text).count())
 }
 
@@ -285,7 +285,7 @@ fn a_poe2_skill_group_saves_its_weapon_sets() -> TestResult {
         format!("<{root}><Build/><Skills><SkillSet id=\"1\">{groups}</SkillSet></Skills></{root}>")
     };
     let mut state = state_with(&xml("PathOfBuilding2"))?;
-    let saved_sets = |state: &AppState| -> Result<Vec<_>, Box<dyn std::error::Error>> {
+    let saved_sets = |state: &BuildState| -> Result<Vec<_>, Box<dyn std::error::Error>> {
         let doc = BuildDocument::parse(&state.export_build_xml()?)?;
         let groups = &doc.skill_sets[0].groups;
         Ok(groups.iter().map(|group| group.weapon_sets).collect())
@@ -339,7 +339,7 @@ fn the_url_of_a_spec_follows_its_nodes() -> TestResult {
     let mut state = state_with(
         r#"<PathOfBuilding><Build/><Tree><Spec classId="1" ascendClassId="1" nodes="10,300,65540" masteryEffects="{300,7}"/></Tree></PathOfBuilding>"#,
     )?;
-    let decoded = |state: &AppState| -> Result<_, Box<dyn std::error::Error>> {
+    let decoded = |state: &BuildState| -> Result<_, Box<dyn std::error::Error>> {
         let saved = BuildDocument::parse(&state.export_build_xml()?)?;
         let url = saved.specs[0].url.as_deref().ok_or("no URL")?;
         Ok(decode_tree_url(saved.game, url)?)

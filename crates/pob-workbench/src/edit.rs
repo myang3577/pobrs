@@ -4,7 +4,7 @@
 
 use crate::WorkbenchError;
 
-use pob_app::{AppError, AppState, GemPick};
+use pob_app::{BuildError, BuildState, GemPick};
 use pob_core::Game;
 
 use crate::{BuildView, Workbench};
@@ -54,11 +54,12 @@ impl Workbench {
     /// The edit stays when the calculation of the view fails, because the build is still valid.
     pub(crate) fn edit<T>(
         &self,
-        edit: impl FnOnce(&mut AppState) -> Result<T, AppError>,
+        edit: impl FnOnce(&mut BuildState) -> Result<T, BuildError>,
     ) -> Result<BuildView, WorkbenchError> {
         let mut state = self.lock()?;
         edit(&mut state)?;
-        self.view_of(&state)?.ok_or(AppError::NoActiveBuild.into())
+        self.view_of(&state)?
+            .ok_or(BuildError::NoActiveBuild.into())
     }
 
     /// Starts a clean build for the selected game.
@@ -271,7 +272,7 @@ impl Workbench {
     ///
     /// Returns an error if the active build cannot apply the edit or calculate the result.
     pub fn undo_build(&self) -> Result<BuildView, WorkbenchError> {
-        self.edit(AppState::undo)
+        self.edit(BuildState::undo)
     }
 
     /// Reapplies the last undone build edit and returns the resulting view.
@@ -280,7 +281,7 @@ impl Workbench {
     ///
     /// Returns an error if the active build cannot apply the edit or calculate the result.
     pub fn redo_build(&self) -> Result<BuildView, WorkbenchError> {
-        self.edit(AppState::redo)
+        self.edit(BuildState::redo)
     }
 
     /// Exports the active build as XML and a share code.
@@ -290,7 +291,7 @@ impl Workbench {
     /// Returns an error if the requested data cannot be read or the operation fails.
     pub fn export_build(&self) -> Result<ExportedBuild, WorkbenchError> {
         let xml = self.lock()?.export_build_xml()?;
-        let share_code = pob_core::codec::encode_share_code(&xml).map_err(AppError::ShareCode)?;
+        let share_code = pob_core::codec::encode_share_code(&xml).map_err(BuildError::ShareCode)?;
         Ok(ExportedBuild { xml, share_code })
     }
 }

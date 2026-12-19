@@ -5,7 +5,7 @@ use crate::WorkbenchError;
 use std::sync::Arc;
 
 use pob_app::{
-    GameBundle, SavedBuildList, SavedKind, active_spec, allocation_counts, evaluate_shown_build,
+    GameData, SavedBuildList, SavedKind, active_spec, allocation_counts, evaluate_shown_build,
 };
 use pob_core::build_xml::BuildDocument;
 
@@ -156,17 +156,17 @@ impl Workbench {
 /// Calculates a build that is not the active build and builds its UI view.
 pub(crate) fn evaluated_view(
     doc: &BuildDocument,
-    bundle: &Arc<GameBundle>,
+    game_data: &Arc<GameData>,
 ) -> Result<BuildView, WorkbenchError> {
-    let output = evaluate_shown_build(doc, bundle)?;
+    let output = evaluate_shown_build(doc, game_data)?;
     let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
-    let tree = bundle.tree_for_version(spec_version)?;
-    let counts = allocation_counts(doc, Some(tree), Some(&bundle.constants), Some(&output));
+    let tree = game_data.tree_for_version(spec_version)?;
+    let counts = allocation_counts(doc, Some(tree), Some(&game_data.constants), Some(&output));
     // A separate cache keeps the item metadata of the active build for its next view.
     views::build_view(
         doc,
         Some(tree),
-        Some(bundle),
+        Some(game_data),
         Some(output),
         counts,
         SessionView::default(),

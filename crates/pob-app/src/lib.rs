@@ -1,16 +1,55 @@
 //! Unified application facade for switching seamlessly between `PoE` 1 and `PoE` 2.
 
-mod bundle;
+mod build_error;
+mod build_state;
 mod element;
-mod error;
 mod evaluate;
 mod export;
+mod game_data;
 mod import;
 mod saved_builds;
-mod state;
 
-pub use bundle::GameBundle;
-pub use error::AppError;
+pub use build_error::BuildError;
+pub use build_state::SharedItemSet;
+pub use build_state::{
+    ActiveSkillOption, AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch,
+    AffixTierOption, AltVariantControl, AnointPatch, AnointRankEntry, AnointRankResult,
+    AnointRankingBatch, AnointRankingSnapshot, ApplyAffixRequest, ApplyTimelessSeedRequest,
+    BaseItemOption, BuildImport, BuildState, CharacterRuneOption, CharacterRuneSlot, ClassChange,
+    ClusterNotablePlace, ClusterNotablePosition, ClusterNotablePower, ClusterPatch,
+    ClusterSkillOption, ClusterState, ComparePowerCategories, ComparePowerCategory,
+    ComparePowerReport, ComparePowerRow, ComparePowerSnapshot, ComparedBuildList, ComparedItem,
+    ComparedItemPlace, ConfigChoiceView, ConfigHeadingView, ConfigOptionView, ConfigSectionView,
+    CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit, CorruptRollRangeLine,
+    CorruptSourceOptions, CrucibleNode, CrucibleOption, CustomModifierInput,
+    DEFAULT_AFFIX_GROUP_LIMIT, DISPLAY_ITEM_ID, DisplayItem, EnchantmentSkillGroup,
+    EnchantmentSourceEntry, EquippedSlot, FoulbornMod, FoulbornPatch, GemCorruption, GemLineStyle,
+    GemOption, GemPaste, GemPick, GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult,
+    GemRankingSnapshot, GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine, GemUpdate,
+    GroupSockets, GroupSource, ImplicitGroupOption, ImplicitModOption, ImplicitSourceId,
+    ImplicitSourceOptions, ItemAffixPool, ItemAffixPreviews, ItemAffixSlot, ItemChange,
+    ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCorruptOptions, ItemCraftPatch,
+    ItemCraftState, ItemEnchantmentCatalog, ItemImplicitOptions, ItemRankingSnapshot, ItemReader,
+    ItemRollableMod, ItemSockets, LoadoutEdit, LoadoutSelection, ModBrowserEntry, MonsterLevelBase,
+    MonsterLibrary, MonsterLibraryCatalog, MonsterOption, NamedLoadout, NodePowerEntry,
+    NodePowerRequest, NodePowerResult, NodePowerSnapshot, OptimizeSockets, PassiveAttribute,
+    PatchField, PowerMetric, PowerStat, RareItemOption, RuneOption, RuneSlotOption, SaveSnapshot,
+    SessionStatus, SetKind, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste,
+    SkillGroupUpdate, SocketLimits, SpecRefund, SpecSwitch, TaggedModLine, TimelessConquerorOption,
+    TimelessFallbackSnapshot, TimelessFallbackWeightsRequest, TimelessFinderCatalog,
+    TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
+    TimelessNodeOption, TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest,
+    TimelessSeedSearchResult, TimelessSeedSearchSnapshot, TimelessSocketOption, TreeSpecRow,
+    TreeSpecTooltip, TreeVersionOption, TreeVersions, UniqueItemOption, VariantSlot,
+    accepts_tattoos, anoint_ranking_workers, character_rune_slots, check_custom_mod_lines,
+    compatible_build_item_slots, compatible_item_slots, drop_disconnected_nodes, equip_slots,
+    equipment_slots, first_equipped_slots, gem_error, gem_is_support, gem_ranking_workers,
+    gem_skill, gem_spec_color, group_active_skill_options, group_display_label, group_sockets,
+    group_source, is_attribute_node, is_granted_gem, is_jewel_text, is_toggleable_consumable_slot,
+    item_controls_meta, item_craft_state, item_craft_state_with_data, loadout_spec_info,
+    named_loadouts, node_power_workers, node_tattoos, older_tree_version, optimize_sockets_states,
+    rank_anoints, set_display_title, tree_versions, vaal_gem_skills,
+};
 pub use evaluate::{
     AllocationCounts, BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView,
     BreakdownTableView, BreakdownView, CalcCellView, CalcRowView, CalcSectionView,
@@ -28,6 +67,7 @@ pub use export::{
     build_planner_generated_item_text, build_planner_loadout_files, build_planner_loadout_path,
     build_planner_loadouts, build_planner_path, export_xml,
 };
+pub use game_data::GameData;
 pub use import::{
     BuildInputKind, BuildLink, BuildSummary, ImportTarget, check_build_input,
     convert_legacy_formats, find_build_link, import_build_input, is_build_site_url,
@@ -39,8 +79,7 @@ pub use pob_core::breakdown::{
 };
 pub use pob_core::compare::{
     BuildDiff, ConfigInputDiff, DiffKind, GemDiff, ItemDiffSummary, ItemSlotDiff, MasteryChange,
-    SkillGroupDiff, StatDelta as BuildStatDelta, TreeSpecDiff, WeaponSetDiff, compare_builds,
-    compare_tree_specs,
+    SkillGroupDiff, TreeSpecDiff, WeaponSetDiff, compare_builds, compare_tree_specs,
 };
 pub use pob_core::item::variant::VariantOption;
 pub use pob_core::skills::choices::{MinionChoices, MinionOption, MinionSource, SkillChoices};
@@ -62,46 +101,6 @@ pub use pob_poe1::calc::{
 pub use saved_builds::{
     SavedBuildEntry, SavedBuildList, SavedBuildsStore, SavedFolderEntry, SavedKind,
     SharedItemsStore,
-};
-pub use state::SharedItemSet;
-pub use state::{
-    ActiveSkillOption, AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch,
-    AffixTierOption, AltVariantControl, AnointPatch, AnointRankEntry, AnointRankResult,
-    AnointRankingBatch, AnointRankingSnapshot, AppState, AppStatus, ApplyAffixRequest,
-    ApplyTimelessSeedRequest, BaseItemOption, BuildImport, CharacterRuneOption, CharacterRuneSlot,
-    ClassChange, ClusterNotablePlace, ClusterNotablePosition, ClusterNotablePower, ClusterPatch,
-    ClusterSkillOption, ClusterState, ComparePowerCategories, ComparePowerCategory,
-    ComparePowerReport, ComparePowerRow, ComparePowerSnapshot, ComparedBuildList, ComparedItem,
-    ComparedItemPlace, ConfigChoiceView, ConfigHeadingView, ConfigOptionView, ConfigSectionView,
-    CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit, CorruptRollRangeLine,
-    CorruptSourceOptions, CrucibleNode, CrucibleOption, CustomModifierInput,
-    DEFAULT_AFFIX_GROUP_LIMIT, DISPLAY_ITEM_ID, DisplayItem, EnchantmentSkillGroup,
-    EnchantmentSourceEntry, EquippedSlot, FoulbornMod, FoulbornPatch, GemCorruption, GemLineStyle,
-    GemOption, GemPaste, GemPick, GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult,
-    GemRankingSnapshot, GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine, GemUpdate,
-    GroupSockets, GroupSource, ImplicitGroupOption, ImplicitModOption, ImplicitSourceId,
-    ImplicitSourceOptions, ItemAffixPool, ItemAffixPreviews, ItemAffixSlot, ItemChange,
-    ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCorruptOptions, ItemCraftPatch,
-    ItemCraftState, ItemEnchantmentCatalog, ItemImplicitOptions, ItemRankingSnapshot, ItemReader,
-    ItemRollableMod, ItemSockets, LoadoutEdit, LoadoutSelection, ModBrowserEntry, MonsterLevelBase,
-    MonsterLibrary, MonsterLibraryCatalog, MonsterOption, NamedLoadout, NodePowerEntry,
-    NodePowerRequest, NodePowerResult, NodePowerSnapshot, OptimizeSockets, PassiveAttribute,
-    PatchField, PowerMetric, PowerStat, RareItemOption, RuneOption, RuneSlotOption, SaveSnapshot,
-    SetKind, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate, SocketLimits,
-    SpecRefund, SpecSwitch, TaggedModLine, TimelessConquerorOption, TimelessFallbackSnapshot,
-    TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessJewelTypeOption,
-    TimelessMatchedNode, TimelessModFilter, TimelessModOption, TimelessNodeOption,
-    TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
-    TimelessSeedSearchSnapshot, TimelessSocketOption, TreeSpecRow, TreeSpecTooltip,
-    TreeVersionOption, TreeVersions, UniqueItemOption, VariantSlot, accepts_tattoos,
-    anoint_ranking_workers, character_rune_slots, check_custom_mod_lines,
-    compatible_build_item_slots, compatible_item_slots, drop_disconnected_nodes, equip_slots,
-    equipment_slots, first_equipped_slots, gem_error, gem_is_support, gem_ranking_workers,
-    gem_skill, gem_spec_color, group_active_skill_options, group_display_label, group_sockets,
-    group_source, is_attribute_node, is_granted_gem, is_jewel_text, is_toggleable_consumable_slot,
-    item_controls_meta, item_craft_state, item_craft_state_with_data, loadout_spec_info,
-    named_loadouts, node_power_workers, node_tattoos, older_tree_version, optimize_sockets_states,
-    rank_anoints, set_display_title, tree_versions, vaal_gem_skills,
 };
 
 #[cfg(test)]

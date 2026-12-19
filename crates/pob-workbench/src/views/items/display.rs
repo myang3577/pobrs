@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use pob_app::{DisplayItem, GameBundle, ItemControlsMeta, ItemCraftState, ItemReader};
+use pob_app::{DisplayItem, GameData, ItemControlsMeta, ItemCraftState, ItemReader};
 use pob_core::build_xml::BuildDocument;
 use pob_core::item::card::ItemCard;
 
@@ -31,12 +31,12 @@ impl DisplayItemView {
         view: &mut BuildView,
         display: Option<&DisplayItem>,
         doc: &BuildDocument,
-        bundle: Option<&Arc<GameBundle>>,
+        game_data: Option<&Arc<GameData>>,
     ) {
         let Some(display) = display else {
             return;
         };
-        let (item, card) = Self::of(display, doc, bundle);
+        let (item, card) = Self::of(display, doc, game_data);
         if let Some(card) = card {
             view.item_cards.insert(item.id, card);
         }
@@ -47,15 +47,15 @@ impl DisplayItemView {
     fn of(
         display: &DisplayItem,
         doc: &BuildDocument,
-        bundle: Option<&Arc<GameBundle>>,
+        game_data: Option<&Arc<GameData>>,
     ) -> (Self, Option<ItemCard>) {
-        let reader = ItemReader::new(doc.game, bundle.map(|bundle| &bundle.data));
+        let reader = ItemReader::new(doc.game, game_data.map(|game_data| &game_data.data));
         let saved_id = display.saved_id(doc);
         let equipped_slot = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id)
             .and_then(|set| set.slots.iter().find(|slot| Some(slot.item_id) == saved_id))
             .map(|slot| slot.name.clone());
-        let card =
-            bundle.and_then(|bundle| reader.card(&display.item, &bundle.constants, doc.meta.level));
+        let card = game_data
+            .and_then(|game_data| reader.card(&display.item, &game_data.constants, doc.meta.level));
         let view = Self {
             id: display.item.id,
             saved_id,

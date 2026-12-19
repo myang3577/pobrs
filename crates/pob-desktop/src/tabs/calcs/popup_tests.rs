@@ -62,7 +62,7 @@ fn workbench(
     assert!(
         workbench
             .status()?
-            .status
+            .session_status
             .loaded_games
             .contains(&Game::Poe1)
     );
@@ -207,7 +207,7 @@ fn bloodgrip_workbench(fixture: &DesktopFixture) -> Result<Workbench, Box<dyn st
     let tags = ["amulet", "default"];
     let bases = ["Coral Amulet", "Marble Amulet"].map(|name| item_base(name, "Amulet", &tags));
     data.bases = serde_json::from_value(json!(bases))?;
-    let data_dir = fixture.write_bundle("data", &desktop_tree(Game::Poe1)?, &data)?;
+    let data_dir = fixture.write_game_data_with_tree("data", &desktop_tree(Game::Poe1)?, &data)?;
     workbench(fixture, &data_dir, BLOODGRIP_XML)
 }
 

@@ -9,7 +9,7 @@ use super::TestResult;
 use crate::evaluate::display::breakdown_index::breakdown_cell;
 use crate::evaluate::display::calc_sections;
 use crate::evaluate::{CalcsSkillTarget, UnifiedCalcOutput, calcs_view, sidebar_breakdown};
-use crate::tests::bundle;
+use crate::tests::game_data;
 
 #[test]
 fn the_calcs_tab_has_the_breakdowns_of_the_calculation() -> TestResult {
@@ -19,7 +19,7 @@ fn the_calcs_tab_has_the_breakdowns_of_the_calculation() -> TestResult {
     )?;
     let view = calcs_view(
         &doc,
-        &bundle(Game::Poe1)?,
+        &game_data(Game::Poe1)?,
         &CalcsSkillTarget::default(),
         None,
     )?;
@@ -40,8 +40,8 @@ fn a_sidebar_stat_shows_the_breakdown_of_its_calcs_cell() -> TestResult {
         "<PathOfBuilding><Build level=\"10\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding>",
     )?;
-    let bundle = bundle(Game::Poe1)?;
-    let life = sidebar_breakdown(&doc, &bundle, "Life")?.ok_or("no breakdown")?;
+    let game_data = game_data(Game::Poe1)?;
+    let life = sidebar_breakdown(&doc, &game_data, "Life")?.ok_or("no breakdown")?;
     let modifiers = life.parts.last().ok_or("no part")?;
     assert_eq!(
         (life.label.as_str(), modifiers.label.as_deref()),
@@ -49,9 +49,9 @@ fn a_sidebar_stat_shows_the_breakdown_of_its_calcs_cell() -> TestResult {
     );
     assert_ne!(modifiers.mods, [] as [BreakdownEntry; 0]);
     // Missing breakdowns and missing minions return `None`.
-    assert_eq!(sidebar_breakdown(&doc, &bundle, "NoSuchStat")?, None);
-    assert_eq!(sidebar_breakdown(&doc, &bundle, "")?, None);
-    assert_eq!(sidebar_breakdown(&doc, &bundle, "Minion.Life")?, None);
+    assert_eq!(sidebar_breakdown(&doc, &game_data, "NoSuchStat")?, None);
+    assert_eq!(sidebar_breakdown(&doc, &game_data, "")?, None);
+    assert_eq!(sidebar_breakdown(&doc, &game_data, "Minion.Life")?, None);
     Ok(())
 }
 
@@ -95,7 +95,7 @@ fn sidebar_breakdown_skips_gear_only_rows_for_total() -> TestResult {
 /// upstream `GetSidebarBreakdown` falls back to the actor's recorded breakdown.
 #[test]
 fn pre_effective_crit_chance_falls_back_to_direct_breakdown() -> TestResult {
-    let mut spell = crate::state::spell_skill("Arc", 10.0, &[], &serde_json::json!([]));
+    let mut spell = crate::build_state::spell_skill("Arc", 10.0, &[], &serde_json::json!([]));
     spell["levels"][0]["crit_chance"] = serde_json::json!(5.0);
     spell["stat_sets"][0]["levels"][0]["crit_chance"] = serde_json::json!(5.0);
     for (game, root, class, mods) in [
@@ -120,8 +120,8 @@ fn pre_effective_crit_chance_falls_back_to_direct_breakdown() -> TestResult {
              </Skill></SkillSet></Skills>\
              <Config><Input name=\"customMods\" string=\"{mods}\"/></Config></{root}>"
         ))?;
-        let mut bundle = bundle(game)?;
-        bundle.data =
+        let mut game_data = game_data(game)?;
+        game_data.data =
             serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
                 "game": game,
                 "upstream_commit": "test",
@@ -130,10 +130,10 @@ fn pre_effective_crit_chance_falls_back_to_direct_breakdown() -> TestResult {
                 "skills": [spell],
             })))?;
         assert_eq!(
-            breakdown_cell(&bundle.display, "PreEffectiveCritChance"),
+            breakdown_cell(&game_data.display, "PreEffectiveCritChance"),
             None
         );
-        let crit = sidebar_breakdown(&doc, &bundle, "PreEffectiveCritChance")?
+        let crit = sidebar_breakdown(&doc, &game_data, "PreEffectiveCritChance")?
             .ok_or_else(|| format!("missing PreEffectiveCritChance breakdown for {game:?}"))?;
         assert_eq!(crit.parts.len(), 1);
         let lines = &crit.parts[0]

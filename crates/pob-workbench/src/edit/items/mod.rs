@@ -15,7 +15,7 @@ mod tests;
 use crate::WorkbenchError;
 
 use pob_app::{
-    AppError, ComparedItem, ItemComparison, ItemCraftPatch, VariantSlot,
+    BuildError, ComparedItem, ItemComparison, ItemCraftPatch, VariantSlot,
     compatible_build_item_slots,
 };
 use pob_core::build_xml::RawItem;
@@ -71,15 +71,15 @@ impl Workbench {
         slots: &[String],
     ) -> Result<Vec<String>, WorkbenchError> {
         let state = self.lock()?;
-        let doc = state.active_build().ok_or(AppError::NoActiveBuild)?;
-        let bundle = state.bundle_shared(doc.game);
+        let doc = state.active_build().ok_or(BuildError::NoActiveBuild)?;
+        let game_data = state.game_data_shared(doc.game);
         let item = RawItem {
             text: raw_text.to_owned(),
             ..RawItem::default()
         };
         Ok(compatible_build_item_slots(
             doc,
-            bundle.as_deref(),
+            game_data.as_deref(),
             &item,
             slots,
         ))
@@ -221,7 +221,7 @@ impl Workbench {
     ///
     /// Returns an error if the active build cannot apply the edit or calculate the result.
     pub fn sort_item_list(&self) -> Result<BuildView, WorkbenchError> {
-        self.edit(pob_app::AppState::sort_item_list)
+        self.edit(pob_app::BuildState::sort_item_list)
     }
 
     /// Moves an item to another position in the item pool.

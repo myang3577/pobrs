@@ -6,8 +6,8 @@ use pob_core::build_xml::BuildDocument;
 use serde_json::{Value, json};
 
 use super::{BuildPlannerSets, BuildPlannerText, build_planner_file};
-use crate::GameBundle;
-use crate::tests::bundle_with_tree;
+use crate::GameData;
+use crate::tests::data_with_tree;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -43,13 +43,13 @@ fn gem(id: &str, name: &str, skill: &str, is_support: bool) -> Value {
 }
 
 /// A tree of a start node and two nodes, the gems Spark and Support A, and the base Iron Hat.
-fn bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+fn game_data() -> Result<GameData, Box<dyn std::error::Error>> {
     let tree = json!({"mastery_effects": {}, "game": "poe2", "tree_version": "0_5",
         "upstream_commit": "test", "groups": [], "classes": [{"id": 1, "name": "Sorceress",
             "base_str": 7, "base_dex": 7, "base_int": 15, "start_node": 1, "ascendancies": []}],
         "nodes": [node(1, "start", "class_start", &[2]), node(2, "life1", "normal", &[3]),
             node(3, "life2", "normal", &[])]});
-    let mut bundle = bundle_with_tree(Game::Poe2, tree)?;
+    let mut game_data = data_with_tree(Game::Poe2, tree)?;
     let data = pob_fixtures::complete_game_data(json!({"game": "poe2", "upstream_commit": "test",
         "skills": [skill("SparkPlayer", false, 20), skill("SupportAPlayer", true, 1)],
         "gems": [gem("Metadata/Items/Gems/SkillGemSpark", "Spark", "SparkPlayer", false),
@@ -57,8 +57,8 @@ fn bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
         "bases": [{"implicit_mod_types": [], "name": "Iron Hat", "item_type": "Helmet",
             "tags": ["helmet"], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
             "hidden": false, "granted_skills_have_no_reservation": false}]}));
-    bundle.data = serde_json::from_value(data)?;
-    Ok(bundle)
+    game_data.data = serde_json::from_value(data)?;
+    Ok(game_data)
 }
 
 const BUILD: &str = r#"<PathOfBuilding2><Build level="20" className="Sorceress" mainSocketGroup="1"/>
@@ -91,7 +91,7 @@ fn file(xml: &str, generated_item_text: bool) -> Result<Value, Box<dyn std::erro
     };
     Ok(serde_json::from_str(&build_planner_file(
         &doc,
-        &bundle()?,
+        &game_data()?,
         &text,
         sets,
     )?)?)

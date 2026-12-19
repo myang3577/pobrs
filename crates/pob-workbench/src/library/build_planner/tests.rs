@@ -1,9 +1,9 @@
-use pob_app::AppError;
+use pob_app::BuildError;
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
 use super::*;
-use crate::tests::{test_bundle_internal, test_state};
+use crate::tests::{test_data_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -79,7 +79,9 @@ fn batch_writes_keep_the_path_and_io_error_of_each_failed_file() -> TestResult {
 #[test]
 fn single_export_returns_a_typed_write_error() -> TestResult {
     let state = test_state();
-    state.lock()?.load_bundle(test_bundle_internal(Game::Poe2)?);
+    state
+        .lock()?
+        .load_game_data(test_data_internal(Game::Poe2)?);
     state.import_build(
         r#"<PathOfBuilding2><Build className="Witch"/><Tree activeSpec="1">
         <Spec classId="1"/></Tree></PathOfBuilding2>"#,
@@ -119,7 +121,7 @@ fn batch_export_propagates_a_typed_generation_error() -> TestResult {
     assert!(
         matches!(
             result,
-            Err(WorkbenchError::Application(AppError::BundleNotLoaded(
+            Err(WorkbenchError::Build(BuildError::GameDataNotLoaded(
                 Game::Poe2
             )))
         ),

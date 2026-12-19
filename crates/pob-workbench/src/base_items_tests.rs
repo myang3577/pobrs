@@ -4,7 +4,7 @@ use pob_app::CancelToken;
 use pob_core::Game;
 use serde_json::json;
 
-use crate::tests::{test_bundle_internal, test_state};
+use crate::tests::{test_data_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -24,8 +24,8 @@ fn lists_sorted_visible_bases_of_the_requested_game() -> TestResult {
         [] as [pob_app::BaseItemOption; 0]
     );
 
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
-    bundle.data.bases = serde_json::from_value(json!([
+    let mut game_data = test_data_internal(Game::Poe1)?;
+    game_data.data.bases = serde_json::from_value(json!([
         base("Steel Ring", "Ring", 20, false),
         base("Hidden Helmet", "Helmet", 1, true),
         base("Iron Hat", "Helmet", 1, false),
@@ -34,7 +34,7 @@ fn lists_sorted_visible_bases_of_the_requested_game() -> TestResult {
         base("Wooden Rod", "Fishing Rod", 1, false),
         base("Spike Trap", "Trap", 1, false)
     ]))?;
-    state.lock()?.load_bundle(bundle);
+    state.lock()?.load_game_data(game_data);
 
     let names: Vec<_> = state
         .list_base_items(Game::Poe1)?
@@ -64,8 +64,8 @@ fn lists_sorted_uniques_of_the_requested_game() -> TestResult {
     let state = test_state();
     assert_eq!(state.list_uniques(Game::Poe1)?, []);
 
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
-    bundle.data.uniques = serde_json::from_value(json!([
+    let mut game_data = test_data_internal(Game::Poe1)?;
+    game_data.data.uniques = serde_json::from_value(json!([
         {"name": "Taste of Hate", "base_name": "Sapphire Ring", "item_type": "Ring",
          "raw": "Rarity: UNIQUE\nTaste of Hate\nSapphire Ring",
          "league": null, "source": null, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0},
@@ -73,7 +73,7 @@ fn lists_sorted_uniques_of_the_requested_game() -> TestResult {
          "raw": "Rarity: UNIQUE\nHeadhunter\nLeather Belt",
          "league": null, "source": null, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0},
     ]))?;
-    state.lock()?.load_bundle(bundle);
+    state.lock()?.load_game_data(game_data);
 
     let uniques = state.list_uniques(Game::Poe1)?;
     let names: Vec<_> = uniques
@@ -99,7 +99,9 @@ fn ranks_items_by_the_change_of_a_stat() -> TestResult {
         "<PathOfBuilding><Build level=\"50\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
     )?;
-    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
+    state
+        .lock()?
+        .load_game_data(test_data_internal(Game::Poe1)?);
     let belt = |life: u32| format!("Rarity: UNIQUE\nBelt\nLeather Belt\n+{life} to maximum Life");
     let texts = vec![belt(20), belt(100)];
     assert_eq!(

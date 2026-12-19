@@ -44,7 +44,11 @@ fn with_uniques(fixture: &DesktopFixture) -> PathBuf {
         unique("Kaom's Heart", "Glorious Plate", "Body Armour", 68),
         unique("The Taming", "Prismatic Ring", "Ring", 30),
     ];
-    assert!(fixture.write_bundle("data", &tree, &data).is_ok());
+    assert!(
+        fixture
+            .write_game_data_with_tree("data", &tree, &data)
+            .is_ok()
+    );
     assert!(fixture.write_game_data(Game::Poe2, "data").is_ok());
     dir
 }

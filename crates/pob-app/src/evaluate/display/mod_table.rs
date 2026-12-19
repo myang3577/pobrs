@@ -15,7 +15,7 @@ use super::breakdown_view::{
 };
 use super::calcs::TextSpan;
 use super::mod_table_tags::format_notes;
-use crate::GameBundle;
+use crate::GameData;
 
 /// Options controlling how a modifier list is formatted into a breakdown table.
 pub(crate) struct ModTableSpec<'a> {
@@ -36,12 +36,12 @@ pub(crate) fn mod_section_table(
     entries: &[BreakdownEntry],
     spec: &ModTableSpec<'_>,
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
 ) -> Option<BreakdownTableView> {
     if entries.is_empty() {
         return None;
     }
-    let tree = active_tree(doc, bundle);
+    let tree = active_tree(doc, game_data);
     let columns = vec![
         BreakdownColumnView {
             label: "Value".to_owned(),
@@ -70,18 +70,18 @@ pub(crate) fn mod_section_table(
     ];
     let rows: Vec<Vec<BreakdownCellView>> = entries
         .iter()
-        .map(|entry| build_row(entry, spec, doc, bundle, tree))
+        .map(|entry| build_row(entry, spec, doc, game_data, tree))
         .collect();
     let table = BreakdownTableView::from_rows(spec.label.map(str::to_owned), None, &columns, rows);
     (!table.rows.is_empty()).then_some(table)
 }
 
-fn active_tree<'a>(doc: &BuildDocument, bundle: &'a GameBundle) -> &'a PassiveTreeData {
+fn active_tree<'a>(doc: &BuildDocument, game_data: &'a GameData) -> &'a PassiveTreeData {
     doc.specs
         .get(usize::try_from(doc.active_spec.saturating_sub(1)).unwrap_or(0))
         .and_then(|spec| spec.tree_version.as_deref())
-        .and_then(|ver| bundle.tree_for_version(Some(ver)).ok())
-        .unwrap_or(&bundle.tree)
+        .and_then(|ver| game_data.tree_for_version(Some(ver)).ok())
+        .unwrap_or(&game_data.tree)
 }
 
 fn plain_cell(text: String, tooltip: Option<BreakdownCellTooltip>) -> BreakdownCellView {
@@ -97,7 +97,7 @@ fn build_row(
     entry: &BreakdownEntry,
     spec: &ModTableSpec<'_>,
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
     tree: &PassiveTreeData,
 ) -> Vec<BreakdownCellView> {
     let value_text = if spec.explicit_mod_type.is_some() {
@@ -113,18 +113,18 @@ fn build_row(
     let flags_text = entry
         .meta
         .as_ref()
-        .map_or_default(|meta| format_skill_types(bundle.game, meta));
+        .map_or_default(|meta| format_skill_types(game_data.game, meta));
     let notes_text = entry
         .meta
         .as_ref()
-        .map_or_default(|meta| format_notes(bundle.game, entry.mod_type, meta, &bundle.data));
+        .map_or_default(|meta| format_notes(game_data.game, entry.mod_type, meta, &game_data.data));
     let source_type = entry.source.split(':').next().unwrap_or(&entry.source);
     let source_tooltip = spec
         .source_totals
         .and_then(|totals| totals.get(source_type))
         .filter(|lines| !lines.is_empty())
         .map(|lines| format_source_tooltip(source_type, lines));
-    let source_name_cell = resolve_source_name(source_type, &entry.source, doc, bundle, tree);
+    let source_name_cell = resolve_source_name(source_type, &entry.source, doc, game_data, tree);
     vec![
         plain_cell(value_text, None),
         plain_cell(stat_text, None),
@@ -153,7 +153,7 @@ fn resolve_source_name(
     source_type: &str,
     full_source: &str,
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
     tree: &PassiveTreeData,
 ) -> BreakdownCellView {
     let rest = full_source
@@ -164,7 +164,7 @@ fn resolve_source_name(
         "Tree" => resolve_tree_source(rest, doc, tree),
         "Skill" => {
             let name = rest.map_or_default(|id| {
-                bundle
+                game_data
                     .data
                     .skill_by_id(id)
                     .map_or_else(|| id.to_owned(), |skill| skill.name.clone())

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use pob_app::{ClusterNode, GameBundle, cluster_subgraphs};
+use pob_app::{ClusterNode, GameData, cluster_subgraphs};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::{PassiveTreeData, TreeGroup, TreeNode, node_position};
@@ -59,7 +59,7 @@ fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
 pub(crate) fn cluster_graph_view(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
-    bundle: Option<&GameBundle>,
+    game_data: Option<&GameData>,
 ) -> ClusterGraphView {
     let Some(tree) = tree else {
         return ClusterGraphView::default();
@@ -106,8 +106,8 @@ pub(crate) fn cluster_graph_view(
             })
         })
         .collect();
-    if let Some(bundle) = bundle {
-        add_text_tooltips(&mut nodes, bundle);
+    if let Some(game_data) = game_data {
+        add_text_tooltips(&mut nodes, game_data);
     }
     let mut edges: Vec<[u32; 2]> = subgraphs
         .links

@@ -6,15 +6,15 @@ use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use serde_json::json;
 
-use crate::tests::{TempDir, bundle, tree_fixture};
+use crate::tests::{TempDir, game_data, tree_fixture};
 use crate::{
-    AppError, AppState, GameBundle, LoadoutSelection, SetKind, active_spec, evaluate_build,
+    BuildError, BuildState, GameData, LoadoutSelection, SetKind, active_spec, evaluate_build,
     import_build_input, passive_tree_annotations,
 };
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn write_multi_tree_dir(prefix: &str) -> Result<(TempDir, GameBundle), Box<dyn std::error::Error>> {
+fn write_multi_tree_dir(prefix: &str) -> Result<(TempDir, GameData), Box<dyn std::error::Error>> {
     let dir = TempDir::new(prefix)?;
     let data = pob_fixtures::complete_game_data(json!({
         "game": Game::Poe2, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
@@ -42,14 +42,14 @@ fn write_multi_tree_dir(prefix: &str) -> Result<(TempDir, GameBundle), Box<dyn s
         ))?,
     )?;
     pob_fixtures::write_data_files(Game::Poe2, &dir.0)?;
-    let bundle = GameBundle::load_from_dir(Game::Poe2, &dir.0)?;
-    Ok((dir, bundle))
+    let game_data = GameData::load_from_dir(Game::Poe2, &dir.0)?;
+    Ok((dir, game_data))
 }
 
 #[test]
 fn loads_multiple_tree_versions_and_normalizes_lookup() -> TestResult {
-    let (_dir, bundle) = write_multi_tree_dir("multi_tree")?;
-    assert_eq!(bundle.trees.len(), 2);
+    let (_dir, game_data) = write_multi_tree_dir("multi_tree")?;
+    assert_eq!(game_data.trees.len(), 2);
     for (version, expected) in [
         (Some("0_3"), "0_3"),
         (Some("0.3"), "0_3"),
@@ -57,16 +57,16 @@ fn loads_multiple_tree_versions_and_normalizes_lookup() -> TestResult {
         (Some(" "), "1_0"),
         (None, "1_0"),
     ] {
-        assert_eq!(bundle.tree_for_version(version)?.tree_version, expected);
+        assert_eq!(game_data.tree_for_version(version)?.tree_version, expected);
     }
     Ok(())
 }
 
 #[test]
 fn unknown_tree_version_error_names_the_version_and_the_available_versions() -> TestResult {
-    let (_dir, bundle) = write_multi_tree_dir("unknown_tree")?;
+    let (_dir, game_data) = write_multi_tree_dir("unknown_tree")?;
     assert_eq!(
-        bundle
+        game_data
             .tree_for_version(Some("0_2"))
             .map(|tree| &tree.tree_version)
             .map_err(|err| err.to_string()),
@@ -77,7 +77,7 @@ fn unknown_tree_version_error_names_the_version_and_the_available_versions() -> 
 
 #[test]
 fn evaluates_against_spec_tree_version() -> TestResult {
-    let (_dir, bundle) = write_multi_tree_dir("eval_tree_version")?;
+    let (_dir, game_data) = write_multi_tree_dir("eval_tree_version")?;
     let xml_03 = "<PathOfBuilding2><Build level=\"10\" className=\"Sorceress\"/>\
         <Tree activeSpec=\"1\"><Spec treeVersion=\"0_3\" classId=\"1\" nodes=\"1,2\"/></Tree>\
         </PathOfBuilding2>";
@@ -85,8 +85,8 @@ fn evaluates_against_spec_tree_version() -> TestResult {
         <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"1\" nodes=\"1,2\"/></Tree>\
         </PathOfBuilding2>";
 
-    let out_03 = evaluate_build(&import_build_input(xml_03)?, &bundle)?;
-    let out_10 = evaluate_build(&import_build_input(xml_10)?, &bundle)?;
+    let out_03 = evaluate_build(&import_build_input(xml_03)?, &game_data)?;
+    let out_10 = evaluate_build(&import_build_input(xml_10)?, &game_data)?;
     assert_eq!(out_03.stat("Int"), Some(50.0));
     assert_eq!(out_10.stat("Int"), Some(20.0));
     Ok(())
@@ -96,7 +96,7 @@ const OPEN_XML: &str = r#"<PathOfBuilding><Build level="30" className="Marauder"
     <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
     <Notes>Open</Notes></PathOfBuilding>"#;
 
-/// The bundle of these tests has only the tree `3_30`.
+/// The test data has only tree `3_30`.
 const UNKNOWN_XML: &str = r#"<PathOfBuilding><Build level="60" className="Marauder"/>
     <Tree activeSpec="2"><Spec treeVersion="3_30" classId="1" nodes="1"/>
     <Spec treeVersion="3_10" classId="1" nodes="1,2"/></Tree></PathOfBuilding>"#;
@@ -105,26 +105,26 @@ const UNKNOWN_INACTIVE_XML: &str = r#"<PathOfBuilding><Build level="60" classNam
     <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/>
     <Spec treeVersion="3_10" classId="1" nodes="1,2"/></Tree></PathOfBuilding>"#;
 
-fn is_unknown_tree<T>(result: &Result<T, AppError>) -> bool {
+fn is_unknown_tree<T>(result: &Result<T, BuildError>) -> bool {
     matches!(
         result,
-        Err(AppError::UnknownTreeVersion { game: Game::Poe1, version, available })
+        Err(BuildError::UnknownTreeVersion { game: Game::Poe1, version, available })
             if version == "3_10" && available == &["3_30"]
     )
 }
 
-fn loaded_state() -> Result<AppState, Box<dyn std::error::Error>> {
-    let mut state = AppState::new();
-    state.load_bundle(bundle(Game::Poe1)?);
+fn loaded_state() -> Result<BuildState, Box<dyn std::error::Error>> {
+    let mut state = BuildState::new();
+    state.load_game_data(game_data(Game::Poe1)?);
     Ok(state)
 }
 
 #[test]
 fn calculations_reject_an_unknown_tree_version() -> TestResult {
     let doc = import_build_input(UNKNOWN_XML)?;
-    let bundle = bundle(Game::Poe1)?;
-    assert!(is_unknown_tree(&evaluate_build(&doc, &bundle)));
-    assert!(is_unknown_tree(&passive_tree_annotations(&doc, &bundle)));
+    let game_data = game_data(Game::Poe1)?;
+    assert!(is_unknown_tree(&evaluate_build(&doc, &game_data)));
+    assert!(is_unknown_tree(&passive_tree_annotations(&doc, &game_data)));
     Ok(())
 }
 
@@ -181,10 +181,10 @@ fn build_with_an_inactive_spec_of_an_unknown_tree_version_exports() -> TestResul
 
 #[test]
 fn data_load_reports_an_unknown_tree_version_of_the_open_build() -> TestResult {
-    let mut state = AppState::new();
+    let mut state = BuildState::new();
     assert!(state.import_build(UNKNOWN_XML)?.output.is_none());
     let before = state.active_build().cloned();
-    state.load_bundle(bundle(Game::Poe1)?);
+    state.load_game_data(game_data(Game::Poe1)?);
 
     assert!(is_unknown_tree(&state.evaluate_active_build()));
     assert!(is_unknown_tree(&state.active_tree()));

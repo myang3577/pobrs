@@ -27,7 +27,7 @@ pub use self::paths::{
     build_planner_default_dir, build_planner_display_path, build_planner_loadout_path,
     build_planner_path,
 };
-use crate::{AppError, AppState, GameBundle};
+use crate::{BuildError, BuildState, GameData};
 
 /// The texts of a build planner file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,16 +58,16 @@ pub struct BuildPlannerSets {
 ///
 /// # Errors
 ///
-/// Returns [`AppError::InvalidInput`] for a `PoE` 1 build, and an error when the bundle does not
-/// have the tree of the spec.
+/// Returns [`BuildError::InvalidInput`] for a `PoE` 1 build, and an error when the tree of the
+/// spec is missing from the game data.
 pub fn build_planner_file(
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
     text: &BuildPlannerText,
     sets: BuildPlannerSets,
-) -> Result<String, AppError> {
-    if doc.game != Game::Poe2 || bundle.game != Game::Poe2 {
-        return Err(AppError::InvalidInput(
+) -> Result<String, BuildError> {
+    if doc.game != Game::Poe2 || game_data.game != Game::Poe2 {
+        return Err(BuildError::InvalidInput(
             "only Path of Exile 2 builds have a build planner file".to_owned(),
         ));
     }
@@ -92,7 +92,7 @@ pub fn build_planner_file(
     );
     let mut passives = Vec::new();
     if let Some(spec) = spec {
-        let tree = bundle.tree_for_version(spec.tree_version.as_deref())?;
+        let tree = game_data.tree_for_version(spec.tree_version.as_deref())?;
         if let Some(ascendancy) = content::ascendancy(tree, spec) {
             root.insert("ascendancy".to_owned(), Value::from(ascendancy));
         }
@@ -102,11 +102,11 @@ pub fn build_planner_file(
     let mut skills = Vec::new();
     if let Some(set) = skill_set {
         let listed = is_active_skill_set(doc, set.id).then(|| skill_groups_listed(doc));
-        skills = content::skills(&bundle.data, set, listed.as_deref());
+        skills = content::skills(&game_data.data, set, listed.as_deref());
     }
     root.insert("skills".to_owned(), Value::Array(skills));
     let slots = item_set
-        .map(|set| content::inventory_slots(doc, &bundle.data, set, text.generated_item_text));
+        .map(|set| content::inventory_slots(doc, &game_data.data, set, text.generated_item_text));
     root.insert(
         "inventory_slots".to_owned(),
         Value::Array(slots.unwrap_or_default()),
@@ -126,7 +126,7 @@ fn is_active_skill_set(doc: &BuildDocument, id: u32) -> bool {
         .is_some_and(|set| set.id == id)
 }
 
-impl AppState {
+impl BuildState {
     /// The build planner file of `sets` of the active build. See [`build_planner_file`].
     ///
     /// # Errors
@@ -137,9 +137,9 @@ impl AppState {
         &self,
         text: &BuildPlannerText,
         sets: BuildPlannerSets,
-    ) -> Result<String, AppError> {
-        let (doc, bundle) = self.build_planner_inputs()?;
-        build_planner_file(doc, bundle, text, sets)
+    ) -> Result<String, BuildError> {
+        let (doc, game_data) = self.build_planner_inputs()?;
+        build_planner_file(doc, game_data, text, sets)
     }
 
     /// The build planner file of each loadout of the active build. See
@@ -153,16 +153,16 @@ impl AppState {
         &self,
         text: &BuildPlannerText,
         base_path: &str,
-    ) -> Result<Vec<BuildPlannerFile>, AppError> {
-        let (doc, bundle) = self.build_planner_inputs()?;
-        build_planner_loadout_files(doc, bundle, text, base_path)
+    ) -> Result<Vec<BuildPlannerFile>, BuildError> {
+        let (doc, game_data) = self.build_planner_inputs()?;
+        build_planner_loadout_files(doc, game_data, text, base_path)
     }
 
-    fn build_planner_inputs(&self) -> Result<(&BuildDocument, &GameBundle), AppError> {
-        let doc = self.active_build().ok_or(AppError::NoActiveBuild)?;
-        let bundle = self
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        Ok((doc, bundle))
+    fn build_planner_inputs(&self) -> Result<(&BuildDocument, &GameData), BuildError> {
+        let doc = self.active_build().ok_or(BuildError::NoActiveBuild)?;
+        let game_data = self
+            .game_data(doc.game)
+            .ok_or(BuildError::GameDataNotLoaded(doc.game))?;
+        Ok((doc, game_data))
     }
 }

@@ -7,7 +7,7 @@ use pob_core::build_xml::BuildDocument;
 use pob_data_gen::default_tree_version;
 
 use super::{BuildPlannerSets, BuildPlannerText, build_planner_file, build_planner_loadout_path};
-use crate::{AppError, GameBundle, named_loadouts};
+use crate::{BuildError, GameData, named_loadouts};
 
 /// A loadout that a build planner file can hold.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,17 +60,17 @@ pub fn build_planner_loadouts(doc: &BuildDocument) -> Vec<BuildPlannerLoadout> {
 ///
 /// # Errors
 ///
-/// Returns [`AppError::InvalidInput`] when the build has no loadout, or when two loadouts have
+/// Returns [`BuildError::InvalidInput`] when the build has no loadout, or when two loadouts have
 /// the same file. Returns the errors of [`build_planner_file`].
 pub fn build_planner_loadout_files(
     doc: &BuildDocument,
-    bundle: &GameBundle,
+    game_data: &GameData,
     text: &BuildPlannerText,
     base_path: &str,
-) -> Result<Vec<BuildPlannerFile>, AppError> {
+) -> Result<Vec<BuildPlannerFile>, BuildError> {
     let loadouts = build_planner_loadouts(doc);
     if loadouts.is_empty() {
-        return Err(AppError::InvalidInput(
+        return Err(BuildError::InvalidInput(
             "This build has no passive trees to export.".to_owned(),
         ));
     }
@@ -88,7 +88,7 @@ pub fn build_planner_loadout_files(
         let path = build_planner_loadout_path(base_path, &loadout.list_name, version);
         if let Some(owner) = owners.insert(path.to_ascii_lowercase(), &loadout.name) {
             let file = path.rsplit(['/', '\\']).next().unwrap_or(&path);
-            return Err(AppError::InvalidInput(format!(
+            return Err(BuildError::InvalidInput(format!(
                 "Loadouts '{owner}' and '{}' export to the same file: {file}",
                 loadout.name
             )));
@@ -104,7 +104,7 @@ pub fn build_planner_loadout_files(
                 ..text.clone()
             };
             Ok(BuildPlannerFile {
-                text: build_planner_file(doc, bundle, &text, loadout.sets)?,
+                text: build_planner_file(doc, game_data, &text, loadout.sets)?,
                 path,
             })
         })

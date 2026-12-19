@@ -45,8 +45,8 @@ flowchart TD
   cluster and timeless jewels), skill resolution, config options, and calc engine.
 - **`crates/pob-poe2`**: PoE 2 data loaders, mod parser, item parser, weapon-set passive trees,
   spirit reservation, uncut/meta gem rules, charms, config options, and calc engine.
-- **`crates/pob-app`**: Unified application state managing active game context (`Poe1` or `Poe2`),
-  open builds, seamless game switching, build import/export, undo history, passive tree editing,
+- **`crates/pob-app`**: `BuildState` manages the active build and the loaded `GameData` for both
+  games. It handles game switching, build import/export, undo history, passive tree editing,
   node power, and summary view models.
 - **`crates/pob-workbench`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, and visual assets. It runs on `pob-app` and lets the desktop
@@ -78,12 +78,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   corpus verifies. A build of another tree version is an error that names the available versions.
   The Tree tab converts a spec to another of these versions, as upstream `TreeTab:ConvertToVersion`
   does.
-- **Complete game data**: A bundle that lacks a file, a field, or a constant does not load, and the
-  error names what is missing. The typed constants of `pob-data-gen` list every constant that an
+- **Complete game data**: If a file, field, or constant is missing, `GameData` fails to load and
+  the error names what is missing. The typed constants of `pob-data-gen` list every constant that an
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
   load on first use: the load checks that their files exist, and a calculation or a seed search
   that needs a damaged table fails and names the file.
-- **No bulk game data in Git**: Full compiled game bundles stay out of `pobrs` Git history. Commit
+- **No bulk game data in Git**: Full compiled game data stays out of `pobrs` Git history. Commit
   only small synthetic fixtures for unit and smoke tests.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 
@@ -128,7 +128,7 @@ all of its data, also the data that `pobrs` does not use.
   upstream widths (a 360 px middle column, at least 462 px for the right column). A narrower window
   scrolls the tab horizontally; as upstream `snapHScroll` does, each item that opens as the display
   item scrolls the tab to its right end, and a closed display item scrolls it back.
-- **Display item**: As in upstream `ItemsTab`, the Items tab edits a copy of an item. `AppState`
+- **Display item**: As in upstream `ItemsTab`, the Items tab edits a copy of an item. `BuildState`
   keeps it outside the build with the ID `DISPLAY_ITEM_ID`, so the item edits of that ID change
   only the copy and record no undo step. "Save" writes the copy over its build item, and "Add to
   build" adds a new item and puts it in the first free slot of the active weapon set that accepts

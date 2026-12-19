@@ -43,7 +43,7 @@ const POE2_BUILD: &str = r#"<PathOfBuilding2>
 #[test]
 fn sets_build_header_and_clamps_level_and_syncs_summary() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
-    state.load_bundle(tests::bundle(Game::Poe1)?);
+    state.load_game_data(tests::game_data(Game::Poe1)?);
     state.set_build_header(
         Some(150),
         "Witch",
@@ -63,7 +63,10 @@ fn sets_build_header_and_clamps_level_and_syncs_summary() -> TestResult {
             value: "Oak".to_owned()
         }
     );
-    let summary = state.status().active_build.ok_or("missing summary")?;
+    let summary = state
+        .session_status()
+        .active_build
+        .ok_or("missing summary")?;
     assert_eq!(summary.level, 100);
     assert_eq!(summary.class_name.as_deref(), Some("Witch"));
 
@@ -80,11 +83,11 @@ fn rejects_invalid_header_inputs_and_ignores_bandit_for_poe2() -> TestResult {
     let mut poe1 = state_with(POE1_BUILD)?;
     assert!(matches!(
         poe1.set_build_header(Some(50), " ", None, None),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     assert!(matches!(
         poe1.set_build_header(Some(50), "Marauder", None, Some("Bob".to_owned())),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
 
     let mut poe2 = state_with(POE2_BUILD)?;
@@ -96,8 +99,11 @@ fn rejects_invalid_header_inputs_and_ignores_bandit_for_poe2() -> TestResult {
 #[test]
 fn equips_and_unequips_items_and_recalculates() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
-    state.load_bundle(tests::bundle(Game::Poe1)?);
-    let before = evaluate_build(doc(&state)?, state.bundle(Game::Poe1).ok_or("no bundle")?)?;
+    state.load_game_data(tests::game_data(Game::Poe1)?);
+    let before = evaluate_build(
+        doc(&state)?,
+        state.game_data(Game::Poe1).ok_or("no game data")?,
+    )?;
 
     state.equip_custom_item(
         "Ring 2",
@@ -106,15 +112,21 @@ fn equips_and_unequips_items_and_recalculates() -> TestResult {
     assert_eq!(doc(&state)?.items.len(), 2);
     assert_eq!(doc(&state)?.item_sets[0].slots.len(), 2);
 
-    let after = evaluate_build(doc(&state)?, state.bundle(Game::Poe1).ok_or("no bundle")?)?;
+    let after = evaluate_build(
+        doc(&state)?,
+        state.game_data(Game::Poe1).ok_or("no game data")?,
+    )?;
     assert!(after.stat("Str") > before.stat("Str"));
 
     state.unequip_slot("Ring 2")?;
-    let cleared = evaluate_build(doc(&state)?, state.bundle(Game::Poe1).ok_or("no bundle")?)?;
+    let cleared = evaluate_build(
+        doc(&state)?,
+        state.game_data(Game::Poe1).ok_or("no game data")?,
+    )?;
     assert_eq!(cleared.stat("Str"), before.stat("Str"));
     assert!(matches!(
         state.unequip_slot("Belt"),
-        Err(AppError::NotFound(_))
+        Err(BuildError::NotFound(_))
     ));
     Ok(())
 }
@@ -146,15 +158,15 @@ Iron Ring
 
     assert!(matches!(
         state.update_item_text(" ", "text"),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     assert!(matches!(
         state.update_item_text("Ring 1", " "),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     assert!(matches!(
         state.update_item_text("Belt", "Rarity: RARE\nBelt"),
-        Err(AppError::NotFound(_))
+        Err(BuildError::NotFound(_))
     ));
 
     state.undo()?;
@@ -194,16 +206,16 @@ fn update_gem_sets_level_and_quality_validates_and_undoes() -> TestResult {
     ] {
         assert!(matches!(
             state.update_gem(group, gem, patch(level, quality)),
-            Err(AppError::InvalidInput(_))
+            Err(BuildError::InvalidInput(_))
         ));
     }
     assert!(matches!(
         state.update_gem(0, 3, patch(Some(20), None)),
-        Err(AppError::NotFound(_))
+        Err(BuildError::NotFound(_))
     ));
     assert!(matches!(
         state.update_gem(9, 0, patch(Some(20), None)),
-        Err(AppError::NotFound(_))
+        Err(BuildError::NotFound(_))
     ));
 
     state.undo()?;
@@ -240,15 +252,15 @@ fn manages_skill_groups_gems_full_dps_and_main_socket_group() -> TestResult {
 
     assert!(matches!(
         state.set_main_socket_group(0),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     assert!(matches!(
         state.set_main_socket_group(5),
-        Err(AppError::NotFound(_))
+        Err(BuildError::NotFound(_))
     ));
     assert!(matches!(
         state.remove_skill_group(5),
-        Err(AppError::NotFound(_))
+        Err(BuildError::NotFound(_))
     ));
     Ok(())
 }
@@ -256,7 +268,7 @@ fn manages_skill_groups_gems_full_dps_and_main_socket_group() -> TestResult {
 #[test]
 fn previews_node_toggle_without_mutating_build() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
-    state.load_bundle(tests::bundle(Game::Poe1)?);
+    state.load_game_data(tests::game_data(Game::Poe1)?);
 
     let alloc = state.preview_node_toggle(2, 0)?;
     assert!(alloc.allocated);
@@ -289,16 +301,16 @@ fn previews_node_toggle_without_mutating_build() -> TestResult {
 }
 
 #[test]
-fn preview_node_toggle_validates_bundle_and_node() -> TestResult {
+fn preview_node_toggle_validates_game_data_and_node() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
     assert!(matches!(
         state.preview_node_toggle(2, 0),
-        Err(AppError::BundleNotLoaded(Game::Poe1))
+        Err(BuildError::GameDataNotLoaded(Game::Poe1))
     ));
-    state.load_bundle(tests::bundle(Game::Poe1)?);
+    state.load_game_data(tests::game_data(Game::Poe1)?);
     assert!(matches!(
         state.preview_node_toggle(999, 0),
-        Err(AppError::NotFound(_))
+        Err(BuildError::NotFound(_))
     ));
     Ok(())
 }
@@ -306,7 +318,7 @@ fn preview_node_toggle_validates_bundle_and_node() -> TestResult {
 #[test]
 fn set_build_header_validates_loaded_tree_and_preserves_ids_when_unchanged() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
-    // Without a bundle loaded, changing only level preserves tree IDs.
+    // Without loaded game data, changing only level preserves tree IDs.
     state.set_build_header(
         Some(40),
         "Marauder",
@@ -315,13 +327,13 @@ fn set_build_header_validates_loaded_tree_and_preserves_ids_when_unchanged() -> 
     )?;
     assert_eq!(doc(&state)?.specs[0].class_id, Some(1));
 
-    // Changing class without a bundle clears tree IDs.
+    // Changing class without game data clears tree IDs.
     state.set_build_header(Some(40), "Witch", None, None)?;
     assert_eq!(doc(&state)?.specs[0].class_id, None);
     assert_eq!(doc(&state)?.specs[0].ascend_class_id, None);
 
-    // With a bundle loaded, unknown class/ascendancy return InvalidInput without mutating state.
-    state.load_bundle(tests::bundle(Game::Poe1)?);
+    // With game data loaded, unknown class/ascendancy return InvalidInput without mutating state.
+    state.load_game_data(tests::game_data(Game::Poe1)?);
     state.set_build_header(Some(55), "marauder", Some("juggernaut"), None)?;
     assert_eq!(doc(&state)?.meta.class_name.as_deref(), Some("Marauder"));
     assert_eq!(
@@ -330,11 +342,11 @@ fn set_build_header_validates_loaded_tree_and_preserves_ids_when_unchanged() -> 
     );
     assert!(matches!(
         state.set_build_header(Some(70), "NotAClass", None, None),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     assert!(matches!(
         state.set_build_header(Some(70), "Marauder", Some("NotAnAsc"), None),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     assert_eq!(doc(&state)?.meta.level, 55);
     assert_eq!(doc(&state)?.meta.class_name.as_deref(), Some("Marauder"));
@@ -351,7 +363,7 @@ fn set_build_header_updates_poe2_internal_ids_and_syncs_fallback_bandit() -> Tes
   </Tree>
 </PathOfBuilding2>"#;
     let mut poe2 = state_with(poe2_xml)?;
-    poe2.load_bundle(tests::bundle(Game::Poe2)?);
+    poe2.load_game_data(tests::game_data(Game::Poe2)?);
     // Changing level only preserves ascendancyInternalId.
     poe2.set_build_header(Some(20), "Sorceress", Some("Stormweaver"), None)?;
     assert_eq!(doc(&poe2)?.specs[0].class_internal_id, Some(1));
@@ -421,7 +433,7 @@ fn diff_outputs_skips_one_sided_total_ehp() -> TestResult {
 #[test]
 fn allocates_passive_nodes_idempotently_and_rejects_unknown_ids_before_mutating() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
-    state.load_bundle(tests::bundle(Game::Poe1)?);
+    state.load_game_data(tests::game_data(Game::Poe1)?);
 
     state.allocate_passive_nodes(&[1, 2, 2], 0)?;
     assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2]);
@@ -431,7 +443,7 @@ fn allocates_passive_nodes_idempotently_and_rejects_unknown_ids_before_mutating(
     state.toggle_passive_node(2, 0)?;
     assert!(matches!(
         state.allocate_passive_nodes(&[2, 999], 0),
-        Err(AppError::NotFound(_))
+        Err(BuildError::NotFound(_))
     ));
     assert_eq!(
         doc(&state)?.specs[0].nodes,
@@ -446,9 +458,9 @@ fn previews_nodes_allocation_without_mutating_build() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
     assert!(matches!(
         state.preview_nodes_allocation(&[1, 2], 0),
-        Err(AppError::BundleNotLoaded(Game::Poe1))
+        Err(BuildError::GameDataNotLoaded(Game::Poe1))
     ));
-    state.load_bundle(tests::bundle(Game::Poe1)?);
+    state.load_game_data(tests::game_data(Game::Poe1)?);
 
     let preview = state.preview_nodes_allocation(&[1, 2], 0)?;
     assert!(preview.allocated);
@@ -463,11 +475,11 @@ fn previews_nodes_allocation_without_mutating_build() -> TestResult {
 
     assert!(matches!(
         state.preview_nodes_allocation(&[], 0),
-        Err(AppError::InvalidInput(_))
+        Err(BuildError::InvalidInput(_))
     ));
     assert!(matches!(
         state.preview_nodes_allocation(&[2, 999], 0),
-        Err(AppError::NotFound(_))
+        Err(BuildError::NotFound(_))
     ));
     Ok(())
 }
@@ -491,7 +503,7 @@ fn new_build_creates_clean_level_one_build_for_each_game() -> TestResult {
     assert!(fresh.items.is_empty() && fresh.item_sets[0].slots.is_empty());
     assert_eq!(fresh.config_sets[0].inputs, Vec::new());
     assert_eq!(
-        state.status().active_build.map(|build| build.level),
+        state.session_status().active_build.map(|build| build.level),
         Some(1)
     );
 
@@ -513,8 +525,8 @@ fn new_build_creates_clean_level_one_build_for_each_game() -> TestResult {
 
 #[test]
 fn new_build_uses_loaded_tree_version_and_class_id() -> TestResult {
-    let mut state = AppState::new();
-    state.load_bundle(tests::bundle(Game::Poe1)?);
+    let mut state = BuildState::new();
+    state.load_game_data(tests::game_data(Game::Poe1)?);
     state.new_build(Game::Poe1)?;
     let spec = &doc(&state)?.specs[0];
     assert_eq!(spec.tree_version.as_deref(), Some("3_30"));

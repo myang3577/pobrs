@@ -6,7 +6,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use pob_app::{AppState, AppStatus};
+use pob_app::{BuildState, SessionStatus};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
@@ -131,11 +131,11 @@ impl SettingsStore {
     }
 }
 
-/// App status and startup errors.
+/// Session status and startup errors.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DesktopStatus {
     /// Status of the engines and the active build.
-    pub status: AppStatus,
+    pub session_status: SessionStatus,
     /// Desktop application version (`CARGO_PKG_VERSION`).
     pub app_version: String,
     /// Data directories that did not load at startup.
@@ -145,9 +145,9 @@ pub struct DesktopStatus {
 }
 
 impl DesktopStatus {
-    fn new(status: AppStatus, store: &SettingsStore) -> Self {
+    fn new(session_status: SessionStatus, store: &SettingsStore) -> Self {
         Self {
-            status,
+            session_status,
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
             restore_errors: store.restore_errors(),
             last_build_error: store
@@ -159,8 +159,8 @@ impl DesktopStatus {
 }
 
 impl Workbench {
-    fn desktop_status(&self, status: AppStatus) -> DesktopStatus {
-        DesktopStatus::new(status, &self.settings)
+    fn desktop_status(&self, session_status: SessionStatus) -> DesktopStatus {
+        DesktopStatus::new(session_status, &self.settings)
     }
 
     /// Returns the active game, data load status, and startup errors.
@@ -169,8 +169,8 @@ impl Workbench {
     ///
     /// Returns an error if the session is unavailable.
     pub fn status(&self) -> Result<DesktopStatus, WorkbenchError> {
-        let status = self.lock()?.status();
-        Ok(self.desktop_status(status))
+        let session_status = self.lock()?.session_status();
+        Ok(self.desktop_status(session_status))
     }
 
     /// Switches games and starts a clean build if the current build belongs to the other game.
@@ -186,12 +186,12 @@ impl Workbench {
         } else {
             state.switch_game(game);
         }
-        Ok(self.desktop_status(state.status()))
+        Ok(self.desktop_status(state.session_status()))
     }
 
     /// Remembers the saved build of the active build for the next launch. `state` is the locked
     /// session of `self`. A settings file that cannot be written must not fail the action.
-    pub(crate) fn remember_last_build(&self, state: &AppState) {
+    pub(crate) fn remember_last_build(&self, state: &BuildState) {
         self.settings
             .remember_last_build(state.active_build_name())
             .ok();

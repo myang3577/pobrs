@@ -94,9 +94,9 @@ impl DesktopApp {
             return;
         };
         let loaded = status
-            .status
+            .session_status
             .loaded_games
-            .contains(&status.status.active_game);
+            .contains(&status.session_status.active_game);
         self.startup_tab_pending = false;
         self.select_tab(TabId::startup_tab(loaded), cx);
     }

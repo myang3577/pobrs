@@ -4,7 +4,7 @@
 
 use crate::WorkbenchError;
 use pob_app::{
-    AppError, AppState, BuildDiff, CalcsSide, CalcsSkillTarget, CancelToken,
+    BuildDiff, BuildError, BuildState, CalcsSide, CalcsSkillTarget, CancelToken,
     ComparePowerCategories, ComparePowerReport, ComparedItemPlace, GroupGemStates, ItemDiffPreview,
     LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate, calcs_breakdown_differences,
     import_build_input,
@@ -113,7 +113,7 @@ pub enum ComparedEdit {
     },
 }
 
-fn apply_edit(state: &mut AppState, edit: ComparedEdit) -> Result<(), AppError> {
+fn apply_edit(state: &mut BuildState, edit: ComparedEdit) -> Result<(), BuildError> {
     match edit {
         ComparedEdit::Sets { selection } => state.switch_loadout(selection).map(|_| ()),
         ComparedEdit::ConvertTreeSpec {
@@ -187,24 +187,24 @@ impl Workbench {
                     let primary = state
                         .active_build()
                         .cloned()
-                        .ok_or(AppError::NoActiveBuild)?;
+                        .ok_or(BuildError::NoActiveBuild)?;
                     let compared = state.compared_build(index)?;
                     let doc = compared
                         .active_build()
                         .cloned()
-                        .ok_or(AppError::NoActiveBuild)?;
-                    let bundle = state
-                        .bundle_shared(doc.game)
-                        .ok_or(AppError::BundleNotLoaded(doc.game))?;
-                    Some((primary, doc, bundle))
+                        .ok_or(BuildError::NoActiveBuild)?;
+                    let game_data = state
+                        .game_data_shared(doc.game)
+                        .ok_or(BuildError::GameDataNotLoaded(doc.game))?;
+                    Some((primary, doc, game_data))
                 }
                 None => None,
             };
             (list, shown)
         };
         let (build, diff) = match shown {
-            Some((primary, doc, bundle)) => (
-                Some(evaluated_view(&doc, &bundle)?),
+            Some((primary, doc, game_data)) => (
+                Some(evaluated_view(&doc, &game_data)?),
                 Some(pob_core::compare::compare_builds(
                     &primary, &doc, None, None,
                 )),
@@ -221,7 +221,7 @@ impl Workbench {
 
     fn compare_change(
         &self,
-        change: impl FnOnce(&mut AppState) -> Result<(), AppError>,
+        change: impl FnOnce(&mut BuildState) -> Result<(), BuildError>,
     ) -> Result<CompareView, WorkbenchError> {
         change(&mut *self.lock()?)?;
         self.compare_view()
@@ -277,11 +277,11 @@ impl Workbench {
     ) -> Result<CalcsInspectView, WorkbenchError> {
         let state = self.lock()?;
         let compared = state.compared_build(index)?;
-        let doc = compared.active_build().ok_or(AppError::NoActiveBuild)?;
-        let bundle = compared
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        calcs_inspect_view(doc, bundle, target, cell)
+        let doc = compared.active_build().ok_or(BuildError::NoActiveBuild)?;
+        let game_data = compared
+            .game_data(doc.game)
+            .ok_or(BuildError::GameDataNotLoaded(doc.game))?;
+        calcs_inspect_view(doc, game_data, target, cell)
     }
 
     /// The cells of the Calcs rows that show the same value for the active build and the
@@ -296,24 +296,24 @@ impl Workbench {
         primary: &CalcsSkillTarget,
         compared: &CalcsSkillTarget,
     ) -> Result<Vec<String>, WorkbenchError> {
-        let (own, other, bundle) = {
+        let (own, other, game_data) = {
             let state = self.lock()?;
             let own = state
                 .active_build()
                 .cloned()
-                .ok_or(AppError::NoActiveBuild)?;
+                .ok_or(BuildError::NoActiveBuild)?;
             let session = state.compared_build(index)?;
             let other = session
                 .active_build()
                 .cloned()
-                .ok_or(AppError::NoActiveBuild)?;
-            let bundle = state
-                .bundle_shared(own.game)
-                .ok_or(AppError::BundleNotLoaded(own.game))?;
-            (own, other, bundle)
+                .ok_or(BuildError::NoActiveBuild)?;
+            let game_data = state
+                .game_data_shared(own.game)
+                .ok_or(BuildError::GameDataNotLoaded(own.game))?;
+            (own, other, game_data)
         };
         let side = |doc, target| CalcsSide { doc, target };
-        calcs_breakdown_differences(&bundle, side(&own, primary), side(&other, compared))
+        calcs_breakdown_differences(&game_data, side(&own, primary), side(&other, compared))
             .map(|cells| cells.into_iter().collect())
             .map_err(WorkbenchError::from)
     }
