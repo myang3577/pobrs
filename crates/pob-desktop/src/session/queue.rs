@@ -1,10 +1,11 @@
 //! The serialized background operation queue of [`SessionController`]: every edit, build
 //! replacement, save, and view state write runs in order, and the session drops operations of a
-//! replaced build.
+//! replaced build. An operation that changes the build tells the sessions that the user changed
+//! it.
 
 use gpui::Context;
 use pob_session::settings::DesktopStatus;
-use pob_session::{BuildSession, BuildView, SessionError};
+use pob_session::{BuildSession, BuildView, ChangeSource, SessionError};
 
 use super::{
     ActionOutcome, AscendancyEntry, BuildSource, EditOutcome, SessionController, SessionEvent,
@@ -166,18 +167,30 @@ impl SessionController {
             if op.clear_error {
                 self.error = None;
             }
+            let active = self.session.clone();
             let session = match op.expected_generation {
                 Some(generation) => self.session.for_generation(generation),
                 None => self.session.clone(),
             };
-            let bg = cx
-                .background_executor()
-                .spawn(async move { (op.work)(&session) });
+            let bg = cx.background_executor().spawn(async move {
+                let before = active.revision().ok();
+                let result = (op.work)(&session);
+                // An agent change between the two reads also counts, as the queue cannot tell
+                // the two apart.
+                let changed = active.revision().ok() != before;
+                if changed {
+                    active.notify_change(ChangeSource::User);
+                }
+                (result, changed)
+            });
             let on_complete = op.on_complete;
             let error_banner = op.error_banner;
             let task = cx.spawn(async move |this, cx| {
-                let result = bg.await;
+                let (result, changed) = bg.await;
                 let _ = this.update(cx, |session, cx| {
+                    if changed {
+                        session.agent_activity = None;
+                    }
                     session.finish_op(result, error_banner, on_complete, cx);
                 });
             });

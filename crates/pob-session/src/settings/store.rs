@@ -165,7 +165,7 @@ impl BuildSession {
     /// session of `self`. A settings file that cannot be written must not fail the action. Only a
     /// session with a window remembers it, because the next launch reopens it in a window.
     pub(crate) fn remember_last_build(&self, state: &BuildState) {
-        if self.kind != SessionKind::Window {
+        if self.id.kind() != SessionKind::Window {
             return;
         }
         self.settings

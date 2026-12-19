@@ -63,7 +63,7 @@ fn applied_edits_need_the_current_version_and_tell_the_window() -> TestResult {
     assert!(!applied.data.changes.is_empty());
     assert_eq!(
         changes.try_recv()?,
-        SessionChange {
+        SessionChange::Build {
             id: window.parse()?,
             source: ChangeSource::Agent {
                 label: "Drop Brute".to_owned()

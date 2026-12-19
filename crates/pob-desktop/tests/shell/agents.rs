@@ -7,7 +7,7 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::{SessionController, StartupBuild, windows};
 use pob_session::edit::build_edits::BuildEdit;
-use pob_session::{BuildSession, ChangeSource, SessionChange, SessionId, Sessions};
+use pob_session::{BuildSession, ChangeSource, SessionId, Sessions};
 use rubigo::Toasts;
 
 use crate::support::{init_app, new_fixture, open_app_window, write_both_games};
@@ -15,15 +15,14 @@ use crate::support::{init_app, new_fixture, open_app_window, write_both_games};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// A window that agents can change.
-struct AgentWindow<'a> {
-    controller: Entity<SessionController>,
-    visual: &'a mut VisualTestContext,
-    id: SessionId,
-    session: BuildSession,
+pub(crate) struct AgentWindow<'a> {
+    pub(crate) controller: Entity<SessionController>,
+    pub(crate) visual: &'a mut VisualTestContext,
+    pub(crate) session: BuildSession,
 }
 
 /// Opens the window `w1` with a new build and waits until it shows the build.
-fn open_agent_window<'a>(
+pub(crate) fn open_agent_window<'a>(
     sessions: &Sessions,
     cx: &'a mut TestAppContext,
 ) -> Result<AgentWindow<'a>, Box<dyn std::error::Error>> {
@@ -34,18 +33,14 @@ fn open_agent_window<'a>(
     Ok(AgentWindow {
         controller,
         visual,
-        id,
         session,
     })
 }
 
-/// Tells the windows that an agent changed the build of the session `id`.
-fn notify_agent_change(sessions: &Sessions, id: SessionId) {
-    sessions.notify_change(&SessionChange {
-        id,
-        source: ChangeSource::Agent {
-            label: "Agent edit".to_owned(),
-        },
+/// Tells the window of `session` that an agent changed its build with the edits `label`.
+pub(crate) fn notify_agent_change(session: &BuildSession, label: &str) {
+    session.notify_change(ChangeSource::Agent {
+        label: label.to_owned(),
     });
 }
 
@@ -119,14 +114,13 @@ fn show_agent_changes(sessions: &Sessions, cx: &mut TestAppContext) -> TestResul
     let AgentWindow {
         controller,
         visual,
-        id,
         session,
     } = open_agent_window(sessions, cx)?;
     let generation = controller.read_with(visual, |controller, _| controller.build_generation());
 
     let expected = session.revision()?;
     session.apply_edits(&[BuildEdit::SetLevel { level: 42 }], expected)?;
-    notify_agent_change(sessions, id);
+    notify_agent_change(&session, "Agent edit");
     visual.run_until_parked();
     let (level, can_undo, edited_generation) = controller.read_with(visual, |controller, _| {
         let build = controller.build();
@@ -145,7 +139,7 @@ fn show_agent_changes(sessions: &Sessions, cx: &mut TestAppContext) -> TestResul
         .xml
         .replace("level=\"42\"", "level=\"7\"");
     session.import_build(&xml)?;
-    notify_agent_change(sessions, id);
+    notify_agent_change(&session, "Agent edit");
     visual.run_until_parked();
     let (level, imported_generation, unsaved) = controller.read_with(visual, |controller, _| {
         (
@@ -180,7 +174,6 @@ fn drop_queued_edits(sessions: &Sessions, cx: &mut TestAppContext) -> TestResult
     let AgentWindow {
         controller,
         visual,
-        id,
         session,
     } = open_agent_window(sessions, cx)?;
     let xml = session
@@ -205,7 +198,7 @@ fn drop_queued_edits(sessions: &Sessions, cx: &mut TestAppContext) -> TestResult
         );
     });
     session.import_build(&xml)?;
-    notify_agent_change(sessions, id);
+    notify_agent_change(&session, "Agent edit");
     visual.run_until_parked();
 
     let imported = session.build_view()?.ok_or("no build")?;

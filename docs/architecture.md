@@ -79,8 +79,17 @@ flowchart TD
     session closes; then the read starts again on the new build. `compare` lists the stat rows of
     the Summary view of the Compare tab that differ. It does not add a build to the Compare tab of
     the session.
-  - Each write tells `Sessions`, which sends a `SessionChange` to its receivers. The desktop app
-    then reads the build of that window again through its `SessionController` queue.
+  - `Sessions` sends a `SessionChange` to its receivers when a session opens or closes. Each
+    write of an agent calls `BuildSession::notify_change` with `ChangeSource::Agent` and a label,
+    and each queued window operation that changes the build calls it with `ChangeSource::User`.
+    After an agent change, the desktop app reads the build of that window again through its
+    `SessionController` queue and shows the label in the status line until the next change.
+  - The resource `pobrs://session/<id>/build.xml` of each open session is its build XML. A change
+    of a build sends a resource update, and a session that opens or closes sends a resource list
+    change. A client with a connection (protocol before 2026-07-28) subscribes with
+    `resources/subscribe` and gets the notifications on its connection. A client of 2026-07-28
+    opens a `subscriptions/listen` stream. Each server takes its receiver of the changes when it
+    starts, so a subscription misses no change after the client subscribed.
   - Each queued window operation runs through `BuildSession::for_generation` with the generation
     of the build it was made for. When an agent or another operation replaced that build first,
     the session drops the operation under its lock, so an edit never changes the next build.
@@ -117,6 +126,9 @@ flowchart TD
     changed after the user answered asks again.
   - New Window does not apply in `Saved builds`, where Ctrl/Cmd+N starts a new build.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
+  - Each window title shows the saved build name and the session ID: `pobrs — <build name> (w1)`,
+    or `pobrs (w1)` for a build without a saved name. An agent never switches tabs or moves the
+    view of a window.
   - The app starts the `pob-mcp` endpoint at launch and stops it at quit, in development and
     release builds alike. When the port is in use, the app runs without it and the first window
     shows a toast with the port. `Sessions` records which window is active, for `list_sessions`.

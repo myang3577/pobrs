@@ -18,7 +18,7 @@ mod changes;
 #[cfg(test)]
 mod tests;
 
-use changes::ChangeListeners;
+pub(crate) use changes::ChangeListeners;
 pub use changes::{ChangeSource, SessionChange};
 
 /// Whether a session shows in a window.
@@ -122,7 +122,7 @@ struct SessionsInner {
     assets: AssetStore,
     game_data: LoadedGameData,
     open: Mutex<OpenSessions>,
-    changes: ChangeListeners,
+    changes: Arc<ChangeListeners>,
 }
 
 /// The open sessions in the order in which they opened, the session of the last active window,
@@ -169,7 +169,7 @@ impl Sessions {
                 assets: AssetStore::default(),
                 game_data: LoadedGameData::default(),
                 open: Mutex::default(),
-                changes: ChangeListeners::default(),
+                changes: Arc::default(),
             }),
         }
     }
@@ -196,7 +196,8 @@ impl Sessions {
         access(&mut open)
     }
 
-    /// Opens a session with a clean Level 1 build of `game` and the loaded game data.
+    /// Opens a session with a clean Level 1 build of `game` and the loaded game data, and tells
+    /// the receivers of [`Self::changes`].
     #[must_use]
     pub fn open(&self, kind: SessionKind, game: Game) -> (SessionId, BuildSession) {
         self.with_open_sessions(|open| {
@@ -205,16 +206,19 @@ impl Sessions {
                 state.load_game_data(game_data);
             }
             let _ = state.new_build(game);
+            let id = open.next_id(kind);
             let session = BuildSession::new(
                 state,
-                kind,
+                id,
                 self.inner.library.clone(),
                 self.inner.settings.clone(),
                 self.inner.assets.clone(),
                 self.inner.game_data.clone(),
+                Arc::clone(&self.inner.changes),
             );
-            let id = open.next_id(kind);
             open.sessions.push((id, session.clone()));
+            // The lock of the list keeps the changes in the order of the list.
+            self.inner.changes.send(&SessionChange::Opened(id));
             (id, session)
         })
     }
@@ -246,18 +250,15 @@ impl Sessions {
         self.with_open_sessions(|open| open.focused = Some(id));
     }
 
-    /// Returns a receiver of each later change that [`Self::notify_change`] reports.
+    /// Returns a receiver of each later change: a session that opens or closes, and each change
+    /// that [`BuildSession::notify_change`] reports.
     #[must_use]
     pub fn changes(&self) -> async_channel::Receiver<SessionChange> {
         self.inner.changes.subscribe()
     }
 
-    /// Tells each receiver of [`Self::changes`] that the build of a session changed.
-    pub fn notify_change(&self, change: &SessionChange) {
-        self.inner.changes.send(change);
-    }
-
-    /// Closes the session with ID `id`. Returns `false` when no open session has the ID.
+    /// Closes the session with ID `id`, and tells the receivers of [`Self::changes`]. Returns
+    /// `false` when no open session has the ID.
     #[must_use]
     pub fn close(&self, id: &SessionId) -> bool {
         self.with_open_sessions(|open| {
@@ -266,7 +267,11 @@ impl Sessions {
             if open.focused.as_ref() == Some(id) {
                 open.focused = None;
             }
-            open.sessions.len() != count
+            let closed = open.sessions.len() != count;
+            if closed {
+                self.inner.changes.send(&SessionChange::Closed(*id));
+            }
+            closed
         })
     }
 }

@@ -10,6 +10,7 @@ mod stat_diffs;
 mod stat_diffs_tests;
 mod status;
 mod tabs;
+mod title;
 mod tree_routing;
 
 use gpui::{
@@ -70,6 +71,8 @@ pub struct DesktopApp {
     pending_guard: Option<PendingGuard>,
     dialogs: DialogHost,
     close_guard: CloseGuard,
+    /// The title of the window, which names the build and the session.
+    window_title: String,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -101,8 +104,9 @@ impl DesktopApp {
             cx.subscribe(&session, |this, _, event, cx| {
                 this.on_session_event(*event, cx);
             }),
-            cx.observe(&session, |this, _, cx| {
+            cx.observe_in(&session, window, |this, _, window, cx| {
                 this.sync_startup_tab(cx);
+                this.sync_window_title(window, cx);
                 cx.notify();
             }),
             cx.subscribe_in(&header, window, Self::on_header_event),
@@ -168,10 +172,12 @@ impl DesktopApp {
             pending_guard: None,
             dialogs: DialogHost::default(),
             close_guard: CloseGuard::default(),
+            window_title: String::new(),
             focus_handle,
             _subscriptions: subscriptions,
         };
         app.sync_startup_tab(cx);
+        app.sync_window_title(window, cx);
         app
     }
 
@@ -438,6 +444,7 @@ impl Render for DesktopApp {
                             .min_h_0()
                             .child(status::render_banners(&self.session, cx))
                             .child(self.render_active_tab(cx))
+                            .children(status::render_agent_activity(&self.session, cx))
                             .children(self.render_diffs_hidden_chip(cx)),
                     ),
             )

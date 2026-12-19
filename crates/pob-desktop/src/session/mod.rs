@@ -4,6 +4,7 @@
 //! [`SessionController::run_edit`] or [`SessionController::run_action`], and run read-only work
 //! through [`SessionController::query`].
 
+mod activity;
 mod cancel;
 mod commands;
 mod imports;
@@ -129,6 +130,8 @@ pub struct SessionController {
     source: BuildSource,
     error: Option<String>,
     notice: Option<String>,
+    /// What the last agent change did, until the next change of the build.
+    agent_activity: Option<String>,
     queue: VecDeque<PendingOp>,
     running: bool,
     running_edit: bool,
@@ -178,6 +181,7 @@ impl SessionController {
             source: BuildSource::NewOrLoaded,
             error: None,
             notice: None,
+            agent_activity: None,
             queue: VecDeque::new(),
             running: false,
             running_edit: false,
