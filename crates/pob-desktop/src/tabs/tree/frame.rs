@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use gpui::{
     App, Bounds, ContentMask, Context, Corners, Entity, Hitbox, HitboxBehavior, MouseDownEvent,
-    MouseExitEvent, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, ScrollEvent, Window, point,
-    px, size,
+    MouseExitEvent, MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, RenderImage, ScrollEvent,
+    Window, point, px, size,
 };
 use pob_tree_model::camera::Camera;
 use pob_tree_model::draw::{BasePointer, RING_FRAME_MS, has_turning_rings};
@@ -258,6 +258,13 @@ pub(crate) fn paint(
         paint_tiles(&frame.overlay, bounds.origin, window);
     });
     let hitbox = frame.hitbox;
+    listen_to_pointer(tab, &hitbox, window);
+    listen_to_zoom(tab, &hitbox, window);
+    let _ = cx;
+}
+
+/// Listens to the presses, moves, and exit of the pointer on the canvas.
+fn listen_to_pointer(tab: &Entity<TreeTab>, hitbox: &Hitbox, window: &mut Window) {
     let entity = tab.clone();
     let down_hitbox = hitbox.clone();
     window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
@@ -285,11 +292,22 @@ pub(crate) fn paint(
             entity.update(cx, TreeTab::pointer_left_window);
         }
     });
+}
+
+/// Listens to the trackpad pinch and the scroll wheel, which zoom the canvas.
+fn listen_to_zoom(tab: &Entity<TreeTab>, hitbox: &Hitbox, window: &mut Window) {
     let entity = tab.clone();
+    let pinch_hitbox = hitbox.clone();
+    window.on_mouse_event(move |event: &PinchEvent, phase, window, cx| {
+        if phase.bubble() && pinch_hitbox.is_hovered(window) {
+            entity.update(cx, |tab, cx| tab.pinch(event, cx));
+        }
+    });
+    let entity = tab.clone();
+    let scroll_hitbox = hitbox.clone();
     window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
-        if phase.bubble() && hitbox.should_handle_scroll(window) {
+        if phase.bubble() && scroll_hitbox.should_handle_scroll(window) {
             entity.update(cx, |tab, cx| tab.scroll(event, window, cx));
         }
     });
-    let _ = cx;
 }
