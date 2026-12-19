@@ -61,7 +61,7 @@ impl CrucibleDialog {
         let fields = (0..NODES).map(|index| Self::field(index, cx)).collect();
         let load = load(
             &session,
-            move |wb| wb.crucible_nodes(item_id),
+            move |session| session.crucible_nodes(item_id),
             Self::loaded,
             cx,
         );
@@ -128,10 +128,10 @@ impl CrucibleDialog {
             field.choice.set(options, Some(chosen), self.saving, cx);
         }
         let (item_id, selections) = (self.item_id, self.draft.clone());
-        let task = self
-            .session
-            .read(cx)
-            .query(move |wb| wb.crucible_preview(item_id, &selections), cx);
+        let task = self.session.read(cx).query(
+            move |session| session.crucible_preview(item_id, &selections),
+            cx,
+        );
         self.preview_task = Some(cx.spawn(async move |dialog, cx| {
             let target = task.await.ok().as_deref().map(PreviewTarget::text);
             let _ = dialog.update(cx, |dialog, cx| {
@@ -167,10 +167,10 @@ impl CrucibleDialog {
             return;
         };
         let item_id = self.item_id;
-        let task = self
-            .session
-            .read(cx)
-            .query(move |wb| wb.crucible_mod_previews(item_id, &[mod_id]), cx);
+        let task = self.session.read(cx).query(
+            move |session| session.crucible_mod_previews(item_id, &[mod_id]),
+            cx,
+        );
         self.hover_task = Some(cx.spawn(async move |dialog, cx| {
             let target = task.await.ok().and_then(|previews| {
                 let raw = previews.texts.into_iter().flatten().next()?;

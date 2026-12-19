@@ -18,8 +18,8 @@ impl SessionController {
         }
         self.enqueue(
             PendingOp {
-                work: Box::new(move |workbench| {
-                    let changed = workbench.set_view_state(change)?;
+                work: Box::new(move |session| {
+                    let changed = session.set_view_state(change)?;
                     Ok(OpOutput::ViewState {
                         is_dirty: changed.is_dirty,
                     })

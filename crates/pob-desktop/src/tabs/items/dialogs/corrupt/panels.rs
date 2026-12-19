@@ -112,7 +112,7 @@ impl CorruptDialog {
         let item_id = self.item_id;
         self.ranking.request(
             keys,
-            move |wb, ids| wb.corrupt_mod_previews(item_id, &name, ids),
+            move |session, ids| session.corrupt_mod_previews(item_id, &name, ids),
             cx,
         );
     }

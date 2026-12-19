@@ -97,9 +97,9 @@ impl AnointRanking {
             let trimmed = query.trim().to_owned();
             let task = session.read_with(cx, |session, cx| {
                 session.query(
-                    move |wb| {
+                    move |session| {
                         let query = (!trimmed.is_empty()).then_some(trimmed.as_str());
-                        wb.rank_anoints(stat, slot, query, &token)
+                        session.rank_anoints(stat, slot, query, &token)
                     },
                     cx,
                 )

@@ -21,7 +21,7 @@ use pob_build::{
 use pob_data_gen::default_tree_version;
 
 use crate::settings::store::{write_atomic, write_atomic_new};
-use crate::{SessionError, Workbench};
+use crate::{BuildSession, SessionError};
 
 /// A written file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,7 +108,7 @@ fn write_files(
     }
 }
 
-impl Workbench {
+impl BuildSession {
     /// Uses the tree version of the spec at one-based position `tree_spec` in the file name.
     /// Uses the directory of `current` when supplied and the game directory otherwise.
     ///

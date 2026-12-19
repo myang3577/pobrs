@@ -45,7 +45,7 @@ impl CustomControls {
         let task = controls
             .session
             .read(cx)
-            .query(move |wb| wb.crucible_nodes(item_id), cx);
+            .query(move |session| session.crucible_nodes(item_id), cx);
         let task = cx.spawn(async move |controls, cx| {
             let has_nodes = task.await.is_ok_and(|nodes| !nodes.is_empty());
             let _ = controls.update(cx, |controls, cx| {

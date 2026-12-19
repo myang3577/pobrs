@@ -9,9 +9,9 @@ use crate::SessionError;
 use pob_build::{LoadoutEdit, LoadoutSelection, SetKind};
 
 use crate::views::set_views::resolved;
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
-impl Workbench {
+impl BuildSession {
     /// Selects the active passive tree spec by its one-based index.
     ///
     /// # Errors

@@ -10,9 +10,9 @@ use pob_build::{
 
 use pob_core::build_xml::GemOptions;
 
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
-impl Workbench {
+impl BuildSession {
     /// Updates the calculation settings of a gem in a socket group.
     ///
     /// # Errors

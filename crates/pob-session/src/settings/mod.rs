@@ -1,7 +1,7 @@
 //! Desktop settings, view state, and closing with unsaved changes.
 
 mod close_guard;
-mod data_load;
+pub(crate) mod data_load;
 pub(crate) mod store;
 /// Saved view state and edits.
 pub mod view_state;

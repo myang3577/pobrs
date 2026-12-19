@@ -4,7 +4,7 @@ use pob_build::{CalcsSkillTarget, SkillChoicesUpdate};
 use pob_core::Game;
 use serde_json::json;
 
-use crate::Workbench;
+use crate::BuildSession;
 use crate::gems::tests::{ranking_gem, skill, spell_state};
 use crate::tests::{loaded_state, test_data_internal, test_state};
 
@@ -31,7 +31,7 @@ fn sidebar_breakdown_shows_the_calcs_cell_of_the_stat() -> TestResult {
 }
 
 /// State with two spell groups in Full DPS. The second group deals three times the damage.
-fn two_spell_state() -> Result<Workbench, Box<dyn std::error::Error>> {
+fn two_spell_state() -> Result<BuildSession, Box<dyn std::error::Error>> {
     spell_state(
         &json!([ranking_gem("Firebolt", false), ranking_gem("Blaze", false)]),
         &json!([skill("Firebolt", 100.0, None), skill("Blaze", 300.0, None)]),
@@ -96,7 +96,7 @@ fn inspect_calcs_rejects_targets_that_do_not_exist() -> TestResult {
 fn dual_effect_part_state(
     main_socket_group: u32,
     main_active_skill: u32,
-) -> Result<Workbench, Box<dyn std::error::Error>> {
+) -> Result<BuildSession, Box<dyn std::error::Error>> {
     let mut gem = ranking_gem("Frozen Legion", false);
     gem["granted_effect_id"] = json!("FrozenLegion");
     gem["secondary_granted_effect_id"] = json!("FrozenSweep");
@@ -192,7 +192,7 @@ fn poe2_spell(id: &str, damage: f64, part_count: usize) -> serde_json::Value {
 }
 
 /// State with a plain group that adopts the group of an item. Both have the skill `Sigil`.
-fn adopted_group_state() -> Result<Workbench, Box<dyn std::error::Error>> {
+fn adopted_group_state() -> Result<BuildSession, Box<dyn std::error::Error>> {
     let mut game_data = test_data_internal(Game::Poe2)?;
     game_data.tree.classes[0].name = "Sorceress".to_owned();
     let mut raw = serde_json::to_value(&game_data.data)?;

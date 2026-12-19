@@ -5,9 +5,9 @@ use crate::SessionError;
 use pob_build::{BaseItemOption, CancelToken, RareItemOption, RuneOption, UniqueItemOption};
 use pob_core::Game;
 
-use crate::Workbench;
+use crate::BuildSession;
 
-impl Workbench {
+impl BuildSession {
     /// Lists the visible base items of a game. The list is empty when no data is loaded.
     ///
     /// # Errors
@@ -70,3 +70,6 @@ impl Workbench {
         snapshot.compute(cancel).map_err(SessionError::from)
     }
 }
+
+#[cfg(test)]
+mod tests;

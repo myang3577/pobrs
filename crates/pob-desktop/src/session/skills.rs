@@ -41,7 +41,11 @@ impl SessionController {
         on_done: impl FnOnce(EditOutcome, &mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.run_edit_then(move |wb| wb.add_skill_group(label, slot), on_done, cx);
+        self.run_edit_then(
+            move |session| session.add_skill_group(label, slot),
+            on_done,
+            cx,
+        );
     }
 
     /// Removes the socket group at `group_index`.
@@ -51,7 +55,11 @@ impl SessionController {
         on_done: impl FnOnce(EditOutcome, &mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.run_edit_then(move |wb| wb.remove_skill_group(group_index), on_done, cx);
+        self.run_edit_then(
+            move |session| session.remove_skill_group(group_index),
+            on_done,
+            cx,
+        );
     }
 
     /// Removes all removable socket groups in the active skill set.
@@ -60,7 +68,11 @@ impl SessionController {
         on_done: impl FnOnce(EditOutcome, &mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.run_edit_then(pob_session::Workbench::remove_all_skill_groups, on_done, cx);
+        self.run_edit_then(
+            pob_session::BuildSession::remove_all_skill_groups,
+            on_done,
+            cx,
+        );
     }
 
     /// Reorders a socket group from `from_index` to `to_index`.
@@ -72,7 +84,7 @@ impl SessionController {
         cx: &mut Context<Self>,
     ) {
         self.run_edit_then(
-            move |wb| wb.move_skill_group(from_index, to_index),
+            move |session| session.move_skill_group(from_index, to_index),
             on_done,
             cx,
         );
@@ -85,12 +97,12 @@ impl SessionController {
         on_done: impl FnOnce(EditOutcome, &mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.run_edit_then(move |wb| wb.paste_skill_group(paste), on_done, cx);
+        self.run_edit_then(move |session| session.paste_skill_group(paste), on_done, cx);
     }
 
     /// Toggles the enabled state of `group_index`.
     pub fn toggle_skill_group(&mut self, group_index: usize, cx: &mut Context<Self>) {
-        self.run_edit(move |wb| wb.toggle_skill_group(group_index), cx);
+        self.run_edit(move |session| session.toggle_skill_group(group_index), cx);
     }
 
     /// Sets whether `group_index` is included in Full DPS.
@@ -101,7 +113,7 @@ impl SessionController {
         cx: &mut Context<Self>,
     ) {
         self.run_edit(
-            move |wb| wb.set_skill_group_full_dps(group_index, include),
+            move |session| session.set_skill_group_full_dps(group_index, include),
             cx,
         );
     }
@@ -115,7 +127,7 @@ impl SessionController {
         cx: &mut Context<Self>,
     ) {
         self.run_edit_then(
-            move |wb| wb.update_skill_group(group_index, patch),
+            move |session| session.update_skill_group(group_index, patch),
             on_done,
             cx,
         );
@@ -129,19 +141,22 @@ impl SessionController {
         cx: &mut Context<Self>,
     ) {
         self.run_edit(
-            move |wb| wb.set_imbued_support(group_index, imbued_support),
+            move |session| session.set_imbued_support(group_index, imbued_support),
             cx,
         );
     }
 
     /// Rebuilds the equipped item's sockets to match the groups assigned to `group_index`.
     pub fn optimize_sockets(&mut self, group_index: usize, cx: &mut Context<Self>) {
-        self.run_edit(move |wb| wb.optimize_sockets(group_index), cx);
+        self.run_edit(move |session| session.optimize_sockets(group_index), cx);
     }
 
     /// Appends a gem to `group_index`.
     pub fn add_gem(&mut self, group_index: usize, pick: OwnedGemPick, cx: &mut Context<Self>) {
-        self.run_edit(move |wb| wb.add_gem(group_index, &pick.as_pick()), cx);
+        self.run_edit(
+            move |session| session.add_gem(group_index, &pick.as_pick()),
+            cx,
+        );
     }
 
     /// Replaces the gem at `(group_index, gem_index)`.
@@ -153,19 +168,25 @@ impl SessionController {
         cx: &mut Context<Self>,
     ) {
         self.run_edit(
-            move |wb| wb.replace_gem(group_index, gem_index, &pick.as_pick()),
+            move |session| session.replace_gem(group_index, gem_index, &pick.as_pick()),
             cx,
         );
     }
 
     /// Removes the gem at `(group_index, gem_index)`.
     pub fn remove_gem(&mut self, group_index: usize, gem_index: usize, cx: &mut Context<Self>) {
-        self.run_edit(move |wb| wb.remove_gem(group_index, gem_index), cx);
+        self.run_edit(
+            move |session| session.remove_gem(group_index, gem_index),
+            cx,
+        );
     }
 
     /// Toggles the enabled state of the gem at `(group_index, gem_index)`.
     pub fn toggle_gem(&mut self, group_index: usize, gem_index: usize, cx: &mut Context<Self>) {
-        self.run_edit(move |wb| wb.toggle_gem(group_index, gem_index), cx);
+        self.run_edit(
+            move |session| session.toggle_gem(group_index, gem_index),
+            cx,
+        );
     }
 
     /// Applies `patch` to the gem at `(group_index, gem_index)`.
@@ -176,12 +197,15 @@ impl SessionController {
         patch: GemUpdate,
         cx: &mut Context<Self>,
     ) {
-        self.run_edit(move |wb| wb.update_gem(group_index, gem_index, patch), cx);
+        self.run_edit(
+            move |session| session.update_gem(group_index, gem_index, patch),
+            cx,
+        );
     }
 
     /// Updates the build's Gem Options.
     pub fn set_gem_options(&mut self, options: GemOptions, cx: &mut Context<Self>) {
-        self.run_edit(move |wb| wb.set_gem_options(options), cx);
+        self.run_edit(move |session| session.set_gem_options(options), cx);
     }
 
     /// Saves the build's Specter or Beast library list in one undoable edit.
@@ -192,7 +216,11 @@ impl SessionController {
         on_done: impl FnOnce(EditOutcome, &mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.run_edit_then(move |wb| wb.set_monster_library(library, ids), on_done, cx);
+        self.run_edit_then(
+            move |session| session.set_monster_library(library, ids),
+            on_done,
+            cx,
+        );
     }
 
     /// Updates a `PoE` 2 `BuildPlanner` note on a gem or item slot.
@@ -202,6 +230,9 @@ impl SessionController {
         note: String,
         cx: &mut Context<Self>,
     ) {
-        self.run_edit(move |wb| wb.set_build_planner_note(&target, note), cx);
+        self.run_edit(
+            move |session| session.set_build_planner_note(&target, note),
+            cx,
+        );
     }
 }

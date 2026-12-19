@@ -46,11 +46,20 @@ flowchart TD
 - **`crates/pob-poe2`**: PoE 2 data loaders, mod parser, item parser, weapon-set passive trees,
   spirit reservation, uncut/meta gem rules, charms, config options, and calc engine.
 - **`crates/pob-build`**: `BuildState` manages the active build and the loaded `GameData` for both
-  games. It handles game switching, build import/export, undo history, passive tree editing,
-  node power, and summary view models.
+  games. Many states can share one loaded `GameData`. It handles game switching, build
+  import/export, undo history, passive tree editing, node power, and summary view models.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, and visual assets. It runs on `pob-build` and lets the desktop
-  shell choose how to schedule work.
+  shell choose how to schedule work. One process can hold many open builds:
+  - `BuildSession` is one open build (a `BuildState`) with its views, edits, import, save, and
+    load.
+  - `Library` has the saved builds, shared items, and shared item sets. All sessions share it, and
+    it uses separate locks for saved builds and shared item files.
+  - `Sessions` opens, lists, and closes sessions. A session with a window has the ID `w1`, `w2`,
+    ...; a session without a window has the ID `s1`, `s2`, .... A process never reuses an ID.
+    `Sessions` loads the game data of each game once and gives the same `GameData` to every
+    session. Concurrent callers wait until that load reaches the open sessions. It also has the
+    settings file and the asset store that all sessions share.
 - **`crates/pob-tree-model`**: The passive tree as data, without a UI toolkit: the positioned
   graph with orbit arcs and background art, the camera (pan, zoom, fit), the hit test, paths and
   Shift traces, the search, the art of each node and connector state, and the draw list. The draw
@@ -115,10 +124,16 @@ all of its data, also the data that `pobrs` does not use.
 - **Saved builds**: `SavedBuildsStore` keeps one XML file for each build, in folders below the builds
   directory. A save replaces only the saved build of the active build. A save, rename, or copy to a
   path that exists is an error, as in upstream. No operation leaves the directory or follows a
-  symlink in it. The app opens the last saved build again at launch.
+  symlink in it. At launch, the first window opens the last saved build again. A rename or
+  delete of a saved build changes the build name in every open session that has that build. When
+  two sessions save the same build, the last save wins, as with two upstream instances. The
+  library holds its saved-build lock from path lookup through disk I/O and session updates.
 - **Shared items**: `SharedItemsStore` keeps one file for each game. It is a build that has only
   items, so a shared item keeps all of its data. The Items tab also has a shared item-set list
   in Manage Item Sets. It keeps copies of slotted equipment in an app-data file for each game.
+  The `Library` lock serializes each read-modify-write of these files, so two sessions that change
+  them at the same time keep both changes. The library remembers the highest ID used for each
+  game and file while the process runs, so a stale selection cannot refer to a replacement.
   Dragging a shared set into a build adds fresh item IDs in one undoable edit.
 - **Items layout**: The Items tab has the 3 columns of upstream. The left column has the item set
   drop-down, one item drop-down for each slot of the active weapon set (with flask and charm check
@@ -178,7 +193,7 @@ Implemented:
 - **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
   offense and defense calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
-- **Desktop workbench**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-session`). It has
+- **Desktop app**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-session`). It has
   the Import/Export Build, Notes, Configuration, Tree, Skills, Items, Calcs, Party, and Compare
   tabs, the sidebar stat list of upstream with its breakdowns, saved builds, and undo and redo.
 - **Passive tree**: `pob-tree-model` geometry and tiled CPU rasterizer in `pob-desktop` with search

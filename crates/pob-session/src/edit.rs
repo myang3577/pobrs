@@ -7,7 +7,7 @@ use crate::SessionError;
 use pob_build::{BuildError, BuildState, GemPick};
 use pob_core::Game;
 
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
 #[cfg(test)]
 mod build_tests;
@@ -48,7 +48,7 @@ pub struct ExportedBuild {
     pub share_code: String,
 }
 
-impl Workbench {
+impl BuildSession {
     /// Applies an edit, then returns the view of the edited build.
     ///
     /// The edit stays when the calculation of the view fails, because the build is still valid.

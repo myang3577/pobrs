@@ -143,8 +143,10 @@ impl ItemsTab {
                 move |tab, rune: Option<String>, cx| {
                     let slot = edit_slot.clone();
                     tab.session.update(cx, |session, cx| {
-                        session
-                            .run_edit(move |wb| wb.set_character_rune(&slot, rune.as_deref()), cx);
+                        session.run_edit(
+                            move |session| session.set_character_rune(&slot, rune.as_deref()),
+                            cx,
+                        );
                     });
                 },
                 cx,
@@ -273,8 +275,8 @@ impl ItemsTab {
     pub(super) fn equip_slot(&mut self, slot: &str, item: Option<u32>, cx: &mut Context<Self>) {
         let slot = slot.to_owned();
         self.session.update(cx, |session, cx| match item {
-            Some(id) => session.run_edit(move |wb| wb.equip_pool_item(id, &slot), cx),
-            None => session.run_edit(move |wb| wb.unequip_slot(&slot), cx),
+            Some(id) => session.run_edit(move |session| session.equip_pool_item(id, &slot), cx),
+            None => session.run_edit(move |session| session.unequip_slot(&slot), cx),
         });
     }
 }

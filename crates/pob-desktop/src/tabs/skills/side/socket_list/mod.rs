@@ -90,7 +90,12 @@ impl SocketGroupsList {
         let (revision, manifest) = {
             let session = self.session.read(cx);
             let game = session.active_game();
-            let manifest = session.workbench().game_asset_manifest(game).ok().flatten();
+            let manifest = session
+                .build_session()
+                .assets()
+                .game_asset_manifest(game)
+                .ok()
+                .flatten();
             (session.build_revision(), manifest)
         };
         self.manifest = manifest;
@@ -141,7 +146,7 @@ impl SocketGroupsList {
         let query = self
             .session
             .read(cx)
-            .query(move |wb| wb.skill_group_gem_states(index), cx);
+            .query(move |session| session.skill_group_gem_states(index), cx);
         self.tooltip_task = Some(cx.spawn(async move |this, cx| {
             let result: Result<GroupGemStates, _> = query.await;
             let _ = this.update(cx, |list, cx| {

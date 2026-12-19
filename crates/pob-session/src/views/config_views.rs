@@ -9,7 +9,7 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
 
 use super::active_by_id;
-use crate::Workbench;
+use crate::BuildSession;
 
 /// The config input named `customMods` stores custom modifier lines in build XML.
 const CUSTOM_MODS: &str = "customMods";
@@ -147,7 +147,7 @@ pub(super) fn active_config_text(doc: &BuildDocument, input_name: &str) -> Optio
     })
 }
 
-impl Workbench {
+impl BuildSession {
     /// Lists the configuration sections and options for a game.
     ///
     /// # Errors

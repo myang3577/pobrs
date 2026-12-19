@@ -14,7 +14,7 @@ use rustc_hash::FxHashMap;
 use crate::session::SessionController;
 use crate::widgets::gem_tooltip::GemTooltipState;
 
-/// Debounce before sending hover preview calculations to the workbench.
+/// Debounce before sending hover preview calculations to the session.
 const PREVIEW_DEBOUNCE: Duration = Duration::from_millis(80);
 
 /// Key identifying one hover diff request.
@@ -174,13 +174,13 @@ impl DiffState {
             let skill_id = skill.skill_id.clone();
             let level = skill.level;
             let task = session.read(cx).query(
-                move |wb| {
+                move |session| {
                     let pick = GemPick {
                         name: &skill_id,
                         gem_id: None,
                         skill_id: Some(&skill_id),
                     };
-                    wb.gem_tooltip(game, &pick, level, 0)
+                    session.gem_tooltip(game, &pick, level, 0)
                 },
                 cx,
             );
@@ -223,13 +223,13 @@ fn spawn_diff_task<V: 'static>(
             (session.build_generation() == generation).then(|| {
                 let path_clone = req_path.clone();
                 session.query(
-                    move |wb| {
+                    move |session| {
                         let main = match path_clone {
-                            Some(nodes) => wb.preview_nodes_allocation(&nodes, alloc_mode)?,
-                            None => wb.preview_node_toggle(node_id, alloc_mode)?,
+                            Some(nodes) => session.preview_nodes_allocation(&nodes, alloc_mode)?,
+                            None => session.preview_node_toggle(node_id, alloc_mode)?,
                         };
                         let alone = want_alone
-                            .then(|| wb.preview_node_alone(node_id, alloc_mode).ok())
+                            .then(|| session.preview_node_alone(node_id, alloc_mode).ok())
                             .flatten();
                         Ok((main, alone))
                     },

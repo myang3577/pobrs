@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use gpui::{Context, Entity, Task};
 use pob_build::{CalcSectionView, CalcsSkillTarget, SkillChoices};
 use pob_session::views::breakdown::CalcsInspectView;
-use pob_session::{BuildView, SessionError, Workbench};
+use pob_session::{BuildSession, BuildView, SessionError};
 
 use crate::session::SessionController;
 
@@ -23,13 +23,13 @@ impl CalcsSource {
     /// Calculates the build with `target`, with the breakdown of `cell`.
     pub(crate) fn inspect(
         self,
-        workbench: &Workbench,
+        session: &BuildSession,
         target: &CalcsSkillTarget,
         cell: Option<&str>,
     ) -> Result<CalcsInspectView, SessionError> {
         match self {
-            Self::Active => workbench.inspect_calcs(target, cell),
-            Self::Compared(index) => workbench.inspect_compared_calcs(index, target, cell),
+            Self::Active => session.inspect_calcs(target, cell),
+            Self::Compared(index) => session.inspect_compared_calcs(index, target, cell),
         }
     }
 }
@@ -102,10 +102,9 @@ impl Inspection {
             return;
         };
         let (source, target) = (query.source, query.target.clone());
-        let fetch = session.read(cx).query(
-            move |workbench| source.inspect(workbench, &target, None),
-            cx,
-        );
+        let fetch = session
+            .read(cx)
+            .query(move |session| source.inspect(session, &target, None), cx);
         self.task = Some(cx.spawn(async move |view, cx| {
             let (result, error) = match fetch.await {
                 Ok(view) => (Some(view), None),

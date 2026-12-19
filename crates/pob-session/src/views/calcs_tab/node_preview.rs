@@ -7,7 +7,7 @@ use pob_build::is_child_expansion_socket;
 use pob_core::Game;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode, node_position};
 
-use crate::{SessionError, Workbench};
+use crate::{BuildSession, SessionError};
 
 /// Side of the square picture in pixels.
 pub const NODE_PREVIEW_SIZE: f64 = 300.0;
@@ -49,13 +49,13 @@ pub struct NodePreview {
     pub nodes: Vec<PreviewNode>,
 }
 
-impl Workbench {
+impl BuildSession {
     /// The picture of the passive tree of the active build of `game` around `node_id`. `None`
     /// without the tree or the node.
     ///
     /// # Errors
     ///
-    /// Returns an error if the workbench state is unavailable.
+    /// Returns an error if the session is unavailable.
     pub fn passive_node_preview(
         &self,
         game: Game,

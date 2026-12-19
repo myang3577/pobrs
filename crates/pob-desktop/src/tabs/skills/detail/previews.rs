@@ -88,9 +88,11 @@ pub(super) fn query_socketed_tooltip(
     cx: &App,
 ) -> Task<LoadedGemTooltip> {
     let task = session.query(
-        move |wb| {
-            let tooltip = wb.socketed_gem_tooltip(socket).map_err(|e| e.to_string());
-            let art = load_gem_art(wb, game, &name_spec, skill_id.as_deref());
+        move |session| {
+            let tooltip = session
+                .socketed_gem_tooltip(socket)
+                .map_err(|e| e.to_string());
+            let art = load_gem_art(session, game, &name_spec, skill_id.as_deref());
             Ok(LoadedGemTooltip { tooltip, art })
         },
         cx,
@@ -122,24 +124,25 @@ pub(super) fn query_choice_preview(
     cx: &App,
 ) -> Task<LoadedChoicePreview> {
     let task = session.query(
-        move |wb| {
-            let level = wb.chosen_gem_level(&gem_id).unwrap_or(default_level);
+        move |session| {
+            let level = session.chosen_gem_level(&gem_id).unwrap_or(default_level);
             let pick = GemPick {
                 name: &name,
                 gem_id: Some(&gem_id),
                 skill_id: Some(&skill_id),
             };
-            let tooltip = wb
+            let tooltip = session
                 .gem_tooltip(game, &pick, level, default_quality)
                 .map_err(|e| e.to_string());
-            let art = load_gem_art(wb, game, &name, Some(&skill_id));
+            let art = load_gem_art(session, game, &name, Some(&skill_id));
             let deltas = if show_diffs {
-                wb.preview_skill_edit(SkillEditPreview::ChooseGem {
-                    group_index,
-                    gem_index,
-                    gem_id: gem_id.clone(),
-                })
-                .unwrap_or_default()
+                session
+                    .preview_skill_edit(SkillEditPreview::ChooseGem {
+                        group_index,
+                        gem_index,
+                        gem_id: gem_id.clone(),
+                    })
+                    .unwrap_or_default()
             } else {
                 Vec::new()
             };
@@ -166,7 +169,7 @@ pub(super) fn query_skill_edit_preview(
     edit: SkillEditPreview,
     cx: &App,
 ) -> Task<Vec<PreviewStatDelta>> {
-    let task = session.query(move |wb| wb.preview_skill_edit(edit), cx);
+    let task = session.query(move |session| session.preview_skill_edit(edit), cx);
     cx.background_spawn(async move { task.await.unwrap_or_default() })
 }
 

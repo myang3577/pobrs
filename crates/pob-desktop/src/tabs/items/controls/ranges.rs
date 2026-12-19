@@ -130,7 +130,7 @@ impl ItemControls {
         }
         let (item_id, line_id) = (self.item_id, roll.line_id);
         self.edit(
-            move |wb| wb.set_item_mod_range(item_id, line_id, percent / 100.),
+            move |session| session.set_item_mod_range(item_id, line_id, percent / 100.),
             cx,
         );
     }

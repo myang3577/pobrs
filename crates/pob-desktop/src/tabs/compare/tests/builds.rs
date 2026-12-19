@@ -97,7 +97,7 @@ fn imports_a_saved_build_from_the_folder_list_with_its_file_name(cx: &mut TestAp
         return;
     };
     let saved = test.session.read_with(test.cx, |session, _| {
-        session.workbench().save_build("Main build")
+        session.build_session().save_build("Main build")
     });
     assert!(saved.is_ok());
     test.open_folder_list();
@@ -116,8 +116,11 @@ fn opens_a_folder_of_the_folder_list_and_closes_it(cx: &mut TestAppContext) {
         return;
     };
     let saved = test.session.read_with(test.cx, |session, _| {
-        session.workbench().create_saved_folder("Leagues")?;
-        session.workbench().save_build("Leagues/Starter")
+        session
+            .build_session()
+            .library()
+            .create_saved_folder("Leagues")?;
+        session.build_session().save_build("Leagues/Starter")
     });
     assert!(saved.is_ok());
     test.open_folder_list();

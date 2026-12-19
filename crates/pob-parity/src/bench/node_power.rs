@@ -1,5 +1,6 @@
 //! Node power heatmap timing: uncached and cached node power of each corpus build.
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use pob_build::{
@@ -124,12 +125,12 @@ fn time_build(
 /// Measures the node power of `stat` on each build with `iterations` passes per figure.
 pub(super) fn run_node_power(
     builds: &[&CorpusBuild],
-    game_data: &GameData,
+    game_data: &Arc<GameData>,
     stat: &str,
     iterations: usize,
 ) -> NodePowerBench {
     let mut state = BuildState::new();
-    state.load_game_data(game_data.clone());
+    state.load_game_data(Arc::clone(game_data));
     let mut skipped = Vec::new();
     let mut times = Vec::new();
     for build in builds {
@@ -222,7 +223,7 @@ mod tests {
             xml: XML.to_owned(),
             doc: BuildDocument::parse(XML)?,
         };
-        let game_data = life_data()?;
+        let game_data = Arc::new(life_data()?);
 
         // The notable gives no damage, but a finite change of zero still counts.
         let dps = run_node_power(&[&build], &game_data, "TotalDPS", 2);
@@ -237,7 +238,7 @@ mod tests {
         let mut empty = life_data()?;
         empty.tree.nodes.truncate(1);
         empty.trees.insert("test".to_owned(), empty.tree.clone());
-        let none = run_node_power(&[&build], &empty, "Life", 2);
+        let none = run_node_power(&[&build], &Arc::new(empty), "Life", 2);
         assert_eq!(none.builds, 0);
         assert_eq!(
             none.skipped,

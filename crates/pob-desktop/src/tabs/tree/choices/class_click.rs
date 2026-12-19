@@ -88,8 +88,8 @@ pub(crate) fn select_class_of(
 mod tests {
     use pob_core::Game;
     use pob_data_gen::tree::VariantRequirement;
-    use pob_session::BuildView;
     use pob_session::views::tree::nodes::{NodeChoice, TreeNodeKind, TreeNodeView};
+    use pob_session::{BuildView, SessionKind, Sessions};
 
     use super::{ClassClickAction, select_class_of};
     use crate::header::PendingClassChange;
@@ -100,8 +100,10 @@ mod tests {
         ascendancy: Option<&str>,
     ) -> Result<BuildView, Box<dyn std::error::Error>> {
         let dir = std::env::temp_dir().join("pobrs-class-click-test");
-        let wb = pob_session::Workbench::new(dir.join("builds"), dir.join("settings.json"));
-        let mut view = wb.new_build(Game::Poe1)?;
+        let session = Sessions::new(dir.join("builds"), dir.join("settings.json"))
+            .open(SessionKind::Window)
+            .1;
+        let mut view = session.new_build(Game::Poe1)?;
         view.class_name = Some(class_name.to_owned());
         view.ascend_class_name = ascendancy.map(str::to_owned);
         Ok(view)

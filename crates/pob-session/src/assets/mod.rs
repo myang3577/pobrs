@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
 
-use crate::{SessionError, Workbench};
+use crate::SessionError;
 
 /// Errors produced when loading desktop visual assets.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -100,9 +100,10 @@ impl AssetRegistry {
     }
 }
 
-/// Tracks the loaded game data directory and cached visual asset manifest per game.
+/// The loaded game data directory and the cached visual asset manifest of each game. One store
+/// serves every session of the process. Clones share the same store.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct AssetStore {
+pub struct AssetStore {
     inner: Arc<Mutex<AssetRegistry>>,
 }
 
@@ -132,7 +133,11 @@ impl AssetStore {
     /// Loads and caches `<data_dir>/assets/<game>/manifest.json` for `game`.
     ///
     /// Returns `Ok(None)` when game data is not loaded or `manifest.json` does not exist.
-    pub(crate) fn manifest(
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a manifest cannot be read or belongs to another game.
+    pub fn game_asset_manifest(
         &self,
         game: Game,
     ) -> Result<Option<Arc<GameAssetManifest>>, SessionError> {
@@ -287,21 +292,7 @@ pub(crate) fn resolve_asset_file(
     Ok(canonical_target)
 }
 
-impl Workbench {
-    /// Returns the cached visual asset manifest for `game`, or `None` when unloaded or absent.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if a manifest cannot be read or belongs to another game.
-    pub fn game_asset_manifest(
-        &self,
-        game: Game,
-    ) -> Result<Option<Arc<GameAssetManifest>>, SessionError> {
-        self.assets.manifest(game)
-    }
-}
-
-impl Workbench {
+impl AssetStore {
     /// Resolves an asset path in the loaded data directory of `game`.
     ///
     /// # Errors
@@ -309,7 +300,7 @@ impl Workbench {
     /// Returns an error if the path is invalid, escapes the asset root, or cannot be read.
     pub fn resolve_asset(&self, game: Game, path: &str) -> Result<PathBuf, AssetError> {
         validate_rel_path(path)?;
-        let data_dir = self.assets.data_dir(game).ok_or(AssetError::NotFound)?;
+        let data_dir = self.data_dir(game).ok_or(AssetError::NotFound)?;
         resolve_asset_file(&data_dir, game, path)
     }
 }

@@ -19,7 +19,7 @@ use gpui::{
 use pob_core::Game;
 use pob_session::views::DisplayItemView;
 use pob_session::views::items::mod_dialogs::ItemDialogButton;
-use pob_session::{BuildView, SessionError, Workbench};
+use pob_session::{BuildSession, BuildView, SessionError};
 use rubigo::Theme;
 
 use self::affixes::AffixControls;
@@ -79,7 +79,9 @@ impl ItemControls {
         let affixes = AffixControls::new(&session, &mut subscriptions, cx);
         let ranges = RangeControls::new(&mut subscriptions, cx);
         let runes = (game == Game::Poe2).then(|| {
-            let task = session.read(cx).query(move |wb| wb.list_runes(game), cx);
+            let task = session
+                .read(cx)
+                .query(move |session| session.list_runes(game), cx);
             cx.spawn(async move |controls, cx| {
                 // Without the catalog the drop-downs show the rune names only.
                 let Ok(catalog) = task.await else {
@@ -160,7 +162,7 @@ impl ItemControls {
     /// Applies `work` to the build. A failed edit shows its error and the item as it was.
     fn edit(
         &mut self,
-        work: impl FnOnce(&Workbench) -> Result<BuildView, SessionError> + Send + 'static,
+        work: impl FnOnce(&BuildSession) -> Result<BuildView, SessionError> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
         let controls = cx.weak_entity();
@@ -179,7 +181,7 @@ impl ItemControls {
     /// Applies crafting `patch` to the item.
     fn patch(&mut self, patch: pob_build::ItemCraftPatch, cx: &mut Context<Self>) {
         let item_id = self.item_id;
-        self.edit(move |wb| wb.update_item_craft(item_id, patch), cx);
+        self.edit(move |session| session.update_item_craft(item_id, patch), cx);
     }
 }
 

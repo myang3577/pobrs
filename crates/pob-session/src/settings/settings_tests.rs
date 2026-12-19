@@ -5,12 +5,12 @@ use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
 use super::{Settings, SettingsStore};
-use crate::Workbench;
+use crate::BuildSession;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn workbench(dir: &DesktopFixture) -> Workbench {
-    Workbench::new(dir.root().join("builds"), dir.root().join("settings.json"))
+fn session(dir: &DesktopFixture) -> BuildSession {
+    crate::tests::open_session(dir.root().join("builds"), dir.root().join("settings.json"))
 }
 
 #[test]
@@ -85,14 +85,10 @@ type RelaunchedBuild = (Option<String>, u32, Option<String>);
 
 /// The saved name and the level of the active build, and the error, after a launch.
 fn relaunch(dir: &DesktopFixture) -> Result<RelaunchedBuild, Box<dyn std::error::Error>> {
-    let state = workbench(dir);
-    state.reopen_last_build();
+    let state = session(dir);
+    let error = state.reopen_last_build();
     let view = state.build_view()?.ok_or("missing view")?;
-    Ok((
-        view.session.active_build_name,
-        view.level,
-        state.status()?.last_build_error,
-    ))
+    Ok((view.session.active_build_name, view.level, error))
 }
 
 #[test]
@@ -101,7 +97,7 @@ fn a_launch_opens_the_saved_build_of_the_last_launch() -> TestResult {
     let new_build = (None, 1, None);
     assert_eq!(relaunch(&dir)?, new_build);
 
-    let state = workbench(&dir);
+    let state = session(&dir);
     state.import_build(BUILD)?;
     assert_eq!(relaunch(&dir)?, new_build, "the build is not saved");
     state.save_build("Alpha")?;
@@ -109,7 +105,7 @@ fn a_launch_opens_the_saved_build_of_the_last_launch() -> TestResult {
     let alpha = (Some("Alpha".to_owned()), 30, None);
     assert_eq!(relaunch(&dir)?, alpha);
 
-    state.create_saved_folder("F")?;
+    state.library().create_saved_folder("F")?;
     state.rename_saved(SavedKind::Build, "Alpha", "F/Alpha")?;
     state.rename_saved(SavedKind::Folder, "F", "G")?;
     assert_eq!(relaunch(&dir)?.0.as_deref(), Some("G/Alpha"));
@@ -126,7 +122,7 @@ fn a_launch_opens_the_saved_build_of_the_last_launch() -> TestResult {
 #[test]
 fn a_last_build_that_does_not_open_is_an_error_and_starts_a_new_build() -> TestResult {
     let dir = DesktopFixture::new("last_build_error")?;
-    let state = workbench(&dir);
+    let state = session(&dir);
     state.import_build(BUILD)?;
     state.save_build("Alpha")?;
     let file = dir.root().join("builds").join("Alpha.xml");

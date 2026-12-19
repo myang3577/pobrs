@@ -269,8 +269,8 @@ impl PlannerSection {
         let tree_spec = self.sets.tree_spec;
         let current = (!self.path.is_empty()).then(|| self.path.clone());
         let query = self.session.read(cx).query(
-            move |workbench| {
-                workbench.build_planner_file_path(&dir, &name, tree_spec, current.as_deref())
+            move |session| {
+                session.build_planner_file_path(&dir, &name, tree_spec, current.as_deref())
             },
             cx,
         );

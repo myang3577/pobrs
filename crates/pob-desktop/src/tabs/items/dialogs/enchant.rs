@@ -133,7 +133,7 @@ impl EnchantDialog {
         };
         let (load, ranking) = start_mod_dialog(
             &session,
-            move |wb| wb.item_enchantments(item_id),
+            move |session| session.item_enchantments(item_id),
             (Self::loaded, |d: &mut Self| &mut d.ranking, Self::refresh),
             cx,
         );
@@ -194,7 +194,7 @@ impl EnchantDialog {
         let (item_id, slot) = (self.item_id, self.slot);
         self.ranking.request(
             keys,
-            move |wb, lines| wb.enchant_item_previews(item_id, slot, lines),
+            move |session, lines| session.enchant_item_previews(item_id, slot, lines),
             cx,
         );
         if self.ranking.sorting() {
@@ -242,7 +242,7 @@ impl EnchantDialog {
         apply_edit(
             self,
             &session,
-            move |wb| wb.enchant_item(item_id, slot, line.as_deref()),
+            move |session| session.enchant_item(item_id, slot, line.as_deref()),
             ItemDialogEvent::Closed,
             cx,
         );

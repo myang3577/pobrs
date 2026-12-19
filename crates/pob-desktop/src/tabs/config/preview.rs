@@ -5,7 +5,7 @@ use std::time::Duration;
 use gpui::{App, Context, Div, Entity, Styled, Task, px};
 use pob_build::{BuildError, CancelToken, PreviewStatDelta};
 use pob_data_gen::game_data::ConfigOptionValue;
-use pob_session::{SessionError, Workbench};
+use pob_session::{BuildSession, SessionError};
 use rubigo::Theme;
 
 use crate::SessionController;
@@ -26,15 +26,15 @@ pub(super) enum PreviewTarget {
 impl PreviewTarget {
     fn calculate(
         self,
-        workbench: &Workbench,
+        session: &BuildSession,
         cancel: &CancelToken,
     ) -> Result<Vec<PreviewStatDelta>, SessionError> {
         if cancel.is_canceled() {
             return Err(BuildError::Canceled.into());
         }
         match self {
-            Self::Option(id, value) => workbench.preview_config_value(&id, value),
-            Self::Group(index, enabled) => workbench.preview_custom_mod_block(index, enabled),
+            Self::Option(id, value) => session.preview_config_value(&id, value),
+            Self::Group(index, enabled) => session.preview_custom_mod_block(index, enabled),
         }
     }
 }
@@ -82,7 +82,7 @@ impl Preview {
             let task = cx.spawn(async move |preview, cx| {
                 cx.background_executor().timer(PREVIEW_DEBOUNCE).await;
                 let query = session.read_with(cx, |session, cx| {
-                    session.query(move |workbench| target.calculate(workbench, &token), cx)
+                    session.query(move |session| target.calculate(session, &token), cx)
                 });
                 let deltas = query.await.unwrap_or_default();
                 let _ = preview.update(cx, |preview, cx| {

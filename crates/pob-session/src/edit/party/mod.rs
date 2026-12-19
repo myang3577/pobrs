@@ -7,7 +7,7 @@ use crate::SessionError;
 
 use pob_core::build_xml::{PartyBox, PartyDestination};
 
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
 /// An edit to the active build’s party settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,7 +53,7 @@ pub enum PartyEdit {
     },
 }
 
-impl Workbench {
+impl BuildSession {
     /// Applies a change to the active build's party settings.
     ///
     /// # Errors

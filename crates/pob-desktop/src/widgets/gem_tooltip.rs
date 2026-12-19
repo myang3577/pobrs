@@ -11,7 +11,7 @@ use gpui::{
 use pob_build::{GemLineStyle, GemTextColor, GemTooltip, GemTooltipLine, PreviewStatDelta};
 use pob_core::Game;
 use pob_data_gen::assets::SpriteRect;
-use pob_session::Workbench;
+use pob_session::BuildSession;
 use pob_session::assets::resolvers::{resolve_gem_background, resolve_gem_icon};
 use rubigo::Theme;
 
@@ -34,7 +34,7 @@ pub struct GemTooltipArt {
 /// State of an asynchronously loaded gem tooltip.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GemTooltipState {
-    /// Loading from the workbench.
+    /// Loading from the session.
     Loading,
     /// Loaded tooltip data.
     Ready(GemTooltip),
@@ -88,24 +88,27 @@ impl GemTooltipCard {
 /// background thread, returning `None` when no background art exists for the gem.
 #[must_use]
 pub fn load_gem_art(
-    workbench: &Workbench,
+    session: &BuildSession,
     game: Game,
     name_spec: &str,
     skill_id: Option<&str>,
 ) -> Option<GemTooltipArt> {
-    let manifest = workbench.game_asset_manifest(game).ok()??;
+    let manifest = session.assets().game_asset_manifest(game).ok()??;
     let bg_rect = resolve_gem_background(&manifest, name_spec, skill_id)?;
-    let background = crop_sprite(workbench, game, bg_rect)?;
+    let background = crop_sprite(session, game, bg_rect)?;
     let icon = resolve_gem_icon(&manifest, name_spec, skill_id)
-        .and_then(|rect| crop_sprite(workbench, game, rect));
+        .and_then(|rect| crop_sprite(session, game, rect));
     Some(GemTooltipArt { background, icon })
 }
 
-fn crop_sprite(workbench: &Workbench, game: Game, rect: &SpriteRect) -> Option<Arc<RenderImage>> {
+fn crop_sprite(session: &BuildSession, game: Game, rect: &SpriteRect) -> Option<Arc<RenderImage>> {
     if rect.w == 0 || rect.h == 0 {
         return None;
     }
-    let sheet = workbench.decode_sprite_sheet(game, &rect.sheet).ok()?;
+    let sheet = session
+        .assets()
+        .decode_sprite_sheet(game, &rect.sheet)
+        .ok()?;
     let end_x = rect.x.saturating_add(rect.w).min(sheet.width);
     let end_y = rect.y.saturating_add(rect.h).min(sheet.height);
     let crop_w = end_x.checked_sub(rect.x)?;

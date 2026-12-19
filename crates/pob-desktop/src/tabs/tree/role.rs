@@ -120,10 +120,13 @@ impl TreeEdits {
         match self {
             Self::Active(session) => session.update(cx, |session, cx| match click {
                 NodeClick::Toggle(id) => {
-                    session.run_edit(move |wb| wb.toggle_passive_node(id, mode), cx);
+                    session.run_edit(move |session| session.toggle_passive_node(id, mode), cx);
                 }
                 NodeClick::AllocatePath(path) => {
-                    session.run_edit(move |wb| wb.allocate_passive_nodes(&path, mode), cx);
+                    session.run_edit(
+                        move |session| session.allocate_passive_nodes(&path, mode),
+                        cx,
+                    );
                 }
             }),
             Self::Compared(compared) => {

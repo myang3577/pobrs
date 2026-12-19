@@ -53,7 +53,7 @@ impl Catalog {
         };
         let request = session
             .read(cx)
-            .query(move |workbench| workbench.list_config_options(game), cx);
+            .query(move |session| session.list_config_options(game), cx);
         Self::Loading {
             _task: cx.spawn(async move |view, cx| {
                 let result = request.await;

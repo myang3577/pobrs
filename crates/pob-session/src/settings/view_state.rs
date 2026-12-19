@@ -8,7 +8,7 @@ use pob_build::BuildError;
 use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, TimelessFinderState, TreeViewState};
 
-use crate::Workbench;
+use crate::BuildSession;
 
 /// The view of the passive tree (`<TreeView>`).
 #[derive(Debug, Clone, PartialEq)]
@@ -139,7 +139,7 @@ impl ViewStateView {
 }
 
 impl ViewStateView {
-    /// Applies `change`, as a save writes it after [`Workbench::set_view_state`].
+    /// Applies `change`, as a save writes it after [`BuildSession::set_view_state`].
     pub fn apply(&mut self, change: &ViewStateChange) {
         match change {
             ViewStateChange::TreeCamera {
@@ -227,7 +227,7 @@ pub struct ViewStateChanged {
     pub is_dirty: bool,
 }
 
-impl Workbench {
+impl BuildSession {
     /// Changes the view state of the active build. It is not an undo step.
     ///
     /// # Errors

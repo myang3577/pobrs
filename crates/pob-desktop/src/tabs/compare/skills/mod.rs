@@ -83,8 +83,14 @@ impl CompareSkills {
         let session = self.model.read(cx).session().read(cx);
         let game = session.build().map(|build| build.game);
         if game != self.manifest_game {
-            self.manifest =
-                game.and_then(|game| session.workbench().game_asset_manifest(game).ok().flatten());
+            self.manifest = game.and_then(|game| {
+                session
+                    .build_session()
+                    .assets()
+                    .game_asset_manifest(game)
+                    .ok()
+                    .flatten()
+            });
             self.manifest_game = game;
         }
         cx.notify();
@@ -134,11 +140,11 @@ impl CompareSkills {
         };
         let (primary, group_index) = (gem.primary, gem.group_index);
         let query = model.session().read(cx).query(
-            move |workbench| {
+            move |session| {
                 if primary {
-                    workbench.skill_group_gem_states(group_index)
+                    session.skill_group_gem_states(group_index)
                 } else {
-                    workbench.compared_group_gem_states(index, group_index)
+                    session.compared_group_gem_states(index, group_index)
                 }
             },
             cx,

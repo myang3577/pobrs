@@ -432,7 +432,7 @@ impl TreeTab {
         let task = self
             .session
             .read(cx)
-            .query(move |workbench| TreeData::load(workbench, game), cx);
+            .query(move |session| TreeData::load(session, game), cx);
         self.loading = Some(cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |tab, cx| {

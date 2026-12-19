@@ -180,9 +180,11 @@ impl AffixControls {
             ..AffixQuery::default()
         };
         let task = controls.session.read(cx).query(
-            move |wb| {
-                let prefixes = wb.available_item_affixes(item_id, &query(AffixType::Prefix))?;
-                let suffixes = wb.available_item_affixes(item_id, &query(AffixType::Suffix))?;
+            move |session| {
+                let prefixes =
+                    session.available_item_affixes(item_id, &query(AffixType::Prefix))?;
+                let suffixes =
+                    session.available_item_affixes(item_id, &query(AffixType::Suffix))?;
                 Ok((prefixes, suffixes))
             },
             cx,
@@ -225,7 +227,7 @@ impl AffixControls {
         let item_id = controls.item_id;
         this.ranking.request(
             keys,
-            move |wb, ids| wb.item_affix_previews(item_id, ids),
+            move |session, ids| session.item_affix_previews(item_id, ids),
             cx,
         );
     }
@@ -363,7 +365,10 @@ impl ItemControls {
         });
         let patch = slot_patch(index, group.as_ref(), position);
         let item_id = self.item_id;
-        self.edit(move |wb| wb.set_item_affix_slot(item_id, &patch), cx);
+        self.edit(
+            move |session| session.set_item_affix_slot(item_id, &patch),
+            cx,
+        );
     }
 
     /// Applies the "Roll:" slider of slot `index` once it is let go at a new position.

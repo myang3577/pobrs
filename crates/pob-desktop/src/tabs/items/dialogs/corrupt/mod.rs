@@ -98,7 +98,7 @@ impl CorruptDialog {
         let observe = cx.observe(&session, |d, _, cx| d.refresh(cx));
         let (load, ranking) = start_mod_dialog(
             &session,
-            move |wb| wb.item_corrupt_options(item_id),
+            move |session| session.item_corrupt_options(item_id),
             (Self::loaded, |d: &mut Self| &mut d.ranking, Self::refresh),
             cx,
         );
@@ -206,10 +206,10 @@ impl CorruptDialog {
         self.preview_key = Some(key.clone());
         let item_id = self.item_id;
         let request = key.1.clone();
-        let task = self
-            .session
-            .read(cx)
-            .query(move |wb| wb.corrupt_item_preview(item_id, &request), cx);
+        let task = self.session.read(cx).query(
+            move |session| session.corrupt_item_preview(item_id, &request),
+            cx,
+        );
         self.preview_task = Some(cx.spawn(async move |dialog, cx| {
             // Without a preview text the dialog shows no card.
             let Ok(raw) = task.await else {
@@ -239,7 +239,7 @@ impl CorruptDialog {
         apply_edit(
             self,
             &session,
-            move |wb| wb.corrupt_item(item_id, &request),
+            move |session| session.corrupt_item(item_id, &request),
             ItemDialogEvent::Closed,
             cx,
         );

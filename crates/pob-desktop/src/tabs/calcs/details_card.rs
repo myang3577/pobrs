@@ -57,7 +57,7 @@ impl CalcsTab {
             return;
         }
         let fetch = session.query(
-            move |workbench| workbench.skill_group_gem_states(group_index),
+            move |session| session.skill_group_gem_states(group_index),
             cx,
         );
         self.group_tooltip.task = Some(cx.spawn(async move |tab, cx| {

@@ -164,7 +164,7 @@ fn spawn_spec_tooltip_load<V: 'static>(
     cx.defer(move |cx| {
         let task = session
             .read(cx)
-            .query(move |wb| wb.tree_spec_tooltip(key.2), cx);
+            .query(move |session| session.tree_spec_tooltip(key.2), cx);
         cx.spawn(async move |cx| {
             let res = task.await;
             cx.update(|cx| {
@@ -210,7 +210,7 @@ fn on_spec_selected(
     let active = session.read(cx).build().map(|build| build.sets.active_spec);
     if active != Some(spec_id) {
         session.update(cx, |session, cx| {
-            session.run_edit(move |wb| wb.set_active_spec(spec_id), cx);
+            session.run_edit(move |session| session.set_active_spec(spec_id), cx);
         });
     }
     false

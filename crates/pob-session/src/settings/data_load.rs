@@ -1,11 +1,12 @@
 //! Game data loading and diagnostics at startup.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+use std::sync::{Arc, Once, OnceLock};
 
 use pob_build::GameData;
 use pob_core::Game;
 
-use crate::{SessionError, Workbench};
+use crate::{SessionError, Sessions};
 
 /// A game whose data did not load at startup.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,39 +19,82 @@ pub struct RestoreError {
     pub message: String,
 }
 
-impl Workbench {
-    /// Loads both games from the app's resolved startup directory and records load errors.
-    pub fn load_startup_data(&self, data_dir: &Result<PathBuf, SessionError>) {
-        let errors = [Game::Poe1, Game::Poe2]
-            .into_iter()
-            .filter_map(|game| match data_dir {
-                Ok(dir) => self
-                    .load_game_data_into_session(game, dir)
-                    .err()
-                    .map(|error| RestoreError {
+/// The game data that every session of the process shares, and the games that did not load.
+/// Clones share the same data.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct LoadedGameData {
+    inner: Arc<GameDataLoad>,
+}
+
+#[derive(Debug, Default)]
+struct GameDataLoad {
+    initialize: Once,
+    loaded: OnceLock<Loaded>,
+}
+
+#[derive(Debug)]
+struct Loaded {
+    games: Vec<Arc<GameData>>,
+    errors: Vec<RestoreError>,
+}
+
+impl LoadedGameData {
+    /// The loaded data of each game.
+    pub(crate) fn games(&self) -> &[Arc<GameData>] {
+        self.inner
+            .loaded
+            .get()
+            .map_or(&[], |loaded| loaded.games.as_slice())
+    }
+
+    /// The games that did not load.
+    pub(crate) fn restore_errors(&self) -> Vec<RestoreError> {
+        self.inner
+            .loaded
+            .get()
+            .map_or_else(Vec::new, |loaded| loaded.errors.clone())
+    }
+}
+
+impl Sessions {
+    /// Loads both games from the first data directory and records the load errors. Later calls
+    /// wait for that load to finish, including the update of the open sessions.
+    pub fn load_game_data(&self, data_dir: &Result<PathBuf, SessionError>) {
+        let load = &self.game_data().inner;
+        load.initialize.call_once(|| {
+            let loaded = self.read_game_data(data_dir);
+            // Publish while taking the list so a session opened later can start with the data.
+            let (loaded, open) = self
+                .with_open_sessions(|open| (load.loaded.get_or_init(|| loaded), open.sessions()));
+            for session in open {
+                session.load_game_data(&loaded.games);
+            }
+        });
+    }
+
+    fn read_game_data(&self, data_dir: &Result<PathBuf, SessionError>) -> Loaded {
+        let mut games = Vec::new();
+        let mut errors = Vec::new();
+        for game in [Game::Poe1, Game::Poe2] {
+            match data_dir {
+                Ok(dir) => match GameData::load_from_dir(game, dir) {
+                    Ok(game_data) => {
+                        self.assets().set_data_dir(game, dir);
+                        games.push(Arc::new(game_data));
+                    }
+                    Err(error) => errors.push(RestoreError {
                         game,
                         dir: Some(dir.display().to_string()),
-                        message: error.to_string(),
+                        message: SessionError::from(error).to_string(),
                     }),
-                Err(error) => Some(RestoreError {
+                },
+                Err(error) => errors.push(RestoreError {
                     game,
                     dir: None,
                     message: error.to_string(),
                 }),
-            })
-            .collect();
-        self.settings.set_restore_errors(errors);
-    }
-
-    fn load_game_data_into_session(&self, game: Game, dir: &Path) -> Result<(), SessionError> {
-        // Load before locking because reading the data files is slow.
-        let game_data = GameData::load_from_dir(game, dir)?;
-        {
-            let mut state = self.lock()?;
-            state.load_game_data(game_data);
-            state.refresh_blank_build(game);
+            }
         }
-        self.assets.set_data_dir(game, dir);
-        Ok(())
+        Loaded { games, errors }
     }
 }

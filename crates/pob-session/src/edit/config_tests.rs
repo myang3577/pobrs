@@ -2,7 +2,7 @@
 
 use pob_build::CustomModifierInput;
 
-use crate::Workbench;
+use crate::BuildSession;
 use crate::edit::ConfigValue;
 use crate::tests::loaded_state;
 use crate::views::BuildView;
@@ -10,7 +10,7 @@ use crate::views::config_views::{ConfigKind, CustomModBlockView};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn loaded_state_with_config(config_set: &str) -> Result<Workbench, Box<dyn std::error::Error>> {
+fn loaded_state_with_config(config_set: &str) -> Result<BuildSession, Box<dyn std::error::Error>> {
     let state = loaded_state()?;
     state.import_build(&format!(
         r#"<PathOfBuilding><Build level="30" className="Marauder"/>

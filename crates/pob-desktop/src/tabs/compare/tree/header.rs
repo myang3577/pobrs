@@ -81,7 +81,10 @@ impl CompareTree {
                 .on_click(move |_, _, cx| {
                     if let Some(index) = index {
                         session.update(cx, |session, cx| {
-                            session.run_edit(move |wb| wb.copy_compared_spec(index, activate), cx);
+                            session.run_edit(
+                                move |session| session.copy_compared_spec(index, activate),
+                                cx,
+                            );
                         });
                     }
                 }),

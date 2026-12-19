@@ -140,7 +140,7 @@ impl CalcsOverlays {
         let owner = cx.entity().downgrade();
         let query = self.query(cx);
         let art = BreakdownArt::of_game(
-            self.session.read(cx).workbench(),
+            self.session.read(cx).build_session(),
             self.session.read(cx).active_game(),
         );
         let session = self.session.clone();
@@ -254,7 +254,7 @@ impl CalcsOverlays {
         let fetch = self
             .session
             .read(cx)
-            .query(move |workbench| workbench.inspect_calcs(&query, None), cx);
+            .query(move |session| session.inspect_calcs(&query, None), cx);
         self.refresh = Some(cx.spawn(async move |this, cx| {
             // A failed refresh keeps the last sections.
             if let Ok(view) = fetch.await {

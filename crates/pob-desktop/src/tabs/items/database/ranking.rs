@@ -102,7 +102,10 @@ impl DatabaseBrowser {
             let request = texts.clone();
             let stat = key.1.clone();
             let query = session.read_with(cx, |session, cx| {
-                session.query(move |wb| wb.rank_items(&stat, request, None, &token), cx)
+                session.query(
+                    move |session| session.rank_items(&stat, request, None, &token),
+                    cx,
+                )
             });
             let result = query.await;
             let _ = this.update(cx, |this, cx| {

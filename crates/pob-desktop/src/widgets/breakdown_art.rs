@@ -8,7 +8,7 @@ use gpui::{
 };
 use pob_build::BreakdownCellTooltip;
 use pob_core::Game;
-use pob_session::Workbench;
+use pob_session::BuildSession;
 use pob_session::views::calcs_tab::{
     NODE_PREVIEW_RING_RADIUS, NODE_PREVIEW_SIZE, NodePreview, RADIUS_PICTURE_HEIGHT,
     RADIUS_PICTURE_WIDTH, circle_outline,
@@ -30,8 +30,8 @@ pub struct BreakdownArt {
 impl BreakdownArt {
     /// The images of `game` in its asset manifest. Missing images leave the picture without them.
     #[must_use]
-    pub fn of_game(workbench: &Workbench, game: Game) -> Self {
-        let manifest = workbench.game_asset_manifest(game).ok().flatten();
+    pub fn of_game(session: &BuildSession, game: Game) -> Self {
+        let manifest = session.assets().game_asset_manifest(game).ok().flatten();
         let icon = |key: &str| {
             manifest
                 .as_ref()

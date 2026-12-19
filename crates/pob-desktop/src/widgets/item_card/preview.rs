@@ -7,7 +7,7 @@ use std::time::Duration;
 use gpui::{AsyncApp, Context, Entity, Task};
 use pob_build::ComparedItem;
 use pob_core::item::card::ItemCard;
-use pob_session::{SessionError, Workbench};
+use pob_session::{BuildSession, SessionError};
 
 use super::ItemDiffSection;
 use crate::session::SessionController;
@@ -79,7 +79,7 @@ type Owner<'a, V> = (
 async fn delayed_query<T: Send + 'static>(
     session: &Entity<SessionController>,
     delay: Duration,
-    work: impl FnOnce(&Workbench) -> Result<T, SessionError> + Send + 'static,
+    work: impl FnOnce(&BuildSession) -> Result<T, SessionError> + Send + 'static,
     cx: &mut AsyncApp,
 ) -> Result<T, SessionError> {
     cx.background_executor().timer(delay).await;
@@ -166,7 +166,12 @@ impl ItemPreview {
         let session = session.clone();
         self.card_task = Some(cx.spawn(async move |view, cx| {
             let text = raw.clone();
-            let query = delayed_query(&session, CARD_DELAY, move |wb| wb.item_card(&text), cx);
+            let query = delayed_query(
+                &session,
+                CARD_DELAY,
+                move |session| session.item_card(&text),
+                cx,
+            );
             // Without game data the card shows the item text without computed values.
             let Ok(card) = query.await else {
                 return;
@@ -197,7 +202,7 @@ impl ItemPreview {
             let query = delayed_query(
                 &session,
                 COMPARE_DELAY,
-                move |wb| wb.compare_item(&item, slot.as_deref()),
+                move |session| session.compare_item(&item, slot.as_deref()),
                 cx,
             );
             let sections = query

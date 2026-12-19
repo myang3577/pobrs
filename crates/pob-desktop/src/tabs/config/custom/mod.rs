@@ -15,7 +15,7 @@ use pob_session::views::config_tab::custom_mods::{
     append_line, default_group, new_group, save_groups,
 };
 use pob_session::views::config_views::CustomModBlockView;
-use pob_session::{BuildView, SessionError, Workbench};
+use pob_session::{BuildSession, BuildView, SessionError};
 use rubigo::{ColorSpan, TextArea, TextAreaEvent, TextInput, TextInputEvent};
 
 use self::lines::LineSupport;
@@ -85,11 +85,11 @@ struct GroupsSend {
 
 /// Writes the groups to the build. A send that waited behind a switch to another config set
 /// changes nothing: the groups are of the set that the switch replaced.
-fn send_groups(workbench: &Workbench, send: GroupsSend) -> Result<BuildView, SessionError> {
-    if workbench.active_config_set()? == Some(send.config_set) {
-        workbench.set_custom_modifier_blocks(send.groups)
+fn send_groups(session: &BuildSession, send: GroupsSend) -> Result<BuildView, SessionError> {
+    if session.active_config_set()? == Some(send.config_set) {
+        session.set_custom_modifier_blocks(send.groups)
     } else {
-        workbench
+        session
             .build_view()?
             .ok_or_else(|| BuildError::NoActiveBuild.into())
     }

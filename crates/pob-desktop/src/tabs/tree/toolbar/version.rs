@@ -239,7 +239,10 @@ fn convert_in(session: &Entity<SessionController>) -> ConvertSpec {
     let session = session.clone();
     Rc::new(move |version, keep_original, cx| {
         session.update(cx, |session, cx| {
-            session.run_edit(move |wb| wb.convert_tree_spec(&version, keep_original), cx);
+            session.run_edit(
+                move |session| session.convert_tree_spec(&version, keep_original),
+                cx,
+            );
         });
     })
 }
@@ -256,7 +259,7 @@ pub(crate) fn copy_and_convert<V: 'static>(
 ) {
     session.update(cx, |session, cx| {
         session.run_edit_then(
-            move |wb| wb.convert_tree_spec(&version, true),
+            move |session| session.convert_tree_spec(&version, true),
             move |outcome, session, cx| match outcome {
                 EditOutcome::Applied => {
                     let _ = owner.update(cx, |view, cx| {
@@ -389,7 +392,7 @@ fn render_convert_all_modal<V: 'static>(
         Button::new("convert-all-confirm", "Convert").on_click(move |_, _, cx| {
             let version = target_version.clone();
             confirm_session.update(cx, |session, cx| {
-                session.run_edit(move |wb| wb.convert_all_tree_specs(&version), cx);
+                session.run_edit(move |session| session.convert_all_tree_specs(&version), cx);
             });
             let _ = ok_entity.update(cx, |view, cx| {
                 access(view).confirm_convert_all = false;

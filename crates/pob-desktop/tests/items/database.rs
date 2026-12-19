@@ -129,7 +129,7 @@ fn the_unique_ranking_runs_only_while_the_uniques_show(cx: &mut TestAppContext) 
     shell.cx.run_until_parked();
     assert_eq!(ranking(&mut shell), ("FullDPS".to_owned(), false));
     shell.session.update(shell.cx, |session, cx| {
-        session.run_edit(|wb| wb.equip_pool_item(3, "Ring 2"), cx);
+        session.run_edit(|session| session.equip_pool_item(3, "Ring 2"), cx);
     });
     shell.cx.run_until_parked();
     assert_eq!(

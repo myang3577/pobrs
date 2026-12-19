@@ -192,7 +192,7 @@ impl BreakdownPopup {
         }
         let allocated = build.allocated_nodes.clone();
         let fetch = session.query(
-            move |workbench| workbench.passive_node_preview(key.game, node_id, &allocated),
+            move |session| session.passive_node_preview(key.game, node_id, &allocated),
             cx,
         );
         self.preview = Some((key, None));
@@ -248,7 +248,8 @@ impl BreakdownPopup {
             let build = session.build()?;
             let item = build.all_items.iter().find(|item| item.id == item_id)?;
             let manifest = session
-                .workbench()
+                .build_session()
+                .assets()
                 .game_asset_manifest(build.game)
                 .ok()
                 .flatten();

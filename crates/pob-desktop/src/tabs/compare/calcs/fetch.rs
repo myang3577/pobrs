@@ -74,7 +74,7 @@ impl Differences {
         };
         let (own, other) = (pair.0.target.clone(), pair.1.target.clone());
         let fetch = model.read(cx).session().read(cx).query(
-            move |workbench| workbench.compare_calcs_differences(index, &own, &other),
+            move |session| session.compare_calcs_differences(index, &own, &other),
             cx,
         );
         self.task = Some(cx.spawn(async move |view, cx| {
@@ -139,11 +139,11 @@ impl RowBreakdowns {
         };
         let ((own, other), cell) = key.clone();
         let fetch = model.read(cx).session().read(cx).query(
-            move |workbench| {
+            move |session| {
                 let breakdown = |query: &InspectQuery| {
                     query
                         .source
-                        .inspect(workbench, &query.target, Some(&cell))
+                        .inspect(session, &query.target, Some(&cell))
                         .map(|view| view.cell_breakdown)
                 };
                 Ok(CellBreakdowns {

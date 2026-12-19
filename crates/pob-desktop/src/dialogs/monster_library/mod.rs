@@ -80,7 +80,7 @@ impl MonsterLibraryModal {
 
         let query = session
             .read(cx)
-            .query(move |wb| wb.list_monsters(game, library), cx);
+            .query(move |session| session.list_monsters(game, library), cx);
         let load_task = cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |modal, cx| {

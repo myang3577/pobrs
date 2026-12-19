@@ -162,10 +162,10 @@ impl AddModifierDialog {
             return;
         }
         let (item_id, query) = (self.item_id, source_query(wanted));
-        let task = self
-            .session
-            .read(cx)
-            .query(move |wb| wb.available_item_affixes(item_id, &query), cx);
+        let task = self.session.read(cx).query(
+            move |session| session.available_item_affixes(item_id, &query),
+            cx,
+        );
         let task = cx.spawn(async move |dialog, cx| {
             let result = task.await;
             let _ = dialog.update(cx, |dialog, cx| dialog.loaded(wanted, result, cx));
@@ -234,7 +234,7 @@ impl AddModifierDialog {
         let item_id = self.item_id;
         self.ranking.request(
             keys,
-            move |wb, ids| wb.item_affix_previews(item_id, ids),
+            move |session, ids| session.item_affix_previews(item_id, ids),
             cx,
         );
         if self.ranking.sorting() {
@@ -302,7 +302,7 @@ impl AddModifierDialog {
         apply_edit(
             self,
             &session,
-            move |wb| wb.apply_item_affix(item_id, &request),
+            move |session| session.apply_item_affix(item_id, &request),
             ItemDialogEvent::Closed,
             cx,
         );

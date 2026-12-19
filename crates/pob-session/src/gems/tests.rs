@@ -90,7 +90,7 @@ pub(crate) fn spell_state(
     gems: &serde_json::Value,
     skills: &serde_json::Value,
     group_skills: &[&str],
-) -> Result<crate::Workbench, Box<dyn std::error::Error>> {
+) -> Result<crate::BuildSession, Box<dyn std::error::Error>> {
     let groups = group_skills
         .iter()
         .map(|id| {
@@ -117,7 +117,7 @@ pub(crate) fn spell_state(
 }
 
 /// State with a `Firebolt` spell group and three spell supports.
-fn ranking_state() -> Result<crate::Workbench, Box<dyn std::error::Error>> {
+fn ranking_state() -> Result<crate::BuildSession, Box<dyn std::error::Error>> {
     spell_state(
         &json!([
             ranking_gem("Firebolt", false),
@@ -136,7 +136,7 @@ fn ranking_state() -> Result<crate::Workbench, Box<dyn std::error::Error>> {
 }
 
 fn cached(
-    state: &crate::Workbench,
+    state: &crate::BuildSession,
     stat: GemRankStat,
 ) -> Result<Option<GemRankingResult>, crate::SessionError> {
     state

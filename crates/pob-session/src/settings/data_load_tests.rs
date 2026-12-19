@@ -4,13 +4,16 @@ use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
 use super::RestoreError;
-use crate::{SessionError, Workbench};
+use crate::{BuildSession, SessionError, SessionKind, Sessions};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn workbench(fixture: &DesktopFixture) -> Workbench {
+/// The sessions of `fixture` and their first session.
+fn open(fixture: &DesktopFixture) -> (Sessions, BuildSession) {
     let root = fixture.root();
-    Workbench::new(root.join("builds"), root.join("settings.json"))
+    let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
+    let (_, session) = sessions.open(SessionKind::Window);
+    (sessions, session)
 }
 
 #[test]
@@ -18,10 +21,10 @@ fn startup_loads_bundled_data_without_creating_settings() -> TestResult {
     let fixture = DesktopFixture::new("bundled_autoload")?;
     let bundled = fixture.write_game_data(Game::Poe1, "bundled")?;
     fixture.write_game_data(Game::Poe2, "bundled")?;
-    let state = workbench(&fixture);
+    let (sessions, state) = open(&fixture);
 
     assert_eq!(state.status()?.session_status.loaded_games, []);
-    state.load_startup_data(&Ok(bundled));
+    sessions.load_game_data(&Ok(bundled));
 
     let status = state.status()?;
     assert_eq!(status.app_version, env!("CARGO_PKG_VERSION"));
@@ -43,8 +46,8 @@ fn startup_loads_bundled_data_with_old_settings() -> TestResult {
     }))?;
     std::fs::write(&settings, &contents)?;
 
-    let state = workbench(&fixture);
-    state.load_startup_data(&Ok(bundled));
+    let (sessions, state) = open(&fixture);
+    sessions.load_game_data(&Ok(bundled));
 
     let status = state.status()?;
     assert_eq!(status.session_status.loaded_games, [Game::Poe1, Game::Poe2]);
@@ -58,8 +61,8 @@ fn bundled_data_that_does_not_load_is_reported() -> TestResult {
     let fixture = DesktopFixture::new("bundled_errors")?;
     let bundled = fixture.write_game_data(Game::Poe1, "bundled")?;
 
-    let state = workbench(&fixture);
-    state.load_startup_data(&Ok(bundled.clone()));
+    let (sessions, state) = open(&fixture);
+    sessions.load_game_data(&Ok(bundled.clone()));
     let status = state.status()?;
     assert_eq!(status.session_status.loaded_games, [Game::Poe1]);
     let [error] = status.restore_errors.as_slice() else {
@@ -79,10 +82,12 @@ fn bundled_data_that_does_not_load_is_reported() -> TestResult {
 #[test]
 fn an_unresolved_bundled_data_dir_is_reported_for_both_games() -> TestResult {
     let fixture = DesktopFixture::new("no_bundled_dir")?;
-    let state = workbench(&fixture);
-    state.load_startup_data(&Err(SessionError::ResourceDirectory(
+    let (sessions, state) = open(&fixture);
+    sessions.load_game_data(&Err(SessionError::ResourceDirectory(
         "no resource directory".to_owned(),
     )));
+    let data = fixture.write_game_data(Game::Poe1, "bundled")?;
+    sessions.load_game_data(&Ok(data));
     let status = state.status()?;
     assert_eq!(status.session_status.loaded_games, []);
     let expected = [Game::Poe1, Game::Poe2].map(|game| RestoreError {
@@ -98,20 +103,20 @@ fn an_unresolved_bundled_data_dir_is_reported_for_both_games() -> TestResult {
 fn data_load_refreshes_only_the_untouched_startup_build() -> TestResult {
     let fixture = DesktopFixture::new("refresh_blank")?;
     let data = fixture.write_game_data(Game::Poe1, "data")?;
-    let blank = workbench(&fixture);
+    let (sessions, blank) = open(&fixture);
     assert_eq!(
         blank.build_view()?.ok_or("missing view")?.allocated_nodes,
         Vec::<u32>::new()
     );
-    blank.load_startup_data(&Ok(data.clone()));
+    sessions.load_game_data(&Ok(data.clone()));
     let refreshed = blank.build_view()?.ok_or("missing view")?;
     assert_eq!(refreshed.allocated_nodes, vec![1], "class start from data");
     assert!(refreshed.evaluated);
     assert!(!refreshed.session.is_dirty);
 
-    let edited = workbench(&fixture);
+    let (sessions, edited) = open(&fixture);
     edited.update_notes("keep me".to_owned())?;
-    edited.load_startup_data(&Ok(data));
+    sessions.load_game_data(&Ok(data));
     let kept = edited.build_view()?.ok_or("missing view")?;
     assert_eq!(kept.notes, "keep me");
     assert!(kept.session.is_dirty);

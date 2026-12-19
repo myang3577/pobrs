@@ -17,7 +17,7 @@ use gpui::{
     SharedString, Styled, Task, Window, div, px,
 };
 use pob_core::Game;
-use pob_session::{BuildView, SessionError, Workbench};
+use pob_session::{BuildSession, BuildView, SessionError};
 use rubigo::{Button, Modal, Select, Theme};
 
 pub use self::add_modifier::AddModifierDialog;
@@ -172,7 +172,7 @@ fn show_preview<V: 'static>(
 /// Runs read-only `work` and gives its result to `loaded` of dialog `V`.
 fn load<V: 'static, T: Send + 'static>(
     session: &Entity<SessionController>,
-    work: impl FnOnce(&Workbench) -> Result<T, SessionError> + Send + 'static,
+    work: impl FnOnce(&BuildSession) -> Result<T, SessionError> + Send + 'static,
     loaded: fn(&mut V, Result<T, SessionError>, &mut Context<V>),
     cx: &mut Context<V>,
 ) -> Task<()> {
@@ -260,7 +260,7 @@ type ModDialogFns<V, T> = (
 /// Starts modifier dialog `V`: loads its item options with `work` and makes its ranking.
 fn start_mod_dialog<V: 'static, T: Send + 'static>(
     session: &Entity<SessionController>,
-    work: impl FnOnce(&Workbench) -> Result<T, SessionError> + Send + 'static,
+    work: impl FnOnce(&BuildSession) -> Result<T, SessionError> + Send + 'static,
     (loaded, ranking, refresh): ModDialogFns<V, T>,
     cx: &mut Context<V>,
 ) -> (Task<()>, ModRanking<V>) {
@@ -289,7 +289,7 @@ fn set_saving<D: EditingDialog>(dialog: &mut D, saving: bool, cx: &mut Context<D
 fn apply_edit<D: EditingDialog>(
     dialog: &mut D,
     session: &Entity<SessionController>,
-    work: impl FnOnce(&Workbench) -> Result<BuildView, SessionError> + Send + 'static,
+    work: impl FnOnce(&BuildSession) -> Result<BuildView, SessionError> + Send + 'static,
     done: ItemDialogEvent,
     cx: &mut Context<D>,
 ) {
@@ -321,7 +321,7 @@ fn apply_patch<D: EditingDialog>(
     apply_edit(
         dialog,
         session,
-        move |wb| wb.update_item_craft(item_id, patch),
+        move |session| session.update_item_craft(item_id, patch),
         ItemDialogEvent::Closed,
         cx,
     );
@@ -331,7 +331,7 @@ fn apply_patch<D: EditingDialog>(
 /// outcome after the session took it.
 pub(super) fn run_item_edit(
     session: &Entity<SessionController>,
-    work: impl FnOnce(&Workbench) -> Result<BuildView, SessionError> + Send + 'static,
+    work: impl FnOnce(&BuildSession) -> Result<BuildView, SessionError> + Send + 'static,
     done: impl FnOnce(EditOutcome, &mut App) + 'static,
     cx: &mut App,
 ) {

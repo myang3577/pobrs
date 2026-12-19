@@ -188,7 +188,7 @@ impl SidebarBreakdownState {
             }
             let query_key = key.clone();
             let query_task = session.read_with(cx, |session, cx| {
-                session.query(move |wb| wb.sidebar_breakdown(&query_key), cx)
+                session.query(move |session| session.sidebar_breakdown(&query_key), cx)
             });
             let loaded = query_task.await.ok().flatten();
             let _ = this.update(cx, |view, cx| {
@@ -227,7 +227,7 @@ impl SidebarBreakdownState {
         let theme = Theme::get(cx);
         let session = self.session.read(cx);
         let options = BreakdownOptions {
-            art: BreakdownArt::of_game(session.workbench(), session.active_game()),
+            art: BreakdownArt::of_game(session.build_session(), session.active_game()),
             on_cell_tooltip: None,
         };
         let max_width = (window_size.width - px(POPOVER_LEFT_PX + WINDOW_GAP_PX)).max(px(280.));

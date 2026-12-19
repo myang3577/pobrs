@@ -306,7 +306,7 @@ impl CalcsTab {
         }
         if self.art_game != Some(game) {
             self.art_game = Some(game);
-            let art = BreakdownArt::of_game(self.session.read(cx).workbench(), game);
+            let art = BreakdownArt::of_game(self.session.read(cx).build_session(), game);
             self.focus.set_art(art, cx);
         }
         let still_valid = self.selection.as_ref().is_none_or(|selection| {

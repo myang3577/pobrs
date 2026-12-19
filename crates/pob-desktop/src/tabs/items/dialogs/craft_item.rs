@@ -110,7 +110,7 @@ impl CraftItemDialog {
         });
         let load = load(
             &session,
-            move |wb| wb.list_base_items(game),
+            move |session| session.list_base_items(game),
             Self::loaded,
             cx,
         );
@@ -212,7 +212,13 @@ impl CraftItemDialog {
             ItemDialogEvent::Opened
         };
         let session = self.session.clone();
-        apply_edit(self, &session, move |wb| wb.open_item_text(&raw), done, cx);
+        apply_edit(
+            self,
+            &session,
+            move |session| session.open_item_text(&raw),
+            done,
+            cx,
+        );
     }
 
     /// A row of the field grid: `label`, right-aligned, and `control`.

@@ -1,6 +1,6 @@
 //! Native GPUI desktop application for `pobrs`.
 //!
-//! [`SessionController`] owns [`pob_session::Workbench`], caches build views and desktop status,
+//! [`SessionController`] owns [`pob_session::BuildSession`], caches build views and desktop status,
 //! serializes edits on the background executor, and provides read-only queries. [`DesktopApp`]
 //! hosts the header, sidebar, modals, and close guards. Workspace tabs register a [`TabId`] in
 //! [`tabs`].

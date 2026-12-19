@@ -116,7 +116,7 @@ fn an_import_asks_while_the_build_does_not_have_the_text_yet(cx: &mut TestAppCon
     };
     let notes = open_notes(&fixture, cx);
     let saved = notes.session.read_with(notes.cx, |session, _| {
-        session.workbench().save_active_build()
+        session.build_session().save_active_build()
     });
     assert!(saved.is_ok());
     notes.area.update_in(notes.cx, |area, window, cx| {

@@ -13,7 +13,7 @@ use pob_build::{
 use crate::edit::config::ConfigValue;
 use crate::library::saved_builds::evaluated_view;
 use crate::views::breakdown::{CalcsInspectView, calcs_inspect_view};
-use crate::{BuildView, Workbench};
+use crate::{BuildSession, BuildView};
 
 /// The compared builds and the calculated view of the one that the Compare tab shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -172,7 +172,7 @@ fn saved_label(name: &str) -> &str {
     file.strip_suffix(".xml").unwrap_or(file)
 }
 
-impl Workbench {
+impl BuildSession {
     /// The compared builds, with the shown build calculated outside the state lock.
     ///
     /// # Errors
@@ -247,8 +247,10 @@ impl Workbench {
     ///
     /// Returns an error if the required build data is unavailable or the calculation fails.
     pub fn add_compared_saved_build(&self, name: &str) -> Result<CompareView, SessionError> {
-        let xml = self.builds.load(name)?;
-        self.add_compared_build(&xml, saved_label(name))
+        self.library.with_saved_builds(|builds| {
+            let xml = builds.load(name)?;
+            self.add_compared_build(&xml, saved_label(name))
+        })
     }
 
     /// Applies an edit to the comparison build at the given index.
@@ -341,7 +343,7 @@ impl Workbench {
 #[cfg(test)]
 mod tests;
 
-impl Workbench {
+impl BuildSession {
     /// Removes a comparison build.
     ///
     /// # Errors

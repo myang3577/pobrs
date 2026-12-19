@@ -28,7 +28,8 @@ pub(super) fn game_manifest(
 ) -> Option<Arc<GameAssetManifest>> {
     let session = session.read(cx);
     session
-        .workbench()
+        .build_session()
+        .assets()
         .game_asset_manifest(session.active_game())
         .ok()
         .flatten()
@@ -84,7 +85,7 @@ impl ItemsTab {
         let tab = cx.entity().downgrade();
         self.session.update(cx, |session, cx| {
             session.run_edit_then(
-                move |wb| wb.open_build_item(id),
+                move |session| session.open_build_item(id),
                 move |outcome, session, cx| opened(&tab, &outcome, session, cx),
                 cx,
             );
@@ -97,9 +98,9 @@ impl ItemsTab {
         let tab = cx.entity().downgrade();
         self.session.update(cx, |session, cx| {
             session.run_edit_then(
-                move |wb| {
-                    let text = wb.updated_item_text(&raw).unwrap_or(raw);
-                    wb.open_item_text(&text)
+                move |session| {
+                    let text = session.updated_item_text(&raw).unwrap_or(raw);
+                    session.open_item_text(&text)
                 },
                 move |outcome, session, cx| opened(&tab, &outcome, session, cx),
                 cx,
@@ -175,7 +176,10 @@ impl ItemsTab {
         let item_id = item.id;
         let toggle = Rc::new(move |line: usize, _: &mut Window, cx: &mut App| {
             session.update(cx, |session, cx| {
-                session.run_edit(move |wb| wb.toggle_item_mod_line(item_id, line), cx);
+                session.run_edit(
+                    move |session| session.toggle_item_mod_line(item_id, line),
+                    cx,
+                );
             });
         });
         let card = ItemCardView::new(item.raw.clone(), self.display_preview.card().cloned())

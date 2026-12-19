@@ -3,7 +3,7 @@
 use pob_build::{BuildPlannerFile, BuildPlannerSets, BuildPlannerText};
 
 use super::{BuildPlannerWrite, WrittenFile, write_files};
-use crate::{SessionError, Workbench};
+use crate::{BuildSession, SessionError};
 
 /// The files generated for a single export request.
 pub struct PreparedPlannerExport {
@@ -48,7 +48,7 @@ impl PreparedPlannerExport {
     }
 }
 
-impl Workbench {
+impl BuildSession {
     /// Prepares the file for a set selection using the active build.
     ///
     /// # Errors

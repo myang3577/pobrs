@@ -82,7 +82,10 @@ impl CompareTest<'_> {
     fn copy_ring(&mut self) {
         let ring = ComparedItemPlace::Slot("Ring 1".to_owned());
         self.session.update(self.cx, |session, cx| {
-            session.run_edit(move |wb| wb.copy_compared_item(0, &ring, false), cx);
+            session.run_edit(
+                move |session| session.copy_compared_item(0, &ring, false),
+                cx,
+            );
         });
         self.cx.run_until_parked();
     }

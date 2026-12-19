@@ -6,7 +6,7 @@ use pob_build::BuildLink;
 use pob_core::Game;
 
 use super::download::{download_text, https_get};
-use crate::Workbench;
+use crate::BuildSession;
 
 /// A link to a build that the user must confirm before the app downloads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,7 +29,7 @@ impl From<BuildLink> for BuildLinkView {
     }
 }
 
-impl Workbench {
+impl BuildSession {
     /// The game whose build sites apply first.
     fn link_game(&self) -> Result<Game, SessionError> {
         Ok(self.lock()?.active_game())

@@ -289,13 +289,13 @@ impl ItemsTab {
             DraggedItem::Catalog { item, .. } => {
                 let raw = item.raw.clone();
                 self.session.update(cx, |session, cx| {
-                    session.run_edit(move |wb| wb.add_item(&raw), cx);
+                    session.run_edit(move |session| session.add_item(&raw), cx);
                 });
             }
             DraggedItem::Shared { id, .. } => {
                 let id = *id;
                 self.session.update(cx, |session, cx| {
-                    session.run_edit(move |wb| wb.add_shared_item(id), cx);
+                    session.run_edit(move |session| session.add_shared_item(id), cx);
                 });
             }
         }
@@ -324,7 +324,7 @@ impl ItemsTab {
     ) {
         let slot = slot.to_owned();
         self.session.update(cx, |session, cx| {
-            session.run_edit(move |wb| wb.equip_custom_item(&slot, &raw), cx);
+            session.run_edit(move |session| session.equip_custom_item(&slot, &raw), cx);
         });
     }
 }

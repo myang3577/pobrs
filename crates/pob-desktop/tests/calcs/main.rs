@@ -16,7 +16,7 @@ use pob_desktop::tabs::TabId;
 use pob_desktop::tabs::calcs::{CalcsOverlays, CalcsTab};
 use pob_desktop::{DesktopApp, SessionController, register_quit_handler};
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree, level_one_spell_skill};
-use pob_session::Workbench;
+use pob_session::{BuildSession, SessionKind, Sessions};
 use serde_json::{Value, json};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -162,30 +162,31 @@ fn open_calcs<'a>(
     cx: &'a mut TestAppContext,
 ) -> Result<Shell<'a>, Box<dyn std::error::Error>> {
     let data = write_spell_data(fixture)?;
-    let workbench = Workbench::new(
+    let sessions = Sessions::new(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     );
-    workbench.load_startup_data(&Ok(data));
+    sessions.load_game_data(&Ok(data));
+    let (_, session) = sessions.open(SessionKind::Window);
     assert!(
-        workbench
+        session
             .status()?
             .session_status
             .loaded_games
             .contains(&Game::Poe1)
     );
-    workbench.import_build(TWO_GROUP_XML)?;
-    open_calcs_shell(workbench, cx)
+    session.import_build(TWO_GROUP_XML)?;
+    open_calcs_shell(session, cx)
 }
 
 fn open_calcs_shell(
-    workbench: Workbench,
+    session: BuildSession,
     cx: &mut TestAppContext,
 ) -> Result<Shell<'_>, Box<dyn std::error::Error>> {
     cx.update(rubigo::init)?;
     cx.update(bind_keys);
     cx.update(register_quit_handler);
-    let session = cx.new(|_| SessionController::from_workbench(workbench));
+    let session = cx.new(|_| SessionController::from_session(session));
     let window_session = session.clone();
     let (app, visual) =
         cx.add_window_view(move |window, cx| DesktopApp::new(window_session, window, cx));
@@ -410,7 +411,7 @@ fn an_overlay_keeps_the_new_group_after_a_refresh_of_the_old_group(cx: &mut Test
 
         let target = calcs.read_with(shell.visual, |tab, _| tab.options().target(Some(1)));
         let expected = shell.session.read_with(shell.visual, |session, _| {
-            session.workbench().inspect_calcs(&target, None)
+            session.build_session().inspect_calcs(&target, None)
         })?;
         let expected = expected
             .sections

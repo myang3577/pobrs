@@ -153,7 +153,10 @@ fn a_hidden_summary_calculates_the_report_only_when_it_shows_again(cx: &mut Test
     test.show(CompareSubView::Items);
     let ring = pob_build::ComparedItemPlace::Slot("Ring 1".to_owned());
     test.session.update(test.cx, |session, cx| {
-        session.run_edit(move |wb| wb.copy_compared_item(0, &ring, true), cx);
+        session.run_edit(
+            move |session| session.copy_compared_item(0, &ring, true),
+            cx,
+        );
     });
     test.cx.run_until_parked();
     let summary = test.summary();

@@ -202,7 +202,7 @@ impl SpecCompareState {
         let target = self.compare_spec;
         let query = session
             .read(cx)
-            .query(move |wb| wb.compare_tree_specs(base, target), cx);
+            .query(move |session| session.compare_tree_specs(base, target), cx);
         self.task = Some(cx.spawn(async move |this, cx| {
             let diff_result = query.await;
             let _ = this.update(cx, |view, cx| {
