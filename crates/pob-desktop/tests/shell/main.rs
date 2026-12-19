@@ -13,6 +13,7 @@ mod sets;
 #[path = "../support/mod.rs"]
 mod support;
 mod unsaved_import;
+mod window_tabs;
 mod windows;
 
 use std::path::Path;

@@ -30,23 +30,34 @@ impl DesktopApp {
     pub(super) fn guard_window_close(window: &Window, cx: &Context<Self>) {
         let app_weak = cx.entity().downgrade();
         window.on_window_should_close(cx, move |_, cx| {
-            app_weak
-                .update(cx, |this, cx| {
-                    this.commit_party_draft(cx);
-                    if !this
-                        .close_guard
-                        .must_prompt_for_dirty(this.session.read(cx).has_unsaved_work())
-                    {
-                        return true;
-                    }
-                    if let Some(prompt) = this.close_guard.open_prompt() {
-                        this.pending_guard = Some(PendingGuard::CloseWindow(prompt));
-                        cx.notify();
-                    }
-                    false
-                })
-                .unwrap_or(true)
+            app_weak.update(cx, Self::may_close_window).unwrap_or(true)
         });
+    }
+
+    /// Closes the window, as its close button does: a window with unsaved work comes to the front
+    /// and asks first.
+    pub(crate) fn request_close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.may_close_window(cx) {
+            window.remove_window();
+        } else {
+            window.activate_window();
+        }
+    }
+
+    /// Whether the window can close now. Otherwise it shows the unsaved-changes prompt.
+    fn may_close_window(&mut self, cx: &mut Context<Self>) -> bool {
+        self.commit_party_draft(cx);
+        if !self
+            .close_guard
+            .must_prompt_for_dirty(self.session.read(cx).has_unsaved_work())
+        {
+            return true;
+        }
+        if let Some(prompt) = self.close_guard.open_prompt() {
+            self.pending_guard = Some(PendingGuard::CloseWindow(prompt));
+            cx.notify();
+        }
+        false
     }
 
     /// Queues the edit of the focused Party editor, so that the dirty check and a save include it.

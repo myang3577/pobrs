@@ -121,10 +121,14 @@ flowchart TD
   - New Window (Cmd+N on macOS, Ctrl+N on Windows and Linux) opens a new build of the game of the
     active window. Only the first window opens the last saved build again.
   - On macOS, all pobrs windows use the `pobrs` native tabbing identifier. New Window and later
-    launches follow the macOS preference "Prefer tabs when opening documents". Tab labels use
-    window titles. Closing a tab closes its window and session. The Window menu can merge windows,
-    move a tab to its own window, switch tabs, or show the tab overview. Use `Ctrl+Tab` or
-    `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
+    launches follow the macOS preference "Prefer tabs when opening documents". GPUI hides the
+    native tab bar, so each window draws a tab bar above its header from GPUI's
+    `SystemWindowTabController`. The bar shows when the tab group has more than one window, or
+    when the tab bar is visible for one tab. Tab labels use window titles. A click on a tab
+    activates its window. The close button of a tab closes its window and session as the window
+    close button does, so a window with unsaved changes asks first. The Window menu can merge
+    windows, move a tab to its own window, switch tabs, or show the tab overview. Use `Ctrl+Tab`
+    or `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
     and `Cmd+Shift+\` for the overview.
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A

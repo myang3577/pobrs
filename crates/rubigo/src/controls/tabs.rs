@@ -1,6 +1,6 @@
 use gpui::{
-    AnyElement, App, BoxShadow, ClickEvent, CursorStyle, ElementId, IntoElement, Role,
-    SharedString, StyleRefinement, Window, div, prelude::*, px, relative,
+    AnyElement, App, BoxShadow, ClickEvent, CursorStyle, Div, ElementId, IntoElement, Role,
+    SharedString, Stateful, StyleRefinement, Window, div, prelude::*, px, relative,
 };
 
 use super::{ClickListener, accessible_control, focus_ring};
@@ -55,7 +55,8 @@ impl RenderOnce for Tabs {
     }
 }
 
-/// A labeled tab with an underline when selected.
+/// A labeled tab with an underline when selected, and a close button when it has a close
+/// listener.
 #[derive(IntoElement)]
 #[must_use]
 pub struct Tab {
@@ -64,6 +65,7 @@ pub struct Tab {
     selected: bool,
     disabled: bool,
     on_click: Option<ClickListener>,
+    on_close: Option<ClickListener>,
     style: StyleRefinement,
 }
 
@@ -76,8 +78,18 @@ impl Tab {
             selected: false,
             disabled: false,
             on_click: None,
+            on_close: None,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// Show a close button that runs `listener` instead of activating the tab.
+    pub fn on_close(
+        mut self,
+        listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_close = Some(Box::new(listener));
+        self
     }
 
     /// Run a GPUI listener when the user activates this tab.
@@ -117,8 +129,16 @@ impl RenderOnce for Tab {
         } else {
             theme.text.tab_weight
         };
+        let selector = self.id.clone();
+        let close = self.on_close.filter(|_| !self.disabled).map(|listener| {
+            close_button(&selector, &self.label, theme).on_click(move |event, window, cx| {
+                cx.stop_propagation();
+                listener(event, window, cx);
+            })
+        });
         let mut tab = div()
             .id(self.id)
+            .debug_selector(move || selector.to_string())
             .role(Role::Tab)
             .aria_label(self.label.clone())
             .aria_selected(self.selected)
@@ -131,7 +151,8 @@ impl RenderOnce for Tab {
             .text_size(theme.text.size)
             .line_height(relative(theme.text.line_height))
             .font_weight(weight)
-            .child(self.label);
+            .child(self.label)
+            .when_some(close, |tab, close| tab.gap(theme.space.xs).child(close));
 
         let mut shadows = Vec::new();
         if self.selected {
@@ -175,4 +196,23 @@ impl RenderOnce for Tab {
         tab.style().refine(&self.style);
         accessible_control(tab, self.disabled)
     }
+}
+
+/// The close button of a tab: a muted cross that highlights under the pointer.
+fn close_button(tab: &ElementId, label: &SharedString, theme: &Theme) -> Stateful<Div> {
+    let colors = theme.controls.button;
+    let selector = format!("{tab}-close");
+    div()
+        .id("close")
+        .debug_selector(move || selector)
+        .role(Role::Button)
+        .aria_label(format!("Close {label}"))
+        .flex_none()
+        .px(theme.space.xxs)
+        .rounded(theme.border.radius)
+        .text_color(theme.colors.text_muted)
+        .cursor_pointer()
+        .hover(|style| style.bg(colors.bg.hover).text_color(colors.text.hover))
+        .active(|style| style.bg(colors.bg.active).text_color(colors.text.active))
+        .child("×")
 }

@@ -40,6 +40,7 @@ use crate::tabs::notes::NotesTab;
 use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
+use crate::windows::window_tabs::WindowTabBar;
 
 const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
 
@@ -49,6 +50,7 @@ const TOAST_WIDTH_PX: f32 = 312.;
 /// Root view of the `pobrs` GPUI desktop application.
 pub struct DesktopApp {
     session: Entity<SessionController>,
+    window_tabs: Entity<WindowTabBar>,
     header: Entity<HeaderView>,
     sidebar: Entity<SidebarPanel>,
     tree: Entity<TreeTab>,
@@ -84,6 +86,7 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let window_tabs = cx.new(|cx| WindowTabBar::new(window, cx));
         let header = cx.new(|cx| HeaderView::new(session.clone(), window, cx));
         let sidebar = cx.new(|cx| SidebarPanel::new(session.clone(), window, cx));
         let tree = cx.new(|cx| TreeTab::new(session.clone(), window, cx));
@@ -151,6 +154,7 @@ impl DesktopApp {
 
         let mut app = Self {
             session,
+            window_tabs,
             header,
             sidebar,
             tree,
@@ -429,6 +433,7 @@ impl Render for DesktopApp {
             .on_action(
                 cx.listener(|this, _: &SelectTab7, _, cx| this.handle_select_tab_number(7, cx)),
             )
+            .child(self.window_tabs.clone())
             .child(self.header.clone())
             .child(
                 div()

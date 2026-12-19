@@ -5,6 +5,7 @@ mod tests;
 
 use gpui::{App, Div, InteractiveElement, KeyBinding, Stateful, SystemWindowTabController};
 
+use super::window_tabs::sync_tab_group;
 use crate::actions::{
     MergeAllWindows, MoveTabToNewWindow, ShowAllTabs, ShowNextTab, ShowPreviousTab,
 };
@@ -21,11 +22,14 @@ pub(crate) fn bind_keys(cx: &mut App) {
 }
 
 pub(crate) fn handle_actions(root: Stateful<Div>) -> Stateful<Div> {
+    // The controller switches the tabs: the native tab selectors only call back into GPUI.
     root.on_action(|_: &ShowNextTab, window, cx| {
+        sync_tab_group(window, cx);
         let id = window.window_handle().window_id();
         cx.defer(move |cx| SystemWindowTabController::select_next_tab(cx, id));
     })
     .on_action(|_: &ShowPreviousTab, window, cx| {
+        sync_tab_group(window, cx);
         let id = window.window_handle().window_id();
         cx.defer(move |cx| SystemWindowTabController::select_previous_tab(cx, id));
     })
