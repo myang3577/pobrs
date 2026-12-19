@@ -17,7 +17,7 @@ const ART_ROOT: &str = "art/2ditems/";
 
 /// The file of each art path under `assets/{game}/` (for example
 /// `items/Rings/Basetypes/IronRing.webp`). It drops the `Art/2DItems/` folder.
-pub(super) fn art_file(dds_path: &str) -> String {
+fn art_file(dds_path: &str) -> String {
     let rest = if dds_path.to_ascii_lowercase().starts_with(ART_ROOT) {
         &dds_path[ART_ROOT.len()..]
     } else {
@@ -35,30 +35,50 @@ pub(super) fn file_key(dds_path: &str) -> String {
     art_file(dds_path).to_ascii_lowercase()
 }
 
+/// The art files that [`write_art`] wrote.
+pub(super) struct WrittenArt {
+    /// [`file_key`] of each art path to its file under `assets/{game}/`.
+    pub(super) files: BTreeMap<String, String>,
+    /// The art paths that the game files do not hold.
+    pub(super) missing: Vec<String>,
+}
+
 /// Decodes the art of each path on several threads, and writes it under `items_dir` (the
-/// `assets/{game}/items` folder). Returns the art paths that the game files do not hold.
+/// `assets/{game}/items` folder).
 pub(super) fn write_art(
     files: &GameFiles,
     dds_paths: &[&str],
     items_dir: &Path,
-) -> Result<Vec<String>, String> {
+) -> Result<WrittenArt, String> {
     let mut by_file: BTreeMap<String, &str> = BTreeMap::new();
     for path in dds_paths {
         by_file.entry(file_key(path)).or_insert(path);
     }
-    let unique_paths: Vec<&str> = by_file.into_values().collect();
-    let written = par_try_map(&unique_paths, |_, path| {
+    let unique_paths: Vec<(String, &str)> = by_file.into_iter().collect();
+    let results = par_try_map(&unique_paths, |_, (_, path)| {
         let Some(image) = read_art(files, path)? else {
-            return Ok(Some((*path).to_owned()));
+            return Ok(None);
         };
         let file = art_file(path);
         let rel = file
             .strip_prefix(&format!("{ITEM_ART_DIR}/"))
             .unwrap_or(&file);
         write_lossy_webp(&items_dir.join(rel), &image)?;
-        Ok(None)
+        Ok(Some(file))
     })?;
-    Ok(written.into_iter().flatten().collect())
+    let mut written = WrittenArt {
+        files: BTreeMap::new(),
+        missing: Vec::new(),
+    };
+    for ((key, path), file) in unique_paths.into_iter().zip(results) {
+        match file {
+            Some(file) => {
+                written.files.insert(key, file);
+            }
+            None => written.missing.push(path.to_owned()),
+        }
+    }
+    Ok(written)
 }
 
 /// Reads and decodes one art file, or `None` if the game files do not hold it.

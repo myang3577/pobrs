@@ -181,7 +181,20 @@ fn murmur_hash_64a(key: &[u8], seed: u64) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use super::read_paths;
+    use super::{path_hash, read_paths};
+
+    /// Paths of the bundle index of the `PoE 2` client 334416, with their hashes.
+    #[test]
+    fn path_hash_matches_the_index() {
+        assert_eq!(
+            path_hash("Data/Balance/BaseItemTypes.datc64"),
+            0xd5a0_434b_85f3_bd17
+        );
+        assert_eq!(
+            path_hash("Art/2DItems/Rings/Basetypes/IronRing.dds"),
+            0x3363_9910_64b4_b9e9
+        );
+    }
 
     #[test]
     fn path_list_joins_prefixes() {

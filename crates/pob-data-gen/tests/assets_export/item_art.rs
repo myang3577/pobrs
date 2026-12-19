@@ -36,8 +36,9 @@ fn solid_dds(rgba: [u8; 4]) -> Vec<u8> {
     build_dx10_dds(4, 4, 1, 28, 1, &rgba.repeat(16))
 }
 
-/// The tables of a `PoE 1` install: two bases share the ring art, a unique has a base art and an
-/// alternate art, and one base and one unique name art that the install does not hold.
+/// The tables of a `PoE 1` install: three bases share the ring art (one names it in lower case), a
+/// unique has a base art and an alternate art, and one base and one unique name art that the
+/// install does not hold.
 fn tables() -> Result<Vec<(String, Vec<u8>)>, String> {
     let visuals = [
         column("Id", ColumnType::String),
@@ -62,6 +63,7 @@ fn tables() -> Result<Vec<(String, Vec<u8>)>, String> {
         ("Bramble", "Art/2DItems/Armours/Uniques/Bramblejack.dds"),
         ("Gone", "Art/2DItems/Gone.dds"),
         ("None", ""),
+        ("RingLower", "art/2ditems/rings/ironring.dds"),
     ]
     .map(|(id, file)| vec![text(id), text(file)]);
     let base_rows = [
@@ -71,6 +73,7 @@ fn tables() -> Result<Vec<(String, Vec<u8>)>, String> {
         ("Metadata/Items/Gone", "Gone", Some(2)),
         ("Metadata/Items/NoArt", "No Art", Some(3)),
         ("Metadata/Items/NoVisual", "No Visual", None),
+        ("Metadata/Items/Rings/RingLower", "Iron Ring", Some(4)),
     ]
     .map(|(id, name, key)| vec![text(id), text(name), Value::Key(key)]);
     let word_rows = ["Bramblejack", "Gone Unique"].map(|word| vec![Value::Int(6), text(word)]);
@@ -177,7 +180,7 @@ fn exports_base_and_unique_art() -> Result<(), String> {
             summary.unique_count,
             summary.image_count
         ),
-        (2, 1, 2)
+        (3, 1, 2)
     );
     assert_eq!(summary.missing, ["Art/2DItems/Gone.dds"]);
 
@@ -192,6 +195,7 @@ fn exports_base_and_unique_art() -> Result<(), String> {
             bases: BTreeMap::from([
                 ("Metadata/Items/Rings/Ring1".to_owned(), ring.clone()),
                 ("Metadata/Items/Rings/Ring1Copy".to_owned(), ring.clone()),
+                ("Metadata/Items/Rings/RingLower".to_owned(), ring.clone()),
             ]),
             uniques: BTreeMap::from([("Bramblejack".to_owned(), bramblejack.clone())]),
         }

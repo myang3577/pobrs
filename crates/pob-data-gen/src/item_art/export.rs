@@ -1,7 +1,7 @@
 //! Exports the art of base items and unique items from a local game install into
 //! `assets/{game}/items/`, with its manifest. It only reads the install.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -9,7 +9,7 @@ use pob_core::Game;
 use pob_game_files::{GameFiles, SpecSchema, client_build};
 use serde::Serialize;
 
-use super::files::{art_file, file_key, write_art};
+use super::files::{file_key, write_art};
 use super::manifest::ItemArtManifest;
 use super::tables::{ArtSources, art_sources};
 use crate::assets::export::export_staged;
@@ -86,13 +86,14 @@ fn write_items(
         .chain(sources.uniques.values())
         .map(String::as_str)
         .collect();
-    let missing = write_art(files, &dds_paths, staging)?;
-    let missing_files: BTreeSet<String> = missing.iter().map(|art| file_key(art)).collect();
+    let written = write_art(files, &dds_paths, staging)?;
+    // Art paths that differ only in case share the file of the first path.
     let to_files = |items: &BTreeMap<String, String>| {
         items
             .iter()
-            .filter(|(_, art)| !missing_files.contains(&file_key(art)))
-            .map(|(key, art)| (key.clone(), art_file(art)))
+            .filter_map(|(key, art)| {
+                Some((key.clone(), written.files.get(&file_key(art))?.clone()))
+            })
             .collect()
     };
     let manifest = ItemArtManifest {
@@ -106,19 +107,12 @@ fn write_items(
         .map_err(|err| format!("failed to serialize item art manifest: {err}"))?;
     fs::write(&manifest_path, format!("{text}\n"))
         .map_err(|err| format!("failed to write {}: {err}", manifest_path.display()))?;
-    let image_count = manifest
-        .bases
-        .values()
-        .chain(manifest.uniques.values())
-        .map(|file| file.to_ascii_lowercase())
-        .collect::<BTreeSet<_>>()
-        .len();
     Ok(ItemArtSummary {
         game: config.game,
         client_build: config.client_build,
         base_count: manifest.bases.len(),
         unique_count: manifest.uniques.len(),
-        image_count,
-        missing,
+        image_count: written.files.len(),
+        missing: written.missing,
     })
 }
