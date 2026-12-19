@@ -205,7 +205,7 @@ impl WeaponCard {
             ));
         }
         if self.range < SHOWN_RANGE {
-            let text = format!("{:.1} meters", self.range / 10.0);
+            let text = format!("{:.1} metres", self.range / 10.0);
             out.push(CardProperty::number(
                 "Weapon Range",
                 self.range,
@@ -240,7 +240,7 @@ impl ArmorCard {
     pub fn properties(&self) -> Vec<CardProperty> {
         [
             ("Chance to Block", self.block, "%"),
-            ("Armor", self.armor, ""),
+            ("Armour", self.armor, ""),
             ("Evasion Rating", self.evasion, ""),
             ("Energy Shield", self.energy_shield, ""),
             (self.ward_label, self.ward, ""),
@@ -293,7 +293,7 @@ mod tests {
                 "Total DPS: 75.0 *",
                 "Critical Strike Chance: 5.00%",
                 "Attacks per Second: 1.50 *",
-                "Weapon Range: 1.1 meters",
+                "Weapon Range: 1.1 metres",
             ]
         );
     }

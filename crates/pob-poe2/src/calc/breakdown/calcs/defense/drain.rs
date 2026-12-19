@@ -215,7 +215,7 @@ fn type_lines(lines: &mut Vec<String>, hit: &TypeHit<'_>, lost: &TypeDrain) -> f
             lost.allies[0],
             1.0,
             true,
-            format!("\t{}Total Specter Life", colors::GEM),
+            format!("\t{}Total Spectre Life", colors::GEM),
         ),
         (
             lost.allies[1],

@@ -102,7 +102,7 @@ mod tests {
 
         let tip = monster_tooltip_lines(&corpse, Game::Poe2);
         assert!(tip.contains(&MonsterTooltipLine::Text(
-            "Specter Reservation: 60".to_owned()
+            "Spectre Reservation: 60".to_owned()
         )));
         assert!(tip.contains(&MonsterTooltipLine::Text("Spawn: Act 1".to_owned())));
         assert!(tip.contains(&MonsterTooltipLine::Indent("Act 6".to_owned())));

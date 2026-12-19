@@ -78,7 +78,7 @@ impl HitMitigation<'_> {
             lines.push(format!("{label} contributing to reduction: {}", d(*amount)));
         }
         lines.push(format!(
-            "Combined Defense used for reduction: {}",
+            "Combined Defence used for reduction: {}",
             d(self.armor.total)
         ));
     }
@@ -91,20 +91,20 @@ pub(in crate::calc) fn damage_reduction(b: &mut Breakdowns, hit: &HitMitigation<
     if hit.armor_reduct != 0.0 {
         if hit.partial_armor() {
             lines.push(format!(
-                "{}% percent of Armor applies",
+                "{}% percent of Armour applies",
                 d(hit.armor.percent)
             ));
             lines.push(format!(
-                "Armor contributing to reduction: {}",
+                "Armour contributing to reduction: {}",
                 d(hit.armor.from_armor)
             ));
         }
         if hit.only_armor() {
-            lines.push(format!("Reduction from Armor: {}%", d(hit.armor_reduct)));
+            lines.push(format!("Reduction from Armour: {}%", d(hit.armor_reduct)));
         } else {
             hit.others(&mut lines);
             lines.push(format!(
-                "Reduction from combined Defense: {}%",
+                "Reduction from combined Defence: {}%",
                 d(hit.armor_reduct)
             ));
         }
@@ -185,25 +185,25 @@ fn reduction_lines(hit: &HitMitigation<'_>) -> Vec<String> {
     if hit.armor_reduct != 0.0 {
         if hit.partial_armor() {
             lines.push(format!(
-                "{}% percent of Armor applies",
+                "{}% percent of Armour applies",
                 d(hit.armor.percent)
             ));
         }
         if hit.only_armor() {
             lines.push(format!(
-                "Reduction from Armor: {}",
+                "Reduction from Armour: {}",
                 f(1.0 - hit.armor_reduct / 100.0, 2)
             ));
         } else {
             if hit.armor.from_armor > 0.0 {
                 lines.push(format!(
-                    "Armor contributing to reduction: {}",
+                    "Armour contributing to reduction: {}",
                     d(hit.armor.from_armor)
                 ));
             }
             hit.others(&mut lines);
             lines.push(format!(
-                "Reduction from combined Defense: {}",
+                "Reduction from combined Defence: {}",
                 f(1.0 - hit.armor_reduct / 100.0, 2)
             ));
         }

@@ -257,13 +257,18 @@ const ARMOR_TYPES: &[&str] = &[
 const JEWELRY_TYPES: &[&str] = &["Amulet", "Belt", "Ring"];
 const ONE_HANDED_MELEE: &[&str] = &["Claw", "Dagger", "Flail", "Spear"];
 /// Groups of item types that the type filter lists before the item types.
-const TYPE_GROUPS: &[&str] = &["Armor", "Jewelry", "One Handed Melee", "Two Handed Melee"];
+const TYPE_GROUPS: &[&str] = &[
+    "Armour",
+    "Jewellery",
+    "One Handed Melee",
+    "Two Handed Melee",
+];
 
 fn matches_type(game: Game, item_type: &str, filter: &str) -> bool {
     match filter {
         "" => true,
-        "Armor" => ARMOR_TYPES.contains(&item_type),
-        "Jewelry" => JEWELRY_TYPES.contains(&item_type),
+        "Armour" => ARMOR_TYPES.contains(&item_type),
+        "Jewellery" => JEWELRY_TYPES.contains(&item_type),
         "One Handed Melee" => {
             item_type.starts_with("One Hand")
                 || ONE_HANDED_MELEE.contains(&item_type)

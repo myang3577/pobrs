@@ -267,7 +267,7 @@ fn channeling_cap(cwc: &Channeling<'_>) -> Vec<String> {
     let recovery = cwc.recovery;
     let mut lines = vec![
         format!(
-            "Cast While Channeling triggers {name} every {}s while channeling {channeled} ",
+            "Cast while Channelling triggers {name} every {}s while channelling {channeled} ",
             f(cwc.interval, 2)
         ),
         String::new(),
@@ -309,7 +309,7 @@ fn channeling_cap(cwc: &Channeling<'_>) -> Vec<String> {
     };
     if let Some(time) = cast_time {
         lines.extend([
-            "Cast While Channeling had no base cooldown".to_owned(),
+            "Cast while Channelling had no base cooldown".to_owned(),
             format!(
                 "+ {} ^8({name} adds cast time as cooldown to trigger)",
                 f(time, 2)
@@ -360,7 +360,7 @@ pub(in crate::calc) fn channeling(b: &mut Breakdowns, cwc: &Channeling<'_>, sim:
         let source = 1.0 / cwc.interval;
         let mut lines = vec![
             format!(
-                "{} ^8(Cast While Channeling triggers per second)",
+                "{} ^8(Cast while Channelling triggers per second)",
                 f(source, 2)
             ),
             format!(

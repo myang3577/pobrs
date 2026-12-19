@@ -151,6 +151,7 @@ fn labels_and_orders_slots_like_upstream() {
     assert_eq!(slot_label("Weapon 1 Swap"), "Weapon 1");
     assert_eq!(slot_label("Weapon 2 Set 3"), "Weapon 2");
     assert_eq!(slot_label("Belt"), "Belt");
+    assert_eq!(slot_label("Body Armour"), "Body Armour");
     assert_eq!(slot_label("Belt Abyssal Socket 1"), "Abyssal #1");
     assert_eq!(slot_label("Ring 1 Jewel Socket 2"), "Jewel #2");
     let mut poe1 = vec!["Belt", "Ring 1", "Weapon 1 Swap", "Belt Abyssal Socket 1"];

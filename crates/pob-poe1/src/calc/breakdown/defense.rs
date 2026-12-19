@@ -175,9 +175,9 @@ pub(in crate::calc) fn capture_physical_reduction(
     );
     b.add_entries(&env.db, ModType::Max, &["ArmourDefense"], &cfg);
     b.add_components(&[
-        ("Armor applied to the hit", armor, Number),
+        ("Armour applied to the hit", armor, Number),
         ("Physical hit before damage reduction", hit, Number),
-        ("Armor reduction", armor_reduction, Percent),
+        ("Armour reduction", armor_reduction, Percent),
         ("Additional physical reduction", additional, Percent),
         ("Enemy overwhelm", overwhelm, Percent),
         (

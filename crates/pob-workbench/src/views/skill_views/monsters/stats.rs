@@ -121,7 +121,7 @@ pub enum MonsterTooltipLine {
 fn push_poe2_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLine>) {
     if let Some(res) = monster.specter_reservation {
         lines.push(MonsterTooltipLine::Text(format!(
-            "Specter Reservation: {}",
+            "Spectre Reservation: {}",
             to_i64(res.trunc())
         )));
     }
@@ -150,7 +150,7 @@ fn push_defense_lines(monster: &MonsterOption, lines: &mut Vec<MonsterTooltipLin
     }
     if let Some(armor) = monster.armor {
         lines.push(MonsterTooltipLine::Text(format!(
-            "Armor Multiplier: x{:.2}",
+            "Armour Multiplier: x{:.2}",
             1.0 + armor
         )));
     }

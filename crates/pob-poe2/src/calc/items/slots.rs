@@ -169,7 +169,7 @@ fn disabling_items(
 }
 
 /// Slots whose items have no effect because of a line of another item, such as `Can't use Body
-/// Armor`. A disabled item disables no item (`CalcSetup.lua:1399-1458`).
+/// Armour`. A disabled item disables no item (`CalcSetup.lua:1399-1458`).
 pub(super) fn disabled_slots(
     env: &Env,
     doc: &BuildDocument,

@@ -71,7 +71,7 @@ impl EnergySource {
             Self::Hits { .. } => "melee Hit",
             Self::Ailments => "Elemental Ailment",
             Self::Blocks => "Block",
-            Self::DodgeRolls => "dodge roll meter",
+            Self::DodgeRolls => "dodge roll metre",
             Self::CharmCharges => "Charm Charge",
         }
     }

@@ -18,7 +18,7 @@ use super::CalcsTab;
 const MAX_COUNT: f64 = 999.0;
 
 /// Text shown by a minion list without specters.
-const NO_SPECTERS: &str = "<No specters in build>";
+const NO_SPECTERS: &str = "<No spectres in build>";
 
 /// A view that shows a [`SkillDetails`] and applies what the user picks in it.
 pub(crate) trait SkillDetailsHost: Sized + 'static {

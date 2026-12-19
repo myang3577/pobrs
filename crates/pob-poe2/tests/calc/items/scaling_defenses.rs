@@ -86,6 +86,6 @@ fn evasion_multiplies_the_increases_and_the_quality_before_the_base() -> Result<
     // Evasion is 75 * (2.25 * 1.2) = 202.49999999999997, armor is 75 * 2.25 * 1.2 = 202.5
     // (`Item.lua` `armourData`).
     assert_eq!(stats.get("Evasion Rating").map(String::as_str), Some("202"));
-    assert_eq!(stats.get("Armor").map(String::as_str), Some("203"));
+    assert_eq!(stats.get("Armour").map(String::as_str), Some("203"));
     Ok(())
 }

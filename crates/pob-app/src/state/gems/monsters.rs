@@ -77,7 +77,7 @@ pub struct MonsterOption {
     pub life: f64,
     /// Energy shield fraction (`energyShield`), if any.
     pub energy_shield: Option<f64>,
-    /// Armor modifier (`armor`), if any.
+    /// Armor modifier (`armour`), if any.
     pub armor: Option<f64>,
     /// Evasion modifier (`evasion`), if any.
     pub evasion: Option<f64>,

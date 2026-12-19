@@ -450,7 +450,7 @@ fn physical_reduction_breakdown_uses_the_when_hit_inputs() -> TestResult {
         };
         assert_eq!(component("Additional reduction"), Some(expected_base));
         assert_eq!(component("Enemy overwhelm"), Some(7.0));
-        assert_eq!(component("Armor reduction"), Some(50.0));
+        assert_eq!(component("Armour reduction"), Some(50.0));
         assert_eq!(component("Damage reduction cap"), Some(90.0));
         assert_eq!(
             component("Base physical reduction disabled"),

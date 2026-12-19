@@ -158,7 +158,7 @@ mod tests {
             row(0.0).with_item("Gloves", "^xC8C8C8Rawhide Gloves"),
             row(2300.0).with_source("Global", ""),
             row(400.0).with_item("Body Armour", "^xFFFF77Plate"),
-            row(50.0).with_source("Conversion", "Evasion to Armor"),
+            row(50.0).with_source("Conversion", "Evasion to Armour"),
         ]);
         let breakdown = CalcBreakdown {
             lines: Vec::new(),

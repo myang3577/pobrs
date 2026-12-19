@@ -248,7 +248,7 @@ pub(super) fn max_hit_for_type(
                         m.resist_mult,
                         Multiplier,
                     ),
-                    (&format!("{name} armor applied"), m.applied_armor, Number),
+                    (&format!("{name} armour applied"), m.applied_armor, Number),
                     (
                         &format!("{name} additional damage reduction"),
                         m.flat_reduction,

@@ -152,7 +152,9 @@ fn pre_effective_crit_chance_falls_back_to_direct_breakdown() -> TestResult {
 #[test]
 fn a_cell_of_the_base_from_armors_shows_the_armor_items_alone() -> TestResult {
     let mut data = pob_fixtures::display(Game::Poe1)?;
-    let entries = &mut data.calc_sections[1].sub_sections[0].rows[1].cells[0].entries;
+    let row = &mut data.calc_sections[1].sub_sections[0].rows[1];
+    row.label = Some("Base from Armours".to_owned());
+    let entries = &mut row.cells[0].entries;
     entries.truncate(1);
     entries[0].gear_only = true;
     let db = ModDB::new();
@@ -172,6 +174,7 @@ fn a_cell_of_the_base_from_armors_shows_the_armor_items_alone() -> TestResult {
     let cell = sections
         .cell_breakdown(&data, "1.0.1.0")
         .ok_or("no breakdown")?;
+    assert_eq!(cell.label, "Base from Armours");
     let tables = cell.parts[0].breakdown.as_ref().ok_or("no part")?;
     // `CalcBreakdownControl.lua:244-257`: Value, Source, and Name of the armor items.
     assert_eq!(

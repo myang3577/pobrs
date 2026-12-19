@@ -34,7 +34,7 @@ pub enum SidebarEvent {
     SelectTab(TabId),
     /// User clicked the About button in the sidebar footer.
     ToggleAbout,
-    /// User clicked `Manage Specters...` or `Manage Beasts...` in main skill choices.
+    /// User clicked `Manage Spectres...` or `Manage Beasts...` in main skill choices.
     OpenMonsterLibrary(MonsterLibrary),
 }
 

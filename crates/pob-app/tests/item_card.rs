@@ -78,7 +78,7 @@ fn poe1_weapon_card_shows_local_values_and_rolls() -> TestResult {
             "Physical Damage: 54-180 (200.1 DPS)",
             "Critical Strike Chance: 6.00%",
             "Attacks per Second: 1.71",
-            "Weapon Range: 1.1 meters",
+            "Weapon Range: 1.1 metres",
         ]
     );
     assert!(!card.properties[3].modified);

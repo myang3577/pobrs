@@ -105,7 +105,7 @@ const QUALITY_SOURCES: [(GemBonusSource, &str); 4] = [
     (GemBonusSource::Item, "Item"),
     (GemBonusSource::Global, "Global Modifiers"),
     (GemBonusSource::Supports, "Supports"),
-    (GemBonusSource::Socket, "Socket Color"),
+    (GemBonusSource::Socket, "Socket Colour"),
 ];
 
 fn level_lines(lines: &mut Lines, instance: &GemInstance<'_>) {
