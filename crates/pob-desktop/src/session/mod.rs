@@ -441,11 +441,19 @@ impl SessionController {
             PendingOp {
                 work: Box::new(move |session| {
                     game_data.wait();
-                    let startup_error = match startup {
+                    let reopen_error = match startup {
                         StartupBuild::LastBuild => session.reopen_last_build(),
                         StartupBuild::New => None,
                     };
                     let status = session.status()?;
+                    // The first window of a launch also reports an unreadable settings file.
+                    let settings_error = (startup == StartupBuild::LastBuild)
+                        .then(|| status.settings_error.clone())
+                        .flatten();
+                    let startup_error = [settings_error, reopen_error]
+                        .into_iter()
+                        .flatten()
+                        .reduce(|first, second| format!("{first}\n{second}"));
                     let build = session.build_view()?;
                     let ascendancies =
                         read_ascendancies(session, status.session_status.active_game);

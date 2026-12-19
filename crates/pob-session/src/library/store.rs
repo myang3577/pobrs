@@ -1,13 +1,16 @@
 //! The local build library that every session of the process shares.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use pob_build::{BuildState, SavedBuildsStore, SharedItemsStore};
+use pob_build::{BuildState, SavedBuildsStore, SavedKind, SharedItemsStore};
 use pob_core::Game;
 
-/// Saved builds, shared items, and shared item sets on this computer. Clones share the same
+use crate::settings::UserFolder;
+use crate::settings::store::SettingsStore;
+
+/// Saved builds, shared items, and shared item sets in the user folder. Clones share the same
 /// library.
 #[derive(Debug, Clone)]
 pub struct Library {
@@ -16,10 +19,8 @@ pub struct Library {
 
 #[derive(Debug)]
 struct LibraryInner {
-    builds: SavedBuildsStore,
-    saved_builds: Mutex<()>,
-    shared_items: SharedItemsStore,
-    shared_item_sets: PathBuf,
+    /// The user folder and its saved builds. The lock serializes every saved-build operation.
+    saved_builds: Mutex<SavedBuilds>,
     /// Serializes every read-modify-write of the shared items and shared item sets files. The
     /// files have no file lock, and many sessions change them.
     shared_files: Mutex<SharedFiles>,
@@ -28,51 +29,83 @@ struct LibraryInner {
     open_builds: Mutex<Vec<Weak<Mutex<BuildState>>>>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
+struct SavedBuilds {
+    folder: UserFolder,
+    store: SavedBuildsStore,
+}
+
+impl SavedBuilds {
+    fn new(folder: &UserFolder) -> Self {
+        Self {
+            folder: folder.clone(),
+            store: SavedBuildsStore::new(folder.builds_dir()),
+        }
+    }
+}
+
+/// The shared items and shared item sets files of the user folder, and the highest IDs that
+/// this process gave in them.
+#[derive(Debug)]
 pub(super) struct SharedFiles {
+    pub(super) items: SharedItemsStore,
+    item_sets_dir: PathBuf,
     pub(super) item_ids: HashMap<Game, u32>,
     pub(super) item_set_ids: HashMap<Game, u32>,
 }
 
+impl SharedFiles {
+    fn new(folder: &UserFolder) -> Self {
+        Self {
+            items: SharedItemsStore::new(folder.shared_items_dir()),
+            item_sets_dir: folder.shared_item_sets_dir(),
+            item_ids: HashMap::new(),
+            item_set_ids: HashMap::new(),
+        }
+    }
+
+    /// The shared item sets file of a game.
+    pub(super) fn item_sets_path(&self, game: Game) -> PathBuf {
+        self.item_sets_dir.join(format!("{game}.json"))
+    }
+}
+
 impl Library {
-    /// Creates a library with saved builds in `builds_dir`, and shared items and item sets next
-    /// to it.
-    pub(crate) fn new(builds_dir: PathBuf) -> Self {
+    /// Creates a library of the user folder `folder`.
+    pub(crate) fn new(folder: &UserFolder) -> Self {
         Self {
             inner: Arc::new(LibraryInner {
-                shared_items: SharedItemsStore::new(builds_dir.with_file_name("shared-items")),
-                shared_item_sets: builds_dir.with_file_name("shared-item-sets"),
-                builds: SavedBuildsStore::new(builds_dir),
-                saved_builds: Mutex::default(),
-                shared_files: Mutex::default(),
+                saved_builds: Mutex::new(SavedBuilds::new(folder)),
+                shared_files: Mutex::new(SharedFiles::new(folder)),
                 open_builds: Mutex::default(),
             }),
         }
     }
 
+    fn lock_saved_builds(&self) -> MutexGuard<'_, SavedBuilds> {
+        // The stores hold only paths, so a poisoned lock still holds valid stores.
+        self.inner
+            .saved_builds
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The user folder of the library.
+    #[must_use]
+    pub fn user_folder(&self) -> UserFolder {
+        self.lock_saved_builds().folder.clone()
+    }
+
     /// Directory where saved builds and folders live on disk.
     #[must_use]
-    pub fn builds_dir(&self) -> &Path {
-        self.inner.builds.dir()
+    pub fn builds_dir(&self) -> PathBuf {
+        self.lock_saved_builds().store.dir().to_path_buf()
     }
 
     /// Runs a saved-build operation from path lookup through disk I/O and session updates.
     /// Acquire this lock before any build lock.
     pub(crate) fn with_saved_builds<T>(&self, access: impl FnOnce(&SavedBuildsStore) -> T) -> T {
-        let _saved_builds = self
-            .inner
-            .saved_builds
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        access(&self.inner.builds)
-    }
-
-    pub(crate) fn shared_items(&self) -> &SharedItemsStore {
-        &self.inner.shared_items
-    }
-
-    pub(crate) fn shared_item_sets_path(&self, game: Game) -> PathBuf {
-        self.inner.shared_item_sets.join(format!("{game}.json"))
+        access(&self.lock_saved_builds().store)
     }
 
     /// Holds the lock of the shared items and shared item sets files. Each file write is atomic,
@@ -82,6 +115,23 @@ impl Library {
             .shared_files
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Uses `folder` for the user data from now on, with the settings file in it. The files of
+    /// the old folder stay where they are. The build of each open session keeps its content and
+    /// loses its saved build, because the new folder can have another build at that path.
+    pub(crate) fn change_folder(&self, folder: &UserFolder, settings: &SettingsStore) {
+        let mut saved_builds = self.lock_saved_builds();
+        let mut shared_files = self.lock_shared_files();
+        *saved_builds = SavedBuilds::new(folder);
+        *shared_files = SharedFiles::new(folder);
+        settings.switch(folder.settings_file());
+        drop(shared_files);
+        self.update_open_builds(|state| {
+            if let Some(name) = state.active_build_name().map(str::to_owned) {
+                state.forget_saved(SavedKind::Build, &name);
+            }
+        });
     }
 
     /// Adds the build of a new session.

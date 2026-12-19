@@ -11,14 +11,13 @@ use gpui::{
 };
 use pob_build::{SavedBuildList, SavedKind};
 use pob_core::Game;
+use pob_session::settings::BuildSort;
 use rubigo::{
     Button, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent,
 };
 
 use crate::dialogs::builds::list::{BuildListHandlers, render_build_list, render_folder_path};
-use crate::dialogs::builds::rules::{
-    BuildQuery, BuildSort, SelectedRow, search_placeholder, visible_rows,
-};
+use crate::dialogs::builds::rules::{BuildQuery, SelectedRow, search_placeholder, visible_rows};
 use crate::dialogs::form_helpers::ListHandles;
 use crate::session::SessionController;
 use crate::tabs::compare::bars::probe;
@@ -118,6 +117,7 @@ impl FolderList {
             query: BuildQuery {
                 folder: String::new(),
                 search: String::new(),
+                game: None,
                 sort: BuildSort::Name,
             },
             selected: None,

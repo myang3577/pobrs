@@ -2,39 +2,37 @@
 //! action forms, save form, and native XML open/save prompts.
 
 mod actions;
+mod controls;
 mod forms;
 pub(crate) mod list;
 pub mod rules;
 #[cfg(test)]
 mod rules_tests;
 mod toolbar;
+mod user_folder;
 mod xml_files;
 
 use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui::{
-    App, AppContext, Context, Entity, EventEmitter, IntoElement, KeyDownEvent, ParentElement,
-    Render, SharedString, Styled, Subscription, Task, Window, div, px,
+    App, Context, Entity, EventEmitter, IntoElement, KeyDownEvent, ParentElement, Render,
+    SharedString, Styled, Subscription, Task, Window, div, px,
 };
 use pob_build::{SavedBuildList, SavedKind};
-use pob_core::Game;
-use rubigo::{
-    Modal, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent, Theme,
-};
+use pob_session::settings::{BuildSort, UserFolder};
+use rubigo::{Modal, Select, TextInput, Theme};
 
 use crate::actions::{BUILDS_DIALOG_CONTEXT, in_text_control};
 use crate::dialogs::form_helpers::ListHandles;
 use crate::session::SessionController;
 use crate::widgets::colors;
+use controls::Controls;
 use forms::PendingAction;
 use list::{
     BuildDropCallback, BuildListEdits, BuildListHandlers, render_build_list, render_folder_path,
 };
-use rules::{
-    BuildQuery, BuildRowEntry, BuildSort, SelectedRow, folder_of, join_path, name_of,
-    search_placeholder, visible_rows,
-};
+use rules::{BuildQuery, BuildRowEntry, SelectedRow, folder_of, join_path, name_of, visible_rows};
 
 /// Banner shown inside [`BuildsModal`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,10 +94,13 @@ pub struct BuildsModal {
     pub(super) banner: Option<DialogBanner>,
     pub(super) busy: bool,
     pub(super) sort_select: Entity<Select>,
+    pub(super) game_select: Entity<Select>,
     pub(super) search_input: Entity<TextInput>,
     pub(super) save_input: Entity<TextInput>,
     pub(super) list_handles: ListHandles,
-    _load_task: Option<Task<()>>,
+    /// The user folder whose builds the list shows.
+    user_folder: UserFolder,
+    load_task: Option<Task<()>>,
     pub(super) file_task: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -114,11 +115,13 @@ impl BuildsModal {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let (active_name, game) = {
+        let (active_name, game, sort, user_folder) = {
             let s = session.read(cx);
             (
                 s.build().and_then(|b| b.session.active_build_name.clone()),
                 s.active_game(),
+                s.build_session().build_sort(),
+                s.build_session().library().user_folder(),
             )
         };
         let initial_folder = active_name.as_deref().map_or_default(folder_of).to_owned();
@@ -128,8 +131,7 @@ impl BuildsModal {
         });
         let initial_save_name = active_name.as_deref().map_or_default(name_of).to_owned();
 
-        let (sort_select, search_input, save_input, subscriptions) =
-            init_controls(&session, game, initial_save_name, window, cx);
+        let controls = Controls::new(&session, game, sort, initial_save_name, window, cx);
         let load_task = spawn_initial_list(&session, cx);
 
         Self {
@@ -141,20 +143,29 @@ impl BuildsModal {
             query: BuildQuery {
                 folder: initial_folder,
                 search: String::new(),
-                sort: BuildSort::Name,
+                game: None,
+                sort,
             },
             selected: initial_selected,
             pending: None,
             clipboard: None,
             busy: false,
-            sort_select,
-            search_input,
-            save_input,
+            sort_select: controls.sort_select,
+            game_select: controls.game_select,
+            search_input: controls.search_input,
+            save_input: controls.save_input,
             list_handles: ListHandles::new(cx),
-            _load_task: Some(load_task),
+            user_folder,
+            load_task: Some(load_task),
             file_task: None,
-            _subscriptions: subscriptions,
+            _subscriptions: controls.subscriptions,
         }
+    }
+
+    /// Lists the saved builds again, for example after another folder or an import.
+    fn reload_list(&mut self, cx: &mut Context<Self>) {
+        self.list_from_mutation = false;
+        self.load_task = Some(spawn_initial_list(&self.session, cx));
     }
 
     /// Currently visible rows after filtering and sorting.
@@ -209,14 +220,13 @@ impl BuildsModal {
         cx.notify();
     }
 
-    /// Changes the sort order.
+    /// Changes the sort order and remembers it for the next launch.
     pub fn set_sort(&mut self, sort: BuildSort, cx: &mut Context<Self>) {
-        self.query.sort = sort;
         if let Some(ix) = BuildSort::ALL.iter().position(|&s| s == sort) {
             self.sort_select
                 .update(cx, |s, cx| s.set_selected(Some(ix), cx));
         }
-        cx.notify();
+        self.apply_sort(sort, cx);
     }
 
     /// Selects a row and clears any pending inline form when selection changes.
@@ -321,69 +331,6 @@ impl BuildsModal {
     }
 }
 
-fn init_controls(
-    session: &Entity<SessionController>,
-    game: Game,
-    initial_save_name: String,
-    window: &mut Window,
-    cx: &mut Context<BuildsModal>,
-) -> (
-    Entity<Select>,
-    Entity<TextInput>,
-    Entity<TextInput>,
-    Vec<Subscription>,
-) {
-    let sort_entries: Vec<SelectEntry> = BuildSort::ALL
-        .into_iter()
-        .map(|sort| SelectEntry::option(sort.label()))
-        .collect();
-    let sort_select = cx.new(|cx| {
-        Select::new("builds-sort-select", sort_entries, cx)
-            .aria_label("Sort builds")
-            .placement(SelectPlacement::Below)
-            .compact()
-            .selected(Some(0))
-    });
-    let search_input = cx.new(|cx| {
-        TextInput::new(window, cx)
-            .placeholder(search_placeholder(game))
-            .compact()
-    });
-    let save_input = cx.new(|cx| {
-        let mut input = TextInput::new(window, cx).compact();
-        input.set_text(initial_save_name, cx);
-        input
-    });
-
-    let subscriptions = vec![
-        cx.observe(session, |_, _, cx| cx.notify()),
-        cx.subscribe(&sort_select, |this, _, event: &SelectEvent, cx| {
-            if let SelectEvent::Change(ix) = *event
-                && let Some(&sort) = BuildSort::ALL.get(ix)
-            {
-                this.query.sort = sort;
-                cx.notify();
-            }
-        }),
-        cx.subscribe_in(&search_input, window, |this, field, event, _, cx| {
-            if *event == TextInputEvent::Change {
-                this.query.search = field.read(cx).text().to_string();
-                cx.notify();
-            }
-        }),
-        cx.subscribe_in(
-            &save_input,
-            window,
-            |this, _, event, window, cx| match *event {
-                TextInputEvent::Change => cx.notify(),
-                TextInputEvent::Submit => this.submit_save_form(window, cx),
-                TextInputEvent::Cancel => {}
-            },
-        ),
-    ];
-    (sort_select, search_input, save_input, subscriptions)
-}
-
 fn spawn_initial_list(
     session: &Entity<SessionController>,
     cx: &mut Context<BuildsModal>,
@@ -485,6 +432,7 @@ impl Render for BuildsModal {
         }
 
         body = body
+            .child(self.render_user_folder(cx))
             .child(path_bar)
             .child(build_list)
             .child(self.render_save_form(cx));

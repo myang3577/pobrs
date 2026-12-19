@@ -42,13 +42,7 @@ impl BuildsModal {
         if self.busy || self.session.read(cx).build().is_none() {
             return;
         }
-        let dir = self
-            .session
-            .read(cx)
-            .build_session()
-            .library()
-            .builds_dir()
-            .to_path_buf();
+        let dir = self.session.read(cx).build_session().library().builds_dir();
         let suggested = self
             .session
             .read(cx)

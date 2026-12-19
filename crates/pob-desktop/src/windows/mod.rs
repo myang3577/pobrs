@@ -8,6 +8,8 @@ mod motion;
 #[cfg(target_os = "macos")]
 pub(crate) mod native_tabs;
 pub(crate) mod quit;
+pub(crate) mod user_folder;
+pub mod welcome;
 pub(crate) mod window_tabs;
 
 pub use agents::serve_agents;
@@ -21,6 +23,7 @@ use gpui::{
     WindowId, WindowOptions, px, size,
 };
 use pob_core::Game;
+use pob_session::settings::LocationFile;
 use pob_session::{SessionError, SessionId, SessionKind, Sessions};
 use rustc_hash::FxHashMap;
 
@@ -32,19 +35,27 @@ use crate::tabs::import::opened_link::OpenedLinkQueue;
 const WINDOW_WIDTH: f32 = 1280.0;
 const WINDOW_HEIGHT: f32 = 800.0;
 
-/// The sessions of the process, the load of their game data, and the session of each window.
+/// The sessions of the process, the load of their game data, the session of each window, and the
+/// location file of the user folder.
 struct WindowSessions {
     sessions: Sessions,
     game_data: GameDataLoad,
     windows: FxHashMap<WindowId, SessionId>,
+    location: LocationFile,
 }
 
 impl Global for WindowSessions {}
 
 /// Sets up the windows of `sessions`, whose game data loads from `data_dir` when the first window
-/// opens. It registers the [`NewWindow`] and [`crate::actions::Quit`] actions, quits the app when
-/// the last window closes, and shows the changes of agents in the windows.
-pub fn init(sessions: Sessions, data_dir: Result<PathBuf, SessionError>, cx: &mut App) {
+/// opens. `location` records a change of the user folder. It registers the [`NewWindow`] and
+/// [`crate::actions::Quit`] actions, quits the app when the last window of a session closes, and
+/// shows the changes of agents in the windows.
+pub fn init(
+    sessions: Sessions,
+    data_dir: Result<PathBuf, SessionError>,
+    location: LocationFile,
+    cx: &mut App,
+) {
     let game_data = GameDataLoad::new(sessions.clone(), data_dir);
     changes::show_agent_changes(&sessions, cx);
     motion::sync_reduce_motion(cx);
@@ -53,16 +64,19 @@ pub fn init(sessions: Sessions, data_dir: Result<PathBuf, SessionError>, cx: &mu
         sessions,
         game_data,
         windows: FxHashMap::default(),
+        location,
     });
     // The active window is busy until the dispatch of the action ends.
     cx.on_action(|_: &NewWindow, cx| cx.defer(open_new_window));
     quit::register(cx);
     cx.on_window_closed(|cx, window| {
         let state = cx.global_mut::<WindowSessions>();
-        if let Some(id) = state.windows.remove(&window) {
-            let _ = state.sessions.close(&id);
-        }
-        if cx.windows().is_empty() {
+        // Another window, such as the welcome window, is not the last window of a session.
+        let Some(id) = state.windows.remove(&window) else {
+            return;
+        };
+        let _ = state.sessions.close(&id);
+        if state.windows.is_empty() {
             quit::commit(cx);
         }
     })
@@ -95,6 +109,25 @@ pub fn open_window(
             DesktopApp::new(controller, window, cx)
         })
     })
+}
+
+/// The location file of the user folder.
+pub(crate) fn user_folder_location(cx: &App) -> LocationFile {
+    cx.global::<WindowSessions>().location.clone()
+}
+
+/// Reads the build and the status of each window again, for example after a change of the user
+/// folder.
+pub(crate) fn refresh_all(cx: &mut App) {
+    let controllers: Vec<_> = cx
+        .windows()
+        .into_iter()
+        .filter_map(|handle| handle.downcast::<DesktopApp>())
+        .filter_map(|handle| handle.read(cx).ok().map(|app| app.session().clone()))
+        .collect();
+    for controller in controllers {
+        controller.update(cx, SessionController::refresh);
+    }
 }
 
 fn window_options(cx: &App) -> WindowOptions {

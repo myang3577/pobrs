@@ -40,10 +40,7 @@ pub(super) struct Opened<'a> {
 
 /// Sessions that keep their builds and settings in `fixture`.
 fn fixture_sessions(fixture: &DesktopFixture) -> Sessions {
-    Sessions::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    )
+    Sessions::new(fixture.root(), pob_session::assets::AssetStore::default())
 }
 
 pub(super) fn make_session(
@@ -207,7 +204,8 @@ pub(super) fn open_rich_after_startup(
         fixture.write_game_data_with_tree("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
     init_shell(cx)?;
     let sessions = fixture_sessions(&fixture);
-    cx.update(|cx| crate::windows::init(sessions, Ok(data), cx));
+    let location = pob_session::settings::LocationFile::new(fixture.root());
+    cx.update(|cx| crate::windows::init(sessions, Ok(data), location, cx));
     let (app, session, visual) = open_app_window(Game::Poe1, StartupBuild::LastBuild, cx);
     settle(visual);
     let tab = app.read_with(visual, |app, _| app.tree_tab().clone());

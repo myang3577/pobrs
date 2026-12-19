@@ -4,6 +4,7 @@
 mod activity;
 mod agents;
 mod builds;
+mod builds_user_folder;
 mod header_controls;
 mod help;
 #[path = "../support/keys.rs"]
@@ -56,10 +57,7 @@ pub(crate) fn seed_saved_build(
     level: Option<u32>,
     name: &str,
 ) {
-    let sessions = Sessions::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    );
+    let sessions = Sessions::new(fixture.root(), pob_session::assets::AssetStore::default());
     sessions.load_game_data(&Ok(data_dir.to_path_buf()));
     let (_, seed) = sessions.open(SessionKind::Window, Game::Poe1);
     if game != Game::Poe1 {
@@ -279,10 +277,7 @@ fn game_assets_loads_resolved_asset() {
     let expected = b"\x89PNG\r\n\x1a\ntest";
     assert!(write_desktop_asset(&data_dir, Game::Poe1, "sprites/test.png", expected).is_ok());
 
-    let sessions = Sessions::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    );
+    let sessions = Sessions::new(fixture.root(), pob_session::assets::AssetStore::default());
     sessions.load_game_data(&Ok(data_dir));
     let source = GameAssets::new(sessions.assets().clone());
 
