@@ -8,8 +8,8 @@ use gpui::{
 };
 use pob_build::BreakdownCellTooltip;
 use pob_core::Game;
-use pob_workbench::Workbench;
-use pob_workbench::views::calcs_tab::{
+use pob_session::Workbench;
+use pob_session::views::calcs_tab::{
     NODE_PREVIEW_RING_RADIUS, NODE_PREVIEW_SIZE, NodePreview, RADIUS_PICTURE_HEIGHT,
     RADIUS_PICTURE_WIDTH, circle_outline,
 };

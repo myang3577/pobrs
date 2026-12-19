@@ -5,10 +5,10 @@ use gpui::{
     deferred, point, px,
 };
 use pob_core::Game;
+use pob_session::BuildView;
+use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 use pob_tree_model::path::PathFinder;
 use pob_tree_model::path::locked::locked_nodes;
-use pob_workbench::BuildView;
-use pob_workbench::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 
 use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::TreeTab;
@@ -69,7 +69,7 @@ impl TreeTab {
         let (mastery_effect, compared_mastery_effect, taken_mastery_ids) =
             self.mastery_tooltip_info(build.as_ref(), &node);
         let manifest = self
-            .store
+            .session
             .read(cx)
             .workbench()
             .game_asset_manifest(game)
@@ -145,8 +145,8 @@ impl TreeTab {
         build: Option<&BuildView>,
         node: &TreeNodeView,
     ) -> (
-        Option<pob_workbench::views::tree::nodes::MasteryEffectView>,
-        Option<pob_workbench::views::tree::nodes::MasteryEffectView>,
+        Option<pob_session::views::tree::nodes::MasteryEffectView>,
+        Option<pob_session::views::tree::nodes::MasteryEffectView>,
         Vec<u32>,
     ) {
         let active = build
@@ -175,7 +175,7 @@ impl TreeTab {
         self.diff.granted_skill_states(
             game,
             &node.granted_skills,
-            &self.store,
+            &self.session,
             |t: &mut Self| &mut t.diff,
             cx,
         )

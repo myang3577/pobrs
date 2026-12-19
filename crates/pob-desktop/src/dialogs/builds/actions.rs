@@ -11,7 +11,7 @@ use super::rules::{
 };
 use super::{BuildClipboard, BuildsModal, BuildsModalEvent, ClipboardMode, DialogBanner};
 use crate::dialogs::form_helpers::InputCallbacks;
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 type SavedListDone = Box<dyn FnOnce(Result<SavedBuildList, String>, &mut App)>;
 
@@ -32,15 +32,15 @@ impl BuildsModal {
                 cx.notify();
             }
             SavedKind::Build => {
-                if self.store.read(cx).has_unsaved_work() {
+                if self.session.read(cx).has_unsaved_work() {
                     cx.emit(BuildsModalEvent::GuardedLoad(row.path));
                     return;
                 }
                 self.busy = true;
                 self.banner = None;
                 let weak = cx.entity().downgrade();
-                self.store.update(cx, |store, cx| {
-                    store.load_saved_build(
+                self.session.update(cx, |session, cx| {
+                    session.load_saved_build(
                         row.path,
                         false,
                         move |result, cx| {
@@ -154,8 +154,8 @@ impl BuildsModal {
                 }
                 let path = join_path(&self.query.folder, &name);
                 let keep_sel = self.selected.clone();
-                self.run_list_mutation(keep_sel, window, cx, move |store, on_done, cx| {
-                    store.create_saved_folder(path, on_done, cx);
+                self.run_list_mutation(keep_sel, window, cx, move |session, on_done, cx| {
+                    session.create_saved_folder(path, on_done, cx);
                 });
             }
             PendingAction::Entry {
@@ -181,8 +181,8 @@ impl BuildsModal {
                     path: to.clone(),
                 });
                 let is_copy = mode == EntryMode::Copy;
-                self.run_list_mutation(next_sel, window, cx, move |store, on_done, cx| {
-                    store.transfer_saved(is_copy, kind, from, to, on_done, cx);
+                self.run_list_mutation(next_sel, window, cx, move |session, on_done, cx| {
+                    session.transfer_saved(is_copy, kind, from, to, on_done, cx);
                 });
             }
             PendingAction::Delete { row, .. } => {
@@ -203,7 +203,7 @@ impl BuildsModal {
 
     /// Submits the bottom `Build name` save form.
     pub fn submit_save_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.busy || self.store.read(cx).build().is_none() {
+        if self.busy || self.session.read(cx).build().is_none() {
             return;
         }
         let trimmed = self.save_input.read(cx).text().trim().to_owned();
@@ -217,8 +217,8 @@ impl BuildsModal {
         let weak = cx.entity().downgrade();
         let window_handle = window.window_handle();
         let path_for_sel = path.clone();
-        self.store.update(cx, |store, cx| {
-            store.save_build(
+        self.session.update(cx, |session, cx| {
+            session.save_build(
                 path,
                 move |result, cx| {
                     let _ = window_handle.update(cx, |_, _, cx| {
@@ -271,8 +271,8 @@ impl BuildsModal {
             kind,
             path: to.clone(),
         });
-        self.run_list_mutation(next_sel, window, cx, move |store, on_done, cx| {
-            store.transfer_saved(false, kind, from, to, on_done, cx);
+        self.run_list_mutation(next_sel, window, cx, move |session, on_done, cx| {
+            session.transfer_saved(false, kind, from, to, on_done, cx);
         });
     }
 
@@ -327,16 +327,16 @@ impl BuildsModal {
             path: to.clone(),
         });
         let is_copy = mode == ClipboardMode::Copy;
-        self.run_list_mutation(next_sel, window, cx, move |store, on_done, cx| {
-            store.transfer_saved(is_copy, kind, from, to, on_done, cx);
+        self.run_list_mutation(next_sel, window, cx, move |session, on_done, cx| {
+            session.transfer_saved(is_copy, kind, from, to, on_done, cx);
         });
     }
 
     fn run_delete(&mut self, row: SelectedRow, window: &mut Window, cx: &mut Context<Self>) {
         let kind = row.kind;
         let path = row.path;
-        self.run_list_mutation(None, window, cx, move |store, on_done, cx| {
-            store.delete_saved(kind, path, on_done, cx);
+        self.run_list_mutation(None, window, cx, move |session, on_done, cx| {
+            session.delete_saved(kind, path, on_done, cx);
         });
     }
 
@@ -345,7 +345,7 @@ impl BuildsModal {
         next_selection: Option<SelectedRow>,
         window: &mut Window,
         cx: &mut Context<Self>,
-        dispatch: impl FnOnce(&mut WorkbenchStore, SavedListDone, &mut Context<WorkbenchStore>),
+        dispatch: impl FnOnce(&mut SessionController, SavedListDone, &mut Context<SessionController>),
     ) {
         self.busy = true;
         self.banner = None;
@@ -376,8 +376,8 @@ impl BuildsModal {
                 });
             });
         });
-        self.store
-            .update(cx, |store, cx| dispatch(store, on_done, cx));
+        self.session
+            .update(cx, |session, cx| dispatch(session, on_done, cx));
         cx.notify();
     }
 }

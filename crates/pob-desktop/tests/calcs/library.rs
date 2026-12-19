@@ -4,7 +4,7 @@ use gpui::{Modifiers, MouseButton, TestAppContext};
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree};
-use pob_workbench::Workbench;
+use pob_session::Workbench;
 use serde_json::json;
 
 use super::{LIFE_OVERLAY_TOTAL, TestResult, check, gem, open_calcs_shell, spell};

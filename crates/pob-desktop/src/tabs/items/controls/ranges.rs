@@ -5,8 +5,8 @@
 use gpui::{AppContext, Context, Div, Entity, ParentElement, Subscription};
 use gpui::{Styled, px};
 use pob_build::{FoulbornPatch, ItemCraftPatch, ItemRollableMod};
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::controls::{RangeLine, range_lines, roll_percent};
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::controls::{RangeLine, range_lines, roll_percent};
 use rubigo::{Checkbox, Slider, SliderEvent, Theme};
 
 use super::ItemControls;

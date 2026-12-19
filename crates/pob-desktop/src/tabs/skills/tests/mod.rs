@@ -5,11 +5,11 @@ mod tooltips;
 
 use gpui::{AppContext, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use pob_core::Game;
-use pob_workbench::Workbench;
+use pob_session::Workbench;
 
 use crate::actions::{self, SelectTab2};
 use crate::tabs::test_support::new_fixture;
-use crate::{DesktopApp, WorkbenchStore, register_quit_handler};
+use crate::{DesktopApp, SessionController, register_quit_handler};
 
 fn press_selector(selector: &'static str, visual: &mut VisualTestContext) {
     let _ = visual.refresh();
@@ -34,17 +34,17 @@ fn closing_gem_picker_and_switching_groups_cancel_running_ranking(cx: &mut TestA
     assert!(cx.update(rubigo::init).is_ok());
     cx.update(actions::bind_keys);
     cx.update(register_quit_handler);
-    let store = cx.new(|cx| {
+    let session = cx.new(|cx| {
         let workbench = Workbench::new(
             fixture.root().join("builds"),
             fixture.root().join("settings.json"),
         );
-        WorkbenchStore::new(workbench, Ok(data_dir), cx)
+        SessionController::new(workbench, Ok(data_dir), cx)
     });
-    let app_store = store.clone();
+    let app_session = session.clone();
     let (app, visual) = cx.add_window_view(move |window, cx| {
         window.activate_window();
-        DesktopApp::new(app_store, window, cx)
+        DesktopApp::new(app_session, window, cx)
     });
     visual.run_until_parked();
     visual.dispatch_action(SelectTab2);

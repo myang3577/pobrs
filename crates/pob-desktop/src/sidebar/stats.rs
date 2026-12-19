@@ -9,7 +9,7 @@ use gpui::{
 };
 use pob_build::{SidebarBlocks, SidebarRow};
 use pob_core::Game;
-use pob_workbench::BuildView;
+use pob_session::BuildView;
 use rubigo::{Scrollbar, Theme};
 
 use super::SidebarPanel;

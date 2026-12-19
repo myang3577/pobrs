@@ -11,14 +11,14 @@ use gpui::{
     px,
 };
 use pob_build::{LoadoutSelection, SetKind};
-use pob_workbench::BuildView;
-use pob_workbench::edit::sets::compare::ComparedEdit;
+use pob_session::BuildView;
+use pob_session::edit::sets::compare::ComparedEdit;
 use rubigo::{Select, SelectEntry, SelectEvent};
 
 use super::ComparedBuilds;
+use crate::session::SessionController;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::toolbar::version::TreeVersionState;
-use crate::workbench::WorkbenchStore;
 
 /// The tree set drop-down of one build, with the IDs of its entries.
 struct SpecSelect {
@@ -66,7 +66,7 @@ struct Trees {
 /// The Tree view of the Compare tab. Its trees load when the view first shows.
 pub(crate) struct CompareTree {
     model: Entity<ComparedBuilds>,
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     pub(in crate::tabs::compare) overlay: bool,
     trees: Option<Trees>,
     primary_spec: SpecSelect,
@@ -83,7 +83,7 @@ impl CompareTree {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let store = model.read(cx).store().clone();
+        let session = model.read(cx).session().clone();
         let primary_spec = SpecSelect::new(
             "compare-tree-primary-spec",
             "Tree set of the active build",
@@ -107,14 +107,15 @@ impl CompareTree {
             cx,
         );
         let subscriptions = vec![
-            cx.observe(&store, |view, _, cx| view.sync(cx)),
+            cx.observe(&session, |view, _, cx| view.sync(cx)),
             cx.observe(&model, |view, _, cx| view.sync(cx)),
             cx.subscribe(&primary_spec.select, |view, _, event, cx| {
                 if let SelectEvent::Change(index) = *event
                     && let Some(&id) = view.primary_spec.ids.get(index)
                 {
-                    view.store
-                        .update(cx, |store, cx| store.select_set(SetKind::TreeSpec, id, cx));
+                    view.session.update(cx, |session, cx| {
+                        session.select_set(SetKind::TreeSpec, id, cx);
+                    });
                 }
             }),
             cx.subscribe(&compared_spec.select, |view, _, event, cx| {
@@ -133,7 +134,7 @@ impl CompareTree {
         ];
         let mut view = Self {
             model,
-            store,
+            session,
             overlay: true,
             trees: None,
             primary_spec,
@@ -147,7 +148,7 @@ impl CompareTree {
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let primary = self.store.read(cx).build().cloned();
+        let primary = self.session.read(cx).build().cloned();
         let compared = self.model.read(cx).compared().cloned();
         self.primary_spec.sync(primary.as_ref(), cx);
         self.compared_spec.sync(compared.as_ref(), cx);
@@ -168,9 +169,9 @@ impl CompareTree {
         if self.trees.is_some() {
             return;
         }
-        let (store, model) = (self.store.clone(), self.model.clone());
-        let active = cx.new(|cx| TreeTab::compare(store.clone(), model.clone(), window, cx));
-        let compared = cx.new(|cx| TreeTab::compared(store, model, window, cx));
+        let (session, model) = (self.session.clone(), self.model.clone());
+        let active = cx.new(|cx| TreeTab::compare(session.clone(), model.clone(), window, cx));
+        let compared = cx.new(|cx| TreeTab::compared(session, model, window, cx));
         let overlay = self.overlay;
         active.update(cx, |tree, cx| tree.set_compare_overlay(overlay, cx));
         self.trees = Some(Trees {
@@ -217,7 +218,7 @@ impl CompareTree {
     pub(crate) fn render_dialogs(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut dialogs = Vec::new();
         dialogs.extend(self.primary_version.render_modals(
-            &self.store,
+            &self.session,
             |view: &mut Self| &mut view.primary_version,
             cx,
         ));

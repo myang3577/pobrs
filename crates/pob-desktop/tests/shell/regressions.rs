@@ -4,16 +4,16 @@
 use gpui::{Entity, Focusable, Modifiers, TestAppContext, VisualTestContext, Window};
 use pob_core::Game;
 use pob_desktop::actions::{CloseBuild, Quit, Redo, Undo};
-use pob_desktop::{DesktopApp, WorkbenchStore};
+use pob_desktop::{DesktopApp, SessionController};
 
 use super::{level_and_history, open_shell, seed_saved_build, write_both_games};
 use crate::support::new_fixture;
 
 fn game_and_level(
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     visual: &VisualTestContext,
 ) -> (Game, Option<u32>) {
-    store.read_with(visual, |s, _| (s.active_game(), s.build().map(|b| b.level)))
+    session.read_with(visual, |s, _| (s.active_game(), s.build().map(|b| b.level)))
 }
 
 #[gpui::test]
@@ -22,7 +22,7 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
     // DesktopApp focuses its root handle automatically without manual focus setup.
     let focused_at_launch = visual.update(|window, cx| {
@@ -68,7 +68,7 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
     visual.run_until_parked();
 
     // Dirty Quit while focus is None still routes through the guarded quit prompt.
-    store.update(visual, |s, cx| {
+    session.update(visual, |s, cx| {
         s.run_edit(|wb| wb.update_notes("Unsaved".to_owned()), cx);
     });
     visual.run_until_parked();
@@ -97,16 +97,16 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
         "Saved Close Target",
     );
 
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
-    assert_eq!(game_and_level(&store, visual), (Game::Poe1, Some(77)));
-    assert!(!store.read_with(visual, |s, _| s.is_dirty()));
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
+    assert_eq!(game_and_level(&session, visual), (Game::Poe1, Some(77)));
+    assert!(!session.read_with(visual, |s, _| s.is_dirty()));
 
     // Ctrl+W on a clean build starts a clean level-1 build of the same game and opens Saved builds.
     visual.simulate_keystrokes("ctrl-w");
     visual.run_until_parked();
-    assert_eq!(game_and_level(&store, visual), (Game::Poe1, Some(1)));
+    assert_eq!(game_and_level(&session, visual), (Game::Poe1, Some(1)));
     assert_eq!(
-        store.read_with(visual, |s, _| {
+        session.read_with(visual, |s, _| {
             s.build().and_then(|b| b.session.active_build_name.clone())
         }),
         None
@@ -119,14 +119,14 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
     visual.run_until_parked();
 
     // Dirty build: Ctrl+W prompts before replacing the build.
-    store.update(visual, |s, cx| {
+    session.update(visual, |s, cx| {
         s.set_build_header(Some(42), "Marauder".to_owned(), None, None, cx);
     });
     visual.run_until_parked();
     visual.dispatch_action(CloseBuild);
     visual.run_until_parked();
     assert!(app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
-    assert_eq!(game_and_level(&store, visual), (Game::Poe1, Some(42)));
+    assert_eq!(game_and_level(&session, visual), (Game::Poe1, Some(42)));
 
     // Canceling keeps edits; discarding resets to a clean build and opens Saved builds.
     app.update(visual, DesktopApp::cancel_pending_guard);
@@ -134,7 +134,7 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
     // Flush entities dropped by the test-mode frame redraw so ModalState release restores focus.
     visual.update(|_, _| {});
     visual.run_until_parked();
-    assert_eq!(game_and_level(&store, visual), (Game::Poe1, Some(42)));
+    assert_eq!(game_and_level(&session, visual), (Game::Poe1, Some(42)));
 
     visual.dispatch_action(CloseBuild);
     visual.run_until_parked();
@@ -147,12 +147,12 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
     });
     visual.run_until_parked();
     assert!(
-        store.read_with(visual, |s, _| s.error().is_none()),
+        session.read_with(visual, |s, _| s.error().is_none()),
         "discarding CloseBuild should not error: {:?}",
-        store.read_with(visual, |s, _| s.error().map(str::to_owned))
+        session.read_with(visual, |s, _| s.error().map(str::to_owned))
     );
-    assert_eq!(game_and_level(&store, visual), (Game::Poe1, Some(1)));
-    assert!(!store.read_with(visual, |s, _| s.is_dirty()));
+    assert_eq!(game_and_level(&session, visual), (Game::Poe1, Some(1)));
+    assert!(!session.read_with(visual, |s, _| s.is_dirty()));
     assert!(app.read_with(visual, |view, _| view.is_builds_open()));
 }
 
@@ -164,11 +164,11 @@ fn pinned_breakdown_refetches_on_edit_unpins_on_escape_and_clears_on_replace(
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
     let sidebar = app.read_with(visual, |view, _| view.sidebar().clone());
 
     // Find the first evaluated sidebar row that has a non-empty breakdown.
-    let target_key = store.read_with(visual, |s, _| {
+    let target_key = session.read_with(visual, |s, _| {
         let build = s.build()?;
         let wb = s.workbench();
         build
@@ -211,7 +211,7 @@ fn pinned_breakdown_refetches_on_edit_unpins_on_escape_and_clears_on_replace(
     );
 
     // Editing the build bumps revision and automatically re-fetches the pinned breakdown.
-    store.update(visual, |s, cx| {
+    session.update(visual, |s, cx| {
         s.set_build_header(Some(50), "Marauder".to_owned(), None, None, cx);
     });
     visual.run_until_parked();
@@ -246,7 +246,7 @@ fn pinned_breakdown_refetches_on_edit_unpins_on_escape_and_clears_on_replace(
     visual.run_until_parked();
     assert!(sidebar.read_with(visual, |s, _| s.has_pinned_breakdown()));
 
-    store.update(visual, |s, cx| s.switch_game(Game::Poe2, cx));
+    session.update(visual, |s, cx| s.switch_game(Game::Poe2, cx));
     visual.run_until_parked();
     assert!(
         !sidebar.read_with(visual, |s, _| s.has_pinned_breakdown()),
@@ -260,24 +260,27 @@ fn queued_edit_from_stale_generation_is_dropped(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (_app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (_app, session, visual) = open_shell(&fixture, data_dir, cx);
 
     // Enqueue a build replacement and, before it completes, queue an edit captured from the
     // previous PoE 1 generation.
-    store.update(visual, |s, cx| {
+    session.update(visual, |s, cx| {
         s.switch_game(Game::Poe2, cx);
         s.set_build_header(Some(88), "Witch".to_owned(), None, None, cx);
     });
     visual.run_until_parked();
 
-    assert_eq!(store.read_with(visual, |s, _| s.active_game()), Game::Poe2);
     assert_eq!(
-        store.read_with(visual, |s, _| s.build().map(|b| b.level)),
+        session.read_with(visual, |s, _| s.active_game()),
+        Game::Poe2
+    );
+    assert_eq!(
+        session.read_with(visual, |s, _| s.build().map(|b| b.level)),
         Some(1),
         "stale edit from previous generation must be dropped"
     );
     assert!(
-        store.read_with(visual, |s, _| s.error().is_none()),
+        session.read_with(visual, |s, _| s.error().is_none()),
         "dropped stale edit must not emit an error banner"
     );
 }
@@ -288,18 +291,18 @@ fn rapid_undo_and_redo_ignore_empty_stack_without_error(cx: &mut TestAppContext)
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (_app, store, visual) = open_shell(&fixture, data_dir, cx);
+    let (_app, session, visual) = open_shell(&fixture, data_dir, cx);
 
     // Undo and redo on an empty stack are silent no-ops.
     visual.dispatch_action(Undo);
     visual.dispatch_action(Redo);
     visual.run_until_parked();
-    assert_eq!(level_and_history(&store, visual), (1, false, false));
-    assert!(store.read_with(visual, |s, _| s.error().is_none()));
+    assert_eq!(level_and_history(&session, visual), (1, false, false));
+    assert!(session.read_with(visual, |s, _| s.error().is_none()));
 
     // Queue an edit followed immediately by two Undos and a Redo while the cached view still
     // reports can_undo == false and can_redo == false.
-    store.update(visual, |s, cx| {
+    session.update(visual, |s, cx| {
         s.set_build_header(Some(50), "Marauder".to_owned(), None, None, cx);
         s.undo(cx);
         s.undo(cx);
@@ -307,9 +310,9 @@ fn rapid_undo_and_redo_ignore_empty_stack_without_error(cx: &mut TestAppContext)
     });
     visual.run_until_parked();
 
-    assert_eq!(level_and_history(&store, visual), (50, true, false));
+    assert_eq!(level_and_history(&session, visual), (50, true, false));
     assert!(
-        store.read_with(visual, |s, _| s.error().is_none()),
+        session.read_with(visual, |s, _| s.error().is_none()),
         "extra Undo on empty stack must not show an error banner"
     );
 }

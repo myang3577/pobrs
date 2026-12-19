@@ -4,22 +4,22 @@
 
 use gpui::{AppContext, Context, Div, Entity, ParentElement, Styled, Subscription, Task, div, px};
 use pob_build::{AffixGroupOption, AffixQuery, AffixType, ItemAffixSlot};
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::affixes::{
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::affixes::{
     ROLL_STEPS, affix_type_label, group_key, group_label, group_of_tier, has_roll, middle_tier_id,
     slot_groups, slot_keys, slot_number, slot_patch, slot_position, taken_keys,
 };
-use pob_workbench::views::items::mod_dialogs::sort_by_score;
+use pob_session::views::items::mod_dialogs::sort_by_score;
 use rubigo::{Slider, SliderEvent};
 
 use super::ItemControls;
 use super::layout::{SLIDER_WIDTH, control_row, select, slider_row, subsection};
+use crate::session::SessionController;
 use crate::tabs::items::choice::Choice;
 use crate::tabs::items::dialogs::ranking::ModRanking;
 use crate::tabs::items::dialogs::sort_options;
 use crate::tabs::items::hover::tagged;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
 
 /// The drop-down and the "Roll:" slider of an affix slot.
 struct AffixRow {
@@ -48,7 +48,7 @@ pub(super) struct AffixControls {
 
 impl AffixControls {
     pub(super) fn new(
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         subscriptions: &mut Vec<Subscription>,
         cx: &mut Context<ItemControls>,
     ) -> Self {
@@ -65,7 +65,7 @@ impl AffixControls {
         Self {
             sort,
             ranking: ModRanking::new(
-                store.clone(),
+                session.clone(),
                 |c: &mut ItemControls| &mut c.affixes.ranking,
                 ItemControls::resync,
             ),
@@ -164,7 +164,7 @@ impl AffixControls {
 
     /// Loads the prefix and suffix pools of the item once per build revision.
     fn load_pools(controls: &mut ItemControls, cx: &mut Context<ItemControls>) {
-        let revision = controls.store.read(cx).build_revision();
+        let revision = controls.session.read(cx).build_revision();
         let this = &controls.affixes;
         if this
             .pools
@@ -179,7 +179,7 @@ impl AffixControls {
             affix_type: Some(affix_type),
             ..AffixQuery::default()
         };
-        let task = controls.store.read(cx).query(
+        let task = controls.session.read(cx).query(
             move |wb| {
                 let prefixes = wb.available_item_affixes(item_id, &query(AffixType::Prefix))?;
                 let suffixes = wb.available_item_affixes(item_id, &query(AffixType::Suffix))?;

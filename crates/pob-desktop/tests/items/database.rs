@@ -9,7 +9,7 @@ use pob_data_gen::game_data::UniqueItemDef;
 use pob_desktop::actions::{SelectTab1, SelectTab3};
 use pob_desktop::tabs::items::database::DatabaseBrowser;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
-use pob_workbench::views::items::database::DatabaseKind;
+use pob_session::views::items::database::DatabaseKind;
 
 use crate::{ITEMS_XML, ItemsShell, open_items_with, write_both_games};
 
@@ -128,8 +128,8 @@ fn the_unique_ranking_runs_only_while_the_uniques_show(cx: &mut TestAppContext) 
     shell.cx.dispatch_action(SelectTab1);
     shell.cx.run_until_parked();
     assert_eq!(ranking(&mut shell), ("FullDPS".to_owned(), false));
-    shell.store.update(shell.cx, |store, cx| {
-        store.run_edit(|wb| wb.equip_pool_item(3, "Ring 2"), cx);
+    shell.session.update(shell.cx, |session, cx| {
+        session.run_edit(|wb| wb.equip_pool_item(3, "Ring 2"), cx);
     });
     shell.cx.run_until_parked();
     assert_eq!(
@@ -142,8 +142,8 @@ fn the_unique_ranking_runs_only_while_the_uniques_show(cx: &mut TestAppContext) 
     shell.cx.run_until_parked();
     assert_eq!(ranking(&mut shell), ("FullDPS".to_owned(), true));
 
-    shell.store.update(shell.cx, |store, cx| {
-        store.import_build(ITEMS_XML.to_owned(), ImportTarget::New, None, cx);
+    shell.session.update(shell.cx, |session, cx| {
+        session.import_build(ITEMS_XML.to_owned(), ImportTarget::New, None, cx);
     });
     shell.cx.run_until_parked();
     assert_eq!(

@@ -2,8 +2,8 @@
 
 use gpui::{App, Context, Task};
 use pob_build::BuildPlannerText;
-use pob_workbench::WorkbenchError;
-use pob_workbench::library::build_planner::{
+use pob_session::SessionError;
+use pob_session::library::build_planner::{
     BuildPlannerWrite, PreparedPlannerExport, WrittenFile, loadout_outcome, single_file_outcome,
 };
 
@@ -49,14 +49,14 @@ impl PendingExport {
 }
 
 struct ExportResult {
-    result: Result<BuildPlannerWrite, WorkbenchError>,
+    result: Result<BuildPlannerWrite, SessionError>,
     pending: Option<PendingExport>,
 }
 
 impl PlannerSection {
     fn planner_text(&self, cx: &App) -> BuildPlannerText {
         let generated_item_text = self
-            .store
+            .session
             .read(cx)
             .build()
             .is_some_and(|b| b.build_planner.generated_item_text);
@@ -83,7 +83,7 @@ impl PlannerSection {
         };
         let query = {
             let destination = destination.clone();
-            self.store.read(cx).query(
+            self.session.read(cx).query(
                 move |workbench| {
                     let files = match kind {
                         ExportKind::Selected => {
@@ -121,7 +121,7 @@ impl PlannerSection {
 
     fn show_export(
         &mut self,
-        work: Task<Result<ExportResult, WorkbenchError>>,
+        work: Task<Result<ExportResult, SessionError>>,
         destination: ExportDestination,
         cx: &mut Context<Self>,
     ) {

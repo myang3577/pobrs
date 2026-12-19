@@ -11,16 +11,23 @@ fn open_with_draft<'a>(name: &str, cx: &'a mut TestAppContext) -> Option<PartyTe
     let mut test = PartyTest::open(name, cx)?;
     test.click("party-advanced");
     assert!(
-        test.store
-            .read_with(test.cx, |store, _| store.workbench().save_build(BUILD_NAME))
+        test.session
+            .read_with(test.cx, |session, _| session
+                .workbench()
+                .save_build(BUILD_NAME))
             .is_ok()
     );
-    test.store.update(test.cx, crate::WorkbenchStore::refresh);
+    test.session
+        .update(test.cx, crate::SessionController::refresh);
     test.cx.run_until_parked();
     test.click("Aura");
     test.paste(DRAFT);
     assert_eq!(test.text(PartyBox::Aura), "");
-    assert!(!test.store.read_with(test.cx, |store, _| store.is_dirty()));
+    assert!(
+        !test
+            .session
+            .read_with(test.cx, |session, _| session.is_dirty())
+    );
     Some(test)
 }
 
@@ -63,7 +70,11 @@ fn save_shortcut_writes_the_focused_party_draft_and_keeps_focus(cx: &mut TestApp
         .and_then(|xml| BuildDocument::parse(&xml).ok())
         .map(|doc| doc.party.text(PartyBox::Aura).to_owned());
     assert_eq!(saved.as_deref(), Some(DRAFT));
-    assert!(!test.store.read_with(test.cx, |store, _| store.is_dirty()));
+    assert!(
+        !test
+            .session
+            .read_with(test.cx, |session, _| session.is_dirty())
+    );
     assert!(test.cx.update(|window, cx| {
         test.tab
             .read(cx)

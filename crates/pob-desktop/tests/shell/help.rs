@@ -28,7 +28,7 @@ fn the_header_and_sidebar_buttons_have_tooltips(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (_app, _store, visual) = open_shell(&fixture, data_dir, cx);
+    let (_app, _session, visual) = open_shell(&fixture, data_dir, cx);
     let tooltips = [
         ("header-builds", "tooltip-Saved builds"),
         ("header-save", "tooltip-Save build (Ctrl/Cmd+S)"),
@@ -51,7 +51,7 @@ fn about_lists_every_key_of_the_app(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let (_app, _store, visual) = open_shell(&fixture, data_dir, cx);
+    let (_app, _session, visual) = open_shell(&fixture, data_dir, cx);
     visual.dispatch_action(ToggleAbout);
     visual.run_until_parked();
     assert!(visual.debug_bounds("about-shortcut-19").is_some());

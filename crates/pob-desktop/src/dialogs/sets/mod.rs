@@ -10,7 +10,7 @@ pub mod tree_specs;
 pub mod tree_url;
 
 use pob_build::SetKind;
-use pob_workbench::BuildView;
+use pob_session::BuildView;
 
 pub(crate) use list::render_inline_error as render_error_box;
 pub use manager::{SetManagerEvent, SetManagerModal};

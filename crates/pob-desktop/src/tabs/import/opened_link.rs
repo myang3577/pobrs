@@ -6,13 +6,13 @@ use gpui::{
     div, prelude::*, px,
 };
 use pob_build::ImportTarget;
-use pob_workbench::import::OpenedLinks;
-use pob_workbench::import::link::BuildLinkView;
+use pob_session::import::OpenedLinks;
+use pob_session::import::link::BuildLinkView;
 use rubigo::{Button, Modal, Theme};
 
 use super::ImportRequest;
+use crate::session::SessionController;
 use crate::widgets::form::error_banner;
-use crate::workbench::WorkbenchStore;
 
 /// The protocol links that the operating system sent to the app.
 pub struct OpenedLinkQueue(pub OpenedLinks);
@@ -48,7 +48,7 @@ enum LinkDialog {
 
 /// Asks before downloading the newest protocol link received at startup or while active.
 pub struct OpenedLinkImport {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     dialog: Option<LinkDialog>,
     task: Option<Task<()>>,
     _subscriptions: [Subscription; 2],
@@ -58,7 +58,11 @@ impl EventEmitter<OpenedLinkEvent> for OpenedLinkImport {}
 
 impl OpenedLinkImport {
     /// Creates the importer and reads a link that opened the app.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let activation = cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {
                 this.take(cx);
@@ -70,7 +74,7 @@ impl OpenedLinkImport {
             }
         });
         let mut importer = Self {
-            store,
+            session,
             dialog: None,
             task: None,
             _subscriptions: [activation, received],
@@ -95,7 +99,7 @@ impl OpenedLinkImport {
         };
         let query = {
             let uri = uri.clone();
-            self.store
+            self.session
                 .read(cx)
                 .query(move |workbench| workbench.find_build_link(&uri), cx)
         };
@@ -128,7 +132,7 @@ impl OpenedLinkImport {
         *error = None;
         let query = {
             let uri = uri.clone();
-            self.store
+            self.session
                 .read(cx)
                 .query(move |workbench| workbench.download_build_link(&uri), cx)
         };

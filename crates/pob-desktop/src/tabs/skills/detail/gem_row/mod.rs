@@ -11,9 +11,9 @@ use gpui::{
     prelude::*,
 };
 use pob_build::{GemTooltip, GemUpdate, PreviewStatDelta, SkillEditPreview};
-use pob_workbench::gems::GemSocket;
-use pob_workbench::views::skill_views::GemView;
-use pob_workbench::views::skill_views::display::CORRUPTION_OPTIONS;
+use pob_session::gems::GemSocket;
+use pob_session::views::skill_views::GemView;
+use pob_session::views::skill_views::display::CORRUPTION_OPTIONS;
 use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, TextInputEvent};
 
 use super::GroupIdentity;
@@ -22,7 +22,7 @@ use super::previews::{
     HoverDiffState, SharedGemCatalog, query_skill_edit_preview, query_socketed_tooltip,
     show_skill_diffs,
 };
-use crate::workbench::{OwnedGemPick, WorkbenchStore};
+use crate::session::{OwnedGemPick, SessionController};
 use numeric::{
     COUNT_SPEC, LEVEL_SPEC, NumericEdit, QUALITY_SPEC, int_number_field, sync_num_field,
 };
@@ -44,7 +44,7 @@ pub(crate) enum GemRowEvent {
 
 /// Stateful controls for one row of the gem table (slot `0..=gems.len()`).
 pub(crate) struct GemRowControls {
-    pub(super) store: Entity<WorkbenchStore>,
+    pub(super) session: Entity<SessionController>,
     pub(super) group_index: usize,
     pub(super) gem_index: usize,
     pub(super) identity: Option<GroupIdentity>,
@@ -73,15 +73,15 @@ impl EventEmitter<GemRowEvent> for GemRowControls {}
 impl GemRowControls {
     /// Creates controls for slot `(group_index, gem_index)`.
     pub(crate) fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         group_index: usize,
         gem_index: usize,
         catalog: SharedGemCatalog,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let select =
-            cx.new(|cx| GemSelect::new(store.clone(), group_index, gem_index, catalog, window, cx));
+        let select = cx
+            .new(|cx| GemSelect::new(session.clone(), group_index, gem_index, catalog, window, cx));
         let level_field = int_number_field(1.0, 40.0, window, cx);
         let quality_field = int_number_field(0.0, 100.0, window, cx);
         let count_field = int_number_field(0.0, 999.0, window, cx);
@@ -127,7 +127,7 @@ impl GemRowControls {
         }
 
         Self {
-            store,
+            session,
             group_index,
             gem_index,
             identity: None,
@@ -173,7 +173,7 @@ impl GemRowControls {
         catalog: SharedGemCatalog,
         cx: &mut Context<Self>,
     ) {
-        let next_id = GroupIdentity::from_store(self.store.read(cx), group_index);
+        let next_id = GroupIdentity::from_session(self.session.read(cx), group_index);
         let slot_changed = self.identity != next_id || self.gem_index != gem_index;
         let gem_changed = self.gem != gem;
         self.group_index = group_index;
@@ -244,17 +244,17 @@ impl GemRowControls {
             GemSelectEvent::Pick(pick) => {
                 let pick: OwnedGemPick = pick.clone();
                 if self.gem.is_some() {
-                    self.store
-                        .update(cx, |store, cx| store.replace_gem(gi, idx, pick, cx));
+                    self.session
+                        .update(cx, |session, cx| session.replace_gem(gi, idx, pick, cx));
                 } else {
-                    self.store
-                        .update(cx, |store, cx| store.add_gem(gi, pick, cx));
+                    self.session
+                        .update(cx, |session, cx| session.add_gem(gi, pick, cx));
                 }
             }
             GemSelectEvent::Remove => {
                 if self.gem.is_some() {
-                    self.store
-                        .update(cx, |store, cx| store.remove_gem(gi, idx, cx));
+                    self.session
+                        .update(cx, |session, cx| session.remove_gem(gi, idx, cx));
                 }
             }
             GemSelectEvent::OpenPlannerNote => {
@@ -285,8 +285,8 @@ impl GemRowControls {
             return;
         }
         let (gi, gem_idx) = (self.group_index, self.gem_index);
-        self.store.update(cx, |store, cx| {
-            store.update_gem(
+        self.session.update(cx, |session, cx| {
+            session.update_gem(
                 gi,
                 gem_idx,
                 GemUpdate {
@@ -307,14 +307,14 @@ impl GemRowControls {
         let Some(gem) = self.gem.clone() else {
             return;
         };
-        let store_ref = self.store.read(cx);
+        let session_ref = self.session.read(cx);
         let (game, revision, diffs) = (
-            store_ref.active_game(),
-            store_ref.build_revision(),
-            show_skill_diffs(store_ref),
+            session_ref.active_game(),
+            session_ref.build_revision(),
+            show_skill_diffs(session_ref),
         );
         let tip_task = query_socketed_tooltip(
-            store_ref,
+            session_ref,
             game,
             GemSocket {
                 group_index: self.group_index,
@@ -326,7 +326,7 @@ impl GemRowControls {
         );
         let diff_task = diffs.then(|| {
             query_skill_edit_preview(
-                store_ref,
+                session_ref,
                 SkillEditPreview::GemQuality {
                     group_index: self.group_index,
                     gem_index: self.gem_index,
@@ -341,7 +341,7 @@ impl GemRowControls {
                 None => Vec::new(),
             };
             let _ = this.update(cx, |row, cx| {
-                if row.store.read(cx).build_revision() == revision {
+                if row.session.read(cx).build_revision() == revision {
                     row.quality_tooltip = loaded.tooltip.ok();
                     row.quality_deltas = deltas;
                     cx.notify();
@@ -363,7 +363,7 @@ impl GemRowControls {
             should_query,
             edit,
             |row| &mut row.enabled_hover,
-            |row| &row.store,
+            |row| &row.session,
             cx,
         );
     }

@@ -4,8 +4,8 @@
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use super::path::side;
+use pob_session::assets::RgbaImage;
 use pob_tree_model::art::{ImageId, PixelRect, Tint};
-use pob_workbench::assets::RgbaImage;
 use rustc_hash::FxHashMap;
 use tiny_skia::{FilterQuality, IntSize, Pixmap, PixmapPaint, Transform};
 
@@ -410,9 +410,9 @@ fn apply_tint(pixmap: &mut Pixmap, tint: Tint) {
 mod tests {
     use std::sync::{Arc, PoisonError};
 
+    use pob_session::assets::RgbaImage;
     use pob_tree_model::art::{PixelRect, Tint};
     use pob_tree_model::color::Rgba;
-    use pob_workbench::assets::RgbaImage;
 
     use super::{ArtPixmaps, level_for};
 

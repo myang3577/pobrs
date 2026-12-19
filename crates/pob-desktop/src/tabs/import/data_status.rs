@@ -2,7 +2,7 @@
 
 use gpui::{Div, FontWeight, div, prelude::*, px};
 use pob_core::Game;
-use pob_workbench::settings::DesktopStatus;
+use pob_session::settings::DesktopStatus;
 
 use crate::header::game_metadata::{GAMES, game_label};
 use crate::widgets::colors;

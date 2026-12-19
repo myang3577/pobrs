@@ -5,10 +5,10 @@ use std::time::Duration;
 use gpui::{App, Context, Div, Entity, Styled, Task, px};
 use pob_build::{BuildError, CancelToken, PreviewStatDelta};
 use pob_data_gen::game_data::ConfigOptionValue;
-use pob_workbench::{Workbench, WorkbenchError};
+use pob_session::{SessionError, Workbench};
 use rubigo::Theme;
 
-use crate::WorkbenchStore;
+use crate::SessionController;
 use crate::widgets::stat_deltas::render_stat_diff_section;
 
 /// The pause before the calculation, so that a pointer that passes over rows calculates nothing.
@@ -28,7 +28,7 @@ impl PreviewTarget {
         self,
         workbench: &Workbench,
         cancel: &CancelToken,
-    ) -> Result<Vec<PreviewStatDelta>, WorkbenchError> {
+    ) -> Result<Vec<PreviewStatDelta>, SessionError> {
         if cancel.is_canceled() {
             return Err(BuildError::Canceled.into());
         }
@@ -59,15 +59,15 @@ impl Drop for Request {
 }
 
 impl Preview {
-    /// Calculates the stat change of `target` in the build of `store`, or clears it for `None`.
+    /// Calculates the stat change of `target` in the build of `session`, or clears it for `None`.
     /// The same target in the same build keeps the change.
     pub(super) fn update(
         &mut self,
         target: Option<PreviewTarget>,
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         cx: &mut Context<Self>,
     ) {
-        let revision = store.read(cx).build_revision();
+        let revision = session.read(cx).build_revision();
         let key = target.map(|target| (target, revision));
         if key == self.key {
             return;
@@ -78,11 +78,11 @@ impl Preview {
         if let Some((target, _)) = key {
             let cancel = CancelToken::new();
             let token = cancel.clone();
-            let store = store.clone();
+            let session = session.clone();
             let task = cx.spawn(async move |preview, cx| {
                 cx.background_executor().timer(PREVIEW_DEBOUNCE).await;
-                let query = store.read_with(cx, |store, cx| {
-                    store.query(move |workbench| target.calculate(workbench, &token), cx)
+                let query = session.read_with(cx, |session, cx| {
+                    session.query(move |workbench| target.calculate(workbench, &token), cx)
                 });
                 let deltas = query.await.unwrap_or_default();
                 let _ = preview.update(cx, |preview, cx| {

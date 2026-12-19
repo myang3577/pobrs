@@ -7,16 +7,16 @@ use gpui::{
     SharedString, StatefulInteractiveElement, Subscription, Task, Window, div,
 };
 use pob_build::{CrucibleNode, ItemCraftPatch};
-use pob_workbench::WorkbenchError;
+use pob_session::SessionError;
 
 use super::{
     EditingDialog, ItemDialogEvent, apply_patch, cancel_button, card_layout, control_row,
     dialog_body, dialog_error, dialog_select, footer_button, item_modal, load, preview_card,
     show_preview,
 };
+use crate::session::SessionController;
 use crate::tabs::items::choice::Choice;
 use crate::widgets::item_card::{ItemCardView, ItemPreview, PreviewTarget};
-use crate::workbench::WorkbenchStore;
 
 /// The number of Crucible nodes.
 const NODES: usize = 5;
@@ -29,7 +29,7 @@ struct NodeField {
 
 /// The Add Crucible Modifier to Item dialog of an item.
 pub struct CrucibleDialog {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     item_id: u32,
     nodes: Vec<CrucibleNode>,
     load_error: Option<String>,
@@ -57,16 +57,16 @@ impl EditingDialog for CrucibleDialog {
 
 impl CrucibleDialog {
     /// The dialog of item `item_id`.
-    pub fn new(store: Entity<WorkbenchStore>, item_id: u32, cx: &mut Context<Self>) -> Self {
+    pub fn new(session: Entity<SessionController>, item_id: u32, cx: &mut Context<Self>) -> Self {
         let fields = (0..NODES).map(|index| Self::field(index, cx)).collect();
         let load = load(
-            &store,
+            &session,
             move |wb| wb.crucible_nodes(item_id),
             Self::loaded,
             cx,
         );
         Self {
-            store,
+            session,
             item_id,
             nodes: Vec::new(),
             load_error: None,
@@ -102,11 +102,7 @@ impl CrucibleDialog {
         }
     }
 
-    fn loaded(
-        &mut self,
-        result: Result<Vec<CrucibleNode>, WorkbenchError>,
-        cx: &mut Context<Self>,
-    ) {
+    fn loaded(&mut self, result: Result<Vec<CrucibleNode>, SessionError>, cx: &mut Context<Self>) {
         match result {
             Ok(nodes) => {
                 for (slot, node) in self.draft.iter_mut().zip(&nodes) {
@@ -133,17 +129,17 @@ impl CrucibleDialog {
         }
         let (item_id, selections) = (self.item_id, self.draft.clone());
         let task = self
-            .store
+            .session
             .read(cx)
             .query(move |wb| wb.crucible_preview(item_id, &selections), cx);
         self.preview_task = Some(cx.spawn(async move |dialog, cx| {
             let target = task.await.ok().as_deref().map(PreviewTarget::text);
             let _ = dialog.update(cx, |dialog, cx| {
-                let store = dialog.store.clone();
+                let session = dialog.session.clone();
                 show_preview(
                     &mut dialog.preview,
                     target.as_ref(),
-                    &store,
+                    &session,
                     |d: &mut Self| &mut d.preview,
                     cx,
                 );
@@ -160,11 +156,11 @@ impl CrucibleDialog {
         self.hovered.clone_from(&mod_id);
         let Some(mod_id) = mod_id else {
             self.hover_task = None;
-            let store = self.store.clone();
+            let session = self.session.clone();
             show_preview(
                 &mut self.hover_preview,
                 None,
-                &store,
+                &session,
                 |d: &mut Self| &mut d.hover_preview,
                 cx,
             );
@@ -172,7 +168,7 @@ impl CrucibleDialog {
         };
         let item_id = self.item_id;
         let task = self
-            .store
+            .session
             .read(cx)
             .query(move |wb| wb.crucible_mod_previews(item_id, &[mod_id]), cx);
         self.hover_task = Some(cx.spawn(async move |dialog, cx| {
@@ -183,11 +179,11 @@ impl CrucibleDialog {
                 Some(target)
             });
             let _ = dialog.update(cx, |dialog, cx| {
-                let store = dialog.store.clone();
+                let session = dialog.session.clone();
                 show_preview(
                     &mut dialog.hover_preview,
                     target.as_ref(),
-                    &store,
+                    &session,
                     |d: &mut Self| &mut d.hover_preview,
                     cx,
                 );
@@ -208,8 +204,8 @@ impl CrucibleDialog {
             crucible: Some(crucible),
             ..ItemCraftPatch::default()
         };
-        let store = self.store.clone();
-        apply_patch(self, &store, item_id, patch, cx);
+        let session = self.session.clone();
+        apply_patch(self, &session, item_id, patch, cx);
     }
 }
 
@@ -235,7 +231,7 @@ impl Render for CrucibleDialog {
                 },
             ));
         let card = self.preview.target().map(|target| {
-            let manifest = super::super::display::game_manifest(&self.store, cx);
+            let manifest = super::super::display::game_manifest(&self.session, cx);
             div().child(
                 ItemCardView::new(target.raw.clone(), self.preview.card().cloned())
                     .id("crucible-preview-card")
@@ -249,7 +245,7 @@ impl Render for CrucibleDialog {
                 dialog_body()
                     .child(card_layout(
                         fields,
-                        preview_card(&self.hover_preview, &self.store, cx),
+                        preview_card(&self.hover_preview, &self.session, cx),
                     ))
                     .children(card)
                     .children(dialog_error(self.load_error.as_deref())),

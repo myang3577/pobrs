@@ -10,7 +10,7 @@ use gpui::{
     SharedString, Stateful, Window, div, prelude::*, px,
 };
 use pob_build::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView};
-use pob_workbench::views::calcs_tab::{label_matches_search, section_width_px};
+use pob_session::views::calcs_tab::{label_matches_search, section_width_px};
 use rubigo::Theme;
 
 use super::cells::{CellFocus, active_outline, breakdown_button, search_match_color};

@@ -1,8 +1,8 @@
 //! `PoE` 2 multiple-choice variant node picker modal.
 
 use gpui::{AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Subscription};
-use pob_workbench::edit::tree_choices::TreeChoice;
-use pob_workbench::views::tree::nodes::NodeVariantView;
+use pob_session::edit::tree_choices::TreeChoice;
+use pob_session::views::tree::nodes::NodeVariantView;
 use rubigo::{Button, Select, SelectEvent};
 use rustc_hash::FxHashMap;
 
@@ -116,7 +116,7 @@ impl VariantPickerState {
         let access = modal.access;
         let close = |s: &mut Self| s.target.close();
         let alloc_entity = modal.cx.entity().downgrade();
-        let alloc_store = modal.store.clone();
+        let alloc_session = modal.session.clone();
 
         Some(
             closeable_modal(
@@ -145,8 +145,8 @@ impl VariantPickerState {
                             access(view).target.close();
                             cx.notify();
                         });
-                        alloc_store.update(cx, |store, cx| {
-                            store.make_tree_choice(choice, cx);
+                        alloc_session.update(cx, |session, cx| {
+                            session.make_tree_choice(choice, cx);
                         });
                     }),
             )
@@ -163,7 +163,7 @@ impl VariantPickerState {
 
 #[cfg(test)]
 mod tests {
-    use pob_workbench::views::tree::nodes::NodeVariantView;
+    use pob_session::views::tree::nodes::NodeVariantView;
 
     use super::variant_labels;
 

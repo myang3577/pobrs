@@ -6,9 +6,9 @@ use gpui::{
     px,
 };
 use pob_build::PassiveAttribute;
+use pob_session::edit::tree_choices::TreeChoice;
+use pob_session::views::tree::nodes::AttributeOptionView;
 use pob_tree_model::scene::NodeSet;
-use pob_workbench::edit::tree_choices::TreeChoice;
-use pob_workbench::views::tree::nodes::AttributeOptionView;
 use rubigo::{Button, Select, SelectEntry, SelectEvent, Theme};
 
 use super::{
@@ -177,7 +177,7 @@ impl AttributePickerState {
         let selected = self.selected;
         let access = modal.access;
         let alloc_entity = modal.cx.entity().downgrade();
-        let alloc_store = modal.store.clone();
+        let alloc_session = modal.session.clone();
         let close = |s: &mut Self| s.target.close();
 
         Some(
@@ -205,9 +205,9 @@ impl AttributePickerState {
                             state.target.close();
                             cx.notify();
                         });
-                        alloc_store.update(cx, |store, cx| {
-                            store.make_tree_choice(TreeChoice::PathAttribute { attribute }, cx);
-                            allocate_path_or_node(store, node_id, path, mode, cx);
+                        alloc_session.update(cx, |session, cx| {
+                            session.make_tree_choice(TreeChoice::PathAttribute { attribute }, cx);
+                            allocate_path_or_node(session, node_id, path, mode, cx);
                         });
                     }),
             )
@@ -244,8 +244,8 @@ fn render_attribute_tips(theme: &Theme) -> impl IntoElement {
 #[cfg(test)]
 mod tests {
     use pob_build::PassiveAttribute;
+    use pob_session::views::tree::nodes::AttributeOptionView;
     use pob_tree_model::scene::NodeSet;
-    use pob_workbench::views::tree::nodes::AttributeOptionView;
 
     use super::{HeldAttributeKeys, next_attribute, unlocked_attributes};
 

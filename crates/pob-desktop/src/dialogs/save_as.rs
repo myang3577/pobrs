@@ -16,8 +16,8 @@ use crate::dialogs::builds::rules::{
 };
 use crate::dialogs::form_helpers::labeled_field;
 use crate::dialogs::sets::render_error_box;
+use crate::session::SessionController;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
 
 /// Events emitted by [`SaveAsModal`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,7 +34,7 @@ enum FolderSort {
 
 /// The `Save` / `Save As` dialog: a build name and a folder of the saved-builds library.
 pub struct SaveAsModal {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     title: &'static str,
     list: SavedBuildList,
     loaded: bool,
@@ -54,8 +54,12 @@ impl EventEmitter<SaveAsEvent> for SaveAsModal {}
 
 impl SaveAsModal {
     /// Opens `Save As` (or `Save` when the active build is unnamed).
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let active_name = store
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let active_name = session
             .read(cx)
             .build()
             .and_then(|b| b.session.active_build_name.clone());
@@ -69,10 +73,10 @@ impl SaveAsModal {
 
         let (name_input, new_folder_input, sort_select, subscriptions) =
             init_save_as_controls(initial_name, window, cx);
-        let load_task = spawn_saved_list(&store, cx);
+        let load_task = spawn_saved_list(&session, cx);
 
         Self {
-            store,
+            session,
             title,
             list: SavedBuildList::default(),
             loaded: false,
@@ -175,8 +179,8 @@ impl SaveAsModal {
         self.error = None;
         let weak = cx.entity().downgrade();
         let target = next_path.clone();
-        self.store.update(cx, |store, cx| {
-            store.create_saved_folder(
+        self.session.update(cx, |session, cx| {
+            session.create_saved_folder(
                 next_path,
                 move |result, cx| {
                     let _ = weak.update(cx, |this, cx| {
@@ -210,8 +214,8 @@ impl SaveAsModal {
         self.busy = true;
         self.error = None;
         let weak = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.save_build(
+        self.session.update(cx, |session, cx| {
+            session.save_build(
                 target,
                 move |result, cx| {
                     let _ = weak.update(cx, |this, cx| {
@@ -446,10 +450,13 @@ fn init_save_as_controls(
     (name_input, new_folder_input, sort_select, subscriptions)
 }
 
-fn spawn_saved_list(store: &Entity<WorkbenchStore>, cx: &mut Context<SaveAsModal>) -> Task<()> {
-    let query = store
+fn spawn_saved_list(
+    session: &Entity<SessionController>,
+    cx: &mut Context<SaveAsModal>,
+) -> Task<()> {
+    let query = session
         .read(cx)
-        .query(pob_workbench::Workbench::list_saved_builds, cx);
+        .query(pob_session::Workbench::list_saved_builds, cx);
     cx.spawn(async move |this, cx| {
         let outcome = query.await;
         let _ = this.update(cx, |modal, cx| {

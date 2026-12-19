@@ -15,8 +15,8 @@ use super::list::{
 use super::prompt::SetPrompt;
 use super::{SetDrag, SetListRow, SetMeta, SetSource, sets_in_build};
 use crate::dialogs::form_helpers::InputCallbacks;
+use crate::session::SessionController;
 use crate::widgets::sets::set_title;
-use crate::workbench::WorkbenchStore;
 
 /// Callback invoked when a shared item set is dropped into the build pane.
 pub(crate) type SharedDropCallback<V> = Rc<dyn Fn(&mut V, u32, usize, &mut Context<V>)>;
@@ -38,7 +38,7 @@ pub(crate) enum BuildSetAction {
 
 /// Shared state and actions for a build set pane.
 pub(crate) struct BuildSetCore {
-    pub(crate) store: Entity<WorkbenchStore>,
+    pub(crate) session: Entity<SessionController>,
     pub(crate) kind: SetKind,
     pub(crate) selected_id: Option<u32>,
     pub(crate) prompt: Option<SetPrompt<BuildSetAction>>,
@@ -47,12 +47,12 @@ pub(crate) struct BuildSetCore {
 
 impl BuildSetCore {
     pub(crate) fn new<V: 'static>(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         kind: SetKind,
         cx: &mut Context<V>,
     ) -> Self {
         Self {
-            store,
+            session,
             kind,
             selected_id: None,
             prompt: None,
@@ -64,7 +64,7 @@ impl BuildSetCore {
         let Some(selected) = self.selected_id else {
             return;
         };
-        let still_present = self.store.read(cx).build().is_some_and(|build| {
+        let still_present = self.session.read(cx).build().is_some_and(|build| {
             sets_in_build(build, self.kind)
                 .0
                 .iter()
@@ -77,7 +77,7 @@ impl BuildSetCore {
 
     pub(crate) fn selected_title(&self, cx: &App) -> Option<(u32, String)> {
         let id = self.selected_id?;
-        let build = self.store.read(cx).build()?;
+        let build = self.session.read(cx).build()?;
         let (items, _) = sets_in_build(build, self.kind);
         items
             .into_iter()
@@ -86,14 +86,14 @@ impl BuildSetCore {
     }
 
     pub(crate) fn set_count(&self, cx: &App) -> usize {
-        self.store
+        self.session
             .read(cx)
             .build()
             .map_or(0, |build| sets_in_build(build, self.kind).0.len())
     }
 
     pub(crate) fn active_id(&self, cx: &App) -> Option<u32> {
-        self.store
+        self.session
             .read(cx)
             .build()
             .map(|build| sets_in_build(build, self.kind).1)
@@ -256,11 +256,13 @@ impl BuildSetCore {
         };
 
         let title = trimmed.unwrap_or_default();
-        self.store.update(cx, |store, cx| match action {
-            BuildSetAction::New => store.create_set(kind, title, activate, on_done, cx),
-            BuildSetAction::Copy(id) => store.duplicate_set(kind, id, title, activate, on_done, cx),
-            BuildSetAction::Rename(id) => store.rename_set(kind, id, title, on_done, cx),
-            BuildSetAction::Delete(id) => store.delete_set(kind, id, on_done, cx),
+        self.session.update(cx, |session, cx| match action {
+            BuildSetAction::New => session.create_set(kind, title, activate, on_done, cx),
+            BuildSetAction::Copy(id) => {
+                session.duplicate_set(kind, id, title, activate, on_done, cx);
+            }
+            BuildSetAction::Rename(id) => session.rename_set(kind, id, title, on_done, cx),
+            BuildSetAction::Delete(id) => session.delete_set(kind, id, on_done, cx),
         });
         cx.notify();
     }
@@ -300,8 +302,8 @@ impl BuildSetCore {
     pub(crate) fn activate<V: 'static>(&self, id: u32, cx: &mut Context<V>) {
         if self.active_id(cx) != Some(id) {
             let kind = self.kind;
-            self.store
-                .update(cx, |store, cx| store.select_set(kind, id, cx));
+            self.session
+                .update(cx, |session, cx| session.select_set(kind, id, cx));
         }
     }
 
@@ -312,7 +314,7 @@ impl BuildSetCore {
         access: fn(&mut V) -> &mut Self,
         cx: &mut Context<V>,
     ) {
-        let Some(build) = self.store.read(cx).build() else {
+        let Some(build) = self.session.read(cx).build() else {
             return;
         };
         let (items, _) = sets_in_build(build, self.kind);
@@ -329,8 +331,8 @@ impl BuildSetCore {
         let to = u32::try_from(to_ix + 1).unwrap_or(1);
         let kind = self.kind;
         let view_weak = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.move_set(
+        self.session.update(cx, |session, cx| {
+            session.move_set(
                 kind,
                 from,
                 to,

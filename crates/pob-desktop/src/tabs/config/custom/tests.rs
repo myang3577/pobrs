@@ -2,7 +2,7 @@
 
 use pob_build::CustomModifierInput;
 use pob_fixtures::DesktopFixture;
-use pob_workbench::Workbench;
+use pob_session::Workbench;
 
 use super::{GroupsSend, send_groups};
 

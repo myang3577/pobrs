@@ -41,7 +41,7 @@ fn typing_checks_the_text_and_enter_imports(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("import_box_enter") else {
         return;
     };
-    let (_, store, tab, cx) = open_import(&fixture, cx);
+    let (_, session, tab, cx) = open_import(&fixture, cx);
     let handle = tab.read_with(cx, ImportTab::import_focus_handle);
     cx.update(|window, cx| window.focus(&handle, cx));
     cx.simulate_input(POE1_XML);
@@ -50,10 +50,10 @@ fn typing_checks_the_text_and_enter_imports(cx: &mut TestAppContext) {
 
     press_enter(&tab, cx);
     assert!(
-        notice(&store, cx).starts_with("Imported PoE 1"),
+        notice(&session, cx).starts_with("Imported PoE 1"),
         "{}",
-        notice(&store, cx)
+        notice(&session, cx)
     );
-    let level = store.read_with(cx, |store, _| store.build().map(|b| b.level));
+    let level = session.read_with(cx, |session, _| session.build().map(|b| b.level));
     assert_eq!(level, Some(90));
 }

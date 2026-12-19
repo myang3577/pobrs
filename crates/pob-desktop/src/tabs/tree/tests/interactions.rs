@@ -16,8 +16,8 @@ use crate::tabs::tree::{ClearPointer, CopyNode};
 fn hover_loads_stat_diffs_refund_marks_and_ctrl_d_toggles_visibility(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        opened.store.update(opened.cx, |store, cx| {
-            store.run_edit(|wb| wb.allocate_passive_nodes(&[2, 3], 0), cx);
+        opened.session.update(opened.cx, |session, cx| {
+            session.run_edit(|wb| wb.allocate_passive_nodes(&[2, 3], 0), cx);
         });
         settle(opened.cx);
 
@@ -47,8 +47,8 @@ fn hover_loads_stat_diffs_refund_marks_and_ctrl_d_toggles_visibility(cx: &mut Te
                 .tab
                 .read_with(opened.cx, |tab, _| tab.diff.show_diffs())
         );
-        assert!(!opened.store.read_with(opened.cx, |store, _| {
-            store
+        assert!(!opened.session.read_with(opened.cx, |session, _| {
+            session
                 .build()
                 .is_none_or(|b| b.view_state.tree_view.show_stat_differences)
         }));
@@ -128,16 +128,16 @@ fn poe2_ctrl_shift_click_allocates_into_weapon_sets(cx: &mut TestAppContext) {
             ..Modifiers::none()
         };
         click_node(&mut opened, 2, MouseButton::Left, mods)?;
-        let ws1 = opened.store.read_with(opened.cx, |store, _| {
-            store
+        let ws1 = opened.session.read_with(opened.cx, |session, _| {
+            session
                 .build()
                 .map_or_else(Vec::new, |b| b.weapon_set_nodes[0].clone())
         });
         assert!(ws1.contains(&2));
 
         click_node(&mut opened, 3, MouseButton::Right, mods)?;
-        let ws2 = opened.store.read_with(opened.cx, |store, _| {
-            store
+        let ws2 = opened.session.read_with(opened.cx, |session, _| {
+            session
                 .build()
                 .map_or_else(Vec::new, |b| b.weapon_set_nodes[1].clone())
         });
@@ -151,8 +151,8 @@ fn poe2_ctrl_shift_click_allocates_into_weapon_sets(cx: &mut TestAppContext) {
 fn mastery_selector_and_socket_popover_open_on_expected_clicks(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        opened.store.update(opened.cx, |store, cx| {
-            store.run_edit(|wb| wb.allocate_passive_nodes(&[2], 0), cx);
+        opened.session.update(opened.cx, |session, cx| {
+            session.run_edit(|wb| wb.allocate_passive_nodes(&[2], 0), cx);
         });
         settle(opened.cx);
 
@@ -175,8 +175,8 @@ fn mastery_selector_and_socket_popover_open_on_expected_clicks(cx: &mut TestAppC
                 .read_with(opened.cx, |tab, _| tab.socket_popover.is_open())
         );
 
-        opened.store.update(opened.cx, |store, cx| {
-            store.run_edit(|wb| wb.allocate_passive_nodes(&[5], 0), cx);
+        opened.session.update(opened.cx, |session, cx| {
+            session.run_edit(|wb| wb.allocate_passive_nodes(&[5], 0), cx);
         });
         settle(opened.cx);
         click_node(&mut opened, 5, MouseButton::Right, Modifiers::none())?;
@@ -295,8 +295,8 @@ fn ctrl_and_shift_tooltip_hiding_and_saved_camera_debounce(cx: &mut TestAppConte
             .background_executor
             .advance_clock(Duration::from_millis(450));
         settle(opened.cx);
-        let saved_view = opened.store.read_with(opened.cx, |store, _| {
-            store.build().map(|b| b.view_state.tree_view.clone())
+        let saved_view = opened.session.read_with(opened.cx, |session, _| {
+            session.build().map(|b| b.view_state.tree_view.clone())
         });
         let saved_view = saved_view.ok_or("no build")?;
         assert!(saved_view.zoom_x.abs() > 0.0 || saved_view.zoom_y.abs() > 0.0);

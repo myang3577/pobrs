@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Window, div,
     px,
 };
-use pob_workbench::edit::tree_choices::TreeChoice;
+use pob_session::edit::tree_choices::TreeChoice;
 use rubigo::{Button, TextArea, Theme};
 
 use super::{GenerationScoped, ModalContext, TargetSlot, cancel_modal_button, closeable_modal};
@@ -73,7 +73,7 @@ impl NodeNoteState {
         let close = |s: &mut Self| s.target.close();
         let save_entity = modal.cx.entity().downgrade();
         let save_input = self.input.clone();
-        let save_store = modal.store.clone();
+        let save_session = modal.session.clone();
 
         Some(
             closeable_modal("node-note-modal", title, true, access, close, modal.cx)
@@ -96,8 +96,8 @@ impl NodeNoteState {
                         access(view).target.close();
                         cx.notify();
                     });
-                    save_store.update(cx, |store, cx| {
-                        store.make_tree_choice(TreeChoice::NodeNote { node_id, text }, cx);
+                    save_session.update(cx, |session, cx| {
+                        session.make_tree_choice(TreeChoice::NodeNote { node_id, text }, cx);
                     });
                 }))
                 .footer(cancel_modal_button("node-note-cancel", access, close, modal.cx))

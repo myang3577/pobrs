@@ -5,7 +5,7 @@ use gpui::{
     px, rgb,
 };
 use pob_build::{ItemComparison, PreviewStatDelta};
-use pob_workbench::views::items::pool::comparison_heading;
+use pob_session::views::items::pool::comparison_heading;
 use rubigo::Theme;
 
 use crate::widgets::colors;

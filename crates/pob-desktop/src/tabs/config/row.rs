@@ -2,12 +2,12 @@
 
 use pob_build::{ConfigChoiceView, ConfigOptionView, ConfigSectionView};
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
-use pob_workbench::BuildView;
-use pob_workbench::views::config_tab::tooltip::{TooltipLine, locked, preview_value, shown};
-use pob_workbench::views::config_tab::visible::{
+use pob_session::BuildView;
+use pob_session::views::config_tab::tooltip::{TooltipLine, locked, preview_value, shown};
+use pob_session::views::config_tab::visible::{
     CUSTOM_MODIFIERS, CatalogRow, VisibleOption, visible_sections,
 };
-use pob_workbench::views::config_tab::{
+use pob_session::views::config_tab::{
     OptionRow, OptionValue, list_choices, selected_boss_preset, value_text,
 };
 
@@ -173,7 +173,7 @@ pub(crate) fn tooltip_lines(
     pointed: Option<usize>,
     build: &BuildView,
 ) -> Vec<TooltipLine> {
-    pob_workbench::views::config_tab::tooltip::tooltip_lines(
+    pob_session::views::config_tab::tooltip::tooltip_lines(
         &option.option,
         option.invalid,
         build,

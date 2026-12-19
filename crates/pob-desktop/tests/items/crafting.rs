@@ -141,8 +141,8 @@ fn slide(shell: &mut ItemsShell<'_>, selector: &str, fraction: f32) {
 
 fn revision(shell: &mut ItemsShell<'_>) -> u64 {
     shell
-        .store
-        .read_with(shell.cx, |store, _| store.build_revision())
+        .session
+        .read_with(shell.cx, |session, _| session.build_revision())
 }
 
 #[gpui::test]

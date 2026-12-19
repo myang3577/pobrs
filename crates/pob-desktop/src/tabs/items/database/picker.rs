@@ -3,7 +3,7 @@
 
 use gpui::{AppContext, Context, Entity, SharedString, Subscription, Window};
 use pob_core::Game;
-use pob_workbench::views::items::database::{
+use pob_session::views::items::database::{
     CatalogItem, CharacterLimits, DatabaseFilters, DatabaseKind, RequirementFilter, SearchMode,
     SourceFilter, filter_items, league_options, slot_filters_for_game, sort_by_change,
     sources_for_game, type_options,

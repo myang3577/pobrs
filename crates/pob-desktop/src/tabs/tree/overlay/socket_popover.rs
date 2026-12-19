@@ -4,13 +4,13 @@ use gpui::{
     AnyElement, Context, Entity, IntoElement, MouseButton, ParentElement, Pixels, Point, Styled,
     anchored, deferred, div, prelude::*, px, white,
 };
-use pob_workbench::BuildView;
-use pob_workbench::edit::tree_choices::TreeChoice;
+use pob_session::BuildView;
+use pob_session::edit::tree_choices::TreeChoice;
 use rubigo::{Button, Theme};
 
 use super::super::choices::ModalContext;
+use crate::session::SessionController;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
 
 /// Target socket for [`SocketPopoverState`].
 #[derive(Debug, Clone, PartialEq)]
@@ -65,7 +65,7 @@ impl SocketPopoverState {
         let target = self.target.as_ref()?;
         let theme = Theme::get(modal.cx);
         let access = modal.access;
-        let options = render_socket_options(build, target.node_id, modal.store, access, modal.cx);
+        let options = render_socket_options(build, target.node_id, modal.session, access, modal.cx);
         let close_entity = modal.cx.entity().downgrade();
         let outside_entity = modal.cx.entity().downgrade();
 
@@ -135,7 +135,7 @@ impl SocketPopoverState {
 fn render_socket_options<V: 'static>(
     build: &BuildView,
     node_id: u32,
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     access: fn(&mut V) -> &mut SocketPopoverState,
     cx: &Context<V>,
 ) -> impl IntoElement {
@@ -157,11 +157,11 @@ fn render_socket_options<V: 'static>(
     }
 
     let make_pick = |item_id: Option<u32>| {
-        let pick_store = store.clone();
+        let pick_session = session.clone();
         let pick_entity = cx.entity().downgrade();
         move |cx: &mut gpui::App| {
-            pick_store.update(cx, |store, cx| {
-                store.make_tree_choice(TreeChoice::Jewel { node_id, item_id }, cx);
+            pick_session.update(cx, |session, cx| {
+                session.make_tree_choice(TreeChoice::Jewel { node_id, item_id }, cx);
             });
             let _ = pick_entity.update(cx, |view, cx| {
                 access(view).close();

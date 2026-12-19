@@ -2,7 +2,7 @@
 
 use gpui::Context;
 use pob_build::GemOption;
-use pob_workbench::gems::GemSocket;
+use pob_session::gems::GemSocket;
 
 use super::super::previews::{query_choice_preview, query_socketed_tooltip};
 use super::GemSelect;
@@ -28,18 +28,18 @@ impl GemSelect {
         self.choice_preview = None;
 
         let (game, revision, default_quality, show_diffs) = {
-            let store = self.store.read(cx);
-            let (qual, diffs) = store.build().map_or((0, true), |b| {
+            let session = self.session.read(cx);
+            let (qual, diffs) = session.build().map_or((0, true), |b| {
                 (
                     b.gem_options.default_gem_quality,
                     b.view_state.show_item_stat_differences,
                 )
             });
-            (store.active_game(), store.build_revision(), qual, diffs)
+            (session.active_game(), session.build_revision(), qual, diffs)
         };
         let expected_id = opt.gem_id.clone();
         let task = query_choice_preview(
-            self.store.read(cx),
+            self.session.read(cx),
             game,
             self.group_index,
             self.gem_index,
@@ -55,7 +55,7 @@ impl GemSelect {
             let loaded = task.await;
             let _ = this.update(cx, |select, cx| {
                 if select.choice_preview_id.as_deref() == Some(expected_id.as_str())
-                    && select.store.read(cx).build_revision() == revision
+                    && select.session.read(cx).build_revision() == revision
                 {
                     select.choice_preview = Some(loaded);
                     cx.notify();
@@ -69,15 +69,15 @@ impl GemSelect {
             return;
         };
         let (game, revision) = {
-            let store = self.store.read(cx);
-            (store.active_game(), store.build_revision())
+            let session = self.session.read(cx);
+            (session.active_game(), session.build_revision())
         };
         if self.closed_tooltip.is_some() && self.closed_tooltip_rev == revision {
             return;
         }
         self.closed_tooltip_rev = revision;
         let task = query_socketed_tooltip(
-            self.store.read(cx),
+            self.session.read(cx),
             game,
             GemSocket {
                 group_index: self.group_index,
@@ -90,7 +90,7 @@ impl GemSelect {
         self.closed_tooltip_task = Some(cx.spawn(async move |this, cx| {
             let loaded = task.await;
             let _ = this.update(cx, |select, cx| {
-                if select.store.read(cx).build_revision() == revision {
+                if select.session.read(cx).build_revision() == revision {
                     select.closed_tooltip = Some(loaded);
                     cx.notify();
                 }

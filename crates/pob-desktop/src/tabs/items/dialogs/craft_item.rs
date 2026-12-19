@@ -11,8 +11,8 @@ use gpui::{
 };
 use pob_build::BaseItemOption;
 use pob_core::Game;
-use pob_workbench::WorkbenchError;
-use pob_workbench::views::items::crafting::craft_item::{
+use pob_session::SessionError;
+use pob_session::views::items::crafting::craft_item::{
     CraftChoice, CraftRarity, base_types, bases_of_type, chosen_entry, crafted_item_text,
     needs_text_edit,
 };
@@ -21,9 +21,9 @@ use rubigo::{TextInput, TextInputEvent, Theme};
 use super::{
     EditingDialog, ItemDialogEvent, apply_edit, cancel_button, dialog_error, footer_button, load,
 };
+use crate::session::SessionController;
 use crate::tabs::items::choice::{self, Choice};
 use crate::tabs::items::hover::tagged;
-use crate::workbench::WorkbenchStore;
 
 /// Width of the dialog.
 const WIDTH: f32 = 480.;
@@ -34,7 +34,7 @@ const RARITY_WIDTH: f32 = 100.;
 
 /// The Craft Item dialog.
 pub struct CraftItemDialog {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     game: Game,
     bases: Vec<BaseItemOption>,
     load_error: Option<String>,
@@ -59,14 +59,14 @@ impl EditingDialog for CraftItemDialog {
 }
 
 impl CraftItemDialog {
-    /// The dialog of the active game of `store`, which starts from the choices of `kept`.
+    /// The dialog of the active game of `session`, which starts from the choices of `kept`.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         kept: Rc<RefCell<CraftChoice>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let game = store.read(cx).active_game();
+        let game = session.read(cx).active_game();
         let draft = kept.borrow().clone();
         let (rarity, rarity_sub) = Choice::new(
             choice::select("craft-rarity", "Rarity", cx),
@@ -108,9 +108,14 @@ impl CraftItemDialog {
                 d.draft.name = input.read(cx).text().to_string();
             }
         });
-        let load = load(&store, move |wb| wb.list_base_items(game), Self::loaded, cx);
+        let load = load(
+            &session,
+            move |wb| wb.list_base_items(game),
+            Self::loaded,
+            cx,
+        );
         let mut dialog = Self {
-            store,
+            session,
             game,
             bases: Vec::new(),
             load_error: None,
@@ -136,7 +141,7 @@ impl CraftItemDialog {
 
     fn loaded(
         &mut self,
-        result: Result<Vec<BaseItemOption>, WorkbenchError>,
+        result: Result<Vec<BaseItemOption>, SessionError>,
         cx: &mut Context<Self>,
     ) {
         match result {
@@ -206,8 +211,8 @@ impl CraftItemDialog {
         } else {
             ItemDialogEvent::Opened
         };
-        let store = self.store.clone();
-        apply_edit(self, &store, move |wb| wb.open_item_text(&raw), done, cx);
+        let session = self.session.clone();
+        apply_edit(self, &session, move |wb| wb.open_item_text(&raw), done, cx);
     }
 
     /// A row of the field grid: `label`, right-aligned, and `control`.

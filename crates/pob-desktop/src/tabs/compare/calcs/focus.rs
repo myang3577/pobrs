@@ -2,7 +2,7 @@
 //! breakdown as a hover does.
 
 use gpui::{Context, Window};
-use pob_workbench::views::compare::calcs::CompareCalcSection;
+use pob_session::views::compare::calcs::CompareCalcSection;
 
 use super::CompareCalcs;
 use super::side::Side;
@@ -57,7 +57,7 @@ impl CompareCalcs {
     #[cfg(test)]
     pub(in crate::tabs::compare) fn row_focus(
         &self,
-        row: &pob_workbench::views::compare::calcs::CompareCalcRow,
+        row: &pob_session::views::compare::calcs::CompareCalcRow,
     ) -> Option<gpui::FocusHandle> {
         let row = FocusKey::row(&row.label, row.cell_id.as_deref());
         self.focus.handle(|key| Some(key) == row.as_ref())

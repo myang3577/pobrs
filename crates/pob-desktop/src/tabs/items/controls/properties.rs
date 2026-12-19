@@ -8,8 +8,8 @@ use gpui::{
 };
 use pob_build::{ClusterPatch, ItemCraftPatch};
 use pob_core::Game;
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::properties::{
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::properties::{
     INFLUENCE_TIP, MAX_QUALITY, catalysts, chosen_influences, full_catalyst_quality,
     max_catalyst_quality, picked_influences,
 };

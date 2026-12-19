@@ -20,7 +20,7 @@ use gpui::{
 };
 use pob_core::item::card::ItemCard;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_workbench::views::items::card::{ItemArtRarity, ItemDisplay, ItemRarity, ResolvedBase};
+use pob_session::views::items::card::{ItemArtRarity, ItemDisplay, ItemRarity, ResolvedBase};
 use rubigo::Theme;
 
 pub use self::diffs::ItemDiffSection;

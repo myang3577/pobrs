@@ -137,8 +137,8 @@ fn disabling_and_rebuilding_changes_stats_and_keeps_the_buffs(cx: &mut TestAppCo
     };
     test.import_support();
     let life = |test: &mut PartyTest<'_>| {
-        test.store.read_with(test.cx, |store, _| {
-            store
+        test.session.read_with(test.cx, |session, _| {
+            session
                 .build()
                 .and_then(|build| build.stats.get("Life").copied())
         })
@@ -152,12 +152,12 @@ fn disabling_and_rebuilding_changes_stats_and_keeps_the_buffs(cx: &mut TestAppCo
             .is_some_and(|(disabled, buffed)| disabled < buffed)
     );
     let revision = test
-        .store
-        .read_with(test.cx, |store, _| store.build_revision());
+        .session
+        .read_with(test.cx, |session, _| session.build_revision());
     test.click("party-disable-effects");
     assert!(
-        test.store
-            .read_with(test.cx, |store, _| store.build_revision())
+        test.session
+            .read_with(test.cx, |session, _| session.build_revision())
             > revision
     );
     assert!(test.text(PartyBox::Aura).starts_with("Vitality"));

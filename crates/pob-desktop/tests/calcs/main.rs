@@ -14,9 +14,9 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_desktop::actions::{SelectTab4, bind_keys};
 use pob_desktop::tabs::TabId;
 use pob_desktop::tabs::calcs::{CalcsOverlays, CalcsTab};
-use pob_desktop::{DesktopApp, WorkbenchStore, register_quit_handler};
+use pob_desktop::{DesktopApp, SessionController, register_quit_handler};
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree, level_one_spell_skill};
-use pob_workbench::Workbench;
+use pob_session::Workbench;
 use serde_json::{Value, json};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -101,7 +101,7 @@ fn check(result: &TestResult) {
 
 struct Shell<'a> {
     app: Entity<DesktopApp>,
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     visual: &'a mut VisualTestContext,
 }
 
@@ -185,13 +185,17 @@ fn open_calcs_shell(
     cx.update(rubigo::init)?;
     cx.update(bind_keys);
     cx.update(register_quit_handler);
-    let store = cx.new(|_| WorkbenchStore::from_workbench(workbench));
-    let window_store = store.clone();
+    let session = cx.new(|_| SessionController::from_workbench(workbench));
+    let window_session = session.clone();
     let (app, visual) =
-        cx.add_window_view(move |window, cx| DesktopApp::new(window_store, window, cx));
+        cx.add_window_view(move |window, cx| DesktopApp::new(window_session, window, cx));
     visual.update(|window, _| window.activate_window());
     visual.dispatch_action(SelectTab4);
-    let mut shell = Shell { app, store, visual };
+    let mut shell = Shell {
+        app,
+        session,
+        visual,
+    };
     shell.settle();
     Ok(shell)
 }
@@ -228,8 +232,8 @@ fn another_group_calculates_without_changing_the_build(cx: &mut TestAppContext) 
     check(&(|| -> TestResult {
         let fixture = DesktopFixture::new("calcs_group")?;
         let mut shell = open_calcs(&fixture, cx)?;
-        let before = shell.store.read_with(shell.visual, |store, _| {
-            store
+        let before = shell.session.read_with(shell.visual, |session, _| {
+            session
                 .build()
                 .map(|build| (build.main_socket_group, build.stats.clone()))
         });
@@ -242,8 +246,8 @@ fn another_group_calculates_without_changing_the_build(cx: &mut TestAppContext) 
             select.selected_label().map(str::to_owned)
         });
         assert_eq!(label.as_deref(), Some("Blaze"));
-        let after = shell.store.read_with(shell.visual, |store, _| {
-            store.build().map(|build| {
+        let after = shell.session.read_with(shell.visual, |session, _| {
+            session.build().map(|build| {
                 (
                     (build.main_socket_group, build.stats.clone()),
                     build.view_state.calcs.skill_number,
@@ -276,8 +280,10 @@ fn a_new_mode_is_kept_in_the_build(cx: &mut TestAppContext) {
         shell.settle();
         shell.visual.simulate_keystrokes("home enter");
         shell.settle();
-        let saved = shell.store.read_with(shell.visual, |store, _| {
-            store.build().map(|build| build.view_state.calcs.buff_mode)
+        let saved = shell.session.read_with(shell.visual, |session, _| {
+            session
+                .build()
+                .map(|build| build.view_state.calcs.buff_mode)
         });
         assert_eq!(saved, Some(CalcMode::Unbuffed));
         assert_eq!(
@@ -331,8 +337,8 @@ fn view_skill_details_collapse_is_kept_in_the_build(cx: &mut TestAppContext) {
         let fixture = DesktopFixture::new("calcs_details")?;
         let mut shell = open_calcs(&fixture, cx)?;
         shell.click("calcs-skill-details-toggle")?;
-        let collapsed = shell.store.read_with(shell.visual, |store, _| {
-            store
+        let collapsed = shell.session.read_with(shell.visual, |session, _| {
+            session
                 .build()
                 .map(|build| build.view_state.calcs.skill_select_collapsed)
         });
@@ -347,9 +353,9 @@ fn a_build_load_closes_the_overlays(cx: &mut TestAppContext) {
         let fixture = DesktopFixture::new("calcs_load")?;
         let mut shell = open_calcs(&fixture, cx)?;
         let overlays = shell.pop_out_life()?;
-        shell
-            .store
-            .update(shell.visual, |store, cx| store.new_build(Game::Poe1, cx));
+        shell.session.update(shell.visual, |session, cx| {
+            session.new_build(Game::Poe1, cx);
+        });
         shell.settle();
         assert!(overlays.read_with(shell.visual, |o, _| o.is_empty()));
         Ok(())
@@ -372,12 +378,14 @@ fn an_overlay_keeps_the_new_group_after_a_refresh_of_the_old_group(cx: &mut Test
 
         // A refresh of the overlay for group 1 starts, and group 2 is picked before it ends.
         let revision = shell
-            .store
-            .read_with(shell.visual, |store, _| store.build_revision());
-        shell.store.update(shell.visual, WorkbenchStore::refresh);
+            .session
+            .read_with(shell.visual, |session, _| session.build_revision());
+        shell
+            .session
+            .update(shell.visual, SessionController::refresh);
         while shell
-            .store
-            .read_with(shell.visual, |store, _| store.build_revision())
+            .session
+            .read_with(shell.visual, |session, _| session.build_revision())
             == revision
         {
             assert!(shell.visual.executor().tick(), "the refresh ends");
@@ -389,8 +397,8 @@ fn an_overlay_keeps_the_new_group_after_a_refresh_of_the_old_group(cx: &mut Test
             }
         });
         let saved = |shell: &Shell<'_>| {
-            shell.store.read_with(shell.visual, |store, _| {
-                store
+            shell.session.read_with(shell.visual, |session, _| {
+                session
                     .build()
                     .map(|build| build.view_state.calcs.skill_number)
             })
@@ -401,8 +409,8 @@ fn an_overlay_keeps_the_new_group_after_a_refresh_of_the_old_group(cx: &mut Test
         shell.settle();
 
         let target = calcs.read_with(shell.visual, |tab, _| tab.options().target(Some(1)));
-        let expected = shell.store.read_with(shell.visual, |store, _| {
-            store.workbench().inspect_calcs(&target, None)
+        let expected = shell.session.read_with(shell.visual, |session, _| {
+            session.workbench().inspect_calcs(&target, None)
         })?;
         let expected = expected
             .sections

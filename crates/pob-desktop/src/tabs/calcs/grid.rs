@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, Bounds, Context, Div, Pixels, Size, Stateful, Window, div, prelude::*, px};
 use pob_build::CalcSectionView;
-use pob_workbench::views::calcs_tab::{
+use pob_session::views::calcs_tab::{
     CalcsLayout, LayoutCard, estimate_card_height, layout_calc_cards,
 };
 use rubigo::{Scrollbar, Theme};
@@ -234,8 +234,8 @@ impl CalcsTab {
     }
 
     pub(super) fn render_grid(&self, _: &mut Window, cx: &Context<Self>) -> impl IntoElement {
-        let store = self.store.read(cx);
-        let cards = store.build().map(|build| {
+        let session = self.session.read(cx);
+        let cards = session.build().map(|build| {
             let inspected = self.inspection.inspected(self.query.as_ref(), build);
             let details = build.evaluated.then(|| {
                 self.render_details(build, &inspected, cx)

@@ -3,7 +3,7 @@
 
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, div, prelude::*, px};
 use pob_build::ComparedItemPlace;
-use pob_workbench::views::compare::items::{ItemRow, ItemSide, MISSING_NODE_TEXT, SlotDiff};
+use pob_session::views::compare::items::{ItemRow, ItemSide, MISSING_NODE_TEXT, SlotDiff};
 use rubigo::{Button, Theme};
 
 use super::{CompareItems, HoverTarget, diff_color, place_key};

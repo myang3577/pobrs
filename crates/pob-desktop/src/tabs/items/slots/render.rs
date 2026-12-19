@@ -7,7 +7,7 @@ use gpui::{
     Styled, Window, div, prelude::*, px,
 };
 use pob_core::Game;
-use pob_workbench::views::items::slots::{
+use pob_session::views::items::slots::{
     WICKERMAN_FIRST_SLOT, activation_tooltip, has_planner_note, is_toggleable_consumable_slot,
     rune_slot_label,
 };
@@ -99,8 +99,8 @@ impl ItemsTab {
                         .on_click(cx.listener(move |tab, _, _, cx| {
                             let current = tab.build(cx).map(|b| b.sets.weapon_set);
                             if current != Some(set) {
-                                tab.store.update(cx, |store, cx| {
-                                    store.run_edit(move |wb| wb.set_weapon_set(set), cx);
+                                tab.session.update(cx, |session, cx| {
+                                    session.run_edit(move |wb| wb.set_weapon_set(set), cx);
                                 });
                             }
                         })),
@@ -120,7 +120,7 @@ impl ItemsTab {
     }
 
     fn render_equipment(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let game = self.store.read(cx).active_game();
+        let game = self.session.read(cx).active_game();
         let header = div()
             .flex()
             .items_center()
@@ -160,8 +160,8 @@ impl ItemsTab {
                 .disabled(active.is_none())
                 .on_change(cx.listener(move |tab, _, _, cx| {
                     let slot = toggle_slot.clone();
-                    tab.store.update(cx, |store, cx| {
-                        store.run_edit(move |wb| wb.toggle_flask(&slot), cx);
+                    tab.session.update(cx, |session, cx| {
+                        session.run_edit(move |wb| wb.toggle_flask(&slot), cx);
                     });
                 })),
             )

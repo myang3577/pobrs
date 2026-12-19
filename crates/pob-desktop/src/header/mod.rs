@@ -11,7 +11,7 @@ use gpui::{
     Subscription, Window, div, prelude::*, px, white,
 };
 use pob_core::Game;
-use pob_workbench::BuildView;
+use pob_session::BuildView;
 use rubigo::{Button, NumberField, NumberFieldEvent, Theme};
 
 use class_selects::ClassSelects;
@@ -22,8 +22,8 @@ use loadouts::{LoadoutsAction, LoadoutsDropdown};
 use point_summary::render_point_summary;
 use rubigo::TextTooltip;
 
+use crate::session::SessionController;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
 
 const MIN_LEVEL: f64 = 1.0;
 const MAX_LEVEL: f64 = 100.0;
@@ -54,7 +54,7 @@ pub enum HeaderEvent {
 /// Top bar with game switcher, file/history actions, build name, point summary, level, and
 /// class/ascendancy/bloodline selectors.
 pub struct HeaderView {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     level_field: Entity<NumberField>,
     class_selects: ClassSelects,
     loadouts: LoadoutsDropdown,
@@ -64,9 +64,13 @@ pub struct HeaderView {
 impl EventEmitter<HeaderEvent> for HeaderView {}
 
 impl HeaderView {
-    /// Creates the header view bound to `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let initial_level = store
+    /// Creates the header view bound to `session`.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let initial_level = session
             .read(cx)
             .build()
             .map_or(1.0, |build| f64::from(build.level));
@@ -84,7 +88,7 @@ impl HeaderView {
             Self::on_bloodline_selected,
         );
         let loadouts = LoadoutsDropdown::new(
-            store.clone(),
+            session.clone(),
             |this: &mut Self| &mut this.loadouts,
             |_, action, cx| match action {
                 LoadoutsAction::Manage => cx.emit(HeaderEvent::OpenManageLoadouts),
@@ -94,7 +98,7 @@ impl HeaderView {
         );
 
         let subscriptions = vec![
-            cx.observe(&store, |this, _, cx| this.sync_controls(cx)),
+            cx.observe(&session, |this, _, cx| this.sync_controls(cx)),
             cx.subscribe(&level_field, |this, _, event, cx| {
                 if let NumberFieldEvent::Commit(Some(value)) = *event {
                     #[expect(
@@ -109,7 +113,7 @@ impl HeaderView {
         ];
 
         let mut header = Self {
-            store,
+            session,
             level_field,
             class_selects,
             loadouts,
@@ -121,8 +125,8 @@ impl HeaderView {
 
     fn sync_controls(&mut self, cx: &mut Context<Self>) {
         let (build_snapshot, ascendancies) = {
-            let store = self.store.read(cx);
-            (store.build().cloned(), store.ascendancies().to_vec())
+            let session = self.session.read(cx);
+            (session.build().cloned(), session.ascendancies().to_vec())
         };
         if let Some(build) = &build_snapshot {
             let level = Some(f64::from(build.level));
@@ -143,18 +147,18 @@ impl HeaderView {
     }
 
     fn commit_level(&self, level: Option<u32>, cx: &mut Context<Self>) {
-        let Some(build) = self.store.read(cx).build().cloned() else {
+        let Some(build) = self.session.read(cx).build().cloned() else {
             return;
         };
         let class_name = current_class_name(&build);
         let bandit = bandit_of(&build);
-        self.store.update(cx, |store, cx| {
-            store.set_build_header(level, class_name, build.ascend_class_name, bandit, cx);
+        self.session.update(cx, |session, cx| {
+            session.set_build_header(level, class_name, build.ascend_class_name, bandit, cx);
         });
     }
 
     fn toggle_level_mode(&mut self, cx: &mut Context<Self>) {
-        let Some(build) = self.store.read(cx).build().cloned() else {
+        let Some(build) = self.session.read(cx).build().cloned() else {
             return;
         };
         let next_level = if build.level_auto {
@@ -177,7 +181,7 @@ impl HeaderView {
             return;
         };
         let next_ascendancy = (!raw.is_empty()).then(|| raw.to_owned());
-        let Some(build) = self.store.read(cx).build().cloned() else {
+        let Some(build) = self.session.read(cx).build().cloned() else {
             return;
         };
         let class_name = current_class_name(&build);
@@ -188,8 +192,8 @@ impl HeaderView {
         let Some(id) = self.class_selects.bloodline_value(index) else {
             return;
         };
-        self.store.update(cx, |store, cx| {
-            store.set_secondary_ascendancy(id, cx);
+        self.session.update(cx, |session, cx| {
+            session.set_secondary_ascendancy(id, cx);
         });
     }
 
@@ -199,7 +203,7 @@ impl HeaderView {
         ascendancy_name: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        let Some(build) = self.store.read(cx).build().cloned() else {
+        let Some(build) = self.session.read(cx).build().cloned() else {
             return;
         };
         if !keeps_nodes(&build, &class_name) {
@@ -212,8 +216,8 @@ impl HeaderView {
             }));
             return;
         }
-        self.store.update(cx, |store, cx| {
-            store.change_class(class_name, ascendancy_name, false, None, cx);
+        self.session.update(cx, |session, cx| {
+            session.change_class(class_name, ascendancy_name, false, None, cx);
         });
     }
 
@@ -275,8 +279,8 @@ impl HeaderView {
         let save_disabled =
             build.is_none() || (is_named && build.is_some_and(|b| !b.session.is_dirty));
         let save_as_disabled = build.is_none() || !is_named;
-        let undo_store = self.store.clone();
-        let redo_store = self.store.clone();
+        let undo_session = self.session.clone();
+        let redo_session = self.session.clone();
 
         div()
             .flex()
@@ -315,7 +319,7 @@ impl HeaderView {
                     .text_size(px(13.))
                     .disabled(!can_undo)
                     .on_click(move |_, _, cx| {
-                        undo_store.update(cx, WorkbenchStore::undo);
+                        undo_session.update(cx, SessionController::undo);
                     }),
             )
             .child(action_divider())
@@ -326,7 +330,7 @@ impl HeaderView {
                     .text_size(px(13.))
                     .disabled(!can_redo)
                     .on_click(move |_, _, cx| {
-                        redo_store.update(cx, WorkbenchStore::redo);
+                        redo_session.update(cx, SessionController::redo);
                     }),
             )
     }
@@ -418,10 +422,10 @@ impl Render for HeaderView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let (game, missing_data, build) = {
-            let store = self.store.read(cx);
-            let game = store.active_game();
-            let missing_data = store.status().is_some() && !store.is_data_loaded(game);
-            (game, missing_data, store.build().cloned())
+            let session = self.session.read(cx);
+            let game = session.active_game();
+            let missing_data = session.status().is_some() && !session.is_data_loaded(game);
+            (game, missing_data, session.build().cloned())
         };
 
         let header_entity = cx.entity().downgrade();

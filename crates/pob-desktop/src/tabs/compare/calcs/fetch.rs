@@ -73,7 +73,7 @@ impl Differences {
             return;
         };
         let (own, other) = (pair.0.target.clone(), pair.1.target.clone());
-        let fetch = model.read(cx).store().read(cx).query(
+        let fetch = model.read(cx).session().read(cx).query(
             move |workbench| workbench.compare_calcs_differences(index, &own, &other),
             cx,
         );
@@ -138,7 +138,7 @@ impl RowBreakdowns {
             return;
         };
         let ((own, other), cell) = key.clone();
-        let fetch = model.read(cx).store().read(cx).query(
+        let fetch = model.read(cx).session().read(cx).query(
             move |workbench| {
                 let breakdown = |query: &InspectQuery| {
                     query

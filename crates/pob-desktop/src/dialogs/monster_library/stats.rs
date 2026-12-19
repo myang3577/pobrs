@@ -3,7 +3,7 @@
 use gpui::{App, Div, Entity, ParentElement, Styled, div, prelude::*, px};
 use pob_build::{MonsterLibraryCatalog, MonsterOption};
 use pob_core::Game;
-use pob_workbench::views::skill_views::monsters::compute_monster_stats;
+use pob_session::views::skill_views::monsters::compute_monster_stats;
 use rubigo::{TextInput, Theme};
 
 use crate::widgets::colors;

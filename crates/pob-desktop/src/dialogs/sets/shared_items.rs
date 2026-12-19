@@ -7,7 +7,7 @@ use gpui::{
     KeyDownEvent, ParentElement, Render, Styled, Subscription, Task, Window, div, px,
 };
 use pob_build::SetKind;
-use pob_workbench::library::shared_item_sets::{SharedItemSetEdit, SharedItemSetView};
+use pob_session::library::shared_item_sets::{SharedItemSetEdit, SharedItemSetView};
 
 use super::core::BuildSetCore;
 use super::list::{
@@ -18,7 +18,7 @@ use super::manager::SetManagerEvent;
 use super::prompt::SetPrompt;
 use super::{SetDrag, SetListRow, SetMeta, SetSource, default_set_rows, drop_position};
 use crate::dialogs::form_helpers::{InputCallbacks, dialog_modal_no_close, done_button};
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 type SharedSetsDone = Box<dyn FnOnce(Result<Vec<SharedItemSetView>, String>, &mut App)>;
 
@@ -47,17 +47,17 @@ impl EventEmitter<SetManagerEvent> for ItemSetManagerModal {}
 
 impl ItemSetManagerModal {
     /// Opens `Manage Item Sets` and loads the shared item set list for the active game.
-    pub fn new(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
-        let subscription = cx.observe(&store, |this, _, cx| {
+    pub fn new(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
+        let subscription = cx.observe(&session, |this, _, cx| {
             this.build.sync_selection(cx);
             cx.notify();
         });
         let shared_focus = list_focus_handle(cx);
-        let game = store.read(cx).active_game();
-        let query = store
+        let game = session.read(cx).active_game();
+        let query = session
             .read(cx)
             .query(move |wb| wb.list_shared_item_sets(game), cx);
-        let build = BuildSetCore::new(store, SetKind::ItemSet, cx);
+        let build = BuildSetCore::new(session, SetKind::ItemSet, cx);
         let load_task = cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |modal, cx| {
@@ -108,8 +108,8 @@ impl ItemSetManagerModal {
 
     /// Shares build item set `id` into the shared list at 1-based `position`.
     pub fn share_from_build(&mut self, id: u32, position: usize, cx: &mut Context<Self>) {
-        self.run_shared_list_mutation(cx, move |store, done, cx| {
-            store.share_item_set(id, position, done, cx);
+        self.run_shared_list_mutation(cx, move |session, done, cx| {
+            session.share_item_set(id, position, done, cx);
         });
     }
 
@@ -121,8 +121,8 @@ impl ItemSetManagerModal {
         self.shared_busy = true;
         self.shared_error = None;
         let weak = cx.entity().downgrade();
-        self.build.store.update(cx, |store, cx| {
-            store.add_shared_item_set(
+        self.build.session.update(cx, |session, cx| {
+            session.add_shared_item_set(
                 id,
                 position,
                 move |result, cx| {
@@ -201,8 +201,8 @@ impl ItemSetManagerModal {
 
         let weak = cx.entity().downgrade();
         let window_handle = window.window_handle();
-        self.build.store.update(cx, |store, cx| {
-            store.edit_shared_item_set(
+        self.build.session.update(cx, |session, cx| {
+            session.edit_shared_item_set(
                 edit,
                 move |result, cx| {
                     let _ = window_handle.update(cx, |_, window, cx| {
@@ -276,15 +276,15 @@ impl ItemSetManagerModal {
             id: dragged_id,
             position,
         };
-        self.run_shared_list_mutation(cx, move |store, done, cx| {
-            store.edit_shared_item_set(edit, done, cx);
+        self.run_shared_list_mutation(cx, move |session, done, cx| {
+            session.edit_shared_item_set(edit, done, cx);
         });
     }
 
     fn run_shared_list_mutation(
         &mut self,
         cx: &mut Context<Self>,
-        dispatch: impl FnOnce(&mut WorkbenchStore, SharedSetsDone, &mut Context<WorkbenchStore>),
+        dispatch: impl FnOnce(&mut SessionController, SharedSetsDone, &mut Context<SessionController>),
     ) {
         if self.shared_busy || self.shared_sets.is_none() {
             return;
@@ -303,8 +303,8 @@ impl ItemSetManagerModal {
             });
         });
         self.build
-            .store
-            .update(cx, |store, cx| dispatch(store, done, cx));
+            .session
+            .update(cx, |session, cx| dispatch(session, done, cx));
         cx.notify();
     }
 
@@ -468,7 +468,7 @@ impl Render for ItemSetManagerModal {
 
         let build_rows = self
             .build
-            .store
+            .session
             .read(cx)
             .build()
             .map_or_else(Vec::new, |build| default_set_rows(build, SetKind::ItemSet));

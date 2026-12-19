@@ -5,13 +5,13 @@ use std::path::PathBuf;
 
 use gpui::{App, Context, Window};
 use pob_core::Game;
-use pob_workbench::settings::ClosePrompt;
+use pob_session::settings::ClosePrompt;
 
 use super::DesktopApp;
 use crate::dialogs::builds::DialogBanner;
+use crate::session::SessionController;
 use crate::tabs::import::ImportRequest;
 use crate::tabs::party::PartyTab;
-use crate::workbench::WorkbenchStore;
 
 pub(super) enum PendingGuard {
     CloseWindow(ClosePrompt),
@@ -33,7 +33,7 @@ impl DesktopApp {
                     this.commit_party_draft(cx);
                     if !this
                         .close_guard
-                        .must_prompt_for_dirty(this.store.read(cx).has_unsaved_work())
+                        .must_prompt_for_dirty(this.session.read(cx).has_unsaved_work())
                     {
                         return true;
                     }
@@ -55,17 +55,17 @@ impl DesktopApp {
 
     /// Requests a guarded game switch (matching clicking the other game button in the header).
     pub fn request_switch_game(&mut self, game: Game, cx: &mut Context<Self>) {
-        if self.store.read(cx).active_game() == game {
+        if self.session.read(cx).active_game() == game {
             return;
         }
         self.commit_party_draft(cx);
-        if self.store.read(cx).has_unsaved_work() {
+        if self.session.read(cx).has_unsaved_work() {
             self.pending_guard = Some(PendingGuard::SwitchGame(game));
             cx.notify();
             return;
         }
-        self.store
-            .update(cx, |store, cx| store.switch_game(game, cx));
+        self.session
+            .update(cx, |session, cx| session.switch_game(game, cx));
     }
 
     /// Confirms the currently open unsaved-changes dialog with `save = false` (Don't Save).
@@ -99,7 +99,7 @@ impl DesktopApp {
         self.commit_party_draft(cx);
         if !self
             .close_guard
-            .must_prompt_for_dirty(self.store.read(cx).has_unsaved_work())
+            .must_prompt_for_dirty(self.session.read(cx).has_unsaved_work())
         {
             cx.quit();
             return;
@@ -113,25 +113,27 @@ impl DesktopApp {
     /// Requests starting a fresh clean build for the active game (guarded when dirty).
     pub fn request_new_build(&mut self, cx: &mut Context<Self>) {
         self.commit_party_draft(cx);
-        let game = self.store.read(cx).active_game();
-        if self.store.read(cx).has_unsaved_work() {
+        let game = self.session.read(cx).active_game();
+        if self.session.read(cx).has_unsaved_work() {
             self.pending_guard = Some(PendingGuard::NewBuild(game));
             cx.notify();
             return;
         }
-        self.store.update(cx, |store, cx| store.new_build(game, cx));
+        self.session
+            .update(cx, |session, cx| session.new_build(game, cx));
     }
 
     /// Requests closing the active build, starting a clean build, and opening `Saved builds`.
     pub fn request_close_build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.commit_party_draft(cx);
-        let game = self.store.read(cx).active_game();
-        if self.store.read(cx).has_unsaved_work() {
+        let game = self.session.read(cx).active_game();
+        if self.session.read(cx).has_unsaved_work() {
             self.pending_guard = Some(PendingGuard::CloseBuild(game));
             cx.notify();
             return;
         }
-        self.store.update(cx, |store, cx| store.new_build(game, cx));
+        self.session
+            .update(cx, |session, cx| session.new_build(game, cx));
         self.open_builds_dialog(None, window, cx);
     }
 
@@ -139,13 +141,13 @@ impl DesktopApp {
     /// opens `Saved builds` to name it first.
     pub fn save_and_complete_guard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let is_named = self
-            .store
+            .session
             .read(cx)
             .build()
             .is_some_and(|b| b.session.active_build_name.is_some());
         if !is_named {
             self.dialogs.open_builds_for_guard(
-                self.store.clone(),
+                self.session.clone(),
                 |this: &mut Self| &mut this.dialogs,
                 Self::dialog_callbacks(),
                 window,
@@ -155,9 +157,9 @@ impl DesktopApp {
         }
         let window_handle = window.window_handle();
         let app_weak = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.save_active_build(
-                Some(move |saved: bool, cx: &mut Context<WorkbenchStore>| {
+        self.session.update(cx, |session, cx| {
+            session.save_active_build(
+                Some(move |saved: bool, cx: &mut Context<SessionController>| {
                     cx.defer(move |cx| {
                         let _ = window_handle.update(cx, |_, window, cx| {
                             let _ = app_weak.update(cx, |this, cx| {
@@ -193,25 +195,27 @@ impl DesktopApp {
                 cx.quit();
             }
             PendingGuard::SwitchGame(game) => {
-                self.store
-                    .update(cx, |store, cx| store.switch_game(game, cx));
+                self.session
+                    .update(cx, |session, cx| session.switch_game(game, cx));
             }
             PendingGuard::NewBuild(game) => {
-                self.store.update(cx, |store, cx| store.new_build(game, cx));
+                self.session
+                    .update(cx, |session, cx| session.new_build(game, cx));
             }
             PendingGuard::CloseBuild(game) => {
-                self.store.update(cx, |store, cx| store.new_build(game, cx));
+                self.session
+                    .update(cx, |session, cx| session.new_build(game, cx));
                 self.open_builds_dialog(None, window, cx);
             }
             PendingGuard::LoadSaved(path) => {
-                self.store.update(cx, |store, cx| {
-                    store.load_saved_build(path, true, |_, _| {}, cx);
+                self.session.update(cx, |session, cx| {
+                    session.load_saved_build(path, true, |_, _| {}, cx);
                 });
             }
             PendingGuard::ImportFile(path) => self.import_guarded_file(path, window, cx),
             PendingGuard::Import(request) => {
-                self.store.update(cx, |store, cx| {
-                    store.import_build(request.code, request.target, request.import_link, cx);
+                self.session.update(cx, |session, cx| {
+                    session.import_build(request.code, request.target, request.import_link, cx);
                 });
             }
         }
@@ -222,8 +226,8 @@ impl DesktopApp {
     fn import_guarded_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let window_handle = window.window_handle();
         let app_weak = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.import_build_file(
+        self.session.update(cx, |session, cx| {
+            session.import_build_file(
                 path,
                 false,
                 move |result, cx: &mut App| {

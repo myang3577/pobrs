@@ -12,8 +12,8 @@ use gpui::{
 use pob_build::{ComparePowerCategory, ComparePowerRow};
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_workbench::BuildView;
-use pob_workbench::views::tree::nodes::{TreeNodeView, tree_node_view};
+use pob_session::BuildView;
+use pob_session::views::tree::nodes::{TreeNodeView, tree_node_view};
 use rubigo::layers;
 
 use super::CompareSummary;
@@ -56,7 +56,7 @@ impl CompareSummary {
         if self.node_views.loaded.contains_key(&node_id) || self.node_views.task.is_some() {
             return;
         }
-        let query = self.model.read(cx).store().read(cx).query(
+        let query = self.model.read(cx).session().read(cx).query(
             move |workbench| {
                 let view = workbench.with_game_tree(game, |_, tree| {
                     tree.node(node_id)

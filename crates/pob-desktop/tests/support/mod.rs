@@ -4,9 +4,9 @@ use std::path::PathBuf;
 
 use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
-use pob_desktop::{DesktopApp, WorkbenchStore, actions, register_quit_handler};
+use pob_desktop::{DesktopApp, SessionController, actions, register_quit_handler};
 use pob_fixtures::DesktopFixture;
-use pob_workbench::Workbench;
+use pob_session::Workbench;
 
 /// Creates the fixture `label`. A failure fails the test: callers return early on `None` only
 /// because the lints forbid `expect`.
@@ -35,7 +35,7 @@ pub(crate) fn open_shell<'a>(
     cx: &'a mut TestAppContext,
 ) -> (
     Entity<DesktopApp>,
-    Entity<WorkbenchStore>,
+    Entity<SessionController>,
     &'a mut VisualTestContext,
 ) {
     assert!(cx.update(rubigo::init).is_ok());
@@ -45,11 +45,11 @@ pub(crate) fn open_shell<'a>(
         fixture.root().join("builds"),
         fixture.root().join("settings.json"),
     );
-    let store = cx.new(|cx| WorkbenchStore::new(workbench, Ok(data_dir), cx));
-    let store_for_window = store.clone();
+    let session = cx.new(|cx| SessionController::new(workbench, Ok(data_dir), cx));
+    let session_for_window = session.clone();
     let (app, visual) =
-        cx.add_window_view(move |window, cx| DesktopApp::new(store_for_window, window, cx));
+        cx.add_window_view(move |window, cx| DesktopApp::new(session_for_window, window, cx));
     visual.update(|window, _| window.activate_window());
     visual.run_until_parked();
-    (app, store, visual)
+    (app, session, visual)
 }

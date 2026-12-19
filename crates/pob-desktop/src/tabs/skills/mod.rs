@@ -13,8 +13,8 @@ use gpui::{
 };
 use pob_build::PlannerNoteTarget;
 use pob_core::Game;
-use pob_workbench::views::skill_views::clipboard::parse_skill_group_text;
-use pob_workbench::views::skill_views::display::socket_group_display_label;
+use pob_session::views::skill_views::clipboard::parse_skill_group_text;
+use pob_session::views::skill_views::display::socket_group_display_label;
 use rubigo::Scrollbar;
 
 use confirm_modal::{ConfirmModalKind, render_confirm_modal};
@@ -22,8 +22,8 @@ use detail::{SkillGroupDetail, SkillGroupDetailEvent};
 use side::{GemOptionsPanel, SocketGroupsEvent, SocketGroupsList, render_usage_tips};
 
 use crate::dialogs::planner_note::{PlannerNoteEvent, PlannerNoteModal};
+use crate::session::{EditOutcome, SessionController};
 use crate::widgets::sets::BuildSetSelector;
-use crate::workbench::{EditOutcome, WorkbenchStore};
 
 /// Key context active on the desktop shell while the Skills tab is visible.
 pub const SKILLS_TAB_CONTEXT: &str = "SkillsTab";
@@ -63,7 +63,7 @@ enum SelectionTarget {
 
 /// Skills workspace tab view entity.
 pub struct SkillsTab {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     skill_set_selector: Entity<BuildSetSelector>,
     socket_list: Entity<SocketGroupsList>,
     gem_options: Entity<GemOptionsPanel>,
@@ -78,22 +78,26 @@ pub struct SkillsTab {
 }
 
 impl SkillsTab {
-    /// Creates the Skills tab bound to `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let skill_set_selector = cx.new(|cx| BuildSetSelector::skill_set(store.clone(), cx));
-        let socket_list = cx.new(|cx| SocketGroupsList::new(store.clone(), cx));
-        let gem_options = cx.new(|cx| GemOptionsPanel::new(store.clone(), window, cx));
-        let detail = cx.new(|cx| SkillGroupDetail::new(store.clone(), window, cx));
+    /// Creates the Skills tab bound to `session`.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let skill_set_selector = cx.new(|cx| BuildSetSelector::skill_set(session.clone(), cx));
+        let socket_list = cx.new(|cx| SocketGroupsList::new(session.clone(), cx));
+        let gem_options = cx.new(|cx| GemOptionsPanel::new(session.clone(), window, cx));
+        let detail = cx.new(|cx| SkillGroupDetail::new(session.clone(), window, cx));
 
         let subscriptions = vec![
-            cx.observe(&store, |this, _, cx| this.sync(cx)),
+            cx.observe(&session, |this, _, cx| this.sync(cx)),
             cx.observe(&skill_set_selector, |_, _, cx| cx.notify()),
             cx.subscribe_in(&socket_list, window, Self::on_socket_list_event),
             cx.subscribe_in(&detail, window, Self::on_detail_event),
         ];
 
         let mut tab = Self {
-            store,
+            session,
             skill_set_selector,
             socket_list,
             gem_options,
@@ -157,7 +161,7 @@ impl SkillsTab {
     /// Currently resolved selected socket group index, if any.
     #[must_use]
     pub fn selected_group_index(&self, cx: &App) -> Option<usize> {
-        let count = self.store.read(cx).build().map_or(0, |b| b.skills.len());
+        let count = self.session.read(cx).build().map_or(0, |b| b.skills.len());
         resolve_selection(self.selection, count)
     }
 
@@ -174,7 +178,7 @@ impl SkillsTab {
 
     /// Pastes a skill group from the system clipboard when no modal is open.
     pub fn paste_from_clipboard(&mut self, cx: &mut Context<Self>) {
-        if self.has_open_modal(cx) || self.store.read(cx).build().is_none() {
+        if self.has_open_modal(cx) || self.session.read(cx).build().is_none() {
             return;
         }
         let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
@@ -185,18 +189,19 @@ impl SkillsTab {
         };
         let on_done =
             select_after_edit(cx.entity().downgrade(), Some(SelectionTarget::Last), false);
-        self.store
-            .update(cx, |store, cx| store.paste_skill_group(paste, on_done, cx));
+        self.session.update(cx, |session, cx| {
+            session.paste_skill_group(paste, on_done, cx);
+        });
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
         let (game, active_set, generation, group_count) = {
-            let store = self.store.read(cx);
-            let build = store.build();
+            let session = self.session.read(cx);
+            let build = session.build();
             (
-                store.active_game(),
+                session.active_game(),
                 build.map(|b| b.sets.active_skill_set),
-                store.build_generation(),
+                session.build_generation(),
                 build.map_or(0, |b| b.skills.len()),
             )
         };
@@ -269,7 +274,7 @@ impl SkillsTab {
         };
         let title = format!("Note: {name}");
         let modal =
-            cx.new(|cx| PlannerNoteModal::new(self.store.clone(), target, title, window, cx));
+            cx.new(|cx| PlannerNoteModal::new(self.session.clone(), target, title, window, cx));
         let sub = cx.subscribe(&modal, |this, _, _: &PlannerNoteEvent, cx| {
             this.planner_note = None;
             cx.notify();
@@ -280,8 +285,8 @@ impl SkillsTab {
 
     fn add_new_group(&mut self, cx: &mut Context<Self>) {
         let on_done = select_after_edit(cx.entity().downgrade(), Some(SelectionTarget::Last), true);
-        self.store.update(cx, |store, cx| {
-            store.add_skill_group(None, None, on_done, cx);
+        self.session.update(cx, |session, cx| {
+            session.add_skill_group(None, None, on_done, cx);
         });
     }
 
@@ -291,13 +296,13 @@ impl SkillsTab {
             Some(SelectionTarget::Index(to)),
             false,
         );
-        self.store.update(cx, |store, cx| {
-            store.move_skill_group(from, to, on_done, cx);
+        self.session.update(cx, |session, cx| {
+            session.move_skill_group(from, to, on_done, cx);
         });
     }
 
     fn request_delete_group(&mut self, index: usize, cx: &mut Context<Self>) {
-        let group_info = self.store.read(cx).build().and_then(|build| {
+        let group_info = self.session.read(cx).build().and_then(|build| {
             let group = build.skills.get(index)?;
             Some((
                 group.source.is_some(),
@@ -334,15 +339,17 @@ impl SkillsTab {
     fn delete_group(&mut self, index: usize, cx: &mut Context<Self>) {
         self.detail.update(cx, SkillGroupDetail::discard_pending);
         let on_done = select_after_edit(cx.entity().downgrade(), None, false);
-        self.store
-            .update(cx, |store, cx| store.remove_skill_group(index, on_done, cx));
+        self.session.update(cx, |session, cx| {
+            session.remove_skill_group(index, on_done, cx);
+        });
     }
 
     fn delete_all_groups(&mut self, cx: &mut Context<Self>) {
         self.detail.update(cx, SkillGroupDetail::discard_pending);
         let on_done = select_after_edit(cx.entity().downgrade(), None, false);
-        self.store
-            .update(cx, |store, cx| store.remove_all_skill_groups(on_done, cx));
+        self.session.update(cx, |session, cx| {
+            session.remove_all_skill_groups(on_done, cx);
+        });
     }
 }
 
@@ -350,7 +357,7 @@ fn select_after_edit(
     tab: WeakEntity<SkillsTab>,
     next: Option<SelectionTarget>,
     focus_first_gem: bool,
-) -> impl FnOnce(EditOutcome, &mut WorkbenchStore, &mut Context<WorkbenchStore>) + 'static {
+) -> impl FnOnce(EditOutcome, &mut SessionController, &mut Context<SessionController>) + 'static {
     move |outcome, _, cx| {
         if outcome == EditOutcome::Applied {
             cx.defer(move |cx| {

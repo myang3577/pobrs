@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use gpui::{App, Div, FontWeight, div, prelude::*, px};
 use pob_build::{GemCorruption, GroupGemStates};
 use pob_core::skills::gem_state::{GemState, InactiveGem, SkillEffect};
-use pob_workbench::views::skill_views::{GemView, SkillGroupView};
+use pob_session::views::skill_views::{GemView, SkillGroupView};
 use rubigo::{Theme, Tooltip};
 
 use crate::widgets::colors;

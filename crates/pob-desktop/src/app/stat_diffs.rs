@@ -7,12 +7,12 @@ use rubigo::Theme;
 
 use super::DesktopApp;
 use crate::actions::ToggleStatDiffs;
+use crate::session::SessionController;
 use crate::tabs::TabId;
 use crate::tabs::config::ConfigTab;
 use crate::tabs::items::ItemsTab;
 use crate::tabs::tree::TreeTab;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
 use rubigo::TextTooltip;
 
 const CHIP_TOOLTIP: &str = "Show stat diffs again";
@@ -36,8 +36,8 @@ impl DesktopApp {
             Some(TabId::Items) => self.items.update(cx, ItemsTab::toggle_item_diffs),
             Some(TabId::Configuration) => self.config.update(cx, ConfigTab::toggle_diffs),
             _ => self
-                .store
-                .update(cx, WorkbenchStore::toggle_item_stat_differences),
+                .session
+                .update(cx, SessionController::toggle_item_stat_differences),
         }
         cx.notify();
     }
@@ -48,7 +48,7 @@ impl DesktopApp {
         if self.active_tab == Some(TabId::Tree) {
             return self.tree.read(cx).diff.show_diffs();
         }
-        self.store
+        self.session
             .read(cx)
             .build()
             .is_none_or(|build| build.view_state.show_item_stat_differences)

@@ -7,15 +7,15 @@ use gpui::{
     App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div, prelude::*, px,
 };
 use pob_build::TreeSpecTooltip;
-use pob_workbench::BuildView;
-use pob_workbench::views::set_views::TreeSpecSummary;
+use pob_session::BuildView;
+use pob_session::views::set_views::TreeSpecSummary;
 use rubigo::{Select, SelectEvent, SelectPlacement, Theme};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{clear_select_labels, sync_select_labels};
+use crate::session::SessionController;
 use crate::widgets::colors;
 use crate::widgets::stat_deltas::{format_thousands, gold, render_stat_diff_section};
-use crate::workbench::WorkbenchStore;
 
 /// Label of the final entry in passive tree spec dropdowns.
 pub(crate) const MANAGE_TREES_LABEL: &str = "Manage trees... (ctrl-m)";
@@ -51,15 +51,15 @@ pub(crate) struct SpecSelectState {
 }
 
 impl SpecSelectState {
-    /// Creates the spec selector bound to `store`.
+    /// Creates the spec selector bound to `session`.
     pub(crate) fn new<V: 'static>(
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         on_manage: fn(&mut V, &mut Context<V>),
         cx: &mut Context<V>,
     ) -> Self {
         let cache = Rc::new(RefCell::new(SpecTooltipCache::default()));
         let tip_cache = Rc::clone(&cache);
-        let tip_store = store.clone();
+        let tip_session = session.clone();
         let owner = cx.entity().downgrade();
 
         let select = cx.new(|cx| {
@@ -69,15 +69,15 @@ impl SpecSelectState {
                 .compact()
                 .closed_tooltip(true)
                 .option_tooltip(move |entry_ix, _, cx| {
-                    option_tooltip_for_spec(entry_ix, &tip_cache, &tip_store, &owner, cx)
+                    option_tooltip_for_spec(entry_ix, &tip_cache, &tip_session, &owner, cx)
                 })
         });
 
-        let select_store = store.clone();
+        let select_session = session.clone();
         let select_cache = Rc::clone(&cache);
         let select_ref = select.clone();
         let subscription = cx.subscribe(&select, move |view, _, event, cx| {
-            if on_spec_selected(*event, &select_cache, &select_store, &select_ref, cx) {
+            if on_spec_selected(*event, &select_cache, &select_session, &select_ref, cx) {
                 on_manage(view, cx);
             }
         });
@@ -130,7 +130,7 @@ impl SpecSelectState {
 fn option_tooltip_for_spec<V: 'static>(
     entry_ix: usize,
     cache: &Rc<RefCell<SpecTooltipCache>>,
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     owner: &gpui::WeakEntity<V>,
     cx: &mut App,
 ) -> Option<gpui::AnyElement> {
@@ -149,7 +149,7 @@ fn option_tooltip_for_spec<V: 'static>(
         return Some(render_spec_tooltip(&tip, cx).into_any_element());
     }
     if should_load {
-        spawn_spec_tooltip_load(key, Rc::clone(cache), store.clone(), owner.clone(), cx);
+        spawn_spec_tooltip_load(key, Rc::clone(cache), session.clone(), owner.clone(), cx);
     }
     None
 }
@@ -157,12 +157,12 @@ fn option_tooltip_for_spec<V: 'static>(
 fn spawn_spec_tooltip_load<V: 'static>(
     key: (u64, u64, u32),
     cache: Rc<RefCell<SpecTooltipCache>>,
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     owner: gpui::WeakEntity<V>,
     cx: &mut App,
 ) {
     cx.defer(move |cx| {
-        let task = store
+        let task = session
             .read(cx)
             .query(move |wb| wb.tree_spec_tooltip(key.2), cx);
         cx.spawn(async move |cx| {
@@ -183,7 +183,7 @@ fn spawn_spec_tooltip_load<V: 'static>(
 fn on_spec_selected(
     event: SelectEvent,
     cache: &Rc<RefCell<SpecTooltipCache>>,
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     select: &Entity<Select>,
     cx: &mut App,
 ) -> bool {
@@ -192,7 +192,7 @@ fn on_spec_selected(
     };
     let (spec_id, active_ix, is_manage) = {
         let guard = cache.borrow();
-        let active = store.read(cx).build().map(|build| build.sets.active_spec);
+        let active = session.read(cx).build().map(|build| build.sets.active_spec);
         let active_ix = active.and_then(|id| guard.spec_ids.iter().position(|&s| s == id));
         (
             guard.spec_ids.get(index).copied(),
@@ -207,10 +207,10 @@ fn on_spec_selected(
     let Some(spec_id) = spec_id else {
         return false;
     };
-    let active = store.read(cx).build().map(|build| build.sets.active_spec);
+    let active = session.read(cx).build().map(|build| build.sets.active_spec);
     if active != Some(spec_id) {
-        store.update(cx, |store, cx| {
-            store.run_edit(move |wb| wb.set_active_spec(spec_id), cx);
+        session.update(cx, |session, cx| {
+            session.run_edit(move |wb| wb.set_active_spec(spec_id), cx);
         });
     }
     false
@@ -293,7 +293,7 @@ fn render_spec_refund(refund: pob_build::SpecRefund) -> impl IntoElement {
 
 #[cfg(test)]
 mod tests {
-    use pob_workbench::views::set_views::TreeSpecSummary;
+    use pob_session::views::set_views::TreeSpecSummary;
 
     use super::spec_list_text;
 

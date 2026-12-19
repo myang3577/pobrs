@@ -2,8 +2,8 @@
 
 use gpui::{AnyElement, IntoElement, ObjectFit, SharedString, Styled, StyledImage, img, px};
 use pob_data_gen::assets::GameAssetManifest;
-use pob_workbench::BuildView;
-use pob_workbench::assets::resolvers::{SlotItemHint, resolve_slot_icon_path};
+use pob_session::BuildView;
+use pob_session::assets::resolvers::{SlotItemHint, resolve_slot_icon_path};
 
 use crate::assets::asset_path;
 

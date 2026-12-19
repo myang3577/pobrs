@@ -11,7 +11,7 @@ use gpui::{
 use pob_build::{
     GroupGemStates, MinionChoices, MinionSource, MonsterLibrary, SkillChoices, SkillChoicesUpdate,
 };
-use pob_workbench::BuildView;
+use pob_session::BuildView;
 use rubigo::{NumberField, Select, SelectEntry, Theme, layers};
 
 use render::render_minion_section;
@@ -321,12 +321,12 @@ impl MainSkillControls {
             return;
         }
         // Only the sidebar shows the tooltip of the main skill group.
-        let MainSkillTarget::Active(store) = self.target.clone() else {
+        let MainSkillTarget::Active(session) = self.target.clone() else {
             return;
         };
         let (group_index, group, revision) = {
-            let store = store.read(cx);
-            let Some(build) = store.build() else {
+            let session = session.read(cx);
+            let Some(build) = session.build() else {
                 return;
             };
             let Some(group_index) = main_group_index(build) else {
@@ -335,7 +335,7 @@ impl MainSkillControls {
             let Some(group) = build.skills.get(group_index).cloned() else {
                 return;
             };
-            (group_index, group, store.build_revision())
+            (group_index, group, session.build_revision())
         };
 
         if self
@@ -348,14 +348,14 @@ impl MainSkillControls {
         }
 
         self.tooltip_revision = revision;
-        let query = store
+        let query = session
             .read(cx)
             .query(move |wb| wb.skill_group_gem_states(group_index), cx);
         let task = cx.spawn(async move |this, cx| {
             let result: Result<GroupGemStates, _> = query.await;
             let _ = this.update(cx, |view, cx| {
                 let controls = get(view);
-                if store.read(cx).build_revision() != revision
+                if session.read(cx).build_revision() != revision
                     || controls.tooltip_revision != revision
                 {
                     return;

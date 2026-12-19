@@ -7,8 +7,8 @@ use crate::support::new_fixture;
 
 /// The modifier lines of the custom modifier group at `index`.
 fn group_text(config: &mut Config<'_>, index: usize) -> Option<String> {
-    config.store.read_with(config.cx, |store, _| {
-        store
+    config.session.read_with(config.cx, |session, _| {
+        session
             .build()
             .and_then(|build| build.custom_mod_blocks.get(index).map(|b| b.text.clone()))
     })

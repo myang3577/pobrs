@@ -3,7 +3,7 @@
 use gpui::{App, Div, FontWeight, ParentElement, Styled, div, px};
 use pob_build::MonsterOption;
 use pob_core::Game;
-use pob_workbench::views::skill_views::monsters::{MonsterTooltipLine, monster_tooltip_lines};
+use pob_session::views::skill_views::monsters::{MonsterTooltipLine, monster_tooltip_lines};
 use rubigo::Theme;
 
 use crate::widgets::colors;

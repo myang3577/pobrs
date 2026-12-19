@@ -8,8 +8,8 @@ use gpui::{
 };
 use pob_build::{MinionChoices, PatchField, SkillChoices, SkillChoicesUpdate};
 use pob_core::{CalcMode, Game};
-use pob_workbench::BuildView;
-use pob_workbench::views::calcs_tab::{CALC_MODE_HELP, CALC_MODES, CalcsOptions};
+use pob_session::BuildView;
+use pob_session::views::calcs_tab::{CALC_MODE_HELP, CALC_MODES, CalcsOptions};
 use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent};
 
 use super::CalcsTab;
@@ -412,8 +412,8 @@ impl SkillDetailsHost for CalcsTab {
         let Some(group_index) = self.group_index(cx) else {
             return;
         };
-        self.store.update(cx, |store, cx| {
-            store.run_edit(
+        self.session.update(cx, |session, cx| {
+            session.run_edit(
                 move |workbench| {
                     workbench.update_calcs_skill_choices(group_index, active_skill, &update)
                 },

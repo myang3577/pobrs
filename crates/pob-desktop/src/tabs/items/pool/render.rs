@@ -8,9 +8,9 @@ use gpui::{
     prelude::FluentBuilder, px, rgb,
 };
 use pob_core::Game;
-use pob_workbench::views::items::BuildItemView;
-use pob_workbench::views::items::card::build_item_icon;
-use pob_workbench::views::items::pool::{
+use pob_session::views::items::BuildItemView;
+use pob_session::views::items::card::build_item_icon;
+use pob_session::views::items::pool::{
     ANY_LOADOUT, EMPTY_POOL_TEXT, NO_FILTER_MATCH_TEXT, socketed_ids, unused_item_ids, usage_suffix,
 };
 use rubigo::{Button, Theme};
@@ -288,14 +288,14 @@ impl ItemsTab {
             DraggedItem::Pool { .. } => {}
             DraggedItem::Catalog { item, .. } => {
                 let raw = item.raw.clone();
-                self.store.update(cx, |store, cx| {
-                    store.run_edit(move |wb| wb.add_item(&raw), cx);
+                self.session.update(cx, |session, cx| {
+                    session.run_edit(move |wb| wb.add_item(&raw), cx);
                 });
             }
             DraggedItem::Shared { id, .. } => {
                 let id = *id;
-                self.store.update(cx, |store, cx| {
-                    store.run_edit(move |wb| wb.add_shared_item(id), cx);
+                self.session.update(cx, |session, cx| {
+                    session.run_edit(move |wb| wb.add_shared_item(id), cx);
                 });
             }
         }
@@ -323,8 +323,8 @@ impl ItemsTab {
         cx: &mut Context<Self>,
     ) {
         let slot = slot.to_owned();
-        self.store.update(cx, |store, cx| {
-            store.run_edit(move |wb| wb.equip_custom_item(&slot, &raw), cx);
+        self.session.update(cx, |session, cx| {
+            session.run_edit(move |wb| wb.equip_custom_item(&slot, &raw), cx);
         });
     }
 }

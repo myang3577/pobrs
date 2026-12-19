@@ -6,12 +6,12 @@ use std::collections::VecDeque;
 
 use gpui::{Context, Entity, EventEmitter, Subscription, Task};
 use pob_build::BuildDiff;
-use pob_workbench::edit::sets::compare::{CompareView, ComparedEdit};
-use pob_workbench::{BuildView, Workbench, WorkbenchError};
+use pob_session::edit::sets::compare::{CompareView, ComparedEdit};
+use pob_session::{BuildView, SessionError, Workbench};
 
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
-type Command = Box<dyn FnOnce(&Workbench) -> Result<CompareView, WorkbenchError> + Send>;
+type Command = Box<dyn FnOnce(&Workbench) -> Result<CompareView, SessionError> + Send>;
 type Done = Box<dyn FnOnce(Result<(), String>, &mut Context<ComparedBuilds>)>;
 
 /// A command that waits for the commands before it.
@@ -26,7 +26,7 @@ pub struct ComparedBuildsChanged;
 
 /// The compared builds and the calculated view of the one that the Compare tab shows.
 pub struct ComparedBuilds {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     view: Option<CompareView>,
     error: Option<String>,
     revision: u64,
@@ -40,11 +40,11 @@ pub struct ComparedBuilds {
 impl EventEmitter<ComparedBuildsChanged> for ComparedBuilds {}
 
 impl ComparedBuilds {
-    /// The compared builds of the workbench of `store`. They load once the tab shows.
-    pub fn new(store: Entity<WorkbenchStore>, cx: &mut Context<Self>) -> Self {
-        let subscription = cx.observe(&store, |this, _, cx| this.sync(cx));
+    /// The compared builds of the workbench of `session`. They load once the tab shows.
+    pub fn new(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
+        let subscription = cx.observe(&session, |this, _, cx| this.sync(cx));
         Self {
-            store,
+            session,
             view: None,
             error: None,
             revision: 0,
@@ -56,10 +56,10 @@ impl ComparedBuilds {
         }
     }
 
-    /// The store of the active build.
+    /// The session of the active build.
     #[must_use]
-    pub const fn store(&self) -> &Entity<WorkbenchStore> {
-        &self.store
+    pub const fn session(&self) -> &Entity<SessionController> {
+        &self.session
     }
 
     /// Names of the compared builds, in the order of the "Compare with" list.
@@ -119,7 +119,7 @@ impl ComparedBuilds {
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let revision = self.store.read(cx).build_revision();
+        let revision = self.session.read(cx).build_revision();
         if self.shown && self.loaded_revision != Some(revision) {
             self.loaded_revision = Some(revision);
             self.run(Workbench::compare_view, cx);
@@ -129,7 +129,7 @@ impl ComparedBuilds {
     /// Runs a command that changes the compared builds and shows its result.
     pub fn run(
         &mut self,
-        command: impl FnOnce(&Workbench) -> Result<CompareView, WorkbenchError> + Send + 'static,
+        command: impl FnOnce(&Workbench) -> Result<CompareView, SessionError> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
         self.enqueue(Box::new(command), None, cx);
@@ -139,7 +139,7 @@ impl ComparedBuilds {
     /// error banner: `done` gets the message.
     pub fn run_then(
         &mut self,
-        command: impl FnOnce(&Workbench) -> Result<CompareView, WorkbenchError> + Send + 'static,
+        command: impl FnOnce(&Workbench) -> Result<CompareView, SessionError> + Send + 'static,
         done: impl FnOnce(Result<(), String>, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
@@ -180,7 +180,7 @@ impl ComparedBuilds {
         let Some(Pending { command, done }) = self.queue.pop_front() else {
             return;
         };
-        let work = self.store.read(cx).query(command, cx);
+        let work = self.session.read(cx).query(command, cx);
         self.task = Some(cx.spawn(async move |this, cx| {
             let result = work.await;
             let _ = this.update(cx, |this, cx| {

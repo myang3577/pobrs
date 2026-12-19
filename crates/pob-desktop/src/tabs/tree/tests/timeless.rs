@@ -76,8 +76,8 @@ fn finder_button_opens_a_dialog_that_blocks_the_whole_window(cx: &mut TestAppCon
         settle(opened.cx);
         assert_eq!(
             opened
-                .store
-                .read_with(opened.cx, |store, _| store.active_game()),
+                .session
+                .read_with(opened.cx, |session, _| session.active_game()),
             Game::Poe1
         );
         Ok(())
@@ -99,8 +99,8 @@ fn finder_persists_typed_lists_resets_and_closes_on_new_build(cx: &mut TestAppCo
         settle(opened.cx);
         opened.cx.simulate_input("\n12345, 2, 0, 0");
         settle(opened.cx);
-        let typed = opened.store.read_with(opened.cx, |store, _| {
-            store
+        let typed = opened.session.read_with(opened.cx, |session, _| {
+            session
                 .build()
                 .and_then(|b| b.view_state.timeless.search_list.clone())
         });
@@ -127,8 +127,8 @@ fn finder_persists_typed_lists_resets_and_closes_on_new_build(cx: &mut TestAppCo
             f.reset_all(cx);
         });
         settle(opened.cx);
-        let saved = opened.store.read_with(opened.cx, |store, _| {
-            store.build().map(|b| b.view_state.timeless.clone())
+        let saved = opened.session.read_with(opened.cx, |session, _| {
+            session.build().map(|b| b.view_state.timeless.clone())
         });
         let saved = saved.ok_or("no build")?;
         assert!(saved.socket_filter);
@@ -136,8 +136,8 @@ fn finder_persists_typed_lists_resets_and_closes_on_new_build(cx: &mut TestAppCo
         assert_eq!(saved.search_list.as_deref(), Some(""));
         assert!(list.read_with(opened.cx, |area, _| area.text().is_empty()));
 
-        opened.store.update(opened.cx, |store, cx| {
-            store.new_build(Game::Poe1, cx);
+        opened.session.update(opened.cx, |session, cx| {
+            session.new_build(Game::Poe1, cx);
         });
         settle(opened.cx);
         assert!(
@@ -184,18 +184,18 @@ fn finder_form_is_locked_while_a_seed_applies(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn seed_apply_updates_the_store_after_the_finder_closes(cx: &mut TestAppContext) {
+fn seed_apply_updates_the_session_after_the_finder_closes(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
         let revision = opened
-            .store
-            .read_with(opened.cx, |store, _| store.build_revision());
+            .session
+            .read_with(opened.cx, |session, _| session.build_revision());
 
         // A failed apply in a closed Finder shows the error banner.
         apply_in_closed_finder(&mut opened, 9_999)?;
         let error = opened
-            .store
-            .read_with(opened.cx, |store, _| store.error().map(str::to_owned));
+            .session
+            .read_with(opened.cx, |session, _| session.error().map(str::to_owned));
         assert!(
             error.as_ref().is_some_and(|e| e.contains("seeds are")),
             "{error:?}"
@@ -203,14 +203,15 @@ fn seed_apply_updates_the_store_after_the_finder_closes(cx: &mut TestAppContext)
 
         // A valid apply still reaches the build, the undo history, and the views.
         apply_in_closed_finder(&mut opened, 10_500)?;
-        let (applied_revision, can_undo, items) = opened.store.read_with(opened.cx, |store, _| {
-            let build = store.build();
-            (
-                store.build_revision(),
-                build.is_some_and(|b| b.session.can_undo),
-                build.map_or(0, |b| b.all_items.len()),
-            )
-        });
+        let (applied_revision, can_undo, items) =
+            opened.session.read_with(opened.cx, |session, _| {
+                let build = session.build();
+                (
+                    session.build_revision(),
+                    build.is_some_and(|b| b.session.can_undo),
+                    build.map_or(0, |b| b.all_items.len()),
+                )
+            });
         assert!(applied_revision > revision);
         assert!(can_undo);
         assert_eq!(items, 1);

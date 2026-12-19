@@ -17,8 +17,8 @@ use gpui::{
     Subscription, Window, actions, point, px,
 };
 use pob_core::Game;
-use pob_workbench::settings::view_state::ViewStateChange;
-use pob_workbench::views::config_tab::layout::{SECTION_GAP, SECTION_WIDTH};
+use pob_session::settings::view_state::ViewStateChange;
+use pob_session::views::config_tab::layout::{SECTION_GAP, SECTION_WIDTH};
 use rubigo::{TextInput, TextInputEvent};
 
 use self::catalog::{Catalog, CatalogLayout};
@@ -27,9 +27,9 @@ use self::hover::Hover;
 use self::option::OptionControl;
 use self::preview::Preview;
 use self::row::SectionModel;
+use crate::session::SessionController;
 use crate::widgets::focus_within::FocusWithin;
 use crate::widgets::sets::BuildSetSelector;
-use crate::workbench::WorkbenchStore;
 
 /// Key context of the shell while the Configuration tab shows.
 pub(crate) const CONFIG_CONTEXT: &str = "ConfigurationTab";
@@ -63,7 +63,7 @@ fn clear_search_field(search: &Entity<TextInput>, window: &mut Window, cx: &mut 
 
 /// The Configuration tab of the active build.
 pub struct ConfigTab {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     selector: Entity<BuildSetSelector>,
     search: Entity<TextInput>,
     custom: Entity<CustomMods>,
@@ -84,18 +84,22 @@ pub struct ConfigTab {
 }
 
 impl ConfigTab {
-    /// Creates the tab for the build of `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let selector = cx.new(|cx| BuildSetSelector::config_set(store.clone(), cx));
+    /// Creates the tab for the build of `session`.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let selector = cx.new(|cx| BuildSetSelector::config_set(session.clone(), cx));
         let search = cx.new(|cx| {
             TextInput::new(window, cx)
                 .placeholder("Search")
                 .max_chars(SEARCH_LIMIT)
         });
-        let custom = cx.new(|cx| CustomMods::new(store.clone(), window, cx));
+        let custom = cx.new(|cx| CustomMods::new(session.clone(), window, cx));
         let preview = cx.new(|_| Preview::default());
         let subscriptions = vec![
-            cx.observe(&store, |tab, _, cx| tab.sync(cx)),
+            cx.observe(&session, |tab, _, cx| tab.sync(cx)),
             cx.observe(&selector, |_, _, cx| cx.notify()),
             cx.observe(&custom, |_, _, cx| cx.notify()),
             cx.observe(&preview, |_, _, cx| cx.notify()),
@@ -107,7 +111,7 @@ impl ConfigTab {
             }),
         ];
         let mut tab = Self {
-            store,
+            session,
             selector,
             search,
             custom,
@@ -132,9 +136,9 @@ impl ConfigTab {
     /// the stat change of the hovered option.
     fn sync(&mut self, cx: &mut Context<Self>) {
         let (game, loaded) = {
-            let store = self.store.read(cx);
-            let game = store.build().map(|build| build.game);
-            (game, game.is_some_and(|game| store.is_data_loaded(game)))
+            let session = self.session.read(cx);
+            let game = session.build().map(|build| build.game);
+            (game, game.is_some_and(|game| session.is_data_loaded(game)))
         };
         let wanted = game.filter(|_| loaded);
         if wanted != self.catalog_game
@@ -152,7 +156,7 @@ impl ConfigTab {
         self.row_focus.clear();
         self.frame.clear();
         self.hover = Hover::default();
-        self.catalog = Catalog::load(&self.store, game, cx, |tab| {
+        self.catalog = Catalog::load(&self.session, game, cx, |tab| {
             (&mut tab.catalog, tab.catalog_game)
         });
     }
@@ -189,7 +193,7 @@ impl ConfigTab {
     /// Whether the tooltips show stat changes. The Configuration tab shares the toggle of the
     /// items (upstream `ItemsTab`), which the build saves.
     fn shows_diffs(&self, cx: &App) -> bool {
-        self.store
+        self.session
             .read(cx)
             .build()
             .is_none_or(|build| build.view_state.show_item_stat_differences)
@@ -198,9 +202,9 @@ impl ConfigTab {
     /// Shows or hides the stat changes of the tooltips (Ctrl+D).
     pub(crate) fn toggle_diffs(&mut self, cx: &mut Context<Self>) {
         let show = !self.shows_diffs(cx);
-        self.store.update(cx, |store, cx| {
-            if store.build().is_some() {
-                store.set_view_state(ViewStateChange::ItemStatDifferences { show }, cx);
+        self.session.update(cx, |session, cx| {
+            if session.build().is_some() {
+                session.set_view_state(ViewStateChange::ItemStatDifferences { show }, cx);
             }
         });
         self.refresh_preview(cx);

@@ -15,8 +15,8 @@ use rubigo::{
 };
 
 use super::power_stats::{PowerStatOption, power_stat_options};
+use crate::session::{CancelableTask, SessionController};
 use crate::widgets::colors;
-use crate::workbench::{CancelableTask, WorkbenchStore};
 use rubigo::TextTooltip;
 
 /// The toast while the power report builds. The calculation reports no progress, so it has no
@@ -296,14 +296,14 @@ impl NodePowerState {
     /// Ensures the node power result matches the current build, alloc mode, depth, and metric.
     pub(crate) fn refresh<V: 'static>(
         &mut self,
-        store: &Entity<WorkbenchStore>,
+        session: &Entity<SessionController>,
         alloc_mode: u32,
         access: fn(&mut V) -> &mut Self,
         on_done: fn(&mut V, &mut Context<V>),
         cx: &mut Context<V>,
     ) {
-        let store_ref = store.read(cx);
-        let Some(build) = store_ref.build() else {
+        let session_ref = session.read(cx);
+        let Some(build) = session_ref.build() else {
             self.clear_result(cx);
             return;
         };
@@ -317,8 +317,8 @@ impl NodePowerState {
             weapon_set: alloc_mode,
         };
         let next_key = PowerKey {
-            generation: store_ref.build_generation(),
-            revision: store_ref.build_revision(),
+            generation: session_ref.build_generation(),
+            revision: session_ref.build_revision(),
             alloc_mode,
             request: request.clone(),
         };
@@ -332,7 +332,7 @@ impl NodePowerState {
         self.colors.clear();
         let cancel = CancelToken::new();
         let token = cancel.clone();
-        let query = store_ref.query(move |wb| wb.compute_node_power(&request, &token), cx);
+        let query = session_ref.query(move |wb| wb.compute_node_power(&request, &token), cx);
         self.sync_toast(cx);
         let task = cx.spawn(async move |this, cx| {
             let computed = query.await;

@@ -9,11 +9,11 @@ use pob_build::{
 };
 use pob_core::Game;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree, item_base};
-use pob_workbench::Workbench;
+use pob_session::Workbench;
 use serde_json::json;
 
 use super::BreakdownPopup;
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -130,9 +130,9 @@ fn a_passive_edit_refreshes_the_preview_under_the_stationary_pointer(cx: &mut Te
     check(&(|| -> TestResult {
         let fixture = DesktopFixture::new("calcs_node_preview")?;
         let workbench = brute_workbench(&fixture)?;
-        let store = cx.new(|_| WorkbenchStore::from_workbench(workbench));
+        let session = cx.new(|_| SessionController::from_workbench(workbench));
         cx.update(rubigo::init)?;
-        let (popup, visual) = cx.add_window_view(|_, cx| BreakdownPopup::new(store.clone(), cx));
+        let (popup, visual) = cx.add_window_view(|_, cx| BreakdownPopup::new(session.clone(), cx));
         let node = BreakdownCellTooltip::PassiveNode { node_id: NODE };
         popup.update(visual, |popup, cx| show(popup, node.clone(), "Brute", cx));
         hover_row(visual)?;
@@ -140,8 +140,8 @@ fn a_passive_edit_refreshes_the_preview_under_the_stationary_pointer(cx: &mut Te
             popup.read_with(visual, |popup, cx| popup.current_preview(cx).cloned())
         };
         let before = shown(visual).ok_or("no preview")?;
-        store.update(visual, |store, cx| {
-            store.run_edit(|workbench| workbench.toggle_passive_node(NODE, 0), cx);
+        session.update(visual, |session, cx| {
+            session.run_edit(|workbench| workbench.toggle_passive_node(NODE, 0), cx);
         });
         visual.run_until_parked();
         let after = shown(visual).ok_or("no preview after edit")?;
@@ -160,9 +160,9 @@ fn a_breakdown_item_card_stays_visible_over_its_source(cx: &mut TestAppContext) 
     check(&(|| -> TestResult {
         let fixture = DesktopFixture::new("calcs_item_card_overlap")?;
         let workbench = brute_workbench(&fixture)?;
-        let store = cx.new(|_| WorkbenchStore::from_workbench(workbench));
+        let session = cx.new(|_| SessionController::from_workbench(workbench));
         cx.update(rubigo::init)?;
-        let (popup, visual) = cx.add_window_view(|_, cx| BreakdownPopup::new(store, cx));
+        let (popup, visual) = cx.add_window_view(|_, cx| BreakdownPopup::new(session, cx));
         popup.update(visual, |popup, cx| {
             show(
                 popup,
@@ -216,9 +216,9 @@ fn a_breakdown_item_card_shows_the_base_after_a_variant_edit(cx: &mut TestAppCon
     check(&(|| -> TestResult {
         let fixture = DesktopFixture::new("calcs_item_card_base")?;
         let workbench = bloodgrip_workbench(&fixture)?;
-        let store = cx.new(|_| WorkbenchStore::from_workbench(workbench));
+        let session = cx.new(|_| SessionController::from_workbench(workbench));
         cx.update(rubigo::init)?;
-        let (popup, visual) = cx.add_window_view(|_, cx| BreakdownPopup::new(store.clone(), cx));
+        let (popup, visual) = cx.add_window_view(|_, cx| BreakdownPopup::new(session.clone(), cx));
         popup.update(visual, |popup, cx| {
             show(
                 popup,
@@ -232,8 +232,8 @@ fn a_breakdown_item_card_shows_the_base_after_a_variant_edit(cx: &mut TestAppCon
         let coral = "item-card-base-Coral Amulet";
         assert!(visual.debug_bounds(marble).is_some());
 
-        store.update(visual, |store, cx| {
-            store.run_edit(|workbench| workbench.set_item_variant(1, 1), cx);
+        session.update(visual, |session, cx| {
+            session.run_edit(|workbench| workbench.set_item_variant(1, 1), cx);
         });
         visual.run_until_parked();
         assert!(visual.debug_bounds(coral).is_some());

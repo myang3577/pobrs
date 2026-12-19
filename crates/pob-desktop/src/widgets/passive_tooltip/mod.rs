@@ -16,9 +16,9 @@ use pob_build::NodeDiffPreview;
 use pob_core::item::card::ItemCard;
 use pob_core::tree_annotations::{ThresholdAttribute, TimelessNodeAnnotation};
 use pob_data_gen::assets::GameAssetManifest;
+use pob_session::views::jewel_views::JewelItemView;
+use pob_session::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeView};
 use pob_tree_model::path::GlobalNodeBlock;
-use pob_workbench::views::jewel_views::JewelItemView;
-use pob_workbench::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeView};
 use rubigo::Theme;
 
 use self::body::build_body_blocks;

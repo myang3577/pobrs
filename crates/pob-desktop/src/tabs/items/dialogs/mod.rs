@@ -17,7 +17,7 @@ use gpui::{
     SharedString, Styled, Task, Window, div, px,
 };
 use pob_core::Game;
-use pob_workbench::{BuildView, Workbench, WorkbenchError};
+use pob_session::{BuildView, SessionError, Workbench};
 use rubigo::{Button, Modal, Select, Theme};
 
 pub use self::add_modifier::AddModifierDialog;
@@ -32,10 +32,10 @@ use self::ranking::ModRanking;
 use super::ItemsTab;
 use super::choice;
 use super::hover::tagged;
+use crate::session::{EditOutcome, SessionController};
 use crate::tabs::tree::toolbar::power_stats::item_sort_stats;
 use crate::widgets::colors;
 use crate::widgets::item_card::{ItemCardView, ItemPreview, PreviewTarget};
-use crate::workbench::{EditOutcome, WorkbenchStore};
 
 /// Width of the item dialogs.
 const DIALOG_WIDTH: f32 = 720.;
@@ -158,25 +158,25 @@ fn card_layout(content: impl IntoElement, card: Option<AnyElement>) -> Div {
 fn show_preview<V: 'static>(
     preview: &mut ItemPreview,
     target: Option<&PreviewTarget>,
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     access: fn(&mut V) -> &mut ItemPreview,
     cx: &mut Context<V>,
 ) {
-    let show_diffs = store
+    let show_diffs = session
         .read(cx)
         .build()
         .is_none_or(|build| build.view_state.show_item_stat_differences);
-    preview.set(target, show_diffs, store, access, cx);
+    preview.set(target, show_diffs, session, access, cx);
 }
 
 /// Runs read-only `work` and gives its result to `loaded` of dialog `V`.
 fn load<V: 'static, T: Send + 'static>(
-    store: &Entity<WorkbenchStore>,
-    work: impl FnOnce(&Workbench) -> Result<T, WorkbenchError> + Send + 'static,
-    loaded: fn(&mut V, Result<T, WorkbenchError>, &mut Context<V>),
+    session: &Entity<SessionController>,
+    work: impl FnOnce(&Workbench) -> Result<T, SessionError> + Send + 'static,
+    loaded: fn(&mut V, Result<T, SessionError>, &mut Context<V>),
     cx: &mut Context<V>,
 ) -> Task<()> {
-    let task = store.read(cx).query(work, cx);
+    let task = session.read(cx).query(work, cx);
     cx.spawn(async move |view, cx| {
         let result = task.await;
         let _ = view.update(cx, |view, cx| {
@@ -189,13 +189,13 @@ fn load<V: 'static, T: Send + 'static>(
 /// The card of the item that `preview` shows.
 fn preview_card(
     preview: &ItemPreview,
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     cx: &App,
 ) -> Option<AnyElement> {
     let target = preview.target()?;
     let card = ItemCardView::new(target.raw.clone(), preview.card().cloned())
         .id("item-dialog-card")
-        .manifest(super::display::game_manifest(store, cx))
+        .manifest(super::display::game_manifest(session, cx))
         .diffs(preview.diffs());
     Some(div().flex_none().child(card).into_any_element())
 }
@@ -252,20 +252,20 @@ fn cancel_button<D: EventEmitter<ItemDialogEvent>>(id: &'static str, cx: &Contex
 /// The functions of a modifier dialog `V` of item options `T`: `loaded` takes the options,
 /// `ranking` finds the ranking, and `refresh` shows new previews and changes.
 type ModDialogFns<V, T> = (
-    fn(&mut V, Result<T, WorkbenchError>, &mut Context<V>),
+    fn(&mut V, Result<T, SessionError>, &mut Context<V>),
     fn(&mut V) -> &mut ModRanking<V>,
     fn(&mut V, &mut Context<V>),
 );
 
 /// Starts modifier dialog `V`: loads its item options with `work` and makes its ranking.
 fn start_mod_dialog<V: 'static, T: Send + 'static>(
-    store: &Entity<WorkbenchStore>,
-    work: impl FnOnce(&Workbench) -> Result<T, WorkbenchError> + Send + 'static,
+    session: &Entity<SessionController>,
+    work: impl FnOnce(&Workbench) -> Result<T, SessionError> + Send + 'static,
     (loaded, ranking, refresh): ModDialogFns<V, T>,
     cx: &mut Context<V>,
 ) -> (Task<()>, ModRanking<V>) {
-    let load = load(store, work, loaded, cx);
-    (load, ModRanking::new(store.clone(), ranking, refresh))
+    let load = load(session, work, loaded, cx);
+    (load, ModRanking::new(session.clone(), ranking, refresh))
 }
 
 /// A dialog that edits the build and shows while its edit runs.
@@ -288,15 +288,15 @@ fn set_saving<D: EditingDialog>(dialog: &mut D, saving: bool, cx: &mut Context<D
 /// shows its error and keeps the dialog open.
 fn apply_edit<D: EditingDialog>(
     dialog: &mut D,
-    store: &Entity<WorkbenchStore>,
-    work: impl FnOnce(&Workbench) -> Result<BuildView, WorkbenchError> + Send + 'static,
+    session: &Entity<SessionController>,
+    work: impl FnOnce(&Workbench) -> Result<BuildView, SessionError> + Send + 'static,
     done: ItemDialogEvent,
     cx: &mut Context<D>,
 ) {
     set_saving(dialog, true, cx);
     let dialog = cx.weak_entity();
     run_item_edit(
-        store,
+        session,
         work,
         move |outcome, cx| {
             let _ = dialog.update(cx, |dialog, cx| {
@@ -313,34 +313,34 @@ fn apply_edit<D: EditingDialog>(
 /// Applies crafting `patch` to item `item_id`, as [`apply_edit`] does, and closes the dialog.
 fn apply_patch<D: EditingDialog>(
     dialog: &mut D,
-    store: &Entity<WorkbenchStore>,
+    session: &Entity<SessionController>,
     item_id: u32,
     patch: pob_build::ItemCraftPatch,
     cx: &mut Context<D>,
 ) {
     apply_edit(
         dialog,
-        store,
+        session,
         move |wb| wb.update_item_craft(item_id, patch),
         ItemDialogEvent::Closed,
         cx,
     );
 }
 
-/// Applies `work` to the build of `store`. A failed edit shows its error. `done` gets the
-/// outcome after the store took it.
+/// Applies `work` to the build of `session`. A failed edit shows its error. `done` gets the
+/// outcome after the session took it.
 pub(super) fn run_item_edit(
-    store: &Entity<WorkbenchStore>,
-    work: impl FnOnce(&Workbench) -> Result<BuildView, WorkbenchError> + Send + 'static,
+    session: &Entity<SessionController>,
+    work: impl FnOnce(&Workbench) -> Result<BuildView, SessionError> + Send + 'static,
     done: impl FnOnce(EditOutcome, &mut App) + 'static,
     cx: &mut App,
 ) {
-    store.update(cx, |store, cx| {
-        store.run_edit_then(
+    session.update(cx, |session, cx| {
+        session.run_edit_then(
             work,
-            move |outcome, store, cx| {
+            move |outcome, session, cx| {
                 if let EditOutcome::Failed(message) = &outcome {
-                    store.set_error(message.clone(), cx);
+                    session.set_error(message.clone(), cx);
                 }
                 cx.defer(move |cx| done(outcome, cx));
             },

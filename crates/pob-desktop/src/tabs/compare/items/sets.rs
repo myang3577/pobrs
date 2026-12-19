@@ -1,8 +1,8 @@
 //! The item set and tree set selects of each build, as upstream's set rows of the Items view.
 
 use gpui::{App, AppContext, Context, Entity, IntoElement, Subscription, div, prelude::*, px};
-use pob_workbench::BuildView;
-use pob_workbench::edit::sets::compare::ComparedEdit;
+use pob_session::BuildView;
+use pob_session::edit::sets::compare::ComparedEdit;
 use rubigo::{Select, SelectEvent};
 
 use super::{CompareItems, columns};
@@ -120,10 +120,10 @@ impl CompareItems {
         };
         let kind = set.kind;
         if set.primary {
-            self.store(cx).update(cx, |store, cx| match kind {
-                SetKind::Tree => store.run_edit(move |wb| wb.set_active_spec(id), cx),
+            self.session(cx).update(cx, |session, cx| match kind {
+                SetKind::Tree => session.run_edit(move |wb| wb.set_active_spec(id), cx),
                 SetKind::Skill | SetKind::Item | SetKind::Config => {
-                    store.run_edit(move |wb| wb.set_active_item_set(id), cx);
+                    session.run_edit(move |wb| wb.set_active_item_set(id), cx);
                 }
             });
         } else {

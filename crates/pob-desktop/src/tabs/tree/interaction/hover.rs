@@ -68,9 +68,9 @@ impl TreeTab {
             self.diff.clear_preview();
             return;
         };
-        let rev = self.store.read(cx).build_revision();
+        let rev = self.session.read(cx).build_revision();
         self.diff.request_into(
-            self.store.clone(),
+            self.session.clone(),
             rev,
             self.alloc_mode,
             node_id,

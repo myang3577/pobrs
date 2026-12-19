@@ -7,10 +7,10 @@ use std::time::Duration;
 
 use gpui::{Context, Entity, Task};
 use pob_build::{CancelToken, ItemAffixPreviews};
-use pob_workbench::views::items::mod_dialogs::ModPreviews;
-use pob_workbench::{Workbench, WorkbenchError};
+use pob_session::views::items::mod_dialogs::ModPreviews;
+use pob_session::{SessionError, Workbench};
 
-use crate::workbench::{CancelableTask, WorkbenchStore};
+use crate::session::{CancelableTask, SessionController};
 
 /// Texts of one ranking request.
 const REQUEST_SIZE: usize = 32;
@@ -26,7 +26,7 @@ type RankKey = (u64, String, Option<String>);
 
 /// The previews of the candidates of dialog `V` and the changes of the sort stat of their texts.
 pub(in crate::tabs::items) struct ModRanking<V> {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     /// Finds the ranking in the dialog.
     access: fn(&mut V) -> &mut Self,
     /// Tells the dialog that previews or changes came.
@@ -46,12 +46,12 @@ impl<V: 'static> ModRanking<V> {
     /// The ranking of the dialog that `access` finds it in. `changed` runs when previews or
     /// changes come.
     pub(in crate::tabs::items) fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         changed: fn(&mut V, &mut Context<V>),
     ) -> Self {
         Self {
-            store,
+            session,
             access,
             changed,
             request: None,
@@ -101,12 +101,12 @@ impl<V: 'static> ModRanking<V> {
     pub(in crate::tabs::items) fn request(
         &mut self,
         keys: Vec<String>,
-        query: impl FnOnce(&Workbench, &[String]) -> Result<ItemAffixPreviews, WorkbenchError>
+        query: impl FnOnce(&Workbench, &[String]) -> Result<ItemAffixPreviews, SessionError>
         + Send
         + 'static,
         cx: &mut Context<V>,
     ) {
-        let key = (self.store.read(cx).build_revision(), keys);
+        let key = (self.session.read(cx).build_revision(), keys);
         if self.request.as_ref() == Some(&key) {
             return;
         }
@@ -118,10 +118,12 @@ impl<V: 'static> ModRanking<V> {
             self.rank(cx);
             return;
         }
-        let (store, access, changed) = (self.store.clone(), self.access, self.changed);
+        let (session, access, changed) = (self.session.clone(), self.access, self.changed);
         self.preview_task = Some(cx.spawn(async move |view, cx| {
             let keys = key.1.clone();
-            let task = store.read_with(cx, |store, cx| store.query(move |wb| query(wb, &keys), cx));
+            let task = session.read_with(cx, |session, cx| {
+                session.query(move |wb| query(wb, &keys), cx)
+            });
             // Without previews the candidates keep their order and show no card.
             let Ok(previews) = task.await else {
                 return;
@@ -175,7 +177,7 @@ impl<V: 'static> ModRanking<V> {
         &mut self,
         key: &RankKey,
         texts: Vec<String>,
-        result: Result<Vec<Option<f64>>, WorkbenchError>,
+        result: Result<Vec<Option<f64>>, SessionError>,
     ) -> bool {
         if self.changes_key.as_ref() != Some(key) {
             return false;
@@ -198,7 +200,7 @@ impl<V: 'static> ModRanking<V> {
             return;
         };
         let delay = self.changes.is_empty();
-        let (store, access, changed) = (self.store.clone(), self.access, self.changed);
+        let (session, access, changed) = (self.session.clone(), self.access, self.changed);
         let cancel = CancelToken::new();
         let token = cancel.clone();
         let task = cx.spawn(async move |view, cx| {
@@ -206,8 +208,8 @@ impl<V: 'static> ModRanking<V> {
                 cx.background_executor().timer(DELAY).await;
             }
             let (stat, slot, request) = (key.1.clone(), key.2.clone(), texts.clone());
-            let query = store.read_with(cx, |store, cx| {
-                store.query(
+            let query = session.read_with(cx, |session, cx| {
+                session.query(
                     move |wb| wb.rank_items(&stat, request, slot.as_deref(), &token),
                     cx,
                 )

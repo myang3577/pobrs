@@ -3,8 +3,8 @@
 
 use gpui::{Context, Div, ParentElement, Subscription};
 use pob_build::VariantSlot;
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::controls::variant_selectors;
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::controls::variant_selectors;
 
 use super::ItemControls;
 use super::layout::{section, select};

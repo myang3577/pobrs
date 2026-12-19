@@ -11,14 +11,14 @@ use std::sync::Arc;
 
 use gpui::{Context, Entity, EventEmitter, Focusable, Subscription, Task, Window};
 use pob_core::Game;
-use pob_workbench::views::items::database::{CatalogItem, CharacterLimits, DatabaseKind};
-use pob_workbench::{Workbench, WorkbenchError};
+use pob_session::views::items::database::{CatalogItem, CharacterLimits, DatabaseKind};
+use pob_session::{SessionError, Workbench};
 use rubigo::TextInput;
 
 use self::picker::Picker;
 use super::choice::{self, Choice};
+use crate::session::{CancelableTask, SessionController, SessionEvent};
 use crate::widgets::item_card::ItemPreview;
-use crate::workbench::{CancelableTask, WorkbenchEvent, WorkbenchStore};
 
 /// Window height from which `PoE` 2 shows both databases (`ItemsTab.lua`).
 const STACKED_MIN_HEIGHT: f32 = 980.;
@@ -45,7 +45,7 @@ enum ListState {
 
 /// The item databases.
 pub struct DatabaseBrowser {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     game: Game,
     loaded: bool,
     selected: DatabaseKind,
@@ -65,8 +65,12 @@ pub struct DatabaseBrowser {
 impl EventEmitter<DatabaseEvent> for DatabaseBrowser {}
 
 impl DatabaseBrowser {
-    /// The databases of the active game of `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// The databases of the active game of `session`.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let (kind_choice, kind_sub) = Choice::new(
             choice::select("db-import-from", "Import from", cx),
             |browser: &Self| Some(&browser.kind_choice),
@@ -75,9 +79,9 @@ impl DatabaseBrowser {
         );
         let mut subscriptions = vec![
             kind_sub,
-            cx.observe(&store, |this, _, cx| this.sync(cx)),
-            cx.subscribe(&store, |this, _, event, cx| {
-                if matches!(event, WorkbenchEvent::BuildReplaced) {
+            cx.observe(&session, |this, _, cx| this.sync(cx)),
+            cx.subscribe(&session, |this, _, event, cx| {
+                if matches!(event, SessionEvent::BuildReplaced) {
                     this.reset_sort(cx);
                 }
             }),
@@ -92,9 +96,9 @@ impl DatabaseBrowser {
             pickers.insert(kind, picker);
             subscriptions.extend(subs);
         }
-        let game = store.read(cx).active_game();
+        let game = session.read(cx).active_game();
         let mut browser = Self {
-            store,
+            session,
             game,
             loaded: false,
             selected: DatabaseKind::Unique,
@@ -160,10 +164,10 @@ impl DatabaseBrowser {
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let store = self.store.read(cx);
-        let game = store.active_game();
-        let loaded = store.is_data_loaded(game);
-        let revision = store.build_revision();
+        let session = self.session.read(cx);
+        let game = session.active_game();
+        let loaded = session.is_data_loaded(game);
+        let revision = session.build_revision();
         if game != self.game || loaded != self.loaded {
             self.game = game;
             self.loaded = loaded;
@@ -205,7 +209,7 @@ impl DatabaseBrowser {
         let game = self.game;
         self.lists.insert(kind, ListState::Loading);
         let query = self
-            .store
+            .session
             .read(cx)
             .query(move |wb| list_items(wb, kind, game), cx);
         let task = cx.spawn(async move |this, cx| {
@@ -242,7 +246,7 @@ impl DatabaseBrowser {
 
     /// Filters and sorts the items of `kind` again.
     fn resort(&mut self, kind: DatabaseKind, cx: &mut Context<Self>) {
-        let limits = CharacterLimits::of(self.store.read(cx).build());
+        let limits = CharacterLimits::of(self.session.read(cx).build());
         let items = self.items(kind);
         let game = self.game;
         if let Some(picker) = self.pickers.get_mut(&kind) {
@@ -327,7 +331,7 @@ fn list_items(
     workbench: &Workbench,
     kind: DatabaseKind,
     game: Game,
-) -> Result<Vec<CatalogItem>, WorkbenchError> {
+) -> Result<Vec<CatalogItem>, SessionError> {
     Ok(match kind {
         DatabaseKind::Unique => workbench
             .list_uniques(game)?

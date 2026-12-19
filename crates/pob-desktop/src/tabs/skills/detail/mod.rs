@@ -14,7 +14,7 @@ use gpui::{
 };
 use pob_build::{GemOption, GroupGemStates};
 use pob_core::Game;
-use pob_workbench::views::skill_views::display::{
+use pob_session::views::skill_views::display::{
     has_imbued_elsewhere, shows_gem_table, support_highlight,
 };
 use rubigo::Theme;
@@ -25,8 +25,8 @@ use gem_row::{
 };
 use previews::SharedGemCatalog;
 
+use crate::session::SessionController;
 use crate::widgets::colors;
-use crate::workbench::WorkbenchStore;
 
 /// Stable identity of a socket group within its active build and skill set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,20 +38,20 @@ pub(super) struct GroupIdentity {
 }
 
 impl GroupIdentity {
-    /// Captures the identity of `group_index` in `store`'s active build.
-    pub(super) fn from_store(store: &WorkbenchStore, group_index: usize) -> Option<Self> {
-        let build = store.build()?;
+    /// Captures the identity of `group_index` in `session`'s active build.
+    pub(super) fn from_session(session: &SessionController, group_index: usize) -> Option<Self> {
+        let build = session.build()?;
         (group_index < build.skills.len()).then_some(Self {
-            generation: store.build_generation(),
-            game: store.active_game(),
+            generation: session.build_generation(),
+            game: session.active_game(),
             skill_set: Some(build.sets.active_skill_set),
             group_index,
         })
     }
 
-    /// Whether `store` still points at the same build, game, skill set, and group slot.
-    pub(super) fn is_current_in(self, store: &WorkbenchStore) -> bool {
-        Self::from_store(store, self.group_index) == Some(self)
+    /// Whether `session` still points at the same build, game, skill set, and group slot.
+    pub(super) fn is_current_in(self, session: &SessionController) -> bool {
+        Self::from_session(session, self.group_index) == Some(self)
     }
 }
 
@@ -68,7 +68,7 @@ pub(crate) enum SkillGroupDetailEvent {
 
 /// Detail card for the currently selected socket group.
 pub(crate) struct SkillGroupDetail {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     selected_index: Option<usize>,
     catalog_game: Option<Game>,
     catalog_loaded: bool,
@@ -87,22 +87,22 @@ pub(crate) struct SkillGroupDetail {
 impl EventEmitter<SkillGroupDetailEvent> for SkillGroupDetail {}
 
 impl SkillGroupDetail {
-    /// Creates the detail card bound to `store`.
+    /// Creates the detail card bound to `session`.
     pub(crate) fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let catalog: SharedGemCatalog = Arc::new(Vec::new());
         let header =
-            cx.new(|cx| GroupHeaderControls::new(store.clone(), catalog.clone(), window, cx));
-        let subscription = cx.observe(&store, |this, _, cx| {
+            cx.new(|cx| GroupHeaderControls::new(session.clone(), catalog.clone(), window, cx));
+        let subscription = cx.observe(&session, |this, _, cx| {
             this.sync_catalog(cx);
             this.sync_states(cx);
             cx.notify();
         });
         let mut detail = Self {
-            store,
+            session,
             selected_index: None,
             catalog_game: None,
             catalog_loaded: false,
@@ -173,9 +173,9 @@ impl SkillGroupDetail {
 
     fn sync_catalog(&mut self, cx: &mut Context<Self>) {
         let (game, loaded) = {
-            let store = self.store.read(cx);
-            let game = store.active_game();
-            (game, store.is_data_loaded(game))
+            let session = self.session.read(cx);
+            let game = session.active_game();
+            (game, session.is_data_loaded(game))
         };
         if self.catalog_game == Some(game) && self.catalog_loaded == loaded {
             return;
@@ -187,7 +187,10 @@ impl SkillGroupDetail {
             self.catalog_task = None;
             return;
         }
-        let query = self.store.read(cx).query(move |wb| wb.list_gems(game), cx);
+        let query = self
+            .session
+            .read(cx)
+            .query(move |wb| wb.list_gems(game), cx);
         self.catalog_task = Some(cx.spawn(async move |this, cx| {
             let result: Result<Vec<GemOption>, _> = query.await;
             let _ = this.update(cx, |detail, cx| {
@@ -206,10 +209,12 @@ impl SkillGroupDetail {
             return;
         };
         let (has_group, revision) = {
-            let store = self.store.read(cx);
+            let session = self.session.read(cx);
             (
-                store.build().is_some_and(|b| group_index < b.skills.len()),
-                store.build_revision(),
+                session
+                    .build()
+                    .is_some_and(|b| group_index < b.skills.len()),
+                session.build_revision(),
             )
         };
         if !has_group {
@@ -223,7 +228,7 @@ impl SkillGroupDetail {
         }
         self.states_key = Some((group_index, revision));
         let query = self
-            .store
+            .session
             .read(cx)
             .query(move |wb| wb.skill_group_gem_states(group_index), cx);
         self.states_task = Some(cx.spawn(async move |this, cx| {
@@ -248,7 +253,7 @@ impl SkillGroupDetail {
             let gem_index = self.rows.len();
             let row = cx.new(|cx| {
                 GemRowControls::new(
-                    self.store.clone(),
+                    self.session.clone(),
                     group_index,
                     gem_index,
                     self.catalog.clone(),
@@ -299,8 +304,8 @@ impl SkillGroupDetail {
             return;
         };
         let (game, build) = {
-            let store = self.store.read(cx);
-            (store.active_game(), store.build().cloned())
+            let session = self.session.read(cx);
+            (session.active_game(), session.build().cloned())
         };
         let Some(build) = build else {
             return;
@@ -373,10 +378,10 @@ impl Render for SkillGroupDetail {
             return div().into_any_element();
         };
         let (game, group) = {
-            let store = self.store.read(cx);
+            let session = self.session.read(cx);
             (
-                store.active_game(),
-                store
+                session.active_game(),
+                session
                     .build()
                     .and_then(|b| b.skills.get(group_index))
                     .cloned(),

@@ -14,8 +14,8 @@ use gpui::{
     Styled, Subscription, Task, Window, div, px,
 };
 use pob_build::{AnointPatch, ItemCraftPatch, PowerStat};
-use pob_workbench::WorkbenchError;
-use pob_workbench::views::items::crafting::anoint::{
+use pob_session::SessionError;
+use pob_session::views::items::crafting::anoint::{
     ANOINT_RANK_STATS, AnointOption, AnointRankSettings, apply_label, filter_notables,
     power_stat_label, search_placeholder,
 };
@@ -26,11 +26,11 @@ use super::{
     EditingDialog, ItemDialogEvent, TEXT_FIELD_WIDTH, apply_patch, cancel_button, control_group,
     dialog_body, dialog_error, dialog_select, item_modal, load, muted,
 };
+use crate::session::SessionController;
 use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
 use crate::tabs::tree::TreeTab;
 use crate::widgets::passive_tooltip::RecipeIngredient;
-use crate::workbench::WorkbenchStore;
 
 /// What the Anoint Item dialog edits.
 pub struct AnointTarget {
@@ -46,7 +46,7 @@ pub struct AnointTarget {
 
 /// The Anoint Item dialog.
 pub struct AnointDialog {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     tree: Entity<TreeTab>,
     target: AnointTarget,
     notables: Vec<AnointOption>,
@@ -79,14 +79,14 @@ impl EditingDialog for AnointDialog {
 impl AnointDialog {
     /// The dialog of `target`, whose ranking follows `settings`.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         tree: Entity<TreeTab>,
         target: AnointTarget,
         settings: Rc<Cell<AnointRankSettings>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let game = store.read(cx).active_game();
+        let game = session.read(cx).active_game();
         let search = cx.new(|cx| {
             TextInput::new(window, cx)
                 .placeholder(search_placeholder(game))
@@ -111,10 +111,15 @@ impl AnointDialog {
             },
             cx,
         );
-        let observe = cx.observe(&store, |d: &mut Self, _, cx| d.rank(false, cx));
-        let load = load(&store, move |wb| wb.anoint_notables(game), Self::loaded, cx);
+        let observe = cx.observe(&session, |d: &mut Self, _, cx| d.rank(false, cx));
+        let load = load(
+            &session,
+            move |wb| wb.anoint_notables(game),
+            Self::loaded,
+            cx,
+        );
         let mut dialog = Self {
-            store,
+            session,
             tree,
             target,
             notables: Vec::new(),
@@ -134,11 +139,7 @@ impl AnointDialog {
         dialog
     }
 
-    fn loaded(
-        &mut self,
-        result: Result<Vec<AnointOption>, WorkbenchError>,
-        cx: &mut Context<Self>,
-    ) {
+    fn loaded(&mut self, result: Result<Vec<AnointOption>, SessionError>, cx: &mut Context<Self>) {
         match result {
             Ok(notables) => self.notables = notables,
             Err(error) => self.load_error = Some(error.to_string()),
@@ -180,7 +181,7 @@ impl AnointDialog {
         }
         let query = self.query(cx);
         let stat = self.settings.get().stat;
-        let revision = self.store.read(cx).build_revision();
+        let revision = self.session.read(cx).build_revision();
         AnointRanking::request(self, (stat, self.target.slot, query, revision), typed, cx);
     }
 
@@ -228,8 +229,8 @@ impl AnointDialog {
             }),
             ..ItemCraftPatch::default()
         };
-        let store = self.store.clone();
-        apply_patch(self, &store, item_id, patch, cx);
+        let session = self.session.clone();
+        apply_patch(self, &session, item_id, patch, cx);
     }
 
     /// "Rank by impact", the stat, and the state of the ranking.

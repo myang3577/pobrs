@@ -8,7 +8,7 @@ use gpui::{
 };
 use pob_build::{NodePowerResult, PowerMetric};
 use pob_core::Game;
-use pob_workbench::views::tree::nodes::TreeNodeView;
+use pob_session::views::tree::nodes::TreeNodeView;
 use rubigo::{Checkbox, Scrollbar, Select, SelectEntry, SelectEvent, SelectPlacement, Theme};
 use rustc_hash::FxHashMap;
 

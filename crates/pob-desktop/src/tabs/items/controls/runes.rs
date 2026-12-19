@@ -3,8 +3,8 @@
 use gpui::{Context, Div, ParentElement, Subscription};
 use pob_build::RuneOption;
 use pob_core::Game;
-use pob_workbench::views::DisplayItemView;
-use pob_workbench::views::items::crafting::properties::rune_entries;
+use pob_session::views::DisplayItemView;
+use pob_session::views::items::crafting::properties::rune_entries;
 
 use super::ItemControls;
 use super::layout::{control_row, section, select};

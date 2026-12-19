@@ -2,14 +2,14 @@
 //! `Ctrl+F`. The shell sends them here while the tab shows.
 
 use gpui::{ClipboardItem, Context, Window};
-use pob_workbench::views::items::clipboard::{
+use pob_session::views::items::clipboard::{
     item_display_name, looks_like_item_text, normalize_item_text,
 };
 
 use super::ItemsTab;
 use super::actions::{CopyItem, FindInDatabase, OpenHoveredItem, PasteItem};
 use super::hover::HoverPlace;
-use crate::workbench::WorkbenchStore;
+use crate::session::SessionController;
 
 impl ItemsTab {
     /// Copies the hovered item, else the display item, like the `PoB` item lists.
@@ -74,8 +74,8 @@ impl ItemsTab {
 
     /// Shows or hides the stat changes of the item previews (`Ctrl+D`).
     pub fn toggle_item_diffs(&mut self, cx: &mut Context<Self>) {
-        self.store
-            .update(cx, WorkbenchStore::toggle_item_stat_differences);
+        self.session
+            .update(cx, SessionController::toggle_item_stat_differences);
         self.refresh_previews(cx);
         cx.notify();
     }

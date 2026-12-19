@@ -15,9 +15,9 @@ use pob_build::ImportTarget;
 use pob_core::Game;
 use rubigo::{Select, TextInput, Theme};
 
+use crate::session::SessionController;
 use crate::widgets::form::heading;
 use crate::widgets::import_code::{ImportCodeBox, ImportedCode};
-use crate::workbench::WorkbenchStore;
 use data_status::render_data_status;
 use export::ExportState;
 use mode::ImportMode;
@@ -45,7 +45,7 @@ pub enum ImportTabEvent {
 
 /// The Import/Export Build tab.
 pub struct ImportTab {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     code_field: Entity<TextInput>,
     export: Option<ExportState>,
     code_box: Entity<ImportCodeBox>,
@@ -62,12 +62,16 @@ pub struct ImportTab {
 impl EventEmitter<ImportTabEvent> for ImportTab {}
 
 impl ImportTab {
-    /// Creates the tab for the build of `store`.
-    pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// Creates the tab for the build of `session`.
+    pub fn new(
+        session: Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let code_field = cx.new(|cx| TextInput::new(window, cx).placeholder("Code").read_only());
         let code_box = cx.new(|cx| {
             ImportCodeBox::new(
-                store.clone(),
+                session.clone(),
                 "To import a build, enter URL or code here:",
                 window,
                 cx,
@@ -76,16 +80,16 @@ impl ImportTab {
         let mode_select = cx.new(|cx| {
             Select::new("import-mode", ImportMode::entries(false), cx).aria_label("Import mode")
         });
-        let planner = cx.new(|cx| PlannerSection::new(store.clone(), window, cx));
+        let planner = cx.new(|cx| PlannerSection::new(session.clone(), window, cx));
         let subscriptions = vec![
-            cx.observe(&store, |this, _, cx| this.sync(cx)),
+            cx.observe(&session, |this, _, cx| this.sync(cx)),
             cx.observe(&code_box, |_, _, cx| cx.notify()),
             cx.observe(&planner, |_, _, cx| cx.notify()),
             cx.subscribe(&code_box, Self::on_code_event),
             cx.subscribe(&mode_select, Self::on_mode_event),
         ];
         let mut tab = Self {
-            store,
+            session,
             code_field,
             export: None,
             code_box,
@@ -171,7 +175,7 @@ impl Render for ImportTab {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let is_poe2 = self
-            .store
+            .session
             .read(cx)
             .build()
             .is_some_and(|build| build.game == Game::Poe2);
@@ -192,6 +196,6 @@ impl Render for ImportTab {
             .child(self.render_import_form(cx))
             .when(is_poe2, |el| el.child(self.planner.clone()))
             .child(heading("Game data"))
-            .child(render_data_status(self.store.read(cx).status()))
+            .child(render_data_status(self.session.read(cx).status()))
     }
 }

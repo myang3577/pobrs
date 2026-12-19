@@ -1,9 +1,9 @@
 //! Workspace tab registry for `pob-desktop`.
 //!
 //! Each workspace tab adds a [`TabId`] variant, provides `tabs/<tab>/mod.rs` taking
-//! `Entity<WorkbenchStore>`, reads views synchronously, runs edits via
-//! [`crate::WorkbenchStore::run_edit`], queries via [`crate::WorkbenchStore::query`], and
-//! reports errors via [`crate::WorkbenchStore::set_error`].
+//! `Entity<SessionController>`, reads views synchronously, runs edits via
+//! [`crate::SessionController::run_edit`], queries via [`crate::SessionController::query`], and
+//! reports errors via [`crate::SessionController::set_error`].
 
 pub mod calcs;
 pub mod compare;

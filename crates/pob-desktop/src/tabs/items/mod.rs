@@ -24,9 +24,9 @@ use gpui::{
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use pob_workbench::BuildView;
-use pob_workbench::views::items::crafting::anoint::AnointRankSettings;
-use pob_workbench::views::items::crafting::craft_item::CraftChoice;
+use pob_session::BuildView;
+use pob_session::views::items::crafting::anoint::AnointRankSettings;
+use pob_session::views::items::crafting::craft_item::CraftChoice;
 
 pub use self::actions::{
     CopyItem, FindInDatabase, ITEMS_TAB_CONTEXT, OpenHoveredItem, PasteItem, bind_keys,
@@ -39,14 +39,14 @@ use self::pool::PoolState;
 use self::shared::SharedState;
 use self::slots::SlotsState;
 use crate::dialogs::planner_note::PlannerNoteModal;
+use crate::session::{SessionController, SessionEvent};
 use crate::tabs::tree::TreeTab;
 use crate::widgets::item_card::ItemPreview;
 use crate::widgets::sets::BuildSetSelector;
-use crate::workbench::{WorkbenchEvent, WorkbenchStore};
 
 /// The Items tab view.
 pub struct ItemsTab {
-    store: Entity<WorkbenchStore>,
+    session: Entity<SessionController>,
     tree: Entity<TreeTab>,
     item_set: Entity<BuildSetSelector>,
     passive_tree: Entity<BuildSetSelector>,
@@ -80,21 +80,21 @@ pub struct ItemsTab {
 }
 
 impl ItemsTab {
-    /// The Items tab of `store`. `tree` gives the passive tree for the socket previews.
+    /// The Items tab of `session`. `tree` gives the passive tree for the socket previews.
     pub fn new(
-        store: Entity<WorkbenchStore>,
+        session: Entity<SessionController>,
         tree: Entity<TreeTab>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let item_set = cx.new(|cx| BuildSetSelector::item_set(store.clone(), cx));
-        let passive_tree = cx.new(|cx| BuildSetSelector::passive_tree(store.clone(), cx));
-        let database = cx.new(|cx| DatabaseBrowser::new(store.clone(), window, cx));
+        let item_set = cx.new(|cx| BuildSetSelector::item_set(session.clone(), cx));
+        let passive_tree = cx.new(|cx| BuildSetSelector::passive_tree(session.clone(), cx));
+        let database = cx.new(|cx| DatabaseBrowser::new(session.clone(), window, cx));
         let (pool, pool_subs) = PoolState::new(cx);
         let mut subscriptions = vec![
-            cx.observe(&store, |this, _, cx| this.sync(cx)),
-            cx.subscribe(&store, |this, _, event, cx| {
-                if matches!(event, WorkbenchEvent::BuildReplaced) {
+            cx.observe(&session, |this, _, cx| this.sync(cx)),
+            cx.subscribe(&session, |this, _, event, cx| {
+                if matches!(event, SessionEvent::BuildReplaced) {
                     this.on_build_replaced(cx);
                 }
             }),
@@ -107,7 +107,7 @@ impl ItemsTab {
         ];
         subscriptions.extend(pool_subs);
         let mut tab = Self {
-            store,
+            session,
             tree,
             item_set,
             passive_tree,
@@ -202,7 +202,7 @@ impl ItemsTab {
     }
 
     fn build<'a>(&self, cx: &'a App) -> Option<&'a BuildView> {
-        self.store.read(cx).build()
+        self.session.read(cx).build()
     }
 
     fn show_diffs(&self, cx: &App) -> bool {
@@ -211,7 +211,7 @@ impl ItemsTab {
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let revision = self.store.read(cx).build_revision();
+        let revision = self.session.read(cx).build_revision();
         if revision == self.revision {
             return;
         }

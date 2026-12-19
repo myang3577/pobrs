@@ -18,16 +18,16 @@ fn show(shell: &mut TestShell<'_>, tab: TabId) {
 }
 
 fn item_diffs(shell: &mut TestShell<'_>) -> bool {
-    shell.store.read_with(shell.cx, |store, _| {
-        store
+    shell.session.read_with(shell.cx, |session, _| {
+        session
             .build()
             .is_some_and(|build| build.view_state.show_item_stat_differences)
     })
 }
 
 fn tree_diffs(shell: &mut TestShell<'_>) -> bool {
-    shell.store.read_with(shell.cx, |store, _| {
-        store
+    shell.session.read_with(shell.cx, |session, _| {
+        session
             .build()
             .is_some_and(|build| build.view_state.tree_view.show_stat_differences)
     })

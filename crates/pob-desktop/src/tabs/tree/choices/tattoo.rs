@@ -7,9 +7,9 @@ use gpui::{
     AnyElement, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Subscription,
     div, prelude::*, px,
 };
-use pob_workbench::BuildView;
-use pob_workbench::edit::tree_choices::TreeChoice;
-use pob_workbench::views::tree::TattooView;
+use pob_session::BuildView;
+use pob_session::edit::tree_choices::TreeChoice;
+use pob_session::views::tree::TattooView;
 use rubigo::{Button, Checkbox, Select, SelectEvent, Theme};
 use rustc_hash::FxHashMap;
 
@@ -203,8 +203,8 @@ fn render_tattoo_actions<V: 'static>(
     let access = modal.access;
     let add_entity = modal.cx.entity().downgrade();
     let reset_entity = modal.cx.entity().downgrade();
-    let add_store = modal.store.clone();
-    let reset_store = modal.store.clone();
+    let add_session = modal.session.clone();
+    let reset_session = modal.session.clone();
     let add_group = target.group_key.clone();
     let reset_group = target.group_key.clone();
     let node_id = target.node_id;
@@ -230,8 +230,8 @@ fn render_tattoo_actions<V: 'static>(
                         state.target.close();
                         cx.notify();
                     });
-                    add_store.update(cx, |store, cx| {
-                        store.make_tree_choice(
+                    add_session.update(cx, |session, cx| {
+                        session.make_tree_choice(
                             TreeChoice::Tattoo {
                                 node_id,
                                 name: Some(name),
@@ -251,8 +251,8 @@ fn render_tattoo_actions<V: 'static>(
                     cx.notify();
                 });
                 if replaced {
-                    reset_store.update(cx, |store, cx| {
-                        store.make_tree_choice(
+                    reset_session.update(cx, |session, cx| {
+                        session.make_tree_choice(
                             TreeChoice::Tattoo {
                                 node_id,
                                 name: None,
@@ -333,9 +333,9 @@ fn render_tattoo_status<V: 'static>(
 #[cfg(test)]
 mod tests {
     use pob_core::Game;
-    use pob_workbench::Workbench;
-    use pob_workbench::views::override_views::NodeOverrideView;
-    use pob_workbench::views::tree::TattooView;
+    use pob_session::Workbench;
+    use pob_session::views::override_views::NodeOverrideView;
+    use pob_session::views::tree::TattooView;
 
     use super::{listed_tattoos, tattoo_count_summary};
 
