@@ -1,0 +1,2 @@
+# Client build 334416 hotfix raised Runemastered Studded Boots (evasion 113->133, ward 28->33, req level 40->48, req dex 54->65) after upstream PoB2 1.0 launch export at 1871953
+poe2/bases/Metadata/Items/Armours/Boots/FourBootsDex4VerisiumUnique1

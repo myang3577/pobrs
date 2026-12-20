@@ -205,6 +205,11 @@ tasks:
     cmds:
       - ./tools/parity/check.sh required
 
+  data:parity:
+    desc: Compare game-file extracted tables with upstream's export and the data parity ledger
+    cmds:
+      - ./tools/data-gen/check_data_parity.sh
+
   format:
     desc: Apply repoctl fixes
     cmds:

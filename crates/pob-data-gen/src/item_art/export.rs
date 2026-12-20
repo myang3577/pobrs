@@ -6,13 +6,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
-use pob_game_files::{GameFiles, SpecSchema, client_build};
+use pob_game_files::GameFiles;
 use serde::Serialize;
 
 use super::files::{file_key, write_art};
 use super::manifest::ItemArtManifest;
 use super::tables::{ArtSources, art_sources};
 use crate::assets::export::export_staged;
+use crate::extract::tables::open_game_install;
 
 /// Configuration of the item art export.
 #[derive(Debug, Clone)]
@@ -56,20 +57,12 @@ pub struct ItemArtSummary {
 /// Returns an error if the installed client build differs from the pin, or reading the game
 /// files, decoding the art, or writing the output fails.
 pub fn export_item_art(config: &ItemArtConfig) -> Result<ItemArtSummary, String> {
-    let installed = client_build(&config.install).map_err(|err| err.to_string())?;
-    if installed != config.client_build {
-        return Err(format!(
-            "the installed {} client is build {installed}, but docs/upstream-pins.toml pins \
-             client_build {}. Update the client, or update the pin with the upstream sync",
-            config.game, config.client_build
-        ));
-    }
-    let files = GameFiles::open(&config.install)
-        .map_err(|err| format!("failed to open {}: {err}", config.install.display()))?;
-    let spec = fs::read_to_string(&config.spec)
-        .map_err(|err| format!("failed to read {}: {err}", config.spec.display()))?;
-    let schema = SpecSchema::parse(&spec)
-        .map_err(|err| format!("failed to parse {}: {err}", config.spec.display()))?;
+    let (files, schema) = open_game_install(
+        config.game,
+        &config.install,
+        &config.spec,
+        config.client_build,
+    )?;
     let sources = art_sources(&files, &schema, config.game)?;
     export_staged(&config.out_dir, config.game, |staging| {
         write_items(config, &files, &sources, staging)

@@ -13,7 +13,7 @@ use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets}
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::{
-    FoulbornModDef, GameDataBundle, RareTemplateDef, UniqueItemDef, parse_mod_runes,
+    BaseItemDef, FoulbornModDef, GameDataBundle, RareTemplateDef, UniqueItemDef, parse_mod_runes,
 };
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::Deserialize;
@@ -212,6 +212,21 @@ fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
     replace_table(data_path, "runes", &parse_mod_runes(&lua)?)
 }
 
+/// Replaces the `bases` table of a game data file with a JSON array of [`BaseItemDef`], then
+/// validates the whole bundle.
+fn merge_bases(data_path: &Path, bases_path: &Path) -> Result<usize, String> {
+    let bytes = fs::read(bases_path)
+        .map_err(|err| format!("failed to read {}: {err}", bases_path.display()))?;
+    let bases: Vec<BaseItemDef> = serde_json::from_slice(&bytes)
+        .map_err(|err| format!("invalid bases in {}: {err}", bases_path.display()))?;
+    if bases.is_empty() {
+        return Err(format!("no base item in {}", bases_path.display()));
+    }
+    replace_table(data_path, "bases", &bases)?;
+    GameDataBundle::from_path(data_path)?;
+    Ok(bases.len())
+}
+
 /// Checks that the text of each unique has its name as the title and its base below it.
 fn check_unique_texts(uniques: &[UniqueItemDef]) -> Result<(), String> {
     for unique in uniques {
@@ -310,26 +325,49 @@ fn run_export_assets(
 }
 
 #[cfg(feature = "game-files")]
-fn run_export_item_art(
-    [game, install, spec, client_build, out_dir]: [&str; 5],
-    out: &mut impl Write,
-) -> Result<(), String> {
-    use pob_data_gen::item_art::{ItemArtConfig, export_item_art};
-    let summary = export_item_art(&ItemArtConfig {
-        game: parse_game(game)?,
-        install: PathBuf::from(install),
-        spec: PathBuf::from(spec),
-        client_build: client_build
-            .parse()
-            .map_err(|err| format!("invalid client build '{client_build}': {err}"))?,
-        out_dir: PathBuf::from(out_dir),
-    })?;
-    let val =
-        serde_json::to_value(summary).map_err(|err| format!("failed to encode summary: {err}"))?;
-    write_json(val, out)
+fn run_game_files_cli(args: &[String], out: &mut impl Write) -> Option<Result<(), String>> {
+    use pob_data_gen::extract::cli::{run_data_parity, run_export_bases, run_export_item_art};
+    match args {
+        [cmd, game, install, spec, client_build, out_dir] if cmd == "export-item-art" => {
+            Some(parse_game(game).and_then(|g| {
+                write_json(
+                    run_export_item_art(g, install, spec, client_build, out_dir)?,
+                    out,
+                )
+            }))
+        }
+        [cmd, game, install, spec, client_build, out_path] if cmd == "export-bases" => {
+            Some(parse_game(game).and_then(|g| {
+                write_json(
+                    run_export_bases(g, install, spec, client_build, out_path)?,
+                    out,
+                )
+            }))
+        }
+        [
+            cmd,
+            game,
+            install,
+            spec,
+            client_build,
+            upstream,
+            ledger,
+            repo,
+        ] if cmd == "data-parity" => Some(parse_game(game).and_then(|g| {
+            let (summary, failure) =
+                run_data_parity(g, [install, spec, client_build, upstream, ledger, repo])?;
+            write_json(summary, out)?;
+            failure.map_or(Ok(()), Err)
+        })),
+        _ => None,
+    }
 }
 
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
+    #[cfg(feature = "game-files")]
+    if let Some(result) = run_game_files_cli(args, out) {
+        return result;
+    }
     match args {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
         [cmd, path] if cmd == "inspect-game-data" => inspect_game_data(Path::new(path), out),
@@ -339,6 +377,10 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, data, runes] if cmd == "merge-runes" => {
             merge_runes(Path::new(data), Path::new(runes))
         }
+        [cmd, data, bases] if cmd == "merge-bases" => {
+            let count = merge_bases(Path::new(data), Path::new(bases))?;
+            write_json(json!({ "base_count": count }), out)
+        }
         [cmd, data, uniques] if cmd == "merge-uniques" => {
             let count = merge_uniques(Path::new(data), Path::new(uniques))?;
             write_json(json!({ "unique_count": count }), out)
@@ -346,18 +388,17 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, game, pob_src, raw_json, out_dir] if cmd == "export-assets" => {
             run_export_assets(game, pob_src, raw_json, out_dir, out)
         }
-        #[cfg(feature = "game-files")]
-        [cmd, game, install, spec, client_build, out_dir] if cmd == "export-item-art" => {
-            run_export_item_art([game, install, spec, client_build, out_dir], out)
-        }
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
                   <display.json> | inspect-assets <manifest.json> | merge-runes \
-                  <game-data.json> <ModRunes.lua> | merge-uniques <game-data.json> \
-                  <uniques.json> | export-assets <poe1|poe2> <pob-src> \
-                  <raw-assets.json> <out-assets-dir> | export-item-art <poe1|poe2> \
-                  <Content.ggpk or Steam folder> <spec.lua> <client-build> <out-items-dir>"
+                  <game-data.json> <ModRunes.lua> | merge-bases <game-data.json> <bases.json> | \
+                  merge-uniques <game-data.json> <uniques.json> | export-assets <poe1|poe2> \
+                  <pob-src> <raw-assets.json> <out-assets-dir> | export-item-art <poe1|poe2> \
+                  <install> <spec.lua> <client-build> <out-items-dir> | export-bases <poe1|poe2> \
+                  <install> <spec.lua> <client-build> <out-bases.json> | data-parity <poe1|poe2> \
+                  <install> <spec.lua> <client-build> <upstream-bases.json> <ledger-dir> \
+                  <repo-root>"
                 .to_owned(),
         ),
     }

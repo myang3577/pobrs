@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema, Value};
 
+use crate::extract::tables::{col_key, col_str, read_table};
+
 /// The `DDS` art path of each item, as `ItemVisualIdentity.DDSFile` names it (for example
 /// `Art/2DItems/Rings/Basetypes/IronRing.dds`).
 pub(super) struct ArtSources {
@@ -13,15 +15,6 @@ pub(super) struct ArtSources {
     /// Unique item name to each distinct art of its stash rows, in stash order. Some uniques
     /// have one row for each base or variant (for example Grand Spectrum).
     pub(super) uniques: BTreeMap<String, Vec<String>>,
-}
-
-/// The folder of the game tables: upstream `GGPKData.lua` reads `PoE 1` tables from `Data/` and
-/// `PoE 2` tables from `Data/Balance/`.
-const fn table_folder(game: Game) -> &'static str {
-    match game {
-        Game::Poe1 => "Data",
-        Game::Poe2 => "Data/Balance",
-    }
 }
 
 /// Reads the base items through `ItemVisualIdentity`, and the uniques through
@@ -35,10 +28,10 @@ pub(super) fn art_sources(
     let visuals = table("ItemVisualIdentity")?;
     let mut bases = BTreeMap::new();
     for row in table("BaseItemTypes")?.rows() {
-        let name = text(row, "Name")?;
+        let name = col_str(row, "Name")?;
         let art = art_of(row, "ItemVisualIdentityKey", &visuals)?;
         if let (false, Some(art)) = (name.is_empty(), art) {
-            bases.insert(text(row, "Id")?, art);
+            bases.insert(col_str(row, "Id")?, art);
         }
     }
     let words = table("Words")?;
@@ -47,8 +40,8 @@ pub(super) fn art_sources(
         if row.get("IsAlternateArt").map_err(|err| err.to_string())? == Value::Bool(true) {
             continue;
         }
-        let name = match key(row, "WordsKey")?.and_then(|key| words.row(key)) {
-            Some(word) => text(word, "Text")?,
+        let name = match col_key(row, "WordsKey")?.and_then(|key| words.row(key)) {
+            Some(word) => col_str(word, "Text")?,
             None => continue,
         };
         if let (false, Some(art)) = (
@@ -64,40 +57,12 @@ pub(super) fn art_sources(
     Ok(ArtSources { bases, uniques })
 }
 
-fn read_table(
-    files: &GameFiles,
-    schema: &SpecSchema,
-    game: Game,
-    name: &str,
-) -> Result<DatTable, String> {
-    let path = format!("{}/{name}.datc64", table_folder(game));
-    let data = files
-        .read(&path)
-        .map_err(|err| format!("failed to read {path}: {err}"))?;
-    let columns = schema.columns(name).map_err(|err| err.to_string())?;
-    DatTable::parse(data, columns).map_err(|err| format!("failed to parse {path}: {err}"))
-}
-
-fn text(row: DatRow<'_>, column: &str) -> Result<String, String> {
-    match row.get(column).map_err(|err| err.to_string())? {
-        Value::String(text) => Ok(text),
-        other => Err(format!("column {column} holds {other:?}, not a string")),
-    }
-}
-
-fn key(row: DatRow<'_>, column: &str) -> Result<Option<usize>, String> {
-    match row.get(column).map_err(|err| err.to_string())? {
-        Value::Key(key) => Ok(key),
-        other => Err(format!("column {column} holds {other:?}, not a key")),
-    }
-}
-
 /// The `DDSFile` of the `ItemVisualIdentity` row that `column` refers to, or `None` if the row
 /// has no art.
 fn art_of(row: DatRow<'_>, column: &str, visuals: &DatTable) -> Result<Option<String>, String> {
-    let Some(visual) = key(row, column)?.and_then(|key| visuals.row(key)) else {
+    let Some(visual) = col_key(row, column)?.and_then(|key| visuals.row(key)) else {
         return Ok(None);
     };
-    let art = text(visual, "DDSFile")?;
+    let art = col_str(visual, "DDSFile")?;
     Ok((!art.is_empty()).then_some(art))
 }

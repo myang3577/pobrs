@@ -1,0 +1,327 @@
+# Ported from upstream src/Export/Bases/*.txt (MIT).
+# Each #section resets state, matching processTemplateFile in bases.lua.
+
+#section axe
+#type One Hand Axe
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/OneHandAxes/AbstractOneHandAxe
+#type Two Hand Axe
+#socketLimit 4
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/TwoHandAxes/AbstractTwoHandAxe
+
+#section bow
+#type Bow
+#socketLimit 4
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/Bows/AbstractBow
+
+#section claw
+#type Claw
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/Claws/AbstractClaw
+
+#section coin
+#type Prospero's Coin
+#baseMatch Metadata/Items/AssassinCoins/AssassinCoin%d+
+
+#section crossbow
+#type Crossbow
+#socketLimit 4
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/Crossbows/AbstractCrossbow
+
+#section dagger
+#type Dagger
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/Daggers/AbstractDagger
+
+#section fishing
+#type Fishing Rod
+#socketLimit 4
+#forceShow true
+#baseMatch Metadata/Items/Weapons/TwoHandWeapon/FishingRods/FishingRod%d+
+#baseMatch Metadata/Items/Weapons/TwoHandWeapon/FishingRods/FishingRodUnique
+
+#section flail
+#type Flail
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/Flail/AbstractFlail
+
+#section mace
+#type One Hand Mace
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/OneHandMaces/AbstractOneHandMace
+#type Two Hand Mace
+#socketLimit 4
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/TwoHandMaces/AbstractTwoHandMace
+
+#section sceptre
+#type Sceptre
+#socketLimit 3
+#baseMatch Metadata/Items/Weapons/OneHandWeapons/Sceptres/FourSceptre%d+
+#base Metadata/Items/Weapons/OneHandWeapons/Sceptres/FourSceptreUnique1
+
+#section spear
+#type Spear
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/Spears/AbstractSpear
+
+#section staff
+#type Staff
+#socketLimit 4
+#baseMatch BaseType Metadata/Items/Staves/AbstractStaff
+#type Staff
+#subType Warstaff
+#socketLimit 4
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/Staves/AbstractWarstaff
+
+#section sword
+#type One Hand Sword
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/AbstractOneHandSword
+#forceHide true
+#base Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/StormBladeOneHand
+#forceHide false
+#type Two Hand Sword
+#subType
+#socketLimit 4
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/AbstractTwoHandSword
+#forceHide true
+#base Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/StormBladeTwoHand
+#base Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/TwoHandSwordDev
+#forceHide false
+
+#section wand
+#type Wand
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Wands/AbstractWand
+
+#section helmet
+#type Helmet
+#socketLimit 3
+#subType Armour
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetStr%d+
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetStrUnique
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetStrVerisiumUnique
+#subType Evasion
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetDex%d+
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetDexUnique
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetDexVerisiumUnique
+#subType Energy Shield
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetInt%d+
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetIntUnique
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetIntVerisiumUnique
+#subType Armour/Evasion
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetStrDex%d+
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetStrDexUnique
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetStrDexVerisiumUnique
+#subType Armour/Energy Shield
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetStrInt%d+
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetStrIntUnique
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetStrIntVerisiumUnique
+#subType Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetDexInt%d+
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetDexIntUnique
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetDexIntVerisiumUnique
+#subType Armour/Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetStrDexInt%d+
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetStrDexIntUnique
+#baseMatch Metadata/Items/Armours/Helmets/FourHelmetStrDexIntVerisiumUnique
+#subType
+#baseMatch Metadata/Items/Armours/Helmets/HelmetWreath1
+#baseMatch Metadata/Items/Armours/Helmets/HelmetDemigods1
+#base Metadata/Items/Armours/Helmets/FourHelmetDemigod
+
+#section body
+#type Body Armour
+#socketLimit 4
+#subType Armour
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStr%d+
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStrUnique
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStrVerisiumUnique
+#subType Evasion
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyDex%d+
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyDexUnique
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyDexVerisiumUnique
+#subType Energy Shield
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyInt%d+
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyIntUnique
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyIntVerisiumUnique
+#subType Armour/Evasion
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStrDex%d+
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStrDexUnique
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStrDexVerisiumUnique
+#subType Armour/Energy Shield
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStrInt%d+
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStrIntUnique
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStrIntVerisiumUnique
+#subType Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyDexInt%d+
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyDexIntUnique
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyDexIntVerisiumUnique
+#subType Armour/Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt%d+
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStrDexIntBase
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStrDexIntUnique
+#baseMatch Metadata/Items/Armours/BodyArmours/FourBodyStrDexIntVerisiumUnique
+#subType
+#baseMatch Metadata/Items/Armours/BodyArmours/BodyDemigods1
+#base Metadata/Items/Armours/BodyArmours/FourBodyDemigod
+
+#section focus
+#type Focus
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Armours/Focus/AbstractFocus
+
+#section gloves
+#type Gloves
+#socketLimit 3
+#subType Armour
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesStr%d+
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesStrUnique
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesStrVerisiumUnique
+#subType Evasion
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesDex%d+
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesDexUnique
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesDexVerisiumUnique
+#subType Energy Shield
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesInt%d+
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesIntUnique
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesIntVerisiumUnique
+#subType Armour/Evasion
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesStrDex%d+
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesStrDexUnique
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesStrDexVerisiumUnique
+#subType Armour/Energy Shield
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesStrInt%d+
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesStrIntUnique
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesStrIntVerisiumUnique
+#subType Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesDexInt%d+
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesDexIntUnique
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesDexIntVerisiumUnique
+#subType Armour/Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesStrDexInt%d+
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesStrDexIntUnique
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesStrDexIntVerisiumUnique
+#subType
+#base Metadata/Items/Armours/Gloves/GlovesDemigods1
+#base Metadata/Items/Armours/Gloves/FourGlovesDemigod
+#forceHide true
+#baseMatch Metadata/Items/Armours/Gloves/FourGlovesDexIntAscendancy
+#forceHide false
+
+#section boots
+#type Boots
+#socketLimit 3
+#subType Armour
+#baseMatch Metadata/Items/Armours/Boots/FourBootsStr%d+
+#baseMatch Metadata/Items/Armours/Boots/FourBootsStrUnique
+#baseMatch Metadata/Items/Armours/Boots/FourBootsStrVerisiumUnique
+#subType Evasion
+#baseMatch Metadata/Items/Armours/Boots/FourBootsDex%d+
+#baseMatch Metadata/Items/Armours/Boots/FourBootsDexUnique
+#baseMatch Metadata/Items/Armours/Boots/FourBootsDexVerisiumUnique
+#subType Energy Shield
+#baseMatch Metadata/Items/Armours/Boots/FourBootsInt%d+
+#baseMatch Metadata/Items/Armours/Boots/FourBootsIntUnique
+#baseMatch Metadata/Items/Armours/Boots/FourBootsIntVerisiumUnique
+#subType Armour/Evasion
+#baseMatch Metadata/Items/Armours/Boots/FourBootsStrDex%d+
+#baseMatch Metadata/Items/Armours/Boots/FourBootsStrDexUnique
+#baseMatch Metadata/Items/Armours/Boots/FourBootsStrDexVerisiumUnique
+#subType Armour/Energy Shield
+#baseMatch Metadata/Items/Armours/Boots/FourBootsStrInt%d+
+#baseMatch Metadata/Items/Armours/Boots/FourBootsStrIntUnique
+#baseMatch Metadata/Items/Armours/Boots/FourBootsStrIntVerisiumUnique
+#subType Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/Boots/FourBootsDexInt%d+
+#baseMatch Metadata/Items/Armours/Boots/FourBootsDexIntUnique
+#baseMatch Metadata/Items/Armours/Boots/FourBootsDexIntVerisiumUnique
+#subType Armour/Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/Boots/FourBootsStrDexInt%d+
+#baseMatch Metadata/Items/Armours/Boots/FourBootsStrDexIntUnique
+#baseMatch Metadata/Items/Armours/Boots/FourBootsStrDexIntVerisiumUnique
+#subType
+#base Metadata/Items/Armours/Boots/BootsDemigods1
+#base Metadata/Items/Armours/Boots/FourBootsDemigod
+
+#section shield
+#type Shield
+#socketLimit 3
+#subType Armour
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStr%d+
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrUnique
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrVerisiumUnique
+#subType Evasion
+#baseMatch Metadata/Items/Armours/Shields/FourShieldDex%d+
+#baseMatch Metadata/Items/Armours/Shields/FourShieldDexUnique
+#baseMatch Metadata/Items/Armours/Shields/FourShieldDexVerisiumUnique
+#subType Armour/Evasion
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrDex%d+
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrDexUnique
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrDexVerisiumUnique
+#subType Armour/Energy Shield
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrInt%d+
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrIntUnique
+#baseMatch Metadata/Items/Armours/Shields/FourShieldStrIntVerisiumUnique
+#subType
+#base Metadata/Items/Armours/Shields/ShieldDemigods
+#base Metadata/Items/Armours/Shields/FourShieldDemigod
+
+#section quiver
+#type Quiver
+#baseMatch BaseType Metadata/Items/Quivers/AbstractQuiver
+
+#section traptool
+#type Trap
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/TwoHandTraps/AbstractTrapTool
+
+#section amulet
+#type Amulet
+#baseMatch BaseType Metadata/Items/Amulets/AbstractAmulet
+
+#section ring
+#type Ring
+#baseMatch BaseType Metadata/Items/Rings/AbstractRing
+#baseMatch BaseType Metadata/Items/Rings/RingDemigods
+
+#section belt
+#type Belt
+#baseMatch BaseType Metadata/Items/Belts/AbstractBelt
+#baseMatch BaseType Metadata/Items/Belts/BeltDemigods
+
+#section jewel
+#type Jewel
+#base Metadata/Items/Jewels/JewelStr
+#base Metadata/Items/Jewels/JewelDex
+#base Metadata/Items/Jewels/JewelInt
+#base Metadata/Items/Jewels/JewelDiamond
+#subType Radius
+#base Metadata/Items/Jewels/JewelRadiusStr
+#base Metadata/Items/Jewels/JewelRadiusDex
+#base Metadata/Items/Jewels/JewelRadiusInt
+#base Metadata/Items/Jewels/JewelRadiusDiamond
+#subType Timeless
+#forceHide true
+#base Metadata/Items/Jewels/JewelTimeless
+#forceHide false
+
+#section flask
+#type Charm
+#baseMatch Metadata/Items/Flasks/FourCharm
+#type Flask
+#subType Life
+#baseMatch Metadata/Items/Flasks/FourFlaskLife
+#subType Mana
+#baseMatch Metadata/Items/Flasks/FourFlaskMana
+
+#section talisman
+#type Talisman
+#socketLimit 4
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/TwoHandTalismans/AbstractTalisman
+
+#section incursionlimb
+#type Transcendent Limb
+#subType Transcendent Arm
+#baseMatch Metadata/Items/Incursion/Arm%d+
+#subType Transcendent Leg
+#baseMatch Metadata/Items/Incursion/Leg%d+
