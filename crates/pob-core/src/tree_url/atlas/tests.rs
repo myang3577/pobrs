@@ -129,10 +129,48 @@ fn finds_atlas_links_in_pasted_text() {
         ),
         (SAMPLE_3_30_URL.to_owned(), None),
         (code.to_owned(), None),
+        (
+            "https://www.pathofexile.com/atlas-skill-tree/guide".to_owned(),
+            None,
+        ),
+        (
+            "https://www.pathofexile.com/atlas-skill-tree/3_30".to_owned(),
+            None,
+        ),
+        (
+            format!(
+                "See https://www.pathofexile.com/atlas-skill-tree/overview or {link}",
+                link = format_args!("https://www.pathofexile.com/atlas-skill-tree/{code}")
+            ),
+            Some(format!(
+                "https://www.pathofexile.com/atlas-skill-tree/{code}"
+            )),
+        ),
     ];
 
     for (input, expected) in cases {
         assert_eq!(find_atlas_link(&input), expected.as_deref(), "{input}");
+    }
+}
+
+#[test]
+fn find_atlas_link_excludes_wrapper_characters() {
+    let link = "https://www.pathofexile.com/atlas-skill-tree/AAAABgAAAAAA";
+    for (open, close) in [
+        ("`", "`"),
+        ("**", "**"),
+        ("{", "}"),
+        ("<", ">"),
+        ("(", ")"),
+        ("[", "]"),
+        ("\"", "\""),
+        ("'", "'"),
+    ] {
+        for query in ["", "?v=3.30"] {
+            let expected = format!("{link}{query}");
+            let input = format!("Use {open}{expected}{close} now");
+            assert_eq!(find_atlas_link(&input), Some(expected.as_str()), "{input}");
+        }
     }
 }
 

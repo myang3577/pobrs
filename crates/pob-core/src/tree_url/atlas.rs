@@ -111,19 +111,12 @@ fn extract_atlas_payload(input: &str) -> Result<&str, TreeUrlError> {
     Ok(code)
 }
 
-/// Returns true if `code` consists solely of URL-safe or standard base64 characters.
-fn is_base64_chars(code: &str) -> bool {
-    !code.is_empty()
-        && code
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'+' | b'/' | b'='))
-}
-
 /// Finds the first official or regional Path of Exile 1 atlas skill tree link in pasted `text`.
 ///
 /// Recognizes `pathofexile.com`, `poe.game.qq.com`, `pathofexile.tw`, and `poe.kakaogames.com`,
 /// with `/atlas-skill-tree/` or `/fullscreen-atlas-skill-tree/` and an optional query string.
-/// Returns `None` for bare codes, character passive tree links, or unsupported hosts.
+/// Skips candidates that do not decode as an atlas tree. Returns `None` for bare codes,
+/// character passive tree links, or unsupported hosts.
 #[must_use]
 pub fn find_atlas_link(text: &str) -> Option<&str> {
     let mut offset = 0;
@@ -134,11 +127,15 @@ pub fn find_atlas_link(text: &str) -> Option<&str> {
         let rest = &text[start..];
         let token_len = rest
             .find(|c: char| {
-                c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | '(' | ')' | '[' | ']')
+                c.is_whitespace()
+                    || matches!(
+                        c,
+                        '"' | '\'' | '`' | '<' | '>' | '(' | ')' | '[' | ']' | '{' | '}' | '*'
+                    )
             })
             .unwrap_or(rest.len());
         let candidate = rest[..token_len].trim_end_matches(['.', ',', ';', ':', '!', '?']);
-        if extract_official_atlas_payload(candidate).is_ok_and(is_base64_chars) {
+        if decode_atlas_url(candidate).is_ok() {
             return Some(candidate);
         }
         offset = start + "http://".len().min(rest.len());
