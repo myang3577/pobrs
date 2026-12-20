@@ -52,6 +52,7 @@ pub fn gem_states(
         gems: states,
         explode_sources,
         no_supports,
+        gemling_quality: false,
     })
 }
 

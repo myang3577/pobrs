@@ -10,8 +10,8 @@ pub(crate) mod spec_select;
 pub(crate) mod version;
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, IntoElement, ParentElement, SharedString, Stateful,
-    Styled, Window, div, prelude::*, px,
+    AnyElement, App, Context, Div, Entity, IntoElement, ParentElement, Stateful, Styled, Window,
+    div, prelude::*, px,
 };
 use pob_core::Game;
 use rubigo::{Button, Select, SelectEntry, SelectPlacement, TextInput, Theme};
@@ -65,8 +65,6 @@ use self::spec_compare::SpecCompareState;
 use self::spec_select::SpecSelectState;
 use self::version::TreeVersionState;
 use super::interaction::keys::{SEARCH_CONTEXT, SearchPrev};
-use super::interaction::search::SEARCH_HELP;
-use rubigo::TextTooltip;
 
 /// All toolbar controls owned by [`super::TreeTab`].
 pub(crate) struct ToolbarControls<'a> {
@@ -170,7 +168,7 @@ fn toolbar_bar(id: &'static str, theme: &Theme) -> Stateful<Div> {
         .text_color(theme.colors.text)
 }
 
-/// The node search of the bar, with its help and `Shift+Enter` for the previous match.
+/// The node search of the bar, with `Shift+Enter` for the previous match.
 fn search_field<V: 'static>(
     input: &Entity<TextInput>,
     on_search_prev: impl Fn(&mut V, &mut Context<V>) + 'static,
@@ -180,10 +178,6 @@ fn search_field<V: 'static>(
     div()
         .id("tree-search-wrap")
         .key_context(SEARCH_CONTEXT)
-        .tooltip(|_, cx| {
-            cx.new(|_| TextTooltip(SharedString::from(SEARCH_HELP)))
-                .into()
-        })
         .on_action(move |_: &SearchPrev, _, cx| {
             let _ = entity.update(cx, |view, cx| on_search_prev(view, cx));
         })

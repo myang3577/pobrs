@@ -141,7 +141,7 @@ impl TreeTab {
         cx: &mut Context<Self>,
     ) -> Self {
         let initial_game = session.read(cx).active_game();
-        let search_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Search").compact());
+        let search_input = cx.new(|cx| TextInput::search(window, cx).compact());
         let specs = SpecSelectState::new(&session, Self::open_spec_manager, cx);
         let compare = SpecCompareState::new(
             |t: &mut Self| &mut t.compare,

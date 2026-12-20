@@ -89,6 +89,8 @@ fn finds_notables_by_name_stat_or_oil_and_lists_25_at_most() {
     };
     assert_eq!(names("curse"), ["Whispers of Doom"]);
     assert_eq!(names(" AZURE "), ["Heart of Ice"]);
+    assert_eq!(names("(curse|cold) -name:heart"), ["Whispers of Doom"]);
+    assert_eq!(names("oil:azure"), ["Heart of Ice"]);
     assert_eq!(names("").len(), 2);
     let many: Vec<AnointOption> = (0..30)
         .map(|at| option(&format!("N{at}"), &[], &[]))

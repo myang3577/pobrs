@@ -3,8 +3,9 @@
 
 mod imbued;
 mod render;
+mod slot_tooltip;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gpui::{
@@ -39,7 +40,7 @@ pub(crate) struct GroupHeaderControls {
     pub(super) label_input: Entity<TextInput>,
     label_edit: Option<(GroupIdentity, Option<String>)>,
     pub(super) slot_select: Entity<Select>,
-    slot_values: Vec<String>,
+    slot_values: Rc<RefCell<Vec<String>>>,
     pub(super) group_count_field: Entity<NumberField>,
     group_count_edit: Option<GroupIdentity>,
     pub(super) imbued_input: Entity<TextInput>,
@@ -65,19 +66,7 @@ impl GroupHeaderControls {
     ) -> Self {
         let label_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Label").compact());
         let label_focus = label_input.read(cx).focus_handle(cx);
-        let slot_values: Vec<String> = POE1_GROUP_SLOTS
-            .iter()
-            .map(|&(val, _)| val.to_owned())
-            .collect();
-        let slot_entries: Vec<SelectEntry> = POE1_GROUP_SLOTS
-            .iter()
-            .map(|&(_, label)| SelectEntry::option(label))
-            .collect();
-        let slot_select = cx.new(|cx| {
-            Select::new("skill-group-slot", slot_entries, cx)
-                .aria_label("Socketed in:")
-                .compact()
-        });
+        let (slot_select, slot_values) = slot_tooltip::create_slot_select(&session, cx);
         let group_count_field = cx.new(|cx| {
             NumberField::new(Some(1.0), window, cx)
                 .range(0.0, MAX_COUNT_INPUT)
@@ -85,7 +74,7 @@ impl GroupHeaderControls {
                 .compact(cx)
         });
         let group_count_input = group_count_field.read(cx).input().clone();
-        let imbued_input = cx.new(|cx| TextInput::new(window, cx).compact());
+        let imbued_input = cx.new(|cx| TextInput::search(window, cx).compact());
         let imbued_focus = imbued_input.read(cx).focus_handle(cx);
 
         let subscriptions = vec![
@@ -249,8 +238,8 @@ impl GroupHeaderControls {
             entries.push(SelectEntry::option(current_slot.to_owned()));
         }
         let selected_slot = values.iter().position(|v| v == current_slot).unwrap_or(0);
-        if self.slot_values != values {
-            self.slot_values = values;
+        if *self.slot_values.borrow() != values {
+            *self.slot_values.borrow_mut() = values;
             self.slot_select
                 .update(cx, |s, cx| s.set_entries(entries, cx));
         }
@@ -365,7 +354,7 @@ impl GroupHeaderControls {
         let SelectEvent::Change(idx) = event else {
             return;
         };
-        let Some(slot) = self.slot_values.get(idx) else {
+        let Some(slot) = self.slot_values.borrow().get(idx).cloned() else {
             return;
         };
         let next = (!slot.is_empty()).then(|| slot.clone());

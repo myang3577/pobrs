@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use gpui::{AsyncApp, Context, Entity, Task};
-use pob_build::ComparedItem;
+use pob_build::{ComparedItem, ItemAffixPreviews};
 use pob_core::item::card::ItemCard;
 use pob_session::{BuildSession, SessionError};
 
@@ -55,6 +55,15 @@ impl PreviewTarget {
             slot: None,
             base: None,
         }
+    }
+
+    /// The first item text of `previews`, compared in their slot.
+    #[must_use]
+    pub fn first_preview(previews: ItemAffixPreviews) -> Option<Self> {
+        let raw = previews.texts.into_iter().flatten().next()?;
+        let mut target = Self::text(&raw);
+        target.slot = previews.slot;
+        Some(target)
     }
 
     /// The preview of item text that is not in the build.
@@ -143,6 +152,25 @@ impl ItemPreview {
                     )
                 })
                 .collect()
+        })
+    }
+
+    /// Asks `work` for the texts of an item after candidate changes, and shows the first one.
+    /// `access` finds this preview in the view `V` that owns it. Dropping the task stops it.
+    pub fn show_first<V: 'static>(
+        session: &Entity<SessionController>,
+        work: impl FnOnce(&BuildSession) -> Result<ItemAffixPreviews, SessionError> + Send + 'static,
+        access: fn(&mut V) -> &mut Self,
+        cx: &mut Context<V>,
+    ) -> Task<()> {
+        let task = session.read(cx).query(work, cx);
+        let session = session.clone();
+        cx.spawn(async move |view, cx| {
+            let target = task.await.ok().and_then(PreviewTarget::first_preview);
+            let _ = view.update(cx, |view, cx| {
+                access(view).set(target.as_ref(), &session, access, cx);
+                cx.notify();
+            });
         })
     }
 

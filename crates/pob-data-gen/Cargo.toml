@@ -5,17 +5,15 @@ edition.workspace = true
 publish.workspace = true
 
 [features]
-# The lossy `WebP` encoder of the asset export. `libwebp` is C code, so only the export enables it,
-# and the crates that read the exported data do not compile it.
-webp-encoder = ["dep:webp"]
-# The item art export from a local game install. Its Oodle decompressor (`oozextract`) is a port
-# of GPL code with an unclear license, so only the export enables it and the app does not link it.
-game-files = ["dep:pob-game-files", "webp-encoder"]
+# The asset and item art export: it reads a local game install and writes lossy `WebP` files. Its
+# Oodle decompressor (`oozextract`) is a port of GPL code with an unclear license, and `libwebp` is
+# C code, so only the export enables it. The crates that read the exported data do not compile it.
+game-files = ["dep:pob-game-files", "dep:webp"]
 
 [[bin]]
 name = "pob-data-gen"
 path = "src/main.rs"
-required-features = ["webp-encoder"]
+required-features = ["game-files"]
 
 [dependencies]
 dds.workspace = true
@@ -31,8 +29,7 @@ serde_json.workspace = true
 webp = { workspace = true, optional = true }
 
 [dev-dependencies]
-# The tests of the asset export write lossy `WebP` sheets, and the item art tests read synthetic
-# game files.
+# The tests of the asset export write lossy `WebP` sheets and read synthetic game files.
 pob-data-gen = { workspace = true, features = ["game-files"] }
 pob-fixtures.workspace = true
 pob-game-files = { workspace = true, features = ["test-support"] }

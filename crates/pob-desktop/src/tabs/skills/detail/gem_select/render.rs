@@ -22,7 +22,6 @@ const BOX_WIDTH_PX: f32 = 300.0;
 const ROW_HEIGHT_PX: f32 = 18.0;
 const MAX_VISIBLE_ROWS: usize = 15;
 const DROPDOWN_MAX_HEIGHT_PX: f32 = ROW_HEIGHT_PX * 15.0;
-const TAG_SEARCH_HINT: &str = "Prefix tag searches with a colon and exclude tags with a dash. e.g. :fire:lightning:-cold:area";
 
 impl GemSelect {
     fn render_dropdown(&self, cx: &Context<Self>) -> AnyElement {
@@ -231,42 +230,31 @@ impl GemSelect {
         )
     }
 
-    fn render_closed_tooltip(&self, cx: &Context<Self>) -> Option<AnyElement> {
+    fn render_closed_tooltip(&self) -> Option<AnyElement> {
         if self.open || !self.hovered_box {
             return None;
         }
-        let theme = Theme::get(cx);
+        let gem = self.current_gem.as_ref()?;
         let bounds = self.box_bounds.get();
         let tip_pos = point(bounds.right() + px(8.), bounds.top());
 
-        let card: AnyElement = if let Some(gem) = &self.current_gem {
-            let (state, art) = match &self.closed_tooltip {
-                Some(loaded) => (
-                    match &loaded.tooltip {
-                        Ok(tip) => GemTooltipState::Ready(tip.clone()),
-                        Err(err) => GemTooltipState::Error(err.clone()),
-                    },
-                    loaded.art.clone(),
-                ),
-                None => (GemTooltipState::Loading, None),
-            };
-            GemTooltipCard::new(gem.name_spec.clone(), state)
-                .framed()
-                .art(art)
-                .into_any_element()
-        } else {
-            div()
-                .w(px(BOX_WIDTH_PX))
-                .px(px(6.))
-                .py(px(4.))
-                .bg(theme.colors.background)
-                .border_1()
-                .border_color(theme.colors.border_strong)
-                .text_size(theme.text.small)
-                .text_color(theme.colors.text_muted)
-                .child(TAG_SEARCH_HINT)
-                .into_any_element()
+        let (state, art) = match &self.closed_tooltip {
+            Some(loaded) => (
+                match &loaded.tooltip {
+                    Ok(tip) => GemTooltipState::Ready(tip.clone()),
+                    Err(err) => GemTooltipState::Error(err.clone()),
+                },
+                loaded.art.clone(),
+            ),
+            None => (GemTooltipState::Loading, None),
         };
+        let card = div()
+            .debug_selector(|| "gem-closed-tooltip".to_owned())
+            .child(
+                GemTooltipCard::new(gem.name_spec.clone(), state)
+                    .framed()
+                    .art(art),
+            );
 
         Some(
             deferred(
@@ -361,7 +349,7 @@ impl Render for GemSelect {
             .when(self.open, |el| {
                 el.when_some(self.render_choice_tooltip(cx), ParentElement::child)
             })
-            .when_some(self.render_closed_tooltip(cx), ParentElement::child)
+            .when_some(self.render_closed_tooltip(), ParentElement::child)
     }
 }
 

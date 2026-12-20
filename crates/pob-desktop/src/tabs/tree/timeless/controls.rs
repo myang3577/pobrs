@@ -101,7 +101,6 @@ pub(super) fn build_controls(
         node_select: cx.new(|cx| {
             Select::new("tf-node-search", vec![SelectEntry::option("...")], cx)
                 .aria_label("Search for Node")
-                .filterable(true)
                 .compact()
                 .selected(Some(0))
         }),

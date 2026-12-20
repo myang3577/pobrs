@@ -13,6 +13,7 @@ use pob_tree_model::path::NodeClick;
 use rustc_hash::FxHashMap;
 
 use super::TreeTab;
+use super::interaction::diff::PreviewBuild;
 use super::toolbar::spec_compare::{enrich_compare_only, spec_compare_overlay};
 use crate::session::SessionController;
 use crate::tabs::compare::ComparedBuilds;
@@ -30,8 +31,8 @@ pub(crate) enum TreeRole {
         /// Whether the tree shows the compared build over the active build.
         overlay: bool,
     },
-    /// The Compare tab: the shown compared build, which the clicks edit. It has the search only,
-    /// and no stat previews, node choices, saved view, or jewel picking.
+    /// The Compare tab: the shown compared build, which the clicks edit. It has the search and
+    /// the stat previews of that build only, and no node choices, saved view, or jewel picking.
     Compared(Entity<ComparedBuilds>),
 }
 
@@ -49,10 +50,19 @@ impl TreeRole {
         }
     }
 
-    /// Whether the tree shows the active build, so that its camera, search, stat previews, and
-    /// node choices belong to that build.
+    /// Whether the tree shows the active build, so that its camera, search, and node choices
+    /// belong to that build.
     pub(crate) const fn shows_active(&self) -> bool {
         !matches!(self, Self::Compared(_))
+    }
+
+    /// The build whose stat changes the node tooltips show. `None` while the compared builds
+    /// load.
+    pub(crate) fn preview_build(&self, cx: &App) -> Option<PreviewBuild> {
+        match self {
+            Self::Tab | Self::Compare { .. } => Some(PreviewBuild::Active),
+            Self::Compared(compared) => compared.read(cx).active().map(PreviewBuild::Compared),
+        }
     }
 
     /// The compared builds whose differences the tree marks over the active build.

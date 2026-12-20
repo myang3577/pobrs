@@ -1,6 +1,7 @@
 //! The computed content of an item card (`ItemsTabClass:AddItemTooltip`).
 
 mod effective;
+mod flavour;
 mod planner_text;
 mod usage;
 
@@ -18,6 +19,7 @@ use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
+use self::flavour::{flavour_entry, origin_badges, type_line};
 use self::usage::usage;
 use super::lines::parse_per_socket;
 use super::runes::RuneScaling;
@@ -46,12 +48,18 @@ pub fn item_card(
     let jewel_sockets = item.jewel_sockets;
     let granted_skills = granted_skills(&item, data);
     let class_restriction = item.class_restriction.clone();
-    let Some(base) = find_base(data, &item) else {
+    let base = find_base(data, &item);
+    let entry = flavour_entry(&item, base, data);
+    let badge_markers = origin_badges(entry);
+    let flavour = entry.map_or_default(|entry| entry.text.clone());
+    let Some(base) = base else {
         return ItemCard {
+            badge_markers,
             lines,
             jewel_sockets,
             granted_skills,
             class_restriction,
+            flavour,
             ..ItemCard::default()
         };
     };
@@ -81,6 +89,8 @@ pub fn item_card(
     }
     properties.extend(equipment_properties(&env, base));
     ItemCard {
+        type_line: Some(type_line(base, entry)),
+        badge_markers,
         properties,
         usage,
         requirements: CardRequirements {
@@ -94,6 +104,7 @@ pub fn item_card(
         jewel_sockets,
         cluster_nodes: Vec::new(),
         granted_skills,
+        flavour,
         consumable,
         build: None,
         effective: None,

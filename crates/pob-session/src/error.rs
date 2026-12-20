@@ -45,9 +45,9 @@ pub enum SessionError {
     /// run.
     #[error("another build replaced the build before the operation ran")]
     BuildReplaced,
-    /// The build session is unavailable.
-    #[error("application session lock poisoned")]
-    SessionUnavailable,
+    /// An internal error (a panic) stopped the operation. The message is that of the panic.
+    #[error("an internal error stopped the operation: {0}")]
+    Internal(String),
     /// The application bundle resource directory is unavailable.
     #[error("the app cannot find its resource directory: {0}")]
     ResourceDirectory(String),
@@ -90,6 +90,9 @@ pub enum SessionError {
     /// The supplied text does not identify a build site link.
     #[error("the text is not a link to a build")]
     NotBuildLink,
+    /// The settings file could not be written.
+    #[error("failed to write the settings: {0}")]
+    WriteSettings(#[source] io::Error),
     /// Download of a build from a supported site failed.
     #[error("{site}: {source}")]
     Download {

@@ -2,8 +2,6 @@
 //! `game-files` feature, its export.
 
 #[cfg(feature = "game-files")]
-mod dds_image;
-#[cfg(feature = "game-files")]
 mod export;
 #[cfg(feature = "game-files")]
 mod files;

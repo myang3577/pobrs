@@ -257,3 +257,136 @@ fn pasted_parry_uses_the_default_grant_of_the_selected_weapon_set() -> TestResul
     );
     Ok(())
 }
+
+#[test]
+fn poe2_paste_maps_spectre_and_companion_and_adds_monsters_to_libraries() -> TestResult {
+    let mut state = state_with(&four_groups(Game::Poe2))?;
+    let mut data = game_data(Game::Poe2)?;
+    let mut spectre_gem = active_gem("Spectre: {0}", "SummonSpectrePlayer");
+    spectre_gem["id"] = json!("Metadata/Items/Gems/SkillGemSummonSpectre");
+    let mut beast_gem = active_gem("Companion: {0}", "SummonBeastPlayer");
+    beast_gem["id"] = json!("Metadata/Items/Gems/SkillGemSummonBeast");
+    let mut spectre_skill = spell_skill("SummonSpectrePlayer", 1.0, &[], &json!([]));
+    spectre_skill["name"] = json!("Spectre: {0} ");
+    let mut beast_skill = spell_skill("SummonBeastPlayer", 1.0, &[], &json!([]));
+    beast_skill["name"] = json!("Companion: {0}");
+    let monster = |name: &str, category: &str| {
+        json!({
+            "name": name, "life": 1.0, "damage": 1.0, "attack_time": 1.0,
+            "fire_resist": 0.0, "cold_resist": 0.0, "lightning_resist": 0.0, "chaos_resist": 0.0,
+            "damage_spread": 0.0, "base_damage_ignores_attack_speed": false, "hostile": false,
+            "skill_list": [], "mod_list": [],
+            "monster": {"category": category, "spawn_locations": [], "recommended_spectre": false,
+                "recommended_beast": false, "itemised_corpse": false}
+        })
+    };
+    data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test", "bases": [],
+        "gems": [spectre_gem, beast_gem],
+        "skills": [spectre_skill, beast_skill],
+        "minions": {
+            "Metadata/Monsters/VaalGuard": monster("Vaal Guard", "Humanoid"),
+            "Metadata/Monsters/DiretuskBoar": monster("Diretusk Boar", "Beast"),
+        }
+    })))?;
+    state.load_game_data(data);
+
+    let index = state.paste_skill_group(paste(vec![
+        gem_paste("Spectre: Vaal Guard", 20, true),
+        gem_paste("Companion: Diretusk Boar", 18, true),
+        gem_paste("Spectre: Unknown Monster", 15, true),
+    ]))?;
+    let doc_ref = doc(&state)?;
+    assert_eq!(doc_ref.meta.specters, ["Metadata/Monsters/VaalGuard"]);
+    assert_eq!(
+        doc_ref.meta.beast_companions,
+        ["Metadata/Monsters/DiretuskBoar"]
+    );
+    let gems = &doc_ref.skill_sets[0].groups[index].gems;
+    assert_eq!(gems[0].name_spec, "Summon Spectre");
+    assert_eq!(
+        gems[0].gem_id.as_deref(),
+        Some("Metadata/Items/Gems/SkillGemSummonSpectre")
+    );
+    assert_eq!(gems[0].skill_id.as_deref(), Some("SummonSpectrePlayer"));
+    assert_eq!(
+        gems[0].minion.minion.as_deref(),
+        Some("Metadata/Monsters/VaalGuard")
+    );
+    assert_eq!(
+        gems[0].calcs.minion.minion.as_deref(),
+        Some("Metadata/Monsters/VaalGuard")
+    );
+
+    assert_eq!(gems[1].name_spec, "Tamed Companion");
+    assert_eq!(
+        gems[1].gem_id.as_deref(),
+        Some("Metadata/Items/Gems/SkillGemSummonBeast")
+    );
+    assert_eq!(gems[1].skill_id.as_deref(), Some("SummonBeastPlayer"));
+    assert_eq!(
+        gems[1].minion.minion.as_deref(),
+        Some("Metadata/Monsters/DiretuskBoar")
+    );
+    assert_eq!(
+        gems[1].calcs.minion.minion.as_deref(),
+        Some("Metadata/Monsters/DiretuskBoar")
+    );
+
+    // Unknown monster still maps the gem name without selecting a minion.
+    assert_eq!(gems[2].name_spec, "Summon Spectre");
+    assert_eq!(gems[2].minion.minion, None);
+
+    // Pasting the same spectre again does not duplicate the library entry.
+    state.paste_skill_group(paste(vec![gem_paste("Spectre: Vaal Guard", 20, true)]))?;
+    assert_eq!(doc(&state)?.meta.specters, ["Metadata/Monsters/VaalGuard"]);
+
+    // Undoing removes both pasted groups and their library additions.
+    state.undo()?;
+    state.undo()?;
+    assert_eq!(doc(&state)?.meta.specters, Vec::<String>::new());
+    assert_eq!(doc(&state)?.meta.beast_companions, Vec::<String>::new());
+    Ok(())
+}
+
+#[test]
+fn poe2_paste_honors_matching_skill_id_and_ignores_mismatched_skill_id() -> TestResult {
+    let mut state = state_with(&four_groups(Game::Poe2))?;
+    let mut data = game_data(Game::Poe2)?;
+    let mut parry_a = spell_skill("ParryPlayer", 1.0, &[], &json!([]));
+    parry_a["name"] = json!("Parry");
+    let mut parry_b = spell_skill("ParrySwordTwoHandPlayer", 1.0, &[], &json!([]));
+    parry_b["name"] = json!("Parry");
+    let mut spear = spell_skill("LightningSpearPlayer", 1.0, &[], &json!([]));
+    spear["name"] = json!("Lightning Spear");
+    data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test", "bases": [],
+        "gems": [active_gem("Lightning Spear", "LightningSpearPlayer")],
+        "skills": [parry_a, parry_b, spear],
+    })))?;
+    state.load_game_data(data);
+
+    let mut matching_item_skill = gem_paste("Parry", 1, true);
+    matching_item_skill.skill_id = Some("ParrySwordTwoHandPlayer".to_owned());
+    let mut mismatched = gem_paste("Lightning Spear", 20, true);
+    mismatched.skill_id = Some("ParryPlayer".to_owned());
+    let mut unknown = gem_paste("Lightning Spear", 20, true);
+    unknown.skill_id = Some("DoesNotExist".to_owned());
+
+    let index = state.paste_skill_group(paste(vec![matching_item_skill, mismatched, unknown]))?;
+    let gems = &doc(&state)?.skill_sets[0].groups[index].gems;
+    assert_eq!(
+        (gems[0].gem_id.as_deref(), gems[0].skill_id.as_deref()),
+        (None, Some("ParrySwordTwoHandPlayer"))
+    );
+    // Mismatched or unknown skill_id falls back to name resolution.
+    assert_eq!(
+        (gems[1].gem_id.as_deref(), gems[1].skill_id.as_deref()),
+        (Some("Gems/Lightning Spear"), Some("LightningSpearPlayer"))
+    );
+    assert_eq!(
+        (gems[2].gem_id.as_deref(), gems[2].skill_id.as_deref()),
+        (Some("Gems/Lightning Spear"), Some("LightningSpearPlayer"))
+    );
+    Ok(())
+}

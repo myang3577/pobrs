@@ -3,12 +3,13 @@
 //! the card of an item beside its name.
 
 use gpui::{AnyElement, App, Context, Div, Task, Window, div, prelude::*, px};
-use pob_build::{ComparedItemPlace, ItemDiffPreview};
+use pob_build::{ComparedItem, ComparedItemPlace, ItemDiffPreview};
 use pob_session::BuildView;
 use pob_session::views::compare::items::ItemRow;
 use rubigo::Theme;
 
 use super::{CompareItems, HoverTarget};
+use crate::tabs::compare::item_diffs::{DiffBuild, ItemDiffsRequest};
 use crate::widgets::form::error_banner;
 use crate::widgets::item_card::{ItemCardView, Placement, floating_at};
 use crate::widgets::stat_deltas::render_stat_deltas;
@@ -103,28 +104,51 @@ impl CompareItems {
             .children(render_stat_deltas(deltas))
     }
 
-    /// The card of an item of either build. An item of the active build shows its computed
-    /// card; a compared item shows the card of its text, as its ID belongs to the other build.
+    /// The card of an item of either build, with its stat changes in the build that has it. An
+    /// item of the active build shows its computed card; a compared item shows the card of its
+    /// text, as its ID belongs to the other build.
     fn item_preview(
-        &self,
+        &mut self,
         row: &ItemRow,
         primary: bool,
         build: &BuildView,
-        cx: &App,
+        cx: &mut Context<Self>,
     ) -> Option<Div> {
         let side = if primary { &row.primary } else { &row.compared }.as_ref()?;
         let card = primary
             .then(|| build.item_cards.get(&side.id).cloned())
             .flatten();
-        let manifest = {
-            let session = self.model.read(cx).session().read(cx);
-            session
-                .build_session()
-                .assets()
-                .game_asset_manifest(build.game)
-                .ok()
-                .flatten()
+        let (session, request) = {
+            let model = self.model.read(cx);
+            let session = model.session().clone();
+            let (build, revision) = if primary {
+                (DiffBuild::Active, session.read(cx).build_revision())
+            } else {
+                (DiffBuild::Compared(model.active()?), model.revision())
+            };
+            let item = ComparedItem::Id(side.id);
+            (
+                session,
+                ItemDiffsRequest {
+                    build,
+                    item,
+                    revision,
+                },
+            )
         };
+        self.item_diffs.load(
+            &request,
+            &session,
+            |view: &mut Self| &mut view.item_diffs,
+            cx,
+        );
+        let manifest = session
+            .read(cx)
+            .build_session()
+            .assets()
+            .game_asset_manifest(build.game)
+            .ok()
+            .flatten();
         Some(
             div()
                 .flex_none()
@@ -132,14 +156,15 @@ impl CompareItems {
                 .child(
                     ItemCardView::new(side.raw.clone(), card)
                         .id("compare-item-card")
-                        .manifest(manifest),
+                        .manifest(manifest)
+                        .diffs(self.item_diffs.sections(&request)),
                 ),
         )
     }
 
     /// The preview of what the pointer is over, floating next to it.
     pub(super) fn render_previews(
-        &self,
+        &mut self,
         primary: &BuildView,
         (equipment, jewels): (&[ItemRow], &[ItemRow]),
         window: &Window,

@@ -332,6 +332,7 @@ pub fn complete_game_data(tables: Value) -> Value {
         "bases": [], "gems": [], "skills": [], "minions": {}, "uniques": [], "rares": [], "item_affixes": [],
         "config_options": config_options(game),
         "boss_skills": boss_skills(),
+        "flavour_text": [],
         "stat_descriptions": {"scopes": {}, "value_names": {}},
         "costs": costs(),
         "mod_scalability": {},

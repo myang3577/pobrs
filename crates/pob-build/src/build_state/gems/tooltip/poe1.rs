@@ -242,16 +242,16 @@ fn common_info(
         return;
     };
     let quality = instance.display_quality();
-    let mut stats = data.instance_stats(skill, set, level, quality);
+    let mut stats = data.instance_stats(skill, set, level, quality, false);
     if let Some(merge) = parts.merge
         && let Some(merge_set) = merge.stat_sets.first()
     {
-        for (stat, value) in data.instance_stats(merge, merge_set, level, quality) {
+        for (stat, value) in data.instance_stats(merge, merge_set, level, quality, false) {
             *stats.entry(stat).or_insert(0.0) += value;
         }
     }
     let scope = set.stat_description_scope.as_deref().unwrap_or_default();
     let described = data.describe(&stats, scope, false);
     let maps: [&BTreeMap<_, _>; 2] = [&set.stat_map, data.skill_stat_map()];
-    lines.stats(described, GemTextColor::Magic, maps);
+    lines.stats(described, |_| GemTextColor::Magic, maps);
 }
