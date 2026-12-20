@@ -122,4 +122,20 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn data_file_tables_allow_no_matrix_cases() -> Result<(), String> {
+        let base = "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['bases']";
+        let branch = Branch {
+            pins: parse_pins(&base.replace("['bases']", "['bases', 'misc', 'runes']"))?,
+            base_pins: parse_pins(base)?,
+            base_ledger: BTreeSet::new(),
+        };
+        let ledger =
+            BTreeSet::from(["poe2/skills/Frost Bomb", "poe2/items/Desert Rune"].map(str::to_owned));
+        let (_, denied) = branch.additions(&ledger);
+
+        assert_eq!(denied, ledger);
+        Ok(())
+    }
 }

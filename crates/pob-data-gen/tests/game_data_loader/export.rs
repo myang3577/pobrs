@@ -58,7 +58,8 @@ fi
         r#"#!/bin/bash
 case "$1" in
   merge-runes|merge-uniques) exit 0;;
-  prepare-extracted-mods|merge-extracted-tables) exec "$EXPORT_TEST_BIN" "$@";;
+  prepare-extracted-mods|prepare-extracted-data-files|merge-extracted-tables)
+    exec "$EXPORT_TEST_BIN" "$@";;
   *) exit 1;;
 esac
 "#,
@@ -95,7 +96,8 @@ esac
     };
 
     let pin = "[poe2]\ncommit = \"test\"\nclient_build = 334416\n";
-    for table in ["bases", "mods"] {
+    // `misc` goes to the Lua export, and `merge-extracted-tables` writes `runes`.
+    for table in ["bases", "mods", "misc", "runes"] {
         fs::write(&pins, format!("{pin}extracted_tables = ['{table}']\n"))?;
         let failed = export()?;
         assert!(!failed.status.success());
