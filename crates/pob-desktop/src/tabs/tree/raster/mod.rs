@@ -1,5 +1,5 @@
 //! Paints the draw list of the tree into pixmaps on the CPU with the in-game art: sprites,
-//! tiled and orbit connectors, strokes with dashes and glows, fills, and text.
+//! tiled and orbit connectors, strokes with dashes and glows, and fills.
 
 mod art;
 pub(crate) mod art_cache;
@@ -9,12 +9,10 @@ mod path;
 mod socket_preview;
 #[cfg(test)]
 mod tests;
-mod text;
 
 use pob_tree_model::color::Rgba;
 use pob_tree_model::draw::{
-    DrawItem, Fill, OrbitConnector, Shape, SpriteDraw, StraightConnector, Stroke, TextLabel,
-    TileFill,
+    DrawItem, Fill, OrbitConnector, Shape, SpriteDraw, StraightConnector, Stroke, TileFill,
 };
 use pob_tree_model::geometry::Rect;
 use tiny_skia::{
@@ -96,7 +94,6 @@ impl Painter<'_, '_> {
             DrawItem::OrbitConnector(connector) => self.orbit(connector),
             DrawItem::Stroke(stroke) => self.stroke(stroke),
             DrawItem::Fill(fill) => self.fill(fill),
-            DrawItem::Text(label) => self.text(label),
         }
     }
 
@@ -331,18 +328,6 @@ impl Painter<'_, '_> {
         };
         self.target
             .fill_path(&path, &solid(fill.color), rule, self.transform, None);
-    }
-
-    fn text(&mut self, label: &TextLabel) {
-        if let Some(path) = text::label_path(label) {
-            self.target.fill_path(
-                &path,
-                &solid(label.color),
-                FillRule::Winding,
-                self.transform,
-                None,
-            );
-        }
     }
 }
 

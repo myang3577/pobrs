@@ -30,6 +30,53 @@ fn draws_edges_on_one_group_orbit_as_arcs_around_the_group_center() -> TestResul
     Ok(())
 }
 
+/// A `PoE` 2 graph of node 1 at the center of group 7 and node 2 on its orbit `ring`, straight
+/// north of it, with the connection orbit `orbit` listed on node `on` toward the other node.
+fn poe2_connection(ring: u32, on: u32, orbit: i32) -> Result<TreeGraph, serde_json::Error> {
+    let mut nodes = vec![
+        node_json(1, Some(7), 0, None),
+        node_json(2, Some(7), ring, None),
+    ];
+    let other = if on == 1 { 2 } else { 1 };
+    if let Some(entry) = nodes.iter_mut().find(|entry| entry["id"] == on) {
+        entry["connection_orbits"] = json!({ other.to_string(): orbit });
+    }
+    graph_of(tree_json(Game::Poe2, nodes, &[(on, other)]))
+}
+
+#[test]
+fn draws_poe2_connection_orbits_as_arcs_on_the_side_of_the_sign() -> TestResult {
+    // Node 1 is at (100, 200) and node 2 at (100, 38). Orbit 3 has radius 335.
+    let offset = 335.0_f64.mul_add(335.0, -(81.0 * 81.0)).sqrt();
+    let west = Some(OrbitArc {
+        center: Point::new(100.0 - offset, 119.0),
+        radius: 335.0,
+    });
+    let east = Some(OrbitArc {
+        center: Point::new(100.0 + offset, 119.0),
+        radius: 335.0,
+    });
+    let arc = |on, orbit| -> Result<_, Box<dyn std::error::Error>> {
+        Ok(poe2_connection(2, on, orbit)?
+            .edges()
+            .first()
+            .ok_or("no edge")?
+            .arc)
+    };
+    assert_eq!(arc(1, 3)?, west);
+    assert_eq!(arc(2, -3)?, west);
+    assert_eq!(arc(1, -3)?, east);
+    Ok(())
+}
+
+#[test]
+fn draws_a_poe2_connection_straight_when_its_orbit_cannot_reach_both_nodes() -> TestResult {
+    // Node 2 is 335 from node 1, and orbit 1 has radius 82.
+    let graph = poe2_connection(3, 1, 1)?;
+    assert_eq!(graph.edges().first().ok_or("no edge")?.arc, None);
+    Ok(())
+}
+
 #[test]
 fn draws_other_edges_straight() -> TestResult {
     let graph = graph_of(tree_json(
