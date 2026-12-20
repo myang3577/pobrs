@@ -82,11 +82,12 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
-   The game-data export extracts base items and modifier pools from both local installs
-   (`POE1_INSTALL` and `POE2_INSTALL`), and the asset export reads the UI art (and the PoE 2 gem
-   art) from the same installs. Both installs must match the pinned `client_build`. The export also
-   downloads the `tree_art` tags from GitHub. Run `mise exec -- task data:parity` to check
-   extracted tables against upstream.
+   The game-data, constants, and trade exports extract the tables of `extracted_tables` (base
+   items, modifier pools, and the `Data/*.lua` tables such as `Misc`, `CurrencyNames`, and
+   `ModRunes`) from both local installs (`POE1_INSTALL` and `POE2_INSTALL`), and the asset export
+   reads the UI art (and the PoE 2 gem art) from the same installs. Both installs must match the
+   pinned `client_build`. The export also downloads the `tree_art` tags from GitHub. Run
+   `mise exec -- task data:parity` to check extracted tables against upstream.
 
 2. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
 
