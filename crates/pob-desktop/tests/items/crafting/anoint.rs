@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use gpui::{ClipboardItem, KeyUpEvent, Keystroke, TestAppContext};
 use pob_core::Game;
-use pob_data_gen::tree::TreeNode;
+use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 use pob_desktop::tabs::items::dialogs::AnointDialog;
 use pob_fixtures::{DesktopFixture, desktop_tree};
 
@@ -78,22 +78,42 @@ fn a_ranked_anoint_accepts_keyboard_selection_after_a_stat_change(cx: &mut TestA
     assert!(shell.display_raw().contains("Allocates Brute"));
 }
 
-/// The craft data with the Brute notable changed by `edit`.
-fn edited_brute(fixture: &DesktopFixture, edit: impl FnOnce(&mut TreeNode)) -> PathBuf {
+/// The craft data with the test passive tree changed by `edit`.
+fn edited_tree(fixture: &DesktopFixture, edit: impl FnOnce(&mut PassiveTreeData)) -> PathBuf {
     let data = craft_data(fixture);
     let tree = desktop_tree(Game::Poe1);
     assert!(tree.is_ok(), "the test tree loads");
     let Ok(mut tree) = tree else {
         return data;
     };
-    let notable = tree.nodes.iter_mut().find(|node| node.name == "Brute");
-    assert!(notable.is_some(), "the test tree has the Brute notable");
-    if let Some(notable) = notable {
-        edit(notable);
-    }
+    edit(&mut tree);
     let path = data.join(format!("tree-poe1-{}.json", tree.tree_version));
     assert!(std::fs::write(path, serde_json::to_vec(&tree).unwrap_or_default()).is_ok());
     data
+}
+
+/// The craft data with the Brute notable changed by `edit`.
+fn edited_brute(fixture: &DesktopFixture, edit: impl FnOnce(&mut TreeNode)) -> PathBuf {
+    edited_tree(fixture, |tree| {
+        let notable = tree.nodes.iter_mut().find(|node| node.name == "Brute");
+        assert!(notable.is_some(), "the test tree has the Brute notable");
+        if let Some(notable) = notable {
+            edit(notable);
+        }
+    })
+}
+
+fn two_notables(fixture: &DesktopFixture) -> PathBuf {
+    edited_tree(fixture, |tree| {
+        let next_id = tree.nodes.iter().map(|node| node.id).max().unwrap_or(0) + 1;
+        let brute = tree.nodes.iter().find(|node| node.name == "Brute").cloned();
+        assert!(brute.is_some(), "the test tree has the Brute notable");
+        if let Some(mut alpha) = brute {
+            alpha.id = next_id;
+            "Alpha".clone_into(&mut alpha.name);
+            tree.nodes.push(alpha);
+        }
+    })
 }
 
 fn wrapping_notable(fixture: &DesktopFixture) -> PathBuf {
@@ -171,4 +191,42 @@ fn a_pointed_anoint_shows_the_anointed_item_and_ctrl_c_copies_its_name(cx: &mut 
     shell.keys(COPY_KEY);
     let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some("Brute"));
+}
+
+#[gpui::test]
+fn moving_pointer_down_between_rows_and_filtering_updates_hovered_anoint(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items_with("items_anoint_hover_move", CRAFT_XML, two_notables, cx)
+    else {
+        return;
+    };
+    open_slot(&mut shell, "Amulet");
+    shell.click("display-dialog-Anoint...");
+    shell.click("anoint-search");
+
+    // Verify Alpha is painted above Brute, then move pointer directly down from Alpha onto Brute.
+    let alpha = shell.bounds("anoint-option-Alpha");
+    let brute = shell.bounds("anoint-option-Brute");
+    assert!(
+        alpha.center().y < brute.center().y,
+        "Alpha is above Brute in the list"
+    );
+    shell.hover("anoint-option-Alpha");
+    shell.hover("anoint-option-Brute");
+    shell
+        .cx
+        .write_to_clipboard(ClipboardItem::new_string(String::new()));
+    shell.keys(COPY_KEY);
+    let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("Brute"));
+
+    // Editing the search text so the pointed row disappears clears the hovered state.
+    shell
+        .cx
+        .write_to_clipboard(ClipboardItem::new_string("unchanged".to_owned()));
+    shell.cx.simulate_input("zzzzzz");
+    shell.cx.run_until_parked();
+    assert!(!painted(&mut shell, "anoint-option-Brute"));
+    shell.keys(COPY_KEY);
+    let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("unchanged"));
 }

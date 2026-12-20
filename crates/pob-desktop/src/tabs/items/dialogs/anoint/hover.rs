@@ -8,17 +8,21 @@ use crate::actions::in_text_control;
 use crate::widgets::item_card::ItemPreview;
 
 impl AnointDialog {
-    /// Marks notable `name` as pointed, or none, and shows the item with the pointed notable
-    /// anointed. The card stays when the pointer leaves the list, so that the list, which the
-    /// card makes narrower, does not move under the pointer.
-    pub(super) fn hover(&mut self, name: Option<String>, cx: &mut Context<Self>) {
-        self.hovered.clone_from(&name);
-        let Some(name) = name else {
-            return;
-        };
-        if self.previewed.as_ref() == Some(&name) {
+    /// Marks notable `name` as pointed or clears it if it is still the pointed row, and shows
+    /// the item with the pointed notable anointed. The card stays when the pointer leaves the
+    /// list, so that the list, which the card makes narrower, does not move under the pointer.
+    pub(super) fn hover(&mut self, name: &str, hovered: bool, cx: &mut Context<Self>) {
+        if !hovered {
+            if self.hovered.as_deref() == Some(name) {
+                self.hovered = None;
+            }
             return;
         }
+        self.hovered = Some(name.to_owned());
+        if self.previewed.as_deref() == Some(name) {
+            return;
+        }
+        let name = name.to_owned();
         self.previewed = Some(name.clone());
         let (item_id, slot) = (self.target.item_id, self.target.slot);
         self.hover_task = Some(ItemPreview::show_first(
@@ -29,8 +33,9 @@ impl AnointDialog {
         ));
     }
 
-    /// Removes the card of the item with a pointed notable.
+    /// Removes the card of the item with a pointed notable and clears the pointed state.
     pub(super) fn clear_preview(&mut self, cx: &mut Context<Self>) {
+        self.hovered = None;
         self.previewed = None;
         self.hover_task = None;
         let session = self.session.clone();

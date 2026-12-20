@@ -74,7 +74,7 @@ impl AnointDialog {
         }
         let pointed = name.to_owned();
         row = row.on_hover(cx.listener(move |d, hovered: &bool, _, cx| {
-            d.hover(hovered.then(|| pointed.clone()), cx);
+            d.hover(&pointed, *hovered, cx);
         }));
         row.into_any_element()
     }
