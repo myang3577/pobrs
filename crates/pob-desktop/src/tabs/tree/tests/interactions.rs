@@ -4,11 +4,12 @@
 use std::time::Duration;
 
 use gpui::{Focusable, Modifiers, MouseButton, TestAppContext, point, px};
+use pob_build::CustomModifierInput;
 use pob_core::Game;
 
 use super::{
-    TestResult, allocated, click_node, focus_tab, hover_node, node_position, open_rich, settle,
-    weapon_set_nodes,
+    Opened, TestResult, allocated, click_node, focus_tab, hover_node, node_position, open_rich,
+    select_alloc_mode, settle, weapon_set_nodes,
 };
 use crate::tabs::tree::choices::note::wrap_selection;
 use crate::tabs::tree::{ClearPointer, TreeTab};
@@ -105,7 +106,9 @@ fn shift_trace_follows_traced_route_and_allocates_on_click(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn poe2_ctrl_shift_click_allocates_into_weapon_sets(cx: &mut TestAppContext) {
+fn poe2_toolbar_alloc_mode_allocates_into_weapon_sets_and_ctrl_shift_click_is_removed(
+    cx: &mut TestAppContext,
+) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe2, cx)?;
         let mods = Modifiers {
@@ -114,12 +117,202 @@ fn poe2_ctrl_shift_click_allocates_into_weapon_sets(cx: &mut TestAppContext) {
             ..Modifiers::none()
         };
         click_node(&mut opened, 2, MouseButton::Left, mods)?;
-        let ws1 = weapon_set_nodes(&opened, 0);
-        assert!(ws1.contains(&2));
+        assert!(!allocated(&opened).contains(&2));
+        assert_eq!(weapon_set_nodes(&opened, 0), [] as [u32; 0]);
 
-        click_node(&mut opened, 3, MouseButton::Right, mods)?;
-        let ws2 = weapon_set_nodes(&opened, 1);
-        assert!(ws2.contains(&3));
+        select_alloc_mode(&mut opened, 1);
+        settle(opened.cx);
+        click_node(&mut opened, 2, MouseButton::Left, Modifiers::none())?;
+        assert!(weapon_set_nodes(&opened, 0).contains(&2));
+
+        select_alloc_mode(&mut opened, 2);
+        settle(opened.cx);
+        click_node(&mut opened, 3, MouseButton::Left, Modifiers::none())?;
+        assert!(weapon_set_nodes(&opened, 1).contains(&3));
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn poe2_alloc_mode_clamps_when_weapon_set_count_drops(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe2, cx)?;
+        let select = opened
+            .tab
+            .read_with(opened.cx, |tab, _| tab.alloc_mode_select.select());
+        let assert_state = |opened: &Opened<'_>, sets: u32, mode: u32, label: &str| {
+            let count = opened
+                .session
+                .read_with(opened.cx, |s, _| s.build().map(|b| b.sets.weapon_set_count));
+            assert_eq!(count, Some(sets));
+            assert_eq!(
+                opened.tab.read_with(opened.cx, |tab, _| tab.alloc_mode),
+                mode
+            );
+            assert_eq!(
+                opened.app.read_with(opened.cx, |app, _| app.alloc_mode()),
+                mode
+            );
+            assert_eq!(
+                select.read_with(opened.cx, |s, _| (
+                    s.selected_index(),
+                    s.selected_label().map(str::to_owned)
+                )),
+                (Some(mode as usize), Some(label.to_owned()))
+            );
+        };
+
+        opened.session.update(opened.cx, |session, cx| {
+            session.run_edit(
+                |session| {
+                    session.set_custom_modifier_blocks(vec![CustomModifierInput {
+                        title: "Third set".to_owned(),
+                        enabled: true,
+                        text: "Gain an additional weapon set".to_owned(),
+                    }])
+                },
+                cx,
+            );
+        });
+        settle(opened.cx);
+
+        select_alloc_mode(&mut opened, 3);
+        settle(opened.cx);
+        assert_state(&opened, 3, 3, "Set 3");
+
+        // Removing the third weapon set clamps Set 3 -> Set 2 across TreeTab, selector, and app.
+        opened.session.update(opened.cx, |session, cx| {
+            session.run_edit(|session| session.set_custom_modifier_blocks(Vec::new()), cx);
+        });
+        settle(opened.cx);
+        assert_state(&opened, 2, 2, "Set 2");
+
+        click_node(&mut opened, 2, MouseButton::Left, Modifiers::none())?;
+        assert!(weapon_set_nodes(&opened, 1).contains(&2));
+        assert_eq!(weapon_set_nodes(&opened, 2), [] as [u32; 0]);
+
+        // Setting an out-of-range mode directly also clamps and syncs DesktopApp.
+        opened.tab.update(opened.cx, |tab, cx| {
+            tab.set_alloc_mode(3, cx);
+        });
+        settle(opened.cx);
+        assert_state(&opened, 2, 2, "Set 2");
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn hover_granted_node_previews_item_removal_without_refund_marks(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe1, cx)?;
+        let amulet = "Rarity: RARE\nGlyph Charm\nAmber Amulet\nImplicits: 1\nAllocates Brute";
+        opened.session.update(opened.cx, |session, cx| {
+            session.run_edit(
+                move |session| session.equip_custom_item("Amulet", amulet),
+                cx,
+            );
+        });
+        settle(opened.cx);
+
+        hover_node(&mut opened, 2)?;
+        opened
+            .cx
+            .background_executor
+            .advance_clock(Duration::from_millis(120));
+        settle(opened.cx);
+
+        let (preview, alone, refund_len) = opened.tab.read_with(opened.cx, |tab, _| {
+            (
+                tab.diff.preview().cloned(),
+                tab.diff.alone().cloned(),
+                tab.marks.refund.len(),
+            )
+        });
+        let preview = preview.ok_or("missing granted-node preview")?;
+        assert!(preview.granted);
+        assert!(!preview.allocated);
+        assert!(alone.is_none());
+        assert_eq!(refund_len, 0);
+        assert!(
+            preview
+                .deltas
+                .iter()
+                .any(|d| d.stat == "Life" && d.delta < 0.0),
+            "{:?}",
+            preview.deltas
+        );
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn compare_only_node_is_hit_tested_and_renders_tooltip_without_stat_diff(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let opened = open_rich(Game::Poe1, cx)?;
+        let compare_id = 70_000;
+        let mut extra_view = crate::tabs::tree::model::test_tree_node(
+            compare_id,
+            pob_session::views::tree::nodes::TreeNodeKind::Notable,
+            "Feed the Fury",
+        );
+        extra_view.x = -100.0;
+        extra_view.y = -100.0;
+        extra_view.stats = vec!["+10 to Maximum Life".to_owned()];
+
+        opened.tab.update(opened.cx, |tab, cx| {
+            if let Some(tree) = &mut tab.tree {
+                let mut compare = pob_tree_model::overlay::SpecCompare::default();
+                compare.added.insert(compare_id);
+                compare
+                    .compare_only_nodes
+                    .push(crate::tabs::tree::model::cluster_node(&extra_view));
+                compare.compare_only_edges.push((5, compare_id));
+                let mut views = rustc_hash::FxHashMap::default();
+                views.insert(compare_id, extra_view);
+                let overlay = crate::tabs::tree::model::OverlayMarks {
+                    spec_compare: Some(compare),
+                    compare_only_nodes: views,
+                    ..crate::tabs::tree::model::OverlayMarks::default()
+                };
+                tree.build.apply_overlay(&overlay);
+                cx.notify();
+            }
+        });
+        settle(opened.cx);
+
+        let pos = opened
+            .tab
+            .read_with(opened.cx, |tab, _| -> Result<_, &'static str> {
+                let camera = tab.view.camera().ok_or("no camera")?;
+                let projected =
+                    camera.project(pob_tree_model::geometry::Point::new(-100.0, -100.0));
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "Projected canvas coordinates fit f32."
+                )]
+                let offset = point(px(projected.x as f32), px(projected.y as f32));
+                Ok(tab.pointer.origin + offset)
+            })?;
+        opened.cx.simulate_mouse_move(pos, None, Modifiers::none());
+        opened
+            .cx
+            .background_executor
+            .advance_clock(Duration::from_millis(120));
+        settle(opened.cx);
+
+        let (hovered, has_diff, has_tooltip) = opened.tab.update(opened.cx, |tab, cx| {
+            (
+                tab.pointer.hover.as_ref().map(|h| h.node),
+                tab.diff.preview().is_some(),
+                tab.render_tooltip(cx).is_some(),
+            )
+        });
+        assert_eq!(hovered, Some(compare_id));
+        assert!(!has_diff, "compare-only node requests no stat diff");
+        assert!(has_tooltip, "compare-only node renders its tooltip");
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

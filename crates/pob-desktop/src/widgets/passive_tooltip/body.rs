@@ -15,6 +15,7 @@ use super::{NodeNoteState, PassiveTooltip};
 use crate::widgets::colors;
 
 const TRACE_TIP: &str = "Tip: To reach this node by a different path, hold Shift, then trace the path and click this node";
+pub(super) const COMPARE_ONLY_NOTICE: &str = "This node is only in the compared build";
 
 /// Applies a timeless jewel annotation to a node view before rendering its header and body.
 #[must_use]
@@ -125,6 +126,24 @@ pub(super) fn render_warnings(
                     .child(block.tip.clone()),
             )
             .into_any_element(),
+    ))
+}
+
+pub(super) fn render_unlock_warnings(
+    missing: &[String],
+    theme: &Theme,
+) -> Option<(f32, AnyElement)> {
+    if missing.is_empty() {
+        return None;
+    }
+    let block = section(theme).text_color(colors::warn()).children(
+        missing
+            .iter()
+            .map(|name| div().child(format!("Requires allocation of node: {name}"))),
+    );
+    Some((
+        estimate_block_height(missing.len()),
+        block.into_any_element(),
     ))
 }
 
@@ -394,31 +413,57 @@ fn render_note_lines(note: &NodeNoteState, theme: &Theme) -> Option<(f32, AnyEle
     Some((estimate_block_height(lines), block.into_any_element()))
 }
 
-/// Builds the ordered body blocks `(estimated_height, element)` of a regular passive node tooltip.
-pub(super) fn build_body_blocks(
+pub(super) fn render_compare_only_notice(theme: &Theme) -> (f32, AnyElement) {
+    (
+        estimate_block_height(1),
+        section(theme)
+            .text_color(colors::tone_color(Some("dexterity"), theme.colors.text))
+            .child(COMPARE_ONLY_NOTICE)
+            .into_any_element(),
+    )
+}
+
+fn push_node_text_blocks(
+    blocks: &mut Vec<(f32, AnyElement)>,
     tooltip: &PassiveTooltip,
     node: &TreeNodeView,
     theme: &Theme,
-) -> Vec<(f32, AnyElement)> {
+) {
     let flavor_color: Hsla = rgb(0xaf_60_25).into();
     let reminder_color: Hsla = rgb(0xa0_a0_80).into();
-    let mut blocks = Vec::new();
-    if let Some(b) = render_threshold_lines(&tooltip.threshold_attributes, theme) {
-        blocks.push(b);
-    }
-    if let Some(b) = render_start_distance(tooltip.start_distance) {
-        blocks.push(b);
-    }
     if let Some(b) = render_node_stats(tooltip, node, theme) {
         blocks.push(b);
     }
-    blocks.extend(render_variant_options(tooltip, node, theme));
+    if !tooltip.compare_only {
+        blocks.extend(render_variant_options(tooltip, node, theme));
+    }
     if let Some(b) = render_text_section(&node.reminder_text, reminder_color, theme) {
         blocks.push(b);
     }
     if let Some(b) = render_text_section(&node.flavor_text, flavor_color, theme) {
         blocks.push(b);
     }
+}
+
+/// Builds the ordered body blocks `(estimated_height, element)` of a regular passive node tooltip.
+pub(super) fn build_body_blocks(
+    tooltip: &PassiveTooltip,
+    node: &TreeNodeView,
+    theme: &Theme,
+) -> Vec<(f32, AnyElement)> {
+    let mut blocks = Vec::new();
+    if tooltip.compare_only {
+        push_node_text_blocks(&mut blocks, tooltip, node, theme);
+        blocks.push(render_compare_only_notice(theme));
+        return blocks;
+    }
+    if let Some(b) = render_threshold_lines(&tooltip.threshold_attributes, theme) {
+        blocks.push(b);
+    }
+    if let Some(b) = render_start_distance(tooltip.start_distance) {
+        blocks.push(b);
+    }
+    push_node_text_blocks(&mut blocks, tooltip, node, theme);
     if let Some(b) = render_tattoo_tip(node, theme) {
         blocks.push(b);
     }
@@ -440,6 +485,9 @@ pub(super) fn build_body_blocks(
         blocks.push(b);
     }
     if let Some(b) = render_warnings(tooltip.global_block.as_ref(), theme) {
+        blocks.push(b);
+    }
+    if let Some(b) = render_unlock_warnings(&tooltip.missing_unlock_nodes, theme) {
         blocks.push(b);
     }
     blocks.push(render_hide_tips(node.kind == TreeNodeKind::Socket, theme));

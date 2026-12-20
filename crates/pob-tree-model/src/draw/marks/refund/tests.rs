@@ -144,6 +144,7 @@ fn rings_the_added_removed_moved_and_changed_nodes() {
         removed: set(&[3]),
         moved: set(&[1]),
         changed: set(&[1]),
+        ..SpecCompare::default()
     };
     let items = compare_marks(Some(compare));
     let drawn: Vec<_> = strokes(&items)
@@ -162,4 +163,35 @@ fn rings_the_added_removed_moved_and_changed_nodes() {
     assert_eq!(drawn, expected);
     assert_eq!(compare_marks(None), []);
     assert_eq!(compare_marks(Some(SpecCompare::default())), []);
+}
+
+#[test]
+fn draws_compare_only_nodes_and_edges_outside_the_active_graph() {
+    let extra = node(70_000, NodeStyle::Notable, 180.0, 20.0);
+    let compare = SpecCompare {
+        added: set(&[70_000]),
+        compare_only_nodes: vec![extra],
+        compare_only_edges: vec![(3, 70_000)],
+        ..SpecCompare::default()
+    };
+    let items = compare_marks(Some(compare));
+    let strokes = strokes(&items);
+    assert!(
+        strokes
+            .iter()
+            .any(|s| s.color == COMPARE_ADDED.0 && s.dash.is_empty()),
+        "draws the solid green edge to the compare-only node"
+    );
+    assert!(
+        strokes
+            .iter()
+            .any(|s| s.color == COMPARE_ADDED.0 && s.dash == COMPARE_ADDED.1),
+        "draws the dashed green compare ring around the compare-only node"
+    );
+    assert!(
+        items
+            .iter()
+            .any(|item| matches!(item, DrawItem::Fill(fill) if fill.color == COMPARE_ADDED.0)),
+        "draws the compare-only node itself"
+    );
 }

@@ -376,7 +376,11 @@ fn allocated_node<'a>(tree: &'a PassiveTreeData, name: &str) -> Option<&'a TreeN
 }
 
 /// Adds the notables and keystones granted by items or modifiers.
-pub(super) fn apply_allocates(env: &mut Env, tree: &PassiveTreeData) {
+pub(super) fn apply_allocates(
+    env: &mut Env,
+    tree: &PassiveTreeData,
+    exclude_granted_node: Option<u32>,
+) {
     let entries = env.db.tabulate(
         Some(ModType::List),
         &["GrantedPassive"],
@@ -393,7 +397,7 @@ pub(super) fn apply_allocates(env: &mut Env, tree: &PassiveTreeData) {
                 .push(format!("allocated notable {name} is not in the tree"));
             continue;
         };
-        if !env.allocated_nodes.insert(node.id) {
+        if Some(node.id) == exclude_granted_node || !env.allocated_nodes.insert(node.id) {
             continue;
         }
         let source = format!("Tree:{name}");
