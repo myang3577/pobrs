@@ -5,9 +5,6 @@
 local FILES = {
 	misc = "Misc",
 	currency_names = "CurrencyNames",
-	character_melee_skills = "CharacterMeleeSkills",
-	character_skill_display_mods = "CharacterSkillDisplayMods",
-	master_mods = "ModMaster",
 	viscera = "Viscera",
 }
 
@@ -22,14 +19,5 @@ return function(src, table_name)
 	handle:close()
 	local value, _, err = require("dkjson").decode(raw)
 	assert(value, err)
-	if table_name == "master_mods" then
-		-- `ModMaster.lua` keeps the lines of a modifier in its array part.
-		for _, mod in ipairs(value) do
-			for i, line in ipairs(mod.lines) do
-				mod[i] = line
-			end
-			mod.lines = nil
-		end
-	end
 	return value
 end

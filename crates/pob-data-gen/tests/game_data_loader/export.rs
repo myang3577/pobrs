@@ -41,7 +41,12 @@ fi
         &release.join("pob-data-gen"),
         r#"#!/bin/bash
 case "$1" in
-  merge-runes|merge-rule-tables|prepare-drop-only-mods) exit 0;;
+  merge-rule-tables|merge-item-affixes|merge-melee-skills) exit 0;;
+  merge-extracted-bases)
+    # Without extracted bases, the stand-in bundle keeps the bases of its "upstream" export.
+    grep -q bases "$3" || exit 0
+    exec "$EXPORT_TEST_BIN" "$@"
+    ;;
   build-uniques)
     [[ -f "${9}.merged" ]] || exit 1
     if [[ "${EXPORT_TEST_BUILD_FAILURE:-}" == yes ]]; then

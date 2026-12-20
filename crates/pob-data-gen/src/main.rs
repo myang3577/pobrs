@@ -13,8 +13,8 @@ use pob_data_gen::assets::game_files::GameInstall;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::display::DisplayData;
-use pob_data_gen::extract::cli::{parse_game, replace_json_table as replace_table};
-use pob_data_gen::game_data::{GameDataBundle, parse_mod_runes};
+use pob_data_gen::extract::cli::parse_game;
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde_json::json;
 
@@ -185,13 +185,6 @@ fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(summary, out)
 }
 
-/// Replaces the `runes` table of a game data file with the runes of `ModRunes.lua`.
-fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
-    let lua = fs::read_to_string(runes_path)
-        .map_err(|err| format!("failed to read {}: {err}", runes_path.display()))?;
-    replace_table(data_path, "runes", &parse_mod_runes(&lua)?)
-}
-
 fn inspect_display(path: &Path, out: &mut impl Write) -> Result<(), String> {
     let data = DisplayData::from_path(path)?;
     let summary = json!({
@@ -275,6 +268,9 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
     if let Some(summary) = pob_data_gen::game_data::dispatch_uniques_cli(args) {
         return write_json(summary?, out);
     }
+    if let Some(summary) = pob_data_gen::game_data::dispatch_item_tables_cli(args) {
+        return write_json(summary?, out);
+    }
     if let Some(summary) = pob_data_gen::rule_tables::dispatch_rule_tables_cli(args) {
         return write_json(summary?, out);
     }
@@ -284,9 +280,6 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, path] if cmd == "inspect-constants" => inspect_constants(Path::new(path), out),
         [cmd, path] if cmd == "inspect-display" => inspect_display(Path::new(path), out),
         [cmd, path] if cmd == "inspect-assets" => inspect_assets(Path::new(path), out),
-        [cmd, data, runes] if cmd == "merge-runes" => {
-            merge_runes(Path::new(data), Path::new(runes))
-        }
         [
             cmd,
             game,
@@ -308,8 +301,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
                   <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
-                  <out.json> | merge-runes <game-data.json> <ModRunes.lua> | merge-bases \
-                  <game-data.json> <bases.json> | merge-minions <poe1|poe2> <pins.toml> <install> \
+                  <out.json> | merge-bases <game-data.json> <bases.json> | merge-extracted-bases \
+                  <poe1|poe2> <pins.toml> <install> <game-data.json> | merge-minions <poe1|poe2> <pins.toml> <install> \
                   <data-src> <game-data.json> | merge-boss-skills <poe1|poe2> <pins.toml> \
                   <install> <data-src> <game-data.json> | merge-extracted-tables <poe1|poe2> \
                   <pins.toml> <install> <game-data.json> | build-uniques <poe1|poe2> <data-src> \
@@ -345,9 +338,10 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <client-build> <data.json> <committed-timeless-dir> \
                   <committed-game-data.json> <scratch-dir> | export-display <poe1|poe2> \
                   <pins.toml> <data-src> <out.json> | merge-rule-constants <poe1|poe2> \
-                  <data-src> <misc.json> <constants.json> | prepare-drop-only-mods <data-src> \
-                  <out.json> | merge-rule-tables <poe1|poe2> <data-src> <mods.json> \
-                  <misc.json> <game-data.json>"
+                  <data-src> <misc.json> <constants.json> | merge-rule-tables <poe1|poe2> \
+                  <data-src> <mods.json> <misc.json> <game-data.json> | merge-item-affixes \
+                  <poe1|poe2> <data-src> <mods.json> <extracted-dir> <game-data.json> | \
+                  merge-melee-skills <extracted-dir> <game-data.json>"
                 .to_owned(),
         ),
     }

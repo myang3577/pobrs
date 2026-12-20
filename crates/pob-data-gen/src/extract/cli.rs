@@ -179,6 +179,30 @@ pub fn run_merge_bases(data_path: &Path, bases_path: &Path) -> Result<Value, Str
     Ok(json!({ "base_count": bases.len() }))
 }
 
+/// Writes the extracted bases into a game data bundle without validating it. The rule tables and
+/// items that later merges build read these bases.
+fn merge_extracted_bases(
+    game: Game,
+    pins_path: &str,
+    install: &str,
+    data_path: &Path,
+) -> Result<Value, String> {
+    let pins = read_pins(pins_path)?;
+    let table = ExtractedTable::Bases;
+    let client_build = game_pin(&pins, game)?
+        .extracted_build(table)
+        .ok_or_else(|| format!("the pins of {game} do not extract bases"))?;
+    let extracted = extract_bases(&BasesConfig {
+        game,
+        install: GameInstall::vendored(PathBuf::from(install), client_build),
+    })?;
+    if extracted.bases.is_empty() {
+        return Err(format!("no base item extracted for {game}"));
+    }
+    replace_json_table(data_path, table.as_str(), &extracted.bases)?;
+    Ok(json!({ "game": game, "base_count": extracted.bases.len(), "client_build": client_build }))
+}
+
 fn merge_extracted_tables(
     game: Game,
     pins_path: &str,
@@ -187,17 +211,6 @@ fn merge_extracted_tables(
 ) -> Result<Value, String> {
     let pins = read_pins(pins_path)?;
     let pin = game_pin(&pins, game)?;
-    let table = ExtractedTable::Bases;
-    if let Some(client_build) = pin.extracted_build(table) {
-        let extracted = extract_bases(&BasesConfig {
-            game,
-            install: GameInstall::vendored(PathBuf::from(install), client_build),
-        })?;
-        if extracted.bases.is_empty() {
-            return Err(format!("no base item extracted for {game}"));
-        }
-        replace_json_table(data_path, table.as_str(), &extracted.bases)?;
-    }
     if let Some(client_build) = pin.extracted_build(ExtractedTable::Costs) {
         let costs = extract_costs(
             game,
@@ -353,6 +366,23 @@ fn dispatch_install_parity(
     }
 }
 
+/// Dispatches `merge-extracted-bases` and `merge-extracted-tables`.
+fn dispatch_merge_cli(args: &[String]) -> Option<Result<(Value, Option<String>), String>> {
+    let [cmd, game, pins, install, data] = args else {
+        return None;
+    };
+    let merge = match cmd.as_str() {
+        "merge-extracted-bases" => merge_extracted_bases,
+        "merge-extracted-tables" => merge_extracted_tables,
+        _ => return None,
+    };
+    Some(
+        parse_game(game).and_then(|game| {
+            merge(game, pins, install, Path::new(data)).map(|value| (value, None))
+        }),
+    )
+}
+
 /// Dispatches game-file extraction and data parity commands.
 /// Returns `None` when `args` does not match an extraction subcommand.
 #[must_use]
@@ -405,12 +435,6 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
         [cmd, data, bases] if cmd == "merge-bases" => {
             Some(run_merge_bases(Path::new(data), Path::new(bases)).map(|val| (val, None)))
         }
-        [cmd, game, pins, install, data] if cmd == "merge-extracted-tables" => {
-            Some(parse_game(game).and_then(|game| {
-                merge_extracted_tables(game, pins, install, Path::new(data))
-                    .map(|value| (value, None))
-            }))
-        }
         [cmd, game, install, client_build, upstream, ledger, repo] if cmd == "data-parity" => Some(
             parse_game(game)
                 .and_then(|g| run_data_parity(g, [install, client_build, upstream, ledger, repo])),
@@ -449,7 +473,8 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
                 Err(err) => Some(Err(err)),
             }
         }
-        _ => dispatch_data_file_cli(args)
+        _ => dispatch_merge_cli(args)
+            .or_else(|| dispatch_data_file_cli(args))
             .or_else(|| dispatch_skills_cli(args))
             .or_else(|| dispatch_monsters_cli(args)),
     }
