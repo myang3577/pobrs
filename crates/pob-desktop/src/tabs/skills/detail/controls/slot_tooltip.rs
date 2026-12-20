@@ -91,6 +91,10 @@ fn render_slot_option_tooltip(
     Some(
         ItemCardView::new(item.raw.clone(), card)
             .id("socketed-in-item-card")
+            .base(
+                item.craft_state.base_name.clone(),
+                item.craft_state.base_lines.clone(),
+            )
             .manifest(manifest)
             .into_any_element(),
     )
