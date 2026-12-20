@@ -1,5 +1,7 @@
 //! Compares modifier pool rows and per-line scaling rules with their upstream exports.
 
+mod stat_order;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -7,11 +9,13 @@ use pob_core::Game;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::compare::{ItemDiff, compare_json_rows_with};
+use super::compare::{FieldDiffs, ItemDiff, compare_json_rows_with};
 use super::{DataParityReport, check_table_parity};
 use crate::extract::pins::ExtractedTable;
 
 type Rows = BTreeMap<String, Value>;
+
+const STAT_ORDER: &str = "statOrder";
 
 #[derive(Deserialize)]
 pub(in crate::extract) struct ModsTable {
@@ -59,25 +63,39 @@ pub(in crate::extract) fn check_mods_parity(
 }
 
 fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff> {
-    compare_json_rows_with(extracted, upstream, mod_field_equal)
+    let mut diffs = compare_json_rows_with(extracted, upstream, mod_field_equal);
+    let orders: Vec<_> = extracted
+        .iter()
+        .filter_map(|(id, ext)| {
+            Some((
+                id.as_str(),
+                ext.get(STAT_ORDER)?,
+                upstream.get(id)?.get(STAT_ORDER)?,
+            ))
+        })
+        .collect();
+    let breaks = stat_order::renumbering_breaks(orders.iter().copied());
+    for (id, ext, up) in orders {
+        if breaks.contains(id) {
+            diffs
+                .entry(id.to_owned())
+                .or_insert_with(|| ItemDiff {
+                    kind: "field_mismatch".to_owned(),
+                    fields: FieldDiffs::new(),
+                })
+                .fields
+                .insert(STAT_ORDER.to_owned(), [ext.clone(), up.clone()]);
+        }
+    }
+    diffs
 }
 
 fn mod_field_equal(key: &str, ext: Option<&Value>, up: Option<&Value>) -> bool {
-    ext == up || key == "statOrder" && equal_order(ext, up)
-}
-
-fn equal_order(extracted: Option<&Value>, upstream: Option<&Value>) -> bool {
-    let (Some(ext), Some(up)) = (
-        extracted.and_then(Value::as_array),
-        upstream.and_then(Value::as_array),
-    ) else {
-        return false;
-    };
-    ext.len() == up.len()
-        && ext
-            .iter()
-            .zip(up)
-            .all(|(a, b)| a.is_number() && b.is_number() && a.as_f64() == b.as_f64())
+    ext == up
+        || key == STAT_ORDER
+            && ext
+                .zip(up)
+                .is_some_and(|(ext, up)| stat_order::same_line_ranks(ext, up))
 }
 
 #[cfg(test)]
@@ -85,7 +103,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::extract::data_parity::compare::{FieldDiffs, diff_json_fields};
+    use crate::extract::data_parity::compare::diff_json_fields;
 
     #[test]
     fn compares_fields_by_pool_and_mod_id() {
@@ -112,6 +130,33 @@ mod tests {
                 mod_field_equal,
             )
             .is_empty()
+        );
+    }
+
+    #[test]
+    fn reports_stat_order_that_breaks_the_renumbering() {
+        let row = |order: Value| json!({"statOrder": order});
+        let rows = |orders: [Value; 4]| -> Rows {
+            ["A", "B", "C", "D"]
+                .into_iter()
+                .zip(orders)
+                .map(|(id, order)| (id.to_owned(), row(order)))
+                .collect()
+        };
+        let extracted = rows([json!([5.0]), json!([5.0]), json!([8.0]), json!([4.0, 3.0])]);
+        let upstream = rows([json!([6]), json!([6]), json!([6]), json!([3, 4])]);
+        let diffs = compare_rows(&extracted, &upstream);
+        let order_diff =
+            |ext: Value, up: Value| FieldDiffs::from([(STAT_ORDER.to_owned(), [ext, up])]);
+        assert_eq!(
+            diffs
+                .into_iter()
+                .map(|(id, diff)| (id, diff.fields))
+                .collect::<Vec<_>>(),
+            [
+                ("C".to_owned(), order_diff(json!([8.0]), json!([6]))),
+                ("D".to_owned(), order_diff(json!([4.0, 3.0]), json!([3, 4]))),
+            ],
         );
     }
 }

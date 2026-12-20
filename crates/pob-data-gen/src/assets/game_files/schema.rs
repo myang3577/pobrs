@@ -56,6 +56,11 @@ mod tests {
 
     const POE1_TABLES: &[(&str, &[&str])] = &[
         ("ActiveSkills", &["Id", "DisplayName"]),
+        ("AlternatePassiveAdditions", &["Id", "Stat1", "Stat2"]),
+        (
+            "AlternatePassiveSkills",
+            &["Id", "Random", "Stat1", "Stat2", "Stat3", "Stat4"],
+        ),
         ("ArmourTypes", &["BaseItemType"]),
         ("AtlasExiles", &["CitadelName"]),
         ("BaseItemTypes", &["Id", "Name", "ItemVisualIdentityKey"]),

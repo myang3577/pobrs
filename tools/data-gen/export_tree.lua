@@ -570,12 +570,24 @@ local function unlock_ascendancy(node)
 	return node.unlockConstraint and node.unlockConstraint.ascendancy
 end
 
+-- The signed orbits of the PoE 2 connections of the node that are not 0, for the connections
+-- that the graph keeps. Upstream draws them as arcs (`PassiveTree:BuildConnector`).
+local function encode_connection_orbits(node, out_ids)
+	local parts = {}
+	for _, conn in ipairs(node.connections or {}) do
+		if conn.orbit ~= 0 and out_ids[conn.id] then
+			parts[#parts + 1] = string.format('"%d":%d', conn.id, conn.orbit)
+		end
+	end
+	return #parts > 0 and (',"connection_orbits":{' .. table.concat(parts, ",") .. "}") or ""
+end
+
 local function encode_node(id, node, out_ids, in_ids, groups)
 	return string.format(
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
 			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s,"free_allocate":%s,'
-			.. '"unlock_nodes":%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s}',
+			.. '"unlock_nodes":%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -609,7 +621,8 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		encode_opt_str_field("connection_art", node.connectionArt),
 		encode_text_lines_field("reminder_text", node.reminderText),
 		encode_text_lines_field("flavour_text", node.flavourText),
-		encode_opt_str_field("string_id", node.stringId)
+		encode_opt_str_field("string_id", node.stringId),
+		encode_connection_orbits(node, out_ids)
 	)
 end
 

@@ -156,7 +156,7 @@ fn export_into(
 }
 
 /// Returns `<parent of out_dir>/.assets-<out_dir name>-<game>-<label>-<pid>-<sequence>`.
-fn sibling_dir(out_dir: &Path, game: Game, label: &str) -> Result<PathBuf, String> {
+pub(crate) fn sibling_dir(out_dir: &Path, game: Game, label: &str) -> Result<PathBuf, String> {
     let parent = out_dir
         .parent()
         .ok_or_else(|| format!("output directory {} has no parent", out_dir.display()))?;
@@ -234,7 +234,7 @@ fn sorted_tree_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, String> {
     Ok(files)
 }
 
-fn remove_dir_if_present(dir: &Path) -> Result<(), String> {
+pub(crate) fn remove_dir_if_present(dir: &Path) -> Result<(), String> {
     match fs::remove_dir_all(dir) {
         Ok(()) => Ok(()),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),

@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, HashSet};
 use pob_core::Game;
 use serde_json::{Map, Value, json};
 
+use self::stat_hash::hash_stats;
 use super::options::{TradeQueryOptions, TradeStatFilter};
-use super::stat_hash::hash_stats;
 use crate::BuildError;
 
 /// The complexity that the trade site allows a query, less the complexity of the weighted group
@@ -32,10 +32,29 @@ pub struct TradeModWeight {
     pub invert: bool,
 }
 
+/// The items that a query finds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum QueryKind<'a> {
+    /// Items that are not unique, of the `category` option of the trade site.
+    Category(&'a str),
+    /// One unique item, of a base type and a category if it has them.
+    Unique {
+        /// Name of the item.
+        name: &'a str,
+        /// Base type of the item.
+        base_type: Option<&'a str>,
+        /// The `category` option of the trade site.
+        category: Option<&'a str>,
+    },
+}
+
+/// The complexity of the name or the base type of a unique search.
+const NAME_COMPLEXITY: i64 = 2;
+
 /// What a query searches for, apart from the options.
 pub(super) struct QueryTarget<'a> {
-    /// The `category` option of the trade site.
-    pub(super) category: &'a str,
+    /// The items that the query finds.
+    pub(super) kind: QueryKind<'a>,
     /// The lowest weighted sum of the results.
     pub(super) min_weight: f64,
     /// The weights, best first.
@@ -188,17 +207,27 @@ fn trade_and_socket_filters(game: Game, options: &TradeQueryOptions) -> (Map<Str
     (filters, i64::try_from(count).unwrap_or(i64::MAX))
 }
 
+/// The `type_filters` group of `kind`, if it has one.
+fn type_filters(kind: QueryKind<'_>) -> Option<Value> {
+    let (category, rarity) = match kind {
+        QueryKind::Category(category) => (category, "nonunique"),
+        QueryKind::Unique { category, .. } => (category?, "unique"),
+    };
+    Some(
+        json!({ "filters": { "category": { "option": category }, "rarity": { "option": rarity } } }),
+    )
+}
+
 /// The filter groups of the options, and their complexity.
 fn option_filters(
     game: Game,
     options: &TradeQueryOptions,
-    category: &str,
+    kind: QueryKind<'_>,
 ) -> (Map<String, Value>, i64) {
     let (mut filters, mut count) = trade_and_socket_filters(game, options);
-    filters.insert(
-        "type_filters".to_owned(),
-        json!({ "filters": { "category": { "option": category }, "rarity": { "option": "nonunique" } } }),
-    );
+    if let Some(types) = type_filters(kind) {
+        filters.insert("type_filters".to_owned(), types);
+    }
     if !options.include_mirrored {
         count += 1;
         let mirrored = json!({ "disabled": false, "filters": { "mirrored": false } });
@@ -224,9 +253,20 @@ pub(super) fn build_query(
     target: &QueryTarget<'_>,
     options: &TradeQueryOptions,
 ) -> Result<Value, BuildError> {
-    let (filters, option_complexity) = option_filters(game, options, target.category);
+    let (filters, option_complexity) = option_filters(game, options, target.kind);
     let filter_count = options.required_mods.len() + options.blocked_mods.len();
+    let mut extra = Map::new();
+    if let QueryKind::Unique {
+        name, base_type, ..
+    } = target.kind
+    {
+        extra.insert("name".to_owned(), json!(name));
+        if let Some(base_type) = base_type {
+            extra.insert("type".to_owned(), json!(base_type));
+        }
+    }
     let mut budget = COMPLEXITY_BUDGET
+        - NAME_COMPLEXITY * i64::try_from(extra.len()).unwrap_or(0)
         - option_complexity
         - STAT_COMPLEXITY * i64::try_from(filter_count).unwrap_or(i64::MAX / 8);
     let mut weighted = Vec::new();
@@ -244,7 +284,7 @@ pub(super) fn build_query(
     }
     let required: Vec<Value> = options.required_mods.iter().map(stat_filter_json).collect();
     let blocked: Vec<Value> = options.blocked_mods.iter().map(stat_filter_json).collect();
-    Ok(json!({
+    let mut query = json!({
         "filters": filters,
         "status": { "option": options.status.id() },
         "stats": [
@@ -252,8 +292,14 @@ pub(super) fn build_query(
             { "type": "and", "filters": required },
             { "type": "not", "filters": blocked },
         ],
-    }))
+    });
+    if let Some(query) = query.as_object_mut() {
+        query.extend(extra);
+    }
+    Ok(query)
 }
+
+mod stat_hash;
 
 #[cfg(test)]
 mod tests;

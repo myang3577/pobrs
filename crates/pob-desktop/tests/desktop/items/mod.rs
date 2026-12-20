@@ -11,6 +11,9 @@ mod pool;
 mod shared;
 mod shortcuts;
 mod slots;
+mod trade;
+
+use std::sync::Arc;
 
 use gpui::{
     Bounds, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, TestAppContext,
@@ -74,7 +77,34 @@ pub(crate) fn open_items_with<'a>(
 ) -> Option<ItemsShell<'a>> {
     let fixture = new_fixture(label)?;
     let data_dir = data(&fixture);
-    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
+    let opened = open_shell(&fixture, data_dir, cx);
+    Some(show_items(fixture, xml, opened))
+}
+
+/// [`open_items_with`] with `trade` as the trade site.
+pub(crate) fn open_items_on<'a>(
+    label: &str,
+    xml: &str,
+    data: impl FnOnce(&DesktopFixture) -> std::path::PathBuf,
+    trade: Arc<dyn pob_trade::TradeTransport>,
+    cx: &'a mut TestAppContext,
+) -> Option<ItemsShell<'a>> {
+    let fixture = new_fixture(label)?;
+    let data_dir = data(&fixture);
+    let opened = crate::support::app::open_shell_with_trade(&fixture, data_dir, trade, cx);
+    Some(show_items(fixture, xml, opened))
+}
+
+/// Imports `xml` in the opened shell and shows the Items tab.
+fn show_items<'a>(
+    fixture: DesktopFixture,
+    xml: &str,
+    (app, session, visual): (
+        Entity<DesktopApp>,
+        Entity<SessionController>,
+        &'a mut VisualTestContext,
+    ),
+) -> ItemsShell<'a> {
     let input = xml.to_owned();
     session.update(visual, |session, cx| {
         session.import_build(input, ImportTarget::New, None, cx);
@@ -86,12 +116,12 @@ pub(crate) fn open_items_with<'a>(
         app.read_with(visual, |app, _| app.active_tab()),
         Some(TabId::Items)
     );
-    Some(ItemsShell {
+    ItemsShell {
         app,
         session,
         cx: visual,
         _fixture: fixture,
-    })
+    }
 }
 
 impl ItemsShell<'_> {

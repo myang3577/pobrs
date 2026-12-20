@@ -156,6 +156,11 @@ pub struct TreeNode {
     pub out_edges: Vec<u32>,
     /// Ids of nodes that connect to this node.
     pub in_edges: Vec<u32>,
+    /// The signed orbit of each `PoE` 2 connection from this node that is not 0, keyed by the id
+    /// of the other node. Upstream draws such a connection as an arc of that orbit's radius, with
+    /// its center on the side the sign gives (`PassiveTree:BuildConnector`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub connection_orbits: BTreeMap<u32, i32>,
     /// Stat lines granted by the node.
     pub stats: Vec<String>,
     /// Passive points granted by allocating the node.

@@ -7,9 +7,12 @@ use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::BaseItemDef;
 
-use super::slot::{TradeSlot, evaluate_in_slot};
+use super::options::TradeResultMods;
+use super::slot::{TradeSlot, TradeTarget, evaluate_in_slot};
 use super::stat_weights::{TradeStatChange, TradeStatWeight, stat_changes, weighted_ratio};
+use super::unique::{TradePlace, rate_megalomaniac};
 use crate::build_state::items::craft::identity::{raw_base_name, resolve_base};
+use crate::build_state::items::migrate::listing_text;
 use crate::build_state::items::pool::compatible_build_item_slots;
 use crate::build_state::items::{new_raw_item, next_item_id};
 use crate::evaluate::{available_workers, evaluate_parallel};
@@ -35,21 +38,24 @@ pub struct TradeListingRating {
 pub struct TradeListingSnapshot {
     doc: BuildDocument,
     game_data: Arc<GameData>,
-    slot: TradeSlot,
+    target: TradeTarget,
     stat_weights: Vec<TradeStatWeight>,
+    result_mods: TradeResultMods,
     texts: Vec<String>,
 }
 
 impl BuildState {
-    /// Copies the build and its game data to rate the items `texts` in `slot` by `stat_weights`.
+    /// Copies the build and its game data to rate the items `texts` of a search for `target` by
+    /// `stat_weights`, after `result_mods` changed them.
     ///
     /// # Errors
     ///
     /// Returns an error if no build is active or its game data is not loaded.
     pub fn trade_listing_snapshot(
         &self,
-        slot: TradeSlot,
+        target: TradeTarget,
         stat_weights: Vec<TradeStatWeight>,
+        result_mods: TradeResultMods,
         texts: Vec<String>,
     ) -> Result<TradeListingSnapshot, BuildError> {
         let doc = self.active_build_ref()?.clone();
@@ -59,8 +65,9 @@ impl BuildState {
         Ok(TradeListingSnapshot {
             doc,
             game_data,
-            slot,
+            target,
             stat_weights,
+            result_mods,
             texts,
         })
     }
@@ -108,35 +115,83 @@ fn normalized_quality(game: Game, text: &str, base: &BaseItemDef) -> String {
 }
 
 impl TradeListingSnapshot {
-    /// The item text to rate, or `None` for an item that the parser does not know or that does
-    /// not fit the slot.
-    fn usable_text(&self, text: &str) -> Option<String> {
+    /// The item text to rate in `slot`, or `None` for an item that the parser does not know or
+    /// that does not fit the slot.
+    fn usable_text(&self, slot: &TradeSlot, text: &str) -> Option<String> {
         let data = &self.game_data.data;
         let base = resolve_base(&raw_base_name(text), data)?;
-        let fits = match &self.slot {
+        let (fits, slot_name) = match slot {
             TradeSlot::Slot(name) => {
                 let raw = new_raw_item(0, text);
                 let slots = [name.clone()];
-                !compatible_build_item_slots(&self.doc, Some(&self.game_data), &raw, &slots)
-                    .is_empty()
+                let fits =
+                    !compatible_build_item_slots(&self.doc, Some(&self.game_data), &raw, &slots)
+                        .is_empty();
+                (fits, Some(name.as_str()))
             }
-            TradeSlot::Socket(_) => base.item_type == "Jewel",
+            TradeSlot::Socket(_) => (base.item_type == "Jewel", None),
         };
-        fits.then(|| normalized_quality(self.doc.game, text, base))
+        if !fits {
+            return None;
+        }
+        let text = listing_text(&self.doc, data, text, slot_name, self.result_mods);
+        Some(normalized_quality(self.doc.game, &text, base))
     }
 
-    /// Rates each item in the slot, in the order of the texts. An item that does not fit the
-    /// slot or whose calculation fails has no rating.
+    /// Rates the item `text` at `place`.
+    fn rate(
+        &self,
+        place: &TradePlace,
+        baseline: &crate::UnifiedCalcOutput,
+        id: u32,
+        text: &str,
+    ) -> Option<TradeListingRating> {
+        match place {
+            TradePlace::Nodes => {
+                resolve_base(&raw_base_name(text), &self.game_data.data)?;
+                let (weight, changes) = rate_megalomaniac(
+                    &self.doc,
+                    &self.game_data,
+                    baseline,
+                    &self.stat_weights,
+                    text,
+                )?;
+                Some(TradeListingRating {
+                    item_text: text.to_owned(),
+                    weight,
+                    changes,
+                })
+            }
+            TradePlace::Slot(slot) => {
+                let item_text = self.usable_text(slot, text)?;
+                let item = new_raw_item(id, &item_text);
+                let output = evaluate_in_slot(&self.doc, &self.game_data, slot, &item).ok()?;
+                Some(TradeListingRating {
+                    weight: weighted_ratio(baseline, &output, &self.stat_weights),
+                    changes: stat_changes(baseline, &output, &self.stat_weights),
+                    item_text,
+                })
+            }
+        }
+    }
+
+    /// Rates each item at the place of the search, in the order of the texts. An item that does
+    /// not fit the place or whose calculation fails has no rating.
     ///
     /// # Errors
     ///
-    /// Returns the error of the calculation of the build, or [`BuildError::Canceled`] when
-    /// `cancel` is canceled.
+    /// Returns the error of the calculation of the build, [`BuildError::InvalidInput`] if a
+    /// unique item has no place in the build, or [`BuildError::Canceled`] when `cancel` is
+    /// canceled.
     pub fn compute(
         &self,
         cancel: &CancelToken,
     ) -> Result<Vec<Option<TradeListingRating>>, BuildError> {
         cancel.check()?;
+        let place = match &self.target {
+            TradeTarget::Slot(slot) => TradePlace::Slot(slot.clone()),
+            TradeTarget::Unique(unique) => unique.place(&self.doc, &self.game_data)?,
+        };
         let baseline = evaluate_build(&self.doc, &self.game_data)?;
         let id = next_item_id(&self.doc);
         let indexed: Vec<(usize, &String)> = self.texts.iter().enumerate().collect();
@@ -148,16 +203,7 @@ impl TradeListingSnapshot {
                 if cancel.is_canceled() {
                     return None;
                 }
-                let item_text = self.usable_text(text)?;
-                let item = new_raw_item(id, &item_text);
-                let output =
-                    evaluate_in_slot(&self.doc, &self.game_data, &self.slot, &item).ok()?;
-                let rating = TradeListingRating {
-                    weight: weighted_ratio(&baseline, &output, &self.stat_weights),
-                    changes: stat_changes(&baseline, &output, &self.stat_weights),
-                    item_text,
-                };
-                Some((*index, rating))
+                Some((*index, self.rate(&place, &baseline, id, text)?))
             },
         );
         cancel.check()?;

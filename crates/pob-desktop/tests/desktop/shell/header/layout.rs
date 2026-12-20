@@ -12,7 +12,7 @@ use pob_desktop::DesktopApp;
 use rubigo::Theme;
 
 use crate::shell::agents::{AgentWindow, open_agent_window};
-use crate::support::app::{init_app, new_fixture, write_both_games};
+use crate::support::app::{init_app, new_fixture, offline, write_both_games};
 
 const BUILD_NAME: &str = "header-build-name";
 const BUILD_NAME_TEXT: &str = "header-build-name-text";
@@ -108,7 +108,7 @@ fn check_header(label: &str, check: Check, cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture(label) else {
         return;
     };
-    let sessions = init_app(&fixture, write_both_games(&fixture), cx);
+    let sessions = init_app(&fixture, write_both_games(&fixture), offline(), cx);
     let result = open_agent_window(&sessions, cx)
         .and_then(|AgentWindow { app, visual, .. }| check(&app, visual));
     assert!(result.is_ok(), "{result:?}");

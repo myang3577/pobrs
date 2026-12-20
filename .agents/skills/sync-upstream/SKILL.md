@@ -110,10 +110,26 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    Steam folder that holds `Bundles2` instead where needed. Explain a large change in the counts
    of the summary.
 
-4. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
+4. Compare the PoE 1 timeless jewel tables that the port generates from the PoE 1 install and
+   GGG's tree export of `target_tree` with the committed tables (`data/timeless/`, upstream's) and
+   their node index:
+
+   ```sh
+   mise exec -- task check:timeless POB1_DIR=<path-to-PathOfBuilding>
+   ```
+
+   It writes into a scratch folder and changes no committed file. Report the `differing_cells` of
+   each table and the `comparison.index` differences (`size`, `resized`, `local_ids_changed`) in
+   the sync PR. Report each entry of `legion_id_mismatches` too: there, upstream's Legion data or
+   `TIMELESS_ADDITIONS` is behind the client, and `task export:timeless` would fail.
+
+   Do not run `task export:timeless` in a sync. It replaces the committed tables and index, and
+   the parity goldens use upstream's tables. Regenerating needs the owner's decision.
+
+5. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
    with the pinned bundles. An upstream schema change can drop entries without an exporter error.
    Explain every decrease before you continue.
-5. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
+6. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
    due to upstream schema changes, update the exporter and `pob-data-gen` first and add unit tests.
    When upstream renames or removes a constant, update `crates/pob-data-gen/src/constants/` and the
    constants of `crates/pob-fixtures`.

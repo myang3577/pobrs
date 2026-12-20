@@ -61,13 +61,25 @@ flowchart TD
 - **`crates/pob-build` trade search** (`pob_build::trade`): the weighted trade searches of
   upstream `TradeQueryGenerator.lua`. A search tests each mod of `data/trade-<game>.json` that rolls
   on the item of the slot, weighs its trade stat by the change of the weighted stats, and rates the
-  listings in the slot.
+  listings in the slot. The unique items of upstream "Other trades" (Megalomaniac, Watcher's Eye,
+  Pearl of Tsoatha, Heart of the Well, Against the Darkness) weigh their own mods or notables.
+  Before the rating, the listings get the anoint, enchantments, eldritch implicits, or augments of
+  the equipped item, keep them, or lose them, as the user chooses.
 - **`crates/pob-trade`**: Client of the trade API of pathofexile.com (`TradeQueryRequests.lua`,
   `TradeQueryRateLimiter.lua`): searches and fetches under the `X-Rate-Limit-*` policies, the
   weight-adjusted search, listings as item text, the trade leagues, and the currency rates. A
   transport trait sends the requests, so that tests answer without the network;
   `pob_session::import::TradeHttps` sends them with the HTTPS transport of build downloads. It
-  sends no login and no user data.
+  sends no login and no user data. The site allows a weighted search only after a login, so a
+  search without one finds the items with 2 of the 15 best weighted mods, and the app rates them.
+  The crate also writes the trade site addresses of Buy Similar, of one listing, and of the seeds
+  of the Timeless Jewel finder.
+- **Trade dialogs** (`pob-desktop/src/dialogs/trade`, on `pob_session::import::trade`): "Trade for
+  these items" of the Items tab, Buy Similar (the display item, the item menus, and the Compare
+  tab), and the trade controls of the Timeless Jewel finder. One app state holds a client of each
+  game, so the rate limits hold for every search, and the leagues, the currency rates, and the
+  last realm, league, and status. The app passes the transport to `windows::init`; the tests pass
+  one without the network.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
   `pob-build` and lets the desktop shell choose how to schedule work. One process can hold many
@@ -290,7 +302,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   network download). The full parity corpus stays in `pobrs-parity`.
 - **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
   stat and the value range per item category of each mod), the pseudo stats of
-  `Data/TradeSiteStats.lua`, and `Data/CurrencyNames.lua`. The trade search loads it on first use.
+  `Data/TradeSiteStats.lua`, and `Data/CurrencyNames.lua`. The `PoE` 1 file also has the group
+  `PearlOfTsoatha`: the support gems of that ring, which upstream makes in code. The trade search
+  loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Game data tables from the game files**: tables listed in `extracted_tables` of
   `docs/upstream-pins.toml` (`bases`, `mods`, `costs`, `flavour_text`, `essence`, and PoE 2
@@ -299,9 +313,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   (never linked into the app). `task data:parity` compares each extracted table field by field
   against upstream's Lua export. The ledger in `crates/pob-data-gen/ledger/` records the reason,
   the stable row ID, and the expected differences in each field. Each difference lists the
-  extracted and upstream values. A registered table with an empty or missing ledger has zero
-  waivers. Adding or changing a waived field requires a change to that game's upstream commit or
-  client build.
+  extracted and upstream values. Mods compare the description order (`statOrder`) by relation,
+  because each client patch renumbers it and `pobrs` only compares orders with each other: a row
+  must rank its lines the same way, and across the table each upstream value must map to one
+  extracted value that never decreases. A row that breaks the map has a `statOrder` difference. A
+  registered table with an empty or missing ledger has zero waivers. Adding or changing a waived
+  field requires a change to that game's upstream commit or client build.
 - **Item art from the game files**: `task export:game-files` reads the art of base items and
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
   `manifest.json` keyed by base metadata path and unique name. `client_build` in
@@ -311,6 +328,23 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `task update:schema`.
   Images whose bundle the client has not downloaded yet are skipped and listed in the export
   summary (`not_downloaded`); game tables remain required.
+- **Timeless jewel tables from the game files**: the app reads precomputed PoE 1 timeless jewel
+  tables (`data/timeless/`) and their node index (`timeless_index` of `game-data-poe1.json`).
+  The committed tables are upstream's, which `task export:data` copies. `pob-data-gen` ports the
+  generator of `Regisle/TimelessJewelData` (MIT): the random number generators and conquest rules
+  of the game client, applied to GGG's tree export (`data.json` of the `tree_art` tag of
+  `target_tree`) and the game tables `AlternatePassiveSkills` and `AlternatePassiveAdditions` of
+  the local install at the pinned `client_build`.
+  - The game tables must match `legion` of the bundle: the row count of
+    `AlternatePassiveAdditions` must be `TIMELESS_ADDITIONS`, and the row ids of both tables must
+    be those of `legion.additions` and `legion.nodes`.
+  - `task check:timeless` is a report. It generates the tables into a scratch folder and reports
+    each mismatch with `legion` (`legion_id_mismatches`), then the differences of each decoded
+    table and of the node index. A mismatch does not stop the comparison. It changes no
+    committed file.
+  - `task export:timeless` replaces the committed tables and index. Run it only on the owner's
+    decision. It fails on a mismatch with `legion`. It swaps the table folder and the bundle
+    together, so the tables and the index always come from the same run.
 - **Tree art from GGG's tree exports**: `task export:data` downloads the tree sheets and their
   rectangles from GGG's passive tree exports: `grindinggear/skilltree-export` for PoE 1 and
   `grindinggear/poe2-skilltree-export` for PoE 2. `tree_art` in `docs/upstream-pins.toml` records
@@ -444,5 +478,5 @@ Implemented:
 
 Not implemented:
 
-- GGG OAuth character import, live trade search with rate limiting, historical passive tree
-  versions, and an auto-updater.
+- GGG OAuth character import, the trade site login, historical passive tree versions, and an
+  auto-updater.

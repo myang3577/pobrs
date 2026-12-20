@@ -68,6 +68,19 @@ impl GameInstall {
         }
     }
 
+    /// The install of the command-line arguments `<Content.ggpk or Steam folder> <client-build>`,
+    /// using the vendored `.datc64` JSON schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the client build is not a number.
+    pub fn parse([install, client_build]: [&str; 2]) -> Result<Self, String> {
+        let client_build = client_build
+            .parse()
+            .map_err(|err| format!("invalid client build '{client_build}': {err}"))?;
+        Ok(Self::vendored(PathBuf::from(install), client_build))
+    }
+
     /// Opens the install of `game` and loads its table layouts.
     ///
     /// # Errors
