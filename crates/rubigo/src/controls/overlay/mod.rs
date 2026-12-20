@@ -6,5 +6,5 @@ mod tooltip;
 
 pub use modal::Modal;
 pub(super) use modal::bind_keys;
-pub use toast::{ToastId, ToastStack, Toasts};
+pub use toast::{ToastAction, ToastId, ToastStack, Toasts};
 pub use tooltip::{TextTooltip, Tooltip};

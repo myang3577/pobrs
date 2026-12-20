@@ -36,12 +36,12 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
     );
 
     // Shell shortcuts work immediately via keystrokes.
-    visual.simulate_keystrokes("f1");
+    visual.simulate_keystrokes("ctrl-o");
     visual.run_until_parked();
-    assert!(app.read_with(visual, |view, _| view.is_about_open()));
-    visual.simulate_keystrokes("f1");
+    assert!(app.read_with(visual, |view, _| view.builds_modal().is_some()));
+    visual.simulate_keystrokes("escape");
     visual.run_until_parked();
-    assert!(!app.read_with(visual, |view, _| view.is_about_open()));
+    assert!(app.read_with(visual, |view, _| view.builds_modal().is_none()));
 
     // Dirty Quit while focus is None still routes through the guarded quit prompt.
     session.update(visual, |s, cx| {
@@ -68,13 +68,13 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
     // After blur + frame settle, DesktopApp restores root focus so shortcuts keep working.
     visual.update(Window::blur);
     visual.run_until_parked();
-    visual.simulate_keystrokes("f1");
+    visual.simulate_keystrokes("ctrl-o");
     visual.run_until_parked();
     assert!(
-        app.read_with(visual, |view, _| view.is_about_open()),
+        app.read_with(visual, |view, _| view.builds_modal().is_some()),
         "root focus must recover after blur"
     );
-    visual.simulate_keystrokes("f1");
+    visual.simulate_keystrokes("escape");
     visual.run_until_parked();
 
     // Clean Quit after window.blur quits without an unsaved-changes prompt.

@@ -5,6 +5,7 @@
 //! [`crate::SessionController::run_edit`], queries via [`crate::SessionController::query`], and
 //! reports errors via [`crate::SessionController::set_error`].
 
+pub mod agent;
 pub mod calcs;
 pub mod compare;
 pub mod config;
@@ -34,6 +35,8 @@ pub enum TabId {
     Configuration,
     /// Notes of the build.
     Notes,
+    /// MCP endpoint status, window session ID, and in-memory agent activity log.
+    Agent,
     /// The items: equipment slots, the item pool, the item databases, and the display item.
     Items,
     /// The passive tree.
@@ -52,11 +55,17 @@ pub enum TabId {
 pub type TabRow = &'static [TabId];
 
 impl TabId {
-    /// Tab rows shown in the sidebar tab strip, in upstream `Build.lua` order.
+    /// Tab rows shown in the sidebar tab strip, in upstream `Build.lua` order with Agent after
+    /// Notes.
     #[must_use]
     pub const fn rows() -> &'static [TabRow] {
         &[
-            &[Self::ImportExport, Self::Notes, Self::Configuration],
+            &[
+                Self::ImportExport,
+                Self::Notes,
+                Self::Agent,
+                Self::Configuration,
+            ],
             &[Self::Tree, Self::Skills, Self::Items, Self::Calcs],
             &[Self::Party, Self::Compare],
         ]
@@ -69,6 +78,7 @@ impl TabId {
             Self::ImportExport => "Import/Export Build",
             Self::Configuration => "Configuration",
             Self::Notes => "Notes",
+            Self::Agent => "Agent",
             Self::Tree => "Tree",
             Self::Skills => "Skills",
             Self::Items => "Items",
@@ -78,22 +88,7 @@ impl TabId {
         }
     }
 
-    /// Resolves a `Ctrl+1..=7` shortcut index (`1..=7`) to its tab when registered.
-    #[must_use]
-    pub const fn from_shortcut_number(number: u8) -> Option<Self> {
-        match number {
-            1 => Some(Self::Tree),
-            2 => Some(Self::Skills),
-            3 => Some(Self::Items),
-            4 => Some(Self::Calcs),
-            5 => Some(Self::Configuration),
-            6 => Some(Self::Notes),
-            7 => Some(Self::Party),
-            _ => None,
-        }
-    }
-
-    /// The tab that imports builds (`Ctrl+I` and the header import button).
+    /// The tab that imports builds (the header import button, and a pasted build code).
     #[must_use]
     pub const fn import_tab() -> Self {
         Self::ImportExport

@@ -169,6 +169,10 @@ fn a_crucible_option_preview_adds_its_lines_to_the_item() -> TestResult {
         ]
     );
     assert_eq!(previews.slot.as_deref(), Some("Amulet"));
+    assert_eq!(
+        previews.base, text,
+        "the stat changes compare against the item"
+    );
     assert_eq!(raw(&state)?.text, text);
     Ok(())
 }

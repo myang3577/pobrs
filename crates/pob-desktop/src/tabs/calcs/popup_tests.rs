@@ -23,7 +23,7 @@ const ROW: &str = "breakdown-part-0-0-0-0";
 const ITEM_CARD: &str = "calcs-breakdown-item-card";
 
 const BRUTE_XML: &str = r#"<PathOfBuilding><Build level="1" className="Marauder"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1,2"/></Tree>
 <Items activeItemSet="1">
 <Item id="1">Rarity: NORMAL
 Iron Ring</Item>
@@ -31,7 +31,7 @@ Iron Ring</Item>
 </Items></PathOfBuilding>"#;
 
 const BLOODGRIP_XML: &str = r#"<PathOfBuilding><Build level="30" className="Marauder"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
 <Items activeItemSet="1">
 <Item id="1">Rarity: UNIQUE
 Bloodgrip
@@ -57,7 +57,7 @@ fn session(
     xml: &str,
 ) -> Result<BuildSession, Box<dyn std::error::Error>> {
     let root = fixture.root();
-    let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
+    let sessions = Sessions::new(root, pob_session::assets::AssetStore::default());
     sessions.load_game_data(&Ok(data_dir.to_path_buf()));
     let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
     assert!(

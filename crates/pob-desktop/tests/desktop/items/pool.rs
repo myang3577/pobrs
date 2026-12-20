@@ -59,7 +59,9 @@ fn macos_ctrl_click_equips_a_pool_item_and_a_right_click_does_not(cx: &mut TestA
                 .any(|item| item.id == 3 && item.equipped_slot.is_some())
         })
     };
+    // A right click opens the menu of the item, and Escape closes it.
     shell.right_click("pool-row-3");
+    shell.keys("escape");
     assert!(!equipped(&mut shell), "a right click does not equip");
     shell.macos_ctrl_click("pool-row-3");
     assert!(equipped(&mut shell), "Ctrl+click equips the item");

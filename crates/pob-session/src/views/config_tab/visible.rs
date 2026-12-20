@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use pob_build::{ConfigHeadingView, ConfigSectionView};
+use pob_format::search::SearchQuery;
 
 use super::{OptionRow, option_rows};
 use crate::BuildView;
@@ -38,7 +39,7 @@ pub struct CatalogSection<'a> {
 
 struct Filter<'a> {
     used: HashSet<&'a str>,
-    needles: Vec<String>,
+    query: SearchQuery,
     show_all: bool,
 }
 
@@ -48,8 +49,7 @@ impl Filter<'_> {
     }
 
     fn matches(&self, label: &str) -> bool {
-        let label = label.to_lowercase();
-        self.needles.is_empty() || self.needles.iter().any(|needle| label.contains(needle))
+        self.query.matches_text(&[label])
     }
 
     fn rows<'a>(&self, section: &'a ConfigSectionView, build: &BuildView) -> Vec<CatalogRow<'a>> {
@@ -90,18 +90,13 @@ pub fn visible_sections<'a>(
     query: &str,
     show_all: bool,
 ) -> Vec<CatalogSection<'a>> {
-    let query = query.trim().to_lowercase();
     let filter = Filter {
         used: build
             .visible_config_options
             .iter()
             .map(String::as_str)
             .collect(),
-        needles: query
-            .split('|')
-            .filter(|part| !part.is_empty())
-            .map(str::to_owned)
-            .collect(),
+        query: SearchQuery::parse(query),
         show_all,
     };
     let mut visible: Vec<_> = sections

@@ -27,7 +27,7 @@ impl<'a> PartyTest<'a> {
             session,
             cx,
         } = open_test_shell(name, (1300., 900.), cx)?;
-        cx.simulate_keystrokes("ctrl-7");
+        app.update(cx, |app, cx| app.select_tab(TabId::Party, cx));
         cx.run_until_parked();
         assert_eq!(
             app.read_with(cx, |app, _| app.active_tab()),

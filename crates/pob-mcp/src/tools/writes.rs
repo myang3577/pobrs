@@ -65,8 +65,13 @@ impl Tools {
         step: impl FnOnce(&BuildSession) -> Result<T, pob_session::SessionError>,
     ) -> ToolResult<SessionRead<History>> {
         let (id, session) = self.session(id)?;
+        let before = session.evaluate_active_output().ok().flatten();
         step(&session)?;
-        agent_changed(&session, label);
+        let changes = before
+            .as_ref()
+            .and_then(|before| session.stat_changes_since(before).ok())
+            .unwrap_or_default();
+        agent_changed(&session, label, changes);
         Ok(session_read(
             id,
             session.revision()?,
@@ -84,7 +89,7 @@ impl Tools {
             BuildText::Code(code) => import_input(&session, code, &BuildInputKind::Code)?,
             BuildText::Xml(xml) => import_input(&session, xml, &BuildInputKind::Xml)?,
         }
-        agent_changed(&session, "import_build");
+        agent_changed(&session, "import_build", Vec::new());
         self.entry(id)
     }
 
@@ -104,7 +109,7 @@ impl Tools {
                 }
             }
         }
-        agent_changed(&session, "save_build");
+        agent_changed(&session, "save_build", Vec::new());
         self.entry(id)
     }
 }

@@ -11,8 +11,8 @@ use rubigo::{Checkbox, Slider, SliderEvent, Theme};
 
 use super::ItemControls;
 use super::layout::{SLIDER_WIDTH, craft_row, select};
-use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
+use crate::tabs::items::select::choice::Choice;
 
 /// The modifier range controls of the item.
 pub(super) struct RangeControls {

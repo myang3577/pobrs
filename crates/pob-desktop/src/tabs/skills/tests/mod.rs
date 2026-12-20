@@ -6,7 +6,7 @@ mod tooltips;
 use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use pob_core::Game;
 
-use crate::actions::SelectTab2;
+use crate::tabs::TabId;
 use crate::tabs::test_support::{new_fixture, open_shell};
 
 fn press_selector(selector: &'static str, visual: &mut VisualTestContext) {
@@ -30,7 +30,7 @@ fn closing_gem_picker_and_switching_groups_cancel_running_ranking(cx: &mut TestA
     assert!(fixture.write_game_data(Game::Poe2, "data").is_ok());
 
     let (app, _, visual) = open_shell(&fixture, data_dir, cx);
-    visual.dispatch_action(SelectTab2);
+    app.update(visual, |app, cx| app.select_tab(TabId::Skills, cx));
     visual.run_until_parked();
 
     // Create two socket groups so we can cancel via Escape and via switching groups.

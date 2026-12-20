@@ -2,6 +2,11 @@
 # The exporters own the format of the JSON and image files. The notice stays in scope.
 # Gitleaks still scans the bundles.
 
+# cargo-deny passes oozextract (the Oodle decompressor of pob-game-files) because its manifest says
+# MIT. It is a port of the GPL-3.0 ooz decoder, so its license is unclear. The owner accepts it for
+# the export tool only: only the item art export of pob-data-gen (feature game-files) uses
+# pob-game-files, and the app does not link it.
+
 [[licenses]]
 license = "BSD-2-Clause"
 reason = "Required by arrayref, used by tiny-skia to render SVGs through resvg in GPUI."
@@ -54,8 +59,10 @@ value = [
   { crate = "hashbrown@0.14.5", reason = "gpui_platform 0.3.0 transitive dependencies pull hashbrown 0.14 alongside 0.17." },
   { crate = "hashbrown@0.16.1", reason = "GPUI 0.3.0 pulls hashbrown 0.16 alongside 0.17." },
   { crate = "heck@0.4.1", reason = "GPUI 0.3.0 macro crates pull heck 0.4 alongside 0.5." },
-  { crate = "jiff@0.2.46", reason = "GPUI 0.3.0 pulls jiff 0.2 alongside jiff 1 from rmcp 3.16 in pob-mcp." },
-  { crate = "jiff-core@0.1.8", reason = "jiff 0.2 in GPUI 0.3.0 pulls jiff-core 0.1 alongside jiff-core 1 from jiff 1 in rmcp 3.16." },
+  { crate = "jiff@0.2.46", reason = "GPUI 0.3.0 pulls jiff 0.2 alongside jiff 1 from rmcp 3.16 in pob-mcp and pob-desktop." },
+  { crate = "jiff-core@0.1.8", reason = "jiff 0.2 in GPUI 0.3.0 pulls jiff-core 0.1 alongside jiff-core 1 from jiff 1." },
+  { crate = "jiff-tzdb@0.1.10", reason = "jiff 0.2 in GPUI 0.3.0 pulls jiff-tzdb 0.1 alongside jiff-tzdb 1 from jiff 1 in pob-desktop." },
+  { crate = "jiff-tzdb-platform@0.1.3", reason = "jiff 0.2 in GPUI 0.3.0 pulls jiff-tzdb-platform 0.1 alongside jiff-tzdb-platform 1 from jiff 1 in pob-desktop." },
   { crate = "miniz_oxide@0.8.9", reason = "png 0.18 and exr pull miniz_oxide 0.8 alongside miniz_oxide 0.9 via flat2 and backtrace." },
   { crate = "objc2@0.5.3", reason = "gpui_platform_macos 0.3.0 pulls objc2 0.5 alongside 0.6." },
   { crate = "objc2-app-kit@0.2.2", reason = "gpui_platform_macos 0.3.0 pulls objc2-app-kit 0.2 alongside 0.3." },

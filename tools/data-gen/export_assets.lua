@@ -1,7 +1,8 @@
 -- Exports intermediate visual asset metadata JSON from upstream PoB 1 or PoB 2 Lua tables.
 -- Run inside the pobrs-lua-parity Docker image (see export_assets.sh):
---   POB_GAME=poe1 TREE_VERSIONS="3_28 3_29 3_30" POB_COMMIT=<sha> POB_SRC=/pob/src \
---     ASSETS_RAW_OUT=/out/raw-assets.json luajit /tools/export_assets.lua
+--   POB_GAME=poe1 TREE_VERSIONS="3_29 3_30" TREE_ART_VERSIONS="3_30" POB_COMMIT=<sha> \
+--     POB_SRC=/pob/src ASSETS_RAW_OUT=/out/raw-assets.json luajit /tools/export_assets.lua
+-- `TREE_ART_VERSIONS` lists the PoE 1 tree versions with a GGG export (`tree_art`).
 
 local game = assert(os.getenv("POB_GAME"), "POB_GAME must be set to poe1 or poe2")
 local tree_versions = assert(os.getenv("TREE_VERSIONS"), "TREE_VERSIONS must be set")
@@ -64,8 +65,11 @@ local function scalar_num(val)
 	return val
 end
 
-local function encode_poe1_sheet(sheet)
-	local resolved = sheet.filename and sheet or sheet[0.3835] or sheet[1]
+-- The sheet of the largest zoom level of a sprite category, as upstream `PassiveTree.lua` picks
+-- it: the last level before 3.19, the 0.3835 level from 3.19, and the sheet itself in
+-- `sprites.lua` and in the legion art.
+local function encode_poe1_sheet(sheet, before_3_19)
+	local resolved = sheet.filename and sheet or (before_3_19 and sheet[#sheet]) or sheet[0.3835] or sheet[1]
 	assert(resolved, "sprite sheet has no known scale")
 	local parts = {}
 	for _, name in ipairs(sorted_keys(resolved.coords)) do
@@ -147,29 +151,6 @@ local function encode_dds_coords_map(dds_coords)
 	return "{" .. table.concat(file_parts, ",") .. "}"
 end
 
--- PoE 2 trees from 1.0 put their art in `spriteCoords`: `<sheet> -> <name> -> {x, y, w, h}` in
--- sheet pixels (`PassiveTree.lua` builds `spriteMap` from it).
-local function encode_sprite_coords_map(sprite_coords)
-	local file_parts = {}
-	for _, file_name in ipairs(sorted_keys(sprite_coords)) do
-		local entries = sprite_coords[file_name]
-		local entry_parts = {}
-		for _, name in ipairs(sorted_keys(entries)) do
-			local c = entries[name]
-			entry_parts[#entry_parts + 1] = string.format(
-				'%s:{"x":%s,"y":%s,"w":%s,"h":%s}',
-				str(name),
-				int(assert(c.x, name)),
-				int(assert(c.y, name)),
-				int(assert(c.w, name)),
-				int(assert(c.h, name))
-			)
-		end
-		file_parts[#file_parts + 1] = str(file_name) .. ":{" .. table.concat(entry_parts, ",") .. "}"
-	end
-	return "{" .. table.concat(file_parts, ",") .. "}"
-end
-
 local function encode_poe2_tree_assets(assets)
 	local parts = {}
 	for _, key in ipairs(sorted_keys(assets)) do
@@ -191,14 +172,12 @@ local function encode_connection_art(connection_art)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
--- PoE 2 trees before 1.0 put their art in `.dds.zst` texture arrays (`ddsCoords`), 1.0 and later
--- in sheets (`spriteCoords`).
+-- PoE 2 trees before 1.0 put their art in `.dds.zst` texture arrays (`ddsCoords`). The art of 1.0
+-- and later comes from GGG's `poe2-skilltree-export`, not from this file.
 local function encode_poe2_tree(version)
 	local tree_data = dofile(pob_src .. "/TreeData/" .. version .. "/tree.lua")
 	local parts = {}
-	if tree_data.spriteCoords then
-		parts[#parts + 1] = '"sprite_coords":' .. encode_sprite_coords_map(tree_data.spriteCoords)
-	else
+	if not tree_data.spriteCoords then
 		parts[#parts + 1] = '"dds_coords":'
 			.. encode_dds_coords_map(assert(tree_data.ddsCoords, version .. " has no tree art coords"))
 	end
@@ -207,16 +186,49 @@ local function encode_poe2_tree(version)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
-local function encode_poe1_tree(version)
-	local sprites_data = dofile(pob_src .. "/TreeData/" .. version .. "/sprites.lua")
+local function file_exists(path)
+	local file = io.open(path, "rb")
+	if file then
+		file:close()
+	end
+	return file ~= nil
+end
+
+-- The art of a PoE 1 tree version. A version with a GGG export (`ggg_versions`) takes its sheets
+-- and class illustrations from it, so this has only the names of its standalone images. The sprite
+-- sheets are in `sprites.lua` from 3.25, in the `sprites` of `tree.lua` from 3.19, and in the
+-- `skillSprites` of `tree.lua` before. The names of the standalone images in `TreeData/` that
+-- upstream draws the frames and backgrounds with are in the `assets` of `tree.lua` before 3.19, and
+-- in `3_19/Assets.lua` from 3.19.
+local function encode_poe1_tree(version, ggg_versions)
+	local dir = pob_src .. "/TreeData/" .. version
+	local tree_data = dofile(dir .. "/tree.lua")
+	local assets = tree_data.assets or dofile(pob_src .. "/TreeData/3_19/Assets.lua").assets
+	local asset_names = {}
+	for _, name in ipairs(sorted_keys(assets)) do
+		asset_names[#asset_names + 1] = str(name)
+	end
+	local encoded_assets = '"assets":[' .. table.concat(asset_names, ",") .. "]"
+	if ggg_versions[version] then
+		return "{" .. encoded_assets .. "}"
+	end
+	local major, minor = version:match("^(%d+)_(%d+)")
+	local before_3_19 = tonumber(major) * 100 + tonumber(minor) < 319
+	local art = tree_data
+	if file_exists(dir .. "/sprites.lua") then
+		art = dofile(dir .. "/sprites.lua")
+	end
+	local sheets = art.sprites or art.skillSprites
 	local sprite_parts = {}
-	for _, cat in ipairs(sorted_keys(sprites_data.sprites)) do
-		sprite_parts[#sprite_parts + 1] = str(cat) .. ":" .. encode_poe1_sheet(sprites_data.sprites[cat])
+	for _, cat in ipairs(sorted_keys(sheets)) do
+		sprite_parts[#sprite_parts + 1] = str(cat) .. ":" .. encode_poe1_sheet(sheets[cat], before_3_19)
 	end
 	return '{"sprites":{'
 		.. table.concat(sprite_parts, ",")
 		.. '},"extra_images":'
-		.. encode_poe1_extra_images(sprites_data.extraImages)
+		.. encode_poe1_extra_images(art.extraImages)
+		.. ","
+		.. encoded_assets
 		.. "}"
 end
 
@@ -266,15 +278,22 @@ local file = assert(io.open(out_path, "w"))
 file:write(string.format('{"game":%s,"upstream_commit":%s', str(game), str(upstream_commit)))
 
 if game == "poe1" then
+	-- The tree versions whose sheets come from GGG's `skilltree-export`, not from this file.
+	local ggg_versions = {}
+	for version in assert(os.getenv("TREE_ART_VERSIONS"), "TREE_ART_VERSIONS must be set"):gmatch("%S+") do
+		ggg_versions[version] = true
+	end
 	local legion_data = dofile(pob_src .. "/TreeData/legion/tree-legion.lua")
-	file:write(',"trees":', encode_trees(encode_poe1_tree))
+	file:write(
+		',"trees":',
+		encode_trees(function(version)
+			return encode_poe1_tree(version, ggg_versions)
+		end)
+	)
 	file:write(',"legion_sprites":', encode_poe1_legion(legion_data))
 else
-	local skill_assets = dofile(pob_src .. "/Data/Skills/SkillAssets.lua")
-	local ui_assets = dofile(pob_src .. "/Data/Assets.lua")
+	-- The gem and monster category art comes from the game files, not from this file.
 	file:write(',"trees":', encode_trees(encode_poe2_tree))
-	file:write(',"skill_dds_coords":', encode_dds_coords_map(skill_assets.ddsCoords))
-	file:write(',"ui_dds_coords":', encode_dds_coords_map(ui_assets.ddsCoords))
 	file:write(',"skill_icons":', encode_poe2_skill_icons())
 end
 

@@ -4,11 +4,10 @@ use std::path::Path;
 
 use gpui::{Entity, Focusable, TestAppContext, VisualTestContext};
 use pob_build::build_planner_default_dir;
-use pob_desktop::actions::OpenImport;
 use pob_desktop::tabs::import::planner::{BuildPlannerDir, ExportKind, PlannerSection};
 use pob_fixtures::DesktopFixture;
 
-use super::{POE2_XML, enter_code, open_import, press_enter};
+use super::{POE2_XML, enter_code, open_import, press_enter, show_import};
 use crate::support::app::new_fixture;
 
 /// A `PoE` 2 build on the Import/Export tab, with the build planner files in `home`.
@@ -17,14 +16,13 @@ fn open_planner<'a>(
     home: &Path,
     cx: &'a mut TestAppContext,
 ) -> (Entity<PlannerSection>, &'a mut VisualTestContext) {
-    let (_, _, tab, cx) = open_import(fixture, cx);
+    let (app, _, tab, cx) = open_import(fixture, cx);
     let dir = build_planner_default_dir(&home.to_string_lossy());
     cx.update(|_, cx| cx.set_global(BuildPlannerDir(dir)));
     enter_code(&tab, POE2_XML, cx);
     press_enter(&tab, cx);
     // The calculated import opens the Tree tab.
-    cx.dispatch_action(OpenImport);
-    cx.run_until_parked();
+    show_import(&app, cx);
     let planner = tab.read_with(cx, |tab, _| tab.planner().clone());
     (planner, cx)
 }

@@ -71,13 +71,18 @@ packaged app loads the same data from the platform resource directory.
 
 ## Agent access (MCP)
 
-While pobrs is open, it serves an MCP endpoint at `http://127.0.0.1:7627/mcp`. Agents can list the
-open builds, open builds without a window, and read stats, breakdowns, the passive tree, items,
-skills, and the configuration. Agents can also calculate the stat changes of edits, apply edits as
-one undo step, undo, redo, import, and save. A window shows each change of an agent at once, and
-its header shows `Agent: <label>` until the next change. An edit fails and changes nothing
-when the build changed after the agent read it. The tools are not available while pobrs is
-closed. When another program uses port 7627, pobrs runs without the endpoint and shows an error.
+While pobrs is open, it serves an MCP endpoint at `http://127.0.0.1:7627/mcp`. Open the **Agent**
+tab in the sidebar to see the endpoint URL and status (listening or any bind error), copy the
+Claude Code or Cursor setup command, view the window's session ID, and inspect the in-memory log
+of agent changes with their stat diffs.
+
+Agents can list the open builds, open builds without a window, and read stats, breakdowns, the
+passive tree, items, skills, and the configuration. Agents can also calculate the stat changes of
+edits, apply edits as one undo step, undo, redo, import, and save. A window shows each change of
+an agent at once with a short `Agent: <label> · View` toast that opens the Agent tab. An edit
+fails and changes nothing when the build changed after the agent read it. The tools are not
+available while pobrs is closed. When another program uses port 7627, pobrs runs without the
+endpoint and reports the bind error in the Agent tab and a startup toast.
 
 Each window title and tab label names the build and ends in the session ID of the window, for
 example `Cyclone Slayer · w1`. The resource `pobrs://session/w1/build.xml` is the build XML of a

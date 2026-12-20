@@ -3,7 +3,7 @@
 
 use gpui::{Context, Div, InteractiveElement, Stateful, StatefulInteractiveElement, Window};
 
-use crate::widgets::focus_within::FocusWithin;
+use crate::widgets::input::focus_within::FocusWithin;
 
 /// Whether the pointer or the focus is on a cell with a preview of the view `T`.
 pub(crate) struct PreviewTrigger<T> {

@@ -1,8 +1,9 @@
 //! Commit, clamp, step, and reject tests of the number field.
 
 use gpui::{
-    AppContext, Context, Entity, Focusable, IntoElement, Modifiers, Render, Subscription,
-    TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
+    AppContext, Context, Entity, Focusable, IntoElement, Modifiers, Render, ScrollDelta,
+    ScrollEvent, Subscription, TestAppContext, TouchPhase, VisualTestContext, Window, div, point,
+    prelude::*, px,
 };
 use rubigo::{FocusNext, NumberField, NumberFieldEvent};
 
@@ -10,14 +11,17 @@ struct Form {
     field: Entity<NumberField>,
     other: Entity<NumberField>,
     commits: Vec<Option<f64>>,
+    /// Scroll events that reached the page behind the fields.
+    page_scrolls: usize,
     _subscription: Subscription,
 }
 
 impl Render for Form {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .w(px(160.))
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
+            .on_scroll(cx.listener(|this, _, _, _| this.page_scrolls += 1))
             .child(self.field.clone())
             .child(self.other.clone())
     }
@@ -40,6 +44,7 @@ fn open(
             field,
             other,
             commits: Vec::new(),
+            page_scrolls: 0,
             _subscription: subscription,
         }
     });
@@ -201,4 +206,111 @@ fn whole_number_field_rejects_fractions_and_negatives(cx: &mut TestAppContext) {
     assert!(!is_invalid(&field, cx));
     assert_eq!(text(&field, cx), "6");
     assert_eq!(commits(&form, cx), [Some(6.)]);
+}
+
+fn value(field: &Entity<NumberField>, cx: &mut VisualTestContext) -> Option<f64> {
+    field.read_with(cx, |field, _| field.value())
+}
+
+fn page_scrolls(form: &Entity<Form>, cx: &mut VisualTestContext) -> usize {
+    form.read_with(cx, |form, _| form.page_scrolls)
+}
+
+fn scroll(cx: &mut VisualTestContext, delta: ScrollDelta, touch_phase: TouchPhase) {
+    cx.simulate_event(ScrollEvent {
+        position: point(px(40.), px(12.)),
+        delta,
+        touch_phase,
+        ..ScrollEvent::default()
+    });
+    cx.run_until_parked();
+}
+
+fn wheel(cx: &mut VisualTestContext, dx: f32, dy: f32) {
+    scroll(cx, ScrollDelta::Lines(point(dx, dy)), TouchPhase::Moved);
+}
+
+fn swipe(cx: &mut VisualTestContext, dy: f32, phase: TouchPhase) {
+    scroll(cx, ScrollDelta::Pixels(point(px(0.), px(dy))), phase);
+}
+
+/// Open a `0..=99` integer field with wheel stepping and the value 50, without focus.
+fn open_wheel_field(
+    cx: &mut TestAppContext,
+) -> (Entity<Form>, Entity<NumberField>, &mut VisualTestContext) {
+    let (form, field, cx) = open(cx, |field| field.integer().range(0., 99.).wheel_step());
+    field.update(cx, |field, cx| field.set_value(Some(50.), cx));
+    // Blur so the test shows that wheel stepping does not need focus.
+    cx.simulate_click(point(px(300.), px(300.)), Modifiers::default());
+    cx.run_until_parked();
+    (form, field, cx)
+}
+
+#[gpui::test]
+fn wheel_step_field_steps_on_vertical_wheel_lines(cx: &mut TestAppContext) {
+    let (form, field, cx) = open_wheel_field(cx);
+
+    wheel(cx, 0., 1.);
+    assert_eq!(value(&field, cx), Some(51.));
+    wheel(cx, 0., -1.);
+    assert_eq!(value(&field, cx), Some(50.));
+    wheel(cx, 0., 3.);
+    assert_eq!(value(&field, cx), Some(53.));
+    assert_eq!(page_scrolls(&form, cx), 0);
+    // Horizontal wheel does not step the number and scrolls the page.
+    wheel(cx, 3., 0.);
+    assert_eq!(value(&field, cx), Some(53.));
+    assert_eq!(page_scrolls(&form, cx), 1);
+    assert_eq!(commits(&form, cx), [Some(51.), Some(50.), Some(53.)]);
+}
+
+#[gpui::test]
+fn trackpad_pixels_step_once_per_line_height(cx: &mut TestAppContext) {
+    let (form, field, cx) = open_wheel_field(cx);
+    let line_height = cx.update(|window, _| window.line_height());
+
+    swipe(cx, 0., TouchPhase::Started);
+    for _ in 0..20 {
+        swipe(cx, 3., TouchPhase::Moved);
+    }
+    #[expect(clippy::cast_possible_truncation, reason = "a few steps")]
+    let expected_steps = (px(60.) / line_height).trunc() as i32;
+    assert!((1..=3).contains(&expected_steps));
+    assert_eq!(value(&field, cx), Some(50. + f64::from(expected_steps)));
+
+    // The remainder is dropped when the direction changes, so one line up is one step down.
+    swipe(cx, -f32::from(line_height), TouchPhase::Moved);
+    assert_eq!(value(&field, cx), Some(49. + f64::from(expected_steps)));
+    assert_eq!(page_scrolls(&form, cx), 0);
+}
+
+#[gpui::test]
+fn trackpad_momentum_after_the_gesture_ends_does_not_step(cx: &mut TestAppContext) {
+    let (form, field, cx) = open_wheel_field(cx);
+    let line_height = f32::from(cx.update(|window, _| window.line_height()));
+
+    swipe(cx, 0., TouchPhase::Started);
+    swipe(cx, line_height, TouchPhase::Moved);
+    swipe(cx, 0., TouchPhase::Ended);
+    for _ in 0..10 {
+        swipe(cx, line_height, TouchPhase::Moved);
+    }
+    assert_eq!(value(&field, cx), Some(51.));
+
+    swipe(cx, 0., TouchPhase::Started);
+    swipe(cx, line_height, TouchPhase::Moved);
+    assert_eq!(value(&field, cx), Some(52.));
+    assert_eq!(page_scrolls(&form, cx), 0);
+}
+
+#[gpui::test]
+fn a_field_without_wheel_step_ignores_the_wheel_even_when_focused(cx: &mut TestAppContext) {
+    let (form, field, cx) = open(cx, bounded);
+    assert!(cx.update(|window, cx| field.focus_handle(cx).is_focused(window)));
+
+    wheel(cx, 0., 1.);
+    swipe(cx, 40., TouchPhase::Moved);
+    assert_eq!(value(&field, cx), Some(5.));
+    assert_eq!(commits(&form, cx), []);
+    assert_eq!(page_scrolls(&form, cx), 2);
 }

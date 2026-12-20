@@ -54,7 +54,7 @@ impl ModalState {
                 // defer focus restoration until the draw finishes and the window is available.
                 cx.defer(move |cx| {
                     let _ = window_handle.update(cx, |_, window, cx| {
-                        window.focus(&previous, cx);
+                        restore_drawn_focus(&previous, window, cx);
                     });
                 });
             }
@@ -68,8 +68,17 @@ impl ModalState {
 
     fn restore_focus(&mut self, window: &mut Window, cx: &mut App) {
         if let Some(previous) = self.previous_focus.take() {
-            window.focus(&previous, cx);
+            restore_drawn_focus(&previous, window, cx);
         }
+    }
+}
+
+/// Focus `previous` if the window still draws it. An element that went away, such as a control of
+/// a parent dialog that closed with this one, keeps no key context, so the keys would do nothing;
+/// the focus-lost handling of the window picks a drawn element instead.
+fn restore_drawn_focus(previous: &FocusHandle, window: &mut Window, cx: &mut App) {
+    if previous.is_rendered(window) {
+        window.focus(previous, cx);
     }
 }
 
@@ -115,7 +124,7 @@ fn keep_focus_within(dialog: &FocusHandle, forward: bool, window: &mut Window, c
 ///
 /// The backdrop blocks mouse clicks, hover, and scroll events from reaching the window beneath.
 /// Pressing Escape closes the dialog unless [`Modal::close_on_escape`] is set to `false`. Focus
-/// returns to the element that held focus before the modal opened.
+/// returns to the element that held focus before the modal opened, if the window still draws it.
 #[derive(IntoElement)]
 #[must_use]
 pub struct Modal {

@@ -1,7 +1,9 @@
 //! The Anoint Item dialog of upstream `ItemsTab`: a search of the notables of the passive tree,
 //! ranked by the change of a stat for the equipped amulet. The apply button anoints the chosen
-//! notable, or removes the anoint when none is chosen.
+//! notable, or removes the anoint when none is chosen. The pointed notable shows the item with
+//! that anoint and its stat changes.
 
+mod hover;
 mod list;
 mod ranking;
 
@@ -10,8 +12,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::{
-    AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, Task, Window, div, px,
+    AppContext, Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement,
+    Render, SharedString, Styled, Subscription, Task, Window, div, px,
 };
 use pob_build::{AnointPatch, ItemCraftPatch, PowerStat};
 use pob_session::SessionError;
@@ -23,13 +25,14 @@ use rubigo::{Checkbox, TextInput, TextInputEvent, Theme};
 
 use self::ranking::AnointRanking;
 use super::{
-    EditingDialog, ItemDialogEvent, TEXT_FIELD_WIDTH, apply_patch, cancel_button, control_group,
-    dialog_body, dialog_error, dialog_select, item_modal, load, muted,
+    EditingDialog, ItemDialogEvent, TEXT_FIELD_WIDTH, apply_patch, cancel_button, card_layout,
+    control_group, dialog_body, dialog_error, dialog_select, item_modal, load, muted, preview_card,
 };
 use crate::session::SessionController;
-use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
+use crate::tabs::items::select::choice::Choice;
 use crate::tabs::tree::TreeTab;
+use crate::widgets::item_card::ItemPreview;
 use crate::widgets::passive_tooltip::RecipeIngredient;
 
 /// What the Anoint Item dialog edits.
@@ -57,6 +60,13 @@ pub struct AnointDialog {
     search: Entity<TextInput>,
     stat: Choice<PowerStat>,
     selected: Option<String>,
+    /// The pointed notable.
+    hovered: Option<String>,
+    /// The notable of the card of the anointed item: the last pointed one.
+    previewed: Option<String>,
+    /// The item with the last pointed notable anointed.
+    hover_preview: ItemPreview,
+    hover_task: Option<Task<()>>,
     /// The ingredients of each recipe, with their icons.
     ingredients: HashMap<Vec<String>, Vec<RecipeIngredient>>,
     saving: bool,
@@ -88,12 +98,13 @@ impl AnointDialog {
     ) -> Self {
         let game = session.read(cx).active_game();
         let search = cx.new(|cx| {
-            TextInput::new(window, cx)
+            TextInput::search(window, cx)
                 .placeholder(search_placeholder(game))
                 .aria_label("Search anoint notable")
         });
         let search_sub = cx.subscribe(&search, |d: &mut Self, _, event: &TextInputEvent, cx| {
             if *event == TextInputEvent::Change {
+                d.clear_preview(cx);
                 d.rank(true, cx);
                 d.refresh_ingredients(cx);
                 cx.notify();
@@ -129,6 +140,10 @@ impl AnointDialog {
             search,
             stat,
             selected: None,
+            hovered: None,
+            previewed: None,
+            hover_preview: ItemPreview::default(),
+            hover_task: None,
             ingredients: HashMap::new(),
             saving: false,
             _load: load,
@@ -275,15 +290,23 @@ impl Render for AnointDialog {
                     .child(muted("Passive tree search requires game data.", cx)),
             );
         }
-        body = body.child(if self.ranking_on() {
+        let list = if self.ranking_on() {
             self.render_ranked(cx)
         } else {
             let query = self.query(cx);
             self.render_manual(&query, cx)
+        };
+        let card = preview_card(&self.hover_preview, &self.session, cx).map(|card| {
+            div()
+                .debug_selector(|| "anoint-preview-card".to_owned())
+                .child(card)
+                .into_any_element()
         });
+        body = body.child(card_layout(list, card));
         let label = apply_label(self.selected.as_deref(), self.target.current.as_deref());
         let dialog = cx.entity().downgrade();
         item_modal("anoint-dialog", "Anoint Item", cx)
+            .on_key_down(cx.listener(Self::on_key_down))
             .close_button(false)
             .child(body.children(dialog_error(self.load_error.as_deref())))
             .footer(tagged(

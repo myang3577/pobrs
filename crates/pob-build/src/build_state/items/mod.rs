@@ -14,6 +14,7 @@ mod pool;
 mod reader;
 #[cfg(test)]
 mod tests;
+pub mod trade;
 
 pub use character_runes::{CharacterRuneOption, CharacterRuneSlot, character_rune_slots};
 pub use controls::{

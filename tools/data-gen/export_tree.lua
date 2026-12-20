@@ -12,6 +12,183 @@ assert(game == "poe1" or game == "poe2", "POB_GAME must be poe1 or poe2")
 
 local data = dofile(tree_lua)
 
+-- The values of a list whose indexes can start at 0, in index order. Trees before 3.10 come from
+-- JSON arrays, and upstream reads their lists with `pairs`.
+local function list_values(list)
+	local keys = {}
+	for key in pairs(list or {}) do
+		if type(key) == "number" then
+			keys[#keys + 1] = key
+		end
+	end
+	table.sort(keys)
+	local values = {}
+	for i, key in ipairs(keys) do
+		values[i] = list[key]
+	end
+	return values
+end
+
+-- Converts a tree before 3.10 to the layout of later trees, as upstream `PassiveTree.lua` reads
+-- both: short node fields (`dn`, `sd`, `g`, `o`, `oidx`, `spc`, `ks`, `not`, `m`), groups with
+-- `n` and `oo`, and classes keyed from 0 with their ascendancies in `classes` and their base
+-- attributes in `characterData`. Tree 2.6 also keys its nodes by position instead of by id.
+local function migrate_legacy_layout(tree)
+	local classes = {}
+	for key, class in pairs(tree.classes) do
+		local attributes = tree.characterData[key] or {}
+		classes[key + 1] = {
+			name = class.name,
+			base_str = attributes.base_str,
+			base_dex = attributes.base_dex,
+			base_int = attributes.base_int,
+			ascendancies = list_values(class.classes),
+		}
+	end
+	tree.classes = classes
+	local nodes = {}
+	for _, node in pairs(tree.nodes) do
+		if type(node) == "table" and node.id ~= nil then
+			local stats = list_values(node.sd)
+			local granted = node.passivePointsGranted or 0
+			-- Upstream adds this line to the nodes of trees before 3.10.
+			if granted > 0 then
+				stats[#stats + 1] = "Grants "
+					.. granted
+					.. " Passive Skill Point"
+					.. (granted > 1 and "s" or "")
+			end
+			nodes[node.id] = {
+				skill = node.id,
+				name = node.dn,
+				stats = stats,
+				group = node.g,
+				orbit = node.o,
+				orbitIndex = node.oidx,
+				out = list_values(node.out),
+				["in"] = list_values(node["in"]),
+				icon = node.icon,
+				classStartIndex = node.spc and node.spc[0],
+				isKeystone = node.ks or nil,
+				isNotable = node["not"] or nil,
+				isMastery = node.m or nil,
+				isJewelSocket = node.isJewelSocket or nil,
+				isAscendancyStart = node.isAscendancyStart or nil,
+				isMultipleChoiceOption = node.isMultipleChoiceOption or nil,
+				ascendancyName = node.ascendancyName,
+				grantedPassivePoints = granted,
+				reminderText = node.reminderText,
+				flavourText = node.flavourText,
+			}
+		end
+	end
+	tree.nodes = nodes
+	for _, group in pairs(tree.groups) do
+		group.nodes = list_values(group.n)
+		local orbits = {}
+		for orbit, used in pairs(group.oo or {}) do
+			if used then
+				orbits[#orbits + 1] = orbit
+			end
+		end
+		group.orbits = orbits
+	end
+end
+
+if data.characterData ~= nil then
+	assert(game == "poe1", "only PoE 1 trees before 3.10 have characterData")
+	migrate_legacy_layout(data)
+end
+
+-- The node slots of each PoE 1 orbit, as `pob-data-gen` lays out every tree
+-- (`tree/layout.rs`). Upstream `CalcOrbitAngles` puts 16 and 40 slots at fixed angles.
+local POE1_SKILLS_PER_ORBIT = { 1, 6, 16, 16, 40, 72, 72 }
+local POE1_ORBIT_RADII = { 0, 82, 162, 335, 493, 662, 846 }
+-- Trees before 3.16 have no constants. Upstream uses the orbits of 3.6 for them.
+local LEGACY_SKILLS_PER_ORBIT = { 1, 6, 12, 12, 40 }
+
+local function orbit_angles(slots)
+	if slots == 16 then
+		return { 0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330 }
+	elseif slots == 40 then
+		return {
+			0, 10, 20, 30, 40, 45, 50, 60, 70, 80, 90, 100, 110, 120, 130, 135, 140, 150, 160, 170,
+			180, 190, 200, 210, 220, 225, 230, 240, 250, 260, 270, 280, 290, 300, 310, 315, 320, 330,
+			340, 350,
+		}
+	end
+	local angles = {}
+	for i = 0, slots - 1 do
+		angles[i + 1] = 360 * i / slots
+	end
+	return angles
+end
+
+-- Trees before 3.17 have 12 slots on orbits 2 and 3. Every one of those angles is also a slot of
+-- the 16 slots of later trees, so the export writes each orbit index as the later slot at the
+-- same angle, and every tree uses one layout.
+local function normalize_orbit_indexes(tree)
+	local skills_per_orbit = tree.constants and tree.constants.skillsPerOrbit or LEGACY_SKILLS_PER_ORBIT
+	for orbit, radius in ipairs(tree.constants and tree.constants.orbitRadii or {}) do
+		assert(radius == POE1_ORBIT_RADII[orbit], "orbit " .. (orbit - 1) .. " has another radius")
+	end
+	for orbit, slots in ipairs(skills_per_orbit) do
+		local target = POE1_SKILLS_PER_ORBIT[orbit]
+		if slots ~= target then
+			local from, to = orbit_angles(slots), orbit_angles(assert(target, "unknown orbit " .. orbit))
+			local index_of = {}
+			for i, angle in ipairs(to) do
+				index_of[angle] = i - 1
+			end
+			for id, node in pairs(tree.nodes) do
+				if type(id) == "number" and node.orbit == orbit - 1 then
+					local angle = from[(node.orbitIndex or 0) + 1]
+					node.orbitIndex = assert(
+						index_of[angle],
+						string.format("node %d: no slot at %s degrees on orbit %d", id, tostring(angle), orbit - 1)
+					)
+				end
+			end
+		end
+	end
+end
+
+-- Trees before 3.21 have no group backgrounds. Upstream `PassiveTreeView.lua` picks the art of a
+-- group from its orbits 3, 2, and 1, and draws none behind proxy and ascendancy groups.
+local function add_orbit_group_backgrounds(tree)
+	for _, group in pairs(tree.groups) do
+		if group.background ~= nil then
+			return
+		end
+	end
+	local ascendancy_groups = {}
+	for id, node in pairs(tree.nodes) do
+		if type(id) == "number" and node.ascendancyName ~= nil and node.group ~= nil then
+			ascendancy_groups[node.group] = true
+		end
+	end
+	for id, group in pairs(tree.groups) do
+		local has = {}
+		for _, orbit in pairs(group.orbits or {}) do
+			has[orbit] = true
+		end
+		if group.isProxy or ascendancy_groups[id] then
+			group.background = nil
+		elseif has[3] then
+			group.background = { image = "PSGroupBackground3", isHalfImage = true }
+		elseif has[2] then
+			group.background = { image = "PSGroupBackground2" }
+		elseif has[1] then
+			group.background = { image = "PSGroupBackground1" }
+		end
+	end
+end
+
+if game == "poe1" then
+	normalize_orbit_indexes(data)
+	add_orbit_group_backgrounds(data)
+end
+
 local ESCAPES = {
 	["\\"] = "\\\\",
 	['"'] = '\\"',

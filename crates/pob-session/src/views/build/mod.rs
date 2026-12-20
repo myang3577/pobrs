@@ -4,10 +4,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_build::{
-    AllocationCounts, BuildError, CharacterRuneSlot, GameData, PassiveTreeAnnotations, SidebarView,
-    SkillChoices, UnifiedCalcOutput, active_spec, build_planner_generated_item_text,
-    character_rune_slots, equipment_slots, passive_tree_annotations, sidebar_view,
-    skill_group_weapon_sets,
+    AllocationCounts, BuildError, CharacterRuneSlot, GameData, ItemCardContext,
+    PassiveTreeAnnotations, SidebarView, SkillChoices, UnifiedCalcOutput, active_spec,
+    build_planner_generated_item_text, character_rune_slots, equipment_slots,
+    passive_tree_annotations, sidebar_view, skill_group_weapon_sets,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemOptions};
@@ -101,6 +101,8 @@ pub struct BuildView {
     pub all_items: Vec<BuildItemView>,
     /// Computed content of the card of each item, by item ID. Empty when no game data is loaded.
     pub item_cards: BTreeMap<u32, ItemCard>,
+    /// What the calculation gives item cards. `None` when the build was not calculated.
+    pub item_card_context: Option<ItemCardContext>,
     /// The item that the Items tab shows and edits, if any.
     pub display_item: Option<DisplayItemView>,
     /// Rune slots of the character. Empty when the build has none.
@@ -153,12 +155,12 @@ pub struct BuildView {
     pub session: SessionView,
 }
 
-fn allocated_nodes(doc: &BuildDocument) -> Vec<u32> {
+pub(in crate::views) fn allocated_nodes(doc: &BuildDocument) -> Vec<u32> {
     active_spec(doc).map_or_default(|spec| spec.nodes.clone())
 }
 
 /// The nodes of all three passive tree weapon sets of the active spec (`[set1, set2, set3]`).
-fn all_weapon_set_nodes(doc: &BuildDocument) -> [Vec<u32>; 3] {
+pub(in crate::views) fn all_weapon_set_nodes(doc: &BuildDocument) -> [Vec<u32>; 3] {
     let nodes = |set| {
         active_spec(doc)
             .and_then(|spec| spec.weapon_sets.get(&set))
@@ -282,7 +284,8 @@ pub(crate) fn build_view(
             &equipment_slots,
         ),
         equipment_slots,
-        item_cards: item_cards(doc, &item_metas),
+        item_cards: item_cards(doc, &item_metas, output.item_card.as_ref()),
+        item_card_context: output.item_card,
         display_item: None,
         config: config_view(doc),
         config_placeholders: config_placeholders_view(doc, &config_usage.enemy_defaults),

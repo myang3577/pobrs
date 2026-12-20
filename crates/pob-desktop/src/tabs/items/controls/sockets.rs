@@ -17,8 +17,8 @@ use rubigo::{Checkbox, NumberField, NumberFieldEvent, Theme};
 
 use super::ItemControls;
 use super::layout::{NUMBER_WIDTH, button, craft_row, select, sync_number};
-use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
+use crate::tabs::items::select::choice::Choice;
 
 /// The color drop-down of a socket.
 struct ColorBox {

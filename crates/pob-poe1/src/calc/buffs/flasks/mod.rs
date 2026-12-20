@@ -9,11 +9,13 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::GameDataBundle;
 
 mod card;
+mod effective;
 mod life_flask;
 mod recovery;
 mod tincture;
 
-pub(in crate::calc) use self::card::usage_lines;
+pub(in crate::calc) use self::card::{consumable_data, usage_lines};
+pub(in crate::calc) use self::effective::ConsumableEffects;
 use self::recovery::{FlaskRecovery, flask_recovery};
 use self::tincture::PendingTinctures;
 use super::merge_mods;

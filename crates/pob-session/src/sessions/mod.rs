@@ -1,7 +1,7 @@
 //! The open build sessions of the process and the stores and game data that they share.
 
 use std::fmt;
-use std::path::PathBuf;
+use std::path::Path;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -10,6 +10,7 @@ use pob_core::Game;
 
 use crate::assets::AssetStore;
 use crate::library::Library;
+use crate::settings::UserFolder;
 use crate::settings::data_load::LoadedGameData;
 use crate::settings::store::SettingsStore;
 use crate::{BuildRevision, BuildSession};
@@ -108,8 +109,8 @@ pub struct SessionEntry {
 
 /// The open sessions of the process. Clones share the same sessions.
 ///
-/// All sessions share one build library, one settings file, one asset store, and the loaded
-/// game data of each game.
+/// All sessions share one user folder with the build library and the settings file, one asset
+/// store, and the loaded game data of each game.
 #[derive(Debug, Clone)]
 pub struct Sessions {
     inner: Arc<SessionsInner>,
@@ -158,20 +159,27 @@ impl OpenSessions {
 }
 
 impl Sessions {
-    /// Creates the sessions of the process with no open session. Saved builds live in
-    /// `builds_dir`, and shared items next to it. Settings live in the file `settings_path`.
+    /// Creates the sessions of the process with no open session. The user data lives in the
+    /// user folder `user_folder`, and `assets` serves the visual assets of all sessions.
     #[must_use]
-    pub fn new(builds_dir: PathBuf, settings_path: PathBuf) -> Self {
+    pub fn new(user_folder: &Path, assets: AssetStore) -> Self {
+        let folder = UserFolder::at(user_folder);
         Self {
             inner: Arc::new(SessionsInner {
-                library: Library::new(builds_dir),
-                settings: SettingsStore::open(settings_path),
-                assets: AssetStore::default(),
+                library: Library::new(&folder),
+                settings: SettingsStore::open(folder.settings_file()),
+                assets,
                 game_data: LoadedGameData::default(),
                 open: Mutex::default(),
                 changes: Arc::default(),
             }),
         }
+    }
+
+    /// The build library of all sessions.
+    #[must_use]
+    pub fn library(&self) -> &Library {
+        &self.inner.library
     }
 
     /// The asset store of all sessions.

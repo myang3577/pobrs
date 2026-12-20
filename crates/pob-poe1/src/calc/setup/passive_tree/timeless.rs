@@ -11,7 +11,7 @@ use pob_data_gen::game_data::{
 };
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
-use super::radius_geometry::{TreeGeometry, jewel_ring};
+use super::jewel_radius::{TreeGeometry, jewel_ring};
 use super::timeless_abyss::{abyss_change, abyss_conquests};
 use super::timeless_catalog::{CONQUERORS, JEWEL_KINDS, timeless_jewel_kind};
 use crate::calc::error::CalcError;
@@ -170,7 +170,7 @@ impl Conquests {
             let ring = parsed
                 .jewel_radius_label
                 .as_deref()
-                .and_then(|label| jewel_ring(label, &lines));
+                .and_then(|label| jewel_ring(tree, label, &lines));
             let conquest = Conquest::from_lines(&lines).filter(|conquest| !conquest.is_abyss());
             let Some((conquest, ring)) = conquest.zip(ring) else {
                 continue;

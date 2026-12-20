@@ -1,5 +1,5 @@
-//! The views of the passive tree nodes: their tooltips, the choices that they offer, and the
-//! nodes of mounted cluster jewels.
+//! The views of the passive tree nodes: their tooltips, the choices that they offer, the nodes
+//! of mounted cluster jewels, and the paths of a build.
 
 #[cfg(test)]
 pub(crate) mod annotation_tests;
@@ -8,6 +8,7 @@ pub mod cluster;
 mod node_choice_tests;
 mod node_choices;
 pub mod nodes;
+pub mod paths;
 
 use pob_build::GameData;
 use pob_data_gen::tree::PassiveTreeData;

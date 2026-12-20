@@ -361,30 +361,30 @@ impl BuildSetCore {
         let can_delete = rows.len() > 1;
         let meta = SetMeta::of(self.kind);
 
-        let copy_v = cx.entity().downgrade();
-        let delete_v = cx.entity().downgrade();
+        let handlers = build_list_handlers(rows, access, on_shared_drop, cx);
+        let (bar_copy, bar_delete, bar_rename) = (
+            handlers.copy.clone(),
+            Rc::clone(&handlers.delete),
+            Rc::clone(&handlers.rename),
+        );
         let new_v = cx.entity().downgrade();
-        let rename_v = cx.entity().downgrade();
         let actions = render_build_actions(
             id_prefix,
             has_selection,
             can_delete,
             move |window, cx| {
-                let _ = copy_v.update(cx, |v, cx| access(v).open_copy(access, window, cx));
+                if let Some(copy) = &bar_copy {
+                    copy(window, cx);
+                }
             },
-            move |_, cx| {
-                let _ = delete_v.update(cx, |v, cx| access(v).open_delete(cx));
-            },
+            move |window, cx| bar_delete(window, cx),
             move |window, cx| {
                 let _ = new_v.update(cx, |v, cx| access(v).open_new(access, window, cx));
             },
-            move |window, cx| {
-                let _ = rename_v.update(cx, |v, cx| access(v).open_rename(access, window, cx));
-            },
+            move |window, cx| bar_rename(window, cx),
             cx,
         );
 
-        let handlers = build_list_handlers(rows, access, on_shared_drop, cx);
         let pane_rename = Rc::clone(&handlers.rename);
         let pane_delete = Rc::clone(&handlers.delete);
         let list = render_set_list(
@@ -457,8 +457,14 @@ fn build_list_handlers<V: 'static>(
     let row_ids: Vec<u32> = rows.iter().map(|row| row.id).collect();
     let row_count = rows.len();
 
-    let (select_v, activate_v, rename_v, delete_v, drop_v) =
-        (weak.clone(), weak.clone(), weak.clone(), weak.clone(), weak);
+    let (select_v, activate_v, rename_v, copy_v, delete_v, drop_v) = (
+        weak.clone(),
+        weak.clone(),
+        weak.clone(),
+        weak.clone(),
+        weak.clone(),
+        weak,
+    );
     SetListHandlers {
         select: Rc::new(move |id, _, cx| {
             let _ = select_v.update(cx, |v, cx| {
@@ -472,6 +478,9 @@ fn build_list_handlers<V: 'static>(
         rename: Rc::new(move |window, cx| {
             let _ = rename_v.update(cx, |v, cx| access(v).open_rename(access, window, cx));
         }),
+        copy: Some(Rc::new(move |window, cx| {
+            let _ = copy_v.update(cx, |v, cx| access(v).open_copy(access, window, cx));
+        })),
         delete: Rc::new(move |_, cx| {
             let _ = delete_v.update(cx, |v, cx| access(v).open_delete(cx));
         }),

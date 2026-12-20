@@ -4,6 +4,7 @@ use gpui::{AnyElement, Context, Entity, Focusable, prelude::*};
 
 use super::{DesktopApp, PendingGuard, status};
 use crate::tabs::TabId;
+use crate::tabs::agent::AgentTab;
 use crate::tabs::calcs::CalcsTab;
 use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
@@ -37,6 +38,12 @@ impl DesktopApp {
     #[must_use]
     pub const fn notes_tab(&self) -> &Entity<NotesTab> {
         &self.notes
+    }
+
+    /// The Agent tab.
+    #[must_use]
+    pub const fn agent_tab(&self) -> &Entity<AgentTab> {
+        &self.agent
     }
 
     /// The Configuration tab.
@@ -103,7 +110,8 @@ impl DesktopApp {
         self.select_tab(TabId::startup_tab(loaded), cx);
     }
 
-    pub(super) fn select_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
+    /// Shows `tab`. The previous tab resets its transient state, and the new tab gets the focus.
+    pub fn select_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
         if self.active_tab == Some(TabId::ImportExport) && tab != TabId::ImportExport {
             self.import.update(cx, ImportTab::leave);
         }
@@ -127,6 +135,7 @@ impl DesktopApp {
             self.tab_focus = Some(match tab {
                 TabId::Notes => self.notes.read(cx).area().read(cx).focus_handle(cx),
                 TabId::ImportExport
+                | TabId::Agent
                 | TabId::Tree
                 | TabId::Skills
                 | TabId::Items
@@ -148,6 +157,7 @@ impl DesktopApp {
             Some(TabId::Skills) => self.skills.clone().into_any_element(),
             Some(TabId::ImportExport) => self.import.clone().into_any_element(),
             Some(TabId::Notes) => self.notes.clone().into_any_element(),
+            Some(TabId::Agent) => self.agent.clone().into_any_element(),
             Some(TabId::Items) => self.items.clone().into_any_element(),
             Some(TabId::Calcs) => self.calcs.clone().into_any_element(),
             Some(TabId::Configuration) => self.config.clone().into_any_element(),

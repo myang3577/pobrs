@@ -67,7 +67,7 @@ fn failed_edit_does_not_change_history() -> TestResult {
 #[test]
 fn saved_builds_round_trip_and_clear_history() -> TestResult {
     let dir = TempBuilds::new("saved")?;
-    let state = crate::tests::open_session(dir.0.clone(), dir.0.join("settings.json"));
+    let state = crate::tests::open_session(&dir.0);
     assert_eq!(
         state.library().list_saved_builds()?,
         SavedBuildList::default()

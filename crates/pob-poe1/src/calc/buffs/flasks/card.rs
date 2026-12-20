@@ -1,5 +1,6 @@
 //! The flask and tincture values of an item card (`Item.lua:2452-2499`).
 
+use pob_core::item::consumable::{ConsumableData, FlaskData, FlaskResource, TinctureData};
 use pob_core::item::usage::{CardUsageLine, ConsumableCard, Recovery, Stat, TinctureCard};
 use pob_core::mod_db::{Mod, ModType};
 use pob_data_gen::game_data::{BaseItemDef, FlaskStats, TinctureStats};
@@ -7,7 +8,7 @@ use pob_data_gen::game_data::{BaseItemDef, FlaskStats, TinctureStats};
 use super::mod_source;
 use super::recovery::{flask_recovery, local_value};
 use crate::calc::gear;
-use crate::item::ParsedItem;
+use crate::item::{ItemRarity, ParsedItem};
 
 /// What the flask or tincture `parsed` does when it is used. Empty for other items.
 pub(in crate::calc) fn usage_lines(parsed: &ParsedItem, base: &BaseItemDef) -> Vec<CardUsageLine> {
@@ -21,6 +22,55 @@ pub(in crate::calc) fn usage_lines(parsed: &ParsedItem, base: &BaseItemDef) -> V
         return tincture_card(tincture, &mods).lines();
     }
     Vec::new()
+}
+
+/// The values of the flask or tincture `parsed` that its effective stats read
+/// (`Item.lua:2452-2499`). `None` for other items.
+pub(in crate::calc) fn consumable_data(
+    parsed: &ParsedItem,
+    base: &BaseItemDef,
+) -> Option<ConsumableData> {
+    let quality = f64::from(parsed.quality.unwrap_or(0));
+    let is_magic = parsed.rarity == ItemRarity::Magic;
+    if let Some(flask) = &base.flask {
+        let mods = gear::item_mods_for(parsed, &mod_source(parsed, false));
+        let recovery = flask_recovery(flask, quality, &mods);
+        let card = flask_card(flask, quality, &mods);
+        let resource = |base: Option<f64>, effect_not_removed| {
+            base.map(|base| FlaskResource {
+                base,
+                effect_not_removed,
+            })
+        };
+        return Some(ConsumableData::Flask(FlaskData {
+            life: resource(recovery.life_base, recovery.life_not_removed),
+            mana: resource(recovery.mana_base, recovery.mana_not_removed),
+            instant_perc: recovery.instant_perc,
+            duration: card.duration.value,
+            charges_max: card.charges_max.value,
+            charges_used: card.charges_used.value,
+            gain_mod: 1.0 + local_value(&mods, "FlaskChargeRecovery", ModType::Inc) / 100.0,
+            gain_base: 0.0,
+            gain_inc: 0.0,
+            effect_inc: local_value(&mods, "FlaskEffect", ModType::Inc)
+                + local_value(&mods, "LocalEffect", ModType::Inc),
+            life_additional: local_value(&mods, "FlaskAdditionalLifeRecovery", ModType::Base),
+            is_magic,
+            is_iron: parsed.base_name.as_deref() == Some("Iron Flask"),
+        }));
+    }
+    let tincture = base.tincture.as_ref()?;
+    let mods = gear::item_mods_for(parsed, &mod_source(parsed, true));
+    Some(ConsumableData::Tincture(TinctureData {
+        mana_burn: tincture_card(tincture, &mods).mana_burn.value,
+        base_cooldown: tincture.cooldown,
+        cooldown_inc: local_value(&mods, "TinctureCooldownRecovery", ModType::Inc)
+            + local_value(&mods, "CooldownRecovery", ModType::Inc),
+        effect_inc: local_value(&mods, "TinctureEffect", ModType::Inc)
+            + local_value(&mods, "LocalEffect", ModType::Inc),
+        quality,
+        is_magic,
+    }))
 }
 
 fn flask_card(flask: &FlaskStats, quality: f64, mods: &[Mod]) -> ConsumableCard {

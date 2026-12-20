@@ -10,12 +10,12 @@ use gpui::{
 };
 
 use super::ItemsTab;
-use crate::widgets::focus_within::FocusTargets;
+use crate::widgets::input::focus_within::FocusTargets;
 use crate::widgets::item_card::{ItemCardView, ItemPreview, PreviewTarget, floating_card};
 
-/// Where the hovered item is.
+/// Where an item of the Items tab is: the hovered item, or the item of a menu.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(super) enum HoverPlace {
+pub enum HoverPlace {
     /// An equipment slot.
     Slot(String),
     /// A jewel socket of the passive tree, by node ID.
@@ -158,11 +158,9 @@ impl ItemsTab {
     }
 
     fn set_hover_preview(&mut self, target: Option<&PreviewTarget>, cx: &mut Context<Self>) {
-        let show = self.show_diffs(cx);
         let session = self.session.clone();
         self.hover.preview.set(
             target,
-            show,
             &session,
             |tab: &mut Self| &mut tab.hover.preview,
             cx,
@@ -191,7 +189,8 @@ impl ItemsTab {
         let mut card = ItemCardView::new(target.raw.clone(), preview.card().cloned())
             .id("items-hover-card")
             .manifest(self.manifest(cx))
-            .diffs(preview.diffs());
+            .diffs(preview.diffs())
+            .skills(preview.skills());
         if let Some((base_name, base_lines)) = &target.base {
             card = card.base(base_name.clone(), base_lines.clone());
         }

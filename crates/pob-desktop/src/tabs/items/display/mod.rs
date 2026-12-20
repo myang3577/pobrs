@@ -3,6 +3,7 @@
 //! by a double-click in a list, the `E` key over a slot, or a paste.
 
 mod buttons;
+mod menu;
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -19,6 +20,7 @@ use rubigo::Theme;
 use super::ItemsTab;
 use super::controls::ItemControls;
 use crate::session::{EditOutcome, SessionController};
+use crate::widgets::context_menu::object_menu;
 use crate::widgets::item_card::{ItemCardView, PreviewTarget};
 
 /// The asset manifest of the active game of `session`.
@@ -81,7 +83,7 @@ impl ItemsTab {
     }
 
     /// Shows a copy of build item `id` as the display item.
-    pub(super) fn open_build_item(&mut self, id: u32, cx: &mut Context<Self>) {
+    pub(crate) fn open_build_item(&mut self, id: u32, cx: &mut Context<Self>) {
         let tab = cx.entity().downgrade();
         self.session.update(cx, |session, cx| {
             session.run_edit_then(
@@ -110,7 +112,6 @@ impl ItemsTab {
 
     /// Asks for the stat changes of the display item.
     pub(super) fn sync_display_preview(&mut self, cx: &mut Context<Self>) {
-        let show = self.show_diffs(cx);
         let target = self.build(cx).and_then(|build| {
             let item = build.display_item.as_ref()?;
             Some(PreviewTarget {
@@ -125,7 +126,6 @@ impl ItemsTab {
         let session = self.session.clone();
         self.display_preview.set(
             target.as_ref(),
-            show,
             &session,
             |tab: &mut Self| &mut tab.display_preview,
             cx,
@@ -182,6 +182,7 @@ impl ItemsTab {
                 );
             });
         });
+        let tab = cx.entity().downgrade();
         let card = ItemCardView::new(item.raw.clone(), self.display_preview.card().cloned())
             .id("display-item-card")
             .manifest(self.manifest(cx))
@@ -190,12 +191,20 @@ impl ItemsTab {
                 item.craft_state.base_lines.clone(),
             )
             .diffs(self.display_preview.diffs())
+            .skills(self.display_preview.skills())
             .on_toggle_line(toggle);
         column
             .children(status)
             .child(buttons)
             .children(controls)
-            .child(div().flex().child(card))
+            .child(object_menu(
+                "display-item-menu",
+                div().flex().child(card),
+                move |_, cx| {
+                    tab.update(cx, |tab, cx| tab.display_item_menu(cx))
+                        .unwrap_or_default()
+                },
+            ))
             .into_any_element()
     }
 }

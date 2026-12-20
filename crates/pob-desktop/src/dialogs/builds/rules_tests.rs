@@ -2,11 +2,12 @@
 
 use pob_build::{SavedBuildEntry, SavedBuildList, SavedFolderEntry, SavedKind};
 use pob_core::Game;
+use pob_session::settings::BuildSort;
 
 use super::rules::{
-    BuildQuery, BuildSort, SelectedRow, breadcrumbs, can_move_to, character_text, compare_natural,
-    destination_path, folder_of, has_separator, is_empty_folder, join_path, name_of,
-    search_placeholder, target_folders, visible_rows,
+    BuildQuery, GAME_FILTERS, SelectedRow, breadcrumbs, can_move_to, character_text,
+    compare_natural, destination_path, folder_of, game_badge, game_filter_label, has_separator,
+    is_empty_folder, join_path, name_of, search_placeholder, target_folders, visible_rows,
 };
 
 fn build_entry(
@@ -205,6 +206,17 @@ fn visible_rows_sorts_folders_first_and_filters_recursively_with_class_prefix() 
     let witch_paths: Vec<&str> = class_witch.iter().map(|r| r.path.as_str()).collect();
     assert_eq!(witch_paths, vec!["Witch builds", "Boss/Uber"]);
 
+    // A group of alternatives takes the field before it.
+    let grouped = visible_rows(
+        &list,
+        &BuildQuery {
+            search: "class:(templar|witch) -starter".to_owned(),
+            ..BuildQuery::default()
+        },
+    );
+    let grouped_paths: Vec<&str> = grouped.iter().map(|r| r.path.as_str()).collect();
+    assert_eq!(grouped_paths, witch_paths);
+
     // Bare `class:` matches everything and pairs with other terms.
     let bare_class = visible_rows(
         &list,
@@ -215,6 +227,47 @@ fn visible_rows_sorts_folders_first_and_filters_recursively_with_class_prefix() 
     );
     assert_eq!(bare_class.len(), 1);
     assert_eq!(bare_class[0].path, "Boss/Uber");
+}
+
+#[test]
+fn the_game_filter_shows_the_builds_of_one_game_and_all_folders() {
+    let list = SavedBuildList {
+        folders: vec![folder_entry("Acts", None)],
+        builds: vec![
+            build_entry("One", None, None, None, None),
+            SavedBuildEntry {
+                game: Some(Game::Poe2),
+                ..build_entry("Two", None, None, None, None)
+            },
+            SavedBuildEntry {
+                game: None,
+                ..build_entry("Not a build", None, None, None, None)
+            },
+        ],
+    };
+    let paths = |game: Option<Game>, search: &str| -> Vec<String> {
+        let query = BuildQuery {
+            game,
+            search: search.to_owned(),
+            ..BuildQuery::default()
+        };
+        visible_rows(&list, &query)
+            .into_iter()
+            .map(|row| row.path)
+            .collect()
+    };
+    assert_eq!(paths(None, ""), ["Acts", "Not a build", "One", "Two"]);
+    assert_eq!(paths(Some(Game::Poe1), ""), ["Acts", "One"]);
+    assert_eq!(paths(Some(Game::Poe2), ""), ["Acts", "Two"]);
+    assert_eq!(paths(Some(Game::Poe2), "o"), ["Two"]);
+    assert_eq!(
+        GAME_FILTERS.map(game_filter_label),
+        ["All games", "PoE 1 builds", "PoE 2 builds"]
+    );
+    assert_eq!(
+        [Some(Game::Poe1), Some(Game::Poe2), None].map(game_badge),
+        ["PoE 1", "PoE 2", ""]
+    );
 }
 
 #[test]

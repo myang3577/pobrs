@@ -1,8 +1,12 @@
 //! Shared form field, input, row selection, and modal chrome helpers used across desktop dialogs.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui::{
-    App, AppContext, Context, Div, Entity, FocusHandle, Focusable, IntoElement, ParentElement,
-    ScrollHandle, SharedString, Stateful, Styled, Subscription, Window, div, prelude::*, px, white,
+    App, AppContext, Bounds, Context, Div, Entity, FocusHandle, Focusable, IntoElement,
+    ParentElement, Pixels, ScrollHandle, SharedString, Stateful, Styled, Subscription, Window,
+    canvas, div, prelude::*, px, white,
 };
 use rubigo::{Button, Modal, TextInput, TextInputEvent, Theme};
 
@@ -114,6 +118,24 @@ pub(crate) fn clamped_name_input<V: 'static>(
     cx: &mut Context<V>,
 ) -> (Entity<TextInput>, Subscription) {
     dialog_text_input(initial, Some(MAX_NAME_CHARS), false, callbacks, window, cx)
+}
+
+/// Records the painted window bounds of a selected list row so `Shift+F10` / Menu key can anchor
+/// its context menu at that row.
+pub(crate) fn track_selected_bounds(
+    el: Stateful<Div>,
+    selected_bounds: Option<Rc<Cell<Option<Bounds<Pixels>>>>>,
+) -> Stateful<Div> {
+    el.when_some(selected_bounds, |el, probe| {
+        el.child(
+            canvas(
+                move |bounds, _, _| probe.set(Some(bounds)),
+                |_, (), _, _| {},
+            )
+            .absolute()
+            .inset_0(),
+        )
+    })
 }
 
 /// Applies selected vs hovered Hairline row colors and the selected state to a listbox option

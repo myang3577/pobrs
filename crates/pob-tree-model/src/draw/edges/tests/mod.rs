@@ -91,7 +91,7 @@ impl ArtFixture<'_> {
         let manifest = GameAssetManifest {
             game: self.game,
             upstream_commit: "test".to_owned(),
-            trees: BTreeMap::from([(VERSION.to_owned(), version)]),
+            trees: [(VERSION.to_owned(), version)].into_iter().collect(),
             ui_icons: pairs(self.images),
             ascendancy_portraits: BTreeMap::new(),
             gem_icons: BTreeMap::new(),

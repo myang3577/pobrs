@@ -132,9 +132,9 @@ pub(super) fn build_xml(
     extra_items: &str,
     extra_slots: &str,
 ) -> String {
-    let (root, class, tag) = match game {
-        Game::Poe1 => ("PathOfBuilding", "Marauder", "crafted"),
-        Game::Poe2 => ("PathOfBuilding2", "Sorceress", "enchant"),
+    let (root, class, tag, tree) = match game {
+        Game::Poe1 => ("PathOfBuilding", "Marauder", "crafted", "3_30"),
+        Game::Poe2 => ("PathOfBuilding2", "Sorceress", "enchant", "0_5"),
     };
     let amulet = amulet_anoint.map_or_else(String::new, |anoint| {
         let implicit_block = if anoint.is_empty() {
@@ -154,7 +154,7 @@ pub(super) fn build_xml(
     format!(
         "<{root}>\
          <Build level=\"50\" className=\"{class}\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,10\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"{tree}\" classId=\"1\" nodes=\"1,2,10\"/></Tree>\
          <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">\
          <Skill enabled=\"true\" includeInFullDPS=\"true\">\
          <Gem nameSpec=\"Firebolt\" skillId=\"Firebolt\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
@@ -319,7 +319,7 @@ fn excludes_other_item_anoint_and_inactive_weapon_set_stays_eligible() -> TestRe
     // set 2 (remains eligible because it is inactive in weapon set 1).
     let poe2_xml = "<PathOfBuilding2>\
         <Build level=\"50\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
-        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,10,13\">\
+        <Tree activeSpec=\"1\"><Spec treeVersion=\"0_5\" classId=\"1\" nodes=\"1,2,10,13\">\
         <WeaponSet1 nodes=\"10\"/><WeaponSet2 nodes=\"13\"/></Spec></Tree>\
         <Items activeItemSet=\"1\"><ItemSet id=\"1\" useSecondWeaponSet=\"false\"/></Items>\
         </PathOfBuilding2>";

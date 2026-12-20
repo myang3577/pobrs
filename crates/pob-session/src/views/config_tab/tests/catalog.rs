@@ -91,6 +91,10 @@ fn matches_the_label_of_each_row_with_alternatives() -> TestResult {
         labels(&build, " option 2|unhinge ", false),
         ["Unhinge:", "Option 2"]
     );
+    assert_eq!(
+        labels(&build, "(option|unhinge) -1", false),
+        ["Unhinge:", "Option 2"]
+    );
     Ok(())
 }
 

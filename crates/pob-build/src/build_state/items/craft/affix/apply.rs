@@ -37,6 +37,8 @@ pub struct ItemAffixPreviews {
     /// The slot of the item in the active item set, or else the first slot that it fits. `None`
     /// for a jewel outside a slot: then each place that it fits compares it.
     pub slot: Option<String>,
+    /// The item text without the affixes, which the stat changes of each text compare against.
+    pub base: String,
     /// The item text after each affix. `None` when the affix cannot be added.
     pub texts: Vec<Option<String>>,
 }
@@ -293,6 +295,10 @@ impl BuildState {
                     .map(|item| item.text)
             })
             .collect();
-        Ok(ItemAffixPreviews { slot, texts })
+        Ok(ItemAffixPreviews {
+            slot,
+            base: raw.text.clone(),
+            texts,
+        })
     }
 }

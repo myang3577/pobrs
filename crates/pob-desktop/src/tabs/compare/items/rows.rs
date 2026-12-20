@@ -4,10 +4,11 @@
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, div, prelude::*, px};
 use pob_build::ComparedItemPlace;
 use pob_session::views::compare::items::{ItemRow, ItemSide, MISSING_NODE_TEXT, SlotDiff};
-use rubigo::{Button, Theme};
+use rubigo::{Button, IconName, Theme};
 
 use super::{CompareItems, HoverTarget, diff_color, place_key};
 use crate::widgets::colors;
+use crate::widgets::context_menu::{object_menu, view_entry};
 use crate::widgets::item_card::item_name_color;
 
 /// A cell of a row (`.compare-table td`).
@@ -98,11 +99,42 @@ impl CompareItems {
         }
     }
 
+    /// `el` with the menu of the compared item of `row`, which copies it to the active build and
+    /// equips it as `Copy` and `Equip` do. Nothing without a compared item.
+    pub(super) fn with_copy_menu(
+        row: &ItemRow,
+        el: impl IntoElement,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        if row.compared.is_none() {
+            return el.into_any_element();
+        }
+        let (place, slot_missing) = (row.place.clone(), row.slot_missing);
+        let view = cx.entity().downgrade();
+        let id = format!("compare-item-menu-{}", place_key(&row.place));
+        object_menu(id, el, move |_, _| {
+            let (copy_place, equip_place) = (place.clone(), place.clone());
+            let copy = view_entry(
+                "Copy to my build",
+                IconName::Import,
+                &view,
+                move |view, _, cx| {
+                    view.copy(copy_place.clone(), false, cx);
+                },
+            );
+            let equip = view_entry("Equip", IconName::Shirt, &view, move |view, _, cx| {
+                view.copy(equip_place.clone(), true, cx);
+            });
+            vec![copy, equip.disabled(slot_missing)]
+        })
+        .into_any_element()
+    }
+
     /// One row of the compact mode.
     pub(super) fn render_row(&self, row: &ItemRow, cx: &Context<Self>) -> AnyElement {
         let diff = SlotDiff::of(row);
         let key = format!("compare-row-{}", place_key(&row.place));
-        div()
+        let el = div()
             .flex()
             .items_center()
             .border_b_1()
@@ -141,7 +173,7 @@ impl CompareItems {
                     .w(px(176.))
                     .flex_none()
                     .children(self.render_copies(row, cx)),
-            )
-            .into_any_element()
+            );
+        Self::with_copy_menu(row, el, cx)
     }
 }

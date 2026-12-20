@@ -45,7 +45,7 @@ pub(in crate::build_state::passive) fn migration_data()
         start_node: Some(40),
     };
     game_data.tree.alternate_ascendancies = vec![bloodline.clone()];
-    for tree in game_data.trees.values_mut() {
+    for tree in game_data.trees.loaded_mut() {
         tree.alternate_ascendancies = vec![bloodline.clone()];
     }
     Ok(game_data)
@@ -53,7 +53,7 @@ pub(in crate::build_state::passive) fn migration_data()
 
 pub(in crate::build_state::passive) const MARAUDER_JUGG_XML: &str = "\
 <PathOfBuilding><Build level=\"50\" className=\"Marauder\" ascendClassName=\"Juggernaut\"/>\
-<Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"1\" \
+<Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" ascendClassId=\"1\" \
 nodes=\"1,2,3,10,11\" masteryEffects=\"{3,500}\"/></Tree></PathOfBuilding>";
 
 #[test]
@@ -101,7 +101,7 @@ fn class_and_ascendancy_switch_preserve_already_disconnected_nodes() -> TestResu
     state.import_build(
         "<PathOfBuilding><Build level=\"50\" className=\"Marauder\" \
          ascendClassName=\"Juggernaut\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"1\" \
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" ascendClassId=\"1\" \
          nodes=\"1,2,3,10,11,21\" masteryEffects=\"{3,500}\"/></Tree></PathOfBuilding>",
     )?;
 
@@ -150,7 +150,7 @@ fn poe2_class_switch_handles_shared_start_weapon_sets_and_internal_ids() -> Test
     state.import_build(
         "<PathOfBuilding2><Build level=\"30\" className=\"Sorceress\" \
          ascendClassName=\"Stormweaver\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"1\" \
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" ascendClassId=\"1\" \
          classInternalId=\"1\" ascendancyInternalId=\"99\" nodes=\"1,2,3,10,11\">\
          <WeaponSet1 nodes=\"3\"/></Spec></Tree></PathOfBuilding2>",
     )?;
@@ -265,7 +265,7 @@ fn abyssal_lich_shares_the_lich_start_and_passives() -> TestResult {
     state.load_game_data(game_data);
     state.import_build(
         "<PathOfBuilding2><Build level=\"30\" className=\"Witch\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"0\" nodes=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" ascendClassId=\"0\" nodes=\"1\"/>\
          </Tree></PathOfBuilding2>",
     )?;
     let nodes = |state: &BuildState| -> Result<Vec<u32>, &'static str> {

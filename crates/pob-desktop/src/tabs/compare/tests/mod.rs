@@ -10,7 +10,7 @@ mod summary;
 mod tree;
 
 use gpui::{
-    Bounds, ClipboardItem, Entity, FocusHandle, Modifiers, Pixels, TestAppContext,
+    Bounds, ClipboardItem, Entity, FocusHandle, Focusable, Modifiers, Pixels, TestAppContext,
     VisualTestContext,
 };
 use pob_fixtures::DesktopFixture;
@@ -21,7 +21,7 @@ use crate::tabs::test_shell::{TestShell, open_test_shell};
 use crate::{DesktopApp, SessionController, TabId};
 
 /// A level 42 `PoE` 1 Marauder with the class start only.
-pub(super) const OTHER_XML: &str = r#"<PathOfBuilding><Build level="42" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree></PathOfBuilding>"#;
+pub(super) const OTHER_XML: &str = r#"<PathOfBuilding><Build level="42" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
 
 /// The shell with game data, a build, and the Compare tab open.
 pub(super) struct CompareTest<'a> {
@@ -108,6 +108,20 @@ impl<'a> CompareTest<'a> {
         }
     }
 
+    /// Right-clicks the start of the element with the debug selector `selector`, then presses
+    /// `keys` in its menu.
+    pub(super) fn choose_in_menu(&mut self, selector: &str, keys: &str) {
+        let bounds = self.bounds(selector);
+        assert!(bounds.is_some(), "{selector} shows");
+        if let Some(bounds) = bounds {
+            let at = gpui::point(bounds.left() + gpui::px(8.), bounds.center().y);
+            self.cx
+                .simulate_mouse_down(at, gpui::MouseButton::Right, Modifiers::none());
+        }
+        self.cx.simulate_keystrokes(keys);
+        self.cx.run_until_parked();
+    }
+
     /// Moves the focus to `handle`, an element that the keyboard reaches.
     pub(super) fn focus(&mut self, handle: Option<FocusHandle>) {
         assert!(handle.is_some(), "the element takes the focus");
@@ -123,9 +137,10 @@ impl<'a> CompareTest<'a> {
         self.settle();
     }
 
-    /// Takes the focus from the focused element.
+    /// Moves the focus from the focused element to the shell.
     pub(super) fn blur(&mut self) {
-        self.cx.update(gpui::Window::blur);
+        let shell = self.app.read_with(self.cx, Focusable::focus_handle);
+        self.cx.update(|window, cx| window.focus(&shell, cx));
         self.settle();
     }
 

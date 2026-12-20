@@ -10,13 +10,13 @@ use crate::tabs::compare::calcs::CompareCalcs;
 
 /// A level 30 build with one socket group.
 const SKILL_XML: &str = r#"<PathOfBuilding><Build level="30" className="Marauder" mainSocketGroup="1"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1">
 <Skill enabled="true" label="Main"><Gem nameSpec="Cleave" level="20" quality="0" enabled="true" count="1"/></Skill>
 </SkillSet></Skills></PathOfBuilding>"#;
 
 const POE2_XML: &str = r#"<PathOfBuilding2><Build level="12" className="Sorceress" mainSocketGroup="1"/>
-<Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree></PathOfBuilding2>"#;
+<Tree activeSpec="1"><Spec treeVersion="1_0" classId="1" nodes=""/></Tree></PathOfBuilding2>"#;
 
 const LIFE_TOTAL: &str = "compare-calcs-row-Life-Life-Total";
 const LIFE_REGEN: &str = "compare-calcs-row-Life-Details-Regen";

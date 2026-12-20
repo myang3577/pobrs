@@ -4,8 +4,9 @@
 use std::io;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
+use pob_build::PreviewStatDelta;
 use pob_core::Game;
-use pob_desktop::{SessionController, StartupBuild, windows};
+use pob_desktop::{DesktopApp, SessionController, StartupBuild, TabId, windows};
 use pob_session::edit::build_edits::BuildEdit;
 use pob_session::{BuildSession, ChangeSource, SessionId, Sessions};
 use rubigo::Toasts;
@@ -16,6 +17,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// A window that agents can change.
 pub(crate) struct AgentWindow<'a> {
+    pub(crate) app: Entity<DesktopApp>,
     pub(crate) controller: Entity<SessionController>,
     pub(crate) visual: &'a mut VisualTestContext,
     pub(crate) session: BuildSession,
@@ -26,21 +28,27 @@ pub(crate) fn open_agent_window<'a>(
     sessions: &Sessions,
     cx: &'a mut TestAppContext,
 ) -> Result<AgentWindow<'a>, Box<dyn std::error::Error>> {
-    let (_, controller, visual) = open_app_window(Game::Poe1, StartupBuild::New, cx);
+    let (app, controller, visual) = open_app_window(Game::Poe1, StartupBuild::New, cx);
     visual.run_until_parked();
     let id: SessionId = "w1".parse()?;
     let session = sessions.get(&id).ok_or("no session w1")?;
     Ok(AgentWindow {
+        app,
         controller,
         visual,
         session,
     })
 }
 
-/// Tells the window of `session` that an agent changed its build with the edits `label`.
-pub(crate) fn notify_agent_change(session: &BuildSession, label: &str) {
+/// Tells the window of `session` that an agent changed its build with `label` and `changes`.
+pub(crate) fn notify_agent_change(
+    session: &BuildSession,
+    label: &str,
+    changes: Vec<PreviewStatDelta>,
+) {
     session.notify_change(ChangeSource::Agent {
         label: label.to_owned(),
+        changes,
     });
 }
 
@@ -98,6 +106,28 @@ fn an_endpoint_that_did_not_start_shows_why_in_the_first_window(cx: &mut TestApp
         "{}",
         messages[0]
     );
+
+    let status = cx.update(|cx| cx.try_global::<windows::McpEndpointStatus>().cloned());
+    assert_eq!(
+        status.as_ref().and_then(windows::McpEndpointStatus::error),
+        Some("Address already in use"),
+        "MCP endpoint status records the bind error"
+    );
+
+    let mut visual = VisualTestContext::from_window(window, cx);
+    let app = window.downcast::<DesktopApp>();
+    if let Some(app) = app {
+        let _ = app.update(&mut visual, |app, _, cx| app.select_tab(TabId::Agent, cx));
+    }
+    visual.run_until_parked();
+    assert!(
+        visual.debug_bounds("agent-endpoint-error").is_some(),
+        "Agent tab renders the bind error banner"
+    );
+    let active = app
+        .and_then(|handle| handle.read_with(&visual, |app, _| app.active_tab()).ok())
+        .flatten();
+    assert_eq!(active, Some(TabId::Agent));
 }
 
 #[gpui::test]
@@ -115,12 +145,13 @@ fn show_agent_changes(sessions: &Sessions, cx: &mut TestAppContext) -> TestResul
         controller,
         visual,
         session,
+        ..
     } = open_agent_window(sessions, cx)?;
     let generation = controller.read_with(visual, |controller, _| controller.build_generation());
 
     let expected = session.revision()?;
-    session.apply_edits(&[BuildEdit::SetLevel { level: 42 }], expected)?;
-    notify_agent_change(&session, "Agent edit");
+    let applied = session.apply_edits(&[BuildEdit::SetLevel { level: 42 }], expected)?;
+    notify_agent_change(&session, "Agent edit", applied.changes);
     visual.run_until_parked();
     let (level, can_undo, edited_generation) = controller.read_with(visual, |controller, _| {
         let build = controller.build();
@@ -139,7 +170,7 @@ fn show_agent_changes(sessions: &Sessions, cx: &mut TestAppContext) -> TestResul
         .xml
         .replace("level=\"42\"", "level=\"7\"");
     session.import_build(&xml)?;
-    notify_agent_change(&session, "Agent edit");
+    notify_agent_change(&session, "Agent edit", Vec::new());
     visual.run_until_parked();
     let (level, imported_generation, unsaved) = controller.read_with(visual, |controller, _| {
         (
@@ -175,6 +206,7 @@ fn drop_queued_edits(sessions: &Sessions, cx: &mut TestAppContext) -> TestResult
         controller,
         visual,
         session,
+        ..
     } = open_agent_window(sessions, cx)?;
     let xml = session
         .export_build()?
@@ -198,7 +230,7 @@ fn drop_queued_edits(sessions: &Sessions, cx: &mut TestAppContext) -> TestResult
         );
     });
     session.import_build(&xml)?;
-    notify_agent_change(&session, "Agent edit");
+    notify_agent_change(&session, "Agent edit", Vec::new());
     visual.run_until_parked();
 
     let imported = session.build_view()?.ok_or("no build")?;

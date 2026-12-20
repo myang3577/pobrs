@@ -20,7 +20,7 @@ use super::{SetDrag, SetListRow, SetMeta, SetSource, default_set_rows, drop_posi
 use crate::dialogs::form_helpers::{
     InputCallbacks, ListHandles, dialog_modal_no_close, done_button,
 };
-use crate::session::SessionController;
+use crate::session::{SessionController, SessionEvent};
 
 type SharedSetsDone = Box<dyn FnOnce(Result<Vec<SharedItemSetView>, String>, &mut App)>;
 
@@ -41,8 +41,8 @@ pub struct ItemSetManagerModal {
     shared_error: Option<String>,
     shared_busy: bool,
     shared_list: ListHandles,
-    _load_task: Option<Task<()>>,
-    _subscription: Subscription,
+    load_task: Option<Task<()>>,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl EventEmitter<SetManagerEvent> for ItemSetManagerModal {}
@@ -50,18 +50,47 @@ impl EventEmitter<SetManagerEvent> for ItemSetManagerModal {}
 impl ItemSetManagerModal {
     /// Opens `Manage Item Sets` and loads the shared item set list for the active game.
     pub fn new(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
-        let subscription = cx.observe(&session, |this, _, cx| {
-            this.build.sync_selection(cx);
-            cx.notify();
-        });
+        let subscriptions = vec![
+            cx.observe(&session, |this, _, cx| {
+                this.build.sync_selection(cx);
+                cx.notify();
+            }),
+            cx.subscribe(&session, |this, _, event, cx| {
+                if *event == SessionEvent::LibraryChanged {
+                    this.reload_shared(cx);
+                }
+            }),
+        ];
         let shared_list = ListHandles::new(cx);
+        let build = BuildSetCore::new(session, SetKind::ItemSet, cx);
+        let mut modal = Self {
+            build,
+            shared_sets: None,
+            shared_selected: None,
+            shared_prompt: None,
+            shared_error: None,
+            shared_busy: false,
+            shared_list,
+            load_task: None,
+            _subscriptions: subscriptions,
+        };
+        modal.reload_shared(cx);
+        modal
+    }
+
+    /// Loads the shared item set list for the active game. An ID of the list before can name
+    /// another set in the list of a new user folder, so the selection and the prompt end.
+    fn reload_shared(&mut self, cx: &mut Context<Self>) {
+        self.shared_sets = None;
+        self.shared_selected = None;
+        self.shared_prompt = None;
+        let session = &self.build.session;
         let game = session.read(cx).active_game();
         let query = session.read(cx).query(
             move |session| session.library().list_shared_item_sets(game),
             cx,
         );
-        let build = BuildSetCore::new(session, SetKind::ItemSet, cx);
-        let load_task = cx.spawn(async move |this, cx| {
+        self.load_task = Some(cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |modal, cx| {
                 match result {
@@ -70,19 +99,8 @@ impl ItemSetManagerModal {
                 }
                 cx.notify();
             });
-        });
-
-        Self {
-            build,
-            shared_sets: None,
-            shared_selected: None,
-            shared_prompt: None,
-            shared_error: None,
-            shared_busy: false,
-            shared_list,
-            _load_task: Some(load_task),
-            _subscription: subscription,
-        }
+        }));
+        cx.notify();
     }
 
     /// Loaded shared item sets, once the background query completes.
@@ -345,6 +363,7 @@ impl ItemSetManagerModal {
                 });
             }),
             activate: None,
+            copy: None,
             rename: Rc::new(move |window, cx| {
                 let _ = ren_v.update(cx, |this, cx| this.open_shared_rename(window, cx));
             }),

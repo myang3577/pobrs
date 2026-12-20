@@ -1,5 +1,5 @@
-//! The shortcuts of the Items tab: copy and paste of item text, `E` over a slot, `Ctrl+D`, and
-//! `Ctrl+F`. The shell sends them here while the tab shows.
+//! The shortcuts of the Items tab: copy and paste of item text, `E` over a slot, and the search
+//! of the item database. The shell sends them here while the tab shows.
 
 use gpui::{ClipboardItem, Context, Window};
 use pob_session::views::items::clipboard::{
@@ -7,39 +7,38 @@ use pob_session::views::items::clipboard::{
 };
 
 use super::ItemsTab;
-use super::actions::{CopyItem, FindInDatabase, OpenHoveredItem, PasteItem};
+use super::actions::OpenHoveredItem;
 use super::hover::HoverPlace;
-use crate::session::SessionController;
 
 impl ItemsTab {
-    /// Copies the hovered item, else the display item, like the `PoB` item lists.
-    pub fn copy_item(&mut self, _: &CopyItem, _: &mut Window, cx: &mut Context<Self>) {
+    /// Copies the hovered item, else the display item, like the `PoB` item lists (Mod+C).
+    pub fn copy_item(&mut self, cx: &mut Context<Self>) {
         let display = self
             .build(cx)
             .and_then(|build| build.display_item.as_ref().map(|item| item.raw.clone()));
-        let Some(raw) = self.hover.copy_target().or(display) else {
-            return;
-        };
-        cx.write_to_clipboard(ClipboardItem::new_string(raw.clone()));
+        if let Some(raw) = self.hover.copy_target().or(display) {
+            self.copy_text(raw, cx);
+        }
+    }
+
+    /// Copies the item text `raw` and tells which item it copied.
+    pub(super) fn copy_text(&mut self, raw: String, cx: &mut Context<Self>) {
         self.clipboard_status = Some(format!("Copied item: {}", item_display_name(&raw)));
+        cx.write_to_clipboard(ClipboardItem::new_string(raw));
         cx.notify();
     }
 
-    /// Shows the item text of the clipboard as the display item.
-    pub fn paste_item(&mut self, _: &PasteItem, _: &mut Window, cx: &mut Context<Self>) {
+    /// Shows the item `text` of the clipboard as the display item (Mod+V).
+    pub fn paste_item(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.build(cx).is_none() {
             return;
         }
-        let text = cx
-            .read_from_clipboard()
-            .and_then(|item| item.text())
-            .unwrap_or_default();
-        if !looks_like_item_text(&text) {
+        if !looks_like_item_text(text) {
             self.clipboard_status = Some("Pasted text is not a Path of Exile item.".to_owned());
             cx.notify();
             return;
         }
-        let raw = normalize_item_text(&text);
+        let raw = normalize_item_text(text);
         self.clipboard_status = Some(format!("Pasted item: {}", item_display_name(&raw)));
         self.open_item_text(raw, cx);
         cx.notify();
@@ -72,21 +71,8 @@ impl ItemsTab {
         }
     }
 
-    /// Shows or hides the stat changes of the item previews (`Ctrl+D`).
-    pub fn toggle_item_diffs(&mut self, cx: &mut Context<Self>) {
-        self.session
-            .update(cx, SessionController::toggle_item_stat_differences);
-        self.refresh_previews(cx);
-        cx.notify();
-    }
-
-    /// Focuses the search field of the item database (`Ctrl+F`).
-    pub fn find_in_database(
-        &mut self,
-        _: &FindInDatabase,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    /// Focuses the search field of the item database (Mod+F).
+    pub fn find_in_database(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.database
             .update(cx, |database, cx| database.focus_search(window, cx));
     }

@@ -9,17 +9,16 @@ mod modes;
 mod pending_edits;
 mod planner;
 
-use gpui::{Entity, Focusable, TestAppContext, VisualTestContext};
-use pob_desktop::actions::OpenImport;
+use gpui::{ClipboardItem, Entity, Focusable, TestAppContext, VisualTestContext};
 use pob_desktop::tabs::import::ImportTab;
 use pob_desktop::{DesktopApp, SessionController, TabId};
 use pob_fixtures::DesktopFixture;
 
 pub(crate) use crate::support::app::{new_fixture, open_shell, write_both_games};
 
-pub(crate) const POE1_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree></PathOfBuilding>"#;
-pub(crate) const POE2_XML: &str = r#"<PathOfBuilding2><Build level="90" className="Sorceress"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"/></Skills><Items activeItemSet="1"><ItemSet id="1"/></Items><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#;
-pub(crate) const OTHER_XML: &str = r#"<PathOfBuilding><Build level="42" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree></PathOfBuilding>"#;
+pub(crate) const POE1_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
+pub(crate) const POE2_XML: &str = r#"<PathOfBuilding2><Build level="90" className="Sorceress"/><Tree activeSpec="1"><Spec treeVersion="1_0" classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"/></Skills><Items activeItemSet="1"><ItemSet id="1"/></Items><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#;
+pub(crate) const OTHER_XML: &str = r#"<PathOfBuilding><Build level="42" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
 
 /// A shell with the game data of both games, on the Import/Export tab.
 pub(crate) fn open_import<'a>(
@@ -33,10 +32,22 @@ pub(crate) fn open_import<'a>(
 ) {
     let data_dir = write_both_games(fixture);
     let (app, session, visual) = open_shell(fixture, data_dir, cx);
-    visual.dispatch_action(OpenImport);
-    visual.run_until_parked();
+    show_import(&app, visual);
     let tab = app.read_with(visual, |app, _| app.import_tab().clone());
     (app, session, tab, visual)
+}
+
+/// Shows the Import/Export tab.
+pub(crate) fn show_import(app: &Entity<DesktopApp>, cx: &mut VisualTestContext) {
+    app.update(cx, |app, cx| app.select_tab(TabId::import_tab(), cx));
+    cx.run_until_parked();
+}
+
+/// Presses Mod+V outside a text field with `text` on the clipboard.
+fn paste(text: &str, cx: &mut VisualTestContext) {
+    cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
+    cx.simulate_keystrokes("ctrl-v");
+    cx.run_until_parked();
 }
 
 /// Enters `text` in the import box, as the user types it.
@@ -98,15 +109,25 @@ fn startup_shows_game_data_errors_on_the_import_tab(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn ctrl_i_opens_the_tab_and_focuses_the_import_box(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("import_ctrl_i") else {
+fn a_build_pasted_outside_a_text_field_opens_the_tab_with_it(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("import_paste_build") else {
         return;
     };
-    let (app, _, tab, visual) = open_import(&fixture, cx);
+    let data_dir = write_both_games(&fixture);
+    let (app, _, visual) = open_shell(&fixture, data_dir, cx);
+    assert_eq!(active_tab(&app, visual), Some(TabId::Tree));
+
+    // Text that is not a build does not leave the tab.
+    paste("hello", visual);
+    assert_eq!(active_tab(&app, visual), Some(TabId::Tree));
+
+    paste(OTHER_XML, visual);
     assert_eq!(active_tab(&app, visual), Some(TabId::ImportExport));
+    let tab = app.read_with(visual, |app, _| app.import_tab().clone());
+    assert_eq!(code_state(&tab, visual), ("XML is valid".to_owned(), true));
     let area = tab.read_with(visual, |tab, cx| tab.code_box().read(cx).area().clone());
     let focused = visual.update(|window, cx| area.read(cx).focus_handle(cx).is_focused(window));
-    assert!(focused, "Ctrl+I puts the focus in the import box");
+    assert!(focused, "the paste puts the focus in the import box");
 }
 
 #[gpui::test]
@@ -133,8 +154,7 @@ fn a_calculated_import_opens_the_tree_tab(cx: &mut TestAppContext) {
     assert_eq!(active_tab(&app, visual), Some(TabId::Tree));
 
     // The focus leaves the hidden import box, so that the shell shortcuts keep working.
-    visual.simulate_keystrokes("ctrl-i");
-    visual.run_until_parked();
+    paste(OTHER_XML, visual);
     assert_eq!(active_tab(&app, visual), Some(TabId::ImportExport));
 }
 

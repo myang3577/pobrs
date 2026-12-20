@@ -14,7 +14,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const BUILD_XML: &str = r#"<PathOfBuilding>
 <Build level="70" className="Marauder"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
 <Config activeConfigSet="1"><ConfigSet id="1">
   <CustomModifierBlock title="Core" enabled="true">+100 to maximum Life</CustomModifierBlock>
   <CustomModifierBlock title="Off" enabled="false">+50 to maximum Life</CustomModifierBlock>

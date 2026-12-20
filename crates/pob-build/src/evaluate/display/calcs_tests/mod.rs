@@ -1,4 +1,5 @@
 mod breakdowns;
+mod sidebar_breakdowns;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -8,7 +9,7 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModQuery, ModQueryResult, ModType};
 use pob_data_gen::display::DisplayData;
 
-use super::sidebar_tests::pairs;
+use super::sidebar::tests::pairs;
 use super::{CalcSectionView, calc_sections};
 use crate::evaluate::{CalcsSkillTarget, UnifiedCalcOutput, calcs_view};
 use crate::tests::game_data;
@@ -217,7 +218,7 @@ fn rowless_parent_and_empty_secondary_subsections_are_kept_when_card_enabled() -
 fn the_target_selects_the_calculation_mode() -> TestResult {
     let doc = BuildDocument::parse(
         "<PathOfBuilding><Build level=\"10\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"\"/></Tree>\
          <Config><Input name=\"buffFortification\" boolean=\"true\"/></Config></PathOfBuilding>",
     )?;
     let game_data = game_data(Game::Poe1)?;
@@ -248,7 +249,7 @@ fn build_state_calcs_view_caches_calculation_across_cell_hovers_and_invalidates_
     state.load_game_data(game_data(Game::Poe1)?);
     state.import_build(
         "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding>",
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding>",
     )?;
     let target = CalcsSkillTarget::default();
     let initial = state.calcs_view(&target, None)?;
@@ -288,7 +289,7 @@ fn single_element_mod_name_list_keeps_stat_column_and_source_total_name() -> Tes
     query.source = None;
     let doc = BuildDocument::parse(
         "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"\"/></Tree>\
          <Config><CustomModifierBlock title=\"T\" enabled=\"true\">10% increased maximum Life</CustomModifierBlock></Config>\
          </PathOfBuilding>",
     )?;
