@@ -207,7 +207,8 @@ pub(super) fn open_rich_after_startup(
     init_shell(cx)?;
     let sessions = fixture_sessions(&fixture);
     let location = pob_session::settings::LocationFile::new(fixture.root());
-    cx.update(|cx| crate::windows::init(sessions, Ok(data), location, cx));
+    let trade = crate::tabs::test_support::offline();
+    cx.update(|cx| crate::windows::init(sessions, Ok(data), location, trade, cx));
     let (app, session, visual) = open_app_window(Game::Poe1, StartupBuild::LastBuild, cx);
     settle(visual);
     let tab = app.read_with(visual, |app, _| app.tree_tab().clone());

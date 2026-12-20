@@ -23,13 +23,14 @@ fn item_count(shell: &mut ItemsShell<'_>) -> usize {
     shell.build().map_or(0, |build| build.all_items.len())
 }
 
-const ITEM_ENTRIES: [&str; 10] = [
+const ITEM_ENTRIES: [&str; 11] = [
     "Edit",
     "Unequip",
     "|",
     "Copy",
     "Duplicate",
     "Add to shared items",
+    "Search trade",
     "|",
     "Open wiki page",
     "|",
@@ -45,7 +46,7 @@ fn the_menu_of_a_slot_edits_unequips_and_opens_the_wiki(cx: &mut TestAppContext)
     let items = menu(&mut shell, &HoverPlace::Slot("Ring 1".to_owned()));
     assert_eq!(labels(&items), ITEM_ENTRIES);
     assert_eq!(items[0].shortcut_label(), Some("E"));
-    assert!(items[9].is_danger());
+    assert!(items[10].is_danger());
 
     assert!(choose(&items, "Open wiki page", shell.cx));
     assert_eq!(
@@ -113,6 +114,7 @@ fn the_menu_of_a_shared_item_adds_it_to_the_build(cx: &mut TestAppContext) {
             "Add to build",
             "|",
             "Copy",
+            "Search trade",
             "|",
             "Open wiki page",
             "|",
@@ -150,6 +152,7 @@ fn the_menu_of_the_display_item_copies_and_shares_it(cx: &mut TestAppContext) {
             "|",
             "Copy",
             "Add to shared items",
+            "Search trade",
             "|",
             "Open wiki page"
         ]

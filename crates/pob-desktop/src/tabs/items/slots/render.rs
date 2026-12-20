@@ -74,8 +74,15 @@ impl ItemsTab {
             return column.child(self.render_equipment(window, cx));
         };
         let has_runes = !build.character_runes.is_empty();
+        let trade = tagged(
+            "items-trade-search".to_owned(),
+            Button::new("items-trade-search", "Trade for these items")
+                .tooltip("Searches the trade site for items that improve this build.")
+                .on_click(cx.listener(|tab, _, window, cx| tab.open_trade_search(window, cx))),
+        );
         column = column
             .child(self.item_set.clone())
+            .child(trade)
             .child(self.render_equipment(window, cx));
         if has_runes {
             column = column.child(self.render_runes(cx));

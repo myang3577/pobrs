@@ -6,7 +6,7 @@ use pob_session::edit::build_edits::BuildEdit;
 use pob_session::{ChangeSource, SessionChange, Sessions};
 
 use crate::agents::{AgentWindow, notify_agent_change, open_agent_window};
-use crate::support::{init_app, new_fixture, write_both_games};
+use crate::support::{init_app, new_fixture, offline, write_both_games};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -33,7 +33,7 @@ fn a_window_names_its_session_and_shows_the_last_agent_change(cx: &mut TestAppCo
     let Some(fixture) = new_fixture("agent_activity") else {
         return;
     };
-    let sessions = init_app(&fixture, write_both_games(&fixture), cx);
+    let sessions = init_app(&fixture, write_both_games(&fixture), offline(), cx);
     let result = show_agent_activity(&sessions, cx);
     assert!(result.is_ok(), "{result:?}");
 }

@@ -13,8 +13,8 @@ use std::sync::Arc;
 
 use pob_build::CancelToken;
 use pob_build::trade::{
-    TradeData, TradeListingRating, TradeQuery, TradeQueryOptions, TradeResultMods, TradeSlot,
-    TradeStatWeight, TradeTarget,
+    TradeData, TradeListingRating, TradeQuery, TradeQueryOptions, TradeResultMods, TradeStatWeight,
+    TradeTarget,
 };
 use pob_core::Game;
 
@@ -71,7 +71,8 @@ impl BuildSession {
         snapshot.compute(cancel).map_err(SessionError::from)
     }
 
-    /// Adds the item of a listing to the build and equips it in `slot`, as one edit.
+    /// Adds the item of a listing of a search for `target` to the build and equips it, as one
+    /// edit.
     ///
     /// # Errors
     ///
@@ -79,9 +80,9 @@ impl BuildSession {
     pub fn add_trade_item(
         &self,
         raw_text: &str,
-        slot: &TradeSlot,
+        target: &TradeTarget,
     ) -> Result<BuildView, SessionError> {
-        self.edit(|state| state.add_trade_item(raw_text, slot))
+        self.edit(|state| state.add_trade_item(raw_text, target))
     }
 
     /// The search of items like `raw_text` in `slot`, or in the slot of its base (Buy Similar).

@@ -25,10 +25,11 @@ use self::bars::CompareBars;
 use self::calcs::CompareCalcs;
 use self::config::CompareConfig;
 use self::import::{ImportCompare, ImportCompareClosed};
-use self::items::CompareItems;
+use self::items::{BuySimilarRequest, CompareItems};
 use self::skills::CompareSkills;
 use self::summary::CompareSummary;
 use self::tree::CompareTree;
+use crate::dialogs::trade::{BuySimilarDialog, TradeDialogClosed};
 use crate::session::SessionController;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::widgets::form;
@@ -86,6 +87,8 @@ pub struct CompareTab {
     visible: bool,
     bars: CompareBars,
     import: Option<(Entity<ImportCompare>, Subscription)>,
+    /// Buy Similar of a compared item.
+    buy: Option<(Entity<BuySimilarDialog>, Subscription)>,
     pub(crate) summary: Entity<CompareSummary>,
     tree: Entity<CompareTree>,
     skills: Entity<CompareSkills>,
@@ -122,6 +125,13 @@ impl CompareTab {
         subscriptions.push(cx.subscribe(&tree, |_, _, event: &TreeTabEvent, cx| {
             cx.emit(event.clone());
         }));
+        subscriptions.push(cx.subscribe_in(
+            &items,
+            window,
+            |tab, _, request: &BuySimilarRequest, window, cx| {
+                tab.open_buy_similar(request.clone(), window, cx);
+            },
+        ));
         Self {
             session,
             model,
@@ -129,6 +139,7 @@ impl CompareTab {
             visible: false,
             bars,
             import: None,
+            buy: None,
             summary,
             tree,
             skills,
@@ -184,7 +195,28 @@ impl CompareTab {
     /// Whether a dialog of the tab is open.
     #[must_use]
     pub fn has_open_modal(&self, cx: &App) -> bool {
-        self.import.is_some() || self.tree.read(cx).has_open_modal(cx)
+        self.import.is_some() || self.buy.is_some() || self.tree.read(cx).has_open_modal(cx)
+    }
+
+    /// Opens Buy Similar of a compared item.
+    fn open_buy_similar(
+        &mut self,
+        request: BuySimilarRequest,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(game) = self.session.read(cx).build().map(|build| build.game) else {
+            return;
+        };
+        let session = self.session.clone();
+        let BuySimilarRequest { raw, slot } = request;
+        let dialog = cx.new(|cx| BuySimilarDialog::new(&session, raw, slot, game, window, cx));
+        let subscription = cx.subscribe(&dialog, |tab, _, _: &TradeDialogClosed, cx| {
+            tab.buy = None;
+            cx.notify();
+        });
+        self.buy = Some((dialog, subscription));
+        cx.notify();
     }
 
     /// Whether the "Import Comparison Build" popup is open.
@@ -211,9 +243,15 @@ impl CompareTab {
     /// The dialog of the tab, which the shell draws over the whole window.
     #[must_use]
     pub fn dialog(&self) -> Option<AnyElement> {
-        self.import
+        let import = self
+            .import
             .as_ref()
-            .map(|(popup, _)| popup.clone().into_any_element())
+            .map(|(popup, _)| popup.clone().into_any_element());
+        import.or_else(|| {
+            self.buy
+                .as_ref()
+                .map(|(dialog, _)| dialog.clone().into_any_element())
+        })
     }
 
     /// The passive trees that the tab shows.

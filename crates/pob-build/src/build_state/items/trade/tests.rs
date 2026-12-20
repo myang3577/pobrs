@@ -230,3 +230,28 @@ fn the_committed_trade_data_loads_for_both_games() -> TestResult {
     ));
     Ok(())
 }
+
+#[test]
+fn a_listing_goes_into_the_slot_of_its_search_in_one_edit() -> TestResult {
+    let mut state = build()?;
+    let target = TradeTarget::Slot(TradeSlot::Slot("Helmet".to_owned()));
+    let id = state.add_trade_item(&helmet(60), &target)?;
+    let doc = state.active_build_ref()?;
+    assert!(
+        doc.items
+            .iter()
+            .any(|item| item.id == id && item.text.contains("+60"))
+    );
+    let set = crate::build_state::items::active_item_set_ref(doc).ok_or("no item set")?;
+    let helmet_slot = set.slots.iter().find(|slot| slot.name == "Helmet");
+    assert_eq!(helmet_slot.map(|slot| slot.item_id), Some(id));
+    state.undo()?;
+    assert!(
+        state
+            .active_build_ref()?
+            .items
+            .iter()
+            .all(|item| item.id != id)
+    );
+    Ok(())
+}

@@ -7,6 +7,7 @@ use pob_session::BuildView;
 
 use super::CompareTest;
 use crate::tabs::compare::CompareSubView;
+use crate::tabs::compare::CompareTab;
 
 /// A build with a ring, a second item set, and a jewel in socket 5.
 const PRIMARY_XML: &str = r#"<PathOfBuilding>
@@ -146,6 +147,18 @@ fn each_slot_shows_the_item_of_each_build(cx: &mut TestAppContext) {
             .is_some_and(|(ring, copy)| ring.contains(&copy.center())),
         "the copies sit in the row"
     );
+}
+
+#[gpui::test]
+fn buy_opens_buy_similar_of_the_compared_item(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_buy", cx) else {
+        return;
+    };
+    let tab = test.tab.clone();
+    assert!(!tab.read_with(test.cx, CompareTab::has_open_modal));
+    test.click("compare-buy-ring-1");
+    assert!(tab.read_with(test.cx, CompareTab::has_open_modal));
+    assert!(tab.read_with(test.cx, |tab, _| tab.dialog().is_some()));
 }
 
 #[gpui::test]

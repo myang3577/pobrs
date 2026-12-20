@@ -11,6 +11,7 @@ mod enchant;
 mod implicit;
 mod item_text;
 pub(super) mod ranking;
+mod trade;
 
 use gpui::{
     AnyElement, App, Context, Div, Entity, EventEmitter, IntoElement, ParentElement, Render,

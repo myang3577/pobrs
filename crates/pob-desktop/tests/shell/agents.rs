@@ -10,7 +10,7 @@ use pob_session::edit::build_edits::BuildEdit;
 use pob_session::{BuildSession, ChangeSource, SessionId, Sessions};
 use rubigo::Toasts;
 
-use crate::support::{init_app, new_fixture, open_app_window, write_both_games};
+use crate::support::{init_app, new_fixture, offline, open_app_window, write_both_games};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -57,7 +57,7 @@ fn the_session_of_the_active_window_is_focused(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("focused_session") else {
         return;
     };
-    let sessions = init_app(&fixture, write_both_games(&fixture), cx);
+    let sessions = init_app(&fixture, write_both_games(&fixture), offline(), cx);
     let (_, _, first) = open_app_window(Game::Poe1, StartupBuild::New, cx);
     let first = first.update(|window, _| window.window_handle());
     let _ = open_app_window(Game::Poe1, StartupBuild::New, cx);
@@ -79,7 +79,7 @@ fn an_endpoint_that_did_not_start_shows_why_in_the_first_window(cx: &mut TestApp
     let Some(fixture) = new_fixture("endpoint_error") else {
         return;
     };
-    let _ = init_app(&fixture, write_both_games(&fixture), cx);
+    let _ = init_app(&fixture, write_both_games(&fixture), offline(), cx);
     let opening = cx.update(|cx| windows::open_window(Game::Poe1, StartupBuild::New, cx));
     let in_use = io::Error::new(io::ErrorKind::AddrInUse, "Address already in use");
     cx.update(|cx| windows::serve_agents(Err(in_use), opening, cx));
@@ -105,7 +105,7 @@ fn a_window_shows_the_edits_and_the_import_of_an_agent_at_once(cx: &mut TestAppC
     let Some(fixture) = new_fixture("agent_edits") else {
         return;
     };
-    let sessions = init_app(&fixture, write_both_games(&fixture), cx);
+    let sessions = init_app(&fixture, write_both_games(&fixture), offline(), cx);
     let result = show_agent_changes(&sessions, cx);
     assert!(result.is_ok(), "{result:?}");
 }
@@ -165,7 +165,7 @@ fn an_agent_import_drops_the_queued_edits_of_the_old_build(cx: &mut TestAppConte
     let Some(fixture) = new_fixture("agent_import_queue") else {
         return;
     };
-    let sessions = init_app(&fixture, write_both_games(&fixture), cx);
+    let sessions = init_app(&fixture, write_both_games(&fixture), offline(), cx);
     let result = drop_queued_edits(&sessions, cx);
     assert!(result.is_ok(), "{result:?}");
 }

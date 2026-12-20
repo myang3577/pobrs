@@ -17,6 +17,7 @@ pub(crate) use quit::QuitAnswer;
 pub use quit::is_quitting;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use gpui::{
     App, AppContext, Bounds, Global, Task, TaskExt, TitlebarOptions, WindowBounds, WindowHandle,
@@ -25,10 +26,12 @@ use gpui::{
 use pob_core::Game;
 use pob_session::settings::LocationFile;
 use pob_session::{SessionError, SessionId, SessionKind, Sessions};
+use pob_trade::TradeTransport;
 use rustc_hash::FxHashMap;
 
 use crate::actions::NewWindow;
 use crate::app::DesktopApp;
+use crate::dialogs::trade::site::TradeSite;
 use crate::session::{GameDataLoad, SessionController, StartupBuild};
 use crate::tabs::import::opened_link::OpenedLinkQueue;
 
@@ -54,12 +57,14 @@ pub fn init(
     sessions: Sessions,
     data_dir: Result<PathBuf, SessionError>,
     location: LocationFile,
+    trade: Arc<dyn TradeTransport>,
     cx: &mut App,
 ) {
     let game_data = GameDataLoad::new(sessions.clone(), data_dir);
     changes::show_agent_changes(&sessions, cx);
     motion::sync_reduce_motion(cx);
     crate::key_repeat::init(cx);
+    TradeSite::install(trade, cx);
     cx.set_global(WindowSessions {
         sessions,
         game_data,

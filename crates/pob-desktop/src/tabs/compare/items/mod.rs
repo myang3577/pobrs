@@ -91,6 +91,15 @@ impl HoverTarget {
 }
 
 /// The view.
+/// The user asks for a trade search of items like a compared item (upstream "Buy").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct BuySimilarRequest {
+    /// The item text.
+    pub(crate) raw: String,
+    /// The slot of the item, `None` for a jewel socket.
+    pub(crate) slot: Option<String>,
+}
+
 pub(crate) struct CompareItems {
     model: Entity<ComparedBuilds>,
     passive_tree: Entity<TreeTab>,
@@ -104,6 +113,8 @@ pub(crate) struct CompareItems {
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
+
+impl gpui::EventEmitter<BuySimilarRequest> for CompareItems {}
 
 impl CompareItems {
     /// The view of the builds of `model`. `passive_tree` draws the tree around a jewel socket.

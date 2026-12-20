@@ -151,6 +151,12 @@ fn jewel(game: Game, jewel_type: TradeJewelType) -> Option<Category> {
     }
 }
 
+/// Whether the trade search supports the slot `slot` of `game`.
+#[must_use]
+pub fn trade_slot_supported(game: Game, slot: &str) -> bool {
+    slot_category(game, Some(slot), None, TradeJewelType::Base).is_some()
+}
+
 /// The category of a search for the slot `slot` (`None` for a tree socket) that holds an item
 /// of `item_type` and `sub_type`, or `None` if the trade search does not support the slot.
 pub(super) fn trade_category(

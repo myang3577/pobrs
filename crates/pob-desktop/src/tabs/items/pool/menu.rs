@@ -100,12 +100,18 @@ impl ItemsTab {
             }
         });
         let game = self.session.read(cx).active_game();
+        let slot = match place {
+            HoverPlace::Slot(slot) => Some(slot.clone()),
+            HoverPlace::Pool(_) => item.equipped_slot.clone(),
+            HoverPlace::Socket(_) | HoverPlace::Shared(_) => None,
+        };
+        let trade = self.search_trade_entry(&item.raw, slot, cx);
         join_groups([
             vec![
                 if in_pool { edit } else { edit.shortcut("E") },
                 self.equip_entry(place, item, cx),
             ],
-            vec![copy, duplicate, share],
+            vec![copy, duplicate, share, trade],
             vec![item_wiki_entry(game, item)],
             vec![if in_pool {
                 delete.shortcut(delete_key())
@@ -205,9 +211,10 @@ impl ItemsTab {
         let game = self.session.read(cx).active_game();
         let display = ItemDisplay::parse(&raw, None);
         let base = display.base_type.unwrap_or(display.name);
+        let trade = self.search_trade_entry(&raw, None, cx);
         join_groups([
             vec![edit.disabled(!can_add), add.disabled(!can_add)],
-            vec![copy],
+            vec![copy, trade],
             vec![wiki_entry(game, item_page(&raw, &base))],
             vec![delete.shortcut(delete_key())],
         ])

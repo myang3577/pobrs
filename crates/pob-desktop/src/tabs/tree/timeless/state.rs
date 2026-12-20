@@ -14,6 +14,7 @@ use super::saved::{
     MILITANT_FAITH, RECLAIMED_MALEVOLENCE, initial_jewel_type, saved_conqueror_name,
 };
 use super::search_list::{NodeWeights, ascendancy_outcome, has_second_stat, is_ascendancy_outcome};
+use super::trade::TimelessTrade;
 use crate::session::{CancelableTask, SessionController};
 use crate::tabs::tree::toolbar::power_stats::timeless_fallback_stats;
 
@@ -98,6 +99,8 @@ pub(crate) struct TimelessFinderEntity {
     pub(super) socket_ids: Vec<u32>,
     pub(super) outcome_ids: Vec<Option<String>>,
     pub(super) node_ids: Vec<Option<String>>,
+    /// The trade search of the seeds of the results.
+    pub(super) trade: TimelessTrade,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -178,6 +181,7 @@ impl TimelessFinderEntity {
             socket_ids: Vec::new(),
             outcome_ids: Vec::new(),
             node_ids: vec![None],
+            trade: TimelessTrade::new(cx),
             _subscriptions: subscriptions,
         };
         entity.load_catalog(cx);

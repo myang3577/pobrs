@@ -9,6 +9,7 @@ mod results;
 pub(crate) mod saved;
 pub(crate) mod search_list;
 pub(crate) mod state;
+mod trade;
 
 use gpui::{
     AnyElement, Context, Entity, IntoElement, ParentElement, Styled, Window, div, prelude::*, px,
@@ -168,5 +169,6 @@ impl Render for TimelessFinderEntity {
             .min_w_0()
             .child(columns::render_columns(self, disabled, cx))
             .child(panes::render_panes(self, disabled, cx))
+            .child(self.render_trade(cx))
     }
 }

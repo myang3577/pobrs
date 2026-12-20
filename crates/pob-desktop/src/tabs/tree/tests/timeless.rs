@@ -2,7 +2,7 @@
 //! whole window, saved settings, the locked form while a request runs, and seed application.
 
 use gpui::{Entity, Focusable, Modifiers, TestAppContext};
-use pob_build::TimelessSeedSearchRequest;
+use pob_build::{TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult};
 use pob_core::Game;
 
 use super::{Opened, TestResult, open_rich, settle};
@@ -215,6 +215,55 @@ fn seed_apply_updates_the_session_after_the_finder_closes(cx: &mut TestAppContex
         assert!(applied_revision > revision);
         assert!(can_undo);
         assert_eq!(items, 1);
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn open_trade_url_searches_the_seeds_of_the_results_in_batches(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe1, cx)?;
+        let finder = click_finder_button(&mut opened)?;
+        let results = (1..=25)
+            .map(|seed| TimelessSeedMatch {
+                seed: 10_000 + seed,
+                total_score: 1.0,
+                matched_count: 1,
+                matches: Vec::new(),
+            })
+            .collect();
+        finder.update(opened.cx, |f, cx| {
+            f.result = Some(TimelessSeedSearchResult {
+                jewel_type: 2,
+                socket_node_id: 5,
+                seeds_scanned: 25,
+                total_matches: 25,
+                results,
+            });
+            cx.notify();
+        });
+        settle(opened.cx);
+        let mut urls = Vec::new();
+        for _ in 0..2 {
+            let button = opened
+                .cx
+                .debug_bounds("tf-trade-open")
+                .ok_or("the finder shows no Open Trade URL")?;
+            opened.cx.simulate_click(button.center(), Modifiers::none());
+            settle(opened.cx);
+            urls.push(opened.cx.opened_url().ok_or("no address opened")?);
+        }
+        // Without the network, the league is Standard. The second click searches the next seeds.
+        for url in &urls {
+            assert!(
+                url.starts_with("https://www.pathofexile.com/trade/search/Standard/"),
+                "{url}"
+            );
+        }
+        assert_ne!(urls[0], urls[1]);
+        let copied = opened.cx.read_from_clipboard().and_then(|item| item.text());
+        assert_eq!(copied.as_ref(), urls.last());
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");
