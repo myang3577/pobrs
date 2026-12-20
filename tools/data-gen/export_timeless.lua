@@ -1,7 +1,45 @@
--- Encodes PoE 1 Abyss notable display names (`AbyssNotableNames.lua`) and the timeless jewel
--- lookup table node index (`NodeIndexMapping.lua`). Legion substitute and addition passives come
--- from the local game files via `merge-extracted-tables`.
--- Returns a function `(src, codec) -> legion_json, index_json`.
+-- Encodes the Legion (timeless jewel) passive tables as JSON fragments for the game data bundle.
+-- Returns a function `(src, codec, array) -> legion_json, index_json`. The node index is `nil`
+-- when the game has no lookup tables (PoE 2).
+
+local function encode_stat(key, stat, codec)
+	return string.format(
+		'{"key":%s,"index":%s,"min":%s,"max":%s,"fmt":%s}',
+		codec.str(key),
+		codec.num(stat.index),
+		codec.num(stat.min),
+		codec.num(stat.max),
+		codec.str(stat.fmt or "d")
+	)
+end
+
+local function string_array(list, codec)
+	local parts = {}
+	for i, item in ipairs(list or {}) do
+		parts[i] = codec.str(item)
+	end
+	return "[" .. table.concat(parts, ",") .. "]"
+end
+
+local function encode_legion_node(node, codec)
+	local keys = {}
+	for key in pairs(node.stats or {}) do
+		keys[#keys + 1] = key
+	end
+	table.sort(keys)
+	local stats = {}
+	for i, key in ipairs(keys) do
+		stats[i] = encode_stat(key, node.stats[key], codec)
+	end
+	return string.format(
+		'{"id":%s,"name":%s,"stat_lines":%s,"sorted_stats":%s,"stats":[%s]}',
+		codec.str(node.id),
+		codec.str(node.dn),
+		string_array(node.sd, codec),
+		string_array(node.sortedStats, codec),
+		table.concat(stats, ",")
+	)
+end
 
 local function sorted_numeric_keys(tbl)
 	local keys = {}
@@ -58,9 +96,22 @@ local function encode_abyss_names(names, codec)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
-return function(src, codec)
+return function(src, codec, array, has_lookup_tables)
 	local dir = src .. "/Data/TimelessJewelData/"
-	local abyss_names = dofile(dir .. "AbyssNotableNames.lua")
-	local legion_json = string.format('{"abyss_notable_names":%s}', encode_abyss_names(abyss_names, codec))
+	local legion = dofile(dir .. "LegionPassives.lua")
+	local encode = function(node)
+		return encode_legion_node(node, codec)
+	end
+	-- Only the game with the lookup tables has Abyss jewels.
+	local abyss_names = has_lookup_tables and dofile(dir .. "AbyssNotableNames.lua") or {}
+	local legion_json = string.format(
+		'{"nodes":%s,"additions":%s,"abyss_notable_names":%s}',
+		array(legion.nodes, encode),
+		array(legion.additions, encode),
+		encode_abyss_names(abyss_names, codec)
+	)
+	if not has_lookup_tables then
+		return legion_json, nil
+	end
 	return legion_json, encode_index(dofile(dir .. "NodeIndexMapping.lua"), codec)
 end

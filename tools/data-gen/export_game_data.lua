@@ -718,19 +718,13 @@ if game == "poe1" then
 	file:write(',\n"crucible":', dofile(script_dir .. "/export_crucible.lua")(src, codec, array))
 	file:write(',\n"vestigial_mods":', dofile(script_dir .. "/export_vestigial.lua")(src, codec, array, load_mods))
 	file:write(',\n"unique_valid_bases":', dofile(script_dir .. "/export_unique_bases.lua")(src, codec, array, bases, load_mods))
-	local legion_json, index_json = dofile(script_dir .. "/export_timeless.lua")(src, codec)
-	file:write(',\n"legion":', legion_json)
+end
+-- Both games have Legion passives. Only PoE 1 has the lookup tables and their node index.
+local legion_json, index_json = dofile(script_dir .. "/export_timeless.lua")(src, codec, array, game == "poe1")
+file:write(',\n"legion":', legion_json)
+if index_json then
 	file:write(',\n"timeless_index":', index_json)
 end
-file:write(',\n"flavour_text":', dofile(script_dir .. "/export_flavour_text.lua")(src, codec, array))
--- `Data/Costs.lua`: the resources of skill costs, in the order that gem tooltips list them.
-file:write(',\n"costs":', array(dofile(src .. "/Data/Costs.lua"), function(cost)
-	return obj({
-		{ "resource", str(cost.Resource) },
-		{ "text", str(cost.ResourceString) },
-		{ "divisor", num(cost.Divisor) },
-	})
-end))
 file:write(',\n"stat_descriptions":', export_stat_descriptions(game, src, codec, array, skills))
 file:write(',\n"boss_skills":', dofile(script_dir .. "/export_boss_skills.lua")(src, codec))
 file:write(',\n"config_options":', dofile(script_dir .. "/export_config_options.lua")(codec, game, script_dir))

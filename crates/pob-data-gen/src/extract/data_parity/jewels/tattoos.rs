@@ -8,11 +8,11 @@ use pob_core::Game;
 use crate::extract::pins::ExtractedTable;
 use crate::game_data::TattooDef;
 
-use super::{
+use crate::extract::data_parity::{
     DataParityReport, check_table_parity,
     compare::{
         FieldDiffs,
-        rows::{compare_keyed_rows, push_diff_eq},
+        keyed::{compare_keyed_rows, push_diff_eq},
     },
 };
 
@@ -21,7 +21,7 @@ use super::{
 /// # Errors
 ///
 /// Returns an error if reading the ledger or Git inspection fails.
-pub fn check_tattoos_parity(
+pub(in crate::extract) fn check_tattoos_parity(
     extracted: &[TattooDef],
     upstream: &[TattooDef],
     ledger_root: &Path,

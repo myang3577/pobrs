@@ -74,12 +74,15 @@ impl Branch {
             "bases" => &[ExtractedTable::Bases],
             "mods" => &[
                 ExtractedTable::Mods,
+                ExtractedTable::Essence,
+                ExtractedTable::LiquidEmotions,
                 ExtractedTable::Enchantments,
                 ExtractedTable::ClusterJewels,
                 ExtractedTable::Crucible,
                 ExtractedTable::Tattoos,
-                ExtractedTable::Legion,
             ],
+            "skills" => &[ExtractedTable::Costs],
+            "uniques" => &[ExtractedTable::FlavourText],
             _ => return false,
         };
         let source = |pins: &Pins, table| pins.get(game).and_then(|pin| pin.extracted_build(table));
@@ -138,13 +141,7 @@ mod tests {
     fn extracted_jewel_tables_allow_mod_cases_of_that_game() -> Result<(), String> {
         let base =
             "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = ['bases', 'mods']";
-        for table in [
-            "enchantments",
-            "cluster_jewels",
-            "crucible",
-            "tattoos",
-            "legion",
-        ] {
+        for table in ["enchantments", "cluster_jewels", "crucible", "tattoos"] {
             let branch = Branch {
                 pins: parse_pins(&base.replace(
                     "['bases', 'mods']",
@@ -164,6 +161,40 @@ mod tests {
                 "{table}"
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn extracted_small_tables_scope_allowed_matrix_kinds() -> Result<(), String> {
+        let base =
+            "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['bases', 'mods']";
+        let next = "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = \
+            ['bases', 'mods', 'costs', 'flavour_text', 'essence', 'liquid_emotions']";
+        let branch = Branch {
+            pins: parse_pins(next)?,
+            base_pins: parse_pins(base)?,
+            base_ledger: BTreeSet::new(),
+        };
+        let allowed = [
+            "poe2/skills/Frost Bomb",
+            "poe2/uniques/Bramblejack",
+            "poe2/mods/Added Life",
+        ];
+        let denied_cases = [
+            "poe2/bases/Iron Ring",
+            "poe2/tree/Chaos Inoculation",
+            "poe1/skills/Fireball",
+        ];
+        let ledger: BTreeSet<String> = allowed
+            .into_iter()
+            .chain(denied_cases)
+            .map(str::to_owned)
+            .collect();
+        let (_, denied) = branch.additions(&ledger);
+        assert_eq!(
+            denied,
+            denied_cases.into_iter().map(str::to_owned).collect()
+        );
         Ok(())
     }
 }

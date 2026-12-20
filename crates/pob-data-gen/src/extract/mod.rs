@@ -4,20 +4,20 @@ pub mod bases;
 #[cfg(feature = "game-files")]
 pub mod cli;
 #[cfg(feature = "game-files")]
-pub(crate) mod cluster_jewels;
-#[cfg(feature = "game-files")]
-pub(crate) mod crucible;
+mod costs;
 pub mod data_parity;
 #[cfg(feature = "game-files")]
 mod descriptions;
 #[cfg(feature = "game-files")]
-pub(crate) mod enchantments;
+mod essence;
 #[cfg(feature = "game-files")]
-pub(crate) mod legion;
+mod flavour_text;
+#[cfg(feature = "game-files")]
+mod jewels;
+#[cfg(feature = "game-files")]
+mod liquid_emotions;
 #[cfg(feature = "game-files")]
 mod mods;
 pub mod pins;
 #[cfg(feature = "game-files")]
 pub(crate) mod tables;
-#[cfg(feature = "game-files")]
-pub(crate) mod tattoos;

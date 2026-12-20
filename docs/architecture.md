@@ -164,9 +164,10 @@ flowchart TD
   a local game install.
 - **`crates/pob-game-files`**: Read-only access to a local game install: the `Content.ggpk` pack or
   the Steam `Bundles2` folder, the bundle index, Oodle-compressed bundles, and `.datc64` tables
-  with the layouts of upstream `src/Export/spec.lua`. It is game-neutral. Only the export of
-  `pob-data-gen` uses it, so the app does not link its Oodle decompressor (`oozextract`, a port of
-  GPL code with an unclear license).
+  using vendored JSON table layouts (`crates/pob-data-gen/schemas/`, converted from upstream
+  `src/Export/spec.lua` at sync time via `task update:schema`). It is game-neutral. Only the export
+  of `pob-data-gen` uses it, so the app does not link its Oodle decompressor (`oozextract`, a port
+  of GPL code with an unclear license).
 - **`crates/pob-fixtures`**: Test data that the tests of several crates share.
 - **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
   stat snapshots, runs `pob-build`, compares outputs under tolerance rules, and produces scorecards.
@@ -306,27 +307,47 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Game data tables from the game files**: tables listed in `extracted_tables` of
-  `docs/upstream-pins.toml` (`bases`, `mods`, `legion`, and PoE 1 `enchantments`, `cluster_jewels`,
-  `crucible`, and `tattoos`) come directly from the local game
-  installs at `client_build` using `pob-game-files` and upstream's `src/Export/spec.lua` layouts
+  `docs/upstream-pins.toml` (`bases`, `mods`, `costs`, `flavour_text`, `essence`, PoE 2
+  `liquid_emotions`, and PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`) come
+  directly from the local game installs at `client_build` using `pob-game-files` and the vendored
+  JSON `.datc64` schemas in `crates/pob-data-gen/schemas/`
   (never linked into the app). `task data:parity` compares each extracted table field by field
-  against upstream's Lua export. The ledger in `crates/pob-data-gen/ledger/` records the reason,
-  the item metadata path, modifier pool and ID, or scaling-rule text, and the expected differences
-  in each field. Each difference lists the extracted and upstream values. Mods compare the
-  description order (`statOrder`) by relation, because each client patch renumbers it and `pobrs`
-  only compares orders with each other: a row must rank its lines the same way, and across the
-  table each upstream value must map to one extracted value that never decreases. A row that
-  breaks the map has a `statOrder` difference. A registered table with an empty or missing ledger
-  has zero waivers. Adding or changing a waived field requires a change to that game's upstream
-  commit or client build.
+  against upstream's Lua export. It also checks `legion`, but the export keeps upstream's
+  `LegionPassives.lua`, because the committed timeless jewel tables index its rows. The ledger in
+  `crates/pob-data-gen/ledger/` records the reason, the stable row ID, and the expected
+  differences in each field. Each difference lists the
+  extracted and upstream values. Mods compare the description order (`statOrder`) by relation,
+  because each client patch renumbers it and `pobrs` only compares orders with each other: a row
+  must rank its lines the same way, and across the table each upstream value must map to one
+  extracted value that never decreases. A row that breaks the map has a `statOrder` difference. A
+  registered table with an empty or missing ledger has zero waivers. Adding or changing a waived
+  field requires a change to that game's upstream commit or client build.
 - **Item art from the game files**: `task export:game-files` reads the art of base items and
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
   `manifest.json` keyed by base metadata path and unique name. `client_build` in
   `docs/upstream-pins.toml` records the client build of each game (`CFBundleVersion` of the macOS
-  app); the export fails when the installed client differs. The table layouts come from
-  `src/Export/spec.lua` of the pinned upstream checkout, so the client and the pin must match.
+  app); the export fails when the installed client differs. The table layouts come from the
+  vendored JSON schemas in `crates/pob-data-gen/schemas/`, updated at sync time with
+  `task update:schema`.
   Images whose bundle the client has not downloaded yet are skipped and listed in the export
   summary (`not_downloaded`); game tables remain required.
+- **Timeless jewel tables from the game files**: the app reads precomputed PoE 1 timeless jewel
+  tables (`data/timeless/`) and their node index (`timeless_index` of `game-data-poe1.json`).
+  The committed tables are upstream's, which `task export:data` copies. `pob-data-gen` ports the
+  generator of `Regisle/TimelessJewelData` (MIT): the random number generators and conquest rules
+  of the game client, applied to GGG's tree export (`data.json` of the `tree_art` tag of
+  `target_tree`) and the game tables `AlternatePassiveSkills` and `AlternatePassiveAdditions` of
+  the local install at the pinned `client_build`.
+  - The game tables must match `legion` of the bundle: the row count of
+    `AlternatePassiveAdditions` must be `TIMELESS_ADDITIONS`, and the row ids of both tables must
+    be those of `legion.additions` and `legion.nodes`.
+  - `task check:timeless` is a report. It generates the tables into a scratch folder and reports
+    each mismatch with `legion` (`legion_id_mismatches`), then the differences of each decoded
+    table and of the node index. A mismatch does not stop the comparison. It changes no
+    committed file.
+  - `task export:timeless` replaces the committed tables and index. Run it only on the owner's
+    decision. It fails on a mismatch with `legion`. It swaps the table folder and the bundle
+    together, so the tables and the index always come from the same run.
 - **Tree art from GGG's tree exports**: `task export:data` downloads the tree sheets and their
   rectangles from GGG's passive tree exports: `grindinggear/skilltree-export` for PoE 1 and
   `grindinggear/poe2-skilltree-export` for PoE 2. `tree_art` in `docs/upstream-pins.toml` records

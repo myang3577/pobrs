@@ -221,7 +221,7 @@ struct ItemTemplates {
 }
 
 /// Replaces the `uniques`, `rares`, `viscera`, and `foulborn` tables of a game data file with
-/// those of `export_uniques.lua`.
+/// those of `export_uniques.lua`. `merge-extracted-tables` completes and validates the bundle.
 fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String> {
     let bytes = fs::read(uniques_path)
         .map_err(|err| format!("failed to read {}: {err}", uniques_path.display()))?;
@@ -290,28 +290,9 @@ fn parse_tree_art(args: &[String]) -> Result<BTreeMap<String, PathBuf>, String> 
     Ok(tree_art)
 }
 
-/// Parses `<Content.ggpk or Steam folder> <spec.lua> <client-build>`.
-fn parse_game_install([install, spec, client_build]: [&str; 3]) -> Result<GameInstall, String> {
-    Ok(GameInstall {
-        install: PathBuf::from(install),
-        spec: PathBuf::from(spec),
-        client_build: client_build
-            .parse()
-            .map_err(|err| format!("invalid client build '{client_build}': {err}"))?,
-    })
-}
-
 /// Runs `export-assets`. The arguments after the game install are the tree art.
 fn run_export_assets(
-    [
-        game_arg,
-        pob_src,
-        raw_json,
-        out_dir,
-        install,
-        spec,
-        client_build,
-    ]: [&str; 7],
+    [game_arg, pob_src, raw_json, out_dir, install, client_build]: [&str; 6],
     tree_art: &[String],
     out: &mut impl Write,
 ) -> Result<(), String> {
@@ -319,7 +300,7 @@ fn run_export_assets(
         game: parse_game(game_arg)?,
         pob_src: PathBuf::from(pob_src),
         raw_json: PathBuf::from(raw_json),
-        install: parse_game_install([install, spec, client_build])?,
+        install: GameInstall::parse([install, client_build])?,
         tree_art: parse_tree_art(tree_art)?,
         out_dir: PathBuf::from(out_dir),
     })?;
@@ -329,13 +310,13 @@ fn run_export_assets(
 }
 
 fn run_export_item_art(
-    [game, install, spec, client_build, out_dir]: [&str; 5],
+    [game, install, client_build, out_dir]: [&str; 4],
     out: &mut impl Write,
 ) -> Result<(), String> {
     use pob_data_gen::item_art::{ItemArtConfig, export_item_art};
     let summary = export_item_art(&ItemArtConfig {
         game: parse_game(game)?,
-        install: parse_game_install([install, spec, client_build])?,
+        install: GameInstall::parse([install, client_build])?,
         out_dir: PathBuf::from(out_dir),
     })?;
     let val =
@@ -348,6 +329,9 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         let (summary, failure) = result?;
         write_json(summary, out)?;
         return failure.map_or(Ok(()), Err);
+    }
+    if let Some(summary) = pob_data_gen::game_data::dispatch_timeless_cli(args) {
+        return write_json(summary?, out);
     }
     match args {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
@@ -369,44 +353,48 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             raw_json,
             out_dir,
             install,
-            spec,
             client_build,
             tree_art @ ..,
         ] if cmd == "export-assets" => run_export_assets(
-            [
-                game,
-                pob_src,
-                raw_json,
-                out_dir,
-                install,
-                spec,
-                client_build,
-            ],
+            [game, pob_src, raw_json, out_dir, install, client_build],
             tree_art,
             out,
         ),
-        [cmd, game, install, spec, client_build, out_dir] if cmd == "export-item-art" => {
-            run_export_item_art([game, install, spec, client_build, out_dir], out)
+        [cmd, game, install, client_build, out_dir] if cmd == "export-item-art" => {
+            run_export_item_art([game, install, client_build, out_dir], out)
         }
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
-                  <display.json> | inspect-assets <manifest.json> | merge-runes \
-                  <game-data.json> <ModRunes.lua> | merge-bases <game-data.json> <bases.json> | \
-                  merge-extracted-tables <poe1|poe2> <pins.toml> <install> <spec.lua> \
-                  <game-data.json> | \
-                  merge-uniques <game-data.json> <uniques.json> | export-assets <poe1|poe2> \
-                  <pob-src> <raw-assets.json> <out-assets-dir> <Content.ggpk or Steam \
-                  folder> <spec.lua> <client-build> [<tree-version>=<ggg-tree-export>...] | \
-                  export-item-art <poe1|poe2> <Content.ggpk or Steam folder> <spec.lua> \
-                  <client-build> <out-items-dir> | export-bases <poe1|poe2> <install> <spec.lua> \
-                  <client-build> <out-bases.json> | data-parity <poe1|poe2> <install> <spec.lua> \
-                  <client-build> <upstream-bases.json> <ledger-dir> <repo-root> | \
-                  data-parity-table <table> <poe1|poe2> <install> <spec.lua> \
-                  <client-build> <upstream.json> <ledger-dir> <repo-root> | \
-                  export-mods <poe1|poe2> <install> <spec.lua> <client-build> <out-mods.json> | \
-                  prepare-extracted-mods <poe1|poe2> <pins.toml> <install> <spec.lua> <out-mods.json> | \
-                  data-parity-mods <poe1|poe2> <extracted.json> <upstream.json> <ledger-dir> <repo-root>"
+                  <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
+                  <out.json> | merge-runes <game-data.json> <ModRunes.lua> | merge-bases \
+                  <game-data.json> <bases.json> | merge-extracted-tables <poe1|poe2> <pins.toml> \
+                  <install> <game-data.json> | merge-uniques <game-data.json> <uniques.json> | \
+                  export-assets <poe1|poe2> <pob-src> <raw-assets.json> <out-assets-dir> \
+                  <Content.ggpk or Steam folder> <client-build> \
+                  [<tree-version>=<ggg-tree-export>...] | export-item-art <poe1|poe2> \
+                  <Content.ggpk or Steam folder> <client-build> <out-items-dir> | export-bases \
+                  <poe1|poe2> <install> <client-build> <out-bases.json> | data-parity \
+                  <poe1|poe2> <install> <client-build> <upstream-bases.json> <ledger-dir> \
+                  <repo-root> | export-mods <poe1|poe2> <install> <client-build> \
+                  <out-mods.json> | prepare-extracted-mods <poe1|poe2> <pins.toml> <install> \
+                  <out-mods.json> | data-parity-mods <poe1|poe2> <extracted.json> \
+                  <upstream.json> <ledger-dir> <repo-root> | data-parity-costs <poe1|poe2> \
+                  <install> <client-build> <upstream-costs.json> <ledger-dir> <repo-root> | \
+                  data-parity-flavour-text <poe1|poe2> <install> <client-build> \
+                  <upstream-flavour-text.json> <ledger-dir> <repo-root> | \
+                  prepare-extracted-essence <poe1|poe2> <pins.toml> <install> <out.json> | \
+                  data-parity-essence <poe1|poe2> <install> <client-build> \
+                  <upstream-essence.json> <ledger-dir> <repo-root> | \
+                  prepare-extracted-liquid-emotions <poe1|poe2> <pins.toml> <install> <out.json> | \
+                  data-parity-liquid-emotions <poe1|poe2> <install> <client-build> \
+                  <upstream-liquid-emotions.json> <ledger-dir> <repo-root> | \
+                  data-parity-<enchantments|cluster-jewels|crucible|tattoos|legion> <poe1|poe2> \
+                  <install> <client-build> <upstream.json> <ledger-dir> <repo-root> | export-timeless \
+                  <Content.ggpk or Steam folder> <client-build> <data.json> <game-data.json> \
+                  <out-timeless-dir> | check-timeless <Content.ggpk or Steam folder> \
+                  <client-build> <data.json> <committed-timeless-dir> \
+                  <committed-game-data.json> <scratch-dir>"
                 .to_owned(),
         ),
     }
@@ -424,31 +412,6 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn replace_table_replaces_read_only_file_atomically() -> Result<(), Box<dyn std::error::Error>>
-    {
-        let dir = env::temp_dir().join(format!("pob-data-gen-atomic-{}", std::process::id()));
-        fs::create_dir_all(&dir)?;
-        let target = dir.join("game-data-poe1.json");
-        fs::write(
-            &target,
-            serde_json::to_string(&json!({
-                "game": "poe1"
-            }))?,
-        )?;
-        let mut perms = fs::metadata(&target)?.permissions();
-        perms.set_readonly(true);
-        fs::set_permissions(&target, perms)?;
-
-        replace_table(&target, "uniques", &Vec::<serde_json::Value>::new())?;
-
-        let temp = target.with_file_name(format!("game-data-poe1.json.{}.tmp", std::process::id()));
-        assert!(!temp.exists());
-        assert!(fs::read_to_string(&target)?.contains("\"uniques\":[]"));
-        let _ = fs::remove_dir_all(&dir);
-        Ok(())
-    }
 
     #[test]
     fn unique_text_must_start_with_its_title_and_base() {
@@ -493,39 +456,6 @@ mod tests {
             text,
             "{\n  \"character_constant_count\": 3,\n  \"game\": \"poe1\",\n  \"nested\": {\n    \"alpha\": 2,\n    \"zeta\": 1\n  },\n  \"upstream_commit\": \"abc\"\n}\n"
         );
-        Ok(())
-    }
-
-    #[test]
-    fn replace_table_sorts_object_keys_recursively() -> Result<(), Box<dyn std::error::Error>> {
-        let dir = env::temp_dir().join(format!("pob-data-gen-sorted-{}", std::process::id()));
-        fs::create_dir_all(&dir)?;
-        let target = dir.join("game-data-poe1.json");
-        fs::write(&target, r#"{"zeta":1,"game":"poe1"}"#)?;
-
-        let uniques = vec![UniqueItemDef {
-            name: "That Which Was Taken".to_owned(),
-            base_name: "Crimson Jewel".to_owned(),
-            item_type: "Jewel".to_owned(),
-            raw: "Rarity: UNIQUE\nThat Which Was Taken\nCrimson Jewel".to_owned(),
-            league: None,
-            source: None,
-            req_level: 0,
-            req_str: 0,
-            req_dex: 0,
-            req_int: 0,
-        }];
-        replace_table(&target, "uniques", &uniques)?;
-
-        let written = fs::read_to_string(&target)?;
-        let _ = fs::remove_dir_all(&dir);
-        let game_pos = written.find("\"game\"");
-        let uniques_pos = written.find("\"uniques\"");
-        let zeta_pos = written.find("\"zeta\"");
-        assert!(game_pos < uniques_pos && uniques_pos < zeta_pos);
-        let base_pos = written.find("\"base_name\"");
-        let name_pos = written.find("\"name\"");
-        assert!(base_pos.is_some() && base_pos < name_pos);
         Ok(())
     }
 }

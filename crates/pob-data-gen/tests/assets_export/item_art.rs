@@ -10,8 +10,8 @@ use pob_core::Game;
 use pob_data_gen::assets::export_assets;
 use pob_data_gen::assets::game_files::GameInstall;
 use pob_data_gen::item_art::{ItemArtConfig, ItemArtManifest, export_item_art};
-use pob_game_files::testing::{Layout, datc64, spec_lua, write_install};
-use pob_game_files::{ColumnType, DatColumn, Value};
+use pob_game_files::testing::{Layout, datc64, write_install};
+use pob_game_files::{ColumnType, DatColumn, SpecSchema, Value};
 
 use crate::fixtures::{write_file, write_poe1_fixture};
 use crate::support::{build_dx10_dds, fresh_temp_dir};
@@ -42,7 +42,10 @@ fn solid_dds(rgba: [u8; 4]) -> Vec<u8> {
 /// unique has a base art and an alternate art, a unique has a row for each of two variants (and a
 /// second row of the first variant), and one base and one unique name art that the install does
 /// not hold.
-fn tables() -> Result<Vec<(String, Vec<u8>)>, String> {
+type TableFiles = Vec<(String, Vec<u8>)>;
+
+/// The schema and the `.datc64` tables of the synthetic `PoE 1` install.
+fn tables() -> Result<(SpecSchema, TableFiles), String> {
     let visuals = [
         column("Id", ColumnType::String),
         column("DDSFile", ColumnType::String),
@@ -101,36 +104,37 @@ fn tables() -> Result<Vec<(String, Vec<u8>)>, String> {
             Value::Bool(alt),
         ]
     });
-    let spec = spec_lua(&[
+    let schema = SpecSchema::from_tables(&[
         ("ItemVisualIdentity", &visuals),
         ("BaseItemTypes", &bases),
         ("Words", &words),
         ("UniqueStashLayout", &layout),
     ]);
-    Ok(vec![
-        ("spec.lua".to_owned(), spec.into_bytes()),
-        (
-            "Data/ItemVisualIdentity.datc64".to_owned(),
-            datc64(&visuals, &visual_rows)?,
-        ),
-        (
-            "Data/BaseItemTypes.datc64".to_owned(),
-            datc64(&bases, &base_rows)?,
-        ),
-        ("Data/Words.datc64".to_owned(), datc64(&words, &word_rows)?),
-        (
-            "Data/UniqueStashLayout.datc64".to_owned(),
-            datc64(&layout, &layout_rows)?,
-        ),
-    ])
+    Ok((
+        schema,
+        vec![
+            (
+                "Data/ItemVisualIdentity.datc64".to_owned(),
+                datc64(&visuals, &visual_rows)?,
+            ),
+            (
+                "Data/BaseItemTypes.datc64".to_owned(),
+                datc64(&bases, &base_rows)?,
+            ),
+            ("Data/Words.datc64".to_owned(), datc64(&words, &word_rows)?),
+            (
+                "Data/UniqueStashLayout.datc64".to_owned(),
+                datc64(&layout, &layout_rows)?,
+            ),
+        ],
+    ))
 }
 
 /// Writes a `PoE 1` install with its client app, and returns the export config and the total
 /// uncompressed byte length of its data bundle. `Bramblejack.dds` is placed last so tests can
 /// zero out its final bundle block without touching tables or other art.
 fn write_poe1_install(root: &Path, layout: Layout) -> Result<(ItemArtConfig, usize), String> {
-    let tables = tables()?;
-    let (spec, tables) = tables.split_first().ok_or("no spec")?;
+    let (schema, tables) = tables()?;
     let mut files: Vec<(&str, Vec<u8>)> = tables
         .iter()
         .map(|(path, bytes)| (path.as_str(), bytes.clone()))
@@ -165,7 +169,6 @@ fn write_poe1_install(root: &Path, layout: Layout) -> Result<(ItemArtConfig, usi
         format!("<dict><key>CFBundleVersion</key><string>{CLIENT_BUILD}</string></dict>")
             .as_bytes(),
     )?;
-    write_file(&root.join(&spec.0), &spec.1)?;
     let install_path = match layout {
         Layout::Folder => install,
         Layout::GgpkV3 | Layout::GgpkV4 => install.join("Content.ggpk"),
@@ -173,11 +176,7 @@ fn write_poe1_install(root: &Path, layout: Layout) -> Result<(ItemArtConfig, usi
     Ok((
         ItemArtConfig {
             game: Game::Poe1,
-            install: GameInstall {
-                install: install_path,
-                spec: root.join(&spec.0),
-                client_build: CLIENT_BUILD,
-            },
+            install: GameInstall::with_schema(install_path, CLIENT_BUILD, schema),
             out_dir: root.join("out/assets/poe1/items"),
         },
         data_len,

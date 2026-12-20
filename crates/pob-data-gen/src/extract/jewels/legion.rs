@@ -6,13 +6,13 @@ use std::collections::{BTreeMap, HashMap};
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 
-use super::descriptions::csd::StatDescriptorTable;
-use super::descriptions::csd_format::{
+use crate::extract::descriptions::csd::StatDescriptorTable;
+use crate::extract::descriptions::csd_format::{
     FormatterLookups, StatRange, describe_stats, describe_stats_with_formatted,
 };
-use super::descriptions::mod_stats::load_item_class_names;
-use super::descriptions::poe1_granted::Poe1ExtraLookups;
-use super::tables::{col_interval, col_key_list, col_str, read_table};
+use crate::extract::descriptions::mod_stats::load_item_class_names;
+use crate::extract::descriptions::poe1_granted::Poe1ExtraLookups;
+use crate::extract::tables::{col_interval, col_key_list, col_str, read_table};
 use crate::game_data::{LegionNodeDef, LegionStat};
 
 /// Game-file Legion passives: substitute nodes and stat additions in `.datc64` row order.

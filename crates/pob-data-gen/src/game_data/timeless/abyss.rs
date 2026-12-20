@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, OnceLock};
 
-use super::timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex};
+use super::{LegionData, LegionNodeDef, LegionStat, TimelessIndex};
 
 /// Jewel type of Zorath, the only Abyss table that groups its data by passive.
 pub const ZORATH: u8 = 11;

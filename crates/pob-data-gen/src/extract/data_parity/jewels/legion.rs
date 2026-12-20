@@ -9,9 +9,9 @@ use serde_json::json;
 use crate::extract::pins::ExtractedTable;
 use crate::game_data::{LegionNodeDef, LegionStat};
 
-use super::compare::FieldDiffs;
-use super::compare::rows::{compare_keyed_rows, push_diff_eq};
-use super::{DataParityReport, check_table_parity};
+use crate::extract::data_parity::compare::FieldDiffs;
+use crate::extract::data_parity::compare::keyed::{compare_keyed_rows, push_diff_eq};
+use crate::extract::data_parity::{DataParityReport, check_table_parity};
 
 /// Compares extracted and upstream Legion passives (`nodes` and `additions`) by row position
 /// against the ledger.
@@ -19,7 +19,7 @@ use super::{DataParityReport, check_table_parity};
 /// # Errors
 ///
 /// Returns an error if reading the ledger or Git inspection fails.
-pub fn check_legion_parity(
+pub(in crate::extract) fn check_legion_parity(
     game: Game,
     extracted: (&[LegionNodeDef], &[LegionNodeDef]),
     upstream: (&[LegionNodeDef], &[LegionNodeDef]),

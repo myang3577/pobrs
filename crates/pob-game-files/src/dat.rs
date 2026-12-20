@@ -2,6 +2,8 @@
 //! data section that starts with eight `0xBB` bytes. Strings and lists in a row are offsets into
 //! the variable data section. The file does not hold its column layout; a schema gives it.
 
+use serde::{Deserialize, Serialize};
+
 use crate::error::Error;
 use crate::reader::{Reader, to_usize};
 
@@ -9,7 +11,7 @@ const DATA_MARKER: [u8; 8] = [0xBB; 8];
 const NULL_KEY: u64 = 0xFEFE_FEFE_FEFE_FEFE;
 
 /// The type of a column, as upstream `spec.lua` names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ColumnType {
     /// 1 byte.
     Bool,

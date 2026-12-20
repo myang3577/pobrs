@@ -6,9 +6,9 @@ use std::path::Path;
 use pob_core::Game;
 use serde_json::json;
 
-use super::compare::rows::{compare_keyed_rows, push_diff_eq};
-use super::compare::{FieldDiffs, ItemDiff};
-use super::{DataParityReport, check_table_parity};
+use crate::extract::data_parity::compare::keyed::{compare_keyed_rows, push_diff_eq};
+use crate::extract::data_parity::compare::{FieldDiffs, ItemDiff};
+use crate::extract::data_parity::{DataParityReport, check_table_parity};
 use crate::extract::pins::ExtractedTable;
 use crate::game_data::CrucibleMod;
 
@@ -17,7 +17,7 @@ use crate::game_data::CrucibleMod;
 /// # Errors
 ///
 /// Returns an error if reading the ledger or Git inspection fails.
-pub fn check_crucible_parity(
+pub(in crate::extract) fn check_crucible_parity(
     extracted: &[CrucibleMod],
     upstream: &[CrucibleMod],
     ledger_root: &Path,

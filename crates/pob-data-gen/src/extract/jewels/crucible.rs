@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use pob_core::Game::Poe1;
 use pob_game_files::{GameFiles, SpecSchema};
 
-use super::descriptions::mod_stats::read_mod_implicit_tags;
-use super::descriptions::poe1_granted::Poe1ExtraLookups;
-use super::tables::{col_int, col_int_list, col_key, col_key_list, col_str, read_table};
+use crate::extract::descriptions::mod_stats::read_mod_implicit_tags;
+use crate::extract::descriptions::poe1_granted::Poe1ExtraLookups;
+use crate::extract::tables::{col_int, col_int_list, col_key, col_key_list, col_str, read_table};
 use crate::game_data::CrucibleMod;
 
 /// Extracts all `PoE` 1 Crucible node modifiers in upstream dropdown order (`Spawn` first, then

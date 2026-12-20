@@ -69,7 +69,16 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
 
 ### 3. Re-export game data and verify exporters
 
-1. Export constants, all passive trees in `trees`, game data, affixes, timeless LUTs, the display
+1. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in
+   `crates/pob-data-gen/schemas/`:
+
+   ```sh
+   mise exec -- task update:schema \
+     POB1_DIR=<path-to-PathOfBuilding> \
+     POB2_DIR=<path-to-PathOfBuilding-PoE2>
+   ```
+
+2. Export constants, all passive trees in `trees`, game data, affixes, timeless LUTs, the display
    lists of the sidebar and the Calcs tab (`display-<game>.json`), and visual assets
    (`assets/<game>/manifest.json` and PNG/atlas sheets, with the tree art of each version in
    `trees`) into the worktree's `data/` directory. Pass absolute upstream paths when working in
@@ -82,14 +91,15 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
-   The game-data export extracts base items, modifier pools, Legion passives, and PoE 1
-   enchantments, cluster jewels, Crucible modifiers, and tattoos from the local installs
-   (`POE1_INSTALL` and `POE2_INSTALL`), and the asset export reads the UI art (and the PoE 2 gem
-   art) from the same installs. Both installs must match the pinned `client_build`. The export also
-   downloads the `tree_art` tags from GitHub. Run `mise exec -- task data:parity` to check
-   extracted tables against upstream.
+   The game-data export extracts `bases`, `mods`, `costs`, `flavour_text`, `essence`, PoE 2
+   `liquid_emotions`, and PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and `tattoos` from
+   both local installs (`POE1_INSTALL` and `POE2_INSTALL`) using the vendored JSON schemas, and the
+   asset export reads the UI art (and the PoE 2 gem art) from the same installs. Both installs must
+   match the pinned `client_build`. The export also downloads the `tree_art` tags from GitHub. Run
+   `mise exec -- task data:parity` to check extracted tables (and `legion`, which the export still
+   takes from upstream's Lua so that it matches the timeless jewel tables) against upstream.
 
-2. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
+3. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
 
    ```sh
    mise exec -- task export:game-files \
@@ -101,10 +111,26 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    Steam folder that holds `Bundles2` instead where needed. Explain a large change in the counts
    of the summary.
 
-3. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
+4. Compare the PoE 1 timeless jewel tables that the port generates from the PoE 1 install and
+   GGG's tree export of `target_tree` with the committed tables (`data/timeless/`, upstream's) and
+   their node index:
+
+   ```sh
+   mise exec -- task check:timeless POB1_DIR=<path-to-PathOfBuilding>
+   ```
+
+   It writes into a scratch folder and changes no committed file. Report the `differing_cells` of
+   each table and the `comparison.index` differences (`size`, `resized`, `local_ids_changed`) in
+   the sync PR. Report each entry of `legion_id_mismatches` too: there, upstream's Legion data or
+   `TIMELESS_ADDITIONS` is behind the client, and `task export:timeless` would fail.
+
+   Do not run `task export:timeless` in a sync. It replaces the committed tables and index, and
+   the parity goldens use upstream's tables. Regenerating needs the owner's decision.
+
+5. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
    with the pinned bundles. An upstream schema change can drop entries without an exporter error.
    Explain every decrease before you continue.
-4. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
+6. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
    due to upstream schema changes, update the exporter and `pob-data-gen` first and add unit tests.
    When upstream renames or removes a constant, update `crates/pob-data-gen/src/constants/` and the
    constants of `crates/pob-fixtures`.

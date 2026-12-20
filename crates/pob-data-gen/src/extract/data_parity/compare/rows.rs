@@ -1,55 +1,82 @@
-//! Generic keyed-row comparison helpers for typed table data parity.
+//! Generic field-by-field row comparison for JSON-projected game data tables.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::{FieldDiffs, ItemDiff};
 
-/// Compares two maps of typed rows keyed by ledger entry ID, calling `diff_row` for each matched
-/// pair and emitting `missing_in_extracted` / `extra_in_extracted` for unmatched IDs.
-pub(crate) fn compare_keyed_rows<T: Serialize>(
-    extracted: &BTreeMap<String, T>,
-    upstream: &BTreeMap<String, T>,
-    diff_row: impl Fn(&T, &T) -> FieldDiffs,
+/// Compares two maps of `id -> JSON object` field by field using exact JSON equality.
+#[must_use]
+pub(in crate::extract::data_parity) fn compare_json_rows(
+    extracted: &BTreeMap<String, Value>,
+    upstream: &BTreeMap<String, Value>,
 ) -> BTreeMap<String, ItemDiff> {
-    let ids: BTreeSet<&String> = extracted.keys().chain(upstream.keys()).collect();
-    let mut diffs = BTreeMap::new();
-    for id in ids {
-        let (kind, fields) = match (extracted.get(id), upstream.get(id)) {
-            (Some(ext), Some(up)) => ("field_mismatch", diff_row(ext, up)),
-            (None, Some(up)) => (
-                "missing_in_extracted",
-                FieldDiffs::from([("row".to_owned(), [Value::Null, json!(up)])]),
-            ),
-            (Some(ext), None) => (
-                "extra_in_extracted",
-                FieldDiffs::from([("row".to_owned(), [json!(ext), Value::Null])]),
-            ),
-            (None, None) => continue,
-        };
-        if !fields.is_empty() {
-            diffs.insert(
-                id.clone(),
-                ItemDiff {
-                    kind: kind.to_owned(),
-                    fields,
-                },
-            );
-        }
-    }
-    diffs
+    compare_json_rows_with(extracted, upstream, |_, ext, up| ext == up)
 }
 
-/// Inserts a field diff when `ext != up`.
-pub(crate) fn push_diff_eq<T: PartialEq + Serialize>(
-    diffs: &mut FieldDiffs,
-    field: &str,
-    ext: &T,
-    up: &T,
-) {
-    if ext != up {
-        diffs.insert(field.to_owned(), [json!(ext), json!(up)]);
-    }
+/// Compares two maps of `id -> JSON object` field by field, using `field_equal` to decide
+/// whether a field's extracted and upstream values match.
+#[must_use]
+pub(in crate::extract::data_parity) fn compare_json_rows_with(
+    extracted: &BTreeMap<String, Value>,
+    upstream: &BTreeMap<String, Value>,
+    field_equal: impl Fn(&str, Option<&Value>, Option<&Value>) -> bool,
+) -> BTreeMap<String, ItemDiff> {
+    let ids: BTreeSet<_> = extracted.keys().chain(upstream.keys()).collect();
+    ids.into_iter()
+        .filter_map(|id| {
+            let (kind, fields) = match (extracted.get(id), upstream.get(id)) {
+                (Some(ext), Some(up)) => {
+                    ("field_mismatch", diff_json_fields(ext, up, &field_equal))
+                }
+                (None, Some(up)) => ("missing_in_extracted", row_diff(Value::Null, up.clone())),
+                (Some(ext), None) => ("extra_in_extracted", row_diff(ext.clone(), Value::Null)),
+                (None, None) => return None,
+            };
+            (!fields.is_empty()).then(|| {
+                (
+                    id.clone(),
+                    ItemDiff {
+                        kind: kind.to_owned(),
+                        fields,
+                    },
+                )
+            })
+        })
+        .collect()
+}
+
+fn row_diff(extracted: Value, upstream: Value) -> FieldDiffs {
+    FieldDiffs::from([("row".to_owned(), [extracted, upstream])])
+}
+
+pub(in crate::extract::data_parity) fn diff_json_fields(
+    extracted: &Value,
+    upstream: &Value,
+    field_equal: impl Fn(&str, Option<&Value>, Option<&Value>) -> bool,
+) -> FieldDiffs {
+    let (Some(ext_obj), Some(up_obj)) = (extracted.as_object(), upstream.as_object()) else {
+        return if extracted == upstream {
+            FieldDiffs::new()
+        } else {
+            row_diff(extracted.clone(), upstream.clone())
+        };
+    };
+    let keys: BTreeSet<_> = ext_obj.keys().chain(up_obj.keys()).collect();
+    keys.into_iter()
+        .filter_map(|key| {
+            let ext = ext_obj.get(key);
+            let up = up_obj.get(key);
+            (!field_equal(key, ext, up)).then(|| {
+                (
+                    key.clone(),
+                    [
+                        ext.cloned().unwrap_or(Value::Null),
+                        up.cloned().unwrap_or(Value::Null),
+                    ],
+                )
+            })
+        })
+        .collect()
 }

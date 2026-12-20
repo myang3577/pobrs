@@ -71,6 +71,28 @@ tasks:
       - ./tools/data-gen/export_item_art.sh poe1 "{{.POB1_DIR}}" "{{.POE1_INSTALL}}" data
       - ./tools/data-gen/export_item_art.sh poe2 "{{.POB2_DIR}}" "{{.POE2_INSTALL}}" data
 
+  export:timeless:
+    desc: Regenerate the PoE 1 timeless jewel tables into data (only on the owner's decision)
+    requires:
+      vars: [POB1_DIR]
+    vars:
+      SUPPORT: '{{env "HOME"}}/Library/Application Support'
+      POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
+    cmds:
+      - cargo build --quiet --release --locked -p pob-data-gen --features game-files
+      - ./tools/data-gen/timeless.sh export "{{.POB1_DIR}}" "{{.POE1_INSTALL}}" data
+
+  check:timeless:
+    desc: Compare newly generated PoE 1 timeless jewel tables with the committed ones (read only)
+    requires:
+      vars: [POB1_DIR]
+    vars:
+      SUPPORT: '{{env "HOME"}}/Library/Application Support'
+      POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
+    cmds:
+      - cargo build --quiet --release --locked -p pob-data-gen --features game-files
+      - ./tools/data-gen/timeless.sh check "{{.POB1_DIR}}" "{{.POE1_INSTALL}}" data
+
   export:prep:
     desc: Build pob-data-gen once and ensure the parity Docker image exists before export
     internal: true
@@ -221,6 +243,21 @@ tasks:
     desc: Compare game-file extracted tables with upstream's export and the data parity ledger
     cmds:
       - ./tools/data-gen/check_data_parity.sh
+
+  update:schema:
+    desc: Regenerate the vendored .datc64 JSON schemas from upstream spec.lua files
+    requires:
+      vars: [POB1_DIR, POB2_DIR]
+    cmds:
+      - cargo build --quiet --release --locked -p pob-data-gen --features game-files
+      - >-
+        ./target/release/pob-data-gen convert-schema
+        "{{.POB1_DIR}}/src/Export/spec.lua"
+        crates/pob-data-gen/schemas/poe1.json
+      - >-
+        ./target/release/pob-data-gen convert-schema
+        "{{.POB2_DIR}}/src/Export/spec.lua"
+        crates/pob-data-gen/schemas/poe2.json
 
   format:
     desc: Apply repoctl fixes

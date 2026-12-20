@@ -13,6 +13,14 @@ pub enum ExtractedTable {
     Bases,
     /// Item modifier pools and modifier value rules.
     Mods,
+    /// Skill cost resources (`Data/Costs.lua`).
+    Costs,
+    /// Unique item flavour text and `PoE` 2 origins (`Data/FlavourText.lua`).
+    FlavourText,
+    /// Essence crafting mappings (`Data/Essence.lua`).
+    Essence,
+    /// `PoE` 2 Liquid Emotion jewel crafting mappings (`Data/LiquidEmotions.lua`).
+    LiquidEmotions,
     /// `PoE` 1 item enchantments by skill and source.
     Enchantments,
     /// `PoE` 1 cluster jewel base definitions and enchantment skills.
@@ -21,7 +29,8 @@ pub enum ExtractedTable {
     Crucible,
     /// `PoE` 1 tattoos and runegrafts.
     Tattoos,
-    /// Timeless jewel substitute and addition passives.
+    /// Timeless jewel substitute and addition passives. Data parity checks it, but the export
+    /// keeps upstream's table, which matches the committed timeless jewel tables.
     Legion,
 }
 
@@ -32,11 +41,31 @@ impl ExtractedTable {
         match self {
             Self::Bases => "bases",
             Self::Mods => "mods",
+            Self::Costs => "costs",
+            Self::FlavourText => "flavour_text",
+            Self::Essence => "essence",
+            Self::LiquidEmotions => "liquid_emotions",
             Self::Enchantments => "enchantments",
             Self::ClusterJewels => "cluster_jewels",
             Self::Crucible => "crucible",
             Self::Tattoos => "tattoos",
             Self::Legion => "legion",
+        }
+    }
+
+    /// The only game that has the table, when the other game does not.
+    const fn only_game(self) -> Option<Game> {
+        match self {
+            Self::Enchantments | Self::ClusterJewels | Self::Crucible | Self::Tattoos => {
+                Some(Game::Poe1)
+            }
+            Self::LiquidEmotions => Some(Game::Poe2),
+            Self::Bases
+            | Self::Mods
+            | Self::Costs
+            | Self::FlavourText
+            | Self::Essence
+            | Self::Legion => None,
         }
     }
 }
@@ -82,24 +111,31 @@ pub fn parse_pins(text: &str) -> Result<BTreeMap<String, Pin>, String> {
                 "{PINS_PATH}: [{section}] needs a game client_build for extracted_tables"
             ));
         }
-        if section == "poe2"
-            && let Some(table) = pin.extracted_tables.iter().find(|t| {
-                matches!(
-                    t,
-                    ExtractedTable::Enchantments
-                        | ExtractedTable::ClusterJewels
-                        | ExtractedTable::Crucible
-                        | ExtractedTable::Tattoos
-                )
-            })
+        check_extracted_tables(section, pin)?;
+    }
+    Ok(pins)
+}
+
+/// Rejects tables that the section's game does not have, and `legion`, which the export keeps
+/// from upstream.
+fn check_extracted_tables(section: &str, pin: &Pin) -> Result<(), String> {
+    for &table in &pin.extracted_tables {
+        if table == ExtractedTable::Legion {
+            return Err(format!(
+                "{PINS_PATH}: [{section}] cannot extract legion: the timeless jewel tables \
+                 use upstream's rows"
+            ));
+        }
+        if let Some(only) = table.only_game()
+            && only.as_str() != section
         {
             return Err(format!(
-                "{PINS_PATH}: [poe2] does not support PoE 1 table '{}'",
+                "{PINS_PATH}: [{section}] cannot enable {only}-only table {}",
                 table.as_str()
             ));
         }
     }
-    Ok(pins)
+    Ok(())
 }
 
 /// Returns the pin of a game.
@@ -121,6 +157,8 @@ mod tests {
         for config in [
             "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['unknown']",
             "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['tattoos']",
+            "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = ['liquid_emotions']",
+            "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = ['legion']",
             "[poe2]\ncommit = 'c'\nextracted_tables = ['bases']",
             "[parity]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['bases']",
             "[other]\ncommit = 'c'",

@@ -6,11 +6,11 @@ use std::path::Path;
 use pob_core::Game;
 use serde::Serialize;
 
-use super::{
+use crate::extract::data_parity::{
     DataParityReport, check_table_parity,
     compare::{
         FieldDiffs,
-        rows::{compare_keyed_rows, push_diff_eq},
+        keyed::{compare_keyed_rows, push_diff_eq},
     },
 };
 use crate::extract::pins::ExtractedTable;
@@ -40,7 +40,7 @@ enum ClusterRow {
 /// # Errors
 ///
 /// Returns an error if reading the ledger or Git inspection fails.
-pub fn check_cluster_jewels_parity(
+pub(in crate::extract) fn check_cluster_jewels_parity(
     extracted: &[ClusterJewelDef],
     upstream: &[ClusterJewelDef],
     ledger_root: &Path,

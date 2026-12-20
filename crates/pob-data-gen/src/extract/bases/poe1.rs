@@ -11,6 +11,7 @@ use crate::extract::descriptions::csd::StatDescriptorTable;
 use crate::extract::descriptions::csd_format::{StatRange, describe_stats, lua_round};
 use crate::extract::descriptions::mod_stats::{read_mod_implicit_tags, read_mod_stats};
 use crate::extract::descriptions::poe1_granted::Poe1ExtraLookups;
+use crate::extract::flavour_text::clean_and_split_flavour_text;
 use crate::extract::tables::{
     col_int, col_int_list, col_key, col_key_list, col_str, index_by_key, index_by_str,
     read_optional_table, read_table,
@@ -335,62 +336,6 @@ fn read_flavour_text(tables: &Poe1Tables, row: DatRow<'_>) -> Result<Vec<String>
     };
     let raw = col_str(flavour_row, "Text")?;
     Ok(clean_and_split_flavour_text(&raw))
-}
-
-/// Ports upstream `bases.lua` `cleanAndSplit` for `FlavourText.Text`.
-fn clean_and_split_flavour_text(raw: &str) -> Vec<String> {
-    let normalized = raw.replace("\r\n", "\n").replace("<default>", "\n^8");
-    let mut lines: Vec<String> = Vec::new();
-    for part in normalized.split('\n') {
-        let trimmed = part.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let cleaned = strip_angle_tags(&unwrap_braces(trimmed));
-        let line = cleaned.trim();
-        if line.starts_with("^8") && lines.last().is_none_or(|prev| !prev.is_empty()) {
-            lines.push(String::new());
-        }
-        if !line.is_empty() {
-            lines.push(line.to_owned());
-        }
-    }
-    lines
-}
-
-fn unwrap_braces(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    let mut rest = input;
-    while let Some(open) = rest.find('{') {
-        out.push_str(&rest[..open]);
-        let after_open = &rest[open + 1..];
-        if let Some(close) = after_open.find('}') {
-            out.push_str(&after_open[..close]);
-            rest = &after_open[close + 1..];
-        } else {
-            out.push('{');
-            rest = after_open;
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-fn strip_angle_tags(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    let mut rest = input;
-    while let Some(open) = rest.find("<<") {
-        out.push_str(&rest[..open]);
-        let after_open = &rest[open + 2..];
-        if let Some(close) = after_open.find(">>") {
-            rest = &after_open[close + 2..];
-        } else {
-            out.push_str("<<");
-            rest = after_open;
-        }
-    }
-    out.push_str(rest);
-    out
 }
 
 #[cfg(test)]

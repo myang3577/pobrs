@@ -15,23 +15,7 @@ fn write_executable(path: &Path, script: &str) -> std::io::Result<()> {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755))
 }
 
-#[test]
-fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dyn std::error::Error>>
-{
-    let fixture = DesktopFixture::new("export_bundle")?;
-    let root = fixture.root();
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/data-gen");
-    let tools = root.join("tools/data-gen");
-    let release = root.join("target/release");
-    let out = root.join("data");
-    let pins = root.join("docs/upstream-pins.toml");
-    for dir in [&tools, &release, &out, &root.join("docs")] {
-        fs::create_dir_all(dir)?;
-    }
-    for name in ["export_game_data.sh", "pins.sh"] {
-        fs::copy(source.join(name), tools.join(name))?;
-    }
-
+fn write_fake_tools(tools: &Path, release: &Path) -> std::io::Result<()> {
     // Replace Docker and the upstream checkout. Run the real extraction and bundle validation.
     write_executable(
         &tools.join("git"),
@@ -58,11 +42,30 @@ fi
         r#"#!/bin/bash
 case "$1" in
   merge-runes|merge-uniques) exit 0;;
-  prepare-extracted-mods|merge-extracted-tables) exec "$EXPORT_TEST_BIN" "$@";;
+  prepare-extracted-*|merge-extracted-tables) exec "$EXPORT_TEST_BIN" "$@";;
   *) exit 1;;
 esac
 "#,
-    )?;
+    )
+}
+
+#[test]
+fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dyn std::error::Error>>
+{
+    let fixture = DesktopFixture::new("export_bundle")?;
+    let root = fixture.root();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/data-gen");
+    let tools = root.join("tools/data-gen");
+    let release = root.join("target/release");
+    let out = root.join("data");
+    let pins = root.join("docs/upstream-pins.toml");
+    for dir in [&tools, &release, &out, &root.join("docs")] {
+        fs::create_dir_all(dir)?;
+    }
+    for name in ["export_game_data.sh", "pins.sh"] {
+        fs::copy(source.join(name), tools.join(name))?;
+    }
+    write_fake_tools(&tools, &release)?;
 
     let bundle = |base| {
         pob_fixtures::complete_game_data(json!({
@@ -95,7 +98,14 @@ esac
     };
 
     let pin = "[poe2]\ncommit = \"test\"\nclient_build = 334416\n";
-    for table in ["bases", "mods", "legion"] {
+    for table in [
+        "bases",
+        "mods",
+        "costs",
+        "flavour_text",
+        "essence",
+        "liquid_emotions",
+    ] {
         fs::write(&pins, format!("{pin}extracted_tables = ['{table}']\n"))?;
         let failed = export()?;
         assert!(!failed.status.success());

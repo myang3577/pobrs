@@ -81,8 +81,10 @@ It fails in these conditions:
 - The ledger has an entry that it did not have when the branch left the local `origin/main`.
   A change to a pinned `commit` in `docs/upstream-pins.toml` allows additions. A change to the
   extraction source of a table permits additions only for the affected game and matrix cases:
-  `<game>/bases/<case>` for `bases`, and `<game>/mods/<case>` for `mods`, `enchantments`,
-  `cluster_jewels`, `crucible`, `tattoos`, and `legion`. The check lists the new entries.
+  `<game>/bases/<case>` for `bases`, `<game>/mods/<case>` for `mods`, `essence`,
+  `liquid_emotions`, `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`,
+  `<game>/skills/<case>` for `costs`, and `<game>/uniques/<case>` for `flavour_text`. The check
+  lists the new entries.
 
 The check needs about 5 seconds. The `parity` Cargo profile keeps the build short after a change:
 it is a release build that is incremental.

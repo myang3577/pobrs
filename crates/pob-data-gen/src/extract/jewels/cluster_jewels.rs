@@ -6,12 +6,12 @@ use std::collections::{BTreeMap, HashMap};
 use pob_core::Game::Poe1;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 
-use super::descriptions::{
+use crate::extract::descriptions::{
     csd::StatDescriptorTable,
     csd_format::{StatRange, describe_stats},
     poe1_granted::Poe1ExtraLookups,
 };
-use super::tables::{col_int, col_key, col_key_list, col_str, read_table};
+use crate::extract::tables::{col_int, col_key, col_key_list, col_str, read_table};
 use crate::game_data::{ClusterJewelDef, ClusterJewelSkillDef};
 
 /// Extracts all `PoE` 1 cluster jewel definitions from an open game install.

@@ -5,9 +5,11 @@ use std::path::Path;
 
 use pob_core::Game;
 
-use super::compare::FieldDiffs;
-use super::compare::rows::{compare_keyed_rows, push_diff_eq};
-use super::{DataParityReport, check_table_parity};
+use crate::extract::data_parity::compare::{
+    FieldDiffs,
+    keyed::{compare_keyed_rows, push_diff_eq},
+};
+use crate::extract::data_parity::{DataParityReport, check_table_parity};
 use crate::extract::pins::ExtractedTable;
 use crate::game_data::EnchantmentCatalog;
 
@@ -16,7 +18,7 @@ use crate::game_data::EnchantmentCatalog;
 /// # Errors
 ///
 /// Returns an error if reading the ledger or Git inspection fails.
-pub fn check_enchantments_parity(
+pub(in crate::extract) fn check_enchantments_parity(
     extracted: &EnchantmentCatalog,
     upstream: &EnchantmentCatalog,
     ledger_root: &Path,
@@ -68,8 +70,8 @@ fn catalog_rows(catalog: &EnchantmentCatalog) -> BTreeMap<String, Vec<String>> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::compare::ItemDiff;
     use super::*;
+    use crate::extract::data_parity::compare::ItemDiff;
     use crate::game_data::EnchantmentSourceDef;
 
     #[test]
