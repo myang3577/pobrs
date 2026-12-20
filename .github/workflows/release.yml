@@ -171,10 +171,20 @@ jobs:
                 }
               }
             }' > dist/latest.json
-      - name: Install minisign
+      - name: Install minisign 2.0.1
+        env:
+          MINISIGN_VERSION: 2.0.1
+          MINISIGN_SHA256: a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends minisign
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp_dir"' EXIT
+          base="https://github.com/jedisct1/minisign/releases/download/${MINISIGN_VERSION}"
+          asset="minisign-${MINISIGN_VERSION}-linux.tar.gz"
+          curl -fsSL "${base}/${asset}" -o "$tmp_dir/$asset"
+          printf '%s  %s\n' "$MINISIGN_SHA256" "$tmp_dir/$asset" | sha256sum -c -
+          tar -xzf "$tmp_dir/$asset" -C "$tmp_dir" minisign-linux/x86_64/minisign
+          sudo install -m 0755 "$tmp_dir/minisign-linux/x86_64/minisign" /usr/local/bin/minisign
+          minisign -v
       - name: Sign update manifest
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
@@ -183,7 +193,7 @@ jobs:
           key_file="$(mktemp)"
           trap 'rm -f -- "$key_file"' EXIT
           printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key_file"
-          minisign -S -s "$key_file" -m dist/latest.json -x dist/latest.json.minisig
+          minisign -S -s "$key_file" -x dist/latest.json.minisig -m dist/latest.json
           rm -f -- "$key_file"
           if [ ! -s dist/latest.json.minisig ]; then
             echo "Expected non-empty dist/latest.json.minisig" >&2
