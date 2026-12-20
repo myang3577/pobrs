@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Export a normalized constants JSON file (Misc.lua constants and SkillStatMap.lua) from a
-# pinned PoB repo via Docker.
+# pinned PoB repo via Docker. The Misc.lua tables come from the game install when
+# docs/upstream-pins.toml extracts them.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,9 +13,10 @@ IMAGE="pobrs-lua-parity:latest"
 GAME="${1:-}"
 POB_REPO_RAW="${2:-}"
 OUT_DIR_RAW="${3:-}"
+INSTALL="${4:-}"
 
-if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" ]]; then
-  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir>" >&2
+if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" || -z "$INSTALL" ]]; then
+  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir> <Content.ggpk or Steam folder>" >&2
   exit 2
 fi
 
@@ -46,12 +48,20 @@ mkdir -p "$OUT_DIR_RAW"
 OUT_DIR="$(cd "$OUT_DIR_RAW" && pwd)"
 OUT_NAME="constants-${GAME}.json"
 
+# The Lua export reads each `<table>.json` here in place of its upstream `Data/*.lua` file.
+STAGE="$(mktemp -d "$OUT_DIR/.extracted-${GAME}.XXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
+"$DATA_GEN_BIN" prepare-extracted-data-files "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE"
+
 docker run --rm \
   --network none \
   -v "$POB_REPO:/pob:ro" \
   -v "$SCRIPT_DIR:/tools:ro" \
   -v "$OUT_DIR:/out:rw" \
+  -v "$STAGE:/extracted:ro" \
   -w /pob/src \
+  -e "LUA_PATH=/pob/runtime/lua/?.lua;;" \
+  -e "EXTRACTED_DIR=/extracted" \
   -e "POB_GAME=$GAME" \
   -e "POB_COMMIT=$COMMIT" \
   -e "POB_SRC=/pob/src" \

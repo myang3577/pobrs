@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Export the trade search data (trade stats of mods, pseudo stats, currency names) from a pinned
 # PoB repo via Docker. The PoE 1 export loads the whole application for the stat descriptions.
+# The currency names come from the game install when docs/upstream-pins.toml extracts them.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source-path=SCRIPTDIR
 source "$SCRIPT_DIR/pins.sh"
 IMAGE="pobrs-lua-parity:latest"
@@ -11,9 +13,10 @@ IMAGE="pobrs-lua-parity:latest"
 GAME="${1:-}"
 POB_REPO_RAW="${2:-}"
 OUT_DIR_RAW="${3:-}"
+INSTALL="${4:-}"
 
-if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" ]]; then
-  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir>" >&2
+if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" || -z "$INSTALL" ]]; then
+  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir> <Content.ggpk or Steam folder>" >&2
   exit 2
 fi
 
@@ -39,15 +42,28 @@ mkdir -p "$OUT_DIR_RAW"
 OUT_DIR="$(cd "$OUT_DIR_RAW" && pwd)"
 OUT_NAME="trade-${GAME}.json"
 
+DATA_GEN_BIN="$REPO_ROOT/target/release/pob-data-gen"
+if [[ ! -x "$DATA_GEN_BIN" ]]; then
+  echo "ERROR: $DATA_GEN_BIN not found (build pob-data-gen --release --features game-files first)" >&2
+  exit 1
+fi
+
+# The Lua export reads each `<table>.json` here in place of its upstream `Data/*.lua` file.
+STAGE="$(mktemp -d "$OUT_DIR/.extracted-${GAME}.XXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
+"$DATA_GEN_BIN" prepare-extracted-data-files "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE"
+
 docker run --rm \
   --network none \
   -u "$(id -u):$(id -g)" \
   -v "$POB_REPO:/pob:ro" \
   -v "$SCRIPT_DIR:/tools:ro" \
   -v "$OUT_DIR:/out:rw" \
+  -v "$STAGE:/extracted:ro" \
   -w /pob/src \
   -e CI=true \
   -e 'LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;' \
+  -e "EXTRACTED_DIR=/extracted" \
   -e "POB_GAME=$GAME" \
   -e "POB_COMMIT=$COMMIT" \
   -e "POB_SRC=/pob/src" \

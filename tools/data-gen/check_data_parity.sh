@@ -72,6 +72,7 @@ export_reference() {
     -e "POB_GAME=$game" \
     -e "BASES_OUT=/out/$game-upstream-bases.json" \
     -e "MODS_OUT=/out/$game-upstream-mods.json" \
+    -e "DATA_FILES_OUT=/out/$game-upstream-data-files" \
     -e "COSTS_OUT=/out/$game-upstream-costs.json" \
     -e "FLAVOUR_TEXT_OUT=/out/$game-upstream-flavour-text.json" \
     -e "ESSENCE_OUT=/out/$game-upstream-essence.json" \
@@ -90,6 +91,14 @@ check_game() {
   if export_reference "$game" "$repo" bases; then
     "$DATA_GEN_BIN" data-parity "$game" "$install" "$client_build" \
       "$TMP_DIR/$game-upstream-bases.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  mkdir -p "$TMP_DIR/$game-upstream-data-files"
+  if export_reference "$game" "$repo" data_files; then
+    "$DATA_GEN_BIN" data-parity-data-files "$game" "$install" "$client_build" \
+      "$repo/src" "$TMP_DIR/$game-upstream-data-files" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
     status=1
   fi

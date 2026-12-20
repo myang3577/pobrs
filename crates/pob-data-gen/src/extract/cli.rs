@@ -7,6 +7,8 @@ use pob_core::Game;
 use serde_json::{Value, json};
 
 use super::costs::extract_costs;
+use super::data_files::cli::dispatch_data_file_cli;
+use super::data_files::extract_runes;
 use super::data_parity::mods::check_mods_parity;
 use super::data_parity::small::{
     check_costs_parity, check_essence_parity, check_flavour_text_parity,
@@ -24,7 +26,20 @@ use crate::extract::data_parity::{DataParityReport, check_bases_parity};
 use crate::extract::pins::{ExtractedTable, game_pin, parse_pins};
 use crate::game_data::{BaseItemDef, GameDataBundle};
 
-fn parse_build(value: &str) -> Result<u32, String> {
+/// Parses a command-line game name (`poe1` or `poe2`).
+///
+/// # Errors
+///
+/// Returns an error for any other name.
+pub fn parse_game(value: &str) -> Result<Game, String> {
+    match value {
+        "poe1" => Ok(Game::Poe1),
+        "poe2" => Ok(Game::Poe2),
+        other => Err(format!("unknown game '{other}' (expected poe1 or poe2)")),
+    }
+}
+
+pub(super) fn parse_build(value: &str) -> Result<u32, String> {
     value
         .parse()
         .map_err(|err| format!("invalid client build '{value}': {err}"))
@@ -87,7 +102,7 @@ pub fn run_data_parity(game: Game, args: [&str; 5]) -> Result<(Value, Option<Str
     Ok(parity_summary(&report))
 }
 
-fn parity_summary(report: &DataParityReport) -> (Value, Option<String>) {
+pub(super) fn parity_summary(report: &DataParityReport) -> (Value, Option<String>) {
     let summary = json!({
         "game": report.game,
         "table": report.table,
@@ -194,6 +209,14 @@ fn merge_extracted_tables(
         )?;
         replace_json_table(data_path, ExtractedTable::FlavourText.as_str(), &flavour)?;
     }
+    if let Some(client_build) = pin.extracted_build(ExtractedTable::Runes) {
+        let install = GameInstall::vendored(PathBuf::from(install), client_build).open(game)?;
+        replace_json_table(
+            data_path,
+            ExtractedTable::Runes.as_str(),
+            &extract_runes(&install)?,
+        )?;
+    }
     if game == Game::Poe1 {
         merge_jewel_tables(pin, install, data_path)?;
     }
@@ -207,7 +230,9 @@ fn merge_extracted_tables(
     Ok(json!({ "base_count": bundle.bases.len() }))
 }
 
-fn read_pins(path: &str) -> Result<std::collections::BTreeMap<String, super::pins::Pin>, String> {
+pub(super) fn read_pins(
+    path: &str,
+) -> Result<std::collections::BTreeMap<String, super::pins::Pin>, String> {
     let text = fs::read_to_string(path).map_err(|err| format!("failed to read {path}: {err}"))?;
     parse_pins(&text)
 }
@@ -307,11 +332,6 @@ fn dispatch_small_parity(
 /// Returns `None` when `args` does not match an extraction subcommand.
 #[must_use]
 pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<String>), String>> {
-    let parse_game = |value: &str| match value {
-        "poe1" => Ok(Game::Poe1),
-        "poe2" => Ok(Game::Poe2),
-        other => Err(format!("unknown game '{other}' (expected poe1 or poe2)")),
-    };
     match args {
         [cmd, spec_lua, out_json] if cmd == "convert-schema" => Some(
             convert_spec_lua_to_json(Path::new(spec_lua), Path::new(out_json)).map(
@@ -401,7 +421,7 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
             Err(err) if cmd.starts_with("data-parity-") => Some(Err(err)),
             Err(_) => None,
         },
-        _ => None,
+        _ => dispatch_data_file_cli(args),
     }
 }
 

@@ -14,7 +14,7 @@ local function sorted_string_keys(tbl)
 	return keys
 end
 
-return function(src, codec, array, gems)
+return function(src, codec, array, gems, load_data_file)
 	local effect_by_game_id = {}
 	for _, id in ipairs(sorted_string_keys(gems)) do
 		local gem = gems[id]
@@ -23,7 +23,7 @@ return function(src, codec, array, gems)
 		end
 	end
 
-	local raw = dofile(src .. "/Data/CharacterMeleeSkills.lua")
+	local raw = load_data_file(src, "character_melee_skills")
 	local main_parts = {}
 	for _, main_class in ipairs(sorted_string_keys(raw)) do
 		local off_parts = {}
@@ -41,7 +41,7 @@ return function(src, codec, array, gems)
 		main_parts[#main_parts + 1] = codec.str(main_class) .. ":{" .. table.concat(off_parts, ",") .. "}"
 	end
 	assert(#main_parts > 0, "no resolved entries in Data/CharacterMeleeSkills.lua")
-	local display = dofile(src .. "/Data/CharacterSkillDisplayMods.lua")
+	local display = load_data_file(src, "character_skill_display_mods")
 	local display_parts = {}
 	for _, item_type in ipairs(sorted_string_keys(display)) do
 		local lines = {}

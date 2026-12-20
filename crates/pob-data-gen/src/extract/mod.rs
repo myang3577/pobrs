@@ -5,6 +5,8 @@ pub mod bases;
 pub mod cli;
 #[cfg(feature = "game-files")]
 mod costs;
+#[cfg(feature = "game-files")]
+mod data_files;
 pub mod data_parity;
 #[cfg(feature = "game-files")]
 mod descriptions;

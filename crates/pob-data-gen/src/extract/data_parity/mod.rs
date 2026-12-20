@@ -4,6 +4,8 @@
 
 mod compare;
 #[cfg(feature = "game-files")]
+pub(super) mod data_files;
+#[cfg(feature = "game-files")]
 pub(super) mod jewels;
 mod ledger;
 #[cfg(feature = "game-files")]
