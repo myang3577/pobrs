@@ -51,8 +51,7 @@ fi
 # The Lua export reads each `<table>.json` here in place of its upstream `Data/*.lua` file.
 STAGE="$(mktemp -d "$OUT_DIR/.extracted-${GAME}.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
-"$DATA_GEN_BIN" prepare-extracted-data-files "$GAME" "$PINS_FILE" "$INSTALL" \
-  "$POB_REPO/src/Export/spec.lua" "$STAGE"
+"$DATA_GEN_BIN" prepare-extracted-data-files "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE"
 
 docker run --rm \
   --network none \

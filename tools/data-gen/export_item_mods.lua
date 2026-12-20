@@ -1,9 +1,8 @@
 -- Encodes item affix pools (`ModExplicit`, `ModMaster`, `ModJewel*`, `ModFlask`, `ModTincture`,
--- `ModGraft`, `ModCharm`)
--- and PoE 1 cluster jewel definitions (`ClusterJewels.lua`) as JSON fragments for the game data
--- bundle, and the value rules of modifier lines (`ModScalability.lua`). Returns a function
--- `(game, src, codec, array, craft_sources, load_mods, load_data_file) -> affixes_json, clusters_json,
--- counts, scalability_json`.
+-- `ModGraft`, `ModCharm`) as JSON fragments for the game data bundle, and the value rules of
+-- modifier lines (`ModScalability.lua`). Returns a function
+-- `(game, src, codec, array, craft_sources, load_mods, load_data_file) -> affixes_json,
+-- affix_count, scalability_json`.
 
 local AFFIX_TYPES = {
 	Prefix = "prefix",
@@ -41,12 +40,6 @@ local POE2_MOD_SOURCES = {
 	{ source = "flask", file = "ModFlask", keyed = true },
 	{ source = "charm", file = "ModCharm", keyed = true },
 	{ source = "prosperos_coin", file = "ModAssassinCoin", keyed = true },
-}
-
-local CLUSTER_LIMITS = {
-	Small = { max_notables = 1, max_sockets = 0 },
-	Medium = { max_notables = 2, max_sockets = 1 },
-	Large = { max_notables = 3, max_sockets = 2 },
 }
 
 local RADIUS_NODE_PREFIXES = {
@@ -228,51 +221,6 @@ local function export_affixes(game, src, codec, array, craft_sources, load_mods,
 	return "[\n" .. table.concat(encoded, ",\n") .. "\n]", #encoded
 end
 
-local function encode_cluster_skill(id, skill, codec, array)
-	local str = codec.str
-	return encode_obj({
-		{ "id", str(id) },
-		{ "name", str(assert(skill.name, id .. " has no name")) },
-		{ "tag", str(assert(skill.tag, id .. " has no tag")) },
-		{ "stats", array(assert(skill.stats, id .. " has no stats"), str) },
-		{ "enchant", array(assert(skill.enchant, id .. " has no enchant"), str) },
-	}, str)
-end
-
-local function export_cluster_jewels(src, codec, array)
-	local data = dofile(src .. "/Data/ClusterJewels.lua")
-	local base_names = sorted_string_keys(data.jewels)
-	table.sort(base_names, function(a, b)
-		local sa = assert(data.jewels[a].sizeIndex, a .. " has no sizeIndex")
-		local sb = assert(data.jewels[b].sizeIndex, b .. " has no sizeIndex")
-		if sa ~= sb then
-			return sa < sb
-		end
-		return a < b
-	end)
-	local str, num = codec.str, codec.num
-	local encoded = {}
-	for _, base_name in ipairs(base_names) do
-		local jewel = data.jewels[base_name]
-		local limits = assert(CLUSTER_LIMITS[jewel.size], "no limits for the size of " .. base_name)
-		local skill_ids = sorted_string_keys(jewel.skills)
-		local skills = {}
-		for i, skill_id in ipairs(skill_ids) do
-			skills[i] = encode_cluster_skill(skill_id, jewel.skills[skill_id], codec, array)
-		end
-		encoded[#encoded + 1] = encode_obj({
-			{ "base_name", str(base_name) },
-			{ "size", str(jewel.size) },
-			{ "min_nodes", num(jewel.minNodes) },
-			{ "max_nodes", num(jewel.maxNodes) },
-			{ "max_notables", num(limits.max_notables) },
-			{ "max_sockets", num(limits.max_sockets) },
-			{ "skills", "[" .. table.concat(skills, ",") .. "]" },
-		}, str)
-	end
-	return "[\n" .. table.concat(encoded, ",\n") .. "\n]", #encoded
-end
-
 -- The rules for rolls and magnitudes of each modifier line, as a JSON object.
 local function export_mod_scalability(load_mods, codec, array)
 	local tbl = load_mods("ModScalability")
@@ -292,9 +240,5 @@ end
 return function(game, src, codec, array, craft_sources, load_mods, load_data_file)
 	local affixes_json, affix_count =
 		export_affixes(game, src, codec, array, craft_sources, load_mods, load_data_file)
-	local clusters_json, cluster_count = nil, 0
-	if game == "poe1" then
-		clusters_json, cluster_count = export_cluster_jewels(src, codec, array)
-	end
-	return affixes_json, clusters_json, affix_count, cluster_count, export_mod_scalability(load_mods, codec, array)
+	return affixes_json, affix_count, export_mod_scalability(load_mods, codec, array)
 end

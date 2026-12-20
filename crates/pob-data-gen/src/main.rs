@@ -13,7 +13,7 @@ use pob_data_gen::assets::game_files::GameInstall;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::display::DisplayData;
-use pob_data_gen::extract::cli::replace_json_table as replace_table;
+use pob_data_gen::extract::cli::{parse_game, replace_json_table as replace_table};
 use pob_data_gen::game_data::{
     FoulbornModDef, GameDataBundle, RareTemplateDef, UniqueItemDef, parse_mod_runes,
 };
@@ -221,8 +221,7 @@ struct ItemTemplates {
 }
 
 /// Replaces the `uniques`, `rares`, `viscera`, and `foulborn` tables of a game data file with
-/// those of `export_uniques.lua`.
-/// This completes the file, so it then validates the whole file.
+/// those of `export_uniques.lua`. `merge-extracted-tables` completes and validates the bundle.
 fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String> {
     let bytes = fs::read(uniques_path)
         .map_err(|err| format!("failed to read {}: {err}", uniques_path.display()))?;
@@ -243,16 +242,7 @@ fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String>
         replace_table(data_path, "viscera", &viscera)?;
     }
     replace_table(data_path, "foulborn", &foulborn)?;
-    GameDataBundle::from_path(data_path)?;
     Ok(uniques.len())
-}
-
-fn parse_game(value: &str) -> Result<Game, String> {
-    match value {
-        "poe1" => Ok(Game::Poe1),
-        "poe2" => Ok(Game::Poe2),
-        other => Err(format!("unknown game '{other}' (expected poe1 or poe2)")),
-    }
 }
 
 fn inspect_display(path: &Path, out: &mut impl Write) -> Result<(), String> {
@@ -294,15 +284,7 @@ fn parse_tree_art(args: &[String]) -> Result<BTreeMap<String, PathBuf>, String> 
 
 /// Runs `export-assets`. The arguments after the game install are the tree art.
 fn run_export_assets(
-    [
-        game_arg,
-        pob_src,
-        raw_json,
-        out_dir,
-        install,
-        spec,
-        client_build,
-    ]: [&str; 7],
+    [game_arg, pob_src, raw_json, out_dir, install, client_build]: [&str; 6],
     tree_art: &[String],
     out: &mut impl Write,
 ) -> Result<(), String> {
@@ -310,7 +292,7 @@ fn run_export_assets(
         game: parse_game(game_arg)?,
         pob_src: PathBuf::from(pob_src),
         raw_json: PathBuf::from(raw_json),
-        install: GameInstall::parse([install, spec, client_build])?,
+        install: GameInstall::parse([install, client_build])?,
         tree_art: parse_tree_art(tree_art)?,
         out_dir: PathBuf::from(out_dir),
     })?;
@@ -320,13 +302,13 @@ fn run_export_assets(
 }
 
 fn run_export_item_art(
-    [game, install, spec, client_build, out_dir]: [&str; 5],
+    [game, install, client_build, out_dir]: [&str; 4],
     out: &mut impl Write,
 ) -> Result<(), String> {
     use pob_data_gen::item_art::{ItemArtConfig, export_item_art};
     let summary = export_item_art(&ItemArtConfig {
         game: parse_game(game)?,
-        install: GameInstall::parse([install, spec, client_build])?,
+        install: GameInstall::parse([install, client_build])?,
         out_dir: PathBuf::from(out_dir),
     })?;
     let val =
@@ -363,46 +345,48 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             raw_json,
             out_dir,
             install,
-            spec,
             client_build,
             tree_art @ ..,
         ] if cmd == "export-assets" => run_export_assets(
-            [
-                game,
-                pob_src,
-                raw_json,
-                out_dir,
-                install,
-                spec,
-                client_build,
-            ],
+            [game, pob_src, raw_json, out_dir, install, client_build],
             tree_art,
             out,
         ),
-        [cmd, game, install, spec, client_build, out_dir] if cmd == "export-item-art" => {
-            run_export_item_art([game, install, spec, client_build, out_dir], out)
+        [cmd, game, install, client_build, out_dir] if cmd == "export-item-art" => {
+            run_export_item_art([game, install, client_build, out_dir], out)
         }
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
-                  <display.json> | inspect-assets <manifest.json> | merge-runes \
-                  <game-data.json> <ModRunes.lua> | merge-bases <game-data.json> <bases.json> | \
-                  merge-extracted-tables <poe1|poe2> <pins.toml> <install> <spec.lua> \
-                  <game-data.json> | \
-                  merge-uniques <game-data.json> <uniques.json> | export-assets <poe1|poe2> \
-                  <pob-src> <raw-assets.json> <out-assets-dir> <Content.ggpk or Steam \
-                  folder> <spec.lua> <client-build> [<tree-version>=<ggg-tree-export>...] | \
-                  export-item-art <poe1|poe2> <Content.ggpk or Steam folder> <spec.lua> \
-                  <client-build> <out-items-dir> | export-bases <poe1|poe2> <install> <spec.lua> \
-                  <client-build> <out-bases.json> | data-parity <poe1|poe2> <install> <spec.lua> \
-                  <client-build> <upstream-bases.json> <ledger-dir> <repo-root> | \
-                  export-mods <poe1|poe2> <install> <spec.lua> <client-build> <out-mods.json> | \
-                  prepare-extracted-mods <poe1|poe2> <pins.toml> <install> <spec.lua> <out-mods.json> | \
-                  data-parity-mods <poe1|poe2> <extracted.json> <upstream.json> <ledger-dir> <repo-root> | \
-                  export-timeless <Content.ggpk or Steam folder> <spec.lua> <client-build> \
-                  <data.json> <game-data.json> <out-timeless-dir> | check-timeless \
-                  <Content.ggpk or Steam folder> <spec.lua> <client-build> <data.json> \
-                  <committed-timeless-dir> <committed-game-data.json> <scratch-dir>"
+                  <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
+                  <out.json> | merge-runes <game-data.json> <ModRunes.lua> | merge-bases \
+                  <game-data.json> <bases.json> | merge-extracted-tables <poe1|poe2> <pins.toml> \
+                  <install> <game-data.json> | merge-uniques <game-data.json> <uniques.json> | \
+                  export-assets <poe1|poe2> <pob-src> <raw-assets.json> <out-assets-dir> \
+                  <Content.ggpk or Steam folder> <client-build> \
+                  [<tree-version>=<ggg-tree-export>...] | export-item-art <poe1|poe2> \
+                  <Content.ggpk or Steam folder> <client-build> <out-items-dir> | export-bases \
+                  <poe1|poe2> <install> <client-build> <out-bases.json> | data-parity \
+                  <poe1|poe2> <install> <client-build> <upstream-bases.json> <ledger-dir> \
+                  <repo-root> | export-mods <poe1|poe2> <install> <client-build> \
+                  <out-mods.json> | prepare-extracted-mods <poe1|poe2> <pins.toml> <install> \
+                  <out-mods.json> | data-parity-mods <poe1|poe2> <extracted.json> \
+                  <upstream.json> <ledger-dir> <repo-root> | data-parity-costs <poe1|poe2> \
+                  <install> <client-build> <upstream-costs.json> <ledger-dir> <repo-root> | \
+                  data-parity-flavour-text <poe1|poe2> <install> <client-build> \
+                  <upstream-flavour-text.json> <ledger-dir> <repo-root> | \
+                  prepare-extracted-essence <poe1|poe2> <pins.toml> <install> <out.json> | \
+                  data-parity-essence <poe1|poe2> <install> <client-build> \
+                  <upstream-essence.json> <ledger-dir> <repo-root> | \
+                  prepare-extracted-liquid-emotions <poe1|poe2> <pins.toml> <install> <out.json> | \
+                  data-parity-liquid-emotions <poe1|poe2> <install> <client-build> \
+                  <upstream-liquid-emotions.json> <ledger-dir> <repo-root> | \
+                  data-parity-<enchantments|cluster-jewels|crucible|tattoos|legion> <poe1|poe2> \
+                  <install> <client-build> <upstream.json> <ledger-dir> <repo-root> | export-timeless \
+                  <Content.ggpk or Steam folder> <client-build> <data.json> <game-data.json> \
+                  <out-timeless-dir> | check-timeless <Content.ggpk or Steam folder> \
+                  <client-build> <data.json> <committed-timeless-dir> \
+                  <committed-game-data.json> <scratch-dir>"
                 .to_owned(),
         ),
     }

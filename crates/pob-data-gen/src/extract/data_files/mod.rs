@@ -59,9 +59,7 @@ pub(super) fn extract_table(
         }
         ExtractedTable::Runes => json(&extract_runes(install)?),
         ExtractedTable::Viscera => json(&viscera::extract(install, &ModText::load(install)?)?),
-        ExtractedTable::Bases | ExtractedTable::Mods => {
-            Err(format!("{} is not a data file table", table.as_str()))
-        }
+        _ => Err(format!("{} is not a data file table", table.as_str())),
     }
 }
 

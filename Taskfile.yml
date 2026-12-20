@@ -256,6 +256,21 @@ tasks:
     cmds:
       - ./tools/data-gen/check_data_parity.sh
 
+  update:schema:
+    desc: Regenerate the vendored .datc64 JSON schemas from upstream spec.lua files
+    requires:
+      vars: [POB1_DIR, POB2_DIR]
+    cmds:
+      - cargo build --quiet --release --locked -p pob-data-gen --features game-files
+      - >-
+        ./target/release/pob-data-gen convert-schema
+        "{{.POB1_DIR}}/src/Export/spec.lua"
+        crates/pob-data-gen/schemas/poe1.json
+      - >-
+        ./target/release/pob-data-gen convert-schema
+        "{{.POB2_DIR}}/src/Export/spec.lua"
+        crates/pob-data-gen/schemas/poe2.json
+
   format:
     desc: Apply repoctl fixes
     cmds:

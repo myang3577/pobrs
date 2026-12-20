@@ -1,9 +1,9 @@
 -- Writes the upstream `Data/*.lua` tables that `pob-data-gen` extracts from the game files as
--- `<OUT_DIR>/<table>.json`, with the values that the exports read, for data parity. The runes
--- (`Data/ModRunes.lua`) are read by `pob-data-gen` itself.
+-- `<DATA_FILES_OUT>/<table>.json`, with the values that the exports read, for data parity. The
+-- runes (`Data/ModRunes.lua`) are read by `pob-data-gen` itself.
 local game = assert(os.getenv("POB_GAME"), "set POB_GAME")
 local src = assert(os.getenv("POB_SRC"), "set POB_SRC")
-local out_dir = assert(os.getenv("OUT_DIR"), "set OUT_DIR")
+local out_dir = assert(os.getenv("DATA_FILES_OUT"), "set DATA_FILES_OUT")
 local json = require("dkjson")
 
 local function object(tbl)

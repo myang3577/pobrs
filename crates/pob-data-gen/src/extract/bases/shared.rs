@@ -2,7 +2,6 @@
 //! and `PoE` 2.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::PathBuf;
 
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
@@ -11,6 +10,7 @@ use serde::Serialize;
 use super::item_type_file::ItemTypeCache;
 use super::rules::{Directive, RuleSection, matches_lua_pattern, rules_for_game};
 use super::{poe1, poe2};
+use crate::assets::game_files::GameInstall;
 use crate::extract::descriptions::csd::StatDescriptorTable;
 use crate::extract::descriptions::csd_format::FormatterLookups;
 use crate::extract::tables::{
@@ -23,12 +23,8 @@ use crate::game_data::BaseItemDef;
 pub struct BasesConfig {
     /// Target game (`poe1` or `poe2`).
     pub game: Game,
-    /// Path to `Content.ggpk` or the Steam install folder holding `Bundles2`.
-    pub install: PathBuf,
-    /// Upstream `src/Export/spec.lua` at the pinned commit.
-    pub spec: PathBuf,
-    /// Pinned client build (`client_build` of `docs/upstream-pins.toml`).
-    pub client_build: u32,
+    /// Local game install, pinned client build, and `.datc64` schema source.
+    pub install: GameInstall,
 }
 
 /// Extracted base items for one game.
@@ -431,13 +427,8 @@ fn matching_base_rows(
 /// Returns an error if the client build differs from the pin, the install has not finished its
 /// update (`UpdateNotFinished`), or reading/parsing game files fails.
 pub fn extract_bases(config: &BasesConfig) -> Result<ExtractedBases, String> {
-    let (files, schema) = open_game_install(
-        config.game,
-        &config.install,
-        &config.spec,
-        config.client_build,
-    )?;
-    extract_bases_from_files(&files, &schema, config.game, config.client_build)
+    let (files, schema) = open_game_install(config.game, &config.install)?;
+    extract_bases_from_files(&files, &schema, config.game, config.install.client_build)
 }
 
 /// Extracts all base items from an already-opened [`GameFiles`] and [`SpecSchema`].

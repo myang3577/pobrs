@@ -164,9 +164,10 @@ flowchart TD
   a local game install.
 - **`crates/pob-game-files`**: Read-only access to a local game install: the `Content.ggpk` pack or
   the Steam `Bundles2` folder, the bundle index, Oodle-compressed bundles, and `.datc64` tables
-  with the layouts of upstream `src/Export/spec.lua`. It is game-neutral. Only the export of
-  `pob-data-gen` uses it, so the app does not link its Oodle decompressor (`oozextract`, a port of
-  GPL code with an unclear license).
+  using vendored JSON table layouts (`crates/pob-data-gen/schemas/`, converted from upstream
+  `src/Export/spec.lua` at sync time via `task update:schema`). It is game-neutral. Only the export
+  of `pob-data-gen` uses it, so the app does not link its Oodle decompressor (`oozextract`, a port
+  of GPL code with an unclear license).
 - **`crates/pob-fixtures`**: Test data that the tests of several crates share.
 - **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
   stat snapshots, runs `pob-build`, compares outputs under tolerance rules, and produces scorecards.
@@ -307,32 +308,35 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Game data tables from the game files**: tables listed in `extracted_tables` of
-  `docs/upstream-pins.toml` (`bases`, `mods`, and the data file tables) come directly from the
-  local game installs at `client_build` using `pob-game-files` and upstream's
-  `src/Export/spec.lua` layouts (never linked into the app). The data file tables replace the
-  upstream `Data/*.lua` files that the Lua exports read, in the shape of those files: `misc`
-  (`Misc.lua`), `currency_names` (`CurrencyNames.lua`), `master_mods` (`PoE` 1 `ModMaster.lua`),
-  `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods`
-  (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2
+  `docs/upstream-pins.toml` (`bases`, `mods`, `costs`, `flavour_text`, `essence`, PoE 2
+  `liquid_emotions`, PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`, and the
+  data file tables) come directly from the local game installs at `client_build` using
+  `pob-game-files` and the vendored JSON `.datc64` schemas in `crates/pob-data-gen/schemas/`
+  (never linked into the app). The data file tables replace the upstream `Data/*.lua` files that
+  the Lua exports read, in the shape of those files: `misc` (`Misc.lua`), `currency_names`
+  (`CurrencyNames.lua`), `master_mods` (`PoE` 1 `ModMaster.lua`), `viscera` (`PoE` 1
+  `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods` (`PoE` 2
+  `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2
   `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json` for
   the constants, trade, and game data exports, and `merge-extracted-tables` writes the runes into
-  the bundle. `task data:parity` compares each extracted table field by field
-  against upstream's Lua export. The ledger in `crates/pob-data-gen/ledger/` records the reason,
-  the item metadata path, modifier pool and ID, or scaling-rule text, and the expected differences
-  in each field. Each difference lists the extracted and upstream values. Mods compare the
-  description order (`statOrder`) by relation, because each client patch renumbers it and `pobrs`
-  only compares orders with each other: a row must rank its lines the same way, and across the
-  table each upstream value must map to one extracted value that never decreases. A row that
-  breaks the map has a `statOrder` difference. The master modifiers and the rune lines use the
-  same rule. A registered table with an empty or missing ledger
-  has zero waivers. Adding or changing a waived field requires a change to that game's upstream
-  commit or client build.
+  the bundle. `task data:parity` compares each extracted table field by field against upstream's
+  Lua export. It also checks `legion`, but the export keeps upstream's `LegionPassives.lua`,
+  because the committed timeless jewel tables index its rows. The ledger in
+  `crates/pob-data-gen/ledger/` records the reason, the stable row ID, and the expected
+  differences in each field. Each difference lists the extracted and upstream values. Mods
+  compare the description order (`statOrder`) by relation, because each client patch renumbers
+  it and `pobrs` only compares orders with each other: a row must rank its lines the same way,
+  and across the table each upstream value must map to one extracted value that never decreases.
+  A row that breaks the map has a `statOrder` difference. The master modifiers and the rune lines
+  use the same rule. A registered table with an empty or missing ledger has zero waivers. Adding
+  or changing a waived field requires a change to that game's upstream commit or client build.
 - **Item art from the game files**: `task export:game-files` reads the art of base items and
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
   `manifest.json` keyed by base metadata path and unique name. `client_build` in
   `docs/upstream-pins.toml` records the client build of each game (`CFBundleVersion` of the macOS
-  app); the export fails when the installed client differs. The table layouts come from
-  `src/Export/spec.lua` of the pinned upstream checkout, so the client and the pin must match.
+  app); the export fails when the installed client differs. The table layouts come from the
+  vendored JSON schemas in `crates/pob-data-gen/schemas/`, updated at sync time with
+  `task update:schema`.
   Images whose bundle the client has not downloaded yet are skipped and listed in the export
   summary (`not_downloaded`); game tables remain required.
 - **Timeless jewel tables from the game files**: the app reads precomputed PoE 1 timeless jewel

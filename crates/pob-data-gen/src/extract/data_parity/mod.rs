@@ -5,9 +5,13 @@
 mod compare;
 #[cfg(feature = "game-files")]
 pub(super) mod data_files;
+#[cfg(feature = "game-files")]
+pub(super) mod jewels;
 mod ledger;
 #[cfg(feature = "game-files")]
 pub(super) mod mods;
+#[cfg(feature = "game-files")]
+pub(super) mod small;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;

@@ -72,20 +72,24 @@ export_reference() {
     -e "POB_GAME=$game" \
     -e "BASES_OUT=/out/$game-upstream-bases.json" \
     -e "MODS_OUT=/out/$game-upstream-mods.json" \
-    -e "OUT_DIR=/out/$game-upstream-data-files" \
+    -e "DATA_FILES_OUT=/out/$game-upstream-data-files" \
+    -e "COSTS_OUT=/out/$game-upstream-costs.json" \
+    -e "FLAVOUR_TEXT_OUT=/out/$game-upstream-flavour-text.json" \
+    -e "ESSENCE_OUT=/out/$game-upstream-essence.json" \
+    -e "LIQUID_EMOTIONS_OUT=/out/$game-upstream-liquid-emotions.json" \
+    -e "OUT_DIR=/out" \
     "$IMAGE" \
     luajit "/tools/export_upstream_$table.lua"
 }
 
 check_game() {
   local game="$1" repo="$2" install="$3"
-  local client_build spec status=0
+  local client_build status=0
   client_build="$(read_pin "$game" client_build)" || return 1
-  spec="$repo/src/Export/spec.lua"
   check_pinned_checkout "$game" "$repo" || return 1
 
   if export_reference "$game" "$repo" bases; then
-    "$DATA_GEN_BIN" data-parity "$game" "$install" "$spec" "$client_build" \
+    "$DATA_GEN_BIN" data-parity "$game" "$install" "$client_build" \
       "$TMP_DIR/$game-upstream-bases.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
     status=1
@@ -93,16 +97,59 @@ check_game() {
 
   mkdir -p "$TMP_DIR/$game-upstream-data-files"
   if export_reference "$game" "$repo" data_files; then
-    "$DATA_GEN_BIN" data-parity-data-files "$game" "$install" "$spec" "$client_build" \
+    "$DATA_GEN_BIN" data-parity-data-files "$game" "$install" "$client_build" \
       "$repo/src" "$TMP_DIR/$game-upstream-data-files" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
     status=1
   fi
 
   if export_reference "$game" "$repo" mods &&
-    "$DATA_GEN_BIN" export-mods "$game" "$install" "$spec" "$client_build" "$TMP_DIR/$game-mods.json"; then
+    "$DATA_GEN_BIN" export-mods "$game" "$install" "$client_build" "$TMP_DIR/$game-mods.json"; then
     "$DATA_GEN_BIN" data-parity-mods "$game" "$TMP_DIR/$game-mods.json" \
       "$TMP_DIR/$game-upstream-mods.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  if export_reference "$game" "$repo" costs; then
+    "$DATA_GEN_BIN" data-parity-costs "$game" "$install" "$client_build" \
+      "$TMP_DIR/$game-upstream-costs.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  if export_reference "$game" "$repo" flavour_text; then
+    "$DATA_GEN_BIN" data-parity-flavour-text "$game" "$install" "$client_build" \
+      "$TMP_DIR/$game-upstream-flavour-text.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  if export_reference "$game" "$repo" essence; then
+    "$DATA_GEN_BIN" data-parity-essence "$game" "$install" "$client_build" \
+      "$TMP_DIR/$game-upstream-essence.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  if [[ "$game" == "poe2" ]]; then
+    if export_reference "$game" "$repo" liquid_emotions; then
+      "$DATA_GEN_BIN" data-parity-liquid-emotions "$game" "$install" "$client_build" \
+        "$TMP_DIR/$game-upstream-liquid-emotions.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+    else
+      status=1
+    fi
+  fi
+
+  if export_reference "$game" "$repo" jewels; then
+    local jewel_tables=(legion)
+    if [[ "$game" == "poe1" ]]; then
+      jewel_tables=(enchantments cluster_jewels crucible tattoos legion)
+    fi
+    for table in "${jewel_tables[@]}"; do
+      "$DATA_GEN_BIN" "data-parity-${table//_/-}" "$game" "$install" "$client_build" \
+        "$TMP_DIR/$game-upstream-$table.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+    done
   else
     status=1
   fi

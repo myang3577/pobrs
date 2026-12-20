@@ -1,4 +1,4 @@
-//! Reads the `.datc64` tables of a game install with the layouts of upstream `spec.lua`.
+//! Reads the `.datc64` tables of a game install with the vendored table layouts.
 
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, Value};

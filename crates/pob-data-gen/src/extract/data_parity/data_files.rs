@@ -67,7 +67,7 @@ fn table_rows(game: Game, table: ExtractedTable, value: Value) -> Result<Rows, S
                 rows.add(&[&title], item);
             }
         }
-        ExtractedTable::Bases | ExtractedTable::Mods => {
+        _ => {
             return Err(format!("{} is not a data file table", rows.what));
         }
     }

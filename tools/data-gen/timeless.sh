@@ -10,9 +10,8 @@
 #
 # The inputs are the GGG passive tree export (`data.json`) of the `target_tree` of
 # `docs/upstream-pins.toml`, downloaded at its `tree_art` tag, and the alternate passive tables of
-# the local game install. It reads the install only. The table layouts come from
-# `src/Export/spec.lua` of the pinned upstream checkout, and the installed client must be the
-# `client_build` of the pins.
+# the local game install. It reads the install only using the vendored `.datc64` schema, and the
+# installed client must be the `client_build` of the pins.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -59,12 +58,11 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 curl --fail --silent --show-error --location --output "$TMP_DIR/data.json" \
   "https://raw.githubusercontent.com/$TREE_ART_REPO/$TAG/data.json"
 
-SPEC="$POB_REPO/src/Export/spec.lua"
 if [[ "$MODE" == export ]]; then
-  "$DATA_GEN_BIN" export-timeless "$INSTALL" "$SPEC" "$CLIENT_BUILD" "$TMP_DIR/data.json" \
+  "$DATA_GEN_BIN" export-timeless "$INSTALL" "$CLIENT_BUILD" "$TMP_DIR/data.json" \
     "$DATA_DIR/game-data-poe1.json" "$DATA_DIR/timeless"
 else
   mkdir "$TMP_DIR/scratch"
-  "$DATA_GEN_BIN" check-timeless "$INSTALL" "$SPEC" "$CLIENT_BUILD" "$TMP_DIR/data.json" \
+  "$DATA_GEN_BIN" check-timeless "$INSTALL" "$CLIENT_BUILD" "$TMP_DIR/data.json" \
     "$DATA_DIR/timeless" "$DATA_DIR/game-data-poe1.json" "$TMP_DIR/scratch"
 fi

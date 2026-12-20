@@ -129,7 +129,9 @@ fn reads_a_table_with_the_spec_layout() -> TestResult {
         &[("Data/Balance/Things.datc64", &table_bytes)],
     )?;
     let game = GameFiles::open(&dir.join("Content.ggpk"))?;
-    let schema = SpecSchema::parse(&spec_lua(&[("Things", &columns)]))?;
+    let schema = SpecSchema::from_json(
+        &SpecSchema::parse_lua(&spec_lua(&[("Things", &columns)]))?.to_json()?,
+    )?;
     let table = DatTable::parse(
         game.read("Data/Balance/Things.datc64")?,
         schema.columns("Things")?,

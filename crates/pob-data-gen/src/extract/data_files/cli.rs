@@ -9,23 +9,58 @@ use serde_json::{Value, json};
 use super::{DATA_FILE_TABLES, extract_table};
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, OpenInstall};
+use crate::extract::cli::{parse_build, parse_game, read_pins};
 use crate::extract::data_parity::data_files::check_data_file_parity;
-use crate::extract::pins::{ExtractedTable, Pin};
+use crate::extract::pins::{ExtractedTable, Pin, game_pin};
 use crate::game_data::parse_mod_runes;
 
-fn open(game: Game, install: &str, spec: &str, client_build: u32) -> Result<OpenInstall, String> {
-    GameInstall {
-        install: PathBuf::from(install),
-        spec: PathBuf::from(spec),
-        client_build,
-    }
-    .open(game)
+fn open(game: Game, install: &str, client_build: u32) -> Result<OpenInstall, String> {
+    GameInstall::vendored(PathBuf::from(install), client_build).open(game)
 }
 
 fn table_by_name(name: &str) -> Result<ExtractedTable, String> {
     ExtractedTable::from_name(name)
         .filter(|table| DATA_FILE_TABLES.contains(table))
         .ok_or_else(|| format!("unknown data file table '{name}'"))
+}
+
+/// Dispatches the data file table commands. Returns `None` when `args` is not one of them.
+pub(in crate::extract) fn dispatch_data_file_cli(
+    args: &[String],
+) -> Option<Result<(Value, Option<String>), String>> {
+    match args {
+        [cmd, table, game, install, client_build, out_path] if cmd == "export-data-file" => {
+            Some(parse_game(game).and_then(|game| {
+                let build = parse_build(client_build)?;
+                run_export_data_file([table, install, out_path], game, build)
+                    .map(|value| (value, None))
+            }))
+        }
+        [cmd, game, pins, install, out_dir] if cmd == "prepare-extracted-data-files" => {
+            Some(parse_game(game).and_then(|game| {
+                let pins = read_pins(pins)?;
+                run_prepare_data_files(game, game_pin(&pins, game)?, [install, out_dir])
+                    .map(|value| (value, None))
+            }))
+        }
+        [
+            cmd,
+            game,
+            install,
+            client_build,
+            pob_src,
+            upstream_dir,
+            ledger,
+            repo,
+        ] if cmd == "data-parity-data-files" => Some(parse_game(game).and_then(|game| {
+            run_data_file_parity(
+                game,
+                parse_build(client_build)?,
+                [install, pob_src, upstream_dir, ledger, repo],
+            )
+        })),
+        _ => None,
+    }
 }
 
 fn write_table(path: &Path, table: &Value) -> Result<(), String> {
@@ -35,13 +70,13 @@ fn write_table(path: &Path, table: &Value) -> Result<(), String> {
 }
 
 /// `export-data-file`: writes one extracted table.
-pub(in crate::extract) fn run_export_data_file(
-    [table, install, spec, out_path]: [&str; 4],
+fn run_export_data_file(
+    [table, install, out_path]: [&str; 3],
     game: Game,
     client_build: u32,
 ) -> Result<Value, String> {
     let table = table_by_name(table)?;
-    let install = open(game, install, spec, client_build)?;
+    let install = open(game, install, client_build)?;
     write_table(
         Path::new(out_path),
         &extract_table(table, &install, client_build)?,
@@ -51,10 +86,10 @@ pub(in crate::extract) fn run_export_data_file(
 
 /// `prepare-extracted-data-files`: writes `<table>.json` to `out_dir` for each pinned table that
 /// the Lua exports read. The runes go into the bundle in `merge-extracted-tables`.
-pub(in crate::extract) fn run_prepare_data_files(
+fn run_prepare_data_files(
     game: Game,
     pin: &Pin,
-    [install, spec, out_dir]: [&str; 3],
+    [install, out_dir]: [&str; 2],
 ) -> Result<Value, String> {
     fs::create_dir_all(out_dir).map_err(|err| format!("failed to create {out_dir}: {err}"))?;
     let tables: Vec<_> = DATA_FILE_TABLES
@@ -64,7 +99,7 @@ pub(in crate::extract) fn run_prepare_data_files(
         .collect();
     let mut written = Vec::new();
     if let Some(&(_, client_build)) = tables.first() {
-        let install = open(game, install, spec, client_build)?;
+        let install = open(game, install, client_build)?;
         for (table, _) in tables {
             let path = Path::new(out_dir).join(format!("{}.json", table.as_str()));
             write_table(&path, &extract_table(table, &install, client_build)?)?;
@@ -77,12 +112,12 @@ pub(in crate::extract) fn run_prepare_data_files(
 /// `data-parity-data-files`: compares every data file table of `game` with upstream's. The
 /// upstream tables are `<upstream_dir>/<table>.json`, except the runes, which come from
 /// `<pob_src>/Data/ModRunes.lua`.
-pub(in crate::extract) fn run_data_file_parity(
+fn run_data_file_parity(
     game: Game,
     client_build: u32,
-    [install, spec, pob_src, upstream_dir, ledger, repo]: [&str; 6],
+    [install, pob_src, upstream_dir, ledger, repo]: [&str; 5],
 ) -> Result<(Value, Option<String>), String> {
-    let install = open(game, install, spec, client_build)?;
+    let install = open(game, install, client_build)?;
     let mut summaries = Vec::new();
     let mut failures = Vec::new();
     for table in DATA_FILE_TABLES

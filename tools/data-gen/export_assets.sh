@@ -87,7 +87,7 @@ docker run --rm \
   luajit /tools/export_assets.lua
 
 "$DATA_GEN_BIN" export-assets "$GAME" "$POB_REPO/src" "$TMP_DIR/$RAW_NAME" "$ASSETS_DIR" \
-  "$INSTALL" "$POB_REPO/src/Export/spec.lua" "$(read_pin "$GAME" client_build)" \
+  "$INSTALL" "$(read_pin "$GAME" client_build)" \
   ${TREE_ART_ARGS[@]+"${TREE_ART_ARGS[@]}"}
 
 echo "Wrote $ASSETS_DIR/manifest.json" >&2

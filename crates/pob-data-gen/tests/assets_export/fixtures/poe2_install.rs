@@ -5,8 +5,8 @@ use std::path::Path;
 
 use pob_data_gen::assets::game_files::GameInstall;
 use pob_data_gen::assets::poe2_ui_files;
-use pob_game_files::testing::{datc64, spec_lua};
-use pob_game_files::{ColumnType, DatColumn, Value};
+use pob_game_files::testing::datc64;
+use pob_game_files::{ColumnType, DatColumn, SpecSchema, Value};
 
 use super::game_install::{
     InstallFile, UI_TEXTURE, UiImage, ui_file_images, ui_images_text, ui_texture,
@@ -95,8 +95,8 @@ fn text(value: &str) -> Value {
     Value::String(value.to_owned())
 }
 
-/// The `spec.lua` text and the tables of `game`.
-fn tables(game: &Poe2GameFiles) -> Result<(String, Vec<InstallFile>), String> {
+/// The schema and the tables of `game`.
+fn tables(game: &Poe2GameFiles) -> Result<(SpecSchema, Vec<InstallFile>), String> {
     let active = [
         column("Id", ColumnType::String, false),
         column("DisplayName", ColumnType::String, false),
@@ -139,7 +139,7 @@ fn tables(game: &Poe2GameFiles) -> Result<(String, Vec<InstallFile>), String> {
         .iter()
         .map(|(category, hud)| vec![text(category), text(hud)])
         .collect();
-    let spec = spec_lua(&[
+    let schema = SpecSchema::from_tables(&[
         ("ActiveSkills", &active),
         ("GrantedEffects", &granted),
         ("GemEffects", &effects),
@@ -150,7 +150,7 @@ fn tables(game: &Poe2GameFiles) -> Result<(String, Vec<InstallFile>), String> {
         datc64(columns, rows).map(|bytes| (format!("Data/Balance/{name}.datc64"), bytes))
     };
     Ok((
-        spec,
+        schema,
         vec![
             table("ActiveSkills", &active, &active_rows)?,
             table("GrantedEffects", &granted, &granted_rows)?,
@@ -163,11 +163,11 @@ fn tables(game: &Poe2GameFiles) -> Result<(String, Vec<InstallFile>), String> {
 
 /// Writes the install of `game` into `dir` with its client app, and returns it.
 pub(crate) fn write_poe2_install(dir: &Path, game: &Poe2GameFiles) -> Result<GameInstall, String> {
-    let (spec, mut files) = tables(game)?;
+    let (schema, mut files) = tables(game)?;
     files.push((
         "Art/UIImages1.txt".to_owned(),
         ui_images_text(&game.ui_images),
     ));
     files.extend(game.textures.iter().cloned());
-    write_game_install(dir, "Path of Exile 2", CLIENT_BUILD, &spec, &files)
+    write_game_install(dir, "Path of Exile 2", CLIENT_BUILD, schema, &files)
 }
