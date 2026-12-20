@@ -1,7 +1,8 @@
 //! Header Loadouts drop-down: switches loadouts and opens `Manage Loadouts`.
 
 use gpui::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div, px,
+    App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Styled,
+    Subscription, div, px,
 };
 use pob_build::LoadoutSelection;
 use pob_session::BuildView;
@@ -125,9 +126,8 @@ impl LoadoutsDropdown {
     #[must_use]
     pub fn render(&self) -> impl IntoElement {
         div()
+            .debug_selector(|| "header-loadouts".to_owned())
             .w(px(190.))
-            .flex_shrink(1.0)
-            .min_w(px(100.))
             .child(self.select.clone())
     }
 }

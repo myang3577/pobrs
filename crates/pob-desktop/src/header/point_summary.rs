@@ -72,6 +72,7 @@ pub fn render_point_summary(
 
     let mut pill = div()
         .id("point-summary")
+        .debug_selector(|| "point-summary".to_owned())
         .flex()
         .flex_none()
         .items_center()

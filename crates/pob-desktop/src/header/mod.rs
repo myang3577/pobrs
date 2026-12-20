@@ -8,13 +8,16 @@ pub mod loadouts;
 pub mod point_summary;
 
 use gpui::{
-    App, BoxShadow, Context, Entity, EventEmitter, FontWeight, IntoElement, Render, SharedString,
-    Subscription, Window, div, prelude::*, px, white,
+    App, BoxShadow, Context, Entity, EventEmitter, FontWeight, IntoElement, Render, ScrollHandle,
+    SharedString, Subscription, Window, div, prelude::*, px, white,
 };
 use pob_core::Game;
 use pob_session::BuildView;
-use rubigo::{Button, FocusableRow, NumberField, NumberFieldEvent, Theme};
+use rubigo::{
+    Button, FocusableRow, NumberField, NumberFieldEvent, ScrollArea, ScrollAxes, Scrollbar, Theme,
+};
 
+use agent_activity::AgentSlot;
 use class_selects::ClassSelects;
 pub use class_selects::{PendingClassChange, current_class_name, keeps_nodes};
 use experience_multiplier::experience_multiplier_tooltip;
@@ -54,12 +57,15 @@ pub enum HeaderEvent {
 }
 
 /// Top bar with game switcher, file/history actions, the last agent change, build name, point
-/// summary, level, and class/ascendancy/bloodline selectors.
+/// summary, level, and class/ascendancy/bloodline selectors. A window too narrow for the controls
+/// scrolls the bar sideways.
 pub struct HeaderView {
     session: Entity<SessionController>,
     level_field: Entity<NumberField>,
     class_selects: ClassSelects,
     loadouts: LoadoutsDropdown,
+    agent_slot: AgentSlot,
+    scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -120,6 +126,8 @@ impl HeaderView {
             level_field,
             class_selects,
             loadouts,
+            agent_slot: AgentSlot::default(),
+            scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
         header.sync_controls(cx);
@@ -356,6 +364,7 @@ impl HeaderView {
         };
         let tooltip_path: SharedString = full_path.to_owned().into();
 
+        // The only control that shrinks, after the agent label has hidden.
         div()
             .id("header-build-name")
             .debug_selector(|| "header-build-name".to_owned())
@@ -417,6 +426,7 @@ impl HeaderView {
             .child(
                 div()
                     .id("header-level-field")
+                    .debug_selector(|| "header-level-field".to_owned())
                     .w(px(92.))
                     .tooltip(move |_, cx| {
                         let text = xp_tooltip.clone();
@@ -442,30 +452,31 @@ impl Render for HeaderView {
             let _ = header_entity.update(cx, |_, cx| cx.emit(HeaderEvent::CycleAllocMode));
         };
 
-        div()
+        let agent_activity = agent_activity::render_agent_activity(
+            &self.session,
+            &self.agent_slot,
+            cx.entity_id(),
+            window,
+            cx,
+        );
+        let bar = div()
+            .scroll_area("header-scroll", ScrollAxes::Horizontal, &self.scroll)
+            .debug_selector(|| "header-scroll".to_owned())
             .flex()
-            .flex_none()
             .items_center()
             .gap(px(8.))
             .px(px(12.))
             .py(px(6.))
-            .bg(theme.colors.surface)
-            .border_b_1()
-            .border_color(theme.colors.hairline)
-            .font_family(theme.text.family.clone())
-            .text_size(px(13.))
-            .text_color(theme.colors.text)
             .child(Self::render_game_switcher(game, cx))
             .child(self.render_actions(build.as_ref(), cx))
-            .children(agent_activity::render_agent_activity(&self.session, cx))
+            .children(agent_activity)
             .when_some(build.as_ref(), |bar, build| {
                 bar.child(Self::render_build_name(build, cx)).child(
                     div()
                         .flex()
+                        .flex_none()
                         .items_center()
                         .gap(px(6.))
-                        .flex_shrink(1.0)
-                        .min_w_0()
                         .child(render_point_summary(
                             build.game,
                             &build.allocation_counts,
@@ -494,7 +505,23 @@ impl Render for HeaderView {
                             .child("Game data: Not Loaded"),
                     ),
                 )
-            })
+            });
+
+        div()
+            .relative()
+            .flex_none()
+            .bg(theme.colors.surface)
+            .border_b_1()
+            .border_color(theme.colors.hairline)
+            .font_family(theme.text.family.clone())
+            .text_size(px(13.))
+            .text_color(theme.colors.text)
+            .child(bar)
+            .child(
+                Scrollbar::horizontal("header-scrollbar", &self.scroll)
+                    .overlay()
+                    .auto_hide(),
+            )
     }
 }
 
