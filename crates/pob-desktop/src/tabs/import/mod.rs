@@ -147,7 +147,7 @@ impl ImportTab {
         self.confirming.is_some() || self.planner.read(cx).message_text().is_some()
     }
 
-    /// The focus handle of the import box, which upstream Ctrl+I focuses.
+    /// The focus handle of the import box. A pasted build code puts the focus there.
     #[must_use]
     pub fn import_focus_handle(&self, cx: &App) -> FocusHandle {
         self.code_box.read(cx).focus_handle(cx)

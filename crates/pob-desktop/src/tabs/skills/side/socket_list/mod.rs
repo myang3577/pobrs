@@ -1,5 +1,6 @@
-//! Socket Groups list with `New`/`Delete All`/`Delete` actions, click/right-click/Ctrl-click
-//! shortcuts, drag-and-drop reorder, keyboard navigation, and hover tooltips.
+//! Socket Groups list with `New`/`Delete All`/`Delete` actions, click and right-click,
+//! drag-and-drop reorder, keyboard navigation, and hover tooltips. Copy and Delete act on the
+//! hovered group, else the selected one.
 
 mod render;
 
@@ -172,6 +173,29 @@ impl SocketGroupsList {
         cx.notify();
     }
 
+    /// The hovered group, else the selected one: the group that Copy and Delete act on.
+    fn target_index(&self) -> Option<usize> {
+        self.hovered_index.or(self.selected_index)
+    }
+
+    /// Copies the hovered group, else the selected one, as upstream "Copy" (Mod+C). A group that
+    /// an item grants has no copy.
+    pub(crate) fn copy_group(&self, cx: &mut Context<Self>) {
+        let Some(index) = self.target_index() else {
+            return;
+        };
+        let text = self
+            .session
+            .read(cx)
+            .build()
+            .and_then(|b| b.skills.get(index))
+            .filter(|group| group.source.is_none())
+            .map(format_skill_group);
+        if let Some(text) = text {
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        }
+    }
+
     pub(super) fn handle_key_down(
         &mut self,
         event: &KeyDownEvent,
@@ -182,23 +206,7 @@ impl SocketGroupsList {
             return;
         }
         let mods = event.keystroke.modifiers;
-        let primary = mods.control || mods.platform;
-        if primary && !mods.alt && !mods.shift && event.keystroke.key.eq_ignore_ascii_case("c") {
-            if let Some(index) = self.selected_index
-                && let Some(group) = self
-                    .session
-                    .read(cx)
-                    .build()
-                    .and_then(|b| b.skills.get(index))
-                && group.source.is_none()
-            {
-                let text = format_skill_group(group);
-                cx.write_to_clipboard(ClipboardItem::new_string(text));
-                cx.stop_propagation();
-            }
-            return;
-        }
-        if primary || mods.alt || mods.shift {
+        if mods.control || mods.platform || mods.alt || mods.shift {
             return;
         }
         let count = self.session.read(cx).build().map_or(0, |b| b.skills.len());
@@ -222,7 +230,7 @@ impl SocketGroupsList {
             return;
         }
         if matches!(event.keystroke.key.as_str(), "delete" | "backspace")
-            && let Some(index) = self.selected_index
+            && let Some(index) = self.target_index()
         {
             cx.emit(SocketGroupsEvent::RequestDelete(index));
             cx.stop_propagation();

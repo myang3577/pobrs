@@ -35,7 +35,7 @@ use super::hover::tagged;
 use crate::session::{EditOutcome, SessionController};
 use crate::tabs::tree::toolbar::power_stats::item_sort_stats;
 use crate::widgets::colors;
-use crate::widgets::item_card::{ItemCardView, ItemPreview, PreviewTarget};
+use crate::widgets::item_card::{ItemCardView, ItemPreview};
 
 /// Width of the item dialogs.
 const DIALOG_WIDTH: f32 = 720.;
@@ -151,22 +151,6 @@ fn card_layout(content: impl IntoElement, card: Option<AnyElement>) -> Div {
                 .child(content),
         )
         .children(card)
-}
-
-/// Shows the card and the stat changes of `target` in `preview`, which `access` finds in
-/// dialog `V`, or no card.
-fn show_preview<V: 'static>(
-    preview: &mut ItemPreview,
-    target: Option<&PreviewTarget>,
-    session: &Entity<SessionController>,
-    access: fn(&mut V) -> &mut ItemPreview,
-    cx: &mut Context<V>,
-) {
-    let show_diffs = session
-        .read(cx)
-        .build()
-        .is_none_or(|build| build.view_state.show_item_stat_differences);
-    preview.set(target, show_diffs, session, access, cx);
 }
 
 /// Runs read-only `work` and gives its result to `loaded` of dialog `V`.

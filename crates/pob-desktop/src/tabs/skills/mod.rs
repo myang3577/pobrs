@@ -8,8 +8,8 @@ mod side;
 mod tests;
 
 use gpui::{
-    AnyElement, App, Context, Entity, IntoElement, KeyBinding, ParentElement, Render, ScrollHandle,
-    Styled, Subscription, WeakEntity, Window, actions, div, prelude::*, px,
+    AnyElement, App, Context, Entity, IntoElement, ParentElement, Render, ScrollHandle, Styled,
+    Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use pob_build::PlannerNoteTarget;
 use pob_core::Game;
@@ -25,35 +25,7 @@ use crate::dialogs::planner_note::{PlannerNoteEvent, PlannerNoteModal};
 use crate::session::{EditOutcome, SessionController};
 use crate::widgets::sets::BuildSetSelector;
 
-/// Key context active on the desktop shell while the Skills tab is visible.
-pub const SKILLS_TAB_CONTEXT: &str = "SkillsTab";
-
-const SKILLS_NON_TEXT_CONTEXT: &str = "SkillsTab && !TextControl";
 const SIDE_COLUMN_WIDTH_PX: f32 = 360.0;
-
-actions!(
-    pob_skills,
-    [
-        /// Paste a socket group from the clipboard into the active skill set.
-        PasteSkillGroup,
-    ]
-);
-
-/// Registers Skills-tab keyboard bindings.
-pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new(
-        "ctrl-v",
-        PasteSkillGroup,
-        Some(SKILLS_NON_TEXT_CONTEXT),
-    )]);
-    if cfg!(target_os = "macos") {
-        cx.bind_keys([KeyBinding::new(
-            "cmd-v",
-            PasteSkillGroup,
-            Some(SKILLS_NON_TEXT_CONTEXT),
-        )]);
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SelectionTarget {
@@ -178,15 +150,12 @@ impl SkillsTab {
             .running_ranking_cancel_token(gem_index, cx)
     }
 
-    /// Pastes a skill group from the system clipboard when no modal is open.
-    pub fn paste_from_clipboard(&mut self, cx: &mut Context<Self>) {
+    /// Pastes the skill group of the clipboard `text` when no modal is open (Mod+V).
+    pub fn paste_group(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.has_open_modal(cx) || self.session.read(cx).build().is_none() {
             return;
         }
-        let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
-            return;
-        };
-        let Some(paste) = parse_skill_group_text(&text) else {
+        let Some(paste) = parse_skill_group_text(text) else {
             return;
         };
         let on_done =
@@ -222,6 +191,11 @@ impl SkillsTab {
             self.selection = None;
         }
         self.sync_selection_children(cx);
+    }
+
+    /// Copies the hovered socket group, else the selected one (Mod+C).
+    pub fn copy_group(&mut self, cx: &mut Context<Self>) {
+        self.socket_list.update(cx, |list, cx| list.copy_group(cx));
     }
 
     fn sync_selection_children(&mut self, cx: &mut Context<Self>) {

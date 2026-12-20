@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use gpui::{Modifiers, TestAppContext, VisualTestContext};
 use pob_desktop::actions::ToggleAbout;
+use pob_desktop::dialogs::about::RELEASES_URL;
 
 use super::{open_shell, write_both_games};
 use crate::support::new_fixture;
@@ -38,7 +39,7 @@ fn the_header_and_sidebar_buttons_have_tooltips(cx: &mut TestAppContext) {
             "header-level-mode",
             "tooltip-In Auto, the level follows the allocated passive points.",
         ),
-        ("sidebar-about", "tooltip-About and keyboard shortcuts (F1)"),
+        ("sidebar-about", "tooltip-About pobrs"),
     ];
     for (id, tooltip) in tooltips {
         assert!(shows_tooltip(id, tooltip, visual), "{id} shows {tooltip}");
@@ -46,7 +47,7 @@ fn the_header_and_sidebar_buttons_have_tooltips(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn about_lists_every_key_of_the_app(cx: &mut TestAppContext) {
+fn about_lists_every_key_of_the_app_and_links_the_release_notes(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("help_about") else {
         return;
     };
@@ -54,6 +55,12 @@ fn about_lists_every_key_of_the_app(cx: &mut TestAppContext) {
     let (_app, _session, visual) = open_shell(&fixture, data_dir, cx);
     visual.dispatch_action(ToggleAbout);
     visual.run_until_parked();
-    assert!(visual.debug_bounds("about-shortcut-24").is_some());
-    assert!(visual.debug_bounds("about-shortcut-25").is_none());
+    assert!(visual.debug_bounds("about-shortcut-20").is_some());
+    assert!(visual.debug_bounds("about-shortcut-21").is_none());
+    let releases = visual.debug_bounds("about-releases");
+    assert!(releases.is_some());
+    if let Some(bounds) = releases {
+        visual.simulate_click(bounds.center(), Modifiers::none());
+    }
+    assert_eq!(visual.opened_url().as_deref(), Some(RELEASES_URL));
 }

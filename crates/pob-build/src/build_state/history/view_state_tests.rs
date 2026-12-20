@@ -1,4 +1,4 @@
-//! The view state of the build: `<Calcs>`, `<TreeView>`, and `<Items showStatDifferences>`.
+//! The view state of the build: `<Calcs>` and `<TreeView>`. Stat differences always show.
 
 use pob_core::build_xml::{
     BuildDocument, CalcsSectionState, ConfigInput, TimelessFinderState, TreeViewState,
@@ -24,7 +24,6 @@ const VIEW_XML: &str = r#"<PathOfBuilding><Build level="1" mainSocketGroup="1"/>
 #[test]
 fn the_view_state_loads_as_upstream_reads_it() -> TestResult {
     let doc = BuildDocument::parse(VIEW_XML)?;
-    assert!(!doc.show_item_stat_differences);
     let calcs = &doc.calcs;
     assert_eq!(calcs.skill_number, 2);
     assert_eq!(calcs.buff_mode, CalcMode::Combat);
@@ -50,7 +49,20 @@ fn the_view_state_loads_as_upstream_reads_it() -> TestResult {
         (5.0, 10.5, -3.0)
     );
     assert_eq!(view.search, "life");
-    assert!(!view.show_stat_differences);
+    Ok(())
+}
+
+/// pobrs always shows stat differences, so a save of a build that hid them writes them shown.
+#[test]
+fn a_save_never_writes_hidden_stat_differences() -> TestResult {
+    let doc = BuildDocument::parse(VIEW_XML)?;
+    let xml = export_xml(&doc, None, Ok(None));
+    assert!(!xml.contains("showStatDifferences=\"false\""), "{xml}");
+    assert_eq!(
+        xml.matches("showStatDifferences=\"true\"").count(),
+        2,
+        "{xml}"
+    );
     Ok(())
 }
 
@@ -60,10 +72,6 @@ fn a_save_writes_the_view_state_that_it_loads() -> TestResult {
     let saved = BuildDocument::parse(&export_xml(&doc, None, Ok(None)))?;
     assert_eq!(saved.calcs, doc.calcs);
     assert_eq!(saved.tree_view, doc.tree_view);
-    assert_eq!(
-        saved.show_item_stat_differences,
-        doc.show_item_stat_differences
-    );
     Ok(())
 }
 
@@ -75,7 +83,6 @@ fn a_build_without_view_state_has_the_defaults_of_upstream() -> TestResult {
     let doc = BuildDocument::parse("<PathOfBuilding><Build level=\"1\"/></PathOfBuilding>")?;
     assert_eq!(doc.tree_view, TreeViewState::default());
     assert_eq!(doc.calcs.skill_number, 1);
-    assert!(doc.show_item_stat_differences);
     let xml = export_xml(&doc, Some(&game_data), Ok(None));
     assert!(xml.contains(
         "<TreeView zoomLevel=\"3\" zoomX=\"0\" zoomY=\"0\" searchStr=\"\" \
@@ -105,8 +112,8 @@ fn saved_view_state() -> Result<BuildState, Box<dyn std::error::Error>> {
     Ok(state)
 }
 
-/// Upstream does not mark the build unsaved when the zoom, the position, the Ctrl+D toggles, or
-/// the collapsed sections change.
+/// Upstream does not mark the build unsaved when the zoom, the position, or the collapsed sections
+/// change.
 #[test]
 fn view_changes_do_not_make_the_build_unsaved() -> TestResult {
     let mut state = saved_view_state()?;
@@ -115,13 +122,11 @@ fn view_changes_do_not_make_the_build_unsaved() -> TestResult {
         search: "life".to_owned(),
         ..TreeViewState::default()
     })?;
-    state.set_item_stat_differences(true)?;
     state.set_calcs_section_collapsed("HitDamage", "SkillHitDamage", false)?;
     assert!(!state.is_dirty());
     assert!(!state.can_undo());
     let doc = BuildDocument::parse(&state.export_build_xml()?)?;
     assert_eq!(doc.tree_view.zoom_level, 2.0);
-    assert!(doc.show_item_stat_differences);
     assert_eq!(
         doc.calcs.collapsed("HitDamage", "SkillHitDamage"),
         Some(false)

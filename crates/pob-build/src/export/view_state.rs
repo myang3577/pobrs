@@ -97,7 +97,8 @@ pub(super) fn tree_view_element(view: &TreeViewState) -> Element {
         .attr("zoomX", lua_tostring(view.zoom_x))
         .attr("zoomY", lua_tostring(view.zoom_y))
         .attr("searchStr", &view.search)
-        .attr("showStatDifferences", view.show_stat_differences)
+        // pobrs always shows stat differences.
+        .attr("showStatDifferences", true)
         .unmodeled(&view.unmodeled)
 }
 

@@ -80,15 +80,11 @@ impl ConfigTab {
     /// Calculates the stat change of a click on the hovered option, as the tooltip of upstream
     /// shows it. Upstream previews no invalid option.
     pub(super) fn refresh_preview(&mut self, cx: &mut Context<Self>) {
-        let target = self
-            .hover
-            .active()
-            .filter(|_| self.shows_diffs(cx))
-            .and_then(|id| {
-                let option = find_option(&self.frame, id)?;
-                let value = option.preview_value(self.hover.pointed(id))?;
-                Some(PreviewTarget::Option(id.to_owned(), value))
-            });
+        let target = self.hover.active().and_then(|id| {
+            let option = find_option(&self.frame, id)?;
+            let value = option.preview_value(self.hover.pointed(id))?;
+            Some(PreviewTarget::Option(id.to_owned(), value))
+        });
         let session = self.session.clone();
         self.preview
             .update(cx, |preview, cx| preview.update(target, &session, cx));

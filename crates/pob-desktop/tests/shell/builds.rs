@@ -20,7 +20,7 @@ fn active_build_name(
 }
 
 /// Creates saved-build `folders`, then saves the active build as each of `builds`.
-fn save_library(
+pub(crate) fn save_library(
     session: &Entity<SessionController>,
     visual: &mut VisualTestContext,
     folders: &[&str],
@@ -47,7 +47,7 @@ fn expect_builds_modal(
     modal
 }
 
-fn open_builds_modal(
+pub(crate) fn open_builds_modal(
     app: &Entity<DesktopApp>,
     visual: &mut VisualTestContext,
 ) -> Option<Entity<pob_desktop::dialogs::builds::BuildsModal>> {

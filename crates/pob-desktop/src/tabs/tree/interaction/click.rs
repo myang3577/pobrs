@@ -128,7 +128,6 @@ impl TreeTab {
         let node = tree.build.effective_node(&tree.data, id).map(|(n, _)| n);
         Some(ClickTargetInfo {
             id,
-            game: tree.data.game,
             allocated,
             generation,
             path_opt,
@@ -198,30 +197,6 @@ impl TreeTab {
         cx: &mut Context<Self>,
     ) -> bool {
         let is_attribute = matches!(node.choice, Some(NodeChoice::Attribute));
-        if let Some(held) = self.choices.held_attributes.active()
-            && info.game == Game::Poe2
-        {
-            if info.allocated && is_attribute {
-                let id = info.id;
-                self.session.update(cx, |session, cx| {
-                    session.make_tree_choice(
-                        TreeChoice::NodeAttribute {
-                            node_id: id,
-                            attribute: held,
-                        },
-                        cx,
-                    );
-                });
-                return true;
-            }
-            if !info.allocated && info.path_opt.is_some() && !info.blocked {
-                self.choices.attribute.set_path_attribute(held);
-                self.session.update(cx, |session, cx| {
-                    session.make_tree_choice(TreeChoice::PathAttribute { attribute: held }, cx);
-                });
-            }
-            return false;
-        }
         if !is_attribute || info.allocated {
             return false;
         }
@@ -374,11 +349,7 @@ impl TreeTab {
         };
         let unlocked =
             unlocked_attributes(&tree.data.attribute_options, &tree.build.marks.allocated);
-        let attr = self
-            .choices
-            .held_attributes
-            .active()
-            .or_else(|| next_attribute(&unlocked, node_name))
+        let attr = next_attribute(&unlocked, node_name)
             .unwrap_or_else(|| self.choices.attribute.path_attribute());
         if allocated {
             self.session.update(cx, |session, cx| {
@@ -495,7 +466,6 @@ impl TreeTab {
 
 struct ClickTargetInfo {
     id: u32,
-    game: Game,
     allocated: bool,
     generation: u64,
     path_opt: Option<Vec<u32>>,
