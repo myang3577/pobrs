@@ -1,0 +1,176 @@
+{
+  "bosses": [
+    {
+      "earlier_uber": true,
+      "map_boss": true,
+      "monster_id": "Metadata/Monsters/Atziri/Atziri",
+      "name": "Atziri",
+      "skills": [
+        {
+          "granted_id": "AtziriFlameblastEmpowered",
+          "name": "Atziri Flameblast",
+          "skill_index": 2,
+          "skill_index_uber": null,
+          "stages": 10,
+          "uber_enemy_mods": [
+            {
+              "flags": 0,
+              "keyword_flags": 0,
+              "mod_type": "INC",
+              "name": "Damage",
+              "tags": [],
+              "value": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "earlier_uber": false,
+      "map_boss": false,
+      "monster_id": "Metadata/Monsters/AtlasBosses/TheShaperBoss",
+      "name": "Shaper",
+      "skills": [
+        {
+          "granted_id": "AtlasBossAcceleratingProjectiles",
+          "name": "Shaper Ball",
+          "skill_index": 1,
+          "skill_index_uber": 2
+        },
+        {
+          "granted_id": "AtlasBossFlickerSlam",
+          "name": "Shaper Slam",
+          "old_method": {
+            "damage": {
+              "Physical": {
+                "base": 1769.847,
+                "range_percent": 0
+              }
+            }
+          },
+          "skill_index": 1,
+          "skill_index_uber": 2,
+          "speed_mult": 8775
+        },
+        {
+          "granted_id": "AtlasBossCelestialBeam",
+          "name": "Shaper Beam",
+          "skill_index": 1,
+          "skill_index_uber": null
+        }
+      ]
+    },
+    {
+      "earlier_uber": false,
+      "map_boss": false,
+      "monster_id": "Metadata/Monsters/AtlasExiles/AtlasExile5",
+      "name": "Sirus",
+      "skills": [
+        {
+          "granted_id": "AtlasExileOrionCircleMazeBlast3",
+          "name": "Sirus Meteor",
+          "skill_index": 4,
+          "skill_index_uber": 5
+        }
+      ]
+    },
+    {
+      "earlier_uber": false,
+      "map_boss": true,
+      "monster_id": "Metadata/Monsters/LeagueSynthesis/SynthesisVenariusBoss",
+      "name": "Cortex",
+      "skills": [
+        {
+          "extra_damage_mult": 2.26,
+          "granted_id": "SynthesisVenariusQuicksand",
+          "name": "Cortex Ground Degen",
+          "skill_index": 1,
+          "skill_index_uber": null
+        }
+      ]
+    },
+    {
+      "earlier_uber": false,
+      "map_boss": false,
+      "monster_id": "Metadata/Monsters/AtlasInvaders/CleansingMonsters/CleansingBoss",
+      "name": "Exarch",
+      "skills": [
+        {
+          "granted_id": "CleansingFireWall",
+          "name": "Exarch Ball",
+          "old_method": {
+            "damage": {
+              "Fire": {
+                "base": 3304.677,
+                "range_percent": 20
+              }
+            }
+          },
+          "skill_index": 1,
+          "skill_index_uber": null,
+          "speed_mult": 4545
+        }
+      ]
+    },
+    {
+      "earlier_uber": false,
+      "map_boss": false,
+      "monster_id": "Metadata/Monsters/AtlasInvaders/ConsumeMonsters/ConsumeBoss",
+      "name": "Eater",
+      "skills": [
+        {
+          "granted_id": "GSConsumeBossDisintegrateBeam",
+          "name": "Eater Beam",
+          "old_method": {
+            "damage": {
+              "Lightning": {
+                "base": 3735.061,
+                "range_percent": 50
+              }
+            }
+          },
+          "skill_index": 1,
+          "skill_index_uber": null
+        }
+      ]
+    },
+    {
+      "earlier_uber": false,
+      "map_boss": true,
+      "monster_id": "Metadata/Monsters/MavenBoss/TheMaven",
+      "name": "Maven",
+      "skills": [
+        {
+          "granted_id": "MavenSuperFireProjectile",
+          "granted_id2": "MavenSuperFireProjectileImpact",
+          "name": "Maven Fireball",
+          "old_method": {
+            "damage": {
+              "Fire": {
+                "base": 4955.383,
+                "range_percent": 0
+              }
+            },
+            "uber_damage_mult_percent": 201
+          },
+          "skill_index": 1,
+          "skill_index_uber": 2
+        },
+        {
+          "granted_id": "MavenMemoryGame",
+          "name": "Maven Memory Game",
+          "old_method": {
+            "damage": {
+              "Physical": {
+                "base": 8626.344,
+                "range_percent": 0
+              }
+            }
+          },
+          "skill_index": 1,
+          "skill_index_uber": null
+        }
+      ]
+    }
+  ]
+}

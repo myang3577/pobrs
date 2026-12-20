@@ -64,6 +64,13 @@ impl StatMap {
     pub(in crate::extract::skills) fn value(&self) -> Result<BTreeMap<String, Value>, String> {
         serde_json::from_str(self.json.get()).map_err(|err| err.to_string())
     }
+
+    /// The stat map as typed [`SkillStatMapping`] entries.
+    pub(in crate::extract) fn mappings(
+        &self,
+    ) -> Result<BTreeMap<String, SkillStatMapping>, String> {
+        serde_json::from_str(self.json.get()).map_err(|err| err.to_string())
+    }
 }
 
 /// `text` without the whitespace between the JSON tokens.

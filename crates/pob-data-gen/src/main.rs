@@ -309,9 +309,11 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
                   <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
                   <out.json> | merge-runes <game-data.json> <ModRunes.lua> | merge-bases \
-                  <game-data.json> <bases.json> | merge-extracted-tables <poe1|poe2> <pins.toml> \
-                  <install> <game-data.json> | build-uniques <poe1|poe2> <data-src> <pins.toml> \
-                  <install> <tree.json> <mods.json> <extracted-dir> <game-data.json> | \
+                  <game-data.json> <bases.json> | merge-minions <poe1|poe2> <pins.toml> <install> \
+                  <data-src> <game-data.json> | merge-boss-skills <poe1|poe2> <pins.toml> \
+                  <install> <data-src> <game-data.json> | merge-extracted-tables <poe1|poe2> \
+                  <pins.toml> <install> <game-data.json> | build-uniques <poe1|poe2> <data-src> \
+                  <pins.toml> <install> <tree.json> <mods.json> <extracted-dir> <game-data.json> | \
                   export-assets <poe1|poe2> <pob-src> <raw-assets.json> <out-assets-dir> \
                   <Content.ggpk or Steam folder> <client-build> \
                   [<tree-version>=<ggg-tree-export>...] | export-item-art <poe1|poe2> \
@@ -332,7 +334,10 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   data-parity-liquid-emotions <poe1|poe2> <install> <client-build> \
                   <upstream-liquid-emotions.json> <ledger-dir> <repo-root> | \
                   data-parity-stat-descriptions <poe1|poe2> <install> <client-build> \
-                  <upstream.json> <ledger-dir> <repo-root> | \
+                  <upstream.json> <ledger-dir> <repo-root> | data-parity-minions <poe1|poe2> \
+                  <install> <client-build> <data-src> <upstream.json> <ledger-dir> <repo-root> | \
+                  data-parity-boss-skills poe1 <install> <client-build> <data-src> <upstream.json> \
+                  <ledger-dir> <repo-root> | \
                   data-parity-<enchantments|cluster-jewels|crucible|tattoos|legion> <poe1|poe2> \
                   <install> <client-build> <upstream.json> <ledger-dir> <repo-root> | export-timeless \
                   <Content.ggpk or Steam folder> <client-build> <data.json> <game-data.json> \

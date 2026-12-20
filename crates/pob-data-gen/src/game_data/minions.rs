@@ -6,6 +6,7 @@ use crate::constants::StatModTemplate;
 
 /// Stats of a monster that a player tames as a companion (`PoE` 2).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CompanionDef {
     /// Base fire resistance.
     pub fire_resist: f64,
@@ -38,6 +39,7 @@ pub enum MonsterCategory {
 
 /// A monster that the player can raise as a specter or, if it is a beast, tame as a companion.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MonsterDef {
     /// Category of the monster.
     pub category: MonsterCategory,
@@ -55,6 +57,7 @@ pub struct MonsterDef {
 
 /// Base stats of one minion type. Multipliers apply to the monster tables of the minion level.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MinionDef {
     /// Display name.
     pub name: String,

@@ -78,6 +78,8 @@ extracted_tables = [
   "viscera",
   "stat_descriptions",
   "skills",
+  "minions",
+  "boss_skills",
 ]
 tree_art_repo = "grindinggear/skilltree-export"
 tree_art = ["3_28=3.28.0", "3_29=3.29.1", "3_30=3.30.0"]
@@ -102,6 +104,7 @@ extracted_tables = [
   "runes",
   "stat_descriptions",
   "skills",
+  "minions",
 ]
 tree_art_repo = "grindinggear/poe2-skilltree-export"
 tree_art = ["1_0=1.0.0"]

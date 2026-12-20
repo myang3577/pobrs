@@ -408,6 +408,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         )?;
         check_skills(raw.game, &raw.skills, &raw.minions)?;
         check_minions(raw.game, &raw.minions)?;
+        boss_skills::check_boss_skills(&raw.boss_skills)?;
         check_jewel_radii(raw.game, &raw.jewel_radii)?;
         check_character_melee_skills(raw.game, &raw.character_melee_skills)?;
         if raw.game == Game::Poe2 && raw.character_skill_display_mods.is_empty() {

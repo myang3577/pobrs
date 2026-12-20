@@ -110,6 +110,13 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
        and `watchers_eye.rs`).
      - `pob-data-gen build-uniques` reads `data-src/` directly and builds the `uniques`, `rares`,
        `viscera`, and `foulborn` bundle keys in Rust without Lua.
+   - **Minions and boss skills** (`minions/`, `boss_skills.json`):
+     - Diff upstream `src/Export/Minions/{Minions,Spectres}.txt`,
+       `src/Export/Enemies/BossSkills.txt`, the `oldMethod` table of
+       `src/Export/Scripts/bossData.lua` (hardcoded base damages), the `Atziri Flameblast` Uber
+       modifier of `src/Modules/ConfigOptions.lua`, and `src/Data/BossSkills.lua` between
+       `<pin>..<target>` and port any hand-written directive changes into
+       `data-src/<game>/minions/` and `data-src/<game>/boss_skills.json` before re-exporting.
 2. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in
    `crates/pob-data-gen/schemas/`:
 
@@ -133,18 +140,18 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    ```
 
    The game-data, constants, and trade exports extract the tables of `extracted_tables` (`bases`,
-   `mods`, `costs`, `flavour_text`, `essence`, `stat_descriptions`, `skills`, PoE 2
-   `liquid_emotions`, PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`, and the
-   `Data/*.lua` tables such as `Misc`, `CurrencyNames`, and `ModRunes`) from both local installs
-   (`POE1_INSTALL` and
-   `POE2_INSTALL`) using the vendored JSON schemas, and the asset export reads the UI art (and the
-   PoE 2 gem art) from the same installs. Both installs must match the pinned `client_build`. The
-   export also downloads the `tree_art` tags from GitHub. Run `mise exec -- task data:parity` to
-   check extracted tables (and `legion`, which the export still takes from upstream's Lua so that
-   it matches the timeless jewel tables) against upstream. The `skills` table runs the directives
-   of the skill templates of `data-src/<game>/skills/` on the game tables, so port the template
-   changes of the new pin first (step 1). A `#skill` or `#set` that the client no longer has fails
-   the export, as upstream's script does: remove or rename it in the template.
+   `mods`, `costs`, `flavour_text`, `essence`, `stat_descriptions`, `skills`, `minions`, PoE 1
+   `boss_skills`, PoE 2 `liquid_emotions`, PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and
+   `tattoos`, and the `Data/*.lua` tables such as `Misc`, `CurrencyNames`, and `ModRunes`) from
+   both local installs (`POE1_INSTALL` and `POE2_INSTALL`) using the vendored JSON schemas, and
+   the asset export reads the UI art (and the PoE 2 gem art) from the same installs. Both installs
+   must match the pinned `client_build`. The export also downloads the `tree_art` tags from
+   GitHub. Run `mise exec -- task data:parity` to check extracted tables (and `legion`, which the
+   export still takes from upstream's Lua so that it matches the timeless jewel tables) against
+   upstream. The `skills` table runs the directives of the skill templates of
+   `data-src/<game>/skills/` on the game tables, so port the template changes of the new pin first
+   (step 1). A `#skill` or `#set` that the client no longer has fails the export, as upstream's
+   script does: remove or rename it in the template.
 
 4. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
 

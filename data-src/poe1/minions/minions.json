@@ -1,0 +1,375 @@
+{
+  "custom": {
+    "GuardianRelicAll": {
+      "attack_range": 6,
+      "attack_time": 1,
+      "base_damage_ignores_attack_speed": false,
+      "chaos_resist": 20,
+      "cold_resist": 40,
+      "damage": 1,
+      "damage_spread": 0,
+      "energy_shield": 0.6,
+      "fire_resist": 40,
+      "hostile": false,
+      "life": 4,
+      "lightning_resist": 40,
+      "monster_tags": [],
+      "name": "All Relics",
+      "skill_list": ["RelicTeleport", "Anger", "Hatred", "Wrath"]
+    }
+  },
+  "entries": [
+    {
+      "id": "RaisedZombie",
+      "variety_id": "Metadata/Monsters/RaisedZombies/RaisedZombieStandard",
+      "limit": "ActiveZombieLimit"
+    },
+    {
+      "id": "SummonedChaosGolem",
+      "variety_id": "Metadata/Monsters/ChaosElemental/ChaosElementalSummoned",
+      "limit": "ActiveGolemLimit"
+    },
+    {
+      "id": "SummonedFlameGolem",
+      "variety_id": "Metadata/Monsters/FireElemental/FireElementalSummoned",
+      "limit": "ActiveGolemLimit"
+    },
+    {
+      "id": "SummonedIceGolem",
+      "variety_id": "Metadata/Monsters/IceElemental/IceElementalSummoned",
+      "limit": "ActiveGolemLimit"
+    },
+    {
+      "id": "SummonedLightningGolem",
+      "variety_id": "Metadata/Monsters/LightningGolem/LightningGolemSummoned",
+      "limit": "ActiveGolemLimit"
+    },
+    {
+      "id": "SummonedStoneGolem",
+      "variety_id": "Metadata/Monsters/RockGolem/RockGolemSummoned",
+      "limit": "ActiveGolemLimit"
+    },
+    {
+      "id": "SummonedRagingSpirit",
+      "variety_id": "Metadata/Monsters/SummonedSkull/SummonedSkull",
+      "limit": "ActiveRagingSpiritLimit"
+    },
+    {
+      "id": "SummonedEssenceSpirit",
+      "variety_id": "Metadata/Monsters/SummonedSkull/SpectralSummonedSkull",
+      "extra_mods": [
+        {
+          "name": "Condition:FullLife",
+          "mod_type": "FLAG",
+          "value": true,
+          "flags": 0,
+          "keyword_flags": 0,
+          "tags": []
+        }
+      ]
+    },
+    {
+      "id": "SummonedSpectralWolf",
+      "variety_id": "Metadata/Monsters/SummonedWolf/SummonedWolf",
+      "limit": "ActiveWolfLimit"
+    },
+    {
+      "id": "SummonedSpectralTiger",
+      "variety_id": "Metadata/Monsters/SummonedTiger/SummonedTiger",
+      "limit": "ActiveTigerLimit"
+    },
+    {
+      "id": "RaisedSkeleton",
+      "variety_id": "Metadata/Monsters/RaisedSkeletons/RaisedSkeletonStandard",
+      "limit": "ActiveSkeletonLimit"
+    },
+    {
+      "id": "RaisedSkeletonCaster",
+      "variety_id": "Metadata/Monsters/RaisedSkeletons/RaisedSkeletonSpellcaster1Army",
+      "limit": "ActiveSkeletonLimit",
+      "extra_skills": ["SkeletonMinionProjectileFire", "SkeletonMinionProjectileLightning"]
+    },
+    {
+      "id": "RaisedSkeletonMeleeVaal",
+      "variety_id": "Metadata/Monsters/RaisedSkeletons/RaisedSkeletonMelee1Army",
+      "limit": "ActiveSkeletonLimit"
+    },
+    {
+      "id": "RaisedSkeletonArcherVaal",
+      "variety_id": "Metadata/Monsters/RaisedSkeletons/RaisedSkeletonRanged1Army",
+      "limit": "ActiveSkeletonLimit"
+    },
+    {
+      "id": "RaisedSkeletonArcher",
+      "variety_id": "Metadata/Monsters/RaisedSkeletons/RaisedSkeletonRanged1Quality",
+      "limit": "ActiveSkeletonLimit"
+    },
+    { "id": "Clone", "variety_id": "Metadata/Monsters/Clone/MarauderClone" },
+    { "id": "ArrowClone", "variety_id": "Metadata/Monsters/Clone/MarauderCloneImmobile" },
+    {
+      "id": "ArrowCloneRoA",
+      "variety_id": "Metadata/Monsters/Clone/MarauderCloneImmobileRainOfArrows"
+    },
+    {
+      "id": "ArrowCloneEle",
+      "variety_id": "Metadata/Monsters/Clone/MarauderCloneImmobileElementalShot"
+    },
+    {
+      "id": "SpiderMinion",
+      "variety_id": "Metadata/Monsters/SummonedSpider/SummonedSpider",
+      "limit": "ActiveSpiderLimit"
+    },
+    {
+      "id": "AnimatedWeapon",
+      "variety_id": "Metadata/Monsters/AnimatedItem/AnimatedWeapon",
+      "limit": "ActiveAnimatedWeaponLimit"
+    },
+    { "id": "AnimatedArmour", "variety_id": "Metadata/Monsters/AnimatedItem/AnimatedArmour" },
+    { "id": "IcyRagingSpirit", "variety_id": "Metadata/Monsters/IcyRagingSpirit/IcyRagingSpirit" },
+    {
+      "id": "UniqueAnimatedWeapon",
+      "variety_id": "Metadata/Monsters/AnimatedItem/UniqueAnimatedWeapon",
+      "limit": "ActiveAnimatedWeaponLimit",
+      "extra_mods": [
+        {
+          "name": "Life",
+          "mod_type": "MORE",
+          "value": 698,
+          "flags": 0,
+          "keyword_flags": 0,
+          "tags": []
+        },
+        {
+          "name": "Damage",
+          "mod_type": "MORE",
+          "value": 70,
+          "flags": 0,
+          "keyword_flags": 0,
+          "tags": []
+        },
+        {
+          "name": "Speed",
+          "mod_type": "MORE",
+          "value": 33,
+          "flags": 1,
+          "keyword_flags": 0,
+          "tags": []
+        },
+        {
+          "name": "Damage",
+          "mod_type": "MORE",
+          "value": -33,
+          "flags": 1,
+          "keyword_flags": 0,
+          "tags": []
+        }
+      ]
+    },
+    {
+      "id": "SummonedPhantasm",
+      "variety_id": "Metadata/Monsters/SummonedPhantasm/SummonedPhantasm",
+      "limit": "ActivePhantasmLimit"
+    },
+    {
+      "id": "HeraldOfAgonySpiderPlated",
+      "variety_id": "Metadata/Monsters/SpiderPlated/HeraldOfAgonySpiderPlated",
+      "extra_mods": [
+        {
+          "name": "Condition:FullLife",
+          "mod_type": "FLAG",
+          "value": true,
+          "flags": 0,
+          "keyword_flags": 0,
+          "tags": []
+        }
+      ]
+    },
+    {
+      "id": "AxisEliteSoldierHeraldOfLight",
+      "variety_id": "Metadata/Monsters/Axis/AxisEliteSoldierHeraldOfLight",
+      "limit": "ActiveSentinelOfPurityLimit"
+    },
+    {
+      "id": "HolyLivingRelic",
+      "variety_id": "Metadata/Monsters/AnimatedItem/HolyLivingRelic",
+      "limit": "ActiveHolyRelicLimit"
+    },
+    {
+      "id": "AxisEliteSoldierDominatingBlow",
+      "variety_id": "Metadata/Monsters/Axis/AxisEliteSoldierDominatingBlow",
+      "limit": "ActiveSentinelOfDominanceLimit"
+    },
+    {
+      "id": "AxisEliteSoldierDominatingBlowVaal",
+      "variety_id": "Metadata/Monsters/Axis/AxisEliteSoldierDominatingBlowVaal",
+      "limit": "ActiveSentinelOfDominanceLimit",
+      "extra_mods": [
+        {
+          "name": "Damage",
+          "mod_type": "MORE",
+          "value": 300,
+          "flags": 0,
+          "keyword_flags": 0,
+          "tags": []
+        },
+        {
+          "name": "DamageTaken",
+          "mod_type": "MORE",
+          "value": -70,
+          "flags": 0,
+          "keyword_flags": 0,
+          "tags": []
+        }
+      ]
+    },
+    {
+      "id": "AbsolutionTemplarJudge",
+      "variety_id": "Metadata/Monsters/TemplarJudge/AbsolutionTemplarJudge",
+      "limit": "ActiveSentinelOfAbsolutionLimit"
+    },
+    {
+      "id": "AbsolutionTemplarJudgeVaal",
+      "variety_id": "Metadata/Monsters/TemplarJudge/AbsolutionTemplarJudgeVaal",
+      "limit": "ActiveSentinelOfAbsolutionLimit",
+      "extra_mods": [
+        {
+          "name": "Damage",
+          "mod_type": "MORE",
+          "value": 300,
+          "flags": 0,
+          "keyword_flags": 0,
+          "tags": []
+        },
+        {
+          "name": "DamageTaken",
+          "mod_type": "MORE",
+          "value": -70,
+          "flags": 0,
+          "keyword_flags": 0,
+          "tags": []
+        }
+      ]
+    },
+    {
+      "id": "RhoaUniqueSummoned",
+      "variety_id": "Metadata/Monsters/Rhoas/RhoaUniqueSummoned",
+      "limit": "ActiveBeastMinionLimit"
+    },
+    {
+      "id": "SnakeSpitUniqueSummoned",
+      "variety_id": "Metadata/Monsters/Snake/SnakeSpitUniqueSummoned",
+      "limit": "ActiveBeastMinionLimit"
+    },
+    {
+      "id": "DropBearUniqueSummoned",
+      "variety_id": "Metadata/Monsters/DropBear/DropBearUniqueSummoned",
+      "limit": "ActiveBeastMinionLimit"
+    },
+    {
+      "id": "SummonedCarrionGolem",
+      "variety_id": "Metadata/Monsters/BoneGolem/BoneGolem",
+      "limit": "ActiveGolemLimit"
+    },
+    { "id": "SkitterbotCold", "variety_id": "Metadata/Monsters/Skitterbot/SkitterbotCold" },
+    {
+      "id": "SkitterbotLightning",
+      "variety_id": "Metadata/Monsters/Skitterbot/SkitterbotLightning"
+    },
+    { "id": "SkitterbotFire", "variety_id": "Metadata/Monsters/Skitterbot/SkitterbotFire" },
+    { "id": "AbyssCurseBot", "variety_id": "Metadata/Monsters/Skitterbot/AbyssCurseBot" },
+    { "id": "AbyssDebuffBot", "variety_id": "Metadata/Monsters/Skitterbot/AbyssDebuffBot" },
+    {
+      "id": "SummonedReaper",
+      "variety_id": "Metadata/Monsters/SummonedReaper/SummonedReaper",
+      "limit": "ActiveReaperLimit"
+    },
+    {
+      "id": "SummonedArbalists",
+      "variety_id": "Metadata/Monsters/LeagueExpedition/Arbalest/SummonedArbalest",
+      "limit": "ActiveArbalistLimit"
+    },
+    { "id": "GuardianSentinel", "variety_id": "Metadata/Monsters/Axis/AxisEliteSoldierRadiance" },
+    {
+      "id": "GuardianRelicFire",
+      "variety_id": "Metadata/Monsters/AnimatedItem/ElementalLivingRelicFire"
+    },
+    {
+      "id": "GuardianRelicCold",
+      "variety_id": "Metadata/Monsters/AnimatedItem/ElementalLivingRelicCold"
+    },
+    {
+      "id": "GuardianRelicLightning",
+      "variety_id": "Metadata/Monsters/AnimatedItem/ElementalLivingRelicLightning"
+    },
+    {
+      "id": "VoidSpawn",
+      "variety_id": "Metadata/Monsters/ElderTentacle/ElderTentacleMinionLargePlayer",
+      "limit": "ActiveVoidSpawnLimit"
+    },
+    {
+      "id": "AncestralAhuanaMinion",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralAhuanaMinion"
+    },
+    {
+      "id": "AncestralAkoyaMinion",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralAkoyaMinion"
+    },
+    {
+      "id": "AncestralIkiahoMinion",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralIkiahoMinion"
+    },
+    {
+      "id": "AncestralKahuturoaMinion",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralKahuturoaMinion_"
+    },
+    {
+      "id": "AncestralKaomMinion",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralKaomMinion_"
+    },
+    {
+      "id": "AncestralKiloavaMinion",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralKiloavaMinion__"
+    },
+    {
+      "id": "AncestralMaataMinion",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralMaataMinion"
+    },
+    {
+      "id": "AncestralRakiataMinion",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralRakiataMinion"
+    },
+    {
+      "id": "AncestralTawhanukuMinion",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralTawhanukuMinion"
+    },
+    {
+      "id": "AncestralUtulaMinion",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralUtulaMinion_"
+    },
+    {
+      "id": "LivingLightningMinion",
+      "variety_id": "Metadata/Monsters/LivingLightning/LivingLightningSummoned",
+      "limit": "ActiveLivingLightningLimit"
+    },
+    {
+      "id": "PenanceMarkPhantasm",
+      "variety_id": "Metadata/Monsters/SummonedPhantasm/SummonedPhantasmPenanceMark",
+      "hostile": true
+    },
+    {
+      "id": "HolyStrikeMinion",
+      "variety_id": "Metadata/Monsters/AnimatedItem/HolyStrikeAnimatedWeapon",
+      "limit": "ActiveHolyStrikeMinionLimit"
+    },
+    {
+      "id": "Hiveborn",
+      "variety_id": "Metadata/Monsters/Breach/BreachFodderHandSpiderGraftSummoned",
+      "limit": "ActiveHivebornLimit"
+    },
+    {
+      "id": "ShamblingUndead",
+      "variety_id": "Metadata/Monsters/RaisedZombies/RestlessDeadPlayerSummoned",
+      "limit": "ShamblingUndeadLimit"
+    }
+  ]
+}
