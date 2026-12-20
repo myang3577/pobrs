@@ -91,10 +91,10 @@ impl ItemsTab {
         let (pool, pool_subs) = PoolState::new(cx);
         let mut subscriptions = vec![
             cx.observe(&session, |this, _, cx| this.sync(cx)),
-            cx.subscribe(&session, |this, _, event, cx| {
-                if matches!(event, SessionEvent::BuildReplaced) {
-                    this.on_build_replaced(cx);
-                }
+            cx.subscribe(&session, |this, _, event, cx| match event {
+                SessionEvent::BuildReplaced => this.on_build_replaced(cx),
+                SessionEvent::LibraryChanged => this.on_library_changed(cx),
+                _ => {}
             }),
             cx.observe(&item_set, |_, _, cx| cx.notify()),
             cx.observe(&passive_tree, |_, _, cx| cx.notify()),

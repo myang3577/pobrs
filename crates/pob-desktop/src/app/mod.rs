@@ -293,7 +293,8 @@ impl DesktopApp {
             SessionEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
             SessionEvent::Imported { evaluated: false }
             | SessionEvent::Updated
-            | SessionEvent::Saved => {}
+            | SessionEvent::Saved
+            | SessionEvent::LibraryChanged => {}
         }
         cx.notify();
     }

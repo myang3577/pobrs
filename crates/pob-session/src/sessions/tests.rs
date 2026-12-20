@@ -14,7 +14,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn sessions(fixture: &DesktopFixture) -> Sessions {
     let root = fixture.root();
-    Sessions::new(root.join("builds"), root.join("settings.json"))
+    Sessions::new(root, crate::assets::AssetStore::default())
 }
 
 fn ids(sessions: &Sessions) -> Vec<String> {

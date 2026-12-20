@@ -96,6 +96,9 @@ pub enum SessionEvent {
     BuildReplaced,
     /// The active build was saved.
     Saved,
+    /// The user folder changed. Views of its saved builds, shared items, and shared item sets read
+    /// them again, because the IDs and paths of the old folder can name other entries in it.
+    LibraryChanged,
     /// An import replaced the active build. `evaluated` tells whether it was calculated.
     Imported {
         /// Whether game data calculated the imported build.
@@ -441,11 +444,19 @@ impl SessionController {
             PendingOp {
                 work: Box::new(move |session| {
                     game_data.wait();
-                    let startup_error = match startup {
+                    let reopen_error = match startup {
                         StartupBuild::LastBuild => session.reopen_last_build(),
                         StartupBuild::New => None,
                     };
                     let status = session.status()?;
+                    // The first window of a launch also reports an unreadable settings file.
+                    let settings_error = (startup == StartupBuild::LastBuild)
+                        .then(|| status.settings_error.clone())
+                        .flatten();
+                    let startup_error = [settings_error, reopen_error]
+                        .into_iter()
+                        .flatten()
+                        .reduce(|first, second| format!("{first}\n{second}"));
                     let build = session.build_view()?;
                     let ascendancies =
                         read_ascendancies(session, status.session_status.active_game);

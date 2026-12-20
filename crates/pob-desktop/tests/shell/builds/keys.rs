@@ -3,7 +3,7 @@
 
 use gpui::{Modifiers, TestAppContext, VisualTestContext};
 
-use crate::builds::{open_builds_modal, save_library};
+use super::{open_builds_modal, save_library, secondary_key, visible_paths};
 use crate::support::new_fixture;
 use crate::{open_shell, write_both_games};
 
@@ -31,18 +31,11 @@ fn mod_f_in_the_build_list_focuses_the_search(cx: &mut TestAppContext) {
     };
     click_first_row(visual);
 
-    let find = if cfg!(target_os = "macos") {
-        "cmd-f"
-    } else {
-        "ctrl-f"
-    };
-    visual.simulate_keystrokes(find);
+    visual.simulate_keystrokes(&secondary_key("f"));
     visual.simulate_input("Beta");
     visual.run_until_parked();
 
-    let paths: Vec<String> = modal.read_with(visual, |m, _| {
-        m.visible_rows().into_iter().map(|row| row.path).collect()
-    });
+    let paths = visible_paths(&modal, visual);
     assert_eq!(paths, vec!["Beta".to_owned()], "the search takes the text");
 }
 

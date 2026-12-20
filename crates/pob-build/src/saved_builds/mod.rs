@@ -12,6 +12,7 @@ use crate::BuildError;
 mod files;
 #[cfg(test)]
 mod folder_tests;
+mod import;
 mod list;
 mod path;
 mod shared_items;
@@ -21,6 +22,7 @@ mod tests;
 use files::{
     copy_dir, fill_new_file, is_case_change, is_real_dir, is_regular_file, write_atomically,
 };
+pub use import::BuildsImport;
 pub use list::{SavedBuildEntry, SavedBuildList, SavedFolderEntry};
 use path::StorePath;
 pub use shared_items::SharedItemsStore;

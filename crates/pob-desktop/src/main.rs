@@ -15,9 +15,12 @@ use pob_core::Game;
 use pob_desktop::instance::{self, Claim, Instance};
 use pob_desktop::tabs::import::opened_link::OpenedLinkQueue;
 use pob_desktop::tabs::import::planner::BuildPlannerDir;
+use pob_desktop::windows::welcome::{self, StartApp};
 use pob_desktop::{GameAssets, StartupBuild, actions, bundled_data, windows};
 use pob_session::Sessions;
+use pob_session::assets::AssetStore;
 use pob_session::import::OpenedLinks;
+use pob_session::settings::{LocationFile, UserFolderProblem};
 
 const APP_IDENTIFIER: &str = "com.myang3577.pobrs";
 
@@ -86,12 +89,13 @@ fn main() -> ExitCode {
     }
 }
 
-/// Runs the app as the first process, which serves later launches through `instance`.
+/// Runs the app as the first process, which serves later launches through `instance`. Without a
+/// usable user folder, the welcome window asks for one before the app starts.
 fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
     pob_format::init_system_locale();
-    let sessions = Sessions::new(data_dir.join("builds"), data_dir.join("settings.json"));
-    let endpoint = pob_mcp::start(sessions.clone());
-    let asset_source = GameAssets::new(sessions.assets().clone());
+    let location = LocationFile::new(data_dir);
+    let assets = AssetStore::default();
+    let asset_source = GameAssets::new(assets.clone());
     let opened_links = OpenedLinks::from_args(links);
     let (launch_sender, launches) = async_channel::unbounded();
     instance.serve(move |links| launch_sender.send_blocking(links).is_ok());
@@ -119,10 +123,25 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
             let dir = build_planner_default_dir(&home.to_string_lossy());
             cx.set_global(BuildPlannerDir(dir));
         }
-        windows::init(sessions, bundled_data::dir(), cx);
-        let first_window = windows::open_window(Game::Poe1, StartupBuild::LastBuild, cx);
-        windows::serve_agents(endpoint, first_window, cx);
-        windows::serve_launches(launches, cx);
-        cx.activate(true);
+        let app_location = location.clone();
+        let start: StartApp = Box::new(move |sessions, cx| {
+            let endpoint = pob_mcp::start(sessions.clone());
+            windows::init(sessions, bundled_data::dir(), app_location, cx);
+            let first_window = windows::open_window(Game::Poe1, StartupBuild::LastBuild, cx);
+            windows::serve_agents(endpoint, first_window, cx);
+            windows::serve_launches(launches, cx);
+            cx.activate(true);
+        });
+        match location.open() {
+            Ok(folder) => start(Sessions::new(folder.root(), assets), cx),
+            Err(UserFolderProblem::NotPicked) => {
+                welcome::open(None, location, assets, start, cx);
+                cx.activate(true);
+            }
+            Err(UserFolderProblem::Unusable(problem)) => {
+                welcome::open(Some(problem), location, assets, start, cx);
+                cx.activate(true);
+            }
+        }
     });
 }

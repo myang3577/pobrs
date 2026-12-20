@@ -101,7 +101,7 @@ pub use pob_poe1::calc::{
     is_child_expansion_socket,
 };
 pub use saved_builds::{
-    SavedBuildEntry, SavedBuildList, SavedBuildsStore, SavedFolderEntry, SavedKind,
+    BuildsImport, SavedBuildEntry, SavedBuildList, SavedBuildsStore, SavedFolderEntry, SavedKind,
     SharedItemsStore,
 };
 
