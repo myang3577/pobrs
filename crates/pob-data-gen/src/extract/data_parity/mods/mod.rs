@@ -1,5 +1,7 @@
 //! Compares modifier pool rows and per-line scaling rules with their upstream exports.
 
+mod stat_order;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -58,9 +60,12 @@ pub(in crate::extract) fn check_mods_parity(
     )
 }
 
+const STAT_ORDER: &str = "statOrder";
+
 fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff> {
     let ids: BTreeSet<_> = extracted.keys().chain(upstream.keys()).collect();
-    ids.into_iter()
+    let mut diffs: BTreeMap<String, ItemDiff> = ids
+        .into_iter()
         .filter_map(|id| {
             let (kind, fields) = match (extracted.get(id), upstream.get(id)) {
                 (Some(ext), Some(up)) => ("field_mismatch", diff_fields(ext, up)),
@@ -78,7 +83,31 @@ fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff>
                 )
             })
         })
-        .collect()
+        .collect();
+    let orders: Vec<_> = extracted
+        .iter()
+        .filter_map(|(id, ext)| {
+            Some((
+                id.as_str(),
+                ext.get(STAT_ORDER)?,
+                upstream.get(id)?.get(STAT_ORDER)?,
+            ))
+        })
+        .collect();
+    let breaks = stat_order::renumbering_breaks(orders.iter().copied());
+    for (id, ext, up) in orders {
+        if breaks.contains(id) {
+            diffs
+                .entry(id.to_owned())
+                .or_insert_with(|| ItemDiff {
+                    kind: "field_mismatch".to_owned(),
+                    fields: FieldDiffs::new(),
+                })
+                .fields
+                .insert(STAT_ORDER.to_owned(), [ext.clone(), up.clone()]);
+        }
+    }
+    diffs
 }
 
 fn row_diff(extracted: Value, upstream: Value) -> FieldDiffs {
@@ -99,7 +128,11 @@ fn diff_fields(extracted: &Value, upstream: &Value) -> FieldDiffs {
         .filter_map(|key| {
             let ext = extracted_fields.get(key);
             let up = upstream_fields.get(key);
-            let equivalent = ext == up || key == "statOrder" && equal_order(ext, up);
+            let equivalent = ext == up
+                || key == STAT_ORDER
+                    && ext
+                        .zip(up)
+                        .is_some_and(|(ext, up)| stat_order::same_line_ranks(ext, up));
             (!equivalent).then(|| {
                 (
                     key.clone(),
@@ -111,20 +144,6 @@ fn diff_fields(extracted: &Value, upstream: &Value) -> FieldDiffs {
             })
         })
         .collect()
-}
-
-fn equal_order(extracted: Option<&Value>, upstream: Option<&Value>) -> bool {
-    let (Some(ext), Some(up)) = (
-        extracted.and_then(Value::as_array),
-        upstream.and_then(Value::as_array),
-    ) else {
-        return false;
-    };
-    ext.len() == up.len()
-        && ext
-            .iter()
-            .zip(up)
-            .all(|(a, b)| a.is_number() && b.is_number() && a.as_f64() == b.as_f64())
 }
 
 #[cfg(test)]
@@ -152,5 +171,32 @@ mod tests {
             FieldDiffs::from([("level".to_owned(), [json!(8), json!(9)])]),
         );
         assert!(diff_fields(&json!({"statOrder": [2.0]}), &json!({"statOrder": [2]})).is_empty());
+    }
+
+    #[test]
+    fn reports_stat_order_that_breaks_the_renumbering() {
+        let row = |order: Value| json!({"statOrder": order});
+        let rows = |orders: [Value; 4]| -> Rows {
+            ["A", "B", "C", "D"]
+                .into_iter()
+                .zip(orders)
+                .map(|(id, order)| (id.to_owned(), row(order)))
+                .collect()
+        };
+        let extracted = rows([json!([5.0]), json!([5.0]), json!([8.0]), json!([4.0, 3.0])]);
+        let upstream = rows([json!([6]), json!([6]), json!([6]), json!([3, 4])]);
+        let diffs = compare_rows(&extracted, &upstream);
+        let order_diff =
+            |ext: Value, up: Value| FieldDiffs::from([(STAT_ORDER.to_owned(), [ext, up])]);
+        assert_eq!(
+            diffs
+                .into_iter()
+                .map(|(id, diff)| (id, diff.fields))
+                .collect::<Vec<_>>(),
+            [
+                ("C".to_owned(), order_diff(json!([8.0]), json!([6]))),
+                ("D".to_owned(), order_diff(json!([4.0, 3.0]), json!([3, 4]))),
+            ],
+        );
     }
 }
