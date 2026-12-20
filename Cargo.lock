@@ -4684,6 +4684,7 @@ dependencies = [
  "pob-fixtures",
  "pob-format",
  "pob-trade",
+ "pob-tree-model",
  "roxmltree",
  "schemars",
  "serde",

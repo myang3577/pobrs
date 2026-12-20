@@ -1,6 +1,9 @@
 //! Batches of build edits, as agents send them: a what-if calculation on a copy of the build,
 //! and a change of the build as one undo step.
 
+mod allocate;
+#[cfg(test)]
+mod allocate_tests;
 mod apply;
 #[cfg(test)]
 mod tests;
@@ -17,8 +20,9 @@ use crate::{BuildRevision, BuildSession, SessionError};
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum BuildEdit {
-    /// Allocates passive nodes of the active tree spec. It allocates only the listed nodes, so
-    /// list each node of the path to them.
+    /// Allocates passive nodes of the active tree spec in the main tree, each with the shortest
+    /// path to it from the allocated nodes, as a click on the node in the Tree tab. Fails when no
+    /// path reaches a node.
     AllocateNodes {
         /// The nodes, by ID or by name.
         nodes: Vec<NodeRef>,

@@ -6,21 +6,20 @@ use pob_core::Game;
 use pob_data_gen::game_data::JewelRadiusDef;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_session::views::override_views::NodeOverrideView;
-use pob_session::views::tree::nodes::{AttributeOptionView, TreeNodeKind, TreeNodeView};
+use pob_session::views::tree::nodes::{AttributeOptionView, TreeNodeView};
+pub(crate) use pob_session::views::tree::paths::cluster_node;
+use pob_session::views::tree::paths::{BuildPaths, PathSources};
 use pob_session::views::tree::{TattooView, TreeNodeViews, tree_node_views};
 use pob_session::{BuildSession, BuildView, SessionError};
-use pob_tree_model::art::{ImageId, TreeArt};
+use pob_tree_model::art::TreeArt;
 use pob_tree_model::color::Rgba;
-use pob_tree_model::geometry::{Point, Size};
-use pob_tree_model::layout::{ClusterGraph, GraphNode, NodeStyle, NodeTextOverride, TreeGraph};
-use pob_tree_model::overlay::{
-    AnnotationIndex, FixedJewelRadii, SpecCompare, WeaponSetNodes, socket_radii,
-};
-use pob_tree_model::path::UnconnectedNodes;
-use pob_tree_model::scene::{BuildMarks, NodeSet};
+use pob_tree_model::layout::{ClusterGraph, TreeGraph};
+use pob_tree_model::overlay::{AnnotationIndex, FixedJewelRadii, SpecCompare, socket_radii};
+use pob_tree_model::scene::BuildMarks;
 use rustc_hash::FxHashMap;
 
 use super::raster::ArtPixmaps;
+use super::raster::art_cache::{TreeArtCache, VersionArt};
 
 /// Ascendancy or bloodline entry from the passive tree, used when clicking an ascendancy node.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,13 +88,17 @@ pub(crate) struct TreeData {
 }
 
 impl TreeData {
-    /// Reads the tree of the active build of `game`, decodes its art, and indexes its nodes.
-    /// `None` without game data.
+    /// Reads the tree of the active build of `game` and its art from `art_cache`, and indexes
+    /// its nodes. `None` without game data.
     ///
     /// # Errors
     ///
     /// Returns an error if the session is unavailable or the tree version is missing.
-    pub(crate) fn load(session: &BuildSession, game: Game) -> Result<Option<Self>, SessionError> {
+    pub(crate) fn load(
+        session: &BuildSession,
+        game: Game,
+        art_cache: &TreeArtCache,
+    ) -> Result<Option<Self>, SessionError> {
         let read = session.with_game_tree(game, |bundle, tree| {
             let graph = TreeGraph::from_tree(tree);
             let shown = graph
@@ -119,11 +122,7 @@ impl TreeData {
             tattoo_groups,
             attribute_options,
         } = views;
-        let manifest = session.assets().game_asset_manifest(game)?;
-        let mut art = manifest.and_then(|manifest| TreeArt::new(&manifest, graph.version()));
-        let pixmaps = art
-            .as_mut()
-            .map_or_else(ArtPixmaps::default, |art| art_pixmaps(session, art));
+        let VersionArt { art, pixmaps } = art_cache.art(session.assets(), game, graph.version())?;
         Ok(Some(Self {
             game,
             graph: Arc::new(graph),
@@ -131,35 +130,11 @@ impl TreeData {
             tattoo_groups,
             attribute_options,
             ascendancies,
-            art: art.map(Arc::new),
-            pixmaps: Arc::new(pixmaps),
+            art,
+            pixmaps,
             radii,
         }))
     }
-}
-
-fn art_pixmaps(session: &BuildSession, art: &mut TreeArt) -> ArtPixmaps {
-    let game = art.game();
-    let paths: Vec<(ImageId, String)> = art
-        .images()
-        .map(|(id, path)| (id, path.to_owned()))
-        .collect();
-    for (id, path) in &paths {
-        let size = session
-            .assets()
-            .resolve_asset(game, path)
-            .ok()
-            .and_then(|file| image::image_dimensions(file).ok());
-        if let Some((width, height)) = size.filter(|&(width, height)| width > 0 && height > 0) {
-            art.set_loaded(*id, Size::new(f64::from(width), f64::from(height)));
-        }
-    }
-    let session = session.clone();
-    let count = paths.len();
-    ArtPixmaps::new(count, move |id| {
-        let (_, path) = paths.get(id.index())?;
-        session.assets().decode_sprite_sheet(game, path).ok()
-    })
 }
 
 /// Overlay marks supplied by interactive tools (search, spec compare, power heatmap, report focus).
@@ -190,32 +165,6 @@ pub(crate) struct BuildTree {
     pub(crate) overrides: FxHashMap<u32, NodeOverrideView>,
 }
 
-fn node_style(kind: TreeNodeKind) -> NodeStyle {
-    match kind {
-        TreeNodeKind::Normal => NodeStyle::Normal,
-        TreeNodeKind::Notable => NodeStyle::Notable,
-        TreeNodeKind::Keystone => NodeStyle::Keystone,
-        TreeNodeKind::Mastery => NodeStyle::Mastery,
-        TreeNodeKind::Socket => NodeStyle::Socket,
-        TreeNodeKind::Start => NodeStyle::Start,
-    }
-}
-
-pub(crate) fn cluster_node(view: &TreeNodeView) -> GraphNode {
-    GraphNode {
-        name: view.name.clone(),
-        ascendancy_name: view.ascendancy_name.clone(),
-        stats: view.stats.clone(),
-        icon: view.icon.clone(),
-        inactive_icon: view.inactive_icon.clone(),
-        active_icon: view.active_icon.clone(),
-        active_effect_image: view.active_effect_image.clone(),
-        node_overlay: view.node_overlay.clone(),
-        connection_art: view.connection_art.clone(),
-        ..GraphNode::new(view.id, node_style(view.kind), Point::new(view.x, view.y))
-    }
-}
-
 impl BuildTree {
     /// The tree of `data` as `build` shows it. Without a build of the game of the tree, the
     /// tree shows without marks.
@@ -230,40 +179,20 @@ impl BuildTree {
                 overrides: FxHashMap::default(),
             };
         };
-        let allocated: NodeSet = build.allocated_nodes.iter().copied().collect();
-        let cluster = ClusterGraph {
-            nodes: build.cluster_graph.nodes.iter().map(cluster_node).collect(),
-            edges: build
-                .cluster_graph
-                .edges
-                .iter()
-                .map(|&[from, to]| (from, to))
-                .collect(),
+        let paths = BuildPaths::new(&data.graph, &PathSources::of(build));
+        let base_marks = BuildMarks {
+            allocated: paths.allocated,
+            weapon_sets: paths.weapon_sets,
+            unconnected: paths.unconnected,
+            ..build_marks(data, build, &paths.cluster)
         };
-        let choices: Vec<NodeTextOverride> = build
-            .node_overrides
-            .iter()
-            .map(|view| NodeTextOverride {
-                node_id: view.node_id,
-                name: view.name.clone(),
-                icon: view.icon.clone(),
-                active_effect_image: view.active_effect_image.clone(),
-                stats: view.stats.clone(),
-                variant_effect_id: view.variant_effect_id,
-            })
-            .collect();
-        let graph = data
-            .graph
-            .with_cluster(&cluster)
-            .with_choices(&allocated, &choices);
-        let base_marks = build_marks(data, build, allocated, &cluster, &graph);
         let overrides = build
             .node_overrides
             .iter()
             .map(|ov| (ov.node_id, ov.clone()))
             .collect();
         Self {
-            graph: Arc::new(graph),
+            graph: Arc::new(paths.graph),
             marks: Arc::new(base_marks.clone()),
             base_marks,
             cluster_nodes: build
@@ -321,13 +250,8 @@ impl BuildTree {
     }
 }
 
-fn build_marks(
-    data: &TreeData,
-    build: &BuildView,
-    allocated: NodeSet,
-    cluster: &ClusterGraph,
-    graph: &TreeGraph,
-) -> BuildMarks {
+/// The marks of `build` on the tree of `data` besides the marks of its paths.
+fn build_marks(data: &TreeData, build: &BuildView, cluster: &ClusterGraph) -> BuildMarks {
     let cluster_sockets = cluster.socket_ids();
     let items: FxHashMap<u32, &str> = build
         .jewel_items
@@ -355,24 +279,7 @@ fn build_marks(
         &fixed,
         annotations.map(|annotations| annotations.jewel_radii.as_slice()),
     );
-    let unconnected = annotations.map_or_default(|annotations| {
-        annotations
-            .unconnected_nodes
-            .iter()
-            .flat_map(|socket| socket.node_ids.iter().copied())
-            .collect()
-    });
-    let unconnected = UnconnectedNodes::new(graph, &allocated, unconnected);
-    let [first, second, third] = &build.weapon_set_nodes;
-    let set = |nodes: &Vec<u32>| nodes.iter().copied().collect();
     BuildMarks {
-        allocated,
-        weapon_sets: WeaponSetNodes {
-            first: set(first),
-            second: set(second),
-            third: set(third),
-        },
-        unconnected,
         annotations: annotations.map_or_else(AnnotationIndex::default, AnnotationIndex::new),
         cluster_sockets,
         socket_jewels,
@@ -385,7 +292,11 @@ fn build_marks(
 }
 
 #[cfg(test)]
-pub(crate) fn test_tree_node(id: u32, kind: TreeNodeKind, name: &str) -> TreeNodeView {
+pub(crate) fn test_tree_node(
+    id: u32,
+    kind: pob_session::views::tree::nodes::TreeNodeKind,
+    name: &str,
+) -> TreeNodeView {
     TreeNodeView {
         choice: None,
         variant_requirement: None,

@@ -1,7 +1,7 @@
 //! `list_sessions`, `open_session`, and `close_session`.
 
 use pob_core::Game;
-use pob_session::SessionKind;
+use pob_session::{ChangeSource, SessionChange, SessionKind};
 
 use super::{Fixture, POE1_XML, TestResult};
 use crate::tools::sessions::BuildSource;
@@ -60,6 +60,36 @@ fn a_session_opens_from_a_code_xml_a_saved_build_or_a_new_build() -> TestResult 
         .open_session(&BuildSource::New(GameName::Poe2))?;
     assert_eq!((new.session.as_str(), new.game), ("s4", GameName::Poe2));
     assert!(!new.unsaved_changes);
+    Ok(())
+}
+
+#[test]
+fn an_opened_build_is_a_change_of_the_new_session() -> TestResult {
+    let fixture = Fixture::new("mcp_open_change")?;
+    let changes = fixture.sessions.changes();
+    let opened = fixture
+        .tools
+        .open_session(&BuildSource::Xml(POE1_XML.to_owned()))?;
+    let id = opened.session.parse()?;
+    assert_eq!(changes.try_recv()?, SessionChange::Opened(id));
+    assert_eq!(
+        changes.try_recv()?,
+        SessionChange::Build {
+            id,
+            source: ChangeSource::Agent {
+                label: "open_session".to_owned()
+            },
+        }
+    );
+
+    fixture
+        .tools
+        .open_session(&BuildSource::New(GameName::Poe2))?;
+    assert!(matches!(changes.try_recv()?, SessionChange::Opened(_)));
+    assert!(
+        changes.try_recv().is_err(),
+        "a new build is the build of the opened session"
+    );
     Ok(())
 }
 
