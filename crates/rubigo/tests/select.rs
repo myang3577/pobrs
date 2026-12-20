@@ -29,21 +29,18 @@ impl Harness {
                 .selected(Some(1))
                 .aria_label("Standard")
         });
+        // A select with more than 15 options has a filter field.
+        let fruits = ["Apple", "Apricot", "Banana", "Cherry", "Cherry Pie"].into_iter();
+        let filler = (1..=11).map(|n| format!("Plum {n:02}"));
+        let long_entries = fruits
+            .map(str::to_owned)
+            .chain(filler)
+            .map(SelectEntry::option)
+            .collect();
         let filterable = cx.new(|cx| {
-            Select::new(
-                "filter-select",
-                vec![
-                    SelectEntry::option("Apple"),
-                    SelectEntry::option("Apricot"),
-                    SelectEntry::option("Banana"),
-                    SelectEntry::option("Cherry"),
-                    SelectEntry::option("Cherry Pie"),
-                ],
-                cx,
-            )
-            .selected(Some(0))
-            .filterable(true)
-            .aria_label("Filterable")
+            Select::new("filter-select", long_entries, cx)
+                .selected(Some(0))
+                .aria_label("Filterable")
         });
         let disabled = cx.new(|cx| {
             Select::new("disabled-select", vec![SelectEntry::option("Locked")], cx)
@@ -167,6 +164,26 @@ fn filterable_select_narrows_options_and_commits_on_enter(cx: &mut TestAppContex
     cx.simulate_input("cher");
     cx.simulate_keystrokes("escape");
     assert_closed_and_focused(&filterable, Some(2), "Banana", cx);
+}
+
+#[gpui::test]
+fn filter_field_reads_the_search_syntax(cx: &mut TestAppContext) {
+    let (_, filterable, cx) = setup_select(cx, |h| &h.filterable);
+
+    // "-a" excludes Apple, Apricot, and Banana; the group then needs "pie" or "plum 11".
+    cx.simulate_keystrokes("enter");
+    cx.simulate_input("(pie|\"plum 11\") -a");
+    cx.simulate_keystrokes("down enter");
+    assert_closed_and_focused(&filterable, Some(15), "Plum 11", cx);
+}
+
+#[gpui::test]
+fn a_short_select_has_no_filter_field(cx: &mut TestAppContext) {
+    let (_, standard, cx) = setup_select(cx, |h| &h.standard);
+
+    // Type-to-find moves the highlight in the open list of a short select.
+    cx.simulate_keystrokes("enter c enter");
+    assert_closed_and_focused(&standard, Some(5), "Charlie", cx);
 }
 
 #[gpui::test]

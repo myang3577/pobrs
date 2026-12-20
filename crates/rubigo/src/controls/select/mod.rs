@@ -12,12 +12,18 @@ use gpui::{
     UniformListScrollHandle, Window,
 };
 
+use pob_search::SearchQuery;
+
 use super::list::{TypeAhead, next_enabled_row};
 use super::{ControlSize, TextInput, TextInputEvent};
 use crate::Theme;
 
 pub use entries::{SelectEntry, SelectEvent, SelectOption, SelectPlacement};
 pub(super) use keys::bind_keys;
+
+/// The most options of a select without a filter box. A longer select shows a filter box at
+/// the top of its list; a shorter one keeps type-to-find.
+const MAX_UNFILTERED_OPTIONS: usize = 15;
 
 type TooltipBuilder = Box<dyn Fn(usize, &mut Window, &mut App) -> Option<AnyElement>>;
 
@@ -31,8 +37,9 @@ enum ClosedTooltip {
 /// A drop-down select control with a bottom-lined trigger field and an anchored popover list.
 ///
 /// Create it with `cx.new(|cx| Select::new(id, entries, cx))` and render the entity.
-/// Supports disabled options, headings, separators, per-option tooltips, type-to-find, and
-/// optional type-to-filter search.
+/// Supports disabled options, headings, separators, per-option tooltips, and type-to-find. A
+/// select with more than 15 options has a search field at the top of its list, which filters the
+/// options with the search syntax of `pob-search`.
 pub struct Select {
     id: ElementId,
     trigger_focus: FocusHandle,
@@ -49,7 +56,6 @@ pub struct Select {
     size: ControlSize,
     fit_width: Option<width::FitWidth>,
     closed_tooltip: ClosedTooltip,
-    filter_placeholder: Option<SharedString>,
     filter_input: Option<(Entity<TextInput>, Subscription)>,
     popup_focus_out: Option<Subscription>,
     placeholder: SharedString,
@@ -87,7 +93,6 @@ impl Select {
             size: ControlSize::Regular,
             fit_width: None,
             closed_tooltip: ClosedTooltip::Off,
-            filter_placeholder: None,
             filter_input: None,
             popup_focus_out: None,
             placeholder: SharedString::default(),
@@ -118,27 +123,6 @@ impl Select {
     #[must_use]
     pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
         self.aria_label = label.into();
-        self
-    }
-
-    /// Show a filter input at the top of the popover to narrow options by substring.
-    #[must_use]
-    pub fn filterable(mut self, filterable: bool) -> Self {
-        self.filter_placeholder = if filterable {
-            Some(
-                self.filter_placeholder
-                    .unwrap_or_else(|| "Filter...".into()),
-            )
-        } else {
-            None
-        };
-        self
-    }
-
-    /// Placeholder text inside the filter input when [`Select::filterable`] is enabled.
-    #[must_use]
-    pub fn filter_placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
-        self.filter_placeholder = Some(placeholder.into());
         self
     }
 
@@ -273,7 +257,7 @@ impl Select {
         }
     }
 
-    /// Open the popover list and focus it (or its filter field when filterable).
+    /// Open the popover list and focus it, or its filter field when the list is long.
     pub fn open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.disabled || self.open {
             return;
@@ -296,13 +280,9 @@ impl Select {
             self.scroll_handle
                 .scroll_to_item(vis_ix, ScrollStrategy::Nearest);
         }
-        if let Some(placeholder) = self.filter_placeholder.clone() {
+        if self.is_long() {
             // Tab from the field closes the popover, so the field is not a Tab stop itself.
-            let input = cx.new(|cx| {
-                TextInput::new(window, cx)
-                    .placeholder(placeholder)
-                    .tab_stop(false)
-            });
+            let input = cx.new(|cx| TextInput::search(window, cx).tab_stop(false));
             let focus = input.focus_handle(cx);
             let sub = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
                 this.on_filter_event(input, *event, window, cx);
@@ -389,9 +369,18 @@ impl Select {
         }
     }
 
+    /// Whether the select has more options than [`MAX_UNFILTERED_OPTIONS`].
+    fn is_long(&self) -> bool {
+        self.entries
+            .iter()
+            .filter(|entry| entry.is_selectable())
+            .nth(MAX_UNFILTERED_OPTIONS)
+            .is_some()
+    }
+
     fn rebuild_visible(&mut self, query: &str) {
-        let needle = query.trim().to_lowercase();
-        if needle.is_empty() {
+        let query = SearchQuery::parse(query);
+        if query.is_empty() {
             self.visible = (0..self.entries.len()).collect();
         } else {
             self.visible = self
@@ -400,7 +389,7 @@ impl Select {
                 .enumerate()
                 .filter_map(|(ix, entry)| {
                     let label = entry.option_label()?;
-                    label.to_lowercase().contains(&needle).then_some(ix)
+                    query.matches_text(&[label]).then_some(ix)
                 })
                 .collect();
         }
@@ -507,7 +496,7 @@ impl Select {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.filter_placeholder.is_some() {
+        if self.filter_input.is_some() {
             return;
         }
         let matched = self.typed_match(event, true, self.highlighted);

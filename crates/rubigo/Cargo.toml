@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 pob-format.workspace = true
+pob-search.workspace = true
 gpui.workspace = true
 unicode-segmentation.workspace = true
 

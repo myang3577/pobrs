@@ -1,7 +1,8 @@
 //! The searchable lines and the state of one node.
 
+use pob_search::{LineTest, Subject};
+
 use super::SearchContext;
-use super::pattern::LineTest;
 use crate::layout::{GraphNode, NodeStyle};
 
 /// The nodes of mounted cluster jewels have ids from this one up.
@@ -51,7 +52,7 @@ impl Lines {
     }
 
     /// Whether a line passes `test`.
-    pub(super) fn any(&self, test: &LineTest) -> bool {
+    fn any(&self, test: &LineTest) -> bool {
         self.lines
             .iter()
             .take(self.len)
@@ -61,20 +62,45 @@ impl Lines {
 
 /// The searchable lines and the state of one node.
 #[derive(Debug)]
-pub(super) struct Subject {
-    pub(super) kind: NodeStyle,
-    pub(super) allocated: bool,
+pub(super) struct NodeSubject {
+    kind: NodeStyle,
+    allocated: bool,
     /// Whether the node is a cluster jewel node or a mounted cluster jewel socket.
-    pub(super) cluster: bool,
+    cluster: bool,
     /// The name, and the name that a timeless jewel gives.
-    pub(super) names: Lines,
+    names: Lines,
     /// The stat lines, the mastery effect lines, and the lines that a timeless jewel gives.
-    pub(super) stats: Lines,
+    stats: Lines,
     /// The recipe names.
-    pub(super) recipes: Lines,
+    recipes: Lines,
 }
 
-impl Default for Subject {
+impl Subject for NodeSubject {
+    fn any_line(&self, field: Option<&'static str>, test: &LineTest) -> bool {
+        match field {
+            None => self.names.any(test) || self.stats.any(test),
+            Some("name") => self.names.any(test),
+            Some("stat") => self.stats.any(test),
+            Some(_) => self.recipes.any(test),
+        }
+    }
+
+    fn has_flag(&self, flag: &'static str) -> bool {
+        match flag {
+            "allocated" => self.allocated,
+            "unallocated" => !self.allocated,
+            "cluster" => self.cluster,
+            "keystone" => self.kind == NodeStyle::Keystone,
+            "mastery" => self.kind == NodeStyle::Mastery,
+            "notable" => self.kind == NodeStyle::Notable,
+            "small" => self.kind == NodeStyle::Normal,
+            "socket" => self.kind == NodeStyle::Socket,
+            _ => false,
+        }
+    }
+}
+
+impl Default for NodeSubject {
     fn default() -> Self {
         Self {
             kind: NodeStyle::Normal,
@@ -87,7 +113,7 @@ impl Default for Subject {
     }
 }
 
-impl Subject {
+impl NodeSubject {
     /// Writes the lines and the state of `node`.
     pub(super) fn fill(&mut self, node: &GraphNode, context: &SearchContext<'_>) {
         let timeless = context.timeless.get(&node.id);
