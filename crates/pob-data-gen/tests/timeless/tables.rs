@@ -191,8 +191,9 @@ fn abyss_tables_read_back_for_sockets_paths_and_ascendancies() -> TestResult {
     Ok(())
 }
 
-/// Writes every table of [`tables`] and a bundle with their node index into `root`, with one cell
-/// of Lethal Pride and one Glorious Vanity size changed if `changed`.
+/// Writes every table of [`tables`] and a bundle with their node index into `root`. If `changed`,
+/// one cell of Lethal Pride changes, and the Glorious Vanity entry of notable 20 (table position 0)
+/// and seed 100 gets 3 more bytes, which moves the data of all later passives.
 fn write_table_set(
     root: &std::path::Path,
     changed: bool,
@@ -201,18 +202,28 @@ fn write_table_set(
     let generator = Generator::new(TREE.as_bytes(), &tables)?;
     let vanity = generator.glorious_vanity()?;
     let mut index = vanity.index;
+    let mut vanity_table = vanity.table;
+    if changed {
+        let data_start = usize::try_from(index.size)? * 7901;
+        assert_eq!(vanity_table[0], 3);
+        vanity_table[0] = 6;
+        vanity_table.splice(data_start + 3..data_start + 3, [9, 9, 9]);
+        let notable = index
+            .nodes
+            .iter_mut()
+            .find(|node| node.id == 20)
+            .ok_or("no node 20")?;
+        notable.size += 3;
+    }
     let dir = root.join("timeless");
     std::fs::create_dir_all(&dir)?;
-    write(&dir, 1, &vanity.table)?;
+    write(&dir, 1, &vanity_table)?;
     for jewel_type in 2..=11 {
         let mut table = generator.table(u32::from(jewel_type))?;
         if changed && jewel_type == 2 {
             table[0] ^= 1;
         }
         write(&dir, jewel_type, &table)?;
-    }
-    if changed {
-        index.nodes[0].size += 3;
     }
     let game_data = root.join("game-data-poe1.json");
     std::fs::write(
@@ -239,13 +250,14 @@ fn the_comparison_reports_changed_cells_and_index_sizes() -> TestResult {
         .filter(|table| table.differing_cells > 0)
         .map(|table| (table.file.as_str(), table.differing_cells))
         .collect();
-    assert_eq!(changed, [("LethalPride.zip", 1)]);
+    // The Glorious Vanity entries of the later passives move but do not change.
+    assert_eq!(changed, [("GloriousVanity.zip", 1), ("LethalPride.zip", 1)]);
     let resized: Vec<(u32, Change<u32>)> = diff.index.resized.into_iter().collect();
     let size = 3 * 7901;
     assert_eq!(
         resized,
         [(
-            1,
+            20,
             Change {
                 committed: size,
                 generated: size + 3

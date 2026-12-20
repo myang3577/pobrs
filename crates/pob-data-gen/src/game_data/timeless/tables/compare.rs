@@ -8,7 +8,10 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::super::lut::read_table;
-use crate::game_data::{TimelessIndex, TimelessLuts};
+use crate::game_data::{TimelessIndex, TimelessLuts, ZORATH};
+
+/// The jewel type of Glorious Vanity, whose entries have variable lengths.
+const GLORIOUS_VANITY: u8 = 1;
 
 /// A set of tables: the table folder and the game data bundle with its `timeless_index`.
 #[derive(Debug, Clone)]
@@ -28,7 +31,10 @@ pub struct TableComparison {
     pub committed_size: usize,
     /// The uncompressed size of the new table in bytes.
     pub generated_size: usize,
-    /// The number of byte cells that differ, over the length of the shorter table.
+    /// The number of cells that differ. A Glorious Vanity cell is the entry of one passive and
+    /// seed, read with the index of its own set, and a passive that only one set has counts all
+    /// its cells. A cell of the other tables is one byte, over the length of the shorter table, so
+    /// a size change makes all later cells of an Abyss table differ.
     pub differing_cells: usize,
 }
 
@@ -96,18 +102,71 @@ fn read_index(path: &Path) -> Result<TimelessIndex, String> {
         .map_err(|err| format!("no timeless_index in {}: {err}", path.display()))
 }
 
+/// One set of tables, read.
+struct ReadSet<'a> {
+    set: &'a TimelessTableSet,
+    index: TimelessIndex,
+}
+
+impl<'a> ReadSet<'a> {
+    fn new(set: &'a TimelessTableSet) -> Result<Self, String> {
+        Ok(Self {
+            set,
+            index: read_index(&set.game_data)?,
+        })
+    }
+
+    /// The Glorious Vanity entries of every passive of the index, by passive id.
+    fn vanity_entries(&self) -> Result<BTreeMap<u32, Vec<Vec<u8>>>, String> {
+        let lut =
+            TimelessLuts::new(self.set.tables.clone()).legion_lut(GLORIOUS_VANITY, &self.index)?;
+        Ok(self
+            .index
+            .nodes
+            .iter()
+            .map(|node| (node.id, lut.node_entries(&self.index, node.id)))
+            .collect())
+    }
+}
+
+/// The number of differing Glorious Vanity entries of the passives of either set.
+fn differing_vanity_entries(old: &ReadSet<'_>, new: &ReadSet<'_>) -> Result<usize, String> {
+    let (old, new) = (old.vanity_entries()?, new.vanity_entries()?);
+    let empty = Vec::new();
+    let ids: std::collections::BTreeSet<u32> = old.keys().chain(new.keys()).copied().collect();
+    Ok(ids
+        .iter()
+        .map(|id| {
+            let (a, b) = (old.get(id).unwrap_or(&empty), new.get(id).unwrap_or(&empty));
+            let common = a.iter().zip(b).filter(|(x, y)| x != y).count();
+            common + a.len().abs_diff(b.len())
+        })
+        .sum())
+}
+
 fn compare_table(
-    file: String,
-    committed: &TimelessTableSet,
-    generated: &TimelessTableSet,
+    jewel_type: u8,
+    old: &ReadSet<'_>,
+    new: &ReadSet<'_>,
 ) -> Result<TableComparison, String> {
-    let old = read_table(&committed.tables.join(&file))?;
-    let new = read_table(&generated.tables.join(&file))?;
+    let file = TimelessLuts::table_file(jewel_type)
+        .ok_or_else(|| format!("timeless jewel type {jewel_type} has no table"))?;
+    let old_table = read_table(&old.set.tables.join(&file))?;
+    let new_table = read_table(&new.set.tables.join(&file))?;
+    let differing_cells = if jewel_type == GLORIOUS_VANITY {
+        differing_vanity_entries(old, new)?
+    } else {
+        old_table
+            .iter()
+            .zip(new_table.iter())
+            .filter(|(a, b)| a != b)
+            .count()
+    };
     Ok(TableComparison {
-        committed_size: old.len(),
-        generated_size: new.len(),
-        differing_cells: old.iter().zip(new.iter()).filter(|(a, b)| a != b).count(),
         file,
+        committed_size: old_table.len(),
+        generated_size: new_table.len(),
+        differing_cells,
     })
 }
 
@@ -166,13 +225,11 @@ pub fn compare_timeless_tables(
     committed: &TimelessTableSet,
     generated: &TimelessTableSet,
 ) -> Result<TimelessComparison, String> {
-    let tables = TimelessLuts::table_files()
-        .map(|file| compare_table(file, committed, generated))
+    let (old, new) = (ReadSet::new(committed)?, ReadSet::new(generated)?);
+    let tables = (GLORIOUS_VANITY..=ZORATH)
+        .map(|jewel_type| compare_table(jewel_type, &old, &new))
         .collect::<Result<Vec<_>, String>>()?;
-    let index = compare_index(
-        &read_index(&committed.game_data)?,
-        &read_index(&generated.game_data)?,
-    );
+    let index = compare_index(&old.index, &new.index);
     let identical = index.is_identical()
         && tables.iter().all(|table| {
             table.differing_cells == 0 && table.committed_size == table.generated_size
