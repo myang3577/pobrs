@@ -6,12 +6,13 @@ use gpui::{
     App, Div, ElementId, FocusHandle, KeyDownEvent, ParentElement, Role, ScrollHandle,
     SharedString, Stateful, Styled, Window, div, prelude::*, px,
 };
-use rubigo::{Button, ScrollArea, ScrollAxes, Scrollbar, Theme};
+use rubigo::{Button, ContextMenu, IconName, MenuItem, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::{SetDrag, SetListRow, SetSource};
 use crate::actions::in_text_control;
 use crate::dialogs::form_helpers::{ListHandles, style_selectable_row};
 use crate::widgets::colors;
+use crate::widgets::context_menu::{delete_key, join_groups, object_menu};
 use crate::widgets::sets::DragGhost;
 use rubigo::TextTooltip;
 
@@ -29,6 +30,8 @@ pub(crate) struct SetListHandlers {
     pub(crate) select: SetIdCallback,
     pub(crate) activate: Option<SetIdCallback>,
     pub(crate) rename: SetUnitCallback,
+    /// Copies the selected set. `None` for a list without copies.
+    pub(crate) copy: Option<SetUnitCallback>,
     pub(crate) delete: SetUnitCallback,
     pub(crate) drop: SetDropCallback,
 }
@@ -243,7 +246,7 @@ fn render_set_rows(
     }
 
     for row in spec.rows {
-        list = list.child(render_set_row(
+        let el = render_set_row(
             spec.id_prefix,
             spec.source,
             row,
@@ -251,7 +254,8 @@ fn render_set_rows(
             spec.handles.focus.clone(),
             handlers,
             cx,
-        ));
+        );
+        list = list.child(with_set_menu(spec, row, el, handlers));
     }
     list
 }
@@ -411,4 +415,52 @@ pub(crate) fn render_inline_error(error: &str, cx: &App) -> Div {
         .text_size(theme.text.compact)
         .text_color(theme.colors.danger)
         .child(error.to_owned())
+}
+
+/// `el` with the menu of the set `row`: each entry selects the row first, as the buttons act on
+/// the selected set.
+fn with_set_menu(
+    spec: &SetListSpec<'_>,
+    row: &SetListRow,
+    el: Stateful<Div>,
+    handlers: &SetListHandlers,
+) -> ContextMenu {
+    let (row_id, current, can_delete) = (row.id, row.current, spec.can_delete);
+    let select = Rc::clone(&handlers.select);
+    let activate = handlers.activate.clone();
+    let rename = Rc::clone(&handlers.rename);
+    let copy = handlers.copy.clone();
+    let delete = Rc::clone(&handlers.delete);
+    let id = format!("{}-menu-{row_id}", spec.id_prefix);
+    object_menu(id, el, move |_, _| {
+        let on_selected = |run: &SetUnitCallback| {
+            let (select, run) = (Rc::clone(&select), Rc::clone(run));
+            move |window: &mut Window, cx: &mut App| {
+                select(row_id, window, cx);
+                run(window, cx);
+            }
+        };
+        let activate = activate.clone().map(|activate| {
+            MenuItem::action("Set active", move |window, cx| activate(row_id, window, cx))
+                .icon(IconName::CircleCheck)
+                .checked(current)
+        });
+        let rename = MenuItem::action("Rename", on_selected(&rename))
+            .icon(IconName::Pencil)
+            .shortcut("F2");
+        let copy = copy
+            .as_ref()
+            .map(|copy| MenuItem::action("Duplicate", on_selected(copy)).icon(IconName::CopyPlus));
+        let delete = MenuItem::action("Delete", on_selected(&delete))
+            .icon(IconName::Trash2)
+            .shortcut(delete_key())
+            .danger()
+            .disabled(!can_delete);
+        join_groups([
+            activate.into_iter().collect(),
+            [Some(rename), copy].into_iter().flatten().collect(),
+            vec![delete],
+        ])
+    })
+    .w_full()
 }

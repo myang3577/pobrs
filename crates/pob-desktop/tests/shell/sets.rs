@@ -1,12 +1,12 @@
 //! GPUI tests for `BuildSetSelector`, `SetManagerModal`, `ItemSetManagerModal`,
 //! `TreeSpecManagerModal`, `ImportTreeDialog`, `ExportTreeDialog`, and Tree tab `Ctrl+M`.
 
-use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
+use gpui::{AppContext, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use pob_build::{SetKind, TreeSpecRow};
 use pob_desktop::dialogs::sets::tree_specs::format_spec_row;
 use pob_desktop::dialogs::sets::{ItemSetManagerModal, SetManagerModal, TreeSpecManagerModal};
 use pob_desktop::widgets::sets::BuildSetSelector;
-use pob_desktop::{DesktopApp, SessionController};
+use pob_desktop::{DesktopApp, SessionController, TabId};
 
 use crate::support::new_fixture;
 use crate::{open_shell, write_both_games};
@@ -311,5 +311,90 @@ fn a_queued_set_edit_makes_new_build_ask_to_save(cx: &mut TestAppContext) {
     assert_eq!(
         skill_set_titles(&session, visual),
         vec!["Default", "Bossing"]
+    );
+}
+
+#[gpui::test]
+fn the_menu_of_a_set_row_sets_it_active_duplicates_and_deletes_it(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("sets_row_menu") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
+    let session_ref = session.clone();
+    let modal = visual
+        .update(|_, cx| cx.new(|cx| SetManagerModal::new(session_ref, SetKind::SkillSet, cx)));
+    modal.update_in(visual, |m, window, cx| {
+        m.open_new(window, cx);
+        m.set_prompt_name("Bossing", cx);
+        m.submit_prompt(window, cx);
+    });
+    visual.run_until_parked();
+    // The new set is the active one.
+    let (first_id, active) = session.read_with(visual, |s, _| {
+        s.build().map_or((None, 0), |b| {
+            let first = b.sets.skill_sets.first().map(|set| set.id);
+            (first, b.sets.active_skill_set)
+        })
+    });
+    let Some(first_id) = first_id else {
+        return;
+    };
+    assert_ne!(active, first_id);
+
+    app.update(visual, |app, cx| app.select_tab(TabId::Skills, cx));
+    let selector = app.read_with(visual, |app, cx| {
+        app.skills_tab().read(cx).skill_set_selector().clone()
+    });
+    selector.update(visual, BuildSetSelector::open_manager);
+    visual.run_until_parked();
+    let _ = visual.refresh();
+    let row: &'static str = format!("build-set-row-{first_id}").leak();
+    let center = visual.debug_bounds(row).map(|bounds| bounds.center());
+    assert!(center.is_some(), "the manager shows {row}");
+    let Some(center) = center else {
+        return;
+    };
+
+    // Set active | Rename · Duplicate | Delete
+    visual.simulate_mouse_down(center, MouseButton::Right, Modifiers::none());
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
+    let active = session.read_with(visual, |s, _| s.build().map(|b| b.sets.active_skill_set));
+    assert_eq!(active, Some(first_id));
+
+    visual.simulate_mouse_down(center, MouseButton::Right, Modifiers::none());
+    visual.simulate_keystrokes("down down down enter");
+    visual.run_until_parked();
+    let _ = visual.refresh();
+    let save = visual
+        .debug_bounds("set-prompt-save")
+        .map(|bounds| bounds.center());
+    assert!(save.is_some(), "Duplicate asks for the name of the copy");
+    if let Some(save) = save {
+        visual.simulate_click(save, Modifiers::none());
+    }
+    visual.run_until_parked();
+    assert_eq!(
+        skill_set_titles(&session, visual),
+        vec!["Default", "Bossing", "Default"]
+    );
+
+    // Delete is the last entry.
+    visual.simulate_mouse_down(center, MouseButton::Right, Modifiers::none());
+    visual.simulate_keystrokes("up enter");
+    visual.run_until_parked();
+    let _ = visual.refresh();
+    let delete = visual
+        .debug_bounds("set-prompt-delete")
+        .map(|bounds| bounds.center());
+    assert!(delete.is_some(), "Delete asks first");
+    if let Some(delete) = delete {
+        visual.simulate_click(delete, Modifiers::none());
+    }
+    visual.run_until_parked();
+    assert_eq!(
+        skill_set_titles(&session, visual),
+        vec!["Bossing", "Default"]
     );
 }
