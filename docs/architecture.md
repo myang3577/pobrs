@@ -352,10 +352,11 @@ flowchart TD
   each session, so a rename or delete on any Atlas home page updates every window.
 - **Tree view**: `pob-tree-model` builds the `TreeGraph` of the Atlas tree
   (`layout/atlas.rs`, `art/nodes/atlas.rs`, `draw/background/atlas.rs`). It draws no line for
-  the gateway pairs, takes the radius of each arc from the export, and makes the decorative
-  masteries and the start node inert. The desktop canvas
-  (`pob-desktop/src/atlas/canvas/`) is on the shared `TreeCanvas` of the passive tree. A hover
-  previews the path to an unallocated node.
+  the gateway pairs and makes the decorative masteries and the start node inert. It takes the
+  center of each arc from the `connections` of the export; the radius is the distance from that
+  center to the node, because the `orbit` of a connection is one below the orbit of its arc. The
+  desktop canvas (`pob-desktop/src/atlas/canvas/`) is on the shared `TreeCanvas` of the passive
+  tree. A hover previews the path to an unallocated node.
 - **Atlas tool** (`pob-desktop/src/atlas/`, `app/tools/atlas.rs`): the Atlas home page
   (`home/atlas/`) lists the saved atlas trees on the shared document list, with search, folders,
   New atlas tree, and the Import box. The atlas tree window has a header (Save, Save As, Undo,

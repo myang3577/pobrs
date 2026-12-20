@@ -26,7 +26,7 @@ the matching entries in `data-src/sources.toml` after porting changes into `data
    - PoE 2 `src/Export/Scripts/passivetree_ggg.lua`: port tree conversion changes to
      `crates/pob-data-gen/src/tree/export/poe2/`; port `connectionArt`, `tree.assets`, and orbit
      art changes to `data-src/poe2/tree/connectors.toml` and `data-src/poe2/tree/orbits/`
-     (upstream stores orbit ONGs at `src/TreeData/<version>/Character*_orbit_*.png`). The tree
+     (upstream stores orbit PNG files at `src/TreeData/<version>/Character*_orbit_*.png`). The tree
      exporter reads placement distances from the `Ascendancy` table of the pinned PoE 2 client.
    - Both games `src/Classes/PassiveTree.lua`: port tree conversion changes to
      `crates/pob-data-gen/src/tree/export/` and shared graph code.

@@ -57,10 +57,13 @@ Each PR title is `feat(<scope>): [<Tool> k/N] <lowercase description>`. Link the
 
 1. Pin the export repo and tags in `docs/upstream-pins.toml` (see `atlas_tree_repo` and
    `atlas_trees`), with a comment that says what each key holds.
-2. Export to `data/` with a `pob-data-gen` command (`export-atlas-tree` in
-   `crates/pob-data-gen/src/tree/atlas.rs`) called from `tools/data-gen/export_tree.sh`. Export
-   art with `tools/data-gen/export_assets.sh` into `data/assets/<game>/<tool>/<version>/` and a
-   `manifest.json` section.
+2. Export to `data/` with a `pob-data-gen` command called from `tools/data-gen/export_tree.sh`.
+   For the Atlas tree (`export-atlas-tree`), the bundle schema is in
+   `crates/pob-data-gen/src/tree/atlas.rs`, the conversion of GGG's JSON in
+   `crates/pob-data-gen/src/tree/export/atlas/` (entry point `export_atlas_tree` in
+   `tree/export/mod.rs`), and the command in `tree/export/cli.rs` and the usage text of
+   `main.rs`. Export art with `tools/data-gen/export_assets.sh` into
+   `data/assets/<game>/<tool>/<version>/` and a `manifest.json` section.
 3. Add a default version function in `crates/pob-data-gen/src/lib.rs` and a unit test that ties it
    to the pins (see `default_atlas_tree_follows_the_poe1_target_tree`), so a league bump cannot
    forget the new tree.
@@ -114,7 +117,7 @@ into `src/install/` to make room for `src/atlas/`).
 - Unit tests for the codec, the export, the planner rules, and the session.
 - GPUI tests in `crates/pob-desktop/src/<tool>/tests/` for the home, window, links, library
   changes across windows, and the rail (switch, dots, close and quit prompts).
-- Render ONGs of the home, the document window, and the empty state from a temporary example and
+- Render PNG files of the home, the document window, and the empty state from a temporary example and
   look at them before review. Do not commit the example.
 - Run `mise exec -- task lint` and `mise exec -- task test` before each push.
 
