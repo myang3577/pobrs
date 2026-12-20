@@ -67,7 +67,8 @@ export_reference() {
     -v "$SCRIPT_DIR:/tools:ro" \
     -v "$TMP_DIR:/out:rw" \
     -w /pob/src \
-    -e 'LUA_PATH=/pob/runtime/lua/?.lua;;' \
+    -e CI=true \
+    -e 'LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;' \
     -e "POB_SRC=/pob/src" \
     -e "POB_GAME=$game" \
     -e "BASES_OUT=/out/$game-upstream-bases.json" \
@@ -82,6 +83,8 @@ export_reference() {
     -e "SKILLS_OUT=/out/$game-upstream-skills.json" \
     -e "MINIONS_OUT=/out/$game-upstream-minions.json" \
     -e "BOSS_SKILLS_OUT=/out/$game-upstream-boss-skills.json" \
+    -e "TRADE_OUT=/out/$game-upstream-trade.json" \
+    -e "TRADE_STATS_OUT=/out/$game-upstream-trade-stats.json" \
     -e "OUT_DIR=/out" \
     "$IMAGE" \
     luajit "/tools/export_upstream_$table.lua"
@@ -196,6 +199,16 @@ check_game() {
       "$DATA_GEN_BIN" "data-parity-${table//_/-}" "$game" "$install" "$client_build" \
         "$TMP_DIR/$game-upstream-$table.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
     done
+  else
+    status=1
+  fi
+
+  if export_reference "$game" "$repo" trade &&
+    "$DATA_GEN_BIN" export-trade "$game" "$PINS_FILE" "$REPO_ROOT/data-src" "$install" \
+      "$TMP_DIR/$game-extracted-trade.json" --stats-file \
+      "$TMP_DIR/$game-upstream-trade-stats.json" >/dev/null; then
+    "$DATA_GEN_BIN" data-parity-trade "$game" "$TMP_DIR/$game-extracted-trade.json" \
+      "$TMP_DIR/$game-upstream-trade.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
     status=1
   fi

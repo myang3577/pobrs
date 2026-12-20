@@ -7,7 +7,8 @@ const TRADE_SEED: u32 = 0x0231_2233;
 const MIX: u32 = 0x5BD1_E995;
 
 /// 32-bit `MurmurHash2` of `key`.
-fn murmur_hash2(key: &[u8], seed: u32) -> u32 {
+#[must_use]
+pub fn murmur_hash2(key: &[u8], seed: u32) -> u32 {
     let mut hash = seed ^ u32::try_from(key.len()).unwrap_or(u32::MAX);
     let (blocks, tail) = key.as_chunks::<4>();
     for block in blocks {
@@ -28,17 +29,28 @@ fn murmur_hash2(key: &[u8], seed: u32) -> u32 {
 }
 
 /// The trade hash of the stat IDs `stats`: the hash of the hashes of the IDs.
-pub(super) fn hash_stats(stats: &[&str]) -> u32 {
+#[must_use]
+pub fn hash_stats<S: AsRef<str>>(stats: &[S]) -> u32 {
     let hashes: Vec<u8> = stats
         .iter()
-        .flat_map(|stat| murmur_hash2(stat.as_bytes(), STAT_SEED).to_le_bytes())
+        .flat_map(|stat| murmur_hash2(stat.as_ref().as_bytes(), STAT_SEED).to_le_bytes())
         .collect();
     murmur_hash2(&hashes, TRADE_SEED)
 }
 
+/// The trade hash of pre-computed 32-bit stat hashes (such as `Stats.Hash` in `PoE` 2).
+#[must_use]
+pub fn hash_stat_hashes(stat_hashes: &[u32]) -> u32 {
+    let bytes: Vec<u8> = stat_hashes
+        .iter()
+        .flat_map(|hash| hash.to_le_bytes())
+        .collect();
+    murmur_hash2(&bytes, TRADE_SEED)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::hash_stats;
+    use super::{hash_stat_hashes, hash_stats, murmur_hash2};
 
     #[test]
     fn hashes_stats_as_the_trade_site() {
@@ -48,5 +60,9 @@ mod tests {
             3_372_524_247
         );
         assert_eq!(hash_stats(&["additional_strength"]), 4_080_418_644);
+        assert_eq!(
+            hash_stat_hashes(&[murmur_hash2(b"additional_strength", 0xC58F_1A7B)]),
+            4_080_418_644
+        );
     }
 }

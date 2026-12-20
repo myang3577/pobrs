@@ -30,6 +30,8 @@ use crate::extract::cli::parse_game;
 use crate::extract::pins::{game_pin, parse_pins};
 use crate::game_data::GemDef;
 
+pub(crate) use items::{DropOnly, read_drop_only};
+
 /// The folder of the rule tables of `game` in `data_src`.
 pub(crate) fn game_dir(data_src: &Path, game: Game) -> PathBuf {
     data_src.join(game.as_str())

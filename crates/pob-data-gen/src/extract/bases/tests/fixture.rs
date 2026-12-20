@@ -66,6 +66,7 @@ fn poe1_core_schema() -> Vec<(&'static str, Vec<DatColumn>)> {
                 col("FlavourTextKey", ColumnType::Key),
                 list_col("ImplicitMods", ColumnType::Key),
                 list_col("Tags", ColumnType::Key),
+                list_col("EnchantMods", ColumnType::Key),
             ],
         ),
         ("FlavourText", vec![col("Text", ColumnType::String)]),
@@ -228,6 +229,20 @@ pub(super) fn poe1_text_files() -> Vec<(&'static str, Vec<u8>)> {
     ]
 }
 
+/// A base row with no flavour text, implicits, tags, or enchants.
+fn plain_base_row(id: &str, name: &str, drop_level: i32) -> Vec<Value> {
+    vec![
+        text(id),
+        text(name),
+        text("nothing"),
+        Value::Int(drop_level),
+        Value::Key(None),
+        Value::List(vec![]),
+        Value::List(vec![]),
+        Value::List(vec![]),
+    ]
+}
+
 fn poe1_base_rows() -> Vec<Vec<Value>> {
     vec![
         vec![
@@ -238,34 +253,19 @@ fn poe1_base_rows() -> Vec<Vec<Value>> {
             Value::Key(Some(0)),
             Value::List(vec![Value::Key(Some(0))]),
             Value::List(vec![Value::Key(Some(1))]),
-        ],
-        vec![
-            text("Metadata/Items/Rings/Ring2Royale"),
-            text("Royale Ring"),
-            text("nothing"),
-            Value::Int(1),
-            Value::Key(None),
-            Value::List(vec![]),
             Value::List(vec![]),
         ],
-        vec![
-            text("Metadata/Items/Armours/BodyArmours/BodyStr1"),
-            text("Plate Vest"),
-            text("nothing"),
-            Value::Int(6),
-            Value::Key(None),
-            Value::List(vec![]),
-            Value::List(vec![]),
-        ],
-        vec![
-            text("Metadata/Items/Flasks/FlaskUtility6"),
-            text("Quicksilver Flask"),
-            text("nothing"),
-            Value::Int(4),
-            Value::Key(None),
-            Value::List(vec![]),
-            Value::List(vec![]),
-        ],
+        plain_base_row("Metadata/Items/Rings/Ring2Royale", "Royale Ring", 1),
+        plain_base_row(
+            "Metadata/Items/Armours/BodyArmours/BodyStr1",
+            "Plate Vest",
+            6,
+        ),
+        plain_base_row(
+            "Metadata/Items/Flasks/FlaskUtility6",
+            "Quicksilver Flask",
+            4,
+        ),
         vec![
             text("Metadata/Items/Tinctures/Tincture1"),
             text("Prismatic Tincture"),
@@ -274,6 +274,7 @@ fn poe1_base_rows() -> Vec<Vec<Value>> {
             Value::Key(None),
             Value::List(vec![]),
             Value::List(vec![Value::Key(Some(2))]),
+            Value::List(vec![]),
         ],
     ]
 }

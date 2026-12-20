@@ -24,7 +24,7 @@ pub(in crate::extract::data_parity) use rows::diff_json_fields;
 #[cfg(feature = "game-files")]
 pub(in crate::extract::data_parity) use rows::{Rows, compare_json_rows, compare_json_rows_with};
 #[cfg(test)]
-pub(super) use tests::test_ring_base;
+pub(in crate::extract) use tests::test_ring_base;
 
 /// Path of each changed field and its values in extracted and upstream data, in that order.
 /// A missing or extra item has a `row` field with the full row and null on the missing side.

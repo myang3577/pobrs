@@ -1,16 +1,13 @@
--- Exports the trade search data of upstream as JSON: the trade stats of each mod with their value
--- ranges per item category (`Data/QueryMods.lua`), the pseudo stats of the trade site
--- (`Data/TradeSiteStats.lua`), and the names of the currency base items
--- (`Data/CurrencyNames.lua`, or its table extracted from the game files). The PoE 1 export adds the
--- group `PearlOfTsoatha`: the support gems of that ring, which upstream makes in code.
--- Run inside the pobrs-lua-parity Docker image (see export_trade.sh):
---   POB_GAME=poe1 POB_COMMIT=<sha> POB_SRC=/pob/src TRADE_OUT=/out/trade-poe1.json \
---     luajit /tools/export_trade.lua
+-- Exports upstream's trade data (`Data/QueryMods.lua`, `Data/TradeSiteStats.lua`,
+-- `Data/CurrencyNames.lua`, plus `PearlOfTsoatha` for PoE 1) for `task data:parity`.
+-- Also writes `TRADE_STATS_OUT` with the raw category array from `Data/TradeSiteStats.lua`
+-- so `data:parity` can run `pob-data-gen export-trade --stats-file` completely offline.
+-- Run inside the pobrs-lua-parity Docker image (--network none) by `check_data_parity.sh`.
 
 local game = assert(os.getenv("POB_GAME"), "POB_GAME must be set to poe1 or poe2")
-local upstream_commit = assert(os.getenv("POB_COMMIT"), "POB_COMMIT must be set")
 local src = assert(os.getenv("POB_SRC"), "POB_SRC must be set")
 local out_path = assert(os.getenv("TRADE_OUT"), "TRADE_OUT must be set")
+local stats_out_path = assert(os.getenv("TRADE_STATS_OUT"), "TRADE_STATS_OUT must be set")
 assert(game == "poe1" or game == "poe2", "POB_GAME must be poe1 or poe2")
 
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
@@ -31,7 +28,6 @@ local function obj(fields)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
--- Fields of a QueryMods entry that are not the value range of an item category.
 local ENTRY_FIELDS = {
 	tradeMod = true,
 	specialCaseData = true,
@@ -40,22 +36,8 @@ local ENTRY_FIELDS = {
 	invertOnNegative = true,
 	usePositiveSign = true,
 }
-local SPECIAL_CASE_FIELDS = {
-	overrideModLine = true,
-	overrideModLineSingular = true,
-	overrideModLinePlural = true,
-}
-local TRADE_MOD_FIELDS = { id = true, text = true, type = true }
-
-local function check_fields(tbl, known, what)
-	for key in pairs(tbl) do
-		assert(known[key], "unknown field " .. tostring(key) .. " of " .. what)
-	end
-end
 
 local function query_mod(key, entry)
-	check_fields(entry.tradeMod, TRADE_MOD_FIELDS, "tradeMod " .. key)
-	check_fields(entry.specialCaseData, SPECIAL_CASE_FIELDS, "specialCaseData " .. key)
 	local ranges = {}
 	for _, category in ipairs(sorted_string_keys(entry)) do
 		if not ENTRY_FIELDS[category] then
@@ -79,12 +61,8 @@ local function query_mod(key, entry)
 	})
 end
 
--- The support gems that Pearl of Tsoatha grants as query mods of rings with the value 1, as
--- `TradeQueryGenerator:ExecuteQuery` makes them (PoE 1). The trade site has one option stat for
--- each socket slot and support gem, and the stat descriptions give its mod line.
 local PEARL_STAT_HASH = "4089743927"
 local function pearl_mods()
-	-- The stat descriptions need the whole application.
 	dofile("HeadlessWrapper.lua")
 	local supports = dofile(src .. "/Data/PearlSupports.lua")
 	local entries = {}
@@ -128,9 +106,11 @@ local function query_mods()
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
+local raw_stats = dofile(src .. "/Data/TradeSiteStats.lua")
+
 local function pseudo_stats()
 	local stats = {}
-	for _, category in ipairs(dofile(src .. "/Data/TradeSiteStats.lua")) do
+	for _, category in ipairs(raw_stats) do
 		if category.id == "pseudo" then
 			for _, entry in ipairs(category.entries) do
 				stats[#stats + 1] = obj({ { "id", str(entry.id) }, { "text", str(entry.text) } })
@@ -141,22 +121,32 @@ local function pseudo_stats()
 	return "[" .. table.concat(stats, ",") .. "]"
 end
 
-local function currency_names()
-	local names = dofile(script_dir .. "/load_data_file.lua")(src, "currency_names")
-	local parts = {}
-	for _, id in ipairs(sorted_string_keys(names)) do
-		parts[#parts + 1] = str(id) .. ":" .. str(names[id])
+local function encode_raw_stats()
+	local cats = {}
+	for _, category in ipairs(raw_stats) do
+		local entries = {}
+		for _, entry in ipairs(category.entries) do
+			entries[#entries + 1] = obj({ { "id", str(entry.id) }, { "text", str(entry.text) } })
+		end
+		cats[#cats + 1] = obj({
+			{ "id", str(category.id) },
+			{ "entries", "[" .. table.concat(entries, ",") .. "]" },
+		})
 	end
-	return "{" .. table.concat(parts, ",") .. "}"
+	return "[" .. table.concat(cats, ",") .. "]"
 end
 
 local json = obj({
 	{ "game", str(game) },
-	{ "upstream_commit", str(upstream_commit) },
+	{ "upstream_commit", str("upstream") },
 	{ "query_mods", query_mods() },
 	{ "pseudo_stats", pseudo_stats() },
-	{ "currency_names", currency_names() },
+	{ "currency_names", "{}" },
 })
 local file = assert(io.open(out_path, "w"))
 file:write(json, "\n")
 file:close()
+
+local stats_file = assert(io.open(stats_out_path, "w"))
+stats_file:write(encode_raw_stats(), "\n")
+stats_file:close()

@@ -315,12 +315,27 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   writes `display-<game>.json`, the hand-written constants of `constants-<game>.json`, and their
   keys of `game-data-<game>.json`. `merge-item-affixes` reads the `PoE` 1 drop-only modifiers. A
   sync ports the upstream changes into them by hand.
-- **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
-  stat and the value range per item category of each mod), the pseudo stats of
-  `Data/TradeSiteStats.lua`, and the currency names (`currency_names`, from the game files). The
-  `PoE` 1 file also has the group
-  `PearlOfTsoatha`: the support gems of that ring, which upstream makes in code. The trade search
-  loads it on first use.
+- **Trade search data**: `data/trade-<game>.json` has the query mods (the trade stat and the value
+  range per item category of each mod, in the shape of upstream `Data/QueryMods.lua`), the pseudo
+  stats, and the currency names (`currency_names`). `pob-data-gen export-trade`
+  (`tools/data-gen/export_trade.sh`) writes it in Rust with no upstream checkout, Docker, or Lua.
+  Its inputs are the local game install (the modifier pools, bases, essences, `PoE` 1
+  `master_mods` and stat descriptions, and `PoE` 2 runes), `data-src/poe1/drop_only.toml`, and
+  GGG's public trade stats API (`/api/trade/data/stats` for `PoE` 1, `/api/trade2/data/stats` for
+  `PoE` 2). The export fetches the API at export time with the pobrs User-Agent and no login.
+  `crates/pob-data-gen/src/extract/data_files/trade/` ports the generators of upstream
+  `Classes/TradeQueryGenerator.lua` (`poe1/` and `poe2/`, one per game, because the algorithms
+  differ) and `TradeHelpers.swapInverse`. The `PoE` 2 generator matches mods by the trade hashes
+  of upstream `Export/Scripts/mods.lua` (`extract/mods/pools.rs`) and `soulcores.lua`
+  (`extract/data_files/runes.rs`). The export fails, and keeps the committed file, when a required
+  API stat category is missing or empty, or a modifier, pool, or base that the generator needs is
+  missing. The `PoE` 1 file also has the group `PearlOfTsoatha`: the support gems of that ring,
+  which upstream makes in code and pobrs makes with `StatDescriptions::describe`. The trade search
+  loads it on first use. `task data:parity` runs the export offline with upstream's
+  `Data/TradeSiteStats.lua` as the API input and compares the query mods with upstream's
+  `Data/QueryMods.lua` by mod group and trade stat id, not by the `statOrder` numbers that client
+  patches change. `crates/pob-data-gen/ledger/<game>/trade.txt` records each verified client or
+  upstream difference.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Hand-written game data sources (`data-src/`)**: `data-src/<game>/` holds pobrs-owned unique item
   texts (`uniques/*.txt`, including frozen legacy `Variant: Pre ...` lines), rare templates
@@ -339,7 +354,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods`
   (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2
   `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json`. The
-  Lua trade export reads `currency_names`, and the game data export reads the others in Rust.
+  trade export extracts `currency_names` itself, and the game data export reads the others in
+  Rust.
   `merge-extracted-bases` writes the bases before `merge-rule-tables`, which reads them.
   `merge-extracted-runes` writes the `PoE` 2 runes. Both fail when the pins do not extract their
   table, because the game install is the only source. `merge-item-affixes` builds `item_affixes`,
