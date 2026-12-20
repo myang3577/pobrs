@@ -141,6 +141,7 @@ impl DesktopApp {
                     OpenedLinkEvent::Import(request) => this.request_import(request.clone(), cx),
                 },
             ),
+            Self::observe_updates(cx),
         ];
         subscriptions.extend(Self::observe_child_views(
             &config,

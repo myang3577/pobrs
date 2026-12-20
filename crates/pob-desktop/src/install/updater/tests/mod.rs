@@ -1,5 +1,6 @@
 //! Offline tests of the updater. An in-memory transport serves the fixtures, and a recording
-//! launcher keeps the commands of an install. No test uses the network or starts a process.
+//! launcher keeps the commands of an install. No test uses the network or starts a process. The
+//! tests of the updates in the windows use the same transport, launcher, and [`TestApp`].
 //!
 //! `fixtures/latest.json` lists the two payload fixtures with their sizes and digests. Its
 //! signatures are from two test-only key pairs: Ed25519 (`minisign -G -E -W`) for
@@ -19,7 +20,7 @@ use std::fs;
 use std::io::{self, Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
 use pob_fixtures::DesktopFixture;
 use semver::Version;
@@ -63,11 +64,57 @@ enum Served {
     Offline,
 }
 
+type RequestHook = Arc<dyn Fn() + Send + Sync>;
+
+/// Blocks a mocked HTTP request until the test releases it.
+pub(crate) struct DelayedRequest {
+    gate: Arc<(Mutex<(bool, bool)>, Condvar)>,
+}
+
+impl DelayedRequest {
+    fn new() -> Self {
+        Self {
+            gate: Arc::new((Mutex::new((false, false)), Condvar::new())),
+        }
+    }
+
+    /// Waits until the updater requests the delayed URL.
+    pub(crate) fn wait_until_requested(&self) {
+        let (lock, condvar) = &*self.gate;
+        let mut state = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        while !state.0 {
+            state = condvar.wait(state).unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    /// Lets the delayed request return its response.
+    pub(crate) fn release(&self) {
+        let (lock, condvar) = &*self.gate;
+        let mut state = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        state.1 = true;
+        condvar.notify_all();
+    }
+
+    fn hook(&self) -> RequestHook {
+        let gate = Arc::clone(&self.gate);
+        Arc::new(move || {
+            let (lock, condvar) = &*gate;
+            let mut state = lock.lock().unwrap_or_else(PoisonError::into_inner);
+            state.0 = true;
+            condvar.notify_all();
+            while !state.1 {
+                state = condvar.wait(state).unwrap_or_else(PoisonError::into_inner);
+            }
+        })
+    }
+}
+
 /// Serves fixed bodies and records each requested address.
 #[derive(Clone, Default)]
-struct MockTransport {
+pub(crate) struct MockTransport {
     served: Arc<Mutex<HashMap<String, Served>>>,
     requests: Arc<Mutex<Vec<String>>>,
+    hooks: Arc<Mutex<HashMap<String, RequestHook>>>,
 }
 
 impl MockTransport {
@@ -81,6 +128,29 @@ impl MockTransport {
         transport
     }
 
+    /// Answers every request of the manifest with a network error.
+    pub(crate) fn go_offline(&self) {
+        self.serve(MANIFEST_URL, Served::Offline);
+    }
+
+    /// Runs `hook` when `url` is requested, before answering.
+    pub(crate) fn on_request(&self, url: &str, hook: impl Fn() + Send + Sync + 'static) {
+        self.hooks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(url.to_owned(), Arc::new(hook));
+    }
+
+    /// Holds requests to `url` until [`DelayedRequest::release`] is called.
+    pub(crate) fn delay(&self, url: &str) -> DelayedRequest {
+        let delayed = DelayedRequest::new();
+        self.hooks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(url.to_owned(), delayed.hook());
+        delayed
+    }
+
     fn serve(&self, url: &str, served: Served) {
         self.served
             .lock()
@@ -88,7 +158,7 @@ impl MockTransport {
             .insert(url.to_owned(), served);
     }
 
-    fn requests(&self) -> Vec<String> {
+    pub(crate) fn requests(&self) -> Vec<String> {
         self.requests
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -114,6 +184,15 @@ impl UpdateTransport for MockTransport {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(url.to_owned());
+        let hook = self
+            .hooks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(url)
+            .cloned();
+        if let Some(hook) = hook {
+            hook();
+        }
         let served = self
             .served
             .lock()
@@ -137,13 +216,13 @@ impl UpdateTransport for MockTransport {
 
 /// Records the program and the arguments of each command instead of starting it.
 #[derive(Clone, Default)]
-struct RecordingLauncher {
+pub(crate) struct RecordingLauncher {
     commands: Arc<Mutex<Vec<Vec<String>>>>,
-    fail: bool,
+    pub(crate) fail: bool,
 }
 
 impl RecordingLauncher {
-    fn commands(&self) -> Vec<Vec<String>> {
+    pub(crate) fn commands(&self) -> Vec<Vec<String>> {
         self.commands
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -171,15 +250,15 @@ impl Launcher for RecordingLauncher {
 }
 
 /// An app data folder and an installed app in a test folder.
-struct TestApp {
+pub(crate) struct TestApp {
     fixture: DesktopFixture,
     platform: Platform,
-    transport: MockTransport,
-    launcher: RecordingLauncher,
+    pub(crate) transport: MockTransport,
+    pub(crate) launcher: RecordingLauncher,
 }
 
 impl TestApp {
-    fn new(label: &str, platform: Platform) -> Result<Self, Box<dyn std::error::Error>> {
+    pub(crate) fn new(label: &str, platform: Platform) -> Result<Self, Box<dyn std::error::Error>> {
         let app = Self {
             fixture: DesktopFixture::new(label)?,
             platform,
@@ -205,7 +284,7 @@ impl TestApp {
         }
     }
 
-    fn staging_dir(&self) -> PathBuf {
+    pub(crate) fn staging_dir(&self) -> PathBuf {
         self.app_data_dir().join("updates/staging")
     }
 
@@ -222,11 +301,11 @@ impl TestApp {
         }
     }
 
-    fn updater(&self) -> Result<Updater, UpdateError> {
+    pub(crate) fn updater(&self) -> Result<Updater, UpdateError> {
         Updater::new(self.setup())
     }
 
-    fn updater_of(&self, current: &str) -> Result<Updater, UpdateError> {
+    pub(crate) fn updater_of(&self, current: &str) -> Result<Updater, UpdateError> {
         Updater::new(UpdaterSetup {
             current_version: version(current),
             ..self.setup()

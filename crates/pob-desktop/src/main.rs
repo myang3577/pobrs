@@ -13,6 +13,7 @@ use gpui::{App, AsyncApp};
 use gpui_platform::application;
 use pob_build::build_planner_default_dir;
 use pob_core::Game;
+use pob_desktop::install::updater::Updater;
 use pob_desktop::install::{bundled_data, link_handler};
 use pob_desktop::instance::{self, Claim, Instance};
 use pob_desktop::tabs::import::opened_link::OpenedLinkQueue;
@@ -129,6 +130,10 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
             windows::serve_agents(endpoint, first_window, cx);
             windows::serve_launches(launches, cx);
             cx.activate(true);
+            // A development build, or a platform without a release payload, does not update.
+            if let Ok(updater) = Updater::for_this_app(app_data_dir.clone()) {
+                windows::updates::start(updater, cx);
+            }
             link_handler::claim_schemes(app_data_dir, cx);
         });
         match location.open() {
