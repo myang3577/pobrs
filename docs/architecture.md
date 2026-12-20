@@ -273,7 +273,7 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   that needs a damaged table fails and names the file.
 - **Committed game data**: The repository includes the exported data and art in `data/`. Builds,
   development runs, and packages use this copy. Re-export it during a data sync, which uses the
-  pinned upstream checkouts, Docker, Lua, the PoE 2 game install, and GGG's tree exports (a network
+  pinned upstream checkouts, Docker, Lua, the game installs, and GGG's tree exports (a network
   download). The full parity corpus stays in `pobrs-parity`.
 - **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
   stat and the value range per item category of each mod), the pseudo stats of
@@ -293,11 +293,13 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   and alternate trees) are frozen history and keep the art of the upstream commit: the PoE 1
   sheets and standalone images of `TreeData/`, and the PoE 2 texture arrays. The PoE 2 connector
   art (`*_orbit_*.png`) is upstream's copy: upstream makes it from the game art with a GIMP script.
-- **PoE 2 UI art from the game files**: the PoE 2 asset export reads the gem icons, the gem hover
-  backgrounds, the monster category icons, and the UI images of upstream `src/Assets/` that the
-  game has (`Art/UIImages1.txt`) from the local install, which must be the pinned `client_build`.
-  The other images of `src/Assets/` (the slot icons, the jewel radius rings, and images that
-  upstream resized) and all PoE 1 UI art stay upstream's copies.
+- **UI art from the game files**: the asset export reads the UI images of upstream `src/Assets/`
+  that the game has (`Art/UIImages1.txt`) from the local install, which must be the pinned
+  `client_build`. For PoE 2 it also reads the gem icons, the gem hover backgrounds, and the
+  monster category icons. The other images of `src/Assets/` stay upstream's copies: the slot icons,
+  the jewel radius rings, the images that upstream resized or that differ from the game image (for
+  example the PoE 1 monster category icons), and the PoE 1 ascendancy portraits. The PoE 1 oils,
+  legion sheets, and root `TreeData/` art also stay upstream's copies.
 
 ## Build Files
 

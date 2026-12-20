@@ -1,11 +1,12 @@
 //! `PoE 1` visual asset exporter: the tree sheets of GGG's `skilltree-export` for each tree
-//! version with a `tree_art` tag, the tree sheets of upstream for the other versions, and the
-//! legion art, UI icons, oils, and portraits of upstream.
+//! version with a `tree_art` tag, the tree sheets of upstream for the other versions, the UI
+//! images of the game files, and the legion art, other UI icons, oils, and portraits of upstream.
 
 mod conqueror_rings;
 mod image_size;
 mod skilltree_export;
 mod standalone_art;
+mod ui_files;
 mod upstream_sheets;
 
 use std::collections::{BTreeMap, HashSet};
@@ -17,11 +18,13 @@ use serde::Deserialize;
 use self::conqueror_rings::export_conqueror_rings;
 use self::skilltree_export::export_ggg_tree_sheets;
 use self::standalone_art::add_standalone_art;
+pub use self::ui_files::poe1_ui_files;
 use self::upstream_sheets::export_upstream_tree_sheets;
 
 use super::export::{copy_dir_images, copy_file, sorted_dir_images};
 use super::manifest::{ExtraTreeImage, GameAssetManifest, SpriteRect, TreeSprites, TreeVersionArt};
 use super::required::{TreeArtFormat, check_tree_sprites};
+use crate::assets::game_files::{OpenInstall, UiImages, export_ui_files};
 
 /// Prefixes of root `src/TreeData/*.png` files exported as standalone shared tree art.
 const SHARED_TREE_PREFIXES: &[&str] = &[
@@ -261,6 +264,7 @@ fn copy_poe1_root_tree_pngs(
 pub(crate) fn export_poe1_assets(
     raw_json: &str,
     pob_src: &Path,
+    install: &OpenInstall,
     tree_art: &BTreeMap<String, PathBuf>,
     out_dir: &Path,
 ) -> Result<GameAssetManifest, String> {
@@ -299,15 +303,16 @@ pub(crate) fn export_poe1_assets(
     }
 
     let mut ui_icons = BTreeMap::new();
-    let assets_src = pob_src.join("Assets");
-    copy_dir_images(
-        &assets_src,
-        &out_dir.join("ui"),
-        "ui",
-        None,
-        false,
+    let ui = UiImages::read(&install.files)?;
+    export_ui_files(
+        install,
+        &ui,
+        &poe1_ui_files(),
+        pob_src,
+        out_dir,
         &mut ui_icons,
     )?;
+    let assets_src = pob_src.join("Assets");
     copy_dir_images(
         &assets_src.join("monstercategory"),
         &out_dir.join("ui").join("monstercategory"),

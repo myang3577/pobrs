@@ -14,8 +14,7 @@ use crate::assets::dds_atlas::{DecodedAtlas, RawDdsCoord};
 use crate::assets::game_files::{OpenInstall, UiImages, key, keys, read_table, read_texture, text};
 use crate::assets::parallel::par_try_map;
 
-pub use self::ui_files::POE2_UI_FILES;
-pub(crate) use self::ui_files::write_ui_files;
+pub use self::ui_files::poe2_ui_files;
 
 /// The textures of one size of one art, as a texture array.
 pub(crate) struct ArtArray {

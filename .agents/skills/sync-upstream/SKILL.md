@@ -82,8 +82,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
-   The PoE 2 asset export reads the gem and UI art from the PoE 2 install (`POE2_INSTALL`, as in
-   the next step), which must be at the pinned `client_build`. The export also downloads the
+   The asset export reads the UI art (and the PoE 2 gem art) from the game installs
+   (`POE1_INSTALL` and `POE2_INSTALL`, as in the next step), which must be at the pinned
+   `client_build`. The export also downloads the
    `tree_art` tags from GitHub.
 
 2. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
