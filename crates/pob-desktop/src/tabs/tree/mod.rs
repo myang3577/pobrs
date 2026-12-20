@@ -379,10 +379,6 @@ impl TreeTab {
             .sync_scope(generation, build.as_ref().map_or(1, |b| b.sets.active_spec));
         self.choices.sync_generation(generation);
         self.timeless.sync_generation(generation, cx);
-        if let Some(build) = &build {
-            self.diff
-                .sync_from_build(build.view_state.tree_view.show_stat_differences);
-        }
 
         let is_alloc = |id: u32| {
             build

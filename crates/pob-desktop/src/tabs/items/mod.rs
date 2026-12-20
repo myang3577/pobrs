@@ -204,11 +204,6 @@ impl ItemsTab {
         self.session.read(cx).build()
     }
 
-    fn show_diffs(&self, cx: &App) -> bool {
-        self.build(cx)
-            .is_none_or(|build| build.view_state.show_item_stat_differences)
-    }
-
     fn sync(&mut self, cx: &mut Context<Self>) {
         let revision = self.session.read(cx).build_revision();
         if revision == self.revision {

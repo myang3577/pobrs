@@ -50,6 +50,7 @@ pub use gems::{
 };
 use history::History;
 pub(crate) use items::active_item_set_ref;
+pub use items::trade;
 pub use items::{
     AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption,
     AltVariantControl, AnointPatch, ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot,

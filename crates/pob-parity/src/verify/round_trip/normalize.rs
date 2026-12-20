@@ -9,7 +9,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::item::with_current_base_names;
 use roxmltree::Node;
 
-use Rule::{Flag, Number, Optional};
+use Rule::{Dropped, Flag, Number, Optional};
 
 /// How the value of a modeled attribute changes on load.
 #[derive(Clone, Copy)]
@@ -20,6 +20,8 @@ enum Rule {
     Optional(&'static str),
     /// A number that can have more than one spelling, such as `1` and `1.0`.
     Number,
+    /// A load drops the value, and a save writes its own.
+    Dropped,
 }
 
 /// The attributes that a save can write in another way, by element path below the root. All
@@ -125,7 +127,8 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
         &[
             ("activeItemSet", Optional("1")),
             ("useSecondWeaponSet", Flag(false)),
-            ("showStatDifferences", Flag(true)),
+            // pobrs always shows stat differences.
+            ("showStatDifferences", Dropped),
         ],
     ),
     ("Items/Item/ModRange", &[("range", Number)]),
@@ -154,7 +157,8 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
             ("zoomX", Number),
             ("zoomY", Number),
             ("searchStr", Optional("")),
-            ("showStatDifferences", Flag(true)),
+            // pobrs always shows stat differences.
+            ("showStatDifferences", Dropped),
         ],
     ),
     (
@@ -332,6 +336,7 @@ fn attribute(path: &str, name: &str, value: &str) -> Option<String> {
                 .parse::<f64>()
                 .map_or_else(|_| value.to_owned(), |number| number.to_string()),
         ),
+        Some(Dropped) => None,
         None => Some(value.to_owned()),
     }
 }

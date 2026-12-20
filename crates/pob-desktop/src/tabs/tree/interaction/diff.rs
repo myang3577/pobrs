@@ -6,7 +6,6 @@ use gpui::{Context, Entity, Task};
 use pob_build::{GemPick, NodeDiffPreview};
 use pob_core::Game;
 use pob_core::tree_annotations::NodeGrantedSkill;
-use pob_session::settings::view_state::ViewStateChange;
 use pob_tree_model::layout::NodeStyle;
 use pob_tree_model::path::{PreviewRequest, needs_alone_preview, preview_request};
 use rustc_hash::FxHashMap;
@@ -27,8 +26,8 @@ struct DiffKey {
 }
 
 /// Manages hover stat-diff previews and granted-skill gem tooltips.
+#[derive(Default)]
 pub(crate) struct DiffState {
-    show_diffs: bool,
     key: Option<DiffKey>,
     preview: Option<NodeDiffPreview>,
     alone: Option<NodeDiffPreview>,
@@ -36,52 +35,7 @@ pub(crate) struct DiffState {
     gem_tooltips: FxHashMap<(Game, String, u32), GemTooltipState>,
 }
 
-impl Default for DiffState {
-    fn default() -> Self {
-        Self {
-            show_diffs: true,
-            key: None,
-            preview: None,
-            alone: None,
-            task: None,
-            gem_tooltips: FxHashMap::default(),
-        }
-    }
-}
-
 impl DiffState {
-    /// Whether stat differences are visible.
-    #[must_use]
-    pub(crate) const fn show_diffs(&self) -> bool {
-        self.show_diffs
-    }
-
-    /// Synchronizes `show_diffs` from the active build view state.
-    pub(crate) fn sync_from_build(&mut self, show: bool) {
-        self.show_diffs = show;
-        if !show {
-            self.clear_preview();
-        }
-    }
-
-    /// Toggles `show_diffs` and persists the setting in the build view state.
-    pub(crate) fn toggle_show_diffs(
-        &mut self,
-        session: &Entity<SessionController>,
-        cx: &mut gpui::App,
-    ) {
-        let next = !self.show_diffs;
-        self.show_diffs = next;
-        if !next {
-            self.clear_preview();
-        }
-        session.update(cx, |session, cx| {
-            if session.build().is_some() {
-                session.set_view_state(ViewStateChange::TreeStatDifferences { show: next }, cx);
-            }
-        });
-    }
-
     /// Latest hover click/path diff preview.
     #[must_use]
     pub(crate) const fn preview(&self) -> Option<&NodeDiffPreview> {
@@ -119,7 +73,7 @@ impl DiffState {
         on_updated: fn(&mut V, &mut Context<V>),
         cx: &mut Context<V>,
     ) {
-        if !self.show_diffs || session.read(cx).build().is_none() {
+        if session.read(cx).build().is_none() {
             self.clear_preview();
             return;
         }

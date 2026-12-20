@@ -9,7 +9,6 @@ use pob_session::views::items::clipboard::{
 use super::ItemsTab;
 use super::actions::OpenHoveredItem;
 use super::hover::HoverPlace;
-use crate::session::SessionController;
 
 impl ItemsTab {
     /// Copies the hovered item, else the display item, like the `PoB` item lists (Mod+C).
@@ -70,14 +69,6 @@ impl ItemsTab {
         if let Some(id) = id {
             self.open_build_item(id, cx);
         }
-    }
-
-    /// Shows or hides the stat changes of the item previews.
-    pub fn toggle_item_diffs(&mut self, cx: &mut Context<Self>) {
-        self.session
-            .update(cx, SessionController::toggle_item_stat_differences);
-        self.refresh_previews(cx);
-        cx.notify();
     }
 
     /// Focuses the search field of the item database (Mod+F).

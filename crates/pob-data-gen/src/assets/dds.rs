@@ -225,18 +225,28 @@ pub fn slice_byte_stride(header: DdsHeader) -> Result<usize, String> {
 
 fn decode_mip0_slice(header: DdsHeader, mip0: &[u8]) -> Result<RgbaImage, String> {
     let size = Size::new(header.width, header.height);
-    let overflow = || format!("image size overflow for {}x{}", header.width, header.height);
+    let format = header.format.surface_format();
+    decode_rgba(size, |view| {
+        decode(&mut &*mip0, view, format, &DecodeOptions::default())
+            .map_err(|err| format!("{format:?} decode failed: {err}"))
+    })
+}
+
+/// Decodes an image of `size` with `decode` into a new `RGBA8` buffer.
+pub(crate) fn decode_rgba(
+    size: Size,
+    decode: impl FnOnce(ImageViewMut<'_>) -> Result<(), String>,
+) -> Result<RgbaImage, String> {
+    let overflow = || format!("image size overflow for {}x{}", size.width, size.height);
     let pixel_bytes = ColorFormat::RGBA_U8
         .buffer_size(size)
         .ok_or_else(overflow)?;
     let mut pixels = vec![0u8; pixel_bytes];
     let view = ImageViewMut::new(&mut pixels, size, ColorFormat::RGBA_U8).ok_or_else(overflow)?;
-    let format = header.format.surface_format();
-    decode(&mut &*mip0, view, format, &DecodeOptions::default())
-        .map_err(|err| format!("{format:?} decode failed: {err}"))?;
+    decode(view)?;
     Ok(RgbaImage {
-        width: header.width,
-        height: header.height,
+        width: size.width,
+        height: size.height,
         pixels,
     })
 }

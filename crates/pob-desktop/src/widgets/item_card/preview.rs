@@ -93,7 +93,6 @@ async fn delayed_query<T: Send + 'static>(
 pub struct ItemPreview {
     target: Option<PreviewTarget>,
     revision: u64,
-    show_diffs: bool,
     card: Option<ItemCard>,
     diffs: Vec<ItemDiffSection>,
     card_task: Option<Task<()>>,
@@ -114,14 +113,10 @@ impl ItemPreview {
         target.card.as_ref().or(self.card.as_ref())
     }
 
-    /// The stat changes of the shown item. Empty until they are there and while diffs are hidden.
+    /// The stat changes of the shown item. Empty until they are there.
     #[must_use]
     pub fn diffs(&self) -> Vec<ItemDiffSection> {
-        if self.show_diffs {
-            self.diffs.clone()
-        } else {
-            Vec::new()
-        }
+        self.diffs.clone()
     }
 
     /// Shows `target`, or nothing. The same target at the same build revision keeps its results;
@@ -130,14 +125,13 @@ impl ItemPreview {
     pub fn set<V: 'static>(
         &mut self,
         target: Option<&PreviewTarget>,
-        show_diffs: bool,
         session: &Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         cx: &mut Context<V>,
     ) {
         let revision = session.read(cx).build_revision();
         let same_item = self.target.as_ref() == target;
-        if same_item && self.revision == revision && self.show_diffs == show_diffs {
+        if same_item && self.revision == revision {
             return;
         }
         if !same_item {
@@ -148,14 +142,8 @@ impl ItemPreview {
             self.fetch_card((session, access), cx);
         }
         self.revision = revision;
-        self.show_diffs = show_diffs;
         self.diff_task = None;
-        if !same_item || !show_diffs {
-            self.diffs.clear();
-        }
-        if show_diffs {
-            self.fetch_diffs((session, access), cx);
-        }
+        self.fetch_diffs((session, access), cx);
     }
 
     fn fetch_card<V: 'static>(&mut self, (session, access): Owner<'_, V>, cx: &mut Context<V>) {

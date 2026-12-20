@@ -15,7 +15,7 @@ use crate::tabs::tree::{ClearPointer, TreeTab};
 use crate::widgets::context_menu::test_support::{entry, run};
 
 #[gpui::test]
-fn hover_loads_stat_diffs_refund_marks_and_the_build_keeps_hidden_diffs(cx: &mut TestAppContext) {
+fn hover_loads_stat_diffs_and_refund_marks(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
         opened.session.update(opened.cx, |session, cx| {
@@ -40,19 +40,6 @@ fn hover_loads_stat_diffs_refund_marks_and_the_build_keeps_hidden_diffs(cx: &mut
         assert!(has_preview);
         assert!(has_alone);
         assert!(refund_len >= 2);
-
-        opened.tab.update(opened.cx, TreeTab::toggle_show_diffs);
-        settle(opened.cx);
-        assert!(
-            !opened
-                .tab
-                .read_with(opened.cx, |tab, _| tab.diff.show_diffs())
-        );
-        assert!(!opened.session.read_with(opened.cx, |session, _| {
-            session
-                .build()
-                .is_none_or(|b| b.view_state.tree_view.show_stat_differences)
-        }));
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

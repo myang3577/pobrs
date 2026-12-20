@@ -13,6 +13,7 @@ use super::export_poe1::export_poe1_assets;
 use super::export_poe2::export_poe2_assets;
 use super::manifest::GameAssetManifest;
 use super::shared_files::share_identical_tree_files;
+use crate::item_art::ITEM_ART_DIR;
 
 /// Makes staging and backup directory names unique across concurrent exports in one process.
 static SIBLING_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -67,17 +68,47 @@ pub struct ExportSummary {
 pub fn export_assets(config: &ExportAssetsConfig) -> Result<ExportSummary, String> {
     let raw_text = fs::read_to_string(&config.raw_json)
         .map_err(|err| format!("failed to read {}: {err}", config.raw_json.display()))?;
-    let staging = sibling_dir(&config.out_dir, config.game, "tmp")?;
+    export_staged(&config.out_dir, config.game, |staging| {
+        let summary = export_into(config, &raw_text, staging)?;
+        keep_item_art(&config.out_dir, staging)?;
+        Ok(summary)
+    })
+}
+
+/// Runs `write` on a new staging directory next to `out_dir`, then swaps it into `out_dir`.
+/// Removes the staging directory if a step fails.
+///
+/// # Errors
+///
+/// Returns the error of `write`, or an error if creating or swapping the directory fails.
+pub(crate) fn export_staged<T>(
+    out_dir: &Path,
+    game: Game,
+    write: impl FnOnce(&Path) -> Result<T, String>,
+) -> Result<T, String> {
+    let staging = sibling_dir(out_dir, game, "tmp")?;
     remove_dir_if_present(&staging)?;
     fs::create_dir_all(&staging)
         .map_err(|err| format!("failed to create {}: {err}", staging.display()))?;
-    let outcome = export_into(config, &raw_text, &staging).and_then(|summary| {
-        swap_into_place(&staging, &config.out_dir, config.game).map(|()| summary)
-    });
+    let outcome =
+        write(&staging).and_then(|value| swap_into_place(&staging, out_dir, game).map(|()| value));
     if outcome.is_err() {
         let _ = fs::remove_dir_all(&staging);
     }
     outcome
+}
+
+/// Copies the item art folder of the previous export into `staging`. `export-item-art` writes it
+/// from the game files, and the swap of the other assets would remove it.
+fn keep_item_art(out_dir: &Path, staging: &Path) -> Result<(), String> {
+    let items = out_dir.join(ITEM_ART_DIR);
+    if !items.is_dir() {
+        return Ok(());
+    }
+    for (rel_name, path) in sorted_tree_files(&items)? {
+        copy_file(&path, &staging.join(ITEM_ART_DIR).join(rel_name))?;
+    }
+    Ok(())
 }
 
 fn export_into(

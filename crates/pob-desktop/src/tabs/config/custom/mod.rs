@@ -399,12 +399,7 @@ impl CustomMods {
     /// Calculates the stat change of a click on the hovered enable check box. A group without
     /// modifiers has none.
     pub(super) fn refresh_preview(&mut self, cx: &mut Context<Self>) {
-        let shows_diffs = self
-            .session
-            .read(cx)
-            .build()
-            .is_none_or(|build| build.view_state.show_item_stat_differences);
-        let target = self.hovered.filter(|_| shows_diffs).and_then(|index| {
+        let target = self.hovered.and_then(|index| {
             let view = &self.blocks.get(index)?.view;
             (!view.text.trim().is_empty()).then_some(PreviewTarget::Group(index, !view.enabled))
         });

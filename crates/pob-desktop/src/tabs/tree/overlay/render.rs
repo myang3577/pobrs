@@ -37,7 +37,7 @@ impl TreeTab {
                 &node,
                 active_effect,
                 &taken,
-                self.diff.show_diffs() && self.role.shows_active(),
+                self.role.shows_active(),
                 ModalContext {
                     session: &self.session,
                     access: |t: &mut Self| &mut t.mastery,

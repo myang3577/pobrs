@@ -22,7 +22,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ("Mod+Shift+Z or Ctrl+Y", "Redo"),
     (
         "Mod+F",
-        "Search in the current view: the tree, the item database, Calcs, or Configuration",
+        "Search the current view: tree, item database, Calcs, Configuration, or Saved builds",
     ),
     (
         "Mod+C",
@@ -33,7 +33,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
         "Paste an item or a socket group; a build code or link opens Import",
     ),
     ("Mod+X", "Cut the selected build (in Saved builds)"),
-    ("Delete", "Delete the selected entry"),
+    ("Delete or Backspace", "Delete the selected entry"),
     ("F2", "Rename the selected entry"),
     ("Enter", "Open the selected build (in Saved builds)"),
     (
