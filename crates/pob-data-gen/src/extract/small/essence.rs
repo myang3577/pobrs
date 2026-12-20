@@ -11,7 +11,7 @@ use crate::extract::tables::{
     base_id_and_name, col_int, col_key, col_key_list, col_str, open_game_install, read_table,
 };
 
-/// One essence entry with the fields read by `export_craft_sources.lua`.
+/// One essence entry with the fields that `game_data/item_tables/craft_sources.rs` reads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct EssenceEntry {
     /// Display name (`BaseItemTypes.Name`).

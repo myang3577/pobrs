@@ -333,21 +333,22 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`, and the data file tables) come
   directly from the local game installs at `client_build` using `pob-game-files` and the vendored
   JSON `.datc64` schemas in `crates/pob-data-gen/schemas/` (never linked into the app). The data
-  file tables replace the upstream `Data/*.lua` files that the Lua exports read, in the shape of
-  those files: `misc` (`Misc.lua`), `currency_names` (`CurrencyNames.lua`), `master_mods` (`PoE` 1
-  `ModMaster.lua`), `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and
-  `character_skill_display_mods` (`PoE` 2 `CharacterMeleeSkills.lua` and
-  `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2 `ModRunes.lua`). `pob-data-gen
-  prepare-extracted-data-files` writes them as `<table>.json` for the constants, trade, and game
-  data exports, and `merge-extracted-tables` writes the runes into the bundle.
-  `merge-extracted-bases` writes the bases before `merge-rule-tables`, which reads them.
+  file tables replace the upstream `Data/*.lua` files, in the shape of those files: `misc`
+  (`Misc.lua`), `currency_names` (`CurrencyNames.lua`), `master_mods` (`PoE` 1 `ModMaster.lua`),
+  `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods`
+  (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2
+  `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json`. The
+  Lua constants export reads `misc`, the Lua trade export reads `currency_names`, and the game
+  data export reads `misc` and the others in Rust. `merge-extracted-bases` writes the bases before
+  `merge-rule-tables`, which reads them. `merge-extracted-runes` writes the `PoE` 2 runes. Both
+  fail when the pins do not extract their table, because the game install is the only source.
   `merge-item-affixes` builds `item_affixes`, `mod_scalability`, and the `PoE` 2
   `planner_mod_order` from the modifier pools, `master_mods`, `essence`, `liquid_emotions`, and
   `data-src/poe1/drop_only.toml`. `merge-melee-skills` resolves the `PoE` 2 weapon and equipment
-  skills to the gems of the bundle. The stat
-  descriptions have no Lua export: `merge-extracted-tables` extracts the scopes that the skills of
-  the bundle use. The `minions` and `boss_skills` tables also have no Lua export: `merge-minions`
-  combines the hand-written directives in `data-src/<game>/minions/` with the game tables, `.ot`
+  skills to the gems of the bundle. The stat descriptions have no Lua export:
+  `merge-extracted-tables` extracts the scopes that the skills of the bundle use. The `minions`
+  and `boss_skills` tables also have no Lua export: `merge-minions` combines the hand-written
+  directives in `data-src/<game>/minions/` with the game tables, `.ot`
   object templates, and `data-src/<game>/skill_stat_map.json`, and `merge-boss-skills` extracts
   `PoE` 1 `boss_skills` from the game install with `data-src/poe1/boss_skills.json` and reads
   `PoE` 2 `boss_skills` directly from `data-src/poe2/boss_skills.json`. The `skills` table
