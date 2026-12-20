@@ -21,6 +21,7 @@ use super::small::costs::extract_costs;
 use super::small::essence::extract_essence;
 use super::small::liquid_emotions::extract_liquid_emotions;
 use super::stat_descriptions::cli::{merge_stat_descriptions, run_stat_descriptions_parity};
+use super::trade::cli::dispatch_trade_cli;
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, convert_spec_lua_to_json};
 use crate::extract::bases::{BasesConfig, BasesSummary, extract_bases};
@@ -445,7 +446,9 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
             Err(err) if cmd.starts_with("data-parity-") => Some(Err(err)),
             Err(_) => None,
         },
-        _ => dispatch_data_file_cli(args).or_else(|| dispatch_skills_cli(args)),
+        _ => dispatch_data_file_cli(args)
+            .or_else(|| dispatch_skills_cli(args))
+            .or_else(|| dispatch_trade_cli(args)),
     }
 }
 

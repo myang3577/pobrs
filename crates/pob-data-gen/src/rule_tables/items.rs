@@ -96,15 +96,20 @@ pub(super) fn renamed_bases(dir: &Path) -> Result<Value, String> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct DropOnly {
-    delve: BTreeMap<String, Vec<String>>,
-    incursion: BTreeMap<String, Vec<String>>,
+pub(crate) struct DropOnly {
+    pub(crate) delve: BTreeMap<String, Vec<String>>,
+    pub(crate) incursion: BTreeMap<String, Vec<String>>,
+}
+
+/// Reads `data-src/poe1/drop_only.toml`.
+pub(crate) fn read_drop_only(dir: &Path) -> Result<DropOnly, String> {
+    read_toml(&dir.join("drop_only.toml"))
 }
 
 /// Writes the `PoE` 1 drop-only modifiers of `dir` for the Lua export of the item affixes, in the
 /// shape of upstream `Data/DelveDropOnly.lua` and `Data/IncursionDropOnly.lua`.
 pub(super) fn prepare_drop_only(dir: &Path, out: &Path) -> Result<Value, String> {
-    let source: DropOnly = read_toml(&dir.join("drop_only.toml"))?;
+    let source = read_drop_only(dir)?;
     let table = |mods: &BTreeMap<String, Vec<String>>| -> Value {
         mods.iter()
             .map(|(id, categories)| (id.clone(), json!({ "categories": categories })))

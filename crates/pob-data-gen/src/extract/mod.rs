@@ -26,3 +26,5 @@ mod small;
 mod stat_descriptions;
 #[cfg(feature = "game-files")]
 pub(crate) mod tables;
+#[cfg(feature = "game-files")]
+pub(crate) mod trade;

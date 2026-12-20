@@ -18,6 +18,8 @@ pub(super) mod skills;
 pub(super) mod small;
 #[cfg(feature = "game-files")]
 pub(super) mod stat_descriptions;
+#[cfg(feature = "game-files")]
+pub(super) mod trade;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -26,6 +28,8 @@ use std::path::Path;
 use pob_core::Game;
 use serde::Serialize;
 
+#[cfg(test)]
+pub(in crate::extract) use compare::test_ring_base;
 pub use compare::{FieldDiffs, ItemDiff, compare_bases};
 pub use ledger::LedgerReport;
 

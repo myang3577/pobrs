@@ -53,6 +53,8 @@ pub enum ExtractedTable {
     Skills,
     /// Hand-written global skill stat mappings (`Data/SkillStatMap.lua`).
     SkillStatMap,
+    /// Trade query modifiers and pseudo stats (`Data/QueryMods.lua`, `Data/TradeSiteStats.lua`).
+    Trade,
 }
 
 impl ExtractedTable {
@@ -81,6 +83,7 @@ impl ExtractedTable {
             Self::StatDescriptions => "stat_descriptions",
             Self::Skills => "skills",
             Self::SkillStatMap => "skill_stat_map",
+            Self::Trade => "trade",
         }
     }
 
@@ -104,7 +107,8 @@ impl ExtractedTable {
             | Self::Legion
             | Self::StatDescriptions
             | Self::Skills
-            | Self::SkillStatMap => true,
+            | Self::SkillStatMap
+            | Self::Trade => true,
             Self::CharacterMeleeSkills
             | Self::CharacterSkillDisplayMods
             | Self::Runes
@@ -118,7 +122,7 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 21] = [
+    const ALL: [Self; 22] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
@@ -140,6 +144,7 @@ impl ExtractedTable {
         Self::StatDescriptions,
         Self::Skills,
         Self::SkillStatMap,
+        Self::Trade,
     ];
 }
 

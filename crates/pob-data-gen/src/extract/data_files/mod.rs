@@ -5,10 +5,10 @@
 
 pub(super) mod cli;
 mod currency_names;
-mod master_mods;
+pub(in crate::extract) mod master_mods;
 mod melee_skills;
 mod misc;
-mod runes;
+pub(in crate::extract) mod runes;
 mod viscera;
 
 use pob_core::Game;
@@ -65,6 +65,13 @@ pub(super) fn extract_table(
 
 /// Extracts the runes and soul cores of `PoE` 2 in the shape of the game data bundle.
 pub(super) fn extract_runes(install: &OpenInstall) -> Result<Vec<RuneDef>, String> {
+    Ok(extract_runes_for_trade(install)?.runes)
+}
+
+/// Extracts `PoE` 2 runes along with per-slot trade hashes for the trade query generator.
+pub(in crate::extract) fn extract_runes_for_trade(
+    install: &OpenInstall,
+) -> Result<runes::ExtractedRunes, String> {
     let descriptors = StatDescriptorTable::load_files(
         &install.files,
         install.game,
@@ -74,7 +81,21 @@ pub(super) fn extract_runes(install: &OpenInstall) -> Result<Vec<RuneDef>, Strin
         item_classes: load_item_class_names(&install.files, &install.schema, install.game)?,
         ..FormatterLookups::default()
     };
-    runes::extract(install, &descriptors, &lookups)
+    runes::extract_with_trade(install, &descriptors, &lookups)
+}
+
+/// Extracts the currency base item names for `install`'s game.
+pub(in crate::extract) fn extract_currency_names(
+    install: &OpenInstall,
+) -> Result<std::collections::BTreeMap<String, String>, String> {
+    currency_names::extract(install)
+}
+
+/// Extracts `PoE` 1 crafting bench modifiers for the trade query generator.
+pub(in crate::extract) fn extract_master_mods(
+    install: &OpenInstall,
+) -> Result<Vec<master_mods::MasterMod>, String> {
+    master_mods::extract(install, &ModText::load(install)?)
 }
 
 fn json(table: &impl Serialize) -> Result<Value, String> {

@@ -27,6 +27,16 @@ pub struct BasesConfig {
     pub install: GameInstall,
 }
 
+/// Modifier IDs of a `PoE` 1 base item's implicit and enchant modifiers (`implicitIds` and
+/// `enchantIds` of upstream `Data/Bases/*.lua`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BaseModIds {
+    /// Mod IDs of `ImplicitMods` that produced at least one description line.
+    pub implicit_ids: Vec<String>,
+    /// Mod IDs of `EnchantMods` that produced at least one description line.
+    pub enchant_ids: Vec<String>,
+}
+
 /// Extracted base items for one game.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExtractedBases {
@@ -39,6 +49,8 @@ pub struct ExtractedBases {
     /// The skills that the implicits of `PoE` 2 bases grant, by item type and implicit line
     /// (upstream `Data/CharacterSkillDisplayMods.lua`). Empty for `PoE` 1.
     pub display_skills: DisplaySkills,
+    /// `PoE` 1 `implicitIds` and `enchantIds` by base display name. Empty for `PoE` 2.
+    pub base_mod_ids: BTreeMap<String, BaseModIds>,
 }
 
 /// A skill that an implicit modifier line of a base item grants.
@@ -445,16 +457,16 @@ pub fn extract_bases_from_files(
     let sections = rules_for_game(game)?;
     let stat_desc = StatDescriptorTable::load(files, game)?;
     let mut item_types = ItemTypeCache::new(files);
-    let (bases, display_skills) = match game {
+    let (bases, display_skills, base_mod_ids) = match game {
         Game::Poe1 => {
             let mut emitter = poe1::Poe1Emitter::load(files, schema, &stat_desc)?;
             let bases = execute_sections(&mut emitter, &mut item_types, &sections)?;
-            (bases, DisplaySkills::new())
+            (bases, DisplaySkills::new(), emitter.base_mod_ids)
         }
         Game::Poe2 => {
             let mut emitter = poe2::Poe2Emitter::load(files, schema, &stat_desc)?;
             let bases = execute_sections(&mut emitter, &mut item_types, &sections)?;
-            (bases, emitter.display_skills)
+            (bases, emitter.display_skills, BTreeMap::new())
         }
     };
     Ok(ExtractedBases {
@@ -462,6 +474,7 @@ pub fn extract_bases_from_files(
         client_build,
         bases,
         display_skills,
+        base_mod_ids,
     })
 }
 

@@ -6,7 +6,9 @@ use std::collections::{BTreeMap, HashMap};
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 
-use super::shared::{BaseEmitter, CommonTables, PreparedBase, RuleState, base_def_shell};
+use super::shared::{
+    BaseEmitter, BaseModIds, CommonTables, PreparedBase, RuleState, base_def_shell,
+};
 use crate::extract::descriptions::csd::StatDescriptorTable;
 use crate::extract::descriptions::csd_format::{StatRange, describe_stats, lua_round};
 use crate::extract::descriptions::mod_stats::{read_mod_implicit_tags, read_mod_stats};
@@ -66,6 +68,7 @@ impl Poe1Tables {
 pub(super) struct Poe1Emitter<'a> {
     tables: Poe1Tables,
     stat_desc: &'a StatDescriptorTable,
+    pub(super) base_mod_ids: BTreeMap<String, BaseModIds>,
 }
 
 impl<'a> Poe1Emitter<'a> {
@@ -77,6 +80,7 @@ impl<'a> Poe1Emitter<'a> {
         Ok(Self {
             tables: Poe1Tables::load(files, schema)?,
             stat_desc,
+            base_mod_ids: BTreeMap::new(),
         })
     }
 }
@@ -108,8 +112,8 @@ impl BaseEmitter for Poe1Emitter<'_> {
             .base_and_it_tags(row, &prepared.it_data.tags)?
             .into_iter()
             .collect();
-        let (implicit, implicit_mod_types) =
-            build_implicits(tables, self.stat_desc, &prepared.implicit_mod_keys)?;
+        let implicits = build_implicits(tables, self.stat_desc, &prepared.implicit_mod_keys)?;
+        let enchant_ids = build_enchant_ids(tables, self.stat_desc, row)?;
         let weapon = build_weapon(tables, prepared.row_idx)?;
         let armor = build_armor(tables, prepared.row_idx)?;
         let flask = build_flask(tables, self.stat_desc, prepared.row_idx, &prepared.base_id)?;
@@ -126,6 +130,13 @@ impl BaseEmitter for Poe1Emitter<'_> {
 
         // PoE 1 keys bases by display name; later entries overwrite earlier ones.
         let key = prepared.name.clone();
+        self.base_mod_ids.insert(
+            key.clone(),
+            BaseModIds {
+                implicit_ids: implicits.ids,
+                enchant_ids,
+            },
+        );
         let mut base = base_def_shell(
             state,
             &prepared.base_id,
@@ -138,8 +149,8 @@ impl BaseEmitter for Poe1Emitter<'_> {
             .influence_base_tag
             .as_deref()
             .map_or_else(BTreeMap::new, build_influence_tags);
-        base.implicit = implicit;
-        base.implicit_mod_types = implicit_mod_types;
+        base.implicit = implicits.text;
+        base.implicit_mod_types = implicits.mod_types;
         base.weapon = weapon;
         base.armor = armor;
         base.flask = flask;
@@ -156,13 +167,20 @@ fn build_influence_tags(prefix: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
+struct BuiltImplicits {
+    text: Option<String>,
+    mod_types: Vec<Vec<String>>,
+    ids: Vec<String>,
+}
+
 fn build_implicits(
     tables: &Poe1Tables,
     stat_desc: &StatDescriptorTable,
     implicit_mod_keys: &[usize],
-) -> Result<(Option<String>, Vec<Vec<String>>), String> {
+) -> Result<BuiltImplicits, String> {
     let mut implicit_lines = Vec::new();
     let mut implicit_mod_types = Vec::new();
+    let mut implicit_ids = Vec::new();
     for &mod_key in implicit_mod_keys {
         let Some(mod_row) = tables.common.mods.row(mod_key) else {
             continue;
@@ -180,15 +198,31 @@ fn build_implicits(
             &mut described,
         )?;
         let mod_tags = read_mod_implicit_tags(mod_row, &tables.common.tags)?;
+        if !described.lines.is_empty() {
+            implicit_ids.push(col_str(mod_row, "Id")?);
+        }
         for line in described.lines {
             implicit_lines.push(line);
             implicit_mod_types.push(mod_tags.clone());
         }
     }
-    Ok((
-        (!implicit_lines.is_empty()).then(|| implicit_lines.join("\n")),
-        implicit_mod_types,
-    ))
+    Ok(BuiltImplicits {
+        text: (!implicit_lines.is_empty()).then(|| implicit_lines.join("\n")),
+        mod_types: implicit_mod_types,
+        ids: implicit_ids,
+    })
+}
+
+fn build_enchant_ids(
+    tables: &Poe1Tables,
+    stat_desc: &StatDescriptorTable,
+    row: DatRow<'_>,
+) -> Result<Vec<String>, String> {
+    if row.get("EnchantMods").is_err() {
+        return Ok(Vec::new());
+    }
+    let enchant_keys = col_key_list(row, "EnchantMods")?;
+    Ok(build_implicits(tables, stat_desc, &enchant_keys)?.ids)
 }
 
 fn build_weapon(tables: &Poe1Tables, row_idx: usize) -> Result<Option<WeaponStats>, String> {
