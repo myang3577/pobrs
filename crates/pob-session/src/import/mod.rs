@@ -1,5 +1,5 @@
 //! Import of builds from pasted text and from links to build sites, upload of builds to
-//! pobb.in, and the HTTPS transport of the trade search.
+//! pobb.in, and the trade search with its HTTPS transport.
 
 pub(crate) mod build_import;
 mod download;
@@ -11,10 +11,11 @@ mod opened_links;
 
 pub use opened_links::OpenedLinks;
 mod summary;
-mod trade_transport;
+/// The trade search of the active build and the searches of similar items.
+pub mod trade;
 mod transport;
 mod upload;
 
 pub use summary::BuildImportSummary;
-pub use trade_transport::TradeHttps;
+pub use trade::TradeHttps;
 pub use upload::{SHARE_SITE, share_build_code};

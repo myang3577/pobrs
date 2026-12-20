@@ -66,7 +66,7 @@ pub struct ItemArtQuery<'a> {
 /// Resolves the relative item art path (under `assets/<game>/`) for `query` in `manifest`.
 ///
 /// Uniques look up by name first (stripping a `Foulborn ` prefix when needed, then ignoring quote
-/// style, Latin diacritics, and ASCII case); when a unique has
+/// style, Latin diacritics, and ASCII case, then a short alias list); when a unique has
 /// several arts in stash order, the art whose distinct filename tokens match the item's base,
 /// selected variant, or text wins, falling back to the first art. Uniques absent from
 /// `manifest.uniques` fall back to base item art by `base_id`.
@@ -107,11 +107,30 @@ fn unique_arts<'a>(manifest: &'a ItemArtManifest, name: &str) -> Option<&'a [Str
                 .map(|(_, arts)| arts)
         })
     };
+    let aliased = || {
+        names.iter().flatten().find_map(|name| {
+            UNIQUE_ART_ALIASES
+                .iter()
+                .find(|(pob, _)| pob == name)
+                .and_then(|(_, key)| manifest.uniques.get(*key))
+        })
+    };
     exact()
         .or_else(folded)
+        .or_else(aliased)
         .filter(|arts| !arts.is_empty())
         .map(Vec::as_slice)
 }
+
+/// Unique names (as `PoB` spells them) whose art the game files store under another name
+/// (typos or renames in the game data).
+const UNIQUE_ART_ALIASES: &[(&str, &str)] = &[
+    ("The Goddess Unleashed", "The GoddessUnleashed"),
+    ("The Broken Elegy", "Broken Elegy"),
+    ("Byrnabas", "Brynabas"),
+    ("Splinter of Lorrata", "Splinter of Loratta"),
+    ("The Road Warrior", "The Immortan"),
+];
 
 /// Folds typographic quotes to `'`, Latin letters with diacritics to ASCII, and ASCII case.
 fn fold_unique_name(name: &str) -> impl Iterator<Item = char> + '_ {

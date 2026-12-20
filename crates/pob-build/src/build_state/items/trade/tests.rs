@@ -9,7 +9,9 @@ use pob_fixtures::item_base;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::build_state::passive::cluster_tests::{CLUSTER_XML, cluster_data};
 use crate::edit_tests::state_with;
+use crate::evaluate::active_spec;
 use crate::tests::game_data;
 use crate::{BuildError, BuildState, CancelToken};
 
@@ -18,6 +20,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 const LIFE: &str = "explicit.stat_3299347043";
 const STRENGTH: &str = "explicit.stat_4080418644";
 const MANA: &str = "explicit.stat_1050105434";
+const PEARL: &str = "explicit.stat_4089743927|1|1";
 
 fn helmet(life: u32) -> String {
     format!("Rarity: RARE\nOld Helm\nIron Hat\nQuality: 10\nImplicits: 0\n+{life} to maximum Life")
@@ -42,7 +45,8 @@ fn build() -> Result<BuildState, Box<dyn std::error::Error>> {
     let mut bundle = serde_json::to_value(&data.data)?;
     bundle["bases"] = json!([
         iron_hat,
-        item_base("Gold Ring", "Ring", &["ring", "default"])
+        item_base("Gold Ring", "Ring", &["ring", "default"]),
+        item_base("Prismatic Ring", "Ring", &["ring", "default"])
     ]);
     data.data = serde_json::from_value(bundle)?;
     state.load_game_data(data);
@@ -70,6 +74,9 @@ fn trade_data() -> Result<Arc<TradeData>, serde_json::Error> {
             "Corrupted": {
                 "1_Life": query_mod(LIFE, "+# to maximum Life", &[("Helmet", [1000.0, 1000.0])]),
             },
+            "PearlOfTsoatha": {
+                "1_001": query_mod(PEARL, "+# to maximum Life", &[("Ring", [1.0, 1.0])]),
+            },
         },
         "pseudo_stats": [],
         "currency_names": {},
@@ -91,7 +98,7 @@ fn life_query(state: &BuildState, slot: &str) -> Result<TradeQuery, BuildError> 
     };
     let snapshot = state.trade_query_snapshot(
         trade_data().map_err(|error| BuildError::GameData(error.to_string()))?,
-        TradeSlot::Slot(slot.to_owned()),
+        TradeTarget::Slot(TradeSlot::Slot(slot.to_owned())),
         options,
     )?;
     snapshot.compute(&CancelToken::new())
@@ -137,7 +144,7 @@ fn reports_slots_without_a_trade_category_and_canceled_searches() -> TestResult 
     ));
     let snapshot = state.trade_query_snapshot(
         trade_data()?,
-        TradeSlot::Slot("Helmet".to_owned()),
+        TradeTarget::Slot(TradeSlot::Slot("Helmet".to_owned())),
         TradeQueryOptions::default(),
     )?;
     let cancel = CancelToken::new();
@@ -150,9 +157,35 @@ fn reports_slots_without_a_trade_category_and_canceled_searches() -> TestResult 
         game: Game::Poe2,
         ..(*trade_data()?).clone()
     });
-    let mismatch =
-        state.trade_query_snapshot(poe2, TradeSlot::Socket(1), TradeQueryOptions::default());
+    let socket = TradeTarget::Slot(TradeSlot::Socket(1));
+    let mismatch = state.trade_query_snapshot(poe2, socket, TradeQueryOptions::default());
     assert!(matches!(mismatch, Err(BuildError::GameMismatch { .. })));
+    Ok(())
+}
+
+#[test]
+fn a_unique_search_weighs_the_mods_of_the_unique_in_its_place() -> TestResult {
+    let state = build()?;
+    let options = TradeQueryOptions {
+        stat_weights: life_weights(),
+        ..TradeQueryOptions::default()
+    };
+    let target = TradeTarget::Unique(TradeUnique::PearlOfTsoatha);
+    let found = state
+        .trade_query_snapshot(trade_data()?, target, options)?
+        .compute(&CancelToken::new())?;
+    let ids: Vec<&str> = found.weights.iter().map(|w| w.trade_id.as_str()).collect();
+    assert_eq!(ids, [PEARL]);
+    assert_eq!(found.query["name"], "Pearl of Tsoatha");
+    assert!(found.query.get("type").is_none());
+    assert!(found.query["filters"].get("type_filters").is_none());
+    // Watcher's Eye needs an allocated jewel socket, which the build does not have.
+    let eye = TradeTarget::Unique(TradeUnique::WatchersEye);
+    let snapshot = state.trade_query_snapshot(trade_data()?, eye, TradeQueryOptions::default())?;
+    assert!(matches!(
+        snapshot.compute(&CancelToken::new()),
+        Err(BuildError::InvalidInput(_))
+    ));
     Ok(())
 }
 
@@ -163,8 +196,9 @@ fn rates_listings_that_fit_the_slot_with_normal_quality() -> TestResult {
     let corrupted = format!("{}\nCorrupted", helmet(60));
     let texts = vec![helmet(60), helmet(30), ring, corrupted];
     let snapshot = state.trade_listing_snapshot(
-        TradeSlot::Slot("Helmet".to_owned()),
+        TradeTarget::Slot(TradeSlot::Slot("Helmet".to_owned())),
         life_weights(),
+        TradeResultMods::default(),
         texts,
     )?;
     let ratings = snapshot.compute(&CancelToken::new())?;
@@ -196,5 +230,97 @@ fn the_committed_trade_data_loads_for_both_games() -> TestResult {
         TradeData::load_from_dir(Game::Poe1, Path::new("missing")),
         Err(BuildError::GameData(_))
     ));
+    Ok(())
+}
+
+#[test]
+fn a_listing_goes_into_the_slot_of_its_search_in_one_edit() -> TestResult {
+    let mut state = build()?;
+    let target = TradeTarget::Slot(TradeSlot::Slot("Helmet".to_owned()));
+    let id = state.add_trade_item(&helmet(60), &target)?;
+    let doc = state.active_build_ref()?;
+    assert!(
+        doc.items
+            .iter()
+            .any(|item| item.id == id && item.text.contains("+60"))
+    );
+    let set = crate::build_state::items::active_item_set_ref(doc).ok_or("no item set")?;
+    let helmet_slot = set.slots.iter().find(|slot| slot.name == "Helmet");
+    assert_eq!(helmet_slot.map(|slot| slot.item_id), Some(id));
+    state.undo()?;
+    assert!(
+        state
+            .active_build_ref()?
+            .items
+            .iter()
+            .all(|item| item.id != id)
+    );
+    Ok(())
+}
+
+/// The build of [`CLUSTER_XML`] with a Medium Cluster Jewel in the cluster jewel data, and the
+/// large expansion socket 2491 allocated and holding a jewel when `occupied`.
+fn cluster_build(occupied: bool) -> Result<BuildState, Box<dyn std::error::Error>> {
+    let mut data = cluster_data()?;
+    data.data.cluster_jewels = serde_json::from_value(json!([
+        {"base_name": "Medium Cluster Jewel", "size": "Medium", "min_nodes": 4, "max_nodes": 6,
+         "max_notables": 2, "max_sockets": 1, "skills": []}
+    ]))?;
+    let mut state = BuildState::new();
+    state.load_game_data(data);
+    let xml = if occupied {
+        CLUSTER_XML.to_owned()
+    } else {
+        CLUSTER_XML.replace(
+            "<Sockets><Socket nodeId=\"2491\" itemId=\"1\"/></Sockets>",
+            "",
+        )
+    };
+    state.import_build(&xml)?;
+    Ok(state)
+}
+
+const MEGALOMANIAC: &str = "Rarity: UNIQUE\nMegalomaniac\nMedium Cluster Jewel\nImplicits: 0\n\
+    Adds 4 Passive Skills\n1 Added Passive Skill is Dread March";
+
+fn socket_item(state: &BuildState, node: u32) -> Result<Option<u32>, Box<dyn std::error::Error>> {
+    let spec = active_spec(state.active_build_ref()?).ok_or("no tree spec")?;
+    Ok(spec.sockets.get(&node).copied())
+}
+
+#[test]
+fn a_poe1_megalomaniac_goes_only_into_a_free_expansion_socket() -> TestResult {
+    let target = TradeTarget::Unique(TradeUnique::Megalomaniac);
+    // The jewel in the first socket stays, and the Megalomaniac is only added.
+    let mut state = cluster_build(true)?;
+    let id = state.add_trade_item(MEGALOMANIAC, &target)?;
+    assert_eq!(socket_item(&state, 2491)?, Some(1));
+    let spec = active_spec(state.active_build_ref()?).ok_or("no tree spec")?;
+    assert!(spec.sockets.values().all(|item| *item != id));
+    assert!(
+        state
+            .active_build_ref()?
+            .items
+            .iter()
+            .any(|item| item.id == id)
+    );
+    // A free large socket takes the medium jewel.
+    let mut state = cluster_build(false)?;
+    let id = state.add_trade_item(MEGALOMANIAC, &target)?;
+    assert_eq!(socket_item(&state, 2491)?, Some(id));
+    Ok(())
+}
+
+#[test]
+fn the_category_of_a_magic_item_has_its_resolved_base() -> TestResult {
+    let state = build()?;
+    let category = state
+        .trade_item_category(
+            "Rarity: MAGIC\nGold Ring of Fire\n+10 to maximum Life",
+            None,
+        )
+        .ok_or("no category")?;
+    assert_eq!(category.base, "Gold Ring");
+    assert_eq!(category.label, "Ring");
     Ok(())
 }

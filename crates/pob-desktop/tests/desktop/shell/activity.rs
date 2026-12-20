@@ -10,7 +10,7 @@ use pob_session::{ChangeSource, SessionChange, Sessions};
 use rubigo::Toasts;
 
 use super::agents::{AgentWindow, notify_agent_change, open_agent_window};
-use crate::support::app::{init_app, new_fixture, write_both_games};
+use crate::support::app::{init_app, new_fixture, offline, write_both_games};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -19,7 +19,7 @@ fn agent_changes_show_a_toast_and_appear_in_the_agent_tab(cx: &mut TestAppContex
     let Some(fixture) = new_fixture("agent_activity") else {
         return;
     };
-    let sessions = init_app(&fixture, write_both_games(&fixture), cx);
+    let sessions = init_app(&fixture, write_both_games(&fixture), offline(), cx);
     let result = check_agent_activity(&sessions, cx);
     assert!(result.is_ok(), "{result:?}");
 }

@@ -4591,6 +4591,7 @@ dependencies = [
  "pob-format",
  "pob-mcp",
  "pob-session",
+ "pob-trade",
  "pob-tree-model",
  "rubigo",
  "rustc-hash 2.1.3",

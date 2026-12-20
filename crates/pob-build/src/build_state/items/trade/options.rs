@@ -21,6 +21,27 @@ pub enum TradeStatus {
 }
 
 impl TradeStatus {
+    /// The statuses, in the order of the drop-down.
+    pub const ALL: [Self; 5] = [
+        Self::Securable,
+        Self::Available,
+        Self::OnlineLeague,
+        Self::Online,
+        Self::Any,
+    ];
+
+    /// The name of the status for the user.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Securable => "Instant buyout",
+            Self::Available => "Instant buyout and in person",
+            Self::OnlineLeague => "In person (online in league)",
+            Self::Online => "In person (online)",
+            Self::Any => "Any (includes offline)",
+        }
+    }
+
     /// The `status` option of the trade site.
     #[must_use]
     pub const fn id(self) -> &'static str {
@@ -35,16 +56,54 @@ impl TradeStatus {
 }
 
 /// The eldritch implicits that a search of a `PoE` 1 helmet, body armour, gloves, boots, or
-/// amulet weighs.
+/// amulet weighs when the listings keep them ([`TradeResultMods::added`] is
+/// [`TradeModsMode::Keep`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EldritchMods {
-    /// No eldritch implicit.
-    #[default]
-    Ignore,
     /// The eldritch implicits without the conditions of a pinnacle or unique boss.
-    KeepRegular,
+    #[default]
+    Regular,
     /// All eldritch implicits.
-    KeepWithPresence,
+    WithPresence,
+}
+
+/// What a search does with a kind of mods that the buyer can change on the listings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TradeModsMode {
+    /// The listings get the mods of the equipped item, when it has them. The search does not
+    /// weigh them.
+    #[default]
+    CopyCurrent,
+    /// The listings keep their mods.
+    Keep,
+    /// The listings lose the mods. The search does not weigh them.
+    Remove,
+}
+
+impl TradeModsMode {
+    /// The modes, in the order of the drop-down.
+    pub const ALL: [Self; 3] = [Self::CopyCurrent, Self::Keep, Self::Remove];
+
+    /// The name of the mode for the user.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::CopyCurrent => "Copy current",
+            Self::Keep => "Keep",
+            Self::Remove => "Remove",
+        }
+    }
+}
+
+/// What a search does with the mods that the buyer can change on the listings, before it rates
+/// them (the anoint, enchant, eldritch, and augment behaviours of upstream).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TradeResultMods {
+    /// Anoints, and the enchantments of `PoE` 1 weapons and body armours.
+    pub anoints: TradeModsMode,
+    /// Eldritch implicits (`PoE` 1) or augments (`PoE` 2). The search weighs them only when the
+    /// listings keep them.
+    pub added: TradeModsMode,
 }
 
 /// A mod group that a search weighs besides the explicit and implicit mods.
@@ -56,8 +115,6 @@ pub enum TradeModGroup {
     Scourge,
     /// The talisman enchantments of amulets (`PoE` 1).
     Talisman,
-    /// The mods of augments (`PoE` 2).
-    Runes,
 }
 
 /// The highest price of a search.
@@ -88,7 +145,7 @@ pub struct TradeQueryOptions {
     pub jewel_type: TradeJewelType,
     /// The mod groups that the search also weighs.
     pub extra_mods: Vec<TradeModGroup>,
-    /// The eldritch implicits that the search weighs (`PoE` 1).
+    /// The eldritch implicits that the search weighs when the listings keep them (`PoE` 1).
     pub eldritch: EldritchMods,
     /// Finds mirrored items too.
     pub include_mirrored: bool,
@@ -108,6 +165,8 @@ pub struct TradeQueryOptions {
     pub required_mods: Vec<TradeStatFilter>,
     /// Trade stats that no result has.
     pub blocked_mods: Vec<TradeStatFilter>,
+    /// What the search does with the mods that the buyer can change on the listings.
+    pub result_mods: TradeResultMods,
 }
 
 impl Default for TradeQueryOptions {
@@ -127,6 +186,7 @@ impl Default for TradeQueryOptions {
             account: None,
             required_mods: Vec::new(),
             blocked_mods: Vec::new(),
+            result_mods: TradeResultMods::default(),
         }
     }
 }

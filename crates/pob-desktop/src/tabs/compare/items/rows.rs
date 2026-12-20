@@ -6,7 +6,7 @@ use pob_build::ComparedItemPlace;
 use pob_session::views::compare::items::{ItemRow, ItemSide, MISSING_NODE_TEXT, SlotDiff};
 use rubigo::{Button, IconName, Theme};
 
-use super::{CompareItems, HoverTarget, diff_color, place_key};
+use super::{BuySimilarRequest, CompareItems, HoverTarget, diff_color, place_key};
 use crate::widgets::colors;
 use crate::widgets::context_menu::{object_menu, view_entry};
 use crate::widgets::item_card::item_name_color;
@@ -53,9 +53,9 @@ impl CompareItems {
     }
 
     /// `Copy` and `Equip` of the compared item of `row`, or `Missing slot` in place of `Equip`
-    /// when the active build lacks the slot. Nothing without a compared item.
+    /// when the active build lacks the slot, and `Buy`. Nothing without a compared item.
     pub(super) fn render_copies(&self, row: &ItemRow, cx: &Context<Self>) -> Option<Div> {
-        row.compared.as_ref()?;
+        let compared = row.compared.as_ref()?;
         let key = place_key(&row.place);
         let copy_place = row.place.clone();
         let equip_place = row.place.clone();
@@ -77,13 +77,27 @@ impl CompareItems {
             self.hover_area(HoverTarget::Equip(row.place.clone()), button, cx)
                 .into_any_element()
         };
+        let request = BuySimilarRequest {
+            raw: compared.raw.clone(),
+            slot: match &row.place {
+                ComparedItemPlace::Slot(slot) => Some(slot.clone()),
+                ComparedItemPlace::Socket(_) => None,
+            },
+        };
+        let buy_key = format!("compare-buy-{key}");
+        let buy = div().debug_selector(move || buy_key.clone()).child(
+            Button::new(format!("compare-buy-{key}"), "Buy")
+                .tooltip("Searches the trade site for items like this one.")
+                .on_click(cx.listener(move |_, _, _, cx| cx.emit(request.clone()))),
+        );
         Some(
             div()
                 .flex()
                 .items_center()
                 .gap(px(4.8))
                 .child(copy)
-                .child(equip),
+                .child(equip)
+                .child(buy),
         )
     }
 
