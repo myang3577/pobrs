@@ -105,7 +105,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    with the export. A `#skill` or `#set` that the client no longer has fails the export, as
    upstream's script does: remove or rename it in the template. For `minions` and `boss_skills`,
    diff upstream `src/Export/Minions/{Minions,Spectres}.txt`, `src/Export/Enemies/BossSkills.txt`,
-   and `src/Data/BossSkills.lua` between the old and new pins and port any hand-written directive
+   the `oldMethod` table of `src/Export/Scripts/bossData.lua` (hardcoded base damages), the
+   `Atziri Flameblast` Uber modifier of `src/Modules/ConfigOptions.lua`, and
+   `src/Data/BossSkills.lua` between the old and new pins and port any hand-written directive
    changes into `data-src/<game>/minions/` and `data-src/<game>/boss_skills.json` before
    re-exporting.
 

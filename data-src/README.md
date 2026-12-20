@@ -35,3 +35,6 @@ committed `data/game-data-poe2.json`.
 A sync with a new upstream commit diffs the upstream source files in the table above between the
 old and new pins and ports each change into these files by hand. See
 `.agents/skills/sync-upstream/SKILL.md`.
+
+The export rejects an unknown field, an unknown game id, a duplicate key or entry, and a malformed
+value in these files. The error names the file and the entry.
