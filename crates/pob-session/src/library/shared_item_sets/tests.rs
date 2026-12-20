@@ -6,8 +6,7 @@ use crate::library::shared_items_tests::TempDir;
 fn shares_equipment_across_builds_and_launches_with_the_selected_slot_data()
 -> Result<(), Box<dyn std::error::Error>> {
     let dir = TempDir::new("shared_item_sets")?;
-    let make_state =
-        || crate::tests::open_session(dir.0.join("builds"), dir.0.join("settings.json"));
+    let make_state = || crate::tests::open_session(&dir.0);
     let desktop = make_state();
     desktop.import_build(
         r#"<PathOfBuilding><Build/><Items activeItemSet="2">

@@ -17,6 +17,7 @@ use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
 use pob_core::build_xml::TreeSpec;
+use pob_core::item::card::CardNode;
 use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
 use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 
@@ -114,6 +115,28 @@ impl ClusterSpec {
 /// Returns `true` when `item` is a Small, Medium, or Large Cluster Jewel.
 pub(in crate::calc) fn is_cluster_jewel(item: &ParsedItem) -> bool {
     layout_for_item(item).is_some()
+}
+
+/// The notables of the cluster jewel `item`, or else its keystone, with their stats in `tree`
+/// (`ItemsTab.lua:4676-4698`). Empty for other items.
+pub(in crate::calc) fn card_nodes(item: &ParsedItem, tree: &PassiveTreeData) -> Vec<CardNode> {
+    let Some(spec) = parse_cluster_spec(item) else {
+        return Vec::new();
+    };
+    let names = if spec.notables.is_empty() {
+        spec.keystone.into_iter().collect()
+    } else {
+        spec.notables
+    };
+    let index = index_tree_nodes(tree);
+    names
+        .iter()
+        .filter_map(|name| index.regular.get(&name.to_ascii_lowercase()))
+        .map(|node| CardNode {
+            name: node.name.clone(),
+            stats: node.stats.clone(),
+        })
+        .collect()
 }
 
 /// Returns `true` when `raw` is a cluster jewel structural/subgraph descriptor line rather than a

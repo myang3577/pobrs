@@ -1,11 +1,14 @@
 //! GPUI tests of the Tree tab shortcuts and held modifiers with real keystrokes while the focus is
 //! still on the shell, before the first click on the canvas.
 
-use gpui::{Entity, Focusable, KeyUpEvent, Keystroke, Modifiers, TestAppContext};
+use gpui::{Entity, Focusable, Modifiers, TestAppContext};
 use pob_core::Game;
 use rubigo::TextInput;
 
-use super::{Opened, TestResult, hover_node, open_rich, open_rich_after_startup, press, settle};
+use super::{
+    Opened, TestResult, active_spec, add_bossing_spec, focus_tab, hover_node, open_rich,
+    open_rich_after_startup, settle,
+};
 use crate::tabs::TabId;
 
 fn canvas_has_focus(opened: &mut Opened<'_>) -> bool {
@@ -15,10 +18,6 @@ fn canvas_has_focus(opened: &mut Opened<'_>) -> bool {
     opened
         .cx
         .update(|window, cx| tab_focus.contains_focused(window, cx))
-}
-
-fn power_shown(opened: &Opened<'_>) -> bool {
-    opened.tab.read_with(opened.cx, |tab, _| tab.power.shown())
 }
 
 /// Hovers the Brute notable, presses Ctrl+C, and checks the copied node text.
@@ -73,10 +72,6 @@ fn shortcuts_and_modifiers_work_before_the_canvas_has_focus(cx: &mut TestAppCont
                 .tab
                 .read_with(opened.cx, |tab, _| tab.pointer.trace.is_none())
         );
-
-        opened.cx.simulate_keystrokes("p");
-        settle(opened.cx);
-        assert!(power_shown(&opened));
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");
@@ -88,14 +83,13 @@ fn ctrl_f_focuses_the_search_and_text_keys_stay_in_the_field(cx: &mut TestAppCon
         let mut opened = open_rich(Game::Poe1, cx)?;
         let input = focus_search_with_ctrl_f(&mut opened);
 
-        // P types in the field instead of toggling Node Power.
+        // Letters type in the field.
         opened.cx.simulate_keystrokes("p");
         settle(opened.cx);
         assert_eq!(
             input.read_with(opened.cx, |input, _| input.text().clone()),
             "p"
         );
-        assert!(!power_shown(&opened));
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");
@@ -118,38 +112,32 @@ fn tree_keys_work_when_the_startup_tab_opens_without_a_canvas_click(cx: &mut Tes
 }
 
 #[gpui::test]
-fn ctrl_m_opens_the_tree_manager_and_the_key_help_names_it(cx: &mut TestAppContext) {
+fn the_dropped_upstream_keys_do_nothing_on_the_tree(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
-        let opened = open_rich(Game::Poe1, cx)?;
-        opened.cx.simulate_keystrokes("ctrl-m");
+        let mut opened = open_rich(Game::Poe1, cx)?;
+        add_bossing_spec(&mut opened);
+        let spec = active_spec(&opened);
+        let search_focus = opened.tab.read_with(opened.cx, |tab, cx| {
+            tab.search_input.read(cx).focus_handle(cx)
+        });
+        focus_tab(&mut opened);
+        opened.cx.simulate_keystrokes("ctrl-m up down /");
         settle(opened.cx);
         assert!(
-            opened
+            !opened
                 .tab
                 .read_with(opened.cx, |tab, _| tab.spec_manager.is_some())
         );
+        assert_eq!(active_spec(&opened), spec);
         assert!(
-            crate::tabs::tree::interaction::keys::TREE_KEY_HELP.contains("Ctrl+M manages trees")
+            !opened
+                .cx
+                .update(|window, _| search_focus.is_focused(window))
         );
-        Ok(())
-    })();
-    assert!(result.is_ok(), "{result:?}");
-}
-
-/// The platform repeats the key-down of a held key with no key-up between; the repeats do not
-/// toggle Node Power again.
-#[gpui::test]
-fn a_held_p_toggles_node_power_once(cx: &mut TestAppContext) {
-    let result: TestResult = (|| {
-        let opened = open_rich(Game::Poe1, cx)?;
-        opened.cx.simulate_keystrokes("p p p");
-        settle(opened.cx);
-        assert!(power_shown(&opened), "the repeats do not toggle back");
-        opened.cx.simulate_event(KeyUpEvent {
-            keystroke: Keystroke::parse("p")?,
-        });
-        press(opened.cx, "p");
-        assert!(!power_shown(&opened), "a new press toggles");
+        assert!(
+            !crate::tabs::tree::interaction::keys::TREE_KEY_HELP.contains("Ctrl+M"),
+            "the key help names no dropped key"
+        );
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

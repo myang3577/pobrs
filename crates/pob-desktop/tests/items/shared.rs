@@ -1,4 +1,5 @@
-//! The shared items: queued changes keep each other on disk.
+//! The shared items: queued changes keep each other on disk, and a change of the user folder shows
+//! the shared items of the new folder.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -6,6 +7,7 @@ use std::rc::Rc;
 use gpui::{Context, TestAppContext};
 use pob_desktop::SessionController;
 use pob_desktop::session::SharedItemList;
+use pob_session::settings::{LocationFile, UserFolder};
 
 use crate::{ITEMS_XML, ItemsShell, open_items};
 
@@ -80,4 +82,47 @@ fn queued_shared_item_changes_keep_each_other(cx: &mut TestAppContext) {
         lists.last().cloned().unwrap_or_default(),
         ["Gale Coil, Iron Ring", "Doom Bite, Steel Ring"]
     );
+}
+
+#[gpui::test]
+fn a_change_of_the_user_folder_shows_its_shared_items(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_shared_user_folder", ITEMS_XML, cx) else {
+        return;
+    };
+    let build_session = shell
+        .session
+        .read_with(shell.cx, |session, _| session.build_session().clone());
+    let first = build_session.library().user_folder();
+    let location = LocationFile::new(&first.root().join("app data"));
+    let second = std::fs::create_dir_all(first.root().join("second"))
+        .map_err(|err| err.to_string())
+        .and_then(|()| {
+            UserFolder::open(&first.root().join("second")).map_err(|err| err.to_string())
+        });
+    assert!(second.is_ok(), "open the second folder: {second:?}");
+    let Ok(second) = second else {
+        return;
+    };
+    // Each folder numbers its shared items from 1, so the first item of each has the same ID.
+    let mut share_in = |folder: &UserFolder, raw: &'static str| {
+        let changed = build_session.change_user_folder(folder, &location);
+        assert!(changed.is_ok(), "{changed:?}");
+        run_back_to_back(&mut shell, vec![share_text(raw)]);
+    };
+    share_in(&second, "Rarity: RARE\nGale Coil\nIron Ring");
+    share_in(&first, "Rarity: RARE\nDoom Bite\nSteel Ring");
+
+    let mut shown_after_change = |folder: &UserFolder| {
+        let changed = build_session.change_user_folder(folder, &location);
+        assert_eq!(changed.ok(), Some(true));
+        shell
+            .session
+            .update(shell.cx, SessionController::reload_library);
+        shell.cx.run_until_parked();
+        shell
+            .tab()
+            .read_with(shell.cx, |tab, _| tab.shared_item_names())
+    };
+    assert_eq!(shown_after_change(&second), ["Gale Coil, Iron Ring"]);
+    assert_eq!(shown_after_change(&first), ["Doom Bite, Steel Ring"]);
 }

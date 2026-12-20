@@ -18,10 +18,10 @@ use super::ranking::ModRanking;
 use super::{
     EditingDialog, ItemDialogEvent, apply_edit, cancel_button, card_layout, control_group,
     control_row, dialog_body, dialog_error, dialog_select, footer_button, item_modal, preview_card,
-    show_preview, sort_options, start_mod_dialog,
+    sort_options, start_mod_dialog,
 };
 use crate::session::SessionController;
-use crate::tabs::items::choice::Choice;
+use crate::tabs::items::select::choice::Choice;
 use crate::widgets::item_card::{ItemPreview, PreviewTarget};
 use rubigo::TextTooltip;
 
@@ -218,8 +218,7 @@ impl EnchantDialog {
             .as_deref()
             .and_then(|line| self.ranking.text(line));
         let target = raw.map(PreviewTarget::text);
-        show_preview(
-            &mut self.preview,
+        self.preview.set(
             target.as_ref(),
             &self.session,
             |d: &mut Self| &mut d.preview,

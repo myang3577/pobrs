@@ -19,8 +19,8 @@ use super::ItemControls;
 use super::layout::{
     NUMBER_WIDTH, SLIDER_WIDTH, control_row, craft_row, select, slider_row, subsection, sync_number,
 };
-use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
+use crate::tabs::items::select::choice::Choice;
 use rubigo::TextTooltip;
 
 /// The Added Passives: slider of a cluster jewel and its range.

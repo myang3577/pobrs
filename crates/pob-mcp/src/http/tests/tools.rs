@@ -14,7 +14,7 @@ use super::client::{TestResult, connection_headers, initialize, post, request};
 fn a_client_lists_and_calls_the_tools_and_a_browser_is_refused() -> TestResult {
     let fixture = DesktopFixture::new("mcp_http")?;
     let root = fixture.root();
-    let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
+    let sessions = Sessions::new(root, pob_session::assets::AssetStore::default());
     let (window, _) = sessions.open(SessionKind::Window, Game::Poe1);
     let endpoint = start_on(TcpListener::bind("127.0.0.1:0")?, sessions)?;
     let address = endpoint.address();

@@ -7,7 +7,7 @@ mod render;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use gpui::{AppContext, Context, Subscription};
+use gpui::{AppContext, Context, Entity, Subscription};
 use pob_build::PlannerNoteTarget;
 use pob_session::BuildView;
 use pob_session::edit::tree_choices::TreeChoice;
@@ -17,15 +17,19 @@ use pob_session::views::items::slots::{
 };
 use rubigo::Select;
 
+use self::options::slot_tooltips;
 use super::ItemsTab;
-use super::choice::{self, Choice};
 use super::hover::BoundsCell;
+use super::select::choice::{self, Choice};
+use super::select::option_tooltips::OptionTooltips;
 use crate::dialogs::planner_note::{PlannerNoteEvent, PlannerNoteModal};
+use crate::session::SessionController;
 use crate::tabs::tree::raster::SocketPreview;
 
 /// The item drop-down of one slot or socket.
 struct SlotControl {
     choice: Choice<Option<u32>>,
+    tooltips: OptionTooltips,
     bounds: BoundsCell,
     _subscription: Subscription,
 }
@@ -63,11 +67,8 @@ impl ItemsTab {
             let edit_slot = slot.to_owned();
             let id = format!("slot-{slot}");
             let aria_label = format!("Item in {slot}");
-            let select = cx.new(|cx| {
-                Select::new(id, Vec::new(), cx)
-                    .aria_label(aria_label)
-                    .dim_when_disabled(false)
-            });
+            let tooltips = OptionTooltips::default();
+            let select = Self::item_select(&self.session, (id, aria_label), &tooltips, cx);
             let (choice, subscription) = Choice::new(
                 select,
                 move |tab: &Self| tab.slots.slots.get(&key).map(|control| &control.choice),
@@ -78,6 +79,7 @@ impl ItemsTab {
                 slot.to_owned(),
                 SlotControl {
                     choice,
+                    tooltips,
                     bounds: BoundsCell::default(),
                     _subscription: subscription,
                 },
@@ -96,11 +98,8 @@ impl ItemsTab {
         {
             let id = format!("socket-{node_id}");
             let label = format!("Socket #{}: {}", row.index, row.node_name);
-            let select = cx.new(|cx| {
-                Select::new(id, Vec::new(), cx)
-                    .aria_label(label)
-                    .dim_when_disabled(false)
-            });
+            let tooltips = OptionTooltips::default();
+            let select = Self::item_select(&self.session, (id, label), &tooltips, cx);
             let (choice, subscription) = Choice::new(
                 select,
                 move |tab: &Self| {
@@ -118,6 +117,7 @@ impl ItemsTab {
             );
             entry.insert(SlotControl {
                 choice,
+                tooltips,
                 bounds: BoundsCell::default(),
                 _subscription: subscription,
             });
@@ -126,6 +126,23 @@ impl ItemsTab {
             .socket_controls
             .get_mut(&node_id)
             .unwrap_or_else(|| unreachable!("the socket control was inserted above"))
+    }
+
+    /// The item drop-down of a slot or a socket, with the card of each item on its option.
+    fn item_select(
+        session: &Entity<SessionController>,
+        (id, aria_label): (String, String),
+        tooltips: &OptionTooltips,
+        cx: &mut Context<Self>,
+    ) -> Entity<Select> {
+        let (session, owner) = (session.clone(), cx.entity().downgrade());
+        let tooltips = tooltips.clone();
+        cx.new(|cx| {
+            let select = Select::new(id, Vec::new(), cx)
+                .aria_label(aria_label)
+                .dim_when_disabled(false);
+            tooltips.attach(select, session, owner, cx)
+        })
     }
 
     fn rune_control(&mut self, slot: &str, cx: &mut Context<Self>) -> &mut RuneControl {
@@ -174,6 +191,7 @@ impl ItemsTab {
             return;
         };
         let socketed = socketed_ids(&build.jewel_sockets);
+        let revision = self.session.read(cx).build_revision();
         self.slots.rows = equipment_rows(game, &build.equipment_slots, build.sets.weapon_set);
         let rows = self.slots.rows.clone();
         let shown: BTreeSet<&str> = rows.iter().map(|row| row.slot.as_str()).collect();
@@ -188,13 +206,14 @@ impl ItemsTab {
                 .map(|item| item.id);
             let choices = slot_choices(&row.slot, &build.all_items, current, &socketed);
             let disabled = choices.is_empty();
+            let tooltips = slot_tooltips(&build, &choices, &row.slot);
             let options = self.slot_options(&build, choices, &socketed, cx);
-            self.slot_control(&row.slot, cx).choice.set_entries(
-                options,
-                Some(&current),
-                disabled,
-                cx,
-            );
+            let shown = (revision, self.manifest(cx));
+            let control = self.slot_control(&row.slot, cx);
+            control.tooltips.set(tooltips, None, shown);
+            control
+                .choice
+                .set_entries(options, Some(&current), disabled, cx);
         }
         self.sync_sockets(&build, &socketed, cx);
         self.sync_runes(&build, cx);
@@ -229,13 +248,14 @@ impl ItemsTab {
             };
             let choices = socket_choices(build, socket, socketed);
             let disabled = choices.is_empty();
+            let tooltips = slot_tooltips(build, &choices, &format!("Jewel {}", row.node_id));
             let options = self.slot_options(build, choices, socketed, cx);
-            self.socket_control(row, cx).choice.set_entries(
-                options,
-                Some(&socket.item_id),
-                disabled,
-                cx,
-            );
+            let shown = (self.session.read(cx).build_revision(), self.manifest(cx));
+            let control = self.socket_control(row, cx);
+            control.tooltips.set(tooltips, None, shown);
+            control
+                .choice
+                .set_entries(options, Some(&socket.item_id), disabled, cx);
         }
     }
 

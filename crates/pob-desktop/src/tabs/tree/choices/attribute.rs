@@ -1,5 +1,4 @@
-//! `PoE` 2 attribute node picker modal, attribute cycling, and held-key shortcuts (`1`/`I`,
-//! `2`/`S`, `3`/`D`).
+//! `PoE` 2 attribute node picker modal and attribute cycling.
 
 use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div,
@@ -42,46 +41,6 @@ pub(crate) fn next_attribute(
         .iter()
         .position(|attr| attr.name() == current_name)?;
     unlocked.get((idx + 1) % unlocked.len()).copied()
-}
-
-/// Tracks held `PoE` 2 attribute hotkeys (`1`/`i` Intelligence, `2`/`s` Strength, `3`/`d`
-/// Dexterity).
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub(crate) struct HeldAttributeKeys {
-    strength: bool,
-    dexterity: bool,
-    intelligence: bool,
-}
-
-impl HeldAttributeKeys {
-    /// Updates held state from a key down/up event (`key` lowercased).
-    pub(crate) fn set_key(&mut self, key: &str, down: bool) {
-        match key {
-            "1" | "i" => self.intelligence = down,
-            "2" | "s" => self.strength = down,
-            "3" | "d" => self.dexterity = down,
-            _ => {}
-        }
-    }
-
-    /// Clears all held keys (on focus loss / window deactivation).
-    pub(crate) fn clear(&mut self) {
-        *self = Self::default();
-    }
-
-    /// Active held attribute with precedence Strength > Dexterity > Intelligence.
-    #[must_use]
-    pub(crate) const fn active(&self) -> Option<PassiveAttribute> {
-        if self.strength {
-            Some(PassiveAttribute::Strength)
-        } else if self.dexterity {
-            Some(PassiveAttribute::Dexterity)
-        } else if self.intelligence {
-            Some(PassiveAttribute::Intelligence)
-        } else {
-            None
-        }
-    }
 }
 
 /// Pending attribute node allocation target.
@@ -247,7 +206,7 @@ mod tests {
     use pob_session::views::tree::nodes::AttributeOptionView;
     use pob_tree_model::scene::NodeSet;
 
-    use super::{HeldAttributeKeys, next_attribute, unlocked_attributes};
+    use super::{next_attribute, unlocked_attributes};
 
     #[test]
     fn filters_unlocked_attributes_and_wraps_next_attribute() {
@@ -282,19 +241,5 @@ mod tests {
             next_attribute(&unlocked, "Damage"),
             Some(PassiveAttribute::Strength)
         );
-    }
-
-    #[test]
-    fn resolves_held_attribute_hotkey_precedence() {
-        let mut keys = HeldAttributeKeys::default();
-        assert_eq!(keys.active(), None);
-        keys.set_key("i", true);
-        assert_eq!(keys.active(), Some(PassiveAttribute::Intelligence));
-        keys.set_key("d", true);
-        assert_eq!(keys.active(), Some(PassiveAttribute::Dexterity));
-        keys.set_key("2", true);
-        assert_eq!(keys.active(), Some(PassiveAttribute::Strength));
-        keys.clear();
-        assert_eq!(keys.active(), None);
     }
 }

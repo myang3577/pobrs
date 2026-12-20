@@ -103,7 +103,8 @@ impl DesktopApp {
         self.select_tab(TabId::startup_tab(loaded), cx);
     }
 
-    pub(super) fn select_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
+    /// Shows `tab`. The previous tab resets its transient state, and the new tab gets the focus.
+    pub fn select_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
         if self.active_tab == Some(TabId::ImportExport) && tab != TabId::ImportExport {
             self.import.update(cx, ImportTab::leave);
         }

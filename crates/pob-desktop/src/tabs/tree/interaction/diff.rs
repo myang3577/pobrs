@@ -3,16 +3,15 @@
 use std::time::Duration;
 
 use gpui::{Context, Entity, Task};
-use pob_build::{GemPick, NodeDiffPreview};
+use pob_build::NodeDiffPreview;
 use pob_core::Game;
 use pob_core::tree_annotations::NodeGrantedSkill;
-use pob_session::settings::view_state::ViewStateChange;
 use pob_tree_model::layout::NodeStyle;
 use pob_tree_model::path::{PreviewRequest, needs_alone_preview, preview_request};
 use rustc_hash::FxHashMap;
 
 use crate::session::SessionController;
-use crate::widgets::gem_tooltip::GemTooltipState;
+use crate::widgets::gem_tooltip::{GemTooltipState, load_skill_tooltip};
 
 /// Debounce before sending hover preview calculations to the session.
 const PREVIEW_DEBOUNCE: Duration = Duration::from_millis(80);
@@ -26,9 +25,9 @@ struct DiffKey {
     path: Vec<u32>,
 }
 
-/// Manages hover stat-diff previews (`Ctrl+D` toggle) and granted-skill gem tooltips.
+/// Manages hover stat-diff previews and granted-skill gem tooltips.
+#[derive(Default)]
 pub(crate) struct DiffState {
-    show_diffs: bool,
     key: Option<DiffKey>,
     preview: Option<NodeDiffPreview>,
     alone: Option<NodeDiffPreview>,
@@ -36,52 +35,7 @@ pub(crate) struct DiffState {
     gem_tooltips: FxHashMap<(Game, String, u32), GemTooltipState>,
 }
 
-impl Default for DiffState {
-    fn default() -> Self {
-        Self {
-            show_diffs: true,
-            key: None,
-            preview: None,
-            alone: None,
-            task: None,
-            gem_tooltips: FxHashMap::default(),
-        }
-    }
-}
-
 impl DiffState {
-    /// Whether stat differences are visible (`Ctrl+D`).
-    #[must_use]
-    pub(crate) const fn show_diffs(&self) -> bool {
-        self.show_diffs
-    }
-
-    /// Synchronizes `show_diffs` from the active build view state.
-    pub(crate) fn sync_from_build(&mut self, show: bool) {
-        self.show_diffs = show;
-        if !show {
-            self.clear_preview();
-        }
-    }
-
-    /// Toggles `show_diffs` and persists the setting in the build view state.
-    pub(crate) fn toggle_show_diffs(
-        &mut self,
-        session: &Entity<SessionController>,
-        cx: &mut gpui::App,
-    ) {
-        let next = !self.show_diffs;
-        self.show_diffs = next;
-        if !next {
-            self.clear_preview();
-        }
-        session.update(cx, |session, cx| {
-            if session.build().is_some() {
-                session.set_view_state(ViewStateChange::TreeStatDifferences { show: next }, cx);
-            }
-        });
-    }
-
     /// Latest hover click/path diff preview.
     #[must_use]
     pub(crate) const fn preview(&self) -> Option<&NodeDiffPreview> {
@@ -119,7 +73,7 @@ impl DiffState {
         on_updated: fn(&mut V, &mut Context<V>),
         cx: &mut Context<V>,
     ) {
-        if !self.show_diffs || session.read(cx).build().is_none() {
+        if session.read(cx).build().is_none() {
             self.clear_preview();
             return;
         }
@@ -171,26 +125,10 @@ impl DiffState {
             self.gem_tooltips
                 .insert(key.clone(), GemTooltipState::Loading);
             out.push((skill.skill_id.clone(), GemTooltipState::Loading));
-            let skill_id = skill.skill_id.clone();
-            let level = skill.level;
-            let task = session.read(cx).query(
-                move |session| {
-                    let pick = GemPick {
-                        name: &skill_id,
-                        gem_id: None,
-                        skill_id: Some(&skill_id),
-                    };
-                    session.gem_tooltip(game, &pick, level, 0)
-                },
-                cx,
-            );
+            let task = load_skill_tooltip(session, game, skill.skill_id.clone(), skill.level, cx);
             cx.spawn(async move |this, cx| {
-                let res = task.await;
+                let state = task.await;
                 let _ = this.update(cx, |view, cx| {
-                    let state = match res {
-                        Ok(tip) => GemTooltipState::Ready(tip),
-                        Err(err) => GemTooltipState::Error(err.to_string()),
-                    };
                     access(view).gem_tooltips.insert(key, state);
                     cx.notify();
                 });

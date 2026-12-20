@@ -6,7 +6,7 @@ use gpui::{Modifiers, TestAppContext, point, px};
 use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_data_gen::game_data::UniqueItemDef;
-use pob_desktop::actions::{SelectTab1, SelectTab3};
+use pob_desktop::TabId;
 use pob_desktop::tabs::items::database::DatabaseBrowser;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
 use pob_session::views::items::database::DatabaseKind;
@@ -171,7 +171,9 @@ fn the_unique_ranking_runs_only_while_the_uniques_show(cx: &mut TestAppContext) 
     shell.keys("down enter");
     assert_eq!(ranking(&mut shell), ("FullDPS".to_owned(), true));
 
-    shell.cx.dispatch_action(SelectTab1);
+    shell
+        .app
+        .update(shell.cx, |app, cx| app.select_tab(TabId::Tree, cx));
     shell.cx.run_until_parked();
     assert_eq!(ranking(&mut shell), ("FullDPS".to_owned(), false));
     shell.session.update(shell.cx, |session, cx| {
@@ -184,7 +186,9 @@ fn the_unique_ranking_runs_only_while_the_uniques_show(cx: &mut TestAppContext) 
         "a build edit does not rank the hidden uniques"
     );
 
-    shell.cx.dispatch_action(SelectTab3);
+    shell
+        .app
+        .update(shell.cx, |app, cx| app.select_tab(TabId::Items, cx));
     shell.cx.run_until_parked();
     assert_eq!(ranking(&mut shell), ("FullDPS".to_owned(), true));
 

@@ -13,6 +13,7 @@ use pob_tree_model::path::locked::locked_nodes;
 use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::interaction::weapon_set;
+use crate::widgets::item_card::socket_radius_attributes;
 use crate::widgets::passive_tooltip::columns::tooltip_max_height;
 use crate::widgets::passive_tooltip::{HeaderSlices, JewelCardData, NodeNoteState, PassiveTooltip};
 
@@ -92,6 +93,9 @@ impl TreeTab {
         let (thresholds, start_distance) = socket_annotations(build.as_ref(), node.id);
         let (is_allocated_socket, socketed_jewel) =
             socket_jewel_info(build.as_ref(), node.kind, node.id);
+        let radius_attributes = build
+            .as_ref()
+            .and_then(|build| socket_radius_attributes(build, node.id));
         let finder = PathFinder::new(
             &tree.build.graph,
             &tree.build.marks.allocated,
@@ -129,7 +133,6 @@ impl TreeTab {
                 .traced_nodes(traced_nodes)
                 .preview(self.diff.preview().cloned())
                 .alone(self.diff.alone().cloned())
-                .show_diffs(self.diff.show_diffs())
                 .gold_per_point(gold_per_point)
                 .global_block(global_block)
                 .note(node_note)
@@ -138,6 +141,7 @@ impl TreeTab {
                     build.is_some() && self.role.shows_active(),
                 )
                 .socketed_jewel(socketed_jewel)
+                .radius_attributes(radius_attributes)
                 .compared_socket(compared_socket)
                 .granted_skills(granted_skills)
                 .max_height(max_height),

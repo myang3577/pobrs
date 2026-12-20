@@ -359,7 +359,7 @@ mod tests {
         assert_eq!(all[0].name, "Honoured Tattoo of the Makanga");
 
         let dir = std::env::temp_dir().join("pobrs-tattoo-test");
-        let mut build = Sessions::new(dir.join("builds"), dir.join("settings.json"))
+        let mut build = Sessions::new(&dir, pob_session::assets::AssetStore::default())
             .open(SessionKind::Window, Game::Poe1)
             .1
             .new_build(Game::Poe1)?;

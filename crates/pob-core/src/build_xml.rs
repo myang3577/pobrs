@@ -156,8 +156,6 @@ pub struct BuildDocument {
     pub calcs: CalcsTabState,
     /// View of the passive tree (`<TreeView>`).
     pub tree_view: TreeViewState,
-    /// Whether item tooltips show the stat differences (`<Items showStatDifferences>`).
-    pub show_item_stat_differences: bool,
     /// XML data of the root element that the model does not read. Its parts are the sections
     /// `Tree`, `Skills`, `Items`, `Config`, and `Notes`.
     pub unmodeled: Unmodeled,
@@ -580,15 +578,15 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         }
         None => (1, Vec::new(), GemOptions::default()),
     };
-    let (active_item_set, items, item_sets, show_item_stat_differences) = match root.child("Items")
-    {
+    let (active_item_set, items, item_sets) = match root.child("Items") {
         Some(mut node) => {
             let (active, items, sets) = items::read_items(&mut node)?;
-            let show_differences = node.flag("showStatDifferences", true);
+            // pobrs always shows stat differences, so it drops the hidden state of upstream.
+            node.attribute("showStatDifferences");
             parts.add_part("Items", node.unmodeled()?);
-            (active, items, sets, show_differences)
+            (active, items, sets)
         }
-        None => (1, Vec::new(), Vec::new(), true),
+        None => (1, Vec::new(), Vec::new()),
     };
     let calcs = root
         .child("Calcs")
@@ -634,7 +632,6 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         party: party_section,
         calcs,
         tree_view,
-        show_item_stat_differences,
         unmodeled: Unmodeled {
             parts: parts.parts,
             ..root.unmodeled()?

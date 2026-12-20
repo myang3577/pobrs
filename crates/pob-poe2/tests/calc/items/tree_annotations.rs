@@ -1,7 +1,7 @@
 //! Passive tree annotations: instilled notables and jewel radii.
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::tree_annotations::{AnointedNode, PassiveTreeAnnotations};
+use pob_core::tree_annotations::{AnointedNode, PassiveTreeAnnotations, RadiusAttributes};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::passive_tree_annotations;
@@ -55,6 +55,15 @@ fn item(id: u32, name: &str, base: &str, lines: &str) -> String {
 
 /// Annotations of a build with the inner XML of a spec and of the items.
 fn annotate(spec: &str, items: &str) -> Result<PassiveTreeAnnotations, String> {
+    annotate_in(&tree()?, spec, items)
+}
+
+/// Annotations of a build on `tree` with the inner XML of a spec and of the items.
+fn annotate_in(
+    tree: &PassiveTreeData,
+    spec: &str,
+    items: &str,
+) -> Result<PassiveTreeAnnotations, String> {
     let xml = format!(
         "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"7\" {spec}</Spec></Tree>\
@@ -66,7 +75,7 @@ fn annotate(spec: &str, items: &str) -> Result<PassiveTreeAnnotations, String> {
         json!({"game": "poe2", "upstream_commit": "t", "gems": [], "bases": [], "skills": []}),
     ))
     .map_err(|e| e.to_string())?;
-    Ok(passive_tree_annotations(&doc, &tree()?, &data))
+    Ok(passive_tree_annotations(&doc, tree, &data))
 }
 
 /// Annotations of a build with an amulet and a jewel in socket 2.
@@ -219,5 +228,40 @@ fn socket_without_a_position_has_no_radius() -> Result<(), String> {
          <Socket itemId=\"2\" nodeId=\"{UNPLACED_SOCKET}\"/></Sockets>"
     );
     assert_eq!(annotate(&spec, &items)?.jewel_radii, []);
+    Ok(())
+}
+
+#[test]
+fn a_radius_jewel_without_a_radius_line_counts_the_attributes_in_its_radius() -> Result<(), String>
+{
+    // Socket 2 at the origin; node 3 (allocated) and node 4 (not allocated) are in its radius.
+    let node = |id: u32, kind: &str, stats: &[&str]| {
+        json!({"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": id,
+               "name": format!("Node {id}"), "kind": kind, "stats": stats, "in_edges": [],
+               "out_edges": [], "grant_passive_points": 0, "group_id": id, "orbit": 0,
+               "orbit_index": 0})
+    };
+    let group = |id: u32, x: f64| json!({"id": id, "x": x, "y": 0.0, "orbits": [0], "nodes": [id]});
+    let tree: PassiveTreeData = serde_json::from_value(json!({
+        "mastery_effects": {}, "game": "poe2", "tree_version": "0_5", "upstream_commit": "t",
+        "groups": [group(1, -9000.0), group(2, 0.0), group(3, 500.0), group(4, -500.0)],
+        "nodes": [node(1, "class_start", &[]), node(2, "jewel_socket", &[]),
+                  node(3, "normal", &["+10 to Strength"]), node(4, "normal", &["+10 to Intelligence"])],
+        "classes": [sorceress_class()]
+    }))
+    .map_err(|e| e.to_string())?;
+    let spec = "nodes=\"1,2,3\"><Sockets><Socket itemId=\"1\" nodeId=\"2\"/></Sockets>";
+    let jewel = item(
+        1,
+        "Test Jewel",
+        "Ruby",
+        "Radius: Small\n+10 to maximum Life",
+    );
+    let attributes = annotate_in(&tree, spec, &jewel)?.radius_attributes;
+    let expected = RadiusAttributes {
+        socket_id: 2,
+        values: [Some(10.0), Some(0.0), Some(0.0)],
+    };
+    assert_eq!(attributes, [expected]);
     Ok(())
 }

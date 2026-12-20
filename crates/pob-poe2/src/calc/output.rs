@@ -9,6 +9,8 @@ use pob_core::skills::choices::SkillChoices;
 use pob_core::{CalcWarnings, FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
 use pob_data_gen::game_data::ConfigUsage;
 
+use super::ItemCardContext;
+
 /// Spirit reserved by one skill group in the active skill set.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct GroupSpiritReservation {
@@ -162,6 +164,8 @@ pub struct CalcResult {
     pub mods: Vec<ModQueryResult>,
     /// How the build uses the config options, if the request asks for it.
     pub config_usage: Option<ConfigUsage>,
+    /// What the build gives the cards of items, if the request asks for it.
+    pub item_card: Option<ItemCardContext>,
 }
 
 impl Default for CalcResult {
@@ -172,6 +176,7 @@ impl Default for CalcResult {
             warnings: Vec::new(),
             mods: Vec::new(),
             config_usage: None,
+            item_card: None,
         }
     }
 }

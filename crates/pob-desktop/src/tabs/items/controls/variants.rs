@@ -8,7 +8,7 @@ use pob_session::views::items::crafting::controls::variant_selectors;
 
 use super::ItemControls;
 use super::layout::{section, select};
-use crate::tabs::items::choice::Choice;
+use crate::tabs::items::select::choice::Choice;
 
 /// A variant drop-down.
 struct VariantRow {

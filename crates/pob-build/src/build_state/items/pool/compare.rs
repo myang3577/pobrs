@@ -68,6 +68,9 @@ pub struct ItemComparisonSnapshot {
     doc: BuildDocument,
     game_data: Arc<GameData>,
     item_id: u32,
+    /// The item that the item replaces in each place, or `None` to compare against the build
+    /// as it is.
+    base_id: Option<u32>,
     slot: Option<String>,
 }
 
@@ -102,10 +105,7 @@ impl BuildState {
         item: &ComparedItem,
         slot: Option<&str>,
     ) -> Result<ItemComparisonSnapshot, BuildError> {
-        let doc = self.active_build_ref()?.clone();
-        let game_data = self
-            .game_data_shared(doc.game)
-            .ok_or(BuildError::GameDataNotLoaded(doc.game))?;
+        let (doc, game_data) = self.item_comparison_data()?;
         let slot = slot.map(str::to_owned);
         match item {
             ComparedItem::Id(id) if doc.items.iter().any(|item| item.id == *id) => {
@@ -113,6 +113,7 @@ impl BuildState {
                     doc,
                     game_data,
                     item_id: *id,
+                    base_id: None,
                     slot,
                 })
             }
@@ -121,6 +122,36 @@ impl BuildState {
                 Ok(ItemComparisonSnapshot::of_text(doc, game_data, text, slot))
             }
         }
+    }
+
+    /// Copies the build and its game data to compare item text `modified` against item text
+    /// `base` in the same place: each place that `modified` fits, or only `slot`
+    /// (`ItemsTabClass:AddModComparisonTooltip`). Neither item has to be in the build.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the build or its game data is missing.
+    pub fn mod_comparison_snapshot(
+        &self,
+        base: &str,
+        modified: &str,
+        slot: Option<&str>,
+    ) -> Result<ItemComparisonSnapshot, BuildError> {
+        let (doc, game_data) = self.item_comparison_data()?;
+        let slot = slot.map(str::to_owned);
+        let mut snapshot = ItemComparisonSnapshot::of_text(doc, game_data, modified, slot);
+        let base_id = next_item_id(&snapshot.doc);
+        snapshot.doc.items.push(new_raw_item(base_id, base));
+        snapshot.base_id = Some(base_id);
+        Ok(snapshot)
+    }
+
+    fn item_comparison_data(&self) -> Result<(BuildDocument, Arc<GameData>), BuildError> {
+        let doc = self.active_build_ref()?.clone();
+        let game_data = self
+            .game_data_shared(doc.game)
+            .ok_or(BuildError::GameDataNotLoaded(doc.game))?;
+        Ok((doc, game_data))
     }
 }
 
@@ -138,6 +169,7 @@ impl ItemComparisonSnapshot {
             doc,
             game_data,
             item_id,
+            base_id: None,
             slot,
         }
     }
@@ -147,8 +179,13 @@ impl ItemComparisonSnapshot {
         &self,
         candidate: &Candidate,
     ) -> Option<UnifiedCalcOutput> {
+        self.evaluate_item(candidate, self.item_id)
+    }
+
+    /// Calculates the build after the change of `candidate` with item `item_id`.
+    fn evaluate_item(&self, candidate: &Candidate, item_id: u32) -> Option<UnifiedCalcOutput> {
         let mut doc = self.doc.clone();
-        candidate.apply(&mut doc, self.item_id);
+        candidate.apply(&mut doc, item_id);
         evaluate_build(&doc, &self.game_data).ok()
     }
 
@@ -164,9 +201,15 @@ impl ItemComparisonSnapshot {
             &candidates,
             available_workers(MAX_WORKERS),
             || (),
-            |(), candidate| Some((candidate, self.evaluate(candidate)?)),
+            |(), candidate| {
+                let before = match self.base_id {
+                    Some(base_id) => Some(self.evaluate_item(candidate, base_id)?),
+                    None => None,
+                };
+                Some((candidate, before, self.evaluate(candidate)?))
+            },
         );
-        results.sort_by(|(a, out_a), (b, out_b)| {
+        results.sort_by(|(a, _, out_a), (b, _, out_b)| {
             let rank = |candidate: &Candidate| {
                 (
                     Reverse(candidate.current.is_none()),
@@ -188,11 +231,15 @@ impl ItemComparisonSnapshot {
         });
         Ok(results
             .into_iter()
-            .map(|(candidate, output)| ItemComparison {
+            .map(|(candidate, before, output)| ItemComparison {
                 change: candidate.change,
                 slot: candidate.label.clone(),
                 replaced: self.replaced_name(candidate),
-                deltas: stat_deltas(&self.game_data.display, &baseline, &output),
+                deltas: stat_deltas(
+                    &self.game_data.display,
+                    before.as_ref().unwrap_or(&baseline),
+                    &output,
+                ),
             })
             .collect())
     }
@@ -364,7 +411,10 @@ impl ItemComparisonSnapshot {
     }
 
     fn replaced_name(&self, candidate: &Candidate) -> Option<String> {
-        let id = candidate.current.filter(|id| *id != self.item_id)?;
+        let id = self
+            .base_id
+            .or(candidate.current)
+            .filter(|id| *id != self.item_id)?;
         Some(item_name(&self.item(id)?.text).to_owned())
     }
 }

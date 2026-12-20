@@ -30,12 +30,13 @@ pub use self::implicit::ImplicitDialog;
 pub use self::item_text::ItemTextDialog;
 use self::ranking::ModRanking;
 use super::ItemsTab;
-use super::choice;
 use super::hover::tagged;
+use super::select::choice;
+use super::select::option_tooltips::OptionTooltips;
 use crate::session::{EditOutcome, SessionController};
 use crate::tabs::tree::toolbar::power_stats::item_sort_stats;
 use crate::widgets::colors;
-use crate::widgets::item_card::{ItemCardView, ItemPreview, PreviewTarget};
+use crate::widgets::item_card::{ItemCardView, ItemPreview};
 
 /// Width of the item dialogs.
 const DIALOG_WIDTH: f32 = 720.;
@@ -109,8 +110,25 @@ fn dialog_select(
     aria_label: impl Into<SharedString>,
     cx: &mut App,
 ) -> Entity<Select> {
-    let fit = |select: Select| select.fit_widest_option(px(SELECT_MAX_WIDTH));
+    let fit =
+        |select: Select, _: &mut Context<Select>| select.fit_widest_option(px(SELECT_MAX_WIDTH));
     choice::select_with(id, aria_label, fit, cx)
+}
+
+/// A drop-down of a dialog whose options show `tooltips`.
+fn tooltip_select<V: 'static>(
+    (id, aria_label): (&str, &str),
+    tooltips: &OptionTooltips,
+    session: &Entity<SessionController>,
+    cx: &mut Context<V>,
+) -> Entity<Select> {
+    let (tooltips, session) = (tooltips.clone(), session.clone());
+    let owner = cx.entity().downgrade();
+    let configure = move |select: Select, cx: &mut Context<Select>| {
+        let select = select.fit_widest_option(px(SELECT_MAX_WIDTH));
+        tooltips.attach(select, session, owner, cx)
+    };
+    choice::select_with(id.to_owned(), aria_label.to_owned(), configure, cx)
 }
 
 /// A drop-down with its label before it.
@@ -153,22 +171,6 @@ fn card_layout(content: impl IntoElement, card: Option<AnyElement>) -> Div {
         .children(card)
 }
 
-/// Shows the card and the stat changes of `target` in `preview`, which `access` finds in
-/// dialog `V`, or no card.
-fn show_preview<V: 'static>(
-    preview: &mut ItemPreview,
-    target: Option<&PreviewTarget>,
-    session: &Entity<SessionController>,
-    access: fn(&mut V) -> &mut ItemPreview,
-    cx: &mut Context<V>,
-) {
-    let show_diffs = session
-        .read(cx)
-        .build()
-        .is_none_or(|build| build.view_state.show_item_stat_differences);
-    preview.set(target, show_diffs, session, access, cx);
-}
-
 /// Runs read-only `work` and gives its result to `loaded` of dialog `V`.
 fn load<V: 'static, T: Send + 'static>(
     session: &Entity<SessionController>,
@@ -196,7 +198,8 @@ fn preview_card(
     let card = ItemCardView::new(target.raw.clone(), preview.card().cloned())
         .id("item-dialog-card")
         .manifest(super::display::game_manifest(session, cx))
-        .diffs(preview.diffs());
+        .diffs(preview.diffs())
+        .skills(preview.skills());
     Some(div().flex_none().child(card).into_any_element())
 }
 

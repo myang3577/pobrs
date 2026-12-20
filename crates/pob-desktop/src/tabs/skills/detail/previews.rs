@@ -56,13 +56,6 @@ pub(super) fn render_anchored_diff_tooltip(
     )
 }
 
-/// Whether hover stat difference previews are currently enabled in build view state.
-pub(super) fn show_skill_diffs(session: &SessionController) -> bool {
-    session
-        .build()
-        .is_none_or(|b| b.view_state.show_item_stat_differences)
-}
-
 /// Combined result of loading a gem tooltip and optional `PoE` 2 artwork banner.
 #[derive(Clone)]
 pub(super) struct LoadedGemTooltip {
@@ -105,10 +98,10 @@ pub(super) fn query_socketed_tooltip(
     })
 }
 
-/// Loads tooltip, art, and optional stat diff preview for a candidate gem in the combobox dropdown.
+/// Loads tooltip, art, and stat diff preview for a candidate gem in the combobox dropdown.
 #[expect(
     clippy::too_many_arguments,
-    reason = "Choice preview query captures game, socket coordinates, candidate gem identifiers, quality, and diff toggle."
+    reason = "Choice preview query captures game, socket coordinates, candidate gem identifiers, and quality."
 )]
 pub(super) fn query_choice_preview(
     session: &SessionController,
@@ -120,7 +113,6 @@ pub(super) fn query_choice_preview(
     skill_id: String,
     default_level: u32,
     default_quality: u32,
-    show_diffs: bool,
     cx: &App,
 ) -> Task<LoadedChoicePreview> {
     let task = session.query(
@@ -135,17 +127,13 @@ pub(super) fn query_choice_preview(
                 .gem_tooltip(game, &pick, level, default_quality)
                 .map_err(|e| e.to_string());
             let art = load_gem_art(session, game, &name, Some(&skill_id));
-            let deltas = if show_diffs {
-                session
-                    .preview_skill_edit(SkillEditPreview::ChooseGem {
-                        group_index,
-                        gem_index,
-                        gem_id: gem_id.clone(),
-                    })
-                    .unwrap_or_default()
-            } else {
-                Vec::new()
-            };
+            let deltas = session
+                .preview_skill_edit(SkillEditPreview::ChooseGem {
+                    group_index,
+                    gem_index,
+                    gem_id: gem_id.clone(),
+                })
+                .unwrap_or_default();
             Ok(LoadedChoicePreview {
                 tooltip,
                 art,
@@ -173,15 +161,15 @@ pub(super) fn query_skill_edit_preview(
     cx.background_spawn(async move { task.await.unwrap_or_default() })
 }
 
-/// Starts a diff preview task if `should_query` and hover stat diffs are enabled, returning the
-/// current build revision alongside the background task.
+/// Starts a diff preview task if `should_query`, returning the current build revision alongside
+/// the background task.
 pub(super) fn start_diff_preview(
     session: &SessionController,
     should_query: bool,
     edit: SkillEditPreview,
     cx: &App,
 ) -> Option<(u64, Task<Vec<PreviewStatDelta>>)> {
-    if !should_query || !show_skill_diffs(session) {
+    if !should_query {
         return None;
     }
     let revision = session.build_revision();
@@ -217,13 +205,8 @@ impl HoverDiffState {
         bounds_probe(Rc::clone(&self.bounds))
     }
 
-    pub(super) fn render_tooltip(
-        &self,
-        show_diffs: bool,
-        heading: &str,
-        cx: &App,
-    ) -> Option<AnyElement> {
-        (self.hovered && show_diffs)
+    pub(super) fn render_tooltip(&self, heading: &str, cx: &App) -> Option<AnyElement> {
+        self.hovered
             .then(|| render_anchored_diff_tooltip(self.bounds.get(), heading, &self.deltas, cx))
             .flatten()
     }

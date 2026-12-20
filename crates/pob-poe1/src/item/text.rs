@@ -1,5 +1,7 @@
 //! Text helpers that mirror the Lua string utilities used by `Item.lua`.
 
+use pob_core::item::escape_ggg_string;
+
 /// Parses the leading signed number of a spec value (`specToNumber`).
 ///
 /// `"+12% (augmented)"` gives `12.0`. Returns `None` when no number leads the text.
@@ -70,74 +72,6 @@ fn strip_balanced_angle(text: &str) -> String {
     }
     // An unbalanced `<` is kept literally, as Lua's `%b<>` fails to match it.
     out.push_str(&pending);
-    out
-}
-
-/// Converts GGG markup (`<tag>{text}` and `[a|b]`) to plain text (`escapeGGGString`).
-pub(super) fn escape_ggg_string(text: &str) -> String {
-    let unwrapped = unwrap_tag_braces(text);
-    unwrap_brackets(&unwrapped)
-}
-
-/// `<[^>]+>{([^}]+)}` to `$1`.
-fn unwrap_tag_braces(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find('<') {
-        out.push_str(&rest[..start]);
-        let tail = &rest[start..];
-        if let Some((inner, consumed)) = tag_brace_span(tail) {
-            out.push_str(inner);
-            rest = &tail[consumed..];
-        } else {
-            out.push('<');
-            rest = &tail[1..];
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-/// Matches `<x>{y}` at the start of `tail`. Returns `y` and the matched byte length.
-fn tag_brace_span(tail: &str) -> Option<(&str, usize)> {
-    let close = tail.find('>')?;
-    if close < 2 {
-        return None;
-    }
-    let after = &tail[close + 1..];
-    let body = after.strip_prefix('{')?;
-    let end = body.find('}')?;
-    if end == 0 {
-        return None;
-    }
-    Some((&body[..end], close + 1 + 1 + end + 1))
-}
-
-/// `[x]` to `x` and `[a|b]` to `b`.
-fn unwrap_brackets(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find('[') {
-        out.push_str(&rest[..start]);
-        let tail = &rest[start + 1..];
-        let replaced = tail.find(']').and_then(|end| {
-            let inner = &tail[..end];
-            let value = match inner.split_once('|') {
-                None => inner,
-                Some((first, second)) if !first.is_empty() && !second.contains('|') => second,
-                Some(_) => return None,
-            };
-            (!value.is_empty()).then_some((value, end + 1))
-        });
-        if let Some((value, consumed)) = replaced {
-            out.push_str(value);
-            rest = &tail[consumed..];
-        } else {
-            out.push('[');
-            rest = tail;
-        }
-    }
-    out.push_str(rest);
     out
 }
 

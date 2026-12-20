@@ -2,6 +2,7 @@
 
 use pob_core::item::card::CardLineKind;
 
+use super::database::{CardText, DatabaseInfo};
 use super::header::{BodyLine, Header};
 use super::keys::{
     CATALYST_BY_DESCRIPTOR, FLAG_LINES, HIDDEN_KEYS, INFLUENCES, KIND_TAGS, MOD_BADGE_TAGS,
@@ -28,10 +29,13 @@ pub(super) struct Draft {
     pub(super) runes: Vec<String>,
     pub(super) properties: Vec<DisplayProperty>,
     pub(super) requirements: Vec<String>,
+    /// The class of a `Requires Class` line.
+    pub(super) class_restriction: Option<String>,
     pub(super) mods: Vec<DraftMod>,
     pub(super) flags: Vec<String>,
     implicit_count: u32,
     selection: VariantSelection,
+    database: DatabaseInfo,
 }
 
 /// `+N%` for a number, else the text.
@@ -121,6 +125,12 @@ impl Draft {
             .collect()
     }
 
+    /// The lines that the card of a database item adds.
+    pub(super) fn database_lines(&self) -> Vec<CardText> {
+        let tags: Vec<&VariantTags> = self.mods.iter().map(|m| &m.tags).collect();
+        self.database.lines(self.selection.database_lines(&tags))
+    }
+
     /// The catalyst and its quality, for example `Fertile (+20%)`.
     pub(super) fn catalyst(&self) -> Option<String> {
         let name = self.catalyst_name.as_ref()?;
@@ -148,6 +158,10 @@ impl Draft {
             && list.starts_with(char::is_whitespace)
             && !list.trim().is_empty()
         {
+            if let Some(class) = list.trim().strip_prefix("Class ") {
+                self.class_restriction = Some(class.trim().to_owned());
+                return;
+            }
             self.requirements
                 .extend(list.trim().split(',').map(|part| part.trim().to_owned()));
             return;
@@ -259,7 +273,10 @@ impl Draft {
 
     /// Handles a `Key: value` line. Returns false when the line is not an item header line.
     fn add_key_value(&mut self, key: &str, value: &str) -> bool {
-        if self.add_metadata(key, value) || self.selection.add_spec(key, value) {
+        if self.add_metadata(key, value)
+            || self.selection.add_spec(key, value)
+            || self.database.add_spec(key, value)
+        {
             return true;
         }
         if key == "Implicits" {
