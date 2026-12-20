@@ -6,6 +6,8 @@
 
 mod stats;
 #[cfg(test)]
+mod stats_tests;
+#[cfg(test)]
 mod tests;
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
@@ -72,13 +74,14 @@ pub enum AtlasNodeStats<'a> {
 impl AtlasNodeStats<'_> {
     /// Returns flat display lines for the node.
     ///
-    /// Chosen choice nodes return the chosen effect's stat lines; unchosen choice nodes return
+    /// Chosen choice nodes return each header line followed by the chosen option text (the
+    /// instruction header "Select a type of content ..." is skipped); unchosen choice nodes return
     /// any header lines followed by every option's stat lines.
     #[must_use]
     pub fn display_lines(&self) -> Vec<String> {
         match self {
             Self::Standard { stats } => (*stats).to_vec(),
-            Self::Chosen { variant, .. } => variant.stats.clone(),
+            Self::Chosen { header, variant } => chosen_lines(header, variant),
             Self::Unchosen { header, options } => header
                 .iter()
                 .chain(options.iter().flat_map(|option| &option.stats))
@@ -86,6 +89,35 @@ impl AtlasNodeStats<'_> {
                 .collect(),
         }
     }
+}
+
+/// Choice node header that tells the user to pick an option instead of starting the stat sentence.
+const CHOICE_INSTRUCTION_HEADER: &str =
+    "Select a type of content to have additional chance to spawn";
+
+/// Returns the stat lines of a choice node with the chosen `variant`.
+///
+/// A header stat can hold several lines separated by `\n`. Each header line is followed by each
+/// option line, joined with a space (`... to be` + `Strength aligned`). The instruction header
+/// [`CHOICE_INSTRUCTION_HEADER`] is skipped, and its option lines are full stat lines.
+fn chosen_lines(header: &[String], variant: &NodeVariant) -> Vec<String> {
+    let header_lines: Vec<&str> = header
+        .iter()
+        .flat_map(|stat| stat.split('\n'))
+        .filter(|line| *line != CHOICE_INSTRUCTION_HEADER)
+        .collect();
+    if header_lines.is_empty() {
+        return variant.stats.clone();
+    }
+    header_lines
+        .iter()
+        .flat_map(|line| {
+            variant
+                .stats
+                .iter()
+                .map(move |option| format!("{line} {option}"))
+        })
+        .collect()
 }
 
 /// Returns whether `node_id` exists in `data` and is not a decorative mastery marker.

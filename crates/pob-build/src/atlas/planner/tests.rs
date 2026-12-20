@@ -6,7 +6,7 @@ use pob_data_gen::tree::AtlasTreeData;
 use super::*;
 use crate::atlas::AtlasLoadout;
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// Cryptic Gateway pair in `3.30` (`2017 <-> 54197`), with `50896` adjacent to `54197`.
 const CRYPTIC_GATEWAY_A: u32 = 2017;
@@ -14,26 +14,14 @@ const CRYPTIC_GATEWAY_B: u32 = 54197;
 const CRYPTIC_GATEWAY_B_NEIGHBOR: u32 = 50_896;
 
 /// `Outside Entities` choice node in `3.30`, with Mirror of Delirium (`40%`) and Demonic Evocator.
-const OUTSIDE_ENTITIES: u32 = 712;
-const DELIRIUM_CHOICE_EFFECT: u32 = 17_864;
+pub(super) const OUTSIDE_ENTITIES: u32 = 712;
+pub(super) const DELIRIUM_CHOICE_EFFECT: u32 = 17_864;
 const EVOCATOR_CHOICE_EFFECT: u32 = 40_579;
-
-/// Regular node in `3.30` granting
-/// `Your Maps have 20% increased chance to contain a Mirror of Delirium`.
-const DELIRIUM_CHANCE_20: u32 = 23_195;
-
-/// Regular nodes in `3.30` granting `0.2%` Eater of Worlds implicit chance.
-const EATER_IMPLICIT_A: u32 = 2111;
-const EATER_IMPLICIT_B: u32 = 3296;
-
-/// Keystones in `3.30`.
-const WELLSPRING_OF_CREATION: u32 = 2493;
-const TWIST_OF_FATE: u32 = 34_389;
 
 /// Decorative mastery marker in `3.30`.
 const DECORATIVE_MASTERY: u32 = 509;
 
-fn committed_atlas_3_30() -> &'static AtlasTreeData {
+pub(super) fn committed_atlas_3_30() -> &'static AtlasTreeData {
     static ATLAS: OnceLock<AtlasTreeData> = OnceLock::new();
     ATLAS.get_or_init(|| {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/atlas-poe1-3_30.json");
@@ -271,94 +259,4 @@ fn points_allow_and_report_over_budget() -> TestResult {
     assert_eq!(summary.remaining(), 0);
     assert_eq!(summary.over_budget_by(), summary.used - 150);
     Ok(())
-}
-
-#[test]
-fn stat_totals_merge_numbers_include_chosen_effect_and_separate_keystones() -> TestResult {
-    let data = committed_atlas_3_30();
-    let mut loadout = AtlasLoadout::new("Totals");
-
-    // Allocate choice node (unchosen first), a regular Mirror of Delirium node, two 0.2% nodes,
-    // and two keystones directly so totals are exact and easy to assert.
-    loadout.nodes.insert(OUTSIDE_ENTITIES);
-    loadout.nodes.insert(DELIRIUM_CHANCE_20);
-    loadout.nodes.insert(EATER_IMPLICIT_A);
-    loadout.nodes.insert(EATER_IMPLICIT_B);
-    loadout.nodes.insert(WELLSPRING_OF_CREATION);
-    loadout.nodes.insert(TWIST_OF_FATE);
-
-    // Before selecting a choice on `Outside Entities`, only the 20% Delirium node counts.
-    let before_choice = stat_totals(data, &loadout);
-    assert!(before_choice.stats.contains(&AtlasStatLine {
-        text: "Your Maps have 20% increased chance to contain a Mirror of Delirium".to_owned(),
-        count: 1,
-    }));
-    assert!(before_choice.stats.contains(&AtlasStatLine {
-        text: "Monsters Influenced by The Eater of Worlds in your Maps have 0.4% chance to drop an item with an Eater of Worlds Implicit Modifier".to_owned(),
-        count: 2,
-    }));
-
-    // Keystones are listed separately in alphabetical order and excluded from `stats`.
-    let ks_names: Vec<&str> = before_choice
-        .keystones
-        .iter()
-        .map(|ks| ks.name.as_str())
-        .collect();
-    assert_eq!(ks_names, vec!["Twist of Fate", "Wellspring of Creation"]);
-    assert!(!before_choice.stats.iter().any(|line| {
-        line.text
-            .contains("Monsters in your Maps have 50% more Life")
-    }));
-
-    // Selecting Mirror of Delirium (40%) on `Outside Entities` merges with the 20% node -> 60%.
-    set_choice(
-        data,
-        &mut loadout,
-        OUTSIDE_ENTITIES,
-        Some(DELIRIUM_CHOICE_EFFECT),
-    )?;
-    let after_choice = stat_totals(data, &loadout);
-    assert!(after_choice.stats.contains(&AtlasStatLine {
-        text: "Your Maps have 60% increased chance to contain a Mirror of Delirium".to_owned(),
-        count: 2,
-    }));
-
-    // Verify deterministic alphabetical ordering.
-    let lowered: Vec<String> = after_choice
-        .stats
-        .iter()
-        .map(|line| line.text.to_ascii_lowercase())
-        .collect();
-    let mut sorted = lowered.clone();
-    sorted.sort();
-    assert_eq!(lowered, sorted);
-    Ok(())
-}
-
-#[test]
-fn stat_totals_preserve_plus_prefix_and_exact_decimal_sums() {
-    let data = committed_atlas_3_30();
-    let mut loadout = AtlasLoadout::new("PlusAndDecimals");
-
-    // Find two nodes with `+25% Surpassing Chance to contain a Strongbox` or similar `+` lines.
-    let plus_nodes: Vec<u32> = data
-        .tree
-        .nodes
-        .iter()
-        .filter(|node| {
-            node.stats
-                .iter()
-                .any(|stat| stat == "Your Maps have +25% Surpassing Chance to contain a Strongbox")
-        })
-        .map(|node| node.id)
-        .take(2)
-        .collect();
-    assert_eq!(plus_nodes.len(), 2);
-    loadout.nodes.extend(plus_nodes);
-
-    let totals = stat_totals(data, &loadout);
-    assert!(totals.stats.contains(&AtlasStatLine {
-        text: "Your Maps have +50% Surpassing Chance to contain a Strongbox".to_owned(),
-        count: 2,
-    }));
 }

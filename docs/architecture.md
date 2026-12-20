@@ -60,7 +60,21 @@ flowchart TD
   games. Many states can share one loaded `GameData`. It handles game switching, build
   import/export, undo history, passive tree editing, node power, and summary view models. Its
   `atlas` module (`pob_build::atlas`) models the Path of Exile 1 atlas passive tree document
-  (`AtlasTree`, loadouts, variants, validation, JSON persistence, and share-link conversion).
+  (`AtlasTree`, loadouts, variants, validation, JSON persistence, and share-link conversion). Its
+  planner (`pob_build::atlas::planner`) has the edit rules of a loadout:
+  - Paths: allocating a node adds the shortest path from the allocated nodes. Gateway pairs are
+    ordinary links, and decorative masteries are never on a path. The start node is always
+    allocated and free.
+  - Refunds: refunding a node also removes every node that is no longer connected to the start
+    node, and clears their choices.
+  - Choices: a choice is set only on an allocated choice node, with an option of that node. The
+    text of a chosen node is each header line followed by the option; the instruction header
+    "Select a type of content to have additional chance to spawn" is skipped.
+  - Points: the start node is not counted. Going over the budget is allowed and reported.
+  - Totals: only numbers that end with `%` or start with `+` are summed. Other numbers (tiers,
+    levels, ranges) stay part of the line, and identical lines without such numbers show
+    `(×N)`. Unchosen choice nodes add no lines. Stat lines and the separate keystone list are
+    sorted alphabetically (ASCII case-insensitive).
 - **`crates/pob-build` trade search** (`pob_build::trade`): the weighted trade searches of
   upstream `TradeQueryGenerator.lua`. A search tests each mod of `data/trade-<game>.json` that rolls
   on the item of the slot, weighs its trade stat by the change of the weighted stats, and rates the
@@ -89,6 +103,9 @@ flowchart TD
   open builds:
   - `BuildSession` is one open build (a `BuildState`) with its views, edits, import, save, and
     load.
+  - `AtlasSession` is one open atlas passive tree (an `AtlasTree` on the Path of Exile 1 game
+    data) with planner edits, loadouts (1 to 3), variant switch, undo and redo (50 steps each),
+    the dirty flag and revision, and new, load, save, and save-as through `Library`.
   - `Library` has the saved builds, shared items, and shared item sets of the user folder. All
     sessions share it, and it uses separate locks for saved builds and shared item files.
   - `Sessions` opens, lists, and closes sessions. A session with a window has the ID `w1`, `w2`,

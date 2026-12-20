@@ -12,11 +12,13 @@ use std::fmt::Write as _;
 use pob_data_gen::tree::{AtlasTreeData, NodeKind};
 
 use super::super::AtlasLoadout;
+use super::{AtlasNodeStats, node_stats};
 
 /// One aggregated stat line in [`AtlasStatTotals`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AtlasStatLine {
-    /// Rendered stat line with summed numeric values when merged.
+    /// Rendered stat line: summed values when merged, or ` (×N)` appended when identical lines
+    /// without values are merged.
     pub text: String,
     /// Number of allocated stat lines merged into this entry (`1` if unique).
     pub count: usize,
@@ -53,22 +55,26 @@ struct StatNumber {
     explicit_plus: bool,
 }
 
+/// Stat line split into literal text and the summable values between the literals.
 struct ParsedStatLine<'a> {
     original: &'a str,
+    /// Text around the values; numbers that are not values stay in the text.
     literals: Vec<String>,
     numbers: Vec<StatNumber>,
 }
 
 /// Computes aggregated stat totals and allocated keystones for `loadout` against `data`.
 ///
-/// Allocated choice nodes contribute their chosen effect's stat lines (unchosen choice nodes
-/// contribute no lines). Lines whose text matches after replacing each number with a placeholder
-/// are merged by summing corresponding numbers in exact decimal arithmetic when every line in the
-/// group has the same number count; otherwise lines are kept as they are.
+/// Allocated choice nodes contribute the same lines as [`AtlasNodeStats::display_lines`] of their
+/// chosen effect; unchosen choice nodes contribute no lines. Only numbers that end with `%` or
+/// start with `+` are values. Lines that are equal after replacing each value with a placeholder
+/// are merged: their values are summed in exact decimal arithmetic. Other numbers (tiers, levels,
+/// ranges, counts) stay part of the line, so `Tier 1-15` and `(Tier 16+)` are never summed. A
+/// merged group without values shows the line once with ` (×N)`.
 #[must_use]
 pub fn stat_totals(data: &AtlasTreeData, loadout: &AtlasLoadout) -> AtlasStatTotals {
     let mut keystones = Vec::new();
-    let mut raw_lines: Vec<&str> = Vec::new();
+    let mut raw_lines: Vec<String> = Vec::new();
 
     for &node_id in &loadout.nodes {
         if node_id == data.start_node || data.is_decorative_mastery(node_id) {
@@ -88,14 +94,11 @@ pub fn stat_totals(data: &AtlasTreeData, loadout: &AtlasLoadout) -> AtlasStatTot
             });
             continue;
         }
-        if node.variants.is_empty() {
-            raw_lines.extend(node.stats.iter().map(String::as_str));
-        } else if let Some(variant) = loadout
-            .choices
-            .get(&node_id)
-            .and_then(|&effect| node.variant(effect))
-        {
-            raw_lines.extend(variant.stats.iter().map(String::as_str));
+        match node_stats(data, loadout, node_id) {
+            Some(stats @ (AtlasNodeStats::Standard { .. } | AtlasNodeStats::Chosen { .. })) => {
+                raw_lines.extend(stats.display_lines());
+            }
+            Some(AtlasNodeStats::Unchosen { .. }) | None => {}
         }
     }
 
@@ -116,9 +119,9 @@ pub fn stat_totals(data: &AtlasTreeData, loadout: &AtlasLoadout) -> AtlasStatTot
     AtlasStatTotals { stats, keystones }
 }
 
-fn aggregate_stat_lines(lines: &[&str]) -> Vec<AtlasStatLine> {
+fn aggregate_stat_lines(lines: &[String]) -> Vec<AtlasStatLine> {
     let mut groups: BTreeMap<Vec<String>, Vec<ParsedStatLine<'_>>> = BTreeMap::new();
-    for &line in lines {
+    for line in lines {
         let parsed = parse_stat_line(line);
         groups
             .entry(parsed.literals.clone())
@@ -150,13 +153,11 @@ fn merge_group(literals: &[String], group: &[ParsedStatLine<'_>]) -> Option<Atla
             count: 1,
         });
     }
+    // Lines of one group share their literals, so they have the same number of values.
     let num_count = first.numbers.len();
-    if !group.iter().all(|entry| entry.numbers.len() == num_count) {
-        return None;
-    }
     if num_count == 0 {
         return Some(AtlasStatLine {
-            text: first.original.to_owned(),
+            text: format!("{} (×{})", first.original, group.len()),
             count: group.len(),
         });
     }
@@ -221,7 +222,8 @@ fn format_number(out: &mut String, number: StatNumber) {
     let _ = write!(out, "{whole}.{trimmed}");
 }
 
-/// Splits a stat line into literal segments around signed/unsigned decimal numbers.
+/// Splits a stat line into literal segments around its values: numbers that end with `%` or start
+/// with `+`. Other numbers stay in the literal segments.
 ///
 /// A leading `+` or `-` is treated as part of a number only when immediately followed by an ASCII
 /// digit and not immediately preceded by an ASCII digit or `.` (so ranges like `Tier 1-15` keep
@@ -238,6 +240,10 @@ fn parse_stat_line(line: &str) -> ParsedStatLine<'_> {
             i += 1;
             continue;
         };
+        if !number.explicit_plus && bytes.get(end) != Some(&b'%') {
+            i = end;
+            continue;
+        }
         literals.push(line[cursor..i].to_owned());
         numbers.push(number);
         cursor = end;
