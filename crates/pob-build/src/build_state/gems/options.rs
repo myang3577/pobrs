@@ -146,15 +146,15 @@ mod tests {
             "gems": [active_gem("Spark", "Spark"), support_gem],
             "skills": [active, awakened],
         })))?;
-        let (root, class) = match game {
-            Game::Poe1 => ("PathOfBuilding", "Marauder"),
-            Game::Poe2 => ("PathOfBuilding2", "Sorceress"),
+        let (root, class, tree) = match game {
+            Game::Poe1 => ("PathOfBuilding", "Marauder", "3_30"),
+            Game::Poe2 => ("PathOfBuilding2", "Sorceress", "0_5"),
         };
         let mut state = BuildState::new();
         state.load_game_data(game_data);
         state.import_build(&format!(
             "<{root}><Build level=\"30\" className=\"{class}\"/>\
-             <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+             <Tree activeSpec=\"1\"><Spec treeVersion=\"{tree}\" classId=\"1\" nodes=\"1\"/></Tree>\
              <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">\
              <Skill enabled=\"true\"/></SkillSet></Skills></{root}>"
         ))?;

@@ -13,7 +13,7 @@ pub(crate) mod role;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]
-mod tests;
+pub(in crate::tabs) mod tests;
 pub(crate) mod tiles;
 pub(crate) mod timeless;
 pub(crate) mod toolbar;
@@ -68,6 +68,8 @@ pub enum TreeTabEvent {
     AllocModeChanged(u32),
     /// User clicked a class start or ascendancy node that requires confirmation before switching.
     RequestClassChange(PendingClassChange),
+    /// User chose "Edit jewel" in the menu of a socket: edit the build item with this ID.
+    EditItem(u32),
 }
 
 pub(crate) struct LoadedTree {

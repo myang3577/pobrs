@@ -1,8 +1,8 @@
 //! [`ContextMenu`] opened from the keyboard, and the icons and check marks of menu items.
 
 use gpui::{
-    Context, Entity, FocusHandle, IntoElement, Render, TestAppContext, VisualTestContext, Window,
-    div, prelude::*, px,
+    Bounds, Context, Entity, FocusHandle, IntoElement, Render, TestAppContext, VisualTestContext,
+    Window, div, point, prelude::*, px, size,
 };
 use rubigo::{ContextMenu, IconName, MenuItem};
 
@@ -144,4 +144,59 @@ fn a_toggle_item_reports_its_check_state_to_assistive_technology(cx: &mut TestAp
     assert!(tree.contains("\"role\": \"MenuItemCheckBox\""), "{tree}");
     assert!(tree.contains("\"toggled\": \"True\""), "{tree}");
     assert!(tree.contains("\"label\": \"Delete\""), "{tree}");
+}
+
+#[gpui::test]
+fn on_keyboard_opens_at_the_given_anchor_bounds(cx: &mut TestAppContext) {
+    struct ListHarness {
+        focus: FocusHandle,
+        picked: bool,
+    }
+    impl Render for ListHarness {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let entity = cx.entity().downgrade();
+            let anchor = Bounds::new(point(px(12.), px(64.)), size(px(180.), px(20.)));
+            div().w(px(240.)).h(px(200.)).child(
+                ContextMenu::new(
+                    "list-menu",
+                    div()
+                        .id("list")
+                        .track_focus(&self.focus)
+                        .w(px(200.))
+                        .h(px(150.)),
+                    |_, _| Vec::new(),
+                )
+                .on_keyboard(move |_, _| {
+                    let entity = entity.clone();
+                    let items = vec![MenuItem::action("Select", move |_, cx| {
+                        let _ = entity.update(cx, |this, _| this.picked = true);
+                    })];
+                    (Some(anchor), items)
+                }),
+            )
+        }
+    }
+
+    assert!(cx.update(rubigo::init).is_ok());
+    let (view, cx) = cx.add_window_view(|_, cx| ListHarness {
+        focus: cx.focus_handle().tab_stop(true),
+        picked: false,
+    });
+    let focus = view.read_with(cx, |v, _| v.focus.clone());
+    cx.update(|window, cx| {
+        window.activate_window();
+        window.focus(&focus, cx);
+    });
+    cx.run_until_parked();
+
+    cx.simulate_keystrokes("shift-f10");
+    assert!(cx.refresh().is_ok());
+    let popup = cx.debug_bounds("menu-popup");
+    assert!(popup.is_some(), "Shift+F10 opens the popup");
+    if let Some(popup) = popup {
+        assert_eq!(popup.origin.x, px(12.));
+        assert_eq!(popup.origin.y, px(84.));
+    }
+    cx.simulate_keystrokes("enter");
+    assert!(view.read_with(cx, |v, _| v.picked));
 }

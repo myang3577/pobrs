@@ -1,8 +1,7 @@
-//! `PoE` 2 attribute node picker modal and attribute cycling.
+//! `PoE` 2 attribute node picker modal.
 
 use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div,
-    px,
 };
 use pob_build::PassiveAttribute;
 use pob_session::edit::tree_choices::TreeChoice;
@@ -28,19 +27,6 @@ pub(crate) fn unlocked_attributes(
         })
         .map(|opt| opt.attribute)
         .collect()
-}
-
-/// Returns the next unlocked attribute after `current_name` (wrapping around), or `None` when
-/// `current_name` does not match any unlocked option.
-#[must_use]
-pub(crate) fn next_attribute(
-    unlocked: &[PassiveAttribute],
-    current_name: &str,
-) -> Option<PassiveAttribute> {
-    let idx = unlocked
-        .iter()
-        .position(|attr| attr.name() == current_name)?;
-    unlocked.get((idx + 1) % unlocked.len()).copied()
 }
 
 /// Pending attribute node allocation target.
@@ -89,11 +75,6 @@ impl AttributePickerState {
             select,
             _subscription: subscription,
         }
-    }
-
-    #[must_use]
-    pub(crate) const fn path_attribute(&self) -> PassiveAttribute {
-        self.path_attribute
     }
 
     pub(crate) fn set_path_attribute(&mut self, attr: PassiveAttribute) {
@@ -183,21 +164,9 @@ impl AttributePickerState {
 
 fn render_attribute_tips(theme: &Theme) -> impl IntoElement {
     div()
-        .flex()
-        .flex_col()
-        .gap(px(4.))
         .text_size(theme.text.small)
         .text_color(theme.colors.text_muted)
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child("You can switch attributes quicker by holding hotkeys while allocating:")
-                .child("\"1\" or \"I\" for Intelligence, \"2\" or \"S\" for Strength, \"3\" or \"D\" for Dexterity"),
-        )
-        .child(div().child(
-            "Right-click an allocated node to toggle attribute types or to set an unallocated node to your last used attribute",
-        ))
+        .child("Right-click an attribute node to choose its attribute in its menu.")
 }
 
 #[cfg(test)]
@@ -206,10 +175,10 @@ mod tests {
     use pob_session::views::tree::nodes::AttributeOptionView;
     use pob_tree_model::scene::NodeSet;
 
-    use super::{next_attribute, unlocked_attributes};
+    use super::unlocked_attributes;
 
     #[test]
-    fn filters_unlocked_attributes_and_wraps_next_attribute() {
+    fn filters_unlocked_attributes() {
         let options = vec![
             AttributeOptionView {
                 attribute: PassiveAttribute::Strength,
@@ -231,15 +200,6 @@ mod tests {
         );
         let mut with_unlock = NodeSet::default();
         with_unlock.insert(999);
-        let unlocked = unlocked_attributes(&options, &with_unlock);
-        assert_eq!(unlocked.len(), 3);
-        assert_eq!(
-            next_attribute(&unlocked, "Strength"),
-            Some(PassiveAttribute::Dexterity)
-        );
-        assert_eq!(
-            next_attribute(&unlocked, "Damage"),
-            Some(PassiveAttribute::Strength)
-        );
+        assert_eq!(unlocked_attributes(&options, &with_unlock).len(), 3);
     }
 }

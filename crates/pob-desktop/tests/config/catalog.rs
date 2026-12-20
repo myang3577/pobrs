@@ -22,6 +22,40 @@ fn saves_a_check_box_and_restores_the_default(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_menu_of_an_option_resets_it_to_the_default(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("config_reset_menu") else {
+        return;
+    };
+    let mut config = open_config(&fixture, cx);
+    let tab = config.tab();
+    let menu = |config: &mut super::Config<'_>| {
+        tab.update(config.cx, |tab, cx| {
+            tab.option_menu("conditionStationary", cx)
+        })
+    };
+    let items = menu(&mut config);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].label(), Some("Reset to default"));
+    assert!(items[0].is_disabled(), "an unchanged option has no reset");
+
+    config.click("config-check-conditionFullLife");
+    assert_eq!(config.saved("conditionFullLife").as_deref(), Some("true"));
+
+    // A right click on the row opens its menu.
+    let bounds = config.bounds("config-option-conditionFullLife");
+    assert!(bounds.is_some());
+    if let Some(bounds) = bounds {
+        let left = gpui::point(bounds.left() + gpui::px(4.), bounds.center().y);
+        config
+            .cx
+            .simulate_mouse_down(left, gpui::MouseButton::Right, gpui::Modifiers::none());
+    }
+    config.cx.simulate_keystrokes("down enter");
+    config.cx.run_until_parked();
+    assert_eq!(config.saved("conditionFullLife"), None);
+}
+
+#[gpui::test]
 fn saves_and_clears_a_number(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("config_number") else {
         return;

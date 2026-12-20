@@ -19,7 +19,7 @@ use super::ComparedBuilds;
 use super::bars::LIST_MAX_WIDTH;
 use crate::session::CancelableTask;
 use crate::tabs::tree::toolbar::power_stats::power_stat_options;
-use crate::widgets::focus_within::FocusTargets;
+use crate::widgets::input::focus_within::FocusTargets;
 
 /// The first entry of the metric list, which calculates nothing.
 const NO_METRIC: &str = "-- Select Metric --";

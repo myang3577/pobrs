@@ -428,7 +428,7 @@ fn ranks_and_caches_supports_for_poe2_legacy_groups() -> Result<(), Failure> {
     let spark = gem_xml("Spark");
     let xml = format!(
         r#"<PathOfBuilding2><Build level="30" className="Sorceress" mainSocketGroup="1"/>
-        <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+        <Tree activeSpec="1"><Spec treeVersion="0_5" classId="1" nodes="1"/></Tree>
         <Skills activeSkillSet="1"><SkillSet id="1">
         <Skill enabled="true" includeInFullDPS="true">{spark}{}
           <Gem nameSpec="ProjectilePower" skillId="ProjectilePower" enabled="false"/>

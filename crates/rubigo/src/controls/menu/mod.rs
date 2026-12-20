@@ -18,6 +18,8 @@ pub(super) use keys::bind_keys;
 pub use popup::{MenuAction, MenuItem};
 
 type ItemBuilder = Box<dyn Fn(&mut Window, &mut App) -> Vec<MenuItem>>;
+type KeyboardMenuBuilder =
+    Box<dyn Fn(&mut Window, &mut App) -> (Option<Bounds<Pixels>>, Vec<MenuItem>)>;
 
 struct OpenMenu {
     popup: Entity<MenuPopup>,
@@ -86,6 +88,7 @@ pub struct ContextMenu {
     id: ElementId,
     child: AnyElement,
     build_items: ItemBuilder,
+    keyboard_menu: Option<KeyboardMenuBuilder>,
     disabled: bool,
     style: StyleRefinement,
 }
@@ -101,9 +104,24 @@ impl ContextMenu {
             id: id.into(),
             child: child.into_any_element(),
             build_items: Box::new(build_items),
+            keyboard_menu: None,
             disabled: false,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// Build a separate menu and anchor bounds for [`OpenContextMenu`] (`Shift+F10` or the Menu
+    /// key), for example a focused listbox whose menu acts on the selected row at that row's
+    /// bounds.
+    ///
+    /// When the returned bounds are non-empty and intersect the wrapper's bounds, the menu opens
+    /// at those bounds; otherwise it falls back to the wrapper's own bounds.
+    pub fn on_keyboard(
+        mut self,
+        build: impl Fn(&mut Window, &mut App) -> (Option<Bounds<Pixels>>, Vec<MenuItem>) + 'static,
+    ) -> Self {
+        self.keyboard_menu = Some(Box::new(build));
+        self
     }
 
     /// Prevent the context menu from opening while `disabled` is true.
@@ -136,6 +154,7 @@ impl RenderOnce for ContextMenu {
         };
         let build_items = Rc::new(self.build_items);
         let key_build_items = build_items.clone();
+        let keyboard_menu = self.keyboard_menu;
         let key_state = state.clone();
         let row_height = Theme::get(cx).space.row_height;
         let disabled = self.disabled;
@@ -145,23 +164,35 @@ impl RenderOnce for ContextMenu {
             .relative()
             .when(!disabled, |el| {
                 el.on_mouse_down(MouseButton::Right, move |event, window, cx| {
-                    cx.stop_propagation();
                     let items = build_items(window, cx);
                     if items.is_empty() {
                         return;
                     }
+                    cx.stop_propagation();
                     state.update(cx, |state, cx| {
                         state.open_at(event.position, items, false, window, cx);
                     });
                 })
                 .on_action(move |_: &OpenContextMenu, window, cx| {
-                    let items = key_build_items(window, cx);
+                    let (anchor, items) = match &keyboard_menu {
+                        Some(build) => build(window, cx),
+                        None => (None, key_build_items(window, cx)),
+                    };
                     if items.is_empty() {
                         cx.propagate();
                         return;
                     }
                     key_state.update(cx, |state, cx| {
-                        let bounds = state.bounds.get();
+                        let container = state.bounds.get();
+                        let bounds = anchor
+                            .filter(|b| {
+                                b.size.width > px(0.)
+                                    && b.size.height > px(0.)
+                                    && (container.size.width <= px(0.)
+                                        || container.size.height <= px(0.)
+                                        || b.intersects(&container))
+                            })
+                            .unwrap_or(container);
                         let top = (bounds.top() + row_height).min(bounds.bottom());
                         let position = Point::new(bounds.left(), top);
                         state.open_at(position, items, true, window, cx);

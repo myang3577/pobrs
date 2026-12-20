@@ -11,7 +11,7 @@ use crate::tabs::compare::CompareSubView;
 /// A build with a ring, a second item set, and a jewel in socket 5.
 const PRIMARY_XML: &str = r#"<PathOfBuilding>
   <Build level="50" className="Marauder" mainSocketGroup="1"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1,2,5"><Sockets>
+  <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1,2,5"><Sockets>
     <Socket nodeId="5" itemId="2"/></Sockets></Spec></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
@@ -107,6 +107,20 @@ impl CompareTest<'_> {
         self.cx.simulate_keystrokes("down enter");
         self.cx.run_until_parked();
     }
+}
+
+#[gpui::test]
+fn the_menu_of_a_row_copies_and_equips_the_compared_item(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_menu", cx) else {
+        return;
+    };
+    let count = test.item_count();
+    // Copy to my build | Equip
+    test.choose_in_menu("compare-row-ring-1", "down enter");
+    assert_eq!(test.item_count(), count + 1);
+    assert_eq!(test.ring_title().as_deref(), Some("Doom Bite — Steel Ring"));
+    test.choose_in_menu("compare-row-ring-1", "down down enter");
+    assert_eq!(test.ring_title().as_deref(), Some("Gale Loop — Steel Ring"));
 }
 
 #[gpui::test]

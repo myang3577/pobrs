@@ -283,6 +283,7 @@ impl CalcsTab {
                     Some(cell) => breakdown_button(
                         format!("calcs-effect-{}", row.output).into(),
                         cell,
+                        text.clone(),
                         text,
                         &self.focus,
                         cx,

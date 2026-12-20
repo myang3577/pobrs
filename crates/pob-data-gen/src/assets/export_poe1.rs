@@ -1,17 +1,20 @@
 //! `PoE 1` visual asset exporter (copies sprite sheets, legion art, UI icons, oils, portraits).
 
 mod conqueror_rings;
+mod image_size;
+mod standalone_art;
 
 use std::collections::{BTreeMap, HashSet};
-use std::fs::{self, File};
-use std::io::Read;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 use serde::Deserialize;
 
 use self::conqueror_rings::export_conqueror_rings;
+use self::standalone_art::add_standalone_art;
 
+use self::image_size::image_size;
 use super::export::{copy_dir_images, copy_file, sorted_dir_images};
 use super::manifest::{ExtraTreeImage, GameAssetManifest, SpriteRect, TreeSprites, TreeVersionArt};
 use super::required::{TreeArtFormat, check_tree_sprites};
@@ -51,12 +54,14 @@ struct RawPoe1Sheet {
     coords: BTreeMap<String, RawSpriteCoord>,
 }
 
-/// The `sprites.lua` art of one tree version.
+/// The art of one tree version: its sprite sheets, and the names of the standalone images that
+/// upstream draws its frames and backgrounds with.
 #[derive(Deserialize)]
 struct RawPoe1Tree {
     sprites: BTreeMap<String, RawPoe1Sheet>,
     #[serde(default)]
     extra_images: Vec<ExtraTreeImage>,
+    assets: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -79,24 +84,27 @@ fn sheet_basename(raw_filename: &str) -> Result<&str, String> {
     Ok(base)
 }
 
-/// Reads `(width, height)` from a `PNG` IHDR header when `path` is a valid `PNG`.
-fn read_png_dimensions(path: &Path) -> Option<(u32, u32)> {
-    let mut file = File::open(path).ok()?;
-    let mut hdr = [0u8; 24];
-    file.read_exact(&mut hdr).ok()?;
-    if &hdr[0..8] != b"\x89PNG\r\n\x1a\n" {
-        return None;
-    }
-    let w = u32::from_be_bytes([hdr[16], hdr[17], hdr[18], hdr[19]]);
-    let h = u32::from_be_bytes([hdr[20], hdr[21], hdr[22], hdr[23]]);
-    Some((w, h))
-}
-
 /// Parses a plain `<major>_<minor>` tree version directory name. Variant trees such as
 /// `3_25_ruthless` or `3_25_alternate` return `None`.
 fn parse_tree_version(name: &str) -> Option<(u32, u32)> {
     let (major, minor) = name.split_once('_')?;
     Some((major.parse().ok()?, minor.parse().ok()?))
+}
+
+/// The art format of `PoE 1` tree `version`. Masteries have effects from 3.16, and 3.16 and 3.17
+/// have no sheet for masteries without effects.
+fn poe1_art_format(version: &str) -> TreeArtFormat {
+    let release = parse_tree_version_prefix(version).unwrap_or((u32::MAX, 0));
+    TreeArtFormat::Poe1 {
+        plain_masteries: !((3, 16)..(3, 18)).contains(&release),
+        mastery_effects: release >= (3, 16),
+    }
+}
+
+/// The `<major>_<minor>` at the start of a tree version, also of a variant such as `3_25_ruthless`.
+fn parse_tree_version_prefix(name: &str) -> Option<(u32, u32)> {
+    let mut parts = name.split('_');
+    Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
 }
 
 /// Lists `<version>/<basename>` files in plain sibling version directories, newest first.
@@ -125,7 +133,8 @@ fn collect_sibling_sheets(tree_root: &Path, tree_version: &str, basename: &str) 
 /// Resolves a `PoE 1` sprite sheet file inside `TreeData/<ver>/`, `TreeData/`, or sibling versions.
 ///
 /// Upstream `3_30/sprites.lua` references `jewel-3.png` and `jewel-radius.png`, which are stored
-/// in `TreeData/3_29/` rather than `TreeData/3_30/`. The fallback takes the newest plain sibling
+/// in `TreeData/3_29/` rather than `TreeData/3_30/`, and `3_19/tree.lua` references the frame and
+/// background sheets of `TreeData/3_20/`. The fallback takes the newest plain sibling
 /// version whose sheet has the exact expected `(w, h)`, so a resized or variant sheet never
 /// silently replaces it.
 fn resolve_poe1_sheet(
@@ -146,7 +155,7 @@ fn resolve_poe1_sheet(
     }
     collect_sibling_sheets(&tree_root, tree_version, basename)
         .into_iter()
-        .find(|candidate| read_png_dimensions(candidate) == Some((expected_w, expected_h)))
+        .find(|candidate| image_size(candidate) == Some((expected_w, expected_h)))
         .ok_or_else(|| {
             format!(
                 "missing PoE 1 sprite sheet '{basename}' ({expected_w}x{expected_h}) under {}",
@@ -286,8 +295,9 @@ pub(crate) fn export_poe1_assets(
     let legion = export_poe1_legion_sprites(&raw.legion_sprites, pob_src, out_dir)?;
     let mut trees = BTreeMap::new();
     for (version, raw_tree) in raw.trees {
-        let sprites = export_poe1_tree_sprites(&version, &raw_tree, &legion, pob_src, out_dir)?;
-        check_tree_sprites(Game::Poe1, &version, TreeArtFormat::Poe1, &sprites)?;
+        let mut sprites = export_poe1_tree_sprites(&version, &raw_tree, &legion, pob_src, out_dir)?;
+        add_standalone_art(&version, &raw_tree.assets, &mut sprites, pob_src, out_dir)?;
+        check_tree_sprites(Game::Poe1, &version, poe1_art_format(&version), &sprites)?;
         let art = TreeVersionArt {
             sprites,
             extra_images: raw_tree.extra_images,

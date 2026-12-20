@@ -7,8 +7,8 @@ mod header;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, IntoElement, Render, Subscription, Window, div, prelude::*,
-    px,
+    AnyElement, App, Context, Entity, EventEmitter, IntoElement, Render, Subscription, Window, div,
+    prelude::*, px,
 };
 use pob_build::{LoadoutSelection, SetKind};
 use pob_session::BuildView;
@@ -17,8 +17,8 @@ use rubigo::{Select, SelectEntry, SelectEvent};
 
 use super::ComparedBuilds;
 use crate::session::SessionController;
-use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::toolbar::version::TreeVersionState;
+use crate::tabs::tree::{TreeTab, TreeTabEvent};
 
 /// The tree set drop-down of one build, with the IDs of its entries.
 struct SpecSelect {
@@ -60,7 +60,7 @@ impl SpecSelect {
 struct Trees {
     active: Entity<TreeTab>,
     compared: Entity<TreeTab>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 /// The Tree view of the Compare tab. Its trees load when the view first shows.
@@ -75,6 +75,8 @@ pub(crate) struct CompareTree {
     compared_version: TreeVersionState,
     _subscriptions: Vec<Subscription>,
 }
+
+impl EventEmitter<TreeTabEvent> for CompareTree {}
 
 impl CompareTree {
     /// The view of the builds of `model`.
@@ -178,6 +180,9 @@ impl CompareTree {
             _subscriptions: [
                 cx.observe(&active, |_, _, cx| cx.notify()),
                 cx.observe(&compared, |_, _, cx| cx.notify()),
+                cx.subscribe(&active, |_, _, event: &TreeTabEvent, cx| {
+                    cx.emit(event.clone());
+                }),
             ],
             active,
             compared,

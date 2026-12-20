@@ -12,7 +12,7 @@ use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, SpriteRect};
 use crate::support::{build_dx10_dds, wrap_zstd_raw};
 
 /// The `sprites.lua` art of one `PoE 1` tree version. The sheets are `skills-3.png` of the version
-/// and `jewel-3.png`, which only plain `3_29` has.
+/// and `jewel-3.png`, which only plain `3_29` has. It names no standalone images.
 const POE1_TREE_JSON: &str = r#"{
   "sprites": {
     "normalActive": {
@@ -26,7 +26,8 @@ const POE1_TREE_JSON: &str = r#"{
       "coords": { "JewelBlue": { "x": 0, "y": 0, "w": 2, "h": 2 } }
     }
   },
-  "extra_images": [{ "x": 1.0, "y": 2.0, "image": "Art/Str.png" }]
+  "extra_images": [{ "x": 1.0, "y": 2.0, "image": "Art/Str.png" }],
+  "assets": []
 }"#;
 
 /// The other `PoE 1` categories that the tree view needs. The fixture puts them on `skills-3.png`.

@@ -137,8 +137,8 @@ fn xml_and_share_code_export_refresh_spec_urls_and_player_stats() -> TestResult 
         </Build><Tree activeSpec="1">
             <Spec title="Main" treeVersion="3_30" classId="1" nodes="1,2">
                 <URL>https://example.com/stale</URL></Spec>
-            <Spec title="MissingClass" nodes="1,2"><URL>{node_2_url}</URL></Spec>
-            <Spec title="OtherNodes" nodes="1,3"><URL>{node_2_url}</URL></Spec>
+            <Spec title="MissingClass" treeVersion="3_30" nodes="1,2"><URL>{node_2_url}</URL></Spec>
+            <Spec title="OtherNodes" treeVersion="3_30" nodes="1,3"><URL>{node_2_url}</URL></Spec>
         </Tree></PathOfBuilding>"#,
     ))?;
     let before_edit = BuildDocument::parse(&state.export_build_xml()?)?;

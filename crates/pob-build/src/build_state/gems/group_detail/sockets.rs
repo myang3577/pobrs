@@ -295,7 +295,7 @@ pub(super) mod tests {
         state.load_game_data(game_data);
         state.import_build(
             "<PathOfBuilding><Build level=\"90\" className=\"Marauder\"/>\
-             <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+             <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1\"/></Tree>\
              <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nIron Hat\n\
              Sockets: R R A R</Item><ItemSet id=\"1\"><Slot name=\"Helmet\" itemId=\"1\"/>\
              </ItemSet></Items><Skills activeSkillSet=\"1\"><SkillSet id=\"1\">\

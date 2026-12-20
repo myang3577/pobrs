@@ -6,7 +6,7 @@ use crate::{BuildError, BuildState};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const BUILD: &str = r#"<PathOfBuilding2><Build level="20" className="Sorceress" mainSocketGroup="1"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="0_5" classId="1" nodes="1,2"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" mainActiveSkill="1">
   <Gem nameSpec="Spark" skillId="SparkPlayer" level="20" enabled="true"/>
 </Skill></SkillSet></Skills>

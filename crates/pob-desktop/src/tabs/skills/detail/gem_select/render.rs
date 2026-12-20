@@ -4,11 +4,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, Context, Focusable, IntoElement, MouseButton, MouseDownEvent, ParentElement,
-    Render, Role, SharedString, Styled, Window, anchored, deferred, div, point, prelude::*, px,
-    uniform_list,
+    AnyElement, Context, Focusable, IntoElement, MouseButton, ParentElement, Render, Role,
+    SharedString, Styled, Window, anchored, deferred, div, point, prelude::*, px, uniform_list,
 };
-use pob_core::Game;
 use pob_session::views::skill_views::gem_search::{
     GemKindFilter, GemMarkDirection, GemMarkKind, GemSort, gem_mark,
 };
@@ -277,8 +275,6 @@ impl Render for GemSelect {
         let disabled = self.is_disabled();
         let show_kind_buttons = self.hovered_box && !self.open && !disabled;
         let show_sorting = self.open && self.ranking.loading;
-        let has_gem = self.current_gem.is_some();
-        let is_poe2 = self.session.read(cx).active_game() == Game::Poe2;
 
         div()
             .id(SharedString::from(format!(
@@ -307,18 +303,6 @@ impl Render for GemSelect {
                         this.show_all_kinds(cx);
                     } else {
                         this.open_dropdown(None, cx);
-                    }
-                }),
-            )
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                    if is_poe2 && event.modifiers.shift && has_gem {
-                        cx.stop_propagation();
-                        cx.emit(GemSelectEvent::OpenPlannerNote);
-                    } else if !disabled {
-                        cx.stop_propagation();
-                        this.focus_input(window, cx);
                     }
                 }),
             )

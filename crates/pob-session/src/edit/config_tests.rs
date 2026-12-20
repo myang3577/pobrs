@@ -14,7 +14,7 @@ fn loaded_state_with_config(config_set: &str) -> Result<BuildSession, Box<dyn st
     let state = loaded_state()?;
     state.import_build(&format!(
         r#"<PathOfBuilding><Build level="30" className="Marauder"/>
-<Tree activeSpec="1"><Spec classId="1" ascendClassId="0" nodes="1"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" ascendClassId="0" nodes="1"/></Tree>
 <Config activeConfigSet="1"><ConfigSet id="1">{config_set}</ConfigSet></Config></PathOfBuilding>"#
     ))?;
     Ok(state)

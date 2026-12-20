@@ -30,7 +30,7 @@ fn state(nodes: &str) -> Result<BuildState, Box<dyn std::error::Error>> {
     )?);
     state.import_build(&format!(
         "<PathOfBuilding><Build level=\"90\" className=\"Scion\" ascendClassName=\"Ascendant\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"0\" ascendClassId=\"1\" nodes=\"{nodes}\"/>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"0\" ascendClassId=\"1\" nodes=\"{nodes}\"/>\
          </Tree></PathOfBuilding>"
     ))?;
     Ok(state)
