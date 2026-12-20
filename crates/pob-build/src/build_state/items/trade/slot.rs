@@ -4,7 +4,7 @@
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_poe1::calc::ReplacedJewel;
 
-use super::unique::{TradePlace, TradeUnique};
+use super::unique::TradeUnique;
 use crate::build_state::edit::{active_spec_mut, not_found};
 use crate::build_state::items::{assign_item_slot, new_raw_item, next_item_id, validate_item_text};
 use crate::evaluate::evaluate_with_replaced_jewel;
@@ -55,8 +55,8 @@ pub(super) fn evaluate_in_slot(
 
 impl BuildState {
     /// Adds the item `raw_text` of a listing of a search for `target` to the build, and equips
-    /// it where the search rated it, as one edit (upstream "Import Item"). A Megalomaniac goes
-    /// into the jewel socket that a Watcher's Eye would take; without one it is only added.
+    /// it where the search rated it, as one edit (upstream "Import Item"). A unique goes where
+    /// [`TradeUnique::equip_slot`] puts it; without such a place it is only added.
     ///
     /// # Errors
     ///
@@ -74,14 +74,7 @@ impl BuildState {
                 let game_data = self
                     .game_data(doc.game)
                     .ok_or(BuildError::GameDataNotLoaded(doc.game))?;
-                let place = match unique {
-                    TradeUnique::Megalomaniac => TradeUnique::WatchersEye.place(doc, game_data),
-                    _ => unique.place(doc, game_data),
-                };
-                match place {
-                    Ok(TradePlace::Slot(slot)) => Some(slot),
-                    Ok(TradePlace::Nodes) | Err(_) => None,
-                }
+                unique.equip_slot(doc, game_data)
             }
         };
         self.recorded(|state| {

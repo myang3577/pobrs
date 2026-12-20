@@ -10,6 +10,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 use super::slot::TradeSlot;
 use super::stat_weights::{TradeStatChange, TradeStatWeight, stat_changes, weighted_ratio};
 use crate::build_state::edit::active_spec_mut;
+use crate::build_state::items::craft::validate_cluster_destination_socket;
 use crate::build_state::passive::spec_and_tree;
 use crate::{BuildError, GameData, UnifiedCalcOutput, evaluate_build};
 
@@ -145,6 +146,46 @@ impl TradeUnique {
             }
         }
     }
+
+    /// Where Equip puts a listing of the item, if it fits somewhere without taking the place of
+    /// another jewel. A `PoE` 1 Megalomaniac is a Medium Cluster Jewel, which fits only a free
+    /// expansion socket that is large enough (upstream `IsItemValidForSlot`). A `PoE` 2
+    /// Megalomaniac goes where a Watcher's Eye goes, and the other items where the search rated
+    /// them.
+    pub(super) fn equip_slot(self, doc: &BuildDocument, game_data: &GameData) -> Option<TradeSlot> {
+        let place = match (self, doc.game) {
+            (Self::Megalomaniac, Game::Poe1) => {
+                return free_cluster_socket(doc, game_data, "Medium Cluster Jewel")
+                    .map(TradeSlot::Socket);
+            }
+            (Self::Megalomaniac, Game::Poe2) => Self::WatchersEye.place(doc, game_data),
+            _ => self.place(doc, game_data),
+        };
+        match place {
+            Ok(TradePlace::Slot(slot)) => Some(slot),
+            Ok(TradePlace::Nodes) | Err(_) => None,
+        }
+    }
+}
+
+/// The first allocated expansion socket without a jewel that a cluster jewel of `base_name`
+/// fits.
+fn free_cluster_socket(doc: &BuildDocument, game_data: &GameData, base_name: &str) -> Option<u32> {
+    let (spec, tree) = spec_and_tree(doc, game_data).ok()?;
+    let jewel = game_data
+        .data
+        .cluster_jewels
+        .iter()
+        .find(|jewel| jewel.base_name == base_name)?;
+    let mut sockets: Vec<u32> = spec
+        .nodes
+        .iter()
+        .copied()
+        .filter(|id| !spec.sockets.contains_key(id))
+        .filter(|id| validate_cluster_destination_socket(doc, Some(tree), *id, jewel).is_ok())
+        .collect();
+    sockets.sort_unstable();
+    sockets.first().copied()
 }
 
 /// The notable that a Megalomaniac mod line adds: `1 Added Passive Skill is <name>` names a

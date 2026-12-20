@@ -9,7 +9,9 @@ use pob_fixtures::item_base;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::build_state::passive::cluster_tests::{CLUSTER_XML, cluster_data};
 use crate::edit_tests::state_with;
+use crate::evaluate::active_spec;
 use crate::tests::game_data;
 use crate::{BuildError, BuildState, CancelToken};
 
@@ -253,5 +255,58 @@ fn a_listing_goes_into_the_slot_of_its_search_in_one_edit() -> TestResult {
             .iter()
             .all(|item| item.id != id)
     );
+    Ok(())
+}
+
+/// The build of [`CLUSTER_XML`] with a Medium Cluster Jewel in the cluster jewel data, and the
+/// large expansion socket 2491 allocated and holding a jewel when `occupied`.
+fn cluster_build(occupied: bool) -> Result<BuildState, Box<dyn std::error::Error>> {
+    let mut data = cluster_data()?;
+    data.data.cluster_jewels = serde_json::from_value(json!([
+        {"base_name": "Medium Cluster Jewel", "size": "Medium", "min_nodes": 4, "max_nodes": 6,
+         "max_notables": 2, "max_sockets": 1, "skills": []}
+    ]))?;
+    let mut state = BuildState::new();
+    state.load_game_data(data);
+    let xml = if occupied {
+        CLUSTER_XML.to_owned()
+    } else {
+        CLUSTER_XML.replace(
+            "<Sockets><Socket nodeId=\"2491\" itemId=\"1\"/></Sockets>",
+            "",
+        )
+    };
+    state.import_build(&xml)?;
+    Ok(state)
+}
+
+const MEGALOMANIAC: &str = "Rarity: UNIQUE\nMegalomaniac\nMedium Cluster Jewel\nImplicits: 0\n\
+    Adds 4 Passive Skills\n1 Added Passive Skill is Dread March";
+
+fn socket_item(state: &BuildState, node: u32) -> Result<Option<u32>, Box<dyn std::error::Error>> {
+    let spec = active_spec(state.active_build_ref()?).ok_or("no tree spec")?;
+    Ok(spec.sockets.get(&node).copied())
+}
+
+#[test]
+fn a_poe1_megalomaniac_goes_only_into_a_free_expansion_socket() -> TestResult {
+    let target = TradeTarget::Unique(TradeUnique::Megalomaniac);
+    // The jewel in the first socket stays, and the Megalomaniac is only added.
+    let mut state = cluster_build(true)?;
+    let id = state.add_trade_item(MEGALOMANIAC, &target)?;
+    assert_eq!(socket_item(&state, 2491)?, Some(1));
+    let spec = active_spec(state.active_build_ref()?).ok_or("no tree spec")?;
+    assert!(spec.sockets.values().all(|item| *item != id));
+    assert!(
+        state
+            .active_build_ref()?
+            .items
+            .iter()
+            .any(|item| item.id == id)
+    );
+    // A free large socket takes the medium jewel.
+    let mut state = cluster_build(false)?;
+    let id = state.add_trade_item(MEGALOMANIAC, &target)?;
+    assert_eq!(socket_item(&state, 2491)?, Some(id));
     Ok(())
 }
