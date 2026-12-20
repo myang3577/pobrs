@@ -7,10 +7,12 @@ pub mod cli;
 #[cfg(feature = "game-files")]
 mod data_files;
 #[cfg(feature = "game-files")]
-pub(crate) use data_files::lua_number;
+pub(crate) use data_files::{Misc, extract_misc, lua_number};
 pub mod data_parity;
 #[cfg(feature = "game-files")]
 mod descriptions;
+#[cfg(feature = "game-files")]
+pub(crate) use descriptions::csd_format::format_general;
 #[cfg(feature = "game-files")]
 pub(crate) use descriptions::csd_line::sanitise_text;
 #[cfg(feature = "game-files")]
@@ -24,6 +26,8 @@ mod monsters;
 pub mod pins;
 #[cfg(feature = "game-files")]
 mod skills;
+#[cfg(feature = "game-files")]
+pub(crate) use skills::StatMap;
 #[cfg(feature = "game-files")]
 mod small;
 #[cfg(feature = "game-files")]

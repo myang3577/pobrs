@@ -22,8 +22,7 @@ use crate::rule_tables::{game_dir, read_text};
 pub(super) use self::directives::validate_directives;
 pub(super) use self::global::GlobalTables;
 pub(super) use self::references::validate_references;
-pub(in crate::extract) use self::stat_map::StatMap;
-pub(super) use self::stat_map::merge as merge_stat_map;
+pub(crate) use self::stat_map::StatMap;
 
 /// The folder of the skill templates of `game` in `data_src`. The skill export runs their
 /// directives on the game tables.

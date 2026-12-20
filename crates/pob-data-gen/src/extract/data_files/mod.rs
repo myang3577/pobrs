@@ -11,6 +11,8 @@ mod misc;
 mod runes;
 mod viscera;
 
+pub(crate) use self::misc::{Misc, extract as extract_misc};
+
 use pob_core::Game;
 use pob_game_files::DatTable;
 use serde::Serialize;
