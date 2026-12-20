@@ -186,9 +186,15 @@ impl ItemsTab {
     /// The card of the target of `preview`, with its stat changes.
     pub(super) fn preview_card(&self, preview: &ItemPreview, cx: &App) -> Option<ItemCardView> {
         let target = preview.target()?;
-        let mut card = ItemCardView::new(target.raw.clone(), preview.card().cloned())
+        let computed = preview.card().cloned();
+        let base_name = target.base.as_ref().map(|(name, _)| name.as_str());
+        let base_id = computed.as_ref().and_then(|card| card.base_id.as_deref());
+        let art =
+            super::display::active_item_art(&self.session, &target.raw, base_name, base_id, cx);
+        let mut card = ItemCardView::new(target.raw.clone(), computed)
             .id("items-hover-card")
             .manifest(self.manifest(cx))
+            .item_art(art)
             .diffs(preview.diffs())
             .skills(preview.skills());
         if let Some((base_name, base_lines)) = &target.base {

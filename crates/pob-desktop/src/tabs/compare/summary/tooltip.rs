@@ -18,6 +18,7 @@ use rubigo::layers;
 
 use super::CompareSummary;
 use super::report::has_tooltip;
+use crate::assets::item_art::card_manifests;
 use crate::widgets::item_card::ItemCardView;
 use crate::widgets::passive_tooltip::{HeaderSlices, PassiveTooltip};
 
@@ -103,7 +104,16 @@ impl CompareSummary {
             }
             (ComparePowerCategory::Item, _, Some(item_id)) => {
                 let raw = compared_item_raw(compared, item_id)?;
-                Some(ItemCardView::new(raw, None).into_any_element())
+                let (manifest, art) = {
+                    let session = self.model.read(cx).session().read(cx);
+                    card_manifests(session.build_session(), game, raw, None, None)
+                };
+                Some(
+                    ItemCardView::new(raw, None)
+                        .manifest(manifest)
+                        .item_art(art)
+                        .into_any_element(),
+                )
             }
             _ => None,
         }

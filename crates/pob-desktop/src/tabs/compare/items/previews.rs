@@ -9,6 +9,7 @@ use pob_session::views::compare::items::ItemRow;
 use rubigo::Theme;
 
 use super::{CompareItems, HoverTarget};
+use crate::assets::item_art::card_manifests;
 use crate::widgets::form::error_banner;
 use crate::widgets::item_card::{ItemCardView, Placement, floating_at};
 use crate::widgets::stat_deltas::render_stat_deltas;
@@ -116,14 +117,15 @@ impl CompareItems {
         let card = primary
             .then(|| build.item_cards.get(&side.id).cloned())
             .flatten();
-        let manifest = {
+        let (manifest, art) = {
             let session = self.model.read(cx).session().read(cx);
-            session
-                .build_session()
-                .assets()
-                .game_asset_manifest(build.game)
-                .ok()
-                .flatten()
+            card_manifests(
+                session.build_session(),
+                build.game,
+                &side.raw,
+                None,
+                card.as_ref().and_then(|card| card.base_id.as_deref()),
+            )
         };
         Some(
             div()
@@ -132,7 +134,8 @@ impl CompareItems {
                 .child(
                     ItemCardView::new(side.raw.clone(), card)
                         .id("compare-item-card")
-                        .manifest(manifest),
+                        .manifest(manifest)
+                        .item_art(art),
                 ),
         )
     }

@@ -19,6 +19,7 @@ use super::super::ItemsTab;
 use super::super::drag::{DraggedItem, drag_ghost};
 use super::super::hover::{HoverPlace, probe, tagged};
 use crate::assets::asset_path;
+use crate::assets::item_art::{item_art_asset_path, render_item_art_thumb};
 use crate::widgets::item_card::item_name_color;
 
 /// Height of the scrolling pool and shared lists (`19.25rem`).
@@ -167,7 +168,7 @@ impl ItemsTab {
         });
         let rows: Vec<AnyElement> = visible
             .iter()
-            .map(|item| self.render_pool_row(item, can_edit, cx))
+            .map(|item| self.render_pool_row(item, can_edit, window, cx))
             .collect();
         let hovered = matches!(self.hover.place, Some((HoverPlace::Pool(_), ..)));
         let card = hovered
@@ -206,19 +207,58 @@ impl ItemsTab {
             .into_any_element()
     }
 
+    fn pool_row_icon(
+        &self,
+        game: Game,
+        item: &BuildItemView,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let (has_item_art, art_path) = {
+            let session = self.session.read(cx).build_session();
+            let has_manifest = session
+                .assets()
+                .item_art_manifest(game)
+                .ok()
+                .flatten()
+                .is_some();
+            let path = has_manifest
+                .then(|| {
+                    item_art_asset_path(
+                        session,
+                        game,
+                        &item.raw,
+                        Some(&item.craft_state.base_name),
+                        item.base_id.as_deref(),
+                    )
+                })
+                .flatten();
+            (has_manifest, path)
+        };
+        if has_item_art {
+            art_path
+                .as_ref()
+                .and_then(|path| render_item_art_thumb(path, 20., window, cx))
+        } else {
+            row_icon(game, build_item_icon(game, item), cx, self)
+        }
+    }
+
     fn render_pool_row(
         &self,
         item: &BuildItemView,
         can_edit: bool,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let Some(build) = self.build(cx) else {
+        let Some((game, suffix)) = self.build(cx).map(|build| {
+            let socketed = socketed_ids(&build.jewel_sockets);
+            (build.game, usage_suffix(item, &build.sets, &socketed))
+        }) else {
             return div().into_any_element();
         };
-        let game = build.game;
+        let icon = self.pool_row_icon(game, item, window, cx);
         let theme = Theme::get(cx);
-        let socketed = socketed_ids(&build.jewel_sockets);
-        let suffix = usage_suffix(item, &build.sets, &socketed);
         let id = item.id;
         let bounds = Rc::clone(&self.pool.list_bounds);
         let click_item = item.clone();
@@ -229,7 +269,6 @@ impl ItemsTab {
             name: item.name.clone(),
             slots: item.compatible_slots.clone(),
         };
-        let icon = row_icon(game, build_item_icon(game, item), cx, self);
         let row = list_row(
             SharedString::from(format!("pool-row-{id}")),
             self.pool.selected == Some(id),

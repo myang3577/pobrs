@@ -1,4 +1,9 @@
-//! GPUI [`AssetSource`] backed by the process-wide [`pob_session::assets::AssetStore`].
+//! GPUI [`AssetSource`] backed by the process-wide [`pob_session::assets::AssetStore`], and the
+//! lazy decoded item art cache.
+
+pub mod item_art;
+#[cfg(test)]
+mod item_art_tests;
 
 use std::borrow::Cow;
 

@@ -22,6 +22,7 @@ use super::ItemsTab;
 use super::hover::BoundsCell;
 use super::select::choice::{self, Choice};
 use super::select::option_tooltips::OptionTooltips;
+use crate::assets::item_art::item_art_cache;
 use crate::dialogs::planner_note::{PlannerNoteEvent, PlannerNoteModal};
 use crate::session::SessionController;
 use crate::tabs::tree::raster::SocketPreview;
@@ -137,10 +138,12 @@ impl ItemsTab {
     ) -> Entity<Select> {
         let (session, owner) = (session.clone(), cx.entity().downgrade());
         let tooltips = tooltips.clone();
+        let art_cache = item_art_cache(cx);
         cx.new(|cx| {
             let select = Select::new(id, Vec::new(), cx)
                 .aria_label(aria_label)
-                .dim_when_disabled(false);
+                .dim_when_disabled(false)
+                .image_cache(art_cache);
             tooltips.attach(select, session, owner, cx)
         })
     }

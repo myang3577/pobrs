@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, Div, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, Styled, Window, div, prelude::FluentBuilder, px, rgb,
+    RenderOnce, SharedString, Styled, Window, div, prelude::FluentBuilder, px, rgb,
 };
 use pob_core::item::card::ItemCard;
 use pob_data_gen::assets::GameAssetManifest;
@@ -30,6 +30,7 @@ pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
 pub use self::preview::{COMPARE_DELAY, ItemPreview, PreviewTarget, delayed_query};
 use self::sections::CardExtras;
+use crate::assets::item_art::render_item_art_card;
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 
 /// Card text size (`13px`).
@@ -87,6 +88,7 @@ pub struct ItemCardView {
     ranges: bool,
     diffs: Vec<ItemDiffSection>,
     manifest: Option<Arc<GameAssetManifest>>,
+    item_art: Option<SharedString>,
     toggle: Option<LineToggle>,
     bordered: bool,
     extras: CardExtras,
@@ -104,6 +106,7 @@ impl ItemCardView {
             ranges: false,
             diffs: Vec::new(),
             manifest: None,
+            item_art: None,
             toggle: None,
             bordered: true,
             extras: CardExtras::default(),
@@ -138,6 +141,12 @@ impl ItemCardView {
     /// The game asset manifest, for the header art, the separators, and the badges.
     pub fn manifest(mut self, manifest: Option<Arc<GameAssetManifest>>) -> Self {
         self.manifest = manifest;
+        self
+    }
+
+    /// Canonical GPUI asset path of the item's 2D art, shown below the rarity header when loaded.
+    pub fn item_art(mut self, path: Option<SharedString>) -> Self {
+        self.item_art = path;
         self
     }
 
@@ -194,13 +203,30 @@ fn block(art: bool, color: Hsla) -> Div {
 }
 
 impl RenderOnce for ItemCardView {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let item_art = self
+            .item_art
+            .as_ref()
+            .and_then(|path| render_item_art_card(path, window, cx));
         let theme = Theme::get(cx);
         let display = self.display();
         let color = rarity_color(display.rarity, display.art_rarity);
         let art = CardArt::of(self.manifest.as_deref(), &display);
         let has_art = art.header.is_some();
         let mut parts: Vec<AnyElement> = vec![header::render(&display, art.header.as_ref(), color)];
+        if let Some(item_art) = item_art {
+            parts.push(
+                div()
+                    .w_full()
+                    .flex()
+                    .justify_center()
+                    .items_center()
+                    .pt(px(6.))
+                    .pb(px(4.))
+                    .child(item_art)
+                    .into_any_element(),
+            );
+        }
         let separator = || art.separator.clone().map(header::separator);
         let line_toggle = (&self.id, self.toggle.as_ref());
         let blocks = sections::blocks(&display, line_toggle, self.extras, theme);

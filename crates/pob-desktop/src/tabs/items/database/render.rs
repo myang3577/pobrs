@@ -19,6 +19,7 @@ use super::super::hover::probe;
 use super::picker::Picker;
 use super::{DatabaseBrowser, DatabaseEvent, ListState};
 use crate::assets::asset_path;
+use crate::assets::item_art::{item_art_asset_path, render_item_art_thumb};
 use crate::widgets::colors;
 use crate::widgets::item_card::{ItemCardView, PreviewTarget, floating_card, item_name_color};
 
@@ -214,7 +215,7 @@ impl DatabaseBrowser {
         let rows: Vec<AnyElement> = drawn_rows(picker, window)
             .filter_map(|at| {
                 let index = *picker.rows.get(at)?;
-                Some(self.render_row(picker.kind, at, index, &items[index], cx))
+                Some(self.render_row(picker.kind, at, index, &items[index], window, cx))
             })
             .collect();
         let hovered = self.hovered.is_some_and(|(kind, _)| kind == picker.kind);
@@ -244,15 +245,43 @@ impl DatabaseBrowser {
         at: usize,
         index: usize,
         item: &CatalogItem,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let game = self.game;
         let can_edit = self.session.read(cx).build().is_some();
-        let key = match game {
-            Game::Poe1 => item_type_icon(&item.item_type),
-            Game::Poe2 => poe2_item_type_icon(&item.item_type),
+        let (has_item_art, art_path) = {
+            let build_session = self.session.read(cx).build_session();
+            let has_manifest = build_session
+                .assets()
+                .item_art_manifest(game)
+                .ok()
+                .flatten()
+                .is_some();
+            let path = has_manifest
+                .then(|| {
+                    item_art_asset_path(
+                        build_session,
+                        game,
+                        &item.raw,
+                        Some(&item.base_name),
+                        item.base_id.as_deref(),
+                    )
+                })
+                .flatten();
+            (has_manifest, path)
         };
-        let icon = self.row_icon(key, cx);
+        let icon = if has_item_art {
+            art_path
+                .as_ref()
+                .and_then(|path| render_item_art_thumb(path, 18., window, cx))
+        } else {
+            let key = match game {
+                Game::Poe1 => item_type_icon(&item.item_type),
+                Game::Poe2 => poe2_item_type_icon(&item.item_type),
+            };
+            self.row_icon(key, cx)
+        };
         #[expect(clippy::cast_precision_loss, reason = "Row positions are small.")]
         let y = at as f32 * ROW_HEIGHT;
         let raw = item.raw.clone();
@@ -411,17 +440,20 @@ impl DatabaseBrowser {
 
     fn render_card(&self, picker: &Picker, window: &Window, cx: &gpui::App) -> Option<AnyElement> {
         let target = self.preview.target()?;
-        let manifest = self
-            .session
-            .read(cx)
-            .build_session()
+        let computed = self.preview.card().cloned();
+        let build_session = self.session.read(cx).build_session();
+        let manifest = build_session
             .assets()
             .game_asset_manifest(self.game)
             .ok()
             .flatten();
-        let mut card = ItemCardView::new(target.raw.clone(), self.preview.card().cloned())
+        let base_name = target.base.as_ref().map(|(name, _)| name.as_str());
+        let base_id = computed.as_ref().and_then(|card| card.base_id.as_deref());
+        let art = item_art_asset_path(build_session, self.game, &target.raw, base_name, base_id);
+        let mut card = ItemCardView::new(target.raw.clone(), computed)
             .id("db-hover-card")
             .manifest(manifest)
+            .item_art(art)
             .ranges(picker.kind == DatabaseKind::Unique)
             .database(true)
             .diffs(self.preview.diffs())

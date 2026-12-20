@@ -48,6 +48,7 @@ fn pool_item(spec: &Spec<'_>) -> BuildItemView {
     };
     BuildItemView {
         item_type: None,
+        base_id: None,
         id: spec.id,
         title: format!("{} — {}", spec.name, spec.base),
         name: super::item_name(&raw),

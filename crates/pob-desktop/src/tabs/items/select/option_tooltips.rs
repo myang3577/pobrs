@@ -20,6 +20,7 @@ use pob_data_gen::assets::GameAssetManifest;
 use pob_session::{BuildSession, SessionError};
 use rubigo::{Select, SelectEvent, Theme};
 
+use crate::assets::item_art::item_art_asset_path;
 use crate::session::SessionController;
 use crate::widgets::item_card::{COMPARE_DELAY, ItemCardView, ItemDiffSection, delayed_query};
 use crate::widgets::stat_deltas::render_stat_diff_section;
@@ -176,11 +177,24 @@ fn tooltip<V: 'static>(
     let diffs = diffs.unwrap_or_default();
     let theme = Theme::get(cx);
     Some(match option {
-        TooltipOption::Item { raw, card, .. } => ItemCardView::new(raw, card.map(|card| *card))
-            .id("option-item-card")
-            .manifest(manifest)
-            .diffs(diffs)
-            .into_any_element(),
+        TooltipOption::Item { raw, card, .. } => {
+            let art = {
+                let session = owner.0.read(cx);
+                item_art_asset_path(
+                    session.build_session(),
+                    session.active_game(),
+                    &raw,
+                    None,
+                    card.as_deref().and_then(|card| card.base_id.as_deref()),
+                )
+            };
+            ItemCardView::new(raw, card.map(|card| *card))
+                .id("option-item-card")
+                .manifest(manifest)
+                .item_art(art)
+                .diffs(diffs)
+                .into_any_element()
+        }
         TooltipOption::Modifier { lines, .. } => {
             let deltas: Vec<PreviewStatDelta> = diffs
                 .into_iter()

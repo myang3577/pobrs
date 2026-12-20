@@ -14,6 +14,7 @@ use pob_core::Game;
 use pob_session::views::calcs_tab::NodePreview;
 use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme, layers};
 
+use crate::assets::item_art::item_art_asset_path;
 use crate::session::SessionController;
 use crate::widgets::breakdown::art::{BreakdownArt, render_cell_tooltip};
 use crate::widgets::breakdown::{BreakdownOptions, CellTooltipHover, render_breakdown_parts};
@@ -254,18 +255,30 @@ impl BreakdownPopup {
             let session = self.session.read(cx);
             let build = session.build()?;
             let item = build.all_items.iter().find(|item| item.id == item_id)?;
-            let manifest = session
-                .build_session()
+            let build_session = session.build_session();
+            let manifest = build_session
                 .assets()
                 .game_asset_manifest(build.game)
                 .ok()
                 .flatten();
-            let card = ItemCardView::new(item.raw.clone(), build.item_cards.get(&item_id).cloned())
+            let computed = build.item_cards.get(&item_id).cloned();
+            let art = item_art_asset_path(
+                build_session,
+                build.game,
+                &item.raw,
+                Some(&item.craft_state.base_name),
+                computed
+                    .as_ref()
+                    .and_then(|card| card.base_id.as_deref())
+                    .or(item.base_id.as_deref()),
+            );
+            let card = ItemCardView::new(item.raw.clone(), computed)
                 .base(
                     item.craft_state.base_name.clone(),
                     item.craft_state.base_lines.clone(),
                 )
-                .manifest(manifest);
+                .manifest(manifest)
+                .item_art(art);
             let card = div()
                 .debug_selector(|| "calcs-breakdown-item-card".to_owned())
                 .child(card);

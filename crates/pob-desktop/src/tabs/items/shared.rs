@@ -15,6 +15,7 @@ use super::confirm::ConfirmAction;
 use super::drag::{DraggedItem, drag_ghost};
 use super::hover::{BoundsCell, HoverPlace, probe};
 use super::pool::{LIST_MAX_HEIGHT, is_delete_key, list_row, list_section};
+use crate::assets::item_art::{item_art_asset_path, render_item_art_thumb};
 use crate::session::{SessionController, SharedItemList};
 use crate::widgets::colors;
 use crate::widgets::item_card::item_name_color;
@@ -221,7 +222,7 @@ impl ItemsTab {
             .shared
             .items
             .iter()
-            .map(|entry| self.render_shared_row(entry, cx))
+            .map(|entry| self.render_shared_row(entry, window, cx))
             .collect();
         let hovered = matches!(self.hover.place, Some((HoverPlace::Shared(_), ..)));
         let card = hovered
@@ -264,7 +265,12 @@ impl ItemsTab {
             .into_any_element()
     }
 
-    fn render_shared_row(&self, entry: &SharedEntry, cx: &mut Context<Self>) -> AnyElement {
+    fn render_shared_row(
+        &self,
+        entry: &SharedEntry,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let id = entry.item.id;
         let raw = entry.item.raw.clone();
         let open_raw = raw.clone();
@@ -275,6 +281,19 @@ impl ItemsTab {
             raw: raw.clone(),
             slots: entry.slots.clone(),
         };
+        let art_path = {
+            let session = self.session.read(cx);
+            item_art_asset_path(
+                session.build_session(),
+                session.active_game(),
+                &raw,
+                None,
+                None,
+            )
+        };
+        let icon = art_path
+            .as_ref()
+            .and_then(|path| render_item_art_thumb(path, 20., window, cx));
         let row = list_row(
             SharedString::from(format!("shared-row-{id}")),
             self.shared.selected == Some(id),
@@ -284,6 +303,7 @@ impl ItemsTab {
         let row = row
             .debug_selector(move || format!("shared-row-{id}"))
             .text_color(item_name_color(&raw))
+            .children(icon)
             .child(div().min_w_0().truncate().child(entry.item.name.clone()))
             .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
                 tab.set_hover(HoverPlace::Shared(id), *hovered, Rc::clone(&bounds), cx);

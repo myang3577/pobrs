@@ -14,10 +14,11 @@ use pob_session::SessionError;
 use super::super::select::{choice::Choice, option_tooltips::OptionTooltips};
 use super::{
     EditingDialog, ItemDialogEvent, apply_patch, cancel_button, card_layout, control_row,
-    dialog_body, dialog_error, footer_button, item_modal, load, preview_card, tooltip_select,
+    dialog_body, dialog_error, footer_button, item_modal, load, preview_card, preview_card_view,
+    tooltip_select,
 };
 use crate::session::SessionController;
-use crate::widgets::item_card::{ItemCardView, ItemPreview, PreviewTarget};
+use crate::widgets::item_card::{ItemPreview, PreviewTarget};
 
 /// The number of Crucible nodes.
 const NODES: usize = 5;
@@ -230,16 +231,8 @@ impl Render for CrucibleDialog {
                         ))
                 },
             ));
-        let card = self.preview.target().map(|target| {
-            let manifest = super::super::display::game_manifest(&self.session, cx);
-            div().child(
-                ItemCardView::new(target.raw.clone(), self.preview.card().cloned())
-                    .id("crucible-preview-card")
-                    .manifest(manifest)
-                    .diffs(self.preview.diffs())
-                    .skills(self.preview.skills()),
-            )
-        });
+        let card = preview_card_view(&self.preview, "crucible-preview-card", &self.session, cx)
+            .map(|card| div().child(card));
         let dialog = cx.entity().downgrade();
         item_modal("crucible-dialog", "Add Crucible Modifier to Item", cx)
             .child(

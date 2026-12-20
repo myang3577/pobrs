@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use gpui::{
     Anchor, AnyElement, App, Context, CursorStyle, Div, ElementId, FontWeight, IntoElement,
-    MouseButton, MouseDownEvent, ParentElement, Pixels, Role, Window, anchored, deferred, div, img,
+    MouseButton, MouseDownEvent, ParentElement, Pixels, Role, Window, anchored, deferred, div,
     prelude::*, px, uniform_list,
 };
 
@@ -125,9 +125,9 @@ impl Select {
         let list = uniform_list(
             list_id,
             visible_count,
-            cx.processor(move |this, range: Range<usize>, _, cx| {
+            cx.processor(move |this, range: Range<usize>, window, cx| {
                 range
-                    .map(|vis_ix| this.render_option_row(vis_ix, row_height, cx))
+                    .map(|vis_ix| this.render_option_row(vis_ix, row_height, window, cx))
                     .collect()
             }),
         )
@@ -150,103 +150,101 @@ impl Select {
         &self,
         vis_ix: usize,
         row_height: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let entry_ix = self.visible[vis_ix];
+        let option_icon = match &self.entries[entry_ix] {
+            SelectEntry::Option(option) => option
+                .icon
+                .as_ref()
+                .and_then(|path| self.render_option_icon(path, 18., window, cx)),
+            SelectEntry::Separator | SelectEntry::Heading(_) => None,
+        };
+        let theme = Theme::get(cx);
+        match &self.entries[entry_ix] {
+            SelectEntry::Separator => render_separator_row(entry_ix, row_height, theme),
+            SelectEntry::Heading(heading) => {
+                render_heading_row(entry_ix, heading, row_height, theme)
+            }
+            SelectEntry::Option(option) => {
+                self.render_selectable_row(vis_ix, entry_ix, option, option_icon, row_height, cx)
+            }
+        }
+    }
+
+    fn render_selectable_row(
+        &self,
+        vis_ix: usize,
+        entry_ix: usize,
+        option: &super::entries::SelectOption,
+        option_icon: Option<AnyElement>,
+        row_height: Pixels,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = Theme::get(cx);
-        let entry_ix = self.visible[vis_ix];
-        match &self.entries[entry_ix] {
-            SelectEntry::Separator => div()
-                .id(("select-sep", entry_ix))
-                .h(row_height)
-                .w_full()
-                .flex()
-                .items_center()
-                .px(theme.space.md)
-                .child(
+        let colors = theme.controls.list_row;
+        let icon_gap = theme.space.sm;
+        let icon = option_icon.map(|el| div().flex_none().mr(icon_gap).child(el));
+        let row = div()
+            .id(("select-opt", entry_ix))
+            .role(Role::ListBoxOption)
+            .aria_selected(self.selected == Some(entry_ix))
+            .aria_label(option.detail.as_ref().map_or_else(
+                || option.label.clone(),
+                |detail| format!("{} {detail}", option.label).into(),
+            ))
+            .h(row_height)
+            .w_full()
+            .flex()
+            .items_center()
+            .px(theme.space.md)
+            .whitespace_nowrap()
+            .overflow_hidden()
+            .children(icon)
+            .child(div().min_w_0().truncate().child(option.label.clone()))
+            .when_some(option.detail.clone(), |row, detail| {
+                row.child(
                     div()
-                        .h(theme.border.width)
-                        .w_full()
-                        .bg(theme.colors.hairline),
+                        .ml(theme.space.sm)
+                        .flex_none()
+                        .text_color(theme.colors.text_muted)
+                        .child(detail),
                 )
-                .into_any_element(),
-            SelectEntry::Heading(heading) => div()
-                .id(("select-head", entry_ix))
-                .h(row_height)
-                .w_full()
-                .flex()
-                .items_center()
-                .px(theme.space.md)
-                .text_size(theme.text.section)
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme.colors.text_dim)
-                .whitespace_nowrap()
-                .child(heading.clone())
-                .into_any_element(),
-            SelectEntry::Option(option) => {
-                let colors = theme.controls.list_row;
-                let row = div()
-                    .id(("select-opt", entry_ix))
-                    .role(Role::ListBoxOption)
-                    .aria_selected(self.selected == Some(entry_ix))
-                    .aria_label(option.detail.as_ref().map_or_else(
-                        || option.label.clone(),
-                        |detail| format!("{} {detail}", option.label).into(),
-                    ))
-                    .h(row_height)
-                    .w_full()
-                    .flex()
-                    .items_center()
-                    .px(theme.space.md)
-                    .whitespace_nowrap()
-                    .overflow_hidden()
-                    .when_some(option.icon.clone(), |row, path| {
-                        row.child(img(path).size(px(16.)).flex_none().mr(theme.space.sm))
-                    })
-                    .child(div().min_w_0().truncate().child(option.label.clone()))
-                    .when_some(option.detail.clone(), |row, detail| {
-                        row.child(
-                            div()
-                                .ml(theme.space.sm)
-                                .flex_none()
-                                .text_color(theme.colors.text_muted)
-                                .child(detail),
-                        )
-                    });
+            });
 
-                if option.disabled {
-                    return row
-                        .bg(colors.bg.disabled)
-                        .text_color(colors.text.disabled)
-                        .opacity(theme.controls.disabled_opacity)
-                        .cursor(CursorStyle::OperationNotAllowed)
-                        .into_any_element();
-                }
-
-                let active = self.highlighted == Some(vis_ix) || self.selected == Some(entry_ix);
-                row.cursor_pointer()
-                    .bg(if active {
-                        colors.bg.selected
-                    } else {
-                        colors.bg.normal
-                    })
-                    .text_color(if active {
-                        colors.text.selected
-                    } else {
-                        colors.text.normal
-                    })
-                    .on_mouse_move(cx.listener(move |this, _, _, cx| {
-                        this.set_highlighted(Some(vis_ix), false, cx);
-                    }))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, _, window, cx| {
-                            cx.stop_propagation();
-                            this.pick_entry(entry_ix, window, cx);
-                        }),
-                    )
-                    .into_any_element()
-            }
+        if option.disabled {
+            return row
+                .bg(colors.bg.disabled)
+                .text_color(colors.text.disabled)
+                .opacity(theme.controls.disabled_opacity)
+                .cursor(CursorStyle::OperationNotAllowed)
+                .into_any_element();
         }
+
+        let active = self.highlighted == Some(vis_ix) || self.selected == Some(entry_ix);
+        row.cursor_pointer()
+            .bg(if active {
+                colors.bg.selected
+            } else {
+                colors.bg.normal
+            })
+            .text_color(if active {
+                colors.text.selected
+            } else {
+                colors.text.normal
+            })
+            .on_mouse_move(cx.listener(move |this, _, _, cx| {
+                this.set_highlighted(Some(vis_ix), false, cx);
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.pick_entry(entry_ix, window, cx);
+                }),
+            )
+            .into_any_element()
     }
 
     pub(super) fn tooltip_for_entry(
@@ -273,4 +271,42 @@ impl Select {
         let entry_ix = *self.visible.get(vis_ix)?;
         self.tooltip_for_entry(entry_ix, window, cx)
     }
+}
+
+fn render_separator_row(entry_ix: usize, row_height: Pixels, theme: &Theme) -> AnyElement {
+    div()
+        .id(("select-sep", entry_ix))
+        .h(row_height)
+        .w_full()
+        .flex()
+        .items_center()
+        .px(theme.space.md)
+        .child(
+            div()
+                .h(theme.border.width)
+                .w_full()
+                .bg(theme.colors.hairline),
+        )
+        .into_any_element()
+}
+
+fn render_heading_row(
+    entry_ix: usize,
+    heading: &gpui::SharedString,
+    row_height: Pixels,
+    theme: &Theme,
+) -> AnyElement {
+    div()
+        .id(("select-head", entry_ix))
+        .h(row_height)
+        .w_full()
+        .flex()
+        .items_center()
+        .px(theme.space.md)
+        .text_size(theme.text.section)
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(theme.colors.text_dim)
+        .whitespace_nowrap()
+        .child(heading.clone())
+        .into_any_element()
 }
