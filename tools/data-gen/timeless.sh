@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Generate the PoE 1 timeless jewel tables of the local game install.
 #
-# - `export` writes the tables into `<data_dir>/timeless/` and their node index into the
-#   `timeless_index` of `<data_dir>/game-data-poe1.json`. Run it after `export:data`. It fails if
+# - `export` writes the tables into `<data_dir>/timeless/`, their node index into the
+#   `timeless_index` of `<data_dir>/game-data-poe1.json`, and the committed source
+#   `data-src/poe1/timeless/timeless_index.json`. Run it after `export:data`. It fails if
 #   the game tables do not match `legion` of the bundle.
 # - `check` writes them into a scratch folder and prints a report: the mismatches with `legion`,
 #   the export summary, and the differences of each decoded table (cells) and of the node index
-#   (sizes) from the committed ones. It changes no file of `<data_dir>`.
+#   (sizes) from the committed ones. It changes no file of `<data_dir>` or `data-src/`.
 #
 # The inputs are the GGG passive tree export (`data.json`) of the `target_tree` of
 # `docs/upstream-pins.toml`, downloaded at its `tree_art` tag, and the alternate passive tables of
 # the local game install. It reads the install only using the vendored `.datc64` schema, and the
-# installed client must be the `client_build` of the pins.
+# installed client must be the `client_build` of the pins. No upstream checkout is needed.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,18 +21,15 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$SCRIPT_DIR/pins.sh"
 
 MODE="${1:-}"
-POB_REPO_RAW="${2:-}"
-INSTALL="${3:-}"
-DATA_DIR_RAW="${4:-}"
+INSTALL="${2:-}"
+DATA_DIR_RAW="${3:-}"
 
 if [[ "$MODE" != export && "$MODE" != check ]] ||
-  [[ -z "$POB_REPO_RAW" || -z "$INSTALL" || -z "$DATA_DIR_RAW" ]]; then
-  echo "Usage: $0 <export|check> <pob_repo_path> <Content.ggpk or Steam folder> <data_dir>" >&2
+  [[ -z "$INSTALL" || -z "$DATA_DIR_RAW" ]]; then
+  echo "Usage: $0 <export|check> <Content.ggpk or Steam folder> <data_dir>" >&2
   exit 2
 fi
 
-POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
-check_pinned_checkout poe1 "$POB_REPO"
 CLIENT_BUILD="$(read_pin poe1 client_build)"
 TARGET_TREE="$(read_pin poe1 target_tree)"
 TREE_ART_REPO="$(read_pin poe1 tree_art_repo)"
@@ -60,7 +58,8 @@ curl --fail --silent --show-error --location --output "$TMP_DIR/data.json" \
 
 if [[ "$MODE" == export ]]; then
   "$DATA_GEN_BIN" export-timeless "$INSTALL" "$CLIENT_BUILD" "$TMP_DIR/data.json" \
-    "$DATA_DIR/game-data-poe1.json" "$DATA_DIR/timeless"
+    "$DATA_DIR/game-data-poe1.json" "$DATA_DIR/timeless" \
+    "$REPO_ROOT/data-src/poe1/timeless/timeless_index.json"
 else
   mkdir "$TMP_DIR/scratch"
   "$DATA_GEN_BIN" check-timeless "$INSTALL" "$CLIENT_BUILD" "$TMP_DIR/data.json" \

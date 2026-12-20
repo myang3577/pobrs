@@ -31,6 +31,9 @@ pub struct TimelessExportConfig {
     pub game_data: PathBuf,
     /// Output folder (`data/timeless`).
     pub out_dir: PathBuf,
+    /// Optional committed `timeless_index.json` source in `data-src/poe1/timeless/` to update
+    /// alongside the bundle (`None` during `check-timeless`).
+    pub index_out: Option<PathBuf>,
 }
 
 /// Summary of one table.
@@ -141,6 +144,16 @@ fn write_table(
     })
 }
 
+fn write_pending_index(path: &Path, index: &TimelessIndex) -> Result<PendingFile, String> {
+    let mut value = serde_json::to_value(index)
+        .map_err(|err| format!("failed to encode timeless_index: {err}"))?;
+    value.sort_all_objects();
+    let mut text = serde_json::to_string_pretty(&value)
+        .map_err(|err| format!("failed to serialize timeless_index: {err}"))?;
+    text.push('\n');
+    PendingFile::write(path, &text)
+}
+
 /// Computes every timeless jewel table of `tables` and writes it zlib-compressed into a staging
 /// folder, then swaps it into `out_dir` together with the bundle with the new `timeless_index`.
 ///
@@ -182,7 +195,15 @@ pub(super) fn write_tables(
         &config.game_data,
         &json_with_table(&config.game_data, "timeless_index", &index)?,
     )?;
+    let pending_index = config
+        .index_out
+        .as_deref()
+        .map(|path| write_pending_index(path, &index))
+        .transpose()?;
     let cleanup_warning = staging.swap_in(|| new_bundle.place())?;
+    if let Some(index_file) = &pending_index {
+        index_file.place()?;
+    }
     Ok(TimelessExportSummary {
         alternate_passive_count: tables.passives.len(),
         alternate_addition_count: tables.additions.len(),

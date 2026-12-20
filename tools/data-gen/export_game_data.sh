@@ -5,8 +5,8 @@
 # jewel maps) come from `data-src/<game>/`. `pob-data-gen build-uniques` builds uniques, rares,
 # Viscera, and Foulborn modifiers from `data-src/<game>/` and extracted game tables. For PoE 2, the
 # export merges runes and soul cores from Data/ModRunes.lua and replaces them with extracted runes
-# when pinned. For PoE 1, the export writes Legion and Abyss timeless jewel lookup tables to
-# <out_dir>/timeless.
+# when pinned. For PoE 1, the export keeps the committed timeless jewel lookup tables in
+# <out_dir>/timeless and reads legion and timeless_index from data-src.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -118,16 +118,10 @@ docker run --rm \
   "$IMAGE" \
   luajit /tools/export_game_data.lua
 
-# Timeless jewel lookup tables stay outside the JSON bundle. The loader reads them from the
-# `timeless` directory next to the bundle. Only PoE 1 has lookup tables: the Legion jewel types
-# (Glorious Vanity to Heroic Tragedy) and the Abyss jewel types (Tecrod to Zorath). Upstream
-# splits the larger tables into the pieces <name>.zip.part0 to <name>.zip.part9.
+# Timeless jewel lookup tables stay frozen in `<out_dir>/timeless`. Link them into the stage so
+# bundle validation checks that every required table is present next to the bundle.
 if [[ "$GAME" == "poe1" ]]; then
-  mkdir "$STAGE/timeless"
-  for name in GloriousVanity LethalPride BrutalRestraint MilitantFaith ElegantHubris HeroicTragedy \
-    AbyssTecrod AbyssUlaman AbyssKurgal AbyssAmanamu AbyssZorath; do
-    cat "$POB_REPO"/src/Data/TimelessJewelData/"$name".zip* >"$STAGE/timeless/$name.zip"
-  done
+  ln -s "$OUT_DIR/timeless" "$STAGE/timeless"
 fi
 
 # Merge the rule tables and client tables before building items so they use the bases and
@@ -150,9 +144,5 @@ fi
 "$DATA_GEN_BIN" build-uniques "$GAME" "$REPO_ROOT/data-src" "$PINS_FILE" "$INSTALL" \
   "$OUT_DIR/tree-${GAME}-${TARGET_TREE}.json" "$STAGE/mods.json" "$STAGE/extracted" "$BUNDLE"
 
-if [[ "$GAME" == "poe1" ]]; then
-  mkdir -p "$OUT_DIR/timeless"
-  mv -f "$STAGE/timeless/"*.zip "$OUT_DIR/timeless/"
-fi
 mv -f "$BUNDLE" "$OUT_DIR/$OUT_NAME"
 echo "Wrote $OUT_DIR/$OUT_NAME" >&2

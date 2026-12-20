@@ -188,12 +188,6 @@ if game == "poe2" then
 	file:write(',\n"character_skill_display_mods":', display_skills)
 	file:write(',\n"planner_mod_order":', dofile(script_dir .. "/export_planner_mod_order.lua")(load_mods, codec))
 end
--- Both games have Legion passives. Only PoE 1 has the lookup tables and their node index.
-local legion_json, index_json = dofile(script_dir .. "/export_timeless.lua")(src, codec, array, game == "poe1")
-file:write(',\n"legion":', legion_json)
-if index_json then
-	file:write(',\n"timeless_index":', index_json)
-end
 -- The staged bundle needs these keys for validation before build-uniques fills them in.
 file:write(',\n"uniques":[],\n"rares":[]')
 file:write("\n}\n")

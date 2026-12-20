@@ -341,7 +341,7 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   data-parity-<enchantments|cluster-jewels|crucible|tattoos|legion> <poe1|poe2> \
                   <install> <client-build> <upstream.json> <ledger-dir> <repo-root> | export-timeless \
                   <Content.ggpk or Steam folder> <client-build> <data.json> <game-data.json> \
-                  <out-timeless-dir> | check-timeless <Content.ggpk or Steam folder> \
+                  <out-timeless-dir> <out-index.json> | check-timeless <Content.ggpk or Steam folder> \
                   <client-build> <data.json> <committed-timeless-dir> \
                   <committed-game-data.json> <scratch-dir> | export-display <poe1|poe2> \
                   <pins.toml> <data-src> <out.json> | merge-rule-constants <poe1|poe2> \

@@ -16,16 +16,23 @@ use crate::assets::game_files::GameInstall;
 #[must_use]
 pub fn dispatch_timeless_cli(args: &[String]) -> Option<Result<Value, String>> {
     match args {
-        [cmd, install, client_build, tree_json, game_data, out_dir] if cmd == "export-timeless" => {
-            Some(run_export_timeless(
-                [install.as_str(), client_build],
-                &TimelessExportConfig {
-                    tree_json: PathBuf::from(tree_json),
-                    game_data: PathBuf::from(game_data),
-                    out_dir: PathBuf::from(out_dir),
-                },
-            ))
-        }
+        [
+            cmd,
+            install,
+            client_build,
+            tree_json,
+            game_data,
+            out_dir,
+            index_out,
+        ] if cmd == "export-timeless" => Some(run_export_timeless(
+            [install.as_str(), client_build],
+            &TimelessExportConfig {
+                tree_json: PathBuf::from(tree_json),
+                game_data: PathBuf::from(game_data),
+                out_dir: PathBuf::from(out_dir),
+                index_out: Some(PathBuf::from(index_out)),
+            },
+        )),
         [
             cmd,
             install,
@@ -54,7 +61,7 @@ fn to_json(summary: &impl serde::Serialize) -> Result<Value, String> {
 }
 
 /// Runs `export-timeless <Content.ggpk or Steam folder> <client-build> <data.json>
-/// <game-data.json> <out-dir>`.
+/// <game-data.json> <out-dir> <out-index.json>`.
 fn run_export_timeless(install: [&str; 2], config: &TimelessExportConfig) -> Result<Value, String> {
     let tables = read_timeless_game_tables(&GameInstall::parse(install)?)?;
     to_json(&export_timeless_tables(&tables, config)?)

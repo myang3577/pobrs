@@ -1,4 +1,5 @@
-//! The jewel maps: the `PoE` 1 Abyss notable names and the `PoE` 2 jewel radii.
+//! The jewel maps: the frozen timeless jewel passives and node index, the `PoE` 1 Abyss notable
+//! names, and the `PoE` 2 jewel radii.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -7,6 +8,83 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::{lua_number, read_json, read_toml};
+use crate::game_data::{LegionNodeDef, TimelessIndex, ZORATH};
+
+/// Frozen Legion passives (`timeless/legion.json`), without `abyss_notable_names`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegionSource {
+    nodes: Vec<LegionNodeDef>,
+    additions: Vec<LegionNodeDef>,
+}
+
+fn encode_legion_nodes(nodes: Vec<LegionNodeDef>) -> Result<Vec<Value>, String> {
+    nodes
+        .into_iter()
+        .map(|node| {
+            let stats = node
+                .stats
+                .into_iter()
+                .map(|stat| {
+                    Ok(json!({
+                        "fmt": stat.fmt,
+                        "index": stat.index,
+                        "key": stat.key,
+                        "max": lua_number(stat.max)?,
+                        "min": lua_number(stat.min)?,
+                    }))
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            Ok(json!({
+                "id": node.id,
+                "name": node.name,
+                "sorted_stats": node.sorted_stats,
+                "stat_lines": node.stat_lines,
+                "stats": stats,
+            }))
+        })
+        .collect()
+}
+
+/// The frozen Legion passives (`timeless/legion.json`) with `abyss_notable_names` attached.
+pub(super) fn legion(dir: &Path, abyss_notable_names: Map<String, Value>) -> Result<Value, String> {
+    let source: LegionSource = read_json(&dir.join("timeless/legion.json"))?;
+    if source.nodes.is_empty() {
+        return Err("timeless/legion.json has no node".to_owned());
+    }
+    if source.additions.is_empty() {
+        return Err("timeless/legion.json has no addition".to_owned());
+    }
+    let mut legion = Map::new();
+    legion.insert(
+        "abyss_notable_names".to_owned(),
+        Value::Object(abyss_notable_names),
+    );
+    legion.insert(
+        "additions".to_owned(),
+        Value::Array(encode_legion_nodes(source.additions)?),
+    );
+    legion.insert(
+        "nodes".to_owned(),
+        Value::Array(encode_legion_nodes(source.nodes)?),
+    );
+    Ok(Value::Object(legion))
+}
+
+/// The frozen `PoE` 1 timeless jewel node index (`timeless/timeless_index.json`).
+pub(super) fn timeless_index(dir: &Path) -> Result<Value, String> {
+    let index: TimelessIndex = read_json(&dir.join("timeless/timeless_index.json"))?;
+    if index.nodes.is_empty() {
+        return Err("timeless/timeless_index.json has no node".to_owned());
+    }
+    if index.local_to_global.len() != usize::from(ZORATH) {
+        return Err(format!(
+            "timeless/timeless_index.json has {} local_to_global tables, expected {ZORATH}",
+            index.local_to_global.len()
+        ));
+    }
+    serde_json::to_value(&index).map_err(|err| format!("failed to encode timeless_index: {err}"))
+}
 
 /// The display names of the Abyss notables by stat id (`abyss_notable_names.toml`).
 pub(super) fn abyss_notable_names(dir: &Path) -> Result<Map<String, Value>, String> {

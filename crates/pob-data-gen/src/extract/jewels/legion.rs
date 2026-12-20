@@ -1,5 +1,5 @@
 //! Extracts Legion (timeless jewel) substitute and addition passives from `PoE` 1 and `PoE` 2 game
-//! files, matching upstream `Export/Scripts/legionPassives.lua` and `export_timeless.lua`.
+//! files, matching upstream `Export/Scripts/legionPassives.lua` and `export_upstream_jewels.lua`.
 
 use std::collections::{BTreeMap, HashMap};
 

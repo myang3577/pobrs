@@ -76,6 +76,9 @@ fn committed_set(root: &Path, tables: &AlternateTables) -> Result<TimelessTableS
     let summary = export_timeless_tables(tables, &export_config(root, &set))?;
     assert_eq!(summary.tables.len(), 11);
     let mut bundle: serde_json::Value = serde_json::from_slice(&fs::read(&set.game_data)?)?;
+    let written_index: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("timeless_index.json"))?)?;
+    assert_eq!(written_index, bundle["timeless_index"]);
     let nodes = bundle["legion"]["nodes"]
         .as_array_mut()
         .ok_or("no legion nodes")?;
@@ -89,6 +92,7 @@ fn export_config(root: &Path, set: &TimelessTableSet) -> TimelessExportConfig {
         tree_json: root.join("data.json"),
         game_data: set.game_data.clone(),
         out_dir: set.tables.clone(),
+        index_out: Some(root.join("timeless_index.json")),
     }
 }
 
@@ -112,9 +116,14 @@ fn the_export_fails_on_a_legion_id_mismatch_and_keeps_the_committed_tables() -> 
     let tables = game_tables();
     let set = committed_set(temp.root(), &tables)?;
     let before = snapshot(&set)?;
+    let index_before = fs::read(temp.root().join("timeless_index.json"))?;
     let result = export_timeless_tables(&tables, &export_config(temp.root(), &set));
     assert_eq!(result.err().as_deref(), Some(MISMATCH));
     assert_eq!(snapshot(&set)?, before);
+    assert_eq!(
+        fs::read(temp.root().join("timeless_index.json"))?,
+        index_before
+    );
     Ok(())
 }
 

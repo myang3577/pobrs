@@ -65,6 +65,7 @@ pub fn check_timeless_tables(
         tree_json: config.tree_json.clone(),
         game_data: generated.game_data.clone(),
         out_dir: generated.tables.clone(),
+        index_out: None,
     };
     let inputs = ExportInputs::read(&export_config)?;
     let legion_id_mismatches = inputs.legion_id_mismatches(tables);

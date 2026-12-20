@@ -111,7 +111,7 @@ rules = ["square-access-token"]
 reason = "A monster skill id from src/Data/Spectres.lua of the pinned PathOfBuilding commit."
 
 [[rules.value]]
-paths = ["data/game-data-poe2.json", "repoctl.toml"]
+paths = ["data/game-data-poe2.json", "data-src/poe2/timeless/legion.json", "repoctl.toml"]
 secrets = [
   "additional_thorns_critical_strike_chance_permyriad_per_50_tribute",
   "feral_invocation_gain_1_energy_per_X_mana_spent",
