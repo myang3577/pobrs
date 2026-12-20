@@ -1,5 +1,7 @@
 //! The Summary view: the stats of both builds and the Compare Power Report.
 
+use std::time::Duration;
+
 use gpui::{Entity, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, point, px, size};
 use rubigo::SelectEvent;
 
@@ -109,6 +111,38 @@ fn shows_the_item_card_of_a_report_row_at_the_pointer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_cards_of_report_rows_show_the_stat_changes_of_the_active_build(cx: &mut TestAppContext) {
+    let Some(mut test) = CompareTest::open("compare_summary_changes", None, cx) else {
+        return;
+    };
+    // The compared build also has the notable `Brute` (node 2), which gives 20 Strength.
+    test.compare(&RING_XML.replace("nodes=\"\"", "nodes=\"1,2\""), "Rival");
+    test.show(CompareSubView::Summary);
+    test.choose_metric("Str");
+    let hover = |test: &mut CompareTest<'_>, row: &str| {
+        if let Some(row) = test.bounds(row) {
+            test.cx
+                .simulate_mouse_move(row.center(), None, Modifiers::default());
+            test.cx
+                .background_executor
+                .advance_clock(Duration::from_millis(200));
+            test.cx.run_until_parked();
+        }
+    };
+    // The rows sort by the change: Brute first, then the ring.
+    hover(&mut test, "compare-power-row-1");
+    assert!(
+        test.shows("compare-power-item-card: Equip in Ring 1"),
+        "the ring card shows the change of equipping it"
+    );
+    hover(&mut test, "compare-power-row-0");
+    let allocated = test.summary().read_with(test.cx, |summary, _| {
+        summary.node_preview(2).map(|preview| preview.allocated)
+    });
+    assert_eq!(allocated, Some(true), "the node card shows allocating it");
+}
+
+#[gpui::test]
 fn a_focused_row_name_shows_the_card_at_its_bottom_right(cx: &mut TestAppContext) {
     let Some(mut test) = CompareTest::open("compare_summary_focus", None, cx) else {
         return;
@@ -194,6 +228,12 @@ fn hiding_the_summary_cancels_the_report_and_showing_it_calculates_again(cx: &mu
     metric.update(test.cx, |_, cx| cx.emit(SelectEvent::Change(index)));
     let token = summary.read_with(test.cx, |summary, _| summary.report_cancel().cloned());
     assert!(token.is_some(), "the report calculates");
+    let status = summary.read_with(test.cx, |summary, _| summary.status_text());
+    assert_eq!(
+        status.as_deref(),
+        Some("Calculating... 0%"),
+        "the status shows the progress"
+    );
     test.tab
         .update(test.cx, |tab, cx| tab.show(CompareSubView::Items, cx));
     assert!(

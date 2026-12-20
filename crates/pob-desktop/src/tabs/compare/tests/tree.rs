@@ -1,8 +1,10 @@
 //! The Tree view of the Compare tab: the header of both builds, the overlay of the compared
 //! build, the side-by-side trees with the search only, the copies of the compared tree, and the
-//! edits of the compared build.
+//! edits and stat previews of the compared build.
 
-use gpui::{Entity, Modifiers, MouseButton, TestAppContext, point, px};
+use std::time::Duration;
+
+use gpui::{Entity, Modifiers, MouseButton, Pixels, TestAppContext, point, px};
 use pob_core::Game;
 
 use super::CompareTest;
@@ -240,6 +242,46 @@ fn edit_jewel_in_the_compare_active_tree_opens_the_jewel_in_items(cx: &mut TestA
     );
 }
 
+/// The window position of `Brute` (node 2) on the compared tree, in the side-by-side mode.
+fn compared_brute(test: &mut CompareTest<'_>) -> Option<(Entity<TreeTab>, gpui::Point<Pixels>)> {
+    let compared = trees(test).pop()?;
+    let at = compared.read_with(test.cx, |tab, _| {
+        let node = tab.tree.as_ref()?.build.graph.node(2)?;
+        let at = tab.view.camera()?.project(node.position);
+        #[expect(clippy::cast_possible_truncation, reason = "test view pixels")]
+        let at = point(px(at.x as f32), px(at.y as f32));
+        Some(tab.pointer.origin + at)
+    })?;
+    Some((compared, at))
+}
+
+#[gpui::test]
+fn a_node_of_the_compared_tree_shows_the_stat_changes_of_the_compared_build(
+    cx: &mut TestAppContext,
+) {
+    let Some(mut test) = open_tree("compare_tree_preview", cx) else {
+        return;
+    };
+    test.click("compare-tree-overlay");
+    let brute = compared_brute(&mut test);
+    assert!(brute.is_some(), "the compared tree shows Brute");
+    let Some((compared, at)) = brute else {
+        return;
+    };
+    test.cx.simulate_mouse_move(at, None, Modifiers::none());
+    test.cx
+        .background_executor
+        .advance_clock(Duration::from_millis(120));
+    test.cx.run_until_parked();
+    let preview = compared.read_with(test.cx, |tab, _| {
+        tab.diff
+            .preview()
+            .map(|preview| (preview.node_id, preview.allocated))
+    });
+    // The compared build has Brute and the active build does not: the preview unallocates it.
+    assert_eq!(preview, Some((2, false)));
+}
+
 #[gpui::test]
 fn a_click_on_the_compared_tree_edits_only_the_compared_build(cx: &mut TestAppContext) {
     let Some(mut test) = open_tree("compare_tree_edit", cx) else {
@@ -252,16 +294,7 @@ fn a_click_on_the_compared_tree_edits_only_the_compared_build(cx: &mut TestAppCo
         })
     };
     let before = active_nodes(&mut test);
-    let compared = trees(&mut test).pop();
-    let at = compared.and_then(|tree| {
-        tree.read_with(test.cx, |tab, _| {
-            let node = tab.tree.as_ref()?.build.graph.node(2)?;
-            let at = tab.view.camera()?.project(node.position);
-            #[expect(clippy::cast_possible_truncation, reason = "test view pixels")]
-            let at = point(px(at.x as f32), px(at.y as f32));
-            Some(tab.pointer.origin + at)
-        })
-    });
+    let at = compared_brute(&mut test).map(|(_, at)| at);
     assert!(at.is_some(), "the compared tree shows Brute");
     if let Some(at) = at {
         test.cx
