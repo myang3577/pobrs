@@ -291,17 +291,34 @@ fn inspect_assets(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(summary, out)
 }
 
+/// Parses `<version>=<dir>` arguments: the GGG passive tree export of each tree version.
+fn parse_tree_art(args: &[String]) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut tree_art = BTreeMap::new();
+    for arg in args {
+        let (version, dir) = arg
+            .split_once('=')
+            .filter(|(version, dir)| !version.is_empty() && !dir.is_empty())
+            .ok_or_else(|| format!("invalid tree art '{arg}': expected <version>=<dir>"))?;
+        if tree_art
+            .insert(version.to_owned(), PathBuf::from(dir))
+            .is_some()
+        {
+            return Err(format!("tree version {version} has more than one tree art"));
+        }
+    }
+    Ok(tree_art)
+}
+
 fn run_export_assets(
-    game_arg: &str,
-    pob_src: &str,
-    raw_json: &str,
-    out_dir: &str,
+    [game_arg, pob_src, raw_json, out_dir]: [&str; 4],
+    tree_art: &[String],
     out: &mut impl Write,
 ) -> Result<(), String> {
     let summary = export_assets(&ExportAssetsConfig {
         game: parse_game(game_arg)?,
         pob_src: PathBuf::from(pob_src),
         raw_json: PathBuf::from(raw_json),
+        tree_art: parse_tree_art(tree_art)?,
         out_dir: PathBuf::from(out_dir),
     })?;
     let val =
@@ -343,8 +360,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             let count = merge_uniques(Path::new(data), Path::new(uniques))?;
             write_json(json!({ "unique_count": count }), out)
         }
-        [cmd, game, pob_src, raw_json, out_dir] if cmd == "export-assets" => {
-            run_export_assets(game, pob_src, raw_json, out_dir, out)
+        [cmd, game, pob_src, raw_json, out_dir, tree_art @ ..] if cmd == "export-assets" => {
+            run_export_assets([game, pob_src, raw_json, out_dir], tree_art, out)
         }
         #[cfg(feature = "game-files")]
         [cmd, game, install, spec, client_build, out_dir] if cmd == "export-item-art" => {
@@ -356,7 +373,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <display.json> | inspect-assets <manifest.json> | merge-runes \
                   <game-data.json> <ModRunes.lua> | merge-uniques <game-data.json> \
                   <uniques.json> | export-assets <poe1|poe2> <pob-src> \
-                  <raw-assets.json> <out-assets-dir> | export-item-art <poe1|poe2> \
+                  <raw-assets.json> <out-assets-dir> [<tree-version>=<ggg-tree-export>...] \
+                  | export-item-art <poe1|poe2> \
                   <Content.ggpk or Steam folder> <spec.lua> <client-build> <out-items-dir>"
                 .to_owned(),
         ),

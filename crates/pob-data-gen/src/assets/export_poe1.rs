@@ -1,19 +1,20 @@
-//! `PoE 1` visual asset exporter (copies sprite sheets, legion art, UI icons, oils, portraits).
+//! `PoE 1` visual asset exporter: the tree sheets of GGG's `skilltree-export`, and the legion art,
+//! UI icons, oils, and portraits of upstream.
 
 mod conqueror_rings;
+mod skilltree_export;
 
 use std::collections::{BTreeMap, HashSet};
-use std::fs::{self, File};
-use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 use serde::Deserialize;
 
 use self::conqueror_rings::export_conqueror_rings;
+use self::skilltree_export::{TreeExport, read_tree_export};
 
 use super::export::{copy_dir_images, copy_file, sorted_dir_images};
-use super::manifest::{ExtraTreeImage, GameAssetManifest, SpriteRect, TreeSprites, TreeVersionArt};
+use super::manifest::{GameAssetManifest, SpriteRect, TreeSprites, TreeVersionArt};
 use super::required::{TreeArtFormat, check_tree_sprites};
 
 /// Prefixes of root `src/TreeData/*.png` files exported as standalone shared tree art.
@@ -40,36 +41,23 @@ struct RawSpriteCoord {
     h: u32,
 }
 
+/// A sheet of upstream `TreeData/legion/tree-legion.lua`.
 #[derive(Deserialize)]
 struct RawPoe1Sheet {
     filename: String,
     #[serde(default)]
-    w: u32,
-    #[serde(default)]
-    h: u32,
-    #[serde(default)]
     coords: BTreeMap<String, RawSpriteCoord>,
-}
-
-/// The `sprites.lua` art of one tree version.
-#[derive(Deserialize)]
-struct RawPoe1Tree {
-    sprites: BTreeMap<String, RawPoe1Sheet>,
-    #[serde(default)]
-    extra_images: Vec<ExtraTreeImage>,
 }
 
 #[derive(Deserialize)]
 struct RawPoe1Assets {
     upstream_commit: String,
-    /// The art of each exported tree version, keyed by version.
-    trees: BTreeMap<String, RawPoe1Tree>,
     /// The art of `TreeData/legion/`, which every tree version draws.
     #[serde(default)]
     legion_sprites: BTreeMap<String, Vec<RawPoe1Sheet>>,
 }
 
-/// Strips URL path and query string from an upstream `sprites.lua` filename.
+/// Strips the `URL` path and query string from a sheet file name.
 fn sheet_basename(raw_filename: &str) -> Result<&str, String> {
     let no_query = raw_filename.split('?').next().unwrap_or(raw_filename);
     let base = no_query.rsplit('/').next().unwrap_or(no_query);
@@ -77,82 +65,6 @@ fn sheet_basename(raw_filename: &str) -> Result<&str, String> {
         return Err(format!("empty sheet basename in '{raw_filename}'"));
     }
     Ok(base)
-}
-
-/// Reads `(width, height)` from a `PNG` IHDR header when `path` is a valid `PNG`.
-fn read_png_dimensions(path: &Path) -> Option<(u32, u32)> {
-    let mut file = File::open(path).ok()?;
-    let mut hdr = [0u8; 24];
-    file.read_exact(&mut hdr).ok()?;
-    if &hdr[0..8] != b"\x89PNG\r\n\x1a\n" {
-        return None;
-    }
-    let w = u32::from_be_bytes([hdr[16], hdr[17], hdr[18], hdr[19]]);
-    let h = u32::from_be_bytes([hdr[20], hdr[21], hdr[22], hdr[23]]);
-    Some((w, h))
-}
-
-/// Parses a plain `<major>_<minor>` tree version directory name. Variant trees such as
-/// `3_25_ruthless` or `3_25_alternate` return `None`.
-fn parse_tree_version(name: &str) -> Option<(u32, u32)> {
-    let (major, minor) = name.split_once('_')?;
-    Some((major.parse().ok()?, minor.parse().ok()?))
-}
-
-/// Lists `<version>/<basename>` files in plain sibling version directories, newest first.
-fn collect_sibling_sheets(tree_root: &Path, tree_version: &str, basename: &str) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(tree_root) else {
-        return Vec::new();
-    };
-    let mut siblings: Vec<((u32, u32), PathBuf)> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.is_dir())
-        .filter_map(|dir| {
-            let name = dir.file_name()?.to_str()?;
-            if name == tree_version {
-                return None;
-            }
-            let version = parse_tree_version(name)?;
-            let candidate = dir.join(basename);
-            candidate.is_file().then_some((version, candidate))
-        })
-        .collect();
-    siblings.sort_by_key(|(version, _)| std::cmp::Reverse(*version));
-    siblings.into_iter().map(|(_, path)| path).collect()
-}
-
-/// Resolves a `PoE 1` sprite sheet file inside `TreeData/<ver>/`, `TreeData/`, or sibling versions.
-///
-/// Upstream `3_30/sprites.lua` references `jewel-3.png` and `jewel-radius.png`, which are stored
-/// in `TreeData/3_29/` rather than `TreeData/3_30/`. The fallback takes the newest plain sibling
-/// version whose sheet has the exact expected `(w, h)`, so a resized or variant sheet never
-/// silently replaces it.
-fn resolve_poe1_sheet(
-    pob_src: &Path,
-    tree_version: &str,
-    basename: &str,
-    expected_w: u32,
-    expected_h: u32,
-) -> Result<PathBuf, String> {
-    let tree_root = pob_src.join("TreeData");
-    let primary = tree_root.join(tree_version).join(basename);
-    if primary.is_file() {
-        return Ok(primary);
-    }
-    let root_candidate = tree_root.join(basename);
-    if root_candidate.is_file() {
-        return Ok(root_candidate);
-    }
-    collect_sibling_sheets(&tree_root, tree_version, basename)
-        .into_iter()
-        .find(|candidate| read_png_dimensions(candidate) == Some((expected_w, expected_h)))
-        .ok_or_else(|| {
-            format!(
-                "missing PoE 1 sprite sheet '{basename}' ({expected_w}x{expected_h}) under {}",
-                tree_root.display()
-            )
-        })
 }
 
 fn insert_sheet_coords(
@@ -176,23 +88,25 @@ fn insert_sheet_coords(
     }
 }
 
-/// Copies the sheets of one tree version into `<out_dir>/tree/<version>/` and returns its
-/// sprites, followed by the shared `legion` sprites.
+/// Copies the sheets of one tree version from its GGG export into `<out_dir>/tree/<version>/` and
+/// returns its sprites, followed by the shared `legion` sprites.
 fn export_poe1_tree_sprites(
     version: &str,
-    raw: &RawPoe1Tree,
+    export: &TreeExport,
     legion: &TreeSprites,
-    pob_src: &Path,
     out_dir: &Path,
 ) -> Result<TreeSprites, String> {
     let mut tree_sprites = TreeSprites::new();
     let mut copied_sheets: HashSet<String> = HashSet::new();
 
-    for (category, sheet) in &raw.sprites {
+    for (category, sheet) in &export.sheets {
         let base = sheet_basename(&sheet.filename)?;
         let rel_sheet = format!("tree/{version}/{base}");
         if copied_sheets.insert(base.to_owned()) {
-            let src = resolve_poe1_sheet(pob_src, version, base, sheet.w, sheet.h)?;
+            let src = export.assets_dir.join(base);
+            if !src.is_file() {
+                return Err(format!("missing PoE 1 tree sheet {}", src.display()));
+            }
             copy_file(&src, &out_dir.join(&rel_sheet))?;
         }
         let cat_map = tree_sprites.entry(category.clone()).or_default();
@@ -276,25 +190,32 @@ fn copy_poe1_root_tree_pngs(
 }
 
 /// Exports all `PoE 1` visual assets and builds the [`GameAssetManifest`].
+///
+/// `tree_art` holds the GGG `skilltree-export` of each tree version. Every version has one.
 pub(crate) fn export_poe1_assets(
     raw_json: &str,
     pob_src: &Path,
+    tree_art: &BTreeMap<String, PathBuf>,
     out_dir: &Path,
 ) -> Result<GameAssetManifest, String> {
     let raw: RawPoe1Assets = serde_json::from_str(raw_json)
         .map_err(|err| format!("failed to parse PoE 1 raw asset metadata: {err}"))?;
+    if tree_art.is_empty() {
+        return Err("PoE 1 asset export has no tree version with art".to_owned());
+    }
     let legion = export_poe1_legion_sprites(&raw.legion_sprites, pob_src, out_dir)?;
     let mut trees = BTreeMap::new();
-    for (version, raw_tree) in raw.trees {
-        let sprites = export_poe1_tree_sprites(&version, &raw_tree, &legion, pob_src, out_dir)?;
-        check_tree_sprites(Game::Poe1, &version, TreeArtFormat::Poe1, &sprites)?;
+    for (version, export_dir) in tree_art {
+        let export = read_tree_export(export_dir)?;
+        let sprites = export_poe1_tree_sprites(version, &export, &legion, out_dir)?;
+        check_tree_sprites(Game::Poe1, version, TreeArtFormat::Poe1, &sprites)?;
         let art = TreeVersionArt {
             sprites,
-            extra_images: raw_tree.extra_images,
+            extra_images: export.extra_images,
             images: BTreeMap::new(),
             connection_art: BTreeMap::new(),
         };
-        trees.insert(version, art);
+        trees.insert(version.clone(), art);
     }
 
     let mut ui_icons = BTreeMap::new();

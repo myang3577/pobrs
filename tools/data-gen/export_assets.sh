@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Export visual assets and sprite atlas manifest for a pinned PoB 1 or PoB 2 repository.
-# Extracts the Lua sprite/DDS coordinate tables of each pinned `trees` version via Docker
+# Downloads the GGG passive tree export (`tree_art` tags of `docs/upstream-pins.toml`) that holds
+# the tree sheets of each version, extracts the legion and PoE 2 DDS coordinate tables via Docker
 # (--network none), then invokes `pob-data-gen export-assets` to copy static images and the tree
 # sheets of each version, transcode PoE 2 `.dds.zst` atlases into PNG sheets, and write
 # `<out_dir>/assets/<game>/manifest.json` atomically.
@@ -26,6 +27,8 @@ if [[ "$GAME" != "poe1" && "$GAME" != "poe2" ]]; then
   exit 2
 fi
 TREE_VERSIONS="$(read_pin "$GAME" trees)"
+TREE_ART_REPO="$(read_pin "$GAME" tree_art_repo)"
+TREE_ART="$(read_pin "$GAME" tree_art)"
 
 POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
 COMMIT="$(git -C "$POB_REPO" rev-parse HEAD)"
@@ -66,6 +69,28 @@ docker run --rm \
   "$IMAGE" \
   luajit /tools/export_assets.lua
 
-"$DATA_GEN_BIN" export-assets "$GAME" "$POB_REPO/src" "$TMP_DIR/$RAW_NAME" "$ASSETS_DIR"
+# Every PoE 1 tree version takes its sheets from the GGG export.
+TREE_ART_ARGS=()
+for version in $TREE_VERSIONS; do
+  tag=""
+  for entry in $TREE_ART; do
+    if [[ "${entry%%=*}" == "$version" ]]; then
+      tag="${entry#*=}"
+    fi
+  done
+  if [[ -z "$tag" ]]; then
+    if [[ "$GAME" == "poe1" ]]; then
+      echo "ERROR: PoE 1 tree $version has no tree_art tag in $PINS_FILE" >&2
+      exit 1
+    fi
+    continue
+  fi
+  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" \
+    "https://github.com/$TREE_ART_REPO.git" "$TMP_DIR/tree-art/$version"
+  TREE_ART_ARGS+=("$version=$TMP_DIR/tree-art/$version")
+done
+
+"$DATA_GEN_BIN" export-assets "$GAME" "$POB_REPO/src" "$TMP_DIR/$RAW_NAME" "$ASSETS_DIR" \
+  "${TREE_ART_ARGS[@]}"
 
 echo "Wrote $ASSETS_DIR/manifest.json" >&2

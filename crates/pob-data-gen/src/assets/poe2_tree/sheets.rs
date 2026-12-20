@@ -1,6 +1,5 @@
-//! The art of `PoE 2` trees from 1.0: copies the `spriteCoords` sheets of upstream
-//! `TreeData/<version>/` and writes their rectangles into the manifest categories that the UI
-//! reads.
+//! The art of `PoE 2` trees from 1.0: copies the sheets of the GGG export and writes their
+//! rectangles into the manifest categories that the UI reads.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -11,7 +10,7 @@ use super::sheet_files::open_webp;
 use crate::assets::export::copy_file;
 use crate::assets::manifest::{SpriteRect, TreeSprites};
 
-/// A rectangle of upstream `spriteCoords`, in sheet pixels.
+/// A rectangle of a sheet, in sheet pixels.
 #[derive(Deserialize)]
 pub(crate) struct RawSpriteCoord {
     x: u32,
@@ -20,7 +19,7 @@ pub(crate) struct RawSpriteCoord {
     h: u32,
 }
 
-/// Upstream `spriteCoords`: sheet file name to sprite name to rectangle.
+/// Sheet file name to sprite name to rectangle (upstream `spriteCoords`).
 pub(crate) type RawSpriteCoords = BTreeMap<String, BTreeMap<String, RawSpriteCoord>>;
 
 /// Whether `file_name` is the class and ascendancy art sheet of one class, such as
@@ -86,12 +85,12 @@ fn insert_sheet_rects(
     Ok(())
 }
 
-/// Copies the `spriteCoords` sheets of `tree_dir` into `<out_dir>/tree/<version>/` and returns
-/// their rectangles by manifest category.
+/// Copies the sheets of `sprite_coords` from `sheet_dir` into `<out_dir>/tree/<version>/` and
+/// returns their rectangles by manifest category.
 pub(super) fn export_tree_sheets(
     version: &str,
     sprite_coords: &RawSpriteCoords,
-    tree_dir: &Path,
+    sheet_dir: &Path,
     out_dir: &Path,
 ) -> Result<TreeSprites, String> {
     let mut tree_sprites = TreeSprites::new();
@@ -99,7 +98,7 @@ pub(super) fn export_tree_sheets(
         let Some(category) = sheet_category(file_name)? else {
             continue;
         };
-        let src = tree_dir.join(file_name);
+        let src = sheet_dir.join(file_name);
         let dims = open_webp(&src)?.dimensions();
         let rel_sheet = format!("tree/{version}/{file_name}");
         copy_file(&src, &out_dir.join(&rel_sheet))?;

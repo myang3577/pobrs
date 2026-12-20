@@ -1,8 +1,9 @@
 //! `PoE 2` passive tree art of each tree version, as upstream `PassiveTree.lua` loads it from
-//! `TreeData/<version>/`: trees before 1.0 in `.dds.zst` texture arrays (`ddsCoords`), 1.0 and
-//! later in sheets (`spriteCoords`).
+//! `TreeData/<version>/`: trees before 1.0 in `.dds.zst` texture arrays (`ddsCoords`) of upstream,
+//! 1.0 and later in the sheets of GGG's `poe2-skilltree-export` (`spriteCoords`).
 
 mod dds_arrays;
+mod ggg_export;
 mod half_gray;
 mod sheet_files;
 mod sheets;
@@ -13,9 +14,10 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use self::dds_arrays::{array_art, sprite_category};
+use self::ggg_export::read_sheet_coords;
 use self::half_gray::add_half_gray_copy;
 pub(crate) use self::sheet_files::write_lossy_webp;
-use self::sheets::{RawSpriteCoords, export_tree_sheets};
+use self::sheets::export_tree_sheets;
 use super::dds_atlas::{RawDdsCoord, RawDdsCoords, SheetFormat, insert_unique_sprites};
 use super::export::copy_file;
 use super::manifest::{SpriteRect, TreeSprites, TreeVersionArt};
@@ -25,9 +27,6 @@ use pob_core::Game;
 /// The raw art of one tree version.
 #[derive(Deserialize)]
 pub(crate) struct RawPoe2Tree {
-    /// The sheets of trees from 1.0.
-    #[serde(default)]
-    sprite_coords: Option<RawSpriteCoords>,
     /// The texture arrays of trees before 1.0.
     #[serde(default)]
     dds_coords: Option<RawDdsCoords>,
@@ -40,12 +39,13 @@ pub(crate) struct RawPoe2Tree {
 }
 
 impl RawPoe2Tree {
-    fn format(&self, version: &str) -> Result<TreeArtFormat, String> {
-        match (&self.sprite_coords, &self.dds_coords) {
+    /// The art format of tree `version`. `ggg_export` is its GGG export, if it has one.
+    fn format(&self, version: &str, ggg_export: Option<&Path>) -> Result<TreeArtFormat, String> {
+        match (ggg_export, &self.dds_coords) {
             (Some(_), None) => Ok(TreeArtFormat::Poe2Sheets),
             (None, Some(_)) => Ok(TreeArtFormat::Poe2DdsArrays),
             _ => Err(format!(
-                "PoE 2 tree {version} must have exactly one of sprite coords and DDS coords"
+                "PoE 2 tree {version} must have exactly one of a GGG export and DDS coords"
             )),
         }
     }
@@ -142,20 +142,34 @@ fn export_connector_images(
 }
 
 /// Exports the art of every tree version. `array_packs` holds the packed sprites of each of
-/// `arrays`, whose sheets are already written.
+/// `arrays`, whose sheets are already written. `tree_art` holds the GGG export of each version
+/// from 1.0.
 pub(crate) fn export_poe2_trees(
     trees: &BTreeMap<String, RawPoe2Tree>,
     arrays: &TreeArrays<'_>,
     mut array_packs: Vec<Vec<(String, SpriteRect)>>,
     pob_src: &Path,
+    tree_art: &BTreeMap<String, PathBuf>,
     out_dir: &Path,
 ) -> Result<BTreeMap<String, TreeVersionArt>, String> {
+    if let Some(version) = tree_art
+        .keys()
+        .find(|version| !trees.contains_key(*version))
+    {
+        return Err(format!(
+            "PoE 2 tree {version} has a GGG export but is not exported"
+        ));
+    }
     let mut exported = BTreeMap::new();
     for (version, tree) in trees {
         let tree_dir = pob_src.join("TreeData").join(version);
-        let format = tree.format(version)?;
-        let mut sprites = match &tree.sprite_coords {
-            Some(coords) => export_tree_sheets(version, coords, &tree_dir, out_dir)?,
+        let ggg_export = tree_art.get(version).map(PathBuf::as_path);
+        let format = tree.format(version, ggg_export)?;
+        let mut sprites = match ggg_export {
+            Some(export_dir) => {
+                let coords = read_sheet_coords(export_dir)?;
+                export_tree_sheets(version, &coords, &export_dir.join("assets"), out_dir)?
+            }
             None => array_sprites(version, arrays, &mut array_packs)?,
         };
         add_half_gray_copy(&mut sprites, "skills", "skillsDisabled", out_dir)?;

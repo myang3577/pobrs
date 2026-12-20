@@ -32,6 +32,10 @@ pub struct ExportAssetsConfig {
     pub pob_src: PathBuf,
     /// Path to intermediate raw JSON emitted by `tools/data-gen/export_assets.lua`.
     pub raw_json: PathBuf,
+    /// The GGG passive tree export (`data.json` and `assets/`) of each tree version that takes its
+    /// art from one, keyed by version: `grindinggear/skilltree-export` for `PoE 1` and
+    /// `grindinggear/poe2-skilltree-export` for `PoE 2`.
+    pub tree_art: BTreeMap<String, PathBuf>,
     /// Output directory for this game's assets (for example `<out>/assets/poe1`).
     pub out_dir: PathBuf,
 }
@@ -117,8 +121,8 @@ fn export_into(
     staging: &Path,
 ) -> Result<ExportSummary, String> {
     let mut manifest = match config.game {
-        Game::Poe1 => export_poe1_assets(raw_text, &config.pob_src, staging)?,
-        Game::Poe2 => export_poe2_assets(raw_text, &config.pob_src, staging)?,
+        Game::Poe1 => export_poe1_assets(raw_text, &config.pob_src, &config.tree_art, staging)?,
+        Game::Poe2 => export_poe2_assets(raw_text, &config.pob_src, &config.tree_art, staging)?,
     };
     share_identical_tree_files(&mut manifest.trees, staging)?;
     let unhashed = serde_json::to_vec(&manifest)

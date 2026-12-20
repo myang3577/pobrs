@@ -2,7 +2,7 @@
 //! `.dds.zst` atlases to `PNG` and the large tree art to lossy `WebP`, copies UI art).
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 use serde::Deserialize;
@@ -123,9 +123,12 @@ fn pack_monster_atlas(
 }
 
 /// Exports all `PoE 2` visual assets and builds the [`GameAssetManifest`].
+///
+/// `tree_art` holds the GGG `poe2-skilltree-export` of each tree version from 1.0.
 pub(crate) fn export_poe2_assets(
     raw_json: &str,
     pob_src: &Path,
+    tree_art: &BTreeMap<String, PathBuf>,
     out_dir: &Path,
 ) -> Result<GameAssetManifest, String> {
     let raw: RawPoe2Assets = serde_json::from_str(raw_json)
@@ -192,6 +195,7 @@ pub(crate) fn export_poe2_assets(
         &tree_arrays,
         tree_array_sprites,
         pob_src,
+        tree_art,
         out_dir,
     )?;
 
