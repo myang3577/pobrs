@@ -136,6 +136,9 @@ pub enum AtlasError {
     /// A planner operation referenced a node ID not present in the atlas tree data.
     #[error("atlas node {0} does not exist in tree")]
     UnknownNode(u32),
+    /// An atlas link or loadout referenced node IDs not present in the atlas tree data.
+    #[error("{}", format_unknown_nodes(.0))]
+    UnknownNodes(Vec<u32>),
     /// A planner operation attempted to allocate a decorative mastery marker.
     #[error("atlas node {0} is a decorative mastery and cannot be allocated")]
     DecorativeMastery(u32),
@@ -173,6 +176,20 @@ pub enum AtlasError {
         /// Number of loadouts in the document.
         count: usize,
     },
+}
+
+/// Formats one or more unknown atlas node IDs for [`AtlasError::UnknownNodes`].
+fn format_unknown_nodes(ids: &[u32]) -> String {
+    let list = ids
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(", ");
+    if ids.len() == 1 {
+        format!("unknown atlas node ID: {list}")
+    } else {
+        format!("unknown atlas node IDs: {list}")
+    }
 }
 
 /// One loadout within an [`AtlasTree`] document.

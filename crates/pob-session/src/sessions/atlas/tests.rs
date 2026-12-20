@@ -66,7 +66,10 @@ fn poe1_game_data_with_atlas() -> Arc<GameData> {
     }))
 }
 
-fn open_session(label: &str) -> Result<(DesktopFixture, AtlasSession), Box<dyn std::error::Error>> {
+pub(super) fn open_session_with_data(
+    label: &str,
+    game_data: Arc<GameData>,
+) -> Result<(DesktopFixture, AtlasSession), Box<dyn std::error::Error>> {
     let fixture = DesktopFixture::new(label)?;
     let root = fixture.root().join("user");
     fs::create_dir(&root)?;
@@ -75,9 +78,13 @@ fn open_session(label: &str) -> Result<(DesktopFixture, AtlasSession), Box<dyn s
     let session = AtlasSession::new(
         sessions.library().clone(),
         sessions.assets().clone(),
-        poe1_game_data_with_atlas(),
+        game_data,
     );
     Ok((fixture, session))
+}
+
+fn open_session(label: &str) -> Result<(DesktopFixture, AtlasSession), Box<dyn std::error::Error>> {
+    open_session_with_data(label, poe1_game_data_with_atlas())
 }
 
 #[test]

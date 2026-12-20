@@ -60,6 +60,8 @@ fn decodes_official_regional_fullscreen_query_and_bare_variants() -> TestResult 
 
     let variants = [
         format!("https://www.pathofexile.com/atlas-skill-tree/{bare}"),
+        format!("pathofexile.com/atlas-skill-tree/{bare}"),
+        format!("www.pathofexile.com/atlas-skill-tree/{bare}?v=3.30"),
         format!("https://pathofexile.com/atlas-skill-tree/{bare}?v=3.30"),
         format!("https://ru.pathofexile.com/atlas-skill-tree/3.30.0/{bare}/"),
         format!("https://www.pathofexile.com/fullscreen-atlas-skill-tree/{bare}?v=3.30#top"),
@@ -296,5 +298,28 @@ fn rejects_encoding_above_255_entries_or_u16_max() {
             field: "choice_effect",
             value: 70_000,
         })
+    );
+}
+
+#[test]
+fn extracts_query_version_from_atlas_links() {
+    assert_eq!(
+        atlas_link_version("https://www.pathofexile.com/atlas-skill-tree/AAAABgAAAAAA?v=3.30"),
+        Some("3.30")
+    );
+    assert_eq!(
+        atlas_link_version(
+            "https://pathofexile.com/atlas-skill-tree/AAAABgAAAAAA?foo=1&v=3.29#top"
+        ),
+        Some("3.29")
+    );
+    assert_eq!(atlas_link_version("AAAABgAAAAAA?v=3_30"), Some("3_30"));
+    assert_eq!(
+        atlas_link_version("https://www.pathofexile.com/atlas-skill-tree/AAAABgAAAAAA"),
+        None
+    );
+    assert_eq!(
+        atlas_link_version("https://www.pathofexile.com/atlas-skill-tree/AAAABgAAAAAA?v="),
+        None
     );
 }

@@ -1,6 +1,7 @@
 //! Atlas passive tree editing session with undo/redo, dirty tracking, and library persistence.
 
 mod edits;
+mod import;
 #[cfg(test)]
 mod tests;
 
@@ -116,9 +117,10 @@ impl AtlasState {
         }
     }
 
-    /// Replaces the open document with a clean state and resets undo/redo history.
-    fn replace_document(&mut self, doc: AtlasTree, saved_name: Option<String>) {
-        self.clean = Some(doc.clone());
+    /// Replaces the open document and resets undo/redo history. When `clean` is `false` (an
+    /// imported unsaved tree), the document starts dirty until saved.
+    fn replace_document(&mut self, doc: AtlasTree, saved_name: Option<String>, clean: bool) {
+        self.clean = clean.then(|| doc.clone());
         self.doc = doc;
         self.saved_name = saved_name;
         self.undo.clear();
@@ -402,7 +404,7 @@ impl AtlasSession {
         let game_data = self.game_data.poe1()?;
         let data = game_data.atlas_tree(version, variant.into())?;
         let doc = AtlasTree::new(data.tree.tree_version.clone(), variant);
-        self.lock().replace_document(doc, None);
+        self.lock().replace_document(doc, None, true);
         Ok(())
     }
 
@@ -420,7 +422,8 @@ impl AtlasSession {
         let doc = self.library.load_atlas_tree(path)?;
         let game_data = self.game_data.poe1()?;
         let _ = game_data.atlas_tree(Some(&doc.tree_version), doc.variant.into())?;
-        self.lock().replace_document(doc, Some(path.to_owned()));
+        self.lock()
+            .replace_document(doc, Some(path.to_owned()), true);
         Ok(())
     }
 
