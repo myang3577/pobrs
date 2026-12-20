@@ -20,13 +20,14 @@
   },
   "nodes": {
     "root": { "out": ["10"] },
-    "10": { "classStartIndex": 0, "group": 1, "out": ["30"] },
+    "10": { "classStartIndex": 0, "group": 1, "out": ["30"], "stats": [] },
     "20": {
       "name": "Necromancer",
       "ascendancyName": "Necromancer",
       "isAscendancyStart": true,
       "group": 2,
-      "in": ["10"]
+      "in": ["10"],
+      "stats": []
     },
     "21": {
       "group": 2,
@@ -35,6 +36,6 @@
       "stats": ["[Minion]"],
       "masteryEffects": [{ "effect": 100, "stats": ["[Metadata|Effect]"] }]
     },
-    "30": { "name": "Proxy socket", "isJewelSocket": true, "group": 3 }
+    "30": { "name": "Proxy socket", "isJewelSocket": true, "group": 3, "stats": [] }
   }
 }

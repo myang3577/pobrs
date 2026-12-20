@@ -33,11 +33,17 @@ pub(super) fn attributes(source: &SourceTree) -> Result<Vec<AttributeOption>, St
         .collect()
 }
 
-pub(super) fn variants(source: &SourceTree, node: &Node) -> Result<Vec<NodeVariant>, String> {
+pub(super) fn variants(
+    source: &SourceTree,
+    node: &Node,
+    key: &str,
+) -> Result<Vec<NodeVariant>, String> {
     if !node.flags.multiple_choice_variant.enabled() {
         return Ok(Vec::new());
     }
     node.variant_effects
+        .as_ref()
+        .ok_or_else(|| format!("node {key} has no variantEffects field"))?
         .iter()
         .map(|variant| {
             let option = find_override(source, variant.effect)?;
@@ -89,6 +95,7 @@ pub(super) fn requirement(
             linked
                 .variant_effects
                 .iter()
+                .flatten()
                 .any(|variant| variant.effect == *effect_id)
         })
     });
@@ -102,17 +109,19 @@ pub(super) fn requirement(
         .transpose()
 }
 
-pub(super) fn switch_options(source: &SourceTree) -> BTreeMap<u32, BTreeMap<String, SwitchOption>> {
+pub(super) fn switch_options(
+    source: &SourceTree,
+) -> Result<BTreeMap<u32, BTreeMap<String, SwitchOption>>, String> {
     let mut options = BTreeMap::new();
     for class in &source.classes {
-        add_switch_options(source, &class.name, &class.override_pairs, &mut options);
+        add_switch_options(source, &class.name, &class.override_pairs, &mut options)?;
         for ascendancy in &class.ascendancies {
             if let Some(name) = &ascendancy.name {
-                add_switch_options(source, name, &ascendancy.override_pairs, &mut options);
+                add_switch_options(source, name, &ascendancy.override_pairs, &mut options)?;
             }
         }
     }
-    options
+    Ok(options)
 }
 
 fn add_switch_options(
@@ -120,20 +129,20 @@ fn add_switch_options(
     name: &str,
     pairs: &BTreeMap<u32, u32>,
     options: &mut BTreeMap<u32, BTreeMap<String, SwitchOption>>,
-) {
+) -> Result<(), String> {
     for (&id, &option) in pairs {
-        if let Some(replacement) = source
-            .skill_overrides
-            .get(&option)
-            .and_then(Overrides::first)
-        {
-            options.entry(id).or_default().insert(
-                name.to_owned(),
-                SwitchOption {
-                    name: escape_ggg_string(&replacement.name),
-                    stats: stats(&replacement.stats),
-                },
-            );
+        if source.passive(id).is_none() {
+            continue;
         }
+        let replacement =
+            find_override(source, option).map_err(|err| format!("{name} passive {id}: {err}"))?;
+        options.entry(id).or_default().insert(
+            name.to_owned(),
+            SwitchOption {
+                name: escape_ggg_string(&replacement.name),
+                stats: stats(&replacement.stats),
+            },
+        );
     }
+    Ok(())
 }

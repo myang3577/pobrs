@@ -128,7 +128,9 @@ fn convert_node(id: u32, source: Node) -> Result<TreeNode, String> {
     node.orbit_index = source.orbit_index;
     node.out_edges = parse_ids(&source.out)?;
     node.in_edges = parse_ids(&source.r#in)?;
-    node.stats = source.stats;
+    node.stats = source
+        .stats
+        .ok_or_else(|| format!("node {id} has no stats field"))?;
     node.grant_passive_points = source.granted_passive_points;
     node.mastery_effect_ids = source
         .mastery_effects

@@ -17,8 +17,9 @@ pub(super) fn build_nodes(
 ) -> Result<(Vec<TreeNode>, Vec<TreeImageNode>), String> {
     let mut graph = Graph::default();
     let mut images = BTreeMap::new();
-    let mut switches = choices::switch_options(source);
+    let mut switches = choices::switch_options(source)?;
     for (key, raw) in &source.nodes {
+        let variants = choices::variants(source, raw, key)?;
         let Some(string_id) = &raw.id else { continue };
         let id = node_id(key)?;
         let requirement = choices::requirement(source, raw, string_id)?;
@@ -41,6 +42,7 @@ pub(super) fn build_nodes(
         }
         let mut node = build_node(source, ascendancies, id, raw, string_id, unlock)?;
         node.variant_requirement = requirement;
+        node.variants = variants;
         node.options = switches.remove(&id).unwrap_or_default();
         graph.insert(node, false);
     }
@@ -74,7 +76,6 @@ fn build_node(
     node.stats = stats(&raw.stats);
     node.multiple_choice_option = raw.flags.multiple_choice_option.enabled();
     node.contain_jewel_socket = raw.ascendancy_id.is_some() && raw.flags.jewel_socket.enabled();
-    node.variants = choices::variants(source, raw)?;
     node.icon = nonempty(raw.icon.clone());
     node.active_effect_image = nonempty(raw.active_effect_image.clone());
     node.flavor_text = flavor_text(&raw.flavour_text);

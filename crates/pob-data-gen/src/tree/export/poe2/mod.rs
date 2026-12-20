@@ -44,8 +44,8 @@ fn convert(
     source: &source::SourceTree,
     distances: &BTreeMap<String, i32>,
 ) -> Result<PassiveTreeData, String> {
-    let mut classes = classes::build_classes(source)?;
     let ascendancies = classes::ascendancy_names(source);
+    let mut classes = classes::build_classes(source, &ascendancies)?;
     let groups = positions::groups(source, &mut classes, distances)?;
     let (nodes, image_nodes) = nodes::build_nodes(source, &ascendancies)?;
     RawPassiveTreeData {

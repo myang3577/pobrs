@@ -41,7 +41,7 @@ pub(super) struct Node {
     pub orbit_index: Option<u32>,
     pub out: Vec<String>,
     pub r#in: Vec<String>,
-    pub stats: Vec<String>,
+    pub stats: Option<Vec<String>>,
     pub granted_passive_points: u32,
     pub mastery_effects: Vec<MasteryEffect>,
     pub is_ascendancy_start: Flag,

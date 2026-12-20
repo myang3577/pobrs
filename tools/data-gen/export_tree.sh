@@ -25,15 +25,11 @@ fi
 TREE_REPO="$(read_pin "$GAME" tree_art_repo)"
 TREE_TAGS="$(read_pin "$GAME" tree_art)"
 TREE_VERSIONS="$(read_pin "$GAME" trees)"
+TARGET_TREE="$(read_pin "$GAME" target_tree)"
 
-mkdir -p "$OUT_DIR"
-TMP_DIR="$(mktemp -d "$OUT_DIR/.tree-export.XXXXXX")"
-trap 'rm -rf "$TMP_DIR"' EXIT
-INSTALL_ARGS=()
-if [[ "$GAME" == poe2 ]]; then
-  INSTALL_ARGS+=("$INSTALL")
-fi
-
+versions=()
+urls=()
+target_listed=false
 for entry in $TREE_TAGS; do
   base_version="${entry%%=*}"
   tag="${entry#*=}"
@@ -45,12 +41,33 @@ for entry in $TREE_TAGS; do
       "poe1:${base_version}_ruthless_alternate") file=ruthless-alternate ;;
       *) continue ;;
     esac
-    curl --fail --silent --show-error --location --output "$TMP_DIR/input.json" \
-      "https://raw.githubusercontent.com/$TREE_REPO/$tag/$file.json"
-    "$DATA_GEN_BIN" export-tree "$GAME" "$version" "$PINS_FILE" "$REPO_ROOT/data-src" \
-      "$TMP_DIR/input.json" "$TMP_DIR/tree-$GAME-$version.json" \
-      ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"}
+    versions+=("$version")
+    urls+=("https://raw.githubusercontent.com/$TREE_REPO/$tag/$file.json")
+    if [[ "$version" == "$TARGET_TREE" ]]; then
+      target_listed=true
+    fi
   done
+done
+
+if [[ "$target_listed" == false ]]; then
+  echo "ERROR: [$GAME] target tree $TARGET_TREE is missing from the tagged export list in $PINS_FILE" >&2
+  exit 1
+fi
+
+mkdir -p "$OUT_DIR"
+TMP_DIR="$(mktemp -d "$OUT_DIR/.tree-export.XXXXXX")"
+trap 'rm -rf "$TMP_DIR"' EXIT
+INSTALL_ARGS=()
+if [[ "$GAME" == poe2 ]]; then
+  INSTALL_ARGS+=("$INSTALL")
+fi
+
+for index in "${!versions[@]}"; do
+  version="${versions[index]}"
+  curl --fail --silent --show-error --location --output "$TMP_DIR/input.json" "${urls[index]}"
+  "$DATA_GEN_BIN" export-tree "$GAME" "$version" "$PINS_FILE" "$REPO_ROOT/data-src" \
+    "$TMP_DIR/input.json" "$TMP_DIR/tree-$GAME-$version.json" \
+    ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"}
 done
 
 for path in "$TMP_DIR"/tree-*.json; do

@@ -30,3 +30,18 @@ fn positions_ascendancies_and_normalizes_graph() -> Result<(), String> {
     );
     Ok(())
 }
+
+#[test]
+fn rejects_non_root_node_without_stats() -> Result<(), String> {
+    let mut fixture: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/tree.json")).map_err(|err| err.to_string())?;
+    fixture["nodes"]["21"] = serde_json::from_str(include_str!("fixtures/missing-stats.json"))
+        .map_err(|err| err.to_string())?;
+    let source = serde_json::from_value(fixture).map_err(|err| err.to_string())?;
+
+    assert_eq!(
+        convert("3_28", "test", source).err().as_deref(),
+        Some("node 21 has no stats field")
+    );
+    Ok(())
+}

@@ -56,7 +56,12 @@ impl Fixes {
         }
 
         for node in tree.nodes.values_mut() {
-            for line in node.stats.iter_mut().chain(&mut node.reminder_text) {
+            for line in node
+                .stats
+                .iter_mut()
+                .flatten()
+                .chain(&mut node.reminder_text)
+            {
                 *line = escape_ggg_string(line);
             }
             for effect in &mut node.mastery_effects {
@@ -155,7 +160,7 @@ impl ExtraNode {
                 orbit_index: Some(0),
                 is_notable: self.notable.into(),
                 icon: Some(self.icon),
-                stats: self.stats,
+                stats: Some(self.stats),
                 reminder_text: self.reminder_text,
                 ..Node::default()
             },

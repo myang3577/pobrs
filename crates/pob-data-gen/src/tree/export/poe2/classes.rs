@@ -17,7 +17,10 @@ pub(super) fn ascendancy_names(source: &SourceTree) -> BTreeMap<&str, &str> {
         .collect()
 }
 
-pub(super) fn build_classes(source: &SourceTree) -> Result<Vec<TreeClass>, String> {
+pub(super) fn build_classes(
+    source: &SourceTree,
+    ascendancy_names: &BTreeMap<&str, &str>,
+) -> Result<Vec<TreeClass>, String> {
     let mut starts = BTreeMap::new();
     for (id, node) in &source.nodes {
         if node.id.is_some() {
@@ -31,11 +34,25 @@ pub(super) fn build_classes(source: &SourceTree) -> Result<Vec<TreeClass>, Strin
         .iter()
         .enumerate()
         .filter(|(_, class)| !class.ascendancies.is_empty())
-        .map(|(index, class)| build_class(index, class, starts.get(&index).copied()))
+        .map(|(index, class)| {
+            build_class(
+                source,
+                ascendancy_names,
+                index,
+                class,
+                starts.get(&index).copied(),
+            )
+        })
         .collect()
 }
 
-fn build_class(index: usize, class: &Class, start_node: Option<u32>) -> Result<TreeClass, String> {
+fn build_class(
+    source: &SourceTree,
+    ascendancy_names: &BTreeMap<&str, &str>,
+    index: usize,
+    class: &Class,
+    start_node: Option<u32>,
+) -> Result<TreeClass, String> {
     let ascendancies = class
         .ascendancies
         .iter()
@@ -43,9 +60,18 @@ fn build_class(index: usize, class: &Class, start_node: Option<u32>) -> Result<T
         .filter_map(|(asc, slot)| {
             let name = asc.name.clone()?;
             let (original, replacement) = SHARED_ASCENDANCY;
+            // The Lua exporter keeps the last matching owner in passive ID order.
+            let node_ascendancy = asc
+                .override_pairs
+                .keys()
+                .rev()
+                .filter_map(|&id| source.passive(id)?.ascendancy_id.as_deref())
+                .find_map(|id| ascendancy_names.get(id).copied())
+                .or_else(|| (name == replacement).then_some(original))
+                .map(str::to_owned);
             Some(TreeAscendancy {
                 id: name.clone(),
-                node_ascendancy: (name == replacement).then(|| original.to_owned()),
+                node_ascendancy,
                 name,
                 internal_id: Some(asc.id.clone()),
                 background: Some(background(&class.name, slot, asc.offset_x, asc.offset_y)),

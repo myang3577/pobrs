@@ -19,6 +19,11 @@ impl SourceTree {
     pub(super) fn node(&self, id: &str) -> Option<&Node> {
         self.nodes.get(id).filter(|node| node.id.is_some())
     }
+
+    pub(super) fn passive(&self, id: u32) -> Option<&Node> {
+        self.node(&id.to_string())
+            .filter(|node| !node.flags.mastery.enabled())
+    }
 }
 
 #[derive(Deserialize)]
@@ -94,8 +99,7 @@ pub(super) struct Node {
     pub flavour_text: Vec<String>,
     #[serde(default)]
     pub connections: Vec<Edge>,
-    #[serde(default)]
-    pub variant_effects: Vec<VariantEffect>,
+    pub variant_effects: Option<Vec<VariantEffect>>,
     #[serde(flatten)]
     pub flags: NodeFlags,
 }
