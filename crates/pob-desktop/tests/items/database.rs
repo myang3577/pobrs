@@ -29,7 +29,7 @@ fn unique(name: &str, base: &str, item_type: &str, req_level: u32) -> UniqueItem
 }
 
 /// Game data with 3 uniques for `PoE` 1.
-fn with_uniques(fixture: &DesktopFixture) -> PathBuf {
+pub(crate) fn with_uniques(fixture: &DesktopFixture) -> PathBuf {
     let dir = fixture.root().join("data");
     let (tree, data) = (desktop_tree(Game::Poe1), desktop_game_data(Game::Poe1));
     assert!(
@@ -133,7 +133,9 @@ fn macos_ctrl_click_adds_a_unique_to_the_build(cx: &mut TestAppContext) {
         })
     };
     let row = "db-row-Unique-The Taming, Prismatic Ring";
+    // A right click opens the menu of the item, and Escape closes it.
     shell.right_click(row);
+    shell.keys("escape");
     assert!(!added(&mut shell), "a right click adds nothing");
     shell.macos_ctrl_click(row);
     assert!(added(&mut shell), "Ctrl+click adds the unique to the build");

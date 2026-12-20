@@ -381,6 +381,7 @@ fn render_value<V: 'static>(
                 SharedString::from(id.to_owned()),
                 cell_id,
                 text,
+                cell.text.iter().map(|span| span.text.as_str()).collect(),
                 cells.focus,
                 cx,
                 cells.get,

@@ -5,6 +5,7 @@ mod actions;
 mod controls;
 mod forms;
 pub(crate) mod list;
+pub mod menu;
 pub mod rules;
 #[cfg(test)]
 mod rules_tests;
@@ -32,6 +33,7 @@ use forms::PendingAction;
 use list::{
     BuildDropCallback, BuildListEdits, BuildListHandlers, render_build_list, render_folder_path,
 };
+use menu::BuildListMenus;
 use rules::{BuildQuery, BuildRowEntry, SelectedRow, folder_of, join_path, name_of, visible_rows};
 
 /// Banner shown inside [`BuildsModal`].
@@ -325,6 +327,8 @@ impl BuildsModal {
                 });
             }),
         };
+        let row_menu_v = cx.entity().downgrade();
+        let empty_menu_v = cx.entity().downgrade();
         BuildListHandlers {
             select: Rc::new(move |row, _, cx| {
                 let _ = sel_v.update(cx, |this, cx| this.select_row(row, cx));
@@ -333,6 +337,18 @@ impl BuildsModal {
                 let _ = open_v.update(cx, |this, cx| this.open_row(row, cx));
             }),
             edits: Some(edits),
+            menus: Some(BuildListMenus {
+                row: Rc::new(move |row, _, cx| {
+                    row_menu_v
+                        .update(cx, |this, cx| this.row_menu(row, cx))
+                        .unwrap_or_default()
+                }),
+                empty: Rc::new(move |_, cx| {
+                    empty_menu_v
+                        .update(cx, |this, cx| this.empty_menu(cx))
+                        .unwrap_or_default()
+                }),
+            }),
         }
     }
 }

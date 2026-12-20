@@ -96,10 +96,53 @@ impl MenuItem {
         self
     }
 
-    fn is_disabled(&self) -> bool {
+    /// Whether the item cannot be activated: a disabled action or a separator.
+    #[must_use]
+    pub fn is_disabled(&self) -> bool {
         match self {
             Self::Action(action) => action.disabled,
             Self::Separator => true,
+        }
+    }
+
+    /// The label of an action item.
+    #[must_use]
+    pub fn label(&self) -> Option<&str> {
+        self.as_action().map(|action| action.label.as_ref())
+    }
+
+    /// The icon of an action item.
+    #[must_use]
+    pub fn icon_name(&self) -> Option<IconName> {
+        self.as_action().and_then(|action| action.icon)
+    }
+
+    /// The check state of a toggle item. `None` for an item that is not a toggle.
+    #[must_use]
+    pub fn check_state(&self) -> Option<bool> {
+        self.as_action().and_then(|action| action.checked)
+    }
+
+    /// The shortcut hint of an action item.
+    #[must_use]
+    pub fn shortcut_label(&self) -> Option<&str> {
+        self.as_action()
+            .and_then(|action| action.shortcut.as_ref())
+            .map(AsRef::as_ref)
+    }
+
+    /// Whether an action item has the destructive style.
+    #[must_use]
+    pub fn is_danger(&self) -> bool {
+        self.as_action().is_some_and(|action| action.danger)
+    }
+
+    /// Run the action of an enabled action item, as a click on it does.
+    pub fn run(&self, window: &mut Window, cx: &mut App) {
+        if let Self::Action(action) = self
+            && !action.disabled
+        {
+            (action.on_select)(window, cx);
         }
     }
 
@@ -390,6 +433,7 @@ impl Render for MenuPopup {
         style_overlay_surface(
             div()
                 .id("menu-popup")
+                .debug_selector(|| "menu-popup".to_owned())
                 .role(Role::Menu)
                 .key_context(keys::CONTEXT)
                 .track_focus(&self.focus_handle)
