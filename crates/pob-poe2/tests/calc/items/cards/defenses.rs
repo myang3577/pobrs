@@ -4,8 +4,8 @@ use pob_core::build_xml::RawItem;
 use pob_poe2::calc::item_card;
 use serde_json::json;
 
-use super::augments::charms_and_runes::{energy_shield_armor, plain_base, rune_data};
 use crate::common::standard_constants;
+use crate::items::augments::charms_and_runes::{energy_shield_armor, plain_base, rune_data};
 
 #[test]
 fn hand_wraps_round_down_the_level_bonus_before_quality() -> Result<(), String> {

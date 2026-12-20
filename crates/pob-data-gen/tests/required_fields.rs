@@ -42,6 +42,7 @@ fn game_data() -> Value {
         "uniques": [], "rares": [],
         "config_options": [],
         "boss_skills": {},
+        "flavour_text": [{"id": "UniqueRing1", "name": "Ring", "text": ["A line."]}],
         "stat_descriptions": {"scopes": {}, "value_names": {}},
         "costs": [{"resource": "Mana", "text": "{0} Mana", "divisor": 1}],
         "item_affixes": [{"id": "affix", "affix_type": "prefix", "source": "explicit",
@@ -174,6 +175,7 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "legion",
                     "config_options",
                     "boss_skills",
+                    "flavour_text",
                     "stat_descriptions",
                     "costs",
                     "crucible",
@@ -183,6 +185,7 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
             ("/crucible", &["mods", "caster_uniques", "minion_uniques"]),
             ("/stat_descriptions", &["scopes", "value_names"]),
             ("/costs/0", &["resource", "text", "divisor"]),
+            ("/flavour_text/0", &["id", "name", "text"]),
             (
                 "/crucible/mods/0",
                 &["tier", "locations", "lines", "tags", "weights"],
