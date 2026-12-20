@@ -2,10 +2,9 @@
 
 use gpui::{Modifiers, MouseButton, TestAppContext, point, px};
 use pob_core::Game;
-use pob_session::edit::tree_choices::TreeChoice;
 use rubigo::MenuItem;
 
-use super::{Opened, TestResult, allocated, click_node, open_rich, settle};
+use super::{Opened, TestResult, allocated, click_node, open_rich, settle, socket_jewel};
 use crate::tabs::tree::TreeTabEvent;
 use crate::widgets::context_menu::test_support::{entry, labels, run};
 
@@ -142,27 +141,7 @@ fn a_poe2_attribute_menu_checks_and_chooses_the_attribute(cx: &mut TestAppContex
 fn a_socket_menu_edits_and_removes_its_jewel(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        allocate(&mut opened, &[2, 5]);
-        opened.session.update(opened.cx, |session, cx| {
-            session.run_edit(|session| session.add_item(JEWEL), cx);
-        });
-        settle(opened.cx);
-        let item_id = opened
-            .session
-            .read_with(opened.cx, |session, _| {
-                session
-                    .build()
-                    .and_then(|b| b.all_items.first().map(|i| i.id))
-            })
-            .ok_or("the build has no jewel")?;
-        opened.session.update(opened.cx, |session, cx| {
-            let choice = TreeChoice::Jewel {
-                node_id: 5,
-                item_id: Some(item_id),
-            };
-            session.make_tree_choice(choice, cx);
-        });
-        settle(opened.cx);
+        let item_id = socket_jewel(&mut opened, &[2, 5], JEWEL)?;
 
         let items = menu(&mut opened, 5);
         assert_eq!(

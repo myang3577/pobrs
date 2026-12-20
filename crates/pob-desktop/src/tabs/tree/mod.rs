@@ -13,7 +13,7 @@ pub(crate) mod role;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]
-mod tests;
+pub(in crate::tabs) mod tests;
 pub(crate) mod tiles;
 pub(crate) mod timeless;
 pub(crate) mod toolbar;

@@ -3,16 +3,23 @@
 //! edits of the compared build.
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, point, px};
+use pob_core::Game;
 
 use super::CompareTest;
+use crate::TabId;
+use crate::sidebar::SidebarEvent;
 use crate::tabs::compare::CompareSubView;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::role::TreeRole;
+use crate::tabs::tree::tests::{open_rich, socket_jewel};
 use crate::widgets::context_menu::test_support::{labels, run};
 
 /// A compared build that allocates the notable `Brute` (node 2).
 const RIVAL_XML: &str = "<PathOfBuilding><Build level=\"42\" className=\"Marauder\"/>\
     <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\"/></Tree></PathOfBuilding>";
+
+const JEWEL: &str =
+    "Rarity: UNIQUE\nWatcher's Eye\nPrismatic Jewel\n--------\n+5% to maximum Life\n";
 
 /// The Compare tab of a new build with `RIVAL_XML` compared, on the Tree view.
 fn open_tree<'a>(name: &str, cx: &'a mut TestAppContext) -> Option<CompareTest<'a>> {
@@ -169,6 +176,68 @@ fn the_menu_of_a_node_of_the_compared_tree_copies_the_tree(cx: &mut TestAppConte
     let ran = run(&items, "Copy tree to my build", test.cx);
     assert!(ran.is_ok(), "{ran:?}");
     assert_eq!(spec_titles(&mut test).0.len(), before.len() + 1);
+}
+
+#[gpui::test]
+fn edit_jewel_in_the_compare_active_tree_opens_the_jewel_in_items(cx: &mut TestAppContext) {
+    let opened = open_rich(Game::Poe1, cx);
+    assert!(opened.is_ok(), "{:?}", opened.as_ref().err());
+    let Ok(mut opened) = opened else {
+        return;
+    };
+    let item_id = socket_jewel(&mut opened, &[2, 5], JEWEL);
+    assert!(item_id.is_ok(), "{item_id:?}");
+    let Ok(item_id) = item_id else {
+        return;
+    };
+
+    let sidebar = opened
+        .app
+        .read_with(opened.cx, |app, _| app.sidebar().clone());
+    sidebar.update(opened.cx, |_, cx| {
+        cx.emit(SidebarEvent::SelectTab(TabId::Compare));
+    });
+    opened.cx.run_until_parked();
+    let compare = opened
+        .app
+        .read_with(opened.cx, |app, _| app.compare_tab().clone());
+    let model = compare.read_with(opened.cx, |tab, _| tab.model().clone());
+    model.update(opened.cx, |model, cx| {
+        model.run(|session| session.add_compared_build(RIVAL_XML, "Rival"), cx);
+    });
+    compare.update(opened.cx, |tab, cx| tab.show(CompareSubView::Tree, cx));
+    opened.cx.run_until_parked();
+    let _ = opened.cx.refresh();
+    opened.cx.run_until_parked();
+
+    let active = opened
+        .cx
+        .update(|_, cx| compare.read(cx).shown_trees(cx).into_iter().next());
+    assert!(active.is_some(), "the Compare tab shows the active tree");
+    let Some(active) = active else {
+        return;
+    };
+    let items = active.update(opened.cx, |tab, cx| {
+        tab.node_menu(5, point(px(0.), px(0.)), cx)
+    });
+    let ran = run(&items, "Edit jewel", opened.cx);
+    assert!(ran.is_ok(), "{ran:?}");
+
+    assert_eq!(
+        opened.app.read_with(opened.cx, |app, _| app.active_tab()),
+        Some(TabId::Items),
+        "Edit jewel switches to the Items tab"
+    );
+    let opened_id = opened.session.read_with(opened.cx, |session, _| {
+        session
+            .build()
+            .and_then(|b| b.display_item.as_ref().and_then(|d| d.saved_id))
+    });
+    assert_eq!(
+        opened_id,
+        Some(item_id),
+        "Edit jewel opens the socketed jewel in the editor"
+    );
 }
 
 #[gpui::test]

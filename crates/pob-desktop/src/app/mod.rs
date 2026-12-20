@@ -123,6 +123,9 @@ impl DesktopApp {
             cx.subscribe(&tree, |this, _, event, cx| {
                 this.on_tree_event(event, cx);
             }),
+            cx.subscribe(&compare, |this, _, event, cx| {
+                this.on_tree_event(event, cx);
+            }),
             cx.subscribe(&import, |this, _, event: &ImportTabEvent, cx| match event {
                 ImportTabEvent::Import(request) => this.request_import(request.clone(), cx),
                 ImportTabEvent::Compared => this.select_tab(TabId::Compare, cx),
