@@ -1,0 +1,80 @@
+-- Writes the upstream `Data/*.lua` tables that `pob-data-gen` extracts from the game files as
+-- `<OUT_DIR>/<table>.json`, with the values that the exports read, for data parity. The runes
+-- (`Data/ModRunes.lua`) are read by `pob-data-gen` itself.
+local game = assert(os.getenv("POB_GAME"), "set POB_GAME")
+local src = assert(os.getenv("POB_SRC"), "set POB_SRC")
+local out_dir = assert(os.getenv("OUT_DIR"), "set OUT_DIR")
+local json = require("dkjson")
+
+local function object(tbl)
+	return setmetatable(tbl or {}, { __jsontype = "object" })
+end
+
+local function data(name)
+	return dofile(src .. "/Data/" .. name .. ".lua")
+end
+
+-- The keys of `Data/Misc.lua` that `export_constants.lua` and `export_jewel_radii.lua` read.
+local function misc()
+	local misc = data("Misc")
+	local out = {
+		characterConstants = object(misc.characterConstants),
+		monsterConstants = object(misc.monsterConstants),
+		gameConstants = object(misc.gameConstants),
+		goldRespecPrices = misc.goldRespecPrices,
+		playerMinionIntrinsicStats = misc.playerMinionIntrinsicStats and object(misc.playerMinionIntrinsicStats),
+		inevitableCritDamageBonusPerReroll = misc.inevitableCritDamageBonusPerReroll,
+	}
+	for key, value in pairs(misc) do
+		if type(key) == "string" and key:match("Table%d*$") and type(value) == "table" then
+			out[key] = value
+		end
+	end
+	return out
+end
+
+local function nested(name)
+	return function()
+		local tbl = object(data(name))
+		for key, inner in pairs(tbl) do
+			tbl[key] = object(inner)
+		end
+		return tbl
+	end
+end
+
+local function master_mods()
+	local mods = {}
+	for i, mod in ipairs(data("ModMaster")) do
+		local lines = {}
+		for j, line in ipairs(mod) do
+			lines[j] = line
+		end
+		mods[i] = {
+			type = mod.type, affix = mod.affix, modTags = mod.modTags, lines = lines,
+			statOrder = mod.statOrder, level = mod.level, group = mod.group, types = object(mod.types),
+		}
+	end
+	return mods
+end
+
+local TABLES = {
+	poe1 = {
+		misc = misc,
+		currency_names = function() return object(data("CurrencyNames")) end,
+		master_mods = master_mods,
+		viscera = function() return data("Viscera") end,
+	},
+	poe2 = {
+		misc = misc,
+		currency_names = function() return object(data("CurrencyNames")) end,
+		character_melee_skills = nested("CharacterMeleeSkills"),
+		character_skill_display_mods = nested("CharacterSkillDisplayMods"),
+	},
+}
+
+for name, read in pairs(assert(TABLES[game], "unknown game " .. game)) do
+	local out = assert(io.open(out_dir .. "/" .. name .. ".json", "w"))
+	assert(out:write(json.encode(read())))
+	assert(out:close())
+end

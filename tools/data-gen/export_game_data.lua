@@ -698,9 +698,10 @@ local skill_count = write_section(file, "skills", skills, encode_skill)
 file:write(",\n")
 local minion_count = write_map_section(file, "minions", minions, encode_minion)
 local load_mods = dofile(script_dir .. "/load_mod_tables.lua")(src, os.getenv("MODS_IN"))
+local load_data_file = dofile(script_dir .. "/load_data_file.lua")
 local affixes_json, clusters_json, affix_count, cluster_count, scalability_json =
 	dofile(script_dir .. "/export_item_mods.lua")(
-		game, src, codec, array, dofile(script_dir .. "/export_craft_sources.lua"), load_mods
+		game, src, codec, array, dofile(script_dir .. "/export_craft_sources.lua"), load_mods, load_data_file
 	)
 file:write(',\n"item_affixes":', affixes_json)
 file:write(',\n"mod_scalability":', scalability_json)
@@ -708,11 +709,11 @@ if game == "poe2" then
 	local renamed_bases = dofile(src .. "/Data/RenamedBases_1_0.lua")
 	file:write(',\n"renamed_bases":', string_map(renamed_bases))
 	local melee_skills, display_skills =
-		dofile(script_dir .. "/export_character_melee_skills.lua")(src, codec, array, gems)
+		dofile(script_dir .. "/export_character_melee_skills.lua")(src, codec, array, gems, load_data_file)
 	file:write(',\n"character_melee_skills":', melee_skills)
 	file:write(',\n"character_skill_display_mods":', display_skills)
 	file:write(',\n"planner_mod_order":', dofile(script_dir .. "/export_planner_mod_order.lua")(load_mods, codec))
-	file:write(',\n"jewel_radii":', dofile(script_dir .. "/export_jewel_radii.lua")(src, codec, array))
+	file:write(',\n"jewel_radii":', dofile(script_dir .. "/export_jewel_radii.lua")(src, codec, array, load_data_file))
 end
 if clusters_json then
 	file:write(',\n"cluster_jewels":', clusters_json)

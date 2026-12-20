@@ -58,6 +58,9 @@ MODS_IN=""
 if [[ -f "$STAGE/mods.json" ]]; then
   MODS_IN="/out/mods.json"
 fi
+# The Lua exports read each `<table>.json` here in place of its upstream `Data/*.lua` file.
+"$DATA_GEN_BIN" prepare-extracted-data-files "$GAME" "$PINS_FILE" "$INSTALL" \
+  "$POB_REPO/src/Export/spec.lua" "$STAGE/extracted"
 
 docker run --rm \
   --network none \
@@ -69,6 +72,7 @@ docker run --rm \
   -e "CI=true" \
   -e "LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;" \
   -e "UNIQUES_OUT=/out/uniques.json" \
+  -e "EXTRACTED_DIR=/out/extracted" \
   "$IMAGE" \
   luajit /tools/export_uniques.lua >"$STAGE/uniques.log" ||
   {
@@ -90,6 +94,7 @@ docker run --rm \
   -e "POB_SRC=/pob/src" \
   -e "GAME_DATA_OUT=/out/$OUT_NAME" \
   -e "MODS_IN=$MODS_IN" \
+  -e "EXTRACTED_DIR=/out/extracted" \
   "$IMAGE" \
   luajit /tools/export_game_data.lua
 

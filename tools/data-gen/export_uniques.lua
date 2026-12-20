@@ -95,9 +95,12 @@ for _, raw in ipairs(data.rares) do
 end
 assert(#rares > 0, "upstream has no rare item templates")
 
--- The Viscera items of PoE 1 (`Main.lua`, `loadItemDBs`).
+-- The Viscera items of PoE 1 (`Main.lua`, `loadItemDBs`), from `Data/Viscera.lua` or its table
+-- extracted from the game files.
+local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local viscera = {}
-for _, raw in ipairs(data.viscera or {}) do
+local viscera_items = data.viscera and dofile(script_dir .. "/load_data_file.lua")(".", "viscera") or {}
+for _, raw in ipairs(viscera_items) do
 	local item = new("Item"):Item(raw, "NORMAL", true)
 	if item.base then
 		item:BuildAndParseRaw()

@@ -1,7 +1,7 @@
 -- Exports the trade search data of upstream as JSON: the trade stats of each mod with their value
 -- ranges per item category (`Data/QueryMods.lua`), the pseudo stats of the trade site
 -- (`Data/TradeSiteStats.lua`), and the names of the currency base items
--- (`Data/CurrencyNames.lua`).
+-- (`Data/CurrencyNames.lua`, or its table extracted from the game files).
 -- Run inside the pobrs-lua-parity Docker image (see export_trade.sh):
 --   POB_GAME=poe1 POB_COMMIT=<sha> POB_SRC=/pob/src TRADE_OUT=/out/trade-poe1.json \
 --     luajit /tools/export_trade.lua
@@ -105,7 +105,7 @@ local function pseudo_stats()
 end
 
 local function currency_names()
-	local names = dofile(src .. "/Data/CurrencyNames.lua")
+	local names = dofile(script_dir .. "/load_data_file.lua")(src, "currency_names")
 	local parts = {}
 	for _, id in ipairs(sorted_string_keys(names)) do
 		parts[#parts + 1] = str(id) .. ":" .. str(names[id])
