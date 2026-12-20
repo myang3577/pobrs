@@ -1,8 +1,7 @@
-use std::cmp::Ordering;
-
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, Render,
-    ScrollEvent, SharedString, Subscription, Window, actions, div, prelude::*, px,
+    ScrollDelta, ScrollEvent, SharedString, Subscription, TouchPhase, Window, actions, div,
+    prelude::*, px,
 };
 
 use pob_format::number_locale;
@@ -30,10 +29,13 @@ enum Kind {
     Decimal,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum WheelStep {
-    FocusedOnly,
-    Always,
+/// Mouse wheel stepping state of a field that has [`NumberField::wheel_step`].
+#[derive(Clone, Copy, Default)]
+struct Wheel {
+    /// Lines of vertical scroll that did not make a full step yet.
+    lines: f32,
+    /// A precise gesture ended, so the following events until the next start are momentum.
+    gesture_ended: bool,
 }
 
 pub(super) fn bind_keys(cx: &mut App) {
@@ -54,9 +56,10 @@ pub enum NumberFieldEvent {
 /// A number field on a [`TextInput`]. Create it with
 /// `cx.new(|cx| NumberField::new(Some(value), window, cx))` and render the entity.
 ///
-/// Typed text commits on Enter or when the field loses focus. Up and Down, the mouse wheel, and
-/// the optional step buttons commit at once. The number format is applied before clamping to the
-/// range. Invalid text does not commit, and Escape restores the committed value.
+/// Typed text commits on Enter or when the field loses focus. Up and Down, the optional mouse
+/// wheel stepping, and the optional step buttons commit at once. The number format is applied
+/// before clamping to the range. Invalid text does not commit, and Escape restores the committed
+/// value.
 pub struct NumberField {
     input: Entity<TextInput>,
     value: Option<f64>,
@@ -66,7 +69,7 @@ pub struct NumberField {
     step: f64,
     clearable: bool,
     step_buttons: bool,
-    wheel_step: WheelStep,
+    wheel: Option<Wheel>,
     size: ControlSize,
     disabled: bool,
     _subscriptions: [Subscription; 2],
@@ -98,7 +101,7 @@ impl NumberField {
             step: 1.,
             clearable: false,
             step_buttons: false,
-            wheel_step: WheelStep::FocusedOnly,
+            wheel: None,
             size: ControlSize::Regular,
             disabled: false,
             _subscriptions: subscriptions,
@@ -155,11 +158,12 @@ impl NumberField {
         self
     }
 
-    /// Step the value on vertical mouse wheel movement over the field even when not focused.
-    /// Focused number fields always step on vertical wheel movement.
+    /// Step the value on vertical mouse wheel movement over the field, focused or not. Each full
+    /// line of scroll is one step, and trackpad momentum after the fingers lift is ignored. A
+    /// field without this ignores the wheel, so the page scrolls.
     #[must_use]
     pub fn wheel_step(mut self) -> Self {
-        self.wheel_step = WheelStep::Always;
+        self.wheel = Some(Wheel::default());
         self
     }
 
@@ -247,23 +251,51 @@ impl NumberField {
     }
 
     fn on_scroll(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(wheel) = self.wheel.as_mut() else {
+            return;
+        };
         if self.disabled {
             return;
         }
-        if self.wheel_step != WheelStep::Always && !self.input.focus_handle(cx).is_focused(window) {
-            return;
-        }
-        let delta = event.delta.pixel_delta(window.line_height());
-        if delta.y == px(0.) || delta.y.abs() < delta.x.abs() {
-            return;
-        }
-        let direction = match delta.y.partial_cmp(&px(0.)) {
-            Some(Ordering::Greater) => 1.,
-            Some(Ordering::Less) => -1.,
-            _ => return,
+        let lines = match event.delta {
+            ScrollDelta::Pixels(delta) => {
+                // GPUI has no momentum phase. macOS sends momentum events after the gesture ends
+                // and before the next one starts, so skip precise events in that gap.
+                match event.touch_phase {
+                    TouchPhase::Started => *wheel = Wheel::default(),
+                    TouchPhase::Ended | TouchPhase::Cancelled => wheel.gesture_ended = true,
+                    TouchPhase::Moved if wheel.gesture_ended => {
+                        cx.stop_propagation();
+                        return;
+                    }
+                    TouchPhase::Moved => {}
+                }
+                if delta.y.abs() < delta.x.abs() {
+                    return;
+                }
+                delta.y / window.line_height()
+            }
+            ScrollDelta::Lines(delta) => {
+                wheel.gesture_ended = false;
+                if delta.y.abs() < delta.x.abs() {
+                    return;
+                }
+                delta.y
+            }
         };
-        self.step_by(direction, cx);
         cx.stop_propagation();
+        if lines == 0. {
+            return;
+        }
+        if wheel.lines * lines < 0. {
+            wheel.lines = 0.;
+        }
+        wheel.lines += lines;
+        let steps = wheel.lines.trunc();
+        wheel.lines -= steps;
+        if steps != 0. {
+            self.step_by(f64::from(steps), cx);
+        }
     }
 
     fn step_by(&mut self, direction: f64, cx: &mut Context<Self>) {
