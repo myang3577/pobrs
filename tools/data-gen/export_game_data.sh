@@ -105,7 +105,9 @@ if [[ "$GAME" == "poe1" ]]; then
   done
 fi
 
-# Publish the bundle only after the merges and validation succeed.
+# Publish the bundle only after the merges and validation succeed. merge-extracted-tables writes
+# the tables of the game install (the stat descriptions have no Lua export) and validates the
+# whole bundle.
 BUNDLE="$STAGE/$OUT_NAME"
 if [[ "$GAME" == "poe2" ]]; then
   "$DATA_GEN_BIN" merge-runes "$BUNDLE" "$POB_REPO/src/Data/ModRunes.lua"

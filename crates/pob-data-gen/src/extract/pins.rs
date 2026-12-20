@@ -13,6 +13,8 @@ pub enum ExtractedTable {
     Bases,
     /// Item modifier pools and modifier value rules.
     Mods,
+    /// Stat description scopes of skills and the names of value functions.
+    StatDescriptions,
 }
 
 impl ExtractedTable {
@@ -22,6 +24,7 @@ impl ExtractedTable {
         match self {
             Self::Bases => "bases",
             Self::Mods => "mods",
+            Self::StatDescriptions => "stat_descriptions",
         }
     }
 }

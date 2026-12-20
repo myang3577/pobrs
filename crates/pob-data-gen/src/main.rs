@@ -221,8 +221,7 @@ struct ItemTemplates {
 }
 
 /// Replaces the `uniques`, `rares`, `viscera`, and `foulborn` tables of a game data file with
-/// those of `export_uniques.lua`.
-/// This completes the file, so it then validates the whole file.
+/// those of `export_uniques.lua`. `merge-extracted-tables` completes the file and validates it.
 fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String> {
     let bytes = fs::read(uniques_path)
         .map_err(|err| format!("failed to read {}: {err}", uniques_path.display()))?;
@@ -243,7 +242,6 @@ fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String>
         replace_table(data_path, "viscera", &viscera)?;
     }
     replace_table(data_path, "foulborn", &foulborn)?;
-    GameDataBundle::from_path(data_path)?;
     Ok(uniques.len())
 }
 
@@ -406,7 +404,9 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <client-build> <upstream-bases.json> <ledger-dir> <repo-root> | \
                   export-mods <poe1|poe2> <install> <spec.lua> <client-build> <out-mods.json> | \
                   prepare-extracted-mods <poe1|poe2> <pins.toml> <install> <spec.lua> <out-mods.json> | \
-                  data-parity-mods <poe1|poe2> <extracted.json> <upstream.json> <ledger-dir> <repo-root>"
+                  data-parity-mods <poe1|poe2> <extracted.json> <upstream.json> <ledger-dir> <repo-root> | \
+                  data-parity-stat-descriptions <poe1|poe2> <install> <spec.lua> <client-build> \
+                  <upstream.json> <ledger-dir> <repo-root>"
                 .to_owned(),
         ),
     }

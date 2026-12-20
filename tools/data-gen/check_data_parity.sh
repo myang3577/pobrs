@@ -72,6 +72,7 @@ export_reference() {
     -e "POB_GAME=$game" \
     -e "BASES_OUT=/out/$game-upstream-bases.json" \
     -e "MODS_OUT=/out/$game-upstream-mods.json" \
+    -e "STAT_DESCRIPTIONS_OUT=/out/$game-upstream-stat_descriptions.json" \
     "$IMAGE" \
     luajit "/tools/export_upstream_$table.lua"
 }
@@ -94,6 +95,13 @@ check_game() {
     "$DATA_GEN_BIN" export-mods "$game" "$install" "$spec" "$client_build" "$TMP_DIR/$game-mods.json"; then
     "$DATA_GEN_BIN" data-parity-mods "$game" "$TMP_DIR/$game-mods.json" \
       "$TMP_DIR/$game-upstream-mods.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  if export_reference "$game" "$repo" stat_descriptions; then
+    "$DATA_GEN_BIN" data-parity-stat-descriptions "$game" "$install" "$spec" "$client_build" \
+      "$TMP_DIR/$game-upstream-stat_descriptions.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
     status=1
   fi

@@ -1,18 +1,45 @@
--- Encodes the stat description scopes that skills use (`Data/StatDescriptions`) as a JSON fragment
--- for the game data bundle, for upstream `Modules/StatDescriber.lua`.
--- Returns a function `(game, src, codec, array, skills) -> stat_descriptions_json` and a function
--- `(game, name) -> scope_name` that normalizes the scope name of a skill.
+-- Exports upstream's stat description scopes (`Data/StatDescriptions`) of the skills, with their
+-- parents, and the PoE 1 value names, as the game data bundle had them before the game-file
+-- extraction. It also lists the scopes of the skills, which the extraction reads from the game
+-- files. Used by `tools/data-gen/check_data_parity.sh` to compare the extraction with upstream at
+-- the same game patch.
+
+local game = assert(os.getenv("POB_GAME"), "set POB_GAME")
+local src = assert(os.getenv("POB_SRC"), "set POB_SRC")
+local out_path = assert(os.getenv("STAT_DESCRIPTIONS_OUT"), "set STAT_DESCRIPTIONS_OUT")
+
+-- Global.lua defines the numeric `SkillType`, `ModFlag`, and `KeywordFlag` tables that skill data
+-- needs. It only calls `copyTable` at load time.
+function copyTable(tbl)
+	local copy = {}
+	for key, value in pairs(tbl) do
+		copy[key] = value
+	end
+	return copy
+end
+dofile(src .. "/Data/Global.lua")
+
+local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
+local codec = dofile(script_dir .. "/stat_map_codec.lua")
+
+local function array(items, fmt)
+	local parts = {}
+	for i, item in ipairs(items) do
+		parts[i] = fmt(item)
+	end
+	return "[" .. table.concat(parts, ",") .. "]"
+end
 
 -- PoE 2 reads a scope from `Specific_Skill_Stat_Descriptions` first, and strips a lowercase
 -- directory prefix from the name (`StatDescriber.lua`, `getScope`).
-local function scope_name(game, name)
+local function scope_name(name)
 	if game ~= "poe2" then
 		return name
 	end
 	return (name:gsub("^specific_skill_stat_descriptions/", ""))
 end
 
-local function scope_path(game, src, name)
+local function scope_path(name)
 	if game == "poe2" then
 		local path = src .. "/Data/StatDescriptions/Specific_Skill_Stat_Descriptions/" .. name .. ".lua"
 		local file = io.open(path, "rb")
@@ -103,7 +130,7 @@ end
 
 -- PoE 1 value names (`Data/StatDescriptionFormatters.lua`), and the support names of
 -- `display_indexable_non_active_support` (`Data/PearlSupports.lua`, without " Support").
-local function encode_value_names(game, src, codec, array)
+local function encode_value_names()
 	if game ~= "poe1" then
 		return "{}"
 	end
@@ -125,48 +152,61 @@ local function encode_value_names(game, src, codec, array)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
+local function load_skills()
+	local skills = {}
+	local dir = src .. "/Data/Skills"
+	local pipe = assert(io.popen('ls "' .. dir .. '"'))
+	for name in pipe:lines() do
+		-- PoE 2 keeps non-skill asset tables next to the skill files.
+		local base = name:match("^(.+)%.lua$")
+		if base and base ~= "SkillAssets" then
+			dofile(dir .. "/" .. name)(skills, codec.make_mod, codec.make_flag, codec.make_skill_data)
+		end
+	end
+	pipe:close()
+	return skills
+end
+
 local function skill_scopes(skills)
 	local names = {}
 	for _, skill in pairs(skills) do
 		for _, holder in ipairs(skill.statSets or { skill }) do
 			if holder.statDescriptionScope then
-				names[holder.statDescriptionScope] = true
+				names[scope_name(holder.statDescriptionScope)] = true
 			end
 		end
 	end
 	return names
 end
 
-local function export(game, src, codec, array, skills)
-	local scopes = {}
-	local function load(name)
-		name = scope_name(game, name)
-		if scopes[name] == nil then
-			local scope = dofile(scope_path(game, src, name))
-			scopes[name] = scope
-			if scope.parent then
-				scope.parent = scope_name(game, scope.parent)
-				load(scope.parent)
-			end
+local scopes = {}
+local function load(name)
+	if scopes[name] == nil then
+		local scope = dofile(scope_path(name))
+		scopes[name] = scope
+		if scope.parent then
+			scope.parent = scope_name(scope.parent)
+			load(scope.parent)
 		end
 	end
-	for name in pairs(skill_scopes(skills)) do
-		load(name)
-	end
-	local names = {}
-	for name in pairs(scopes) do
-		names[#names + 1] = name
-	end
-	table.sort(names)
-	local parts = {}
-	for i, name in ipairs(names) do
-		parts[i] = codec.str(name) .. ":" .. encode_scope(scopes[name], codec, array)
-	end
-	return '{"scopes":{'
-		.. table.concat(parts, ",\n")
-		.. '},"value_names":'
-		.. encode_value_names(game, src, codec, array)
-		.. "}"
 end
-
-return export, scope_name
+local used = {}
+for name in pairs(skill_scopes(load_skills())) do
+	used[#used + 1] = name
+	load(name)
+end
+table.sort(used)
+local names = {}
+for name in pairs(scopes) do
+	names[#names + 1] = name
+end
+table.sort(names)
+local parts = {}
+for i, name in ipairs(names) do
+	parts[i] = codec.str(name) .. ":" .. encode_scope(scopes[name], codec, array)
+end
+local file = assert(io.open(out_path, "w"))
+file:write('{"skill_scopes":', array(used, codec.str), ',\n"stat_descriptions":{"scopes":{')
+file:write(table.concat(parts, ",\n"))
+file:write('},"value_names":', encode_value_names(), "}}\n")
+file:close()

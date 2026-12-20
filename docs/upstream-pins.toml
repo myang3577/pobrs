@@ -62,7 +62,7 @@ trees = [
   "3_30",
 ]
 client_build = 333804
-extracted_tables = ["bases", "mods"]
+extracted_tables = ["bases", "mods", "stat_descriptions"]
 tree_art_repo = "grindinggear/skilltree-export"
 tree_art = ["3_28=3.28.0", "3_29=3.29.1", "3_30=3.30.0"]
 
@@ -72,7 +72,7 @@ commit = "18719539359dcfdc7a8121d88dbc6c2ca60ad816"
 target_tree = "1_0"
 trees = ["0_1", "0_2", "0_3", "0_4", "0_5", "1_0"]
 client_build = 334416
-extracted_tables = ["bases", "mods"]
+extracted_tables = ["bases", "mods", "stat_descriptions"]
 tree_art_repo = "grindinggear/poe2-skilltree-export"
 tree_art = ["1_0=1.0.0"]
 

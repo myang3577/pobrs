@@ -98,6 +98,7 @@ pub(in crate::extract) fn stat_list(line: &str) -> Option<Vec<String>> {
 /// The captures of `line:match('([%d%-#| !]+)%s*([%w_]*)%s*"(.-)"%s*(.*)')`.
 struct VariantCaptures<'a> {
     limits: &'a str,
+    quality: &'a str,
     text: &'a str,
     special: &'a str,
 }
@@ -120,6 +121,7 @@ fn match_variant(line: &str) -> Option<VariantCaptures<'_>> {
             let special = run_end(bytes, text_end + 1, is_space);
             return Some(VariantCaptures {
                 limits: text(&bytes[start..end]),
+                quality: text(&bytes[quality_start..quality_end]),
                 text: text(&bytes[quote + 1..text_end]),
                 special: text(&bytes[special..]),
             });
@@ -150,6 +152,7 @@ pub(in crate::extract) fn variant(line: &str, game: Game) -> Result<Option<Varia
         limits,
         text: captures.text.to_owned(),
         ops: parse_special_ops(captures.special),
+        gem_quality: captures.quality == "gem_quality",
     }))
 }
 
@@ -339,6 +342,15 @@ pub(in crate::extract) fn describe_text(game: Game, raw: &str) -> String {
     match game {
         Game::Poe1 => text,
         Game::Poe2 => split_poe2_escapes(&text),
+    }
+}
+
+/// Text of a variant in an exported stat description file (`Export/Scripts/statdesc.lua`).
+pub(in crate::extract) fn scope_text(game: Game, raw: &str) -> String {
+    let text = escape_ggg_string(raw);
+    match game {
+        Game::Poe1 => text,
+        Game::Poe2 => split_poe2_escapes(&sanitise_text(&text)),
     }
 }
 

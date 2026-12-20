@@ -71,6 +71,7 @@ fn parses_variant_lines() -> Result<(), String> {
         [Limit::Range(Some(1), None), Limit::Range(None, Some(-1))]
     );
     assert_eq!(found.text, "{0}% more, {1}");
+    assert!(found.gem_quality);
     let ops: Vec<_> = found
         .ops
         .iter()
@@ -85,6 +86,7 @@ fn parses_variant_lines() -> Result<(), String> {
         ]
     );
     let plain = parsed("\t\t# \"text\" other", Game::Poe2).ok_or("no variant")?;
+    assert!(!plain.gem_quality);
     assert_eq!(plain.ops.len(), 0);
     assert!(parsed("\t\t2", Game::Poe1).is_none());
     Ok(())

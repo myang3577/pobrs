@@ -23,7 +23,6 @@ dofile(src .. "/Data/Global.lua")
 
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local codec = dofile(script_dir .. "/stat_map_codec.lua")
-local export_stat_descriptions, stat_description_scope = dofile(script_dir .. "/export_stat_descriptions.lua")
 local str, num = codec.str, codec.num
 codec.skill_type_names = codec.build_skill_type_names(SkillType)
 
@@ -405,6 +404,16 @@ local function base_mods_json(holder)
 	return json
 end
 
+-- The stat description scope of a skill. PoE 2 strips a lowercase directory prefix from the name
+-- (`StatDescriber.lua`, `getScope`). `pob-data-gen merge-extracted-tables` extracts the scopes
+-- from the game files.
+local function stat_description_scope(name)
+	if game ~= "poe2" then
+		return name
+	end
+	return (name:gsub("^specific_skill_stat_descriptions/", ""))
+end
+
 -- `holder` is a PoE 2 stat set or, for PoE 1, the granted effect itself.
 local function encode_stat_set(holder, skill)
 	local flags = holder.baseFlags or skill.baseFlags
@@ -413,7 +422,7 @@ local function encode_stat_set(holder, skill)
 		{
 			"stat_description_scope",
 			opt(holder.statDescriptionScope, function(name)
-				return str(stat_description_scope(game, name))
+				return str(stat_description_scope(name))
 			end),
 		},
 		{ "base_effectiveness", opt(holder.baseEffectiveness or skill.baseEffectiveness, num) },
@@ -739,7 +748,6 @@ file:write(',\n"costs":', array(dofile(src .. "/Data/Costs.lua"), function(cost)
 		{ "divisor", num(cost.Divisor) },
 	})
 end))
-file:write(',\n"stat_descriptions":', export_stat_descriptions(game, src, codec, array, skills))
 file:write(',\n"boss_skills":', dofile(script_dir .. "/export_boss_skills.lua")(src, codec))
 file:write(',\n"config_options":', dofile(script_dir .. "/export_config_options.lua")(codec, game, script_dir))
 file:write("\n}\n")

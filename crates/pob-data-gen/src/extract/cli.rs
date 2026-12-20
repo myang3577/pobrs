@@ -8,7 +8,9 @@ use serde_json::{Value, json};
 
 use super::data_parity::mods::check_mods_parity;
 use super::mods::cli::{read_mods_table, run_export_mods};
+use super::stat_descriptions::cli::{merge_stat_descriptions, run_stat_descriptions_parity};
 use crate::assets::export::replace_file_atomic;
+use crate::assets::game_files::GameInstall;
 use crate::extract::bases::{BasesConfig, BasesSummary, extract_bases};
 use crate::extract::data_parity::{DataParityReport, check_bases_parity};
 use crate::extract::pins::{ExtractedTable, game_pin, parse_pins};
@@ -173,6 +175,17 @@ fn merge_extracted_tables(
         }
         replace_json_table(data_path, table.as_str(), &extracted.bases)?;
     }
+    // Only the game install exports the stat descriptions.
+    let table = ExtractedTable::StatDescriptions;
+    let client_build = pin
+        .extracted_build(table)
+        .ok_or_else(|| format!("{game} needs '{}' in extracted_tables", table.as_str()))?;
+    let install = GameInstall {
+        install: PathBuf::from(install),
+        spec: PathBuf::from(spec),
+        client_build,
+    };
+    let scope_count = merge_stat_descriptions(game, &install, data_path)?;
     let bundle = GameDataBundle::from_path(data_path)?;
     if bundle.game != game || bundle.upstream_commit != pin.commit {
         return Err(format!(
@@ -180,7 +193,7 @@ fn merge_extracted_tables(
             data_path.display()
         ));
     }
-    Ok(json!({ "base_count": bundle.bases.len() }))
+    Ok(json!({ "base_count": bundle.bases.len(), "scope_count": scope_count }))
 }
 
 fn read_pins(path: &str) -> Result<std::collections::BTreeMap<String, super::pins::Pin>, String> {
@@ -236,6 +249,24 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
                 Ok(parity_summary(&report))
             }))
         }
+        [
+            cmd,
+            game,
+            install,
+            spec,
+            client_build,
+            upstream,
+            ledger,
+            repo,
+        ] if cmd == "data-parity-stat-descriptions" => Some(parse_game(game).and_then(|game| {
+            let install = GameInstall {
+                install: PathBuf::from(install),
+                spec: PathBuf::from(spec),
+                client_build: parse_build(client_build)?,
+            };
+            let report = run_stat_descriptions_parity(game, &install, [upstream, ledger, repo])?;
+            Ok(parity_summary(&report))
+        })),
         [cmd, data, bases] if cmd == "merge-bases" => {
             Some(run_merge_bases(Path::new(data), Path::new(bases)).map(|val| (val, None)))
         }

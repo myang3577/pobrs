@@ -49,6 +49,8 @@ pub(in crate::extract) struct Variant {
     pub(in crate::extract) limits: Vec<Limit>,
     pub(in crate::extract) text: String,
     pub(in crate::extract) ops: Vec<SpecialOp>,
+    /// Whether the variant describes gem quality only (`gem_quality`).
+    pub(in crate::extract) gem_quality: bool,
 }
 
 /// A parsed stat descriptor block (`description` ...).
