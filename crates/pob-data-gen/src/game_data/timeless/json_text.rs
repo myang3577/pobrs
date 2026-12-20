@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn arrays_of_pairs_always_break() {
-        let value = json!({ "pairs": [[0, 0], [1, 1]], "single": [[0, 0]], "short": [[1], [2]] });
+        let value = json!({ "pairs": [[0, 0], [1, 1]], "short": [[1], [2]], "single": [[0, 0]] });
         let expected = "{\n  \"pairs\": [\n    [0, 0],\n    [1, 1]\n  ],\n  \"short\": [[1], [2]],\n  \
                         \"single\": [[0, 0]]\n}\n";
         assert_eq!(json_text(&value), expected);
