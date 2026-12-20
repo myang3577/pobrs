@@ -379,7 +379,7 @@ fn render_note_lines(note: &NodeNoteState, theme: &Theme) -> Option<(f32, AnyEle
         div()
             .text_color(theme.colors.text_muted)
             .text_size(px(10.9))
-            .child("Shift + Right-Click to add a build note (PoE2 .build export)"),
+            .child("Right-click to add a build note (PoE2 .build export)"),
     );
     let mut lines = 1;
     if let Some(text) = note_text {

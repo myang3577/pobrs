@@ -143,10 +143,18 @@ flowchart TD
     one, and Mod+V pastes where the clipboard fits (`app/view_shortcuts.rs`). A build code or link
     pasted outside a text field opens the Import tab with it. Shift+F10 or the Menu key opens the
     context menu of the focused element (`rubigo::ContextMenu`). Text fields keep their own keys.
+  - A right click opens the context menu of the object under the pointer: a passive node or jewel
+    socket, a socket group, a gem, an item (slot, socket, item list, shared item, item card), an
+    item database row, a set manager row, a config option, a sidebar or Calcs stat, and the
+    compared items, trees, and options of the Compare tab. The views build their menus with the
+    shared entries of `widgets::context_menu`. An entry shows the key of its shortcut, a toggle
+    shows a check mark, and a destructive entry comes last in the danger style.
+    "Open wiki page" opens poewiki.net (PoE 1) or poe2wiki.net (PoE 2) as upstream
+    `itemLib.wiki` builds the URL.
   - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
-    (`widgets::pointer`), so Ctrl+click zooms the tree in and allocates in PoE 2 weapon set 1
-    (with Shift), as upstream.
+    (`widgets::input::pointer`), so Ctrl+click zooms the tree in and allocates in PoE 2 weapon set
+    1 (with Shift), as upstream. No context menu opens while Ctrl is down.
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
     Cancel stops the quit. Before the app quits, it checks every window again. A window whose build
