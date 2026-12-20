@@ -17,6 +17,7 @@ use rubigo::{Button, Modal, Theme};
 
 pub(crate) use self::state::TimelessFinderEntity;
 use crate::session::SessionController;
+use crate::tabs::tree::TreeTab;
 use crate::widgets::colors;
 
 /// Manages the open/closed lifecycle of the Timeless Jewel Finder modal scoped to a build
@@ -41,10 +42,11 @@ impl TimelessFinderHost {
     pub(crate) fn open(
         &mut self,
         session: Entity<SessionController>,
+        tree: Entity<TreeTab>,
         window: &mut Window,
         cx: &mut gpui::App,
     ) {
-        self.entity = Some(cx.new(|cx| TimelessFinderEntity::new(session, window, cx)));
+        self.entity = Some(cx.new(|cx| TimelessFinderEntity::new(session, tree, window, cx)));
     }
 
     /// Closes the modal.

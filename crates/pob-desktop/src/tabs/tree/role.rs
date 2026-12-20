@@ -6,14 +6,15 @@ use pob_session::BuildView;
 use pob_session::edit::sets::compare::ComparedEdit;
 use pob_session::edit::tree_choices::TreeChoice;
 use pob_session::views::compare::compare_tree_diff;
-use pob_session::views::tree::nodes::TreeNodeKind;
+use pob_session::views::tree::cluster::ClusterGraphView;
+use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 use pob_tree_model::overlay::SpecCompare;
 use pob_tree_model::path::NodeClick;
 use rustc_hash::FxHashMap;
 
 use super::TreeTab;
 use super::interaction::diff::PreviewBuild;
-use super::toolbar::spec_compare::spec_compare_overlay;
+use super::toolbar::spec_compare::{enrich_compare_only, spec_compare_overlay};
 use crate::session::SessionController;
 use crate::tabs::compare::ComparedBuilds;
 use crate::widgets::passive_tooltip::ComparedSocketState;
@@ -76,9 +77,11 @@ impl TreeRole {
     }
 }
 
-/// The marks of the differences of the compared build, and its mastery effects by node.
+/// The marks of the differences of the compared build, its cluster subgraph, and its mastery
+/// effects by node.
 pub(crate) struct ComparedMarks {
     spec: SpecCompare,
+    cluster: ClusterGraphView,
     masteries: FxHashMap<u32, u32>,
 }
 
@@ -227,7 +230,9 @@ impl TreeTab {
     /// Takes the differences of the compared build again, after a change of it.
     pub(crate) fn sync_compared_marks(&mut self, cx: &mut Context<Self>) {
         self.compared_marks = self.role.overlay_of().and_then(|compared| {
-            let diff = compared.read(cx).diff()?;
+            let read = compared.read(cx);
+            let diff = read.diff()?;
+            let cluster = read.compared().map_or_default(|b| b.cluster_graph.clone());
             let tree = self.tree.as_ref()?;
             let is_mastery = |id| {
                 tree.data
@@ -237,17 +242,40 @@ impl TreeTab {
             };
             let shown = compare_tree_diff(&diff.tree, tree.data.game, is_mastery);
             let (spec, masteries) = spec_compare_overlay(&shown);
-            Some(ComparedMarks { spec, masteries })
+            Some(ComparedMarks {
+                spec,
+                cluster,
+                masteries,
+            })
         });
         self.refresh_overlay_marks();
     }
 
-    /// The marks of the compared tree spec or of the compared build.
-    pub(crate) fn spec_compare_marks(&self) -> Option<SpecCompare> {
-        if self.role.is_tab() {
-            return self.compare.overlay().cloned();
-        }
-        self.compared_marks.as_ref().map(|marks| marks.spec.clone())
+    /// The marks of the compared tree spec or of the compared build, enriched with compare-only
+    /// cluster subgraph nodes and their tooltip views.
+    pub(crate) fn spec_compare_overlay_and_views(
+        &self,
+    ) -> (Option<SpecCompare>, FxHashMap<u32, TreeNodeView>) {
+        let (mut overlay, cluster) = if self.role.is_tab() {
+            let Some(overlay) = self.compare.overlay().cloned() else {
+                return (None, FxHashMap::default());
+            };
+            (overlay, self.compare.compared_cluster())
+        } else {
+            let Some(marks) = self.compared_marks.as_ref() else {
+                return (None, FxHashMap::default());
+            };
+            (marks.spec.clone(), &marks.cluster)
+        };
+        let views = self.tree.as_ref().map_or_else(FxHashMap::default, |tree| {
+            enrich_compare_only(
+                &mut overlay,
+                cluster,
+                &tree.build.graph,
+                &tree.build.marks.allocated,
+            )
+        });
+        (Some(overlay), views)
     }
 
     /// The mastery effect that the compared spec or the compared build has on `node_id`.
