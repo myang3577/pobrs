@@ -67,6 +67,7 @@ fn passive(row: DatRow<'_>) -> Result<AlternatePassive, String> {
     Ok(AlternatePassive {
         index,
         id: text(row, "Id")?,
+        name: text(row, "Name")?,
         jewel_type,
         passive_kinds,
         stat_count,

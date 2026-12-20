@@ -20,6 +20,8 @@ mod flavour_text;
 #[cfg(feature = "game-files")]
 mod jewels;
 #[cfg(feature = "game-files")]
+pub(crate) use jewels::{extract_legion, fix_dat_errors};
+#[cfg(feature = "game-files")]
 mod mods;
 #[cfg(feature = "game-files")]
 mod monsters;

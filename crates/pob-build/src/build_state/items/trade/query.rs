@@ -5,9 +5,9 @@ use std::collections::{BTreeMap, HashSet};
 use pob_core::Game;
 use serde_json::{Map, Value, json};
 
-use self::stat_hash::hash_stats;
 use super::options::{TradeQueryOptions, TradeStatFilter};
 use crate::BuildError;
+use pob_core::item::stat_hash::hash_stats;
 
 /// The complexity that the trade site allows a query, less the complexity of the weighted group
 /// (54), the category and rarity filters (4), and the `and` group (4).
@@ -298,8 +298,6 @@ pub(super) fn build_query(
     }
     Ok(query)
 }
-
-mod stat_hash;
 
 #[cfg(test)]
 mod tests;

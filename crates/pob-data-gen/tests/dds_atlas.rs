@@ -11,7 +11,36 @@ use pob_data_gen::assets::dds::{
     DxgiFormat, RgbaImage, decode_dds_array, decompress_zst_bytes, downscale_box, write_png,
 };
 use pob_data_gen::assets::{ExtraTreeImage, GameAssetManifest, SpriteRect, TreeVersionArt};
-use support::{build_dx10_dds, fresh_temp_dir, read_png_rgba, wrap_zstd_raw};
+use support::{build_dx10_dds, fresh_temp_dir, read_png_rgba};
+
+/// Wraps raw bytes in a valid RFC 8878 `zstd` frame using uncompressed raw blocks.
+fn wrap_zstd_raw(payload: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(payload.len() + 32);
+    // Zstandard magic number (0xFD2FB528 LE).
+    out.extend_from_slice(&[0x28, 0xB5, 0x2F, 0xFD]);
+    // Frame Header Descriptor: Single_Segment_Flag=1 (bit 5),
+    // FCS_Field_Size=2 (4-byte u32 content size).
+    out.push(0xA0);
+    let len_u32 = u32::try_from(payload.len()).unwrap_or(0);
+    out.extend_from_slice(&len_u32.to_le_bytes());
+
+    let chunk_max = 65_536usize;
+    if payload.is_empty() {
+        out.extend_from_slice(&[1, 0, 0]);
+        return out;
+    }
+    let chunks: Vec<&[u8]> = payload.chunks(chunk_max).collect();
+    for (idx, chunk) in chunks.iter().enumerate() {
+        let is_last = u32::from(idx + 1 == chunks.len());
+        let size = u32::try_from(chunk.len()).unwrap_or(0);
+        let header = (size << 3) | is_last;
+        out.push((header & 0xFF) as u8);
+        out.push(((header >> 8) & 0xFF) as u8);
+        out.push(((header >> 16) & 0xFF) as u8);
+        out.extend_from_slice(chunk);
+    }
+    out
+}
 
 #[test]
 fn decodes_bc1_bc7_rgba8_and_bgra8_arrays_with_mipmaps() -> Result<(), String> {

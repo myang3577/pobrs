@@ -2,11 +2,12 @@
 //! skill as upstream's `#set` does.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fmt::Write as _;
 
 use super::super::dat::Dat;
 use super::super::level::{SkillLevel, insert_at, set_at};
-use super::super::lua::{differs, num};
+use super::super::lua::differs;
+use super::super::syntax::{Table, Value};
+use super::super::template::Template;
 use super::Stat;
 use super::set_rows::{
     SetValues, StatRow, add_base_row, merge_values, read_values, stat_description_scope,
@@ -33,10 +34,8 @@ pub(super) struct Set {
     pub(super) label_id: Option<String>,
     pub(super) is_base: bool,
     pub(super) flags: BTreeMap<String, bool>,
-    pub(super) rules: BTreeMap<String, Vec<&'static str>>,
-    pub(super) mods: Vec<String>,
+    pub(super) mods: Vec<Value>,
     pub(super) stats: Vec<String>,
-    pub(super) not_minion_stats: Vec<String>,
     pub(super) constant_stats: Vec<(String, f64)>,
     pub(super) levels: Vec<SkillLevel>,
     order: StatOrder,
@@ -76,10 +75,8 @@ impl Set {
             label_id,
             is_base,
             flags: BTreeMap::new(),
-            rules: BTreeMap::new(),
             mods: Vec::new(),
             stats: Vec::new(),
-            not_minion_stats: Vec::new(),
             constant_stats: Vec::new(),
             levels: Vec::new(),
             order: StatOrder {
@@ -96,7 +93,7 @@ impl Set {
         template: &str,
         skill: &mut Skill<'_>,
         args: &str,
-        out: &mut String,
+        out: &mut Template<'_>,
     ) -> Result<Self, String> {
         let original = dat.row_by_str("GrantedEffectStatSets", "Id", args)?.ok_or_else(|| {
             format!(
@@ -120,9 +117,6 @@ impl Set {
             None => skill.display_name.clone(),
         };
         let label = sanitise_text(&label);
-        if skill.set_index == 1 {
-            out.push_str("\tstatSets = {\n");
-        }
         let mut values = read_values(original)?;
         let use_set_attack_multi = original.flag("UseSetAttackMulti")?;
         let mut remove_stats = original.link_ids("RemoveStats", "Stats")?;
@@ -143,9 +137,9 @@ impl Set {
         });
         set.read_rows(rows, skill, first_set, &mut remove_stats, args)?;
         set.add_set_stats(&values, &mut remove_stats)?;
-        write_head(out, skill.set_index, &label, &values);
-        let scope = stat_description_scope(dat, skill)?;
-        let _ = writeln!(out, "\t\t\tstatDescriptionScope = \"{scope}\",");
+        let out = out.start_set(skill.set_index)?;
+        write_head(out, &label, &values);
+        out.set("statDescriptionScope", stat_description_scope(dat, skill)?);
         if skill.set_index == 1 {
             skill.base_set = Some(BaseSet {
                 values,
@@ -253,7 +247,6 @@ impl Set {
                     .positions
                     .insert(stat.id.clone(), self.stats.len() + 1);
                 self.stats.push(stat.id.clone());
-                self.add_not_minion(stat);
             }
         }
         Ok(())
@@ -275,7 +268,6 @@ impl Set {
                 .insert(stat.id.clone(), self.stats.len() + 1);
             self.stats.push(stat.id.clone());
             self.order.order.push(stat.id.clone());
-            self.add_not_minion(stat);
             Ok(position)
         } else if self.order.positions.contains_key(&stat.id) {
             self.order.fill_before(level, &stat.id, position)
@@ -304,12 +296,6 @@ impl Set {
         insert_at(&mut self.stats, count, id.to_owned())?;
         self.order.has_late_stats = true;
         Ok(position)
-    }
-
-    fn add_not_minion(&mut self, stat: &Stat) {
-        if stat.not_minion && !self.not_minion_stats.contains(&stat.id) {
-            self.not_minion_stats.push(stat.id.clone());
-        }
     }
 
     /// Adds the implicit and constant stats of the stat set, without the removed stats.
@@ -424,29 +410,16 @@ fn kept_removed_stats(
 }
 
 /// Writes the index, label, and effectiveness of a stat set.
-fn write_head(out: &mut String, set_index: usize, label: &str, values: &SetValues) {
-    let _ = writeln!(out, "\t\t[{set_index}] = {{");
-    let _ = writeln!(out, "\t\t\tlabel = \"{label}\",");
+fn write_head(out: &mut Table, label: &str, values: &SetValues) {
+    out.set("label", label);
     if differs(values.base_effectiveness, 1.0) {
-        let _ = writeln!(
-            out,
-            "\t\t\tbaseEffectiveness = {},",
-            num(values.base_effectiveness)
-        );
+        out.set("baseEffectiveness", values.base_effectiveness);
     }
     if values.incremental != 0.0 {
-        let _ = writeln!(
-            out,
-            "\t\t\tincrementalEffectiveness = {},",
-            num(values.incremental)
-        );
+        out.set("incrementalEffectiveness", values.incremental);
     }
     if values.damage_incremental != 0.0 {
-        let _ = writeln!(
-            out,
-            "\t\t\tdamageIncrementalEffectiveness = {},",
-            num(values.damage_incremental)
-        );
+        out.set("damageIncrementalEffectiveness", values.damage_incremental);
     }
 }
 

@@ -1,0 +1,4 @@
+/* At 24 px the 5.5-unit ring of the design is soft. A slightly thicker stroke keeps it sharp. */
+#ring {
+  stroke-width: 7;
+}

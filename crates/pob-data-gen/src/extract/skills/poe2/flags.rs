@@ -33,9 +33,6 @@ pub(super) fn apply(
         if flag == "auto" {
             continue;
         }
-        if set.flags.get(flag).copied() != new {
-            set.rules.remove(flag);
-        }
         match new {
             Some(value) => set.flags.insert(flag.to_owned(), value),
             None => set.flags.remove(flag),
@@ -213,31 +210,20 @@ impl Facts {
     }
 }
 
-/// The base flags that the inference sets, with the rules that set each.
+/// The base flags that the inference sets.
 pub(super) struct Inference<'s> {
     set: &'s mut Set,
 }
 
 impl Inference<'_> {
-    pub(super) fn add(&mut self, flag: &str, enabled: bool, rule: &'static str) {
-        self.add_value(flag, enabled, rule, true);
+    pub(super) fn add(&mut self, flag: &str, enabled: bool) {
+        self.add_value(flag, enabled, true);
     }
 
-    /// Sets `flag` to `value` when `enabled`, and records the rule. A changed value starts a new
-    /// list of rules.
-    pub(super) fn add_value(&mut self, flag: &str, enabled: bool, rule: &'static str, value: bool) {
-        if !enabled {
-            return;
-        }
-        if self.set.flags.get(flag) != Some(&value) {
+    pub(super) fn add_value(&mut self, flag: &str, enabled: bool, value: bool) {
+        if enabled {
             self.set.flags.insert(flag.to_owned(), value);
-            self.set.rules.insert(flag.to_owned(), Vec::new());
         }
-        self.set
-            .rules
-            .entry(flag.to_owned())
-            .or_default()
-            .push(rule);
     }
 
     pub(super) fn flag(&self, flag: &str) -> bool {

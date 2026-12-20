@@ -5,6 +5,7 @@ pub mod consumable;
 pub mod flask_stats;
 mod markup;
 pub mod requirements;
+pub mod stat_hash;
 mod timeless;
 pub mod usage;
 pub mod variant;

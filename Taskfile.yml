@@ -38,12 +38,14 @@ tasks:
     cmds:
       - platforms: [darwin]
         cmd: cargo packager --release --formats app,dmg
-      - platforms: [linux]
-        cmd: >-
-          APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=true
-          cargo packager --release --formats deb,appimage
       - platforms: [windows]
         cmd: cargo packager --release --formats nsis
+
+  icons:
+    desc: Render the app icons in crates/pob-desktop/icons from their SVG sources (macOS only)
+    platforms: [darwin]
+    cmds:
+      - ./tools/icons/render.sh crates/pob-desktop/icons
 
   export:data:
     desc: Export pinned game data and visual assets into data (needs both local game installs)
@@ -73,25 +75,38 @@ tasks:
 
   export:timeless:
     desc: Regenerate the PoE 1 timeless jewel tables into data (only on the owner's decision)
-    requires:
-      vars: [POB1_DIR]
     vars:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
     cmds:
       - cargo build --quiet --release --locked -p pob-data-gen --features game-files
-      - ./tools/data-gen/timeless.sh export "{{.POB1_DIR}}" "{{.POE1_INSTALL}}" data
+      - >-
+        ./tools/data-gen/timeless.sh export "{{.POE1_INSTALL}}" data
+        data-src/poe1/timeless/timeless_index.json
+
+  export:legion:
+    desc: Regenerate the data-src Legion passives from both game installs (owner's decision only)
+    vars:
+      SUPPORT: '{{env "HOME"}}/Library/Application Support'
+      POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
+      POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'
+    cmds:
+      - cargo build --quiet --release --locked -p pob-data-gen --features game-files
+      - >-
+        ./tools/data-gen/timeless.sh legion poe1 "{{.POE1_INSTALL}}"
+        data-src/poe1/timeless/legion.json
+      - >-
+        ./tools/data-gen/timeless.sh legion poe2 "{{.POE2_INSTALL}}"
+        data-src/poe2/timeless/legion.json
 
   check:timeless:
     desc: Compare newly generated PoE 1 timeless jewel tables with the committed ones (read only)
-    requires:
-      vars: [POB1_DIR]
     vars:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
     cmds:
       - cargo build --quiet --release --locked -p pob-data-gen --features game-files
-      - ./tools/data-gen/timeless.sh check "{{.POB1_DIR}}" "{{.POE1_INSTALL}}" data
+      - ./tools/data-gen/timeless.sh check "{{.POE1_INSTALL}}" data
 
   export:prep:
     desc: Build pob-data-gen once and ensure the parity Docker image exists before export
@@ -117,11 +132,7 @@ tasks:
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe1:assets
-        vars:
-          POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe1:trade
-        vars:
-          POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe2:constants
       - task: export:poe2:display
         vars:
@@ -130,11 +141,7 @@ tasks:
         vars:
           POB2_DIR: "{{.POB2_DIR}}"
       - task: export:poe2:assets
-        vars:
-          POB2_DIR: "{{.POB2_DIR}}"
       - task: export:poe2:trade
-        vars:
-          POB2_DIR: "{{.POB2_DIR}}"
 
   export:poe1:constants:
     internal: true
@@ -174,7 +181,7 @@ tasks:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
     cmds:
-      - ./tools/data-gen/export_assets.sh poe1 "{{.POB1_DIR}}" data "{{.POE1_INSTALL}}"
+      - ./tools/data-gen/export_assets.sh poe1 data "{{.POE1_INSTALL}}"
 
   export:poe1:trade:
     internal: true
@@ -182,7 +189,7 @@ tasks:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
     cmds:
-      - ./tools/data-gen/export_trade.sh poe1 "{{.POB1_DIR}}" data "{{.POE1_INSTALL}}"
+      - ./tools/data-gen/export_trade.sh poe1 data "{{.POE1_INSTALL}}"
 
   export:poe2:constants:
     internal: true
@@ -227,7 +234,7 @@ tasks:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'
     cmds:
-      - ./tools/data-gen/export_assets.sh poe2 "{{.POB2_DIR}}" data "{{.POE2_INSTALL}}"
+      - ./tools/data-gen/export_assets.sh poe2 data "{{.POE2_INSTALL}}"
 
   export:poe2:trade:
     internal: true
@@ -235,7 +242,7 @@ tasks:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'
     cmds:
-      - ./tools/data-gen/export_trade.sh poe2 "{{.POB2_DIR}}" data "{{.POE2_INSTALL}}"
+      - ./tools/data-gen/export_trade.sh poe2 data "{{.POE2_INSTALL}}"
 
   clean:
     desc: Remove Cargo build artifacts

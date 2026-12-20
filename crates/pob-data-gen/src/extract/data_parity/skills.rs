@@ -1,7 +1,4 @@
-//! Compares the gems and granted effects of the skill files that `pob-data-gen export-skills`
-//! writes with upstream's, as the game data export encodes both (`export_upstream_skills.lua`).
-//! A row is a gem, a skill, a level of a skill, a stat set, or a level of a stat set, so a
-//! changed level changes one row.
+//! Compares the Rust skill export with the pinned upstream Lua reference.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -16,7 +13,7 @@ use super::{DataParityReport, check_table_parity};
 use crate::extract::pins::ExtractedTable;
 
 /// The `gems` and `skills` keys of a game data bundle, plus the `PoE` 2 skill icons that the
-/// asset export reads from the same skill files.
+/// asset export reads from the same extraction.
 #[derive(Deserialize)]
 pub(in crate::extract) struct SkillsTable {
     gems: Vec<Map<String, Value>>,
@@ -24,7 +21,7 @@ pub(in crate::extract) struct SkillsTable {
     skill_icons: BTreeMap<String, String>,
 }
 
-/// Reads the output of `export_upstream_skills.lua`.
+/// Reads either side of the skills parity comparison.
 pub(in crate::extract) fn read_skills_table(path: &str) -> Result<SkillsTable, String> {
     let bytes = fs::read(path).map_err(|err| format!("failed to read {path}: {err}"))?;
     serde_json::from_slice(&bytes).map_err(|err| format!("invalid skills table in {path}: {err}"))

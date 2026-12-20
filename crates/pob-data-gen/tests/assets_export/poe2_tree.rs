@@ -8,6 +8,7 @@ use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, SpriteRect, ex
 
 use crate::fixtures::{
     POE2_TREE_SHEETS, gradient_img_4x4, poe2_sheet_json, tree_rect, write_file, write_poe2_fixture,
+    write_poe2_tree_art,
 };
 use crate::support::{fresh_temp_dir, read_png_rgba};
 
@@ -216,6 +217,48 @@ fn classes_without_ascendancies_have_no_class_sheet() -> Result<(), String> {
         .get("ascendancyBackground")
         .ok_or("no class art")?;
     assert_eq!(classes.keys().collect::<Vec<_>>(), ["classWitch:Class0"]);
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn new_poe2_tree_version_exports_without_frozen_manifest_entry() -> Result<(), String> {
+    let root = fresh_temp_dir("poe2-tree-new-version")?;
+    let mut config = write_poe2_fixture(&root)?;
+    let tree_1_1_dir = root.join("poe2_tree_art/1_1");
+    write_poe2_tree_art(&tree_1_1_dir)?;
+    config.tree_versions.push("1_1".to_owned());
+    config.tree_art.insert("1_1".to_owned(), tree_1_1_dir);
+
+    export_assets(&config)?;
+    let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
+    let art = manifest.trees.get("1_1").ok_or("missing exported 1_1")?;
+    assert_eq!(
+        art.connection_art.get("default").map(String::as_str),
+        Some("Character")
+    );
+    assert_eq!(
+        art.connection_art.get("ascendancy").map(String::as_str),
+        Some("CharacterAscendancy")
+    );
+    assert_eq!(
+        art.images.get("CharacterOrbit0Normal").map(String::as_str),
+        Some("tree/0_5/orbits/Character_orbit_normal0.png")
+    );
+
+    fs::remove_file(
+        config
+            .data_src
+            .join("poe2/tree/orbits/Character_orbit_normal0.png"),
+    )
+    .map_err(|e| e.to_string())?;
+    let err = export_assets(&config)
+        .err()
+        .ok_or("expected missing orbit image error")?;
+    assert!(
+        err.contains("missing PoE 2 orbit image") && err.contains("Character_orbit_normal0.png"),
+        "{err}"
+    );
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }

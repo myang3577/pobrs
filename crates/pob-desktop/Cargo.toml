@@ -11,7 +11,7 @@ identifier = "com.myang3577.pobrs"
 category = "Game"
 out-dir = "../../target/release/bundle"
 before-packaging-command = "cargo build -p pob-desktop --release --locked"
-icons = ["icons/icon.png", "icons/icon.ico"]
+icons = ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"]
 resources = [{ src = "../../data", target = "data" }]
 
 [[package.metadata.packager.deep-link-protocols]]
@@ -19,18 +19,8 @@ name = "com.myang3577.pobrs"
 schemes = ["pob", "pob2"]
 role = "viewer"
 
-[package.metadata.packager.deb]
-desktop-template = "packaging/pobrs.desktop"
-depends = [
-  "libfontconfig1",
-  "libfreetype6",
-  "libssl3t64 | libssl3",
-  "libxcb1",
-  "libxkbcommon0",
-  "libxkbcommon-x11-0",
-]
-
 [package.metadata.packager.nsis]
+template = "packaging/installer.nsi"
 installer-icon = "icons/icon.ico"
 
 [[bin]]

@@ -1,22 +1,19 @@
 #!/usr/bin/env bash
-# Export the trade search data (trade stats of mods, pseudo stats, currency names) from a pinned
-# PoB repo via Docker. The PoE 1 export loads the whole application for the stat descriptions.
-# The currency names come from the game install when docs/upstream-pins.toml extracts them.
+# Export the trade search data (query mods, pseudo stats, currency names) directly from the local
+# game install, data-src/, and GGG's public trade stats API in Rust (no upstream checkout, Docker,
+# or Lua).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-# shellcheck source-path=SCRIPTDIR
-source "$SCRIPT_DIR/pins.sh"
-IMAGE="pobrs-lua-parity:latest"
+PINS_FILE="$REPO_ROOT/docs/upstream-pins.toml"
 
 GAME="${1:-}"
-POB_REPO_RAW="${2:-}"
-OUT_DIR_RAW="${3:-}"
-INSTALL="${4:-}"
+OUT_DIR_RAW="${2:-}"
+INSTALL="${3:-}"
 
-if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" || -z "$INSTALL" ]]; then
-  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir> <Content.ggpk or Steam folder>" >&2
+if [[ -z "$GAME" || -z "$OUT_DIR_RAW" || -z "$INSTALL" ]]; then
+  echo "Usage: $0 <poe1|poe2> <out_dir> <Content.ggpk or Steam folder>" >&2
   exit 2
 fi
 
@@ -28,16 +25,6 @@ case "$GAME" in
     ;;
 esac
 
-POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
-COMMIT="$(git -C "$POB_REPO" rev-parse HEAD)"
-
-check_pinned_checkout "$GAME" "$POB_REPO"
-
-if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-  echo "Building Docker image $IMAGE from $POB_REPO/Dockerfile..." >&2
-  docker build -t "$IMAGE" -f "$POB_REPO/Dockerfile" "$POB_REPO"
-fi
-
 mkdir -p "$OUT_DIR_RAW"
 OUT_DIR="$(cd "$OUT_DIR_RAW" && pwd)"
 OUT_NAME="trade-${GAME}.json"
@@ -48,27 +35,7 @@ if [[ ! -x "$DATA_GEN_BIN" ]]; then
   exit 1
 fi
 
-# The Lua export reads each `<table>.json` here in place of its upstream `Data/*.lua` file.
-STAGE="$(mktemp -d "$OUT_DIR/.extracted-${GAME}.XXXXXX")"
-trap 'rm -rf "$STAGE"' EXIT
-"$DATA_GEN_BIN" prepare-extracted-data-files "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE"
-
-docker run --rm \
-  --network none \
-  -u "$(id -u):$(id -g)" \
-  -v "$POB_REPO:/pob:ro" \
-  -v "$SCRIPT_DIR:/tools:ro" \
-  -v "$OUT_DIR:/out:rw" \
-  -v "$STAGE:/extracted:ro" \
-  -w /pob/src \
-  -e CI=true \
-  -e 'LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;' \
-  -e "EXTRACTED_DIR=/extracted" \
-  -e "POB_GAME=$GAME" \
-  -e "POB_COMMIT=$COMMIT" \
-  -e "POB_SRC=/pob/src" \
-  -e "TRADE_OUT=/out/$OUT_NAME" \
-  "$IMAGE" \
-  luajit /tools/export_trade.lua
+"$DATA_GEN_BIN" export-trade "$GAME" "$PINS_FILE" "$REPO_ROOT/data-src" "$INSTALL" \
+  "$OUT_DIR/$OUT_NAME" >/dev/null
 
 echo "Wrote $OUT_DIR/$OUT_NAME" >&2
