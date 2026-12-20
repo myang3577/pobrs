@@ -279,6 +279,14 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         return write_json(summary?, out);
     }
     match args {
+        [cmd, expected, actual] if cmd == "compare-json" => {
+            pob_data_gen::extract::data_parity::compare_json(Path::new(expected), Path::new(actual))
+        }
+        [cmd, version, pins, data_src, input, output] if cmd == "export-poe1-tree" => {
+            pob_data_gen::tree::export::export_poe1_tree(
+                version, Path::new(pins), Path::new(data_src), Path::new(input), Path::new(output),
+            )
+        }
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
         [cmd, path] if cmd == "inspect-game-data" => inspect_game_data(Path::new(path), out),
         [cmd, path] if cmd == "inspect-constants" => inspect_constants(Path::new(path), out),
@@ -305,7 +313,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             run_export_item_art([game, install, client_build, out_dir], out)
         }
         _ => Err(
-            "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
+            "usage: pob-data-gen compare-json <expected.json> <actual.json> | export-poe1-tree <version> <pins.toml> <data-src> <input.json> \
+                  <out.json> | inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
                   <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
                   <out.json> | merge-runes <game-data.json> <ModRunes.lua> | merge-bases \

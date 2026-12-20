@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 
 mod art;
 mod choices;
+#[cfg(feature = "game-files")]
+pub mod export;
 mod layout;
 
 pub use art::{NodeOverlay, TreeImageNode};

@@ -1,0 +1,40 @@
+{
+  "classes": [
+    {
+      "name": "Witch",
+      "base_str": 14,
+      "base_dex": 14,
+      "base_int": 32,
+      "ascendancies": [{ "id": "Necromancer", "name": "Necromancer" }]
+    }
+  ],
+  "alternate_ascendancies": [],
+  "constants": {
+    "skillsPerOrbit": [1, 6, 16, 16, 40, 72, 72],
+    "orbitRadii": [0, 82, 162, 335, 493, 662, 846]
+  },
+  "groups": {
+    "1": { "x": 0, "y": 0, "orbits": [0], "nodes": ["10"] },
+    "2": { "x": 20, "y": -40, "orbits": [2, 2], "nodes": ["20", "21"] },
+    "3": { "x": 2, "y": 2, "orbits": [0], "nodes": ["30"], "isProxy": true }
+  },
+  "nodes": {
+    "root": { "out": ["10"] },
+    "10": { "classStartIndex": 0, "group": 1, "out": ["30"] },
+    "20": {
+      "name": "Necromancer",
+      "ascendancyName": "Necromancer",
+      "isAscendancyStart": true,
+      "group": 2,
+      "in": ["10"]
+    },
+    "21": {
+      "group": 2,
+      "ascendancyName": "Necromancer",
+      "isMastery": true,
+      "stats": ["[Minion]"],
+      "masteryEffects": [{ "effect": 100, "stats": ["[Metadata|Effect]"] }]
+    },
+    "30": { "name": "Proxy socket", "isJewelSocket": true, "group": 3 }
+  }
+}
