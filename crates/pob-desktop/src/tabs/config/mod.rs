@@ -5,6 +5,7 @@ mod browser;
 pub(crate) mod catalog;
 mod custom;
 mod hover;
+mod menu;
 pub(crate) mod option;
 mod preview;
 pub(crate) mod render;
