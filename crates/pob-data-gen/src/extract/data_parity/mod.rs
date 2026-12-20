@@ -2,10 +2,15 @@
 //! exported from upstream `PathOfBuilding` at the same game patch, field by field, with a
 //! shrink-only ledger for upstream hand edits.
 
+mod cluster_jewels;
 mod compare;
+mod crucible;
+mod enchantments;
 mod ledger;
+mod legion;
 #[cfg(feature = "game-files")]
 pub(super) mod mods;
+mod tattoos;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -14,8 +19,13 @@ use std::path::Path;
 use pob_core::Game;
 use serde::Serialize;
 
+pub use cluster_jewels::check_cluster_jewels_parity;
 pub use compare::{FieldDiffs, ItemDiff, compare_bases};
+pub use crucible::check_crucible_parity;
+pub use enchantments::check_enchantments_parity;
 pub use ledger::LedgerReport;
+pub use legion::check_legion_parity;
+pub use tattoos::check_tattoos_parity;
 
 use super::pins::ExtractedTable;
 use ledger::{check_shrink_only, compare_ledger, load_ledger};

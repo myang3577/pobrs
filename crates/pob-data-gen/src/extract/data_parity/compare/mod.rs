@@ -1,6 +1,7 @@
 //! Match base items by metadata path and compare the matched rows.
 
 mod fields;
+pub(crate) mod rows;
 #[cfg(test)]
 mod tests;
 
@@ -8,11 +9,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::Game;
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::game_data::BaseItemDef;
 
 use fields::diff_base_fields;
+use rows::compare_keyed_rows;
 #[cfg(test)]
 pub(super) use tests::test_ring_base;
 
@@ -54,32 +56,9 @@ pub fn compare_bases(
 
     let extracted = index_bases(game, extracted, &aliases)?;
     let upstream = index_bases(game, upstream, &aliases)?;
-    let ids: BTreeSet<_> = extracted.keys().chain(upstream.keys()).collect();
-    let mut diffs = BTreeMap::new();
-    for id in ids {
-        let (kind, fields) = match (extracted.get(id), upstream.get(id)) {
-            (Some(ext), Some(up)) => ("field_mismatch", diff_base_fields(ext, up)),
-            (None, Some(up)) => (
-                "missing_in_extracted",
-                FieldDiffs::from([("row".to_owned(), [Value::Null, json!(up)])]),
-            ),
-            (Some(ext), None) => (
-                "extra_in_extracted",
-                FieldDiffs::from([("row".to_owned(), [json!(ext), Value::Null])]),
-            ),
-            (None, None) => continue,
-        };
-        if !fields.is_empty() {
-            diffs.insert(
-                id.clone(),
-                ItemDiff {
-                    kind: kind.to_owned(),
-                    fields,
-                },
-            );
-        }
-    }
-    Ok(diffs)
+    Ok(compare_keyed_rows(&extracted, &upstream, |ext, up| {
+        diff_base_fields(ext, up)
+    }))
 }
 
 fn index_bases<'a>(

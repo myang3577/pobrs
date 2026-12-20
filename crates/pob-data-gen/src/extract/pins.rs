@@ -13,6 +13,16 @@ pub enum ExtractedTable {
     Bases,
     /// Item modifier pools and modifier value rules.
     Mods,
+    /// `PoE` 1 item enchantments by skill and source.
+    Enchantments,
+    /// `PoE` 1 cluster jewel base definitions and enchantment skills.
+    ClusterJewels,
+    /// `PoE` 1 Crucible weapon passive modifiers.
+    Crucible,
+    /// `PoE` 1 tattoos and runegrafts.
+    Tattoos,
+    /// Timeless jewel substitute and addition passives.
+    Legion,
 }
 
 impl ExtractedTable {
@@ -22,6 +32,11 @@ impl ExtractedTable {
         match self {
             Self::Bases => "bases",
             Self::Mods => "mods",
+            Self::Enchantments => "enchantments",
+            Self::ClusterJewels => "cluster_jewels",
+            Self::Crucible => "crucible",
+            Self::Tattoos => "tattoos",
+            Self::Legion => "legion",
         }
     }
 }
@@ -67,6 +82,22 @@ pub fn parse_pins(text: &str) -> Result<BTreeMap<String, Pin>, String> {
                 "{PINS_PATH}: [{section}] needs a game client_build for extracted_tables"
             ));
         }
+        if section == "poe2"
+            && let Some(table) = pin.extracted_tables.iter().find(|t| {
+                matches!(
+                    t,
+                    ExtractedTable::Enchantments
+                        | ExtractedTable::ClusterJewels
+                        | ExtractedTable::Crucible
+                        | ExtractedTable::Tattoos
+                )
+            })
+        {
+            return Err(format!(
+                "{PINS_PATH}: [poe2] does not support PoE 1 table '{}'",
+                table.as_str()
+            ));
+        }
     }
     Ok(pins)
 }
@@ -89,6 +120,7 @@ mod tests {
     fn validates_extracted_table_names_and_client_build() {
         for config in [
             "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['unknown']",
+            "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['tattoos']",
             "[poe2]\ncommit = 'c'\nextracted_tables = ['bases']",
             "[parity]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['bases']",
             "[other]\ncommit = 'c'",

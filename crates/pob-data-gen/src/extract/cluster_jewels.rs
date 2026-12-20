@@ -1,0 +1,157 @@
+//! Extracts `PoE` 1 cluster jewel base definitions and enchantment skills from game files,
+//! matching upstream `Export/Scripts/cluster.lua` and `export_item_mods.lua`.
+
+use std::collections::{BTreeMap, HashMap};
+
+use pob_core::Game::Poe1;
+use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
+
+use super::descriptions::{
+    csd::StatDescriptorTable,
+    csd_format::{StatRange, describe_stats},
+    poe1_granted::Poe1ExtraLookups,
+};
+use super::tables::{col_int, col_key, col_key_list, col_str, read_table};
+use crate::game_data::{ClusterJewelDef, ClusterJewelSkillDef};
+
+/// Extracts all `PoE` 1 cluster jewel definitions from an open game install.
+///
+/// # Errors
+///
+/// Returns an error if any required `.datc64` or `.csd` file is missing or malformed.
+pub(crate) fn extract_cluster_jewels(
+    files: &GameFiles,
+    schema: &SpecSchema,
+) -> Result<Vec<ClusterJewelDef>, String> {
+    let table = |name| read_table(files, schema, Poe1, name);
+    let jewels_table = table("PassiveTreeExpansionJewels")?;
+    let sizes_table = table("PassiveTreeExpansionJewelSizes")?;
+    let skills_table = table("PassiveTreeExpansionSkills")?;
+    let passives_table = table("PassiveSkills")?;
+    let base_items = table("BaseItemTypes")?;
+    let tags_table = table("Tags")?;
+    let stats_table = table("Stats")?;
+
+    let (lookups, descriptors) = Poe1ExtraLookups::load_with_csd(
+        files,
+        schema,
+        &base_items,
+        "Metadata/StatDescriptions/passive_skill_stat_descriptions.csd",
+    )?;
+
+    let mut skills_by_size: HashMap<usize, BTreeMap<String, ClusterJewelSkillDef>> = HashMap::new();
+    for skill_row in skills_table.rows() {
+        let Some(size_key) = col_key(skill_row, "JewelSize")? else {
+            continue;
+        };
+        let node_key = col_key(skill_row, "Node")?.ok_or("cluster skill missing Node")?;
+        let tag_key = col_key(skill_row, "Tag")?.ok_or("cluster skill missing Tag")?;
+        let node_row = passives_table.row(node_key).ok_or_else(|| {
+            format!("cluster skill references missing PassiveSkills row {node_key}")
+        })?;
+        let tag_row = tags_table
+            .row(tag_key)
+            .ok_or_else(|| format!("cluster skill references missing Tags row {tag_key}"))?;
+        let skill = build_skill(
+            node_row,
+            &col_str(tag_row, "Id")?,
+            &stats_table,
+            &descriptors,
+            &lookups,
+        )?;
+        skills_by_size
+            .entry(size_key)
+            .or_default()
+            .insert(skill.id.clone(), skill);
+    }
+
+    let mut entries: Vec<(usize, ClusterJewelDef)> = Vec::new();
+    for jewel_row in jewels_table.rows() {
+        let base_key =
+            col_key(jewel_row, "BaseItemType")?.ok_or("cluster jewel missing BaseItemType")?;
+        let size_key = col_key(jewel_row, "Size")?.ok_or("cluster jewel missing Size")?;
+        let base_row = base_items.row(base_key).ok_or_else(|| {
+            format!("cluster jewel references missing BaseItemTypes row {base_key}")
+        })?;
+        let size_row = sizes_table
+            .row(size_key)
+            .ok_or_else(|| format!("cluster jewel references missing size row {size_key}"))?;
+        let base_name = col_str(base_row, "Name")?;
+        let size = col_str(size_row, "Id")?;
+        let (max_notables, max_sockets) = cluster_limits(&size)?;
+        let min_nodes = u8::try_from(col_int(jewel_row, "MinNodes")?)
+            .map_err(|err| format!("invalid MinNodes for {base_name}: {err}"))?;
+        let max_nodes = u8::try_from(col_int(jewel_row, "MaxNodes")?)
+            .map_err(|err| format!("invalid MaxNodes for {base_name}: {err}"))?;
+        let skills = skills_by_size
+            .get(&size_key)
+            .map_or_else(Vec::new, |map| map.values().cloned().collect());
+        entries.push((
+            size_key,
+            ClusterJewelDef {
+                base_name,
+                size,
+                min_nodes,
+                max_nodes,
+                max_notables,
+                max_sockets,
+                skills,
+            },
+        ));
+    }
+    entries.sort_by(|(sa, a), (sb, b)| sa.cmp(sb).then_with(|| a.base_name.cmp(&b.base_name)));
+    Ok(entries.into_iter().map(|(_, jewel)| jewel).collect())
+}
+
+fn cluster_limits(size: &str) -> Result<(u8, u8), String> {
+    match size {
+        "Small" => Ok((1, 0)),
+        "Medium" => Ok((2, 1)),
+        "Large" => Ok((3, 2)),
+        other => Err(format!("unknown cluster jewel size '{other}'")),
+    }
+}
+
+fn build_skill(
+    node_row: DatRow<'_>,
+    tag: &str,
+    stats_table: &DatTable,
+    descriptors: &StatDescriptorTable,
+    lookups: &Poe1ExtraLookups,
+) -> Result<ClusterJewelSkillDef, String> {
+    let id = col_str(node_row, "Id")?;
+    let raw_name = col_str(node_row, "Name")?;
+    let name = if tag.contains("old_do_not_use") {
+        format!("{raw_name} (Legacy)")
+    } else {
+        raw_name
+    };
+    let mut stat_map = HashMap::new();
+    for (idx, stat_key) in col_key_list(node_row, "Stats")?.into_iter().enumerate() {
+        let Some(stat_row) = stats_table.row(stat_key) else {
+            continue;
+        };
+        let stat_id = col_str(stat_row, "Id")?;
+        let value = f64::from(col_int(node_row, &format!("Stat{}", idx + 1))?);
+        stat_map.insert(
+            stat_id,
+            StatRange {
+                min: value,
+                max: value,
+            },
+        );
+    }
+    let described = describe_stats(descriptors, &stat_map, &lookups.formatters);
+    let enchant = described
+        .lines
+        .iter()
+        .map(|line| format!("Added Small Passive Skills grant: {line}"))
+        .collect();
+    Ok(ClusterJewelSkillDef {
+        id,
+        name,
+        tag: tag.to_owned(),
+        stats: described.lines,
+        enchant,
+    })
+}

@@ -27,11 +27,29 @@ pub(in crate::extract) struct DescribedStats {
     pub(in crate::extract) orders: Vec<f64>,
 }
 
+/// Transformed stat range and format specifier after `.csd` formatting (`LegionPassives.lua`).
+#[derive(Debug, Clone, Copy)]
+pub(in crate::extract) struct FormattedStat {
+    pub(in crate::extract) min: f64,
+    pub(in crate::extract) max: f64,
+    pub(in crate::extract) fmt: &'static str,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(in crate::extract) enum NumFmt {
     Int,
     General,
     TwoPlaces,
+}
+
+impl NumFmt {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Int => "d",
+            Self::General => "g",
+            Self::TwoPlaces => ".2f",
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -76,6 +94,27 @@ pub(in crate::extract) fn describe_stats(
     stats: &HashMap<String, StatRange>,
     lookups: &FormatterLookups,
 ) -> DescribedStats {
+    describe_stats_with_updates(table, stats, lookups, None)
+}
+
+/// Describes `stats` using `table` and records transformed stat ranges and formats for each stat
+/// processed by a matching descriptor (mirroring Lua `describeStats` mutating `stats[id]`).
+pub(in crate::extract) fn describe_stats_with_formatted(
+    table: &StatDescriptorTable,
+    stats: &HashMap<String, StatRange>,
+    lookups: &FormatterLookups,
+) -> (DescribedStats, HashMap<String, FormattedStat>) {
+    let mut formatted = HashMap::new();
+    let described = describe_stats_with_updates(table, stats, lookups, Some(&mut formatted));
+    (described, formatted)
+}
+
+fn describe_stats_with_updates(
+    table: &StatDescriptorTable,
+    stats: &HashMap<String, StatRange>,
+    lookups: &FormatterLookups,
+    mut formatted: Option<&mut HashMap<String, FormattedStat>>,
+) -> DescribedStats {
     let active = active_descriptors(table, stats);
     let mut lines = Vec::new();
     let mut orders = Vec::new();
@@ -87,6 +126,7 @@ pub(in crate::extract) fn describe_stats(
             lookups,
             &mut lines,
             &mut orders,
+            formatted.as_deref_mut(),
         );
     }
     DescribedStats { lines, orders }
@@ -115,6 +155,7 @@ fn describe_one(
     lookups: &FormatterLookups,
     lines: &mut Vec<String>,
     orders: &mut Vec<f64>,
+    formatted: Option<&mut HashMap<String, FormattedStat>>,
 ) {
     let mut ranges: Vec<StatRange> = descriptor
         .stats
@@ -139,6 +180,22 @@ fn describe_one(
         .collect();
     for op in &variant.ops {
         apply_op(game, op, &mut vals, lookups);
+    }
+    if let Some(out) = formatted {
+        for (stat_id, val) in descriptor.stats.iter().zip(&vals) {
+            if stats.contains_key(stat_id)
+                && let Val::Num { min, max, fmt } = *val
+            {
+                out.insert(
+                    stat_id.clone(),
+                    FormattedStat {
+                        min,
+                        max,
+                        fmt: fmt.as_str(),
+                    },
+                );
+            }
+        }
     }
     let filled = fill_placeholders(&variant.text, &vals, game);
     let mut order = f64::from(descriptor.order);
