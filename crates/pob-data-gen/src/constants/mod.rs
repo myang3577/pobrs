@@ -1,7 +1,6 @@
 //! Internal versioned schema for upstream `Data/Misc.lua` constants and `Data/SkillStatMap.lua`.
 //!
-//! The JSON bundle is produced by `tools/data-gen/export_constants.sh` from pinned upstream `PoB`
-//! data.
+//! `pob-data-gen export-constants` writes the JSON file from the game files and `data-src`.
 
 mod formatted;
 mod high_precision;

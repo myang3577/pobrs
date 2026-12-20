@@ -3,7 +3,6 @@
 -- files instead. Returns a function `(src, table_name) -> table`.
 
 local FILES = {
-	misc = "Misc",
 	currency_names = "CurrencyNames",
 	character_melee_skills = "CharacterMeleeSkills",
 	character_skill_display_mods = "CharacterSkillDisplayMods",

@@ -1,0 +1,146 @@
+# Ascendancy anchors and Forbidden Jewel passives from fix_ascendancy_positions.py.
+
+[anchors]
+Juggernaut = [-10400, 5200]
+Berserker = [-10400, 3700]
+Chieftain = [-10400, 2200]
+Raider = [10200, 5200]
+Deadeye = [10200, 2200]
+Pathfinder = [10200, 3700]
+Occultist = [-1500, -9850]
+Elementalist = [0, -9850]
+Necromancer = [1500, -9850]
+Slayer = [1500, 9800]
+Gladiator = [-1500, 9800]
+Champion = [0, 9800]
+Inquisitor = [-10400, -2200]
+Hierophant = [-10400, -3700]
+Guardian = [-10400, -5200]
+Assassin = [10200, -5200]
+Trickster = [10200, -3700]
+Saboteur = [10200, -2200]
+Ascendant = [-7800, 7200]
+Reliquarian = [-7800, 8900]
+Luminary = [-7800, 10600]
+Warden = [8250, 8350]
+Primalist = [7200, 9400]
+Warlock = [9300, 7300]
+Aul = [-6750, 12000]
+Breachlord = [-5250, 12000]
+Catarina = [-3750, 12000]
+Trialmaster = [-2250, 12000]
+Delirious = [-750, 12000]
+Farrul = [750, 12000]
+Lycia = [2250, 12000]
+KingInTheMists = [3750, 12000]
+Olroth = [5250, 12000]
+Oshabi = [6750, 12000]
+Necromantic = [9750, 12000]
+Abyssal = [-750, 13600]
+Brinerot = [750, 13600]
+
+# The 3.28 export used the original Saresh Bloodline position.
+[version_anchors."3_28"]
+Necromantic = [8250, 12000]
+
+# Starting with 3.30, PassiveTree.lua writes group coordinates with Lua tostring.
+
+[coordinate_precision]
+"3_28" = "full"
+"3_29" = "full"
+
+[[extra_nodes]]
+id = 27602
+group = 44472
+name = "Nine Lives"
+ascendancy = "Necromancer"
+offset = [-1500, -1000]
+icon = "Art/2DArt/SkillIcons/passives/Ascendants/Int.png"
+notable = true
+stats = [
+  "25% of Damage taken Recouped as Life, Mana and Energy Shield",
+  "Recoup Effects instead occur over 3 seconds",
+]
+reminder_text = ["(Only Damage from Hits can be Recouped, over 4 seconds following the Hit)"]
+
+[[extra_nodes]]
+id = 57568
+group = 50933
+name = "Searing Purity"
+ascendancy = "Guardian"
+offset = [-1000, 1500]
+icon = "Art/2DArt/SkillIcons/passives/Ascendants/StrInt.png"
+notable = true
+stats = [
+  "45% of Chaos Damage taken as Fire Damage",
+  "45% of Chaos Damage taken as Lightning Damage",
+]
+
+[[extra_nodes]]
+id = 52435
+group = 25519
+name = "Indomitable Resolve"
+ascendancy = "Berserker"
+offset = [-1000, 0]
+icon = "Art/2DArt/SkillIcons/passives/Ascendants/Str.png"
+notable = true
+stats = ["Deal 10% less Damage", "Take 25% less Damage"]
+
+[[extra_nodes]]
+id = 19355
+group = 60495
+name = "Unleashed Potential"
+ascendancy = "Ascendant"
+offset = [-1000, 1000]
+icon = "Art/2DArt/SkillIcons/passives/Ascendants/SkillPoint.png"
+notable = false
+stats = [
+  "400% increased Endurance, Frenzy and Power Charge Duration",
+  "25% chance to gain a Power, Frenzy or Endurance Charge on Kill",
+  "+1 to Maximum Endurance Charges",
+  "+1 to Maximum Frenzy Charges",
+  "+1 to Maximum Power Charges",
+]
+
+[[extra_nodes]]
+id = 42469
+group = 63033
+name = "Fatal Flourish"
+ascendancy = "Champion"
+offset = [0, 1000]
+icon = "Art/2DArt/SkillIcons/passives/Ascendants/StrDex.png"
+notable = true
+stats = [
+  "Final Repeat of Attack Skills deals 60% more Damage",
+  "Non-Travel Attack Skills Repeat an additional Time",
+]
+
+[[extra_nodes]]
+id = 18054
+group = 56600
+name = "Fury of Nature"
+ascendancy = "Raider"
+offset = [1000, -1500]
+icon = "Art/2DArt/SkillIcons/passives/Ascendants/Dex.png"
+notable = true
+stats = [
+  "Non-Damaging Elemental Ailments you inflict spread to nearby enemies within 2 metres",
+  "Non-Damaging Elemental Ailments you inflict have 100% more Effect",
+]
+reminder_text = [
+  "(Elemental Ailments are Ignited, Scorched, Chilled, Frozen, Brittled, Shocked, and Sapped)",
+]
+
+[[extra_nodes]]
+id = 57331
+group = 37841
+name = "Harness the Void"
+ascendancy = "Saboteur"
+offset = [1000, -1500]
+icon = "Art/2DArt/SkillIcons/passives/Ascendants/DexInt.png"
+notable = true
+stats = [
+  "27% chance to gain 25% of Non-Chaos Damage with Hits as Extra Chaos Damage",
+  "13% chance to gain 50% of Non-Chaos Damage with Hits as Extra Chaos Damage",
+  "7% chance to gain 100% of Non-Chaos Damage with Hits as Extra Chaos Damage",
+]

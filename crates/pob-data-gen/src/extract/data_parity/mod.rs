@@ -29,7 +29,7 @@ use pob_core::Game;
 use serde::Serialize;
 
 #[cfg(feature = "game-files")]
-pub use compare::compare_json_files;
+pub use compare::json_files::compare_json;
 pub use compare::{FieldDiffs, ItemDiff, compare_bases};
 pub use ledger::LedgerReport;
 

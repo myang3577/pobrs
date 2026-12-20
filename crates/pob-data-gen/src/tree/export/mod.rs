@@ -1,0 +1,73 @@
+//! Builds the committed tree bundles from tagged GGG passive tree exports.
+
+mod cli;
+mod graph;
+mod poe1;
+mod poe2;
+mod source;
+
+use std::fs;
+use std::path::Path;
+
+use pob_core::Game;
+use serde::{Deserialize, Deserializer, de::Error as _};
+use serde_json::value::RawValue;
+
+pub use self::cli::dispatch_tree_export_cli;
+use super::PassiveTreeData;
+use crate::assets::{game_files::GameInstall, manifest::read_json};
+use crate::extract::pins::{game_pin, parse_pins};
+
+fn read_text(path: &Path) -> Result<String, String> {
+    fs::read_to_string(path).map_err(|err| format!("failed to read {}: {err}", path.display()))
+}
+
+// Coordinates must round trip through the 17 significant digits of the historical exporter.
+fn coordinate<'de, D: Deserializer<'de>>(input: D) -> Result<f64, D::Error> {
+    let number = Box::<RawValue>::deserialize(input)?;
+    let coordinate = number.get().parse::<f64>().map_err(D::Error::custom)?;
+    if coordinate.is_finite() {
+        Ok(coordinate)
+    } else {
+        Err(D::Error::custom("passive tree coordinate must be finite"))
+    }
+}
+
+fn write_tree(tree: &PassiveTreeData, path: &Path) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(tree).map_err(|err| err.to_string())?;
+    fs::write(path, format!("{text}\n"))
+        .map_err(|err| format!("failed to write {}: {err}", path.display()))
+}
+
+/// Builds one tree from a local copy of a tagged GGG export.
+///
+/// # Errors
+/// Returns an error if the inputs cannot be read, the tree is invalid or it cannot be written.
+pub fn export_tree(
+    game: Game,
+    version: &str,
+    pins: &Path,
+    data_src: &Path,
+    input: &Path,
+    output: &Path,
+    install: Option<&Path>,
+) -> Result<(), String> {
+    let pins = parse_pins(&read_text(pins)?)?;
+    let pin = game_pin(&pins, game)?;
+    let tree = match game {
+        Game::Poe1 => poe1::build(version, &pin.commit, data_src, input)?,
+        Game::Poe2 => {
+            let install = install.ok_or("PoE 2 tree export requires the pinned client install")?;
+            let build = pin
+                .client_build
+                .ok_or("PoE 2 tree export requires a client_build pin")?;
+            poe2::build(
+                version,
+                &pin.commit,
+                input,
+                &GameInstall::vendored(install.to_owned(), build),
+            )?
+        }
+    };
+    write_tree(&tree, output)
+}

@@ -15,6 +15,8 @@ mod template;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use self::rules::StatMap;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -25,7 +27,7 @@ use self::dat::Dat;
 use self::encode::EncodedSkills;
 use self::poe1::Poe1Skills;
 use self::poe2::Poe2Skills;
-use self::rules::{GlobalTables, StatMap, templates_dir, validate_directives};
+use self::rules::{GlobalTables, templates_dir, validate_directives};
 use self::template::{Directives, Template};
 use crate::assets::game_files::OpenInstall;
 use crate::constants::SkillStatMapping;

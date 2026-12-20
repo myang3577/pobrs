@@ -9,7 +9,7 @@ use serde_json::ser::Formatter;
 use serde_json::{Serializer, Value, json};
 
 use super::extract_skills;
-use super::rules::{StatMap, merge_stat_map};
+use super::rules::StatMap;
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::GameInstall;
 use crate::extract::cli::{parity_summary, parse_game, read_pins};
@@ -58,12 +58,6 @@ pub(in crate::extract) fn dispatch_skills_cli(
                     Path::new(repo),
                 )?;
                 Ok(parity_summary(&report))
-            }))
-        }
-        [cmd, game, data_src, constants] if cmd == "merge-skill-stat-map" => {
-            Some(parse_game(game).and_then(|game| {
-                let summary = merge_stat_map(game, Path::new(data_src), Path::new(constants))?;
-                Ok((summary, None))
             }))
         }
         [cmd, game, data_src, upstream, ledger, repo] if cmd == "data-parity-skill-stat-map" => {
