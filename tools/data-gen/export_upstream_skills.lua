@@ -1,14 +1,13 @@
 -- Exports the gems and granted effects of a data folder as the game data bundle has them:
 -- upstream's `Data` folder, or the folder that `pob-data-gen export-skills` wrote from the game
--- files. Used by `tools/data-gen/check_data_parity.sh` to compare the two at the same game patch.
+-- files and `data-src/<game>/`. Used by `tools/data-gen/check_data_parity.sh` to compare the two at the same game patch.
 
 local game = assert(os.getenv("POB_GAME"), "set POB_GAME")
-local src = assert(os.getenv("POB_SRC"), "set POB_SRC")
 local data_dir = assert(os.getenv("SKILL_DATA_DIR"), "set SKILL_DATA_DIR")
 local out_path = assert(os.getenv("SKILLS_OUT"), "set SKILLS_OUT")
 
--- Global.lua defines the numeric `SkillType`, `ModFlag`, and `KeywordFlag` tables that skill data
--- needs. It only calls `copyTable` at load time.
+-- Global.lua of the data folder defines the numeric `SkillType`, `ModFlag`, and `KeywordFlag` tables
+-- that skill data needs. Upstream's only calls `copyTable` at load time.
 function copyTable(tbl)
 	local copy = {}
 	for key, value in pairs(tbl) do
@@ -16,7 +15,7 @@ function copyTable(tbl)
 	end
 	return copy
 end
-dofile(src .. "/Data/Global.lua")
+dofile(data_dir .. "/Global.lua")
 
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local codec = dofile(script_dir .. "/stat_map_codec.lua")

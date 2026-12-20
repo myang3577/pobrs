@@ -1,8 +1,9 @@
 //! Exports the gems and granted effects of the game files as upstream's `Data/Gems.lua` and
 //! `Data/Skills/*.lua`, with the rules of upstream `Export/Scripts/skills.lua`. The skill
-//! templates (`Export/Skills/*.txt`) are an input: their `#` directives read the game tables, and
-//! their other lines (stat maps, skill parts, base modifiers) are copied. The game data export
-//! loads the written files in place of upstream's.
+//! templates of `data-src/<game>/skills/` (upstream `Export/Skills/*.txt`) are an input: their
+//! `#` directives read the game tables, and their other lines (stat maps, skill parts, base
+//! modifiers) are copied. The flag and skill type tables that those lines read are written as
+//! `Global.lua`. The game data export loads the written files in place of upstream's.
 
 pub(super) mod cli;
 mod dat;
@@ -11,6 +12,7 @@ mod level;
 mod lua;
 mod poe1;
 mod poe2;
+mod rules;
 mod shared;
 mod template;
 #[cfg(test)]
@@ -25,6 +27,7 @@ use serde::Serialize;
 use self::dat::Dat;
 use self::poe1::Poe1Skills;
 use self::poe2::Poe2Skills;
+use self::rules::{GlobalTables, templates_dir};
 use self::template::{Directives, process_template};
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, OpenInstall};
@@ -36,6 +39,8 @@ pub(super) struct SkillFiles {
     pub(super) skills: Vec<(&'static str, String)>,
     /// `Gems.lua`.
     pub(super) gems: String,
+    /// `Global.lua`: the flag and skill type tables.
+    pub(super) global: String,
 }
 
 /// The counts of a skill export.
@@ -46,15 +51,15 @@ pub(super) struct SkillFilesSummary {
     pub(super) template_count: usize,
 }
 
-/// Exports the skill files of `install` with the templates of `templates` (upstream
-/// `src/Export/Skills`) into `out_dir` (`Skills/*.lua` and `Gems.lua`).
+/// Exports the skill files of `install` with the skill rules of `data_src` into `out_dir`
+/// (`Skills/*.lua`, `Gems.lua`, and `Global.lua`).
 pub(super) fn export_skill_files(
     game: Game,
     install: &GameInstall,
-    templates: &Path,
+    data_src: &Path,
     out_dir: &Path,
 ) -> Result<SkillFilesSummary, String> {
-    let files = skill_files(&install.open(game)?, templates)?;
+    let files = skill_files(&install.open(game)?, data_src)?;
     let skills_dir = out_dir.join("Skills");
     fs::create_dir_all(&skills_dir)
         .map_err(|err| format!("failed to create {}: {err}", skills_dir.display()))?;
@@ -62,6 +67,7 @@ pub(super) fn export_skill_files(
         replace_file_atomic(&skills_dir.join(format!("{name}.lua")), text)?;
     }
     replace_file_atomic(&out_dir.join("Gems.lua"), &files.gems)?;
+    replace_file_atomic(&out_dir.join("Global.lua"), &files.global)?;
     Ok(SkillFilesSummary {
         game,
         client_build: install.client_build,
@@ -69,8 +75,10 @@ pub(super) fn export_skill_files(
     })
 }
 
-/// The skill files of an open install.
-pub(super) fn skill_files(install: &OpenInstall, templates: &Path) -> Result<SkillFiles, String> {
+/// The skill files of an open install, with the skill rules of `data_src`.
+pub(super) fn skill_files(install: &OpenInstall, data_src: &Path) -> Result<SkillFiles, String> {
+    let global = GlobalTables::read(data_src, install.game)?.lua();
+    let templates = templates_dir(data_src, install.game);
     let read_template = |name: &str| {
         let path = templates.join(format!("{name}.txt"));
         fs::read_to_string(&path).map_err(|err| format!("failed to read {}: {err}", path.display()))
@@ -86,7 +94,11 @@ pub(super) fn skill_files(install: &OpenInstall, templates: &Path) -> Result<Ski
             let skills =
                 export_templates(Game::Poe1, &poe1::TEMPLATES, read_template, &mut directives)?;
             let gems = directives.gems().write_list(&dat, &poe1::GEM_LIST)?;
-            Ok(SkillFiles { skills, gems })
+            Ok(SkillFiles {
+                skills,
+                gems,
+                global,
+            })
         }
         Game::Poe2 => {
             let dat = Dat::load(install, &poe2::TABLES)?;
@@ -94,7 +106,11 @@ pub(super) fn skill_files(install: &OpenInstall, templates: &Path) -> Result<Ski
             let skills =
                 export_templates(Game::Poe2, &poe2::TEMPLATES, read_template, &mut directives)?;
             let gems = directives.gems().write_list(&dat, &poe2::GEM_LIST)?;
-            Ok(SkillFiles { skills, gems })
+            Ok(SkillFiles {
+                skills,
+                gems,
+                global,
+            })
         }
     }
 }

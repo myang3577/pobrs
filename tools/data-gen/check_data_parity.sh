@@ -152,8 +152,8 @@ check_game() {
   fi
 
   # Both sides of the skills check go through the same encoder: upstream's Data folder, and the
-  # files that export-skills writes from the game files with upstream's templates.
-  if "$DATA_GEN_BIN" export-skills "$game" "$install" "$client_build" "$repo/src/Export/Skills" \
+  # files that export-skills writes from the game files with the skill rules of data-src.
+  if "$DATA_GEN_BIN" export-skills "$game" "$install" "$client_build" "$REPO_ROOT/data-src" \
     "$TMP_DIR/$game-skills" >/dev/null &&
     export_reference "$game" "$repo" skills &&
     SKILL_DATA_DIR="/out/$game-skills" SKILLS_SIDE=extracted export_reference "$game" "$repo" skills; then

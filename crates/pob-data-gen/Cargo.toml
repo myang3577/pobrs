@@ -25,7 +25,8 @@ pob-format.workspace = true
 pob-game-files = { workspace = true, optional = true }
 ruzstd.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# The stat map merge keeps the number text of the other constants (`RawValue`).
+serde_json = { workspace = true, features = ["raw_value"] }
 toml.workspace = true
 webp = { workspace = true, optional = true }
 

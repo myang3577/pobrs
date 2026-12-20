@@ -10,8 +10,15 @@ local src = assert(os.getenv("POB_SRC"), "POB_SRC must be set")
 local out_path = assert(os.getenv("GAME_DATA_OUT"), "GAME_DATA_OUT must be set")
 assert(game == "poe1" or game == "poe2", "POB_GAME must be poe1 or poe2")
 
--- Global.lua defines the numeric `SkillType`, `ModFlag`, and `KeywordFlag` tables that skill data
--- needs. It only calls `copyTable` at load time.
+-- `SKILL_DATA_DIR` has the gem and skill files that `pob-data-gen export-skills` wrote from the game
+-- files and `data-src/<game>/`. Without it, the export reads upstream's.
+local skill_data_dir = os.getenv("SKILL_DATA_DIR")
+if skill_data_dir == nil or skill_data_dir == "" then
+	skill_data_dir = src .. "/Data"
+end
+
+-- Global.lua of the skill data folder defines the numeric `SkillType`, `ModFlag`, and `KeywordFlag`
+-- tables that skill and minion data needs. Upstream's only calls `copyTable` at load time.
 function copyTable(tbl)
 	local copy = {}
 	for key, value in pairs(tbl) do
@@ -19,7 +26,7 @@ function copyTable(tbl)
 	end
 	return copy
 end
-dofile(src .. "/Data/Global.lua")
+dofile(skill_data_dir .. "/Global.lua")
 
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local codec = dofile(script_dir .. "/stat_map_codec.lua")
@@ -251,12 +258,6 @@ local function write_section(file, name, tbl, encode)
 end
 
 local bases = load_bases()
--- `SKILL_DATA_DIR` has the gem and skill files that `pob-data-gen export-skills` wrote from the game
--- files. Without it, the export reads upstream's.
-local skill_data_dir = os.getenv("SKILL_DATA_DIR")
-if skill_data_dir == nil or skill_data_dir == "" then
-	skill_data_dir = src .. "/Data"
-end
 local skill_data = dofile(script_dir .. "/export_skills.lua")(game, skill_data_dir, codec, json)
 local gems = skill_data.gems
 local minions = load_minions()

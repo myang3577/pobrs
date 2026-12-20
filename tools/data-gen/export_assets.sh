@@ -70,12 +70,12 @@ for entry in $TREE_ART; do
   TREE_ART_VERSIONS="$TREE_ART_VERSIONS $version"
 done
 
-# The PoE 2 skill icons come from the skill files that export-skills writes from the game files,
-# when the pins extract the skills table.
+# The PoE 2 skill icons come from the skill files that export-skills writes from the game files
+# and data-src/<game>/, when the pins extract the skills table.
 SKILL_DATA_DIR=""
 if [[ "$GAME" == "poe2" ]]; then
   "$DATA_GEN_BIN" prepare-extracted-skills "$GAME" "$PINS_FILE" "$INSTALL" \
-    "$POB_REPO/src/Export/Skills" "$TMP_DIR/skills" >/dev/null
+    "$REPO_ROOT/data-src" "$TMP_DIR/skills" >/dev/null
   if [[ -f "$TMP_DIR/skills/Gems.lua" ]]; then
     SKILL_DATA_DIR="/out/skills"
   fi

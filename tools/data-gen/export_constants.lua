@@ -1,5 +1,6 @@
 -- Exports a normalized constants JSON file from an upstream PoB `Data/Misc.lua`, or its table
--- extracted from the game files, and `Data/SkillStatMap.lua`.
+-- extracted from the game files. `pob-data-gen merge-skill-stat-map` then adds the global stat map
+-- of `data-src/<game>/skill_stat_map.json`.
 -- Run inside the pobrs-lua-parity Docker image (see export_constants.sh):
 --   POB_GAME=poe1 POB_COMMIT=<sha> POB_SRC=/pob/src CONSTANTS_OUT=/out/constants-poe1.json \
 --     luajit /tools/export_constants.lua
@@ -10,21 +11,9 @@ local src = assert(os.getenv("POB_SRC"), "POB_SRC must be set")
 local out_path = assert(os.getenv("CONSTANTS_OUT"), "CONSTANTS_OUT must be set")
 assert(game == "poe1" or game == "poe2", "POB_GAME must be poe1 or poe2")
 
--- Global.lua defines the numeric `SkillType`, `ModFlag`, and `KeywordFlag` tables that the stat map
--- uses. It only calls `copyTable` at load time.
-function copyTable(tbl)
-	local copy = {}
-	for key, value in pairs(tbl) do
-		copy[key] = value
-	end
-	return copy
-end
-dofile(src .. "/Data/Global.lua")
-
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local codec = dofile(script_dir .. "/stat_map_codec.lua")
 local str, num, sorted_string_keys, is_array = codec.str, codec.num, codec.sorted_string_keys, codec.is_array
-codec.skill_type_names = codec.build_skill_type_names(SkillType)
 
 local function count_keys(tbl)
 	local count = 0
@@ -126,9 +115,6 @@ data_file:close()
 local misc_constants = misc_numbers(data_literal(data_source, "data.misc", { data = misc }))
 local precision_json, precision_count =
 	high_precision_mods(data_literal(data_source, "data.highPrecisionMods", {}))
-local stat_map_source = assert(loadfile(src .. "/Data/SkillStatMap.lua"))
-local stat_map_json, stat_count =
-	codec.encode_stat_map(stat_map_source()(codec.make_mod, codec.make_flag, codec.make_skill_data))
 
 local fields = {
 	'"game":' .. str(game),
@@ -138,7 +124,6 @@ local fields = {
 	'"monster_constants":' .. number_map(misc.monsterConstants),
 	'"monster_tables":' .. monster_tables(misc),
 	'"gold_respec_prices":' .. gold_respec_prices(misc),
-	'"skill_stat_map":' .. stat_map_json,
 	'"misc_constants":' .. number_map(misc_constants),
 	'"high_precision_mods":' .. precision_json,
 }
@@ -151,11 +136,7 @@ local out = assert(io.open(out_path, "w"))
 out:write("{", table.concat(fields, ","), "}\n")
 out:close()
 io.stderr:write(string.format(
-	"exported %d skill stats, %d misc constants, %d high precision mods (%d misplaced tags moved, "
-		.. "%d non-tag values dropped)\n",
-	stat_count,
+	"exported %d misc constants, %d high precision mods\n",
 	count_keys(misc_constants),
-	precision_count,
-	codec.normalized_count,
-	codec.dropped_count
+	precision_count
 ))

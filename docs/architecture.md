@@ -300,6 +300,13 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   development runs, and packages use this copy. Re-export it during a data sync, which uses the
   pinned upstream checkouts, Docker, Lua, both local game installs, and GGG's tree exports (a
   network download). The full parity corpus stays in `pobrs-parity`.
+- **Hand-written skill rules**: pobrs owns the hand-written skill rules of upstream in
+  `data-src/<game>/` (see `data-src/README.md`): the skill templates (`skills/*.txt`), the flag and
+  skill type tables of `Data/Global.lua` (`global.toml`), and the global stat map of
+  `Data/SkillStatMap.lua` (`skill_stat_map.json`, in the shape of the `skill_stat_map` key). They
+  are export-time inputs. The `skill_rules` module of `pob-data-gen` reads them: the skill export
+  runs the templates, and `merge-skill-stat-map` writes the stat map into `constants-<game>.json`.
+  A sync ports the upstream changes into them by hand.
 - **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
   stat and the value range per item category of each mod), the pseudo stats of
   `Data/TradeSiteStats.lua`, and the currency names (`currency_names`, from the game files). The
@@ -321,10 +328,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   the constants, trade, and game data exports, and `merge-extracted-tables` writes the runes into
   the bundle. The stat descriptions have no Lua export: `merge-extracted-tables` extracts the
   scopes that the skills of the bundle use. The `skills` table replaces upstream `Data/Gems.lua`
-  and `Data/Skills/*.lua`: `pob-data-gen prepare-extracted-skills` runs the directives of
-  upstream's skill templates (`src/Export/Skills/*.txt`, one input folder) on the game tables, as
-  upstream `Export/Scripts/skills.lua` does, and writes the same Lua files. The game data and
-  asset exports load them through `export_skills.lua` (`SKILL_DATA_DIR`). Data parity encodes
+  and `Data/Skills/*.lua`: `pob-data-gen prepare-extracted-skills` runs the directives of the
+  skill templates of `data-src/<game>/skills/` (upstream `src/Export/Skills/*.txt`) on the game
+  tables, as upstream `Export/Scripts/skills.lua` does, and writes the same Lua files. It also
+  writes the flag and skill type tables of `data-src/<game>/global.toml` as `Global.lua`, in
+  place of upstream `Data/Global.lua`. The game data and asset exports load them through
+  `export_skills.lua` (`SKILL_DATA_DIR`). Data parity encodes
   upstream's files and the written files with the same encoder and compares each gem, skill,
   level, stat set, and stat set level. `task data:parity` compares each extracted table field
   by field against upstream's Lua export. It also checks `legion`, but the export keeps upstream's
