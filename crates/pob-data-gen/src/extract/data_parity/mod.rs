@@ -5,15 +5,18 @@
 mod compare;
 mod ledger;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
 use pob_core::Game;
 use serde::Serialize;
 
-pub use compare::{FieldDiff, ItemDiff, compare_bases};
-pub use ledger::{LedgerEntries, LedgerReport, check_shrink_only, compare_ledger, load_ledger};
+pub use compare::{FieldDiffs, ItemDiff, compare_bases};
+pub use ledger::LedgerReport;
+
+use super::pins::ExtractedTable;
+use ledger::{check_shrink_only, compare_ledger, load_ledger};
 
 use crate::game_data::BaseItemDef;
 
@@ -75,11 +78,10 @@ fn append_unledgered(msg: &mut String, ids: &[String], diffs: &BTreeMap<String, 
     for id in ids {
         if let Some(diff) = diffs.get(id) {
             let _ = writeln!(msg, "  - {id} [{}]", diff.kind);
-            for field in &diff.fields {
+            for (field, [extracted, upstream]) in &diff.fields {
                 let _ = writeln!(
                     msg,
-                    "      {}: extracted={} upstream={}",
-                    field.field, field.extracted, field.upstream
+                    "      {field}: extracted={extracted} upstream={upstream}"
                 );
             }
         }
@@ -109,18 +111,17 @@ pub fn check_bases_parity(
     ledger_root: &Path,
     repository: Option<&Path>,
 ) -> Result<DataParityReport, String> {
-    let table = "bases";
-    let diffs = compare_bases(game, extracted, upstream);
+    let table = ExtractedTable::Bases;
+    let diffs = compare_bases(game, extracted, upstream)?;
     let entries = load_ledger(ledger_root, game, table)?;
-    let failing: BTreeSet<String> = diffs.keys().cloned().collect();
-    let ledger = compare_ledger(&failing, &entries);
+    let ledger = compare_ledger(&diffs, &entries);
     let disallowed_additions = match repository {
         Some(repo) => check_shrink_only(repo, ledger_root, game, table, &entries)?,
         None => Vec::new(),
     };
     Ok(DataParityReport {
         game,
-        table: table.to_owned(),
+        table: table.as_str().to_owned(),
         extracted_count: extracted.len(),
         upstream_count: upstream.len(),
         diffs,
@@ -145,8 +146,8 @@ mod tests {
         fs::create_dir_all(ledger_dir.join("poe2")).map_err(|err| err.to_string())?;
         fs::write(
             ledger_dir.join("poe2/bases.txt"),
-            "# known hand edit\npoe2/bases/Metadata/Items/Rings/Ring1\n\
-             # stale entry\npoe2/bases/Metadata/Items/Rings/Ring2\n",
+            "# known hand edit\npoe2/bases/Metadata/Items/Rings/Ring1\t{\"req_level\":[12,10]}\n\
+             # stale entry\npoe2/bases/Metadata/Items/Rings/Ring2\t{\"req_level\":[7,5]}\n",
         )
         .map_err(|err| err.to_string())?;
 

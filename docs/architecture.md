@@ -295,8 +295,10 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `docs/upstream-pins.toml` (starting with `bases`) are extracted directly from the local game
   installs at `client_build` using `pob-game-files` and upstream's `src/Export/spec.lua` layouts
   (never linked into the app). `task data:parity` compares each extracted table field by field
-  against upstream's Lua export and checks known differences against the shrink-only ledger in
-  `crates/pob-data-gen/ledger/`.
+  against upstream's Lua export. The ledger in `crates/pob-data-gen/ledger/` records the reason,
+  the item metadata path, and each expected field difference as a pair of extracted and upstream
+  values. A registered table with an empty or missing ledger has zero waivers. Adding or changing
+  a waived field requires a change to that game's upstream commit or client build.
 - **Item art from the game files**: `task export:game-files` reads the art of base items and
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
   `manifest.json` keyed by base metadata path and unique name. `client_build` in

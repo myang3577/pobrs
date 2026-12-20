@@ -1,101 +1,13 @@
-//! Field-by-field comparison of extracted vs upstream base items.
+//! Field comparisons for a matched pair of base items.
 
-use std::collections::BTreeMap;
-
-use pob_core::Game;
-use serde::Serialize;
+use serde_json::json;
 
 use crate::game_data::{ArmorStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
 
-/// One field difference on a single item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct FieldDiff {
-    /// Field path (for example `implicit`, `weapon.phys_min`, `tags`).
-    pub field: String,
-    /// Value produced by the game-file extractor.
-    pub extracted: String,
-    /// Value produced by upstream's export.
-    pub upstream: String,
-}
+use super::FieldDiffs;
 
-/// All differences for one item ID.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ItemDiff {
-    /// Whether the item is missing from extracted, extra in extracted, or changed in fields.
-    pub kind: String,
-    /// Field-by-field differences (empty for missing/extra items).
-    pub fields: Vec<FieldDiff>,
-}
-
-/// Ledger entry ID of a base item: `poe2/bases/<base_id>` or `poe1/bases/<name>`.
-#[must_use]
-pub(super) fn base_entry_id(game: Game, base: &BaseItemDef) -> String {
-    let key = match game {
-        Game::Poe2 => base.base_id.as_deref().unwrap_or(&base.name),
-        Game::Poe1 => &base.name,
-    };
-    format!("{game}/bases/{key}")
-}
-
-/// Compares `extracted` and `upstream` base items field by field, returning differences keyed by
-/// ledger entry ID.
-#[must_use]
-pub fn compare_bases(
-    game: Game,
-    extracted: &[BaseItemDef],
-    upstream: &[BaseItemDef],
-) -> BTreeMap<String, ItemDiff> {
-    let ext_map: BTreeMap<String, &BaseItemDef> = extracted
-        .iter()
-        .map(|base| (base_entry_id(game, base), base))
-        .collect();
-    let up_map: BTreeMap<String, &BaseItemDef> = upstream
-        .iter()
-        .map(|base| (base_entry_id(game, base), base))
-        .collect();
-
-    let mut diffs = BTreeMap::new();
-    for (id, up_base) in &up_map {
-        match ext_map.get(id) {
-            None => {
-                diffs.insert(
-                    id.clone(),
-                    ItemDiff {
-                        kind: "missing_in_extracted".to_owned(),
-                        fields: Vec::new(),
-                    },
-                );
-            }
-            Some(ext_base) => {
-                let fields = diff_base_fields(ext_base, up_base);
-                if !fields.is_empty() {
-                    diffs.insert(
-                        id.clone(),
-                        ItemDiff {
-                            kind: "field_mismatch".to_owned(),
-                            fields,
-                        },
-                    );
-                }
-            }
-        }
-    }
-    for id in ext_map.keys() {
-        if !up_map.contains_key(id) {
-            diffs.insert(
-                id.clone(),
-                ItemDiff {
-                    kind: "extra_in_extracted".to_owned(),
-                    fields: Vec::new(),
-                },
-            );
-        }
-    }
-    diffs
-}
-
-fn diff_base_fields(ext: &BaseItemDef, up: &BaseItemDef) -> Vec<FieldDiff> {
-    let mut diffs = Vec::new();
+pub(super) fn diff_base_fields(ext: &BaseItemDef, up: &BaseItemDef) -> FieldDiffs {
+    let mut diffs = FieldDiffs::new();
     cmp_eq(&mut diffs, "name", &ext.name, &up.name);
     cmp_eq(&mut diffs, "base_id", &ext.base_id, &up.base_id);
     cmp_eq(&mut diffs, "item_type", &ext.item_type, &up.item_type);
@@ -148,7 +60,7 @@ fn diff_base_fields(ext: &BaseItemDef, up: &BaseItemDef) -> Vec<FieldDiff> {
     diffs
 }
 
-fn diff_weapon(diffs: &mut Vec<FieldDiff>, ext: Option<&WeaponStats>, up: Option<&WeaponStats>) {
+fn diff_weapon(diffs: &mut FieldDiffs, ext: Option<&WeaponStats>, up: Option<&WeaponStats>) {
     match (ext, up) {
         (None, None) => {}
         (Some(a), Some(b)) => {
@@ -196,7 +108,7 @@ fn diff_weapon(diffs: &mut Vec<FieldDiff>, ext: Option<&WeaponStats>, up: Option
     }
 }
 
-fn diff_armor(diffs: &mut Vec<FieldDiff>, ext: Option<&ArmorStats>, up: Option<&ArmorStats>) {
+fn diff_armor(diffs: &mut FieldDiffs, ext: Option<&ArmorStats>, up: Option<&ArmorStats>) {
     match (ext, up) {
         (None, None) => {}
         (Some(a), Some(b)) => {
@@ -231,7 +143,7 @@ fn diff_armor(diffs: &mut Vec<FieldDiff>, ext: Option<&ArmorStats>, up: Option<&
 }
 
 fn diff_flask(
-    diffs: &mut Vec<FieldDiff>,
+    diffs: &mut FieldDiffs,
     prefix: &str,
     ext: Option<&FlaskStats>,
     up: Option<&FlaskStats>,
@@ -260,11 +172,7 @@ fn diff_flask(
     }
 }
 
-fn diff_tincture(
-    diffs: &mut Vec<FieldDiff>,
-    ext: Option<&TinctureStats>,
-    up: Option<&TinctureStats>,
-) {
+fn diff_tincture(diffs: &mut FieldDiffs, ext: Option<&TinctureStats>, up: Option<&TinctureStats>) {
     match (ext, up) {
         (None, None) => {}
         (Some(a), Some(b)) => {
@@ -275,18 +183,9 @@ fn diff_tincture(
     }
 }
 
-fn cmp_eq<T: PartialEq + std::fmt::Debug>(
-    diffs: &mut Vec<FieldDiff>,
-    field: &str,
-    ext: &T,
-    up: &T,
-) {
+fn cmp_eq<T: PartialEq + serde::Serialize>(diffs: &mut FieldDiffs, field: &str, ext: &T, up: &T) {
     if ext != up {
-        diffs.push(FieldDiff {
-            field: field.to_owned(),
-            extracted: format!("{ext:?}"),
-            upstream: format!("{up:?}"),
-        });
+        diffs.insert(field.to_owned(), [json!(ext), json!(up)]);
     }
 }
 
@@ -294,107 +193,19 @@ fn float_eq(a: f64, b: f64) -> bool {
     (a - b).abs() <= 1e-9
 }
 
-fn cmp_f64(diffs: &mut Vec<FieldDiff>, field: &str, ext: f64, up: f64) {
+fn cmp_f64(diffs: &mut FieldDiffs, field: &str, ext: f64, up: f64) {
     if !float_eq(ext, up) {
-        diffs.push(FieldDiff {
-            field: field.to_owned(),
-            extracted: ext.to_string(),
-            upstream: up.to_string(),
-        });
+        diffs.insert(field.to_owned(), [json!(ext), json!(up)]);
     }
 }
 
-fn cmp_opt_f64(diffs: &mut Vec<FieldDiff>, field: &str, ext: Option<f64>, up: Option<f64>) {
+fn cmp_opt_f64(diffs: &mut FieldDiffs, field: &str, ext: Option<f64>, up: Option<f64>) {
     let matches = match (ext, up) {
         (None, None) => true,
         (Some(a), Some(b)) => float_eq(a, b),
         _ => false,
     };
     if !matches {
-        diffs.push(FieldDiff {
-            field: field.to_owned(),
-            extracted: format!("{ext:?}"),
-            upstream: format!("{up:?}"),
-        });
-    }
-}
-
-#[cfg(test)]
-pub(super) fn test_ring_base(
-    id: &str,
-    name: &str,
-    req_level: u32,
-    implicit: Option<&str>,
-) -> Result<BaseItemDef, String> {
-    serde_json::from_value(serde_json::json!({
-        "name": name,
-        "base_id": id,
-        "item_type": "Ring",
-        "sub_type": null,
-        "socket_limit": null,
-        "tags": ["default", "ring"],
-        "implicit": implicit,
-        "implicit_mod_types": if implicit.is_some() { vec![vec!["life"]] } else { vec![] },
-        "req_level": req_level,
-        "req_str": 0,
-        "req_dex": 0,
-        "req_int": 0,
-        "hidden": false,
-        "granted_skills_have_no_reservation": false,
-        "weapon": null,
-        "armour": null,
-        "flask": null,
-        "charm": null,
-        "tincture": null
-    }))
-    .map_err(|err| err.to_string())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reports_field_missing_and_extra_differences() -> Result<(), String> {
-        let up_a = test_ring_base(
-            "Metadata/Items/Rings/Ring1",
-            "Iron Ring",
-            0,
-            Some("+10 to Life"),
-        )?;
-        let up_b = test_ring_base(
-            "Metadata/Items/Rings/Ring2",
-            "Coral Ring",
-            0,
-            Some("+20 to Life"),
-        )?;
-        let ext_a = test_ring_base(
-            "Metadata/Items/Rings/Ring1",
-            "Iron Ring",
-            0,
-            Some("+12 to Life"),
-        )?;
-        let ext_c = test_ring_base(
-            "Metadata/Items/Rings/Ring3",
-            "Ruby Ring",
-            0,
-            Some("+30% Fire"),
-        )?;
-
-        let diffs = compare_bases(Game::Poe2, &[ext_a, ext_c], &[up_a, up_b]);
-        assert_eq!(diffs.len(), 3);
-        assert_eq!(
-            diffs["poe2/bases/Metadata/Items/Rings/Ring1"].fields[0].field,
-            "implicit"
-        );
-        assert_eq!(
-            diffs["poe2/bases/Metadata/Items/Rings/Ring2"].kind,
-            "missing_in_extracted"
-        );
-        assert_eq!(
-            diffs["poe2/bases/Metadata/Items/Rings/Ring3"].kind,
-            "extra_in_extracted"
-        );
-        Ok(())
+        diffs.insert(field.to_owned(), [json!(ext), json!(up)]);
     }
 }

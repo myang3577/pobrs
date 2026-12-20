@@ -30,8 +30,9 @@ Rules:
 - Commit `Cargo.lock`. CI builds and tests with `--locked`.
 - CI runs `repoctl check`. It must pass before merge.
 - Run `task parity` before a PR that changes an engine, a parser, or the data. CI does not run it.
-  See `docs/parity.md`. A PR can only remove entries of `crates/pob-parity/ledger`, unless it
-  changes a pin (`commit`, `client_build`, or `extracted_tables`) in `docs/upstream-pins.toml`.
+  See `docs/parity.md`. A PR can add entries to `crates/pob-parity/ledger` when a pinned commit
+  changes. An extraction pin change permits additions only for matrix cases of the affected game
+  and table.
 
 ## Architecture and Parity Boundaries
 

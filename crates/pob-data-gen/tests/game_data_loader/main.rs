@@ -1,5 +1,8 @@
 //! Integration tests for the game data bundle loader and lookup helpers.
 
+#[cfg(unix)]
+mod export;
+
 use std::fs;
 
 use pob_core::Game;

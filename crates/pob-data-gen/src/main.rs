@@ -375,6 +375,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
                   <display.json> | inspect-assets <manifest.json> | merge-runes \
                   <game-data.json> <ModRunes.lua> | merge-bases <game-data.json> <bases.json> | \
+                  merge-extracted-tables <poe1|poe2> <pins.toml> <install> <spec.lua> \
+                  <game-data.json> | \
                   merge-uniques <game-data.json> <uniques.json> | export-assets <poe1|poe2> \
                   <pob-src> <raw-assets.json> <out-assets-dir> [--install <Content.ggpk or Steam \
                   folder> <spec.lua> <client-build>] [<tree-version>=<ggg-tree-export>...] | \

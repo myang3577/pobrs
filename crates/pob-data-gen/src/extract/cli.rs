@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use crate::assets::export::replace_file_atomic;
 use crate::extract::bases::{BasesConfig, BasesSummary, extract_bases};
 use crate::extract::data_parity::check_bases_parity;
+use crate::extract::pins::{ExtractedTable, game_pin, parse_pins};
 use crate::game_data::{BaseItemDef, GameDataBundle};
 
 fn parse_build(value: &str) -> Result<u32, String> {
@@ -144,6 +145,40 @@ pub fn run_merge_bases(data_path: &Path, bases_path: &Path) -> Result<Value, Str
     Ok(json!({ "base_count": bases.len() }))
 }
 
+fn merge_extracted_tables(
+    game: Game,
+    pins_path: &str,
+    install: &str,
+    spec: &str,
+    data_path: &Path,
+) -> Result<Value, String> {
+    let text = fs::read_to_string(pins_path)
+        .map_err(|err| format!("failed to read {pins_path}: {err}"))?;
+    let pins = parse_pins(&text)?;
+    let pin = game_pin(&pins, game)?;
+    let table = ExtractedTable::Bases;
+    if let Some(client_build) = pin.extracted_build(table) {
+        let extracted = extract_bases(&BasesConfig {
+            game,
+            install: PathBuf::from(install),
+            spec: PathBuf::from(spec),
+            client_build,
+        })?;
+        if extracted.bases.is_empty() {
+            return Err(format!("no base item extracted for {game}"));
+        }
+        replace_json_table(data_path, table.as_str(), &extracted.bases)?;
+    }
+    let bundle = GameDataBundle::from_path(data_path)?;
+    if bundle.game != game || bundle.upstream_commit != pin.commit {
+        return Err(format!(
+            "{} does not match the upstream pin for {game}",
+            data_path.display()
+        ));
+    }
+    Ok(json!({ "base_count": bundle.bases.len() }))
+}
+
 /// Dispatches game-file extraction CLI subcommands (`export-bases`, `merge-bases`, `data-parity`).
 /// Returns `None` when `args` does not match an extraction subcommand.
 #[must_use]
@@ -164,6 +199,12 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
         }
         [cmd, data, bases] if cmd == "merge-bases" => {
             Some(run_merge_bases(Path::new(data), Path::new(bases)).map(|val| (val, None)))
+        }
+        [cmd, game, pins, install, spec, data] if cmd == "merge-extracted-tables" => {
+            Some(parse_game(game).and_then(|game| {
+                merge_extracted_tables(game, pins, install, spec, Path::new(data))
+                    .map(|value| (value, None))
+            }))
         }
         [
             cmd,

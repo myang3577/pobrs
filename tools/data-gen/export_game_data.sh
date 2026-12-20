@@ -49,23 +49,23 @@ mkdir -p "$OUT_DIR_RAW"
 OUT_DIR="$(cd "$OUT_DIR_RAW" && pwd)"
 OUT_NAME="game-data-${GAME}.json"
 
-UNIQUES_DIR="$(mktemp -d)"
-trap 'rm -rf "$UNIQUES_DIR"' EXIT
+STAGE="$(mktemp -d "$OUT_DIR/.game-data-${GAME}.XXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
 
 docker run --rm \
   --network none \
   -u "$(id -u):$(id -g)" \
   -v "$POB_REPO:/pob:ro" \
   -v "$SCRIPT_DIR:/tools:ro" \
-  -v "$UNIQUES_DIR:/out:rw" \
+  -v "$STAGE:/out:rw" \
   -w /pob/src \
   -e "CI=true" \
   -e "LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;" \
   -e "UNIQUES_OUT=/out/uniques.json" \
   "$IMAGE" \
-  luajit /tools/export_uniques.lua >"$UNIQUES_DIR/log.txt" ||
+  luajit /tools/export_uniques.lua >"$STAGE/uniques.log" ||
   {
-    cat "$UNIQUES_DIR/log.txt" >&2
+    cat "$STAGE/uniques.log" >&2
     exit 1
   }
 
@@ -74,7 +74,7 @@ docker run --rm \
   -u "$(id -u):$(id -g)" \
   -v "$POB_REPO:/pob:ro" \
   -v "$SCRIPT_DIR:/tools:ro" \
-  -v "$OUT_DIR:/out:rw" \
+  -v "$STAGE:/out:rw" \
   -w /pob/src \
   -e CI=true \
   -e 'LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;' \
@@ -90,20 +90,25 @@ docker run --rm \
 # (Glorious Vanity to Heroic Tragedy) and the Abyss jewel types (Tecrod to Zorath). Upstream
 # splits the larger tables into the pieces <name>.zip.part0 to <name>.zip.part9.
 if [[ "$GAME" == "poe1" ]]; then
-  TIMELESS_OUT="$OUT_DIR/timeless"
-  mkdir -p "$TIMELESS_OUT"
-  rm -f "$TIMELESS_OUT"/*.zip*
+  mkdir "$STAGE/timeless"
   for name in GloriousVanity LethalPride BrutalRestraint MilitantFaith ElegantHubris HeroicTragedy \
     AbyssTecrod AbyssUlaman AbyssKurgal AbyssAmanamu AbyssZorath; do
-    cat "$POB_REPO"/src/Data/TimelessJewelData/"$name".zip* >"$TIMELESS_OUT/$name.zip"
+    cat "$POB_REPO"/src/Data/TimelessJewelData/"$name".zip* >"$STAGE/timeless/$name.zip"
   done
 fi
 
-# export_game_data.lua does not emit runes or uniques, and bases come from the local game install.
+# Publish the bundle only after the merges and validation succeed.
+BUNDLE="$STAGE/$OUT_NAME"
 if [[ "$GAME" == "poe2" ]]; then
-  "$DATA_GEN_BIN" merge-runes "$OUT_DIR/$OUT_NAME" "$POB_REPO/src/Data/ModRunes.lua"
+  "$DATA_GEN_BIN" merge-runes "$BUNDLE" "$POB_REPO/src/Data/ModRunes.lua"
 fi
-"$DATA_GEN_BIN" merge-uniques "$OUT_DIR/$OUT_NAME" "$UNIQUES_DIR/uniques.json"
-"$SCRIPT_DIR/export_bases.sh" "$GAME" "$POB_REPO" "$INSTALL" "$OUT_DIR"
+"$DATA_GEN_BIN" merge-uniques "$BUNDLE" "$STAGE/uniques.json"
+"$DATA_GEN_BIN" merge-extracted-tables "$GAME" "$PINS_FILE" "$INSTALL" \
+  "$POB_REPO/src/Export/spec.lua" "$BUNDLE"
 
+if [[ "$GAME" == "poe1" ]]; then
+  mkdir -p "$OUT_DIR/timeless"
+  mv -f "$STAGE/timeless/"*.zip "$OUT_DIR/timeless/"
+fi
+mv -f "$BUNDLE" "$OUT_DIR/$OUT_NAME"
 echo "Wrote $OUT_DIR/$OUT_NAME" >&2

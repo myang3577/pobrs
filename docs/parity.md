@@ -78,9 +78,10 @@ It fails in these conditions:
   load-and-save, or give the same values in its shown calculation; a base build does not match; a
   build planner case fails to export or has invalid JSON; a failing corpus build, upstream save,
   matrix case, variation, or build planner file is not in the ledger; or a ledger entry passes.
-- The ledger has an entry that it did not have when the branch left the local `origin/main`. A
-  branch that changes a `commit`, `client_build`, or `extracted_tables` pin in
-  `docs/upstream-pins.toml` can add entries. The check lists them.
+- The ledger has an entry that it did not have when the branch left the local `origin/main`.
+  A change to a pinned `commit` in `docs/upstream-pins.toml` allows additions. A change to the
+  extraction source of a table permits additions only for the affected game and matrix cases.
+  For bases, these are `<game>/bases/<case>`. The check lists the new entries.
 
 The check needs about 5 seconds. The `parity` Cargo profile keeps the build short after a change:
 it is a release build that is incremental.
@@ -240,9 +241,10 @@ copy of a process that has loaded the data but no build. Thus no case can change
 does not have, and for a ledger entry that passes. The verify scorecard and `check` output list the
 ledgered failures.
 
-- **Only a change of the upstream (`commit`), extraction (`client_build` or `extracted_tables`),
-  or parity pins can add entries.** All other branches can only remove entries. `task parity`
-  checks this.
+- A change to an upstream or parity corpus commit can add entries. A change to
+  `extracted_tables` or its `client_build` can add entries only for cases that exercise the
+  affected table in that game. When these pins stay the same, the ledger can only shrink.
+  `task parity` checks this.
 - An entry can have a reason, such as an upstream error or a deferred feature. Put it on the line
   before the entry, after `#` and a space. `write-ledger` keeps it.
 
