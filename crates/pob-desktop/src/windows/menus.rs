@@ -1,8 +1,9 @@
-//! The menu bar of the app. On macOS it has the standard App, Edit, View, and Window menus.
+//! The menu bar of the app. On macOS it has the standard App, File, Edit, View, and Window menus.
+//! The app menu has About.
 
-use gpui::{App, Menu};
+use gpui::{App, Menu, MenuItem};
 
-use crate::actions::{NewWindow, Quit};
+use crate::actions::{NewWindow, OpenBuildList, Quit, Save, SaveAs, ToggleAbout};
 
 /// Sets the menus of the app and registers the app actions of their items.
 pub fn init(cx: &mut App) {
@@ -20,13 +21,26 @@ pub fn menus() -> Vec<Menu> {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        use gpui::MenuItem;
-
         vec![
-            Menu::new("pobrs").items([MenuItem::action("Quit pobrs", Quit)]),
-            Menu::new("File").items([MenuItem::action("New Window", NewWindow)]),
+            Menu::new("pobrs").items([
+                MenuItem::action("About pobrs", ToggleAbout),
+                MenuItem::separator(),
+                MenuItem::action("Quit pobrs", Quit),
+            ]),
+            file_menu(),
         ]
     }
+}
+
+/// The File menu: new window, the build list, and save.
+fn file_menu() -> Menu {
+    Menu::new("File").items([
+        MenuItem::action("New Window", NewWindow),
+        MenuItem::action("Open…", OpenBuildList),
+        MenuItem::separator(),
+        MenuItem::action("Save", Save),
+        MenuItem::action("Save As…", SaveAs),
+    ])
 }
 
 #[cfg(target_os = "macos")]
@@ -39,11 +53,10 @@ mod macos {
     };
     use rubigo::controls::text_edit;
 
-    use super::{NewWindow, Quit};
+    use super::{Quit, ToggleAbout, file_menu};
     use crate::actions::{
         CloseWindow, Hide, HideOthers, MergeAllWindows, Minimize, MoveTabToNewWindow, Redo,
-        ShowAll, ShowAllTabs, ShowNextTab, ShowPreviousTab, ToggleAbout, ToggleFullScreen, Undo,
-        ZoomWindow,
+        ShowAll, ShowAllTabs, ShowNextTab, ShowPreviousTab, ToggleFullScreen, Undo, ZoomWindow,
     };
     use crate::app::DesktopApp;
 
@@ -81,7 +94,7 @@ mod macos {
                 MenuItem::separator(),
                 MenuItem::action("Quit pobrs", Quit),
             ]),
-            Menu::new("File").items([MenuItem::action("New Window", NewWindow)]),
+            file_menu(),
             Menu::new("Edit").items([
                 MenuItem::os_action("Undo", Undo, OsAction::Undo),
                 MenuItem::os_action("Redo", Redo, OsAction::Redo),

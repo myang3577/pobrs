@@ -1,25 +1,13 @@
-//! The macOS menus and window keys: Cmd keys follow macOS, and the upstream Ctrl keys stay.
+//! The macOS menus and window keys: Cmd keys follow macOS.
 
-use gpui::{Action, Keystroke, TestAppContext, VisualTestContext};
+use gpui::{Action, TestAppContext};
 use pob_desktop::actions::{
     CloseWindow, Hide, HideOthers, Minimize, ToggleFullScreen, Undo, ZoomWindow, in_text_control,
 };
-use pob_desktop::tabs::tree::ManageTrees;
 use pob_desktop::windows::menus;
 
 use crate::support::new_fixture;
-use crate::{level_and_history, open_dirty_shell, open_shell, write_both_games};
-
-/// The action of the first binding of `key` in the focused context.
-fn bound_action(key: &'static str, visual: &mut VisualTestContext) -> Option<&'static str> {
-    visual.update(|window, cx| {
-        let keystroke = Keystroke::parse(key).ok()?;
-        let keymap = cx.key_bindings();
-        let keymap = keymap.borrow();
-        let (matches, _) = keymap.bindings_for_input(&[keystroke], &window.context_stack());
-        matches.first().map(|binding| binding.action().name())
-    })
-}
+use crate::{bound_action, level_and_history, open_dirty_shell, open_shell, write_both_games};
 
 #[test]
 fn the_menu_bar_has_the_standard_macos_menus() {
@@ -31,19 +19,18 @@ fn the_menu_bar_has_the_standard_macos_menus() {
 }
 
 #[gpui::test]
-fn cmd_keys_follow_macos_and_ctrl_m_manages_trees(cx: &mut TestAppContext) {
+fn cmd_keys_follow_macos(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("macos_window_keys") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
     let (_, _, visual) = open_shell(&fixture, data_dir, cx);
-    let keys: [(&str, &dyn Action); 6] = [
+    let keys: [(&str, &dyn Action); 5] = [
         ("cmd-m", &Minimize),
         ("cmd-w", &CloseWindow),
         ("cmd-h", &Hide),
         ("alt-cmd-h", &HideOthers),
         ("ctrl-cmd-f", &ToggleFullScreen),
-        ("ctrl-m", &ManageTrees),
     ];
     for (key, action) in keys {
         assert_eq!(bound_action(key, visual), Some(action.name()), "{key}");

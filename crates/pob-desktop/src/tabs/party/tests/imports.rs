@@ -5,7 +5,7 @@ use gpui::TestAppContext;
 use pob_core::build_xml::PartyBox;
 
 use super::PartyTest;
-use crate::actions::{OpenImport, SelectTab7};
+use crate::TabId;
 use crate::widgets::import_code::ImportCodeBox;
 
 const SUPPORT: &str = r#"<PathOfBuilding><Party><ExportedBuffs name="Aura">Vitality
@@ -70,8 +70,10 @@ fn enter_imports_xml_and_retains_the_input_until_leaving(cx: &mut TestAppContext
         .and_then(|party| party.boxes.into_iter().find(|b| b.name == "Aura"))
         .map(|b| b.summary);
     assert_eq!(summary, Some(vec!["Vitality: 150%".to_owned()]));
-    test.cx.dispatch_action(OpenImport);
-    test.cx.dispatch_action(SelectTab7);
+    test.app
+        .update(test.cx, |app, cx| app.select_tab(TabId::ImportExport, cx));
+    test.app
+        .update(test.cx, |app, cx| app.select_tab(TabId::Party, cx));
     test.cx.run_until_parked();
     assert_eq!(test.input(), "");
     assert!(test.text(PartyBox::Aura).starts_with("Vitality\n150"));

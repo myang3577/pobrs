@@ -11,10 +11,10 @@ use super::{
     weapon_set_nodes,
 };
 use crate::tabs::tree::choices::note::wrap_selection;
-use crate::tabs::tree::{ClearPointer, CopyNode};
+use crate::tabs::tree::{ClearPointer, TreeTab};
 
 #[gpui::test]
-fn hover_loads_stat_diffs_refund_marks_and_ctrl_d_toggles_visibility(cx: &mut TestAppContext) {
+fn hover_loads_stat_diffs_and_refund_marks(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
         opened.session.update(opened.cx, |session, cx| {
@@ -39,20 +39,6 @@ fn hover_loads_stat_diffs_refund_marks_and_ctrl_d_toggles_visibility(cx: &mut Te
         assert!(has_preview);
         assert!(has_alone);
         assert!(refund_len >= 2);
-
-        focus_tab(&mut opened);
-        opened.cx.simulate_keystrokes("ctrl-d");
-        settle(opened.cx);
-        assert!(
-            !opened
-                .tab
-                .read_with(opened.cx, |tab, _| tab.diff.show_diffs())
-        );
-        assert!(!opened.session.read_with(opened.cx, |session, _| {
-            session
-                .build()
-                .is_none_or(|b| b.view_state.tree_view.show_stat_differences)
-        }));
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");
@@ -64,7 +50,7 @@ fn ctrl_c_copies_hovered_notable_and_skips_socket(cx: &mut TestAppContext) {
         let mut opened = open_rich(Game::Poe1, cx)?;
         hover_node(&mut opened, 2)?;
         focus_tab(&mut opened);
-        opened.cx.dispatch_action(CopyNode);
+        opened.cx.simulate_keystrokes("ctrl-c");
         settle(opened.cx);
 
         let copied = opened.cx.read_from_clipboard().and_then(|item| item.text());
@@ -75,9 +61,7 @@ fn ctrl_c_copies_hovered_notable_and_skips_socket(cx: &mut TestAppContext) {
 
         hover_node(&mut opened, 5)?;
         assert_eq!(
-            opened
-                .tab
-                .read_with(opened.cx, crate::tabs::tree::TreeTab::hovered_copy_text),
+            opened.tab.read_with(opened.cx, TreeTab::hovered_copy_text),
             None
         );
         Ok(())
@@ -234,7 +218,7 @@ fn poe2_attribute_picker_and_node_note_modal_work(cx: &mut TestAppContext) {
                 .update(|window, cx| { input.read(cx).focus_handle(cx).is_focused(window) })
         );
 
-        // Tree tab letter shortcuts (`p` toggles Node Power) must not take keys from the note.
+        // The Tree tab keys must not take keys from the note.
         settle(opened.cx);
         opened.cx.simulate_keystrokes("p");
         let text = input.read_with(opened.cx, |field, _| field.text().to_string());

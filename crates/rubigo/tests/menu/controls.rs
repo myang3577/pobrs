@@ -1,4 +1,4 @@
-//! Interaction tests for [`Menu`], [`ContextMenu`], and the [`TextInput`] right-click menu.
+//! Interaction of [`Menu`], [`ContextMenu`] opened by a right click, and the [`TextInput`] menu.
 
 use gpui::{
     AppContext, ClipboardItem, Context, Entity, Focusable, IntoElement, Modifiers, MouseButton,

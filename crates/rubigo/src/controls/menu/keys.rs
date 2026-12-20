@@ -18,6 +18,14 @@ actions!(
     ]
 );
 
+actions!(
+    menu,
+    [
+        /// Open the context menu of the focused element (`Shift+F10` or the Menu key).
+        OpenContextMenu,
+    ]
+);
+
 /// Key context of an open menu popup.
 pub(super) const CONTEXT: &str = "Menu";
 
@@ -31,5 +39,7 @@ pub(in crate::controls) fn bind_keys(cx: &mut App) {
         KeyBinding::new("enter", Confirm, context),
         KeyBinding::new("space", Confirm, context),
         KeyBinding::new("escape", Dismiss, context),
+        KeyBinding::new("shift-f10", OpenContextMenu, None),
+        KeyBinding::new("menu", OpenContextMenu, None),
     ]);
 }
