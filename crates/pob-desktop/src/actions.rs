@@ -68,6 +68,16 @@ actions!(
         CopyObject,
         /// Paste the clipboard where it fits. A build code or link opens the Import tab with it.
         PasteObject,
+        /// Check for a newer release of pobrs. The app menu has it.
+        CheckForUpdates,
+        /// Download the newer release that a check found.
+        DownloadUpdate,
+        /// Quit, with the unsaved-changes prompts, and install the downloaded release.
+        RestartToUpdate,
+        /// Open the releases page of pobrs on GitHub.
+        OpenReleases,
+        /// Turn automatic updates on or off. The app menu has it.
+        ToggleAutomaticUpdates,
     ]
 );
 
@@ -99,6 +109,9 @@ actions!(
         ToggleFullScreen,
         /// Close the active window. A window with unsaved changes asks first.
         CloseWindow,
+        /// Unhandled action for the disabled update progress menu item so AppKit validation keeps
+        /// it disabled.
+        UpdateInProgress,
     ]
 );
 

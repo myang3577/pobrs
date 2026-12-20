@@ -1,5 +1,5 @@
 //! The menu bar of the app. On macOS it has the standard App, File, Edit, View, and Window menus.
-//! The app menu has About.
+//! The app menu has About and, in a packaged app, the update items.
 
 use gpui::{App, Menu, MenuItem};
 
@@ -11,18 +11,24 @@ use crate::actions::{
 pub fn init(cx: &mut App) {
     #[cfg(target_os = "macos")]
     macos::register_app_actions(cx);
-    cx.set_menus(menus());
+    refresh(cx);
+}
+
+/// Sets the menus of the app again, after a change of the updates.
+pub fn refresh(cx: &App) {
+    cx.set_menus(menus(cx));
 }
 
 /// The menus of the menu bar.
 #[must_use]
-pub fn menus() -> Vec<Menu> {
+pub fn menus(cx: &App) -> Vec<Menu> {
     #[cfg(target_os = "macos")]
     {
-        macos::menus()
+        macos::menus(cx)
     }
     #[cfg(not(target_os = "macos"))]
     {
+        let _ = cx;
         vec![
             Menu::new("pobrs").items([
                 MenuItem::action("About pobrs", ToggleAbout),
@@ -61,10 +67,13 @@ mod macos {
 
     use super::{Quit, SelectAtlasTool, SelectBuildsTool, ToggleAbout, file_menu};
     use crate::actions::{
-        CloseWindow, Hide, HideOthers, MergeAllWindows, Minimize, MoveTabToNewWindow, Redo,
-        ShowAll, ShowAllTabs, ShowNextTab, ShowPreviousTab, ToggleFullScreen, Undo, ZoomWindow,
+        CheckForUpdates, CloseWindow, DownloadUpdate, Hide, HideOthers, MergeAllWindows, Minimize,
+        MoveTabToNewWindow, OpenReleases, Redo, RestartToUpdate, ShowAll, ShowAllTabs, ShowNextTab,
+        ShowPreviousTab, ToggleAutomaticUpdates, ToggleFullScreen, Undo, UpdateInProgress,
+        ZoomWindow,
     };
     use crate::app::DesktopApp;
+    use crate::windows::updates::{self, text::UpdateCommand};
 
     pub(super) fn register_app_actions(cx: &mut App) {
         cx.on_action(|_: &Hide, cx| cx.hide());
@@ -85,21 +94,44 @@ mod macos {
             }))
     }
 
+    /// The update items of the app menu: the item of the update state and the Automatic Updates
+    /// check mark. A development build has none.
+    fn update_items(cx: &App) -> Vec<MenuItem> {
+        let Some(status) = updates::status(cx) else {
+            return Vec::new();
+        };
+        let (label, command) = updates::text::menu_item(&status);
+        let item = match command {
+            UpdateCommand::Check => MenuItem::action(label, CheckForUpdates),
+            UpdateCommand::Download => MenuItem::action(label, DownloadUpdate),
+            UpdateCommand::OpenReleases => MenuItem::action(label, OpenReleases),
+            UpdateCommand::Restart => MenuItem::action(label, RestartToUpdate),
+            UpdateCommand::Wait => MenuItem::action(label, UpdateInProgress).disabled(true),
+        };
+        vec![
+            item,
+            MenuItem::action("Automatic Updates", ToggleAutomaticUpdates)
+                .checked(updates::is_automatic(cx)),
+        ]
+    }
+
     /// The standard macOS menus. Undo and Redo edit the focused text field, or else the build. Cut,
     /// Copy, Paste, and Select All edit the focused text field.
-    pub(super) fn menus() -> Vec<Menu> {
+    pub(super) fn menus(cx: &App) -> Vec<Menu> {
+        let mut app_items = vec![MenuItem::action("About pobrs", ToggleAbout)];
+        app_items.extend(update_items(cx));
+        app_items.extend([
+            MenuItem::separator(),
+            MenuItem::os_submenu("Services", SystemMenuType::Services),
+            MenuItem::separator(),
+            MenuItem::action("Hide pobrs", Hide),
+            MenuItem::action("Hide Others", HideOthers),
+            MenuItem::action("Show All", ShowAll),
+            MenuItem::separator(),
+            MenuItem::action("Quit pobrs", Quit),
+        ]);
         vec![
-            Menu::new("pobrs").items([
-                MenuItem::action("About pobrs", ToggleAbout),
-                MenuItem::separator(),
-                MenuItem::os_submenu("Services", SystemMenuType::Services),
-                MenuItem::separator(),
-                MenuItem::action("Hide pobrs", Hide),
-                MenuItem::action("Hide Others", HideOthers),
-                MenuItem::action("Show All", ShowAll),
-                MenuItem::separator(),
-                MenuItem::action("Quit pobrs", Quit),
-            ]),
+            Menu::new("pobrs").items(app_items),
             file_menu(),
             Menu::new("Edit").items([
                 MenuItem::os_action("Undo", Undo, OsAction::Undo),

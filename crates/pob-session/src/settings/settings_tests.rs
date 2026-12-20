@@ -5,12 +5,18 @@ use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
 use super::{BuildSort, Settings, SettingsStore};
-use crate::BuildSession;
+use crate::assets::AssetStore;
+use crate::{BuildSession, Sessions};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn session(dir: &DesktopFixture) -> BuildSession {
     crate::tests::open_session(dir.root())
+}
+
+/// The sessions of the process, which share the settings of the user folder `dir`.
+fn sessions(dir: &DesktopFixture) -> Sessions {
+    Sessions::new(dir.root(), AssetStore::default())
 }
 
 #[test]
@@ -111,20 +117,20 @@ fn automatic_updates_are_on_until_the_user_turns_them_off() -> TestResult {
     let dir = DesktopFixture::new("auto_update")?;
     let path = dir.root().join("settings.json");
     std::fs::write(&path, r#"{"build_sort":"level"}"#)?;
-    let state = session(&dir);
+    let app = sessions(&dir);
     assert!(
-        state.auto_update(),
+        app.auto_update(),
         "a file without the key keeps the default"
     );
 
-    state.set_auto_update(false)?;
-    assert!(!session(&dir).auto_update());
+    app.set_auto_update(false)?;
+    assert!(!sessions(&dir).auto_update());
     let contents: serde_json::Value = serde_json::from_slice(&std::fs::read(&path)?)?;
     assert_eq!(contents["auto_update"], serde_json::json!(false));
     assert_eq!(contents["build_sort"], serde_json::json!("level"));
 
-    state.set_auto_update(true)?;
-    assert!(session(&dir).auto_update());
+    app.set_auto_update(true)?;
+    assert!(sessions(&dir).auto_update());
     Ok(())
 }
 
@@ -133,10 +139,10 @@ fn an_unreadable_settings_file_keeps_automatic_updates_on_and_unchanged() -> Tes
     let dir = DesktopFixture::new("auto_update_invalid")?;
     let path = dir.root().join("settings.json");
     std::fs::write(&path, "{ not json")?;
-    let state = session(&dir);
-    assert!(state.auto_update());
-    state.set_auto_update(false)?;
-    assert!(!state.auto_update(), "the change applies to this launch");
+    let app = sessions(&dir);
+    assert!(app.auto_update());
+    app.set_auto_update(false)?;
+    assert!(!app.auto_update(), "the change applies to this launch");
     assert_eq!(std::fs::read_to_string(&path)?, "{ not json");
     Ok(())
 }
