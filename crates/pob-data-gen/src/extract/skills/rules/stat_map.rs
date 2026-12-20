@@ -19,14 +19,14 @@ use crate::constants::SkillStatMapping;
 const KEY: &str = "skill_stat_map";
 
 /// A stat map of `data-src`, as compact JSON text.
-pub(in crate::extract::skills) struct StatMap {
+pub(in crate::extract) struct StatMap {
     json: Box<RawValue>,
     stat_count: usize,
 }
 
 impl StatMap {
     /// Reads `data-src/<game>/skill_stat_map.json`. Its entries must read as stat mappings.
-    pub(in crate::extract::skills) fn read(data_src: &Path, game: Game) -> Result<Self, String> {
+    pub(in crate::extract) fn read(data_src: &Path, game: Game) -> Result<Self, String> {
         let globals = GlobalTables::read(data_src, game)?;
         read_rule_file(data_src, game, "skill_stat_map.json", |text| {
             Self::parse(text, &globals)
@@ -57,6 +57,13 @@ impl StatMap {
 
     /// The stat map as a JSON value.
     pub(in crate::extract::skills) fn value(&self) -> Result<BTreeMap<String, Value>, String> {
+        serde_json::from_str(self.json.get()).map_err(|err| err.to_string())
+    }
+
+    /// The stat map as typed [`SkillStatMapping`] entries.
+    pub(in crate::extract) fn mappings(
+        &self,
+    ) -> Result<BTreeMap<String, SkillStatMapping>, String> {
         serde_json::from_str(self.json.get()).map_err(|err| err.to_string())
     }
 }

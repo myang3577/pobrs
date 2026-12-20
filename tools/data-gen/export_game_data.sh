@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Export a normalized GameDataBundle JSON file (base items, gems, skills) from a pinned PoB repo
-# via Docker. When pinned, gems and skills come from the game install. The hand-written rule tables
-# (configuration options and small item and jewel maps) come from `data-src/<game>/`.
-# `pob-data-gen build-uniques` builds uniques, rares, Viscera, and Foulborn modifiers from
-# `data-src/<game>/` and extracted game tables. For PoE 2, the export merges runes and soul cores
-# from Data/ModRunes.lua and replaces them with extracted runes when pinned. For PoE 1, the export
-# writes Legion and Abyss timeless jewel lookup tables to <out_dir>/timeless.
+# via Docker. When pinned, gems, skills, minions, and PoE 1 boss skills come from the game install
+# and `data-src/<game>/`. The hand-written rule tables (configuration options and small item and
+# jewel maps) come from `data-src/<game>/`. `pob-data-gen build-uniques` builds uniques, rares,
+# Viscera, and Foulborn modifiers from `data-src/<game>/` and extracted game tables. For PoE 2, the
+# export merges runes and soul cores from Data/ModRunes.lua and replaces them with extracted runes
+# when pinned. For PoE 1, the export writes Legion and Abyss timeless jewel lookup tables to
+# <out_dir>/timeless.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -141,6 +142,10 @@ if [[ "$GAME" == "poe2" ]]; then
 fi
 "$DATA_GEN_BIN" merge-rule-tables "$GAME" "$REPO_ROOT/data-src" "$STAGE/mods.json" \
   "$STAGE/extracted/misc.json" "$BUNDLE"
+"$DATA_GEN_BIN" merge-minions "$GAME" "$PINS_FILE" "$INSTALL" \
+  "$REPO_ROOT/data-src" "$BUNDLE"
+"$DATA_GEN_BIN" merge-boss-skills "$GAME" "$PINS_FILE" "$INSTALL" \
+  "$REPO_ROOT/data-src" "$BUNDLE"
 "$DATA_GEN_BIN" merge-extracted-tables "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
 "$DATA_GEN_BIN" build-uniques "$GAME" "$REPO_ROOT/data-src" "$PINS_FILE" "$INSTALL" \
   "$OUT_DIR/tree-${GAME}-${TARGET_TREE}.json" "$STAGE/mods.json" "$STAGE/extracted" "$BUNDLE"

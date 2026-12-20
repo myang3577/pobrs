@@ -6,7 +6,7 @@
 //! `Global.lua`. The game data export loads the written files in place of upstream's.
 
 pub(super) mod cli;
-mod dat;
+pub(in crate::extract) mod dat;
 mod gem_list;
 mod level;
 mod lua;
@@ -18,7 +18,7 @@ mod template;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -28,11 +28,20 @@ use serde::Serialize;
 use self::dat::Dat;
 use self::poe1::Poe1Skills;
 use self::poe2::Poe2Skills;
-use self::rules::{GlobalTables, templates_dir, validate_directives, validate_references};
+use self::rules::{GlobalTables, StatMap, templates_dir, validate_directives, validate_references};
 use self::template::{Directives, process_template};
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, OpenInstall};
+use crate::constants::SkillStatMapping;
 use crate::extract::tables::decode_utf16_le;
+
+/// Reads and validates `data-src/<game>/skill_stat_map.json` into typed stat mappings.
+pub(in crate::extract) fn read_skill_stat_map(
+    data_src: &Path,
+    game: Game,
+) -> Result<BTreeMap<String, SkillStatMapping>, String> {
+    StatMap::read(data_src, game)?.mappings()
+}
 
 /// The written files of a skill export.
 pub(super) struct SkillFiles {

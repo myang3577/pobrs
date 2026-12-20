@@ -77,6 +77,7 @@ fn has_skill_type(fields: &BTreeMap<String, Value>) -> bool {
 
 /// Modifier created from a skill stat value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StatModTemplate {
     /// Modifier name, such as `Damage` or `SkillData`.
     pub name: String,

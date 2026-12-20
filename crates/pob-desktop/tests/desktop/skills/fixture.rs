@@ -113,7 +113,6 @@ fn skills_game_data(game: Game) -> Result<GameDataBundle, serde_json::Error> {
             "base_damage_ignores_attack_speed": false,
             "hostile": false,
             "attack_range": 10.0,
-            "accuracy": 1.0,
             "skill_list": [],
             "mod_list": [],
             "monster": {

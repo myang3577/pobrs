@@ -148,6 +148,20 @@ pub(in crate::extract) fn check_liquid_emotions_parity(
     )
 }
 
+pub(super) fn encode_keyed_rows<V: serde::Serialize>(
+    game: Game,
+    table: ExtractedTable,
+    map: &BTreeMap<String, V>,
+) -> Result<BTreeMap<String, Value>, String> {
+    let mut rows = BTreeMap::new();
+    for (key, value) in map {
+        let encoded =
+            serde_json::to_value(value).map_err(|err| format!("failed to encode {key}: {err}"))?;
+        rows.insert(format!("{game}/{}/{key}", table.as_str()), encoded);
+    }
+    Ok(rows)
+}
+
 fn check_keyed_map_parity<V: serde::Serialize>(
     game: Game,
     table: ExtractedTable,
@@ -156,17 +170,8 @@ fn check_keyed_map_parity<V: serde::Serialize>(
     ledger_root: &Path,
     repository: Option<&Path>,
 ) -> Result<DataParityReport, String> {
-    let encode = |map: &BTreeMap<String, V>| -> Result<BTreeMap<String, Value>, String> {
-        let mut rows = BTreeMap::new();
-        for (key, value) in map {
-            let encoded = serde_json::to_value(value)
-                .map_err(|err| format!("failed to encode {key}: {err}"))?;
-            rows.insert(format!("{game}/{}/{key}", table.as_str()), encoded);
-        }
-        Ok(rows)
-    };
-    let ext_rows = encode(extracted)?;
-    let up_rows = encode(upstream)?;
+    let ext_rows = encode_keyed_rows(game, table, extracted)?;
+    let up_rows = encode_keyed_rows(game, table, upstream)?;
     let diffs = compare_json_rows(&ext_rows, &up_rows);
     check_table_parity(
         game,

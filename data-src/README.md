@@ -15,26 +15,30 @@ Games.
 
 Each game has its own folder (`poe1/`, `poe2/`).
 
-| File                                  | Upstream source                                                           | Output                                                                           |
-| ------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `skills/*.txt`                        | `Export/Skills/*.txt`                                                     | `gems` and `skills` of `game-data-<game>.json`                                   |
-| `global.toml`                         | the `ModFlag`, `KeywordFlag`, and `SkillType` tables of `Data/Global.lua` | the flags and skill types of `gems` and `skills`                                 |
-| `skill_stat_map.json`                 | `Data/SkillStatMap.lua`                                                   | `skill_stat_map` of `constants-<game>.json`                                      |
-| `config_options/`                     | `Modules/ConfigOptions.lua`                                               | `config_options` of `game-data-<game>.json`                                      |
-| `display.json`                        | `Modules/BuildDisplayStats.lua`, `Modules/CalcSections.lua`               | `display-<game>.json`                                                            |
-| `constants.toml`                      | `data.misc`, `data.highPrecisionMods` of `Modules/Data.lua`               | `misc_constants`, `high_precision_mods` of `constants-<game>.json`               |
-| `poe1/abyss_notable_names.toml`       | `Data/TimelessJewelData/AbyssNotableNames.lua`                            | `legion.abyss_notable_names`                                                     |
-| `poe1/crucible.toml`                  | `data.casterTagCrucibleUniques`, `data.minionTagCrucibleUniques`          | `crucible.caster_uniques`, `crucible.minion_uniques`                             |
-| `poe1/drop_only.toml`                 | `Data/DelveDropOnly.lua`, `Data/IncursionDropOnly.lua`                    | the `delve` and `incursion` sources of `item_affixes`                            |
-| `poe1/rare_like_uniques.toml`         | the `validBases` of `data.rareLikeUniques`                                | `unique_valid_bases`                                                             |
-| `poe1/vestigial.toml`                 | `Data/Vestigial.lua`                                                      | `vestigial_mods`                                                                 |
-| `poe2/jewel_radii.toml`               | `data.jewelRadii["0_1"]` of `Modules/Data.lua`                            | `jewel_radii`                                                                    |
-| `poe2/renamed_bases.toml`             | `Data/RenamedBases_1_0.lua`                                               | `renamed_bases`                                                                  |
-| `uniques/*.txt`                       | `Data/Uniques/*.lua`, `Data/Uniques/Special/{race,New}.lua`               | `uniques` of `game-data-<game>.json`                                             |
-| `poe1/uniques/special/`               | `Data/Uniques/Special/Generated.lua`                                      | generated `uniques` (`Precursor's Emblem`, `Balance of Terror`, `Watcher's Eye`) |
-| `poe2/uniques/special/keystones.toml` | `data.keystones` of `Modules/Data.lua`                                    | generated `uniques` (`From Nothing`, `Flesh Crucible`)                           |
-| `rares.txt`                           | `Data/Rares.lua`                                                          | `rares` of `game-data-<game>.json`                                               |
-| `poe1/foulborn.toml`                  | `Data/ModFoulbornMap.jsonc`                                               | `foulborn` of `game-data-poe1.json`                                              |
+| File                                  | Upstream source                                                                                           | Output                                                                           |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `skills/*.txt`                        | `Export/Skills/*.txt`                                                                                     | `gems` and `skills` of `game-data-<game>.json`                                   |
+| `global.toml`                         | the `ModFlag`, `KeywordFlag`, and `SkillType` tables of `Data/Global.lua`                                 | the flags and skill types of `gems` and `skills`                                 |
+| `skill_stat_map.json`                 | `Data/SkillStatMap.lua`                                                                                   | `skill_stat_map` of `constants-<game>.json`                                      |
+| `minions/minions.json`                | `Export/Minions/Minions.txt`                                                                              | `minions` of `game-data-<game>.json`                                             |
+| `minions/spectres.json`               | `Export/Minions/Spectres.txt`                                                                             | `minions` of `game-data-<game>.json`                                             |
+| `poe1/boss_skills.json`               | `Export/Enemies/BossSkills.txt`, `Export/Scripts/bossData.lua` (`oldMethod`), `Modules/ConfigOptions.lua` | `boss_skills` of `game-data-poe1.json`                                           |
+| `poe2/boss_skills.json`               | `Data/BossSkills.lua` (upstream `Export/Scripts/bossData.lua` is disabled)                                | `boss_skills` of `game-data-poe2.json`                                           |
+| `config_options/`                     | `Modules/ConfigOptions.lua`                                                                               | `config_options` of `game-data-<game>.json`                                      |
+| `display.json`                        | `Modules/BuildDisplayStats.lua`, `Modules/CalcSections.lua`                                               | `display-<game>.json`                                                            |
+| `constants.toml`                      | `data.misc`, `data.highPrecisionMods` of `Modules/Data.lua`                                               | `misc_constants`, `high_precision_mods` of `constants-<game>.json`               |
+| `poe1/abyss_notable_names.toml`       | `Data/TimelessJewelData/AbyssNotableNames.lua`                                                            | `legion.abyss_notable_names`                                                     |
+| `poe1/crucible.toml`                  | `data.casterTagCrucibleUniques`, `data.minionTagCrucibleUniques`                                          | `crucible.caster_uniques`, `crucible.minion_uniques`                             |
+| `poe1/drop_only.toml`                 | `Data/DelveDropOnly.lua`, `Data/IncursionDropOnly.lua`                                                    | the `delve` and `incursion` sources of `item_affixes`                            |
+| `poe1/rare_like_uniques.toml`         | the `validBases` of `data.rareLikeUniques`                                                                | `unique_valid_bases`                                                             |
+| `poe1/vestigial.toml`                 | `Data/Vestigial.lua`                                                                                      | `vestigial_mods`                                                                 |
+| `poe2/jewel_radii.toml`               | `data.jewelRadii["0_1"]` of `Modules/Data.lua`                                                            | `jewel_radii`                                                                    |
+| `poe2/renamed_bases.toml`             | `Data/RenamedBases_1_0.lua`                                                                               | `renamed_bases`                                                                  |
+| `uniques/*.txt`                       | `Data/Uniques/*.lua`, `Data/Uniques/Special/{race,New}.lua`                                               | `uniques` of `game-data-<game>.json`                                             |
+| `poe1/uniques/special/`               | `Data/Uniques/Special/Generated.lua`                                                                      | generated `uniques` (`Precursor's Emblem`, `Balance of Terror`, `Watcher's Eye`) |
+| `poe2/uniques/special/keystones.toml` | `data.keystones` of `Modules/Data.lua`                                                                    | generated `uniques` (`From Nothing`, `Flesh Crucible`)                           |
+| `rares.txt`                           | `Data/Rares.lua`                                                                                          | `rares` of `game-data-<game>.json`                                               |
+| `poe1/foulborn.toml`                  | `Data/ModFoulbornMap.jsonc`                                                                               | `foulborn` of `game-data-poe1.json`                                              |
 
 ### Skill rules
 
@@ -48,6 +52,20 @@ Those lines read the tables of `global.toml`, which the export writes as `Global
 numbers of the `ModFlag` and `KeywordFlag` sums, and a `SkillType` tag names the skill type.
 Use explicit `null` for unused scaling fields and `skill_flag`. `task data:parity` compares
 each stat id with the encoded upstream map.
+
+### Minions and boss skills
+
+- `minions/minions.json` and `minions/spectres.json`: directives from upstream
+  `Export/Minions/{Minions,Spectres}.txt` with `#mod` lines encoded as `StatModTemplate` JSON and
+  synthetic custom entries (such as PoE 1 `GuardianRelicAll`).
+- `poe1/boss_skills.json`: directives from `Export/Enemies/BossSkills.txt`, the hardcoded
+  `oldMethod` base damages of `Export/Scripts/bossData.lua`, and the `Atziri Flameblast` Uber
+  damage modifier of `Modules/ConfigOptions.lua`.
+- `poe2/boss_skills.json`: frozen `boss_skills` table of `game-data-poe2.json` (upstream PoE 2
+  `Export/Scripts/bossData.lua` is disabled).
+
+The minion and boss skill loaders reject an unknown field, an unknown game id, a duplicate key or
+entry, and a malformed value, naming the file and entry.
 
 ### Rule tables
 
@@ -92,14 +110,22 @@ A one-time converter (not in the repository) wrote the files from the pinned com
    the comments.
 3. `skill_stat_map.json` is the `skill_stat_map` key of the committed `constants-<game>.json`,
    which the pinned Lua export wrote.
-4. The other JSON files contain keys of the committed `data/` files from the pinned Lua export.
+4. `minions/*.json` were converted from upstream `Export/Minions/{Minions,Spectres}.txt` by
+   evaluating `#mod` lines against upstream `Data/Global.lua` with
+   `tools/data-gen/stat_map_codec.lua`, keeping the last entry when a spectre ID appears more than
+   once (matching Lua map assignment). `poe1/boss_skills.json` encodes
+   `Export/Enemies/BossSkills.txt`, the hardcoded `oldMethod` base damages of
+   `Export/Scripts/bossData.lua`, and the `Atziri Flameblast` Uber damage modifier of
+   `Modules/ConfigOptions.lua`. `poe2/boss_skills.json` holds the frozen `boss_skills` table of
+   the committed `data/game-data-poe2.json`.
+5. The other JSON files contain keys of the committed `data/` files from the pinned Lua export.
    `display.json` has `data.misc.DotDpsCap` in place of its value. The `config_options/` files
    have the headings in the `options` list, and the upstream base gem names of the
    `includeTransfigured` rows, without `id` and `before`.
-5. The rule table TOML files are the text of the upstream Lua files in upstream order, with the
+6. The rule table TOML files are the text of the upstream Lua files in upstream order, with the
    comments. A `data.misc` entry that is not a number literal keeps its Lua expression as a string.
-6. `poe1/rare_like_uniques.toml` is hand-written from the `data.rareLikeUniques` block.
-7. The unique, rare, and Foulborn files were converted from `src/Data/Uniques/*.lua`,
+7. `poe1/rare_like_uniques.toml` is hand-written from the `data.rareLikeUniques` block.
+8. The unique, rare, and Foulborn files were converted from `src/Data/Uniques/*.lua`,
    `src/Data/Uniques/Special/{race,New,Generated}.lua`, `src/Data/Rares.lua`, and
    `src/Data/ModFoulbornMap.jsonc` by extracting each Lua item block into blank-line-separated item
    text and converting `ModFoulbornMap.jsonc` and the small rule tables into TOML.
