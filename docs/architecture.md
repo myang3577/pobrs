@@ -219,11 +219,19 @@ flowchart TD
 Upstream `PathOfBuilding` and `PathOfBuilding-PoE2` contain over 1 GB of Lua tables and historical
 passive trees (`TimelessJewelData` and 40+ historical tree versions).
 
-- **Pinned passive trees**: `docs/upstream-pins.toml` lists the tree versions that exports and
-  releases contain, and the target version of new builds. These are the versions that the parity
-  corpus verifies. A build of another tree version is an error that names the available versions.
-  The Tree tab converts a spec to another of these versions, as upstream `TreeTab:ConvertToVersion`
-  does.
+- **Every passive tree version**: `docs/upstream-pins.toml` lists every upstream tree version
+  (`treeVersionList`, also the ruthless and alternate trees), and the target version of new
+  builds. Exports and releases contain each version with its art, and old trees look as they did
+  upstream. The export converts the older layouts (before 3.10, and the 12 node slots of orbits 2
+  and 3 before 3.17) and the older art (sprites in `tree.lua`, frames as standalone images) to the
+  current schema. `GameData` loads each tree when a build first needs it, as upstream
+  `main:LoadTree` does. Calculations use the current game data on every tree. Trees up to 3.15
+  use the jewel radii from before 3.16 (upstream `data.setJewelRadiiGlobally`), in calculations
+  and in the drawn rings. A spec without a version opens on upstream `defaultTreeVersion` (3.6, or
+  0.1 for `PoE` 2). A build of a tree that the data does not have is an error that names the
+  available versions. The Tree tab shows
+  the old-version notice and converts a spec to another version, as upstream
+  `TreeTab:ConvertToVersion` does.
 - **Complete game data**: If a file, field, or constant is missing, `GameData` fails to load and
   the error names what is missing. The typed constants of `pob-data-gen` list every constant that an
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables

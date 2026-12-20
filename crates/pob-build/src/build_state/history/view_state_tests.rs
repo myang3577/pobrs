@@ -11,7 +11,7 @@ use crate::{BuildState, export_xml};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const VIEW_XML: &str = r#"<PathOfBuilding><Build level="1" mainSocketGroup="1"/>
-<Tree activeSpec="1"><Spec classId="1" ascendClassId="0" nodes="1"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" ascendClassId="0" nodes="1"/></Tree>
 <Skills><SkillSet id="1"><Skill enabled="true"><Gem nameSpec="Arc" level="1"/></Skill>
 <Skill enabled="true"><Gem nameSpec="Spark" level="1"/></Skill></SkillSet></Skills>
 <Items showStatDifferences="false"/>
@@ -183,7 +183,7 @@ fn the_calcs_group_follows_moves_and_deletes() -> TestResult {
     state.load_game_data(game_data(Game::Poe1)?);
     state.import_build(
         r#"<PathOfBuilding><Build level="1"/>
-        <Tree activeSpec="1"><Spec classId="1" ascendClassId="0" nodes="1"/></Tree>
+        <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" ascendClassId="0" nodes="1"/></Tree>
         <Skills><SkillSet id="1">
         <Skill enabled="true"><Gem nameSpec="Arc" level="1"/></Skill>
         <Skill enabled="true"><Gem nameSpec="Spark" level="1"/></Skill>
@@ -229,7 +229,7 @@ const TIMELESS_XML: &str = "<PathOfBuilding><Build level=\"1\"><TimelessData jew
     fallbackWeightModeIdx=\"2\" socketFilter=\"true\" socketAllocate=\"true\" \
     socketFilterDistance=\"4\" searchList=\"templar_notable_devotion, 1, 0, 0\n\
     templar_small_devotion, 2, 0, required\" searchListFallback=\"\"/></Build>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"0\" nodes=\"1\"/></Tree>\
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" ascendClassId=\"0\" nodes=\"1\"/></Tree>\
     </PathOfBuilding>";
 
 /// `buildMode:Load` reads `<TimelessData>`, and `buildMode:Save` writes it again.

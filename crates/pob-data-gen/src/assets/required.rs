@@ -10,15 +10,20 @@ use super::manifest::TreeSprites;
 /// The upstream art format of a tree version. It decides which categories the version has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TreeArtFormat {
-    /// `PoE 1` `sprites.lua` sheets.
-    Poe1,
+    /// `PoE 1` sheets.
+    Poe1 {
+        /// The tree has a `mastery` sheet for masteries without effects. 3.16 and 3.17 have none.
+        plain_masteries: bool,
+        /// The tree has the sheets of mastery effects, from 3.16.
+        mastery_effects: bool,
+    },
     /// `PoE 2` trees before 1.0: `.dds.zst` texture arrays (`ddsCoords`).
     Poe2DdsArrays,
     /// `PoE 2` trees from 1.0: sheets (`spriteCoords`).
     Poe2Sheets,
 }
 
-/// The `PoE 1` categories of `sprites.lua` that the tree view reads.
+/// The `PoE 1` categories that the tree view reads for every tree version.
 const POE1_TREE_CATEGORIES: &[&str] = &[
     "ascendancy",
     "background",
@@ -28,16 +33,19 @@ const POE1_TREE_CATEGORIES: &[&str] = &[
     "keystoneActive",
     "keystoneInactive",
     "line",
-    "mastery",
-    "masteryActiveEffect",
-    "masteryActiveSelected",
-    "masteryConnected",
-    "masteryInactive",
     "normalActive",
     "normalInactive",
     "notableActive",
     "notableInactive",
     "startNode",
+];
+
+/// The `PoE 1` categories of the art of mastery effects, from 3.16.
+const POE1_MASTERY_EFFECT_CATEGORIES: &[&str] = &[
+    "masteryActiveEffect",
+    "masteryActiveSelected",
+    "masteryConnected",
+    "masteryInactive",
 ];
 
 /// The `PoE 2` categories that the tree view reads for every tree version.
@@ -58,7 +66,19 @@ const POE2_DDS_TREE_CATEGORIES: &[&str] = &["jewelSockets", "legion", "oils"];
 /// Returns the tree sprite categories that the UI needs for a tree version of `format`.
 fn required_tree_categories(format: TreeArtFormat) -> Vec<&'static str> {
     match format {
-        TreeArtFormat::Poe1 => POE1_TREE_CATEGORIES.to_vec(),
+        TreeArtFormat::Poe1 {
+            plain_masteries,
+            mastery_effects,
+        } => {
+            let mut categories = POE1_TREE_CATEGORIES.to_vec();
+            if plain_masteries {
+                categories.push("mastery");
+            }
+            if mastery_effects {
+                categories.extend(POE1_MASTERY_EFFECT_CATEGORIES);
+            }
+            categories
+        }
         TreeArtFormat::Poe2Sheets => POE2_TREE_CATEGORIES.to_vec(),
         TreeArtFormat::Poe2DdsArrays => [POE2_TREE_CATEGORIES, POE2_DDS_TREE_CATEGORIES].concat(),
     }

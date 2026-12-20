@@ -168,7 +168,6 @@ fn summarize(times: &[(String, BuildTimes)], skipped: Vec<Failed>) -> NodePowerB
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
 
     use pob_core::Game;
     use pob_core::build_xml::BuildDocument;
@@ -181,7 +180,7 @@ mod tests {
 
     /// Level 20 Marauder with only the start node allocated and no skill, so no `TotalDPS`.
     const XML: &str = "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
-        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>";
+        <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>";
 
     fn tree_node(id: u32, kind: &str, out: &[u32], stats: &[&str]) -> Value {
         json!({
@@ -206,7 +205,7 @@ mod tests {
         }))?;
         Ok(GameData {
             game: Game::Poe1,
-            trees: BTreeMap::from([("test".to_owned(), tree.clone())]),
+            trees: [("test".to_owned(), tree.clone())].into_iter().collect(),
             tree,
             data: serde_json::from_value(pob_fixtures::complete_game_data(json!({
                 "game": Game::Poe1, "upstream_commit": "test", "bases": [], "gems": [], "skills": []

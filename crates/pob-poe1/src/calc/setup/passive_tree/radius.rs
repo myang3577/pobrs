@@ -9,8 +9,8 @@ use pob_core::mod_db::{Mod, ModType, ModValue, StoreState};
 use pob_core::tree_annotations::{RadiusAttributes, attribute_total};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
+use super::jewel_radius::{TreeGeometry, jewel_ring};
 use super::radius_funcs::{Convert, Func, Kind, PerStat, parse};
-use super::radius_geometry::{TreeGeometry, jewel_ring};
 use super::timeless::Conquest;
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_with;
@@ -77,7 +77,7 @@ impl RadiusJewels {
             if let Some(ring) = parsed
                 .jewel_radius_label
                 .as_deref()
-                .and_then(|label| jewel_ring(label, &lines))
+                .and_then(|label| jewel_ring(tree, label, &lines))
             {
                 let geometry = geometry.get_or_init(|| TreeGeometry::new(tree));
                 let nodes = geometry.nodes_in_radius(tree, socket, ring);
@@ -92,7 +92,7 @@ impl RadiusJewels {
             }
             for (label, func) in &granted {
                 let geometry = geometry.get_or_init(|| TreeGeometry::new(tree));
-                let nodes = jewel_ring(label, &[])
+                let nodes = jewel_ring(tree, label, &[])
                     .map_or_default(|ring| geometry.nodes_in_radius(tree, socket, ring));
                 entries.push(Entry::new(func.clone(), socket, nodes));
             }

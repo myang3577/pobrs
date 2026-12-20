@@ -20,7 +20,7 @@ const CONFIG: ComparePowerCategories = ComparePowerCategories {
 fn build_xml(inputs: &str) -> String {
     format!(
         "<PathOfBuilding><Build level=\"10\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec title=\"Main\" classId=\"1\" nodes=\"1\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" title=\"Main\" classId=\"1\" nodes=\"1\"/></Tree>\
          <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{inputs}</ConfigSet></Config>\
          </PathOfBuilding>"
     )

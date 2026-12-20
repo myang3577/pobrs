@@ -1,8 +1,6 @@
 //! The computed content of item cards: weapon and armor values, requirements, and rolled lines.
 
-use std::collections::BTreeMap;
-
-use pob_build::{GameData, ItemReader};
+use pob_build::{GameData, ItemReader, PassiveTrees};
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::ItemCard;
@@ -47,7 +45,7 @@ fn card(game: Game, tables: Value, text: &str) -> Result<ItemCard, Box<dyn std::
     let game_data = GameData {
         game,
         tree: pob_fixtures::desktop_tree(game)?,
-        trees: BTreeMap::new(),
+        trees: PassiveTrees::default(),
         data: data.clone(),
         constants: pob_fixtures::constants(game)?,
         display: pob_fixtures::display(game)?,
