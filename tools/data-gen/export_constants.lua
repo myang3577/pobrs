@@ -1,6 +1,6 @@
 -- Exports a normalized constants JSON file from an upstream PoB `Data/Misc.lua`, or its table
--- extracted from the game files,. `pob-data-gen merge-rule-constants`
--- then adds the hand-written constants of `data-src/<game>/constants.toml`.
+-- extracted from the game files. `pob-data-gen merge-skill-stat-map` and `merge-rule-constants`
+-- then add the hand-written skill stat map and constants of `data-src/<game>/`.
 -- Run inside the pobrs-lua-parity Docker image (see export_constants.sh):
 --   POB_GAME=poe1 POB_COMMIT=<sha> POB_SRC=/pob/src CONSTANTS_OUT=/out/constants-poe1.json \
 --     luajit /tools/export_constants.lua

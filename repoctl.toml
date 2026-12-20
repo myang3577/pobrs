@@ -173,7 +173,7 @@ reason = "Skill stat id brand_atttached_duration_is_infinite of upstream SkillSt
 
 [[words]]
 word = "criticals"
-reason = "PoE 2 granted effect id SupportInevitableCriticalsPlayer and its stat ids, which data-src/poe2/skills/sup_int.txt keeps as upstream has them."
+reason = "PoE 2 identifiers: granted effect id SupportInevitableCriticalsPlayer (data-src/poe2/skills/sup_int.txt) and Dreadfist modifier UniqueCriticalsCannotConsumeImpale1."
 
 [[words]]
 word = "cruasder"
@@ -210,3 +210,15 @@ reason = "Path of Exile 2 skill type identifier: NotUsedByDuplicants in the game
 [[words]]
 word = "insteaf"
 reason = "A misspelling in the Path of Exile 2 game text of Mounted Charge, which the data parity ledger records verbatim."
+
+[[words]]
+word = "immortalis"
+reason = "Path of Exile unique belt name: Umbilicus Immortalis."
+
+[[words]]
+word = "vermillion"
+reason = "Path of Exile base item name: Vermillion Ring."
+
+[[words]]
+word = "strenth"
+reason = "Path of Exile 2 modifier ID typo (UniqueJewelRadiusStrenth) normalized to Strength on Against the Darkness."

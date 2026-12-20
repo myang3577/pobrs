@@ -293,6 +293,8 @@ if index_json then
 	file:write(',\n"timeless_index":', index_json)
 end
 file:write(',\n"boss_skills":', dofile(script_dir .. "/export_boss_skills.lua")(src, codec))
+-- The staged bundle needs these keys for validation before build-uniques fills them in.
+file:write(',\n"uniques":[],\n"rares":[]')
 file:write("\n}\n")
 file:close()
 

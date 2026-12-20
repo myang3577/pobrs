@@ -1,0 +1,88 @@
+# Legacy and renamed Watcher's Eye modifier rules.
+# Derived from Path of Building Community `Data/Uniques/Special/Generated.lua` (MIT).
+
+[mods.ClarityManaAddedAsEnergyShield]
+version = "3.12.0"
+legacy_range = "(12-18)"
+
+[mods.ClarityReducedManaCost]
+version = "3.8.0"
+
+[mods.ClarityManaRecoveryRate]
+version = "3.12.0"
+legacy_range = "(20-30)"
+
+[mods.DisciplineEnergyShieldRecoveryRate]
+version = "3.12.0"
+legacy_range = "(20-30)"
+
+[mods.MalevolenceDamageOverTimeMultiplier]
+version = "3.8.0"
+legacy_range = "(36-44)"
+
+[mods.MalevolenceLifeAndEnergyShieldRecoveryRate]
+version = "3.12.0"
+legacy_range = "(15-20)"
+
+[mods.PrecisionIncreasedCriticalStrikeMultiplier]
+version = "3.12.0"
+legacy_range = "(30-50)"
+
+[mods.VitalityDamageLifeLeech]
+version = "3.12.0"
+legacy_range = "(1-1.5)"
+
+[mods.VitalityFlatLifeRegen]
+version = "3.12.0"
+
+[mods.VitalityLifeRecoveryRate]
+version = "3.12.0"
+legacy_range = "(20-30)"
+
+[mods.WrathLightningDamageManaLeech]
+version = "3.8.0"
+
+[mods.GraceChanceToDodge]
+rename = "Grace: Chance to Suppress Spells"
+
+[mods.HasteChanceToDodgeSpells]
+rename = "Haste: Chance to Suppress Spells"
+
+[mods.PurityOfFireTakePhysicalAsFire]
+version = "3.25.0"
+
+[mods.PurityOfIceTakePhysicalAsIce]
+version = "3.25.0"
+
+[mods.PurityOfLightningTakePhysicalAsLightning]
+version = "3.25.0"
+
+[mods.PurityOfElementsTakePhysicalAsFire_]
+version = "3.25.0"
+
+[mods.PurityOfElementsTakePhysicalAsCold]
+version = "3.25.0"
+
+[mods.PurityOfElementsTakePhysicalAsLightning]
+version = "3.25.0"
+
+[mods.PurityOfFireReducedReflectedFireDamage]
+exclude = true
+
+[mods.PurityOfIceReducedReflectedColdDamage]
+exclude = true
+
+[mods.PurityOfLightningReducedReflectedLightningDamage]
+exclude = true
+
+[mods.MalevolenceSkillEffectDuration]
+exclude = true
+
+[mods.ZealotryMaximumEnergyShieldPerSecondToMaximumEnergyShieldLeechRate]
+exclude = true
+
+[mods.MalevolenceColdDamageOverTimeMultiplier]
+exclude = true
+
+[mods.MalevolenceChaosNonAilmentDamageOverTimeMultiplier]
+exclude = true

@@ -54,6 +54,8 @@ pub use timeless::{
     TIMELESS_ADDITIONS, TimelessIndex, TimelessLuts, TimelessNodeIndex, ZORATH, legion_seed_range,
 };
 pub use uniques::{FlavourTextDef, FoulbornModDef, RareTemplateDef, UniqueItemDef};
+#[cfg(feature = "game-files")]
+pub use uniques::{check_unique_texts, dispatch_uniques_cli};
 
 use crate::engine_tables::EngineTables;
 use crate::stat_descriptions::StatDescriptions;

@@ -1,0 +1,1 @@
+# Unique items (coin). Derived from Path of Building Community (MIT).
