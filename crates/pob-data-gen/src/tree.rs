@@ -1,6 +1,6 @@
 //! Internal versioned passive skill tree schema, loader, and graph query helpers.
 //!
-//! The JSON bundle is produced by `tools/data-gen/export_tree.sh` from pinned upstream `PoB` data.
+//! The JSON bundle is produced by `tools/data-gen/export_tree.sh` from pinned GGG tree exports.
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fs;
@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 
 mod art;
 mod choices;
+#[cfg(feature = "game-files")]
+pub mod export;
 mod layout;
 
 pub use art::{NodeOverlay, TreeImageNode};

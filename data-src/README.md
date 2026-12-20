@@ -40,6 +40,12 @@ Each game has its own folder (`poe1/`, `poe2/`).
 | `rares.txt`                           | `Data/Rares.lua`                                                                                          | `rares` of `game-data-<game>.json`                                               |
 | `poe1/foulborn.toml`                  | `Data/ModFoulbornMap.jsonc`                                                                               | `foulborn` of `game-data-poe1.json`                                              |
 
+### Passive trees
+
+`poe1/tree/ascendancies.toml` holds the ascendancy anchors and added passives from
+`fix_ascendancy_positions.py`. It also records the layout and coordinate precision of the
+older tagged versions. The Rust tree exporter applies the file to each PoE 1 GGG JSON variant.
+
 ### Skill rules
 
 The skill templates (`skills/*.txt`) are copies of upstream's, one file for each template that the
