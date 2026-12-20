@@ -15,7 +15,7 @@ pub(crate) struct BreakdownCell<'a> {
 }
 
 /// The first cell of the Calcs sections with an entry of the breakdown `key`, in the order of
-/// upstream, skipping `gear_only` entries (`skipSideBarIndex`).
+/// upstream, skipping the entries with `skip_side_bar_index`.
 pub(crate) fn breakdown_cell<'a>(data: &'a DisplayData, key: &str) -> Option<BreakdownCell<'a>> {
     let subs = data
         .calc_sections
@@ -29,7 +29,7 @@ pub(crate) fn breakdown_cell<'a>(data: &'a DisplayData, key: &str) -> Option<Bre
     .find(|(_, _, cell)| {
         cell.entries
             .iter()
-            .any(|entry| !entry.gear_only && entry.breakdown.as_deref() == Some(key))
+            .any(|entry| !entry.skip_side_bar_index && entry.breakdown.as_deref() == Some(key))
     })
     .map(|(sub, row, cell)| BreakdownCell { sub, row, cell })
 }

@@ -19,7 +19,8 @@ fn upstream_life_data(
     let mut game_data = game_data(game)?;
     let mods = |label: &str, mod_type: &str, source: Option<&str>| {
         json!({"label": label, "cells": [{"format": "{0:mod:1}", "entries": [{
-            "mod_name": ["Life"], "mod_type": mod_type, "mod_source": source, "gear_only": false
+            "mod_name": ["Life"], "mod_type": mod_type, "mod_source": source, "gear_only": false,
+            "skip_side_bar_index": false
         }]}]})
     };
     let rows = json!([
@@ -29,7 +30,7 @@ fn upstream_life_data(
         mods("Total Increased", "INC", None),
         mods("Total More", "MORE", None),
         {"label": "Total", "cells": [{"format": "{0:output:Life}", "entries": [
-            {"breakdown": "Life", "gear_only": false}
+            {"breakdown": "Life", "gear_only": false, "skip_side_bar_index": false}
         ]}]},
     ]);
     game_data.display.calc_sections[1].sub_sections[0].rows = serde_json::from_value(rows)?;

@@ -336,7 +336,8 @@
                       "mod_name": ["Damage"],
                       "mod_type": "INC",
                       "cfg": "skill",
-                      "gear_only": false
+                      "gear_only": false,
+                      "skip_side_bar_index": false
                     }
                   ]
                 },
@@ -370,7 +371,8 @@
                       "mod_name": ["Life"],
                       "mod_type": "INC",
                       "mod_source": "Tree",
-                      "gear_only": false
+                      "gear_only": false,
+                      "skip_side_bar_index": false
                     }
                   ]
                 }
@@ -384,12 +386,14 @@
                   "entries": [
                     {
                       "breakdown": "Life",
-                      "gear_only": false
+                      "gear_only": false,
+                      "skip_side_bar_index": false
                     },
                     {
                       "label": "Modifiers",
                       "mod_name": ["Life"],
-                      "gear_only": false
+                      "gear_only": false,
+                      "skip_side_bar_index": false
                     }
                   ]
                 }

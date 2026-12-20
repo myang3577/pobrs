@@ -89,13 +89,11 @@ local function snake_case(key)
 	return (key:gsub("(%l)(%u)", "%1_%2"):lower())
 end
 
--- Fields that the app does not use: the layout of upstream, options that are off by default, and
--- the cells that the sidebar breakdowns skip.
+-- Fields that the app does not use: the layout of upstream and options that are off by default.
 local UNUSED = {
 	bgCol = true,
 	compactValue = true,
 	pool = true,
-	skipSideBarIndex = true,
 	textSize = true,
 }
 
@@ -145,6 +143,7 @@ end
 local function encode_entry(entry)
 	local copy = copyTable(entry)
 	copy.gearOnly = entry.gearOnly == true
+	copy.skipSideBarIndex = entry.skipSideBarIndex == true
 	if type(copy.modName) == "table" then
 		copy.modNameIsList = true
 	elseif type(copy.modName) == "string" then

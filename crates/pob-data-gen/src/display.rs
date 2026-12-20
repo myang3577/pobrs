@@ -129,7 +129,7 @@ mod tests {
     }
 
     fn modifiers() -> Value {
-        json!({ "mod_name": ["Life"], "mod_type": "INC", "cfg": "skill", "gear_only": false })
+        json!({ "mod_name": ["Life"], "mod_type": "INC", "cfg": "skill", "gear_only": false, "skip_side_bar_index": false })
     }
 
     #[test]
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn a_text_names_modifiers_of_its_cell() {
-        let cell = |format: &str| json!({ "format": format, "entries": [modifiers(), { "breakdown": "Life", "gear_only": false }] });
+        let cell = |format: &str| json!({ "format": format, "entries": [modifiers(), { "breakdown": "Life", "gear_only": false, "skip_side_bar_index": false }] });
         assert_eq!(error_of(lists(&cell("{0:mod:1}%"))), None);
         // The second entry has no modifiers, and there is no third entry.
         for format in ["{0:mod:2}%", "{0:mod:1,3}%"] {
@@ -179,6 +179,7 @@ mod tests {
             ("mod_name", json!([])),
             ("mod_name", Value::Null),
             ("gear_only", Value::Null),
+            ("skip_side_bar_index", Value::Null),
         ] {
             let mut entry = modifiers();
             entry[field] = value;
@@ -191,9 +192,11 @@ mod tests {
         let single_list = json!({
             "mod_name": ["GemLevel"],
             "mod_name_is_list": true,
-            "gear_only": false
+            "gear_only": false,
+            "skip_side_bar_index": false
         });
-        let single_str = json!({ "mod_name": ["Life"], "gear_only": false });
+        let single_str =
+            json!({ "mod_name": ["Life"], "gear_only": false, "skip_side_bar_index": false });
         let parsed: DisplayData = serde_json::from_value(lists(&json!({
             "format": "x",
             "entries": [single_list, single_str],
