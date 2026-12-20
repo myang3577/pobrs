@@ -4,6 +4,7 @@
 
 use gpui::{ClipboardItem, Entity, Focusable, TestAppContext, VisualTestContext};
 use pob_build::atlas::{AtlasLoadout, AtlasVariant};
+use pob_core::Game;
 use pob_core::tree_url::{ATLAS_URL_PREFIX, DecodedAtlasUrl, encode_atlas_url};
 
 use super::{
@@ -237,8 +238,7 @@ fn paste_guards_dirty_atlas_tree_with_cancel_discard_and_save(cx: &mut TestAppCo
     );
 
     // Cancel keeps the dirty Original tree untouched.
-    app.update(visual, DesktopApp::cancel_pending_guard);
-    settle(visual);
+    click(visual, "unsaved-cancel");
     let after_cancel = snapshot(&app, visual);
     assert_eq!(after_cancel.saved_name.as_deref(), Some("Original"));
     assert!(
@@ -448,4 +448,67 @@ fn text_field_paste_is_unaffected_by_atlas_link_paste_anywhere(cx: &mut TestAppC
     paste_clipboard_key(&link, visual);
     assert_eq!(search.read_with(visual, |i, _| i.text().to_owned()), link);
     assert_eq!(snapshot(&app, visual).points.used, 0);
+}
+
+fn assert_poe2_empty_state(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
+    assert_eq!(
+        app.read_with(visual, |app, _| app.active_tool()),
+        ToolId::Atlas
+    );
+    assert!(visual.debug_bounds("atlas-poe2-empty").is_some());
+    assert!(visual.debug_bounds("atlas-switch-poe1").is_some());
+}
+
+#[gpui::test]
+fn poe2_paste_and_import_box_show_empty_state_without_touching_session(cx: &mut TestAppContext) {
+    let Some(shell) = open_atlas_shell("atlas_links_poe2_paste", cx) else {
+        return;
+    };
+    let (app, session, visual) = (shell.app, shell.session, shell.cx);
+    let (controller, _) = atlas_parts(&app, visual);
+
+    // Switch to PoE 2 before any atlas tree is opened: pasting an atlas link from Builds switches
+    // to Atlas to show the PoE 2 empty state and leaves AtlasSession untouched.
+    session.update(visual, |session, cx| session.switch_game(Game::Poe2, cx));
+    settle(visual);
+    let valid_link = encode_or_panic(&[START_NEIGHBOR_A, START_NEIGHBOR_B], &[]);
+    paste_clipboard_key(&valid_link, visual);
+    assert_poe2_empty_state(&app, visual);
+    assert!(visual.debug_bounds("rail-dirty-atlas").is_none());
+    assert!(!controller.read_with(visual, |c, _| c.has_document()));
+    assert!(!controller.read_with(visual, |c, _| c.is_dirty()));
+    assert!(!app.read_with(visual, |app, _| app.is_unsaved_prompt_open()));
+
+    // Switch back to PoE 1, save a clean atlas tree, then switch back to Builds in PoE 2.
+    click(visual, "atlas-switch-poe1");
+    start_atlas_tree(&app, visual);
+    click_node(&app, visual, START_NEIGHBOR_A);
+    save_atlas_as(&app, visual, "SavedPoe1");
+    let before = snapshot(&app, visual);
+    let home = open_home(&app, visual);
+    app.update_in(visual, |app, window, cx| {
+        app.select_tool(ToolId::Builds, window, cx);
+    });
+    session.update(visual, |session, cx| session.switch_game(Game::Poe2, cx));
+    settle(visual);
+
+    // Pasting a valid link, an unknown-node link, or submitting the hidden Import box in PoE 2
+    // must switch to the PoE 2 empty state without mutating or dirtying the open PoE 1 tree.
+    paste_clipboard_key(&valid_link, visual);
+    assert_poe2_empty_state(&app, visual);
+    assert_eq!(snapshot(&app, visual), before);
+
+    let unknown_link = encode_or_panic(&[65_123], &[]);
+    paste_clipboard_key(&unknown_link, visual);
+    assert_poe2_empty_state(&app, visual);
+    assert_eq!(snapshot(&app, visual), before);
+
+    home.update(visual, |h, cx| {
+        h.set_import_text(&valid_link, cx);
+        h.submit_import(cx);
+    });
+    settle(visual);
+    assert_poe2_empty_state(&app, visual);
+    assert_eq!(snapshot(&app, visual), before);
+    assert!(home.read_with(visual, |h, _| h.import_error().is_none()));
 }

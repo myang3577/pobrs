@@ -112,7 +112,10 @@ impl DesktopApp {
         }
         let pasted = match self.active_tool {
             ToolId::Builds => paste_into_home(self.builds_home(), window, cx),
-            ToolId::Atlas => paste_into_home(self.atlas_home(), window, cx),
+            ToolId::Atlas if self.session.read(cx).active_game() == Game::Poe1 => {
+                paste_into_home(self.atlas_home(), window, cx)
+            }
+            ToolId::Atlas => false,
         };
         if pasted {
             return;

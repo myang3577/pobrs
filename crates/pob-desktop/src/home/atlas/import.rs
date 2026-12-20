@@ -1,5 +1,5 @@
-//! Right-column Import box of [`super::AtlasHome`]: decodes and validates an Atlas link or bare
-//! code, shows inline errors (including unknown node IDs), and emits [`AtlasHomeEvent::Import`].
+//! Right-column Import box of [`super::AtlasHome`]: accepts an Atlas link or bare code, displays
+//! inline errors (including unknown node IDs), and emits [`AtlasHomeEvent::Import`].
 
 use gpui::{Context, Div, FontWeight, ParentElement, Styled, div, prelude::*, px};
 use rubigo::{Button, Theme};
@@ -35,14 +35,15 @@ impl AtlasHome {
     /// Shows `text` and an inline `error` in the Import box (for example after pasting an atlas
     /// link with unknown node IDs).
     pub fn show_import_error(&mut self, text: &str, error: String, cx: &mut Context<Self>) {
-        self.import_input
-            .update(cx, |input, cx| input.set_text(text.to_owned(), cx));
+        if self.import_input.read(cx).text().trim() != text {
+            self.import_input
+                .update(cx, |input, cx| input.set_text(text.to_owned(), cx));
+        }
         self.import_error = Some(error);
         cx.notify();
     }
 
-    /// Validates the Import box input and emits [`AtlasHomeEvent::Import`] when valid, or shows an
-    /// inline error without disturbing the open atlas tree.
+    /// Emits [`AtlasHomeEvent::Import`] for the non-empty trimmed Import box text.
     pub fn submit_import(&mut self, cx: &mut Context<Self>) {
         if self.state.busy {
             return;
@@ -51,17 +52,9 @@ impl AtlasHome {
         if raw.is_empty() {
             return;
         }
-        match self.session.prepare_import_link(&raw) {
-            Ok(_) => {
-                self.import_error = None;
-                cx.emit(AtlasHomeEvent::Import(raw));
-                cx.notify();
-            }
-            Err(err) => {
-                self.import_error = Some(err.to_string());
-                cx.notify();
-            }
-        }
+        self.import_error = None;
+        cx.emit(AtlasHomeEvent::Import(raw));
+        cx.notify();
     }
 
     /// Right-column Import panel: label, URL/code input, inline error, Import button, and paste

@@ -143,7 +143,6 @@ impl DesktopApp {
                 | PendingGuard::LoadAtlasTree(_)
                 | PendingGuard::ImportAtlasLink(_) => {}
             }
-            self.tab_focus = Some(self.default_focus_handle(cx));
             cx.notify();
         }
     }

@@ -37,7 +37,7 @@ pub enum AtlasHomeEvent {
     NewTree,
     /// Opens the saved atlas tree at this path.
     Open(String),
-    /// Imports a validated atlas tree link or bare code as a new unsaved atlas tree.
+    /// Imports an atlas tree link or bare code as a new unsaved atlas tree.
     Import(String),
 }
 
