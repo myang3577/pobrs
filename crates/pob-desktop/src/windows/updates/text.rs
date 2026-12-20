@@ -80,10 +80,14 @@ pub fn about_status(status: &UpdateStatus, checked: bool) -> String {
     }
 }
 
-/// The primary button of the About dialog: its label and its command.
+/// The primary button of the About dialog: its label and its command. After a failed install,
+/// the About backdrop blocks the toast, so About offers Open Releases directly.
 #[must_use]
-pub fn about_button(status: &UpdateStatus) -> (String, UpdateCommand) {
+pub fn about_button(status: &UpdateStatus, install_failed: bool) -> (String, UpdateCommand) {
     match status {
+        UpdateStatus::Error { .. } if install_failed => {
+            ("Open Releases".to_owned(), UpdateCommand::OpenReleases)
+        }
         UpdateStatus::Idle | UpdateStatus::Error { .. } | UpdateStatus::Checking => {
             ("Check for Updates".to_owned(), command(status))
         }

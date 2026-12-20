@@ -132,10 +132,15 @@ impl Updater {
         self.state().status.clone()
     }
 
-    /// Checks for a newer release, and downloads it when `trigger` asks for it. While a check or
-    /// a download runs, or an update is ready, it returns the current state and does nothing.
+    /// Checks for a newer release, and downloads it when `should_download` returns `true` after
+    /// the release metadata arrives. While a check or a download runs, or an update is ready, it
+    /// returns the current state and does nothing.
     #[must_use]
-    pub fn check(&self, trigger: CheckTrigger) -> UpdateStatus {
+    pub fn check(
+        &self,
+        trigger: CheckTrigger,
+        should_download: impl FnOnce() -> bool,
+    ) -> UpdateStatus {
         {
             let mut state = self.state();
             if matches!(
@@ -148,8 +153,8 @@ impl Updater {
             }
             state.status = UpdateStatus::Checking;
         }
-        let user_initiated = matches!(trigger, CheckTrigger::User { .. });
-        let result = self.find_update(trigger);
+        let user_initiated = trigger == CheckTrigger::User;
+        let result = self.find_update(should_download);
         self.finish(result, user_initiated)
     }
 
@@ -244,7 +249,10 @@ impl Updater {
         status
     }
 
-    fn find_update(&self, trigger: CheckTrigger) -> Result<UpdateStatus, UpdateError> {
+    fn find_update(
+        &self,
+        should_download: impl FnOnce() -> bool,
+    ) -> Result<UpdateStatus, UpdateError> {
         let inner = &self.inner;
         let manifest = get_small(inner.transport.as_ref(), MANIFEST_URL, MAX_MANIFEST_BYTES)?;
         let signature = get_small(inner.transport.as_ref(), SIGNATURE_URL, MAX_SIGNATURE_BYTES)?;
@@ -267,14 +275,13 @@ impl Updater {
         if inner.paths.is_staged(&release, inner.platform) {
             return Ok(ready(&release));
         }
-        match trigger {
-            CheckTrigger::Automatic | CheckTrigger::User { download: true } => {
-                self.download_release(&release)
-            }
-            CheckTrigger::User { download: false } => Ok(UpdateStatus::Available {
+        if should_download() {
+            self.download_release(&release)
+        } else {
+            Ok(UpdateStatus::Available {
                 version: release.version,
                 notes_url: release.notes_url,
-            }),
+            })
         }
     }
 

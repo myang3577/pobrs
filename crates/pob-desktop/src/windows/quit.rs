@@ -65,7 +65,7 @@ pub fn is_quitting(cx: &App) -> bool {
 }
 
 /// Starts a quit for `purpose`. While a window shows its quit prompt, a second request brings that
-/// window to the front instead, and the quit takes the new `purpose`.
+/// window to the front instead; a plain Quit keeps a pending Restart to Update.
 pub(crate) fn request(purpose: QuitPurpose, cx: &mut App) {
     let asked = match cx.try_global::<QuitRequest>() {
         Some(QuitRequest::Quitting) => return,
@@ -83,7 +83,9 @@ pub(crate) fn request(purpose: QuitPurpose, cx: &mut App) {
             })
             .unwrap_or(false);
         if asking {
-            if let QuitRequest::Asking { purpose: asked, .. } = cx.global_mut::<QuitRequest>() {
+            if purpose == QuitPurpose::RestartToUpdate
+                && let QuitRequest::Asking { purpose: asked, .. } = cx.global_mut::<QuitRequest>()
+            {
                 *asked = purpose;
             }
             return;

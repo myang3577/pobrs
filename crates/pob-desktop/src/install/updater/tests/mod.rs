@@ -20,7 +20,7 @@ use std::fs;
 use std::io::{self, Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
 use pob_fixtures::DesktopFixture;
 use semver::Version;
@@ -64,11 +64,57 @@ enum Served {
     Offline,
 }
 
+type RequestHook = Arc<dyn Fn() + Send + Sync>;
+
+/// Blocks a mocked HTTP request until the test releases it.
+pub(crate) struct DelayedRequest {
+    gate: Arc<(Mutex<(bool, bool)>, Condvar)>,
+}
+
+impl DelayedRequest {
+    fn new() -> Self {
+        Self {
+            gate: Arc::new((Mutex::new((false, false)), Condvar::new())),
+        }
+    }
+
+    /// Waits until the updater requests the delayed URL.
+    pub(crate) fn wait_until_requested(&self) {
+        let (lock, condvar) = &*self.gate;
+        let mut state = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        while !state.0 {
+            state = condvar.wait(state).unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    /// Lets the delayed request return its response.
+    pub(crate) fn release(&self) {
+        let (lock, condvar) = &*self.gate;
+        let mut state = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        state.1 = true;
+        condvar.notify_all();
+    }
+
+    fn hook(&self) -> RequestHook {
+        let gate = Arc::clone(&self.gate);
+        Arc::new(move || {
+            let (lock, condvar) = &*gate;
+            let mut state = lock.lock().unwrap_or_else(PoisonError::into_inner);
+            state.0 = true;
+            condvar.notify_all();
+            while !state.1 {
+                state = condvar.wait(state).unwrap_or_else(PoisonError::into_inner);
+            }
+        })
+    }
+}
+
 /// Serves fixed bodies and records each requested address.
 #[derive(Clone, Default)]
 pub(crate) struct MockTransport {
     served: Arc<Mutex<HashMap<String, Served>>>,
     requests: Arc<Mutex<Vec<String>>>,
+    hooks: Arc<Mutex<HashMap<String, RequestHook>>>,
 }
 
 impl MockTransport {
@@ -85,6 +131,24 @@ impl MockTransport {
     /// Answers every request of the manifest with a network error.
     pub(crate) fn go_offline(&self) {
         self.serve(MANIFEST_URL, Served::Offline);
+    }
+
+    /// Runs `hook` when `url` is requested, before answering.
+    pub(crate) fn on_request(&self, url: &str, hook: impl Fn() + Send + Sync + 'static) {
+        self.hooks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(url.to_owned(), Arc::new(hook));
+    }
+
+    /// Holds requests to `url` until [`DelayedRequest::release`] is called.
+    pub(crate) fn delay(&self, url: &str) -> DelayedRequest {
+        let delayed = DelayedRequest::new();
+        self.hooks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(url.to_owned(), delayed.hook());
+        delayed
     }
 
     fn serve(&self, url: &str, served: Served) {
@@ -120,6 +184,15 @@ impl UpdateTransport for MockTransport {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(url.to_owned());
+        let hook = self
+            .hooks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(url)
+            .cloned();
+        if let Some(hook) = hook {
+            hook();
+        }
         let served = self
             .served
             .lock()
@@ -211,7 +284,7 @@ impl TestApp {
         }
     }
 
-    fn staging_dir(&self) -> PathBuf {
+    pub(crate) fn staging_dir(&self) -> PathBuf {
         self.app_data_dir().join("updates/staging")
     }
 

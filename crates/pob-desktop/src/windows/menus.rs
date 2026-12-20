@@ -63,7 +63,8 @@ mod macos {
     use crate::actions::{
         CheckForUpdates, CloseWindow, DownloadUpdate, Hide, HideOthers, MergeAllWindows, Minimize,
         MoveTabToNewWindow, OpenReleases, Redo, RestartToUpdate, ShowAll, ShowAllTabs, ShowNextTab,
-        ShowPreviousTab, ToggleAutomaticUpdates, ToggleFullScreen, Undo, ZoomWindow,
+        ShowPreviousTab, ToggleAutomaticUpdates, ToggleFullScreen, Undo, UpdateInProgress,
+        ZoomWindow,
     };
     use crate::app::DesktopApp;
     use crate::windows::updates::{self, text::UpdateCommand};
@@ -99,7 +100,7 @@ mod macos {
             UpdateCommand::Download => MenuItem::action(label, DownloadUpdate),
             UpdateCommand::OpenReleases => MenuItem::action(label, OpenReleases),
             UpdateCommand::Restart => MenuItem::action(label, RestartToUpdate),
-            UpdateCommand::Wait => MenuItem::action(label, CheckForUpdates).disabled(true),
+            UpdateCommand::Wait => MenuItem::action(label, UpdateInProgress).disabled(true),
         };
         vec![
             item,

@@ -1,9 +1,10 @@
-//! The toasts of the updates. A result of an automatic check shows once for each version in a
-//! launch; a result of a check by the user always shows. An automatic check that fails shows
-//! nothing, and the About dialog shows its error.
+//! The toasts of the updates. Update ready shows once for each version in a launch, whatever
+//! starts it. A check by the user always shows its result (Update available, Up to date, manual
+//! install, or error). An automatic check that fails shows nothing, and the About dialog shows
+//! its error.
 
 use gpui::App;
-use rubigo::{ToastAction, Toasts};
+use rubigo::{ToastAction, ToastId, Toasts};
 use rustc_hash::FxHashSet;
 use semver::Version;
 
@@ -21,13 +22,28 @@ enum Notice {
 
 /// The toasts that showed in this launch.
 #[derive(Default)]
-pub(super) struct Shown(FxHashSet<(Notice, Version)>);
+pub(super) struct Shown {
+    notices: FxHashSet<(Notice, Version)>,
+    available: Option<ToastId>,
+}
+
+/// Hides the "Update available" toast when a download or another check makes its action stale.
+pub(super) fn clear_available(cx: &mut App) {
+    let Some(id) = cx
+        .try_global::<AppUpdates>()
+        .and_then(|updates| updates.notices.available)
+    else {
+        return;
+    };
+    cx.global_mut::<AppUpdates>().notices.available = None;
+    Toasts::remove(id, cx);
+}
 
 /// Shows the toast of a check or a download that ended with `status`.
 pub(super) fn show_result(status: &UpdateStatus, user_initiated: bool, cx: &mut App) {
     match status {
         UpdateStatus::ReadyToRestart { version, .. } => {
-            if first_time(Notice::Ready, version, user_initiated, cx) {
+            if record(Notice::Ready, version, cx) {
                 show(
                     text::ready_toast(version),
                     Some(ToastAction::new("Restart", |_, cx| {
@@ -40,7 +56,7 @@ pub(super) fn show_result(status: &UpdateStatus, user_initiated: bool, cx: &mut 
         UpdateStatus::ManualInstallRequired {
             version, reason, ..
         } => {
-            if first_time(Notice::ManualInstall, version, user_initiated, cx) {
+            if record(Notice::ManualInstall, version, cx) || user_initiated {
                 show(
                     text::manual_install_toast(version, reason),
                     Some(open_releases()),
@@ -48,11 +64,15 @@ pub(super) fn show_result(status: &UpdateStatus, user_initiated: bool, cx: &mut 
                 );
             }
         }
-        UpdateStatus::Available { version, .. } if user_initiated => show(
-            text::available_toast(version),
-            Some(ToastAction::new("Download", |_, cx| super::download(cx))),
-            cx,
-        ),
+        UpdateStatus::Available { version, .. } if user_initiated => {
+            clear_available(cx);
+            let id = show(
+                text::available_toast(version),
+                Some(ToastAction::new("Download", |_, cx| super::download(cx))),
+                cx,
+            );
+            cx.global_mut::<AppUpdates>().notices.available = id;
+        }
         UpdateStatus::Idle if user_initiated => {
             if let Some(current) = current_version(cx) {
                 show(text::up_to_date_toast(&current), None, cx);
@@ -89,15 +109,12 @@ fn show_failure(message: &str, cx: &mut App) {
     show(text::failure_toast(message), None, cx);
 }
 
-/// Records the toast `notice` of `version`, and returns whether it shows: always for a step of the
-/// user, else only the first time in this launch.
-fn first_time(notice: Notice, version: &Version, user_initiated: bool, cx: &mut App) -> bool {
-    let first = cx
-        .global_mut::<AppUpdates>()
+/// Records `notice` for `version`, and returns `true` the first time in this launch.
+fn record(notice: Notice, version: &Version, cx: &mut App) -> bool {
+    cx.global_mut::<AppUpdates>()
         .notices
-        .0
-        .insert((notice, version.clone()));
-    first || user_initiated
+        .notices
+        .insert((notice, version.clone()))
 }
 
 fn open_releases() -> ToastAction {
@@ -105,16 +122,11 @@ fn open_releases() -> ToastAction {
 }
 
 /// Shows `message` in the active window of the app, or in its first window.
-fn show(message: String, action: Option<ToastAction>, cx: &mut App) {
-    let Some(window) = toast_window(cx) else {
-        return;
+fn show(message: String, action: Option<ToastAction>, cx: &mut App) -> Option<ToastId> {
+    let window = toast_window(cx)?;
+    let id = match action {
+        Some(action) => Toasts::add_with_action(window, message, action, cx),
+        None => Toasts::add(window, message, cx),
     };
-    match action {
-        Some(action) => {
-            Toasts::add_with_action(window, message, action, cx);
-        }
-        None => {
-            Toasts::add(window, message, cx);
-        }
-    }
+    Some(id)
 }

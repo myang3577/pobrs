@@ -7,8 +7,6 @@ mod flow;
 mod menu;
 mod restart;
 
-use std::time::Duration;
-
 use gpui::{SharedString, TestAppContext};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
@@ -30,8 +28,8 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 const WINDOWS_URL: &str =
     "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_x64-setup.exe";
 
-/// The app with its updates, before a window opens. `release` serves the release fixture of
-/// version 0.3.0 to the updater of version 0.2.0.
+/// The app with its updates and its first window. `release` serves the release fixture of version
+/// 0.3.0 to the updater of version 0.2.0.
 struct UpdateApp {
     /// The user folder and the game data.
     fixture: DesktopFixture,
@@ -40,26 +38,32 @@ struct UpdateApp {
 }
 
 impl UpdateApp {
-    /// Sets up the app with automatic updates `automatic`, and starts the updates with the updater
-    /// that `updater` makes of the release fixture.
+    /// Sets up the app with automatic updates `automatic`, opens the first window, and starts
+    /// the updates with the updater that `updater` makes of the release fixture. Does not drain
+    /// the background launch task yet, so callers can inspect the initial state before calling
+    /// `cx.run_until_parked()`.
     fn start(
         label: &str,
         automatic: bool,
-        updater: impl FnOnce(&mut TestApp) -> Result<Updater, UpdateError>,
+        updater: impl FnOnce(&mut TestApp, &Sessions) -> Result<Updater, UpdateError>,
         cx: &mut TestAppContext,
-    ) -> Result<Self, Box<dyn std::error::Error>> {
+    ) -> Result<(Self, AppWindow), Box<dyn std::error::Error>> {
         let fixture = new_fixture(label).ok_or("the fixture")?;
         let data_dir = write_both_games(&fixture);
         let sessions = init_app(&fixture, data_dir, offline(), cx);
         sessions.set_auto_update(automatic)?;
+        let window = open_app_window(cx)?;
         let mut release = TestApp::new(&format!("{label}_release"), Platform::WindowsX86_64)?;
-        let updater = updater(&mut release)?;
+        let updater = updater(&mut release, &sessions)?;
         cx.update(|cx| updates::start(updater, cx));
-        Ok(Self {
-            fixture,
-            sessions,
-            release,
-        })
+        Ok((
+            Self {
+                fixture,
+                sessions,
+                release,
+            },
+            window,
+        ))
     }
 
     /// The addresses that the updater requested.
@@ -104,17 +108,6 @@ impl AppWindow {
         self.app.update(self.cx, DesktopApp::cancel_pending_guard);
         self.cx.run_until_parked();
     }
-}
-
-/// Lets the time `duration` pass and runs the work that it starts.
-fn wait(duration: Duration, cx: &mut TestAppContext) {
-    cx.executor().advance_clock(duration);
-    cx.run_until_parked();
-}
-
-/// Lets the 10 seconds before the first automatic check pass.
-fn wait_for_first_check(cx: &mut TestAppContext) {
-    wait(super::FIRST_CHECK_DELAY, cx);
 }
 
 fn update_status(cx: &mut TestAppContext) -> Option<UpdateStatus> {

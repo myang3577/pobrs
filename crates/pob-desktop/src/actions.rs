@@ -120,6 +120,9 @@ actions!(
         ToggleFullScreen,
         /// Close the active window. A window with unsaved changes asks first.
         CloseWindow,
+        /// Unhandled action for the disabled update progress menu item so AppKit validation keeps
+        /// it disabled.
+        UpdateInProgress,
     ]
 );
 

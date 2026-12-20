@@ -22,7 +22,7 @@ pub(super) fn render_update_row(cx: &App) -> impl IntoElement {
                 .child("This build of pobrs does not update itself."),
         );
     };
-    let (label, command) = text::about_button(&status);
+    let (label, command) = text::about_button(&status, updates::install_failed(cx));
     row.child(
         div()
             .flex_1()

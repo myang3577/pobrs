@@ -49,14 +49,10 @@ const MAX_SIGNATURE_BYTES: u64 = 64 * 1024;
 /// What started a check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CheckTrigger {
-    /// The timer of automatic updates. A newer release downloads at once.
+    /// Automatic check at launch or when automatic updates are turned on.
     Automatic,
-    /// The user asked for a check. `download` is the `auto_update` setting: when it is off, the
-    /// check stops at [`UpdateStatus::Available`].
-    User {
-        /// Whether a newer release downloads at once.
-        download: bool,
-    },
+    /// The user asked for a check.
+    User,
 }
 
 /// The state of the updater.

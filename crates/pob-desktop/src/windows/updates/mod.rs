@@ -1,8 +1,9 @@
-//! The updates of a packaged app in its windows. [`start`] makes the [`AppUpdates`] global: with
-//! automatic updates on, it checks 10 seconds after the launch and every 6 hours, and downloads a
-//! newer release in the background. With them off, it uses the network only when the user checks.
-//! Restart to Update quits through the unsaved-changes prompts of every window, and only then
-//! installs the release (see [`super::quit`]). A development build has no [`AppUpdates`].
+//! The updates of a packaged app in its windows. [`start`] makes the [`AppUpdates`] global:
+//! it removes old update files at startup, and with automatic updates on it checks once at launch
+//! right after cleanup and downloads a newer release in the background. With them off, it uses
+//! the network only when the user checks. Restart to Update quits through the unsaved-changes
+//! prompts of every window, and only then installs the release (see [`super::quit`]). A
+//! development build has no [`AppUpdates`].
 
 mod notices;
 #[cfg(test)]
@@ -12,6 +13,7 @@ pub mod text;
 use std::time::Duration;
 
 use gpui::{App, AppContext, BorrowAppContext, Global, Task};
+use pob_session::Sessions;
 use semver::Version;
 
 use super::WindowSessions;
@@ -23,11 +25,6 @@ use crate::dialogs::about::RELEASES_URL;
 use crate::install::updater::{CheckTrigger, UpdateError, UpdateStatus, Updater};
 use text::UpdateCommand;
 
-/// The wait after the launch before the first automatic check, so the check does not compete with
-/// the load of the game data and the first frames.
-const FIRST_CHECK_DELAY: Duration = Duration::from_secs(10);
-/// The wait between two automatic checks.
-const CHECK_INTERVAL: Duration = Duration::from_hours(6);
 /// How often the windows read the progress of a running check or download.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 
@@ -38,41 +35,43 @@ pub struct AppUpdates {
     status: UpdateStatus,
     /// Whether a check finished in this launch, so `Idle` means up to date.
     checked: bool,
+    /// Whether the last error came from a failed install, so About offers Open Releases.
+    install_failed: bool,
     /// The versions whose toast showed in this launch.
     notices: notices::Shown,
     /// Reads the progress while a check or a download runs.
     progress: Option<Task<()>>,
-    /// The automatic checks.
-    _schedule: Task<()>,
+    /// Startup cleanup when manual mode did not chain a launch check after it.
+    cleanup: Option<Task<()>>,
 }
 
 impl Global for AppUpdates {}
 
 /// Starts the updates of the app with `updater`: it removes the files of older updates, registers
-/// the update actions, and starts the automatic checks. Call it after [`super::init`].
+/// the update actions, and in automatic mode checks once right after cleanup. Call it after
+/// [`super::init`].
 pub fn start(updater: Updater, cx: &mut App) {
-    let cleanup = updater.clone();
-    // A failed removal leaves files that the next launch removes.
-    cx.background_spawn(async move { cleanup.remove_old_files() })
-        .detach();
-    let schedule: Task<()> = cx.spawn(async move |cx| {
-        cx.background_executor().timer(FIRST_CHECK_DELAY).await;
-        loop {
-            cx.update(|cx| {
-                if is_automatic(cx) {
-                    check(CheckTrigger::Automatic, cx);
-                }
-            });
-            cx.background_executor().timer(CHECK_INTERVAL).await;
-        }
-    });
+    let sessions = cx
+        .try_global::<WindowSessions>()
+        .map(|state| state.sessions.clone());
+    let auto = sessions.as_ref().is_some_and(Sessions::auto_update);
+    let cleanup = if auto {
+        None
+    } else {
+        let cleaner = updater.clone();
+        // A failed removal leaves files that the next launch removes.
+        Some(cx.background_spawn(async move {
+            let _ = cleaner.remove_old_files();
+        }))
+    };
     cx.set_global(AppUpdates {
         status: updater.status(),
         updater,
         checked: false,
+        install_failed: false,
         notices: notices::Shown::default(),
         progress: None,
-        _schedule: schedule,
+        cleanup,
     });
     cx.on_action(|_: &CheckForUpdates, cx| check_now(cx));
     cx.on_action(|_: &DownloadUpdate, cx| download(cx));
@@ -83,6 +82,20 @@ pub fn start(updater: Updater, cx: &mut App) {
         set_automatic(enabled, cx);
     });
     super::menus::refresh(cx);
+    if let Some(sessions) = sessions.filter(|_| auto) {
+        // Run cleanup first, then the launch check, in one background task so they never race
+        // for the update lock; a cleanup failure must not stop the check.
+        run_step(
+            false,
+            move |updater| {
+                let _ = updater.remove_old_files();
+                sessions
+                    .auto_update()
+                    .then(|| updater.check(CheckTrigger::Automatic, || sessions.auto_update()))
+            },
+            cx,
+        );
+    }
 }
 
 /// The state of the updates, or `None` in a development build.
@@ -99,6 +112,13 @@ pub fn has_checked(cx: &App) -> bool {
         .is_some_and(|updates| updates.checked)
 }
 
+/// Whether the last update error came from a failed install.
+#[must_use]
+pub fn install_failed(cx: &App) -> bool {
+    cx.try_global::<AppUpdates>()
+        .is_some_and(|updates| updates.install_failed)
+}
+
 /// Whether the app checks for updates and downloads them without a request: the `auto_update`
 /// setting of the user folder.
 #[must_use]
@@ -108,7 +128,8 @@ pub fn is_automatic(cx: &App) -> bool {
 }
 
 /// Turns automatic updates on or off and remembers it in the settings file. A failed write
-/// shows a toast; the change still applies to this launch.
+/// shows a toast; the change still applies to this launch. Turning it on starts an automatic
+/// check at once; turning it off does not cancel a running download.
 pub fn set_automatic(enabled: bool, cx: &mut App) {
     let Some(state) = cx.try_global::<WindowSessions>() else {
         return;
@@ -121,6 +142,9 @@ pub fn set_automatic(enabled: bool, cx: &mut App) {
         cx.update_global(|_: &mut AppUpdates, _| {});
     }
     super::menus::refresh(cx);
+    if enabled {
+        check(CheckTrigger::Automatic, cx);
+    }
 }
 
 /// Runs `command`, the command of an update menu item or button.
@@ -137,13 +161,15 @@ pub fn run(command: UpdateCommand, cx: &mut App) {
 /// Checks for a newer release because the user asked. With automatic updates on, a newer release
 /// downloads at once.
 pub fn check_now(cx: &mut App) {
-    let download = is_automatic(cx);
-    check(CheckTrigger::User { download }, cx);
+    check(CheckTrigger::User, cx);
 }
 
-/// Downloads the newer release that a check found.
+/// Downloads the newer release that a check found. Ignored unless a release is `Available`.
 pub fn download(cx: &mut App) {
-    run_step(true, Updater::download, cx);
+    if !matches!(status(cx), Some(UpdateStatus::Available { .. })) {
+        return;
+    }
+    run_step(true, |updater| Some(updater.download()), cx);
 }
 
 /// Quits through the unsaved-changes prompts of every window, then installs the downloaded
@@ -158,13 +184,14 @@ pub fn restart_to_update(cx: &mut App) {
 }
 
 /// Installs the downloaded release after every window agreed to quit. After `Ok` the app must
-/// quit at once. An error shows a toast, and the app keeps running.
+/// quit at once. An error shows a toast, updates About's row, and keeps the app running.
 pub(super) fn install(cx: &mut App) -> Result<(), UpdateError> {
     let Some(updates) = cx.try_global::<AppUpdates>() else {
         return Err(UpdateError::NotPackaged);
     };
     let result = updates.updater.install();
     if let Err(err) = &result {
+        cx.update_global(|updates: &mut AppUpdates, _| updates.install_failed = true);
         notices::show_install_failure(err, cx);
     }
     sync(cx);
@@ -172,15 +199,25 @@ pub(super) fn install(cx: &mut App) -> Result<(), UpdateError> {
 }
 
 fn check(trigger: CheckTrigger, cx: &mut App) {
-    let user_initiated = matches!(trigger, CheckTrigger::User { .. });
-    run_step(user_initiated, move |updater| updater.check(trigger), cx);
+    let Some(sessions) = cx
+        .try_global::<WindowSessions>()
+        .map(|state| state.sessions.clone())
+    else {
+        return;
+    };
+    let user_initiated = trigger == CheckTrigger::User;
+    run_step(
+        user_initiated,
+        move |updater| Some(updater.check(trigger, || sessions.auto_update())),
+        cx,
+    );
 }
 
 /// Runs `step` of the updater in the background and reads its progress until it ends. While a
 /// step runs, another one does not start.
 fn run_step(
     user_initiated: bool,
-    step: impl FnOnce(&Updater) -> UpdateStatus + Send + 'static,
+    step: impl FnOnce(&Updater) -> Option<UpdateStatus> + Send + 'static,
     cx: &mut App,
 ) {
     let Some(updates) = cx.try_global::<AppUpdates>() else {
@@ -190,29 +227,40 @@ fn run_step(
         return;
     }
     let runner = updates.updater.clone();
-    let work = cx.background_spawn(async move { step(&runner) });
+    notices::clear_available(cx);
+    let cleanup = cx.global_mut::<AppUpdates>().cleanup.take();
     let progress = cx.spawn(async move |cx| {
         loop {
             cx.background_executor().timer(PROGRESS_INTERVAL).await;
             cx.update(sync);
         }
     });
-    cx.global_mut::<AppUpdates>().progress = Some(progress);
+    cx.update_global(|updates: &mut AppUpdates, _| {
+        updates.install_failed = false;
+        updates.progress = Some(progress);
+    });
     cx.spawn(async move |cx| {
-        let status = work.await;
-        cx.update(|cx| finish_step(&status, user_initiated, cx));
+        if let Some(cleanup) = cleanup {
+            cleanup.await;
+        }
+        let status = cx.background_spawn(async move { step(&runner) }).await;
+        cx.update(|cx| finish_step(status.as_ref(), user_initiated, cx));
     })
     .detach();
 }
 
-fn finish_step(status: &UpdateStatus, user_initiated: bool, cx: &mut App) {
+fn finish_step(status: Option<&UpdateStatus>, user_initiated: bool, cx: &mut App) {
     cx.update_global(|updates: &mut AppUpdates, _| {
         updates.progress = None;
-        updates.checked |= matches!(status, UpdateStatus::Idle);
+        if let Some(status) = status {
+            updates.checked |= matches!(status, UpdateStatus::Idle);
+        }
         updates.status = updates.updater.status();
     });
     super::menus::refresh(cx);
-    notices::show_result(status, user_initiated, cx);
+    if let Some(status) = status {
+        notices::show_result(status, user_initiated, cx);
+    }
 }
 
 /// Reads the state of the updater and shows a change in the windows, and in the menus when the

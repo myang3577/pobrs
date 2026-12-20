@@ -3,8 +3,8 @@
 A packaged pobrs updates itself from the GitHub Releases of `myang3577/pobrs`. A development build
 (`task dev:desktop`) never checks or installs. The code is in
 `crates/pob-desktop/src/install/updater/` (the engine) and
-`crates/pob-desktop/src/windows/updates/` (the timer, the toasts, the menu items, and Restart to
-Update).
+`crates/pob-desktop/src/windows/updates/` (the launch check, the toasts, the menu items, and
+Restart to Update).
 
 ## Feed and signing
 
@@ -40,15 +40,20 @@ flowchart TD
     N -- fails --> E
 ```
 
-- **Automatic mode** (`"auto_update": true` in `settings.json`, the default): the first check runs
-  10 seconds after the launch, then every 6 hours. A newer release downloads in the background.
+- **Automatic mode** (`"auto_update": true` in `settings.json`, the default): one check runs in
+  the background at launch, right after startup cleanup. A newer release downloads in the
+  background. Turning Automatic Updates on starts an automatic check at once (downloading an
+  available release); turning it off stops a pending check from starting a download, without
+  canceling a running download.
 - **Manual mode** (`"auto_update": false`): no network use until the user checks. A newer release
   stops at `Available` until the user downloads it.
 - **Install**: only Restart to Update installs; a normal quit does not. Restart to Update asks
   every window with unsaved changes, as Quit does. Cancel keeps the app running and the update
-  ready. When every window agrees, macOS swaps the app bundle and opens it again after this process
-  exits; Windows starts the installer with `/P /R /NS` (progress bar, relaunch, no new shortcuts).
-  A failed install shows a toast with Open Releases, and the app keeps running.
+  ready. Pressing Quit while the Restart to Update prompt is open keeps the pending restart. When
+  every window agrees, macOS swaps the app bundle and opens it again after this process exits;
+  Windows starts the installer with `/P /R /NS` (progress bar, relaunch, no new shortcuts). A
+  failed install shows a toast with Open Releases, offers Open Releases in the About dialog, and
+  keeps the app running.
 - **Manual install**: when macOS runs pobrs from a translocated copy, or the folder of `pobrs.app`
   is read-only, the update is `ManualInstallRequired`, and the app offers the releases page.
 

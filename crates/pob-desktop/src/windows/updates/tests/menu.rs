@@ -1,9 +1,8 @@
-//! The update item of the app menu follows the state of the updates.
+//! The update item of the app menu and the About update button follow the state of the updates.
 
-use gpui::TestAppContext;
 use semver::Version;
 
-use super::super::text::{UpdateCommand, menu_item};
+use super::super::text::{UpdateCommand, about_button, menu_item};
 use crate::install::updater::{ManualInstallReason, UpdateStatus};
 
 fn release() -> Version {
@@ -77,65 +76,150 @@ fn the_update_item_follows_the_state() {
     }
 }
 
-#[cfg(target_os = "macos")]
-#[gpui::test]
-fn the_app_menu_shows_the_update_item_and_the_setting(cx: &mut TestAppContext) {
-    let result = check_app_menu(cx);
-    assert!(result.is_ok(), "{result:?}");
-}
-
-/// The items of the app menu after About, until the separator: name, checked, disabled.
-#[cfg(target_os = "macos")]
-fn update_items(cx: &mut TestAppContext) -> Vec<(String, bool, bool)> {
-    use gpui::MenuItem;
-
-    cx.update(|cx| {
-        let menus = crate::windows::menus::menus(cx);
-        let Some(app_menu) = menus.into_iter().next() else {
-            return Vec::new();
-        };
-        app_menu
-            .items
-            .into_iter()
-            .skip(1)
-            .map_while(|item| match item {
-                MenuItem::Action {
-                    name,
-                    checked,
-                    disabled,
-                    ..
-                } => Some((name.to_string(), checked, disabled)),
-                _ => None,
-            })
-            .collect()
-    })
+#[test]
+fn the_about_button_offers_open_releases_after_an_install_failure() {
+    let error = UpdateStatus::Error {
+        message: "no shell".to_owned(),
+        user_initiated: true,
+    };
+    assert_eq!(
+        about_button(&error, false),
+        ("Check for Updates".to_owned(), UpdateCommand::Check)
+    );
+    assert_eq!(
+        about_button(&error, true),
+        ("Open Releases".to_owned(), UpdateCommand::OpenReleases)
+    );
 }
 
 #[cfg(target_os = "macos")]
-fn check_app_menu(cx: &mut TestAppContext) -> super::TestResult {
-    use super::{UpdateApp, open_app_window, wait_for_first_check};
-    use crate::actions::ToggleAutomaticUpdates;
+mod macos {
+    use gpui::{Action, OwnedMenuItem, TestAppContext};
 
-    let _app = UpdateApp::start("updates_menu", true, |release| release.updater(), cx)?;
-    let window = open_app_window(cx)?;
-    let item = |name: &str, checked: bool, disabled: bool| (name.to_owned(), checked, disabled);
-    assert_eq!(
-        update_items(cx),
-        [
-            item("Check for Updates…", false, false),
-            item("Automatic Updates", true, false),
-        ]
-    );
+    use super::super::super::AppUpdates;
+    use super::super::{TestResult, UpdateApp};
+    use super::release;
+    use crate::actions::{CheckForUpdates, ToggleAutomaticUpdates, UpdateInProgress};
+    use crate::install::updater::UpdateStatus;
+    use crate::windows::menus;
 
-    wait_for_first_check(cx);
-    window.cx.dispatch_action(ToggleAutomaticUpdates);
-    window.cx.run_until_parked();
-    assert_eq!(
-        update_items(cx),
-        [
-            item("Restart to Update to v0.3.0", false, false),
-            item("Automatic Updates", false, false),
-        ]
-    );
-    Ok(())
+    #[gpui::test]
+    fn the_installed_app_menu_updates_after_a_check_and_a_toggle(cx: &mut TestAppContext) {
+        let result = check_app_menu(cx);
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+    /// The items of the installed app menu after About, until the separator:
+    /// (name, action name, checked, disabled).
+    fn installed_update_items(cx: &mut TestAppContext) -> Vec<(String, String, bool, bool)> {
+        cx.update(|cx| {
+            let Some(app_menu) = cx.get_menus().and_then(|menus| menus.into_iter().next()) else {
+                return Vec::new();
+            };
+            app_menu
+                .items
+                .into_iter()
+                .skip(1)
+                .map_while(|item| match item {
+                    OwnedMenuItem::Action {
+                        name,
+                        action,
+                        checked,
+                        disabled,
+                        ..
+                    } => Some((name, action.name().to_owned(), checked, disabled)),
+                    _ => None,
+                })
+                .collect()
+        })
+    }
+
+    fn item(
+        name: &str,
+        action: &dyn Action,
+        checked: bool,
+        disabled: bool,
+    ) -> (String, String, bool, bool) {
+        (name.to_owned(), action.name().to_owned(), checked, disabled)
+    }
+
+    fn check_app_menu(cx: &mut TestAppContext) -> TestResult {
+        let (_app, window) =
+            UpdateApp::start("updates_menu", false, |release, _| release.updater(), cx)?;
+        cx.run_until_parked();
+        assert_eq!(
+            installed_update_items(cx),
+            [
+                item("Check for Updates…", &CheckForUpdates, false, false),
+                item("Automatic Updates", &ToggleAutomaticUpdates, false, false),
+            ]
+        );
+
+        // Manual check updates the installed menu to Download.
+        window.cx.dispatch_action(CheckForUpdates);
+        window.cx.run_until_parked();
+        assert_eq!(
+            installed_update_items(cx),
+            [
+                item(
+                    "Download Update v0.3.0…",
+                    &crate::actions::DownloadUpdate,
+                    false,
+                    false
+                ),
+                item("Automatic Updates", &ToggleAutomaticUpdates, false, false),
+            ]
+        );
+
+        // Toggling Automatic Updates on downloads the release and updates the installed menu;
+        // toggling it off unchecks Automatic Updates while keeping Restart to Update.
+        for checked in [true, false] {
+            window.cx.dispatch_action(ToggleAutomaticUpdates);
+            window.cx.run_until_parked();
+            assert_eq!(
+                installed_update_items(cx),
+                [
+                    item(
+                        "Restart to Update to v0.3.0",
+                        &crate::actions::RestartToUpdate,
+                        false,
+                        false
+                    ),
+                    item("Automatic Updates", &ToggleAutomaticUpdates, checked, false),
+                ]
+            );
+        }
+
+        // Progress items use an unhandled action so macOS AppKit keeps them disabled.
+        for (status, label) in [
+            (UpdateStatus::Checking, "Checking for Updates…"),
+            (
+                UpdateStatus::Downloading {
+                    version: release(),
+                    downloaded: 42,
+                    total: 100,
+                },
+                "Downloading Update v0.3.0 (42%)…",
+            ),
+        ] {
+            cx.update(|cx| {
+                cx.global_mut::<AppUpdates>().status = status;
+                menus::refresh(cx);
+            });
+            assert_eq!(
+                installed_update_items(cx),
+                [
+                    item(label, &UpdateInProgress, false, true),
+                    item("Automatic Updates", &ToggleAutomaticUpdates, false, false),
+                ]
+            );
+            assert!(
+                window
+                    .cx
+                    .update(|window, cx| !window.is_action_available(&UpdateInProgress, cx)),
+                "progress action must have no handler"
+            );
+        }
+        Ok(())
+    }
 }
