@@ -146,7 +146,7 @@ impl DesktopApp {
             cx.observe(&opened_link, |_, _, cx| cx.notify()),
             cx.observe_global::<Toasts>(|_, cx| cx.notify()),
         ];
-        subscriptions.extend(Self::observe_window(&focus_handle, window, cx));
+        subscriptions.extend(Self::observe_window(window, cx));
 
         Self::guard_window_close(window, cx);
 
@@ -184,21 +184,28 @@ impl DesktopApp {
     }
 
     /// Keeps the focus in the window, and the state of the Ctrl key for a macOS Ctrl+click.
-    fn observe_window(
-        focus_handle: &FocusHandle,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> [Subscription; 2] {
+    fn observe_window(window: &mut Window, cx: &mut Context<Self>) -> [Subscription; 2] {
         [
             cx.observe_window_activation(window, |_, window, cx| {
                 crate::widgets::pointer::track_activation(window, cx);
             }),
-            cx.on_focus_out(focus_handle, window, |this, _, window, cx| {
-                if window.focused(cx).is_none() {
-                    window.focus(&this.focus_handle, cx);
-                }
-            }),
+            cx.on_focus_lost(window, Self::restore_lost_focus),
         ]
+    }
+
+    /// Without focus, no key context matches and the keys do nothing. Focus the nearest drawn
+    /// ancestor of the lost focus, which keeps an open dialog focused, else the shell. A popup
+    /// that a later frame draws keeps its focus.
+    fn restore_lost_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.focused(cx).is_some() {
+            return;
+        }
+        let target = window
+            .focus_lost_restore_target(cx)
+            .unwrap_or_else(|| self.focus_handle.clone());
+        // GPUI does not redraw for a focus change in this listener; without a redraw, the drawn
+        // frame keeps no focus and misses the next loss.
+        window.defer(cx, move |window, cx| window.focus(&target, cx));
     }
 
     /// The shell root with the listeners of the tabs, the window, and the Ctrl key state.

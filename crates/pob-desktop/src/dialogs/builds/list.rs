@@ -121,8 +121,13 @@ pub(crate) fn render_build_list(
 ) -> Div {
     let theme = Theme::get(cx);
     if rows.is_empty() {
+        // The empty list keeps the focus of the list, which it has after its last row goes away.
         return div().child(
             div()
+                .id("builds-list")
+                .role(Role::ListBox)
+                .aria_label("Saved builds list")
+                .track_focus(&list_handles.focus)
                 .text_size(theme.text.compact)
                 .text_color(theme.colors.text_muted)
                 .child("No saved builds."),
