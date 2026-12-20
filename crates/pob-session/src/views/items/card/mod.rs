@@ -149,6 +149,8 @@ pub struct ItemDisplay {
     pub cluster_nodes: Vec<CardNode>,
     /// Flags such as `Corrupted`.
     pub flags: Vec<String>,
+    /// Lines of the flavour text. Only the calculation gives it.
+    pub flavour: Vec<String>,
     /// What the build makes of a flask, charm, or tincture.
     pub effective: Option<EffectiveStats>,
     /// The skills that the item grants.
@@ -261,6 +263,7 @@ impl ItemDisplay {
                 .map(|class| (class, StatState::Plain)),
             cluster_nodes: Vec::new(),
             flags: draft.flags,
+            flavour: Vec::new(),
             effective: None,
             granted_skills: Vec::new(),
         }
@@ -319,6 +322,7 @@ impl ItemDisplay {
             usage: card.usage.clone(),
             effective: card.effective.clone(),
             granted_skills: card.granted_skills.clone(),
+            flavour: card.flavour.clone(),
             ..self
         }
     }

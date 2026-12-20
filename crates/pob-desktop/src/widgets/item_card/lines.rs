@@ -1,6 +1,6 @@
 //! The card lines that come from the database or from the calculated build: database lines,
 //! colored requirements, the class and radius attribute lines of a jewel, cluster jewel nodes,
-//! and the effective stats of flasks, charms, and tinctures.
+//! flavour text, and the effective stats of flasks, charms, and tinctures.
 
 use gpui::{AnyElement, Hsla, IntoElement, ParentElement, Styled, div, px, rgb};
 use pob_core::item::card::CardNode;
@@ -132,6 +132,19 @@ pub(super) fn cluster_block(nodes: &[CardNode], theme: &Theme) -> Option<AnyElem
                 .into_any_element()
         });
         std::iter::once(name).chain(stats)
+    });
+    column(lines.collect())
+}
+
+/// The flavour text of a unique item or of its base, in italics in the unique color.
+pub(super) fn flavour_block(flavour: &[String]) -> Option<AnyElement> {
+    let lines = flavour.iter().map(|text| {
+        div()
+            .w_full()
+            .italic()
+            .text_color(card_color(CardColor::Unique))
+            .child(text.clone())
+            .into_any_element()
     });
     column(lines.collect())
 }

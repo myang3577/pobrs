@@ -1,6 +1,6 @@
 //! The blocks of an item card below the header: database lines, stats, runes, enchants,
-//! implicits, explicits, cluster jewel nodes, flags, and effective stats. Each block shows only
-//! when it has lines.
+//! implicits, explicits, cluster jewel nodes, flags, flavour text, and effective stats. Each block
+//! shows only when it has lines.
 
 use std::ops::Range;
 
@@ -15,7 +15,8 @@ use rubigo::Theme;
 
 use super::LineToggle;
 use super::lines::{
-    class_line, cluster_block, database_block, effective_block, radius_line, requirements_line,
+    class_line, cluster_block, database_block, effective_block, flavour_block, radius_line,
+    requirements_line,
 };
 use crate::widgets::colors;
 use crate::widgets::toggle_button::ToggleButton;
@@ -235,6 +236,7 @@ pub(super) fn blocks(
         mod_block(&display.explicits, "explicit", id, toggle, theme),
         cluster_block(&display.cluster_nodes, theme),
         flags,
+        flavour_block(&display.flavour),
         display
             .effective
             .as_ref()

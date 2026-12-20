@@ -102,3 +102,17 @@ fn a_card_shows_cluster_nodes_effective_stats_and_skills() {
     assert_eq!(item.cluster_nodes, card.cluster_nodes);
     assert_eq!(item.effective, card.effective);
 }
+
+#[test]
+fn a_card_shows_the_flavour_text_that_the_calculation_gives() {
+    assert_eq!(
+        ItemDisplay::parse(CARD_RAW, None).flavour,
+        Vec::<String>::new()
+    );
+    let card = ItemCard {
+        flavour: vec!["A token from the sea".to_owned()],
+        ..computed_card()
+    };
+    let item = ItemDisplay::parse(CARD_RAW, None).with_card(Some(&card), false);
+    assert_eq!(item.flavour, card.flavour);
+}

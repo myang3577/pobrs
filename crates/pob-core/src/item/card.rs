@@ -106,6 +106,8 @@ pub struct ItemCard {
     pub cluster_nodes: Vec<CardNode>,
     /// The skills that the item grants, and the supports of `ExtraSupport` lines.
     pub granted_skills: Vec<NodeGrantedSkill>,
+    /// Lines of the flavour text of a unique item or of its base. Empty when it has none.
+    pub flavour: Vec<String>,
     /// The values of a flask, charm, or tincture that its effective stats read.
     pub consumable: Option<ConsumableData>,
     /// What the build has that the requirements compare with. `None` without a calculation.

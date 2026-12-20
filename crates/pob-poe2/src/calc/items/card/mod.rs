@@ -1,6 +1,7 @@
 //! The computed content of an item card (`ItemsTabClass:AddItemTooltip`).
 
 mod effective;
+mod flavour;
 mod planner_text;
 mod usage;
 
@@ -18,6 +19,7 @@ use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
+use self::flavour::flavour_text;
 use self::usage::usage;
 use super::lines::parse_per_socket;
 use super::runes::RuneScaling;
@@ -46,12 +48,15 @@ pub fn item_card(
     let jewel_sockets = item.jewel_sockets;
     let granted_skills = granted_skills(&item, data);
     let class_restriction = item.class_restriction.clone();
-    let Some(base) = find_base(data, &item) else {
+    let base = find_base(data, &item);
+    let flavour = flavour_text(&item, base, data);
+    let Some(base) = base else {
         return ItemCard {
             lines,
             jewel_sockets,
             granted_skills,
             class_restriction,
+            flavour,
             ..ItemCard::default()
         };
     };
@@ -94,6 +99,7 @@ pub fn item_card(
         jewel_sockets,
         cluster_nodes: Vec::new(),
         granted_skills,
+        flavour,
         consumable,
         build: None,
         effective: None,
