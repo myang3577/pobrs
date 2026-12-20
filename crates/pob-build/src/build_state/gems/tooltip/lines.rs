@@ -16,6 +16,8 @@ pub enum GemTextColor {
     Gem,
     /// `MAGIC`: bonuses and the stats that the calculation supports.
     Magic,
+    /// `ENCHANTED` (`PoE` 2): alternate gem quality stats (`GemlingQuality`).
+    Enchanted,
     /// `WARNING`: legacy gems and level or quality maluses.
     Warning,
     /// `UNSUPPORTED`: stats that the calculation does not support.
@@ -111,18 +113,18 @@ impl Lines {
         );
     }
 
-    /// Adds stat description lines: `color` for a stat that the stat map of the skill or of the
-    /// game supports, else the unsupported color and note.
+    /// Adds stat description lines: `color_of(stat)` for a stat that the stat map of the skill or
+    /// of the game supports, else the unsupported color and note.
     pub(super) fn stats(
         &mut self,
         stat_lines: Vec<StatLine>,
-        color: GemTextColor,
+        color_of: impl Fn(&str) -> GemTextColor,
         maps: [&BTreeMap<String, SkillStatMapping>; 2],
     ) {
         for line in stat_lines {
             let supported = maps.iter().any(|map| map.contains_key(&line.stat));
             let color = if supported {
-                color
+                color_of(&line.stat)
             } else {
                 GemTextColor::Unsupported
             };

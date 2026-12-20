@@ -2,6 +2,8 @@
 //! builds the lines of each game in upstream order, with the stat descriptions of the skills.
 
 mod costs;
+#[cfg(test)]
+mod gemling_tests;
 mod lines;
 mod poe1;
 mod poe2;
@@ -61,6 +63,8 @@ struct GemInstance<'a> {
     state: Option<GemState>,
     /// Whether the gem is corrupted (`PoE` 2).
     corrupted: bool,
+    /// Whether alternate gem quality stats apply (`GemlingQuality`, `PoE` 2).
+    include_alt_quality: bool,
     /// The build planner note of a gem of a skill group (`PoE` 2). `None` for another gem.
     note: Option<String>,
 }
@@ -147,14 +151,20 @@ impl<'a> TooltipData<'a> {
         set: &StatSetDef,
         level: u32,
         quality: u32,
+        include_alt_quality: bool,
     ) -> BTreeMap<String, f64> {
         match &self.game_data.constants {
             GameConstants::Poe1(constants) => {
                 pob_poe1::calc::gem_instance_stats(skill, level, quality, constants)
             }
-            GameConstants::Poe2(constants) => {
-                pob_poe2::calc::gem_instance_stats(skill, set, level, quality, constants)
-            }
+            GameConstants::Poe2(constants) => pob_poe2::calc::gem_instance_stats(
+                skill,
+                set,
+                level,
+                quality,
+                include_alt_quality,
+                constants,
+            ),
         }
     }
 
@@ -264,6 +274,7 @@ impl BuildState {
             .game_data(game)
             .ok_or(BuildError::GameDataNotLoaded(game))?;
         let (gem, skill) = resolve(&game_data.data, pick)?;
+        let include_alt_quality = self.active_gemling_quality(game, game_data);
         let instance = GemInstance {
             gem,
             skill,
@@ -271,9 +282,35 @@ impl BuildState {
             quality,
             state: None,
             corrupted: false,
+            include_alt_quality,
             note: None,
         };
         Ok(tooltip(game_data, &instance))
+    }
+
+    fn active_gemling_quality(&self, game: Game, game_data: &GameData) -> bool {
+        if game != Game::Poe2 {
+            return false;
+        }
+        let Ok(doc) = self.active_build_ref() else {
+            return false;
+        };
+        if doc.game != Game::Poe2 {
+            return false;
+        }
+        let Ok(Some(tree)) = self.active_tree() else {
+            return false;
+        };
+        let GameConstants::Poe2(constants) = &game_data.constants else {
+            return false;
+        };
+        let poe2_data = pob_poe2::calc::Poe2GameData {
+            tree,
+            data: &game_data.data,
+            constants,
+            conquest_source: None,
+        };
+        pob_poe2::calc::has_gemling_quality(doc, poe2_data)
     }
 
     /// Returns the hover tooltip of a gem of a skill group of the active build, with the
@@ -293,8 +330,9 @@ impl BuildState {
         let spec = active_skill_set_ref(doc)
             .and_then(|set| set.groups.get(group_index)?.gems.get(gem_index))
             .ok_or_else(missing)?;
-        let state = self
-            .skill_group_gem_states(group_index)?
+        let group_states = self.skill_group_gem_states(group_index)?;
+        let include_alt_quality = group_states.gemling_quality;
+        let state = group_states
             .gems
             .into_iter()
             .nth(gem_index)
@@ -315,6 +353,7 @@ impl BuildState {
             quality: spec.quality.unwrap_or(0),
             state: Some(state),
             corrupted: spec.corrupted,
+            include_alt_quality,
             note: (doc.game == Game::Poe2).then(|| gem_note(spec).unwrap_or_default().to_owned()),
         };
         Ok(tooltip(game_data, &instance))

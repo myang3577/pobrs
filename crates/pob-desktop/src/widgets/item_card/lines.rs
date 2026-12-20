@@ -137,7 +137,7 @@ pub(super) fn cluster_block(nodes: &[CardNode], theme: &Theme) -> Option<CardBlo
 }
 
 /// The flavour text of a unique item or of its base, in italics in the unique color.
-pub(super) fn flavour_block(flavour: &[String]) -> Option<AnyElement> {
+pub(super) fn flavour_block(flavour: &[String]) -> Option<CardBlock> {
     let lines = flavour.iter().map(|text| {
         div()
             .w_full()
