@@ -9,7 +9,7 @@ use super::{GroupsSend, send_groups};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-const TWO_SETS_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree><Config activeConfigSet="1"><ConfigSet id="1"><CustomModifierBlock title="One" enabled="true">+10 to Strength</CustomModifierBlock></ConfigSet><ConfigSet id="2" title="Other"><CustomModifierBlock title="Two" enabled="true">+10 to Dexterity</CustomModifierBlock></ConfigSet></Config></PathOfBuilding>"#;
+const TWO_SETS_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="90" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree><Config activeConfigSet="1"><ConfigSet id="1"><CustomModifierBlock title="One" enabled="true">+10 to Strength</CustomModifierBlock></ConfigSet><ConfigSet id="2" title="Other"><CustomModifierBlock title="Two" enabled="true">+10 to Dexterity</CustomModifierBlock></ConfigSet></Config></PathOfBuilding>"#;
 
 fn group(title: &str, text: &str) -> CustomModifierInput {
     CustomModifierInput {

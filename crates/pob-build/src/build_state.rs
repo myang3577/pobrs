@@ -97,9 +97,9 @@ pub use sets::{
 };
 
 use crate::evaluate::active_spec;
-use crate::import::{set_import_link, settle_imported_build};
+use crate::import::{set_import_link, settle_imported_build, settle_target_version};
 use crate::{
-    AllocationCounts, BuildError, BuildSummary, GameData, ImportTarget, SavedKind,
+    AllocationCounts, BuildError, BuildSummary, GameData, ImportTarget, OldVersion, SavedKind,
     UnifiedCalcOutput, allocation_counts, evaluate_shown_build, import_build_input,
 };
 
@@ -417,19 +417,22 @@ impl BuildState {
         self.import_document(import_build_input(input)?)
     }
 
-    /// Imports like [`Self::import_build`], as the Import tab of upstream does. `import_link` is
-    /// the build site link of the input; a save writes it as `importLink`. An import to the active
-    /// build keeps its saved name, so that a save replaces its file, and leaves it unsaved.
+    /// Imports like [`Self::import_build`], as upstream opens a build. `import_link` is the build
+    /// site link of the input; a save writes it as `importLink`. An import to the active build
+    /// keeps its saved name, so that a save replaces its file, and leaves it unsaved. `old` tells
+    /// what a build for another game version does.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input cannot be imported or calculated, or if the target is the
-    /// active build and it has no saved file. The active build stays unchanged in that case.
+    /// Returns an error if the input cannot be imported or calculated, if the target is the
+    /// active build and it has no saved file, or [`BuildError::OldGameVersion`] when `old` is
+    /// [`OldVersion::Ask`]. The active build stays unchanged in that case.
     pub fn import_build_to(
         &mut self,
         input: &str,
         target: ImportTarget,
         import_link: Option<&str>,
+        old: OldVersion,
     ) -> Result<BuildImport, BuildError> {
         let saved_name = match target {
             ImportTarget::Active => Some(self.build_name.clone().ok_or_else(|| {
@@ -438,6 +441,7 @@ impl BuildState {
             ImportTarget::New => None,
         };
         let mut doc = import_build_input(input)?;
+        settle_target_version(&mut doc, old)?;
         if let Some(link) = import_link {
             set_import_link(&mut doc, link);
         }

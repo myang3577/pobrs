@@ -14,7 +14,7 @@ use crate::{open_shell, write_both_games};
 
 /// A Juggernaut with one Cleave group that has a support gem. The test game data has no gems, so
 /// no gem grants a main skill and Cleave is one of the other skills.
-const BUILD_XML: &str = "<PathOfBuilding><Build level=\"90\" className=\"Marauder\" \
+const BUILD_XML: &str = "<PathOfBuilding><Build targetVersion=\"3_0\" level=\"90\" className=\"Marauder\" \
     ascendClassName=\"Juggernaut\" mainSocketGroup=\"1\"/>\
     <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" ascendClassId=\"1\" nodes=\"\"/></Tree>\
     <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" label=\"Main\">\
@@ -23,7 +23,7 @@ const BUILD_XML: &str = "<PathOfBuilding><Build level=\"90\" className=\"Maraude
     </Skill></SkillSet></Skills></PathOfBuilding>";
 
 /// A Marauder without an ascendancy, with one Ground Slam group.
-const OTHER_BUILD_XML: &str = "<PathOfBuilding><Build level=\"80\" className=\"Marauder\" \
+const OTHER_BUILD_XML: &str = "<PathOfBuilding><Build targetVersion=\"3_0\" level=\"80\" className=\"Marauder\" \
     ascendClassName=\"None\" mainSocketGroup=\"1\"/>\
     <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" ascendClassId=\"0\" nodes=\"\"/></Tree>\
     <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" label=\"Main\">\
