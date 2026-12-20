@@ -501,6 +501,11 @@ the `pob` and `pob2` URL schemes.
 - **Package formats**: macOS `.app` and `.dmg`, and Windows NSIS installer. pobrs supports only
   macOS and Windows. Run `task package` to build the packages for the current platform into
   `target/release/bundle`.
+- **Application icons**: `icons/src` has the SVG sources: a macOS layout (an 824 px
+  continuous-corner plate with a 100 px margin on a 1024 px canvas), a Windows layout that fills the
+  canvas, and a light macOS variant that the packages do not use. On macOS, `task icons` renders
+  `icon.png`, `icon.icns`, and `icon.ico` from them with `resvg` and `iconutil`. At 16 and 24 px the
+  ring gets a thicker stroke so that it stays visible.
 - **Game data at startup**: `task dev:desktop` loads game data from the workspace `data/`
   directory. Packaged builds load their bundled data from the platform resource directory
   (`Contents/Resources/data` on macOS and `<install_dir>/data` on Windows). The Import/Export tab

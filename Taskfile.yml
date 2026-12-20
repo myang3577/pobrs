@@ -41,6 +41,12 @@ tasks:
       - platforms: [windows]
         cmd: cargo packager --release --formats nsis
 
+  icons:
+    desc: Render the app icons in crates/pob-desktop/icons from their SVG sources (macOS only)
+    platforms: [darwin]
+    cmds:
+      - ./tools/icons/render.sh crates/pob-desktop/icons
+
   export:data:
     desc: Export pinned game data and visual assets into data (needs both local game installs)
     requires:
