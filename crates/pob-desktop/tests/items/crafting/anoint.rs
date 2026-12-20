@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use gpui::{KeyUpEvent, Keystroke, TestAppContext};
+use gpui::{ClipboardItem, KeyUpEvent, Keystroke, TestAppContext};
 use pob_core::Game;
 use pob_data_gen::tree::TreeNode;
 use pob_desktop::tabs::items::dialogs::AnointDialog;
@@ -11,6 +11,13 @@ use pob_fixtures::{DesktopFixture, desktop_tree};
 
 use super::{CRAFT_XML, craft_data, dialog_is, open, open_slot, painted};
 use crate::{ItemsShell, open_items_with};
+
+/// Platform Mod+C keystroke for clipboard copy.
+const COPY_KEY: &str = if cfg!(target_os = "macos") {
+    "cmd-c"
+} else {
+    "ctrl-c"
+};
 
 fn select_first_result(shell: &mut ItemsShell<'_>) {
     shell.click("anoint-search");
@@ -145,7 +152,23 @@ fn a_pointed_anoint_shows_the_anointed_item_and_ctrl_c_copies_its_name(cx: &mut 
         painted(&mut shell, card),
         "the card stays while the list moves"
     );
-    shell.keys("ctrl-c");
+    shell.keys(COPY_KEY);
+    let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("Brute"));
+
+    // Selecting text in the focused search field copies that text instead of the pointed notable.
+    shell.keys("secondary-a");
+    shell.keys(COPY_KEY);
+    let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("(bru|xyz) -name:zzz"));
+
+    // Outside the search field, Mod+C copies the selected notable even when no row is pointed.
+    shell
+        .cx
+        .write_to_clipboard(ClipboardItem::new_string(String::new()));
+    shell.hover("anoint-apply");
+    select_first_result(&mut shell);
+    shell.keys(COPY_KEY);
     let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some("Brute"));
 }
