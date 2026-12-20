@@ -1,13 +1,13 @@
-//! The images of upstream `src/Assets/` of each game: the export reads the images that are UI
-//! images of the game from the game files, and copies the images that upstream made (the slot
-//! icons, the jewel radius rings) or that differ from the game image.
+//! The UI images of the game that the asset export reads from the local game install
+//! (`Art/UIImages1.txt`). Frozen images (the slot icons, the jewel radius rings, and images that
+//! upstream resized or that differ from the game image) stay in `data/assets/<game>/` and are
+//! preserved alongside these generated files.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::{OpenInstall, UiImages};
 use crate::assets::dds::write_png;
-use crate::assets::export::{copy_file, sorted_dir_images};
 
 /// The folder of the in-game UI images in `Art/UIImages1.txt`.
 const IN_GAME: &str = "Art/2DArt/UIImages/InGame/";
@@ -70,14 +70,12 @@ pub(crate) fn headers(names: &[&str]) -> impl Iterator<Item = UiFile> {
         .flat_map(|name| header_parts(&name.to_ascii_lowercase(), name))
 }
 
-/// Writes each UI image of `game_files` as a `PNG` file into `<out_dir>/ui`, copies the other
-/// images of `<pob_src>/Assets`, and adds a `ui_icons` entry for each image, keyed by its file
-/// stem.
+/// Writes each UI image of `game_files` as a `PNG` file into `<out_dir>/ui` and adds a
+/// `ui_icons` entry for each image, keyed by its file stem.
 pub(crate) fn export_ui_files(
     install: &OpenInstall,
     ui: &UiImages,
     game_files: &[UiFile],
-    pob_src: &Path,
     out_dir: &Path,
     ui_icons: &mut BTreeMap<String, String>,
 ) -> Result<(), String> {
@@ -85,15 +83,11 @@ pub(crate) fn export_ui_files(
     for file in game_files {
         let image = ui.read_image(&install.files, &file.image)?;
         write_png(&ui_dir.join(&file.file), &image)?;
-    }
-    let from_game: BTreeSet<&str> = game_files.iter().map(|file| file.file.as_str()).collect();
-    for (src, file_name, _) in sorted_dir_images(&pob_src.join("Assets"))? {
-        if !from_game.contains(file_name.as_str()) {
-            copy_file(&src, &ui_dir.join(&file_name))?;
-        }
-    }
-    for (_, file_name, stem) in sorted_dir_images(&ui_dir)? {
-        ui_icons.insert(stem, format!("ui/{file_name}"));
+        let stem = Path::new(&file.file)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .ok_or_else(|| format!("UI image file '{}' has no stem", file.file))?;
+        ui_icons.insert(stem.to_owned(), format!("ui/{}", file.file));
     }
     Ok(())
 }

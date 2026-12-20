@@ -21,7 +21,7 @@ use crate::stat_descriptions::StatDescriptions;
 /// # Errors
 ///
 /// Returns an error if a scope has no file, or a file or table does not read.
-pub(super) fn extract_stat_descriptions(
+pub(in crate::extract) fn extract_stat_descriptions(
     game: Game,
     files: &GameFiles,
     schema: &SpecSchema,

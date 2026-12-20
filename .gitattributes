@@ -1,4 +1,6 @@
 * text=auto eol=lf
+/CHANGELOG.md linguist-generated
+/.release-please-manifest.json linguist-generated
 /data/** linguist-generated
 /data/NOTICE.md -linguist-generated
 /crates/pob-data-gen/schemas/*.json linguist-generated

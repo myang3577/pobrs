@@ -1,6 +1,7 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use pob_core::Game;
+use pob_core::item::stat_hash::hash_stats;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 
 use super::{ExportedMod, ModRow, lookup_id, poe1, poe2, read_ids, read_number};
@@ -12,7 +13,7 @@ use crate::extract::descriptions::mod_stats::{
     load_item_class_names, read_mod_implicit_tags, read_mod_stats,
 };
 use crate::extract::descriptions::poe1_granted::Poe1ExtraLookups;
-use crate::extract::tables::{col_bool, col_int, col_int_list, col_key, read_table};
+use crate::extract::tables::{col_bool, col_int, col_int_list, col_interval, col_key, read_table};
 
 type Pools = BTreeMap<&'static str, BTreeMap<String, ExportedMod>>;
 
@@ -134,7 +135,7 @@ impl ModExtractor {
         if desc.lines.is_empty() || game == Game::Poe1 && desc.lines[0].starts_with("DNT") {
             return Ok(());
         }
-        let entry = self.export_row(game, row, info, desc)?;
+        let entry = self.export_row(game, row, info, desc, descriptors)?;
         for name in names {
             let mut entry = entry.clone();
             if name == "ModJewelCluster"
@@ -249,16 +250,10 @@ impl ModExtractor {
         row: DatRow<'_>,
         info: &ModRow,
         desc: DescribedStats,
+        descriptors: &StatDescriptorTable,
     ) -> Result<ExportedMod, String> {
         let type_key = col_key(row, "Type")?.ok_or("missing Type")?;
-        let mut weight_key = info.spawn_tags.clone();
-        if game == Game::Poe2 && info.domain == poe2::JEWEL {
-            for key in &mut weight_key {
-                if key == "default" {
-                    "jewel".clone_into(key);
-                }
-            }
-        }
+        let weight_key = normalize_weight_keys(game, info);
         let weight_column = if game == Game::Poe1 {
             "SpawnWeights"
         } else {
@@ -270,12 +265,8 @@ impl ModExtractor {
         } else {
             Vec::new()
         };
-        let node_type = if game == Game::Poe2 {
-            let value = read_number(row, "NodeType")?;
-            (value != 3).then_some(value)
-        } else {
-            None
-        };
+        let node_type = read_poe2_node_type(game, row)?;
+        let trade_hashes = self.poe2_trade_hashes(game, row, node_type, descriptors)?;
         Ok(ExportedMod {
             kind: ExportedMod::kind(game, info),
             affix: info.name.clone(),
@@ -291,8 +282,122 @@ impl ModExtractor {
             mod_tags: read_mod_implicit_tags(row, &self.tags)?,
             unscalable: game == Game::Poe2 && col_bool(row, "IsUnscalable")?,
             node_type,
+            trade_hashes,
         })
     }
+
+    /// Computes `PoE` 2 `tradeHashes` matching upstream `Export/Scripts/mods.lua`.
+    fn poe2_trade_hashes(
+        &self,
+        game: Game,
+        row: DatRow<'_>,
+        node_type: Option<i32>,
+        descriptors: &StatDescriptorTable,
+    ) -> Result<BTreeMap<u32, Vec<String>>, String> {
+        let (Game::Poe2, Lookups::Poe2(lookups)) = (game, &self.lookups) else {
+            return Ok(BTreeMap::new());
+        };
+        let mod_stats = read_poe2_mod_stats(row, &self.stats)?;
+        let radius_extra = poe2_radius_jewel_extra(node_type);
+        let mut trade_hashes = BTreeMap::new();
+        for slot in &mod_stats {
+            let Some((stat_id, _)) = slot else {
+                break;
+            };
+            if let Some((hash, lines)) =
+                describe_poe2_trade_stat(stat_id, &mod_stats, descriptors, lookups, radius_extra)
+            {
+                trade_hashes.insert(hash, lines);
+            }
+        }
+        Ok(trade_hashes)
+    }
+}
+
+fn normalize_weight_keys(game: Game, info: &ModRow) -> Vec<String> {
+    let mut weight_key = info.spawn_tags.clone();
+    if game == Game::Poe2 && info.domain == poe2::JEWEL {
+        for key in &mut weight_key {
+            if key == "default" {
+                "jewel".clone_into(key);
+            }
+        }
+    }
+    weight_key
+}
+
+fn read_poe2_node_type(game: Game, row: DatRow<'_>) -> Result<Option<i32>, String> {
+    if game != Game::Poe2 {
+        return Ok(None);
+    }
+    let value = read_number(row, "NodeType")?;
+    Ok((value != 3).then_some(value))
+}
+
+fn poe2_radius_jewel_extra(node_type: Option<i32>) -> Option<(&'static str, &'static str)> {
+    match node_type {
+        Some(2) => Some((
+            "local_jewel_mod_stats_added_to_notable_passives",
+            "Notable Passive Skills in Radius also grant ",
+        )),
+        Some(1) => Some((
+            "local_jewel_mod_stats_added_to_small_passives",
+            "Small Passive Skills in Radius also grant ",
+        )),
+        _ => None,
+    }
+}
+
+fn read_poe2_mod_stats(
+    row: DatRow<'_>,
+    stats: &DatTable,
+) -> Result<Vec<Option<(String, StatRange)>>, String> {
+    let mut mod_stats = Vec::with_capacity(6);
+    for i in 1..=6 {
+        let Some(stat_key) = col_key(row, &format!("Stat{i}"))? else {
+            mod_stats.push(None);
+            continue;
+        };
+        let stat_id = lookup_id(stats, stat_key, &format!("Stat{i}"))?;
+        let (min, max) = col_interval(row, &format!("Stat{i}Value"))?;
+        mod_stats.push(Some((
+            stat_id,
+            StatRange {
+                min: f64::from(min),
+                max: f64::from(max),
+            },
+        )));
+    }
+    Ok(mod_stats)
+}
+
+fn describe_poe2_trade_stat(
+    stat_id: &str,
+    mod_stats: &[Option<(String, StatRange)>],
+    descriptors: &StatDescriptorTable,
+    lookups: &FormatterLookups,
+    radius_extra: Option<(&str, &str)>,
+) -> Option<(u32, Vec<String>)> {
+    let &desc_idx = descriptors.by_stat.get(stat_id)?;
+    let descriptor = &descriptors.descriptors[desc_idx];
+    if descriptor.stats.is_empty() || descriptor.variants.is_empty() {
+        return None;
+    }
+    let mut current_stats = HashMap::new();
+    for (id, range) in mod_stats.iter().flatten() {
+        if descriptor.stats.iter().any(|s| s == id) {
+            current_stats.insert(id.clone(), *range);
+        }
+    }
+    let mut desc = describe_stats(descriptors, &current_stats, lookups);
+    let mut hash_ids: Vec<&str> = descriptor.stats.iter().map(String::as_str).collect();
+    if let Some((extra_stat, prefix)) = radius_extra {
+        for line in &mut desc.lines {
+            line.insert_str(0, prefix);
+        }
+        hash_ids.push(extra_stat);
+    }
+    Some((hash_stats(&hash_ids), desc.lines))
 }
 
 /// A stat order as upstream writes it: with one decimal place for the lines after the first of a

@@ -83,9 +83,9 @@ struct TreeExport {
     extra_images: Vec<ExtraTreeImage>,
 }
 
-/// Reads `data.json` of the export in `export_dir`.
-fn read_tree_export(export_dir: &Path) -> Result<TreeExport, String> {
-    let path = export_dir.join("data.json");
+/// Reads `json_file` (for example `data.json` or `ruthless.json`) of the export in `export_dir`.
+fn read_tree_export(export_dir: &Path, json_file: &str) -> Result<TreeExport, String> {
+    let path = export_dir.join(json_file);
     let data: ExportData = read_json(&path)?;
     let mut sheets = BTreeMap::new();
     for (category, mut zooms) in data.sprites {
@@ -126,14 +126,15 @@ fn read_tree_export(export_dir: &Path) -> Result<TreeExport, String> {
     })
 }
 
-/// Copies the sheets of tree `version` from its GGG export in `export_dir` into
+/// Copies the sheets of tree `version` from its GGG export in `export_dir` (`json_file`) into
 /// `<out_dir>/tree/<version>/`. Returns the sprites and the class illustrations.
 pub(super) fn export_ggg_tree_sheets(
     version: &str,
     export_dir: &Path,
+    json_file: &str,
     out_dir: &Path,
 ) -> Result<(TreeSprites, Vec<ExtraTreeImage>), String> {
-    let export = read_tree_export(export_dir)?;
+    let export = read_tree_export(export_dir, json_file)?;
     let mut copy = TreeSheetCopy::new(version, out_dir);
     for (category, sheet) in &export.sheets {
         copy.add(category, &sheet.filename, &sheet.coords, |base| {

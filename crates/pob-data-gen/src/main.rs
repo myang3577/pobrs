@@ -14,6 +14,7 @@ use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets}
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::extract::cli::parse_game;
+use pob_data_gen::extract::pins::{game_pin, parse_pins};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde_json::json;
@@ -222,17 +223,41 @@ fn parse_tree_art(args: &[String]) -> Result<BTreeMap<String, PathBuf>, String> 
     Ok(tree_art)
 }
 
-/// Runs `export-assets`. The arguments after the game install are the tree art.
+/// Runs `export-assets`. For `PoE 2`, the first trailing argument is `<skill-icons.json>` written
+/// by `prepare-extracted-skills`; the remaining trailing arguments are `<version>=<dir>` tree art.
 fn run_export_assets(
-    [game_arg, pob_src, raw_json, out_dir, install, client_build]: [&str; 6],
-    tree_art: &[String],
+    [game_arg, pins_path, data_src, frozen_dir, out_dir, install]: [&str; 6],
+    rest: &[String],
     out: &mut impl Write,
 ) -> Result<(), String> {
+    let game = parse_game(game_arg)?;
+    let (skill_icons, tree_art) = match game {
+        Game::Poe1 => (None, rest),
+        Game::Poe2 => {
+            let (first, tail) = rest
+                .split_first()
+                .ok_or_else(|| "export-assets poe2 requires <skill-icons.json>".to_owned())?;
+            (Some(PathBuf::from(first)), tail)
+        }
+    };
+    let pins_text = fs::read_to_string(pins_path)
+        .map_err(|err| format!("failed to read {pins_path}: {err}"))?;
+    let pins = parse_pins(&pins_text)?;
+    let pin = game_pin(&pins, game)?;
+    let client_build = pin
+        .client_build
+        .ok_or_else(|| format!("{pins_path}: [{game}] has no client_build"))?;
+    if pin.trees.is_empty() {
+        return Err(format!("{pins_path}: [{game}] has no trees"));
+    }
     let summary = export_assets(&ExportAssetsConfig {
-        game: parse_game(game_arg)?,
-        pob_src: PathBuf::from(pob_src),
-        raw_json: PathBuf::from(raw_json),
-        install: GameInstall::parse([install, client_build])?,
+        game,
+        upstream_commit: pin.commit.clone(),
+        tree_versions: pin.trees.clone(),
+        data_src: PathBuf::from(data_src),
+        frozen_dir: PathBuf::from(frozen_dir),
+        install: GameInstall::vendored(PathBuf::from(install), client_build),
+        skill_icons,
         tree_art: parse_tree_art(tree_art)?,
         out_dir: PathBuf::from(out_dir),
     })?;
@@ -269,8 +294,8 @@ const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.js
     merge-extracted-tables <poe1|poe2> \
     <pins.toml> <install> <game-data.json> | build-uniques <poe1|poe2> <data-src> \
     <pins.toml> <install> <tree.json> <mods.json> <extracted-dir> <game-data.json> | \
-    export-assets <poe1|poe2> <pob-src> <raw-assets.json> <out-assets-dir> \
-    <Content.ggpk or Steam folder> <client-build> \
+    export-assets <poe1|poe2> <pins.toml> <data-src> <frozen-assets-dir> <out-assets-dir> \
+    <Content.ggpk or Steam folder> [<skill-icons.json> (poe2)] \
     [<tree-version>=<ggg-tree-export>...] | export-item-art <poe1|poe2> \
     <Content.ggpk or Steam folder> <client-build> <out-items-dir> | export-bases \
     <poe1|poe2> <install> <client-build> <out-bases.json> | data-parity \
@@ -296,10 +321,11 @@ const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.js
     data-parity-boss-skills poe1 <install> <client-build> <data-src> <upstream.json> \
     <ledger-dir> <repo-root> | \
     data-parity-<enchantments|cluster-jewels|crucible|tattoos|legion> <poe1|poe2> \
-    <install> <client-build> <upstream.json> <ledger-dir> <repo-root> | export-timeless \
-    <Content.ggpk or Steam folder> <client-build> <data.json> <game-data.json> \
-    <out-timeless-dir> | check-timeless <Content.ggpk or Steam folder> \
-    <client-build> <data.json> <committed-timeless-dir> \
+    <install> <client-build> <upstream.json> <ledger-dir> <repo-root> | export-legion \
+    <poe1|poe2> <Content.ggpk or Steam folder> <client-build> <out-legion.json> | export-timeless \
+    <Content.ggpk or Steam folder> <client-build> <data.json> <legion.json> <game-data.json> \
+    <out-timeless-dir> <out-index.json> | check-timeless <Content.ggpk or Steam folder> \
+    <client-build> <data.json> <legion.json> <committed-timeless-dir> \
     <committed-game-data.json> <scratch-dir> | export-display <poe1|poe2> \
     <pins.toml> <data-src> <out.json> | export-constants <poe1|poe2> <pins.toml> \
     <Content.ggpk or Steam folder> <data-src> <out.json> | merge-rule-tables \
@@ -340,15 +366,15 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [
             cmd,
             game,
-            pob_src,
-            raw_json,
+            pins_path,
+            data_src,
+            frozen_dir,
             out_dir,
             install,
-            client_build,
-            tree_art @ ..,
+            rest @ ..,
         ] if cmd == "export-assets" => run_export_assets(
-            [game, pob_src, raw_json, out_dir, install, client_build],
-            tree_art,
+            [game, pins_path, data_src, frozen_dir, out_dir, install],
+            rest,
             out,
         ),
         [cmd, game, install, client_build, out_dir] if cmd == "export-item-art" => {

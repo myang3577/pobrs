@@ -130,10 +130,34 @@ task clean      # remove build artifacts
   - Only runs on `main` save the Cargo caches. Each job and each test shard has its own cache.
   - `Clippy on Windows` runs `cargo clippy` on the whole workspace on Windows, so Windows-only
     code is checked before release. It runs no tests.
-- Release: `.github/workflows/release.yml`
-  - `Build desktop bundle` packages the `pobrs` desktop app with `cargo-packager` (`task package`) on
-    macOS (`.app` and `.dmg`) and Windows (NSIS installer), bundling the committed `data/` and
-    registering the `pob://` and `pob2://` URL schemes.
+  - Superseded runs cancel on PR branches and run to completion on `main`.
+- Release automation: `.github/workflows/release-please.yml`
+  - Runs `release-please` on pushes to `main`. When a release PR merges, it tags the release,
+    creates the GitHub Release, and calls `.github/workflows/release.yml`.
+- Release build: `.github/workflows/release.yml`
+  - Reusable workflow (and manual `workflow_dispatch`) that packages `pobrs` with `cargo-packager`
+    (`task package`) on macOS arm64 (`.dmg`) and Windows x64 (NSIS installer), bundling the
+    committed `data/` and registering the `pob://` and `pob2://` URL schemes.
+  - When a `tag` input is set, it attaches both installers to that GitHub Release. Manual runs
+    without a tag upload workflow artifacts only.
+
+## Releases
+
+Releases are automated with `release-please` (`release-please-config.json` and
+`.release-please-manifest.json`).
+
+- On each push to `main`, `release-please` opens or updates a release PR that bumps the workspace
+  version in `Cargo.toml` and `Cargo.lock` and updates `CHANGELOG.md`.
+- Merge the release PR to cut a release: `release-please` tags the commit, publishes the GitHub
+  Release with changelog notes, and builds and attaches the macOS arm64 `.dmg` and Windows x64
+  NSIS installer.
+- Pull request titles must use Conventional Commits (`feat:`, `fix:`, `perf:`, `revert:`,
+  `chore:`, `docs:`, `ci:`, and so on), because squash merges use the PR title as the commit
+  message on `main`.
+- Versions stay on `0.x` until a manual `1.0.0` bump: breaking changes and `feat:` commits bump
+  the minor version, and `fix:` commits bump the patch version.
+- To force a specific version (for example `1.0.0`), include `Release-As: 1.0.0` in a commit body
+  on `main`.
 
 ## Repository checks
 

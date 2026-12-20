@@ -19,7 +19,8 @@ use super::legion_ids::legion_id_mismatches;
 use super::local_ids::JEWEL_TYPES;
 use crate::assets::game_files::GameInstall;
 use crate::extract::cli::json_with_table;
-use crate::game_data::{LegionData, TimelessIndex, TimelessLuts};
+use crate::game_data::timeless::json_text::json_text;
+use crate::game_data::{LegionSource, TimelessIndex, TimelessLuts};
 
 /// Configuration of the timeless jewel table export.
 #[derive(Debug, Clone)]
@@ -29,8 +30,14 @@ pub struct TimelessExportConfig {
     /// The `PoE` 1 game data bundle. The export replaces its `timeless_index`, the node index of
     /// the tables.
     pub game_data: PathBuf,
+    /// The committed Legion passives (`data-src/poe1/timeless/legion.json`) that the app reads
+    /// the table ids with.
+    pub legion: PathBuf,
     /// Output folder (`data/timeless`).
     pub out_dir: PathBuf,
+    /// Optional committed `timeless_index.json` source in `data-src/poe1/timeless/` to update
+    /// alongside the bundle (`None` during `check-timeless`).
+    pub index_out: Option<PathBuf>,
 }
 
 /// Summary of one table.
@@ -63,40 +70,40 @@ pub struct TimelessExportSummary {
     pub cleanup_warning: Option<String>,
 }
 
-/// The parts of the game data bundle that the export reads.
+/// The part of the game data bundle that the export reads.
 #[derive(Deserialize)]
 struct BundleParts {
     /// The node index, which the export replaces.
     timeless_index: TimelessIndex,
-    /// The Legion passives that the app reads the table ids with.
-    legion: LegionData,
 }
 
 /// The inputs of an export besides the game tables.
 pub(super) struct ExportInputs {
     tree_json: Vec<u8>,
     bundle: BundleParts,
+    legion: LegionSource,
 }
 
 impl ExportInputs {
-    /// Reads the tree export and the bundle of `config`.
+    /// Reads the tree export, the bundle, and the Legion passives of `config`.
     pub(super) fn read(config: &TimelessExportConfig) -> Result<Self, String> {
         let tree_json = fs::read(&config.tree_json)
             .map_err(|err| format!("failed to read {}: {err}", config.tree_json.display()))?;
         let bundle_bytes = fs::read(&config.game_data)
             .map_err(|err| format!("failed to read {}: {err}", config.game_data.display()))?;
-        let bundle = serde_json::from_slice(&bundle_bytes).map_err(|err| {
-            format!(
-                "no timeless_index or legion in {}: {err}",
-                config.game_data.display()
-            )
-        })?;
-        Ok(Self { tree_json, bundle })
+        let bundle = serde_json::from_slice(&bundle_bytes)
+            .map_err(|err| format!("no timeless_index in {}: {err}", config.game_data.display()))?;
+        let legion = LegionSource::from_path(&config.legion)?;
+        Ok(Self {
+            tree_json,
+            bundle,
+            legion,
+        })
     }
 
-    /// The mismatches between `tables` and the `legion` passives of the bundle.
+    /// The mismatches between `tables` and the committed Legion passives.
     pub(super) fn legion_id_mismatches(&self, tables: &AlternateTables) -> Vec<String> {
-        legion_id_mismatches(tables, &self.bundle.legion)
+        legion_id_mismatches(tables, &self.legion)
     }
 }
 
@@ -141,13 +148,20 @@ fn write_table(
     })
 }
 
+fn write_pending_index(path: &Path, index: &TimelessIndex) -> Result<PendingFile, String> {
+    let mut value = serde_json::to_value(index)
+        .map_err(|err| format!("failed to encode timeless_index: {err}"))?;
+    value.sort_all_objects();
+    PendingFile::write(path, &json_text(&value))
+}
+
 /// Computes every timeless jewel table of `tables` and writes it zlib-compressed into a staging
 /// folder, then swaps it into `out_dir` together with the bundle with the new `timeless_index`.
 ///
 /// # Errors
 ///
-/// Returns an error if the inputs do not read, `tables` do not match the `legion` passives of the
-/// bundle (the error names each mismatch), or writing fails. On an error, the earlier tables and
+/// Returns an error if the inputs do not read, `tables` do not match the committed Legion passives
+/// (the error names each mismatch), or writing fails. On an error, the earlier tables and
 /// bundle stay.
 pub fn export_timeless_tables(
     tables: &AlternateTables,
@@ -182,7 +196,15 @@ pub(super) fn write_tables(
         &config.game_data,
         &json_with_table(&config.game_data, "timeless_index", &index)?,
     )?;
+    let pending_index = config
+        .index_out
+        .as_deref()
+        .map(|path| write_pending_index(path, &index))
+        .transpose()?;
     let cleanup_warning = staging.swap_in(|| new_bundle.place())?;
+    if let Some(index_file) = &pending_index {
+        index_file.place()?;
+    }
     Ok(TimelessExportSummary {
         alternate_passive_count: tables.passives.len(),
         alternate_addition_count: tables.additions.len(),

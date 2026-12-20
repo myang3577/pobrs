@@ -315,12 +315,27 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   writes `display-<game>.json`, the hand-written constants of `constants-<game>.json`, and their
   keys of `game-data-<game>.json`. `merge-item-affixes` reads the `PoE` 1 drop-only modifiers. A
   sync ports the upstream changes into them by hand.
-- **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
-  stat and the value range per item category of each mod), the pseudo stats of
-  `Data/TradeSiteStats.lua`, and the currency names (`currency_names`, from the game files). The
-  `PoE` 1 file also has the group
-  `PearlOfTsoatha`: the support gems of that ring, which upstream makes in code. The trade search
-  loads it on first use.
+- **Trade search data**: `data/trade-<game>.json` has the query mods (the trade stat and the value
+  range per item category of each mod, in the shape of upstream `Data/QueryMods.lua`), the pseudo
+  stats, and the currency names (`currency_names`). `pob-data-gen export-trade`
+  (`tools/data-gen/export_trade.sh`) writes it in Rust with no upstream checkout, Docker, or Lua.
+  Its inputs are the local game install (the modifier pools, bases, essences, `PoE` 1
+  `master_mods` and stat descriptions, and `PoE` 2 runes), `data-src/poe1/drop_only.toml`, and
+  GGG's public trade stats API (`/api/trade/data/stats` for `PoE` 1, `/api/trade2/data/stats` for
+  `PoE` 2). The export fetches the API at export time with the pobrs User-Agent and no login.
+  `crates/pob-data-gen/src/extract/data_files/trade/` ports the generators of upstream
+  `Classes/TradeQueryGenerator.lua` (`poe1/` and `poe2/`, one per game, because the algorithms
+  differ) and `TradeHelpers.swapInverse`. The `PoE` 2 generator matches mods by the trade hashes
+  of upstream `Export/Scripts/mods.lua` (`extract/mods/pools.rs`) and `soulcores.lua`
+  (`extract/data_files/runes.rs`). The export fails, and keeps the committed file, when a required
+  API stat category is missing or empty, or a modifier, pool, or base that the generator needs is
+  missing. The `PoE` 1 file also has the group `PearlOfTsoatha`: the support gems of that ring,
+  which upstream makes in code and pobrs makes with `StatDescriptions::describe`. The trade search
+  loads it on first use. `task data:parity` runs the export offline with upstream's
+  `Data/TradeSiteStats.lua` as the API input and compares the query mods with upstream's
+  `Data/QueryMods.lua` by mod group and trade stat id, not by the `statOrder` numbers that client
+  patches change. `crates/pob-data-gen/ledger/<game>/trade.txt` records each verified client or
+  upstream difference.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Hand-written game data sources (`data-src/`)**: `data-src/<game>/` holds pobrs-owned unique item
   texts (`uniques/*.txt`, including frozen legacy `Variant: Pre ...` lines), rare templates
@@ -339,7 +354,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods`
   (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2
   `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json`. The
-  Lua trade export reads `currency_names`, and the game data export reads the others in Rust.
+  trade export extracts `currency_names` itself, and the game data export reads the others in
+  Rust.
   `merge-extracted-bases` writes the bases before `merge-rule-tables`, which reads them.
   `merge-extracted-runes` writes the `PoE` 2 runes. Both fail when the pins do not extract their
   table, because the game install is the only source. `merge-item-affixes` builds `item_affixes`,
@@ -361,9 +377,10 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `data-src/<game>/global.toml`. It writes the `gems` and `skills` bundle keys and the `PoE` 2 skill
   icon paths that the asset export reads. Data parity encodes the pinned upstream Lua files and
   compares each gem, skill, level, stat set, stat set level, and icon path with the Rust export.
-  `task data:parity` compares each extracted table field
-  by field against upstream's Lua export. It also checks `legion`, but the export keeps upstream's
-  `LegionPassives.lua`, because the committed timeless jewel tables index its rows. The ledger in
+  `task data:parity` compares each extracted table field by field against upstream's Lua export.
+  It also checks `legion`, which the export reads from the frozen
+  `data-src/<game>/timeless/legion.json`, because the committed timeless jewel tables index those
+  rows. The ledger in
   `crates/pob-data-gen/ledger/` records the reason, the stable row ID (for stat descriptions, the
   scope and stats), and the expected differences in each field. Each difference lists the
   extracted and upstream values. Mods compare the description order (`statOrder`) by relation,
@@ -384,40 +401,56 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   summary (`not_downloaded`); game tables remain required.
 - **Timeless jewel tables from the game files**: the app reads precomputed PoE 1 timeless jewel
   tables (`data/timeless/`) and their node index (`timeless_index` of `game-data-poe1.json`).
-  The committed tables are upstream's, which `task export:data` copies. `pob-data-gen` ports the
-  generator of `Regisle/TimelessJewelData` (MIT): the random number generators and conquest rules
-  of the game client, applied to GGG's tree export (`data.json` of the `tree_art` tag of
-  `target_tree`) and the game tables `AlternatePassiveSkills` and `AlternatePassiveAdditions` of
-  the local install at the pinned `client_build`.
-  - The game tables must match `legion` of the bundle: the row count of
+  The tables (`data/timeless/*.zip`), `timeless_index` (`data-src/poe1/timeless/timeless_index.json`),
+  and `legion` (`data-src/<game>/timeless/legion.json`) are frozen committed sources that
+  `task export:data` keeps without reading upstream. `pob-data-gen` ports the generator of
+  `Regisle/TimelessJewelData` (MIT): the random number generators and conquest rules of the game
+  client, applied to GGG's tree export (`data.json` of the `tree_art` tag of `target_tree`) and
+  the game tables `AlternatePassiveSkills` and `AlternatePassiveAdditions` of the local install at
+  the pinned `client_build` (no upstream checkout is needed).
+  - The game tables must match `data-src/poe1/timeless/legion.json`: the row count of
     `AlternatePassiveAdditions` must be `TIMELESS_ADDITIONS`, and the row ids of both tables must
-    be those of `legion.additions` and `legion.nodes`.
+    be those of its `additions` and `nodes`.
+  - `task export:legion` writes `data-src/<game>/timeless/legion.json` from the game tables of
+    both installs. Run it only on the owner's decision.
   - `task check:timeless` is a report. It generates the tables into a scratch folder and reports
-    each mismatch with `legion` (`legion_id_mismatches`), then the differences of each decoded
+    each mismatch with `legion.json` (`legion_id_mismatches`), then the differences of each decoded
     table and of the node index. A mismatch does not stop the comparison. It changes no
     committed file.
-  - `task export:timeless` replaces the committed tables and index. Run it only on the owner's
-    decision. It fails on a mismatch with `legion`. It swaps the table folder and the bundle
-    together, so the tables and the index always come from the same run.
+  - `task export:timeless` replaces the committed tables, the bundle `timeless_index`, and
+    `data-src/poe1/timeless/timeless_index.json`. Run it only on the owner's decision. It fails on
+    a mismatch with `legion.json`. It swaps the table folder and the bundle together, so the
+    tables and the index always come from the same run.
 - **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for the versions in
   `tree_art` and their listed PoE 1 variants. PoE 1 applies the ascendancy anchors and extra passives
   from `data-src/poe1/tree/`. PoE 2 reads ascendancy placement distances from the pinned local
   client. Historical bundles without a matching tag stay frozen in `data/`.
-- **Tree art from GGG's tree exports**: `task export:data` downloads the tree sheets and their
-  rectangles from GGG's passive tree exports: `grindinggear/skilltree-export` for PoE 1 and
-  `grindinggear/poe2-skilltree-export` for PoE 2. `tree_art` in `docs/upstream-pins.toml` records
-  the tag of each tree version that takes its art from them (PoE 1 3.28 to 3.30, PoE 2 1.0).
-  Upstream `TreeData/<version>/` holds the same files. The other tree versions (the older, ruthless,
-  and alternate trees) are frozen history and keep the art of the upstream commit: the PoE 1
-  sheets and standalone images of `TreeData/`, and the PoE 2 texture arrays. The PoE 2 connector
-  art (`*_orbit_*.png`) is upstream's copy: upstream makes it from the game art with a GIMP script.
-- **UI art from the game files**: the asset export reads the UI images of upstream `src/Assets/`
-  that the game has (`Art/UIImages1.txt`) from the local install, which must be the pinned
-  `client_build`. For PoE 2 it also reads the gem icons, the gem hover backgrounds, and the
-  monster category icons. The other images of `src/Assets/` stay upstream's copies: the slot icons,
-  the jewel radius rings, the images that upstream resized or that differ from the game image (for
-  example the PoE 1 monster category icons), and the PoE 1 ascendancy portraits. The PoE 1 oils,
-  legion sheets, and root `TreeData/` art also stay upstream's copies.
+- **Tree art from GGG's tree exports**: `tools/data-gen/export_assets.sh` and
+  `pob-data-gen export-assets` run with no upstream checkout, no Docker, and no Lua. They download
+  the tree sheets and their rectangles from GGG's passive tree exports:
+  `grindinggear/skilltree-export` for PoE 1 and `grindinggear/poe2-skilltree-export` for PoE 2.
+  `tree_art` in `docs/upstream-pins.toml` records the tag of each tree version that takes its art
+  from them (PoE 1 3.28 to 3.30 and their ruthless/alternate variants, PoE 2 1.0). For tagged PoE 2
+  tree versions, the connector prefixes (`connectionArt`) and static orbit images (`*_orbit_*.png`)
+  come from `data-src/poe2/tree/` (`connectors.toml` and `orbits/`). Older tree versions without a
+  `tree_art` tag (PoE 1 2.6 to 3.27, PoE 2 0.1 to 0.5) stay frozen in `data/assets/<game>/`.
+- **UI art, PoE 2 skill icons, and frozen assets**: the asset export reads the game UI images
+  (`Art/UIImages1.txt`) from the local install at the pinned `client_build`. For PoE 2 it also
+  reads the gem icons, the gem hover backgrounds, and the monster category icons from the install,
+  and reads the raw granted-effect icon map (`skill-icons.json`) produced by
+  `pob-data-gen prepare-extracted-skills`, resolving each icon against `gem_icons` and failing if
+  an icon is missing from both `gem_icons` and unshown `ActiveSkills` rows. All other visual assets
+  stay frozen in `data/assets/<game>/` (image files and their `manifest.json` entries, not in
+  `data-src/`): historical tree sheets and packed pre-1.0 PoE 2 arrays, non-game UI icons (slot
+  icons, shaded jewel rings, resized/custom images), PoE 1 monster category icons, PoE 1 ascendancy
+  portraits, PoE 1 oils, PoE 1 legion sheets, and PoE 1 root tree art and timeless conqueror rings.
+  On each run, `export-assets` reads the committed `data/assets/<game>/manifest.json`, copies every
+  frozen file and manifest entry for the configured `trees` into staging alongside the freshly
+  generated game, GGG, and `data-src` art, deduplicates identical tree files across versions,
+  computes `export_hash`, and swaps staging into place atomically. A failed export leaves the
+  previous output unchanged, and repeated in-place exports keep frozen assets intact (a frozen tree
+  is removed only when dropped from `trees`, and a frozen UI file is replaced only when moved to
+  the game-file UI list).
 
 ## Build Files
 
@@ -513,11 +546,20 @@ the `pob` and `pob2` URL schemes.
 - **Link schemes**: at its first launch and after each update, a packaged app makes itself the
   handler of `pob://` and `pob2://` links, also when upstream Path of Building is installed. macOS
   sets the default app in Launch Services and asks the user to confirm. Windows writes the
-  protocol keys under `HKEY_CURRENT_USER\Software\Classes`. `link-handler-version` in the app
+  protocol keys under `HKEY_CURRENT_USER\Software\Classes` with the same values as the NSIS
+  installer (`crates/pob-desktop/packaging/installer.nsi`). The installer also writes these keys.
+  The uninstaller removes the key of a scheme only if its open command still starts this install's
+  `pobrs.exe`. `link-handler-version` in the app
   data directory records the version that claimed them. A failure shows a toast and does not stop
   the start. `task dev:desktop` does not claim them.
-- **Release workflow**: `.github/workflows/release.yml` packages the GPUI desktop app with the
-  committed `data/` on macOS and Windows on `v*` tags and manual dispatch.
+- **Release workflow**: `.github/workflows/release-please.yml` runs `release-please` on pushes to
+  `main`. Merging the release PR bumps the workspace version in `Cargo.toml` and `Cargo.lock`,
+  updates `CHANGELOG.md`, tags the release, and calls `.github/workflows/release.yml` to package
+  the GPUI desktop app with the committed `data/` on macOS arm64 (`.dmg`) and Windows x64 (NSIS
+  installer) and attach both installers to the GitHub Release. Manual dispatch of `release.yml`
+  without a tag uploads workflow artifacts only. PR titles must use Conventional Commits (squash
+  merges write them to `main`); include `Release-As: <version>` in a commit body to force a
+  version.
 
 ## Implementation Status
 

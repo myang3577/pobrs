@@ -1,4 +1,6 @@
 //! `tools/parity/check.sh` in temporary checkouts, with a `cargo` that prints its arguments.
+// The script under test is a bash script, and the fake `cargo` needs Unix file modes.
+#![cfg(unix)]
 
 use std::env;
 use std::error::Error;

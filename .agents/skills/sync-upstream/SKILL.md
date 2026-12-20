@@ -47,7 +47,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    current, report that and stop.
 5. Inspect `git log --stat <pin>..<target>` for each remaining game and classify changes:
    - **Data and assets**: `src/Data/`, `src/TreeData/`, `src/Assets/`, `src/Export/` (gems, items,
-     uniques, passives, timeless LUTs, sprite sheets, and `.dds.zst` atlases).
+     uniques, passives, timeless LUTs, and static visual art). `export_assets.sh` does not read
+     upstream checkouts, so changes in `src/Assets/`, `src/TreeData/legion/`, `src/TreeData/*.png`,
+     or PoE 2 orbit art must be ported by hand (step 3.1).
    - **Tree version bump**: new version directory under `src/TreeData/<version>/tree.lua`.
    - **Engine or rule changes**: `src/Modules/Calc*.lua`, `ModParser.lua`, `Item.lua`,
      `PassiveSpec.lua`, `Data*LookUpTableHelper.lua`, or `src/Classes/TreeTab.lua`.
@@ -57,6 +59,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    - **Hand-written rule tables**: the upstream sources of the table in `data-src/README.md`
      (`Modules/ConfigOptions.lua`, `Modules/BuildDisplayStats.lua`, `Modules/CalcSections.lua`,
      `Modules/Data.lua`, and the small `Data/` maps).
+   - **Trade query mod generator**: `src/Classes/TradeQueryGenerator.lua` and
+     `src/Classes/TradeHelpers.lua` of both games, and the `tradeHashes` code of PoE 2
+     `src/Export/Scripts/mods.lua` and `src/Export/Scripts/soulcores.lua` (see step 3).
    - **Hard-coded item table rules**: diff the upstream sources of the rules in
      `crates/pob-data-gen/src/game_data/item_tables/` (`RUNE_INFLUENCES` and the Time-Lost jewel
      radius prefix of `PoE` 2 `src/Modules/Data.lua`, and the planner normalization of
@@ -84,9 +89,11 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    - PoE 1 `fix_ascendancy_positions.py`. Port changes to anchors and extra nodes to
      `data-src/poe1/tree/ascendancies.toml`. Port changes to tag stripping and group placement to
      `crates/pob-data-gen/src/tree/export/poe1/`.
-   - PoE 2 `src/Export/Scripts/passivetree_ggg.lua`. Port changes to
-     `crates/pob-data-gen/src/tree/export/poe2/`. The exporter reads placement distances from the
-     `Ascendancy` table of the pinned PoE 2 client.
+   - PoE 2 `src/Export/Scripts/passivetree_ggg.lua`. Port tree conversion changes to
+     `crates/pob-data-gen/src/tree/export/poe2/`, and port any `connectionArt`, `tree.assets`, or
+     orbit art changes to `data-src/poe2/tree/connectors.toml` and `data-src/poe2/tree/orbits/`.
+     The tree exporter reads placement distances from the `Ascendancy` table of the pinned PoE 2
+     client.
    - Both games' `src/Classes/PassiveTree.lua`. Port changes to tree conversion to the matching game
      under `crates/pob-data-gen/src/tree/export/`. Update the shared graph code there for
      game-neutral edge rules.
@@ -151,6 +158,52 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
        modifier of `src/Modules/ConfigOptions.lua`, and `src/Data/BossSkills.lua` between
        `<pin>..<target>` and port any hand-written directive changes into
        `data-src/<game>/minions/` and `data-src/<game>/boss_skills.json` before re-exporting.
+   - **Frozen visual assets and PoE 2 orbit art**:
+     - `export_assets.sh` reads only local game installs, GGG `tree_art` tags, `data-src/`, and
+       committed `data/assets/<game>/`. Changes to upstream static art do not come in automatically.
+     - Diff `src/Assets`, `src/TreeData/legion`, `src/TreeData/*.png`, and PoE 2 orbit art
+       (`src/TreeData/<version>/orbits/` plus `connectionArt` and `tree.assets` in
+       `src/Export/Scripts/passivetree_ggg.lua`) between `<pin>..<target>`.
+     - Copy changed frozen files into `data/assets/<game>/` (and changed PoE 2 orbit files into
+       `data-src/poe2/tree/orbits/`).
+     - Update the matching entries in `data/assets/<game>/manifest.json` (for frozen assets) or
+       `data-src/poe2/tree/connectors.toml` (for PoE 2 connectors).
+     - Re-run the asset export (`task export:data` or `tools/data-gen/export_assets.sh`) so
+       game/GGG art is regenerated and `export_hash` is recomputed.
+   - **Trade query mods** (`data/trade-<game>.json`):
+     - Diff these upstream files between `<pin>..<target>` and port their changes to the Rust
+       generator in `crates/pob-data-gen/src/extract/data_files/trade/`:
+       - `src/Classes/TradeQueryGenerator.lua` of PoE 1 to `poe1/`, and of PoE 2 to `poe2/`
+         (categories and masks in `categories.rs`, special cases and line matching in
+         `rules.rs`, mod sources in `sources.rs`, and the source order in `mod.rs`).
+       - `swapInverse` of `src/Classes/TradeHelpers.lua` to `rules.rs` of the same game.
+       - The `tradeHashes` code of PoE 2 `src/Export/Scripts/mods.lua` to
+         `crates/pob-data-gen/src/extract/mods/pools.rs`, and of
+         `src/Export/Scripts/soulcores.lua` to `crates/pob-data-gen/src/extract/data_files/runes.rs`.
+       - The drop-only mod lists of PoE 1 `src/Data/IncursionDropOnly.lua` and
+         `src/Data/DelveDropOnly.lua` to `data-src/poe1/drop_only.toml`.
+     - Add a unit test in `trade/tests/` for each changed rule.
+     - Run `mise exec -- task data:parity`. It runs the export with upstream's
+       `Data/TradeSiteStats.lua` as the API input and compares the query mods with upstream's
+       `Data/QueryMods.lua` by mod group and trade stat id. Record each verified client or upstream
+       difference with its reason in `crates/pob-data-gen/ledger/<game>/trade.txt`. Remove the
+       entries that no longer differ.
+     - Export both games to a scratch directory against the live trade API and compare each file
+       with the committed one:
+
+       ```sh
+       mise exec -- cargo build --release --locked -p pob-data-gen --features game-files
+       trade_out="$(mktemp -d)"
+       mise exec -- tools/data-gen/export_trade.sh poe1 "$trade_out" "<PoE 1 install>"
+       mise exec -- tools/data-gen/export_trade.sh poe2 "$trade_out" "<PoE 2 install>"
+       target/release/pob-data-gen compare-json data/trade-poe1.json "$trade_out/trade-poe1.json"
+       target/release/pob-data-gen compare-json data/trade-poe2.json "$trade_out/trade-poe2.json"
+       ```
+
+       Explain each difference: a ported generator change, a client change, or a GGG API text
+       change. The export fails when the API lacks a required stat category or when a modifier,
+       pool, or base that the generator needs is missing. Fix the generator or
+       `data-src/poe1/drop_only.toml` for the new client instead of skipping the input.
 2. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in
    `crates/pob-data-gen/schemas/`:
 
@@ -181,8 +234,8 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    the asset export reads the UI art (and the PoE 2 gem art) from the same installs. Both installs
    must match the pinned `client_build`. The export also downloads the `tree_art` tags from
    GitHub. Run `mise exec -- task data:parity` to check extracted tables (and `legion`, which the
-   export still takes from upstream's Lua so that it matches the timeless jewel tables) against
-   upstream. The `skills` table runs the directives of the skill templates of
+   export keeps frozen in `data-src/<game>/timeless/legion.json` so that it matches the timeless
+   jewel tables) against upstream. The `skills` table runs the directives of the skill templates of
    `data-src/<game>/skills/` on the game tables, so port the template changes of the new pin first
    (step 1). A `#skill` or `#set` that the client no longer has fails the export, as upstream's
    script does: remove or rename it in the template.
@@ -200,20 +253,34 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    of the summary.
 
 5. Compare the PoE 1 timeless jewel tables that the port generates from the PoE 1 install and
-   GGG's tree export of `target_tree` with the committed tables (`data/timeless/`, upstream's) and
-   their node index:
+   GGG's tree export of `target_tree` with the committed tables (`data/timeless/`) and their node
+   index (no upstream checkout is needed):
 
    ```sh
-   mise exec -- task check:timeless POB1_DIR=<path-to-PathOfBuilding>
+   mise exec -- task check:timeless
    ```
 
    It writes into a scratch folder and changes no committed file. Report the `differing_cells` of
    each table and the `comparison.index` differences (`size`, `resized`, `local_ids_changed`) in
-   the sync PR. Report each entry of `legion_id_mismatches` too: there, upstream's Legion data or
-   `TIMELESS_ADDITIONS` is behind the client, and `task export:timeless` would fail.
+   the sync PR. Report each entry of `legion_id_mismatches` too: there, the frozen
+   `data-src/poe1/timeless/legion.json` or `TIMELESS_ADDITIONS` is behind the client, and
+   `task export:timeless` would fail.
 
-   Do not run `task export:timeless` in a sync. It replaces the committed tables and index, and
-   the parity goldens use upstream's tables. Regenerating needs the owner's decision.
+   Do not run `task export:legion` or `task export:timeless` in a sync unless upstream regenerated
+   its tables and the owner approves. Then, instead of copying upstream files, run these steps in
+   this order:
+
+   1. `mise exec -- task export:legion` writes the Legion passives of both installs into
+      `data-src/<game>/timeless/legion.json` (the `extract_legion` that `task data:parity` checks
+      against upstream).
+   2. `mise exec -- task export:timeless` reads `data-src/poe1/timeless/legion.json` and writes
+      `data/timeless/*.zip`, `data-src/poe1/timeless/timeless_index.json`, and `timeless_index` in
+      `data/game-data-poe1.json`.
+   3. `mise exec -- task export:data` (with `POB1_DIR` and `POB2_DIR`) writes the new `legion`
+      into both bundles.
+
+   Both tasks write the `data-src` files in the `oxfmt` layout, so `task lint` passes without
+   `task format`.
 
 6. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
    with the pinned bundles. An upstream schema change can drop entries without an exporter error.

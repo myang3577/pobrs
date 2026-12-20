@@ -5,7 +5,7 @@
 
 mod ui_files;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_game_files::DatTable;
 
@@ -31,6 +31,9 @@ pub(crate) struct GemArt {
     pub(crate) icons: Vec<ArtArray>,
     /// Gem hover backgrounds by the granted effect id of the gem.
     pub(crate) backgrounds: Vec<ArtArray>,
+    /// Lowercased `ActiveSkills.Icon` paths whose rows have unshown display names and are
+    /// therefore omitted from `icons`.
+    pub(crate) unshown_icons: BTreeSet<String>,
 }
 
 /// The textures of one size and the sprites on them.
@@ -69,16 +72,26 @@ fn sprite(ui: &UiImages, name: String, texture: String) -> ArtSprite {
     }
 }
 
-/// The gem icon of each shown skill, keyed by its icon path.
-fn gem_icon_sprites(install: &OpenInstall, ui: &UiImages) -> Result<Vec<ArtSprite>, String> {
+/// The gem icon of each shown skill, keyed by its icon path, and the lowercased icon paths of
+/// unshown `ActiveSkills` rows that upstream `Export/Scripts/assets.lua` skips.
+fn gem_icon_sprites(
+    install: &OpenInstall,
+    ui: &UiImages,
+) -> Result<(Vec<ArtSprite>, BTreeSet<String>), String> {
     let mut sprites = Vec::new();
+    let mut unshown = BTreeSet::new();
     for row in read_table(install, "ActiveSkills")?.rows() {
         let icon = text(row, "Icon")?;
-        if !icon.is_empty() && is_shown_skill_name(&text(row, "DisplayName")?) {
+        if icon.is_empty() {
+            continue;
+        }
+        if is_shown_skill_name(&text(row, "DisplayName")?) {
             sprites.push(sprite(ui, icon.clone(), icon));
+        } else {
+            unshown.insert(icon.to_ascii_lowercase());
         }
     }
-    Ok(sprites)
+    Ok((sprites, unshown))
 }
 
 /// The id of the granted effect of the last gem effect of `row`, as upstream names the art.
@@ -171,13 +184,15 @@ fn art_arrays(
 
 /// Reads the gem icons and the gem hover backgrounds.
 pub(crate) fn read_gem_art(install: &OpenInstall, ui: &UiImages) -> Result<GemArt, String> {
+    let (icon_sprites, unshown_icons) = gem_icon_sprites(install, ui)?;
     Ok(GemArt {
-        icons: art_arrays(install, "gem-icons", gem_icon_sprites(install, ui)?)?,
+        icons: art_arrays(install, "gem-icons", icon_sprites)?,
         backgrounds: art_arrays(
             install,
             "gem-backgrounds",
             gem_background_sprites(install, ui)?,
         )?,
+        unshown_icons,
     })
 }
 

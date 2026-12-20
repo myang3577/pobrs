@@ -14,17 +14,39 @@ use crate::extract::tables::{col_bool, col_key, col_key_list, col_str};
 /// A crafting bench modifier in the fields of a `Data/ModMaster.lua` entry.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct MasterMod {
+pub(in crate::extract) struct MasterMod {
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
-    kind: Option<&'static str>,
-    affix: String,
+    pub(in crate::extract) kind: Option<&'static str>,
+    pub(in crate::extract) affix: String,
     mod_tags: Vec<String>,
-    lines: Vec<String>,
-    stat_order: Vec<f64>,
+    pub(in crate::extract) lines: Vec<String>,
+    pub(in crate::extract) stat_order: Vec<f64>,
     level: i32,
-    group: String,
+    pub(in crate::extract) group: String,
     /// The item types that the bench crafts it on.
-    types: BTreeMap<&'static str, bool>,
+    pub(in crate::extract) types: BTreeMap<&'static str, bool>,
+}
+
+#[cfg(test)]
+impl MasterMod {
+    pub(in crate::extract) fn for_test(
+        kind: Option<&'static str>,
+        lines: Vec<String>,
+        stat_order: Vec<f64>,
+        group: String,
+        types: BTreeMap<&'static str, bool>,
+    ) -> Self {
+        Self {
+            kind,
+            affix: "Crafted".to_owned(),
+            mod_tags: Vec::new(),
+            lines,
+            stat_order,
+            level: 1,
+            group,
+            types,
+        }
+    }
 }
 
 /// The upstream item type of each crafting bench item class.
