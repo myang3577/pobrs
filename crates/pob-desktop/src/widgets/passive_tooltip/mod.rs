@@ -13,10 +13,8 @@ use gpui::{
     SharedString, Styled, StyledImage, Window, div, img, prelude::FluentBuilder, px, rgb, rgba,
 };
 use pob_build::NodeDiffPreview;
-use pob_core::item::card::ItemCard;
 use pob_core::tree_annotations::{ThresholdAttribute, TimelessNodeAnnotation};
 use pob_data_gen::assets::GameAssetManifest;
-use pob_session::views::jewel_views::JewelItemView;
 use pob_session::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeView};
 use pob_tree_model::path::GlobalNodeBlock;
 use rubigo::Theme;
@@ -25,6 +23,7 @@ use self::body::build_body_blocks;
 pub use self::body::timeless_node;
 use self::columns::split_into_columns;
 pub use self::diffs::{diff_sections, gold_refund};
+pub use self::socket::JewelCardData;
 use self::socket::{
     render_allocated_socket, render_compare_only_socket, render_compared_unallocated_socket,
 };
@@ -136,9 +135,6 @@ pub fn recipe_line(recipe: &[RecipeIngredient], theme: &Theme) -> Div {
     }
     line
 }
-
-/// A socketed jewel and its optional precomputed [`ItemCard`].
-pub type JewelCardData = (JewelItemView, Option<ItemCard>);
 
 /// Whether a hovered node is an allocated socket and whether its jewel can be edited.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

@@ -84,6 +84,13 @@ impl SelectEntry {
             Self::Heading(_) | Self::Separator => None,
         }
     }
+
+    pub(super) const fn option_icon(&self) -> Option<&SharedString> {
+        match self {
+            Self::Option(option) => option.icon.as_ref(),
+            Self::Heading(_) | Self::Separator => None,
+        }
+    }
 }
 
 /// Preferred direction in which a [`super::Select`] popover opens.

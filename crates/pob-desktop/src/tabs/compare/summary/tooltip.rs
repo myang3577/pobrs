@@ -20,6 +20,7 @@ use rubigo::layers;
 
 use super::CompareSummary;
 use super::report::has_tooltip;
+use crate::assets::item_art::card_manifests;
 use crate::tabs::compare::item_diffs::{DiffBuild, ItemDiffsRequest};
 use crate::widgets::item_card::ItemCardView;
 use crate::widgets::passive_tooltip::{HeaderSlices, PassiveTooltip};
@@ -40,22 +41,6 @@ pub(super) struct NodeViews {
     preview_revision: u64,
     previews: HashMap<u32, Option<NodeDiffPreview>>,
     preview_task: Option<Task<()>>,
-}
-
-/// The raw text of an item of the compared build by its ID.
-fn compared_item_raw(compared: &BuildView, item_id: u32) -> Option<&str> {
-    compared
-        .all_items
-        .iter()
-        .find(|item| item.id == item_id)
-        .map(|item| item.raw.as_str())
-        .or_else(|| {
-            compared
-                .jewel_items
-                .iter()
-                .find(|jewel| jewel.id == item_id)
-                .map(|jewel| jewel.raw.as_str())
-        })
 }
 
 impl CompareSummary {
@@ -149,7 +134,8 @@ impl CompareSummary {
                 )
             }
             (ComparePowerCategory::Item, _, Some(item_id)) => {
-                let raw = compared_item_raw(compared, item_id)?.to_owned();
+                let item = compared.all_items.iter().find(|item| item.id == item_id)?;
+                let raw = item.raw.clone();
                 let session = self.model.read(cx).session().clone();
                 let request = ItemDiffsRequest {
                     build: DiffBuild::Active,
@@ -162,9 +148,13 @@ impl CompareSummary {
                     |summary: &mut Self| &mut summary.item_diffs,
                     cx,
                 );
+                let (manifest, art) =
+                    card_manifests(session.read(cx).build_session(), compared.game, item.into());
                 Some(
                     ItemCardView::new(raw, None)
                         .id("compare-power-item-card")
+                        .manifest(manifest)
+                        .item_art(art)
                         .diffs(self.item_diffs.sections(&request))
                         .into_any_element(),
                 )

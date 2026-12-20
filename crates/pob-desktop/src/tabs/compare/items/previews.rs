@@ -9,6 +9,7 @@ use pob_session::views::compare::items::ItemRow;
 use rubigo::Theme;
 
 use super::{CompareItems, HoverTarget};
+use crate::assets::item_art::card_manifests;
 use crate::tabs::compare::item_diffs::{DiffBuild, ItemDiffsRequest};
 use crate::widgets::form::error_banner;
 use crate::widgets::item_card::{ItemCardView, Placement, floating_at};
@@ -118,9 +119,19 @@ impl CompareItems {
         let card = primary
             .then(|| build.item_cards.get(&side.id).cloned())
             .flatten();
-        let (session, request) = {
+        let (session, request, manifest, art) = {
             let model = self.model.read(cx);
             let session = model.session().clone();
+            let item_build = if primary { build } else { model.compared()? };
+            let item = item_build
+                .all_items
+                .iter()
+                .find(|item| item.id == side.id)?;
+            let (manifest, art) = card_manifests(
+                session.read(cx).build_session(),
+                item_build.game,
+                item.into(),
+            );
             let (build, revision) = if primary {
                 (DiffBuild::Active, session.read(cx).build_revision())
             } else {
@@ -134,6 +145,8 @@ impl CompareItems {
                     item,
                     revision,
                 },
+                manifest,
+                art,
             )
         };
         self.item_diffs.load(
@@ -142,13 +155,6 @@ impl CompareItems {
             |view: &mut Self| &mut view.item_diffs,
             cx,
         );
-        let manifest = session
-            .read(cx)
-            .build_session()
-            .assets()
-            .game_asset_manifest(build.game)
-            .ok()
-            .flatten();
         Some(
             div()
                 .flex_none()
@@ -157,6 +163,7 @@ impl CompareItems {
                     ItemCardView::new(side.raw.clone(), card)
                         .id("compare-item-card")
                         .manifest(manifest)
+                        .item_art(art)
                         .diffs(self.item_diffs.sections(&request)),
                 ),
         )

@@ -68,6 +68,8 @@ pub struct CatalogItem {
     pub name: String,
     /// Base item name.
     pub base_name: String,
+    /// Upstream metadata path of the base item, when known.
+    pub base_id: Option<String>,
     /// Item type of the base, for example `Belt`.
     pub item_type: String,
     /// Item text.
@@ -96,6 +98,7 @@ impl From<UniqueItemOption> for CatalogItem {
         Self {
             name: item.name,
             base_name: item.base_name,
+            base_id: option.base_id,
             item_type: item.item_type,
             raw: item.raw,
             league: item.league,
@@ -117,6 +120,7 @@ impl From<RareItemOption> for CatalogItem {
         Self {
             name: item.name,
             base_name: item.base_name,
+            base_id: option.base_id,
             item_type: item.item_type,
             raw: item.raw,
             league: None,

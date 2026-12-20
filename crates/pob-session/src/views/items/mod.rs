@@ -54,6 +54,8 @@ pub struct ItemView {
 pub struct BuildItemView {
     /// Item type of the resolved base, when the data has it.
     pub item_type: Option<String>,
+    /// Upstream metadata path of the resolved base, when the data has it.
+    pub base_id: Option<String>,
     /// Item ID in the build document.
     pub id: u32,
     /// Name and base lines of the item, without the `Rarity:` line.
@@ -217,10 +219,15 @@ pub(super) fn all_items(
                 .filter(|(_, spec)| spec.sockets.values().any(|&id| id == item.id))
                 .map(|(spec_id, _)| spec_id)
                 .collect();
+            let base = game_data
+                .and_then(|game_data| game_data.data.base_by_name(&meta.craft_state.base_name));
             BuildItemView {
-                item_type: game_data
-                    .and_then(|game_data| game_data.data.base_by_name(&meta.craft_state.base_name))
-                    .map(|base| base.item_type.clone()),
+                item_type: base.map(|base| base.item_type.clone()),
+                base_id: meta
+                    .card
+                    .as_ref()
+                    .and_then(|card| card.base_id.clone())
+                    .or_else(|| base.and_then(|base| base.base_id.clone())),
                 id: item.id,
                 title: meta.title.clone(),
                 name: meta.name.clone(),

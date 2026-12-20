@@ -1,10 +1,13 @@
 //! Visual asset manifests and files.
 
+pub mod item_art;
 pub mod resolvers;
 mod sprites;
 
 pub use pob_data_gen::assets::dds::RgbaImage;
 
+#[cfg(test)]
+mod item_art_tests;
 #[cfg(test)]
 mod resolve_tests;
 #[cfg(test)]
@@ -16,6 +19,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
+use pob_data_gen::item_art::{ITEM_ART_DIR, ItemArtManifest};
 
 use crate::SessionError;
 
@@ -51,17 +55,19 @@ pub enum AssetError {
 }
 
 #[derive(Debug, Clone)]
-struct CachedManifest {
+struct CachedManifest<T> {
     data_dir: PathBuf,
-    manifest: Option<Arc<GameAssetManifest>>,
+    manifest: Option<Arc<T>>,
 }
 
 #[derive(Debug, Default)]
 struct AssetRegistry {
     poe1_dir: Option<PathBuf>,
     poe2_dir: Option<PathBuf>,
-    poe1_manifest: Option<CachedManifest>,
-    poe2_manifest: Option<CachedManifest>,
+    poe1_manifest: Option<CachedManifest<GameAssetManifest>>,
+    poe2_manifest: Option<CachedManifest<GameAssetManifest>>,
+    poe1_item_art: Option<CachedManifest<ItemArtManifest>>,
+    poe2_item_art: Option<CachedManifest<ItemArtManifest>>,
 }
 
 impl AssetRegistry {
@@ -72,10 +78,17 @@ impl AssetRegistry {
         }
     }
 
-    fn cached_manifest(&self, game: Game) -> Option<&CachedManifest> {
+    fn cached_manifest(&self, game: Game) -> Option<&CachedManifest<GameAssetManifest>> {
         match game {
             Game::Poe1 => self.poe1_manifest.as_ref(),
             Game::Poe2 => self.poe2_manifest.as_ref(),
+        }
+    }
+
+    fn cached_item_art(&self, game: Game) -> Option<&CachedManifest<ItemArtManifest>> {
+        match game {
+            Game::Poe1 => self.poe1_item_art.as_ref(),
+            Game::Poe2 => self.poe2_item_art.as_ref(),
         }
     }
 
@@ -84,19 +97,57 @@ impl AssetRegistry {
             Game::Poe1 => {
                 self.poe1_dir = Some(dir);
                 self.poe1_manifest = None;
+                self.poe1_item_art = None;
             }
             Game::Poe2 => {
                 self.poe2_dir = Some(dir);
                 self.poe2_manifest = None;
+                self.poe2_item_art = None;
             }
         }
     }
 
-    fn set_cached_manifest(&mut self, game: Game, cached: CachedManifest) {
+    fn set_cached_manifest(&mut self, game: Game, cached: CachedManifest<GameAssetManifest>) {
         match game {
             Game::Poe1 => self.poe1_manifest = Some(cached),
             Game::Poe2 => self.poe2_manifest = Some(cached),
         }
+    }
+
+    fn set_cached_item_art(&mut self, game: Game, cached: CachedManifest<ItemArtManifest>) {
+        match game {
+            Game::Poe1 => self.poe1_item_art = Some(cached),
+            Game::Poe2 => self.poe2_item_art = Some(cached),
+        }
+    }
+}
+
+fn load_manifest_file<T>(
+    manifest_path: &Path,
+    expected: Game,
+    load: fn(&Path) -> Result<T, String>,
+    manifest_game: fn(&T) -> Game,
+) -> Result<Option<Arc<T>>, SessionError> {
+    match std::fs::metadata(manifest_path) {
+        Ok(meta) if meta.is_file() => {
+            let manifest = load(manifest_path).map_err(AssetError::Manifest)?;
+            if manifest_game(&manifest) != expected {
+                return Err(AssetError::Manifest(format!(
+                    "{} belongs to {}, expected {expected}",
+                    manifest_path.display(),
+                    manifest_game(&manifest)
+                ))
+                .into());
+            }
+            Ok(Some(Arc::new(manifest)))
+        }
+        Ok(_) => Ok(None),
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(AssetError::Manifest(format!(
+            "failed to read {}: {err}",
+            manifest_path.display()
+        ))
+        .into()),
     }
 }
 
@@ -130,6 +181,46 @@ impl AssetStore {
             .and_then(|guard| guard.data_dir(game).map(Path::to_path_buf))
     }
 
+    fn cached_or_load_manifest<T>(
+        &self,
+        game: Game,
+        subpath: &[&str],
+        get_cached: fn(&AssetRegistry, Game) -> Option<&CachedManifest<T>>,
+        set_cached: fn(&mut AssetRegistry, Game, CachedManifest<T>),
+        load: fn(&Path) -> Result<T, String>,
+        manifest_game: fn(&T) -> Game,
+    ) -> Result<Option<Arc<T>>, SessionError> {
+        let data_dir = {
+            let guard = self.lock()?;
+            let Some(dir) = guard.data_dir(game) else {
+                return Ok(None);
+            };
+            if let Some(cached) = get_cached(&guard, game)
+                && cached.data_dir == *dir
+            {
+                return Ok(cached.manifest.clone());
+            }
+            dir.to_path_buf()
+        };
+        let mut manifest_path = data_dir.join("assets").join(game.to_string());
+        for segment in subpath {
+            manifest_path.push(segment);
+        }
+        let loaded = load_manifest_file(&manifest_path, game, load, manifest_game)?;
+        let mut guard = self.lock()?;
+        if guard.data_dir(game) == Some(data_dir.as_path()) {
+            set_cached(
+                &mut guard,
+                game,
+                CachedManifest {
+                    data_dir,
+                    manifest: loaded.clone(),
+                },
+            );
+        }
+        Ok(loaded)
+    }
+
     /// Loads and caches `<data_dir>/assets/<game>/manifest.json` for `game`.
     ///
     /// Returns `Ok(None)` when game data is not loaded or `manifest.json` does not exist.
@@ -141,57 +232,36 @@ impl AssetStore {
         &self,
         game: Game,
     ) -> Result<Option<Arc<GameAssetManifest>>, SessionError> {
-        let data_dir = {
-            let guard = self.lock()?;
-            let Some(dir) = guard.data_dir(game) else {
-                return Ok(None);
-            };
-            if let Some(cached) = guard.cached_manifest(game)
-                && cached.data_dir == *dir
-            {
-                return Ok(cached.manifest.clone());
-            }
-            dir.to_path_buf()
-        };
-        let manifest_path = data_dir
-            .join("assets")
-            .join(game.to_string())
-            .join("manifest.json");
-        let loaded = match std::fs::metadata(&manifest_path) {
-            Ok(meta) if meta.is_file() => {
-                let manifest =
-                    GameAssetManifest::from_path(&manifest_path).map_err(AssetError::Manifest)?;
-                if manifest.game != game {
-                    return Err(AssetError::Manifest(format!(
-                        "{} belongs to {}, expected {game}",
-                        manifest_path.display(),
-                        manifest.game
-                    ))
-                    .into());
-                }
-                Some(Arc::new(manifest))
-            }
-            Ok(_) => None,
-            Err(err) if err.kind() == ErrorKind::NotFound => None,
-            Err(err) => {
-                return Err(AssetError::Manifest(format!(
-                    "failed to read {}: {err}",
-                    manifest_path.display()
-                ))
-                .into());
-            }
-        };
-        let mut guard = self.lock()?;
-        if guard.data_dir(game) == Some(data_dir.as_path()) {
-            guard.set_cached_manifest(
-                game,
-                CachedManifest {
-                    data_dir,
-                    manifest: loaded.clone(),
-                },
-            );
-        }
-        Ok(loaded)
+        self.cached_or_load_manifest(
+            game,
+            &["manifest.json"],
+            AssetRegistry::cached_manifest,
+            AssetRegistry::set_cached_manifest,
+            GameAssetManifest::from_path,
+            |manifest| manifest.game,
+        )
+    }
+
+    /// Loads and caches `<data_dir>/assets/<game>/items/manifest.json` for `game`.
+    ///
+    /// Returns `Ok(None)` silently when game data is not loaded or the item art manifest does not
+    /// exist (for example before `PoE` 1 art is exported).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if an existing manifest cannot be read or belongs to another game.
+    pub fn item_art_manifest(
+        &self,
+        game: Game,
+    ) -> Result<Option<Arc<ItemArtManifest>>, SessionError> {
+        self.cached_or_load_manifest(
+            game,
+            &[ITEM_ART_DIR, "manifest.json"],
+            AssetRegistry::cached_item_art,
+            AssetRegistry::set_cached_item_art,
+            ItemArtManifest::from_path,
+            |manifest| manifest.game,
+        )
     }
 }
 
