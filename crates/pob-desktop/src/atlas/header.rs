@@ -32,7 +32,12 @@ impl AtlasWorkspace {
         };
         bar.child(render_name(snapshot, cx))
             .child(render_points(snapshot, cx))
-            .child(div().min_w(px(130.)).child(self.variant_select.clone()))
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(140.))
+                    .child(self.variant_select.clone()),
+            )
             .child(Self::render_loadout_buttons(&snapshot.tree, cx))
     }
 
