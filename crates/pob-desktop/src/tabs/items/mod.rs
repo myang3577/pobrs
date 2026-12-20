@@ -32,6 +32,7 @@ pub use self::actions::{ITEMS_TAB_CONTEXT, OpenHoveredItem, bind_keys};
 use self::confirm::ConfirmState;
 use self::database::{DatabaseBrowser, DatabaseEvent};
 use self::display::OpenControls;
+pub use self::hover::HoverPlace;
 use self::hover::HoverState;
 use self::pool::PoolState;
 use self::shared::SharedState;
@@ -236,6 +237,7 @@ impl ItemsTab {
             DatabaseEvent::Hover(raw) => {
                 self.hover.database_raw.clone_from(raw);
             }
+            DatabaseEvent::Copy(raw) => self.copy_text(raw.clone(), cx),
         }
     }
 }

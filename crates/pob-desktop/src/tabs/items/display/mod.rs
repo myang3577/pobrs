@@ -3,6 +3,7 @@
 //! by a double-click in a list, the `E` key over a slot, or a paste.
 
 mod buttons;
+mod menu;
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -19,6 +20,7 @@ use rubigo::Theme;
 use super::ItemsTab;
 use super::controls::ItemControls;
 use crate::session::{EditOutcome, SessionController};
+use crate::widgets::context_menu::object_menu;
 use crate::widgets::item_card::{ItemCardView, PreviewTarget};
 
 /// The asset manifest of the active game of `session`.
@@ -182,6 +184,7 @@ impl ItemsTab {
                 );
             });
         });
+        let tab = cx.entity().downgrade();
         let card = ItemCardView::new(item.raw.clone(), self.display_preview.card().cloned())
             .id("display-item-card")
             .manifest(self.manifest(cx))
@@ -195,7 +198,14 @@ impl ItemsTab {
             .children(status)
             .child(buttons)
             .children(controls)
-            .child(div().flex().child(card))
+            .child(object_menu(
+                "display-item-menu",
+                div().flex().child(card),
+                move |_, cx| {
+                    tab.update(cx, |tab, cx| tab.display_item_menu(cx))
+                        .unwrap_or_default()
+                },
+            ))
             .into_any_element()
     }
 }

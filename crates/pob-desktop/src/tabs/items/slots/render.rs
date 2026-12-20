@@ -242,17 +242,23 @@ impl ItemsTab {
             .then(|| self.render_hover_card(window, cx))
             .flatten();
         let (drop_slot, check_slot) = (slot.to_owned(), slot.to_owned());
-        Self::hover_row(format!("slot-row-{slot}"), place, &control.bounds, row, cx)
-            .can_drop(move |dragged, _, _| {
-                dragged
-                    .downcast_ref::<DraggedItem>()
-                    .is_some_and(|item| item.fits_slot(&check_slot, can_add))
-            })
-            .on_drop(cx.listener(move |tab, dragged: &DraggedItem, _, cx| {
-                tab.drop_on_slot(&drop_slot, dragged, cx);
-            }))
-            .children(card)
-            .into_any_element()
+        let row = Self::hover_row(
+            format!("slot-row-{slot}"),
+            place.clone(),
+            &control.bounds,
+            row,
+            cx,
+        )
+        .can_drop(move |dragged, _, _| {
+            dragged
+                .downcast_ref::<DraggedItem>()
+                .is_some_and(|item| item.fits_slot(&check_slot, can_add))
+        })
+        .on_drop(cx.listener(move |tab, dragged: &DraggedItem, _, cx| {
+            tab.drop_on_slot(&drop_slot, dragged, cx);
+        }))
+        .children(card);
+        Self::with_item_menu(row, place, cx).into_any_element()
     }
 
     fn render_runes(&self, cx: &App) -> Div {
@@ -305,9 +311,15 @@ impl ItemsTab {
             tagged(format!("socket-select-{node_id}"), select).into_any_element(),
             None,
         );
-        Self::hover_row(format!("socket-row-{node_id}"), place, &bounds, row, cx)
-            .children(tooltip)
-            .into_any_element()
+        let row = Self::hover_row(
+            format!("socket-row-{node_id}"),
+            place.clone(),
+            &bounds,
+            row,
+            cx,
+        )
+        .children(tooltip);
+        Self::with_item_menu(row, place, cx).into_any_element()
     }
 
     fn render_socket_tooltip(

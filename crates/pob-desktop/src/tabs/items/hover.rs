@@ -13,9 +13,9 @@ use super::ItemsTab;
 use crate::widgets::input::focus_within::FocusTargets;
 use crate::widgets::item_card::{ItemCardView, ItemPreview, PreviewTarget, floating_card};
 
-/// Where the hovered item is.
+/// Where an item of the Items tab is: the hovered item, or the item of a menu.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(super) enum HoverPlace {
+pub enum HoverPlace {
     /// An equipment slot.
     Slot(String),
     /// A jewel socket of the passive tree, by node ID.

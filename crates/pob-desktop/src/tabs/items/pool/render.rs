@@ -236,7 +236,8 @@ impl ItemsTab {
             cx,
         );
         let (row, _) = self.hover.rows.track(&HoverPlace::Pool(id), row, cx);
-        row.debug_selector(move || format!("pool-row-{id}"))
+        let row = row
+            .debug_selector(move || format!("pool-row-{id}"))
             .text_color(item_name_color(&item.raw))
             .children(icon)
             .child(div().min_w_0().truncate().child(item.name.clone()))
@@ -287,8 +288,8 @@ impl ItemsTab {
                         tab.add_dropped_item(dragged, cx);
                     }
                 }
-            }))
-            .into_any_element()
+            }));
+        Self::with_item_menu(row, HoverPlace::Pool(id), cx).into_any_element()
     }
 
     /// Adds an item dropped from a database or the shared items to the pool.

@@ -1,15 +1,17 @@
 //! The item pool (upstream `ItemListControl`): the loadout filter, Sort, Del Unused, Del All,
 //! and Delete, and the items of the build.
 
+mod menu;
 mod render;
 
+pub(super) use self::menu::copy_item_entry;
 pub(super) use self::render::{LIST_MAX_HEIGHT, is_delete_key, list_row, list_section};
 
 use gpui::{App, Context, Modifiers, ScrollHandle, Subscription};
 use pob_session::views::items::BuildItemView;
 use pob_session::views::items::pool::{
-    ANY_LOADOUT, delete_confirm_message, in_loadout, loadout_options, resolve_ctrl_click_slot,
-    shown_loadout, socketed_ids, unused_item_ids,
+    ANY_LOADOUT, delete_confirm_message, in_loadout, loadout_options, shown_loadout, socketed_ids,
+    unused_item_ids,
 };
 
 use super::ItemsTab;
@@ -185,17 +187,10 @@ impl ItemsTab {
         self.pool.selected = Some(item.id);
         cx.notify();
         let ctrl = (modifiers.control || modifiers.platform) && !modifiers.alt;
-        if !ctrl || item.is_jewel || !self.pool_can_edit(cx) {
+        if !ctrl || !self.pool_can_edit(cx) {
             return;
         }
-        let weapon_set = self.build(cx).map_or(1, |build| build.sets.weapon_set);
-        let target = resolve_ctrl_click_slot(
-            item.compatible_slots.first().map(String::as_str),
-            weapon_set,
-            modifiers.shift,
-            |slot| item.compatible_slots.iter().any(|entry| entry == slot),
-        );
-        let Some(slot) = target else {
+        let Some(slot) = self.equip_target(item, modifiers.shift, cx) else {
             return;
         };
         if item.equipped_slot.as_deref() == Some(slot.as_str()) {

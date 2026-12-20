@@ -17,11 +17,15 @@ impl ItemsTab {
         let display = self
             .build(cx)
             .and_then(|build| build.display_item.as_ref().map(|item| item.raw.clone()));
-        let Some(raw) = self.hover.copy_target().or(display) else {
-            return;
-        };
-        cx.write_to_clipboard(ClipboardItem::new_string(raw.clone()));
+        if let Some(raw) = self.hover.copy_target().or(display) {
+            self.copy_text(raw, cx);
+        }
+    }
+
+    /// Copies the item text `raw` and tells which item it copied.
+    pub(super) fn copy_text(&mut self, raw: String, cx: &mut Context<Self>) {
         self.clipboard_status = Some(format!("Copied item: {}", item_display_name(&raw)));
+        cx.write_to_clipboard(ClipboardItem::new_string(raw));
         cx.notify();
     }
 

@@ -74,6 +74,16 @@ pub(crate) const fn delete_key() -> &'static str {
     }
 }
 
+/// The label of a Ctrl+click, which equips an item in the item lists.
+#[must_use]
+pub(crate) const fn ctrl_click_key() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "⌃Click"
+    } else {
+        "Ctrl+Click"
+    }
+}
+
 /// "Copy" on `view`, with the Mod+C key.
 pub(crate) fn copy_entry<T: 'static>(
     view: &WeakEntity<T>,

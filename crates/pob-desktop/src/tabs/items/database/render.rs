@@ -11,10 +11,7 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_session::views::items::card::{item_type_icon, poe2_item_type_icon};
-use pob_session::views::items::database::{
-    CatalogItem, DatabaseKind, catalog_item_matches_slot, database_row_name,
-};
-use pob_session::views::items::pool::resolve_ctrl_click_slot;
+use pob_session::views::items::database::{CatalogItem, DatabaseKind, database_row_name};
 use rubigo::{Tab, Theme};
 
 use super::super::drag::{DraggedItem, drag_ghost};
@@ -269,11 +266,8 @@ impl DatabaseBrowser {
             kind.noun()
         )));
         let (row, _) = self.row_focus.track(&(kind, index), row, cx);
-        row.absolute()
-            .top(px(y))
-            .left_0()
-            .right_0()
-            .h(px(ROW_HEIGHT))
+        let row = row
+            .size_full()
             .flex()
             .items_center()
             .gap(px(5.6))
@@ -302,7 +296,13 @@ impl DatabaseBrowser {
             .debug_selector({
                 let name = format!("db-row-{}-{}", kind.noun(), database_row_name(item));
                 move || name.clone()
-            })
+            });
+        Self::with_row_menu(row, kind, index, cx)
+            .absolute()
+            .top(px(y))
+            .left_0()
+            .right_0()
+            .h(px(ROW_HEIGHT))
             .into_any_element()
     }
 
@@ -323,7 +323,7 @@ impl DatabaseBrowser {
         )
     }
 
-    fn item_at(&self, kind: DatabaseKind, index: usize) -> Option<&CatalogItem> {
+    pub(super) fn item_at(&self, kind: DatabaseKind, index: usize) -> Option<&CatalogItem> {
         match self.lists.get(&kind)? {
             ListState::Ready(items) => items.get(index),
             _ => None,
@@ -401,20 +401,11 @@ impl DatabaseBrowser {
             picker.selected = Some(item.raw.clone());
         }
         let ctrl = (modifiers.control || modifiers.platform) && !modifiers.alt;
-        let Some(build) = self.session.read(cx).build() else {
-            return;
-        };
-        if !ctrl {
+        if !ctrl || self.session.read(cx).build().is_none() {
             return;
         }
-        let game = self.game;
-        let slots = build.equipment_slots.clone();
-        let target = resolve_ctrl_click_slot(
-            item.default_slot.as_deref(),
-            build.sets.weapon_set,
-            modifiers.shift,
-            |slot| slots.iter().any(|s| s == slot) && catalog_item_matches_slot(game, slot, &item),
-        );
+        // An item that no slot takes goes to the item pool.
+        let target = self.equip_target(&item, modifiers.shift, cx);
         let raw = item.raw;
         self.session.update(cx, |session, cx| match target {
             Some(slot) => {
