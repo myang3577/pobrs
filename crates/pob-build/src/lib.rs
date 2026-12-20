@@ -12,6 +12,7 @@ mod saved_builds;
 
 pub use build_error::BuildError;
 pub use build_state::SharedItemSet;
+pub use build_state::trade;
 pub use build_state::{
     ActiveSkillOption, AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch,
     AffixTierOption, AltVariantControl, AnointPatch, AnointRankEntry, AnointRankResult,
