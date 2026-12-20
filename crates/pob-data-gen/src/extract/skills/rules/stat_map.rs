@@ -40,8 +40,8 @@ impl StatMap {
                 UniqueObject::check_nested(entry, 0)?;
                 let value: Value =
                     serde_json::from_str(entry.get()).map_err(|err| err.to_string())?;
-                let entry = SkillStatMapping::deserialize(&value).map_err(|err| err.to_string())?;
                 validate_shape(&value)?;
+                let entry = SkillStatMapping::deserialize(value).map_err(|err| err.to_string())?;
                 validate_entry(id, &entry, globals)
             };
             validate().map_err(|err| format!("stat {id:?}: {err}"))?;
@@ -173,6 +173,14 @@ mod tests {
         for (text, problem) in [
             (MAP.replace(r#""div":"#, r#""divv":"#), "divv"),
             (MAP.replace(r#""mult": null, "#, ""), "mult"),
+            (MAP.replace(r#""flags": 0"#, r#""mod_flags": 0"#), "mod_flags"),
+            (
+                MAP.replace(
+                    r#""groups": []"#,
+                    r#""groups": [{"mods": [], "div": null, "mult": null, "value": null, "bias": 0}]"#,
+                ),
+                "group 0: unknown field",
+            ),
             (
                 MAP.replace(r#""div":"#, r#""div": null, "div":"#),
                 "duplicate key",

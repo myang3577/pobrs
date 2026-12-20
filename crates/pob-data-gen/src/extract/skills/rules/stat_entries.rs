@@ -8,8 +8,22 @@ use super::GlobalTables;
 use super::stat_tags::validate_tag;
 use crate::constants::{SkillStatMapping, StatModTemplate};
 
+const SCALARS: &[&str] = &["div", "mult", "value", "base"];
+
 /// A nullable field must be present in the source, even when its value is null.
 pub(super) fn validate_shape(entry: &Value) -> Result<(), String> {
+    check_fields(
+        entry,
+        &[
+            "mods",
+            "groups",
+            "div",
+            "mult",
+            "value",
+            "base",
+            "skill_flag",
+        ],
+    )?;
     validate_scalars(entry)?;
     if entry.get("skill_flag").is_none() {
         return Err("missing field \"skill_flag\"".to_owned());
@@ -19,16 +33,17 @@ pub(super) fn validate_shape(entry: &Value) -> Result<(), String> {
         .and_then(Value::as_array)
         .ok_or("groups must be an array")?;
     for (index, group) in groups.iter().enumerate() {
-        validate_scalars(group).map_err(|err| format!("group {index}: {err}"))?;
+        let validate = || {
+            check_fields(group, &["mods", "div", "mult", "value", "base"])?;
+            validate_scalars(group)
+        };
+        validate().map_err(|err| format!("group {index}: {err}"))?;
     }
     Ok(())
 }
 
 fn validate_scalars(owner: &Value) -> Result<(), String> {
-    if !owner.is_object() {
-        return Err("expected a stat mapping object".to_owned());
-    }
-    for field in ["div", "mult", "value", "base"] {
+    for &field in SCALARS {
         if owner.get(field).is_none() {
             return Err(format!("missing field {field:?}"));
         }
@@ -37,8 +52,33 @@ fn validate_scalars(owner: &Value) -> Result<(), String> {
         .get("mods")
         .and_then(Value::as_array)
         .ok_or("mods must be an array")?;
-    if let Some(index) = mods.iter().position(|modifier| !modifier.is_object()) {
-        return Err(format!("modifier {index} must be an object"));
+    for (index, modifier) in mods.iter().enumerate() {
+        validate_mod_shape(modifier).map_err(|err| format!("modifier {index}: {err}"))?;
+    }
+    Ok(())
+}
+
+fn validate_mod_shape(modifier: &Value) -> Result<(), String> {
+    check_fields(
+        modifier,
+        &[
+            "name",
+            "mod_type",
+            "value",
+            "flags",
+            "keyword_flags",
+            "tags",
+        ],
+    )
+}
+
+fn check_fields(value: &Value, allowed: &[&str]) -> Result<(), String> {
+    let fields = value.as_object().ok_or("expected a JSON object")?;
+    if let Some(field) = fields
+        .keys()
+        .find(|field| !allowed.contains(&field.as_str()))
+    {
+        return Err(format!("unknown field {field:?}"));
     }
     Ok(())
 }
@@ -121,9 +161,10 @@ fn validate_list(modifier: &StatModTemplate, globals: &GlobalTables) -> Result<(
     let decode_error = |err| format!("invalid LIST value: {err}");
     match modifier.name.as_str() {
         "MinionModifier" | "TriggeredSkillMod" => {
-            let NestedMod { modifier } =
+            let NestedMod { modifier: nested } =
                 NestedMod::deserialize(&modifier.value).map_err(decode_error)?;
-            validate_mod(&modifier, globals)
+            validate_mod_shape(&modifier.value["mod"])?;
+            validate_mod(&nested, globals)
         }
         "SkillData" => {
             let entry = SkillData::deserialize(&modifier.value).map_err(decode_error)?;
