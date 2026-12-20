@@ -62,6 +62,14 @@ pub(crate) fn col_int(row: DatRow<'_>, column: &str) -> Result<i32, String> {
     }
 }
 
+/// Reads a `UInt` cell.
+pub(crate) fn col_uint(row: DatRow<'_>, column: &str) -> Result<u32, String> {
+    match row.get(column).map_err(|err| err.to_string())? {
+        Value::UInt(value) => Ok(value),
+        other => Err(format!("column {column} holds {other:?}, not a uint")),
+    }
+}
+
 /// Reads a `Bool` cell.
 pub(crate) fn col_bool(row: DatRow<'_>, column: &str) -> Result<bool, String> {
     match row.get(column).map_err(|err| err.to_string())? {

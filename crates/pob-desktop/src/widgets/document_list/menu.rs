@@ -108,10 +108,8 @@ pub(super) fn wrap_list_menu(
 pub const fn reveal_in_file_manager_label() -> &'static str {
     if cfg!(target_os = "macos") {
         "Show in Finder"
-    } else if cfg!(target_os = "windows") {
-        "Show in Explorer"
     } else {
-        "Show in File Manager"
+        "Show in Explorer"
     }
 }
 

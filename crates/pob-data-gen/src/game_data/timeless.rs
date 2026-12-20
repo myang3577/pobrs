@@ -9,11 +9,15 @@ mod lut;
 #[cfg(feature = "game-files")]
 mod cli;
 #[cfg(feature = "game-files")]
+mod json_text;
+#[cfg(feature = "game-files")]
 pub mod tables;
 #[cfg(feature = "game-files")]
 pub use cli::dispatch_timeless_cli;
 
 use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +27,7 @@ pub use self::lut::TimelessLuts;
 
 /// Value range of one stat of a Legion passive (`stats[key]` in `LegionPassives.lua`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LegionStat {
     /// Stat id.
     pub key: String,
@@ -38,6 +43,7 @@ pub struct LegionStat {
 
 /// One passive that a timeless jewel can add or substitute.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LegionNodeDef {
     /// Passive id, for example `vaal_keystone_1`.
     pub id: String,
@@ -99,8 +105,42 @@ impl LegionData {
     }
 }
 
+/// The committed Legion passives of a game (`data-src/<game>/timeless/legion.json`): `legion`
+/// without `abyss_notable_names`, which comes from `abyss_notable_names.toml`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LegionSource {
+    /// Substitute passives in `AlternatePassiveSkills` row order.
+    pub nodes: Vec<LegionNodeDef>,
+    /// Additional stats in `AlternatePassiveAdditions` row order.
+    pub additions: Vec<LegionNodeDef>,
+}
+
+impl LegionSource {
+    /// Reads `legion.json`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file does not read, has a field that the app does not know, or has
+    /// no node or no addition.
+    pub fn from_path(path: &Path) -> Result<Self, String> {
+        let text = fs::read_to_string(path)
+            .map_err(|err| format!("failed to read {}: {err}", path.display()))?;
+        let source: Self = serde_json::from_str(&text)
+            .map_err(|err| format!("invalid {}: {err}", path.display()))?;
+        if source.nodes.is_empty() {
+            return Err(format!("{} has no node", path.display()));
+        }
+        if source.additions.is_empty() {
+            return Err(format!("{} has no addition", path.display()));
+        }
+        Ok(source)
+    }
+}
+
 /// Position of a tree passive in the lookup tables (`NodeIndexMapping.lua`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TimelessNodeIndex {
     /// Tree passive id.
     pub id: u32,
@@ -112,6 +152,7 @@ pub struct TimelessNodeIndex {
 
 /// Node index of the timeless jewel lookup tables.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TimelessIndex {
     /// Number of indexed passives.
     pub size: u32,

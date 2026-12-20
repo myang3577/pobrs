@@ -33,7 +33,9 @@ struct CommittedBundle {
     renamed_bases: Value,
     #[serde(default)]
     crucible: Map<String, Value>,
-    legion: Map<String, Value>,
+    legion: Value,
+    #[serde(default)]
+    timeless_index: Value,
 }
 
 #[test]
@@ -62,11 +64,9 @@ fn game_data_keys_match_the_committed_bundles() -> Result<(), String> {
                 Map::new()
             }
         };
-        assert_eq!(
-            bundle.legion.get("abyss_notable_names"),
-            Some(&Value::Object(names))
-        );
+        assert_eq!(jewels::legion(&dir, names)?, bundle.legion, "{game}");
         if game == Game::Poe1 {
+            assert_eq!(jewels::timeless_index(&dir)?, bundle.timeless_index);
             let mut crucible = Map::new();
             items::merge_crucible_uniques(&dir, &mut crucible)?;
             for key in ["caster_uniques", "minion_uniques"] {

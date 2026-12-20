@@ -7,3 +7,5 @@ mod crucible;
 mod enchantments;
 mod legion;
 mod tattoos;
+
+pub(crate) use legion::{extract_legion, fix_dat_errors};

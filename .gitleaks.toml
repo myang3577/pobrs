@@ -25,7 +25,7 @@ targetRules = ["square-access-token"]
 description = "Stat ids from src/Data of the pinned PathOfBuilding-PoE2 commit."
 condition = "AND"
 regexTarget = "secret"
-paths = ['^data/game-data-poe2\.json$', '^repoctl\.toml$']
+paths = ['^data/game-data-poe2\.json$', '^data-src/poe2/timeless/legion\.json$', '^repoctl\.toml$']
 regexes = ["^additional_thorns_critical_strike_chance_permyriad_per_50_tribute$", "^feral_invocation_gain_1_energy_per_X_mana_spent$", "^maximum_rage_per_50_tribute$", "^x_scrap_parts_become_1_ordnance$"]
 targetRules = ["generic-api-key"]
 

@@ -29,6 +29,9 @@ Rules:
 
 - Commit `Cargo.lock`. CI builds and tests with `--locked`.
 - CI runs `repoctl check`. It must pass before merge.
+- PR titles are conventional commits (`type(scope)!: description`): squash merges use them as
+  the commit title, and release-please reads them for the version and changelog. Stacked PRs put
+  the stack label first in the description: `feat(desktop): [Atlas 1/8] builds home page`.
 - Run `task parity` before a PR that changes an engine, a parser, or the data. CI does not run it.
   See `docs/parity.md`. A PR can add entries to `crates/pob-parity/ledger` when a pinned commit
   changes. An extraction pin change permits additions only for matrix cases of the affected game

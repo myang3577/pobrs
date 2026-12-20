@@ -2,7 +2,7 @@
 
 use gpui::{Modifiers, TestAppContext, point, px};
 
-use super::{numbered_lines, open_sized, scroll_y, selection, text};
+use super::{numbered_lines, open_sized, scroll_y, selection};
 
 const DOC_START: &str = if cfg!(target_os = "macos") {
     "cmd-up"
@@ -145,7 +145,7 @@ fn emacs_keys_move_between_lines_and_delete_to_the_paragraph_end(cx: &mut TestAp
 
     // The first Ctrl+K deletes to the line break, the second deletes the line break.
     cx.simulate_keystrokes("ctrl-k");
-    assert_eq!(text(&area, cx), "o\ntwo");
+    assert_eq!(super::text(&area, cx), "o\ntwo");
     cx.simulate_keystrokes("ctrl-k");
-    assert_eq!(text(&area, cx), "otwo");
+    assert_eq!(super::text(&area, cx), "otwo");
 }
