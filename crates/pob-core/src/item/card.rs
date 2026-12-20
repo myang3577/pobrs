@@ -90,6 +90,12 @@ pub struct CardNode {
 /// The computed content of an item card.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ItemCard {
+    /// The item type line above the properties, such as `Ezomyte Body Armour` (`PoE` 2). `None`
+    /// when the card of the game has no such line.
+    pub type_line: Option<String>,
+    /// Header badge markers that the item text does not give, such as `Mutated` for a unique of
+    /// Vaal origin (`PoE` 2).
+    pub badge_markers: Vec<String>,
     /// Weapon and armor values. Empty for other items.
     pub properties: Vec<CardProperty>,
     /// What a flask, charm, or tincture does when it is used. Empty for other items.

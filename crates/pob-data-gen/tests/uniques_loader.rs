@@ -80,3 +80,25 @@ fn a_base_has_flavour_text_only_when_the_export_writes_it() -> TestResult {
     assert!(saved.get("flavour_text").is_none());
     Ok(())
 }
+
+#[test]
+fn a_flavour_text_has_an_origin_only_when_the_export_writes_it() -> TestResult {
+    let tables = json!({
+        "game": "poe2", "upstream_commit": "test", "bases": [],
+        "flavour_text": [
+            {"id": "FourUniqueBodyStr2", "name": "Blackbraid", "origin": "Ezomyte", "text": ["An Ezomyte endures."]},
+            {"id": "FourUniqueJewel9", "name": "From Nothing", "text": ["Nothing"]},
+        ],
+    });
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(tables))?;
+    let origin = |name: &str| {
+        data.flavour_texts(name)
+            .next()
+            .map(|entry| entry.origin.clone())
+    };
+    assert_eq!(origin("Blackbraid"), Some(Some("Ezomyte".to_owned())));
+    assert_eq!(origin("From Nothing"), Some(None));
+    let saved = serde_json::to_value(&data.flavour_text[1])?;
+    assert!(saved.get("origin").is_none());
+    Ok(())
+}

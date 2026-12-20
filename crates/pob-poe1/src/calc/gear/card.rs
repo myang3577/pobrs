@@ -42,6 +42,8 @@ pub fn item_card(
     let base_attributes = [parsed.str_req, parsed.dex_req, parsed.int_req].map(f64::from);
     let lines = lines(&parsed);
     ItemCard {
+        type_line: None,
+        badge_markers: Vec::new(),
         properties: base.map_or_default(|base| properties(&item, base)),
         usage: base.map_or_default(|base| usage_lines(&parsed, base)),
         requirements: CardRequirements {

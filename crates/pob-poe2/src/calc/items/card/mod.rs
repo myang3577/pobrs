@@ -19,7 +19,7 @@ use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
-use self::flavour::flavour_text;
+use self::flavour::{flavour_entry, origin_badges, type_line};
 use self::usage::usage;
 use super::lines::parse_per_socket;
 use super::runes::RuneScaling;
@@ -49,9 +49,12 @@ pub fn item_card(
     let granted_skills = granted_skills(&item, data);
     let class_restriction = item.class_restriction.clone();
     let base = find_base(data, &item);
-    let flavour = flavour_text(&item, base, data);
+    let entry = flavour_entry(&item, base, data);
+    let badge_markers = origin_badges(entry);
+    let flavour = entry.map_or_default(|entry| entry.text.clone());
     let Some(base) = base else {
         return ItemCard {
+            badge_markers,
             lines,
             jewel_sockets,
             granted_skills,
@@ -86,6 +89,8 @@ pub fn item_card(
     }
     properties.extend(equipment_properties(&env, base));
     ItemCard {
+        type_line: Some(type_line(base, entry)),
+        badge_markers,
         properties,
         usage,
         requirements: CardRequirements {

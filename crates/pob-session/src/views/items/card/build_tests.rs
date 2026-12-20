@@ -116,3 +116,18 @@ fn a_card_shows_the_flavour_text_that_the_calculation_gives() {
     let item = ItemDisplay::parse(CARD_RAW, None).with_card(Some(&card), false);
     assert_eq!(item.flavour, card.flavour);
 }
+
+#[test]
+fn a_card_gives_the_type_line_and_more_badges() {
+    assert_eq!(ItemDisplay::parse(CARD_RAW, None).type_line, None);
+    let card = ItemCard {
+        type_line: Some("Vaal Quarterstaff".to_owned()),
+        badge_markers: vec!["Mutated".to_owned()],
+        ..computed_card()
+    };
+    let item = ItemDisplay::parse(CARD_RAW, None).with_card(Some(&card), false);
+    assert_eq!(item.type_line.as_deref(), Some("Vaal Quarterstaff"));
+    assert_eq!(item.badge_markers, ["Mutated"]);
+    let again = item.with_card(Some(&card), false);
+    assert_eq!(again.badge_markers, ["Mutated"]);
+}

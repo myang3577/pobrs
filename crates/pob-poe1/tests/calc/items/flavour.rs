@@ -13,6 +13,7 @@ fn flavour(id: &str, name: &str, text: &str) -> FlavourTextDef {
     FlavourTextDef {
         id: id.to_owned(),
         name: name.to_owned(),
+        origin: None,
         text: vec![text.to_owned()],
     }
 }

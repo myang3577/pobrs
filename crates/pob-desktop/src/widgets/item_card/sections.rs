@@ -78,6 +78,9 @@ pub(super) struct CardExtras {
 fn stats_block(display: &ItemDisplay, extras: CardExtras, theme: &Theme) -> Option<AnyElement> {
     let muted = theme.colors.text_muted;
     let mut lines = Vec::new();
+    if let Some(type_line) = &display.type_line {
+        lines.push(line(&[(type_line, muted)], theme.colors.text));
+    }
     if let Some(catalyst) = &display.catalyst {
         lines.push(line(
             &[("Catalyst: ", muted), (catalyst, rgb(VALUE).into())],

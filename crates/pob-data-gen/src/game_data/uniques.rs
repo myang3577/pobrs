@@ -65,6 +65,10 @@ pub struct FlavourTextDef {
     pub id: String,
     /// Name of the unique item.
     pub name: String,
+    /// `PoE` 2 origin that prefixes the item type line, such as `Ezomyte`. `None` when the
+    /// entry has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
     /// Lines of the text.
     pub text: Vec<String>,
 }

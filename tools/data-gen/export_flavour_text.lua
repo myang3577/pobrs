@@ -4,10 +4,13 @@
 return function(src, codec, array)
 	local str = codec.str
 	return array(dofile(src .. "/Data/FlavourText.lua"), function(entry)
+		-- Only PoE 2 entries have an origin.
+		local origin = entry.origin and ',"origin":' .. str(entry.origin) or ""
 		return string.format(
-			'{"id":%s,"name":%s,"text":%s}',
+			'{"id":%s,"name":%s%s,"text":%s}',
 			str(entry.id),
 			str(entry.name),
+			origin,
 			array(entry.text, str)
 		)
 	end)

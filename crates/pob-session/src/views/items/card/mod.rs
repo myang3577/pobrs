@@ -123,6 +123,8 @@ pub struct ItemDisplay {
     pub name: String,
     /// Base type line. Magic and Normal items have one name line only.
     pub base_type: Option<String>,
+    /// Item type line, for example `Ezomyte Body Armour`. Only the `PoE` 2 calculation gives it.
+    pub type_line: Option<String>,
     /// Influences, for example `Shaper`.
     pub influences: Vec<String>,
     /// Catalyst and its quality, for example `Fertile (+20%)`.
@@ -248,6 +250,7 @@ impl ItemDisplay {
             }),
             name: header.name,
             base_type: header.base_type,
+            type_line: None,
             influences: draft.influences,
             runes: draft.runes,
             properties: draft.properties,
@@ -308,7 +311,15 @@ impl ItemDisplay {
             });
             quality.into_iter().chain(computed).chain(own).collect()
         };
+        let mut badge_markers = self.badge_markers;
+        for marker in &card.badge_markers {
+            if !badge_markers.contains(marker) {
+                badge_markers.push(marker.clone());
+            }
+        }
         Self {
+            badge_markers,
+            type_line: card.type_line.clone(),
             enchants: section(CardSection::Enchant),
             implicits: section(CardSection::Implicit),
             explicits: section(CardSection::Explicit),
