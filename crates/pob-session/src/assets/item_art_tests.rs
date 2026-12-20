@@ -362,3 +362,31 @@ fn asset_store_handles_missing_poe1_manifest_silently_and_caches_poe2() -> TestR
     assert_eq!(first.as_ref(), &manifest);
     Ok(())
 }
+
+#[test]
+fn unique_art_aliases_resolve_in_the_committed_manifests() -> TestResult {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/assets");
+    for (game, names) in [
+        ("poe1", &["The Goddess Unleashed", "The Broken Elegy"][..]),
+        (
+            "poe2",
+            &["Byrnabas", "Splinter of Lorrata", "The Road Warrior"][..],
+        ),
+    ] {
+        let path = data.join(game).join(ITEM_ART_DIR).join("manifest.json");
+        let manifest: ItemArtManifest = serde_json::from_str(&fs::read_to_string(path)?)?;
+        for name in names {
+            let art = resolve_item_art(
+                &manifest,
+                &ItemArtQuery {
+                    is_unique: true,
+                    name: Some(name),
+                    ..ItemArtQuery::default()
+                },
+            );
+            // No `base_id`, so only a unique-name match returns art.
+            assert!(art.is_some(), "{game} {name} has no unique art");
+        }
+    }
+    Ok(())
+}

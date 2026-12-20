@@ -9,7 +9,7 @@ use pob_desktop::{DesktopApp, SessionController, StartupBuild};
 use pob_fixtures::DesktopFixture;
 
 use crate::shell::{open_shell, write_both_games};
-use crate::support::app::{init_app, new_fixture, open_app_window};
+use crate::support::app::{init_app, new_fixture, offline, open_app_window};
 use crate::support::text::replace_text;
 
 /// A Juggernaut with one Cleave group that has a support gem. The test game data has no gems, so
@@ -248,7 +248,7 @@ fn each_window_opens_the_dialog_of_its_own_build(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let _sessions = init_app(&fixture, data_dir, cx);
+    let _sessions = init_app(&fixture, data_dir, offline(), cx);
     let (first_app, first_session, first) =
         open_app_window(Game::Poe1, StartupBuild::LastBuild, cx);
     import(&first_session, BUILD_XML, first);

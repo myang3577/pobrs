@@ -30,6 +30,7 @@ fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
         orbit_index: Some(node.orbit_index),
         out_edges: Vec::new(),
         in_edges: Vec::new(),
+        connection_orbits: BTreeMap::new(),
         stats: Vec::new(),
         grant_passive_points: 0,
         mastery_effect_ids: Vec::new(),

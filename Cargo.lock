@@ -4591,12 +4591,12 @@ dependencies = [
  "pob-format",
  "pob-mcp",
  "pob-session",
+ "pob-trade",
  "pob-tree-model",
  "rubigo",
  "rustc-hash 2.1.3",
  "serde",
  "serde_json",
- "skrifa 0.50.0",
  "tiny-skia",
  "winreg",
 ]

@@ -21,8 +21,6 @@ pub enum DrawItem {
     Stroke(Stroke),
     /// Fills a shape.
     Fill(Fill),
-    /// Draws a line of text.
-    Text(TextLabel),
 }
 
 /// A whole image repeated over the view, as a pattern that pans with the tree.
@@ -225,20 +223,5 @@ pub struct Fill {
     /// The shape.
     pub shape: Shape,
     /// The fill color.
-    pub color: Rgba,
-}
-
-/// A line of text centered on a point.
-#[derive(Debug, Clone, PartialEq)]
-pub struct TextLabel {
-    /// The text.
-    pub text: String,
-    /// The center of the text box.
-    pub center: Point,
-    /// The font size.
-    pub size: f64,
-    /// The font weight, as CSS `font-weight`.
-    pub weight: u16,
-    /// The text color.
     pub color: Rgba,
 }

@@ -100,14 +100,6 @@ pub(crate) fn item_bounds(item: &DrawItem, glow_reach: f64) -> Option<Bounds> {
                 .map(|bounds| bounds.grown(reach))
         }
         DrawItem::Fill(fill) => shape_bounds(&fill.shape).map(|bounds| bounds.grown(1.0)),
-        DrawItem::Text(label) => {
-            let chars = f64::from(u32::try_from(label.text.chars().count()).unwrap_or(u32::MAX));
-            let half = Size::new(chars * label.size * 0.4 + 2.0, label.size);
-            Some(Bounds {
-                min: Point::new(label.center.x - half.width, label.center.y - half.height),
-                max: Point::new(label.center.x + half.width, label.center.y + half.height),
-            })
-        }
     }
 }
 

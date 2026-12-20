@@ -19,7 +19,7 @@ pub use self::frame::BasePointer;
 use self::frame::Frame;
 pub use self::items::{
     DrawItem, Fill, Glow, OrbitConnector, Segment, Shape, SpriteDraw, StraightConnector, Stroke,
-    TextLabel, TileFill,
+    TileFill,
 };
 pub use self::rings::{RING_FRAME_MS, has_turning_rings};
 use crate::scene::TreeScene;
@@ -91,7 +91,6 @@ impl DrawList {
         nodes::push_node_effects(out, frame);
         edges::push_edges(out, frame);
         edges::push_class_start_path(out, frame);
-        marks::push_ascendancy_labels(out, frame);
         for node in frame.graph.nodes() {
             if frame.is_shown(node.id) {
                 nodes::push_node(out, frame, node);
