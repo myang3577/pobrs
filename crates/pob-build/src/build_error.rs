@@ -48,6 +48,12 @@ pub enum BuildError {
     Storage(String),
     /// The caller canceled the calculation with a [`crate::CancelToken`].
     Canceled,
+    /// The build is for another game version than the live one, and the open did not convert it
+    /// (upstream `buildMode:OpenConversionPopup`).
+    OldGameVersion {
+        /// Display name of the tree version that a conversion names, such as `3.30`.
+        convert_to: String,
+    },
 }
 
 impl fmt::Display for BuildError {
@@ -80,6 +86,10 @@ impl fmt::Display for BuildError {
             Self::InvalidInput(message) => write!(f, "invalid input: {message}"),
             Self::Storage(message) => f.write_str(message),
             Self::Canceled => f.write_str("the calculation was canceled"),
+            Self::OldGameVersion { convert_to } => write!(
+                f,
+                "the build is for another game version; convert it to {convert_to} to open it"
+            ),
         }
     }
 }

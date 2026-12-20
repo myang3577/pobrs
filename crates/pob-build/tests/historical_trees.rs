@@ -5,7 +5,10 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::OnceLock;
 
-use pob_build::{BuildState, GameData, active_spec, evaluate_build, tree_versions};
+use pob_build::{
+    BuildError, BuildState, GameData, ImportTarget, OldVersion, active_spec, evaluate_build,
+    tree_versions,
+};
 use pob_core::Game;
 use pob_data_gen::tree::NodeKind;
 
@@ -156,5 +159,38 @@ fn the_version_list_has_every_tree_in_upstream_order() -> TestResult {
     assert_eq!(labels.last(), Some(&"3.30"));
     // A variant of the target tree is not older (upstream `TreeTab:SetActiveSpec`).
     assert!(!versions.is_older());
+    Ok(())
+}
+
+/// Upstream `buildMode:Init` asks before it opens a build made before 3.0, and its conversion
+/// changes only `targetVersion`: the spec stays on its 2.6 tree.
+#[test]
+fn a_build_made_before_3_0_opens_on_its_tree_after_the_conversion() -> TestResult {
+    let game_data = poe1_data()?;
+    let (xml, next) = marauder_build(game_data, "2_6")?;
+    let xml = xml.replace("targetVersion=\"3_0\"", "targetVersion=\"2_6\"");
+    let mut state = BuildState::new();
+    state.load_game_data(game_data.clone());
+    let asked = state.import_build_to(&xml, ImportTarget::New, None, OldVersion::Ask);
+    assert!(matches!(
+        asked,
+        Err(BuildError::OldGameVersion { ref convert_to }) if convert_to.as_str() == "3.30"
+    ));
+    assert!(state.active_build().is_none());
+
+    state.import_build_to(&xml, ImportTarget::New, None, OldVersion::Convert)?;
+    let converted = state.active_build().ok_or("no build")?.clone();
+    assert_eq!(converted.meta.target_version.as_deref(), Some("3_0"));
+    let spec = active_spec(&converted).ok_or("no spec")?;
+    assert_eq!(spec.tree_version.as_deref(), Some("2_6"));
+    assert!(spec.nodes.contains(&next));
+
+    let (unconverted, _) = imported(game_data, "2_6")?;
+    let mut unconverted = unconverted.active_build().ok_or("no build")?.clone();
+    unconverted.meta.target_version = Some("3_0".to_owned());
+    assert_eq!(
+        converted, unconverted,
+        "the conversion changes only the game version"
+    );
     Ok(())
 }

@@ -18,9 +18,9 @@ use pob_fixtures::DesktopFixture;
 
 pub(crate) use support::{new_fixture, open_shell, write_both_games};
 
-pub(crate) const POE1_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
-pub(crate) const POE2_XML: &str = r#"<PathOfBuilding2><Build level="90" className="Sorceress"/><Tree activeSpec="1"><Spec treeVersion="1_0" classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"/></Skills><Items activeItemSet="1"><ItemSet id="1"/></Items><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#;
-pub(crate) const OTHER_XML: &str = r#"<PathOfBuilding><Build level="42" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
+pub(crate) const POE1_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="90" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
+pub(crate) const POE2_XML: &str = r#"<PathOfBuilding2><Build targetVersion="0_1" level="90" className="Sorceress"/><Tree activeSpec="1"><Spec treeVersion="1_0" classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"/></Skills><Items activeItemSet="1"><ItemSet id="1"/></Items><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#;
+pub(crate) const OTHER_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="42" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
 
 /// A shell with the game data of both games, on the Import/Export tab.
 pub(crate) fn open_import<'a>(

@@ -11,14 +11,14 @@ use crate::tabs::TabId;
 use crate::tabs::test_shell::{TestShell, open_test_shell};
 use crate::tabs::test_support::{new_fixture, open_shell};
 
-const GROUP_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder" mainSocketGroup="1"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree><Items activeItemSet="1"><Item id="1">Rarity: RARE
+const GROUP_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="90" className="Marauder" mainSocketGroup="1"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree><Items activeItemSet="1"><Item id="1">Rarity: RARE
 Doom Crown
 Hubris Circlet
 +50 to maximum Life</Item><ItemSet id="1"><Slot name="Helmet" itemId="1"/></ItemSet></Items><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" slot="Helmet"><Gem nameSpec="Fireball" level="20" quality="0" enabled="true" count="1"/></Skill></SkillSet></Skills></PathOfBuilding>"#;
 
 /// A Precursor's Emblem in Ring 1 on its `Topaz Ring` variant. The base line of the text is
 /// `Prismatic Ring`, so only the resolved base shows the variant base.
-const EMBLEM_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder" mainSocketGroup="1"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree><Items activeItemSet="1"><Item id="1">Rarity: UNIQUE
+const EMBLEM_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="90" className="Marauder" mainSocketGroup="1"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree><Items activeItemSet="1"><Item id="1">Rarity: UNIQUE
 Precursor's Emblem
 Prismatic Ring
 Variant: Topaz Ring

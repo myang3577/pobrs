@@ -2,6 +2,7 @@
 
 mod build_link;
 mod build_sites;
+mod game_version;
 mod import_link;
 mod input_check;
 mod legacy_config;
@@ -20,6 +21,8 @@ use crate::evaluate::{evaluate_with_auto_level, sync_granted_groups};
 use crate::{BuildError, GameData, UnifiedCalcOutput};
 
 pub use build_link::{BuildLink, find_build_link, is_build_site_url};
+pub use game_version::OldVersion;
+pub(crate) use game_version::{live_target_version, settle_target_version};
 pub use import_link::ImportTarget;
 pub(crate) use import_link::set_import_link;
 pub use input_check::{BuildInputKind, check_build_input};
