@@ -58,11 +58,7 @@ fn compares_descriptions_by_stats_and_order() -> Result<(), String> {
         description(&["b", "c"], "B changed"),
         description(&["a"], "A again"),
     ]);
-    let diffs = compare_rows(
-        &rows(game, &extracted)?,
-        &rows(game, &upstream)?,
-        |_, _, _| false,
-    );
+    let diffs = compare_json_rows(&rows(game, &extracted)?, &rows(game, &upstream)?);
     let id = |key: &str| format!("poe1/stat_descriptions/skill_stat_descriptions/{key}");
     let kinds: Vec<_> = diffs
         .iter()

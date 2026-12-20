@@ -9,10 +9,11 @@ use pob_core::Game;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::compare::rows::{self, Rows};
-use super::compare::{FieldDiffs, ItemDiff};
+use super::compare::{FieldDiffs, ItemDiff, Rows, compare_json_rows_with};
 use super::{DataParityReport, check_table_parity};
 use crate::extract::pins::ExtractedTable;
+
+const STAT_ORDER: &str = "statOrder";
 
 #[derive(Deserialize)]
 pub(in crate::extract) struct ModsTable {
@@ -59,12 +60,8 @@ pub(in crate::extract) fn check_mods_parity(
     )
 }
 
-const STAT_ORDER: &str = "statOrder";
-
 fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff> {
-    let mut diffs = rows::compare_rows(extracted, upstream, |key, ext, up| {
-        key == STAT_ORDER && stat_order::same_line_ranks(ext, up)
-    });
+    let mut diffs = compare_json_rows_with(extracted, upstream, mod_field_equal);
     let orders: Vec<_> = extracted
         .iter()
         .filter_map(|(id, ext)| {
@@ -91,11 +88,20 @@ fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff>
     diffs
 }
 
+fn mod_field_equal(key: &str, ext: Option<&Value>, up: Option<&Value>) -> bool {
+    ext == up
+        || key == STAT_ORDER
+            && ext
+                .zip(up)
+                .is_some_and(|(ext, up)| stat_order::same_line_ranks(ext, up))
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::extract::data_parity::compare::diff_json_fields;
 
     #[test]
     fn compares_fields_by_pool_and_mod_id() {
@@ -115,8 +121,14 @@ mod tests {
             diffs["poe2/mods/ModFlask/FlaskRecovery1"].fields,
             FieldDiffs::from([("level".to_owned(), [json!(8), json!(9)])]),
         );
-        let one = |order| Rows::from([("A".to_owned(), json!({ "statOrder": [order] }))]);
-        assert!(compare_rows(&one(json!(2.0)), &one(json!(2))).is_empty());
+        assert!(
+            diff_json_fields(
+                &json!({"statOrder": [2.0]}),
+                &json!({"statOrder": [2]}),
+                mod_field_equal,
+            )
+            .is_empty()
+        );
     }
 
     #[test]

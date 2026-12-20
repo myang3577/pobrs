@@ -1,4 +1,4 @@
-//! Compares two tables of JSON rows by row ID and top-level field.
+//! Generic field-by-field row comparison for JSON-projected game data tables.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,18 +9,30 @@ use super::{FieldDiffs, ItemDiff};
 /// JSON rows by ledger entry ID.
 pub(in crate::extract::data_parity) type Rows = BTreeMap<String, Value>;
 
-/// The rows that differ. `equivalent(field, extracted, upstream)` tells whether two different
-/// values of a field are the same for `pobrs`.
-pub(in crate::extract::data_parity) fn compare_rows(
+/// Compares two maps of `id -> JSON object` field by field using exact JSON equality.
+#[must_use]
+pub(in crate::extract::data_parity) fn compare_json_rows(
     extracted: &Rows,
     upstream: &Rows,
-    equivalent: impl Fn(&str, &Value, &Value) -> bool,
+) -> BTreeMap<String, ItemDiff> {
+    compare_json_rows_with(extracted, upstream, |_, ext, up| ext == up)
+}
+
+/// Compares two maps of `id -> JSON object` field by field, using `field_equal` to decide
+/// whether a field's extracted and upstream values match.
+#[must_use]
+pub(in crate::extract::data_parity) fn compare_json_rows_with(
+    extracted: &Rows,
+    upstream: &Rows,
+    field_equal: impl Fn(&str, Option<&Value>, Option<&Value>) -> bool,
 ) -> BTreeMap<String, ItemDiff> {
     let ids: BTreeSet<_> = extracted.keys().chain(upstream.keys()).collect();
     ids.into_iter()
         .filter_map(|id| {
             let (kind, fields) = match (extracted.get(id), upstream.get(id)) {
-                (Some(ext), Some(up)) => ("field_mismatch", diff_fields(ext, up, &equivalent)),
+                (Some(ext), Some(up)) => {
+                    ("field_mismatch", diff_json_fields(ext, up, &field_equal))
+                }
                 (None, Some(up)) => ("missing_in_extracted", row_diff(Value::Null, up.clone())),
                 (Some(ext), None) => ("extra_in_extracted", row_diff(ext.clone(), Value::Null)),
                 (None, None) => return None,
@@ -42,29 +54,24 @@ fn row_diff(extracted: Value, upstream: Value) -> FieldDiffs {
     FieldDiffs::from([("row".to_owned(), [extracted, upstream])])
 }
 
-fn diff_fields(
+pub(in crate::extract::data_parity) fn diff_json_fields(
     extracted: &Value,
     upstream: &Value,
-    equivalent: &impl Fn(&str, &Value, &Value) -> bool,
+    field_equal: impl Fn(&str, Option<&Value>, Option<&Value>) -> bool,
 ) -> FieldDiffs {
-    let (Some(extracted_fields), Some(upstream_fields)) =
-        (extracted.as_object(), upstream.as_object())
-    else {
-        return row_diff(extracted.clone(), upstream.clone());
+    let (Some(ext_obj), Some(up_obj)) = (extracted.as_object(), upstream.as_object()) else {
+        return if extracted == upstream {
+            FieldDiffs::new()
+        } else {
+            row_diff(extracted.clone(), upstream.clone())
+        };
     };
-    let keys: BTreeSet<_> = extracted_fields
-        .keys()
-        .chain(upstream_fields.keys())
-        .collect();
+    let keys: BTreeSet<_> = ext_obj.keys().chain(up_obj.keys()).collect();
     keys.into_iter()
         .filter_map(|key| {
-            let ext = extracted_fields.get(key);
-            let up = upstream_fields.get(key);
-            let same = ext == up
-                || ext
-                    .zip(up)
-                    .is_some_and(|(ext, up)| equivalent(key, ext, up));
-            (!same).then(|| {
+            let ext = ext_obj.get(key);
+            let up = up_obj.get(key);
+            (!field_equal(key, ext, up)).then(|| {
                 (
                     key.clone(),
                     [

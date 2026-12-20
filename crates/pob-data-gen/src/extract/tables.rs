@@ -1,7 +1,6 @@
 //! Shared typed `.datc64` table helpers used by game-file table extractors.
 
 use std::collections::HashMap;
-use std::path::Path;
 
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema, Value};
@@ -9,19 +8,12 @@ use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema, Value};
 use crate::assets::game_files::GameInstall;
 pub(crate) use crate::assets::game_files::{key as col_key, text as col_str};
 
-/// Opens a local game install after checking its `client_build`, and parses `spec.lua`.
+/// Opens a local game install after checking its `client_build`, and loads its `.datc64` schema.
 pub(crate) fn open_game_install(
     game: Game,
-    install: &Path,
-    spec_path: &Path,
-    expected_build: u32,
+    install: &GameInstall,
 ) -> Result<(GameFiles, SpecSchema), String> {
-    let open = GameInstall {
-        install: install.to_path_buf(),
-        spec: spec_path.to_path_buf(),
-        client_build: expected_build,
-    }
-    .open(game)?;
+    let open = install.open(game)?;
     Ok((open.files, open.schema))
 }
 
@@ -165,6 +157,17 @@ pub(crate) fn count_by_key(
     Ok(map)
 }
 
+/// Resolves `(BaseItemTypes.Id, BaseItemTypes.Name)` from a row's `BaseItemType` key column.
+pub(crate) fn base_id_and_name(
+    row: DatRow<'_>,
+    base_items: &DatTable,
+) -> Result<Option<(String, String)>, String> {
+    let Some(base) = col_key(row, "BaseItemType")?.and_then(|key| base_items.row(key)) else {
+        return Ok(None);
+    };
+    Ok(Some((col_str(base, "Id")?, col_str(base, "Name")?)))
+}
+
 /// Decodes a `UTF-16LE` game text file (`.it`, `.csd`), stripping a leading `BOM` if present.
 pub(crate) fn decode_utf16_le(bytes: &[u8]) -> Result<String, String> {
     if !bytes.len().is_multiple_of(2) {
@@ -182,4 +185,47 @@ pub(crate) fn decode_utf16_le(bytes: &[u8]) -> Result<String, String> {
     Ok(char::decode_utf16(units)
         .map(|ch| ch.unwrap_or(char::REPLACEMENT_CHARACTER))
         .collect())
+}
+
+#[cfg(test)]
+pub(crate) fn test_dat_col(
+    name: &str,
+    ty: pob_game_files::ColumnType,
+    list: bool,
+) -> pob_game_files::DatColumn {
+    pob_game_files::DatColumn {
+        name: name.to_owned(),
+        ty,
+        list,
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn with_synthetic_tables<T>(
+    game: Game,
+    tag: &str,
+    tables: &[(&str, &[pob_game_files::DatColumn], Vec<u8>)],
+    run: impl FnOnce(&GameFiles, &SpecSchema) -> Result<T, String>,
+) -> Result<T, String> {
+    let folder = table_folder(game);
+    let schema_refs: Vec<(&str, &[pob_game_files::DatColumn])> = tables
+        .iter()
+        .map(|(name, cols, _)| (*name, *cols))
+        .collect();
+    let owned: Vec<(String, &[u8])> = tables
+        .iter()
+        .map(|(name, _, bytes)| (format!("{folder}/{name}.datc64"), bytes.as_slice()))
+        .collect();
+    let file_refs: Vec<(&str, &[u8])> = owned.iter().map(|(p, b)| (p.as_str(), *b)).collect();
+    let dir = pob_game_files::testing::temp_dir(tag).map_err(|err| err.to_string())?;
+    pob_game_files::testing::write_install(
+        &dir,
+        pob_game_files::testing::Layout::Folder,
+        &file_refs,
+    )
+    .map_err(|err| err.to_string())?;
+    let files = GameFiles::open(&dir).map_err(|err| err.to_string())?;
+    let res = run(&files, &SpecSchema::from_tables(&schema_refs));
+    let _ = std::fs::remove_dir_all(&dir);
+    res
 }

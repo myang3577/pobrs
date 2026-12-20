@@ -43,6 +43,15 @@ local function load(src, file)
 	return dofile(src .. "/Data/" .. file .. ".lua")
 end
 
+local function load_json(path)
+	local file = assert(io.open(path))
+	local raw = file:read("*a")
+	file:close()
+	local decoded, _, err = require("dkjson").decode(raw)
+	assert(decoded, err)
+	return decoded
+end
+
 local function add_all(list, source, tbl, change)
 	for _, id in ipairs(sorted_keys(tbl)) do
 		local mod = change(tbl[id], id)
@@ -104,7 +113,7 @@ local function poe1_sources(src, load_mods)
 		-- The variants for a Unique Enemy or a Pinnacle Boss belong to the group of the modifier.
 		return with(mod, { group = mod.group:gsub("PinnaclePresence", ""):gsub("UniquePresence", "") })
 	end)
-	add_essences(list, load(src, "Essence"), function(id)
+	add_essences(list, load_json(assert(os.getenv("ESSENCES_IN"), "set ESSENCES_IN")), function(id)
 		return explicit[id]
 	end)
 	add_all(list, "veiled", load_mods("ModVeiled"), same)
@@ -163,7 +172,7 @@ local function poe2_sources(src, load_mods)
 	add_glimpse_of_chaos(list, corrupted, function(mod)
 		return mod.type == "SpecialCorrupted"
 	end)
-	add_essences(list, load(src, "Essence"), function(id)
+	add_essences(list, load_json(assert(os.getenv("ESSENCES_IN"), "set ESSENCES_IN")), function(id)
 		return item[id] or exclusive[id]
 	end)
 	add_all(list, "desecrated", load_mods("ModVeiled"), function(mod)
@@ -173,7 +182,11 @@ local function poe2_sources(src, load_mods)
 			end
 		end
 	end)
-	add_emotions(list, load(src, "LiquidEmotions"), load_mods("ModJewel"))
+	add_emotions(
+		list,
+		load_json(assert(os.getenv("LIQUID_EMOTIONS_IN"), "set LIQUID_EMOTIONS_IN")),
+		load_mods("ModJewel")
+	)
 	return list
 end
 

@@ -4,9 +4,17 @@
 pub mod bases;
 #[cfg(feature = "game-files")]
 pub mod cli;
+#[cfg(feature = "game-files")]
+mod costs;
 pub mod data_parity;
 #[cfg(feature = "game-files")]
 mod descriptions;
+#[cfg(feature = "game-files")]
+mod essence;
+#[cfg(feature = "game-files")]
+mod flavour_text;
+#[cfg(feature = "game-files")]
+mod liquid_emotions;
 #[cfg(feature = "game-files")]
 mod mods;
 pub mod pins;

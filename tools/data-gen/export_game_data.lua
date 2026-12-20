@@ -739,15 +739,6 @@ file:write(',\n"legion":', legion_json)
 if index_json then
 	file:write(',\n"timeless_index":', index_json)
 end
-file:write(',\n"flavour_text":', dofile(script_dir .. "/export_flavour_text.lua")(src, codec, array))
--- `Data/Costs.lua`: the resources of skill costs, in the order that gem tooltips list them.
-file:write(',\n"costs":', array(dofile(src .. "/Data/Costs.lua"), function(cost)
-	return obj({
-		{ "resource", str(cost.Resource) },
-		{ "text", str(cost.ResourceString) },
-		{ "divisor", num(cost.Divisor) },
-	})
-end))
 file:write(',\n"boss_skills":', dofile(script_dir .. "/export_boss_skills.lua")(src, codec))
 file:write(',\n"config_options":', dofile(script_dir .. "/export_config_options.lua")(codec, game, script_dir))
 file:write("\n}\n")

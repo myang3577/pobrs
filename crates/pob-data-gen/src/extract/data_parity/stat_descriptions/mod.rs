@@ -10,7 +10,7 @@ use std::path::Path;
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::compare::rows::{Rows, compare_rows};
+use super::compare::{Rows, compare_json_rows};
 use super::{DataParityReport, check_table_parity};
 use crate::extract::pins::ExtractedTable;
 use crate::stat_descriptions::{StatDescriptionScope, StatDescriptions};
@@ -24,7 +24,7 @@ pub(in crate::extract) fn check_stat_descriptions_parity(
 ) -> Result<DataParityReport, String> {
     let extracted = rows(game, extracted)?;
     let upstream = rows(game, upstream)?;
-    let diffs = compare_rows(&extracted, &upstream, |_, _, _| false);
+    let diffs = compare_json_rows(&extracted, &upstream);
     check_table_parity(
         game,
         ExtractedTable::StatDescriptions,

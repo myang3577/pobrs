@@ -2,7 +2,7 @@
 
 mod fields;
 #[cfg(feature = "game-files")]
-pub(super) mod rows;
+mod rows;
 #[cfg(test)]
 mod tests;
 
@@ -15,6 +15,10 @@ use serde_json::{Value, json};
 use crate::game_data::BaseItemDef;
 
 use fields::diff_base_fields;
+#[cfg(all(test, feature = "game-files"))]
+pub(in crate::extract::data_parity) use rows::diff_json_fields;
+#[cfg(feature = "game-files")]
+pub(in crate::extract::data_parity) use rows::{Rows, compare_json_rows, compare_json_rows_with};
 #[cfg(test)]
 pub(super) use tests::test_ring_base;
 

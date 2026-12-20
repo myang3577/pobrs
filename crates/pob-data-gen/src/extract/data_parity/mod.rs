@@ -7,6 +7,8 @@ mod ledger;
 #[cfg(feature = "game-files")]
 pub(super) mod mods;
 #[cfg(feature = "game-files")]
+pub(super) mod small;
+#[cfg(feature = "game-files")]
 pub(super) mod stat_descriptions;
 
 use std::collections::BTreeMap;

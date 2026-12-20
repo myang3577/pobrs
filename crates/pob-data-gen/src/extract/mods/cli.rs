@@ -18,15 +18,10 @@ pub(in crate::extract) fn read_mods_table(path: &str) -> Result<ModsTable, Strin
 pub(in crate::extract) fn run_export_mods(
     game: Game,
     install: &str,
-    spec: &str,
     client_build: u32,
     out_path: &str,
 ) -> Result<(Value, Option<String>), String> {
-    let install = GameInstall {
-        install: PathBuf::from(install),
-        spec: PathBuf::from(spec),
-        client_build,
-    };
+    let install = GameInstall::vendored(PathBuf::from(install), client_build);
     let mods = super::extract_mods(game, &install)?;
     let text = serde_json::to_string(&mods)
         .map_err(|error| format!("failed to serialize mods: {error}"))?;

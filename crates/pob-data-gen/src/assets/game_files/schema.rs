@@ -1,0 +1,191 @@
+//! Vendored `.datc64` table schemas for `PoE` 1 and `PoE` 2 and the sync-time `spec.lua` converter.
+
+use std::fs;
+use std::path::Path;
+
+use pob_core::Game;
+use pob_game_files::SpecSchema;
+
+use crate::assets::export::replace_file_atomic;
+
+const POE1_SCHEMA_JSON: &str = include_str!("../../../schemas/poe1.json");
+const POE2_SCHEMA_JSON: &str = include_str!("../../../schemas/poe2.json");
+
+/// Loads the vendored `.datc64` JSON schema for `game`.
+///
+/// # Errors
+///
+/// Returns an error if the embedded schema JSON fails to parse.
+pub fn vendored_schema(game: Game) -> Result<SpecSchema, String> {
+    let text = match game {
+        Game::Poe1 => POE1_SCHEMA_JSON,
+        Game::Poe2 => POE2_SCHEMA_JSON,
+    };
+    SpecSchema::from_json(text)
+        .map_err(|err| format!("failed to parse vendored {game} schema: {err}"))
+}
+
+/// Converts an upstream `src/Export/spec.lua` file into a vendored JSON schema file and returns
+/// `(table_count, column_count)`.
+///
+/// # Errors
+///
+/// Returns an error if reading `spec_lua_path`, parsing Lua table definitions, encoding JSON, or
+/// writing `out_json_path` fails.
+pub fn convert_spec_lua_to_json(
+    spec_lua_path: &Path,
+    out_json_path: &Path,
+) -> Result<(usize, usize), String> {
+    let lua = fs::read_to_string(spec_lua_path)
+        .map_err(|err| format!("failed to read {}: {err}", spec_lua_path.display()))?;
+    let schema = SpecSchema::parse_lua(&lua)
+        .map_err(|err| format!("failed to parse {}: {err}", spec_lua_path.display()))?;
+    let json = schema
+        .to_json()
+        .map_err(|err| format!("failed to encode schema JSON: {err}"))?;
+    replace_file_atomic(out_json_path, &json)?;
+    Ok((schema.table_count(), schema.column_count()))
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::Game;
+    use pob_game_files::SpecSchema;
+
+    use super::vendored_schema;
+
+    const POE1_TABLES: &[(&str, &[&str])] = &[
+        ("ActiveSkills", &["Id", "DisplayName"]),
+        ("AlternatePassiveAdditions", &["Id", "Stat1", "Stat2"]),
+        (
+            "AlternatePassiveSkills",
+            &["Id", "Random", "Stat1", "Stat2", "Stat3", "Stat4"],
+        ),
+        ("ArmourTypes", &["BaseItemType"]),
+        ("AtlasExiles", &["CitadelName"]),
+        ("BaseItemTypes", &["Id", "Name", "ItemVisualIdentityKey"]),
+        ("BuffDefinitions", &["Id"]),
+        ("BuffTemplates", &["Stats"]),
+        ("ClientStrings", &["Id", "Text"]),
+        ("ComponentAttributeRequirements", &["BaseItemType"]),
+        ("ComponentCharges", &["BaseItemType"]),
+        ("CostTypes", &["Resource", "ResourceString", "Divisor"]),
+        ("ElderGuardians", &["Name"]),
+        ("Essences", &["BaseItemType", "Tier", "AmuletMod"]),
+        ("FishingHookTypes", &["Name"]),
+        ("FishingLureTypes", &["Name"]),
+        ("Flasks", &["BaseItemType"]),
+        ("FlavourText", &["Id", "Text"]),
+        ("GemEffects", &["Id", "GrantedEffect"]),
+        ("GrantedEffects", &["Id"]),
+        ("GrantedEffectsPerLevel", &["GrantedEffect", "Level"]),
+        ("IndexableNonActiveSupportGems", &["SupportGem"]),
+        ("ItemClasses", &["Id", "Name"]),
+        ("ItemVisualIdentity", &["Id", "DDSFile"]),
+        ("MinionDoublingStatTypes", &["Name"]),
+        ("ModFamily", &["Id"]),
+        ("ModType", &["Id"]),
+        ("Mods", &["Id", "Name", "Level", "Domain"]),
+        ("PassiveJewelRadii", &["Name"]),
+        ("ShaperApparitionAbility", &["Name"]),
+        ("ShieldTypes", &["BaseItemType"]),
+        ("SkillGems", &["BaseItemType", "GemVariants"]),
+        ("Stats", &["Id"]),
+        ("Tags", &["Id"]),
+        ("Tinctures", &["BaseItemType"]),
+        (
+            "UniqueStashLayout",
+            &["WordsKey", "ItemVisualIdentity", "IsAlternateArt"],
+        ),
+        ("WeaponTypes", &["BaseItemType"]),
+        ("Words", &["Text", "Text2"]),
+    ];
+
+    const POE2_TABLES: &[(&str, &[&str])] = &[
+        ("ActiveSkills", &["Id", "DisplayName", "Icon"]),
+        ("ArmourTypes", &["BaseItemType"]),
+        ("AttributeRequirements", &["BaseType"]),
+        ("BaseItemTypes", &["Id", "Name", "ItemVisualIdentityKey"]),
+        ("BuffDefinitions", &["Id"]),
+        ("CharacterSkillDisplayMods", &["Mod"]),
+        ("ComponentCharges", &["BaseItemType"]),
+        ("CostTypes", &["Resource", "ResourceString", "Divisor"]),
+        (
+            "EssenceMods",
+            &["Essence", "TargetItemCategory", "Mod1", "Mod2"],
+        ),
+        ("EssenceTargetItemCategories", &["ItemClasses"]),
+        ("Essences", &["BaseItemType"]),
+        ("Flasks", &["BaseItemType"]),
+        ("FlavourText", &["Id", "Text"]),
+        ("GemEffects", &["Id", "GrantedEffect"]),
+        ("GrantedEffects", &["Id"]),
+        ("ItemClasses", &["Id", "Name"]),
+        ("ItemExperiencePerLevel", &["ItemExperienceType"]),
+        ("ItemInherentSkills", &["BaseItemType"]),
+        ("ItemSpirit", &["BaseItemType"]),
+        ("ItemVisualIdentity", &["Id", "DDSFile"]),
+        (
+            "LiquidEmotionOutcomes",
+            &[
+                "BaseItemType",
+                "RadiusJewel",
+                "RubyPrefix",
+                "RubySuffix",
+                "SapphirePrefix",
+                "SapphireSuffix",
+                "EmeraldPrefix",
+                "EmeraldSuffix",
+                "DiamondPrefix",
+                "DiamondSuffix",
+            ],
+        ),
+        ("ModFamily", &["Id"]),
+        ("ModType", &["Id"]),
+        ("Mods", &["Id", "Name", "Level", "Domain"]),
+        ("MonsterCategories", &["Type", "HudImage"]),
+        ("Origin", &["Id"]),
+        ("ShieldTypes", &["BaseItemType"]),
+        ("SkillGems", &["BaseItemType", "GemEffects", "HoverImage"]),
+        ("Stats", &["Id"]),
+        ("Tags", &["Id"]),
+        ("UniqueOrigins", &["Unique", "Origin"]),
+        (
+            "UniqueStashLayout",
+            &["WordsKey", "ItemVisualIdentity", "IsAlternateArt"],
+        ),
+        ("UtilityFlaskBuffs", &["BuffDefinitionsKey"]),
+        ("WeaponTypes", &["BaseItemType"]),
+        ("Words", &["Text", "Text2"]),
+    ];
+
+    fn assert_tables(
+        game: Game,
+        schema: &SpecSchema,
+        required: &[(&str, &[&str])],
+    ) -> Result<(), String> {
+        if schema.table_count() == 0 {
+            return Err(format!("{game} vendored schema is empty"));
+        }
+        for &(table, columns) in required {
+            let cols = schema
+                .columns(table)
+                .map_err(|err| format!("{game} vendored schema lacks table {table}: {err}"))?;
+            for &col in columns {
+                if !cols.iter().any(|c| c.name == col) {
+                    return Err(format!(
+                        "{game} vendored schema table {table} lacks column {col}"
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn vendored_schemas_cover_all_extractor_tables() -> Result<(), String> {
+        assert_tables(Game::Poe1, &vendored_schema(Game::Poe1)?, POE1_TABLES)?;
+        assert_tables(Game::Poe2, &vendored_schema(Game::Poe2)?, POE2_TABLES)?;
+        Ok(())
+    }
+}
