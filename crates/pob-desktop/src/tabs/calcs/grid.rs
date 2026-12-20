@@ -199,7 +199,7 @@ impl CalcsTab {
             .collect();
         let details_collapsed = details.as_ref().map(|_| self.details_collapsed(cx));
         let layout = self.grid.layout(details_collapsed, &sections);
-        let search = self.search_text(cx);
+        let search = self.search_query(cx);
         let mut area = div()
             .relative()
             .w_full()

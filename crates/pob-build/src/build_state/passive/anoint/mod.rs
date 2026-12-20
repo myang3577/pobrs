@@ -6,6 +6,7 @@
 
 mod candidates;
 mod power_stat;
+mod search;
 mod types;
 
 #[cfg(test)]
@@ -23,8 +24,11 @@ use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 pub use power_stat::PowerStat;
+pub use search::{anoint_notable_matches, anoint_search};
 pub use types::{AnointRankEntry, AnointRankResult, AnointRankingBatch};
-use types::{AnointRankSlots, anoint_deltas, matches_query, normalized_query, sort_entries};
+use pob_search::SearchQuery;
+use search::optional_search;
+use types::{AnointRankSlots, anoint_deltas, sort_entries};
 pub(in crate::build_state) use types::{AnointRankingCache, AnointRankingCacheKey};
 
 use super::spec_and_tree;
@@ -301,7 +305,7 @@ fn matches_eligibility(node: &TreeNode, has_recipes: bool, has_grouped: bool) ->
 fn eligible_notables<'a>(
     tree: &'a PassiveTreeData,
     excluded_ids: &HashSet<u32>,
-    query: Option<&str>,
+    query: Option<&SearchQuery>,
 ) -> (bool, Vec<&'a TreeNode>) {
     let has_recipes = tree
         .nodes
@@ -321,7 +325,9 @@ fn eligible_notables<'a>(
         .filter(|node| seen_names.insert(node.name.to_ascii_lowercase()))
         .filter(|node| !excluded_ids.contains(&node.id))
         .filter(|node| {
-            query.is_none_or(|needle| matches_query(&node.name, &node.stats, &node.recipe, needle))
+            query.is_none_or(|query| {
+                anoint_notable_matches(query, &node.name, &node.stats, &node.recipe)
+            })
         })
         .collect();
     (has_recipes, candidates)
@@ -381,8 +387,8 @@ impl AnointRankingSnapshot {
         let (spec, tree) = self.spec_and_tree()?;
         let target = prepare_target(&self.doc, &self.game_data, self.anoint)?;
         let excluded = self.excluded_ids(spec, &target);
-        let needle = normalized_query(query);
-        let (_, candidates) = eligible_notables(tree, &excluded, needle.as_deref());
+        let query = optional_search(query);
+        let (_, candidates) = eligible_notables(tree, &excluded, query.as_ref());
         Ok(candidates.len())
     }
 
@@ -409,7 +415,7 @@ impl AnointRankingSnapshot {
         cancel: &CancelToken,
     ) -> Result<AnointRankResult, BuildError> {
         cancel.check()?;
-        let Some(needle) = normalized_query(query) else {
+        let Some(query) = optional_search(query) else {
             return Ok(self
                 .compute_batch_on(stat, workers, cancel)?
                 .into_result(stat));
@@ -417,7 +423,7 @@ impl AnointRankingSnapshot {
         let (spec, tree) = self.spec_and_tree()?;
         let target = prepare_target(&self.doc, &self.game_data, self.anoint)?;
         let excluded = self.excluded_ids(spec, &target);
-        let (used_recipe_filter, candidates) = eligible_notables(tree, &excluded, Some(&needle));
+        let (used_recipe_filter, candidates) = eligible_notables(tree, &excluded, Some(&query));
         let baseline = evaluate_summary(&self.doc, &self.game_data)?;
         cancel.check()?;
         let mut baselines: ResolvedBaselines = [None; PowerStat::ALL.len()];

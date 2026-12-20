@@ -6,8 +6,10 @@ use std::collections::HashMap;
 use pob_build::{GemOption, GemRankEntry};
 use pob_core::build_xml::{DefaultGemLevel, GemOptions, SupportGemTypes};
 use pob_data_gen::game_data::GemListing;
+use pob_search::{LineTest, SearchQuery, SearchSyntax, Subject};
 
-/// Search rank returned when a gem matches only by a standalone tag name.
+/// Search rank returned when a gem matches the query, but its name does not start with or
+/// contain the whole query text.
 pub const TAG_RANK: u8 = 4;
 /// Search rank returned when a gem does not match the query.
 pub const NO_MATCH: u8 = 5;
@@ -129,14 +131,31 @@ pub fn offered_gems(
         .collect()
 }
 
-fn tag_alias(name: &str) -> &str {
-    match name {
-        "active" => "grants_active_skill",
-        "aoe" => "area",
-        "dex" => "dexterity",
-        "int" => "intelligence",
-        "str" => "strength",
-        other => other,
+/// The fields of the gem search: `name:` and `tag:`.
+const SYNTAX: SearchSyntax = SearchSyntax {
+    fields: &["name", "tag"],
+    flags: &[],
+};
+
+/// The short names of gem tags that a search can use, such as `tag:aoe`.
+const TAG_ALIASES: [(&str, &str); 2] = [("area", "aoe"), ("grants_active_skill", "active")];
+
+/// A gem as the search sees it: its name, then its tags and their short names.
+struct GemSubject<'a>(&'a GemOption);
+
+impl Subject for GemSubject<'_> {
+    fn any_line(&self, field: Option<&'static str>, test: &LineTest) -> bool {
+        let gem = self.0;
+        let name = field != Some("tag") && test.matches(&gem.name);
+        let tags = || {
+            gem.tags.iter().any(|tag| {
+                test.matches(tag)
+                    || TAG_ALIASES
+                        .iter()
+                        .any(|&(full, alias)| full == tag && test.matches(alias))
+            })
+        };
+        name || (field != Some("name") && tags())
     }
 }
 
@@ -148,14 +167,6 @@ fn is_abbreviation(letters: &str, name: &str) -> bool {
     words.iter().zip(letters.chars()).all(|(word, ch)| {
         word.len() >= 2 && word.bytes().all(|b| b.is_ascii_lowercase()) && word.starts_with(ch)
     })
-}
-
-fn matches_tag(gem: &GemOption, term: &str) -> bool {
-    let (excluded, name) = term
-        .strip_prefix('-')
-        .map_or((false, term), |rest| (true, rest));
-    let canonical = tag_alias(name);
-    gem.tags.iter().any(|tag| tag == canonical) != excluded
 }
 
 fn name_rank(name: &str, term: &str) -> Option<u8> {
@@ -173,29 +184,21 @@ fn name_rank(name: &str, term: &str) -> Option<u8> {
     }
 }
 
-/// Computes the search rank of `gem` for `query` (lower comes first; [`NO_MATCH`] excludes it).
+/// Computes the search rank of `gem` for `query`, a query of the text `text` (lower comes
+/// first; [`NO_MATCH`] excludes it).
 ///
-/// The text before the first `:` matches the name (exact, abbreviation, prefix, or substring);
-/// each `:tag` requires the tag and each `:-tag` excludes it.
+/// A gem matches the query by its name and tags (`name:` and `tag:` limit a word), or when the
+/// text is the abbreviation of its name. A name that is the text, its abbreviation, starts with
+/// it, or contains it ranks first, in this order.
 #[must_use]
-pub fn search_rank(gem: &GemOption, query: &str) -> u8 {
-    let lower = query.to_ascii_lowercase();
-    let mut parts = lower.split(':');
-    let term = parts.next().unwrap_or("");
-    let rank = name_rank(&gem.name.to_ascii_lowercase(), term);
-    let required: Vec<String> = parts
-        .map(|part| part.chars().filter(|ch| !ch.is_whitespace()).collect())
-        .filter(|tag: &String| !tag.is_empty())
-        .collect();
-    if let Some(rank) = rank
-        && required.iter().all(|tag| matches_tag(gem, tag))
-    {
-        return rank;
+pub fn search_rank(gem: &GemOption, query: &SearchQuery, text: &str) -> u8 {
+    let text = text.trim().to_ascii_lowercase();
+    let rank = name_rank(&gem.name.to_ascii_lowercase(), &text);
+    if rank == Some(1) || query.matches(&GemSubject(gem)) {
+        rank.unwrap_or(TAG_RANK)
+    } else {
+        NO_MATCH
     }
-    if rank.is_none() && matches_tag(gem, term.trim()) {
-        return TAG_RANK;
-    }
-    NO_MATCH
 }
 
 fn can_support(gem: &GemOption, sort: &GemSort<'_>) -> bool {
@@ -232,10 +235,11 @@ pub fn order_gems<'a>(
     query: &str,
     sort: &GemSort<'_>,
 ) -> Vec<&'a GemOption> {
+    let parsed = SearchQuery::parse_with(query, &SYNTAX);
     let mut ranked: Vec<(u8, &'a GemOption)> = gems
         .iter()
         .filter_map(|&gem| {
-            let rank = search_rank(gem, query);
+            let rank = search_rank(gem, &parsed, query);
             (rank < NO_MATCH).then_some((rank, gem))
         })
         .collect();
@@ -275,8 +279,9 @@ mod tests {
 
     use super::{
         GemKindFilter, GemMark, GemMarkDirection, GemMarkKind, GemSort, GemVisibility, NO_MATCH,
-        TAG_RANK, gem_mark, is_listed, offered_gems, order_gems, search_rank,
+        SYNTAX, TAG_RANK, gem_mark, is_listed, offered_gems, order_gems, search_rank,
     };
+    use pob_search::SearchQuery;
 
     fn gem(name: &str, id: &str, is_support: bool, tags: &[&str]) -> GemOption {
         GemOption {
@@ -308,13 +313,18 @@ mod tests {
             false,
             &["grants_active_skill", "fire", "area"],
         );
-        assert_eq!(search_rank(&fireball, "fireball"), 0);
-        assert_eq!(search_rank(&ctf, "ctfs"), 1);
-        assert_eq!(search_rank(&fireball, "fire"), 2);
-        assert_eq!(search_rank(&ctf, "fire"), 3);
-        assert_eq!(search_rank(&fireball, ":fire:aoe:-cold"), 2);
-        assert_eq!(search_rank(&ctf, ":fire:-cold"), NO_MATCH);
-        assert_eq!(search_rank(&fireball, "aoe"), TAG_RANK);
+        let rank = |gem: &GemOption, text: &str| {
+            search_rank(gem, &SearchQuery::parse_with(text, &SYNTAX), text)
+        };
+        assert_eq!(rank(&fireball, "fireball"), 0);
+        assert_eq!(rank(&ctf, "ctfs"), 1);
+        assert_eq!(rank(&fireball, "fire"), 2);
+        assert_eq!(rank(&ctf, "fire"), 3);
+        assert_eq!(rank(&fireball, "fire tag:aoe -tag:cold"), TAG_RANK);
+        assert_eq!(rank(&ctf, "tag:fire -tag:cold"), NO_MATCH);
+        assert_eq!(rank(&fireball, "aoe"), TAG_RANK);
+        assert_eq!(rank(&fireball, "(ball|wave) -name:cold"), TAG_RANK);
+        assert_eq!(rank(&ctf, "name:support"), TAG_RANK);
     }
 
     #[test]

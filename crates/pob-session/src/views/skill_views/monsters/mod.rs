@@ -79,6 +79,12 @@ mod tests {
         let by_life = filter_monsters(&all, &filter, Game::Poe1, MonsterLibrary::Specters, 40.0);
         assert_eq!(by_life[0].id, "h");
 
+        filter.search_mode = MonsterSearchMode::Both;
+        filter.query = "(corpse|hidden) -/^h/".to_owned();
+        let grouped = filter_monsters(&all, &filter, Game::Poe1, MonsterLibrary::Specters, 40.0);
+        assert_eq!(grouped.len(), 1);
+        assert_eq!(grouped[0].id, "c");
+
         let catalog = MonsterLibraryCatalog {
             monsters: all,
             level_tables: vec![MonsterLevelBase {

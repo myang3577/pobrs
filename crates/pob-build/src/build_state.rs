@@ -78,7 +78,8 @@ pub use jewels::{
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, ClassChange,
     ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot,
-    PassiveAttribute, PowerMetric, PowerStat, accepts_tattoos, anoint_ranking_workers,
+    PassiveAttribute, PowerMetric, PowerStat, accepts_tattoos, anoint_notable_matches,
+    anoint_ranking_workers, anoint_search,
     drop_disconnected_nodes, is_attribute_node, node_power_workers, node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};

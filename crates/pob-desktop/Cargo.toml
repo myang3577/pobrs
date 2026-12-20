@@ -47,6 +47,7 @@ pob-core.workspace = true
 pob-data-gen.workspace = true
 pob-format.workspace = true
 pob-mcp.workspace = true
+pob-search.workspace = true
 pob-session.workspace = true
 pob-tree-model.workspace = true
 rubigo.workspace = true

@@ -167,6 +167,14 @@ fn filters_by_slot_type_league_requirement_and_query() {
     );
     assert_eq!(
         any(DatabaseFilters {
+            query: "(pariah|racer|starforge) -the".to_owned(),
+            search_mode: SearchMode::Names,
+            ..DatabaseFilters::default()
+        }),
+        ["Starforge", "Racer"]
+    );
+    assert_eq!(
+        any(DatabaseFilters {
             query: "unset".to_owned(),
             search_mode: SearchMode::Names,
             ..DatabaseFilters::default()

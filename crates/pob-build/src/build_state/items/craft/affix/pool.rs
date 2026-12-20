@@ -8,6 +8,7 @@ use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundl
 use pob_poe1::item::ParsedItem;
 use pob_poe2::calc::rune_influences;
 use pob_poe2::item::parse_item;
+use pob_search::SearchQuery;
 
 use super::matching::{affix_group_key, affix_slot_limits, analyze_existing_mods};
 use crate::build_state::items::craft::ItemCraftState;
@@ -28,7 +29,7 @@ pub struct AffixQuery {
     pub affix_type: Option<AffixType>,
     /// Restrict results to one source (defaults to the affix pools of the base when `None`).
     pub source: Option<AffixSource>,
-    /// Case-insensitive substring matched against affix name, modifier lines, group, or tags.
+    /// A search query (`pob-search`) matched against affix name, modifier lines, group, or tags.
     pub search: Option<String>,
 }
 
@@ -314,17 +315,13 @@ pub(in crate::build_state::items::craft) fn parse_item_level(raw_text: &str) -> 
     })
 }
 
-fn matches_search(affix: &ItemAffixDef, needle: &str) -> bool {
-    affix.affix_name.to_ascii_lowercase().contains(needle)
-        || affix.group.to_ascii_lowercase().contains(needle)
-        || affix
-            .lines
-            .iter()
-            .any(|line| line.to_ascii_lowercase().contains(needle))
-        || affix
-            .mod_tags
-            .iter()
-            .any(|tag| tag.to_ascii_lowercase().contains(needle))
+fn matches_search(affix: &ItemAffixDef, search: &SearchQuery) -> bool {
+    let lines: Vec<&str> = [affix.affix_name.as_str(), affix.group.as_str()]
+        .into_iter()
+        .chain(affix.lines.iter().map(String::as_str))
+        .chain(affix.mod_tags.iter().map(String::as_str))
+        .collect();
+    search.matches_text(&lines)
 }
 
 type AffixGroupKey = (AffixType, AffixSource, String);
@@ -386,14 +383,18 @@ pub(in crate::build_state::items::craft) fn group_affixes<'a>(
     groups
 }
 
-fn matches_query_filters(affix: &ItemAffixDef, query: &AffixQuery, search: Option<&str>) -> bool {
+fn matches_query_filters(
+    affix: &ItemAffixDef,
+    query: &AffixQuery,
+    search: Option<&SearchQuery>,
+) -> bool {
     query
         .source
         .map_or_else(|| is_pool(affix.source), |source| affix.source == source)
         && query
             .affix_type
             .is_none_or(|affix_type| affix.affix_type == affix_type)
-        && search.is_none_or(|needle| matches_search(affix, needle))
+        && search.is_none_or(|search| matches_search(affix, search))
 }
 
 impl BuildState {
@@ -435,9 +436,8 @@ impl BuildState {
         let search = query
             .search
             .as_deref()
-            .map(str::trim)
-            .filter(|text| !text.is_empty())
-            .map(str::to_ascii_lowercase);
+            .map(SearchQuery::parse)
+            .filter(|search| !search.is_empty());
 
         let all_candidates = rollable_affix_candidates(data, base, &sources, &tags);
         let mod_lines = editor.affix_match_lines();
@@ -455,7 +455,7 @@ impl BuildState {
         let matched = available
             .iter()
             .copied()
-            .filter(|(affix, _)| matches_query_filters(affix, query, search.as_deref()));
+            .filter(|(affix, _)| matches_query_filters(affix, query, search.as_ref()));
 
         let mut groups = group_affixes(matched);
         let total_groups = groups.len();

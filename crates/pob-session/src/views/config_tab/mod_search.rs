@@ -1,20 +1,24 @@
 //! Mod Browser search order.
 
 use pob_build::ModBrowserEntry;
+use pob_search::SearchQuery;
 
-/// Ranks matches by substring, all words, and split prefix. Keeps the catalog order within a rank.
+/// Ranks the entries that contain the whole query text first, then the other entries that match
+/// the search `query`, then the entries that a one-word query matches as a split prefix
+/// (`maxlife`). Keeps the catalog order within a rank.
 #[must_use]
 pub fn filter(entries: &[ModBrowserEntry], query: &str) -> Vec<usize> {
+    let search = SearchQuery::parse(query);
     let query = query.trim().to_lowercase();
-    let words: Vec<_> = query.split_whitespace().collect();
+    let one_word = query.split_whitespace().count() == 1;
     let mut matches = [Vec::new(), Vec::new(), Vec::new()];
     for (index, entry) in entries.iter().enumerate() {
         let text = entry.text.to_lowercase();
         if text.contains(&query) {
             matches[0].push(index);
-        } else if words.len() > 1 && words.iter().all(|word| text.contains(word)) {
+        } else if search.matches_text(&[&text]) {
             matches[1].push(index);
-        } else if words.len() == 1 && query.len() >= 3 && split_prefix(&text, &query) {
+        } else if one_word && query.len() >= 3 && split_prefix(&text, &query) {
             matches[2].push(index);
         }
     }
@@ -63,6 +67,7 @@ mod tests {
         assert_eq!(filter(&entries, "fire attacks"), [3, 0]);
         assert_eq!(filter(&entries, "maxlife"), [1]);
         assert_eq!(filter(&entries, "chaos"), [0_usize; 0]);
+        assert_eq!(filter(&entries, "(life|attacks) -have"), [0, 1]);
         assert_eq!(filter(&entries, ""), [0, 1, 2, 3]);
     }
 

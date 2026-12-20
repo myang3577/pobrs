@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use pob_build::{ConfigOptionView, ConfigSectionView};
 use pob_data_gen::game_data::ConfigOptionKind;
+use pob_search::SearchQuery;
 
 use crate::BuildView;
 use crate::edit::sets::compare::ComparedEdit;
@@ -88,23 +89,26 @@ fn normalized(option: &ConfigOptionView, value: &OptionValue) -> String {
     }
 }
 
-/// Whether the section name, the option name, its label, or a label of its choices has `needle`.
-fn matches(section: &ConfigSectionView, option: &ConfigOptionView, needle: &str) -> bool {
-    [&section.name, &option.name, &option.label]
+/// Whether the section name, the option name, its label, and the labels of its choices match
+/// `search`.
+fn matches(section: &ConfigSectionView, option: &ConfigOptionView, search: &SearchQuery) -> bool {
+    let lines: Vec<&str> = [&section.name, &option.name, &option.label]
         .into_iter()
         .chain(option.choices.iter().map(|choice| &choice.label))
-        .any(|text| text.to_lowercase().contains(needle))
+        .map(String::as_str)
+        .collect();
+    search.matches_text(&lines)
 }
 
 /// The rows of `section` in `build` that match the search.
 fn section_rows<'a>(
     section: &'a ConfigSectionView,
     build: &BuildView,
-    needle: &str,
+    search: &SearchQuery,
 ) -> Vec<OptionRow<'a>> {
     option_rows(section, build)
         .into_iter()
-        .filter(|row| matches(section, row.option, needle))
+        .filter(|row| matches(section, row.option, search))
         .collect()
 }
 
@@ -118,14 +122,14 @@ pub fn compare_config_sections<'a>(
     query: &str,
     show_all: bool,
 ) -> Vec<CompareConfigSection<'a>> {
-    let needle = query.trim().to_lowercase();
+    let search = SearchQuery::parse(query);
     let kept: Vec<&ConfigSectionView> = sections
         .iter()
         .filter(|section| !SKIPPED_SECTIONS.contains(&section.name.as_str()))
         .collect();
     let compared_rows: HashMap<&str, OptionValue> = kept
         .iter()
-        .flat_map(|section| section_rows(section, compared, &needle))
+        .flat_map(|section| section_rows(section, compared, &search))
         .map(|row| (row.option.id.as_str(), row.value))
         .collect();
     let used: HashSet<&str> = primary
@@ -136,7 +140,7 @@ pub fn compare_config_sections<'a>(
         .collect();
     kept.into_iter()
         .filter_map(|section| {
-            let merged: Vec<CompareConfigRow<'a>> = section_rows(section, primary, &needle)
+            let merged: Vec<CompareConfigRow<'a>> = section_rows(section, primary, &search)
                 .into_iter()
                 .filter_map(|row| {
                     let compared = compared_rows.get(row.option.id.as_str())?.clone();
