@@ -1247,11 +1247,6 @@ statMap = {
 
 #skill SupportOisinsOathPlayer
 #set SupportOisinsOathPlayer
-#mods
-#skillEnd
-
-#skill SupportOisinsOathPlayer
-#set SupportOisinsOathPlayer
 statMap = {
 	["mana_leech_from_elemental_instead"] = {
 		flag("ManaLeechBasedOnElementalDamage"),

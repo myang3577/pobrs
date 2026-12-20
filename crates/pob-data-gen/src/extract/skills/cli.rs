@@ -6,14 +6,14 @@ use pob_core::Game;
 use serde_json::{Value, json};
 
 use super::export_skill_files;
-use super::rules::merge_stat_map;
+use super::rules::{StatMap, merge_stat_map};
 use crate::assets::game_files::GameInstall;
 use crate::extract::cli::{parity_summary, parse_game, read_pins};
+use crate::extract::data_parity::skill_stat_map::{check_stat_map_parity, read_upstream_stat_map};
 use crate::extract::data_parity::skills::{check_skills_parity, read_skills_table};
 use crate::extract::pins::{ExtractedTable, game_pin};
 
-/// Dispatches `export-skills`, `prepare-extracted-skills`, `data-parity-skills`, and
-/// `merge-skill-stat-map`.
+/// Dispatches the skill export and parity commands.
 pub(in crate::extract) fn dispatch_skills_cli(
     args: &[String],
 ) -> Option<Result<(Value, Option<String>), String>> {
@@ -57,6 +57,18 @@ pub(in crate::extract) fn dispatch_skills_cli(
             Some(parse_game(game).and_then(|game| {
                 let summary = merge_stat_map(game, Path::new(data_src), Path::new(constants))?;
                 Ok((summary, None))
+            }))
+        }
+        [cmd, game, data_src, upstream, ledger, repo] if cmd == "data-parity-skill-stat-map" => {
+            Some(parse_game(game).and_then(|game| {
+                let report = check_stat_map_parity(
+                    game,
+                    StatMap::read(Path::new(data_src), game)?.value()?,
+                    read_upstream_stat_map(Path::new(upstream))?,
+                    Path::new(ledger),
+                    Some(Path::new(repo)),
+                )?;
+                Ok(parity_summary(&report))
             }))
         }
         _ => None,

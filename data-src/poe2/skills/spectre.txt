@@ -557,12 +557,6 @@ statMap = {
 #mods
 #skillEnd
 
-#skill MASKelpDregCrossbow
-#set MASKelpDregCrossbow
-#flags auto
-#mods
-#skillEnd
-
 #skill MeleeAtAnimationSpeedBow
 #set MeleeAtAnimationSpeedBow
 #flags auto
@@ -874,12 +868,6 @@ statMap = {
 
 #skill MPWGoblinSpearThrow Spear Throw
 #set MPWGoblinSpearThrow
-#flags auto
-#mods
-#skillEnd
-
-#skill MPWKelpDregPuncture Puncture
-#set MPWKelpDregPuncture
 #flags auto
 #mods
 #skillEnd

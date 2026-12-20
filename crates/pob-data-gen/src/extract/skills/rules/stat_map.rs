@@ -5,10 +5,13 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use pob_core::Game;
+use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Value, json};
 
-use super::{read_rule_file, read_text};
+use super::stat_entries::{validate_entry, validate_shape};
+use super::unique_json::UniqueObject;
+use super::{GlobalTables, read_rule_file, read_text};
 use crate::assets::export::replace_file_atomic;
 use crate::constants::SkillStatMapping;
 
@@ -16,20 +19,33 @@ use crate::constants::SkillStatMapping;
 const KEY: &str = "skill_stat_map";
 
 /// A stat map of `data-src`, as compact JSON text.
-pub(super) struct StatMap {
+pub(in crate::extract::skills) struct StatMap {
     json: Box<RawValue>,
     stat_count: usize,
 }
 
 impl StatMap {
     /// Reads `data-src/<game>/skill_stat_map.json`. Its entries must read as stat mappings.
-    pub(super) fn read(data_src: &Path, game: Game) -> Result<Self, String> {
-        read_rule_file(data_src, game, "skill_stat_map.json", Self::parse)
+    pub(in crate::extract::skills) fn read(data_src: &Path, game: Game) -> Result<Self, String> {
+        let globals = GlobalTables::read(data_src, game)?;
+        read_rule_file(data_src, game, "skill_stat_map.json", |text| {
+            Self::parse(text, &globals)
+        })
     }
 
-    fn parse(text: &str) -> Result<Self, String> {
-        let map: BTreeMap<String, SkillStatMapping> =
-            serde_json::from_str(text).map_err(|err| err.to_string())?;
+    fn parse(text: &str, globals: &GlobalTables) -> Result<Self, String> {
+        let UniqueObject(map) = serde_json::from_str(text).map_err(|err| err.to_string())?;
+        for (id, entry) in &map {
+            let validate = || {
+                UniqueObject::check_nested(entry, 0)?;
+                let value: Value =
+                    serde_json::from_str(entry.get()).map_err(|err| err.to_string())?;
+                let entry = SkillStatMapping::deserialize(&value).map_err(|err| err.to_string())?;
+                validate_shape(&value)?;
+                validate_entry(id, &entry, globals)
+            };
+            validate().map_err(|err| format!("stat {id:?}: {err}"))?;
+        }
         // The text keeps the numbers of the file. A parse to `f64` and back can change the last
         // digit of a number.
         let json = RawValue::from_string(compact(text)).map_err(|err| err.to_string())?;
@@ -40,8 +56,7 @@ impl StatMap {
     }
 
     /// The stat map as a JSON value.
-    #[cfg(test)]
-    pub(super) fn value(&self) -> Result<Value, String> {
+    pub(in crate::extract::skills) fn value(&self) -> Result<BTreeMap<String, Value>, String> {
         serde_json::from_str(self.json.get()).map_err(|err| err.to_string())
     }
 }
@@ -105,7 +120,14 @@ mod tests {
     use pob_core::Game;
     use serde_json::json;
 
-    use super::{StatMap, compact, merge_into};
+    use super::{GlobalTables, StatMap, compact, merge_into};
+
+    fn parse(text: &str) -> Result<StatMap, String> {
+        let globals = GlobalTables::parse(
+            "[mod_flags]\nAttack = 1\n[keyword_flags]\nHit = 2\n[skill_types]\nArea = 1",
+        )?;
+        StatMap::parse(text, &globals)
+    }
 
     const MAP: &str = r#"{"accuracy_rating": {"mods": [{"name": "Accuracy", "mod_type": "BASE",
         "value": null, "flags": 0, "keyword_flags": 0, "tags": []}], "groups": [],
@@ -118,7 +140,7 @@ mod tests {
             Game::Poe1,
             "{\"game\":\"poe1\",\"skill_stat_map\":{\"old\":{}},\n\"misc_constants\":{\"A\":\
              1.8181818181818181}}\n",
-            StatMap::parse(MAP)?,
+            parse(MAP)?,
         )?;
         assert!(text.contains(r#""misc_constants":{"A":1.8181818181818181}"#));
         assert!(text.contains(r#""div":33.333333333333336,"#));
@@ -135,14 +157,77 @@ mod tests {
 
     #[test]
     fn the_stat_map_merges_only_into_constants_of_its_game() -> Result<(), String> {
-        assert!(merge_into(Game::Poe2, r#"{"game":"poe1"}"#, StatMap::parse(MAP)?).is_err());
+        assert!(merge_into(Game::Poe2, r#"{"game":"poe1"}"#, parse(MAP)?).is_err());
         Ok(())
     }
 
     #[test]
     fn a_stat_map_entry_must_read_as_a_stat_mapping() {
-        assert!(StatMap::parse(r#"{"accuracy_rating": {"mods": []}}"#).is_err());
-        assert!(StatMap::parse(r#"{"accuracy_rating": {"mods": [{"name": "A"}]}}"#).is_err());
+        assert!(parse(r#"{"accuracy_rating": {"mods": []}}"#).is_err());
+        assert!(parse(r#"{"accuracy_rating": {"mods": [{"name": "A"}]}}"#).is_err());
+    }
+
+    #[test]
+    fn invalid_stat_map_values_report_the_stat_id() -> Result<(), String> {
+        let duplicate = r#"{"accuracy_rating":{},"accuracy_rating":{}}"#.to_owned();
+        for (text, problem) in [
+            (MAP.replace(r#""div":"#, r#""divv":"#), "divv"),
+            (MAP.replace(r#""mult": null, "#, ""), "mult"),
+            (
+                MAP.replace(r#""div":"#, r#""div": null, "div":"#),
+                "duplicate key",
+            ),
+            (
+                MAP.replace(
+                    r#""tags": []"#,
+                    r#""tags": [{"type": "SkillType", "skillType": "Arera"}]"#,
+                ),
+                "unknown SkillType",
+            ),
+            (
+                MAP.replace(
+                    r#""tags": []"#,
+                    r#""tags": [{"type": "SkillType", "skillTypeList": ["Area", "Arera"]}]"#,
+                ),
+                "unknown SkillType",
+            ),
+            (
+                MAP.replace(
+                    r#""tags": []"#,
+                    r#""tags": [{"type": "SkillType", "skillType": "Area", "negg": true}]"#,
+                ),
+                "negg",
+            ),
+            (
+                MAP.replace(
+                    r#""tags": []"#,
+                    r#""tags": [{"type": "Condition", "var": "First", "var": "Second"}]"#,
+                ),
+                "duplicate key",
+            ),
+            (
+                MAP.replace(r#""flags": 0"#, r#""flags": 8"#),
+                "unknown ModFlag bits",
+            ),
+            (
+                MAP.replace(r#""keyword_flags": 0"#, r#""keyword_flags": 8"#),
+                "unknown KeywordFlag bits",
+            ),
+            (
+                MAP.replace("33.333333333333336", "0"),
+                "div must be nonzero",
+            ),
+            (duplicate, "duplicate key"),
+        ] {
+            let error = parse(&text)
+                .err()
+                .ok_or_else(|| format!("accepted stat map {text}"))?;
+            assert!(
+                error.contains("accuracy_rating") && error.contains(problem),
+                "{error}"
+            );
+        }
+        Ok(())
     }
 
     #[test]

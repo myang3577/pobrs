@@ -3,10 +3,15 @@
 //! (`skill_stat_map.json`). The files derive from upstream Path of Building files (MIT, see
 //! `data-src/README.md`). A sync ports the upstream changes into them by hand.
 
+mod directives;
 mod global;
+mod references;
+mod stat_entries;
 mod stat_map;
+mod stat_tags;
 #[cfg(test)]
 mod tests;
+mod unique_json;
 
 use std::path::{Path, PathBuf};
 
@@ -14,8 +19,10 @@ use pob_core::Game;
 
 use crate::rule_tables::{game_dir, read_text};
 
+pub(super) use self::directives::validate_directives;
 pub(super) use self::global::GlobalTables;
-pub(super) use self::stat_map::merge as merge_stat_map;
+pub(super) use self::references::validate_references;
+pub(super) use self::stat_map::{StatMap, merge as merge_stat_map};
 
 /// The folder of the skill templates of `game` in `data_src`. The skill export runs their
 /// directives on the game tables.

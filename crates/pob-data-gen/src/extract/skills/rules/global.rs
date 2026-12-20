@@ -28,19 +28,41 @@ impl GlobalTables {
         read_rule_file(data_src, game, "global.toml", Self::parse)
     }
 
-    fn parse(text: &str) -> Result<Self, String> {
+    pub(super) fn parse(text: &str) -> Result<Self, String> {
         let tables: Self = toml::from_str(text).map_err(|err| err.to_string())?;
         for (_, entries) in tables.lua_tables() {
             for (name, &value) in entries {
                 if !is_lua_name(name) {
                     return Err(format!("{name} is not a Lua name"));
                 }
-                if value > LUA_EXACT_INTEGER {
-                    return Err(format!("{name} = {value} is not an exact Lua number"));
+                if value == 0 || value > LUA_EXACT_INTEGER {
+                    return Err(format!(
+                        "{name} = {value} must be a positive exact Lua integer"
+                    ));
                 }
             }
         }
         Ok(tables)
+    }
+
+    pub(super) fn contains(&self, table: &str, name: &str) -> bool {
+        self.lua_tables()
+            .iter()
+            .any(|(kind, entries)| *kind == table && entries.contains_key(name))
+    }
+
+    pub(super) fn check_flags(&self, table: &str, bits: u64) -> Result<(), String> {
+        let entries = if table == "ModFlag" {
+            &self.mod_flags
+        } else {
+            &self.keyword_flags
+        };
+        let known = entries.values().fold(0, |mask, value| mask | value);
+        let unknown = bits & !known;
+        if unknown != 0 {
+            return Err(format!("unknown {table} bits {unknown:#x} in {bits:#x}"));
+        }
+        Ok(())
     }
 
     /// The tables as Lua globals, in place of upstream `Data/Global.lua` for the Lua export.
@@ -67,9 +89,15 @@ impl GlobalTables {
 
 /// Whether `name` is a Lua identifier, which a table constructor takes as a key.
 fn is_lua_name(name: &str) -> bool {
-    name.chars()
-        .next()
-        .is_some_and(|first| !first.is_ascii_digit())
+    const KEYWORDS: [&str; 22] = [
+        "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if",
+        "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
+    ];
+    !KEYWORDS.contains(&name)
+        && name
+            .chars()
+            .next()
+            .is_some_and(|first| !first.is_ascii_digit())
         && name
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || ch == '_')

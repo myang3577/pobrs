@@ -84,6 +84,16 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
      keep the rows in upstream order, with the form that `data-src/README.md` gives. For a changed
      `apply` function, write the modifiers that it adds as the `effects` of the option or choice,
      in the shape of the other options.
+   - Port skill directives into `skills/*.txt`. Keep the final definition when upstream repeats
+     a skill id. Add new template file names to `TEMPLATES` in `extract/skills/<game>/mod.rs`.
+     Add new flag and skill type names to `global.toml` before using them in a template.
+   - Port `Data/SkillStatMap.lua` by stat id into `skill_stat_map.json`. Keep explicit `null`
+     for unused scaling fields and `skill_flag`. The flag masks and `SkillType` names must be
+     defined in `global.toml`.
+   - Run `mise exec -- task data:parity`. It encodes the pinned upstream `Data/SkillStatMap.lua`
+     with `stat_map_codec.lua` and compares it with `skill_stat_map.json` by stat id. Record
+     intended differences with reasons and expected values in
+     `crates/pob-data-gen/ledger/<game>/skill_stat_map.txt`.
    - A new field that the app does not know fails the export. Add it to the types of
      `crates/pob-data-gen` first.
 2. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in

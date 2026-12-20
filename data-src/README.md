@@ -33,12 +33,15 @@ expressions read, the jewel distance multiplier, the modifiers of the vestigial 
 lists, and the veiled spawn tags of the rare-like uniques.
 
 The skill templates (`skills/*.txt`) are copies of upstream's, one file for each template that the
-skill export reads. Their `#` directives read the game files, and the export copies their other
-lines (stat maps, skill parts, base modifiers) into the skill files that the Lua export encodes.
+skill export reads. Keep the final definition when upstream repeats a skill id. Their `#`
+directives read the game files. The export copies other lines, such as skill parts and base
+modifiers, into the skill files that the Lua export encodes.
 Those lines read the tables of `global.toml`, which the export writes as `Global.lua`.
 
 `skill_stat_map.json` keeps the shape of the output key. `flags` and `keyword_flags` are the
 numbers of the `ModFlag` and `KeywordFlag` sums, and a `SkillType` tag names the skill type.
+Use explicit `null` for unused scaling fields and `skill_flag`. `task data:parity` compares
+each stat id with the encoded upstream map.
 
 `display.json` keeps the shape of the output key. A color is a `{color:<name>}` marker and a Lua
 function is `{"function": "<source>"}`. A function keeps `data.misc.<name>` as upstream has it;
@@ -59,7 +62,7 @@ the export puts in the number of `constants.toml`.
 
 A one-time converter (not in the repository) wrote the files from the pinned commits:
 
-1. `skills/*.txt` are the upstream files, unchanged.
+1. `skills/*.txt` come from upstream. The import keeps one definition per skill id.
 2. `global.toml` has the entries of the three tables of `Data/Global.lua` in upstream order, with
    the comments.
 3. `skill_stat_map.json` is the `skill_stat_map` key of the committed `constants-<game>.json`,

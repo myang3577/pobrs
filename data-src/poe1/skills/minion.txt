@@ -405,10 +405,6 @@ skills["GuardianSentinelFireAura"] = {
 	},
 }
 
-#skill MeleeAtAnimationSpeedUnique Default Attack
-#flags attack melee projectile
-#mods
-
 #skill SummonedReaperMelee Default Attack
 #flags attack melee projectile
 #mods
@@ -480,10 +476,6 @@ skills["GuardianSentinelFireAura"] = {
 #mods
 
 #skill MeleeComboCold
-#flags attack melee
-#mods
-
-#skill MeleePartialChaos
 #flags attack melee
 #mods
 

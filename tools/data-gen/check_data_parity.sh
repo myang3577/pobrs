@@ -79,6 +79,7 @@ export_reference() {
     -e "LIQUID_EMOTIONS_OUT=/out/$game-upstream-liquid-emotions.json" \
     -e "STAT_DESCRIPTIONS_OUT=/out/$game-upstream-stat_descriptions.json" \
     -e "SKILL_DATA_DIR=${SKILL_DATA_DIR:-/pob/src/Data}" \
+    -e "SKILL_STAT_MAP_OUT=/out/$game-upstream-skill-stat-map.json" \
     -e "SKILLS_OUT=/out/$game-${SKILLS_SIDE:-upstream}-skills.json" \
     -e "OUT_DIR=/out" \
     "$IMAGE" \
@@ -159,6 +160,13 @@ check_game() {
     SKILL_DATA_DIR="/out/$game-skills" SKILLS_SIDE=extracted export_reference "$game" "$repo" skills; then
     "$DATA_GEN_BIN" data-parity-skills "$game" "$TMP_DIR/$game-extracted-skills.json" \
       "$TMP_DIR/$game-upstream-skills.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  if export_reference "$game" "$repo" skill_stat_map; then
+    "$DATA_GEN_BIN" data-parity-skill-stat-map "$game" "$REPO_ROOT/data-src" \
+      "$TMP_DIR/$game-upstream-skill-stat-map.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
     status=1
   fi

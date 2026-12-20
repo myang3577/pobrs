@@ -77,6 +77,7 @@ fn has_skill_type(fields: &BTreeMap<String, Value>) -> bool {
 
 /// Modifier created from a skill stat value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StatModTemplate {
     /// Modifier name, such as `Damage` or `SkillData`.
     pub name: String,
@@ -95,6 +96,7 @@ pub struct StatModTemplate {
 
 /// Modifiers that share their own scaling inside a [`SkillStatMapping`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StatModGroup {
     /// Modifiers in the group.
     pub mods: Vec<StatModTemplate>,
@@ -113,6 +115,7 @@ pub struct StatModGroup {
 /// The value of a modifier is `value`, or else `stat * mult / div + base`. Mods use the values of
 /// the mapping. Groups use their own values.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SkillStatMapping {
     /// Modifiers scaled by the values of the mapping.
     pub mods: Vec<StatModTemplate>,

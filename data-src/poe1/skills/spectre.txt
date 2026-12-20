@@ -1022,10 +1022,6 @@ skills["HarvestRhexScreechDebuff"] = {
 #flags attack melee movement
 #mods
 
-#skill HeistProjectUnarmedMelee1 Default Attack
-#flags attack melee projectile
-#mods
-
 #skill GAHeistCultistUnarmedLeapImpact Whirling Blades Impact
 #flags attack area triggerable
 #mods
@@ -1112,10 +1108,6 @@ skills["HarvestRhexScreechDebuff"] = {
 
 #skill MPWAzmeriPitifulFabricationSkullThrow Skull Throw
 #flags attack projectile triggerable
-#mods
-
-#skill MeleeAtAnimationSpeedDjinnStab Stab
-#flags attack melee projectile
 #mods
 
 #skill MeleeAtAnimationSpeedDjinnStab Swipe

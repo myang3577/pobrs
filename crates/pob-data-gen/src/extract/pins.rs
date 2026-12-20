@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_core::Game;
 use serde::Deserialize;
 
-/// A game data table with a game-file exporter.
+/// A game data table with an exporter or a data parity check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExtractedTable {
@@ -51,6 +51,8 @@ pub enum ExtractedTable {
     StatDescriptions,
     /// Gems and granted effects (upstream `Data/Gems.lua` and `Data/Skills/*.lua`).
     Skills,
+    /// Hand-written global skill stat mappings (`Data/SkillStatMap.lua`).
+    SkillStatMap,
 }
 
 impl ExtractedTable {
@@ -78,6 +80,7 @@ impl ExtractedTable {
             Self::Legion => "legion",
             Self::StatDescriptions => "stat_descriptions",
             Self::Skills => "skills",
+            Self::SkillStatMap => "skill_stat_map",
         }
     }
 
@@ -100,7 +103,8 @@ impl ExtractedTable {
             | Self::Essence
             | Self::Legion
             | Self::StatDescriptions
-            | Self::Skills => true,
+            | Self::Skills
+            | Self::SkillStatMap => true,
             Self::CharacterMeleeSkills
             | Self::CharacterSkillDisplayMods
             | Self::Runes
@@ -114,7 +118,7 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 20] = [
+    const ALL: [Self; 21] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
@@ -135,6 +139,7 @@ impl ExtractedTable {
         Self::Legion,
         Self::StatDescriptions,
         Self::Skills,
+        Self::SkillStatMap,
     ];
 }
 
