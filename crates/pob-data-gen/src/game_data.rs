@@ -1,7 +1,7 @@
 //! Internal versioned game data schema for base items, gems, and granted skills.
 //!
-//! The JSON bundle is produced by `tools/data-gen/export_game_data.sh` from pinned upstream `PoB`
-//! data.
+//! The JSON bundle is produced by `tools/data-gen/export_game_data.sh` from the local game
+//! install and `data-src/`.
 
 mod affixes;
 mod boss_skills;

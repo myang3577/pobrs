@@ -1,0 +1,695 @@
+# Upstream source paths and git blob SHAs recorded at the last port for each data-src/ file.
+# `task data:parity` checks each entry against `git rev-parse <pin>:<path>` in the pinned upstream
+# checkout and fails when any upstream source differs, naming the data-src/ file to port.
+
+[[poe1]]
+file = "abyss_notable_names.toml"
+sources = [
+  { path = "src/Data/TimelessJewelData/AbyssNotableNames.lua", sha = "2ef60fd7eb273bf8417f9715629818adb64826d9" },
+]
+
+[[poe1]]
+file = "boss_skills.json"
+sources = [
+  { path = "src/Export/Enemies/BossSkills.txt", sha = "a3aba16ab320f3e75f3544f319e35531ec463411" },
+  { path = "src/Export/Scripts/bossData.lua", sha = "7f61c9b0982c6dd8a0e50dff8a9e797c8aea163d" },
+  { path = "src/Modules/ConfigOptions.lua", sha = "18ca0dc1255b5f867c5a454ef84ac539bc6b65db" },
+]
+
+[[poe1]]
+file = "config_options/"
+sources = [
+  { path = "src/Modules/ConfigOptions.lua", sha = "18ca0dc1255b5f867c5a454ef84ac539bc6b65db" },
+]
+
+[[poe1]]
+file = "constants.toml"
+sources = [{ path = "src/Modules/Data.lua", sha = "d3aa27f93129cdd669e9bc6d0dcf0d9511647d8d" }]
+
+[[poe1]]
+file = "crucible.toml"
+sources = [{ path = "src/Modules/Data.lua", sha = "d3aa27f93129cdd669e9bc6d0dcf0d9511647d8d" }]
+
+[[poe1]]
+file = "display.json"
+sources = [
+  { path = "src/Modules/BuildDisplayStats.lua", sha = "950c579f09a2fa84ef01217eb51a6bf7feee0548" },
+  { path = "src/Modules/CalcSections.lua", sha = "b103db1be516ac2b4ee203392623c76465cf764e" },
+]
+
+[[poe1]]
+file = "drop_only.toml"
+sources = [
+  { path = "src/Data/DelveDropOnly.lua", sha = "929fbf5681dde56f5fb31a5151c0ea66ba8bf04f" },
+  { path = "src/Data/IncursionDropOnly.lua", sha = "b0c51dd051d75f89cf706c49a1d3d7eba71c0984" },
+]
+
+[[poe1]]
+file = "foulborn.toml"
+sources = [
+  { path = "src/Data/ModFoulbornMap.jsonc", sha = "5205a0c6c32b4351b9d4d8e4e207773ebc186c0f" },
+]
+
+[[poe1]]
+file = "global.toml"
+sources = [{ path = "src/Data/Global.lua", sha = "9dfcd8be917badfb8b0fdd349b8a7b4e27aac539" }]
+
+[[poe1]]
+file = "minions/minions.json"
+sources = [
+  { path = "src/Export/Minions/Minions.txt", sha = "48ac4bc0f0c89b7e462afda5481031cd2ef71396" },
+]
+
+[[poe1]]
+file = "minions/spectres.json"
+sources = [
+  { path = "src/Export/Minions/Spectres.txt", sha = "d4798eca5911dd6e8137ba986a39d4d8d9f52c45" },
+]
+
+[[poe1]]
+file = "rare_like_uniques.toml"
+sources = [{ path = "src/Modules/Data.lua", sha = "d3aa27f93129cdd669e9bc6d0dcf0d9511647d8d" }]
+
+[[poe1]]
+file = "rares.txt"
+sources = [{ path = "src/Data/Rares.lua", sha = "79061c852d8b4d3d627b1d8f51b22f7bedd3892b" }]
+
+[[poe1]]
+file = "skill_stat_map.json"
+sources = [{ path = "src/Data/SkillStatMap.lua", sha = "880e8c8e42195e27bedb341b9bffc9b5f30f938e" }]
+
+[[poe1]]
+file = "skills/act_dex.txt"
+sources = [
+  { path = "src/Export/Skills/act_dex.txt", sha = "d518bed4ef85b8c8e67e5bb0e13054d20d4aa5a0" },
+]
+
+[[poe1]]
+file = "skills/act_int.txt"
+sources = [
+  { path = "src/Export/Skills/act_int.txt", sha = "53543258622748b76f2efccb9cdef65ef806a168" },
+]
+
+[[poe1]]
+file = "skills/act_str.txt"
+sources = [
+  { path = "src/Export/Skills/act_str.txt", sha = "c66910c0d0f603f124b3b228bc5884784a4e7b70" },
+]
+
+[[poe1]]
+file = "skills/glove.txt"
+sources = [
+  { path = "src/Export/Skills/glove.txt", sha = "c29b35911d29f787607e9664de8ea9a0cc2701a9" },
+]
+
+[[poe1]]
+file = "skills/minion.txt"
+sources = [
+  { path = "src/Export/Skills/minion.txt", sha = "77ca422bf7b76c372ed408aa78567e3b6b007ef4" },
+]
+
+[[poe1]]
+file = "skills/other.txt"
+sources = [
+  { path = "src/Export/Skills/other.txt", sha = "fb00a3a12eb637df9193753bccc0e8abd8ae5150" },
+]
+
+[[poe1]]
+file = "skills/spectre.txt"
+sources = [
+  { path = "src/Export/Skills/spectre.txt", sha = "c193252ad7659faac501b076114d2f83fa57b630" },
+]
+
+[[poe1]]
+file = "skills/sup_dex.txt"
+sources = [
+  { path = "src/Export/Skills/sup_dex.txt", sha = "974e592912a85253aab4195d7648be8df628afd8" },
+]
+
+[[poe1]]
+file = "skills/sup_int.txt"
+sources = [
+  { path = "src/Export/Skills/sup_int.txt", sha = "83c748dfb186a8de165d6544719b684ff897d4d4" },
+]
+
+[[poe1]]
+file = "skills/sup_str.txt"
+sources = [
+  { path = "src/Export/Skills/sup_str.txt", sha = "c2c920122e47afe5e98692c7bbb43f8db2a89f97" },
+]
+
+[[poe1]]
+file = "timeless/legion.json"
+sources = [
+  { path = "src/Data/TimelessJewelData/LegionPassives.lua", sha = "fe02165824b271187bcc54fcb71e96cedfc96dd2" },
+]
+
+[[poe1]]
+file = "timeless/timeless_index.json"
+sources = [
+  { path = "src/Data/TimelessJewelData/NodeIndexMapping.lua", sha = "1905d69f7228d507aff477c47fc57737e9802176" },
+]
+
+[[poe1]]
+file = "tree/ascendancies.toml"
+sources = [
+  { path = "fix_ascendancy_positions.py", sha = "6edb6cf3cb8942b4348ee4f565e06e97638451ac" },
+]
+
+[[poe1]]
+file = "uniques/amulet.txt"
+sources = [
+  { path = "src/Data/Uniques/amulet.lua", sha = "d369faa10c05f067a89a9ac597ccce036a7f13c8" },
+]
+
+[[poe1]]
+file = "uniques/axe.txt"
+sources = [{ path = "src/Data/Uniques/axe.lua", sha = "ed83e2cdcba65b85b5a1f4a5d07e4962cdcaed79" }]
+
+[[poe1]]
+file = "uniques/belt.txt"
+sources = [{ path = "src/Data/Uniques/belt.lua", sha = "f8c415ba1394c5bb885e1fd7799796f88ff1b1a4" }]
+
+[[poe1]]
+file = "uniques/body.txt"
+sources = [{ path = "src/Data/Uniques/body.lua", sha = "ed2c8df71fe03dcf9986e6da418de5af0004cee4" }]
+
+[[poe1]]
+file = "uniques/boots.txt"
+sources = [
+  { path = "src/Data/Uniques/boots.lua", sha = "08c0335a0022a4f7ae8d017bd8dcabbd4e93fa4e" },
+]
+
+[[poe1]]
+file = "uniques/bow.txt"
+sources = [{ path = "src/Data/Uniques/bow.lua", sha = "6d86426d4aac936637af1a00653dcb9d4c3316fa" }]
+
+[[poe1]]
+file = "uniques/claw.txt"
+sources = [{ path = "src/Data/Uniques/claw.lua", sha = "bb0286d3118f08d253dd5285846b05b444196f25" }]
+
+[[poe1]]
+file = "uniques/dagger.txt"
+sources = [
+  { path = "src/Data/Uniques/dagger.lua", sha = "b2ad2d34527483c348d3edeb1addce3484c308a7" },
+]
+
+[[poe1]]
+file = "uniques/fishing.txt"
+sources = [
+  { path = "src/Data/Uniques/fishing.lua", sha = "d149f0ee72f59200e60439a4d5dd5080300fc5fb" },
+]
+
+[[poe1]]
+file = "uniques/flask.txt"
+sources = [
+  { path = "src/Data/Uniques/flask.lua", sha = "ae8470432fd9c04a1110d59583de5958261a999c" },
+]
+
+[[poe1]]
+file = "uniques/gloves.txt"
+sources = [
+  { path = "src/Data/Uniques/gloves.lua", sha = "5281ed315474b10169d28bf4cf8723495833d5fb" },
+]
+
+[[poe1]]
+file = "uniques/graft.txt"
+sources = [
+  { path = "src/Data/Uniques/graft.lua", sha = "eeb99c8156cc24b003c5167f4483987209c9f209" },
+]
+
+[[poe1]]
+file = "uniques/helmet.txt"
+sources = [
+  { path = "src/Data/Uniques/helmet.lua", sha = "05faf1c200094a62fed342e52a286b86e20920f0" },
+]
+
+[[poe1]]
+file = "uniques/jewel.txt"
+sources = [
+  { path = "src/Data/Uniques/jewel.lua", sha = "d7a8d679fac1be76df8543c4d154df679333a612" },
+]
+
+[[poe1]]
+file = "uniques/mace.txt"
+sources = [{ path = "src/Data/Uniques/mace.lua", sha = "83a67bd07ede75dcfb6f80213bef8d68c6aa5e8b" }]
+
+[[poe1]]
+file = "uniques/new.txt"
+sources = [
+  { path = "src/Data/Uniques/Special/New.lua", sha = "5226f1ca19ed7ec6ccf89a78376951e03851f747" },
+]
+
+[[poe1]]
+file = "uniques/quiver.txt"
+sources = [
+  { path = "src/Data/Uniques/quiver.lua", sha = "b82955285783ad62eb3d886e04671c1e2b992672" },
+]
+
+[[poe1]]
+file = "uniques/race.txt"
+sources = [
+  { path = "src/Data/Uniques/Special/race.lua", sha = "8acc3750f3499c814ab09198ff3b78f75955a48d" },
+]
+
+[[poe1]]
+file = "uniques/ring.txt"
+sources = [{ path = "src/Data/Uniques/ring.lua", sha = "42fd0f41f868de214cf746fe9269163275c53d46" }]
+
+[[poe1]]
+file = "uniques/shield.txt"
+sources = [
+  { path = "src/Data/Uniques/shield.lua", sha = "e6cd04778d6a73ea6a48cb42452a23473eacdc2c" },
+]
+
+[[poe1]]
+file = "uniques/special/balance_of_terror.txt"
+sources = [
+  { path = "src/Data/Uniques/Special/Generated.lua", sha = "9d8c7acd36b56f6b0b84c07569dfd7c2c5c16453" },
+]
+
+[[poe1]]
+file = "uniques/special/precursors_emblem.txt"
+sources = [
+  { path = "src/Data/Uniques/Special/Generated.lua", sha = "9d8c7acd36b56f6b0b84c07569dfd7c2c5c16453" },
+]
+
+[[poe1]]
+file = "uniques/special/watchers_eye_legacy.toml"
+sources = [
+  { path = "src/Data/Uniques/Special/Generated.lua", sha = "9d8c7acd36b56f6b0b84c07569dfd7c2c5c16453" },
+]
+
+[[poe1]]
+file = "uniques/staff.txt"
+sources = [
+  { path = "src/Data/Uniques/staff.lua", sha = "c91c3f288480e8df632a24bb3c877686535096f2" },
+]
+
+[[poe1]]
+file = "uniques/sword.txt"
+sources = [
+  { path = "src/Data/Uniques/sword.lua", sha = "07022b39c1d46b276bbde0c6fa6c787793831483" },
+]
+
+[[poe1]]
+file = "uniques/tincture.txt"
+sources = [
+  { path = "src/Data/Uniques/tincture.lua", sha = "5b9619d0f4326f41b4fc46da0dcf0963c667b37c" },
+]
+
+[[poe1]]
+file = "uniques/wand.txt"
+sources = [{ path = "src/Data/Uniques/wand.lua", sha = "b056c0dfeb7aa1ad1f615176a93aaf92b6944bf6" }]
+
+[[poe1]]
+file = "vestigial.toml"
+sources = [{ path = "src/Data/Vestigial.lua", sha = "31f780c7439bb6bc84f37b3a126d51bbeba8d097" }]
+
+[[poe2]]
+file = "boss_skills.json"
+sources = [{ path = "src/Data/BossSkills.lua", sha = "9050fe2b1991c5adf037a319c3644ab17ea476a7" }]
+
+[[poe2]]
+file = "config_options/"
+sources = [
+  { path = "src/Modules/ConfigOptions.lua", sha = "549270ac3c173e57fc42da6c2eaa2d5b056f5ae7" },
+]
+
+[[poe2]]
+file = "constants.toml"
+sources = [{ path = "src/Modules/Data.lua", sha = "3e01b61e1fb098702c28dc455f28038d81af6ad8" }]
+
+[[poe2]]
+file = "display.json"
+sources = [
+  { path = "src/Modules/BuildDisplayStats.lua", sha = "b3bd0de2a74a552d23319b2ee7690e3bf8efd1fe" },
+  { path = "src/Modules/CalcSections.lua", sha = "05fa739e8aea6f25bff47c29c9256d020dbef107" },
+]
+
+[[poe2]]
+file = "global.toml"
+sources = [{ path = "src/Data/Global.lua", sha = "cb6b7ae88c0aa8c7af3232fd1555d2864cdcbdb9" }]
+
+[[poe2]]
+file = "jewel_radii.toml"
+sources = [{ path = "src/Modules/Data.lua", sha = "3e01b61e1fb098702c28dc455f28038d81af6ad8" }]
+
+[[poe2]]
+file = "minions/minions.json"
+sources = [
+  { path = "src/Export/Minions/Minions.txt", sha = "3fedfc447db75f6dbce16e17567011198c05b6c7" },
+]
+
+[[poe2]]
+file = "minions/spectres.json"
+sources = [
+  { path = "src/Export/Minions/Spectres.txt", sha = "e462874890392e89a51dbe1656ae706043eb6a75" },
+]
+
+[[poe2]]
+file = "rares.txt"
+sources = [{ path = "src/Data/Rares.lua", sha = "8eaea962a7571d5bad6641a0430d5b3711ca57ac" }]
+
+[[poe2]]
+file = "renamed_bases.toml"
+sources = [
+  { path = "src/Data/RenamedBases_1_0.lua", sha = "ce31cbb3704f441a5e1eb2233c0a5c3c86d340c0" },
+]
+
+[[poe2]]
+file = "skill_stat_map.json"
+sources = [{ path = "src/Data/SkillStatMap.lua", sha = "32a6409f947f3e8fd34484c261d157764e19a958" }]
+
+[[poe2]]
+file = "skills/act_dex.txt"
+sources = [
+  { path = "src/Export/Skills/act_dex.txt", sha = "0f4a0c499c0090023820a2522a24c7c43401e6b4" },
+]
+
+[[poe2]]
+file = "skills/act_int.txt"
+sources = [
+  { path = "src/Export/Skills/act_int.txt", sha = "a6de90e03f11da21b25980072c43fe054f87405b" },
+]
+
+[[poe2]]
+file = "skills/act_str.txt"
+sources = [
+  { path = "src/Export/Skills/act_str.txt", sha = "73dad936ec22ad1618bd36299325bf52652c81c2" },
+]
+
+[[poe2]]
+file = "skills/minion.txt"
+sources = [
+  { path = "src/Export/Skills/minion.txt", sha = "66face4fb12064331c9fef42717c50a240be2c4f" },
+]
+
+[[poe2]]
+file = "skills/other.txt"
+sources = [
+  { path = "src/Export/Skills/other.txt", sha = "887a144e2a0eba87993c00b484860d5f37dce877" },
+]
+
+[[poe2]]
+file = "skills/spectre.txt"
+sources = [
+  { path = "src/Export/Skills/spectre.txt", sha = "964ca5ea8f1baf26c288f94581ea39c93ccf0e6f" },
+]
+
+[[poe2]]
+file = "skills/sup_dex.txt"
+sources = [
+  { path = "src/Export/Skills/sup_dex.txt", sha = "c66096c07c4beded31c96b9d0483214806ca4205" },
+]
+
+[[poe2]]
+file = "skills/sup_int.txt"
+sources = [
+  { path = "src/Export/Skills/sup_int.txt", sha = "1e8c5ef1b76c8c1e35be350d6ed79599585c2228" },
+]
+
+[[poe2]]
+file = "skills/sup_str.txt"
+sources = [
+  { path = "src/Export/Skills/sup_str.txt", sha = "7b8dc0d2b12c2693d2c7e6e14f85d0f8efddc3e2" },
+]
+
+[[poe2]]
+file = "timeless/legion.json"
+sources = [
+  { path = "src/Data/TimelessJewelData/LegionPassives.lua", sha = "bdf8bab2c421cd2502a81672aefa1a99d7c6016b" },
+]
+
+[[poe2]]
+file = "tree/connectors.toml"
+sources = [
+  { path = "src/Export/Scripts/passivetree_ggg.lua", sha = "b92bf9191d6bd5be1fd547ed9f974d65b41019d3" },
+]
+
+[[poe2]]
+file = "tree/orbits/"
+sources = [
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediate0.png", sha = "b0dde6652bcd62ac1907554cf9f12b1f6829b4a8" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediate1.png", sha = "ecab85b20c48b1358c9f69d8431966811844cf9a" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediate2.png", sha = "bbd2106aaae7be4ac5b980625b05d679edc517a4" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediate3.png", sha = "bbcf1e893a66b9de7ab02cb68f9ad1ab2de424fc" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediate4.png", sha = "5995b309361490fd81eef5f0e901b05c9dc64644" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediate5.png", sha = "87f516c12a8cb7994d7a09d7154677e9d6af95ce" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediate6.png", sha = "a81f9f73f8198c8c5f7b33ff9662d83b4034288a" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediate7.png", sha = "f497762cd3a2cfac50644ff3eac7dc00e1aeb192" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediate8.png", sha = "99e5b746952d4614d79788599301d8bfc34d7b52" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediate9.png", sha = "94e01117451331ab601485ef2a0a22135535210c" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediateactive0.png", sha = "bcbab8d79ee3964ae1c002468fc57b13b6edee70" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediateactive1.png", sha = "f54e0241bc629f26baebd594ec8b7c272cd8dbfe" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediateactive2.png", sha = "7808232c12cedb8ac662563b37dcb9ad7fdd757b" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediateactive3.png", sha = "1c47cef59936b3181ff141da1eb1eb8d8a506b5d" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediateactive4.png", sha = "0548ec575589aad857623242db5f03a37b3e84f9" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediateactive5.png", sha = "36e2e41bfc4bb81db1d077437a04b01fe9c37947" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediateactive6.png", sha = "13b51b347dfe65becec1c3c748682cefd47ad056" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediateactive7.png", sha = "3aed93f0c19cef74f61f96da707ca047affa297d" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediateactive8.png", sha = "293c29ba8a2106871a838f561fa521dee6d0f2c4" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_intermediateactive9.png", sha = "5708aa44991a3a757bab54b8e151237be50d3449" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_normal0.png", sha = "807a15cb6bba830ef2adb701375b547067671948" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_normal1.png", sha = "9d81202e031687ed10e829f23d94b9213ee83d85" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_normal2.png", sha = "9cb30e40ddcfe1e3040240e8a9572896876a2f65" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_normal3.png", sha = "d5bfb840f06091f6cfcb03ab02bb6ff587be3b74" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_normal4.png", sha = "ad4066633d1f9799249fc1b63f06d8427b68539d" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_normal5.png", sha = "251c3acec0a47ddb3d74517aeed583bb82b60e3c" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_normal6.png", sha = "b0b11e259ac97991d62aac86f163f82205c8cd25" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_normal7.png", sha = "1b1fc163711b65260968922da5219731f623fa97" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_normal8.png", sha = "bf820ad285d495b8b822ca6e5a9ff87d83bde99f" },
+  { path = "src/TreeData/1_0/CharacterAscendancy_orbit_normal9.png", sha = "249d5da90004964c176f4e48d1e7f93ed0431612" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediate0.png", sha = "98df978e9519aa9d2f0fffb3327e725ba7197df6" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediate1.png", sha = "fd0ec54d41a8f6273b2a0338d18532722aae713c" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediate2.png", sha = "6ce5eab63a80a3b8ee46420522bf2ca18eba7817" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediate3.png", sha = "5fb7ac4465c628bd7c82eecf5ceb41814cc2bd8d" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediate4.png", sha = "1ecee362975de2569ed55094586c11ccf20025dc" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediate5.png", sha = "2b2cf516c9a613d34b97cb9ef8f9022785405909" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediate6.png", sha = "8fcd21330d78ca3bb70d6ca20f4e1bd7fee4c690" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediate7.png", sha = "9d926e14b61ea8a752e3bfb58effaa8be7e734b5" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediate8.png", sha = "b2580f944d64b663ee3957976a4ac51de22d2f0a" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediate9.png", sha = "aab717a1d4c07a2631cce5d28b5291e799ba1e33" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediateactive0.png", sha = "c6201f88b4e6421e0cfb7df0d34036e3313f9437" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediateactive1.png", sha = "2e30c8b9aeb7081f6ed6a2edad55b7df21a644f0" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediateactive2.png", sha = "96ccbc8265b14678643383c03f8149206d5f800e" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediateactive3.png", sha = "4957d536cb92d61f6267ad1377bf948e1cb1593f" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediateactive4.png", sha = "f22d74b0efd8ed53769e5d5e8089464416225c09" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediateactive5.png", sha = "ab2560a413b8eddbe4891c0e977ea31f3fdc0bf6" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediateactive6.png", sha = "bd73ff36677ccad94e27cb68b87baf5fcab5e469" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediateactive7.png", sha = "fea81898955e475f64772addee01fb1ea63a6f09" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediateactive8.png", sha = "d0944c55db4d556d30ea0074c5d53a78e6d91167" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_intermediateactive9.png", sha = "daf459302911f209c7e9125314a54644c0a76b5c" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_normal0.png", sha = "44a74918290d6e1a0f08bf030fcfe6e64449d3c9" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_normal1.png", sha = "59c6d9c38c42896b94d985974811407bc4a610f1" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_normal2.png", sha = "424077ab06194048a86d344b6513e92c312d4f75" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_normal3.png", sha = "d406fc300a438f82bb734746f25f6bd9a2aa1b71" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_normal4.png", sha = "4dc950ad5adbefca2b580704128031f4ca0fa62c" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_normal5.png", sha = "8a4d95c4d7eb782838d171a3c31cf58fa040e08d" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_normal6.png", sha = "9e10714a7e07c84727490d24ddaefc2de1bdf44b" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_normal7.png", sha = "3139bc8d0d4e92499307041ba2177bcd90508982" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_normal8.png", sha = "0d501fc4faea03ad8beac223864bf9b12f17fecc" },
+  { path = "src/TreeData/1_0/CharacterPlanned_orbit_normal9.png", sha = "9397871a22be1247fe66e435968a9b009e5acf2f" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediate0.png", sha = "c88f1c1d1ea29681b3beb653081105b162842388" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediate1.png", sha = "e1be4ecef390055082b03094edff512d483a5eb8" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediate2.png", sha = "14cb23a69b933728f28e77e6c6078cd134f9988a" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediate3.png", sha = "c7b25aa31c3d4a37f4c90e1048cca3d7674de5db" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediate4.png", sha = "e02bbb95f0276a305ef36aa60269bb6006ef3453" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediate5.png", sha = "0963eb857861f82b24ab4e772c28173bf85a04fb" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediate6.png", sha = "d2f43205080f12e048a648700df06cda06748607" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediate7.png", sha = "16a567955ac86f61629abfdc874d06e03d21742b" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediate8.png", sha = "82af5410c1d163ea31ba237f780362811a377550" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediate9.png", sha = "4767a0eb743995640c7a10b282fb859e857a895e" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediateactive0.png", sha = "a5acdf4fe9689f0fe972a8cadda3173229952483" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediateactive1.png", sha = "ab3f9ace30e9d7b6017578f3ae27d93d01591a26" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediateactive2.png", sha = "f07b73a9a5f22eb19a539c40efb0f1f96b3ecbac" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediateactive3.png", sha = "3dd737413eb01e5619827cd27b5e83bcca35f84e" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediateactive4.png", sha = "9195ce398010b3a1d6afa35f1bebcd45252ee38e" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediateactive5.png", sha = "794fe6143b77d55cbfffc6bef55dfe91d7386c13" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediateactive6.png", sha = "e7c2241c991332cc626f17d7aec962ce21543d61" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediateactive7.png", sha = "984fc8cbc92e86bee32d2c0e07fb9ba262bdf21a" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediateactive8.png", sha = "e67d6ad80132b7ca67c4bb3b47bf8b636b706a06" },
+  { path = "src/TreeData/1_0/Character_orbit_intermediateactive9.png", sha = "a1a09f02033773b70518f450f1cf745c86a773ff" },
+  { path = "src/TreeData/1_0/Character_orbit_normal0.png", sha = "f6afc9baf80c04ba985fb0b572729aff806341c3" },
+  { path = "src/TreeData/1_0/Character_orbit_normal1.png", sha = "248f0be1f93d2abe25e79939ed5de4bc62fdbb2a" },
+  { path = "src/TreeData/1_0/Character_orbit_normal2.png", sha = "fd059decde7ecd9bba7d05bc1dac36cab289e5cf" },
+  { path = "src/TreeData/1_0/Character_orbit_normal3.png", sha = "64e55c960fb4d37ae3f682716e055e94d3a4c8c4" },
+  { path = "src/TreeData/1_0/Character_orbit_normal4.png", sha = "4891e304ae48c16094003e1c7f9a2d5ae78cb123" },
+  { path = "src/TreeData/1_0/Character_orbit_normal5.png", sha = "2df8c2fa78fd599b367ed71ff9149aad7045f87c" },
+  { path = "src/TreeData/1_0/Character_orbit_normal6.png", sha = "c666dc164565a6e2d192271f76a124cf44dbd78a" },
+  { path = "src/TreeData/1_0/Character_orbit_normal7.png", sha = "0f0df5b8514b5d6ff67de96be00ca1a847bc619f" },
+  { path = "src/TreeData/1_0/Character_orbit_normal8.png", sha = "6ca023a6955d747468f28d473219f090ffa685a9" },
+  { path = "src/TreeData/1_0/Character_orbit_normal9.png", sha = "294c58c76ffb2f816d1d2013dee3fe2a5bcd295f" },
+]
+
+[[poe2]]
+file = "uniques/amulet.txt"
+sources = [
+  { path = "src/Data/Uniques/amulet.lua", sha = "f7d21f9e163430fa3671b3851cdedb1daf4417ec" },
+]
+
+[[poe2]]
+file = "uniques/axe.txt"
+sources = [{ path = "src/Data/Uniques/axe.lua", sha = "53e3f006df0b182ad9d3961506c464b943c17c7a" }]
+
+[[poe2]]
+file = "uniques/belt.txt"
+sources = [{ path = "src/Data/Uniques/belt.lua", sha = "05fbca7c0c00748a71e650fcf2ad2e2d939b3ab2" }]
+
+[[poe2]]
+file = "uniques/body.txt"
+sources = [{ path = "src/Data/Uniques/body.lua", sha = "1ec1683e396d657d6f3d8a4180ad35e7c05ec25d" }]
+
+[[poe2]]
+file = "uniques/boots.txt"
+sources = [
+  { path = "src/Data/Uniques/boots.lua", sha = "29e5c32f9ed91fb5ef4304e977cca9d5107bdc21" },
+]
+
+[[poe2]]
+file = "uniques/bow.txt"
+sources = [{ path = "src/Data/Uniques/bow.lua", sha = "f10018b7d9f4bd244f6d5eb9d746f7e02730169b" }]
+
+[[poe2]]
+file = "uniques/claw.txt"
+sources = [{ path = "src/Data/Uniques/claw.lua", sha = "920c8637876691b76b7dc789b3057560fcdd002f" }]
+
+[[poe2]]
+file = "uniques/coin.txt"
+sources = [{ path = "src/Data/Uniques/coin.lua", sha = "a631c04fd56e6f1affcb1f2d7ae32f7743aa7391" }]
+
+[[poe2]]
+file = "uniques/crossbow.txt"
+sources = [
+  { path = "src/Data/Uniques/crossbow.lua", sha = "00e3d088d068adf42f93e5fc7266541809c328f2" },
+]
+
+[[poe2]]
+file = "uniques/dagger.txt"
+sources = [
+  { path = "src/Data/Uniques/dagger.lua", sha = "48d36ef0478286bdff56e36eaa6f7cfd47388a16" },
+]
+
+[[poe2]]
+file = "uniques/fishing.txt"
+sources = [
+  { path = "src/Data/Uniques/fishing.lua", sha = "f46fcf609e22d2d377677e6b1014a1688ecfd7d2" },
+]
+
+[[poe2]]
+file = "uniques/flail.txt"
+sources = [
+  { path = "src/Data/Uniques/flail.lua", sha = "663aa64cccee6df88b7a1e7b44bc259e258ac8bb" },
+]
+
+[[poe2]]
+file = "uniques/flask.txt"
+sources = [
+  { path = "src/Data/Uniques/flask.lua", sha = "45b48a490d008a2c4e2112fdc1d89b16a8751eda" },
+]
+
+[[poe2]]
+file = "uniques/focus.txt"
+sources = [
+  { path = "src/Data/Uniques/focus.lua", sha = "ccb4bc9a1c40cc131cb6f55799e797fc6ab810e6" },
+]
+
+[[poe2]]
+file = "uniques/gloves.txt"
+sources = [
+  { path = "src/Data/Uniques/gloves.lua", sha = "80f77df9118b7538c13d48aaff831a4e12a52c16" },
+]
+
+[[poe2]]
+file = "uniques/helmet.txt"
+sources = [
+  { path = "src/Data/Uniques/helmet.lua", sha = "377d7623d1e9c9bfb5538c753a74fce3e789dcf8" },
+]
+
+[[poe2]]
+file = "uniques/incursionlimb.txt"
+sources = [
+  { path = "src/Data/Uniques/incursionlimb.lua", sha = "9bbfb09533254a2fa3892fd7164dfd824399f4c2" },
+]
+
+[[poe2]]
+file = "uniques/jewel.txt"
+sources = [
+  { path = "src/Data/Uniques/jewel.lua", sha = "5a9667e37be3ef6277fd50caff147e3d97e6808f" },
+]
+
+[[poe2]]
+file = "uniques/mace.txt"
+sources = [{ path = "src/Data/Uniques/mace.lua", sha = "9c638a7a80f07408bf61f7601e9fb679ee23e418" }]
+
+[[poe2]]
+file = "uniques/new.txt"
+sources = [
+  { path = "src/Data/Uniques/Special/New.lua", sha = "14948a716a98e093b353e3cdbded59cd3c3dc10b" },
+]
+
+[[poe2]]
+file = "uniques/quiver.txt"
+sources = [
+  { path = "src/Data/Uniques/quiver.lua", sha = "cdaf492c81aa76127d9c99a475bb60881058a56d" },
+]
+
+[[poe2]]
+file = "uniques/race.txt"
+sources = [
+  { path = "src/Data/Uniques/Special/race.lua", sha = "e1fe7943ab1e412a05c5ca62672737ab59720148" },
+]
+
+[[poe2]]
+file = "uniques/ring.txt"
+sources = [{ path = "src/Data/Uniques/ring.lua", sha = "c511da221459fcbb17ba3fd55179316e2daeaf82" }]
+
+[[poe2]]
+file = "uniques/sceptre.txt"
+sources = [
+  { path = "src/Data/Uniques/sceptre.lua", sha = "2b6c3c8a7c59f4d3998e51c3f9dcf0def3cd93ac" },
+]
+
+[[poe2]]
+file = "uniques/shield.txt"
+sources = [
+  { path = "src/Data/Uniques/shield.lua", sha = "ce6db1a1d2d66b15cfbe015769e3b9f6f2b407a3" },
+]
+
+[[poe2]]
+file = "uniques/spear.txt"
+sources = [
+  { path = "src/Data/Uniques/spear.lua", sha = "7befda35cf7b9f451c95078b2e74d0c9363ea48c" },
+]
+
+[[poe2]]
+file = "uniques/special/keystones.toml"
+sources = [{ path = "src/Modules/Data.lua", sha = "3e01b61e1fb098702c28dc455f28038d81af6ad8" }]
+
+[[poe2]]
+file = "uniques/staff.txt"
+sources = [
+  { path = "src/Data/Uniques/staff.lua", sha = "64f729e360287af9aa9d61e15124d8fdbdb02a89" },
+]
+
+[[poe2]]
+file = "uniques/sword.txt"
+sources = [
+  { path = "src/Data/Uniques/sword.lua", sha = "f5f6b5ac5d2c52eb998f411bbc5e1d49b8e473a3" },
+]
+
+[[poe2]]
+file = "uniques/talisman.txt"
+sources = [
+  { path = "src/Data/Uniques/talisman.lua", sha = "ef7e993c3b315e1ac54f4b8c90c3888f031e988b" },
+]
+
+[[poe2]]
+file = "uniques/traptool.txt"
+sources = [
+  { path = "src/Data/Uniques/traptool.lua", sha = "3457b32ea0050a8aedbc2b689ece515bf224ad0f" },
+]
+
+[[poe2]]
+file = "uniques/wand.txt"
+sources = [{ path = "src/Data/Uniques/wand.lua", sha = "b3e16489c27ad0a060e9d1491831076fcfe6158e" }]

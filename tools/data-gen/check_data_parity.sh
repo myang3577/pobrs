@@ -6,8 +6,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-# shellcheck source-path=SCRIPTDIR
-source "$SCRIPT_DIR/pins.sh"
+# shellcheck source-path=SCRIPTDIR/../parity
+source "$SCRIPT_DIR/../parity/upstream.sh"
 
 IMAGE="pobrs-lua-parity:latest"
 LEDGER_DIR="$REPO_ROOT/crates/pob-data-gen/ledger"
@@ -47,10 +47,7 @@ if [[ -z "$POB2_REPO" ]]; then
   exit 1
 fi
 
-if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-  echo "ERROR: Docker image $IMAGE not found (build it from PathOfBuilding/Dockerfile)" >&2
-  exit 1
-fi
+ensure_parity_image "$IMAGE" "$POB1_REPO"
 
 cargo build --quiet --locked --profile parity -p pob-data-gen --features game-files
 DATA_GEN_BIN="$REPO_ROOT/target/parity/pob-data-gen"
@@ -95,6 +92,8 @@ check_game() {
   local client_build status=0
   client_build="$(read_pin "$game" client_build)" || return 1
   check_pinned_checkout "$game" "$repo" || return 1
+
+  "$DATA_GEN_BIN" check-sources "$game" "$PINS_FILE" "$REPO_ROOT/data-src" "$repo" || status=1
 
   if export_reference "$game" "$repo" bases; then
     "$DATA_GEN_BIN" data-parity "$game" "$install" "$client_build" \
