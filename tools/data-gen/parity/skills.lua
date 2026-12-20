@@ -1,8 +1,4 @@
--- Exports the gems and granted effects of `Gems.lua` and `Skills/*.lua` in a data folder: upstream's
--- `Data` folder, or the folder that `pob-data-gen export-skills` writes from the game files. Used by
--- `export_game_data.lua` and by the data parity reference `export_upstream_skills.lua`. Returns a
--- function `(game, data_dir, codec, json) -> exported`, where `json` has the JSON helpers of the
--- caller and `exported` has the loaded tables, the encoders, and the export counts.
+-- Encodes the upstream Gems.lua and Skills/*.lua tables for export_upstream_skills.lua.
 
 return function(game, data_dir, codec, json)
 	local str, num = codec.str, codec.num

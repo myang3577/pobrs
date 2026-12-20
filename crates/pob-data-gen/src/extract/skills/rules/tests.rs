@@ -2,7 +2,6 @@
 //! committed `data/`. The skill templates and the flag tables build the skills key only with the
 //! game installs (`task data:parity`).
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
@@ -30,62 +29,31 @@ fn the_stat_map_of_data_src_is_the_committed_key() -> Result<(), String> {
 #[test]
 fn the_flag_tables_of_data_src_have_the_values_of_upstream() -> Result<(), String> {
     for game in [Game::Poe1, Game::Poe2] {
-        let lua = GlobalTables::read(&repo().join("data-src"), game)?.lua();
-        assert!(lua.contains("\tSpell = 2,\n"), "{game}");
-        assert!(lua.contains("\tMatchAll = 1073741824,\n"), "{game}");
+        let tables = GlobalTables::read(&repo().join("data-src"), game)?;
+        assert_eq!(
+            tables.reference("ModFlag", "Spell")?.number()?.to_bits(),
+            2.0_f64.to_bits(),
+            "{game}"
+        );
+        assert_eq!(
+            tables
+                .reference("KeywordFlag", "MatchAll")?
+                .number()?
+                .to_bits(),
+            1_073_741_824.0_f64.to_bits(),
+            "{game}"
+        );
     }
-    let lua = GlobalTables::read(&repo().join("data-src"), Game::Poe2)?.lua();
-    // `PoE` 2 flags use more than 32 bits.
-    assert!(lua.contains("\tWeapon1H = 17179869184,\n"));
+    let poe2 = GlobalTables::read(&repo().join("data-src"), Game::Poe2)?;
+    assert_eq!(
+        poe2.reference("ModFlag", "Weapon1H")?.number()?.to_bits(),
+        17_179_869_184.0_f64.to_bits()
+    );
     Ok(())
 }
 
 const GLOBALS: &str =
     "[mod_flags]\nAttack = 1\n[keyword_flags]\nHit = 1\n[skill_types]\nArea = 1\nNOT = 2\n";
-
-#[test]
-fn a_missing_global_in_an_exported_skill_names_the_file_and_skill() -> Result<(), String> {
-    use super::validate_references;
-
-    let tables = GlobalTables::parse(GLOBALS)?;
-    let path = Path::new("data-src/poe2/skills/sup_int.txt");
-    let prefix = "-- SkillType.Ignored\n--[=[ ModFlag.Ignored ]=]\nskills[\"SupportExample\"] = {\n\
-                  description = \"KeywordFlag.Ignored\",\n";
-    validate_references(
-        path,
-        &format!("{prefix}requireSkillTypes = {{ SkillType.Area, SkillType[\"NOT\"] }},\n}}"),
-        &tables,
-        &mut BTreeSet::new(),
-    )?;
-    for (line, name) in [
-        (
-            "excludeSkillTypes = { SkillType.Area, SkillType.CreepingChill, SkillType.NOT },",
-            "SkillType.CreepingChill",
-        ),
-        (
-            "baseMods = { mod(\"Damage\", \"INC\", 10, ModFlag.Spell) },",
-            "ModFlag.Spell",
-        ),
-        (
-            "baseMods = { mod(\"Damage\", \"INC\", 10, 0, KeywordFlag.Fire) },",
-            "KeywordFlag.Fire",
-        ),
-    ] {
-        assert_eq!(
-            validate_references(
-                path,
-                &format!("{prefix}{line}\n}}"),
-                &tables,
-                &mut BTreeSet::new()
-            ),
-            Err(format!(
-                "{}: skill SupportExample: unknown {name}",
-                path.display()
-            ))
-        );
-    }
-    Ok(())
-}
 
 #[test]
 fn malformed_template_arguments_name_the_file_and_entry() -> Result<(), String> {
@@ -147,18 +115,5 @@ fn malformed_global_tables_report_the_table_or_entry() -> Result<(), String> {
             .ok_or("accepted malformed global table")?;
         assert!(error.contains(entry), "{error}");
     }
-    Ok(())
-}
-
-#[test]
-fn a_duplicate_lua_skill_definition_names_the_file_and_skill() -> Result<(), String> {
-    let tables = GlobalTables::parse(GLOBALS)?;
-    let mut ids = BTreeSet::new();
-    let lua = r#"skills["Fireball"] = {}"#;
-    super::validate_references(Path::new("act_int.txt"), lua, &tables, &mut ids)?;
-    assert_eq!(
-        super::validate_references(Path::new("other.txt"), lua, &tables, &mut ids),
-        Err("other.txt: duplicate skill id \"Fireball\"".to_owned())
-    );
     Ok(())
 }

@@ -345,23 +345,23 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   table, because the game install is the only source. `merge-item-affixes` builds `item_affixes`,
   `mod_scalability`, and the `PoE` 2 `planner_mod_order` from the modifier pools, `master_mods`,
   `essence`, `liquid_emotions`, and `data-src/poe1/drop_only.toml`. `merge-melee-skills` resolves
-  the `PoE` 2 weapon and equipment skills to the gems of the bundle. `pob-data-gen
-  export-constants` writes `constants-<game>.json` with no Lua: the `misc` table, the stat map of
+  the `PoE` 2 weapon and equipment skills to the gems of the bundle. `pob-data-gen export-constants`
+  writes `constants-<game>.json` with no Lua: the `misc` table, the stat map of
   `skill_stat_map.json`, and the constants of `constants.toml`. The stat descriptions have no Lua
   export: `merge-extracted-tables` extracts the scopes that the skills of the bundle use. The
   `minions` and `boss_skills` tables also have no Lua export: `merge-minions` combines the
   hand-written directives in `data-src/<game>/minions/` with the game tables, `.ot` object
   templates, and `data-src/<game>/skill_stat_map.json`, and `merge-boss-skills` extracts `PoE` 1
   `boss_skills` from the game install with `data-src/poe1/boss_skills.json` and reads `PoE` 2
-  `boss_skills` directly from `data-src/poe2/boss_skills.json`. The `skills` table replaces
-  upstream `Data/Gems.lua` and `Data/Skills/*.lua`: `pob-data-gen prepare-extracted-skills` runs
-  the directives of the skill templates of `data-src/<game>/skills/` (upstream
+  `boss_skills` directly from `data-src/poe2/boss_skills.json`. The `skills` table replaces upstream
+  `Data/Gems.lua` and `Data/Skills/*.lua`: `pob-data-gen prepare-extracted-skills` runs the
+  directives of the skill templates of `data-src/<game>/skills/` (upstream
   `src/Export/Skills/*.txt`) on the game tables, as upstream `Export/Scripts/skills.lua` does, and
-  writes the same Lua files. It also writes the flag and skill type tables of
-  `data-src/<game>/global.toml` as `Global.lua`, in place of upstream `Data/Global.lua`. The game
-  data and asset exports load them through `export_skills.lua` (`SKILL_DATA_DIR`). Data parity
-  encodes upstream's files and the written files with the same encoder and compares each gem,
-  skill, level, stat set, and stat set level. `task data:parity` compares each extracted table field
+  parses the table constructors of the templates with the constants of
+  `data-src/<game>/global.toml`. It writes the `gems` and `skills` bundle keys and the `PoE` 2 skill
+  icon paths that the asset export reads. Data parity encodes the pinned upstream Lua files and
+  compares each gem, skill, level, stat set, stat set level, and icon path with the Rust export.
+  `task data:parity` compares each extracted table field
   by field against upstream's Lua export. It also checks `legion`, but the export keeps upstream's
   `LegionPassives.lua`, because the committed timeless jewel tables index its rows. The ledger in
   `crates/pob-data-gen/ledger/` records the reason, the stable row ID (for stat descriptions, the
@@ -501,6 +501,11 @@ the `pob` and `pob2` URL schemes.
 - **Package formats**: macOS `.app` and `.dmg`, and Windows NSIS installer. pobrs supports only
   macOS and Windows. Run `task package` to build the packages for the current platform into
   `target/release/bundle`.
+- **Application icons**: `icons/src` has the SVG sources: a macOS layout (an 824 px
+  continuous-corner plate with a 100 px margin on a 1024 px canvas), a Windows layout that fills the
+  canvas, and a light macOS variant that the packages do not use. On macOS, `task icons` renders
+  `icon.png`, `icon.icns`, and `icon.ico` from them with `resvg` and `iconutil`. At 16 and 24 px the
+  ring gets a thicker stroke so that it stays visible.
 - **Game data at startup**: `task dev:desktop` loads game data from the workspace `data/`
   directory. Packaged builds load their bundled data from the platform resource directory
   (`Contents/Resources/data` on macOS and `<install_dir>/data` on Windows). The Import/Export tab

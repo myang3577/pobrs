@@ -5,7 +5,6 @@
 
 mod directives;
 mod global;
-mod references;
 mod stat_entries;
 mod stat_map;
 mod stat_tags;
@@ -21,7 +20,6 @@ use crate::rule_tables::{game_dir, read_text};
 
 pub(super) use self::directives::validate_directives;
 pub(super) use self::global::GlobalTables;
-pub(super) use self::references::validate_references;
 pub(crate) use self::stat_map::StatMap;
 
 /// The folder of the skill templates of `game` in `data_src`. The skill export runs their

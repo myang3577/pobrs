@@ -51,3 +51,25 @@ jobs:
       - name: Build release binaries on main
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: task build
+
+  # The release build is the only other place that compiles the Windows code, so this job runs
+  # clippy on Windows to catch Windows-only breakage. It skips tests to save runner minutes.
+  windows-clippy:
+    name: Clippy on Windows
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: rust
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
