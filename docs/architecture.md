@@ -180,10 +180,11 @@ flowchart TD
     one, and Mod+V pastes where the clipboard fits (`app/view_shortcuts.rs`). A build code or link
     pasted outside a text field opens the Import tab with it. Shift+F10 or the Menu key opens the
     context menu of the focused element (`rubigo::ContextMenu`). Text fields keep their own keys.
-  - A right click opens the context menu of the object under the pointer: a passive node or jewel
-    socket, a socket group, a gem, an item (slot, socket, item list, shared item, item card), an
-    item database row, a set manager row, a config option, a sidebar or Calcs stat, and the
-    compared items, trees, and options of the Compare tab. The views build their menus with the
+  - A right click opens the context menu of the object under the pointer: a saved build, folder, or
+    empty space in the build list, a passive node or jewel socket, a socket group, a gem, an item
+    (slot, socket, item list, shared item, item card), an item database row, a set manager row, a
+    config option, a sidebar or Calcs stat, and the compared items, trees, and options of the
+    Compare tab. The views build their menus with the
     shared entries of `widgets::context_menu`. An entry shows the key of its shortcut, a toggle
     shows a check mark, and a destructive entry comes last in the danger style.
     "Open wiki page" opens poewiki.net (PoE 1) or poe2wiki.net (PoE 2) as upstream

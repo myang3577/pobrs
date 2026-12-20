@@ -5,14 +5,14 @@ use std::rc::Rc;
 
 use gpui::{
     App, Bounds, Div, ElementId, FocusHandle, KeyDownEvent, MouseButton, ParentElement, Pixels,
-    Role, ScrollHandle, SharedString, Stateful, Styled, Window, canvas, div, prelude::*, px,
+    Role, ScrollHandle, SharedString, Stateful, Styled, Window, div, prelude::*, px,
 };
 use rubigo::{Button, ContextMenu, ScrollArea, ScrollAxes, Scrollbar, TextTooltip, Theme};
 
 use super::menu::{with_list_keyboard_menu, with_set_menu};
 use super::{SetDrag, SetListRow, SetSource};
 use crate::actions::in_text_control;
-use crate::dialogs::form_helpers::{ListHandles, style_selectable_row};
+use crate::dialogs::form_helpers::{ListHandles, style_selectable_row, track_selected_bounds};
 use crate::widgets::colors;
 use crate::widgets::sets::DragGhost;
 
@@ -294,30 +294,23 @@ fn render_set_row(
     let tooltip_text = row.tooltip.clone();
     let right_focus = list_focus.clone();
 
-    let mut el = style_selectable_row(
-        div()
-            .id(ElementId::Name(format!("{id_prefix}-row-{row_id}").into()))
-            .debug_selector(move || format!("{id_prefix}-row-{row_id}"))
-            .relative()
-            .role(Role::ListBoxOption)
-            .w_full()
-            .px(px(6.))
-            .py(px(3.))
-            .text_size(theme.text.compact)
-            .cursor_pointer(),
-        is_selected,
-        cx,
+    let mut el = track_selected_bounds(
+        style_selectable_row(
+            div()
+                .id(ElementId::Name(format!("{id_prefix}-row-{row_id}").into()))
+                .debug_selector(move || format!("{id_prefix}-row-{row_id}"))
+                .relative()
+                .role(Role::ListBoxOption)
+                .w_full()
+                .px(px(6.))
+                .py(px(3.))
+                .text_size(theme.text.compact)
+                .cursor_pointer(),
+            is_selected,
+            cx,
+        ),
+        selected_bounds,
     )
-    .when_some(selected_bounds, |el, probe| {
-        el.child(
-            canvas(
-                move |bounds, _, _| probe.set(Some(bounds)),
-                |_, (), _, _| {},
-            )
-            .absolute()
-            .inset_0(),
-        )
-    })
     .on_click(move |event, window, cx| {
         window.focus(&list_focus, cx);
         on_select(row_id, window, cx);

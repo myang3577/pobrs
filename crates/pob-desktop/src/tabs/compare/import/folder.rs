@@ -157,6 +157,7 @@ impl FolderList {
                 let _ = open.update(cx, |list, cx| list.open(row, cx));
             }),
             edits: None,
+            menus: None,
         }
     }
 }
