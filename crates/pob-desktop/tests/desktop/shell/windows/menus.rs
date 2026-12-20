@@ -11,12 +11,14 @@ use crate::shell::{
 };
 use crate::support::app::new_fixture;
 
-#[test]
-fn the_menu_bar_has_the_standard_macos_menus() {
-    let names: Vec<String> = menus::menus()
-        .into_iter()
-        .map(|menu| menu.name.to_string())
-        .collect();
+#[gpui::test]
+fn the_menu_bar_has_the_standard_macos_menus(cx: &mut TestAppContext) {
+    let names: Vec<String> = cx.update(|cx| {
+        menus::menus(cx)
+            .into_iter()
+            .map(|menu| menu.name.to_string())
+            .collect()
+    });
     assert_eq!(names, ["pobrs", "File", "Edit", "View", "Window"]);
 }
 

@@ -148,6 +148,7 @@ impl DesktopApp {
             cx.observe(&compare, |_, _, cx| cx.notify()),
             cx.observe(&opened_link, |_, _, cx| cx.notify()),
             cx.observe_global::<Toasts>(|_, cx| cx.notify()),
+            Self::observe_updates(cx),
         ];
         subscriptions.extend(Self::observe_session(&session, window, cx));
         subscriptions.extend(Self::observe_window(window, cx));
