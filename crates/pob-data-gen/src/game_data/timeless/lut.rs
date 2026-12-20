@@ -10,15 +10,9 @@ use std::sync::{Arc, Mutex};
 
 use flate2::{Decompress, FlushDecompress, Status};
 
-use super::timeless::TimelessIndex;
-use super::timeless_abyss::{AbyssLut, AbyssTable, ZORATH, abyss_table_name};
-use super::timeless_legion::{LegionLut, legion_table_name};
-
-/// Name of the table file of a jewel type, which holds one zlib stream.
-fn table_file(jewel_type: u8) -> Option<String> {
-    let name = legion_table_name(jewel_type).or_else(|| abyss_table_name(jewel_type))?;
-    Some(format!("{name}.zip"))
-}
+use super::TimelessIndex;
+use super::abyss::{AbyssLut, AbyssTable, ZORATH, abyss_table_name};
+use super::legion::{LegionLut, legion_table_name};
 
 /// Tables by jewel type, loaded on first use. A load that failed is not tried again.
 type Cache<T> = Arc<Mutex<HashMap<u8, Result<T, String>>>>;
@@ -109,7 +103,7 @@ impl TimelessLuts {
     }
 
     fn path(&self, jewel_type: u8) -> Result<PathBuf, String> {
-        let file = table_file(jewel_type)
+        let file = Self::table_file(jewel_type)
             .ok_or_else(|| format!("timeless jewel type {jewel_type} has no table"))?;
         let dir = self
             .dir()
@@ -123,9 +117,16 @@ impl TimelessLuts {
         self.path(jewel_type).is_ok_and(|path| path.is_file())
     }
 
+    /// Returns the name of the table file of a jewel type, which holds one zlib stream.
+    #[must_use]
+    pub fn table_file(jewel_type: u8) -> Option<String> {
+        let name = legion_table_name(jewel_type).or_else(|| abyss_table_name(jewel_type))?;
+        Some(format!("{name}.zip"))
+    }
+
     /// Returns the file name of every lookup table.
     pub fn table_files() -> impl Iterator<Item = String> {
-        (1..=ZORATH).filter_map(table_file)
+        (1..=ZORATH).filter_map(Self::table_file)
     }
 
     /// Checks that the file of every lookup table exists. It does not read them.
@@ -136,7 +137,7 @@ impl TimelessLuts {
     pub fn check_tables(&self) -> Result<(), String> {
         let missing: Vec<String> = (1..=ZORATH)
             .filter(|jewel_type| !self.has_table(*jewel_type))
-            .filter_map(table_file)
+            .filter_map(Self::table_file)
             .collect();
         if missing.is_empty() {
             return Ok(());

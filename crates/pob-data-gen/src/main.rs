@@ -8,13 +8,13 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use pob_core::Game;
-use pob_data_gen::assets::export::{replace_file_atomic, summarize_manifest};
+use pob_data_gen::assets::export::summarize_manifest;
 use pob_data_gen::assets::game_files::GameInstall;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::{
-    FoulbornModDef, GameDataBundle, RareTemplateDef, UniqueItemDef, parse_mod_runes,
+    FoulbornModDef, GameDataBundle, RareTemplateDef, UniqueItemDef, parse_mod_runes, replace_table,
 };
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::Deserialize;
@@ -187,25 +187,6 @@ fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(summary, out)
 }
 
-/// Replaces one top-level table of a game data file.
-fn replace_table(data_path: &Path, key: &str, table: &impl serde::Serialize) -> Result<(), String> {
-    let bytes = fs::read(data_path)
-        .map_err(|err| format!("failed to read {}: {err}", data_path.display()))?;
-    let mut data: serde_json::Value = serde_json::from_slice(&bytes)
-        .map_err(|err| format!("invalid JSON in {}: {err}", data_path.display()))?;
-    let object = data
-        .as_object_mut()
-        .ok_or_else(|| "game data is not a JSON object".to_owned())?;
-    object.insert(
-        key.to_owned(),
-        serde_json::to_value(table).map_err(|err| format!("failed to encode {key}: {err}"))?,
-    );
-    data.sort_all_objects();
-    let text = serde_json::to_string(&data)
-        .map_err(|err| format!("failed to serialize game data: {err}"))?;
-    replace_file_atomic(data_path, &text)
-}
-
 /// Replaces the `runes` table of a game data file with the runes of `ModRunes.lua`.
 fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
     let lua = fs::read_to_string(runes_path)
@@ -363,6 +344,24 @@ fn run_export_item_art(
     write_json(val, out)
 }
 
+/// Runs `export-timeless <Content.ggpk or Steam folder> <spec.lua> <client-build> <data.json>
+/// <game-data.json> <out-dir>`.
+fn run_export_timeless(
+    [install, spec, client_build, tree_json, game_data, out_dir]: [&str; 6],
+    out: &mut impl Write,
+) -> Result<(), String> {
+    use pob_data_gen::game_data::timeless_tables::{TimelessExportConfig, export_timeless_tables};
+    let summary = export_timeless_tables(&TimelessExportConfig {
+        install: parse_game_install([install, spec, client_build])?,
+        tree_json: PathBuf::from(tree_json),
+        game_data: PathBuf::from(game_data),
+        out_dir: PathBuf::from(out_dir),
+    })?;
+    let val =
+        serde_json::to_value(summary).map_err(|err| format!("failed to encode summary: {err}"))?;
+    write_json(val, out)
+}
+
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
     match args {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
@@ -383,6 +382,18 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, game, install, spec, client_build, out_dir] if cmd == "export-item-art" => {
             run_export_item_art([game, install, spec, client_build, out_dir], out)
         }
+        [
+            cmd,
+            install,
+            spec,
+            client_build,
+            tree_json,
+            game_data,
+            out_dir,
+        ] if cmd == "export-timeless" => run_export_timeless(
+            [install, spec, client_build, tree_json, game_data, out_dir],
+            out,
+        ),
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
@@ -392,7 +403,9 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <raw-assets.json> <out-assets-dir> [--install <Content.ggpk or Steam folder> \
                   <spec.lua> <client-build>] [<tree-version>=<ggg-tree-export>...] \
                   | export-item-art <poe1|poe2> \
-                  <Content.ggpk or Steam folder> <spec.lua> <client-build> <out-items-dir>"
+                  <Content.ggpk or Steam folder> <spec.lua> <client-build> <out-items-dir> \
+                  | export-timeless <Content.ggpk or Steam folder> <spec.lua> <client-build> \
+                  <data.json> <game-data.json> <out-timeless-dir>"
                 .to_owned(),
         ),
     }
@@ -410,31 +423,6 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn replace_table_replaces_read_only_file_atomically() -> Result<(), Box<dyn std::error::Error>>
-    {
-        let dir = env::temp_dir().join(format!("pob-data-gen-atomic-{}", std::process::id()));
-        fs::create_dir_all(&dir)?;
-        let target = dir.join("game-data-poe1.json");
-        fs::write(
-            &target,
-            serde_json::to_string(&json!({
-                "game": "poe1"
-            }))?,
-        )?;
-        let mut perms = fs::metadata(&target)?.permissions();
-        perms.set_readonly(true);
-        fs::set_permissions(&target, perms)?;
-
-        replace_table(&target, "uniques", &Vec::<serde_json::Value>::new())?;
-
-        let temp = target.with_file_name(format!("game-data-poe1.json.{}.tmp", std::process::id()));
-        assert!(!temp.exists());
-        assert!(fs::read_to_string(&target)?.contains("\"uniques\":[]"));
-        let _ = fs::remove_dir_all(&dir);
-        Ok(())
-    }
 
     #[test]
     fn unique_text_must_start_with_its_title_and_base() {
@@ -479,39 +467,6 @@ mod tests {
             text,
             "{\n  \"character_constant_count\": 3,\n  \"game\": \"poe1\",\n  \"nested\": {\n    \"alpha\": 2,\n    \"zeta\": 1\n  },\n  \"upstream_commit\": \"abc\"\n}\n"
         );
-        Ok(())
-    }
-
-    #[test]
-    fn replace_table_sorts_object_keys_recursively() -> Result<(), Box<dyn std::error::Error>> {
-        let dir = env::temp_dir().join(format!("pob-data-gen-sorted-{}", std::process::id()));
-        fs::create_dir_all(&dir)?;
-        let target = dir.join("game-data-poe1.json");
-        fs::write(&target, r#"{"zeta":1,"game":"poe1"}"#)?;
-
-        let uniques = vec![UniqueItemDef {
-            name: "That Which Was Taken".to_owned(),
-            base_name: "Crimson Jewel".to_owned(),
-            item_type: "Jewel".to_owned(),
-            raw: "Rarity: UNIQUE\nThat Which Was Taken\nCrimson Jewel".to_owned(),
-            league: None,
-            source: None,
-            req_level: 0,
-            req_str: 0,
-            req_dex: 0,
-            req_int: 0,
-        }];
-        replace_table(&target, "uniques", &uniques)?;
-
-        let written = fs::read_to_string(&target)?;
-        let _ = fs::remove_dir_all(&dir);
-        let game_pos = written.find("\"game\"");
-        let uniques_pos = written.find("\"uniques\"");
-        let zeta_pos = written.find("\"zeta\"");
-        assert!(game_pos < uniques_pos && uniques_pos < zeta_pos);
-        let base_pos = written.find("\"base_name\"");
-        let name_pos = written.find("\"name\"");
-        assert!(base_pos.is_some() && base_pos < name_pos);
         Ok(())
     }
 }

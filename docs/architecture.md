@@ -285,6 +285,13 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `docs/upstream-pins.toml` records the client build of each game (`CFBundleVersion` of the macOS
   app); the export fails when the installed client differs. The table layouts come from
   `src/Export/spec.lua` of the pinned upstream checkout, so the client and the pin must match.
+- **Timeless jewel tables from the game files**: `task export:timeless` (after `task
+  export:data`) generates the PoE 1 timeless jewel tables of `data/timeless/` and their node
+  index (`timeless_index` of `game-data-poe1.json`). `pob-data-gen` ports the generator of
+  `Regisle/TimelessJewelData` (MIT): the random number generators and conquest rules of the game
+  client, applied to GGG's tree export (`data.json` of the `tree_art` tag of `target_tree`) and the
+  game tables `AlternatePassiveSkills` and `AlternatePassiveAdditions` of the local install at the
+  pinned `client_build`. `task export:data` copies upstream's tables, and this task replaces them.
 - **Tree art from GGG's tree exports**: `task export:data` downloads the tree sheets and their
   rectangles from GGG's passive tree exports: `grindinggear/skilltree-export` for PoE 1 and
   `grindinggear/poe2-skilltree-export` for PoE 2. `tree_art` in `docs/upstream-pins.toml` records
