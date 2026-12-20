@@ -60,8 +60,8 @@ if [[ "$GAME" == "poe2" ]]; then
   EXTRA_ARGS+=("$TMP_DIR/skills/skill-icons.json")
 fi
 
-"$DATA_GEN_BIN" export-assets "$GAME" "$PINS_FILE" "$FROZEN_DIR" "$ASSETS_DIR" \
-  "$INSTALL" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
+"$DATA_GEN_BIN" export-assets "$GAME" "$PINS_FILE" "$REPO_ROOT/data-src" "$FROZEN_DIR" \
+  "$ASSETS_DIR" "$INSTALL" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
   ${TREE_ART_ARGS[@]+"${TREE_ART_ARGS[@]}"}
 
 echo "Wrote $ASSETS_DIR/manifest.json" >&2

@@ -1,7 +1,8 @@
 //! `PoE 2` passive tree art of each tree version: versions from 1.0 take their sprite sheets from
-//! GGG's `poe2-skilltree-export`, and older versions (`0_1`..`0_5`) plus orbit connector art stay
-//! frozen in `data/assets/poe2/`.
+//! GGG's `poe2-skilltree-export` and their static orbit connector art from `data-src/poe2/tree/`,
+//! while older versions (`0_1`..`0_5`) stay frozen in `data/assets/poe2/`.
 
+mod connectors;
 mod ggg_export;
 mod half_gray;
 mod sheet_files;
@@ -12,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 
+use self::connectors::Poe2Connectors;
 use self::ggg_export::read_sheet_coords;
 use self::half_gray::add_half_gray_copy;
 pub(crate) use self::sheet_files::write_lossy_webp;
@@ -20,37 +22,12 @@ use crate::assets::export::frozen::{FrozenCopier, preserve_frozen_tree};
 use crate::assets::manifest::{GameAssetManifest, TreeVersionArt};
 use crate::assets::required::{TreeArtFormat, check_tree_sprites};
 
-/// Orbit connector images and `connectionArt` prefixes of one `PoE 2` tree version.
-struct TreeConnectors {
-    images: BTreeMap<String, String>,
-    connection_art: BTreeMap<String, String>,
-}
-
-/// Loads the orbit connector images and `connectionArt` prefixes of a `PoE 2` tree version from
-/// the committed manifest and preserves the referenced orbit image files.
-fn load_poe2_tree_connectors(
-    version: &str,
-    frozen: &GameAssetManifest,
-    copier: &mut FrozenCopier<'_>,
-) -> Result<TreeConnectors, String> {
-    let art = frozen
-        .trees
-        .get(version)
-        .ok_or_else(|| format!("frozen manifest has no PoE 2 connector art for tree {version}"))?;
-    for rel_path in art.images.values() {
-        copier.copy_rel(rel_path)?;
-    }
-    Ok(TreeConnectors {
-        images: art.images.clone(),
-        connection_art: art.connection_art.clone(),
-    })
-}
-
-/// Exports the art of every `PoE 2` tree version: GGG sheets for versions in `tree_art`, and
-/// preserved frozen trees for older versions.
+/// Exports the art of every `PoE 2` tree version: GGG sheets plus connector art from
+/// `data-src/poe2/tree/` for versions in `tree_art`, and preserved frozen trees for older versions.
 pub(crate) fn export_poe2_trees(
     tree_versions: &[String],
     tree_art: &BTreeMap<String, PathBuf>,
+    data_src: &Path,
     frozen: &GameAssetManifest,
     copier: &mut FrozenCopier<'_>,
     out_dir: &Path,
@@ -63,6 +40,9 @@ pub(crate) fn export_poe2_trees(
             "PoE 2 tree {version} has a GGG export but is not exported"
         ));
     }
+    let connectors = (!tree_art.is_empty())
+        .then(|| Poe2Connectors::load(data_src))
+        .transpose()?;
     let mut exported = BTreeMap::new();
     for version in tree_versions {
         let art = if let Some(export_dir) = tree_art.get(version) {
@@ -72,7 +52,10 @@ pub(crate) fn export_poe2_trees(
             add_half_gray_copy(&mut sprites, "skills", "skillsDisabled", out_dir)?;
             add_half_gray_copy(&mut sprites, "frame", "frameDisabled", out_dir)?;
             check_tree_sprites(Game::Poe2, version, TreeArtFormat::Poe2Sheets, &sprites)?;
-            let connectors = load_poe2_tree_connectors(version, frozen, copier)?;
+            let connectors = connectors
+                .as_ref()
+                .ok_or_else(|| "PoE 2 tree connectors not loaded".to_owned())?
+                .export_version(version, out_dir)?;
             TreeVersionArt {
                 sprites,
                 extra_images: Vec::new(),

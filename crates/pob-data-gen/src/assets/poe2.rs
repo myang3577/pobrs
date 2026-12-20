@@ -141,6 +141,7 @@ pub(crate) fn export_poe2_assets(
     let trees = export_poe2_trees(
         &config.tree_versions,
         &config.tree_art,
+        &config.data_src,
         frozen,
         &mut copier,
         out_dir,

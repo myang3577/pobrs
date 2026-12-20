@@ -226,7 +226,7 @@ fn parse_tree_art(args: &[String]) -> Result<BTreeMap<String, PathBuf>, String> 
 /// Runs `export-assets`. For `PoE 2`, the first trailing argument is `<skill-icons.json>` written
 /// by `prepare-extracted-skills`; the remaining trailing arguments are `<version>=<dir>` tree art.
 fn run_export_assets(
-    [game_arg, pins_path, frozen_dir, out_dir, install]: [&str; 5],
+    [game_arg, pins_path, data_src, frozen_dir, out_dir, install]: [&str; 6],
     rest: &[String],
     out: &mut impl Write,
 ) -> Result<(), String> {
@@ -254,6 +254,7 @@ fn run_export_assets(
         game,
         upstream_commit: pin.commit.clone(),
         tree_versions: pin.trees.clone(),
+        data_src: PathBuf::from(data_src),
         frozen_dir: PathBuf::from(frozen_dir),
         install: GameInstall::vendored(PathBuf::from(install), client_build),
         skill_icons,
@@ -293,7 +294,7 @@ const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.js
     merge-extracted-tables <poe1|poe2> \
     <pins.toml> <install> <game-data.json> | build-uniques <poe1|poe2> <data-src> \
     <pins.toml> <install> <tree.json> <mods.json> <extracted-dir> <game-data.json> | \
-    export-assets <poe1|poe2> <pins.toml> <frozen-assets-dir> <out-assets-dir> \
+    export-assets <poe1|poe2> <pins.toml> <data-src> <frozen-assets-dir> <out-assets-dir> \
     <Content.ggpk or Steam folder> [<skill-icons.json> (poe2)] \
     [<tree-version>=<ggg-tree-export>...] | export-item-art <poe1|poe2> \
     <Content.ggpk or Steam folder> <client-build> <out-items-dir> | export-bases \
@@ -365,13 +366,14 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             cmd,
             game,
             pins_path,
+            data_src,
             frozen_dir,
             out_dir,
             install,
-            tree_art @ ..,
+            rest @ ..,
         ] if cmd == "export-assets" => run_export_assets(
-            [game, pins_path, frozen_dir, out_dir, install],
-            tree_art,
+            [game, pins_path, data_src, frozen_dir, out_dir, install],
+            rest,
             out,
         ),
         [cmd, game, install, client_build, out_dir] if cmd == "export-item-art" => {

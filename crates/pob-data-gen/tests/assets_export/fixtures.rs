@@ -214,6 +214,7 @@ pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         game: Game::Poe1,
         upstream_commit: "pin1".to_owned(),
         tree_versions: vec!["3_29".to_owned(), "3_30".to_owned()],
+        data_src: root.join("data-src"),
         frozen_dir,
         install: write_poe1_install(&root.join("poe1_install"))?,
         skill_icons: None,
@@ -256,9 +257,11 @@ const POE2_FROZEN_CATEGORIES: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// Writes a synthetic frozen `PoE 2` assets folder (`0_5` frozen tree, `1_0` orbit connectors,
-/// skill icons, and non-game UI icons), a GGG export of `1_0`, and the synthetic game install.
+/// Writes a synthetic frozen `PoE 2` assets folder (`0_5` frozen tree and non-game UI icons),
+/// `data-src/poe2/tree/` connector art, a GGG export of `1_0`, raw `skill-icons.json`, and the
+/// synthetic game install.
 pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, String> {
+    let data_src = root.join("data-src");
     let frozen_dir = root.join("poe2_frozen");
     let tree_art_dir = root.join("poe2_tree_art/1_0");
     write_poe2_tree_art(&tree_art_dir)?;
@@ -281,6 +284,15 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         &sample_img_2x2(),
     )?;
 
+    write_file(
+        &data_src.join("poe2/tree/connectors.toml"),
+        b"[connection_art]\nascendancy = \"CharacterAscendancy\"\ndefault = \"Character\"\n\n[orbits]\nCharacterOrbit0Normal = \"Character_orbit_normal0.png\"\n",
+    )?;
+    write_png(
+        &data_src.join("poe2/tree/orbits/Character_orbit_normal0.png"),
+        &sample_img_2x2(),
+    )?;
+
     let orbit_images = BTreeMap::from([("CharacterOrbit0Normal".to_owned(), orbit_rel.to_owned())]);
     let connection_art = BTreeMap::from([
         ("ascendancy".to_owned(), "CharacterAscendancy".to_owned()),
@@ -289,26 +301,15 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
     let frozen_manifest = GameAssetManifest {
         game: Game::Poe2,
         upstream_commit: "old_pin2".to_owned(),
-        trees: BTreeMap::from([
-            (
-                "0_5".to_owned(),
-                TreeVersionArt {
-                    sprites: sprites_0_5,
-                    extra_images: Vec::new(),
-                    images: orbit_images.clone(),
-                    connection_art: connection_art.clone(),
-                },
-            ),
-            (
-                "1_0".to_owned(),
-                TreeVersionArt {
-                    sprites: TreeSprites::new(),
-                    extra_images: Vec::new(),
-                    images: orbit_images,
-                    connection_art,
-                },
-            ),
-        ]),
+        trees: BTreeMap::from([(
+            "0_5".to_owned(),
+            TreeVersionArt {
+                sprites: sprites_0_5,
+                extra_images: Vec::new(),
+                images: orbit_images,
+                connection_art,
+            },
+        )]),
         ui_icons: BTreeMap::from([
             ("icon_helmet".to_owned(), "ui/icon_helmet.png".to_owned()),
             ("vaalitemicon".to_owned(), "ui/vaalitemicon.png".to_owned()),
@@ -343,6 +344,7 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         game: Game::Poe2,
         upstream_commit: "pin2".to_owned(),
         tree_versions: vec!["0_5".to_owned(), "1_0".to_owned()],
+        data_src,
         frozen_dir,
         install,
         skill_icons: Some(skill_icons_path),

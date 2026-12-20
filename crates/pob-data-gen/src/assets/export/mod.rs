@@ -36,6 +36,8 @@ pub struct ExportAssetsConfig {
     pub upstream_commit: String,
     /// Passive tree versions to export (from `docs/upstream-pins.toml` `trees`).
     pub tree_versions: Vec<String>,
+    /// Committed hand-written data sources directory (for example `data-src`).
+    pub data_src: PathBuf,
     /// Committed assets directory holding frozen art and its `manifest.json`
     /// (for example `data/assets/poe1`). May equal [`Self::out_dir`] for in-place export.
     pub frozen_dir: PathBuf,
