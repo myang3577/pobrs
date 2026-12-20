@@ -5,7 +5,7 @@ use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 
 use super::AnointDialog;
 use crate::actions::in_text_control;
-use crate::widgets::item_card::PreviewTarget;
+use crate::widgets::item_card::ItemPreview;
 
 impl AnointDialog {
     /// Marks notable `name` as pointed, or none, and shows the item with the pointed notable
@@ -21,32 +21,21 @@ impl AnointDialog {
         }
         self.previewed = Some(name.clone());
         let (item_id, slot) = (self.target.item_id, self.target.slot);
-        let task = self.session.read(cx).query(
+        self.hover_task = Some(ItemPreview::show_first(
+            &self.session,
             move |session| session.anoint_preview(item_id, slot, &name),
+            |d: &mut Self| &mut d.hover_preview,
             cx,
-        );
-        self.hover_task = Some(cx.spawn(async move |dialog, cx| {
-            let target = task.await.ok().and_then(|previews| {
-                let raw = previews.texts.into_iter().flatten().next()?;
-                let mut target = PreviewTarget::text(&raw);
-                target.slot = previews.slot;
-                Some(target)
-            });
-            let _ = dialog.update(cx, |dialog, cx| dialog.show_preview(target.as_ref(), cx));
-        }));
+        ));
     }
 
     /// Removes the card of the item with a pointed notable.
     pub(super) fn clear_preview(&mut self, cx: &mut Context<Self>) {
         self.previewed = None;
         self.hover_task = None;
-        self.show_preview(None, cx);
-    }
-
-    fn show_preview(&mut self, target: Option<&PreviewTarget>, cx: &mut Context<Self>) {
         let session = self.session.clone();
         self.hover_preview
-            .set(target, &session, |d: &mut Self| &mut d.hover_preview, cx);
+            .set(None, &session, |d: &mut Self| &mut d.hover_preview, cx);
         cx.notify();
     }
 

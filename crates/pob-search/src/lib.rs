@@ -1,14 +1,10 @@
 //! The search syntax of every search box and long drop-down.
 //!
-//! A query has words, and a subject matches when it passes every word. A word matches a line of
-//! the subject without regard to case. `|` or `,` separates alternatives, and the subject must
-//! pass one of them. `(` and `)` group alternatives inside a query, so `(fire|cold) resistance`
-//! needs `resistance` and one of `fire` and `cold`. A word can be a `"quoted phrase"` or a
-//! `/pattern/flags` regular expression. A leading `-` or `!` negates a word or a group.
-//!
-//! A search can have fields and flags ([`SearchSyntax`]). A `field:` prefix limits a word or a
-//! group to the lines of one field, and `is:` tests a flag, such as `is:notable`. A prefix that
-//! the search does not know is a part of the word.
+//! A subject matches when it passes every word; a word matches a line without regard to case.
+//! `|` or `,` separates alternatives, and `(fire|cold) resistance` groups them. A word can be a
+//! `"quoted phrase"` or a `/pattern/flags` regular expression, and a leading `-` or `!` negates a
+//! word or a group. A `field:` prefix limits a word or a group to one field, and `is:` tests a
+//! flag, for the fields and flags of each search ([`SearchSyntax`]). Other prefixes are text.
 
 mod parse;
 mod pattern;

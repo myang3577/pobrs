@@ -89,23 +89,25 @@ fn filters_by_source_obtainable_first() {
     );
 }
 
-#[test]
-fn filters_by_slot_type_league_requirement_and_query() {
+/// The items of any source that `filters` keep for a level 70 character with 50 strength.
+fn any(filters: DatabaseFilters) -> Vec<String> {
     let limits = CharacterLimits {
         level: 70.0,
         strength: 50.0,
         dexterity: 0.0,
         intelligence: 0.0,
     };
-    let any = |filters: DatabaseFilters| {
-        filtered(
-            &DatabaseFilters {
-                source: SourceFilter::Any,
-                ..filters
-            },
-            &limits,
-        )
-    };
+    filtered(
+        &DatabaseFilters {
+            source: SourceFilter::Any,
+            ..filters
+        },
+        &limits,
+    )
+}
+
+#[test]
+fn filters_by_slot_type_league_and_requirement() {
     assert_eq!(
         any(DatabaseFilters {
             slot: "Ring".to_owned(),
@@ -158,6 +160,10 @@ fn filters_by_slot_type_league_requirement_and_query() {
         .len(),
         4
     );
+}
+
+#[test]
+fn filters_by_query_in_each_search_mode() {
     assert_eq!(
         any(DatabaseFilters {
             query: "pariah | starforge".to_owned(),

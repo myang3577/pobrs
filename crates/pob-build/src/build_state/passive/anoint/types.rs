@@ -40,8 +40,8 @@ pub struct AnointRankResult {
 }
 
 impl AnointRankResult {
-    /// Keeps only entries that match the search `query` (see [`super::anoint_search`]). Metadata and
-    /// sort order are kept. A query without a word keeps all entries.
+    /// Keeps only entries that match the search `query` (see [`super::anoint_search`]).
+    /// Metadata and sort order are kept. A query without a word keeps all entries.
     #[must_use]
     pub fn filtered(mut self, query: Option<&str>) -> Self {
         if let Some(query) = optional_search(query) {
