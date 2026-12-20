@@ -1,8 +1,12 @@
+use std::collections::BTreeMap;
+
 use serde_json::json;
 
 use super::*;
 use crate::extract::data_parity::FieldDiffs;
-use crate::stat_descriptions::{StatDescription, StatDescriptionVariant, StatLimit};
+use crate::stat_descriptions::{
+    StatDescription, StatDescriptionScope, StatDescriptionVariant, StatLimit,
+};
 
 fn description(stats: &[&str], text: &str) -> StatDescription {
     StatDescription {
@@ -54,7 +58,11 @@ fn compares_descriptions_by_stats_and_order() -> Result<(), String> {
         description(&["b", "c"], "B changed"),
         description(&["a"], "A again"),
     ]);
-    let diffs = compare_rows(&rows(game, &extracted)?, &rows(game, &upstream)?);
+    let diffs = compare_rows(
+        &rows(game, &extracted)?,
+        &rows(game, &upstream)?,
+        |_, _, _| false,
+    );
     let id = |key: &str| format!("poe1/stat_descriptions/skill_stat_descriptions/{key}");
     let kinds: Vec<_> = diffs
         .iter()

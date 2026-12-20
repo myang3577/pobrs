@@ -4,18 +4,16 @@
 //! of the descriptions, not their positions, so each description row holds the description
 //! before it: an added description changes two rows, not every later one.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::Path;
 
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::mods::compare_rows;
+use super::compare::rows::{Rows, compare_rows};
 use super::{DataParityReport, check_table_parity};
 use crate::extract::pins::ExtractedTable;
 use crate::stat_descriptions::{StatDescriptionScope, StatDescriptions};
-
-type Rows = BTreeMap<String, Value>;
 
 pub(in crate::extract) fn check_stat_descriptions_parity(
     game: Game,
@@ -26,7 +24,7 @@ pub(in crate::extract) fn check_stat_descriptions_parity(
 ) -> Result<DataParityReport, String> {
     let extracted = rows(game, extracted)?;
     let upstream = rows(game, upstream)?;
-    let diffs = compare_rows(&extracted, &upstream);
+    let diffs = compare_rows(&extracted, &upstream, |_, _, _| false);
     check_table_parity(
         game,
         ExtractedTable::StatDescriptions,

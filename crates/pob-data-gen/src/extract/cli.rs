@@ -271,11 +271,7 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
             ledger,
             repo,
         ] if cmd == "data-parity-stat-descriptions" => Some(parse_game(game).and_then(|game| {
-            let install = GameInstall {
-                install: PathBuf::from(install),
-                spec: PathBuf::from(spec),
-                client_build: parse_build(client_build)?,
-            };
+            let install = GameInstall::parse([install, spec, client_build])?;
             let report = run_stat_descriptions_parity(game, &install, [upstream, ledger, repo])?;
             Ok(parity_summary(&report))
         })),

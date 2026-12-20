@@ -2,18 +2,17 @@
 
 mod stat_order;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use pob_core::Game;
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::compare::rows::{self, Rows};
 use super::compare::{FieldDiffs, ItemDiff};
 use super::{DataParityReport, check_table_parity};
 use crate::extract::pins::ExtractedTable;
-
-type Rows = BTreeMap<String, Value>;
 
 #[derive(Deserialize)]
 pub(in crate::extract) struct ModsTable {
@@ -62,28 +61,10 @@ pub(in crate::extract) fn check_mods_parity(
 
 const STAT_ORDER: &str = "statOrder";
 
-pub(super) fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff> {
-    let ids: BTreeSet<_> = extracted.keys().chain(upstream.keys()).collect();
-    let mut diffs: BTreeMap<String, ItemDiff> = ids
-        .into_iter()
-        .filter_map(|id| {
-            let (kind, fields) = match (extracted.get(id), upstream.get(id)) {
-                (Some(ext), Some(up)) => ("field_mismatch", diff_fields(ext, up)),
-                (None, Some(up)) => ("missing_in_extracted", row_diff(Value::Null, up.clone())),
-                (Some(ext), None) => ("extra_in_extracted", row_diff(ext.clone(), Value::Null)),
-                (None, None) => return None,
-            };
-            (!fields.is_empty()).then(|| {
-                (
-                    id.clone(),
-                    ItemDiff {
-                        kind: kind.to_owned(),
-                        fields,
-                    },
-                )
-            })
-        })
-        .collect();
+fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff> {
+    let mut diffs = rows::compare_rows(extracted, upstream, |key, ext, up| {
+        key == STAT_ORDER && stat_order::same_line_ranks(ext, up)
+    });
     let orders: Vec<_> = extracted
         .iter()
         .filter_map(|(id, ext)| {
@@ -110,42 +91,6 @@ pub(super) fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String
     diffs
 }
 
-fn row_diff(extracted: Value, upstream: Value) -> FieldDiffs {
-    FieldDiffs::from([("row".to_owned(), [extracted, upstream])])
-}
-
-fn diff_fields(extracted: &Value, upstream: &Value) -> FieldDiffs {
-    let (Some(extracted_fields), Some(upstream_fields)) =
-        (extracted.as_object(), upstream.as_object())
-    else {
-        return row_diff(extracted.clone(), upstream.clone());
-    };
-    let keys: BTreeSet<_> = extracted_fields
-        .keys()
-        .chain(upstream_fields.keys())
-        .collect();
-    keys.into_iter()
-        .filter_map(|key| {
-            let ext = extracted_fields.get(key);
-            let up = upstream_fields.get(key);
-            let equivalent = ext == up
-                || key == STAT_ORDER
-                    && ext
-                        .zip(up)
-                        .is_some_and(|(ext, up)| stat_order::same_line_ranks(ext, up));
-            (!equivalent).then(|| {
-                (
-                    key.clone(),
-                    [
-                        ext.cloned().unwrap_or(Value::Null),
-                        up.cloned().unwrap_or(Value::Null),
-                    ],
-                )
-            })
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -170,7 +115,8 @@ mod tests {
             diffs["poe2/mods/ModFlask/FlaskRecovery1"].fields,
             FieldDiffs::from([("level".to_owned(), [json!(8), json!(9)])]),
         );
-        assert!(diff_fields(&json!({"statOrder": [2.0]}), &json!({"statOrder": [2]})).is_empty());
+        let one = |order| Rows::from([("A".to_owned(), json!({ "statOrder": [order] }))]);
+        assert!(compare_rows(&one(json!(2.0)), &one(json!(2))).is_empty());
     }
 
     #[test]

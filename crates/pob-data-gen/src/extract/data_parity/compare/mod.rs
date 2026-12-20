@@ -1,6 +1,8 @@
 //! Match base items by metadata path and compare the matched rows.
 
 mod fields;
+#[cfg(feature = "game-files")]
+pub(super) mod rows;
 #[cfg(test)]
 mod tests;
 
