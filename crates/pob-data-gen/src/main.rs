@@ -381,6 +381,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   prepare-extracted-liquid-emotions <poe1|poe2> <pins.toml> <install> <out.json> | \
                   data-parity-liquid-emotions <poe1|poe2> <install> <client-build> \
                   <upstream-liquid-emotions.json> <ledger-dir> <repo-root> | \
+                  data-parity-stat-descriptions <poe1|poe2> <install> <client-build> \
+                  <upstream.json> <ledger-dir> <repo-root> | \
                   data-parity-<enchantments|cluster-jewels|crucible|tattoos|legion> <poe1|poe2> \
                   <install> <client-build> <upstream.json> <ledger-dir> <repo-root> | export-timeless \
                   <Content.ggpk or Steam folder> <client-build> <data.json> <game-data.json> \

@@ -248,7 +248,8 @@ ledgered failures.
 - A change to an upstream or parity corpus commit can add entries. A change to
   `extracted_tables` or its `client_build` can add entries only for cases that exercise the
   affected table in that game. When these pins stay the same, the ledger can only shrink.
-  `task parity` checks this.
+  `task parity` checks this. Only gem tooltips use `stat_descriptions`, and no case compares them,
+  so a change to that table permits no additions.
 - An entry can have a reason, such as an upstream error or a deferred feature. Put it on the line
   before the entry, after `#` and a space. `write-ledger` keeps it.
 

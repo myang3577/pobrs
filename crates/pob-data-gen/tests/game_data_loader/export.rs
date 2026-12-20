@@ -108,6 +108,7 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
         "liquid_emotions",
         "misc",
         "runes",
+        "stat_descriptions",
     ] {
         fs::write(&pins, format!("{pin}extracted_tables = ['{table}']\n"))?;
         let failed = export()?;

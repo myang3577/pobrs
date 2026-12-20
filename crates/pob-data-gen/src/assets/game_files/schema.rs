@@ -101,6 +101,7 @@ mod tests {
         ("GemEffects", &["Id", "GrantedEffect"]),
         ("GrantedEffects", &["Id"]),
         ("GrantedEffectsPerLevel", &["GrantedEffect", "Level"]),
+        ("IndexableNonActiveSupportGems", &["SupportGem"]),
         ("ItemClasses", &["Id", "Name"]),
         ("ItemVisualIdentity", &["Id", "DDSFile"]),
         ("MinionDoublingStatTypes", &["Name"]),

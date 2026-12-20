@@ -19,6 +19,7 @@ use super::flavour_text::extract_flavour_text;
 use super::jewels::cli::{check_jewel_table_parity, merge_jewel_tables};
 use super::liquid_emotions::extract_liquid_emotions;
 use super::mods::cli::{read_mods_table, run_export_mods};
+use super::stat_descriptions::cli::{merge_stat_descriptions, run_stat_descriptions_parity};
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, convert_spec_lua_to_json};
 use crate::extract::bases::{BasesConfig, BasesSummary, extract_bases};
@@ -209,6 +210,13 @@ fn merge_extracted_tables(
         )?;
         replace_json_table(data_path, ExtractedTable::FlavourText.as_str(), &flavour)?;
     }
+    if let Some(client_build) = pin.extracted_build(ExtractedTable::StatDescriptions) {
+        merge_stat_descriptions(
+            game,
+            &GameInstall::vendored(PathBuf::from(install), client_build),
+            data_path,
+        )?;
+    }
     if let Some(client_build) = pin.extracted_build(ExtractedTable::Runes) {
         let install = GameInstall::vendored(PathBuf::from(install), client_build).open(game)?;
         replace_json_table(
@@ -227,7 +235,10 @@ fn merge_extracted_tables(
             data_path.display()
         ));
     }
-    Ok(json!({ "base_count": bundle.bases.len() }))
+    Ok(json!({
+        "base_count": bundle.bases.len(),
+        "scope_count": bundle.stat_descriptions.scopes.len(),
+    }))
 }
 
 pub(super) fn read_pins(
@@ -294,12 +305,24 @@ fn run_prepare_small<T: serde::Serialize>(
     ))
 }
 
-fn dispatch_small_parity(
+/// Dispatches the data parity commands that extract a table from a game install and read
+/// `[install, client_build, upstream, ledger, repo]`.
+fn dispatch_install_parity(
     cmd: &str,
     game: Game,
     args: [&str; 5],
 ) -> Option<Result<(Value, Option<String>), String>> {
     match cmd {
+        "data-parity-stat-descriptions" => {
+            let [install, client_build, upstream, ledger, repo] = args;
+            Some(
+                GameInstall::parse([install, client_build]).and_then(|install| {
+                    let report =
+                        run_stat_descriptions_parity(game, &install, [upstream, ledger, repo])?;
+                    Ok(parity_summary(&report))
+                }),
+            )
+        }
         "data-parity-costs" => Some(run_small_parity(
             game,
             args,
@@ -413,7 +436,7 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
         [cmd, game, install, client_build, upstream, ledger, repo] => match parse_game(game) {
             Ok(g) => {
                 let args: [&str; 5] = [install, client_build, upstream, ledger, repo];
-                dispatch_small_parity(cmd, g, args).or_else(|| {
+                dispatch_install_parity(cmd, g, args).or_else(|| {
                     check_jewel_table_parity(cmd, g, args)
                         .map(|report| report.map(|report| parity_summary(&report)))
                 })

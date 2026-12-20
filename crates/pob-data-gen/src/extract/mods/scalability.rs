@@ -106,6 +106,7 @@ mod tests {
                 key: "negate".to_owned(),
                 stat_index: Some(2),
             }],
+            gem_quality: false,
         };
         let (line, rules, _) = describe_variant(&variant, &[false, true]);
         assert_eq!(line, "Lose # Life and # Mana");

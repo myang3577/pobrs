@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 use pob_core::Game;
 
 use super::csd::{Descriptor, StatDescriptorTable, Variant};
+use super::csd_line::sanitise_text;
 use super::csd_ops::apply_op;
 
 /// A `(min, max)` stat value range before description formatting.
@@ -372,45 +373,6 @@ fn trim_fraction(text: &str) -> &str {
     }
 }
 
-/// Ports `sanitiseText` from upstream `PoE` 2 `Modules/Common.lua`.
-pub(in crate::extract) fn sanitise_text(text: &str) -> String {
-    if !text.bytes().any(|b| b >= 128 || b == b'<') {
-        return text.to_owned();
-    }
-    let no_tags = strip_balanced_angle_brackets(text);
-    let replaced = no_tags
-        .replace(
-            [
-                '\u{2010}', '\u{2011}', '\u{2012}', '\u{2013}', '\u{2014}', '\u{2015}', '\u{2212}',
-            ],
-            "-",
-        )
-        .replace("\u{2022} ", "")
-        .replace('\u{2022}', "")
-        .replace('\u{00E4}', "a")
-        .replace(['\u{00F6}', '\u{00F3}'], "o")
-        .replace('\u{00ED}', "i");
-    replaced
-        .as_bytes()
-        .iter()
-        .map(|&b| if b >= 128 { '?' } else { char::from(b) })
-        .collect()
-}
-
-fn strip_balanced_angle_brackets(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut depth = 0usize;
-    for ch in text.chars() {
-        match ch {
-            '<' => depth += 1,
-            '>' if depth > 0 => depth -= 1,
-            _ if depth == 0 => out.push(ch),
-            _ => {}
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -436,14 +398,6 @@ mod tests {
                 Game::Poe2
             ),
             "+(10-20) to maximum Life and -(15-5)% Cold"
-        );
-    }
-
-    #[test]
-    fn sanitises_unicode_and_angle_tags() {
-        assert_eq!(
-            sanitise_text("<default>M\u{00F6}bius \u{2013} 5"),
-            "Mobius - 5"
         );
     }
 }

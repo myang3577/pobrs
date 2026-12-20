@@ -6,11 +6,14 @@ use serde_json::Value;
 
 use super::{FieldDiffs, ItemDiff};
 
+/// JSON rows by ledger entry ID.
+pub(in crate::extract::data_parity) type Rows = BTreeMap<String, Value>;
+
 /// Compares two maps of `id -> JSON object` field by field using exact JSON equality.
 #[must_use]
 pub(in crate::extract::data_parity) fn compare_json_rows(
-    extracted: &BTreeMap<String, Value>,
-    upstream: &BTreeMap<String, Value>,
+    extracted: &Rows,
+    upstream: &Rows,
 ) -> BTreeMap<String, ItemDiff> {
     compare_json_rows_with(extracted, upstream, |_, ext, up| ext == up)
 }
@@ -19,8 +22,8 @@ pub(in crate::extract::data_parity) fn compare_json_rows(
 /// whether a field's extracted and upstream values match.
 #[must_use]
 pub(in crate::extract::data_parity) fn compare_json_rows_with(
-    extracted: &BTreeMap<String, Value>,
-    upstream: &BTreeMap<String, Value>,
+    extracted: &Rows,
+    upstream: &Rows,
     field_equal: impl Fn(&str, Option<&Value>, Option<&Value>) -> bool,
 ) -> BTreeMap<String, ItemDiff> {
     let ids: BTreeSet<_> = extracted.keys().chain(upstream.keys()).collect();

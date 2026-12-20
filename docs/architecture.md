@@ -309,27 +309,29 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Game data tables from the game files**: tables listed in `extracted_tables` of
   `docs/upstream-pins.toml` (`bases`, `mods`, `costs`, `flavour_text`, `essence`, PoE 2
-  `liquid_emotions`, PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`, and the
-  data file tables) come directly from the local game installs at `client_build` using
-  `pob-game-files` and the vendored JSON `.datc64` schemas in `crates/pob-data-gen/schemas/`
-  (never linked into the app). The data file tables replace the upstream `Data/*.lua` files that
-  the Lua exports read, in the shape of those files: `misc` (`Misc.lua`), `currency_names`
-  (`CurrencyNames.lua`), `master_mods` (`PoE` 1 `ModMaster.lua`), `viscera` (`PoE` 1
-  `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods` (`PoE` 2
-  `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2
+  `liquid_emotions`, `stat_descriptions`, PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and
+  `tattoos`, and the data file tables) come directly from the local game installs at
+  `client_build` using `pob-game-files` and the vendored JSON `.datc64` schemas in
+  `crates/pob-data-gen/schemas/` (never linked into the app). The data file tables replace the
+  upstream `Data/*.lua` files that the Lua exports read, in the shape of those files: `misc`
+  (`Misc.lua`), `currency_names` (`CurrencyNames.lua`), `master_mods` (`PoE` 1 `ModMaster.lua`),
+  `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods`
+  (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2
   `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json` for
   the constants, trade, and game data exports, and `merge-extracted-tables` writes the runes into
-  the bundle. `task data:parity` compares each extracted table field by field against upstream's
-  Lua export. It also checks `legion`, but the export keeps upstream's `LegionPassives.lua`,
-  because the committed timeless jewel tables index its rows. The ledger in
-  `crates/pob-data-gen/ledger/` records the reason, the stable row ID, and the expected
-  differences in each field. Each difference lists the extracted and upstream values. Mods
-  compare the description order (`statOrder`) by relation, because each client patch renumbers
-  it and `pobrs` only compares orders with each other: a row must rank its lines the same way,
-  and across the table each upstream value must map to one extracted value that never decreases.
-  A row that breaks the map has a `statOrder` difference. The master modifiers and the rune lines
-  use the same rule. A registered table with an empty or missing ledger has zero waivers. Adding
-  or changing a waived field requires a change to that game's upstream commit or client build.
+  the bundle. The stat descriptions have no Lua export: `merge-extracted-tables` extracts the
+  scopes that the skills of the bundle use. `task data:parity` compares each extracted table field
+  by field against upstream's Lua export. It also checks `legion`, but the export keeps upstream's
+  `LegionPassives.lua`, because the committed timeless jewel tables index its rows. The ledger in
+  `crates/pob-data-gen/ledger/` records the reason, the stable row ID (for stat descriptions, the
+  scope and stats), and the expected differences in each field. Each difference lists the
+  extracted and upstream values. Mods compare the description order (`statOrder`) by relation,
+  because each client patch renumbers it and `pobrs` only compares orders with each other: a row
+  must rank its lines the same way, and across the table each upstream value must map to one
+  extracted value that never decreases. A row that breaks the map has a `statOrder` difference.
+  The master modifiers and the rune lines use the same rule. A registered table with an empty or
+  missing ledger has zero waivers. Adding or changing a waived field requires a change to that
+  game's upstream commit or client build.
 - **Item art from the game files**: `task export:game-files` reads the art of base items and
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
   `manifest.json` keyed by base metadata path and unique name. `client_build` in

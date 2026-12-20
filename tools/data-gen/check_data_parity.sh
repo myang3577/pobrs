@@ -77,6 +77,7 @@ export_reference() {
     -e "FLAVOUR_TEXT_OUT=/out/$game-upstream-flavour-text.json" \
     -e "ESSENCE_OUT=/out/$game-upstream-essence.json" \
     -e "LIQUID_EMOTIONS_OUT=/out/$game-upstream-liquid-emotions.json" \
+    -e "STAT_DESCRIPTIONS_OUT=/out/$game-upstream-stat_descriptions.json" \
     -e "OUT_DIR=/out" \
     "$IMAGE" \
     luajit "/tools/export_upstream_$table.lua"
@@ -139,6 +140,13 @@ check_game() {
     else
       status=1
     fi
+  fi
+
+  if export_reference "$game" "$repo" stat_descriptions; then
+    "$DATA_GEN_BIN" data-parity-stat-descriptions "$game" "$install" "$client_build" \
+      "$TMP_DIR/$game-upstream-stat_descriptions.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
   fi
 
   if export_reference "$game" "$repo" jewels; then

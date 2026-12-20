@@ -20,7 +20,7 @@ use keyed::compare_keyed_rows;
 #[cfg(all(test, feature = "game-files"))]
 pub(in crate::extract::data_parity) use rows::diff_json_fields;
 #[cfg(feature = "game-files")]
-pub(in crate::extract::data_parity) use rows::{compare_json_rows, compare_json_rows_with};
+pub(in crate::extract::data_parity) use rows::{Rows, compare_json_rows, compare_json_rows_with};
 #[cfg(test)]
 pub(super) use tests::test_ring_base;
 

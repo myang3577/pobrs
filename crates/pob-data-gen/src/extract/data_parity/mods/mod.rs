@@ -9,11 +9,9 @@ use pob_core::Game;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::compare::{FieldDiffs, ItemDiff, compare_json_rows_with};
+use super::compare::{FieldDiffs, ItemDiff, Rows, compare_json_rows_with};
 use super::{DataParityReport, check_table_parity};
 use crate::extract::pins::ExtractedTable;
-
-type Rows = BTreeMap<String, Value>;
 
 const STAT_ORDER: &str = "statOrder";
 

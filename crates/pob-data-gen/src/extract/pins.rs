@@ -47,6 +47,8 @@ pub enum ExtractedTable {
     /// Timeless jewel substitute and addition passives. Data parity checks it, but the export
     /// keeps upstream's table, which matches the committed timeless jewel tables.
     Legion,
+    /// Stat description scopes of skills and the names of value functions.
+    StatDescriptions,
 }
 
 impl ExtractedTable {
@@ -72,6 +74,7 @@ impl ExtractedTable {
             Self::Crucible => "crucible",
             Self::Tattoos => "tattoos",
             Self::Legion => "legion",
+            Self::StatDescriptions => "stat_descriptions",
         }
     }
 
@@ -92,7 +95,8 @@ impl ExtractedTable {
             | Self::Costs
             | Self::FlavourText
             | Self::Essence
-            | Self::Legion => true,
+            | Self::Legion
+            | Self::StatDescriptions => true,
             Self::CharacterMeleeSkills
             | Self::CharacterSkillDisplayMods
             | Self::Runes
@@ -106,7 +110,7 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 18] = [
+    const ALL: [Self; 19] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
@@ -125,6 +129,7 @@ impl ExtractedTable {
         Self::Crucible,
         Self::Tattoos,
         Self::Legion,
+        Self::StatDescriptions,
     ];
 }
 

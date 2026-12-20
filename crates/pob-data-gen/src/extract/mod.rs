@@ -1,4 +1,5 @@
-//! Game-file extraction (base items, shared table helpers, CLI runners) and data parity checks.
+//! Game-file extraction (base items, modifiers, stat descriptions, shared table helpers, CLI
+//! runners) and data parity checks.
 
 pub mod bases;
 #[cfg(feature = "game-files")]
@@ -21,5 +22,7 @@ mod liquid_emotions;
 #[cfg(feature = "game-files")]
 mod mods;
 pub mod pins;
+#[cfg(feature = "game-files")]
+mod stat_descriptions;
 #[cfg(feature = "game-files")]
 pub(crate) mod tables;

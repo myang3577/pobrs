@@ -12,6 +12,7 @@ use crate::extract::tables::{
 
 use super::csd::StatDescriptorTable;
 use super::csd_format::{DescribedStats, FormatterLookups, StatRange, describe_stats};
+use super::formatter_names::poe1_formatter_names;
 use super::mod_stats::{load_item_class_names, read_mod_stats};
 
 /// Optional tables for `PoE` 1 granted-effect lines and formatter names.
@@ -391,63 +392,8 @@ fn load_poe1_formatters(
     schema: &SpecSchema,
     client_strings: Option<&DatTable>,
 ) -> Result<FormatterLookups, String> {
-    let item_classes = load_item_class_names(files, schema, Poe1)?;
-    let mut poe1_formatters = HashMap::new();
-    if let Some(cs) = client_strings {
-        poe1_formatters.insert("pelagic_pearl_slot".to_owned(), collect_pearl_slots(cs)?);
-        if let Some(radii) = read_optional_table(files, schema, Poe1, "PassiveJewelRadii")? {
-            poe1_formatters.insert(
-                "passive_jewel_radius".to_owned(),
-                collect_radii_names(&radii, cs)?,
-            );
-        }
-    }
-    for (formatter, table_name, col) in [
-        ("fishing_lure_type", "FishingLureTypes", "Name"),
-        ("fishing_hook_type", "FishingHookTypes", "Name"),
-        (
-            "shaper_apparition_ability",
-            "ShaperApparitionAbility",
-            "Name",
-        ),
-        ("minion_doubling_type", "MinionDoublingStatTypes", "Name"),
-        ("atlas_exile_citadel_index", "AtlasExiles", "CitadelName"),
-        ("elder_guardian_index", "ElderGuardians", "Name"),
-    ] {
-        if let Some(table) = read_optional_table(files, schema, Poe1, table_name)? {
-            poe1_formatters.insert(formatter.to_owned(), collect_column_strings(&table, col)?);
-        }
-    }
     Ok(FormatterLookups {
-        item_classes,
-        poe1_formatters,
+        item_classes: load_item_class_names(files, schema, Poe1)?,
+        poe1_formatters: poe1_formatter_names(files, schema, client_strings)?,
     })
-}
-
-fn collect_pearl_slots(cs: &DatTable) -> Result<Vec<String>, String> {
-    let mut out = Vec::new();
-    for row in cs.rows() {
-        if col_str(row, "Id")?.starts_with("PelagicPearlSlotType") {
-            out.push(col_str(row, "Text")?);
-        }
-    }
-    Ok(out)
-}
-
-fn collect_radii_names(radii: &DatTable, cs: &DatTable) -> Result<Vec<String>, String> {
-    let mut out = Vec::with_capacity(radii.row_count());
-    for row in radii.rows() {
-        if let Some(cs_row) = col_key(row, "Name")?.and_then(|k| cs.row(k)) {
-            out.push(col_str(cs_row, "Text")?);
-        }
-    }
-    Ok(out)
-}
-
-fn collect_column_strings(table: &DatTable, col: &str) -> Result<Vec<String>, String> {
-    let mut out = Vec::with_capacity(table.row_count());
-    for row in table.rows() {
-        out.push(col_str(row, col)?);
-    }
-    Ok(out)
 }

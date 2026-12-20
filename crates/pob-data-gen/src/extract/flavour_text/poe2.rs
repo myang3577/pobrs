@@ -6,7 +6,7 @@ use pob_core::Game;
 use pob_game_files::{GameFiles, SpecSchema};
 
 use super::stash_row_name_and_visual_id;
-use crate::extract::descriptions::csd_format::sanitise_text;
+use crate::extract::descriptions::csd_line::sanitise_text;
 use crate::extract::tables::{col_key, col_str, read_table};
 use crate::game_data::FlavourTextDef;
 
