@@ -289,4 +289,28 @@ impl BuildSession {
         let share_code = pob_core::codec::encode_share_code(&xml).map_err(BuildError::ShareCode)?;
         Ok(ExportedBuild { xml, share_code })
     }
+
+    /// Evaluates and returns the cached calculation output of the active build, or `None` when
+    /// game data is not loaded.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is active or the calculation fails.
+    pub fn evaluate_active_output(
+        &self,
+    ) -> Result<Option<pob_build::UnifiedCalcOutput>, SessionError> {
+        Ok(self.lock()?.evaluate_active_build()?)
+    }
+
+    /// Returns the sidebar stat changes from `before` to the active build.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is active, game data is not loaded, or the calculation fails.
+    pub fn stat_changes_since(
+        &self,
+        before: &pob_build::UnifiedCalcOutput,
+    ) -> Result<Vec<pob_build::PreviewStatDelta>, SessionError> {
+        Ok(self.lock()?.stat_changes_since(before)?)
+    }
 }

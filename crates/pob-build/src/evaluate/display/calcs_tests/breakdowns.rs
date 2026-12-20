@@ -1,13 +1,15 @@
 use std::collections::HashMap;
+use std::error::Error;
 
 use pob_core::Game;
 use pob_core::breakdown::{BreakdownEntry, CalcBreakdown, SlotRow, slot_table};
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModDB, ModType};
+use pob_data_gen::display::DisplayData;
 
 use super::TestResult;
-use crate::evaluate::display::breakdown_index::breakdown_cell;
 use crate::evaluate::display::calc_sections;
+use crate::evaluate::display::sidebar::breakdown_index::breakdown_cell;
 use crate::evaluate::{CalcsSkillTarget, UnifiedCalcOutput, calcs_view, sidebar_breakdown};
 use crate::tests::game_data;
 
@@ -33,12 +35,14 @@ fn the_calcs_tab_has_the_breakdowns_of_the_calculation() -> TestResult {
 }
 
 /// Upstream shows the whole breakdown of the first Calcs cell of the breakdown of a sidebar stat
-/// (`GetSidebarBreakdown`).
+/// (`GetSidebarBreakdown`). Increased life makes the breakdown of life.
 #[test]
 fn a_sidebar_stat_shows_the_breakdown_of_its_calcs_cell() -> TestResult {
     let doc = BuildDocument::parse(
         "<PathOfBuilding><Build level=\"10\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding>",
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+         <Config><Input name=\"customMods\" string=\"10% increased maximum Life\"/></Config>\
+         </PathOfBuilding>",
     )?;
     let game_data = game_data(Game::Poe1)?;
     let life = sidebar_breakdown(&doc, &game_data, "Life")?.ok_or("no breakdown")?;
@@ -55,39 +59,90 @@ fn a_sidebar_stat_shows_the_breakdown_of_its_calcs_cell() -> TestResult {
     Ok(())
 }
 
-/// Upstream marks `Base from Armours` (`gearOnly`) with `skipSideBarIndex`, so sidebar breakdowns
-/// for Energy Shield, Armor, and Evasion resolve to `Total` instead of the gear-only row.
-#[test]
-fn sidebar_breakdown_skips_gear_only_rows_for_total() -> TestResult {
+/// Display data with a `Base from Armours` row (`gearOnly`) of the Life breakdown before its
+/// `Total` row, as upstream has for Energy Shield, Armour, Evasion, and Ward.
+fn base_from_armors_data(skip_side_bar_index: bool) -> Result<DisplayData, Box<dyn Error>> {
     let mut data = pob_fixtures::display(Game::Poe1)?;
     let rows = &mut data.calc_sections[1].sub_sections[0].rows;
     let mut base_from_armors = rows[1].clone();
     base_from_armors.label = Some("Base from Armours".to_owned());
-    base_from_armors.cells[0].entries.truncate(1);
-    base_from_armors.cells[0].entries[0].gear_only = true;
+    let entries = &mut base_from_armors.cells[0].entries;
+    entries.truncate(1);
+    entries[0].gear_only = true;
+    entries[0].skip_side_bar_index = skip_side_bar_index;
     rows.insert(1, base_from_armors);
+    Ok(data)
+}
 
-    let cell_id = breakdown_cell(&data, "Life").ok_or("no breakdown cell")?;
-    assert_eq!(cell_id, "1.0.2.0");
+/// A slots table of the Life breakdown with a global base and the base of an armor item.
+fn armor_slots() -> CalcBreakdown {
+    let db = ModDB::new();
+    let row = |base| SlotRow::new(&db, &EvalConfig::default(), (base, None), &["Life"]);
+    CalcBreakdown {
+        tables: vec![slot_table(vec![
+            row(2300.0).with_source("Global", ""),
+            row(40.0).with_item("Helmet", "^xC8C8C8Iron Hat"),
+        ])],
+        ..CalcBreakdown::default()
+    }
+}
 
+/// An output with the Life breakdown `life`.
+fn life_output(life: CalcBreakdown) -> UnifiedCalcOutput {
     let mut output = UnifiedCalcOutput::poe1_stats([("Life", 100.0)]);
-    output.breakdowns.set_breakdown(
-        "Life",
-        CalcBreakdown {
-            lines: vec!["100 (base)".to_owned()],
-            ..CalcBreakdown::default()
-        },
-    );
+    output.breakdowns.set_breakdown("Life", life);
+    output
+}
+
+/// The label and the breakdown of the first part of the sidebar breakdown of Life.
+fn sidebar_life(
+    data: &DisplayData,
+    life: CalcBreakdown,
+) -> Result<(String, CalcBreakdown), Box<dyn Error>> {
+    let output = life_output(life);
     let sections = calc_sections(&output, false, HashMap::new());
     let cell = sections
-        .cell_breakdown(&data, &cell_id)
-        .ok_or("no cell breakdown")?;
-    assert_eq!(cell.label, "Total");
-    let breakdown = cell.parts[0]
+        .sidebar_breakdown(data, "Life", false)
+        .ok_or("no sidebar breakdown")?;
+    let part = cell.parts[0]
         .breakdown
         .as_ref()
         .ok_or("no breakdown part")?;
+    Ok((cell.label.to_owned(), part.clone().into_owned()))
+}
+
+/// Upstream marks `Base from Armours` of Energy Shield, Armour, and Evasion with
+/// `skipSideBarIndex`, so their sidebar breakdowns resolve to `Total`.
+#[test]
+fn sidebar_breakdown_skips_cells_with_skip_side_bar_index() -> TestResult {
+    let data = base_from_armors_data(true)?;
+    let indexed = breakdown_cell(&data, "Life").ok_or("no breakdown cell")?;
+    assert_eq!(indexed.row.label.as_deref(), Some("Total"));
+
+    let lines = CalcBreakdown {
+        lines: vec!["100 (base)".to_owned()],
+        ..CalcBreakdown::default()
+    };
+    let (label, breakdown) = sidebar_life(&data, lines)?;
+    assert_eq!(label, "Total");
     assert_eq!(breakdown.lines, ["100 (base)"]);
+    Ok(())
+}
+
+/// Upstream `Base from Armours` of Ward is `gearOnly` without `skipSideBarIndex`
+/// (`CalcSections.lua`), so the sidebar breakdown of Ward is that cell with the armor items alone.
+#[test]
+fn sidebar_breakdown_uses_a_gear_only_cell_without_skip_side_bar_index() -> TestResult {
+    let data = base_from_armors_data(false)?;
+    let indexed = breakdown_cell(&data, "Life").ok_or("no breakdown cell")?;
+    assert_eq!(indexed.row.label.as_deref(), Some("Base from Armours"));
+
+    let (label, breakdown) = sidebar_life(&data, armor_slots())?;
+    assert_eq!(label, "Base from Armours");
+    assert_eq!(
+        breakdown.tables[0].rows,
+        [["40", "Helmet", "^xC8C8C8Iron Hat"]]
+    );
     Ok(())
 }
 
@@ -129,10 +184,7 @@ fn pre_effective_crit_chance_falls_back_to_direct_breakdown() -> TestResult {
                 "gems": [],
                 "skills": [spell],
             })))?;
-        assert_eq!(
-            breakdown_cell(&game_data.display, "PreEffectiveCritChance"),
-            None
-        );
+        assert!(breakdown_cell(&game_data.display, "PreEffectiveCritChance").is_none());
         let crit = sidebar_breakdown(&doc, &game_data, "PreEffectiveCritChance")?
             .ok_or_else(|| format!("missing PreEffectiveCritChance breakdown for {game:?}"))?;
         assert_eq!(crit.parts.len(), 1);
@@ -151,25 +203,8 @@ fn pre_effective_crit_chance_falls_back_to_direct_breakdown() -> TestResult {
 
 #[test]
 fn a_cell_of_the_base_from_armors_shows_the_armor_items_alone() -> TestResult {
-    let mut data = pob_fixtures::display(Game::Poe1)?;
-    let row = &mut data.calc_sections[1].sub_sections[0].rows[1];
-    row.label = Some("Base from Armours".to_owned());
-    let entries = &mut row.cells[0].entries;
-    entries.truncate(1);
-    entries[0].gear_only = true;
-    let db = ModDB::new();
-    let row = |base| SlotRow::new(&db, &EvalConfig::default(), (base, None), &["Life"]);
-    let mut output = UnifiedCalcOutput::poe1_stats([("Life", 100.0)]);
-    output.breakdowns.set_breakdown(
-        "Life",
-        CalcBreakdown {
-            tables: vec![slot_table(vec![
-                row(2300.0).with_source("Global", ""),
-                row(40.0).with_item("Helmet", "^xC8C8C8Iron Hat"),
-            ])],
-            ..CalcBreakdown::default()
-        },
-    );
+    let data = base_from_armors_data(false)?;
+    let output = life_output(armor_slots());
     let sections = calc_sections(&output, false, HashMap::new());
     let cell = sections
         .cell_breakdown(&data, "1.0.1.0")

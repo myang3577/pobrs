@@ -33,7 +33,7 @@ pub(crate) fn import_notice(summary: &BuildImportSummary) -> String {
 
 impl SessionController {
     /// Imports a build code, XML, or downloaded build to `target`. `import_link` is the build
-    /// site link that it came from.
+    /// site link that it came from. A build for another game version asks to convert it first.
     pub fn import_build(
         &mut self,
         input: String,
@@ -41,16 +41,22 @@ impl SessionController {
         import_link: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        self.run_action(
-            move |session| {
-                let summary = session.import_build_to(&input, target, import_link.as_deref())?;
-                Ok(ActionOutcome {
-                    notice: Some(import_notice(&summary)),
-                    replaces_build: true,
-                    imported: Some(summary.evaluated),
-                    ..ActionOutcome::default()
-                })
+        self.run_open(
+            true,
+            move |session, old| {
+                let summary =
+                    session.import_build_to(&input, target, import_link.as_deref(), old)?;
+                Ok((
+                    (),
+                    ActionOutcome {
+                        notice: Some(import_notice(&summary)),
+                        replaces_build: true,
+                        imported: Some(summary.evaluated),
+                        ..ActionOutcome::default()
+                    },
+                ))
             },
+            |_, _| {},
             cx,
         );
     }

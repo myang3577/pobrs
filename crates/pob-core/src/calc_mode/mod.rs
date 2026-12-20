@@ -44,15 +44,18 @@ pub struct CalcRequest<'a> {
     /// main group, with the choices of the Calcs tab (the `skill_number` of the Calcs tab). `None`
     /// uses the main group with the main choices.
     pub calcs_group: Option<usize>,
+    /// Item-granted passive node ID to exclude from the calculation when previewing its removal.
+    pub exclude_granted_node: Option<u32>,
 }
 
 /// What a calculation is for (the `mode` of upstream's `calcs.buildOutput`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum CalcPurpose {
-    /// The outputs (`MAIN`).
+    /// The outputs, without the breakdowns.
     #[default]
     Main,
-    /// The outputs and the breakdowns of the Calcs tab (`CALCS`).
+    /// The outputs and the breakdowns of the Calcs tab and the sidebar (`CALCS`, and `MAIN` of
+    /// the shown build).
     Calcs,
     /// Top-level and minion summary outputs only (no per-hand tables or breakdowns), for batch
     /// sweeps such as node power and anoint ranking.

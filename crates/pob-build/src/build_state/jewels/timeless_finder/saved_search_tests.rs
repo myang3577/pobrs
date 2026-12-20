@@ -4,7 +4,7 @@ use super::tests::{TestResult, filter, finder_state, request};
 
 #[test]
 fn an_unweighted_desired_id_still_blocks_its_fallback() -> TestResult {
-    let state = finder_state("unweighted-desired")?;
+    let (state, _tables) = finder_state("unweighted-desired")?;
     let mut search = request(Vec::new(), false);
     let id = "karui_notable_strength";
     search.fallback_filters.push(filter(id, 0.0));
@@ -18,7 +18,7 @@ fn an_unweighted_desired_id_still_blocks_its_fallback() -> TestResult {
 
 #[test]
 fn a_negative_desired_weight_reduces_the_seed_score() -> TestResult {
-    let state = finder_state("signed-desired")?;
+    let (state, _tables) = finder_state("signed-desired")?;
     let mut strength = filter("karui_notable_strength", 0.0);
     strength.weight = 2.0;
     let mut dexterity = filter("karui_notable_add_dexterity", 0.0);

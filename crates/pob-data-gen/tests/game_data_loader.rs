@@ -1,10 +1,10 @@
 //! Integration tests for the game data bundle loader and lookup helpers.
 
 use std::fs;
-use std::path::PathBuf;
 
 use pob_core::Game;
 use pob_data_gen::game_data::{AffixSource, AffixType, GameDataBundle};
+use pob_fixtures::DesktopFixture;
 
 const FIXTURE: &str = r#"{
   "game": "poe1",
@@ -251,7 +251,8 @@ fn rejects_malformed_fields() {
 
 #[test]
 fn from_path_reports_read_and_parse_errors() -> Result<(), Box<dyn std::error::Error>> {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    let temp = DesktopFixture::new("game_data_loader")?;
+    let dir = temp.root();
     let good = dir.join("game-data-loader-good.json");
     let mut tables: serde_json::Value = serde_json::from_str(FIXTURE)?;
     tables["game"] = serde_json::json!("poe2");

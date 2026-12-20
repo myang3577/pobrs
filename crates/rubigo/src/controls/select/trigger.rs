@@ -1,10 +1,10 @@
 use gpui::{
     Anchor, AnyElement, App, BoxShadow, Context, CursorStyle, Div, Hsla, IntoElement, KeyDownEvent,
-    MouseButton, PathBuilder, Pixels, Render, Role, SharedString, Stateful, Window, anchored,
-    canvas, deferred, div, point, prelude::*, px, relative,
+    MouseButton, ObjectFit, PathBuilder, Pixels, Render, Resource, Role, SharedString, Stateful,
+    StyledImage, Window, anchored, canvas, deferred, div, img, point, prelude::*, px, relative,
 };
 
-use super::entries::SelectPlacement;
+use super::entries::{SelectEntry, SelectPlacement};
 use super::keys;
 use super::{ClosedTooltip, Select, SelectEvent};
 use crate::controls::{handle_tab_focus, track_bounds};
@@ -14,6 +14,40 @@ use crate::{Theme, layers};
 pub(super) const CHEVRON_WIDTH: Pixels = px(10.);
 
 impl Select {
+    pub(super) fn selected_icon(&self) -> Option<&SharedString> {
+        self.selected
+            .and_then(|ix| self.entries.get(ix))
+            .and_then(SelectEntry::option_icon)
+    }
+
+    pub(super) fn render_option_icon(
+        &self,
+        path: &SharedString,
+        size_px: f32,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<AnyElement> {
+        if let Some(cache) = &self.image_cache {
+            let image = cache
+                .load(&Resource::Embedded(path.clone()), window, cx)?
+                .ok()?;
+            return Some(
+                img(image)
+                    .size(px(size_px))
+                    .flex_none()
+                    .object_fit(ObjectFit::Contain)
+                    .into_any_element(),
+            );
+        }
+        Some(
+            img(path.clone())
+                .size(px(size_px))
+                .flex_none()
+                .object_fit(ObjectFit::Contain)
+                .into_any_element(),
+        )
+    }
+
     /// A typed letter on the closed trigger chooses the next option that starts with the typed
     /// text, as a native select does.
     fn on_trigger_key_down(
@@ -163,6 +197,10 @@ impl Render for Select {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let closed_tip = self.closed_tooltip_overlay(window, cx);
         let min_width = self.fit_min_width(window, cx);
+        let icon = self
+            .selected_icon()
+            .cloned()
+            .and_then(|path| self.render_option_icon(&path, 18., window, cx));
         let theme = Theme::get(cx);
         let focused = self.trigger_focus.is_focused(window);
         let (display, muted) = match self.selected_label() {
@@ -199,6 +237,7 @@ impl Render for Select {
             .text_color(text_color)
             .shadow(self.line_shadow(theme, focused))
             .child(track_bounds(self.trigger_bounds.clone()))
+            .children(icon)
             .child(
                 div()
                     .flex_1()

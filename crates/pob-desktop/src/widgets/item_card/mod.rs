@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, Div, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, Styled, Window, div, prelude::FluentBuilder, px, rgb,
+    RenderOnce, SharedString, Styled, Window, div, prelude::FluentBuilder, px, rgb,
 };
 use pob_core::item::card::ItemCard;
 use pob_data_gen::assets::GameAssetManifest;
@@ -33,6 +33,7 @@ pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
 pub use self::preview::{COMPARE_DELAY, ItemPreview, PreviewTarget, delayed_query};
 use self::sections::CardExtras;
+use crate::assets::item_art::render_item_art_card;
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 use crate::widgets::passive_tooltip::columns::{
     estimate_block_height, split_into_columns, tooltip_max_height,
@@ -93,6 +94,7 @@ pub struct ItemCardView {
     ranges: bool,
     diffs: Vec<ItemDiffSection>,
     manifest: Option<Arc<GameAssetManifest>>,
+    item_art: Option<SharedString>,
     toggle: Option<LineToggle>,
     bordered: bool,
     extras: CardExtras,
@@ -110,6 +112,7 @@ impl ItemCardView {
             ranges: false,
             diffs: Vec::new(),
             manifest: None,
+            item_art: None,
             toggle: None,
             bordered: true,
             extras: CardExtras::default(),
@@ -144,6 +147,12 @@ impl ItemCardView {
     /// The game asset manifest, for the header art, the separators, and the badges.
     pub fn manifest(mut self, manifest: Option<Arc<GameAssetManifest>>) -> Self {
         self.manifest = manifest;
+        self
+    }
+
+    /// Canonical GPUI asset path of the item's 2D art, shown below the rarity header when loaded.
+    pub fn item_art(mut self, path: Option<SharedString>) -> Self {
+        self.item_art = path;
         self
     }
 
@@ -201,6 +210,21 @@ fn block(art: bool, color: Hsla) -> Div {
 
 impl RenderOnce for ItemCardView {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let item_art = self
+            .item_art
+            .as_ref()
+            .and_then(|path| render_item_art_card(path, window, cx));
+        let art_height = item_art.as_ref().map_or(0.0, |(height, _)| height + 10.0);
+        let art_banner = item_art.map(|(_, element)| {
+            div()
+                .w_full()
+                .flex()
+                .justify_center()
+                .items_center()
+                .pt(px(6.))
+                .pb(px(4.))
+                .child(element)
+        });
         let theme = Theme::get(cx);
         let display = self.display();
         let color = rarity_color(display.rarity, display.art_rarity);
@@ -218,7 +242,8 @@ impl RenderOnce for ItemCardView {
             blocks.push((estimate_block_height(lines), diffs));
         }
         let view_height = f32::from(window.viewport_size().height);
-        let columns = split_into_columns(blocks, Some(tooltip_max_height(view_height)));
+        let max_height = (tooltip_max_height(view_height) - art_height).max(160.0);
+        let columns = split_into_columns(blocks, Some(max_height));
         let column_count = columns.len();
         let column = |contents: Vec<AnyElement>| {
             contents.into_iter().flat_map(|content| {
@@ -267,6 +292,7 @@ impl RenderOnce for ItemCardView {
             .when(has_art, |el| el.pb(px(8.)).overflow_hidden())
             .when(!has_art, |el| el.px(px(12.)).py(px(8.)))
             .child(header)
+            .children(art_banner)
             .children(body);
         match skills {
             Some(skills) => div()

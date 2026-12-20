@@ -17,7 +17,7 @@ mod writes;
 #[cfg(test)]
 mod tests;
 
-use pob_build::BuildError;
+use pob_build::{BuildError, PreviewStatDelta};
 use pob_core::Game;
 use pob_session::{
     BuildRevision, BuildSession, BuildView, ChangeSource, SessionError, SessionId, SessionIdError,
@@ -226,10 +226,11 @@ fn session_read<T>(id: SessionId, revision: BuildRevision, data: T) -> SessionRe
 }
 
 /// Tells the window of `session`, if it has one, and the agents that watch it, that an agent
-/// changed its build. `label` says what the agent did.
-fn agent_changed(session: &BuildSession, label: &str) {
+/// changed its build. `label` says what the agent did and `changes` holds the sidebar stat diffs.
+fn agent_changed(session: &BuildSession, label: &str, changes: Vec<PreviewStatDelta>) {
     session.notify_change(ChangeSource::Agent {
         label: label.to_owned(),
+        changes,
     });
 }
 

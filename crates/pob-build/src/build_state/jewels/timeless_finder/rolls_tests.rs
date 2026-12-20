@@ -17,7 +17,7 @@ fn fallback(stat: &str) -> TimelessFallbackWeightsRequest {
 
 #[test]
 fn a_fallback_weight_measures_one_point_of_each_roll() -> TestResult {
-    let state = finder_state("fallback-rolls")?;
+    let (state, _tables) = finder_state("fallback-rolls")?;
     // "Vaal Rolls" rolls Strength and Dexterity. The build has 39 Strength and 14 Dexterity: a
     // roll of 100 gives 100 * 100 / 39 / 100 and 100 * 100 / 14 / 100.
     let expected = |weight, second_weight| {

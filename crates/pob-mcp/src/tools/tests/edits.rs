@@ -61,15 +61,21 @@ fn applied_edits_need_the_current_version_and_tell_the_window() -> TestResult {
         .apply_edits(&apply(&window, deallocate_brute(), version))?;
     assert!(applied.revision > read.revision);
     assert!(!applied.data.changes.is_empty());
-    assert_eq!(
-        changes.try_recv()?,
-        SessionChange::Build {
-            id: window.parse()?,
-            source: ChangeSource::Agent {
-                label: "Drop Brute".to_owned()
+    let received = changes.try_recv()?;
+    let SessionChange::Build {
+        id,
+        source:
+            ChangeSource::Agent {
+                label,
+                changes: stat_changes,
             },
-        }
-    );
+    } = received
+    else {
+        return Err(format!("expected an agent build change, got {received:?}").into());
+    };
+    assert_eq!(id, window.parse()?);
+    assert_eq!(label, "Drop Brute");
+    assert_ne!(stat_changes, [] as [pob_build::PreviewStatDelta; 0]);
 
     let stale = fixture.tools.apply_edits(&apply(
         &window,

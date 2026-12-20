@@ -50,12 +50,6 @@ pub fn action_divider() -> Hsla {
     rgb(0x2a_2a_2f).into()
 }
 
-/// Text color for inactive game switcher buttons.
-#[must_use]
-pub fn game_inactive() -> Hsla {
-    rgb(0x6f_6f_77).into()
-}
-
 /// Bright numeric stat value color in the sidebar.
 #[must_use]
 pub fn stat_value() -> Hsla {

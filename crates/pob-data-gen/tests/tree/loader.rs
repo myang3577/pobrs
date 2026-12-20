@@ -1,10 +1,10 @@
 //! The loader and the graph helpers.
 
 use std::fs;
-use std::path::PathBuf;
 
 use pob_core::Game;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeAlternateAscendancy};
+use pob_fixtures::DesktopFixture;
 
 /// Class start 1 links to 2, and 3 links to 2. Nodes 10 and 11 form a disconnected island.
 const FIXTURE: &str = r#"{
@@ -278,16 +278,18 @@ fn rejects_duplicate_ids_and_unknown_edges() {
 }
 
 #[test]
-fn from_path_reports_read_and_parse_errors() {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+fn from_path_reports_read_and_parse_errors() -> Result<(), Box<dyn std::error::Error>> {
+    let temp = DesktopFixture::new("tree_loader")?;
+    let dir = temp.root();
     let good = dir.join("tree-loader-good.json");
-    assert!(fs::write(&good, FIXTURE).is_ok());
+    fs::write(&good, FIXTURE)?;
     assert!(PassiveTreeData::from_path(&good).is_ok());
 
     let bad = dir.join("tree-loader-bad.json");
-    assert!(fs::write(&bad, "{").is_ok());
+    fs::write(&bad, "{")?;
     assert!(PassiveTreeData::from_path(&bad).is_err());
     assert!(PassiveTreeData::from_path(&dir.join("missing.json")).is_err());
+    Ok(())
 }
 
 #[test]

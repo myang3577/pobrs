@@ -33,6 +33,33 @@ pub(super) fn push_node(out: &mut Vec<DrawItem>, frame: &Frame<'_>, node: &Graph
     plain::push_plain_node(out, frame, node);
 }
 
+/// Pushes a compare-only node (outside the active graph) in green, with sprites if loaded else
+/// a plain green shape.
+pub(super) fn push_compare_only_node(
+    out: &mut Vec<DrawItem>,
+    frame: &Frame<'_>,
+    node: &GraphNode,
+    color: Rgba,
+) {
+    if let Some(art) = frame.art
+        && sprites::push_compare_only_sprite(out, frame, art, node)
+    {
+        return;
+    }
+    plain::push_compare_only_plain(out, frame, node, color);
+}
+
+/// Pushes the hover ring around a compare-only node when it is hovered.
+pub(super) fn push_compare_only_hover(
+    out: &mut Vec<DrawItem>,
+    frame: &Frame<'_>,
+    node: &GraphNode,
+) {
+    let center = frame.project(node.position);
+    let radius = frame.radii.of(node.kind) * frame.camera.scale + RING_GAP;
+    out.push(ring(center, radius, palette::HOVER));
+}
+
 /// The `PoE` 2 nodes with the name of the hovered node. Their icons change with the hover.
 pub(super) fn hovered_name_nodes(frame: &Frame<'_>) -> Vec<u32> {
     let graph = frame.graph;

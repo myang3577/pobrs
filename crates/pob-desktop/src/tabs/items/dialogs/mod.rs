@@ -188,18 +188,33 @@ fn load<V: 'static, T: Send + 'static>(
     })
 }
 
+/// The card view of the item that `preview` shows, with element ID `id`.
+fn preview_card_view(
+    preview: &ItemPreview,
+    id: &'static str,
+    session: &Entity<SessionController>,
+    cx: &App,
+) -> Option<ItemCardView> {
+    let target = preview.target()?;
+    let computed = preview.card().cloned();
+    let art = super::display::active_item_art(session, target.art_source(computed.as_ref()), cx);
+    Some(
+        ItemCardView::new(target.raw.clone(), computed)
+            .id(id)
+            .manifest(super::display::game_manifest(session, cx))
+            .item_art(art)
+            .diffs(preview.diffs())
+            .skills(preview.skills()),
+    )
+}
+
 /// The card of the item that `preview` shows.
 fn preview_card(
     preview: &ItemPreview,
     session: &Entity<SessionController>,
     cx: &App,
 ) -> Option<AnyElement> {
-    let target = preview.target()?;
-    let card = ItemCardView::new(target.raw.clone(), preview.card().cloned())
-        .id("item-dialog-card")
-        .manifest(super::display::game_manifest(session, cx))
-        .diffs(preview.diffs())
-        .skills(preview.skills());
+    let card = preview_card_view(preview, "item-dialog-card", session, cx)?;
     Some(div().flex_none().child(card).into_any_element())
 }
 

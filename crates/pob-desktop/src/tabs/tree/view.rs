@@ -7,6 +7,9 @@ use pob_tree_model::layout::TreeGraph;
 
 /// The zoom factor of a zoom key or a zoom button.
 const ZOOM_STEP: f64 = 1.25;
+/// The number of zoom steps for Shift+wheel and Shift+PageUp/PageDown
+/// (upstream `PassiveTreeView.lua`).
+pub(crate) const SHIFT_ZOOM_STEPS: i32 = 3;
 /// The view pixels that one arrow key press moves the tree.
 pub(crate) const PAN_STEP: f64 = 80.0;
 /// The wheel delta whose zoom is the largest, in pixels.
@@ -67,14 +70,19 @@ impl TreeView {
         self.update(|camera| camera.zoom_at(factor, center));
     }
 
+    /// Zooms by `steps` zoom steps about the view center (positive zooms in, negative zooms out).
+    pub(crate) fn zoom_steps(&mut self, steps: i32) {
+        self.zoom_center(ZOOM_STEP.powi(steps));
+    }
+
     /// Zooms in one step.
     pub(crate) fn zoom_in(&mut self) {
-        self.zoom_center(ZOOM_STEP);
+        self.zoom_steps(1);
     }
 
     /// Zooms out one step.
     pub(crate) fn zoom_out(&mut self) {
-        self.zoom_center(1.0 / ZOOM_STEP);
+        self.zoom_steps(-1);
     }
 
     /// Moves the tree by `(dx, dy)` view pixels.
@@ -123,9 +131,15 @@ impl TreeView {
     }
 }
 
-/// The zoom factor of a wheel move of `delta_y` pixels: down zooms out.
-pub(crate) fn wheel_zoom_factor(delta_y: f64) -> f64 {
-    (-delta_y.clamp(-MAX_WHEEL_DELTA, MAX_WHEEL_DELTA) * WHEEL_ZOOM_SENSITIVITY).exp()
+/// The zoom factor of a wheel move of `delta_y` pixels: down zooms out. Holding Shift zooms
+/// [`SHIFT_ZOOM_STEPS`] steps.
+pub(crate) fn wheel_zoom_factor(delta_y: f64, shift: bool) -> f64 {
+    let base = (-delta_y.clamp(-MAX_WHEEL_DELTA, MAX_WHEEL_DELTA) * WHEEL_ZOOM_SENSITIVITY).exp();
+    if shift {
+        base.powi(SHIFT_ZOOM_STEPS)
+    } else {
+        base
+    }
 }
 
 /// The zoom factor of a pinch event of `delta`, where 0.1 zooms in 10%. `None` for no zoom.
@@ -134,18 +148,22 @@ pub(crate) fn pinch_zoom_factor(delta: f32) -> Option<f64> {
         .then(|| (1.0 + f64::from(delta)).clamp(MIN_PINCH_ZOOM, MAX_PINCH_ZOOM))
 }
 
+/// The smallest and the largest corner of the box of the nodes of `graph`. `None` without
+/// nodes.
+pub(crate) fn node_bounds(graph: &TreeGraph) -> Option<(Point, Point)> {
+    let mut nodes = graph.nodes().iter().map(|node| node.position);
+    let first = nodes.next()?;
+    Some(nodes.fold((first, first), |(min, max), at| {
+        (
+            Point::new(min.x.min(at.x), min.y.min(at.y)),
+            Point::new(max.x.max(at.x), max.y.max(at.y)),
+        )
+    }))
+}
+
 /// The scale at which the tree fills the shorter side of the view with a margin.
 fn base_scale(size: Size, graph: &TreeGraph) -> f64 {
-    let mut nodes = graph.nodes().iter().map(|node| node.position);
-    let span = nodes.next().map_or(1.0, |first| {
-        let (min, max) = nodes.fold((first, first), |(min, max), at| {
-            (
-                Point::new(min.x.min(at.x), min.y.min(at.y)),
-                Point::new(max.x.max(at.x), max.y.max(at.y)),
-            )
-        });
-        (max.x - min.x).min(max.y - min.y)
-    });
+    let span = node_bounds(graph).map_or(1.0, |(min, max)| (max.x - min.x).min(max.y - min.y));
     size.width.min(size.height) / (span.max(1.0) * TREE_MARGIN)
 }
 
@@ -230,9 +248,12 @@ mod tests {
 
     #[test]
     fn zooms_out_on_a_wheel_move_down() {
-        assert!(wheel_zoom_factor(100.0) < 1.0);
-        assert!(wheel_zoom_factor(-100.0) > 1.0);
-        assert!((wheel_zoom_factor(1e6) - wheel_zoom_factor(240.0)).abs() < 1e-12);
+        assert!(wheel_zoom_factor(100.0, false) < 1.0);
+        assert!(wheel_zoom_factor(-100.0, false) > 1.0);
+        assert!((wheel_zoom_factor(1e6, false) - wheel_zoom_factor(240.0, false)).abs() < 1e-12);
+        let single = wheel_zoom_factor(-100.0, false);
+        let shifted = wheel_zoom_factor(-100.0, true);
+        assert!((shifted - single.powi(3)).abs() < 1e-12);
     }
 
     #[test]

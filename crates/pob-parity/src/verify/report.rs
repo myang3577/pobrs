@@ -50,6 +50,8 @@ pub enum FailureStage {
     Calc,
     /// The build lost or changed data when it was loaded and saved.
     RoundTrip,
+    /// The calculation of the shown build, which records the breakdowns, gives other values.
+    ShownBuild,
 }
 
 /// A build that could not be compared.
@@ -172,6 +174,9 @@ pub struct GameVerifyReport {
     pub calc_failures: usize,
     /// Builds that lost or changed data when they were loaded and saved.
     pub round_trip_failures: usize,
+    /// Builds whose shown calculation gives other values.
+    #[serde(default)]
+    pub shown_build_failures: usize,
     /// Sum of golden keys of the evaluated builds.
     pub golden_keys: usize,
     /// Sum of identical emitted golden keys.
@@ -217,6 +222,7 @@ impl GameVerifyReport {
             parse_failures: 0,
             calc_failures: 0,
             round_trip_failures: 0,
+            shown_build_failures: 0,
             golden_keys: 0,
             exact_keys: 0,
             within_tolerance_keys: 0,
@@ -241,6 +247,7 @@ impl GameVerifyReport {
             FailureStage::Parse => self.parse_failures += 1,
             FailureStage::Calc => self.calc_failures += 1,
             FailureStage::RoundTrip => self.round_trip_failures += 1,
+            FailureStage::ShownBuild => self.shown_build_failures += 1,
         }
         self.failures.push(BuildFailure {
             build_id,
@@ -373,13 +380,15 @@ impl GameVerifyReport {
         None
     }
 
-    /// Returns `true` when any build failed to load its golden, parse, calculate, or round-trip.
+    /// Returns `true` when any build failed to load its golden, parse, calculate, round-trip, or
+    /// give the same values in its shown calculation.
     #[must_use]
     pub const fn has_hard_failures(&self) -> bool {
         self.golden_failures > 0
             || self.parse_failures > 0
             || self.calc_failures > 0
             || self.round_trip_failures > 0
+            || self.shown_build_failures > 0
     }
 
     /// Section name: the game, with `-synthetic` for generated builds.

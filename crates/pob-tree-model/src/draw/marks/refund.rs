@@ -4,6 +4,7 @@ use super::{RingStyle, halo_of, ring_around};
 use crate::color::Rgba;
 use crate::draw::frame::Frame;
 use crate::draw::items::{DrawItem, Segment, Stroke};
+use crate::draw::nodes::push_compare_only_node;
 use crate::geometry::arc_sweep;
 use crate::layout::Edge;
 use crate::scene::NodeSet;
@@ -98,12 +99,51 @@ pub(in crate::draw) fn push_refund(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
     }
 }
 
-/// Pushes the rings of the nodes that differ from a compared spec: added, removed, moved, then
-/// changed.
+/// Pushes the edges, nodes, and rings of the nodes that differ from a compared spec:
+/// compare-only subgraph edges and nodes first, then added, removed, moved, and changed rings.
 pub(in crate::draw) fn push_spec_compare(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
     let Some(compare) = &frame.build.spec_compare else {
         return;
     };
+    if !compare.compare_only_edges.is_empty() {
+        let node_pos = |id: u32| {
+            frame
+                .graph
+                .node(id)
+                .or_else(|| compare.compare_only_node(id))
+                .map(|node| frame.project(node.position))
+        };
+        let segments: Vec<Segment> = compare
+            .compare_only_edges
+            .iter()
+            .filter_map(|&(from, to)| {
+                Some(Segment::Line {
+                    from: node_pos(from)?,
+                    to: node_pos(to)?,
+                })
+            })
+            .collect();
+        if !segments.is_empty() {
+            out.push(DrawItem::Stroke(Stroke::solid(
+                segments,
+                COMPARE_ADDED.0,
+                COMPARE_RING_WIDTH,
+            )));
+        }
+    }
+    if !compare.compare_only_nodes.is_empty() {
+        let style = RingStyle {
+            dash: COMPARE_ADDED.1,
+            ..RingStyle::solid(COMPARE_ADDED.0, COMPARE_RING_WIDTH)
+        };
+        for node in &compare.compare_only_nodes {
+            push_compare_only_node(out, frame, node, COMPARE_ADDED.0);
+            let center = frame.project(node.position);
+            let radius = (frame.radii.of(node.kind) * frame.camera.scale + COMPARE_RING_GAP)
+                .max(COMPARE_MIN_RADIUS);
+            style.push(out, (center, radius));
+        }
+    }
     let groups = [
         (&compare.added, COMPARE_ADDED),
         (&compare.removed, COMPARE_REMOVED),

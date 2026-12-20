@@ -54,6 +54,7 @@ gpui_platform = { version = "0.3.0", default-features = false, features = [
 ] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 image-webp = "0.2.5"
+jiff = "1.1.1"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "block2",
