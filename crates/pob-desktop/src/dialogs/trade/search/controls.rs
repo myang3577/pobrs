@@ -86,7 +86,7 @@ pub(super) struct SearchControls {
     added: Entity<Select>,
     anoints: Entity<Select>,
     jewel_type: Entity<Select>,
-    pub(super) _subscriptions: Vec<Subscription>,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl SearchControls {
