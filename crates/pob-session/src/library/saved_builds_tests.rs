@@ -377,7 +377,7 @@ fn export_and_import_build_file_round_trip_without_marking_saved() -> TestResult
 /// A `PoE` 2 test data in which node 3, linked only from node 2, gives Strength.
 fn poe2_data_with_strength_on_node_3() -> Result<GameData, Box<dyn std::error::Error>> {
     let mut game_data = test_data_internal(Game::Poe2)?;
-    for tree in std::iter::once(&mut game_data.tree).chain(game_data.trees.values_mut()) {
+    for tree in std::iter::once(&mut game_data.tree).chain(game_data.trees.loaded_mut()) {
         let node = tree.nodes.iter_mut().find(|node| node.id == 3);
         node.ok_or("no node 3")?.stats = vec!["+10 to Strength".to_owned()];
     }

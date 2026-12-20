@@ -13,6 +13,7 @@ use super::restore_variants_from_allocations;
 use crate::build_state::edit::not_found;
 use crate::build_state::sets::{push_tree_spec, require_title};
 use crate::evaluate::active_spec;
+use crate::game_data::tree_versions::tree_url_path;
 use crate::{BuildError, BuildState};
 
 /// Checks that `tree` has the class, ascendancy, and bloodline of `decoded`. A tree without
@@ -168,9 +169,10 @@ fn decode_tree_link(game: Game, url: &str) -> Result<(DecodedTreeUrl, Option<Str
     Ok((decode_tree_url(game, url)?, url_version(url)))
 }
 
-/// `url` with the tree version, such as `.../passive-skill-tree/3.30.0/...` for `3_30`.
+/// `url` with the tree version, such as `.../passive-skill-tree/3.30.0/...` for `3_30` and
+/// `.../passive-skill-tree/ruthless/...` for `3_30_ruthless`.
 fn url_with_version(url: &str, version: &str) -> String {
-    let prefix = format!("{TREE_URL_PREFIX}{}.0/", version.replace('_', "."));
+    let prefix = format!("{TREE_URL_PREFIX}{}/", tree_url_path(version));
     url.replacen(TREE_URL_PREFIX, &prefix, 1)
 }
 

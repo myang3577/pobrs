@@ -1,6 +1,5 @@
 //! Tests with minimal inline fixtures.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -32,7 +31,7 @@ pub(crate) fn data_with_tree(
     let data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
     })))?;
-    let trees = BTreeMap::from([(version, tree.clone())]);
+    let trees = [(version, tree.clone())].into_iter().collect();
     Ok(GameData {
         game,
         tree,

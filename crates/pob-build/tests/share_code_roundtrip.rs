@@ -1,8 +1,6 @@
 //! Integration tests verifying `export_build_share_code` -> `import_build` -> `evaluate_build`
 //! parity for both Path of Exile 1 and Path of Exile 2.
 
-use std::collections::BTreeMap;
-
 use pob_build::{BuildError, BuildState, GameData, decode_tree_url, evaluate_build};
 use pob_core::Game;
 use pob_core::build_xml::{CalculatedResults, lua_tostring};
@@ -62,7 +60,7 @@ fn minimal_data(game: Game) -> Result<GameData, Box<dyn std::error::Error>> {
     });
     let tree: PassiveTreeData = serde_json::from_value(tree_json)?;
     Ok(GameData {
-        trees: BTreeMap::from([(version.to_owned(), tree.clone())]),
+        trees: [(version.to_owned(), tree.clone())].into_iter().collect(),
         data: serde_json::from_value(pob_fixtures::complete_game_data(json!({
             "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
         })))?,

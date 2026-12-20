@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use pob_build::GameData;
 
 use super::*;
@@ -27,7 +25,9 @@ pub(crate) fn test_data_internal(game: Game) -> Result<GameData, Box<dyn std::er
         data,
         display: pob_fixtures::display(game)?,
         game,
-        trees: BTreeMap::from([(tree.tree_version.clone(), tree.clone())]),
+        trees: [(tree.tree_version.clone(), tree.clone())]
+            .into_iter()
+            .collect(),
         tree,
     })
 }

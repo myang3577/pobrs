@@ -68,7 +68,7 @@ pub use export::{
     build_planner_generated_item_text, build_planner_loadout_files, build_planner_loadout_path,
     build_planner_loadouts, build_planner_path, export_xml,
 };
-pub use game_data::GameData;
+pub use game_data::{GameData, PassiveTrees};
 pub use import::{
     BuildInputKind, BuildLink, BuildSummary, ImportTarget, check_build_input,
     convert_legacy_formats, find_build_link, import_build_input, is_build_site_url,

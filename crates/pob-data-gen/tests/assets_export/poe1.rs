@@ -2,11 +2,12 @@
 
 use std::fs;
 
+use pob_data_gen::assets::dds::write_png;
 use pob_data_gen::assets::{GameAssetManifest, export_assets};
 
 use crate::fixtures::{
     POE1_OTHER_TREE_CATEGORIES, POE1_RING_CONQUERORS, poe1_3_29_skills, poe1_raw_json,
-    poe1_ring_img, sample_img_2x2, tree_rect, with_raw_json, write_poe1_fixture,
+    poe1_ring_img, sample_img_2x2, solid_img, tree_rect, with_raw_json, write_poe1_fixture,
 };
 use crate::support::{fresh_temp_dir, read_png_rgba};
 
@@ -84,6 +85,59 @@ fn poe1_sibling_sheet_fallback_requires_exact_dimensions() -> Result<(), String>
     assert!(
         config.out_dir.join("manifest.json").is_file(),
         "failed export keeps the old output"
+    );
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+/// A tree without frame sheets, as before 3.19, draws its frames with the standalone images of
+/// `TreeData/`. Each image is a sprite of its whole size in the category of the later sheets, and
+/// the `PassiveSkillScreen` prefix of trees before 3.10 is dropped.
+#[test]
+fn poe1_tree_without_frame_sheets_takes_its_standalone_images() -> Result<(), String> {
+    let root = fresh_temp_dir("poe1-standalone-art")?;
+    let config = write_poe1_fixture(&root)?;
+    write_png(
+        &config.pob_src.join("TreeData/PSSkillFrame.png"),
+        &solid_img(3, 2, [1, 2, 3, 255]),
+    )?;
+    write_png(
+        &config
+            .pob_src
+            .join("TreeData/PassiveSkillScreenAscendancyMiddle.png"),
+        &solid_img(2, 2, [4, 5, 6, 255]),
+    )?;
+    let raw = poe1_raw_json()
+        .replacen(r#""frame": {"#, r#""unusedFrame": {"#, 1)
+        .replacen(
+            r#""assets": []"#,
+            r#""assets": ["PSSkillFrame", "PassiveSkillScreenAscendancyMiddle", "NoFile", "AmberOil"]"#,
+            1,
+        );
+    let config = with_raw_json(&config, "raw_poe1_standalone.json", &raw)?;
+    export_assets(&config)?;
+    let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
+    let sprites = &manifest.trees.get("3_29").ok_or("no 3_29")?.sprites;
+    let frame = sprites
+        .get("frame")
+        .and_then(|frames| frames.get("PSSkillFrame"))
+        .ok_or("no PSSkillFrame")?;
+    assert_eq!(
+        (frame.sheet.as_str(), frame.x, frame.y, frame.w, frame.h),
+        ("tree/3_29/PSSkillFrame.png", 0, 0, 3, 2)
+    );
+    assert!(config.out_dir.join(&frame.sheet).is_file());
+    let middle = sprites
+        .get("ascendancy")
+        .and_then(|art| art.get("AscendancyMiddle"))
+        .ok_or("no AscendancyMiddle")?;
+    assert_eq!(
+        middle.sheet,
+        "tree/3_29/PassiveSkillScreenAscendancyMiddle.png"
+    );
+    assert!(
+        sprites.values().all(|art| !art.contains_key("AmberOil")),
+        "an oil is not tree art"
     );
     let _ = fs::remove_dir_all(&root);
     Ok(())

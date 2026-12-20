@@ -45,7 +45,7 @@ pub(in crate::build_state::passive) fn migration_data()
         start_node: Some(40),
     };
     game_data.tree.alternate_ascendancies = vec![bloodline.clone()];
-    for tree in game_data.trees.values_mut() {
+    for tree in game_data.trees.loaded_mut() {
         tree.alternate_ascendancies = vec![bloodline.clone()];
     }
     Ok(game_data)

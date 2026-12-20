@@ -37,8 +37,10 @@ Rules:
 
 - Keep PoE 1 (`pob-poe1`) and PoE 2 (`pob-poe2`) game rules separate; share only game-neutral
   primitives in `pob-core` and unify game switching in `pob-build`.
-- New builds use the `target_tree` of `docs/upstream-pins.toml`. Its `trees` lists the passive trees
-  that exports and releases contain. A build of another tree version is an error.
+- New builds use the `target_tree` of `docs/upstream-pins.toml`. Its `trees` lists every upstream
+  passive tree version (`treeVersionList`), and exports and releases contain each with its art. A
+  build of an older tree opens on that tree, shows the old-version notice, and offers conversion
+  to the target tree. Calculations use the current game data on every tree.
 - Commit the exported game data and art in `data/`. Update it when the upstream pins or export
   format change. `task dev:desktop` loads the workspace copy. Packaged builds load the same data
   from the platform resource directory.

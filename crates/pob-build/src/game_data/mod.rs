@@ -1,6 +1,8 @@
 //! Compiled game data for one game.
 
-use std::collections::BTreeMap;
+mod passive_trees;
+pub(crate) mod tree_versions;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -11,6 +13,7 @@ use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
+pub use self::passive_trees::PassiveTrees;
 use crate::BuildError;
 
 /// Passive tree, game data, and constants of one game.
@@ -20,8 +23,9 @@ pub struct GameData {
     pub game: Game,
     /// Passive tree of the target tree version.
     pub tree: PassiveTreeData,
-    /// Loaded passive trees keyed by version string (for example `3_28`, `0_5`).
-    pub trees: BTreeMap<String, PassiveTreeData>,
+    /// Passive trees keyed by version string (for example `3_28`, `0_5`). Each tree loads when a
+    /// build first needs it.
+    pub trees: PassiveTrees,
     /// Base items, gems, and skills.
     pub data: GameDataBundle,
     /// Character, monster, and skill stat constants.
@@ -45,27 +49,23 @@ fn validate_game(game: Game, actual: Game, dir: &Path) -> Result<(), BuildError>
     Ok(())
 }
 
+/// The version and path of each `tree-<game>-<version>.json` file in `dir` except `default_file`.
 fn extra_tree_paths(
     game: Game,
     dir: &Path,
     default_file: &str,
-) -> Result<Vec<PathBuf>, BuildError> {
+) -> Result<Vec<(String, PathBuf)>, BuildError> {
     let prefix = format!("tree-{game}-");
     let entries = fs::read_dir(dir)
         .map_err(|err| BuildError::GameData(format!("failed to read {}: {err}", dir.display())))?;
-    let mut paths: Vec<PathBuf> = entries
+    let mut paths: Vec<(String, PathBuf)> = entries
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| {
-            let is_json = path
-                .extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("json"));
-            path.is_file()
-                && is_json
-                && path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| name != default_file && name.starts_with(&prefix))
+        .filter(|path| path.is_file())
+        .filter_map(|path| {
+            let name = path.file_name()?.to_str()?;
+            let version = name.strip_prefix(&prefix)?.strip_suffix(".json")?;
+            (name != default_file).then(|| (normalize_version(version), path.clone()))
         })
         .collect();
     paths.sort();
@@ -76,8 +76,8 @@ impl GameData {
     /// Loads `tree-<game>-<version>.json`, `game-data-<game>.json`, `constants-<game>.json`, and
     /// `display-<game>.json` from `dir`.
     ///
-    /// Also loads the other `tree-<game>-<version>.json` files in `dir`, for builds of other
-    /// tree versions.
+    /// The other `tree-<game>-<version>.json` files in `dir` are the trees of builds of other
+    /// versions. Each loads when a build first needs it.
     ///
     /// # Errors
     ///
@@ -101,12 +101,10 @@ impl GameData {
             validate_game(game, actual, dir)?;
         }
 
-        let mut trees = BTreeMap::new();
+        let mut trees = PassiveTrees::default();
         trees.insert(normalize_version(&tree.tree_version), tree.clone());
-        for path in extra_tree_paths(game, dir, &default_file)? {
-            let extra = PassiveTreeData::from_path(&path).map_err(BuildError::GameData)?;
-            validate_game(game, extra.game, dir)?;
-            trees.insert(normalize_version(&extra.tree_version), extra);
+        for (version, path) in extra_tree_paths(game, dir, &default_file)? {
+            trees.insert_file(game, version, path);
         }
 
         Ok(Self {
@@ -124,17 +122,19 @@ impl GameData {
     ///
     /// # Errors
     ///
-    /// Returns [`BuildError::UnknownTreeVersion`] if the tree of `version` is not loaded.
+    /// Returns [`BuildError::UnknownTreeVersion`] if there is no tree of `version`, and
+    /// [`BuildError::GameData`] if its data file does not load.
     pub fn tree_for_version(&self, version: Option<&str>) -> Result<&PassiveTreeData, BuildError> {
         let Some(version) = version.map(normalize_version).filter(|v| !v.is_empty()) else {
             return Ok(&self.tree);
         };
-        self.trees
-            .get(&version)
-            .ok_or_else(|| BuildError::UnknownTreeVersion {
+        match self.trees.get(&version) {
+            Some(tree) => tree.map_err(|err| BuildError::GameData(err.to_owned())),
+            None => Err(BuildError::UnknownTreeVersion {
                 game: self.game,
                 version,
-                available: self.trees.keys().cloned().collect(),
-            })
+                available: self.trees.versions().cloned().collect(),
+            }),
+        }
     }
 }

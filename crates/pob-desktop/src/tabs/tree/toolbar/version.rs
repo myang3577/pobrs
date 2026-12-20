@@ -117,7 +117,7 @@ impl TreeVersionState {
 
     fn target_label(&self) -> Option<(String, String)> {
         let versions = self.versions.as_ref()?;
-        if versions.active == versions.target {
+        if !versions.is_older() {
             return None;
         }
         let label = versions

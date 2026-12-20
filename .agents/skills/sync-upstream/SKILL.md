@@ -54,9 +54,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
 
 1. Check out the target SHA(s) in `../PathOfBuilding` and `../PathOfBuilding-PoE2`.
 2. Update `commit` in `docs/upstream-pins.toml`.
-3. For a tree version bump, set `target_tree` and add the version to `trees` in
-   `docs/upstream-pins.toml`. `trees` must have every tree version that a `../pobrs-parity` build
-   uses. A build of another version does not load. Then update:
+3. For a tree version bump, set `target_tree` and make `trees` in `docs/upstream-pins.toml` the
+   upstream `treeVersionList` (`src/GameVersions.lua`), in its order, with every ruthless and
+   alternate tree. Then update:
    - `crates/pob-data-gen/src/lib.rs` (`default_tree_version`; a test compares it with the pins)
 
 ### 3. Re-export game data and verify exporters
