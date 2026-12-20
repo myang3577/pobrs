@@ -9,10 +9,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use pob_core::Game;
 use serde::Serialize;
 
-use super::export_poe1::export_poe1_assets;
-use super::export_poe2::export_poe2_assets;
 use super::manifest::GameAssetManifest;
+use super::poe1::export_poe1_assets;
+use super::poe2::export_poe2_assets;
 use super::shared_files::share_identical_tree_files;
+use crate::assets::game_files::{GameInstall, OpenInstall};
 use crate::item_art::ITEM_ART_DIR;
 
 /// Makes staging and backup directory names unique across concurrent exports in one process.
@@ -32,6 +33,13 @@ pub struct ExportAssetsConfig {
     pub pob_src: PathBuf,
     /// Path to intermediate raw JSON emitted by `tools/data-gen/export_assets.lua`.
     pub raw_json: PathBuf,
+    /// The game install that the `PoE 2` gem, monster category, and UI art comes from. `PoE 1`
+    /// takes all of its UI art from upstream, so it has none.
+    pub install: Option<GameInstall>,
+    /// The GGG passive tree export (`data.json` and `assets/`) of each tree version that takes its
+    /// art from one, keyed by version: `grindinggear/skilltree-export` for `PoE 1` and
+    /// `grindinggear/poe2-skilltree-export` for `PoE 2`.
+    pub tree_art: BTreeMap<String, PathBuf>,
     /// Output directory for this game's assets (for example `<out>/assets/poe1`).
     pub out_dir: PathBuf,
 }
@@ -68,8 +76,14 @@ pub struct ExportSummary {
 pub fn export_assets(config: &ExportAssetsConfig) -> Result<ExportSummary, String> {
     let raw_text = fs::read_to_string(&config.raw_json)
         .map_err(|err| format!("failed to read {}: {err}", config.raw_json.display()))?;
+    let install = match (config.game, &config.install) {
+        (Game::Poe1, None) => None,
+        (Game::Poe2, Some(install)) => Some(install.open(Game::Poe2)?),
+        (Game::Poe1, Some(_)) => return Err("the PoE 1 asset export reads no game install".into()),
+        (Game::Poe2, None) => return Err("the PoE 2 asset export needs the game install".into()),
+    };
     export_staged(&config.out_dir, config.game, |staging| {
-        let summary = export_into(config, &raw_text, staging)?;
+        let summary = export_into(config, &raw_text, install.as_ref(), staging)?;
         keep_item_art(&config.out_dir, staging)?;
         Ok(summary)
     })
@@ -114,11 +128,18 @@ fn keep_item_art(out_dir: &Path, staging: &Path) -> Result<(), String> {
 fn export_into(
     config: &ExportAssetsConfig,
     raw_text: &str,
+    install: Option<&OpenInstall>,
     staging: &Path,
 ) -> Result<ExportSummary, String> {
-    let mut manifest = match config.game {
-        Game::Poe1 => export_poe1_assets(raw_text, &config.pob_src, staging)?,
-        Game::Poe2 => export_poe2_assets(raw_text, &config.pob_src, staging)?,
+    let mut manifest = match install {
+        None => export_poe1_assets(raw_text, &config.pob_src, &config.tree_art, staging)?,
+        Some(install) => export_poe2_assets(
+            raw_text,
+            &config.pob_src,
+            install,
+            &config.tree_art,
+            staging,
+        )?,
     };
     share_identical_tree_files(&mut manifest.trees, staging)?;
     let unhashed = serde_json::to_vec(&manifest)

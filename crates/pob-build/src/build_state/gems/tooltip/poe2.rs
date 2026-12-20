@@ -13,7 +13,7 @@ use super::usage::{cooldown_line, use_lines};
 use super::{GemInstance, TooltipData, level_at, two_places};
 
 /// The hint of the build planner note of a gem of a skill group.
-const NOTE_HINT: &str = "Shift + Right-Click to add a build note (PoE2 .build export)";
+const NOTE_HINT: &str = "Right-click to add a build note (PoE2 .build export)";
 
 /// The lines of the `PoE` 2 tooltip of `instance`.
 pub(super) fn lines(data: &TooltipData<'_>, instance: &GemInstance<'_>) -> Vec<GemTooltipLine> {
@@ -274,9 +274,24 @@ fn stat_set_info(
     if !no_label {
         lines.separator();
     }
-    let stats = data.instance_stats(skill, set, level, instance.display_quality());
+    let stats = data.instance_stats(
+        skill,
+        set,
+        level,
+        instance.display_quality(),
+        instance.include_alt_quality,
+    );
     let scope = set.stat_description_scope.as_deref().unwrap_or_default();
     let described = data.describe(&stats, scope, false);
     let maps: [&BTreeMap<_, _>; 2] = [&set.stat_map, data.skill_stat_map()];
-    lines.stats(described, GemTextColor::Magic, maps);
+    let color = |stat: &str| {
+        if instance.include_alt_quality
+            && skill.alt_quality_stats.iter().any(|alt| alt.stat == stat)
+        {
+            GemTextColor::Enchanted
+        } else {
+            GemTextColor::Magic
+        }
+    };
+    lines.stats(described, color, maps);
 }

@@ -1,11 +1,13 @@
-//! Shared game-install opening and typed `.datc64` table helpers used by `item_art` and `bases`.
+//! Shared typed `.datc64` table helpers used by game-file table extractors.
 
 use std::collections::HashMap;
-use std::fs;
 use std::path::Path;
 
 use pob_core::Game;
-use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema, Value, client_build};
+use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema, Value};
+
+use crate::assets::game_files::GameInstall;
+pub(crate) use crate::assets::game_files::{key as col_key, text as col_str};
 
 /// Opens a local game install after checking its `client_build`, and parses `spec.lua`.
 pub(crate) fn open_game_install(
@@ -14,21 +16,13 @@ pub(crate) fn open_game_install(
     spec_path: &Path,
     expected_build: u32,
 ) -> Result<(GameFiles, SpecSchema), String> {
-    let installed = client_build(install).map_err(|err| err.to_string())?;
-    if installed != expected_build {
-        return Err(format!(
-            "the installed {game} client is build {installed}, but docs/upstream-pins.toml pins \
-             client_build {expected_build}. Update the client, or update the pin with the \
-             upstream sync"
-        ));
+    let open = GameInstall {
+        install: install.to_path_buf(),
+        spec: spec_path.to_path_buf(),
+        client_build: expected_build,
     }
-    let files = GameFiles::open(install)
-        .map_err(|err| format!("failed to open {}: {err}", install.display()))?;
-    let spec = fs::read_to_string(spec_path)
-        .map_err(|err| format!("failed to read {}: {err}", spec_path.display()))?;
-    let schema = SpecSchema::parse(&spec)
-        .map_err(|err| format!("failed to parse {}: {err}", spec_path.display()))?;
-    Ok((files, schema))
+    .open(game)?;
+    Ok((open.files, open.schema))
 }
 
 /// Folder of `.datc64` tables inside the game bundle index.
@@ -68,14 +62,6 @@ pub(crate) fn read_optional_table(
     read_table(files, schema, game, name).map(Some)
 }
 
-/// Reads a `String` cell.
-pub(crate) fn col_str(row: DatRow<'_>, column: &str) -> Result<String, String> {
-    match row.get(column).map_err(|err| err.to_string())? {
-        Value::String(text) => Ok(text),
-        other => Err(format!("column {column} holds {other:?}, not a string")),
-    }
-}
-
 /// Reads an `Int` cell.
 pub(crate) fn col_int(row: DatRow<'_>, column: &str) -> Result<i32, String> {
     match row.get(column).map_err(|err| err.to_string())? {
@@ -97,14 +83,6 @@ pub(crate) fn col_interval(row: DatRow<'_>, column: &str) -> Result<(i32, i32), 
     match row.get(column).map_err(|err| err.to_string())? {
         Value::Interval(min, max) => Ok((min, max)),
         other => Err(format!("column {column} holds {other:?}, not an interval")),
-    }
-}
-
-/// Reads a nullable `Key` or `ShortKey` cell.
-pub(crate) fn col_key(row: DatRow<'_>, column: &str) -> Result<Option<usize>, String> {
-    match row.get(column).map_err(|err| err.to_string())? {
-        Value::Key(key) => Ok(key),
-        other => Err(format!("column {column} holds {other:?}, not a key")),
     }
 }
 

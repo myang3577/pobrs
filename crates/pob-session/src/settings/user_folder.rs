@@ -93,6 +93,13 @@ impl UserFolder {
         self.root.join("shared-item-sets")
     }
 
+    /// The folder of the crash logs. The crash handler of the app creates it when it first
+    /// writes a log.
+    #[must_use]
+    pub fn logs_dir(&self) -> PathBuf {
+        self.root.join("logs")
+    }
+
     /// The settings file.
     pub(crate) fn settings_file(&self) -> PathBuf {
         self.root.join("settings.json")

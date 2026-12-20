@@ -206,6 +206,17 @@ fn visible_rows_sorts_folders_first_and_filters_recursively_with_class_prefix() 
     let witch_paths: Vec<&str> = class_witch.iter().map(|r| r.path.as_str()).collect();
     assert_eq!(witch_paths, vec!["Witch builds", "Boss/Uber"]);
 
+    // A group of alternatives takes the field before it.
+    let grouped = visible_rows(
+        &list,
+        &BuildQuery {
+            search: "class:(templar|witch) -starter".to_owned(),
+            ..BuildQuery::default()
+        },
+    );
+    let grouped_paths: Vec<&str> = grouped.iter().map(|r| r.path.as_str()).collect();
+    assert_eq!(grouped_paths, witch_paths);
+
     // Bare `class:` matches everything and pairs with other terms.
     let bare_class = visible_rows(
         &list,

@@ -347,6 +347,7 @@ pub(super) fn base_def_shell(
         flask: None,
         charm: None,
         tincture: None,
+        flavour_text: Vec::new(),
     }
 }
 

@@ -1,6 +1,7 @@
 //! Types, numeric helpers, filtering, and cache keys for the anoint power finder.
 
 use super::power_stat::{PowerStat, normalize_zero};
+use super::search::{anoint_notable_matches, optional_search};
 use crate::build_state::EvalCache;
 
 /// Stat change from anointing or instilling one passive tree notable.
@@ -39,14 +40,14 @@ pub struct AnointRankResult {
 }
 
 impl AnointRankResult {
-    /// Keeps only entries that match `query` against the notable name, stat lines, or recipe
-    /// names (case-insensitive substring). Metadata and sort order are kept. An empty or
-    /// whitespace-only query keeps all entries.
+    /// Keeps only entries that match the search `query` (see [`super::anoint_search`]).
+    /// Metadata and sort order are kept. A query without a word keeps all entries.
     #[must_use]
     pub fn filtered(mut self, query: Option<&str>) -> Self {
-        if let Some(needle) = normalized_query(query) {
-            self.entries
-                .retain(|entry| matches_query(&entry.name, &entry.stats, &entry.recipe, &needle));
+        if let Some(query) = optional_search(query) {
+            self.entries.retain(|entry| {
+                anoint_notable_matches(&query, &entry.name, &entry.stats, &entry.recipe)
+            });
         }
         self
     }
@@ -106,22 +107,6 @@ impl AnointRankingBatch {
             AnointRankResult::empty(stat, self.current_anoint, self.used_recipe_filter)
         })
     }
-}
-
-/// Normalizes an optional search query. Empty or whitespace-only queries match all candidates.
-pub(super) fn normalized_query(query: Option<&str>) -> Option<String> {
-    query
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
-        .map(str::to_lowercase)
-}
-
-/// Whether a notable matches the normalized lowercase substring `query` against its name, stat
-/// lines, or recipe oil/emotion names.
-pub(super) fn matches_query(name: &str, stats: &[String], recipe: &[String], query: &str) -> bool {
-    name.to_lowercase().contains(query)
-        || stats.iter().any(|stat| stat.to_lowercase().contains(query))
-        || recipe.iter().any(|oil| oil.to_lowercase().contains(query))
 }
 
 /// Computes `(delta, relative_delta)` from `before` and `after`, normalizing `-0.0` to `+0.0`.

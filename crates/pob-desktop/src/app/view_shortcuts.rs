@@ -1,6 +1,7 @@
 //! The shortcuts that mean the same in every view: Mod+F searches the active view, Mod+C copies
-//! the hovered object, else the selected one, and Mod+V pastes where the clipboard fits. A build
-//! code or link that is pasted outside a text field opens the Import tab with it.
+//! the hovered object, else the selected one (in the error dialog, the crash log), and Mod+V
+//! pastes where the clipboard fits. A build code or link that is pasted outside a text field
+//! opens the Import tab with it.
 
 use gpui::{Context, Focusable, Window};
 use pob_build::{BuildInputKind, check_build_input};
@@ -46,7 +47,7 @@ impl DesktopApp {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.has_open_modal(cx) {
+        if self.copy_crash(cx) || self.has_open_modal(cx) {
             return;
         }
         match self.active_tab {

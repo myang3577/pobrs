@@ -37,7 +37,7 @@ fi
 
 DATA_GEN_BIN="$REPO_ROOT/target/release/pob-data-gen"
 if [[ ! -x "$DATA_GEN_BIN" ]]; then
-  echo "ERROR: $DATA_GEN_BIN not found (build pob-data-gen --release --features webp-encoder first)" >&2
+  echo "ERROR: $DATA_GEN_BIN not found (build pob-data-gen --release --features game-files first)" >&2
   exit 1
 fi
 

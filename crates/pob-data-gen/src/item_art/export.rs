@@ -13,19 +13,15 @@ use super::files::{file_key, write_art};
 use super::manifest::ItemArtManifest;
 use super::tables::{ArtSources, art_sources};
 use crate::assets::export::export_staged;
-use crate::extract::tables::open_game_install;
+use crate::assets::game_files::GameInstall;
 
 /// Configuration of the item art export.
 #[derive(Debug, Clone)]
 pub struct ItemArtConfig {
     /// Target game.
     pub game: Game,
-    /// The `Content.ggpk` pack of the game, or the Steam folder that holds `Bundles2`.
-    pub install: PathBuf,
-    /// Upstream `src/Export/spec.lua` at the pinned commit: the layouts of the game tables.
-    pub spec: PathBuf,
-    /// The pinned client build. The export fails if the installed client differs.
-    pub client_build: u32,
+    /// The game install that the art comes from.
+    pub install: GameInstall,
     /// Output folder (for example `data/assets/poe2/items`).
     pub out_dir: PathBuf,
 }
@@ -57,15 +53,10 @@ pub struct ItemArtSummary {
 /// Returns an error if the installed client build differs from the pin, or reading the game
 /// files, decoding the art, or writing the output fails.
 pub fn export_item_art(config: &ItemArtConfig) -> Result<ItemArtSummary, String> {
-    let (files, schema) = open_game_install(
-        config.game,
-        &config.install,
-        &config.spec,
-        config.client_build,
-    )?;
-    let sources = art_sources(&files, &schema, config.game)?;
+    let install = config.install.open(config.game)?;
+    let sources = art_sources(&install)?;
     export_staged(&config.out_dir, config.game, |staging| {
-        write_items(config, &files, &sources, staging)
+        write_items(config, &install.files, &sources, staging)
     })
 }
 
@@ -103,7 +94,7 @@ fn write_items(
     }
     let manifest = ItemArtManifest {
         game: config.game,
-        client_build: config.client_build,
+        client_build: config.install.client_build,
         bases,
         uniques,
     };
@@ -114,7 +105,7 @@ fn write_items(
         .map_err(|err| format!("failed to write {}: {err}", manifest_path.display()))?;
     Ok(ItemArtSummary {
         game: config.game,
-        client_build: config.client_build,
+        client_build: config.install.client_build,
         base_count: manifest.bases.len(),
         unique_count: manifest.uniques.len(),
         multi_art_uniques: manifest

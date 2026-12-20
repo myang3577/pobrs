@@ -96,28 +96,38 @@ impl DesktopApp {
             .children(self.config.read(cx).render_dialogs(cx))
             .children(tab_dialogs);
 
-        // The unsaved-changes prompt comes over every other dialog, so that a window close or a
-        // quit always asks. Naming the build in `Saved builds` for its Save hides it until the
-        // save ends.
-        if self.pending_guard.is_some() && !self.dialogs.is_naming_for_guard() {
-            let (build_name, busy) = {
-                let session = self.session.read(cx);
-                (
-                    session
-                        .build()
-                        .and_then(|b| b.session.active_build_name.clone()),
-                    session.is_busy(),
-                )
-            };
-            let app_save = cx.entity().downgrade();
-            let app_discard = cx.entity().downgrade();
-            let app_cancel = cx.entity().downgrade();
-            let on_save: ModalCallback = Box::new(move |window, cx| {
-                let _ = app_save.update(cx, |this, cx| {
-                    this.save_and_complete_guard(window, cx);
-                });
+        // The unsaved-changes prompt comes over the other dialogs, so that a window close or a
+        // quit always asks. An error comes over all dialogs, as upstream draws its prompt last.
+        layer
+            .children(self.render_unsaved_prompt(cx))
+            .children(self.render_crash_modal(cx))
+    }
+
+    /// The unsaved-changes prompt of the pending guard. Naming the build in `Saved builds` for its
+    /// Save hides it until the save ends.
+    fn render_unsaved_prompt(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        if self.pending_guard.is_none() || self.dialogs.is_naming_for_guard() {
+            return None;
+        }
+        let (build_name, busy) = {
+            let session = self.session.read(cx);
+            (
+                session
+                    .build()
+                    .and_then(|b| b.session.active_build_name.clone()),
+                session.is_busy(),
+            )
+        };
+        let app_save = cx.entity().downgrade();
+        let app_discard = cx.entity().downgrade();
+        let app_cancel = cx.entity().downgrade();
+        let on_save: ModalCallback = Box::new(move |window, cx| {
+            let _ = app_save.update(cx, |this, cx| {
+                this.save_and_complete_guard(window, cx);
             });
-            layer = layer.child(render_unsaved_changes_modal(
+        });
+        Some(
+            render_unsaved_changes_modal(
                 build_name.as_deref(),
                 busy,
                 UnsavedModalActions {
@@ -131,9 +141,8 @@ impl DesktopApp {
                         let _ = app_cancel.update(cx, Self::cancel_pending_guard);
                     }),
                 },
-            ));
-        }
-
-        layer
+            )
+            .into_any_element(),
+        )
     }
 }

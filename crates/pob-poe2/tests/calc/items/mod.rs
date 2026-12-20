@@ -2,6 +2,7 @@
 
 pub(crate) mod augments;
 pub(crate) mod base_resolution;
+pub(crate) mod cards;
 pub(crate) mod consumables;
 pub(crate) mod equipment_and_skill_gates;
 pub(crate) mod flasks_and_socketables;
@@ -9,7 +10,6 @@ pub(crate) mod gem_levels_and_jewels;
 pub(crate) mod offhand_conditions;
 pub(crate) mod radius_jewels;
 pub(crate) mod resistance_modifiers;
-pub(crate) mod scaling_defenses;
 pub(crate) mod socketed_jewels;
 pub(crate) mod timeless_jewels;
 pub(crate) mod tree_annotations;

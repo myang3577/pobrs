@@ -89,23 +89,25 @@ fn filters_by_source_obtainable_first() {
     );
 }
 
-#[test]
-fn filters_by_slot_type_league_requirement_and_query() {
+/// The items of any source that `filters` keep for a level 70 character with 50 strength.
+fn any(filters: DatabaseFilters) -> Vec<String> {
     let limits = CharacterLimits {
         level: 70.0,
         strength: 50.0,
         dexterity: 0.0,
         intelligence: 0.0,
     };
-    let any = |filters: DatabaseFilters| {
-        filtered(
-            &DatabaseFilters {
-                source: SourceFilter::Any,
-                ..filters
-            },
-            &limits,
-        )
-    };
+    filtered(
+        &DatabaseFilters {
+            source: SourceFilter::Any,
+            ..filters
+        },
+        &limits,
+    )
+}
+
+#[test]
+fn filters_by_slot_type_league_and_requirement() {
     assert_eq!(
         any(DatabaseFilters {
             slot: "Ring".to_owned(),
@@ -158,12 +160,24 @@ fn filters_by_slot_type_league_requirement_and_query() {
         .len(),
         4
     );
+}
+
+#[test]
+fn filters_by_query_in_each_search_mode() {
     assert_eq!(
         any(DatabaseFilters {
             query: "pariah | starforge".to_owned(),
             ..DatabaseFilters::default()
         }),
         ["Starforge", "The Pariah"]
+    );
+    assert_eq!(
+        any(DatabaseFilters {
+            query: "(pariah|racer|starforge) -the".to_owned(),
+            search_mode: SearchMode::Names,
+            ..DatabaseFilters::default()
+        }),
+        ["Starforge", "Racer"]
     );
     assert_eq!(
         any(DatabaseFilters {
@@ -189,6 +203,44 @@ fn filters_by_slot_type_league_requirement_and_query() {
         }),
         ["Racer"]
     );
+}
+
+#[test]
+fn matches_anchored_regexes_against_individual_lines_in_both_modes() {
+    let items = vec![
+        CatalogItem {
+            raw:
+                "Rarity: UNIQUE\nEmber Band\nRuby Ring\n+10 to Strength\n25% increased Fire Damage"
+                    .to_owned(),
+            ..unique("Ember Band", "Ruby Ring", "Ring")
+        },
+        CatalogItem {
+            raw: "Rarity: UNIQUE\nPlain Band\nIron Ring\n+10 to Dexterity\n+20 to maximum Life"
+                .to_owned(),
+            ..unique("Plain Band", "Iron Ring", "Ring")
+        },
+    ];
+    let limits = CharacterLimits::default();
+    let run = |query: &str, search_mode: SearchMode| {
+        let filters = DatabaseFilters {
+            query: query.to_owned(),
+            search_mode,
+            source: SourceFilter::Any,
+            ..DatabaseFilters::default()
+        };
+        names(&filter_items(&items, &filters, &limits, Game::Poe1))
+    };
+
+    for mode in [SearchMode::Anywhere, SearchMode::Modifiers] {
+        assert_eq!(run(r"/^\d+% increased/", mode), ["Ember Band"]);
+        assert_eq!(run(r"/^\+10 to/", mode), ["Ember Band", "Plain Band"]);
+        assert_eq!(run(r"/^\+20 to maximum Life$/", mode), ["Plain Band"]);
+    }
+    assert_eq!(
+        run("/^Rarity:/", SearchMode::Anywhere),
+        ["Ember Band", "Plain Band"]
+    );
+    assert_eq!(run("/^Rarity:/", SearchMode::Modifiers), Vec::<&str>::new());
 }
 
 #[test]

@@ -252,6 +252,7 @@ pub(crate) fn decode_rgba(
 }
 
 /// Validated uncompressed `DX10` `DDS` 2D texture array ready for parallel per-slice decoding.
+#[cfg(feature = "game-files")]
 pub(crate) struct RawDdsArray {
     header: DdsHeader,
     mip0_len: usize,
@@ -259,6 +260,7 @@ pub(crate) struct RawDdsArray {
     data: Vec<u8>,
 }
 
+#[cfg(feature = "game-files")]
 impl RawDdsArray {
     /// Decompresses a `.dds.zst` file and validates its `DX10` texture array header and byte size.
     pub(crate) fn from_zst_file(path: &Path) -> Result<Self, String> {

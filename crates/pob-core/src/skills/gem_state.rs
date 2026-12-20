@@ -114,6 +114,8 @@ pub struct GroupGemStates {
     /// Whether no support applies to the skill that an item grants to the group (`noSupports`,
     /// `PoE` 1).
     pub no_supports: bool,
+    /// Whether allocated passives grant alternate gem quality stats (`GemlingQuality`, `PoE` 2).
+    pub gemling_quality: bool,
 }
 
 /// Display name of an explode source (`Item:<id>:<name>`, `Tree:<id>`, `Flask:<name>`,

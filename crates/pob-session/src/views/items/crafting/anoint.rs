@@ -3,7 +3,7 @@
 
 use pob_format::localize_number;
 
-use pob_build::{AnointRankEntry, PowerStat};
+use pob_build::{AnointRankEntry, PowerStat, anoint_notable_matches, anoint_search};
 use pob_core::Game;
 use pob_data_gen::tree::{NodeKind, TreeNode};
 
@@ -151,26 +151,16 @@ pub fn anoint_notables<'a>(nodes: impl IntoIterator<Item = &'a TreeNode>) -> Vec
     options
 }
 
-/// Whether `option` matches the lowercase `needle` by name, stat, or recipe.
-fn matches(option: &AnointOption, needle: &str) -> bool {
-    option.name.to_lowercase().contains(needle)
-        || option
-            .stats
-            .iter()
-            .any(|stat| stat.to_lowercase().contains(needle))
-        || option
-            .recipe
-            .iter()
-            .any(|oil| oil.to_lowercase().contains(needle))
-}
-
-/// The first [`MAX_ANOINT_RESULTS`] notables that match `query`.
+/// The first [`MAX_ANOINT_RESULTS`] notables that match the search `query`: words match the
+/// name, the stats, and the recipe, and `name:`, `stat:`, and `oil:` or `emotion:` limit a word.
 #[must_use]
 pub fn filter_notables<'a>(notables: &'a [AnointOption], query: &str) -> Vec<&'a AnointOption> {
-    let needle = query.trim().to_lowercase();
+    let query = anoint_search(query);
     notables
         .iter()
-        .filter(|option| matches(option, &needle))
+        .filter(|option| {
+            anoint_notable_matches(&query, &option.name, &option.stats, &option.recipe)
+        })
         .take(MAX_ANOINT_RESULTS)
         .collect()
 }

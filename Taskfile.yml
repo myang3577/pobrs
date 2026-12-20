@@ -46,7 +46,7 @@ tasks:
         cmd: cargo packager --release --formats nsis
 
   export:data:
-    desc: Export pinned PoE 1 and PoE 2 game data and visual assets into data
+    desc: Export pinned game data and visual assets into data (needs the PoE 2 game install)
     requires:
       vars: [POB1_DIR, POB2_DIR]
     cmds:
@@ -76,7 +76,7 @@ tasks:
     internal: true
     cmds:
       - mkdir -p data/assets
-      - cargo build --quiet --release --locked -p pob-data-gen --features webp-encoder
+      - cargo build --quiet --release --locked -p pob-data-gen --features game-files
       - |
         IMAGE="pobrs-lua-parity:latest"
         if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
@@ -176,8 +176,11 @@ tasks:
 
   export:poe2:assets:
     internal: true
+    vars:
+      SUPPORT: '{{env "HOME"}}/Library/Application Support'
+      POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'
     cmds:
-      - ./tools/data-gen/export_assets.sh poe2 "{{.POB2_DIR}}" data
+      - ./tools/data-gen/export_assets.sh poe2 "{{.POB2_DIR}}" data "{{.POE2_INSTALL}}"
 
   export:poe2:trade:
     internal: true

@@ -231,7 +231,7 @@ fn a_corrupted_poe2_gem_with_a_note_has_the_lines_of_both() -> Result<(), Failur
         &[(GemTextColor::Negative, "Corrupted")],
         &[(
             GemTextColor::Tip,
-            "Shift + Right-Click to add a build note (PoE2 .build export)",
+            "Right-click to add a build note (PoE2 .build export)",
         )],
         &[
             (GemTextColor::Normal, "Note: "),

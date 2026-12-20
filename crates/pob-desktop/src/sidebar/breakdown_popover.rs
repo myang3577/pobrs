@@ -178,6 +178,21 @@ impl SidebarBreakdownState {
         cx.notify();
     }
 
+    /// Pins the breakdown of `key`, also while another one is pinned.
+    pub(super) fn pin<V: 'static>(
+        &mut self,
+        key: String,
+        top: Pixels,
+        cx: &mut Context<V>,
+        get: fn(&mut V) -> &mut Self,
+    ) {
+        if self.pinned.as_ref().is_some_and(|pinned| pinned.key == key) {
+            return;
+        }
+        self.pinned = None;
+        self.on_row_click(key, top, cx, get);
+    }
+
     fn schedule_fetch<V: 'static>(
         &mut self,
         key: String,

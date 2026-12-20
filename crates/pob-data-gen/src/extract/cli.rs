@@ -1,5 +1,4 @@
-//! Command-line handlers for game-file extraction (`export-item-art`, `export-bases`,
-//! `data-parity`).
+//! Command-line handlers for game-file extraction (`export-bases`, `data-parity`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,8 +9,7 @@ use serde_json::{Value, json};
 use crate::assets::export::replace_file_atomic;
 use crate::extract::bases::{BasesConfig, BasesSummary, extract_bases};
 use crate::extract::data_parity::check_bases_parity;
-use crate::game_data::BaseItemDef;
-use crate::item_art::{ItemArtConfig, export_item_art};
+use crate::game_data::{BaseItemDef, GameDataBundle};
 
 fn parse_build(value: &str) -> Result<u32, String> {
     value
@@ -21,28 +19,6 @@ fn parse_build(value: &str) -> Result<u32, String> {
 
 fn to_json(summary: &impl serde::Serialize) -> Result<Value, String> {
     serde_json::to_value(summary).map_err(|err| format!("failed to encode summary: {err}"))
-}
-
-/// Runs `export-item-art` and returns its JSON summary.
-///
-/// # Errors
-///
-/// Returns an error if the build pin or export fails.
-pub fn run_export_item_art(
-    game: Game,
-    install: &str,
-    spec: &str,
-    client_build: &str,
-    out_dir: &str,
-) -> Result<Value, String> {
-    let summary = export_item_art(&ItemArtConfig {
-        game,
-        install: PathBuf::from(install),
-        spec: PathBuf::from(spec),
-        client_build: parse_build(client_build)?,
-        out_dir: PathBuf::from(out_dir),
-    })?;
-    to_json(&summary)
 }
 
 /// Runs `export-bases`, writes sorted JSON to `out_path`, and returns its JSON summary.
@@ -120,4 +96,87 @@ pub fn run_data_parity(game: Game, args: [&str; 6]) -> Result<(Value, Option<Str
     });
     let failure = (!report.is_clean()).then(|| report.failure_message());
     Ok((summary, failure))
+}
+
+/// Replaces one top-level JSON key of a game data bundle file atomically with sorted keys.
+///
+/// # Errors
+///
+/// Returns an error if reading, encoding, or writing the file fails.
+pub fn replace_json_table(
+    data_path: &Path,
+    key: &str,
+    table: &impl serde::Serialize,
+) -> Result<(), String> {
+    let data_bytes = fs::read(data_path)
+        .map_err(|err| format!("failed to read {}: {err}", data_path.display()))?;
+    let mut data: Value = serde_json::from_slice(&data_bytes)
+        .map_err(|err| format!("invalid JSON in {}: {err}", data_path.display()))?;
+    let object = data
+        .as_object_mut()
+        .ok_or_else(|| "game data is not a JSON object".to_owned())?;
+    object.insert(
+        key.to_owned(),
+        serde_json::to_value(table).map_err(|err| format!("failed to encode {key}: {err}"))?,
+    );
+    data.sort_all_objects();
+    let text = serde_json::to_string(&data)
+        .map_err(|err| format!("failed to serialize game data: {err}"))?;
+    replace_file_atomic(data_path, &text)
+}
+
+/// Replaces the `bases` table of a game data file with a JSON array of [`BaseItemDef`], then
+/// validates the whole bundle.
+///
+/// # Errors
+///
+/// Returns an error if reading, writing, or validating the bundle fails.
+pub fn run_merge_bases(data_path: &Path, bases_path: &Path) -> Result<Value, String> {
+    let bases_bytes = fs::read(bases_path)
+        .map_err(|err| format!("failed to read {}: {err}", bases_path.display()))?;
+    let bases: Vec<BaseItemDef> = serde_json::from_slice(&bases_bytes)
+        .map_err(|err| format!("invalid bases in {}: {err}", bases_path.display()))?;
+    if bases.is_empty() {
+        return Err(format!("no base item in {}", bases_path.display()));
+    }
+    replace_json_table(data_path, "bases", &bases)?;
+    GameDataBundle::from_path(data_path)?;
+    Ok(json!({ "base_count": bases.len() }))
+}
+
+/// Dispatches game-file extraction CLI subcommands (`export-bases`, `merge-bases`, `data-parity`).
+/// Returns `None` when `args` does not match an extraction subcommand.
+#[must_use]
+pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<String>), String>> {
+    let parse_game = |value: &str| match value {
+        "poe1" => Ok(Game::Poe1),
+        "poe2" => Ok(Game::Poe2),
+        other => Err(format!("unknown game '{other}' (expected poe1 or poe2)")),
+    };
+    match args {
+        [cmd, game, install, spec, client_build, out_path] if cmd == "export-bases" => {
+            Some(parse_game(game).and_then(|g| {
+                Ok((
+                    run_export_bases(g, install, spec, client_build, out_path)?,
+                    None,
+                ))
+            }))
+        }
+        [cmd, data, bases] if cmd == "merge-bases" => {
+            Some(run_merge_bases(Path::new(data), Path::new(bases)).map(|val| (val, None)))
+        }
+        [
+            cmd,
+            game,
+            install,
+            spec,
+            client_build,
+            upstream,
+            ledger,
+            repo,
+        ] if cmd == "data-parity" => Some(parse_game(game).and_then(|g| {
+            run_data_parity(g, [install, spec, client_build, upstream, ledger, repo])
+        })),
+        _ => None,
+    }
 }

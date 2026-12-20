@@ -3,6 +3,7 @@
 //! and the options of both builds side by side in their sections, each editable.
 
 mod frame;
+mod menu;
 mod render;
 
 use std::collections::HashMap;
@@ -22,7 +23,7 @@ use self::frame::{SectionFrame, Side, find_row};
 use super::ComparedBuilds;
 use crate::tabs::config::catalog::{Catalog, CatalogLayout};
 use crate::tabs::config::option::{OptionControl, OptionInput};
-use crate::widgets::focus_within::FocusWithin;
+use crate::widgets::input::focus_within::FocusWithin;
 use crate::widgets::sets::BuildSetSelector;
 
 /// The longest search of upstream.
@@ -58,8 +59,7 @@ impl CompareConfig {
         let session = model.read(cx).session().clone();
         let selector = cx.new(|cx| BuildSetSelector::config_set(session.clone(), cx));
         let search = cx.new(|cx| {
-            TextInput::new(window, cx)
-                .placeholder("Search")
+            TextInput::search(window, cx)
                 .aria_label("Search config options")
                 .max_chars(SEARCH_LIMIT)
         });

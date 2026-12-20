@@ -10,6 +10,7 @@ use gpui::{
     SharedString, Stateful, Window, div, prelude::*, px,
 };
 use pob_build::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView};
+use pob_format::search::SearchQuery;
 use pob_session::views::calcs_tab::{label_matches_search, section_width_px};
 use rubigo::{FocusableRow, TextTooltip, Theme};
 
@@ -37,7 +38,7 @@ pub(super) struct CardContext<'a> {
     /// Prefix of the element ids, unique for the grid and each overlay.
     pub(super) id_prefix: &'a str,
     /// Text of the search. Overlays show no match.
-    pub(super) search: &'a str,
+    pub(super) search: &'a SearchQuery,
     /// Whether the card is in a popped-out overlay.
     pub(super) in_overlay: bool,
     /// Owner of the collapse overrides.
@@ -381,6 +382,7 @@ fn render_value<V: 'static>(
                 SharedString::from(id.to_owned()),
                 cell_id,
                 text,
+                cell.text.iter().map(|span| span.text.as_str()).collect(),
                 cells.focus,
                 cx,
                 cells.get,

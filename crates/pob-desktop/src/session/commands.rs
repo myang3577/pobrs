@@ -139,6 +139,7 @@ impl SessionController {
                         saved,
                         imported: None,
                         startup_error: None,
+                        load_error: None,
                     }))
                 }),
                 on_complete: Some(Box::new(move |status, session, cx| {

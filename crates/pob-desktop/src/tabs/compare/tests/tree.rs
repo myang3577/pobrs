@@ -1,17 +1,27 @@
 //! The Tree view of the Compare tab: the header of both builds, the overlay of the compared
 //! build, the side-by-side trees with the search only, the copies of the compared tree, and the
-//! edits of the compared build.
+//! edits and stat previews of the compared build.
 
-use gpui::{Entity, Modifiers, MouseButton, TestAppContext, point, px};
+use std::time::Duration;
+
+use gpui::{Entity, Modifiers, MouseButton, Pixels, TestAppContext, point, px};
+use pob_core::Game;
 
 use super::CompareTest;
+use crate::TabId;
+use crate::sidebar::SidebarEvent;
 use crate::tabs::compare::CompareSubView;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::role::TreeRole;
+use crate::tabs::tree::tests::{open_rich, socket_jewel};
+use crate::widgets::context_menu::test_support::{labels, run};
 
 /// A compared build that allocates the notable `Brute` (node 2).
 const RIVAL_XML: &str = "<PathOfBuilding><Build level=\"42\" className=\"Marauder\"/>\
     <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2\"/></Tree></PathOfBuilding>";
+
+const JEWEL: &str =
+    "Rarity: UNIQUE\nWatcher's Eye\nPrismatic Jewel\n--------\n+5% to maximum Life\n";
 
 /// The Compare tab of a new build with `RIVAL_XML` compared, on the Tree view.
 fn open_tree<'a>(name: &str, cx: &'a mut TestAppContext) -> Option<CompareTest<'a>> {
@@ -135,6 +145,144 @@ fn copies_the_compared_tree_and_uses_the_copy(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_menu_of_a_node_of_the_compared_tree_copies_the_tree(cx: &mut TestAppContext) {
+    let Some(mut test) = open_tree("compare_tree_menu", cx) else {
+        return;
+    };
+    test.click("compare-tree-overlay");
+    let (before, _) = spec_titles(&mut test);
+    let compared = trees(&mut test).pop();
+    assert!(
+        compared.is_some(),
+        "the Compare tab shows the compared tree"
+    );
+    let Some(compared) = compared else {
+        return;
+    };
+    let items = compared.update(test.cx, |tab, cx| {
+        tab.node_menu(2, point(px(0.), px(0.)), cx)
+    });
+    assert_eq!(
+        labels(&items),
+        [
+            "Unallocate",
+            "|",
+            "Copy tree to my build",
+            "Copy tree and use",
+            "|",
+            "Copy name",
+            "|",
+            "Open wiki page"
+        ]
+    );
+    let ran = run(&items, "Copy tree to my build", test.cx);
+    assert!(ran.is_ok(), "{ran:?}");
+    assert_eq!(spec_titles(&mut test).0.len(), before.len() + 1);
+}
+
+#[gpui::test]
+fn edit_jewel_in_the_compare_active_tree_opens_the_jewel_in_items(cx: &mut TestAppContext) {
+    let opened = open_rich(Game::Poe1, cx);
+    assert!(opened.is_ok(), "{:?}", opened.as_ref().err());
+    let Ok(mut opened) = opened else {
+        return;
+    };
+    let item_id = socket_jewel(&mut opened, &[2, 5], JEWEL);
+    assert!(item_id.is_ok(), "{item_id:?}");
+    let Ok(item_id) = item_id else {
+        return;
+    };
+
+    let sidebar = opened
+        .app
+        .read_with(opened.cx, |app, _| app.sidebar().clone());
+    sidebar.update(opened.cx, |_, cx| {
+        cx.emit(SidebarEvent::SelectTab(TabId::Compare));
+    });
+    opened.cx.run_until_parked();
+    let compare = opened
+        .app
+        .read_with(opened.cx, |app, _| app.compare_tab().clone());
+    let model = compare.read_with(opened.cx, |tab, _| tab.model().clone());
+    model.update(opened.cx, |model, cx| {
+        model.run(|session| session.add_compared_build(RIVAL_XML, "Rival"), cx);
+    });
+    compare.update(opened.cx, |tab, cx| tab.show(CompareSubView::Tree, cx));
+    opened.cx.run_until_parked();
+    let _ = opened.cx.refresh();
+    opened.cx.run_until_parked();
+
+    let active = opened
+        .cx
+        .update(|_, cx| compare.read(cx).shown_trees(cx).into_iter().next());
+    assert!(active.is_some(), "the Compare tab shows the active tree");
+    let Some(active) = active else {
+        return;
+    };
+    let items = active.update(opened.cx, |tab, cx| {
+        tab.node_menu(5, point(px(0.), px(0.)), cx)
+    });
+    let ran = run(&items, "Edit jewel", opened.cx);
+    assert!(ran.is_ok(), "{ran:?}");
+
+    assert_eq!(
+        opened.app.read_with(opened.cx, |app, _| app.active_tab()),
+        Some(TabId::Items),
+        "Edit jewel switches to the Items tab"
+    );
+    let opened_id = opened.session.read_with(opened.cx, |session, _| {
+        session
+            .build()
+            .and_then(|b| b.display_item.as_ref().and_then(|d| d.saved_id))
+    });
+    assert_eq!(
+        opened_id,
+        Some(item_id),
+        "Edit jewel opens the socketed jewel in the editor"
+    );
+}
+
+/// The window position of `Brute` (node 2) on the compared tree, in the side-by-side mode.
+fn compared_brute(test: &mut CompareTest<'_>) -> Option<(Entity<TreeTab>, gpui::Point<Pixels>)> {
+    let compared = trees(test).pop()?;
+    let at = compared.read_with(test.cx, |tab, _| {
+        let node = tab.tree.as_ref()?.build.graph.node(2)?;
+        let at = tab.view.camera()?.project(node.position);
+        #[expect(clippy::cast_possible_truncation, reason = "test view pixels")]
+        let at = point(px(at.x as f32), px(at.y as f32));
+        Some(tab.pointer.origin + at)
+    })?;
+    Some((compared, at))
+}
+
+#[gpui::test]
+fn a_node_of_the_compared_tree_shows_the_stat_changes_of_the_compared_build(
+    cx: &mut TestAppContext,
+) {
+    let Some(mut test) = open_tree("compare_tree_preview", cx) else {
+        return;
+    };
+    test.click("compare-tree-overlay");
+    let brute = compared_brute(&mut test);
+    assert!(brute.is_some(), "the compared tree shows Brute");
+    let Some((compared, at)) = brute else {
+        return;
+    };
+    test.cx.simulate_mouse_move(at, None, Modifiers::none());
+    test.cx
+        .background_executor
+        .advance_clock(Duration::from_millis(120));
+    test.cx.run_until_parked();
+    let preview = compared.read_with(test.cx, |tab, _| {
+        tab.diff
+            .preview()
+            .map(|preview| (preview.node_id, preview.allocated))
+    });
+    // The compared build has Brute and the active build does not: the preview unallocates it.
+    assert_eq!(preview, Some((2, false)));
+}
+
+#[gpui::test]
 fn a_click_on_the_compared_tree_edits_only_the_compared_build(cx: &mut TestAppContext) {
     let Some(mut test) = open_tree("compare_tree_edit", cx) else {
         return;
@@ -146,16 +294,7 @@ fn a_click_on_the_compared_tree_edits_only_the_compared_build(cx: &mut TestAppCo
         })
     };
     let before = active_nodes(&mut test);
-    let compared = trees(&mut test).pop();
-    let at = compared.and_then(|tree| {
-        tree.read_with(test.cx, |tab, _| {
-            let node = tab.tree.as_ref()?.build.graph.node(2)?;
-            let at = tab.view.camera()?.project(node.position);
-            #[expect(clippy::cast_possible_truncation, reason = "test view pixels")]
-            let at = point(px(at.x as f32), px(at.y as f32));
-            Some(tab.pointer.origin + at)
-        })
-    });
+    let at = compared_brute(&mut test).map(|(_, at)| at);
     assert!(at.is_some(), "the compared tree shows Brute");
     if let Some(at) = at {
         test.cx

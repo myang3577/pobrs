@@ -4,6 +4,7 @@
 mod activity;
 mod agents;
 mod builds;
+mod crash;
 mod header_controls;
 mod help;
 #[path = "../support/keys.rs"]
@@ -17,6 +18,8 @@ mod sets;
 mod shortcuts;
 #[path = "../support/mod.rs"]
 mod support;
+#[path = "../support/text.rs"]
+mod text;
 mod unsaved_import;
 mod unsaved_prompt;
 mod windows;

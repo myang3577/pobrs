@@ -18,22 +18,29 @@ fn skill_lines(
     data: &TooltipData<'_>,
     (skill, title): (&SkillDef, &str),
     stat_set: for<'s> fn(&'s SkillDef, &QualityStatDef) -> Option<&'s StatSetDef>,
-    quality: bool,
+    (quality, include_alt_quality): (bool, bool),
 ) {
     lines.text(GemLineStyle::Title, GemTextColor::Gem, title);
     lines.text(GemLineStyle::Body, GemTextColor::Normal, "At +20% Quality:");
-    for stat in &skill.quality_stats {
+    let base = skill
+        .quality_stats
+        .iter()
+        .map(|stat| (stat, GemTextColor::Magic));
+    let alt = if include_alt_quality {
+        skill.alt_quality_stats.as_slice()
+    } else {
+        &[]
+    }
+    .iter()
+    .map(|stat| (stat, GemTextColor::Enchanted));
+    for (stat, color) in base.chain(alt) {
         let Some(set) = stat_set(skill, stat) else {
             continue;
         };
         let stats = BTreeMap::from([(stat.stat.clone(), stat.per_quality * PREVIEW_QUALITY)]);
         let scope = set.stat_description_scope.as_deref().unwrap_or_default();
         let described = data.describe(&stats, scope, quality);
-        lines.stats(
-            described,
-            GemTextColor::Magic,
-            [&set.stat_map, data.skill_stat_map()],
-        );
+        lines.stats(described, |_| color, [&set.stat_map, data.skill_stat_map()]);
     }
 }
 
@@ -64,7 +71,13 @@ pub(super) fn poe1_lines(
         .and_then(|id| data.skill(id));
     let skills = std::iter::once(instance.skill).chain(secondary);
     for skill in skills.filter(|skill| !skill.quality_stats.is_empty()) {
-        skill_lines(&mut lines, data, (skill, &skill.name), first_set, false);
+        skill_lines(
+            &mut lines,
+            data,
+            (skill, &skill.name),
+            first_set,
+            (false, false),
+        );
         lines.separator();
     }
     lines.finish()
@@ -77,12 +90,16 @@ pub(super) fn poe2_lines(
     instance: &GemInstance<'_>,
 ) -> Vec<GemTooltipLine> {
     let mut lines = Lines::default();
+    let include_alt = instance.include_alt_quality;
     let additional = instance
         .gem
         .map_or(&[][..], |gem| gem.additional_granted_effect_ids.as_slice());
     let skills =
         std::iter::once(instance.skill).chain(additional.iter().filter_map(|id| data.skill(id)));
-    for skill in skills.filter(|skill| !skill.quality_stats.is_empty()) {
+    let has_quality = |skill: &&SkillDef| {
+        !skill.quality_stats.is_empty() || (include_alt && !skill.alt_quality_stats.is_empty())
+    };
+    for skill in skills.filter(has_quality) {
         lines.separator();
         let first_label = skill.stat_sets.first().and_then(|set| set.label.as_deref());
         let title = if skill.name.is_empty() {
@@ -90,7 +107,13 @@ pub(super) fn poe2_lines(
         } else {
             &skill.name
         };
-        skill_lines(&mut lines, data, (skill, title), indexed_set, true);
+        skill_lines(
+            &mut lines,
+            data,
+            (skill, title),
+            indexed_set,
+            (true, include_alt),
+        );
     }
     lines.finish()
 }

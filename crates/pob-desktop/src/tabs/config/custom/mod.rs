@@ -24,7 +24,7 @@ use super::preview::{Preview, PreviewTarget};
 use crate::session::SessionController;
 use crate::session::outbox::Outbox;
 use crate::widgets::colors;
-use crate::widgets::focus_within::FocusWithin;
+use crate::widgets::input::focus_within::FocusWithin;
 
 /// Height of a new modifier editor.
 const EDITOR_HEIGHT: f32 = 80.;

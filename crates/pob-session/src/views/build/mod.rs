@@ -27,6 +27,7 @@ use super::items::{BuildItemView, ItemView, all_items, item_cards, items_view};
 use super::jewel_views::{
     JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets, unallocated_jewel_sockets,
 };
+use super::one_based_index;
 use super::override_views::{NodeOverrideView, node_overrides};
 use super::party_view;
 use super::set_views::{SetViews, set_views};
@@ -153,6 +154,15 @@ pub struct BuildView {
     pub sets: SetViews,
     /// Undo/redo, dirty state, and saved build name.
     pub session: SessionView,
+}
+
+impl BuildView {
+    /// The index in `skills` of the main skill group. `None` when the build has no skill group.
+    #[must_use]
+    pub fn main_group_index(&self) -> Option<usize> {
+        (!self.skills.is_empty())
+            .then(|| one_based_index(self.main_socket_group, self.skills.len()))
+    }
 }
 
 fn allocated_nodes(doc: &BuildDocument) -> Vec<u32> {
