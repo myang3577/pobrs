@@ -17,7 +17,7 @@ use crate::tabs::tree::tests::{open_rich, socket_jewel};
 use crate::widgets::context_menu::test_support::{labels, run};
 
 /// A compared build that allocates the notable `Brute` (node 2).
-const RIVAL_XML: &str = "<PathOfBuilding><Build level=\"42\" className=\"Marauder\"/>\
+const RIVAL_XML: &str = "<PathOfBuilding><Build targetVersion=\"3_0\" level=\"42\" className=\"Marauder\"/>\
     <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2\"/></Tree></PathOfBuilding>";
 
 const JEWEL: &str =

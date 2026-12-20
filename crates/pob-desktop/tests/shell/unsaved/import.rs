@@ -9,7 +9,7 @@ use pob_desktop::{DesktopApp, SessionController};
 use crate::support::new_fixture;
 use crate::{open_shell, write_both_games};
 
-const IMPORTED_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
+const IMPORTED_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="90" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
 
 fn import(session: &Entity<SessionController>, visual: &mut VisualTestContext) {
     session.update(visual, |session, cx| {

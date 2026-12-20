@@ -139,7 +139,7 @@ fn opens_a_folder_of_the_folder_list_and_closes_it(cx: &mut TestAppContext) {
 }
 
 /// `OTHER_XML` with a second tree spec and a socket group.
-const SETS_XML: &str = r#"<PathOfBuilding><Build level="42" className="Marauder" mainSocketGroup="1"/><Tree activeSpec="2"><Spec treeVersion="3_30" title="Leveling" classId="1" nodes=""/><Spec treeVersion="3_30" title="Endgame" classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" label="Main"><Gem nameSpec="Cleave" level="20" quality="0" enabled="true"/></Skill></SkillSet></Skills></PathOfBuilding>"#;
+const SETS_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="42" className="Marauder" mainSocketGroup="1"/><Tree activeSpec="2"><Spec treeVersion="3_30" title="Leveling" classId="1" nodes=""/><Spec treeVersion="3_30" title="Endgame" classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" label="Main"><Gem nameSpec="Cleave" level="20" quality="0" enabled="true"/></Skill></SkillSet></Skills></PathOfBuilding>"#;
 
 #[gpui::test]
 fn shows_the_sets_and_the_main_skill_of_the_compared_build(cx: &mut TestAppContext) {

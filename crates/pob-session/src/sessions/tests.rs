@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use pob_build::SavedKind;
+use pob_build::{OldVersion, SavedKind};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
@@ -108,7 +108,7 @@ fn renaming_or_deleting_a_saved_build_updates_every_session() -> TestResult {
     let (other_id, other) = sessions.open(SessionKind::Window, Game::Poe1);
     first.import_build(POE1_XML)?;
     first.save_build("Alpha")?;
-    other.load_saved_build("Alpha")?;
+    other.load_saved_build("Alpha", OldVersion::Convert)?;
 
     first.rename_saved(SavedKind::Build, "Alpha", "Beta")?;
     assert_eq!(build_name(&first)?.as_deref(), Some("Beta"));

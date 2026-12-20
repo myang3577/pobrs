@@ -5,8 +5,8 @@ use crate::SessionError;
 use std::sync::{Arc, MutexGuard};
 
 use pob_build::{
-    BuildState, GameData, SavedBuildList, SavedBuildsStore, SavedKind, active_spec,
-    allocation_counts, evaluate_shown_build,
+    BuildState, GameData, ImportTarget, OldVersion, SavedBuildList, SavedBuildsStore, SavedKind,
+    active_spec, allocation_counts, evaluate_shown_build,
 };
 use pob_core::build_xml::BuildDocument;
 
@@ -112,24 +112,26 @@ impl BuildSession {
         })
     }
 
-    /// Makes a saved build the active build. It clears the undo history.
+    /// Makes a saved build the active build. It clears the undo history. `old` tells what a
+    /// build for another game version does.
     ///
     /// # Errors
     ///
     /// Returns an error if the active build cannot apply the edit or calculate the result.
-    pub fn load_saved_build(&self, name: &str) -> Result<BuildView, SessionError> {
+    pub fn load_saved_build(&self, name: &str, old: OldVersion) -> Result<BuildView, SessionError> {
         self.library
-            .with_saved_builds(|builds| self.load_saved_build_from(builds, name))
+            .with_saved_builds(|builds| self.load_saved_build_from(builds, name, old))
     }
 
     pub(crate) fn load_saved_build_from(
         &self,
         builds: &SavedBuildsStore,
         name: &str,
+        old: OldVersion,
     ) -> Result<BuildView, SessionError> {
         let xml = builds.load(name)?;
         let mut state = self.lock()?;
-        let import = state.import_build(&xml)?;
+        let import = state.import_build_to(&xml, ImportTarget::New, None, old)?;
         state.mark_saved(name);
         self.remember_last_build(&state);
         self.view_with_output(&state, import.output)
