@@ -1,54 +1,22 @@
-//! One frame of the canvas: the camera, the tiles to paint, the raster jobs that paint more,
-//! and the pointer events of the canvas.
+//! One frame of the Tree tab canvas: the camera, the saved view of a new build, the turning
+//! rings, and the tiles of the shared tree canvas.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    App, BorderStyle, Bounds, ContentMask, Context, Corners, CursorStyle, Entity, Hitbox,
-    HitboxBehavior, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, PinchEvent,
-    Pixels, RenderImage, ScrollEvent, Window, outline, point, px, size,
+    Bounds, Context, FocusHandle, HitboxBehavior, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    PinchEvent, Pixels, ScrollEvent, Window,
 };
 use pob_tree_model::camera::Camera;
 use pob_tree_model::draw::{BasePointer, RING_FRAME_MS, has_turning_rings};
 use pob_tree_model::geometry::{Point, Size};
 use pob_tree_model::scene::TreeScene;
-use rubigo::Theme;
 
 use super::TreeTab;
-use super::tiles::grid::{TileGrid, TileIndex};
-use super::tiles::job::{self, LayerKind, SceneParts};
-use super::tiles::layer::{LayerKey, LayerSlot, TileDraw};
+use super::canvas::{CanvasLayers, Frame, Revisions, TreeCanvas, fill_tiles, snapped};
+use super::tiles::job::SceneParts;
 use super::tiles::warm;
-
-/// What the paint of one frame reads.
-pub(crate) struct Frame {
-    base: Vec<TileDraw>,
-    overlay: Vec<TileDraw>,
-    retired: Vec<Arc<RenderImage>>,
-    hitbox: Hitbox,
-}
-
-/// The camera with its offset on whole device pixels, so that tiles paint 1:1.
-fn snapped(camera: Camera, device: f32) -> Camera {
-    let device = f64::from(device);
-    Camera {
-        offset: Point::new(
-            (camera.offset.x * device).round() / device,
-            (camera.offset.y * device).round() / device,
-        ),
-        ..camera
-    }
-}
-
-/// The tiles of the view, of the view and a ring around it, and of a wider ring to keep.
-fn tile_sets(grid: TileGrid, camera: Camera, view: Size) -> [Vec<TileIndex>; 3] {
-    [
-        grid.tiles_in_view(camera, view, 0),
-        grid.tiles_in_view(camera, view, 1),
-        grid.tiles_in_view(camera, view, 2),
-    ]
-}
 
 impl TreeTab {
     /// Prepares a frame of the canvas at `bounds`: sizes the view, applies the saved camera of
@@ -63,12 +31,7 @@ impl TreeTab {
         let device = window.scale_factor();
         let view = Size::new(f64::from(bounds.size.width), f64::from(bounds.size.height));
         self.pointer.origin = bounds.origin;
-        let mut frame = Frame {
-            base: Vec::new(),
-            overlay: Vec::new(),
-            retired: Vec::new(),
-            hitbox,
-        };
+        let mut frame = Frame::new(hitbox);
         let Some(tree) = &self.tree else {
             return frame;
         };
@@ -100,29 +63,11 @@ impl TreeTab {
             return frame;
         };
         self.turn_rings(camera, window, cx);
-        let grid = TileGrid {
-            scale: camera.scale,
-            device,
+        let revisions = Revisions {
+            base: self.base_revision,
+            overlay: self.overlay_revision,
         };
-        let [visible, prefetch, keep] = tile_sets(grid, camera, view);
-        let base = LayerKey {
-            revision: self.base_revision,
-            grid,
-        };
-        let overlay = LayerKey {
-            revision: self.overlay_revision,
-            grid,
-        };
-        if let Some(tiles) = self.base.want(base, (&visible, &prefetch, &keep)) {
-            self.spawn_job(LayerKind::Base, base, tiles, cx);
-        }
-        if let Some(tiles) = self.overlay.want(overlay, (&visible, &visible, &keep)) {
-            self.spawn_job(LayerKind::Overlay, overlay, tiles, cx);
-        }
-        frame.base = self.base.draws(camera);
-        frame.overlay = self.overlay.draws(camera);
-        frame.retired = self.base.take_retired();
-        frame.retired.extend(self.overlay.take_retired());
+        fill_tiles(self, &mut frame, (camera, view, device), revisions, cx);
         frame
     }
 
@@ -132,46 +77,6 @@ impl TreeTab {
         if let Some(parts) = self.scene_parts() {
             warm::warm(parts, cx.background_executor());
         }
-    }
-
-    fn scene_parts(&self) -> Option<SceneParts> {
-        let tree = self.tree.as_ref()?;
-        Some(SceneParts {
-            pointer: Arc::clone(&self.marks),
-            ring_clock: self.ring_clock,
-            ..SceneParts::base(&tree.data, &tree.build)
-        })
-    }
-
-    fn slot(&mut self, kind: LayerKind) -> &mut LayerSlot {
-        match kind {
-            LayerKind::Base => &mut self.base,
-            LayerKind::Overlay => &mut self.overlay,
-        }
-    }
-
-    fn spawn_job(
-        &mut self,
-        kind: LayerKind,
-        key: LayerKey,
-        tiles: Vec<TileIndex>,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(parts) = self.scene_parts() else {
-            self.slot(kind).cancel(key);
-            return;
-        };
-        let task = cx
-            .background_executor()
-            .spawn(async move { job::run(&parts, kind, key.grid, &tiles) });
-        cx.spawn(async move |this, cx| {
-            let painted = task.await;
-            let _ = this.update(cx, |tab, cx| {
-                tab.slot(kind).finish(key, painted);
-                cx.notify();
-            });
-        })
-        .detach();
     }
 
     /// Advances the ring clock while turning rings show, unless the user asked for reduced
@@ -227,121 +132,54 @@ impl TreeTab {
     }
 }
 
-fn paint_tiles(draws: &[TileDraw], origin: gpui::Point<Pixels>, window: &mut Window) {
-    for draw in draws {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "view pixels fit f32 with room to spare"
-        )]
-        let bounds = Bounds {
-            origin: origin + point(px(draw.origin.x as f32), px(draw.origin.y as f32)),
-            size: size(px(draw.size.width as f32), px(draw.size.height as f32)),
-        };
-        let _ = window.paint_image(
-            bounds,
-            bounds,
-            Corners::default(),
-            Arc::clone(&draw.image),
-            0,
-            false,
-        );
+impl TreeCanvas for TreeTab {
+    fn layers(&mut self) -> &mut CanvasLayers {
+        &mut self.layers
     }
-}
 
-/// Paints the ring of the keyboard focus, and sets the open hand cursor, or the closed hand while
-/// the pointer pans the tree.
-fn paint_focus_and_cursor(
-    tab: &Entity<TreeTab>,
-    bounds: Bounds<Pixels>,
-    hitbox: &Hitbox,
-    window: &mut Window,
-    cx: &App,
-) {
-    let (panning, focused) = {
-        let tab = tab.read(cx);
-        (
-            tab.pointer.is_panning(),
-            tab.focus_handle.is_focused(window),
-        )
-    };
-    // The canvas covers the focus ring of its parent, so it paints the ring of the keyboard focus.
-    if focused && window.last_input_was_keyboard() {
-        let accent = Theme::get(cx).colors.accent;
-        window.paint_quad(outline(bounds, accent, BorderStyle::Solid).border_widths(px(2.)));
+    fn scene_parts(&self) -> Option<SceneParts> {
+        let tree = self.tree.as_ref()?;
+        Some(SceneParts {
+            pointer: Arc::clone(&self.marks),
+            ring_clock: self.ring_clock,
+            ..SceneParts::base(&tree.data, &tree.build)
+        })
     }
-    if panning {
-        window.set_window_cursor_style(CursorStyle::ClosedHand);
-    } else {
-        window.set_cursor_style(CursorStyle::OpenHand, hitbox);
+
+    fn canvas_focus(&self) -> &FocusHandle {
+        &self.focus_handle
     }
-}
 
-/// Paints the tiles of `frame` into `bounds` and listens to the pointer on the canvas.
-pub(crate) fn paint(
-    tab: &Entity<TreeTab>,
-    bounds: Bounds<Pixels>,
-    frame: Frame,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    for image in frame.retired {
-        let _ = window.drop_image(image);
+    fn is_panning(&self) -> bool {
+        self.pointer.is_panning()
     }
-    window.with_content_mask(Some(ContentMask { bounds }), |window| {
-        paint_tiles(&frame.base, bounds.origin, window);
-        paint_tiles(&frame.overlay, bounds.origin, window);
-    });
-    let hitbox = frame.hitbox;
-    paint_focus_and_cursor(tab, bounds, &hitbox, window, cx);
-    listen_to_pointer(tab, &hitbox, window);
-    listen_to_zoom(tab, &hitbox, window);
-}
 
-/// Listens to the presses, moves, and exit of the pointer on the canvas.
-fn listen_to_pointer(tab: &Entity<TreeTab>, hitbox: &Hitbox, window: &mut Window) {
-    let entity = tab.clone();
-    let down_hitbox = hitbox.clone();
-    window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-        if phase.bubble() && down_hitbox.is_hovered(window) {
-            entity.update(cx, |tab, cx| tab.mouse_down(event, window, cx));
-        }
-    });
-    let entity = tab.clone();
-    let move_hitbox = hitbox.clone();
-    window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-        if phase.bubble() {
-            let over = move_hitbox.is_hovered(window);
-            entity.update(cx, |tab, cx| tab.mouse_move(event, over, cx));
-        }
-    });
-    let entity = tab.clone();
-    window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-        if phase.bubble() {
-            entity.update(cx, |tab, cx| tab.mouse_up(event, cx));
-        }
-    });
-    let entity = tab.clone();
-    window.on_mouse_event(move |_: &MouseExitEvent, phase, _, cx| {
-        if phase.bubble() {
-            entity.update(cx, TreeTab::pointer_left_window);
-        }
-    });
-}
+    fn pointer_down(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.mouse_down(event, window, cx);
+    }
 
-/// Listens to the trackpad pinch and the scroll wheel, which zoom the canvas.
-fn listen_to_zoom(tab: &Entity<TreeTab>, hitbox: &Hitbox, window: &mut Window) {
-    let entity = tab.clone();
-    let pinch_hitbox = hitbox.clone();
-    window.on_mouse_event(move |event: &PinchEvent, phase, window, cx| {
-        if phase.bubble() && pinch_hitbox.is_hovered(window) {
-            entity.update(cx, |tab, cx| tab.pinch(event, cx));
-        }
-    });
-    let entity = tab.clone();
-    let scroll_hitbox = hitbox.clone();
-    window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
-        if phase.bubble() && scroll_hitbox.should_handle_scroll(window) {
-            entity.update(cx, |tab, cx| tab.scroll(event, window, cx));
-        }
-    });
+    fn pointer_move(&mut self, event: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
+        self.mouse_move(event, over, cx);
+    }
+
+    fn pointer_up(&mut self, event: &MouseUpEvent, cx: &mut Context<Self>) {
+        self.mouse_up(event, cx);
+    }
+
+    fn pointer_exit(&mut self, cx: &mut Context<Self>) {
+        self.pointer_left_window(cx);
+    }
+
+    fn pointer_pinch(&mut self, event: &PinchEvent, cx: &mut Context<Self>) {
+        self.pinch(event, cx);
+    }
+
+    fn pointer_scroll(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.scroll(event, window, cx);
+    }
 }

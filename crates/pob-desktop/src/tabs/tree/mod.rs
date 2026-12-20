@@ -2,6 +2,7 @@
 //! allocation with path and Shift-trace previews, toolbar tools, overlays, node choice pickers,
 //! Power Report drawer, and the `PoE` 1 Timeless Jewel Finder.
 
+pub mod canvas;
 pub(crate) mod choices;
 mod frame;
 pub(crate) mod interaction;
@@ -17,7 +18,6 @@ pub(in crate::tabs) mod tests;
 pub(crate) mod tiles;
 pub(crate) mod timeless;
 pub(crate) mod toolbar;
-mod view;
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -31,6 +31,8 @@ use pob_tree_model::scene::PointerMarks;
 use pob_tree_model::search::MatchStep;
 use rubigo::{TextInput, TextInputEvent};
 
+use self::canvas::CanvasLayers;
+use self::canvas::view::TreeView;
 use self::choices::ChoicesState;
 use self::interaction::PointerState;
 use self::interaction::diff::DiffState;
@@ -47,7 +49,6 @@ use self::overlay::socket_popover::SocketPopoverState;
 use self::raster::art_cache::TreeArtCache;
 use self::recipe::EmotionIcons;
 use self::role::{ComparedMarks, TreeRole};
-use self::tiles::layer::LayerSlot;
 use self::timeless::TimelessFinderHost;
 use self::toolbar::alloc_mode::{AllocModeSelectState, DEFAULT_WEAPON_SET_COUNT};
 use self::toolbar::power::NodePowerState;
@@ -55,7 +56,6 @@ use self::toolbar::reset::ResetTreeState;
 use self::toolbar::spec_compare::SpecCompareState;
 use self::toolbar::spec_select::SpecSelectState;
 use self::toolbar::version::TreeVersionState;
-use self::view::TreeView;
 use crate::dialogs::sets::{SetManagerEvent, TreeSpecManagerModal};
 use crate::header::PendingClassChange;
 use crate::session::SessionController;
@@ -95,8 +95,7 @@ pub struct TreeTab {
     pub(crate) marks: Arc<PointerMarks>,
     pub(crate) base_revision: u64,
     pub(crate) overlay_revision: u64,
-    base: LayerSlot,
-    overlay: LayerSlot,
+    layers: CanvasLayers,
     clock_start: Instant,
     ring_clock: f64,
     ring_timer: Option<Task<()>>,
@@ -190,8 +189,7 @@ impl TreeTab {
             marks: Arc::default(),
             base_revision: 0,
             overlay_revision: 0,
-            base: LayerSlot::opaque(),
-            overlay: LayerSlot::transparent(),
+            layers: CanvasLayers::default(),
             clock_start: Instant::now(),
             ring_clock: 0.0,
             ring_timer: None,
@@ -419,8 +417,7 @@ impl TreeTab {
         self.shown_generation = None;
         self.view.clear_tree();
         self.saved_view.clear();
-        self.base.clear();
-        self.overlay.clear();
+        self.layers.clear();
         self.pointer = PointerState::default();
         self.marks = Arc::default();
         self.diff.clear_preview();

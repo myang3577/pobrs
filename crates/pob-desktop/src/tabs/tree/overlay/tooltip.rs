@@ -20,6 +20,20 @@ use crate::widgets::passive_tooltip::{HeaderSlices, JewelCardData, NodeNoteState
 const TOOLTIP_OFFSET: f32 = 14.0;
 const TOOLTIP_MARGIN: f32 = 8.0;
 
+/// `tooltip` below and right of the pointer at the window position `pointer`, kept inside the
+/// window, above the other layers.
+pub(crate) fn beside_pointer(pointer: GpuiPoint<Pixels>, tooltip: impl IntoElement) -> AnyElement {
+    let at = pointer + point(px(TOOLTIP_OFFSET), px(TOOLTIP_OFFSET));
+    deferred(
+        anchored()
+            .position(at)
+            .snap_to_window_with_margin(px(TOOLTIP_MARGIN))
+            .child(tooltip),
+    )
+    .with_priority(rubigo::layers::TOOLTIP)
+    .into_any_element()
+}
+
 impl TreeTab {
     pub(crate) fn render_tooltip(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.has_open_modal() || self.socket_popover.is_open() {
@@ -55,17 +69,7 @@ impl TreeTab {
             self.build_passive_tooltip(node, replaced, path_length, traced_nodes, cx)?
         };
 
-        let at: GpuiPoint<Pixels> = hover_pos + point(px(TOOLTIP_OFFSET), px(TOOLTIP_OFFSET));
-        Some(
-            deferred(
-                anchored()
-                    .position(at)
-                    .snap_to_window_with_margin(px(TOOLTIP_MARGIN))
-                    .child(tooltip),
-            )
-            .with_priority(rubigo::layers::TOOLTIP)
-            .into_any_element(),
-        )
+        Some(beside_pointer(hover_pos, tooltip))
     }
 
     fn build_passive_tooltip(

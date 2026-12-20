@@ -1,0 +1,228 @@
+//! The Atlas tree canvas: the `PoE` 1 Atlas passive tree in its art, with pan, zoom, fit, the
+//! hover tooltip, and the path preview of the owner. The owner keeps the allocation: it passes
+//! the allocated nodes, the choices, and the search matches, previews paths on hover, and
+//! receives a [`AtlasCanvasEvent::NodeClicked`] on each click of a node.
+
+mod data;
+mod pointer;
+#[cfg(test)]
+mod tests;
+mod tooltip;
+
+use std::sync::Arc;
+
+use gpui::{
+    App, Bounds, Context, EventEmitter, FocusHandle, Focusable, HitboxBehavior, IntoElement,
+    ParentElement, Pixels, Render, Styled, Window, canvas, div, prelude::*,
+};
+use pob_tree_model::geometry::Size;
+use pob_tree_model::scene::{BuildMarks, NodeSet, PointerMarks};
+use rustc_hash::FxHashMap;
+
+pub use self::data::AtlasCanvasData;
+use self::pointer::CanvasPointer;
+use crate::tabs::tree::canvas::view::TreeView;
+use crate::tabs::tree::canvas::{
+    self as tree_canvas, CanvasLayers, Frame, Revisions, TreeCanvas, snapped,
+};
+use crate::tabs::tree::tiles::warm;
+
+/// The unallocated nodes of the path to a node, from the allocated side to the node. Empty when
+/// the node is allocated or no path reaches it.
+pub type PathPreview = Box<dyn Fn(u32, &App) -> Vec<u32>>;
+
+/// What the owner of the canvas tells it to show.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AtlasMarks {
+    /// The allocated nodes.
+    pub allocated: NodeSet,
+    /// The chosen effect of each allocated choice node, by node id.
+    pub choices: FxHashMap<u32, u32>,
+    /// The search matches.
+    pub matches: Vec<u32>,
+    /// The search match that the user stepped to.
+    pub current_match: Option<u32>,
+}
+
+/// What the canvas tells its owner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AtlasCanvasEvent {
+    /// The user clicked the node with this id.
+    NodeClicked(u32),
+}
+
+/// The Atlas tree canvas view.
+pub struct AtlasTreeCanvas {
+    data: Arc<AtlasCanvasData>,
+    marks: AtlasMarks,
+    /// The marks of `marks` that the draw list reads.
+    build: Arc<BuildMarks>,
+    hover_marks: Arc<PointerMarks>,
+    path_preview: Option<PathPreview>,
+    view: TreeView,
+    pointer: CanvasPointer,
+    revisions: Revisions,
+    layers: CanvasLayers,
+    focus_handle: FocusHandle,
+}
+
+impl EventEmitter<AtlasCanvasEvent> for AtlasTreeCanvas {}
+
+impl AtlasTreeCanvas {
+    /// A canvas of `data` without allocated nodes, at the fit.
+    pub fn new(data: Arc<AtlasCanvasData>, cx: &mut Context<Self>) -> Self {
+        let canvas = Self {
+            data,
+            marks: AtlasMarks::default(),
+            build: Arc::default(),
+            hover_marks: Arc::default(),
+            path_preview: None,
+            view: TreeView::default(),
+            pointer: CanvasPointer::default(),
+            revisions: Revisions::default(),
+            layers: CanvasLayers::default(),
+            focus_handle: cx.focus_handle().tab_stop(true),
+        };
+        canvas.warm_art(cx);
+        canvas
+    }
+
+    /// Shows `data`, such as another variant of the Atlas, at the fit.
+    pub fn set_data(&mut self, data: Arc<AtlasCanvasData>, cx: &mut Context<Self>) {
+        self.data = data;
+        self.view.clear_tree();
+        self.layers.clear();
+        self.pointer = CanvasPointer::default();
+        self.hover_marks = Arc::default();
+        self.bump_base();
+        self.warm_art(cx);
+        cx.notify();
+    }
+
+    /// Shows `marks`. The hovered path follows the new allocation.
+    pub fn set_marks(&mut self, marks: AtlasMarks, cx: &mut Context<Self>) {
+        if self.marks == marks {
+            return;
+        }
+        self.build = Arc::new(BuildMarks {
+            allocated: marks.allocated.clone(),
+            matches: marks.matches.clone(),
+            current_match: marks.current_match,
+            ..BuildMarks::default()
+        });
+        self.marks = marks;
+        self.bump_base();
+        self.refresh_hover(cx);
+        cx.notify();
+    }
+
+    /// Previews on hover the path that `preview` returns for the hovered node.
+    pub fn set_path_preview(
+        &mut self,
+        preview: impl Fn(u32, &App) -> Vec<u32> + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.path_preview = Some(Box::new(preview));
+        self.refresh_hover(cx);
+    }
+
+    /// The tree that the canvas shows.
+    #[must_use]
+    pub fn data(&self) -> &Arc<AtlasCanvasData> {
+        &self.data
+    }
+
+    /// Zooms one step about the view center.
+    pub fn zoom_in(&mut self, cx: &mut Context<Self>) {
+        self.view.zoom_in();
+        self.on_camera_changed(cx);
+    }
+
+    /// Zooms out one step about the view center.
+    pub fn zoom_out(&mut self, cx: &mut Context<Self>) {
+        self.view.zoom_out();
+        self.on_camera_changed(cx);
+    }
+
+    /// Fits the whole tree in the view.
+    pub fn fit(&mut self, cx: &mut Context<Self>) {
+        self.view.reset();
+        self.on_camera_changed(cx);
+    }
+
+    /// Centers node `id` in the view at the current zoom.
+    pub fn center_on(&mut self, id: u32, cx: &mut Context<Self>) {
+        if let Some(node) = self.data.graph.node(id) {
+            self.view.center_on(node.position);
+            self.on_camera_changed(cx);
+        }
+    }
+
+    fn on_camera_changed(&mut self, cx: &mut Context<Self>) {
+        self.set_hover(None, cx);
+        cx.notify();
+    }
+
+    fn bump_base(&mut self) {
+        self.revisions.base += 1;
+        self.revisions.overlay += 1;
+    }
+
+    /// Decodes the art of the whole tree in the background, so that the first paint does not
+    /// wait for it.
+    fn warm_art(&self, cx: &Context<Self>) {
+        if let Some(parts) = self.scene_parts() {
+            warm::warm(parts, cx.background_executor());
+        }
+    }
+
+    /// Prepares a frame of the canvas at `bounds`: sizes the view and starts the jobs of the
+    /// missing tiles.
+    fn prepare_frame(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Frame {
+        let mut frame = Frame::new(window.insert_hitbox(bounds, HitboxBehavior::Normal));
+        let device = window.scale_factor();
+        let view = Size::new(f64::from(bounds.size.width), f64::from(bounds.size.height));
+        self.pointer.origin = bounds.origin;
+        self.view.resize(view, &self.data.graph);
+        if let Some(camera) = self.view.camera().map(|camera| snapped(camera, device)) {
+            let revisions = self.revisions;
+            tree_canvas::fill_tiles(self, &mut frame, (camera, view, device), revisions, cx);
+        }
+        frame
+    }
+}
+
+impl Focusable for AtlasTreeCanvas {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
+impl Render for AtlasTreeCanvas {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (this, paint_this) = (cx.entity(), cx.entity());
+        let tooltip = self.render_tooltip();
+        div()
+            .id("atlas-tree-canvas")
+            .size_full()
+            .relative()
+            .track_focus(&self.focus_handle)
+            .child(
+                canvas(
+                    move |bounds, window, cx| {
+                        this.update(cx, |canvas, cx| canvas.prepare_frame(bounds, window, cx))
+                    },
+                    move |bounds, frame, window, cx| {
+                        tree_canvas::paint(&paint_this, bounds, frame, window, cx);
+                    },
+                )
+                .size_full(),
+            )
+            .children(tooltip)
+    }
+}

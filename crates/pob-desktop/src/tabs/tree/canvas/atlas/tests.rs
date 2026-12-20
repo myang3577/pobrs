@@ -1,0 +1,236 @@
+//! Tests of the Atlas tree canvas on the committed 3.30 Atlas, without art: clicks, hover
+//! paths and tooltips, pan, zoom, and the text of choice nodes.
+
+use std::cell::RefCell;
+use std::error::Error;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use gpui::{
+    Entity, Modifiers, MouseButton, Pixels, Point as GpuiPoint, ScrollDelta, ScrollEvent,
+    TestAppContext, VisualTestContext, point, px,
+};
+use pob_data_gen::tree::atlas::AtlasTreeData;
+use pob_session::assets::AssetStore;
+use pob_session::settings::bundled_data::development_data_dir;
+use pob_session::views::tree::nodes::NodeChoice;
+use pob_tree_model::camera::Camera;
+
+use super::{AtlasCanvasData, AtlasCanvasEvent, AtlasMarks, AtlasTreeCanvas};
+use crate::tabs::tree::raster::art_cache::TreeArtCache;
+
+type TestResult = Result<(), Box<dyn Error>>;
+
+const START: u32 = 29_045;
+/// A choice node with five options.
+const CHOICE: u32 = 712;
+
+/// The committed Standard Atlas without art.
+fn data() -> Result<Arc<AtlasCanvasData>, Box<dyn Error>> {
+    let tree = AtlasTreeData::from_path(&development_data_dir().join("atlas-poe1-3_30.json"))?;
+    let data = AtlasCanvasData::new(&tree, &AssetStore::default(), &TreeArtCache::default())?;
+    Ok(Arc::new(data))
+}
+
+/// A canvas in a window, and the events that it sent.
+struct Shown<'a> {
+    canvas: Entity<AtlasTreeCanvas>,
+    cx: &'a mut VisualTestContext,
+    events: Rc<RefCell<Vec<AtlasCanvasEvent>>>,
+}
+
+impl Shown<'_> {
+    fn settle(&mut self) {
+        self.cx.run_until_parked();
+        self.cx.update(|window, _| window.refresh());
+        self.cx.run_until_parked();
+    }
+
+    fn camera(&self) -> Result<Camera, &'static str> {
+        self.canvas
+            .read_with(self.cx, |canvas, _| canvas.view.camera())
+            .ok_or("no camera")
+    }
+
+    /// The window position of node `id`.
+    fn window_point(&self, id: u32) -> Result<GpuiPoint<Pixels>, &'static str> {
+        let camera = self.camera()?;
+        self.canvas.read_with(self.cx, |canvas, _| {
+            let node = canvas.data.graph.node(id).ok_or("no node")?;
+            let at = camera.project(node.position);
+            #[expect(clippy::cast_possible_truncation, reason = "test view pixels")]
+            let at = point(px(at.x as f32), px(at.y as f32));
+            Ok(canvas.pointer.origin + at)
+        })
+    }
+
+    fn click(&mut self, id: u32) -> TestResult {
+        let at = self.window_point(id)?;
+        self.cx.simulate_click(at, Modifiers::default());
+        self.settle();
+        Ok(())
+    }
+
+    fn hover(&mut self, id: u32) -> TestResult {
+        let at = self.window_point(id)?;
+        self.cx.simulate_mouse_move(at, None, Modifiers::default());
+        Ok(())
+    }
+
+    /// The first node next to the start node, and a node next to it that is not.
+    fn chain(&self) -> Result<(u32, u32), &'static str> {
+        self.canvas.read_with(self.cx, |canvas, _| {
+            let graph = &canvas.data.graph;
+            graph
+                .neighbors(START)
+                .find_map(|first| {
+                    let second = graph.neighbors(first).find(|&next| next != START)?;
+                    Some((first, second))
+                })
+                .ok_or("no chain")
+        })
+    }
+}
+
+fn show(cx: &mut TestAppContext) -> Result<Shown<'_>, Box<dyn Error>> {
+    cx.update(rubigo::init)?;
+    let data = data()?;
+    let (canvas, visual) = cx.add_window_view(|_, cx| AtlasTreeCanvas::new(data, cx));
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let seen = Rc::clone(&events);
+    visual.update(|window, cx| {
+        window.activate_window();
+        cx.subscribe(&canvas, move |_, event: &AtlasCanvasEvent, _| {
+            seen.borrow_mut().push(*event);
+        })
+        .detach();
+    });
+    let mut shown = Shown {
+        canvas,
+        cx: visual,
+        events,
+    };
+    shown.settle();
+    Ok(shown)
+}
+
+#[gpui::test]
+fn clicking_a_node_tells_the_owner(cx: &mut TestAppContext) {
+    let result = check_clicking_a_node_tells_the_owner(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_clicking_a_node_tells_the_owner(cx: &mut TestAppContext) -> TestResult {
+    let mut shown = show(cx)?;
+    let (first, _) = shown.chain()?;
+    shown.click(first)?;
+    assert_eq!(
+        *shown.events.borrow(),
+        [AtlasCanvasEvent::NodeClicked(first)]
+    );
+    // The start node and the mastery markers are no targets.
+    let mastery = shown.canvas.read_with(shown.cx, |canvas, _| {
+        let atlas = canvas.data.graph.atlas()?;
+        atlas.decorative.iter().copied().min()
+    });
+    shown.click(START)?;
+    shown.click(mastery.ok_or("no mastery")?)?;
+    assert_eq!(shown.events.borrow().len(), 1);
+    Ok(())
+}
+
+#[gpui::test]
+fn hovering_a_node_previews_the_path_and_shows_the_tooltip(cx: &mut TestAppContext) {
+    let result = check_hovering_a_node_previews_the_path_and_shows_the_tooltip(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_hovering_a_node_previews_the_path_and_shows_the_tooltip(
+    cx: &mut TestAppContext,
+) -> TestResult {
+    let mut shown = show(cx)?;
+    let (first, second) = shown.chain()?;
+    shown.canvas.update(shown.cx, |canvas, cx| {
+        let marks = AtlasMarks {
+            allocated: [START].into_iter().collect(),
+            ..AtlasMarks::default()
+        };
+        canvas.set_marks(marks, cx);
+        canvas.set_path_preview(move |id, _| vec![first, id], cx);
+    });
+    shown.hover(second)?;
+    let (hover, path, length, tooltip) = shown.canvas.read_with(shown.cx, |canvas, _| {
+        (
+            canvas.hover_marks.hover,
+            canvas.hover_marks.path.clone(),
+            canvas.pointer.hover.as_ref().map(|hover| hover.path_length),
+            canvas.render_tooltip().is_some(),
+        )
+    });
+    assert_eq!(hover, Some(second));
+    assert_eq!(path, [first, second]);
+    assert_eq!(length, Some(2));
+    assert!(tooltip, "the hover shows a tooltip");
+    let away = shown
+        .canvas
+        .read_with(shown.cx, |canvas, _| canvas.pointer.origin);
+    shown
+        .cx
+        .simulate_mouse_move(away + point(px(1.), px(1.)), None, Modifiers::default());
+    let cleared = shown.canvas.read_with(shown.cx, |canvas, _| {
+        (canvas.hover_marks.hover, canvas.render_tooltip().is_none())
+    });
+    assert_eq!(cleared, (None, true));
+    Ok(())
+}
+
+#[gpui::test]
+fn dragging_pans_and_the_wheel_zooms(cx: &mut TestAppContext) {
+    let result = check_dragging_pans_and_the_wheel_zooms(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_dragging_pans_and_the_wheel_zooms(cx: &mut TestAppContext) -> TestResult {
+    let shown = show(cx)?;
+    let fit = shown.camera()?;
+    let from = shown.window_point(START)?;
+    let to = from + point(px(50.), px(20.));
+    let left = MouseButton::Left;
+    shown
+        .cx
+        .simulate_mouse_down(from, left, Modifiers::default());
+    shown.cx.simulate_mouse_move(to, left, Modifiers::default());
+    shown.cx.simulate_mouse_up(to, left, Modifiers::default());
+    let panned = shown.camera()?;
+    assert!((panned.offset.x - fit.offset.x - 50.0).abs() < 1e-6);
+    assert!((panned.offset.y - fit.offset.y - 20.0).abs() < 1e-6);
+    assert!(shown.events.borrow().is_empty(), "a drag clicks nothing");
+    shown.cx.simulate_event(ScrollEvent {
+        position: to,
+        delta: ScrollDelta::Pixels(point(px(0.), px(100.))),
+        ..ScrollEvent::default()
+    });
+    assert!(shown.camera()?.scale > fit.scale);
+    shown.canvas.update(shown.cx, AtlasTreeCanvas::fit);
+    assert_eq!(shown.camera()?, fit);
+    Ok(())
+}
+
+#[test]
+fn choice_nodes_list_their_options_until_one_is_chosen() -> TestResult {
+    let data = data()?;
+    let open = data.node_view(CHOICE, None).ok_or("no choice node")?;
+    let Some(NodeChoice::Variant { variants }) = &open.choice else {
+        return Err("the node offers no options".into());
+    };
+    assert_eq!(variants.len(), 5);
+    assert!(variants.iter().all(|variant| variant.name == open.name));
+    let chosen = data.node_view(CHOICE, Some(8618)).ok_or("no choice node")?;
+    assert_eq!(chosen.choice, None);
+    assert_eq!(
+        chosen.stats,
+        ["Your Maps have 40% increased chance to contain a Mirage"]
+    );
+    assert_eq!(data.node_view(START, None), None);
+    Ok(())
+}

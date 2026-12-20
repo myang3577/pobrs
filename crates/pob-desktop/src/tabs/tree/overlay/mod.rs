@@ -6,4 +6,4 @@ pub(crate) mod mastery;
 pub(crate) mod power_report;
 mod render;
 pub(crate) mod socket_popover;
-mod tooltip;
+pub(crate) mod tooltip;
