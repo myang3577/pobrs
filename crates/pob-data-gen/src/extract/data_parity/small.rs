@@ -9,6 +9,8 @@ use serde_json::{Value, json};
 
 use super::compare::compare_json_rows;
 use super::{DataParityReport, check_table_parity};
+use crate::extract::essence::EssenceTable;
+use crate::extract::liquid_emotions::LiquidEmotionTable;
 use crate::extract::pins::ExtractedTable;
 use crate::game_data::{CostDef, FlavourTextDef};
 
@@ -100,4 +102,78 @@ fn index_flavour_text(
         }
     }
     Ok(rows)
+}
+
+/// Compares extracted and upstream essence mappings keyed by `BaseItemTypes.Id`.
+///
+/// # Errors
+///
+/// Returns an error if serialization, ledger validation, or Git fails.
+pub(in crate::extract) fn check_essence_parity(
+    game: Game,
+    extracted: &EssenceTable,
+    upstream: &EssenceTable,
+    ledger_root: &Path,
+    repository: Option<&Path>,
+) -> Result<DataParityReport, String> {
+    check_keyed_map_parity(
+        game,
+        ExtractedTable::Essence,
+        extracted,
+        upstream,
+        ledger_root,
+        repository,
+    )
+}
+
+/// Compares extracted and upstream `PoE` 2 Liquid Emotion mappings keyed by `BaseItemTypes.Id`.
+///
+/// # Errors
+///
+/// Returns an error if serialization, ledger validation, or Git fails.
+pub(in crate::extract) fn check_liquid_emotions_parity(
+    game: Game,
+    extracted: &LiquidEmotionTable,
+    upstream: &LiquidEmotionTable,
+    ledger_root: &Path,
+    repository: Option<&Path>,
+) -> Result<DataParityReport, String> {
+    check_keyed_map_parity(
+        game,
+        ExtractedTable::LiquidEmotions,
+        extracted,
+        upstream,
+        ledger_root,
+        repository,
+    )
+}
+
+fn check_keyed_map_parity<V: serde::Serialize>(
+    game: Game,
+    table: ExtractedTable,
+    extracted: &BTreeMap<String, V>,
+    upstream: &BTreeMap<String, V>,
+    ledger_root: &Path,
+    repository: Option<&Path>,
+) -> Result<DataParityReport, String> {
+    let encode = |map: &BTreeMap<String, V>| -> Result<BTreeMap<String, Value>, String> {
+        let mut rows = BTreeMap::new();
+        for (key, value) in map {
+            let encoded = serde_json::to_value(value)
+                .map_err(|err| format!("failed to encode {key}: {err}"))?;
+            rows.insert(format!("{game}/{}/{key}", table.as_str()), encoded);
+        }
+        Ok(rows)
+    };
+    let ext_rows = encode(extracted)?;
+    let up_rows = encode(upstream)?;
+    let diffs = compare_json_rows(&ext_rows, &up_rows);
+    check_table_parity(
+        game,
+        table,
+        [extracted.len(), upstream.len()],
+        diffs,
+        ledger_root,
+        repository,
+    )
 }

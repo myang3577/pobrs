@@ -74,6 +74,8 @@ export_reference() {
     -e "MODS_OUT=/out/$game-upstream-mods.json" \
     -e "COSTS_OUT=/out/$game-upstream-costs.json" \
     -e "FLAVOUR_TEXT_OUT=/out/$game-upstream-flavour-text.json" \
+    -e "ESSENCE_OUT=/out/$game-upstream-essence.json" \
+    -e "LIQUID_EMOTIONS_OUT=/out/$game-upstream-liquid-emotions.json" \
     "$IMAGE" \
     luajit "/tools/export_upstream_$table.lua"
 }
@@ -111,6 +113,22 @@ check_game() {
       "$TMP_DIR/$game-upstream-flavour-text.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
     status=1
+  fi
+
+  if export_reference "$game" "$repo" essence; then
+    "$DATA_GEN_BIN" data-parity-essence "$game" "$install" "$client_build" \
+      "$TMP_DIR/$game-upstream-essence.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  if [[ "$game" == "poe2" ]]; then
+    if export_reference "$game" "$repo" liquid_emotions; then
+      "$DATA_GEN_BIN" data-parity-liquid-emotions "$game" "$install" "$client_build" \
+        "$TMP_DIR/$game-upstream-liquid-emotions.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+    else
+      status=1
+    fi
   fi
   return "$status"
 }

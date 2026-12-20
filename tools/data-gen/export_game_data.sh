@@ -58,6 +58,21 @@ if [[ -f "$STAGE/mods.json" ]]; then
   MODS_IN="/out/mods.json"
 fi
 
+"$DATA_GEN_BIN" prepare-extracted-essence "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE/essence.json"
+ESSENCES_IN=""
+if [[ -f "$STAGE/essence.json" ]]; then
+  ESSENCES_IN="/out/essence.json"
+fi
+
+LIQUID_EMOTIONS_IN=""
+if [[ "$GAME" == "poe2" ]]; then
+  "$DATA_GEN_BIN" prepare-extracted-liquid-emotions "$GAME" "$PINS_FILE" "$INSTALL" \
+    "$STAGE/liquid-emotions.json"
+  if [[ -f "$STAGE/liquid-emotions.json" ]]; then
+    LIQUID_EMOTIONS_IN="/out/liquid-emotions.json"
+  fi
+fi
+
 docker run --rm \
   --network none \
   -u "$(id -u):$(id -g)" \
@@ -89,6 +104,8 @@ docker run --rm \
   -e "POB_SRC=/pob/src" \
   -e "GAME_DATA_OUT=/out/$OUT_NAME" \
   -e "MODS_IN=$MODS_IN" \
+  -e "ESSENCES_IN=$ESSENCES_IN" \
+  -e "LIQUID_EMOTIONS_IN=$LIQUID_EMOTIONS_IN" \
   "$IMAGE" \
   luajit /tools/export_game_data.lua
 

@@ -389,7 +389,13 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <upstream.json> <ledger-dir> <repo-root> | data-parity-costs <poe1|poe2> \
                   <install> <client-build> <upstream-costs.json> <ledger-dir> <repo-root> | \
                   data-parity-flavour-text <poe1|poe2> <install> <client-build> \
-                  <upstream-flavour-text.json> <ledger-dir> <repo-root>"
+                  <upstream-flavour-text.json> <ledger-dir> <repo-root> | \
+                  prepare-extracted-essence <poe1|poe2> <pins.toml> <install> <out.json> | \
+                  data-parity-essence <poe1|poe2> <install> <client-build> \
+                  <upstream-essence.json> <ledger-dir> <repo-root> | \
+                  prepare-extracted-liquid-emotions <poe1|poe2> <pins.toml> <install> <out.json> | \
+                  data-parity-liquid-emotions <poe1|poe2> <install> <client-build> \
+                  <upstream-liquid-emotions.json> <ledger-dir> <repo-root>"
                 .to_owned(),
         ),
     }

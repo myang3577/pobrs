@@ -8,8 +8,13 @@ use serde_json::{Value, json};
 
 use super::costs::extract_costs;
 use super::data_parity::mods::check_mods_parity;
-use super::data_parity::small::{check_costs_parity, check_flavour_text_parity};
+use super::data_parity::small::{
+    check_costs_parity, check_essence_parity, check_flavour_text_parity,
+    check_liquid_emotions_parity,
+};
+use super::essence::extract_essence;
 use super::flavour_text::extract_flavour_text;
+use super::liquid_emotions::extract_liquid_emotions;
 use super::mods::cli::{read_mods_table, run_export_mods};
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, convert_spec_lua_to_json};
@@ -216,6 +221,72 @@ fn run_small_parity<T: serde::de::DeserializeOwned>(
     Ok(parity_summary(&report))
 }
 
+fn run_prepare_small<T: serde::Serialize>(
+    game: Game,
+    table: ExtractedTable,
+    [pins_path, install, out_path]: [&str; 3],
+    extract: impl FnOnce(Game, &GameInstall) -> Result<T, String>,
+) -> Result<(Value, Option<String>), String> {
+    let pins = read_pins(pins_path)?;
+    let pin = game_pin(&pins, game)?;
+    let Some(client_build) = pin.extracted_build(table) else {
+        return Ok((
+            json!({ "game": game, "table": table.as_str(), "source": "upstream" }),
+            None,
+        ));
+    };
+    let extracted = extract(
+        game,
+        &GameInstall::vendored(PathBuf::from(install), client_build),
+    )?;
+    let text = serde_json::to_string(&extracted)
+        .map_err(|err| format!("failed to serialize {}: {err}", table.as_str()))?;
+    replace_file_atomic(Path::new(out_path), &text)?;
+    Ok((
+        json!({
+            "game": game,
+            "table": table.as_str(),
+            "source": "client",
+            "client_build": client_build,
+        }),
+        None,
+    ))
+}
+
+fn dispatch_small_parity(
+    cmd: &str,
+    game: Game,
+    args: [&str; 5],
+) -> Option<Result<(Value, Option<String>), String>> {
+    match cmd {
+        "data-parity-costs" => Some(run_small_parity(
+            game,
+            args,
+            extract_costs,
+            |g, ext, up, ledger, repo| check_costs_parity(g, ext, up, ledger, repo),
+        )),
+        "data-parity-flavour-text" => Some(run_small_parity(
+            game,
+            args,
+            extract_flavour_text,
+            |g, ext, up, ledger, repo| check_flavour_text_parity(g, ext, up, ledger, repo),
+        )),
+        "data-parity-essence" => Some(run_small_parity(
+            game,
+            args,
+            extract_essence,
+            check_essence_parity,
+        )),
+        "data-parity-liquid-emotions" => Some(run_small_parity(
+            game,
+            args,
+            extract_liquid_emotions,
+            check_liquid_emotions_parity,
+        )),
+        _ => None,
+    }
+}
+
 /// Dispatches game-file extraction and data parity commands.
 /// Returns `None` when `args` does not match an extraction subcommand.
 #[must_use]
@@ -283,30 +354,31 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
             parse_game(game)
                 .and_then(|g| run_data_parity(g, [install, client_build, upstream, ledger, repo])),
         ),
-        [cmd, game, install, client_build, upstream, ledger, repo]
-            if cmd == "data-parity-costs" =>
-        {
-            Some(parse_game(game).and_then(|g| {
-                run_small_parity(
-                    g,
-                    [install, client_build, upstream, ledger, repo],
-                    extract_costs,
-                    |g, ext, up, ledger, repo| check_costs_parity(g, ext, up, ledger, repo),
+        [cmd, game, pins, install, out_path] if cmd == "prepare-extracted-essence" => {
+            Some(parse_game(game).and_then(|game| {
+                run_prepare_small(
+                    game,
+                    ExtractedTable::Essence,
+                    [pins, install, out_path],
+                    extract_essence,
                 )
             }))
         }
-        [cmd, game, install, client_build, upstream, ledger, repo]
-            if cmd == "data-parity-flavour-text" =>
-        {
-            Some(parse_game(game).and_then(|g| {
-                run_small_parity(
-                    g,
-                    [install, client_build, upstream, ledger, repo],
-                    extract_flavour_text,
-                    |g, ext, up, ledger, repo| check_flavour_text_parity(g, ext, up, ledger, repo),
+        [cmd, game, pins, install, out_path] if cmd == "prepare-extracted-liquid-emotions" => {
+            Some(parse_game(game).and_then(|game| {
+                run_prepare_small(
+                    game,
+                    ExtractedTable::LiquidEmotions,
+                    [pins, install, out_path],
+                    extract_liquid_emotions,
                 )
             }))
         }
+        [cmd, game, install, client_build, upstream, ledger, repo] => match parse_game(game) {
+            Ok(g) => dispatch_small_parity(cmd, g, [install, client_build, upstream, ledger, repo]),
+            Err(err) if cmd.starts_with("data-parity-") => Some(Err(err)),
+            Err(_) => None,
+        },
         _ => None,
     }
 }
