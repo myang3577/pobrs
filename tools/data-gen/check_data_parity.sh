@@ -58,13 +58,8 @@ DATA_GEN_BIN="$REPO_ROOT/target/parity/pob-data-gen"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-check_game() {
-  local game="$1" repo="$2" install="$3"
-  local client_build upstream_json
-  client_build="$(read_pin "$game" client_build)"
-  check_pinned_checkout "$game" "$repo"
-  upstream_json="$TMP_DIR/${game}-upstream-bases.json"
-
+export_reference() {
+  local game="$1" repo="$2" table="$3"
   docker run --rm \
     --network none \
     -u "$(id -u):$(id -g)" \
@@ -72,14 +67,40 @@ check_game() {
     -v "$SCRIPT_DIR:/tools:ro" \
     -v "$TMP_DIR:/out:rw" \
     -w /pob/src \
+    -e 'LUA_PATH=/pob/runtime/lua/?.lua;;' \
     -e "POB_SRC=/pob/src" \
-    -e "BASES_OUT=/out/${game}-upstream-bases.json" \
+    -e "POB_GAME=$game" \
+    -e "BASES_OUT=/out/$game-upstream-bases.json" \
+    -e "MODS_OUT=/out/$game-upstream-mods.json" \
     "$IMAGE" \
-    luajit /tools/export_upstream_bases.lua
-
-  "$DATA_GEN_BIN" data-parity "$game" "$install" "$repo/src/Export/spec.lua" \
-    "$client_build" "$upstream_json" "$LEDGER_DIR" "$REPO_ROOT"
+    luajit "/tools/export_upstream_$table.lua"
 }
 
-check_game poe1 "$POB1_REPO" "$POE1_INSTALL"
-check_game poe2 "$POB2_REPO" "$POE2_INSTALL"
+check_game() {
+  local game="$1" repo="$2" install="$3"
+  local client_build spec status=0
+  client_build="$(read_pin "$game" client_build)" || return 1
+  spec="$repo/src/Export/spec.lua"
+  check_pinned_checkout "$game" "$repo" || return 1
+
+  if export_reference "$game" "$repo" bases; then
+    "$DATA_GEN_BIN" data-parity "$game" "$install" "$spec" "$client_build" \
+      "$TMP_DIR/$game-upstream-bases.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  if export_reference "$game" "$repo" mods &&
+    "$DATA_GEN_BIN" export-mods "$game" "$install" "$spec" "$client_build" "$TMP_DIR/$game-mods.json"; then
+    "$DATA_GEN_BIN" data-parity-mods "$game" "$TMP_DIR/$game-mods.json" \
+      "$TMP_DIR/$game-upstream-mods.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+  return "$status"
+}
+
+status=0
+check_game poe1 "$POB1_REPO" "$POE1_INSTALL" || status=1
+check_game poe2 "$POB2_REPO" "$POE2_INSTALL" || status=1
+exit "$status"

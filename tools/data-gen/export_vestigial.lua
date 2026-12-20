@@ -1,5 +1,5 @@
 -- Exports PoE 1 vestigial implicit modifiers (`Data/Vestigial.lua` + `Data/ModItemExclusive.lua`).
--- Returns a function `(src, codec, array) -> vestigial_json`.
+-- Returns a function `(src, codec, array, load_mods) -> vestigial_json`.
 
 local function sorted_keys(tbl)
 	local keys = {}
@@ -20,9 +20,9 @@ local function extract_lines(mod)
 	return lines
 end
 
-return function(src, codec, array)
+return function(src, codec, array, load_mods)
 	local mappings = dofile(src .. "/Data/Vestigial.lua")
-	local exclusive = dofile(src .. "/Data/ModItemExclusive.lua")
+	local exclusive = load_mods("ModItemExclusive")
 	local str = codec.str
 	local encoded = {}
 	for _, id in ipairs(sorted_keys(mappings)) do

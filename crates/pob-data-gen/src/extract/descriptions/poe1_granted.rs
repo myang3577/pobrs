@@ -11,22 +11,22 @@ use crate::extract::tables::{
 };
 
 use super::csd::StatDescriptorTable;
-use super::csd_format::{FormatterLookups, StatRange};
-use super::shared::load_item_class_names;
+use super::csd_format::{DescribedStats, FormatterLookups, StatRange};
+use super::mod_stats::load_item_class_names;
 
 /// Optional tables for `PoE` 1 granted-effect lines and formatter names.
-pub(super) struct Poe1ExtraLookups {
-    pub(super) buff_templates: Option<DatTable>,
-    pub(super) granted_effects_per_level: Option<DatTable>,
-    pub(super) granted_effects: Option<DatTable>,
-    pub(super) active_skills: Option<DatTable>,
-    pub(super) client_strings_by_id: HashMap<String, String>,
-    pub(super) granted_effect_names: HashMap<String, String>,
-    pub(super) formatters: FormatterLookups,
+pub(in crate::extract) struct Poe1ExtraLookups {
+    pub(in crate::extract) buff_templates: Option<DatTable>,
+    pub(in crate::extract) granted_effects_per_level: Option<DatTable>,
+    pub(in crate::extract) granted_effects: Option<DatTable>,
+    pub(in crate::extract) active_skills: Option<DatTable>,
+    pub(in crate::extract) client_strings_by_id: HashMap<String, String>,
+    pub(in crate::extract) granted_effect_names: HashMap<String, String>,
+    pub(in crate::extract) formatters: FormatterLookups,
 }
 
 impl Poe1ExtraLookups {
-    pub(super) fn load(
+    pub(in crate::extract) fn load(
         files: &GameFiles,
         schema: &SpecSchema,
         base_items: &DatTable,
@@ -52,7 +52,7 @@ impl Poe1ExtraLookups {
         })
     }
 
-    pub(super) fn buff_template_stats(
+    pub(in crate::extract) fn buff_template_stats(
         &self,
         mod_row: DatRow<'_>,
         stats_table: &DatTable,
@@ -75,7 +75,29 @@ impl Poe1ExtraLookups {
         Ok(skip)
     }
 
-    pub(super) fn describe_granted_effects(
+    pub(in crate::extract) fn insert_granted_effects(
+        &self,
+        stat_desc: &StatDescriptorTable,
+        stats_table: &DatTable,
+        mod_row: DatRow<'_>,
+        mod_stats: &HashMap<String, StatRange>,
+        described: &mut DescribedStats,
+    ) -> Result<(), String> {
+        for (line, order) in
+            self.describe_granted_effects(stat_desc, stats_table, mod_row, mod_stats)?
+        {
+            let pos = described
+                .orders
+                .iter()
+                .position(|&existing| existing > order)
+                .unwrap_or(described.orders.len());
+            described.lines.insert(pos, line);
+            described.orders.insert(pos, order);
+        }
+        Ok(())
+    }
+
+    fn describe_granted_effects(
         &self,
         stat_desc: &StatDescriptorTable,
         stats_table: &DatTable,
@@ -171,10 +193,11 @@ impl Poe1ExtraLookups {
                 .and_then(|k| self.active_skills.as_ref()?.row(k))
                 .map(|r| col_str(r, "DisplayName"))
                 .transpose()?;
+            // The client removed the Frostbite descriptor. Ghostly Artillery now has its order.
             (
                 active_name,
                 "ModGrantsEffect",
-                "local_display_grants_skill_frostbite_level",
+                "local_display_grants_level_X_ghost_cannons",
             )
         };
         Ok(name

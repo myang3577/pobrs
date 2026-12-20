@@ -1,6 +1,6 @@
 -- Modifier lists of the crafting sources that upstream offers besides the item affix pools:
 -- essences, corruption, Scourge, eldritch implicits, veiled, delve, fossil, and incursion modifiers,
--- and the PoE 2 equivalents. Returns a function `(game, src) -> list` of
+-- and the PoE 2 equivalents. Returns a function `(game, src, load_mods) -> list` of
 -- `{ source = string, id = string, mod = table }` entries. Each `mod` has the fields of an
 -- upstream item modifier.
 
@@ -89,43 +89,43 @@ local function add_drop_only(list, source, categories, mods)
 	end)
 end
 
-local function poe1_sources(src)
+local function poe1_sources(src, load_mods)
 	local list = {}
-	local explicit = load(src, "ModExplicit")
+	local explicit = load_mods("ModExplicit")
 	local function same(mod)
 		return mod
 	end
-	add_all(list, "corrupted", load(src, "ModCorrupted"), same)
-	add_glimpse_of_chaos(list, load(src, "ModItemExclusive"), function(_, id)
+	add_all(list, "corrupted", load_mods("ModCorrupted"), same)
+	add_glimpse_of_chaos(list, load_mods("ModItemExclusive"), function(_, id)
 		return id:find("^UniqueSpecialCorruption")
 	end)
-	add_all(list, "scourge", load(src, "ModScourge"), same)
-	add_all(list, "eldritch", load(src, "ModEldritch"), function(mod)
+	add_all(list, "scourge", load_mods("ModScourge"), same)
+	add_all(list, "eldritch", load_mods("ModEldritch"), function(mod)
 		-- The variants for a Unique Enemy or a Pinnacle Boss belong to the group of the modifier.
 		return with(mod, { group = mod.group:gsub("PinnaclePresence", ""):gsub("UniquePresence", "") })
 	end)
 	add_essences(list, load(src, "Essence"), function(id)
 		return explicit[id]
 	end)
-	add_all(list, "veiled", load(src, "ModVeiled"), same)
-	add_all(list, "beastcraft", load(src, "BeastCraft"), function(mod)
+	add_all(list, "veiled", load_mods("ModVeiled"), same)
+	add_all(list, "beastcraft", load_mods("BeastCraft"), function(mod)
 		return with(mod, { weightKey = {}, weightVal = {} })
 	end)
-	local delve = load(src, "ModDelve")
+	local delve = load_mods("ModDelve")
 	add_drop_only(list, "delve", load(src, "DelveDropOnly"), delve)
 	-- `ItemClass:CheckIfModIsDelve`: the fossil modifiers.
 	add_all(list, "fossil", delve, function(mod)
 		return (mod.affix == "Subterranean" or mod.affix == "of the Underground") and mod or nil
 	end)
 	add_drop_only(list, "incursion", load(src, "IncursionDropOnly"), explicit)
-	add_all(list, "necropolis", load(src, "ModNecropolis"), function(mod)
+	add_all(list, "necropolis", load_mods("ModNecropolis"), function(mod)
 		local keys = {}
 		for i, key in ipairs(mod.weightKey) do
 			keys[i] = key:gsub("necropolis_", "")
 		end
 		return with(mod, { weightKey = keys })
 	end)
-	add_all(list, "synthesis", load(src, "ModSynthesis"), function(mod)
+	add_all(list, "synthesis", load_mods("ModSynthesis"), function(mod)
 		return with(mod, { weightKey = {}, weightVal = {} })
 	end)
 	return list
@@ -153,10 +153,10 @@ local function add_emotions(list, emotions, jewel_mods)
 	end
 end
 
-local function poe2_sources(src)
+local function poe2_sources(src, load_mods)
 	local list = {}
-	local item, exclusive = load(src, "ModItem"), load(src, "ModItemExclusive")
-	local corrupted = load(src, "ModCorrupted")
+	local item, exclusive = load_mods("ModItem"), load_mods("ModItemExclusive")
+	local corrupted = load_mods("ModCorrupted")
 	add_all(list, "corrupted", corrupted, function(mod)
 		return mod.type == "Corrupted" and mod or nil
 	end)
@@ -166,17 +166,17 @@ local function poe2_sources(src)
 	add_essences(list, load(src, "Essence"), function(id)
 		return item[id] or exclusive[id]
 	end)
-	add_all(list, "desecrated", load(src, "ModVeiled"), function(mod)
+	add_all(list, "desecrated", load_mods("ModVeiled"), function(mod)
 		for _, tag in ipairs(mod.modTags or {}) do
 			if DESECRATED_TAGS[tag] and mod.type then
 				return mod
 			end
 		end
 	end)
-	add_emotions(list, load(src, "LiquidEmotions"), load(src, "ModJewel"))
+	add_emotions(list, load(src, "LiquidEmotions"), load_mods("ModJewel"))
 	return list
 end
 
-return function(game, src)
-	return game == "poe1" and poe1_sources(src) or poe2_sources(src)
+return function(game, src, load_mods)
+	return game == "poe1" and poe1_sources(src, load_mods) or poe2_sources(src, load_mods)
 end

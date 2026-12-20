@@ -5,24 +5,7 @@ use std::collections::HashMap;
 
 use pob_game_files::GameFiles;
 
-/// Decodes a `UTF-16LE` game text file (`.it`, `.csd`), stripping a leading `BOM` if present.
-pub(super) fn decode_utf16_le(bytes: &[u8]) -> Result<String, String> {
-    if !bytes.len().is_multiple_of(2) {
-        return Err(format!("UTF-16LE file has odd byte length {}", bytes.len()));
-    }
-    let mut units = bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|chunk| u16::from_le_bytes(*chunk))
-        .peekable();
-    if units.peek() == Some(&0xFEFF) {
-        let _ = units.next();
-    }
-    Ok(char::decode_utf16(units)
-        .map(|ch| ch.unwrap_or(char::REPLACEMENT_CHARACTER))
-        .collect())
-}
+use crate::extract::tables::decode_utf16_le;
 
 /// Resolved inheritance data from an `.it` file chain.
 #[derive(Debug, Clone, Default)]

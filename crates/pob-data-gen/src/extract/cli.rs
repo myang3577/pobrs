@@ -1,4 +1,4 @@
-//! Command-line handlers for game-file extraction (`export-bases`, `data-parity`).
+//! Command-line handlers for game-file extraction and data parity.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -6,9 +6,11 @@ use std::path::{Path, PathBuf};
 use pob_core::Game;
 use serde_json::{Value, json};
 
+use super::data_parity::mods::check_mods_parity;
+use super::mods::cli::{read_mods_table, run_export_mods};
 use crate::assets::export::replace_file_atomic;
 use crate::extract::bases::{BasesConfig, BasesSummary, extract_bases};
-use crate::extract::data_parity::check_bases_parity;
+use crate::extract::data_parity::{DataParityReport, check_bases_parity};
 use crate::extract::pins::{ExtractedTable, game_pin, parse_pins};
 use crate::game_data::{BaseItemDef, GameDataBundle};
 
@@ -84,6 +86,10 @@ pub fn run_data_parity(game: Game, args: [&str; 6]) -> Result<(Value, Option<Str
         Path::new(ledger_dir),
         Some(Path::new(repo_root)),
     )?;
+    Ok(parity_summary(&report))
+}
+
+fn parity_summary(report: &DataParityReport) -> (Value, Option<String>) {
     let summary = json!({
         "game": report.game,
         "table": report.table,
@@ -96,7 +102,7 @@ pub fn run_data_parity(game: Game, args: [&str; 6]) -> Result<(Value, Option<Str
         "disallowed_addition_count": report.disallowed_additions.len(),
     });
     let failure = (!report.is_clean()).then(|| report.failure_message());
-    Ok((summary, failure))
+    (summary, failure)
 }
 
 /// Replaces one top-level JSON key of a game data bundle file atomically with sorted keys.
@@ -152,9 +158,7 @@ fn merge_extracted_tables(
     spec: &str,
     data_path: &Path,
 ) -> Result<Value, String> {
-    let text = fs::read_to_string(pins_path)
-        .map_err(|err| format!("failed to read {pins_path}: {err}"))?;
-    let pins = parse_pins(&text)?;
+    let pins = read_pins(pins_path)?;
     let pin = game_pin(&pins, game)?;
     let table = ExtractedTable::Bases;
     if let Some(client_build) = pin.extracted_build(table) {
@@ -179,7 +183,12 @@ fn merge_extracted_tables(
     Ok(json!({ "base_count": bundle.bases.len() }))
 }
 
-/// Dispatches game-file extraction CLI subcommands (`export-bases`, `merge-bases`, `data-parity`).
+fn read_pins(path: &str) -> Result<std::collections::BTreeMap<String, super::pins::Pin>, String> {
+    let text = fs::read_to_string(path).map_err(|err| format!("failed to read {path}: {err}"))?;
+    parse_pins(&text)
+}
+
+/// Dispatches game-file extraction and data parity commands.
 /// Returns `None` when `args` does not match an extraction subcommand.
 #[must_use]
 pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<String>), String>> {
@@ -195,6 +204,36 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
                     run_export_bases(g, install, spec, client_build, out_path)?,
                     None,
                 ))
+            }))
+        }
+        [cmd, game, install, spec, client_build, out_path] if cmd == "export-mods" => {
+            Some(parse_game(game).and_then(|game| {
+                run_export_mods(game, install, spec, parse_build(client_build)?, out_path)
+            }))
+        }
+        [cmd, game, pins, install, spec, out_path] if cmd == "prepare-extracted-mods" => {
+            Some(parse_game(game).and_then(|game| {
+                let pins = read_pins(pins)?;
+                let pin = game_pin(&pins, game)?;
+                match pin.extracted_build(ExtractedTable::Mods) {
+                    Some(build) => run_export_mods(game, install, spec, build, out_path),
+                    None => Ok((
+                        json!({ "game": game, "table": "mods", "source": "upstream" }),
+                        None,
+                    )),
+                }
+            }))
+        }
+        [cmd, game, extracted, upstream, ledger, repo] if cmd == "data-parity-mods" => {
+            Some(parse_game(game).and_then(|game| {
+                let report = check_mods_parity(
+                    game,
+                    read_mods_table(extracted)?,
+                    read_mods_table(upstream)?,
+                    Path::new(ledger),
+                    Path::new(repo),
+                )?;
+                Ok(parity_summary(&report))
             }))
         }
         [cmd, data, bases] if cmd == "merge-bases" => {

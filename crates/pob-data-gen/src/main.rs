@@ -403,7 +403,10 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   export-item-art <poe1|poe2> <Content.ggpk or Steam folder> <spec.lua> \
                   <client-build> <out-items-dir> | export-bases <poe1|poe2> <install> <spec.lua> \
                   <client-build> <out-bases.json> | data-parity <poe1|poe2> <install> <spec.lua> \
-                  <client-build> <upstream-bases.json> <ledger-dir> <repo-root>"
+                  <client-build> <upstream-bases.json> <ledger-dir> <repo-root> | \
+                  export-mods <poe1|poe2> <install> <spec.lua> <client-build> <out-mods.json> | \
+                  prepare-extracted-mods <poe1|poe2> <pins.toml> <install> <spec.lua> <out-mods.json> | \
+                  data-parity-mods <poe1|poe2> <extracted.json> <upstream.json> <ledger-dir> <repo-root>"
                 .to_owned(),
         ),
     }

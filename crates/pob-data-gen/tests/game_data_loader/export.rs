@@ -58,7 +58,7 @@ fi
         r#"#!/bin/bash
 case "$1" in
   merge-runes|merge-uniques) exit 0;;
-  merge-extracted-tables) exec "$EXPORT_TEST_BIN" "$@";;
+  prepare-extracted-mods|merge-extracted-tables) exec "$EXPORT_TEST_BIN" "$@";;
   *) exit 1;;
 esac
 "#,
@@ -95,13 +95,15 @@ esac
     };
 
     let pin = "[poe2]\ncommit = \"test\"\nclient_build = 334416\n";
-    fs::write(&pins, format!("{pin}extracted_tables = ['bases']\n"))?;
-    let failed = export()?;
-    assert!(!failed.status.success());
-    let stderr = String::from_utf8_lossy(&failed.stderr);
-    assert!(stderr.contains("client build"), "{stderr}");
-    assert_eq!(fs::read_to_string(&bundle_path)?, previous);
-    assert_eq!(fs::read_dir(&out)?.count(), 1);
+    for table in ["bases", "mods"] {
+        fs::write(&pins, format!("{pin}extracted_tables = ['{table}']\n"))?;
+        let failed = export()?;
+        assert!(!failed.status.success());
+        let stderr = String::from_utf8_lossy(&failed.stderr);
+        assert!(stderr.contains("client build"), "{table}: {stderr}");
+        assert_eq!(fs::read_to_string(&bundle_path)?, previous);
+        assert_eq!(fs::read_dir(&out)?.count(), 1);
+    }
 
     fs::write(&pins, pin)?;
     fs::write(&upstream_path, "{")?;

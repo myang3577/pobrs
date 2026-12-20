@@ -11,6 +11,8 @@ use serde::Deserialize;
 pub enum ExtractedTable {
     /// Base items.
     Bases,
+    /// Item modifier pools and modifier value rules.
+    Mods,
 }
 
 impl ExtractedTable {
@@ -19,6 +21,7 @@ impl ExtractedTable {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Bases => "bases",
+            Self::Mods => "mods",
         }
     }
 }

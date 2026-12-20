@@ -4,6 +4,8 @@
 
 mod compare;
 mod ledger;
+#[cfg(feature = "game-files")]
+pub(super) mod mods;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -111,8 +113,24 @@ pub fn check_bases_parity(
     ledger_root: &Path,
     repository: Option<&Path>,
 ) -> Result<DataParityReport, String> {
-    let table = ExtractedTable::Bases;
-    let diffs = compare_bases(game, extracted, upstream)?;
+    check_table_parity(
+        game,
+        ExtractedTable::Bases,
+        [extracted.len(), upstream.len()],
+        compare_bases(game, extracted, upstream)?,
+        ledger_root,
+        repository,
+    )
+}
+
+fn check_table_parity(
+    game: Game,
+    table: ExtractedTable,
+    [extracted_count, upstream_count]: [usize; 2],
+    diffs: BTreeMap<String, ItemDiff>,
+    ledger_root: &Path,
+    repository: Option<&Path>,
+) -> Result<DataParityReport, String> {
     let entries = load_ledger(ledger_root, game, table)?;
     let ledger = compare_ledger(&diffs, &entries);
     let disallowed_additions = match repository {
@@ -122,8 +140,8 @@ pub fn check_bases_parity(
     Ok(DataParityReport {
         game,
         table: table.as_str().to_owned(),
-        extracted_count: extracted.len(),
-        upstream_count: upstream.len(),
+        extracted_count,
+        upstream_count,
         diffs,
         ledger,
         disallowed_additions,

@@ -6,7 +6,12 @@ use super::csd::SpecialOp;
 use super::csd_format::{FormatterLookups, NumFmt, Val, lua_round};
 
 /// Applies one transform directive (`negate`, `divide_by_one_hundred`, etc.) to `vals`.
-pub(super) fn apply_op(game: Game, op: &SpecialOp, vals: &mut [Val], lookups: &FormatterLookups) {
+pub(in crate::extract) fn apply_op(
+    game: Game,
+    op: &SpecialOp,
+    vals: &mut [Val],
+    lookups: &FormatterLookups,
+) {
     let Some(idx) = op.stat_index.and_then(|one_based| one_based.checked_sub(1)) else {
         return;
     };
