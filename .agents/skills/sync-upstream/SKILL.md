@@ -69,7 +69,14 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
 
 ### 3. Re-export game data and verify exporters
 
-1. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in
+1. Port hand-written upstream unique, rare, and Foulborn diffs into `data-src/<game>/`:
+   - Diff upstream `src/Data/Uniques/*.lua`, `src/Data/Uniques/Special/`, `src/Data/Rares.lua`, and
+     `src/Data/ModFoulbornMap.jsonc` between `<pin>..<target>` and port the hunks into
+     `data-src/<game>/uniques/`, `data-src/<game>/rares.txt`, and `data-src/poe1/foulborn.toml`.
+   - `pob-data-gen build-uniques` reads `data-src/` directly and builds the `uniques`, `rares`,
+     `viscera`, and `foulborn` bundle keys in Rust without Lua.
+
+2. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in
    `crates/pob-data-gen/schemas/`:
 
    ```sh
@@ -78,7 +85,7 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
-2. Export constants, all passive trees in `trees`, game data, affixes, timeless LUTs, the display
+3. Export constants, all passive trees in `trees`, game data, affixes, timeless LUTs, the display
    lists of the sidebar and the Calcs tab (`display-<game>.json`), and visual assets
    (`assets/<game>/manifest.json` and PNG/atlas sheets, with the tree art of each version in
    `trees`) into the worktree's `data/` directory. Pass absolute upstream paths when working in
@@ -101,7 +108,7 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    check extracted tables (and `legion`, which the export still takes from upstream's Lua so that
    it matches the timeless jewel tables) against upstream.
 
-3. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
+4. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
 
    ```sh
    mise exec -- task export:game-files \
@@ -113,7 +120,7 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    Steam folder that holds `Bundles2` instead where needed. Explain a large change in the counts
    of the summary.
 
-4. Compare the PoE 1 timeless jewel tables that the port generates from the PoE 1 install and
+5. Compare the PoE 1 timeless jewel tables that the port generates from the PoE 1 install and
    GGG's tree export of `target_tree` with the committed tables (`data/timeless/`, upstream's) and
    their node index:
 
@@ -129,10 +136,10 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    Do not run `task export:timeless` in a sync. It replaces the committed tables and index, and
    the parity goldens use upstream's tables. Regenerating needs the owner's decision.
 
-5. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
+6. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
    with the pinned bundles. An upstream schema change can drop entries without an exporter error.
    Explain every decrease before you continue.
-6. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
+7. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
    due to upstream schema changes, update the exporter and `pob-data-gen` first and add unit tests.
    When upstream renames or removes a constant, update `crates/pob-data-gen/src/constants/` and the
    constants of `crates/pob-fixtures`.

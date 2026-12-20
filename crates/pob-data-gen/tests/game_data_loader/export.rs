@@ -41,7 +41,7 @@ fi
         &release.join("pob-data-gen"),
         r#"#!/bin/bash
 case "$1" in
-  merge-runes|merge-uniques) exit 0;;
+  merge-runes|build-uniques) exit 0;;
   prepare-extracted-*|merge-extracted-tables) exec "$EXPORT_TEST_BIN" "$@";;
   *) exit 1;;
 esac
@@ -97,7 +97,7 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
             .output()
     };
 
-    let pin = "[poe2]\ncommit = \"test\"\nclient_build = 334416\n";
+    let pin = "[poe2]\ncommit = \"test\"\ntarget_tree = \"1_0\"\nclient_build = 334416\n";
     // `misc` goes to the Lua export, and `merge-extracted-tables` writes `runes`.
     for table in [
         "bases",

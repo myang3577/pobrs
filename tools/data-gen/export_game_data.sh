@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Export a normalized GameDataBundle JSON file (base items, gems, skills) from a pinned PoB repo
-# via Docker. A second run loads the whole application and exports the unique item table. For poe2, the rune and soul
-# core table is merged in from Data/ModRunes.lua. For poe1, the Legion and Abyss timeless jewel
-# lookup tables are written to <out_dir>/timeless.
+# via Docker. `pob-data-gen build-uniques` builds uniques, rares, viscera, and Foulborn modifiers
+# from `data-src/<game>/` and extracted game tables. For poe2, the rune and soul core table is
+# merged in from Data/ModRunes.lua (and replaced by extracted runes when pinned). For poe1, the
+# Legion and Abyss timeless jewel lookup tables are written to <out_dir>/timeless.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,6 +32,7 @@ esac
 
 POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
 COMMIT="$(git -C "$POB_REPO" rev-parse HEAD)"
+TARGET_TREE="$(read_pin "$GAME" target_tree)"
 
 check_pinned_checkout "$GAME" "$POB_REPO"
 
@@ -82,24 +84,6 @@ docker run --rm \
   -v "$SCRIPT_DIR:/tools:ro" \
   -v "$STAGE:/out:rw" \
   -w /pob/src \
-  -e "CI=true" \
-  -e "LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;" \
-  -e "UNIQUES_OUT=/out/uniques.json" \
-  -e "EXTRACTED_DIR=/out/extracted" \
-  "$IMAGE" \
-  luajit /tools/export_uniques.lua >"$STAGE/uniques.log" ||
-  {
-    cat "$STAGE/uniques.log" >&2
-    exit 1
-  }
-
-docker run --rm \
-  --network none \
-  -u "$(id -u):$(id -g)" \
-  -v "$POB_REPO:/pob:ro" \
-  -v "$SCRIPT_DIR:/tools:ro" \
-  -v "$STAGE:/out:rw" \
-  -w /pob/src \
   -e CI=true \
   -e 'LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;' \
   -e "POB_GAME=$GAME" \
@@ -132,7 +116,8 @@ BUNDLE="$STAGE/$OUT_NAME"
 if [[ "$GAME" == "poe2" ]]; then
   "$DATA_GEN_BIN" merge-runes "$BUNDLE" "$POB_REPO/src/Data/ModRunes.lua"
 fi
-"$DATA_GEN_BIN" merge-uniques "$BUNDLE" "$STAGE/uniques.json"
+"$DATA_GEN_BIN" build-uniques "$GAME" "$REPO_ROOT/data-src" "$PINS_FILE" "$INSTALL" \
+  "$OUT_DIR/tree-${GAME}-${TARGET_TREE}.json" "$STAGE/mods.json" "$STAGE/extracted" "$BUNDLE"
 "$DATA_GEN_BIN" merge-extracted-tables "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
 
 if [[ "$GAME" == "poe1" ]]; then

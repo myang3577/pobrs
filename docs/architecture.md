@@ -307,6 +307,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `PearlOfTsoatha`: the support gems of that ring, which upstream makes in code. The trade search
   loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
+- **Hand-written game data sources (`data-src/`)**: `data-src/<game>/` holds pobrs-owned unique item
+  texts (`uniques/*.txt`, including frozen legacy `Variant: Pre ...` lines), rare templates
+  (`rares.txt`), and small rule tables (`poe1/foulborn.toml`, `poe1/uniques/special/`,
+  `poe2/uniques/special/keystones.toml`). `pob-data-gen build-uniques` builds `uniques`, `rares`,
+  `viscera`, and `foulborn` in Rust from `data-src/`, the target passive tree JSON, and the
+  extracted modifier and Viscera tables, with no Lua or upstream path.
 - **Game data tables from the game files**: tables listed in `extracted_tables` of
   `docs/upstream-pins.toml` (`bases`, `mods`, `costs`, `flavour_text`, `essence`, PoE 2
   `liquid_emotions`, `stat_descriptions`, PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and

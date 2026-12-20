@@ -289,7 +289,9 @@ fn write_tables(
         "rares".to_owned(),
         serde_json::to_value(rares).map_err(|err| format!("failed to encode rares: {err}"))?,
     );
-    if !viscera.is_empty() {
+    if viscera.is_empty() {
+        object.remove("viscera");
+    } else {
         object.insert(
             "viscera".to_owned(),
             serde_json::to_value(viscera)

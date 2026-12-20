@@ -2,6 +2,9 @@
 
 Game data and art (c) Grinding Gear Games.
 
+The compiled bundles in `data/` and the hand-written source files in `data-src/` derive from Path of
+Building Community under the MIT license below.
+
 ## Path of Building Community
 
 ```text
