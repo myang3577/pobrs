@@ -15,6 +15,7 @@ use crate::settings::data_load::LoadedGameData;
 use crate::settings::store::SettingsStore;
 use crate::{BuildRevision, BuildSession};
 
+pub mod atlas;
 mod changes;
 #[cfg(test)]
 mod tests;

@@ -23,6 +23,7 @@ pub use error::SessionError;
 pub use import::BuildImportSummary;
 use library::Library;
 use sessions::ChangeListeners;
+pub use sessions::atlas::{self, AtlasSession, AtlasSnapshot};
 pub use sessions::{
     ChangeSource, SessionChange, SessionEntry, SessionId, SessionIdError, SessionKind, Sessions,
 };

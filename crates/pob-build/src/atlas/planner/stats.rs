@@ -1,0 +1,309 @@
+//! Stat-total aggregation for allocated Atlas passive nodes.
+//!
+//! Ordering rule:
+//! - Aggregated stat lines in [`AtlasStatTotals::stats`] are sorted **alphabetically** (ASCII
+//!   case-insensitive on the rendered text, with exact lexicographical text as tie-breaker).
+//! - Allocated keystones in [`AtlasStatTotals::keystones`] are listed separately and sorted
+//!   **alphabetically** by name (ASCII case-insensitive, with `node_id` as tie-breaker).
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use pob_data_gen::tree::{AtlasTreeData, NodeKind};
+
+use super::super::AtlasLoadout;
+
+/// One aggregated stat line in [`AtlasStatTotals`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AtlasStatLine {
+    /// Rendered stat line with summed numeric values when merged.
+    pub text: String,
+    /// Number of allocated stat lines merged into this entry (`1` if unique).
+    pub count: usize,
+}
+
+/// One allocated Atlas keystone listed separately from aggregated stat totals.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AtlasKeystone {
+    /// Keystone node ID.
+    pub node_id: u32,
+    /// Keystone display name.
+    pub name: String,
+    /// Raw stat lines of the keystone.
+    pub stats: Vec<String>,
+}
+
+/// Aggregated stat totals and allocated keystones for an Atlas loadout.
+///
+/// Both `stats` and `keystones` use deterministic alphabetical ordering (ASCII case-insensitive,
+/// with exact text / `node_id` tie-breaking).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AtlasStatTotals {
+    /// Aggregated non-keystone stat lines, sorted alphabetically.
+    pub stats: Vec<AtlasStatLine>,
+    /// Allocated keystones, listed separately and sorted alphabetically by name.
+    pub keystones: Vec<AtlasKeystone>,
+}
+
+/// Exact decimal number extracted from a stat line (`mantissa * 10^-decimals`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct StatNumber {
+    mantissa: i128,
+    decimals: u32,
+    explicit_plus: bool,
+}
+
+struct ParsedStatLine<'a> {
+    original: &'a str,
+    literals: Vec<String>,
+    numbers: Vec<StatNumber>,
+}
+
+/// Computes aggregated stat totals and allocated keystones for `loadout` against `data`.
+///
+/// Allocated choice nodes contribute their chosen effect's stat lines (unchosen choice nodes
+/// contribute no lines). Lines whose text matches after replacing each number with a placeholder
+/// are merged by summing corresponding numbers in exact decimal arithmetic when every line in the
+/// group has the same number count; otherwise lines are kept as they are.
+#[must_use]
+pub fn stat_totals(data: &AtlasTreeData, loadout: &AtlasLoadout) -> AtlasStatTotals {
+    let mut keystones = Vec::new();
+    let mut raw_lines: Vec<&str> = Vec::new();
+
+    for &node_id in &loadout.nodes {
+        if node_id == data.start_node || data.is_decorative_mastery(node_id) {
+            continue;
+        }
+        let Some(node) = data.tree.node(node_id) else {
+            continue;
+        };
+        if node.kind == NodeKind::Mastery {
+            continue;
+        }
+        if node.kind == NodeKind::Keystone {
+            keystones.push(AtlasKeystone {
+                node_id: node.id,
+                name: node.name.clone(),
+                stats: node.stats.clone(),
+            });
+            continue;
+        }
+        if node.variants.is_empty() {
+            raw_lines.extend(node.stats.iter().map(String::as_str));
+        } else if let Some(variant) = loadout
+            .choices
+            .get(&node_id)
+            .and_then(|&effect| node.variant(effect))
+        {
+            raw_lines.extend(variant.stats.iter().map(String::as_str));
+        }
+    }
+
+    let mut stats = aggregate_stat_lines(&raw_lines);
+    stats.sort_by(|a, b| {
+        a.text
+            .to_ascii_lowercase()
+            .cmp(&b.text.to_ascii_lowercase())
+            .then_with(|| a.text.cmp(&b.text))
+    });
+    keystones.sort_by(|a, b| {
+        a.name
+            .to_ascii_lowercase()
+            .cmp(&b.name.to_ascii_lowercase())
+            .then_with(|| a.node_id.cmp(&b.node_id))
+    });
+
+    AtlasStatTotals { stats, keystones }
+}
+
+fn aggregate_stat_lines(lines: &[&str]) -> Vec<AtlasStatLine> {
+    let mut groups: BTreeMap<Vec<String>, Vec<ParsedStatLine<'_>>> = BTreeMap::new();
+    for &line in lines {
+        let parsed = parse_stat_line(line);
+        groups
+            .entry(parsed.literals.clone())
+            .or_default()
+            .push(parsed);
+    }
+
+    let mut out = Vec::with_capacity(groups.len());
+    for (literals, group) in groups {
+        if let Some(merged) = merge_group(&literals, &group) {
+            out.push(merged);
+        } else {
+            for entry in group {
+                out.push(AtlasStatLine {
+                    text: entry.original.to_owned(),
+                    count: 1,
+                });
+            }
+        }
+    }
+    out
+}
+
+fn merge_group(literals: &[String], group: &[ParsedStatLine<'_>]) -> Option<AtlasStatLine> {
+    let first = group.first()?;
+    if group.len() == 1 {
+        return Some(AtlasStatLine {
+            text: first.original.to_owned(),
+            count: 1,
+        });
+    }
+    let num_count = first.numbers.len();
+    if !group.iter().all(|entry| entry.numbers.len() == num_count) {
+        return None;
+    }
+    if num_count == 0 {
+        return Some(AtlasStatLine {
+            text: first.original.to_owned(),
+            count: group.len(),
+        });
+    }
+
+    let mut text = String::new();
+    for (slot, literal) in literals.iter().enumerate().take(num_count) {
+        text.push_str(literal);
+        let summed = sum_column(group, slot)?;
+        format_number(&mut text, summed);
+    }
+    text.push_str(&literals[num_count]);
+    Some(AtlasStatLine {
+        text,
+        count: group.len(),
+    })
+}
+
+fn sum_column(group: &[ParsedStatLine<'_>], slot: usize) -> Option<StatNumber> {
+    let max_decimals = group
+        .iter()
+        .map(|entry| entry.numbers[slot].decimals)
+        .max()
+        .unwrap_or(0);
+    let explicit_plus = group.iter().any(|entry| entry.numbers[slot].explicit_plus);
+
+    let mut total: i128 = 0;
+    for entry in group {
+        let number = entry.numbers[slot];
+        let factor = 10_i128.checked_pow(max_decimals - number.decimals)?;
+        let scaled = number.mantissa.checked_mul(factor)?;
+        total = total.checked_add(scaled)?;
+    }
+
+    Some(StatNumber {
+        mantissa: total,
+        decimals: max_decimals,
+        explicit_plus,
+    })
+}
+
+fn format_number(out: &mut String, number: StatNumber) {
+    if number.mantissa > 0 && number.explicit_plus {
+        out.push('+');
+    } else if number.mantissa < 0 {
+        out.push('-');
+    }
+    let abs = number.mantissa.unsigned_abs();
+    if number.decimals == 0 {
+        let _ = write!(out, "{abs}");
+        return;
+    }
+    let scale = 10_u128.pow(number.decimals);
+    let whole = abs / scale;
+    let frac = abs % scale;
+    if frac == 0 {
+        let _ = write!(out, "{whole}");
+        return;
+    }
+    let width = number.decimals as usize;
+    let frac_str = format!("{frac:0width$}");
+    let trimmed = frac_str.trim_end_matches('0');
+    let _ = write!(out, "{whole}.{trimmed}");
+}
+
+/// Splits a stat line into literal segments around signed/unsigned decimal numbers.
+///
+/// A leading `+` or `-` is treated as part of a number only when immediately followed by an ASCII
+/// digit and not immediately preceded by an ASCII digit or `.` (so ranges like `Tier 1-15` keep
+/// `-` as a literal separator and suffixes like `Tier 14+` keep `+` as a literal suffix).
+fn parse_stat_line(line: &str) -> ParsedStatLine<'_> {
+    let bytes = line.as_bytes();
+    let mut literals = Vec::new();
+    let mut numbers = Vec::new();
+    let mut cursor = 0;
+    let mut i = 0;
+
+    while i < bytes.len() {
+        let Some((end, number)) = try_parse_number(line, i) else {
+            i += 1;
+            continue;
+        };
+        literals.push(line[cursor..i].to_owned());
+        numbers.push(number);
+        cursor = end;
+        i = end;
+    }
+    literals.push(line[cursor..].to_owned());
+
+    ParsedStatLine {
+        original: line,
+        literals,
+        numbers,
+    }
+}
+
+fn parse_sign(bytes: &[u8], start: usize) -> Option<(usize, bool, bool)> {
+    if matches!(bytes[start], b'+' | b'-') {
+        let prev_is_num_char =
+            start > 0 && (bytes[start - 1].is_ascii_digit() || bytes[start - 1] == b'.');
+        let next_is_digit = bytes.get(start + 1).is_some_and(u8::is_ascii_digit);
+        if prev_is_num_char || !next_is_digit {
+            return None;
+        }
+        return Some((start + 1, bytes[start] == b'-', bytes[start] == b'+'));
+    }
+    bytes[start]
+        .is_ascii_digit()
+        .then_some((start, false, false))
+}
+
+fn scan_digits(bytes: &[u8], mut pos: usize) -> usize {
+    while pos < bytes.len() && bytes[pos].is_ascii_digit() {
+        pos += 1;
+    }
+    pos
+}
+
+fn try_parse_number(line: &str, start: usize) -> Option<(usize, StatNumber)> {
+    let bytes = line.as_bytes();
+    let (int_start, negative, explicit_plus) = parse_sign(bytes, start)?;
+    let mut pos = scan_digits(bytes, int_start);
+    let int_part = &line[int_start..pos];
+
+    let mut frac_part = "";
+    if bytes.get(pos) == Some(&b'.') && bytes.get(pos + 1).is_some_and(u8::is_ascii_digit) {
+        let frac_start = pos + 1;
+        pos = scan_digits(bytes, frac_start);
+        frac_part = &line[frac_start..pos];
+    }
+
+    let decimals = u32::try_from(frac_part.len()).ok()?;
+    let mut mantissa: i128 = 0;
+    for byte in int_part.bytes().chain(frac_part.bytes()) {
+        mantissa = mantissa
+            .checked_mul(10)?
+            .checked_add(i128::from(byte - b'0'))?;
+    }
+    if negative {
+        mantissa = mantissa.checked_neg()?;
+    }
+
+    Some((
+        pos,
+        StatNumber {
+            mantissa,
+            decimals,
+            explicit_plus,
+        },
+    ))
+}
