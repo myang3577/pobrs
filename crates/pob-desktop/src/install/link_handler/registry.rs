@@ -4,8 +4,8 @@
 
 use std::path::Path;
 
-/// The protocol name that the `pobrs` installer writes.
-const PROTOCOL_NAME: &str = "URL:com.myang3577.pobrs protocol";
+#[cfg(test)]
+mod tests;
 
 /// One string value of the registry under `HKEY_CURRENT_USER`.
 #[derive(Debug, PartialEq, Eq)]
@@ -26,7 +26,7 @@ pub(super) fn scheme_values(exe: &Path, scheme: &str) -> [RegistryValue; 4] {
         RegistryValue {
             key: key.clone(),
             name: "",
-            data: PROTOCOL_NAME.to_owned(),
+            data: format!("URL:{scheme}"),
         },
         RegistryValue {
             key: key.clone(),

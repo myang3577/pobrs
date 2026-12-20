@@ -1,0 +1,217 @@
+//! Offline fixture tests for the `PoE` 2 trade query-mod generator.
+
+use std::collections::BTreeMap;
+
+use super::super::api::TradeSiteCategory;
+use super::super::{QueryModEntry, poe2};
+use super::{exported_mod, stat, test_base};
+use crate::extract::data_files::runes::RuneTradeSlot;
+use crate::extract::mods::ExportedMod;
+use crate::extract::small::essence::{EssenceEntry, EssenceTable};
+use crate::game_data::BaseItemDef;
+
+fn poe2_pools() -> BTreeMap<&'static str, BTreeMap<String, ExportedMod>> {
+    let mut reduced_mod = exported_mod(
+        Some("Suffix"),
+        &["(14-22)% reduced Movement Speed Penalty while Readied"],
+        &[10.0],
+        "Penalty",
+        &[("sword", 1)],
+    );
+    reduced_mod.trade_hashes.insert(
+        227_374_493,
+        vec!["(14-22)% reduced Movement Speed Penalty while Readied".to_owned()],
+    );
+    let mut ring_imp = exported_mod(None, &["+20% to Maximum Quality"], &[20.0], "MaxQual", &[]);
+    ring_imp
+        .trade_hashes
+        .insert(2_039_822_488, vec!["+20% to Maximum Quality".to_owned()]);
+    let mut bow_imp = exported_mod(
+        None,
+        &["+20% to Maximum Quality", "50% reduced Projectile Range"],
+        &[20.0, 21.0],
+        "BowMaxQual",
+        &[],
+    );
+    bow_imp
+        .trade_hashes
+        .insert(2_039_822_488, vec!["+20% to Maximum Quality".to_owned()]);
+    bow_imp.trade_hashes.insert(
+        3_398_402_065,
+        vec!["50% reduced Projectile Range".to_owned()],
+    );
+    BTreeMap::from([
+        (
+            "ModVeiled",
+            BTreeMap::from([("UlamanSword".to_owned(), reduced_mod)]),
+        ),
+        (
+            "ModItemExclusive",
+            BTreeMap::from([
+                ("BowImplicitMaxQual".to_owned(), bow_imp),
+                ("RingImplicitMaxQual".to_owned(), ring_imp),
+            ]),
+        ),
+    ])
+}
+
+fn poe2_categories() -> Vec<TradeSiteCategory> {
+    vec![
+        TradeSiteCategory {
+            id: "explicit".to_owned(),
+            entries: vec![stat(
+                "explicit.stat_227374493",
+                "#% increased Movement Speed Penalty while Readied",
+            )],
+        },
+        TradeSiteCategory {
+            id: "implicit".to_owned(),
+            entries: vec![
+                stat("implicit.stat_2039822488", "+#% to Maximum Quality"),
+                stat("implicit.stat_3398402065", "#% increased Projectile Range"),
+            ],
+        },
+        TradeSiteCategory {
+            id: "enchant".to_owned(),
+            entries: vec![stat("enchant.stat_2954116742|999", "Allocates Beef")],
+        },
+        TradeSiteCategory {
+            id: "rune".to_owned(),
+            entries: vec![stat("rune.stat_4220027924", "#% to Cold Resistance")],
+        },
+    ]
+}
+
+/// Owned `PoE` 2 generator inputs that each test can change before it runs the generator.
+struct Poe2Fixture {
+    pools: BTreeMap<&'static str, BTreeMap<String, ExportedMod>>,
+    bases: Vec<BaseItemDef>,
+    essences: EssenceTable,
+    rune_slots: BTreeMap<String, Vec<RuneTradeSlot>>,
+    categories: Vec<TradeSiteCategory>,
+}
+
+impl Poe2Fixture {
+    fn new() -> Result<Self, String> {
+        let mut pools = poe2_pools();
+        let item_pool = pools.entry("ModItem").or_default();
+        for name in [
+            "EssencePercentStrength1",
+            "EssencePercentDexterity1",
+            "EssencePercentIntelligence1",
+        ] {
+            item_pool.insert(
+                name.to_owned(),
+                exported_mod(Some("Suffix"), &[], &[], "Attribute", &[]),
+            );
+        }
+        for name in ["ModCorrupted", "ModJewel", "ModFlask", "ModCharm"] {
+            pools.entry(name).or_default();
+        }
+        Ok(Self {
+            pools,
+            bases: vec![
+                test_base(
+                    "Ring1",
+                    "Breach Ring",
+                    "Ring",
+                    None,
+                    &["ring"],
+                    Some("+20% to Maximum Quality"),
+                )?,
+                test_base(
+                    "Sword1",
+                    "Great Sword",
+                    "Two Hand Sword",
+                    None,
+                    &["sword"],
+                    None,
+                )?,
+            ],
+            essences: BTreeMap::new(),
+            rune_slots: BTreeMap::from([(
+                "Iron Rune".to_owned(),
+                vec![RuneTradeSlot {
+                    slot: "armour".to_owned(),
+                    has_lines: true,
+                    trade_hashes: BTreeMap::from([(
+                        4_220_027_924,
+                        vec!["+14% to Cold Resistance".to_owned()],
+                    )]),
+                }],
+            )]),
+            categories: poe2_categories(),
+        })
+    }
+
+    fn generate(&self) -> Result<BTreeMap<String, BTreeMap<String, QueryModEntry>>, String> {
+        poe2::generate_from_inputs(&poe2::Poe2Inputs {
+            pools: &self.pools,
+            bases: &self.bases,
+            essences: &self.essences,
+            rune_slots: &self.rune_slots,
+            categories: &self.categories,
+        })
+    }
+}
+
+#[test]
+fn generates_poe2_query_mods_from_fixtures() -> Result<(), String> {
+    let groups = Poe2Fixture::new()?.generate()?;
+
+    let penalty = &groups["Explicit"]["227374493"];
+    assert!(penalty.invert_on_negative);
+    assert_eq!(penalty.ranges["2HSword"], [-22.0, -14.0]);
+    assert!(groups["Implicit"].contains_key("2039822488"));
+    assert!(!groups["Implicit"].contains_key("3398402065"));
+    assert_eq!(groups["AllocatesXEnchant"]["999"].text, "Allocates Beef");
+    let cold_rune = &groups["Rune"]["4220027924"];
+    assert!(cold_rune.use_positive_sign);
+    assert_eq!(cold_rune.ranges["Chest"], [14.0, 14.0]);
+    Ok(())
+}
+
+#[test]
+fn rejects_missing_or_empty_poe2_trade_stat_categories() -> Result<(), String> {
+    let mut fixture = Poe2Fixture::new()?;
+    fixture.categories.retain(|category| category.id != "rune");
+    let err = fixture.generate().err();
+    assert!(err.is_some_and(|e| e.contains("no \"rune\" category")));
+
+    let mut fixture = Poe2Fixture::new()?;
+    for category in &mut fixture.categories {
+        if category.id == "enchant" {
+            category.entries.clear();
+        }
+    }
+    let err = fixture.generate().err();
+    assert!(err.is_some_and(|e| e.contains("\"enchant\" is empty")));
+    Ok(())
+}
+
+#[test]
+fn rejects_unknown_poe2_essence_mods_and_missing_pools() -> Result<(), String> {
+    let mut fixture = Poe2Fixture::new()?;
+    if let Some(pool) = fixture.pools.get_mut("ModItem") {
+        pool.remove("EssencePercentDexterity1");
+    }
+    let err = fixture.generate().err();
+    assert!(err.is_some_and(|e| e.contains("'EssencePercentDexterity1'")));
+
+    let mut fixture = Poe2Fixture::new()?;
+    fixture.essences.insert(
+        "Metadata/Items/Currency/CurrencyPerfectEssenceBody".to_owned(),
+        EssenceEntry {
+            name: "Perfect Essence of the Body".to_owned(),
+            mods: BTreeMap::from([("Ring".to_owned(), "Renamed1".to_owned())]),
+        },
+    );
+    let err = fixture.generate().err();
+    assert!(err.is_some_and(|e| e.contains("mod 'Renamed1' is not in ModItem")));
+
+    let mut fixture = Poe2Fixture::new()?;
+    fixture.pools.remove("ModCharm");
+    let err = fixture.generate().err();
+    assert!(err.is_some_and(|e| e.contains("no ModCharm pool")));
+    Ok(())
+}

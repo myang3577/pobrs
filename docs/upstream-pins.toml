@@ -11,9 +11,8 @@
 # when the pins do not list `bases` or PoE 2 `runes`.
 # `tree_art` is the tag of `tree_art_repo` (GGG's passive tree export) that holds the tree sheets of
 # a tree version, as `<version>=<tag>`. The asset and tree exports download it. The tree export
-# also uses this tag for PoE 1 ruthless and alternate variants listed in `trees`. Other tree
-# bundles are frozen. The assets without a tag come from upstream: the PoE 1 sheets and
-# standalone images of `TreeData/`, and the PoE 2 texture arrays.
+# also uses this tag for PoE 1 ruthless and alternate variants listed in `trees`. Tree versions
+# without a tag stay frozen in `data/` (bundles and historical tree art).
 
 [poe1]
 repo = "PathOfBuildingCommunity/PathOfBuilding"

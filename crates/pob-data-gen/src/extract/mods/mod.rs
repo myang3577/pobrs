@@ -14,32 +14,35 @@ use serde::Serialize;
 
 use super::descriptions::csd::StatDescriptorTable;
 use super::tables::{col_key_list, col_str};
-use crate::assets::game_files::GameInstall;
+use crate::assets::game_files::{GameInstall, OpenInstall};
 
 #[derive(Serialize)]
-pub(super) struct ExtractedMods {
-    pools: BTreeMap<&'static str, BTreeMap<String, ExportedMod>>,
+pub(in crate::extract) struct ExtractedMods {
+    pub(in crate::extract) pools: BTreeMap<&'static str, BTreeMap<String, ExportedMod>>,
     scalability: BTreeMap<String, Vec<scalability::Rule>>,
 }
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ExportedMod {
+pub(in crate::extract) struct ExportedMod {
     #[serde(rename = "type")]
-    kind: Option<String>,
-    affix: String,
-    lines: Vec<String>,
-    stat_order: Vec<f64>,
-    level: i32,
-    group: String,
-    weight_key: Vec<String>,
-    weight_val: Vec<i32>,
-    weight_multiplier_key: Vec<String>,
-    weight_multiplier_val: Vec<i32>,
-    tags: Vec<String>,
-    mod_tags: Vec<String>,
-    unscalable: bool,
-    node_type: Option<i32>,
+    pub(in crate::extract) kind: Option<String>,
+    pub(in crate::extract) affix: String,
+    pub(in crate::extract) lines: Vec<String>,
+    pub(in crate::extract) stat_order: Vec<f64>,
+    pub(in crate::extract) level: i32,
+    pub(in crate::extract) group: String,
+    pub(in crate::extract) weight_key: Vec<String>,
+    pub(in crate::extract) weight_val: Vec<i32>,
+    pub(in crate::extract) weight_multiplier_key: Vec<String>,
+    pub(in crate::extract) weight_multiplier_val: Vec<i32>,
+    pub(in crate::extract) tags: Vec<String>,
+    pub(in crate::extract) mod_tags: Vec<String>,
+    pub(in crate::extract) unscalable: bool,
+    pub(in crate::extract) node_type: Option<i32>,
+    /// Trade stat hash -> described lines (`PoE` 2 `tradeHashes` of `Export/Scripts/mods.lua`).
+    #[serde(skip)]
+    pub(in crate::extract) trade_hashes: BTreeMap<u32, Vec<String>>,
 }
 
 struct ModRow {
@@ -125,6 +128,14 @@ impl ExportedMod {
 
 pub(super) fn extract_mods(game: Game, install: &GameInstall) -> Result<ExtractedMods, String> {
     let open = install.open(game)?;
+    extract_mods_from_open(&open)
+}
+
+/// Extracts modifier pools and scalability from an already-opened game install.
+pub(in crate::extract) fn extract_mods_from_open(
+    open: &OpenInstall,
+) -> Result<ExtractedMods, String> {
+    let game = open.game;
     let extractor = pools::ModExtractor::load(game, &open.files, &open.schema)?;
     let path = match game {
         Game::Poe1 => "Metadata/StatDescriptions/stat_descriptions.csd",

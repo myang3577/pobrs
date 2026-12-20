@@ -8,8 +8,10 @@ use pob_game_files::{ColumnType, DatColumn, DatTable, Value};
 use pob_core::Game;
 
 use super::super::dat::Dat;
+use super::super::encode::{self, EncodedSkills};
 use super::super::gem_list::GemList;
-use super::super::template::{Directives, process_template};
+use super::super::rules::GlobalTables;
+use super::super::template::{Directives, Template};
 
 /// The table builders and cell values of the tests.
 pub(super) mod prelude {
@@ -159,16 +161,34 @@ pub(super) fn zeros(names: &[&str]) -> Vec<Value> {
     names.iter().map(|_| i(0)).collect()
 }
 
-/// The skill file of `template` and the gem list, as the export writes them.
+/// Export the synthetic tables and the authored template through the production encoder.
 pub(super) fn export(
     game: Game,
     template: &str,
     directives: &mut impl Directives,
     dat: &Dat,
     list: &GemList,
-) -> Result<(String, String), String> {
-    let skills = process_template(game, template, directives)?;
-    Ok((skills, directives.gems().write_list(dat, list)?))
+) -> Result<EncodedSkills, String> {
+    let data_src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data-src");
+    let globals = GlobalTables::read(&data_src, game)?;
+    let mut skills = Template::new(&globals);
+    skills.read(std::path::Path::new("fixture.txt"), template, directives)?;
+    encode::encode(
+        game,
+        &globals,
+        directives.gems().read_list(dat, list)?,
+        skills.finish(),
+    )
+}
+
+pub(super) fn assert_export(actual: &EncodedSkills, expected: &str) -> Result<(), String> {
+    let bytes = super::super::cli::json_bytes(actual)?;
+    let actual: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|err| err.to_string())?;
+    let expected: serde_json::Value =
+        serde_json::from_str(expected).map_err(|err| err.to_string())?;
+    assert_eq!(actual, expected);
+    Ok(())
 }
 
 /// The `SkillGems` columns that both exports read, with the gem effect list `effects`.

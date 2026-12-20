@@ -5,6 +5,7 @@ Unified Rust and GPUI desktop rewrite of Path of Building for Path of Exile 1 an
 ## Capabilities
 
 `pobrs` is one native GPUI desktop app for both games. It switches between PoE 1 and PoE 2 in place.
+It runs on macOS and Windows.
 
 - Import and export of builds (share codes, links to build sites, and XML), with undo and redo,
   and saved builds in folders. Share uploads a build code to pobb.in and copies the link.
@@ -122,12 +123,41 @@ task clean      # remove build artifacts
 ## CI overview
 
 - CI: `.github/workflows/ci.yml`
-  - `Check and test` runs `repoctl check` and `task test`. It runs `task build` on pushes to `main`
-    and on manual runs.
-- Release: `.github/workflows/release.yml`
-  - `Build desktop bundle` packages the `pobrs` desktop app with `cargo-packager` (`task package`) on
-    macOS (`.app` and `.dmg`), Windows (NSIS installer), and Linux (`.deb` and `.AppImage`),
-    bundling the committed `data/` and registering the `pob://` and `pob2://` URL schemes.
+  - `Check and test` runs `repoctl check` and `task test` on macOS. It runs `task build` on pushes
+    to `main` and on manual runs.
+  - `Clippy on Windows` runs `cargo clippy` on the whole workspace on Windows, so Windows-only
+    code is checked before release. It runs no tests.
+  - Superseded runs cancel on PR branches and run to completion on `main`.
+- PR title: `.github/workflows/pr-title.yml`
+  - `Conventional PR title` fails when a PR title is not a conventional commit. Squash merges
+    use the title as the commit title, and `release-please` reads it.
+- Release automation: `.github/workflows/release-please.yml`
+  - Runs `release-please` on pushes to `main`. When a release PR merges, it tags the release,
+    creates the GitHub Release, and calls `.github/workflows/release.yml`.
+- Release build: `.github/workflows/release.yml`
+  - Reusable workflow (and manual `workflow_dispatch`) that packages `pobrs` with `cargo-packager`
+    (`task package`) on macOS arm64 (`.dmg`) and Windows x64 (NSIS installer), bundling the
+    committed `data/` and registering the `pob://` and `pob2://` URL schemes.
+  - When a `tag` input is set, it attaches both installers to that GitHub Release. Manual runs
+    without a tag upload workflow artifacts only.
+
+## Releases
+
+Releases are automated with `release-please` (`release-please-config.json` and
+`.release-please-manifest.json`).
+
+- On each push to `main`, `release-please` opens or updates a release PR that bumps the workspace
+  version in `Cargo.toml` and `Cargo.lock` and updates `CHANGELOG.md`.
+- Merge the release PR to cut a release: `release-please` tags the commit, publishes the GitHub
+  Release with changelog notes, and builds and attaches the macOS arm64 `.dmg` and Windows x64
+  NSIS installer.
+- Pull request titles must use Conventional Commits (`feat:`, `fix:`, `perf:`, `revert:`,
+  `chore:`, `docs:`, `ci:`, and so on), because squash merges use the PR title as the commit
+  message on `main`.
+- Versions stay on `0.x` until a manual `1.0.0` bump: breaking changes and `feat:` commits bump
+  the minor version, and `fix:` commits bump the patch version.
+- To force a specific version (for example `1.0.0`), include `Release-As: 1.0.0` in a commit body
+  on `main`.
 
 ## Repository checks
 

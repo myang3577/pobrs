@@ -11,7 +11,7 @@ use serde_json::Value;
 use super::cluster_jewels::extract_cluster_jewels;
 use super::crucible::extract_crucible_mods;
 use super::enchantments::extract_enchantments;
-use super::legion::{ExtractedLegion, extract_legion};
+use super::legion::extract_legion;
 use super::tattoos::extract_tattoos;
 use crate::assets::game_files::GameInstall;
 use crate::extract::cli::replace_json_table;
@@ -22,7 +22,7 @@ use crate::extract::data_parity::jewels::{
 };
 use crate::extract::pins::{ExtractedTable, Pin};
 use crate::extract::tables::open_game_install;
-use crate::game_data::{ClusterJewelDef, CrucibleMod, EnchantmentCatalog, TattooDef};
+use crate::game_data::{ClusterJewelDef, CrucibleMod, EnchantmentCatalog, LegionSource, TattooDef};
 
 /// The `PoE` 1 tables that the bundle merge takes from the game files.
 const POE1_TABLES: [ExtractedTable; 4] = [
@@ -83,7 +83,7 @@ pub(in crate::extract) fn check_jewel_table_parity(
                 check_tattoos_parity(&extracted, &upstream, ledger, repo)
             }
             ExtractedTable::Legion => {
-                let upstream: ExtractedLegion = read_json_file(upstream_path, label)?;
+                let upstream: LegionSource = read_json_file(upstream_path, label)?;
                 let extracted = extract_legion(game, &files, &schema)?;
                 check_legion_parity(
                     game,

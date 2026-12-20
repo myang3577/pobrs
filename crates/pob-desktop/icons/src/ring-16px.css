@@ -1,0 +1,4 @@
+/* At 16 px the 5.5-unit ring of the design blurs into the plate. A thicker stroke keeps it visible. */
+#ring {
+  stroke-width: 8;
+}

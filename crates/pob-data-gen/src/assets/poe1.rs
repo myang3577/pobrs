@@ -1,88 +1,33 @@
-//! `PoE 1` visual asset exporter: the tree sheets of GGG's `skilltree-export` for each tree
-//! version with a `tree_art` tag, the tree sheets of upstream for the other versions, the UI
-//! images of the game files, and the legion art, other UI icons, oils, and portraits of upstream.
+//! `PoE 1` visual asset exporter: tree sheets from GGG's `skilltree-export` for each tree version
+//! with a `tree_art` tag (and its ruthless/alternate variants), UI images from the local game
+//! install, and frozen historical trees, legion art, oils, shared tree art, conqueror rings,
+//! portraits, and non-game UI icons preserved from `data/assets/poe1/`.
 
 mod conqueror_rings;
-mod image_size;
 mod skilltree_export;
-mod standalone_art;
 mod ui_files;
-mod upstream_sheets;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
-use serde::Deserialize;
 
-use self::conqueror_rings::export_conqueror_rings;
+use self::conqueror_rings::check_conqueror_rings;
 use self::skilltree_export::export_ggg_tree_sheets;
-use self::standalone_art::add_standalone_art;
 pub use self::ui_files::poe1_ui_files;
-use self::upstream_sheets::export_upstream_tree_sheets;
 
-use super::export::{copy_dir_images, copy_file, sorted_dir_images};
-use super::manifest::{ExtraTreeImage, GameAssetManifest, SpriteRect, TreeSprites, TreeVersionArt};
+use super::export::frozen::{FrozenCopier, load_frozen_poe1_legion_sprites, preserve_frozen_tree};
+use super::export::{ExportAssetsConfig, copy_file};
+use super::manifest::{GameAssetManifest, SpriteRect, TreeSprites, TreeVersionArt};
 use super::required::{TreeArtFormat, check_tree_sprites};
 use crate::assets::game_files::{OpenInstall, UiImages, export_ui_files};
 
-/// Prefixes of root `src/TreeData/*.png` files exported as standalone shared tree art.
-const SHARED_TREE_PREFIXES: &[&str] = &[
-    "Ascendancy",
-    "Azmeri",
-    "Background",
-    "Blighted",
-    "Charm",
-    "Cluster",
-    "GroupBackground",
-    "JewelFrame",
-    "JewelSocket",
-    "LineConnector",
-    "PS",
-    "imgPS",
-];
-
-#[derive(Deserialize)]
-struct RawSpriteCoord {
-    x: u32,
-    y: u32,
-    w: u32,
-    h: u32,
-}
-
-/// A sheet of upstream `sprites.lua`, `tree.lua`, or `TreeData/legion/tree-legion.lua`.
-#[derive(Deserialize)]
-struct RawPoe1Sheet {
-    filename: String,
-    #[serde(default)]
-    w: u32,
-    #[serde(default)]
-    h: u32,
-    #[serde(default)]
-    coords: BTreeMap<String, RawSpriteCoord>,
-}
-
-/// The upstream art of one tree version.
-#[derive(Deserialize)]
-struct RawPoe1Tree {
-    /// The upstream sprite sheets of a version without a GGG export.
-    #[serde(default)]
-    sprites: Option<BTreeMap<String, RawPoe1Sheet>>,
-    /// The class illustrations of a version without a GGG export.
-    #[serde(default)]
-    extra_images: Vec<ExtraTreeImage>,
-    /// The names of the standalone images that upstream draws the frames and backgrounds with.
-    assets: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct RawPoe1Assets {
-    upstream_commit: String,
-    /// The art of each exported tree version, keyed by version.
-    trees: BTreeMap<String, RawPoe1Tree>,
-    /// The art of `TreeData/legion/`, which every tree version draws.
-    #[serde(default)]
-    legion_sprites: BTreeMap<String, Vec<RawPoe1Sheet>>,
+/// A sprite rectangle in sheet pixels from GGG `skilltree-export`.
+pub(super) struct RawSpriteCoord {
+    pub(super) x: u32,
+    pub(super) y: u32,
+    pub(super) w: u32,
+    pub(super) h: u32,
 }
 
 /// Strips the `URL` path and query string from a sheet file name.
@@ -132,6 +77,30 @@ fn parse_tree_version_prefix(name: &str) -> Option<(u32, u32)> {
     Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
 }
 
+/// Resolves `version` to its GGG `skilltree-export` directory and tree JSON filename, when
+/// `tree_art` has an entry for `version` or (for ruthless/alternate variants) its base version.
+fn resolve_ggg_export<'a>(
+    version: &str,
+    tree_art: &'a BTreeMap<String, PathBuf>,
+) -> Option<(&'a Path, &'static str)> {
+    const VARIANTS: [(&str, &str); 3] = [
+        ("_ruthless_alternate", "ruthless-alternate.json"),
+        ("_ruthless", "ruthless.json"),
+        ("_alternate", "alternate.json"),
+    ];
+    if let Some(dir) = tree_art.get(version) {
+        return Some((dir.as_path(), "data.json"));
+    }
+    for (suffix, json_file) in VARIANTS {
+        if let Some(base) = version.strip_suffix(suffix)
+            && let Some(dir) = tree_art.get(base)
+        {
+            return Some((dir.as_path(), json_file));
+        }
+    }
+    None
+}
+
 /// The sprites of one tree version, while its sheets are copied into `<out_dir>/tree/<version>/`.
 struct TreeSheetCopy<'a> {
     version: &'a str,
@@ -170,173 +139,70 @@ impl<'a> TreeSheetCopy<'a> {
     }
 }
 
-/// Exports the sheets of tree `version`: from `ggg_export` when the version has a `tree_art` tag,
-/// else from upstream. Returns the sprites and the class illustrations.
-fn export_tree_version_sheets(
-    version: &str,
-    raw_tree: &RawPoe1Tree,
-    ggg_export: Option<&Path>,
-    pob_src: &Path,
-    out_dir: &Path,
-) -> Result<(TreeSprites, Vec<ExtraTreeImage>), String> {
-    match (ggg_export, &raw_tree.sprites) {
-        (Some(export_dir), None) => export_ggg_tree_sheets(version, export_dir, out_dir),
-        (None, Some(sheets)) => Ok((
-            export_upstream_tree_sheets(version, sheets, pob_src, out_dir)?,
-            raw_tree.extra_images.clone(),
-        )),
-        _ => Err(format!(
-            "PoE 1 tree {version} must have exactly one of a GGG export and upstream sprites"
-        )),
-    }
-}
-
-fn copy_legion_sheet_once(
-    base: &str,
-    legion_src_dir: &Path,
-    legion_dst_dir: &Path,
-    copied: &mut HashSet<String>,
-) -> Result<(), String> {
-    if !copied.insert(base.to_owned()) {
-        return Ok(());
-    }
-    let src = legion_src_dir.join(base);
-    if !src.is_file() {
-        return Err(format!("missing PoE 1 legion sheet {}", src.display()));
-    }
-    copy_file(&src, &legion_dst_dir.join(base))
-}
-
-/// Copies the legion sheets into `<out_dir>/tree/legion/` and returns their sprites.
-fn export_poe1_legion_sprites(
-    legion: &BTreeMap<String, Vec<RawPoe1Sheet>>,
-    pob_src: &Path,
-    out_dir: &Path,
-) -> Result<TreeSprites, String> {
-    let mut tree_sprites = TreeSprites::new();
-    let legion_src_dir = pob_src.join("TreeData").join("legion");
-    let legion_dst_dir = out_dir.join("tree").join("legion");
-    let mut copied: HashSet<String> = HashSet::new();
-
-    for (raw_category, sheets) in legion {
-        let target_category = if raw_category == "treeAssets" {
-            "legion".to_owned()
-        } else {
-            raw_category.clone()
-        };
-        let cat_map = tree_sprites.entry(target_category).or_default();
-        for sheet in sheets {
-            let base = sheet_basename(&sheet.filename)?;
-            copy_legion_sheet_once(base, &legion_src_dir, &legion_dst_dir, &mut copied)?;
-            let rel_sheet = format!("tree/legion/{base}");
-            insert_sheet_coords(cat_map, &rel_sheet, &sheet.coords);
-        }
-    }
-    Ok(tree_sprites)
-}
-
-fn copy_poe1_root_tree_pngs(
-    pob_src: &Path,
-    out_dir: &Path,
-    ui_icons: &mut BTreeMap<String, String>,
-) -> Result<(), String> {
-    let tree_root = pob_src.join("TreeData");
-    for (src, file_name, stem) in sorted_dir_images(&tree_root)? {
-        if stem.ends_with("Oil") {
-            copy_file(&src, &out_dir.join("ui").join("oils").join(&file_name))?;
-            ui_icons.insert(stem, format!("ui/oils/{file_name}"));
-        } else if SHARED_TREE_PREFIXES
-            .iter()
-            .any(|prefix| stem.starts_with(prefix))
-        {
-            copy_file(&src, &out_dir.join("ui").join("tree").join(&file_name))?;
-            ui_icons
-                .entry(stem)
-                .or_insert_with(|| format!("ui/tree/{file_name}"));
-        }
-    }
-    Ok(())
-}
-
 /// Exports all `PoE 1` visual assets and builds the [`GameAssetManifest`].
-///
-/// `tree_art` holds the GGG `skilltree-export` of each tree version with a `tree_art` tag.
 pub(crate) fn export_poe1_assets(
-    raw_json: &str,
-    pob_src: &Path,
+    config: &ExportAssetsConfig,
+    frozen: &GameAssetManifest,
     install: &OpenInstall,
-    tree_art: &BTreeMap<String, PathBuf>,
     out_dir: &Path,
 ) -> Result<GameAssetManifest, String> {
-    let raw: RawPoe1Assets = serde_json::from_str(raw_json)
-        .map_err(|err| format!("failed to parse PoE 1 raw asset metadata: {err}"))?;
-    if let Some(version) = tree_art
+    if let Some(version) = config
+        .tree_art
         .keys()
-        .find(|version| !raw.trees.contains_key(*version))
+        .find(|version| !config.tree_versions.iter().any(|v| v == *version))
     {
         return Err(format!(
             "PoE 1 tree {version} has a GGG export but is not exported"
         ));
     }
-    let legion = export_poe1_legion_sprites(&raw.legion_sprites, pob_src, out_dir)?;
+
+    let mut copier = FrozenCopier::new(&config.frozen_dir, out_dir);
+    let legion = load_frozen_poe1_legion_sprites(frozen, &mut copier)?;
+
     let mut trees = BTreeMap::new();
-    for (version, raw_tree) in raw.trees {
-        let ggg_export = tree_art.get(&version).map(PathBuf::as_path);
-        let (mut sprites, extra_images) =
-            export_tree_version_sheets(&version, &raw_tree, ggg_export, pob_src, out_dir)?;
-        for (category, rects) in &legion {
-            sprites.entry(category.clone()).or_default().extend(
-                rects
-                    .iter()
-                    .map(|(name, rect)| (name.clone(), rect.clone())),
-            );
+    for version in &config.tree_versions {
+        let art =
+            if let Some((export_dir, json_file)) = resolve_ggg_export(version, &config.tree_art) {
+                let (mut sprites, extra_images) =
+                    export_ggg_tree_sheets(version, export_dir, json_file, out_dir)?;
+                for (category, rects) in &legion {
+                    sprites.entry(category.clone()).or_default().extend(
+                        rects
+                            .iter()
+                            .map(|(name, rect)| (name.clone(), rect.clone())),
+                    );
+                }
+                check_tree_sprites(Game::Poe1, version, poe1_art_format(version), &sprites)?;
+                TreeVersionArt {
+                    sprites,
+                    extra_images,
+                    images: BTreeMap::new(),
+                    connection_art: BTreeMap::new(),
+                }
+            } else {
+                let art = preserve_frozen_tree(Game::Poe1, version, frozen, &mut copier)?;
+                check_tree_sprites(Game::Poe1, version, poe1_art_format(version), &art.sprites)?;
+                art
+            };
+        if trees.insert(version.clone(), art).is_some() {
+            return Err(format!("duplicate PoE 1 tree version '{version}'"));
         }
-        add_standalone_art(&version, &raw_tree.assets, &mut sprites, pob_src, out_dir)?;
-        check_tree_sprites(Game::Poe1, &version, poe1_art_format(&version), &sprites)?;
-        let art = TreeVersionArt {
-            sprites,
-            extra_images,
-            images: BTreeMap::new(),
-            connection_art: BTreeMap::new(),
-        };
-        trees.insert(version, art);
     }
 
     let mut ui_icons = BTreeMap::new();
     let ui = UiImages::read(&install.files)?;
-    export_ui_files(
-        install,
-        &ui,
-        &poe1_ui_files(),
-        pob_src,
-        out_dir,
-        &mut ui_icons,
-    )?;
-    let assets_src = pob_src.join("Assets");
-    copy_dir_images(
-        &assets_src.join("monstercategory"),
-        &out_dir.join("ui").join("monstercategory"),
-        "ui/monstercategory",
-        Some("monstercategory"),
-        true,
-        &mut ui_icons,
-    )?;
-    copy_poe1_root_tree_pngs(pob_src, out_dir, &mut ui_icons)?;
-    export_conqueror_rings(pob_src, out_dir, &mut ui_icons)?;
+    let game_ui_files = poe1_ui_files();
+    let generated_ui: BTreeSet<&str> = game_ui_files.iter().map(|f| f.file.as_str()).collect();
+    export_ui_files(install, &ui, &game_ui_files, out_dir, &mut ui_icons)?;
+    copier.preserve_ui_icons(frozen, &generated_ui, &[], &mut ui_icons)?;
+    check_conqueror_rings(&ui_icons)?;
 
     let mut ascendancy_portraits = BTreeMap::new();
-    copy_dir_images(
-        &assets_src.join("ascendants"),
-        &out_dir.join("ascendants"),
-        "ascendants",
-        None,
-        true,
-        &mut ascendancy_portraits,
-    )?;
+    copier.preserve_portraits(frozen, &mut ascendancy_portraits)?;
 
     Ok(GameAssetManifest {
         game: Game::Poe1,
-        upstream_commit: raw.upstream_commit,
+        upstream_commit: config.upstream_commit.clone(),
         trees,
         ui_icons,
         ascendancy_portraits,

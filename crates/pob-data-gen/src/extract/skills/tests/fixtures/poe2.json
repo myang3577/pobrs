@@ -1,0 +1,204 @@
+{
+  "gems": [
+    {
+      "id": "Metadata/Items/Gems/SkillGemIceBlastPlayer",
+      "name": "Ice Blast of Shards",
+      "game_id": "Metadata/Items/Gem/SkillGemIceBlast",
+      "granted_effect_id": "IceBlastPlayer",
+      "secondary_granted_effect_id": null,
+      "additional_granted_effect_ids": [],
+      "granted_effect_display_order": [0, 1],
+      "tags": ["area", "spell"],
+      "gem_family": null,
+      "tag_string": "AoE",
+      "gem_type": "Spell",
+      "tier": 1,
+      "weapon_requirements": null,
+      "secondary_effect_name": null,
+      "req_str": 0,
+      "req_dex": 0,
+      "req_int": 60,
+      "natural_max_level": 2,
+      "is_support": false,
+      "is_lineage": false,
+      "listing": "listed"
+    }
+  ],
+  "skills": [
+    {
+      "id": "IceBlastPlayer",
+      "name": "Ice Blast of Shards",
+      "description": "Blasts ice.",
+      "flavour_text": [],
+      "legacy": false,
+      "hidden": false,
+      "is_support": false,
+      "color": "blue",
+      "cast_time": 0.8,
+      "base_effectiveness": 2,
+      "incremental_effectiveness": 0.25,
+      "damage_effectiveness": null,
+      "skill_types": ["Area", "Damage", "Duration", "Spell"],
+      "require_skill_types": [],
+      "add_skill_types": [],
+      "exclude_skill_types": [],
+      "levels": [
+        {
+          "level": 1,
+          "level_requirement": 3,
+          "crit_chance": null,
+          "damage_effectiveness": null,
+          "base_multiplier": null,
+          "attack_speed_multiplier": null,
+          "additional_attack_time": null,
+          "pvp_damage_multiplier": null,
+          "cooldown": null,
+          "stored_uses": null,
+          "vaal_stored_uses": null,
+          "soul_prevention_duration": null,
+          "mana_multiplier": null,
+          "stat_interpolation": [],
+          "cost": {
+            "Mana": 8
+          },
+          "reservation": {}
+        },
+        {
+          "level": 2,
+          "level_requirement": 3,
+          "crit_chance": null,
+          "damage_effectiveness": null,
+          "base_multiplier": null,
+          "attack_speed_multiplier": null,
+          "additional_attack_time": null,
+          "pvp_damage_multiplier": null,
+          "cooldown": null,
+          "stored_uses": null,
+          "vaal_stored_uses": null,
+          "soul_prevention_duration": null,
+          "mana_multiplier": null,
+          "stat_interpolation": [],
+          "cost": {
+            "Mana": 9
+          },
+          "reservation": {}
+        }
+      ],
+      "quality_stats": [
+        {
+          "stat": "ice_blast_quality",
+          "per_quality": 0.5,
+          "stat_set_indexes": [0, 1]
+        }
+      ],
+      "alt_quality_stats": [],
+      "stat_sets": [
+        {
+          "label": "Ice Blast of Shards",
+          "stat_description_scope": "ice_blast_ice_blast_statset_0",
+          "base_effectiveness": 2,
+          "incremental_effectiveness": 0.25,
+          "damage_incremental_effectiveness": null,
+          "base_flags": ["area", "duration", "spell"],
+          "stat_keys": [
+            "spell_minimum_base_cold_damage",
+            "spell_maximum_base_cold_damage",
+            "ice_blast_late_stat",
+            "is_area_damage"
+          ],
+          "constant_stats": [
+            {
+              "key": "base_skill_effect_duration",
+              "value": 2000
+            }
+          ],
+          "levels": [
+            {
+              "level": 1,
+              "actor_level": 1,
+              "crit_chance": null,
+              "base_multiplier": null,
+              "stat_interpolation": [3, 3, 1],
+              "values": [10, 20, 0, 1]
+            },
+            {
+              "level": 2,
+              "actor_level": 2,
+              "crit_chance": null,
+              "base_multiplier": null,
+              "stat_interpolation": [3, 3, 1],
+              "values": [12, 24, 5, 1]
+            }
+          ],
+          "stat_map": {}
+        },
+        {
+          "label": "Explosion",
+          "stat_description_scope": "ice_blast_ice_blast_statset_1",
+          "base_effectiveness": 2,
+          "incremental_effectiveness": 0.25,
+          "damage_incremental_effectiveness": null,
+          "base_flags": ["area", "spell"],
+          "cannot_hit": true,
+          "stat_keys": [
+            "spell_minimum_base_cold_damage",
+            "spell_maximum_base_cold_damage",
+            "explosion_minimum_cold_damage",
+            "ice_blast_late_stat",
+            "is_area_damage"
+          ],
+          "constant_stats": [],
+          "levels": [
+            {
+              "level": 1,
+              "actor_level": 1,
+              "crit_chance": 1,
+              "base_multiplier": null,
+              "stat_interpolation": [3, 3, 3, 1],
+              "values": [10, 20, 7, 0, 1]
+            },
+            {
+              "level": 2,
+              "actor_level": 2,
+              "crit_chance": 1,
+              "base_multiplier": null,
+              "stat_interpolation": [3, 3, 3, 1],
+              "values": [12, 24, 9, 5, 1]
+            }
+          ],
+          "stat_map": {},
+          "base_mods": [
+            {
+              "name": "SkillData",
+              "mod_type": "LIST",
+              "value": {
+                "key": "radius",
+                "value": 12
+              },
+              "flags": 0,
+              "keyword_flags": 0,
+              "tags": []
+            }
+          ]
+        }
+      ],
+      "add_flags": [],
+      "weapon_types": [],
+      "minion_skill_types": [],
+      "ignore_minion_types": false,
+      "supported_skills": "any",
+      "cannot_be_supported": false,
+      "parts": [],
+      "side_bar": "show",
+      "gem_families": [],
+      "minion_uses": [],
+      "minion_item_source": "player",
+      "add_minion_list": [],
+      "supported_actor": "any",
+      "origin": "gem"
+    }
+  ],
+  "skill_icons": {
+    "IceBlastPlayer": "Art/Ice.dds"
+  }
+}
