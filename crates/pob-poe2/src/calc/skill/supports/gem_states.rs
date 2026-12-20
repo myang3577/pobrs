@@ -51,6 +51,7 @@ pub fn gem_states(
         gems: states,
         explode_sources: explode,
         no_supports: false,
+        gemling_quality: gems.env.gemling_quality(),
     }
 }
 

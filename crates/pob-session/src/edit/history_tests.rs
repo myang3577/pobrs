@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use pob_build::{SavedBuildList, SavedKind};
+use pob_build::{OldVersion, SavedBuildList, SavedKind};
 
 use crate::tests::loaded_state;
 
@@ -83,13 +83,21 @@ fn saved_builds_round_trip_and_clear_history() -> TestResult {
     assert_eq!(list.builds[0].path, "My build");
 
     state.toggle_passive_node(2, 0)?;
-    let view = state.load_saved_build("My build")?;
+    let view = state.load_saved_build("My build", OldVersion::Convert)?;
     assert_eq!(view.notes, "saved notes");
     assert_eq!(view.allocated_nodes, vec![1, 2, 3]);
     assert!(!view.session.can_undo && !view.session.can_redo);
 
-    assert!(state.load_saved_build("missing").is_err());
-    assert!(state.load_saved_build("../My build").is_err());
+    assert!(
+        state
+            .load_saved_build("missing", OldVersion::Convert)
+            .is_err()
+    );
+    assert!(
+        state
+            .load_saved_build("../My build", OldVersion::Convert)
+            .is_err()
+    );
     assert!(state.save_build("../escape").is_err());
     let delete = |path| state.delete_saved(SavedKind::Build, path);
     assert!(delete("../My build").is_err());

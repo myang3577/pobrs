@@ -131,7 +131,7 @@ fn crucible_waits_for_saved_nodes_before_allowing_add(cx: &mut TestAppContext) {
 fn crucible_hover_compares_the_edited_slot(cx: &mut TestAppContext) {
     let xml = format!(
         r#"<PathOfBuilding>
-  <Build level="85" className="Marauder"/>
+  <Build targetVersion="3_0" level="85" className="Marauder"/>
   <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
   <Items activeItemSet="1">
     <Item id="1">{SWORD_ONE}</Item>

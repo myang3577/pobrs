@@ -2,14 +2,15 @@
 //!
 //! Non-packaged builds always load game data from the repository `data/` directory. Packaged
 //! builds (`cfg(packaged_bundle)`, set by `build.rs` when `CARGO_PACKAGER_FORMATS` is non-empty)
-//! always load game data from the platform resource directory via [`pob_session::bundled_data`].
+//! always load game data from the platform resource directory via
+//! [`pob_session::settings::bundled_data`].
 
 use std::ffi::OsStr;
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
 
 use pob_session::SessionError;
-use pob_session::bundled_data::{development_data_dir, resource_data_dir};
+use pob_session::settings::bundled_data::{development_data_dir, resource_data_dir};
 
 const BINARY_NAME: &str = "pobrs";
 

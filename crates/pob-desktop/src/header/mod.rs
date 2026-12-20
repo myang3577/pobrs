@@ -51,6 +51,8 @@ pub enum HeaderEvent {
     OpenManageLoadouts,
     /// User selected `Help >>` in the Loadouts dropdown.
     OpenLoadoutsHelp,
+    /// User clicked `poe.ninja` in the header.
+    OpenSimilarBuilds,
 }
 
 /// Top bar with game select, file/history actions, build name, point summary, level, and
@@ -353,6 +355,15 @@ impl HeaderView {
                     .on_click(move |_, _, cx| {
                         redo_session.update(cx, SessionController::redo);
                     }),
+            )
+            .child(action_divider())
+            .child(
+                Button::new("header-poe-ninja", "poe.ninja")
+                    .compact()
+                    .tooltip("Find similar builds on poe.ninja")
+                    .text_size(px(13.))
+                    .disabled(build.is_none())
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenSimilarBuilds))),
             )
     }
 

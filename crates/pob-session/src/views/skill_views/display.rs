@@ -413,6 +413,7 @@ mod tests {
             }],
             explode_sources: Vec::new(),
             no_supports: false,
+            gemling_quality: false,
         };
         assert!(support_highlight(&g1.gems, Some(&states), Some(0)).contains(&1));
         assert!(support_highlight(&g1.gems, Some(&states), Some(1)).contains(&0));

@@ -12,14 +12,14 @@ mod loadouts;
 mod regressions;
 mod sets;
 mod shortcuts;
-mod unsaved_import;
-mod unsaved_prompt;
+mod similar_builds;
+mod unsaved;
 mod windows;
 
 use std::path::Path;
 
 pub(crate) use crate::support::app::{new_fixture, open_shell, write_both_games};
-use gpui::{AssetSource, Entity, Keystroke, TestAppContext, VisualTestContext};
+use gpui::{AssetSource, Entity, Keystroke, Modifiers, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::actions::{Redo, Save, ToggleAbout, Undo};
 use pob_desktop::assets::asset_path;
@@ -43,6 +43,17 @@ pub(crate) fn open_dirty_shell<'a>(
     });
     visual.run_until_parked();
     (app, session, visual)
+}
+
+/// Clicks the element `selector`, which must show.
+pub(crate) fn click(visual: &mut VisualTestContext, selector: &'static str) {
+    let _ = visual.refresh();
+    let bounds = visual.debug_bounds(selector);
+    assert!(bounds.is_some(), "{selector} shows");
+    if let Some(bounds) = bounds {
+        visual.simulate_click(bounds.center(), Modifiers::default());
+    }
+    visual.run_until_parked();
 }
 
 /// The action of the first binding of `key` where the focus is.

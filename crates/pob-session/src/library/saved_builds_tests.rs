@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use pob_build::{GameData, SavedBuildList, SavedKind};
+use pob_build::{GameData, OldVersion, SavedBuildList, SavedKind};
 use pob_core::Game;
 use pob_data_gen::default_tree_version;
 
@@ -91,7 +91,7 @@ fn save_and_load_update_active_build_name_and_dirty_state() -> TestResult {
         Some("Alpha")
     );
 
-    let reloaded = state.load_saved_build("Alpha")?;
+    let reloaded = state.load_saved_build("Alpha", OldVersion::Convert)?;
     assert!(!reloaded.session.is_dirty);
     assert_eq!(reloaded.session.active_build_name.as_deref(), Some("Alpha"));
     assert_eq!(reloaded.notes, "Edited");
@@ -106,7 +106,7 @@ fn deleting_a_build_waits_for_its_save_to_update_the_session() -> TestResult {
     let (_, deleting) = sessions.open(SessionKind::Window, Game::Poe1);
     saving.import_build(BUILD_A)?;
     saving.save_build("Alpha")?;
-    deleting.load_saved_build("Alpha")?;
+    deleting.load_saved_build("Alpha", OldVersion::Convert)?;
     saving.update_notes("Save in progress".to_owned())?;
 
     let (written, wait_for_write) = mpsc::sync_channel(0);
@@ -182,12 +182,18 @@ fn save_does_not_replace_another_saved_build() -> TestResult {
     assert_eq!(active.session.active_build_name, None);
     state.save_build("Beta")?;
     assert!(state.save_build("Alpha").is_err());
-    assert_eq!(state.load_saved_build("Alpha")?.notes, "Build A");
+    assert_eq!(
+        state.load_saved_build("Alpha", OldVersion::Convert)?.notes,
+        "Build A"
+    );
 
     // The active build replaces its own saved build.
     state.update_notes("Edited".to_owned())?;
     state.save_build("Alpha")?;
-    assert_eq!(state.load_saved_build("Alpha")?.notes, "Edited");
+    assert_eq!(
+        state.load_saved_build("Alpha", OldVersion::Convert)?.notes,
+        "Edited"
+    );
     Ok(())
 }
 
@@ -211,7 +217,9 @@ fn saved_build_of_an_unknown_tree_version_is_an_error_and_keeps_the_active_build
 
     let error = unknown_tree_error();
     assert_eq!(
-        state.load_saved_build("Old").map_err(|err| err.to_string()),
+        state
+            .load_saved_build("Old", OldVersion::Convert)
+            .map_err(|err| err.to_string()),
         Err(error.clone())
     );
 
@@ -285,7 +293,10 @@ fn saves_the_active_build_at_its_own_path() -> TestResult {
     state.update_notes("Edited".to_owned())?;
     assert!(state.save_active_build()?);
     assert!(!state.is_dirty());
-    assert_eq!(state.load_saved_build("Alpha")?.notes, "Edited");
+    assert_eq!(
+        state.load_saved_build("Alpha", OldVersion::Convert)?.notes,
+        "Edited"
+    );
     Ok(())
 }
 
@@ -363,14 +374,18 @@ fn export_and_import_build_file_round_trip_without_marking_saved() -> TestResult
     );
 
     let other = crate::tests::open_session(&dir.0.join("other"));
-    let summary = other.import_build_file(&xml_path)?;
+    let summary = other.import_build_file(&xml_path, OldVersion::Convert)?;
     assert_eq!(summary.level, 30);
     let imported = other.build_view()?.ok_or("missing imported view")?;
     assert_eq!(imported.notes, "File export note");
     assert!(!imported.session.is_dirty);
     assert_eq!(imported.session.active_build_name, None);
 
-    assert!(other.import_build_file(&dir.0.join("missing.xml")).is_err());
+    assert!(
+        other
+            .import_build_file(&dir.0.join("missing.xml"), OldVersion::Convert)
+            .is_err()
+    );
     Ok(())
 }
 
@@ -400,8 +415,45 @@ fn a_loaded_saved_build_drops_the_nodes_without_a_path() -> TestResult {
     let active = state.build_view()?.ok_or("missing view")?;
 
     assert_eq!(
-        state.load_saved_build("Disconnected")?.stats.get("Str"),
+        state
+            .load_saved_build("Disconnected", OldVersion::Convert)?
+            .stats
+            .get("Str"),
         active.stats.get("Str")
+    );
+    Ok(())
+}
+
+#[test]
+fn a_build_file_before_the_live_game_version_opens_only_when_converted() -> TestResult {
+    let dir = TempDir::new("old_version")?;
+    let state = crate::tests::open_session(&dir.0);
+    state.import_build(BUILD_A)?;
+    let path = dir.0.join("old.xml");
+    std::fs::create_dir_all(&dir.0)?;
+    std::fs::write(
+        &path,
+        BUILD_B.replace("<Build ", "<Build targetVersion=\"2_6\" "),
+    )?;
+
+    let asked = state.import_build_file(&path, OldVersion::Ask);
+    assert!(
+        matches!(
+            asked,
+            Err(crate::SessionError::Build(pob_build::BuildError::OldGameVersion { ref convert_to }))
+                if convert_to.as_str() == "3.30"
+        ),
+        "{asked:?}"
+    );
+    assert_eq!(state.build_view()?.ok_or("missing view")?.notes, "Build A");
+
+    state.import_build_file(&path, OldVersion::Convert)?;
+    assert_eq!(state.build_view()?.ok_or("missing view")?.notes, "Build B");
+    assert!(
+        state
+            .lock()?
+            .export_build_xml()?
+            .contains("targetVersion=\"3_0\"")
     );
     Ok(())
 }

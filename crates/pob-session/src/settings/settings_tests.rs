@@ -1,6 +1,6 @@
 //! Tests for saved settings and reopening a build at startup.
 
-use pob_build::SavedKind;
+use pob_build::{OldVersion, SavedKind};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
@@ -139,7 +139,7 @@ fn a_launch_opens_the_saved_build_of_the_last_launch() -> TestResult {
 
     state.new_build(Game::Poe1)?;
     assert_eq!(relaunch(&dir)?, new_build);
-    state.load_saved_build("G/Alpha")?;
+    state.load_saved_build("G/Alpha", OldVersion::Convert)?;
     assert_eq!(relaunch(&dir)?.0.as_deref(), Some("G/Alpha"));
     state.switch_game(Game::Poe2)?;
     assert_eq!(relaunch(&dir)?, new_build);

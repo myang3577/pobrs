@@ -2,6 +2,7 @@
 
 use crate::SessionError;
 
+use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -54,6 +55,9 @@ impl BuildSort {
 pub(crate) struct Settings {
     /// Path of the saved build that was open last. `None` when the last build had no saved build.
     last_build: Option<String>,
+    /// The last poe.ninja league of each game that a search used.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    poe_ninja_leagues: BTreeMap<Game, String>,
     /// Sort mode of the build list.
     build_sort: BuildSort,
 }
@@ -190,6 +194,23 @@ impl SettingsStore {
         self.update(|settings| settings.last_build = path.map(str::to_owned))
     }
 
+    /// The last poe.ninja league of `game`. Empty when there is none.
+    pub(crate) fn poe_ninja_league(&self, game: Game) -> String {
+        self.lock()
+            .settings
+            .poe_ninja_leagues
+            .get(&game)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Remembers `league` as the last poe.ninja league of `game`.
+    pub(crate) fn remember_poe_ninja_league(&self, game: Game, league: &str) -> io::Result<()> {
+        self.update(|settings| {
+            settings.poe_ninja_leagues.insert(game, league.to_owned());
+        })
+    }
+
     /// Remembers the sort mode of the build list.
     pub(crate) fn remember_build_sort(&self, sort: BuildSort) -> io::Result<()> {
         self.update(|settings| settings.build_sort = sort)
@@ -300,12 +321,13 @@ impl BuildSession {
     }
 
     /// Opens the saved build that was open at the end of the last launch, as upstream does.
-    /// Returns why the build did not open. The session then keeps its new build.
+    /// Returns why the build did not open. The session then keeps its new build. A build for
+    /// another game version opens converted: the user converted it when they opened it.
     #[must_use]
     pub fn reopen_last_build(&self) -> Option<String> {
         self.library.with_saved_builds(|builds| {
             let path = self.settings.snapshot().last_build?;
-            self.load_saved_build_from(builds, &path)
+            self.load_saved_build_from(builds, &path, pob_build::OldVersion::Convert)
                 .err()
                 .map(|message| format!("The last build did not open: {message}"))
         })

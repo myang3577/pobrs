@@ -2,12 +2,12 @@
 
 pub mod assets;
 mod base_items;
-pub mod bundled_data;
 pub mod edit;
 mod error;
 pub mod gems;
 pub mod import;
 pub mod library;
+pub mod poe_ninja;
 pub mod sessions;
 pub mod settings;
 pub mod views;
@@ -192,13 +192,19 @@ impl BuildSession {
         Ok(state)
     }
 
-    /// Imports a build as the new active build.
+    /// Imports a build as the new active build. A build for another game version opens
+    /// converted to the live version.
     ///
     /// # Errors
     ///
     /// Returns an error if the input is invalid or the session cannot import it.
     pub fn import_build(&self, input: &str) -> Result<BuildImportSummary, SessionError> {
-        self.import_build_to(input, pob_build::ImportTarget::New, None)
+        self.import_build_to(
+            input,
+            pob_build::ImportTarget::New,
+            None,
+            pob_build::OldVersion::Convert,
+        )
     }
 
     /// Builds the UI view of the active build using an already-calculated output. `state` is
