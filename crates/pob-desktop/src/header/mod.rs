@@ -286,7 +286,7 @@ impl HeaderView {
         div()
             .debug_selector(|| "header-game".to_owned())
             .flex_none()
-            .w(px(70.))
+            .w(px(66.))
             .child(self.game_select.clone())
     }
 
@@ -360,6 +360,7 @@ impl HeaderView {
             .child(
                 Button::new("header-poe-ninja", "poe.ninja")
                     .compact()
+                    .px(px(4.))
                     .tooltip("Find similar builds on poe.ninja")
                     .text_size(px(13.))
                     .disabled(build.is_none())
@@ -401,7 +402,7 @@ impl HeaderView {
                     .flex_none()
                     .text_color(theme.colors.text_muted)
                     .whitespace_nowrap()
-                    .child("Current build:"),
+                    .child("Build:"),
             )
             .child(
                 div()
@@ -478,7 +479,7 @@ impl Render for HeaderView {
             .debug_selector(|| "header-scroll".to_owned())
             .flex()
             .items_center()
-            .gap(px(6.))
+            .gap(px(4.))
             .px(px(8.))
             .py(px(6.))
             .child(self.render_game_select())
