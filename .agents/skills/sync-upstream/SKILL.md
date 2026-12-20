@@ -79,7 +79,9 @@ local game installs. Leave the `pobrs` PR open for review.
    ```
 
 4. For a tree version bump, update `target_tree`, `trees`, `tree_art`, and `default_tree_version`
-   as detailed in [references/data-areas.md](references/data-areas.md).
+   as detailed in [references/data-areas.md](references/data-areas.md). A PoE 1 league bump also
+   adds the new league to `atlas_trees` and `default_atlas_tree_version`, so the Atlas tree does
+   not stay on the old league.
 
 ### 3. Run source drift check and port `data-src/` changes
 

@@ -66,12 +66,19 @@ mod tests {
                 "{game} exports its target tree"
             );
         }
-        let atlas = default_atlas_tree_version(Game::Poe1);
-        assert_eq!(atlas, Some("3_30"));
-        assert!(
-            pin(Game::Poe1, "atlas_trees").is_some_and(|entries| entries.contains("\"3_30=")),
-            "poe1 exports its default atlas tree"
-        );
         assert_eq!(default_atlas_tree_version(Game::Poe2), None);
+    }
+
+    /// A league bump of the passive tree that forgets the Atlas tree fails here, so the Atlas
+    /// planner never stays on the tree of an older league.
+    #[test]
+    fn default_atlas_tree_follows_the_poe1_target_tree() {
+        let target = default_tree_version(Game::Poe1);
+        assert_eq!(default_atlas_tree_version(Game::Poe1), Some(target));
+        let entry = format!("\"{target}=");
+        assert!(
+            pin(Game::Poe1, "atlas_trees").is_some_and(|entries| entries.contains(&entry)),
+            "atlas_trees has a tag for the poe1 target tree {target}"
+        );
     }
 }

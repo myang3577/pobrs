@@ -1,0 +1,126 @@
+---
+name: add-rail-tool
+description: >-
+  Add a new tool to the pobrs tool rail, or a new kind of passive tree (for example a second
+  planner like the PoE 1 Atlas tree), from UI mocks to a stack of PRs. Use when planning or
+  building a new rail tool, a new saved document type, a new GGG tree export, or a share-link
+  codec for a new tree, and when splitting that work into stacked PRs.
+---
+
+# Add a Tool to the Rail
+
+The Atlas tool (`[Atlas k/8]` PRs) is the worked example of this flow. Read its section in
+`docs/architecture.md` ("Atlas Trees") and use its files as templates. Follow `AGENTS.md` for the
+worktree, lint, and PR rules.
+
+## Rules That Do Not Change
+
+- A tool joins the rail only when it ships. Do not add placeholder rail items for planned tools.
+- Each window keeps one document per tool, with its own undo history and home page or document
+  view. A switch of tool loses nothing.
+- Each tool has a home page on the shared document list, and its documents are files in their own
+  folder of the user folder (`builds/`, `atlas/`).
+- `Cmd+<n>` / `Ctrl+<n>` selects the tool at rail position `n`. A dot on a rail item means unsaved
+  changes. The close and quit prompts list each dirty tool once. The window title names the active
+  tool's document and ends in `· w<N>`.
+- Keep game rules separate: a PoE 1-only tool shows an empty state in PoE 2 and never touches its
+  session there (see `crates/pob-desktop/src/atlas/empty_state.rs`).
+
+## 1. Research and Mock First
+
+1. Find the data source and its license. For a GGG tree, use GGG's export repo (for example
+   `grindinggear/atlastree-export`) at a release tag, not upstream PoB. Record the facts that the
+   code depends on (start node, budget, special links, choice nodes) in the tracking issue.
+2. Make UI mocks before any code: the home page, the document window, the rail item, empty
+   states, and dialogs. Use a canvas artifact with one board per screen. The owner picks the
+   design and the names. Record each decision in the tracking issue under "Owner decisions".
+3. Write one short plan per PR (goal, files, tests, checks, out of scope, branch, base) before
+   the implementation starts.
+
+## 2. Order the Stack
+
+Put PRs that need no new data first, so they can merge while the data work waits on its pins or
+art. The Atlas order was:
+
+1. Shell changes that the tool needs (home page on the shared list, the rail).
+2. The document model, its store, and its link codec (`pob-core`, `pob-build`, `pob-session`).
+3. The data and art export (`pob-data-gen`, `data/`, pins).
+4. The tree view (`pob-tree-model` graph and art, a canvas on the shared `TreeCanvas`).
+5. The tool: planner rules, editing session, home page, document window.
+6. Links: import, paste, copy, open on the website.
+7. Docs and skills (this file).
+
+Each PR title is `feat(<scope>): [<Tool> k/N] <lowercase description>`. Link the stack with
+`gh stack link`, update it with merge commits only, and merge each lower branch up after a fix.
+
+## 3. Data and Pins
+
+1. Pin the export repo and tags in `docs/upstream-pins.toml` (see `atlas_tree_repo` and
+   `atlas_trees`), with a comment that says what each key holds.
+2. Export to `data/` with a `pob-data-gen` command (`export-atlas-tree` in
+   `crates/pob-data-gen/src/tree/atlas.rs`) called from `tools/data-gen/export_tree.sh`. Export
+   art with `tools/data-gen/export_assets.sh` into `data/assets/<game>/<tool>/<version>/` and a
+   `manifest.json` section.
+3. Add a default version function in `crates/pob-data-gen/src/lib.rs` and a unit test that ties it
+   to the pins (see `default_atlas_tree_follows_the_poe1_target_tree`), so a league bump cannot
+   forget the new tree.
+4. Load it lazily in `GameData` (`crates/pob-build/src/game_data/mod.rs`, `atlas_tree`) and
+   resolve art in `AssetStore` (`crates/pob-session/src/assets/`).
+5. Add the new pin steps to the `sync-upstream` and `update-game-data` skills.
+6. Check the export against the source data in a test (node count, start node, special links).
+
+## 4. Document, Session, and Library
+
+- Model: `crates/pob-build/src/atlas/` (document, JSON persistence, validation) and the rules in
+  a `planner` module with tests on the committed data.
+- Store: `DocumentStore` (`crates/pob-build/src/saved_builds/`) with the tool's file extension and
+  folder. Add the folder to `UserFolder::open`.
+- Session: `crates/pob-session/src/sessions/atlas/` (undoable edits, dirty flag, revision, save,
+  save as) and a library module (`crates/pob-session/src/library/atlas_trees.rs`) so a rename or
+  delete updates every open session.
+- Link codec: `crates/pob-core/src/tree_url/` (decode, encode, find a link in pasted text). Test
+  a round trip on a real link and reject links that only look like one.
+
+## 5. View and Tool
+
+1. Graph and art: `crates/pob-tree-model/src/layout/atlas.rs`,
+   `crates/pob-tree-model/src/art/nodes/atlas.rs`, and
+   `crates/pob-tree-model/src/draw/background/atlas.rs`. Reuse `TreeGraph`, the camera, the
+   hit test, and the search.
+2. Canvas: put the tool's canvas on the shared `TreeCanvas`
+   (`crates/pob-desktop/src/tabs/tree/canvas/`), as `crates/pob-desktop/src/atlas/canvas/` does.
+3. Rail: add a `ToolId` variant and its position in `ToolId::ALL`
+   (`crates/pob-desktop/src/app/rail/mod.rs`), its action in `actions.rs`, its View menu item in
+   `windows/menus.rs`, and its state and switch code in `crates/pob-desktop/src/app/tools/`.
+4. Home: implement `DocumentHome` (`crates/pob-desktop/src/home/document_home/`) on the shared
+   `widgets::document_list`, as `crates/pob-desktop/src/home/atlas/` does.
+5. Window: header, sidebar, canvas, and bottom bar in `crates/pob-desktop/src/<tool>/`. Route
+   Save, Save As, Undo, Redo, Mod+O, Mod+N, paste, and copy for the tool in
+   `crates/pob-desktop/src/app/routing/`. Add the tool to the unsaved-changes guard
+   (`app/guard.rs`, `dialogs/unsaved_changes.rs`), `QuitRevision`, and the window title
+   (`app/title.rs`).
+
+## 6. Folder Limits
+
+`repoctl`'s `structlint` check allows 15 entries per folder. `crates/`,
+`crates/pob-desktop/src/`, and `crates/pob-session/src/` have 15 now. Before a PR adds a file or
+folder, count the entries (`ls -A <folder> | wc -l`). Put new code in an existing module
+(`pob_build::atlas`, not a new crate; `pob-session/src/sessions/atlas/`, not
+`pob-session/src/atlas/`), or group related modules first (the Atlas tool moved `src/instance`
+into `src/install/` to make room for `src/atlas/`).
+
+## 7. Tests and Visual Checks
+
+- Unit tests for the codec, the export, the planner rules, and the session.
+- GPUI tests in `crates/pob-desktop/src/<tool>/tests/` for the home, window, links, library
+  changes across windows, and the rail (switch, dots, close and quit prompts).
+- Render ONGs of the home, the document window, and the empty state from a temporary example and
+  look at them before review. Do not commit the example.
+- Run `mise exec -- task lint` and `mise exec -- task test` before each push.
+
+## 8. Finish
+
+1. Update `docs/architecture.md`: one section for the tool, plus the crate and shell bullets that
+   change.
+2. Update this skill and the data skills with anything the next tool needs.
+3. Give the owner testing steps for the whole stack.
