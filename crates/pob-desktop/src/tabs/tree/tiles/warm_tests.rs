@@ -71,5 +71,35 @@ fn the_first_base_job_after_the_warm_up_decodes_no_art() -> TestResult {
     // Another tree of the same version, as in another window, shares the decoded art.
     let other = scene_parts(&session, &cache)?;
     assert!(Arc::ptr_eq(&other.pixmaps, &parts.pixmaps));
+    assert_eq!(first_base_job(&other), first_base_job(&parts));
+    assert_eq!(
+        other.pixmaps.decoded(),
+        warmed,
+        "the other tree decoded art"
+    );
+    Ok(())
+}
+
+#[test]
+fn the_art_of_a_version_that_no_tree_uses_is_freed() -> TestResult {
+    let fixture = DesktopFixture::new("tree_art_freed")?;
+    let session = session_with_art(&fixture)?;
+    let cache = TreeArtCache::default();
+
+    let parts = scene_parts(&session, &cache)?;
+    let used = undecoded_images(&parts);
+    for &id in &used {
+        parts.pixmaps.decode(id);
+    }
+    let pixmaps = Arc::downgrade(&parts.pixmaps);
+    let art = parts.art.as_ref().map(Arc::downgrade).ok_or("no art")?;
+    drop(parts);
+    assert!(pixmaps.upgrade().is_none(), "the cache keeps the images");
+    assert!(art.upgrade().is_none(), "the cache keeps the art");
+
+    // A tree that shows the version again reads the art again.
+    let again = scene_parts(&session, &cache)?;
+    assert_eq!(again.pixmaps.decoded(), 0);
+    assert_eq!(undecoded_images(&again).len(), used.len());
     Ok(())
 }

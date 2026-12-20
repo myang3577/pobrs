@@ -1,7 +1,7 @@
 //! The art of each tree version, which the trees of all windows and tabs share, so that each
-//! image decodes once in the process.
+//! image decodes once while some tree uses it. The art of a version that no tree uses is freed.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use gpui::Global;
 use pob_core::Game;
@@ -22,16 +22,46 @@ pub(crate) struct VersionArt {
     pub(crate) pixmaps: Arc<ArtPixmaps>,
 }
 
-/// The art of each tree version that a tree of the process has shown.
+impl VersionArt {
+    fn downgrade(&self) -> HeldArt {
+        HeldArt {
+            art: self.art.as_ref().map(Arc::downgrade),
+            pixmaps: Arc::downgrade(&self.pixmaps),
+        }
+    }
+}
+
+/// A [`VersionArt`] that the cache does not keep alive.
+#[derive(Debug)]
+struct HeldArt {
+    art: Option<Weak<TreeArt>>,
+    pixmaps: Weak<ArtPixmaps>,
+}
+
+impl HeldArt {
+    /// The art, if a tree still uses it.
+    fn upgrade(&self) -> Option<VersionArt> {
+        let art = match &self.art {
+            Some(art) => Some(art.upgrade()?),
+            None => None,
+        };
+        Some(VersionArt {
+            art,
+            pixmaps: self.pixmaps.upgrade()?,
+        })
+    }
+}
+
+/// The art of each tree version that a tree of the process uses.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct TreeArtCache {
-    versions: Arc<Mutex<FxHashMap<(Game, String), VersionArt>>>,
+    versions: Arc<Mutex<FxHashMap<(Game, String), HeldArt>>>,
 }
 
 impl Global for TreeArtCache {}
 
 impl TreeArtCache {
-    /// The art of tree `version` of `game`, read from `assets` on first use.
+    /// The art of tree `version` of `game`, read from `assets` when no tree uses it.
     ///
     /// # Errors
     ///
@@ -45,9 +75,10 @@ impl TreeArtCache {
         // Two trees that read a version at the same time share one art.
         let mut versions = self.versions.lock().unwrap_or_else(PoisonError::into_inner);
         let key = (game, version.to_owned());
-        if let Some(found) = versions.get(&key) {
-            return Ok(found.clone());
+        if let Some(found) = versions.get(&key).and_then(HeldArt::upgrade) {
+            return Ok(found);
         }
+        versions.retain(|_, held| held.pixmaps.strong_count() > 0);
         let manifest = assets.game_asset_manifest(game)?;
         let mut art = manifest.and_then(|manifest| TreeArt::new(&manifest, version));
         let pixmaps = art
@@ -57,7 +88,7 @@ impl TreeArtCache {
             art: art.map(Arc::new),
             pixmaps: Arc::new(pixmaps),
         };
-        versions.insert(key, read.clone());
+        versions.insert(key, read.downgrade());
         Ok(read)
     }
 }
