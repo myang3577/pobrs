@@ -23,8 +23,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_build::{
-    EquippedSlot, GameData, ItemControlsMeta, ItemCraftState, compatible_build_item_slots,
-    first_equipped_slots,
+    EquippedSlot, GameData, ItemCardContext, ItemControlsMeta, ItemCraftState,
+    compatible_build_item_slots, first_equipped_slots,
 };
 use pob_core::build_xml::BuildDocument;
 use pob_core::item::card::ItemCard;
@@ -164,13 +164,24 @@ pub(super) fn items_view(doc: &BuildDocument, metas: &[Arc<ItemMeta>]) -> Vec<It
         .collect()
 }
 
-/// The computed content of the card of each item, by item ID. Empty when no game data is loaded.
-/// `metas` holds the metadata of each item of `doc`, in item order.
-pub(super) fn item_cards(doc: &BuildDocument, metas: &[Arc<ItemMeta>]) -> BTreeMap<u32, ItemCard> {
+/// The computed content of the card of each item, by item ID, with what `context` of the
+/// calculation gives it. Empty when no game data is loaded. `metas` holds the metadata of each
+/// item of `doc`, in item order.
+pub(super) fn item_cards(
+    doc: &BuildDocument,
+    metas: &[Arc<ItemMeta>],
+    context: Option<&ItemCardContext>,
+) -> BTreeMap<u32, ItemCard> {
     doc.items
         .iter()
         .zip(metas)
-        .filter_map(|(item, meta)| Some((item.id, meta.card.clone()?)))
+        .filter_map(|(item, meta)| {
+            let mut card = meta.card.clone()?;
+            if let Some(context) = context {
+                context.apply(&mut card);
+            }
+            Some((item.id, card))
+        })
         .collect()
 }
 

@@ -2,16 +2,18 @@
 //! 1958-1975`): the lines that the parser does not support, the threshold jewels that a socket
 //! supports, and the skills that a node grants.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{Mod, ModDB};
-use pob_core::tree_annotations::{self as annotations, NodeGrantedSkill, ThresholdSocket};
+use pob_core::tree_annotations::{
+    self as annotations, NodeGrantedSkill, RadiusAttributes, ThresholdSocket,
+};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::geometry::{TreeGeometry, fixed_radius_index};
-use super::radius::RadiusJewels;
+use super::radius::{RadiusJewels, socketed_radii};
 use super::{own_lines, switched_node};
 use crate::calc::buffs::scale_in;
 use crate::calc::skill::granted_skill;
@@ -83,16 +85,18 @@ fn node_mods(stats: &[String]) -> Vec<Mod> {
 }
 
 /// The tree sockets that support threshold jewels, from the final modifiers of the nodes in their
-/// medium radius (`PassiveTreeView.lua:1664-1680`). `skipped` holds the nodes of the weapon set
-/// that the build does not use, and `active` the sockets whose jewels have an effect.
-pub(super) fn threshold_sockets(
+/// medium radius (`PassiveTreeView.lua:1664-1680`), and the attributes that the radius jewels
+/// without a radius function count in their radius (`CalcSetup.lua` default function).
+/// `skipped` holds the nodes of the weapon set that the build does not use, and `active` the
+/// sockets whose jewels have an effect.
+pub(super) fn socket_annotations(
     (doc, spec): (&BuildDocument, &TreeSpec),
     (tree, data): (&PassiveTreeData, &GameDataBundle),
     (skipped, active): (&BTreeSet<u32>, &BTreeSet<u32>),
     (small_percent, time_lost_radius_inc): (f64, f64),
-) -> Vec<ThresholdSocket> {
+) -> (Vec<ThresholdSocket>, Vec<RadiusAttributes>) {
     let Some(radius) = fixed_radius_index(THRESHOLD_RADIUS) else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
     let jewels = RadiusJewels::collect(
         doc,
@@ -142,16 +146,38 @@ pub(super) fn threshold_sockets(
             .map(|m| scale_in(&unscaled, m, effects.scale))
             .collect()
     };
+    let counted = |nodes: &HashSet<u32>| {
+        let allocated = nodes
+            .iter()
+            .filter(|id| allocated.contains(id) || granted.contains(id));
+        let mods: Vec<Mod> = allocated
+            .filter_map(|id| tree.node(*id))
+            .flat_map(node_mods)
+            .collect();
+        ["Str", "Dex", "Int"].map(|name| Some(annotations::attribute_total(&mods, name)))
+    };
+    let mut radius_attributes: Vec<RadiusAttributes> =
+        socketed_radii(doc, spec, (tree, data), active, time_lost_radius_inc)
+            .iter()
+            .filter(|jewel| jewel.lines.is_empty())
+            .map(|jewel| RadiusAttributes {
+                socket_id: jewel.socket,
+                values: counted(&jewel.nodes),
+            })
+            .filter(|socket| socket.values.iter().flatten().any(|value| *value != 0.0))
+            .collect();
+    radius_attributes.sort_by_key(|socket| socket.socket_id);
     let geometry = TreeGeometry::new(tree);
     let sockets = tree
         .nodes
         .iter()
         .filter(|n| n.kind == NodeKind::JewelSocket);
-    annotations::threshold_sockets(sockets.map(|socket| {
+    let thresholds = annotations::threshold_sockets(sockets.map(|socket| {
         let in_radius = geometry.nodes_in_radius(tree, data, socket.id, radius);
         let nodes = in_radius.into_iter().filter_map(|id| tree.node(id));
         (socket.id, nodes.flat_map(node_mods).collect())
-    }))
+    }));
+    (thresholds, radius_attributes)
 }
 
 /// The skills of the `ExtraSkill` modifiers of the stat lines of a node that a gem grants, at

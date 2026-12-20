@@ -1,6 +1,6 @@
 //! Charm buffs, summon skill shield needs, and rune lines.
 
-use crate::common::builders::{life_flask, num, weapon_base};
+use crate::common::builders::{life_flask, num, silver_charm, weapon_base};
 use crate::common::{eval_build, gem_slot, skill_def, standard_constants};
 use pob_core::build_xml::BuildDocument;
 use pob_core::build_xml::RawItem;
@@ -9,16 +9,6 @@ use pob_poe2::item::parse_item;
 use serde_json::{Value, json};
 
 const TREE: &str = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
-
-fn silver_charm() -> Value {
-    json!({
-        "implicit_mod_types": [],
-        "name": "Silver Charm", "item_type": "Charm", "tags": [], "req_level": 12,
-        "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
-        "charm": { "life": 0.0, "mana": 0.0, "duration": 4.0, "charges_used": 20.0,
-                   "charges_max": 20.0, "buff": [] }
-    })
-}
 
 fn belt() -> Value {
     json!({ "implicit_mod_types": [], "name": "Plate Belt", "item_type": "Belt", "tags": [], "req_level": 1,

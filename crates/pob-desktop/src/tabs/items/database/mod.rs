@@ -16,7 +16,7 @@ use pob_session::{BuildSession, SessionError};
 use rubigo::TextInput;
 
 use self::picker::Picker;
-use super::choice::{self, Choice};
+use super::select::choice::{self, Choice};
 use crate::session::{CancelableTask, SessionController, SessionEvent};
 use crate::widgets::focus_within::FocusTargets;
 use crate::widgets::item_card::ItemPreview;

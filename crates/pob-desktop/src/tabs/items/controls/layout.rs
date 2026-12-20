@@ -9,8 +9,8 @@ use pob_session::views::items::mod_dialogs::dialog_buttons;
 use rubigo::{Button, NumberField, Select, Theme};
 
 use super::{ItemControls, ItemControlsEvent};
-use crate::tabs::items::choice;
 use crate::tabs::items::hover::tagged;
+use crate::tabs::items::select::choice;
 use crate::widgets::colors;
 
 /// The widest a drop-down of the controls grows.
@@ -87,10 +87,22 @@ pub(super) fn select(
     placeholder: &'static str,
     cx: &mut App,
 ) -> Entity<Select> {
-    let fit = move |select: Select| {
-        select
+    select_with(id, aria_label, placeholder, |select, _| select, cx)
+}
+
+/// A drop-down like [`select`] with the options of `configure`.
+pub(super) fn select_with(
+    id: impl Into<SharedString>,
+    aria_label: impl Into<SharedString>,
+    placeholder: &'static str,
+    configure: impl FnOnce(Select, &mut Context<Select>) -> Select,
+    cx: &mut App,
+) -> Entity<Select> {
+    let fit = move |select: Select, cx: &mut Context<Select>| {
+        let select = select
             .fit_widest_option(px(SELECT_MAX_WIDTH))
-            .placeholder(placeholder)
+            .placeholder(placeholder);
+        configure(select, cx)
     };
     choice::select_with(id, aria_label, fit, cx)
 }

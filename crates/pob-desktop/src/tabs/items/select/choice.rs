@@ -3,7 +3,7 @@
 use gpui::{App, AppContext, Context, Div, Entity, SharedString, Subscription};
 use rubigo::{Select, SelectEntry, SelectEvent};
 
-use super::hover::tagged;
+use super::super::hover::tagged;
 
 /// A [`Select`] and the value of each of its options.
 pub(crate) struct Choice<T> {
@@ -18,19 +18,22 @@ pub(crate) fn select(
     aria_label: impl Into<SharedString>,
     cx: &mut App,
 ) -> Entity<Select> {
-    select_with(id, aria_label, |select| select, cx)
+    select_with(id, aria_label, |select, _| select, cx)
 }
 
 /// Creates a [`Select`] entity for a [`Choice`] with the options of `configure`.
 pub(crate) fn select_with(
     id: impl Into<SharedString>,
     aria_label: impl Into<SharedString>,
-    configure: impl FnOnce(Select) -> Select,
+    configure: impl FnOnce(Select, &mut Context<Select>) -> Select,
     cx: &mut App,
 ) -> Entity<Select> {
     let id = id.into();
     let aria_label = aria_label.into();
-    cx.new(|cx| configure(Select::new(id, Vec::new(), cx).aria_label(aria_label)))
+    cx.new(|cx| {
+        let select = Select::new(id, Vec::new(), cx).aria_label(aria_label);
+        configure(select, cx)
+    })
 }
 
 impl<T: Clone + PartialEq + 'static> Choice<T> {

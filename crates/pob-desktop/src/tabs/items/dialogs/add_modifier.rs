@@ -2,6 +2,8 @@
 //! (`ItemsTabClass:AddCustomModifierToDisplayItem`): a source, a sort, and a modifier of the
 //! source with the card of the item that it gives, or the text of a custom modifier.
 
+use std::sync::Arc;
+
 use gpui::{
     AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Subscription,
     Task, Window,
@@ -15,9 +17,11 @@ use pob_session::views::items::crafting::add_modifier::{
 use pob_session::views::items::mod_dialogs::sort_by_score;
 use rubigo::{TextInput, TextInputEvent};
 
-use super::super::choice::Choice;
 use super::super::hover::tagged;
+use super::super::select::choice::Choice;
+use super::super::select::option_tooltips::OptionTooltips;
 use super::ranking::ModRanking;
+use super::tooltip_select;
 use super::{EditingDialog, ItemDialogEvent, apply_edit, apply_patch, sort_options};
 use super::{cancel_button, card_layout, control_group, control_row, dialog_body, dialog_error};
 use super::{dialog_select, footer_button, item_modal, preview_card, text_field_row};
@@ -42,6 +46,8 @@ pub struct AddModifierDialog {
     source: Choice<ModifierSourceId>,
     sort: Choice<String>,
     modifier: Choice<String>,
+    /// The tooltips of the options of the modifier drop-down.
+    modifier_tooltips: OptionTooltips,
     custom: Entity<TextInput>,
     ranking: ModRanking<Self>,
     preview: ItemPreview,
@@ -88,8 +94,14 @@ impl AddModifierDialog {
             },
             cx,
         );
+        let modifier_tooltips = OptionTooltips::default();
         let (modifier, modifier_sub) = Choice::new(
-            dialog_select("modifier-entry", "Modifier", cx),
+            tooltip_select(
+                ("modifier-entry", "Modifier"),
+                &modifier_tooltips,
+                &session,
+                cx,
+            ),
             |d: &Self| Some(&d.modifier),
             |d: &mut Self, tier, cx| {
                 d.chosen_tier = tier;
@@ -122,6 +134,7 @@ impl AddModifierDialog {
             source,
             sort,
             modifier,
+            modifier_tooltips,
             custom,
             preview: ItemPreview::default(),
             saving: false,
@@ -248,6 +261,13 @@ impl AddModifierDialog {
             .collect();
         let selected = self.selected().map(|entry| entry.tier.id.clone());
         let none = options.is_empty();
+        self.modifier_tooltips.set_modifiers(
+            self.entries
+                .iter()
+                .map(|entry| Some((entry.tier.id.clone(), entry.tier.lines.clone()))),
+            Arc::new(move |session, ids| session.item_affix_previews(item_id, ids)),
+            self.session.read(cx).build_revision(),
+        );
         self.modifier.set(options, selected.as_ref(), none, cx);
         let target = selected
             .filter(|_| source != Some(ModifierSourceId::Custom))

@@ -369,6 +369,7 @@ fn previews_score_each_candidate_by_the_change_of_its_text() {
         &keys,
         ItemAffixPreviews {
             slot: Some("Helmet".to_owned()),
+            base: "A".to_owned(),
             texts: vec![Some("A".to_owned()), None, Some("A".to_owned())],
         },
     );
