@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/myang3577/pobrs/compare/v0.2.0...v0.3.0) (2026-12-20)
+
+
+### Features
+
+* **data-gen:** export game data without upstream checkout, Docker, or Lua ([#604](https://github.com/myang3577/pobrs/issues/604)) ([d7d6dba](https://github.com/myang3577/pobrs/commit/d7d6dbaddf8ccb4d2f2a91a157db3fbc1831ac6d))
+* **desktop:** updater engine ([#610](https://github.com/myang3577/pobrs/issues/610)) ([8f0434e](https://github.com/myang3577/pobrs/commit/8f0434ea2dfdf59c403ea5ed2b335f4dfdb941b8))
+
+
+### Bug Fixes
+
+* **windows:** embed only gpui's application manifest ([#606](https://github.com/myang3577/pobrs/issues/606)) ([a4fe590](https://github.com/myang3577/pobrs/commit/a4fe59061370a9d13ed00c6e89e4d7a0ca09ea22))
+
 ## [0.2.0](https://github.com/myang3577/pobrs/compare/v0.1.0...v0.2.0) (2026-12-20)
 
 
