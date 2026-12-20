@@ -4,13 +4,11 @@ use std::io;
 use std::process::Command;
 
 /// The program that opens a folder.
-const OPENER: &str = if cfg!(target_os = "macos") {
-    "open"
-} else if cfg!(target_os = "windows") {
-    "explorer"
-} else {
-    "xdg-open"
-};
+#[cfg(target_os = "macos")]
+const OPENER: &str = "open";
+/// The program that opens a folder.
+#[cfg(target_os = "windows")]
+const OPENER: &str = "explorer";
 
 /// Opens `dir` in the file manager.
 pub(super) fn open(dir: &str) -> io::Result<()> {

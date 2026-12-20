@@ -1,5 +1,5 @@
 //! The claim of the link schemes: when a packaged app claims them, the record of the version, and
-//! the platform behavior on macOS, Linux, and Windows.
+//! the platform behavior on macOS and Windows.
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -7,7 +7,7 @@ use std::path::Path;
 use pob_fixtures::DesktopFixture;
 
 use super::registry::{RegistryValue, scheme_values};
-use super::{SCHEMES, SchemeHandlers, VERSION_FILE, claim_for_version, macos, needs_claim, xdg};
+use super::{SCHEMES, SchemeHandlers, VERSION_FILE, claim_for_version, macos, needs_claim};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -155,22 +155,6 @@ fn macos_claims_every_scheme_and_reports_all_failures() {
     });
     assert_eq!(tried, ["pob", "pob2"]);
     assert_eq!(succeeded, Ok(()));
-}
-
-#[test]
-fn linux_makes_the_desktop_file_the_default_of_both_schemes() {
-    let command = xdg::default_command(&SCHEMES);
-    assert_eq!(command.get_program(), "xdg-mime");
-    let args: Vec<_> = command.get_args().collect();
-    assert_eq!(
-        args,
-        [
-            "default",
-            "pobrs.desktop",
-            "x-scheme-handler/pob",
-            "x-scheme-handler/pob2"
-        ]
-    );
 }
 
 #[test]

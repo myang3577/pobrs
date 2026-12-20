@@ -12,8 +12,6 @@ use std::path::{Path, PathBuf};
 use pob_session::SessionError;
 use pob_session::settings::bundled_data::{development_data_dir, resource_data_dir};
 
-const BINARY_NAME: &str = "pobrs";
-
 /// Target desktop platform packaging layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Platform {
@@ -21,8 +19,6 @@ pub enum Platform {
     MacOs,
     /// Windows installer directory (`<install_dir>/data`).
     Windows,
-    /// Linux `.deb` or `.AppImage` layout (`<prefix>/lib/pobrs/data`).
-    Linux,
 }
 
 impl Platform {
@@ -36,10 +32,6 @@ impl Platform {
         #[cfg(target_os = "windows")]
         {
             Self::Windows
-        }
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-        {
-            Self::Linux
         }
     }
 }
@@ -75,12 +67,6 @@ fn resolve<E: Display>(
                 exe.display()
             ))
         })?,
-        Platform::Linux => linux_bundle_resource_dir(&exe).ok_or_else(|| {
-            SessionError::ResourceDirectory(format!(
-                "packaged Linux executable is not inside <prefix>/bin: {}",
-                exe.display()
-            ))
-        })?,
         Platform::Windows => exe
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
@@ -108,16 +94,6 @@ fn macos_bundle_resource_dir(exe: &Path) -> Option<PathBuf> {
     Some(contents_dir.join("Resources"))
 }
 
-/// Returns `<prefix>/lib/pobrs` when `exe` is installed under `<prefix>/bin/`.
-fn linux_bundle_resource_dir(exe: &Path) -> Option<PathBuf> {
-    let bin_dir = exe.parent()?;
-    if bin_dir.file_name() != Some(OsStr::new("bin")) {
-        return None;
-    }
-    let prefix = bin_dir.parent()?;
-    Some(prefix.join("lib").join(BINARY_NAME))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,7 +105,7 @@ mod tests {
     #[test]
     fn non_packaged_builds_use_development_data_dir_without_looking_up_executable()
     -> Result<(), SessionError> {
-        for platform in [Platform::MacOs, Platform::Linux, Platform::Windows] {
+        for platform in [Platform::MacOs, Platform::Windows] {
             let mut called = false;
             let dir = resolve(platform, false, || {
                 called = true;
@@ -157,29 +133,6 @@ mod tests {
     #[test]
     fn packaged_macos_unexpected_layout_returns_error() {
         let result = resolve_packaged(Platform::MacOs, "/work/pobrs/target/release/pobrs");
-        assert!(matches!(result, Err(SessionError::ResourceDirectory(_))));
-    }
-
-    #[test]
-    fn packaged_linux_deb_install_resolves_usr_lib_data() -> Result<(), SessionError> {
-        let dir = resolve_packaged(Platform::Linux, "/usr/bin/pobrs")?;
-        assert_eq!(dir, PathBuf::from("/usr/lib/pobrs/data"));
-        Ok(())
-    }
-
-    #[test]
-    fn packaged_linux_appimage_resolves_mount_usr_lib_data() -> Result<(), SessionError> {
-        let dir = resolve_packaged(Platform::Linux, "/tmp/.mount_pobrs123456/usr/bin/pobrs")?;
-        assert_eq!(
-            dir,
-            PathBuf::from("/tmp/.mount_pobrs123456/usr/lib/pobrs/data")
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn packaged_linux_unexpected_layout_returns_error() {
-        let result = resolve_packaged(Platform::Linux, "/work/pobrs/target/release/pobrs");
         assert!(matches!(result, Err(SessionError::ResourceDirectory(_))));
     }
 
