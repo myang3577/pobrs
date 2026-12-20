@@ -4,10 +4,11 @@
 use std::time::Duration;
 
 use gpui::{Focusable, Modifiers, MouseButton, TestAppContext, point, px};
+use pob_build::CustomModifierInput;
 use pob_core::Game;
 
 use super::{
-    TestResult, allocated, click_node, focus_tab, hover_node, node_position, open_rich,
+    Opened, TestResult, allocated, click_node, focus_tab, hover_node, node_position, open_rich,
     select_alloc_mode, settle, weapon_set_nodes,
 };
 use crate::tabs::tree::choices::note::wrap_selection;
@@ -128,6 +129,75 @@ fn poe2_toolbar_alloc_mode_allocates_into_weapon_sets_and_ctrl_shift_click_is_re
         settle(opened.cx);
         click_node(&mut opened, 3, MouseButton::Left, Modifiers::none())?;
         assert!(weapon_set_nodes(&opened, 1).contains(&3));
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn poe2_alloc_mode_clamps_when_weapon_set_count_drops(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe2, cx)?;
+        let select = opened
+            .tab
+            .read_with(opened.cx, |tab, _| tab.alloc_mode_select.select());
+        let assert_state = |opened: &Opened<'_>, sets: u32, mode: u32, label: &str| {
+            let count = opened
+                .session
+                .read_with(opened.cx, |s, _| s.build().map(|b| b.sets.weapon_set_count));
+            assert_eq!(count, Some(sets));
+            assert_eq!(
+                opened.tab.read_with(opened.cx, |tab, _| tab.alloc_mode),
+                mode
+            );
+            assert_eq!(
+                opened.app.read_with(opened.cx, |app, _| app.alloc_mode()),
+                mode
+            );
+            assert_eq!(
+                select.read_with(opened.cx, |s, _| (
+                    s.selected_index(),
+                    s.selected_label().map(str::to_owned)
+                )),
+                (Some(mode as usize), Some(label.to_owned()))
+            );
+        };
+
+        opened.session.update(opened.cx, |session, cx| {
+            session.run_edit(
+                |session| {
+                    session.set_custom_modifier_blocks(vec![CustomModifierInput {
+                        title: "Third set".to_owned(),
+                        enabled: true,
+                        text: "Gain an additional weapon set".to_owned(),
+                    }])
+                },
+                cx,
+            );
+        });
+        settle(opened.cx);
+
+        select_alloc_mode(&mut opened, 3);
+        settle(opened.cx);
+        assert_state(&opened, 3, 3, "Set 3");
+
+        // Removing the third weapon set clamps Set 3 -> Set 2 across TreeTab, selector, and app.
+        opened.session.update(opened.cx, |session, cx| {
+            session.run_edit(|session| session.set_custom_modifier_blocks(Vec::new()), cx);
+        });
+        settle(opened.cx);
+        assert_state(&opened, 2, 2, "Set 2");
+
+        click_node(&mut opened, 2, MouseButton::Left, Modifiers::none())?;
+        assert!(weapon_set_nodes(&opened, 1).contains(&2));
+        assert_eq!(weapon_set_nodes(&opened, 2), [] as [u32; 0]);
+
+        // Setting an out-of-range mode directly also clamps and syncs DesktopApp.
+        opened.tab.update(opened.cx, |tab, cx| {
+            tab.set_alloc_mode(3, cx);
+        });
+        settle(opened.cx);
+        assert_state(&opened, 2, 2, "Set 2");
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

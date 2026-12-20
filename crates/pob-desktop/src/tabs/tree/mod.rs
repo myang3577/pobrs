@@ -218,37 +218,6 @@ impl TreeTab {
         tab
     }
 
-    /// Sets the allocation mode of the clicks: 0 for the main tree, else a weapon set.
-    ///
-    /// Node Power refreshes for the new mode at once, so no marks of the previous mode stay.
-    pub fn set_alloc_mode(&mut self, mode: u32, cx: &mut Context<Self>) {
-        let count = self.weapon_set_count(cx);
-        self.alloc_mode_select.sync(mode, count, cx);
-        if self.alloc_mode != mode {
-            self.alloc_mode = mode;
-            self.refresh_power(cx);
-            self.refresh_overlay_marks();
-            self.refresh_hover(cx);
-            cx.notify();
-        }
-    }
-
-    fn on_alloc_mode_selected(&mut self, mode: u32, cx: &mut Context<Self>) {
-        if self.alloc_mode != mode {
-            self.set_alloc_mode(mode, cx);
-            cx.emit(TreeTabEvent::AllocModeChanged(mode));
-        }
-    }
-
-    pub(crate) fn weapon_set_count(&self, cx: &App) -> u32 {
-        self.session
-            .read(cx)
-            .build()
-            .map_or(DEFAULT_WEAPON_SET_COUNT, |build| {
-                build.sets.weapon_set_count
-            })
-    }
-
     /// Whether the tab shows a tree.
     #[must_use]
     pub fn has_tree(&self) -> bool {
@@ -347,7 +316,7 @@ impl TreeTab {
         cx.notify();
     }
 
-    fn refresh_power(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn refresh_power(&mut self, cx: &mut Context<Self>) {
         self.power.refresh(
             &self.session,
             self.alloc_mode,
@@ -396,8 +365,7 @@ impl TreeTab {
         let weapon_set_count = build
             .as_ref()
             .map_or(DEFAULT_WEAPON_SET_COUNT, |b| b.sets.weapon_set_count);
-        self.alloc_mode_select
-            .sync(self.alloc_mode, weapon_set_count, cx);
+        let alloc_mode_changed = self.sync_alloc_mode(weapon_set_count, cx);
         self.power.sync_game(game, cx);
         self.specs.sync(build.as_ref(), generation, revision, cx);
         self.version.sync(
@@ -437,6 +405,11 @@ impl TreeTab {
         }
         if revision != self.build_revision {
             self.read_build(cx);
+        } else if alloc_mode_changed {
+            self.refresh_power(cx);
+            self.refresh_overlay_marks();
+            self.refresh_hover(cx);
+            cx.notify();
         }
     }
 
