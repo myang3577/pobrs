@@ -44,9 +44,9 @@ Each game has its own folder (`poe1/`, `poe2/`).
 
 The skill templates (`skills/*.txt`) are copies of upstream's, one file for each template that the
 skill export reads. Keep the final definition when upstream repeats a skill id. Their `#`
-directives read the game files. The export copies other lines, such as skill parts and base
-modifiers, into the skill files that the Lua export encodes.
-Those lines read the tables of `global.toml`, which the export writes as `Global.lua`.
+directives read the game files. Rust parses the other lines as Lua table constructors.
+The parser resolves flags and skill types through `global.toml` and skips function bodies.
+The game bundle uses the same gem and skill JSON fields as the upstream reference export.
 
 `skill_stat_map.json` keeps the shape of the output key. `flags` and `keyword_flags` are the
 numbers of the `ModFlag` and `KeywordFlag` sums, and a `SkillType` tag names the skill type.

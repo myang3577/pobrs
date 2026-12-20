@@ -345,16 +345,13 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   combines the hand-written directives in `data-src/<game>/minions/` with the game tables, `.ot`
   object templates, and `data-src/<game>/skill_stat_map.json`, and `merge-boss-skills` extracts
   `PoE` 1 `boss_skills` from the game install with `data-src/poe1/boss_skills.json` and reads
-  `PoE` 2 `boss_skills` directly from `data-src/poe2/boss_skills.json`. The `skills` table
-  replaces upstream `Data/Gems.lua` and `Data/Skills/*.lua`: `pob-data-gen
-  prepare-extracted-skills` runs the directives of the skill templates of
-  `data-src/<game>/skills/` (upstream `src/Export/Skills/*.txt`) on the game tables, as upstream
-  `Export/Scripts/skills.lua` does, and writes the same Lua files. It also writes the flag and
-  skill type tables of `data-src/<game>/global.toml` as `Global.lua`, in place of upstream
-  `Data/Global.lua`. The game data and asset exports load them through `export_skills.lua`
-  (`SKILL_DATA_DIR`). Data parity encodes
-  upstream's files and the written files with the same encoder and compares each gem, skill,
-  level, stat set, and stat set level. `task data:parity` compares each extracted table field
+  `PoE` 2 `boss_skills` directly from `data-src/poe2/boss_skills.json`. The Rust skill export
+  reads the game tables with the directives in
+  `data-src/<game>/skills/` and parses the templates' table constructors with the constants in
+  `data-src/<game>/global.toml`. It writes the `gems` and `skills` bundle keys and the PoE 2
+  skill icon paths used by the asset export. Data parity encodes the pinned upstream Lua files
+  and compares the gems, skills, levels, stat sets, and icon paths with the Rust export.
+  `task data:parity` compares each extracted table field
   by field against upstream's Lua export. It also checks `legion`, but the export keeps upstream's
   `LegionPassives.lua`, because the committed timeless jewel tables index its rows. The ledger in
   `crates/pob-data-gen/ledger/` records the reason, the stable row ID (for stat descriptions, the
