@@ -7,7 +7,7 @@
 pub(crate) mod test_support;
 pub(crate) mod wiki;
 
-use gpui::{App, Context, ElementId, IntoElement, SharedString, WeakEntity, Window};
+use gpui::{App, ClipboardItem, Context, ElementId, IntoElement, SharedString, WeakEntity, Window};
 use pob_core::Game;
 use pob_session::views::items::BuildItemView;
 use rubigo::{ContextMenu, IconName, MenuItem};
@@ -107,6 +107,22 @@ pub(crate) fn danger_entry<T: 'static>(
     run: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
 ) -> MenuItem {
     view_entry(label, IconName::Trash2, view, run).danger()
+}
+
+/// The menu of a stat: "Show breakdown" with `show_breakdown`, and "Copy value", which copies
+/// `value`.
+pub(crate) fn stat_menu(
+    show_breakdown: Option<impl Fn(&mut Window, &mut App) + 'static>,
+    value: &str,
+) -> Vec<MenuItem> {
+    let value = value.to_owned();
+    let copy = MenuItem::action("Copy value", move |_, cx| {
+        cx.write_to_clipboard(ClipboardItem::new_string(value.clone()));
+    })
+    .icon(IconName::Copy);
+    let show = show_breakdown
+        .map(|show| MenuItem::action("Show breakdown", show).icon(IconName::ListTree));
+    join_groups([show.into_iter().collect(), vec![copy]])
 }
 
 /// "Open wiki page" for the wiki page `name` of `game`, in the browser of the system.

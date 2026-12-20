@@ -1,6 +1,7 @@
-//! The keyboard on the Calcs tab: Enter and Space act on the focused cell or header button.
+//! The keyboard on the Calcs tab: Enter and Space act on the focused cell or header button, and
+//! the menu of a cell.
 
-use gpui::TestAppContext;
+use gpui::{Modifiers, MouseButton, TestAppContext};
 use pob_desktop::tabs::calcs::CalcsTab;
 use pob_fixtures::DesktopFixture;
 
@@ -33,6 +34,35 @@ fn enter_pins_the_focused_cell_and_space_toggles_the_focused_section(cx: &mut Te
             shell.bounds(LIFE_TOTAL).is_some(),
             "Space on the focused toggle expands"
         );
+        Ok(())
+    })());
+}
+
+#[gpui::test]
+fn the_menu_of_a_cell_pins_its_breakdown_and_copies_its_value(cx: &mut TestAppContext) {
+    check(&(|| -> TestResult {
+        let fixture = DesktopFixture::new("calcs_cell_menu")?;
+        let mut shell = open_calcs(&fixture, cx)?;
+        let calcs = shell.calcs();
+        let at = shell.bounds(LIFE_TOTAL).ok_or("the cell shows")?.center();
+        let right_click = |keys: &str, shell: &mut super::Shell<'_>| {
+            shell
+                .visual
+                .simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+            shell.visual.simulate_keystrokes(keys);
+            shell.settle();
+        };
+        // Show breakdown | Copy value
+        right_click("down enter", &mut shell);
+        assert!(calcs.read_with(shell.visual, |tab: &CalcsTab, _| {
+            tab.pinned_cell().is_some()
+        }));
+        right_click("down down enter", &mut shell);
+        let copied = shell
+            .visual
+            .read_from_clipboard()
+            .and_then(|item| item.text());
+        assert!(copied.is_some_and(|text| !text.is_empty()));
         Ok(())
     })());
 }

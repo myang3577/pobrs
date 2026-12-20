@@ -3,9 +3,9 @@
 //! window closes the hover breakdown, and the focus of the warnings line shows the warnings.
 
 use gpui::{
-    Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers, Pixels, Point, Render,
-    ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, Window, div, point, prelude::*,
-    px,
+    Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers, MouseButton, Pixels, Point,
+    Render, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, Window, div, point,
+    prelude::*, px,
 };
 
 use super::SidebarPanel;
@@ -121,6 +121,41 @@ fn the_focus_of_a_stat_row_shows_its_breakdown_and_enter_or_space_pins_it(cx: &m
     shell.cx.update(Window::blur);
     settle(shell.cx);
     assert_eq!(breakdown_keys(&sidebar, shell.cx).0, None);
+}
+
+/// The menu of a stat row pins its breakdown and copies its value.
+#[gpui::test]
+fn the_menu_of_a_stat_row_shows_its_breakdown_and_copies_its_value(cx: &mut TestAppContext) {
+    let Some((shell, sidebar, key)) = open_sidebar("sidebar_stat_menu", cx) else {
+        return;
+    };
+    let at = row_center(&key, shell.cx);
+    let right_click = |keys: &str, cx: &mut VisualTestContext| {
+        cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+        cx.simulate_keystrokes(keys);
+        settle(cx);
+    };
+    right_click("down enter", shell.cx);
+    assert_eq!(breakdown_keys(&sidebar, shell.cx).1, Some(key.clone()));
+    right_click("down enter", shell.cx);
+    assert_eq!(
+        breakdown_keys(&sidebar, shell.cx).1,
+        Some(key.clone()),
+        "Show breakdown keeps it pinned"
+    );
+
+    right_click("down down enter", shell.cx);
+    let value = shell.session.read_with(shell.cx, |session, _| {
+        let rows = session.build().map(|build| build.sidebar.player.clone());
+        rows.into_iter()
+            .flatten()
+            .flatten()
+            .find(|row| row.breakdown.as_deref() == Some(key.as_str()))
+            .map(|row| row.text)
+    });
+    let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
+    assert!(value.is_some());
+    assert_eq!(copied, value);
 }
 
 /// As in upstream, a click while a breakdown is pinned only unpins it.
