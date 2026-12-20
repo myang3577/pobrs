@@ -64,10 +64,11 @@ fi
 # The Lua exports read each `<table>.json` here in place of its upstream `Data/*.lua` file.
 "$DATA_GEN_BIN" prepare-extracted-data-files "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE/extracted"
 
-# The gem and skill files of the game files, written with upstream's skill templates
-# (`Export/Skills/*.txt`), when the pins extract the skills table.
+# The gem and skill files of the game files, written with the skill rules of data-src/<game>/
+# (the skill templates and the flag tables of `Global.lua`), when the pins extract the skills
+# table.
 "$DATA_GEN_BIN" prepare-extracted-skills "$GAME" "$PINS_FILE" "$INSTALL" \
-  "$POB_REPO/src/Export/Skills" "$STAGE/skills" >/dev/null
+  "$REPO_ROOT/data-src" "$STAGE/skills" >/dev/null
 SKILL_DATA_DIR=""
 if [[ -f "$STAGE/skills/Gems.lua" ]]; then
   SKILL_DATA_DIR="/out/skills"

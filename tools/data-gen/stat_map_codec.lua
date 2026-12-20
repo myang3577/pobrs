@@ -1,5 +1,5 @@
--- Shared JSON encoding for upstream `statMap` and `baseMods` tables, used by export_constants.lua and
--- export_game_data.lua. Load it with `dofile` from the directory of the running script.
+-- Shared JSON encoding for upstream skill stat maps and base modifiers, and JSON value helpers
+-- for the export scripts. Load it with `dofile` from the directory of the running script.
 --
 -- Callers build `codec.skill_type_names` from upstream `SkillType` before encoding.
 -- Exported skill types use names, so values stay stable if upstream renumbers them.

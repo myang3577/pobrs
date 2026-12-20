@@ -160,6 +160,50 @@ word = "prosperos"
 reason = "Path of Exile 2 item and modifier identifier: Prospero's Coin and EnableProsperosCoins."
 
 [[words]]
+word = "accurary"
+reason = "Upstream PoE 2 skill stat id support_additional_accurary_rating_+%_final, which data-src/poe2/skills/sup_dex.txt keeps as upstream has it."
+
+[[words]]
+word = "annhilation"
+reason = "PoE 1 granted effect id SupportAnnhilation of the game files and data-src/poe1/skills/sup_str.txt."
+
+[[words]]
+word = "atttached"
+reason = "Skill stat id brand_atttached_duration_is_infinite of upstream SkillStatMap.lua and data-src/<game>/skill_stat_map.json."
+
+[[words]]
+word = "criticals"
+reason = "PoE 2 identifiers: granted effect id SupportInevitableCriticalsPlayer (data-src/poe2/skills/sup_int.txt) and Dreadfist modifier UniqueCriticalsCannotConsumeImpale1."
+
+[[words]]
+word = "cruasder"
+reason = "PoE 1 granted effect id AtlasCruasderJudgeFadingNova of the game files and data-src/poe1/skills/spectre.txt."
+
+[[words]]
+word = "inevitablity"
+reason = "PoE 2 skill type SupportedByVruunsInevitablity of upstream Global.lua and data-src/poe2/global.toml."
+
+[[words]]
+word = "invokable"
+reason = "PoE 2 skill type Invokable of upstream Global.lua and data-src/poe2/global.toml."
+
+[[words]]
+word = "otherwordly"
+reason = "PoE 1 skill stat id maximum_otherwordly_pressure_stacks, which data-src/poe1/skills/other.txt keeps as upstream has it."
+
+[[words]]
+word = "sacrifical"
+reason = "PoE 2 granted effect id SupportSacrificalOfferingPlayer of the game files and data-src/poe2/skills/sup_int.txt."
+
+[[words]]
+word = "singlular"
+reason = "PoE 2 skill type Singlular of upstream Global.lua and data-src/poe2/global.toml."
+
+[[words]]
+word = "sorceror"
+reason = "PoE 2 granted effect id MPSTwilightSorcerorFireball of the game files and data-src/poe2/skills/spectre.txt."
+
+[[words]]
 word = "duplicants"
 reason = "Path of Exile 2 skill type identifier: NotUsedByDuplicants in the game's ActiveSkillType table."
 
@@ -174,10 +218,6 @@ reason = "Path of Exile unique belt name: Umbilicus Immortalis."
 [[words]]
 word = "vermillion"
 reason = "Path of Exile base item name: Vermillion Ring."
-
-[[words]]
-word = "criticals"
-reason = "Path of Exile 2 unique modifier identifier on Dreadfist: UniqueCriticalsCannotConsumeImpale1."
 
 [[words]]
 word = "strenth"

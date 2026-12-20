@@ -18,7 +18,8 @@ use super::shared::{
 };
 use super::template::Directives;
 
-/// The templates of `Export/Skills`, in the order of the export.
+/// The templates of `data-src/<game>/skills/` (upstream `Export/Skills`), in the order of the
+/// export.
 pub(super) const TEMPLATES: [&str; 10] = [
     "act_str", "act_dex", "act_int", "other", "glove", "minion", "spectre", "sup_str", "sup_dex",
     "sup_int",

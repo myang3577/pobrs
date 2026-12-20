@@ -51,6 +51,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    - **Tree version bump**: new version directory under `src/TreeData/<version>/tree.lua`.
    - **Engine or rule changes**: `src/Modules/Calc*.lua`, `ModParser.lua`, `Item.lua`,
      `PassiveSpec.lua`, `Data*LookUpTableHelper.lua`, or `src/Classes/TreeTab.lua`.
+   - **Hand-written skill rules**: `src/Export/Skills/*.txt`, `src/Data/SkillStatMap.lua`, and the
+     `ModFlag`, `KeywordFlag`, and `SkillType` tables of `src/Data/Global.lua`, which pobrs keeps
+     in `data-src/<game>/` (see `data-src/README.md`).
    - **Hand-written rule tables**: the upstream sources of the table in `data-src/README.md`
      (`Modules/ConfigOptions.lua`, `Modules/BuildDisplayStats.lua`, `Modules/CalcSections.lua`,
      `Modules/Data.lua`, and the small `Data/` maps).
@@ -84,6 +87,17 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
        in the shape of the other options.
      - A new field that the app does not know fails the export. Add it to the types of
        `crates/pob-data-gen` first.
+   - **Skill rules** (`skills/*.txt`, `global.toml`, and `skill_stat_map.json`):
+     - Port skill directives into `skills/*.txt`. Keep the final definition when upstream repeats
+       a skill id. Add new template file names to `TEMPLATES` in `extract/skills/<game>/mod.rs`.
+       Add new flag and skill type names to `global.toml` before using them in a template.
+     - Port `Data/SkillStatMap.lua` by stat id into `skill_stat_map.json`. Keep explicit `null`
+       for unused scaling fields and `skill_flag`. The flag masks and `SkillType` names must be
+       defined in `global.toml`.
+     - Run `mise exec -- task data:parity`. It encodes the pinned upstream `Data/SkillStatMap.lua`
+       with `stat_map_codec.lua` and compares it with `skill_stat_map.json` by stat id. Record
+       intended differences with reasons and expected values in
+       `crates/pob-data-gen/ledger/<game>/skill_stat_map.txt`.
    - **Uniques, rares, and Foulborn**:
      - Diff upstream `src/Data/Uniques/*.lua`, `src/Data/Uniques/Special/`, `src/Data/Rares.lua`,
        and `src/Data/ModFoulbornMap.jsonc` between `<pin>..<target>` and port the hunks into
@@ -128,9 +142,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    export also downloads the `tree_art` tags from GitHub. Run `mise exec -- task data:parity` to
    check extracted tables (and `legion`, which the export still takes from upstream's Lua so that
    it matches the timeless jewel tables) against upstream. The `skills` table runs the directives
-   of upstream's skill templates (`src/Export/Skills/*.txt`) on the game tables, so a template
-   change of the new pin applies with the export. A `#skill` or `#set` that the client no longer
-   has fails the export, as upstream's script does: remove or rename it in the template.
+   of the skill templates of `data-src/<game>/skills/` on the game tables, so port the template
+   changes of the new pin first (step 1). A `#skill` or `#set` that the client no longer has fails
+   the export, as upstream's script does: remove or rename it in the template.
 
 4. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
 

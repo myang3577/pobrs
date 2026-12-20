@@ -26,11 +26,11 @@ use crate::extract::pins::{game_pin, parse_pins};
 use crate::game_data::GemDef;
 
 /// The folder of the rule tables of `game` in `data_src`.
-fn game_dir(data_src: &Path, game: Game) -> PathBuf {
+pub(crate) fn game_dir(data_src: &Path, game: Game) -> PathBuf {
     data_src.join(game.as_str())
 }
 
-fn read_text(path: &Path) -> Result<String, String> {
+pub(crate) fn read_text(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|err| format!("failed to read {}: {err}", path.display()))
 }
 
