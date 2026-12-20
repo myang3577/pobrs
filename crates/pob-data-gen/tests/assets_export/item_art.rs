@@ -18,6 +18,7 @@ use crate::support::{build_dx10_dds, fresh_temp_dir};
 const CLIENT_BUILD: u32 = 333_804;
 const RED: [u8; 4] = [220, 20, 20, 255];
 const BLUE: [u8; 4] = [20, 20, 220, 255];
+const GREEN: [u8; 4] = [20, 220, 20, 255];
 
 fn column(name: &str, ty: ColumnType) -> DatColumn {
     DatColumn {
@@ -37,8 +38,9 @@ fn solid_dds(rgba: [u8; 4]) -> Vec<u8> {
 }
 
 /// The tables of a `PoE 1` install: three bases share the ring art (one names it in lower case), a
-/// unique has a base art and an alternate art, and one base and one unique name art that the
-/// install does not hold.
+/// unique has a base art and an alternate art, a unique has a row for each of two variants (and a
+/// second row of the first variant), and one base and one unique name art that the install does
+/// not hold.
 fn tables() -> Result<Vec<(String, Vec<u8>)>, String> {
     let visuals = [
         column("Id", ColumnType::String),
@@ -64,6 +66,11 @@ fn tables() -> Result<Vec<(String, Vec<u8>)>, String> {
         ("Gone", "Art/2DItems/Gone.dds"),
         ("None", ""),
         ("RingLower", "art/2ditems/rings/ironring.dds"),
+        ("SpectrumRuby", "Art/2DItems/Jewels/GrandSpectrumRuby.dds"),
+        (
+            "SpectrumEmerald",
+            "Art/2DItems/Jewels/GrandSpectrumEmerald.dds",
+        ),
     ]
     .map(|(id, file)| vec![text(id), text(file)]);
     let base_rows = [
@@ -76,8 +83,17 @@ fn tables() -> Result<Vec<(String, Vec<u8>)>, String> {
         ("Metadata/Items/Rings/RingLower", "Iron Ring", Some(4)),
     ]
     .map(|(id, name, key)| vec![text(id), text(name), Value::Key(key)]);
-    let word_rows = ["Bramblejack", "Gone Unique"].map(|word| vec![Value::Int(6), text(word)]);
-    let layout_rows = [(0, 1, false), (0, 0, true), (1, 2, false)].map(|(word, visual, alt)| {
+    let word_rows = ["Bramblejack", "Gone Unique", "Grand Spectrum"]
+        .map(|word| vec![Value::Int(6), text(word)]);
+    let layout_rows = [
+        (0, 1, false),
+        (0, 0, true),
+        (1, 2, false),
+        (2, 5, false),
+        (2, 6, false),
+        (2, 5, false),
+    ]
+    .map(|(word, visual, alt)| {
         vec![
             Value::Key(Some(word)),
             Value::Key(Some(visual)),
@@ -122,6 +138,11 @@ fn write_poe1_install(root: &Path) -> Result<ItemArtConfig, String> {
         (
             "Art/2DItems/Armours/Uniques/Bramblejack.dds",
             solid_dds(BLUE),
+        ),
+        ("Art/2DItems/Jewels/GrandSpectrumRuby.dds", solid_dds(RED)),
+        (
+            "Art/2DItems/Jewels/GrandSpectrumEmerald.dds",
+            solid_dds(GREEN),
         ),
     ];
     files.extend(
@@ -180,13 +201,16 @@ fn exports_base_and_unique_art() -> Result<(), String> {
             summary.unique_count,
             summary.image_count
         ),
-        (3, 1, 2)
+        (3, 2, 4)
     );
+    assert_eq!(summary.multi_art_uniques, ["Grand Spectrum"]);
     assert_eq!(summary.missing, ["Art/2DItems/Gone.dds"]);
 
     let manifest = ItemArtManifest::from_path(&config.out_dir.join("manifest.json"))?;
     let ring = "items/Rings/IronRing.webp".to_owned();
     let bramblejack = "items/Armours/Uniques/Bramblejack.webp".to_owned();
+    let ruby = "items/Jewels/GrandSpectrumRuby.webp".to_owned();
+    let emerald = "items/Jewels/GrandSpectrumEmerald.webp".to_owned();
     assert_eq!(
         manifest,
         ItemArtManifest {
@@ -197,11 +221,22 @@ fn exports_base_and_unique_art() -> Result<(), String> {
                 ("Metadata/Items/Rings/Ring1Copy".to_owned(), ring.clone()),
                 ("Metadata/Items/Rings/RingLower".to_owned(), ring.clone()),
             ]),
-            uniques: BTreeMap::from([("Bramblejack".to_owned(), bramblejack.clone())]),
+            uniques: BTreeMap::from([
+                ("Bramblejack".to_owned(), vec![bramblejack.clone()]),
+                (
+                    "Grand Spectrum".to_owned(),
+                    vec![ruby.clone(), emerald.clone()]
+                ),
+            ]),
         }
     );
     let assets = config.out_dir.parent().ok_or("no assets folder")?;
-    for (file, rgba) in [(ring, RED), (bramblejack, BLUE)] {
+    for (file, rgba) in [
+        (ring, RED),
+        (bramblejack, BLUE),
+        (ruby, RED),
+        (emerald, GREEN),
+    ] {
         let (width, height, pixels) = decode_webp(&assets.join(&file))?;
         let channels = pixels.len() / 16;
         assert_eq!((width, height), (4, 4), "{file}");

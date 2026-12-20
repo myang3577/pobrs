@@ -10,8 +10,9 @@ use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema, Value};
 pub(super) struct ArtSources {
     /// Base item metadata path to its art.
     pub(super) bases: BTreeMap<String, String>,
-    /// Unique item name to its art.
-    pub(super) uniques: BTreeMap<String, String>,
+    /// Unique item name to each distinct art of its stash rows, in stash order. Some uniques
+    /// have one row for each base or variant (for example Grand Spectrum).
+    pub(super) uniques: BTreeMap<String, Vec<String>>,
 }
 
 /// The folder of the game tables: upstream `GGPKData.lua` reads `PoE 1` tables from `Data/` and
@@ -41,7 +42,7 @@ pub(super) fn art_sources(
         }
     }
     let words = table("Words")?;
-    let mut uniques = BTreeMap::new();
+    let mut uniques: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for row in table("UniqueStashLayout")?.rows() {
         if row.get("IsAlternateArt").map_err(|err| err.to_string())? == Value::Bool(true) {
             continue;
@@ -54,7 +55,10 @@ pub(super) fn art_sources(
             name.is_empty(),
             art_of(row, "ItemVisualIdentity", &visuals)?,
         ) {
-            uniques.entry(name).or_insert(art);
+            let arts = uniques.entry(name).or_default();
+            if !arts.contains(&art) {
+                arts.push(art);
+            }
         }
     }
     Ok(ArtSources { bases, uniques })

@@ -5504,511 +5504,1531 @@
     "Metadata/items/Weapons/OneHandWeapons/OneHandSwords/OneHandSwordDemigods1": "items/Weapons/OneHandWeapons/OneHandSwords/DemigodsAuthority.webp"
   },
   "uniques": {
-    "Ab Aeterno": "items/Armours/Boots/Uniques/AbAeterno.webp",
-    "Abyssus": "items/Armours/Helmets/Uniques/Abyssus.webp",
-    "Adonia's Ego": "items/Weapons/OneHandWeapons/Wands/Uniques/CourtlyDiscord.webp",
-    "Aegis Aurora": "items/Offhand/Shields/Uniques/AegisAurora.webp",
-    "Aerisvane's Wings": "items/Armours/Gloves/Uniques/AerisvanesWings.webp",
-    "Against the Darkness": "items/Jewels/SanctumJewel.webp",
-    "Agnar": "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Agnar.webp",
-    "Ako's Answer": "items/Weapons/TwoHandWeapons/WarStaves/Uniques/AkosAnswer.webp",
-    "Alkem Eira": "items/Offhand/Shields/Uniques/AlkemEira.webp",
-    "Alpha's Howl": "items/Armours/Helmets/Uniques/AlphasHowl.webp",
-    "Amor Mandragora": "items/Offhand/Talismans/Uniques/AmorMandragora.webp",
-    "Ancestral Arbalest": "items/Weapons/TwoHandWeapons/Crossbows/Uniques/IronCommander.webp",
-    "Andvarius": "items/Rings/Uniques/Andvarius.webp",
-    "Apep's Supremacy": "items/Offhand/Foci/Uniques/ApepsSupremacy.webp",
-    "Apron of Emiran": "items/Armours/BodyArmours/Uniques/ApronOfEmiran.webp",
-    "Arakaali's Gift": "items/Charms/Uniques/AntidoteUniqueCharm.webp",
-    "Arvil's Wheel": "items/Offhand/Shields/Uniques/ArvilsWheel.webp",
-    "Ashcaller": "items/Weapons/OneHandWeapons/Wands/Uniques/Ashcaller.webp",
-    "Ashrend": "items/Armours/BodyArmours/Uniques/Ashrend.webp",
-    "Asphyxia's Wrath": "items/Quivers/Uniques/AsphyxiasWrath.webp",
-    "Assailum": "items/Armours/Helmets/Uniques/Assailum.webp",
-    "Astramentis": "items/Amulets/Uniques/Astramentis.webp",
-    "Atsak's Sight": "items/Armours/Helmets/Uniques/BalefulTemperance.webp",
-    "Atziri's Acuity": "items/Armours/Gloves/Uniques/AtzirisAcuity.webp",
-    "Atziri's Contempt": "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/AtziriStaffBlood.webp",
-    "Atziri's Disdain": "items/Armours/Helmets/Uniques/AtzirisDisdain.webp",
-    "Atziri's Rule": "items/Weapons/TwoHandWeapons/Staves/Uniques/AtziriStaff.webp",
-    "Atziri's Splendour": "items/Armours/BodyArmours/Uniques/AtzirisSplendour.webp",
-    "Atziri's Step": "items/Armours/Boots/Uniques/AtzirisStep.webp",
-    "Aurseize": "items/Armours/Gloves/Uniques/Aurseize.webp",
-    "Beacon of Azis": "items/Amulets/Uniques/BeaconOfAzis.webp",
-    "Beetlebite": "items/Armours/Boots/Uniques/ChainsOfDeshret.webp",
-    "Beira's Anguish": "items/Charms/Uniques/DousingUniqueCharm.webp",
-    "Belly of the Beast": "items/Armours/BodyArmours/Uniques/BellyOfTheBeast.webp",
-    "Belmund's Bandolier": "items/Belts/Uniques/BelmundsBandolier.webp",
-    "Belmund's Bane": "items/Weapons/OneHandWeapons/Daggers/Uniques/BelmundsBane.webp",
-    "Benevolence": "items/Weapons/OneHandWeapons/OneHandSwords/Uniques/ChayulasSword.webp",
-    "Berek's Grip": "items/Rings/Uniques/BereksGrip.webp",
-    "Berek's Pass": "items/Rings/Uniques/BereksPass.webp",
-    "Berek's Respite": "items/Rings/Uniques/BereksRespite.webp",
-    "Beyond Reach": "items/Quivers/Uniques/BreachQuiver.webp",
-    "Bijouborne": "items/Belts/Uniques/Twinclasp.webp",
-    "Birth of Fury": "items/Armours/Boots/Uniques/BirthOfFury.webp",
-    "Birthright Buckle": "items/Belts/Uniques/BirthrightBuckle.webp",
-    "Bitterbloom": "items/Armours/BodyArmours/Uniques/DarkwoodPerianth.webp",
-    "Black Sun Crest": "items/Armours/Helmets/Uniques/BlackSunCrest.webp",
-    "Blackbraid": "items/Armours/BodyArmours/Uniques/Blackbraid.webp",
-    "Blackflame": "items/Rings/Uniques/Blackflame.webp",
-    "Blackgleam": "items/Quivers/Uniques/Blackgleam.webp",
-    "Blackheart": "items/Rings/Uniques/Blackheart.webp",
-    "Blessed Bonds": "items/Armours/Gloves/Uniques/BlessedBonds.webp",
-    "Blistering Bond": "items/Rings/Uniques/BlisteringBond.webp",
-    "Blood Price": "items/Armours/Helmets/Uniques/BloodPrice.webp",
-    "Blood of the Warrior": "items/Flasks/Uniques/BloodOfTheKarui.webp",
-    "Bloodbarrier": "items/Offhand/Shields/Uniques/BloodBarrier.webp",
-    "Blueflame Bracers": "items/Armours/Gloves/Uniques/SunConstrictor.webp",
-    "Bluetongue": "items/Weapons/OneHandWeapons/OneHandSwords/Uniques/Bluetongue.webp",
-    "Bonemeld": "items/Amulets/Uniques/Bonemeld.webp",
-    "Bones of Ullr": "items/Armours/Boots/Uniques/BonesOfUllr.webp",
-    "Brain Rattler": "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/Brainrattler.webp",
-    "Bramblejack": "items/Armours/BodyArmours/Uniques/Bramblejack.webp",
-    "Breath of the Mountains": "items/Charms/Uniques/SapphireUniqueCharm.webp",
-    "Briarpatch": "items/Armours/Boots/Uniques/Briarpatch.webp",
-    "Briskwrap": "items/Armours/BodyArmours/Uniques/Briskwrap.webp",
-    "Bristleboar": "items/Armours/BodyArmours/Uniques/Bristleboar.webp",
-    "Bronzebeard": "items/Armours/Helmets/Uniques/Bronzebeard.webp",
-    "Brutus' Lead Sprinkler": "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/BrutusLeadSprinkler.webp",
-    "Brynabas": "items/Belts/Uniques/Byrnabas.webp",
-    "Brynhand's Mark": "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/BrynhandsMark.webp",
-    "Bursting Decay": "items/Rings/Uniques/BurstingDecay.webp",
-    "Bushwhack": "items/Armours/Boots/Uniques/Bushwack.webp",
-    "Cadiro's Gambit": "items/Quivers/Uniques/PerandusTurnstile.webp",
-    "Calgyra's Arc": "items/Offhand/Shields/Uniques/CalgyrasArc.webp",
-    "Call of the Brotherhood": "items/Rings/Uniques/CallOfTheBrotherhood.webp",
-    "Candlemaker": "items/Armours/Gloves/Uniques/Candlemaker.webp",
-    "Carnage Heart": "items/Amulets/Uniques/CarnageHeart.webp",
-    "Carrion Call": "items/Offhand/Foci/Uniques/CarrionCall.webp",
-    "Cat O' Nine Tails": "items/Belts/Uniques/CatONineTails.webp",
-    "Chainsting": "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/Chainsting.webp",
-    "Chernobog's Pillar": "items/Offhand/Shields/Uniques/ChernobogsPillar.webp",
-    "Chober Chaber": "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/ChoberChaber.webp",
-    "Choir of the Storm": "items/Amulets/Uniques/ChoirOfTheStorm.webp",
-    "Cloak of Defiance": "items/Armours/BodyArmours/Uniques/CloakOfDefiance.webp",
-    "Cloak of Flame": "items/Armours/BodyArmours/Uniques/CloakOfFlame.webp",
-    "Coat of Red": "items/Armours/BodyArmours/Uniques/CoatOfRed.webp",
-    "Collapsing Horizon": "items/Weapons/TwoHandWeapons/WarStaves/Uniques/CollapsingHorizon.webp",
-    "Constricting Command": "items/Armours/Helmets/Uniques/ConstrictingCommand.webp",
-    "Controlled Metamorphosis": "items/Jewels/BreachJewel.webp",
-    "Cornathaum": "items/Armours/Helmets/Uniques/Cornathaum.webp",
-    "Corona of the Red Sun": "items/Armours/Helmets/Uniques/CoronaOfTheRedSun.webp",
-    "Corpsewade": "items/Armours/Boots/Uniques/Corpsewade.webp",
-    "Cospri's Will": "items/Armours/BodyArmours/Uniques/CosprisWill.webp",
-    "Couture of Crimson": "items/Armours/BodyArmours/Uniques/CoutureOfCrimson.webp",
-    "Coward's Legacy": "items/Belts/Uniques/CowardsLegacy.webp",
-    "Cracklecreep": "items/Rings/Uniques/Cracklecreep.webp",
-    "Cradle of Blood": "items/Flasks/Uniques/CradleOfBlood.webp",
-    "Crest of Ardura": "items/Offhand/Shields/Uniques/CrestOfArdura.webp",
-    "Crown of Eyes": "items/Armours/Helmets/Uniques/CrownOfEyes.webp",
-    "Crown of Thorns": "items/Armours/Helmets/Uniques/CrownOfThorns.webp",
-    "Crown of the Pale King": "items/Armours/Helmets/Uniques/CrownOfThePaleKing.webp",
-    "Crown of the Victor": "items/Armours/Helmets/Uniques/CrownOfTheVictor.webp",
-    "Cursecarver": "items/Weapons/OneHandWeapons/Wands/Uniques/Clawmark.webp",
-    "Daevata's Wind": "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/DaevatasWind.webp",
-    "Daresso's Defiance": "items/Armours/BodyArmours/Uniques/DaressosDefiance.webp",
-    "Darkness Enthroned": "items/Belts/Uniques/DarknessEnthroned.webp",
-    "Darkray Vectors": "items/Armours/Boots/Uniques/DarkrayVectors.webp",
-    "Death Articulated": "items/Armours/Gloves/Uniques/DeathArticulated.webp",
-    "Death Rush": "items/Rings/Uniques/DeathRush.webp",
-    "Death's Hand": "items/Weapons/OneHandWeapons/Scepters/Uniques/DeathsHand.webp",
-    "Death's Harp": "items/Weapons/TwoHandWeapons/Bows/Uniques/DeathsHarp.webp",
-    "Deathblow": "items/Armours/Gloves/Uniques/Deathblow.webp",
-    "Deathrattle": "items/Offhand/Foci/Uniques/DeathRattle.webp",
-    "Decree of Acuity": "items/Armours/Helmets/Uniques/SightlessConviction.webp",
-    "Decree of Flight": "items/Armours/Boots/Uniques/BoundlessAuthority.webp",
-    "Decree of Loyalty": "items/Armours/BodyArmours/Uniques/UnfalteringFaith.webp",
-    "Defiance of Destiny": "items/Amulets/Uniques/DefianceOfDestiny.webp",
-    "Deidbell": "items/Armours/Helmets/Uniques/Deidbell.webp",
-    "Demon Stitcher": "items/Armours/Gloves/Uniques/DemonStitcher.webp",
-    "Dionadair": "items/Offhand/Shields/Uniques/Dionadair.webp",
-    "Doedre's Damning": "items/Rings/Uniques/DoedresDamning.webp",
-    "Doedre's Tenure": "items/Armours/Gloves/Uniques/EnraptHands.webp",
-    "Doomfletch": "items/Weapons/TwoHandWeapons/Bows/Uniques/Doomfletch.webp",
-    "Doomgate": "items/Offhand/Shields/Uniques/Doomgate.webp",
-    "Doryani's Prototype": "items/Armours/BodyArmours/Uniques/DoryanisPrototype.webp",
-    "Double Vision": "items/Weapons/TwoHandWeapons/Crossbows/Uniques/DoubleVision.webp",
-    "Dreadfist": "items/Armours/Gloves/Uniques/Dreadfist.webp",
-    "Dreadroar": "items/Amulets/Uniques/Dreadroar.webp",
-    "Dream Fragments": "items/Rings/Uniques/DreamFragments.webp",
-    "Dreamer's Benediction": "items/Armours/Gloves/Uniques/HandOfTheLords.webp",
-    "Drillneck": "items/Quivers/Uniques/Drillneck.webp",
-    "Duality": "items/Weapons/TwoHandWeapons/WarStaves/Uniques/Stjorvar.webp",
-    "Dunkelhalt": "items/Offhand/Shields/Uniques/Dunkelhalt.webp",
-    "Dusk Vigil": "items/Weapons/TwoHandWeapons/Staves/Uniques/DuskVigil.webp",
-    "Duskblight": "items/Armours/Boots/Uniques/Duskblight.webp",
-    "Dustbloom": "items/Armours/BodyArmours/Uniques/Dustbloom.webp",
-    "Earthbound": "items/Weapons/TwoHandWeapons/Staves/Uniques/Earthbound.webp",
-    "Echo of Kalandra": "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/IterExsilium.webp",
-    "Edge of Confluence": "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/EdgeOfConfluence.webp",
-    "Edyrn's Tusks": "items/Armours/BodyArmours/Uniques/EdyrnsTusks.webp",
-    "Effigy of Cruelty": "items/Offhand/Foci/Uniques/EffigyOfCruelty.webp",
-    "Elevore": "items/Armours/Helmets/Uniques/Elevore.webp",
-    "Elysium": "items/Weapons/OneHandWeapons/OneHandSwords/Uniques/WarpedHorizon.webp",
-    "Empire's Grasp": "items/Armours/Gloves/Uniques/EmpiresGrasp.webp",
-    "Enezun's Charge": "items/Weapons/OneHandWeapons/Wands/Uniques/EnezunsCharge.webp",
-    "Enfolding Dawn": "items/Armours/BodyArmours/Uniques/EnfoldingDawn.webp",
-    "Erian's Cobble": "items/Armours/Helmets/Uniques/GrimrotCoif.webp",
-    "Ervig's Cane": "items/Weapons/TwoHandWeapons/Staves/Uniques/ErvigsRuin.webp",
-    "Essentia Sanguis": "items/Armours/Gloves/Uniques/EssentiaSanguis.webp",
-    "Eventide Petals": "items/Amulets/Uniques/Nattblom.webp",
-    "Evergrasping Ring": "items/Rings/Uniques/EvergraspingRing.webp",
-    "Eye of Chayula": "items/Amulets/Uniques/EyeOfChayula.webp",
-    "Eyes of the Runefather": "items/Offhand/Shields/Uniques/Vindromyr.webp",
-    "Ezomyte Peak": "items/Armours/Helmets/Uniques/EzomytePeak.webp",
-    "Facebreaker": "items/Armours/Gloves/Uniques/Facebreaker.webp",
-    "Fairgraves' Curse": "items/Weapons/TwoHandWeapons/Bows/Uniques/DealersHand.webp",
-    "Feathered Fortress": "items/Offhand/Shields/Uniques/FeatheredFortress.webp",
-    "Fellflight": "items/Amulets/Uniques/Fellflight.webp",
-    "Fidelio": "items/Armours/Helmets/Uniques/Fidelio.webp",
-    "Fireflower": "items/Amulets/Uniques/Fireflower.webp",
-    "Fixation of Yix": "items/Amulets/Uniques/FixationOfYix.webp",
-    "Flesh Crucible": "items/Jewels/Uniques/Vivisection.webp",
-    "Font of Power": "items/Weapons/OneHandWeapons/Scepters/Uniques/FontOfPower.webp",
-    "For Utopia": "items/Charms/Uniques/StoneUniqueCharm.webp",
-    "Forbidden Gaze": "items/Armours/Helmets/Uniques/ForbiddenGaze.webp",
-    "Forgotten Warden": "items/Armours/BodyArmours/Uniques/TheAncientOrder.webp",
-    "Forsaken Bangle": "items/Charms/Uniques/ChaosUniqueCharm.webp",
-    "Foxshade": "items/Armours/BodyArmours/Uniques/Foxform.webp",
-    "From Nothing": "items/Jewels/RitualJewel.webp",
-    "Frostbreath": "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/Frostbreath.webp",
-    "Fury of the King": "items/Offhand/Talismans/Uniques/VesselOfWrath.webp",
-    "Gamblesprint": "items/Armours/Boots/Uniques/Gamblesprint.webp",
-    "Geofri's Sanctuary": "items/Armours/BodyArmours/Uniques/GeofrisSanctuary.webp",
-    "Ghostmarch": "items/Armours/Boots/Uniques/Ghostmarch.webp",
-    "Ghostwrithe": "items/Armours/BodyArmours/Uniques/Ghostwrithe.webp",
-    "Gifts from Above": "items/Rings/Uniques/GiftsFromAbove.webp",
-    "Glimpse of Chaos": "items/Armours/Helmets/Uniques/GlimpseOfChaos.webp",
-    "Gloamgown": "items/Armours/BodyArmours/Uniques/Gloamgown.webp",
-    "Gloomform": "items/Armours/BodyArmours/Uniques/GatheringGloom.webp",
-    "Glowswarm": "items/Rings/Uniques/Glowswarm.webp",
-    "Goldrim": "items/Armours/Helmets/Uniques/Goldrim.webp",
-    "Goregirdle": "items/Belts/Uniques/Goregirdle.webp",
-    "Grand Spectrum": "items/Jewels/Uniques/GrandSpectrum_Ruby.webp",
-    "Grasp of Undeath": "items/Weapons/OneHandWeapons/Wands/Uniques/RodOfEnervation.webp",
-    "Gravebind": "items/Armours/Gloves/Uniques/Gravebind.webp",
-    "Graveturn Bell": "items/Weapons/OneHandWeapons/Wands/Uniques/DeadRinger.webp",
-    "Greed's Embrace": "items/Armours/BodyArmours/Uniques/GreedsEmbrace.webp",
-    "Greentusk": "items/Weapons/OneHandWeapons/OneHandSwords/Uniques/Greentusk.webp",
-    "Greymake": "items/Armours/Helmets/Uniques/Greymake.webp",
-    "Grip of Kulemak": "items/Rings/Uniques/TokenOfPassage01.webp",
-    "Grip of Winter": "items/Armours/Gloves/Uniques/GripOfWinter.webp",
-    "Guiding Palm": "items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmFire.webp",
-    "Guiding Palm of the Eye": "items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmCold.webp",
-    "Guiding Palm of the Heart": "items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmFire.webp",
-    "Guiding Palm of the Mind": "items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmLightning.webp",
-    "Hand of Weeping Black": "items/Weapons/OneHandWeapons/Scepters/Uniques/ArmOfSaresh.webp",
-    "Hand of Wisdom and Action": "items/Armours/Gloves/Uniques/HandOfWisdomAndAction.webp",
-    "Hateforge": "items/Armours/Gloves/Uniques/Hateforge.webp",
-    "Headhunter": "items/Belts/Uniques/Headhunter.webp",
-    "Heart of the Well": "items/Jewels/Uniques/ApostatesHeart.webp",
-    "Heartbound Loop": "items/Rings/Uniques/HeartboundLoop.webp",
-    "Heatshiver": "items/Armours/Helmets/Uniques/Heatshiver.webp",
-    "Heroic Tragedy": "items/Jewels/ExpeditionJewel.webp",
-    "Hiltless": "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Hiltless.webp",
-    "Hinekora's Sight": "items/Amulets/Uniques/HinekorasSight.webp",
-    "Hinekora's Will": "items/Amulets/Uniques/HinekorasFarsight.webp",
-    "Hoghunt": "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/Hoghunt.webp",
-    "Horns of Bynden": "items/Armours/Helmets/Uniques/HornsOfBrynden.webp",
-    "Horror's Flight": "items/Armours/Gloves/Uniques/ChokingMists.webp",
-    "Hrimnor's Hymn": "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/HrimnorsHymn.webp",
-    "Husk of Dreams": "items/Armours/BodyArmours/Uniques/HuskOfDreams.webp",
-    "Hyrri's Ire": "items/Armours/BodyArmours/Uniques/HyrrisIre.webp",
-    "Hysseg's Claw": "items/Offhand/Talismans/Uniques/HandOfTheClan.webp",
-    "Icefang Orbit": "items/Rings/Uniques/IcefangOrbit.webp",
-    "Icetomb": "items/Armours/BodyArmours/Uniques/Icetomb.webp",
-    "Idle Hands": "items/Armours/Gloves/Uniques/IdleHands.webp",
-    "Idol of Uldurn": "items/Amulets/Uniques/IdolOfUldurn.webp",
-    "Igniferis": "items/Amulets/Uniques/Igniferis.webp",
-    "Immaculate Adherence": "items/Amulets/Uniques/ChainsOfAdherence.webp",
-    "Indigon": "items/Armours/Helmets/Uniques/Indigon.webp",
-    "Infernoclasp": "items/Belts/Uniques/Infernoclasp.webp",
-    "Ingenuity": "items/Belts/Uniques/Widowmaker.webp",
-    "Innsmouth": "items/Armours/Helmets/Uniques/Innsmouth.webp",
-    "Ironbound": "items/Weapons/TwoHandWeapons/Bows/Uniques/Ironbound.webp",
-    "Irongrasp": "items/Armours/BodyArmours/Uniques/Irongrasp.webp",
-    "Ironride": "items/Armours/Helmets/Uniques/Ironride.webp",
-    "Jarngreipr": "items/Armours/Gloves/Uniques/Jarngreipr.webp",
-    "Kalandra's Touch": "items/Rings/MirrorRing.webp",
-    "Kaltenhalt": "items/Offhand/Shields/Uniques/Kaltenhalt.webp",
-    "Kaom's Heart": "items/Armours/BodyArmours/Uniques/KaomsHeart.webp",
-    "Kaom's Roots": "items/Armours/Boots/Uniques/KaomsRoots.webp",
-    "Keelhaul": "items/Belts/Uniques/Keelhaul.webp",
-    "Keeper of the Arc": "items/Armours/Helmets/Uniques/KeeperOfTheArc.webp",
-    "Killjoy": "items/Armours/Gloves/Uniques/Killjoy.webp",
-    "Kingsguard": "items/Armours/BodyArmours/Uniques/Kingsguard.webp",
-    "Kitoko's Current": "items/Armours/Gloves/Uniques/GaruksCurrent.webp",
-    "Lavianga's Spirits": "items/Flasks/Uniques/LaviangasSpirit.webp",
-    "Leer Cast": "items/Armours/Helmets/Uniques/Leercast.webp",
-    "Legionstride": "items/Armours/Boots/Uniques/Legionstride.webp",
-    "Leopold's Applause": "items/Armours/Gloves/Uniques/LeopoldsApplause.webp",
-    "Levinstone": "items/Rings/Uniques/StoneOfOndar.webp",
-    "Lifesprig": "items/Weapons/OneHandWeapons/Wands/Uniques/Lifesprig.webp",
-    "Lightning Coil": "items/Armours/BodyArmours/Uniques/LightningCoil.webp",
-    "Ligurium Talisman": "items/Amulets/Uniques/LiguriumTalisman.webp",
-    "Liminal Coil": "items/Weapons/OneHandWeapons/Wands/Uniques/CoilOfUndoing.webp",
-    "Lioneye's Glare": "items/Weapons/TwoHandWeapons/Bows/Uniques/LioneyesGlare.webp",
-    "Lochtonial Caress": "items/Armours/Gloves/Uniques/LochtonialCaress.webp",
-    "Loreweave": "items/Armours/BodyArmours/Uniques/Loreweave.webp",
-    "Luminous Pace": "items/Armours/Boots/Uniques/BatedPace.webp",
-    "Lycosidae": "items/Offhand/Shields/Uniques/Lycosa.webp",
-    "Mageblood": "items/Belts/Uniques/Mageblood.webp",
-    "Mahuxotl's Machination": "items/Offhand/Shields/Uniques/MahuxotlsMachination.webp",
-    "Makoto": "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Makoto.webp",
-    "Maligaro's Virtuosity": "items/Armours/Gloves/Uniques/MaligarosVirtuosity.webp",
-    "Marohi Erqi": "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/MarohiErqi.webp",
-    "Mask of the Sanguimancer": "items/Armours/Helmets/Uniques/PhantomBlood.webp",
-    "Mask of the Stitched Demon": "items/Armours/Helmets/Uniques/MaskOfTheStitchedDemon.webp",
-    "Matsya": "items/Weapons/TwoHandWeapons/WarStaves/Uniques/Matsya.webp",
-    "Megalomaniac": "items/Jewels/DeliriumJewel.webp",
-    "Meginord's Girdle": "items/Belts/Uniques/MeginordsGirdle.webp",
-    "Melting Maelstrom": "items/Flasks/Uniques/MeltingMaelstrom.webp",
-    "Merit of Service": "items/Offhand/Shields/Uniques/MeritOfService.webp",
-    "Midnight Braid": "items/Belts/Uniques/MidnightBraid.webp",
-    "Mind of the Council": "items/Armours/Helmets/Uniques/MindOfTheCouncil.webp",
-    "Ming's Heart": "items/Rings/Uniques/MingsHeart.webp",
-    "Mist Whisper": "items/Weapons/TwoHandWeapons/Crossbows/Uniques/MistWhisper.webp",
-    "Mjölner": "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/Mjolner.webp",
-    "Morior Invictus": "items/Armours/BodyArmours/Uniques/MoriorInvictus_M.webp",
-    "Murkshaft": "items/Quivers/Uniques/Murkshaft.webp",
-    "Myris Uxor": "items/Armours/Helmets/Uniques/MyrisUxor.webp",
-    "Nascent Hope": "items/Charms/Uniques/ThawingUniqueCharm.webp",
-    "Nazir's Judgement": "items/Weapons/TwoHandWeapons/WarStaves/Uniques/NazirsJudgement.webp",
-    "Nebuloch": "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/Nebuloch.webp",
-    "Necromantle": "items/Armours/BodyArmours/Uniques/Necromantle.webp",
-    "Ngamahu's Chosen": "items/Charms/Uniques/RubyUniqueCharm.webp",
-    "Nightfall": "items/Offhand/Shields/Uniques/TulShield.webp",
-    "Nighthowl": "items/Amulets/Uniques/Nighthowl.webp",
-    "Nightscale": "items/Armours/Gloves/Uniques/Nightscale.webp",
-    "Nightwalker": "items/Armours/Boots/Uniques/Shadowstep.webp",
-    "Nocturne": "items/Offhand/Shields/Uniques/Nocturne.webp",
-    "Northpaw": "items/Armours/Gloves/Uniques/Northpaw.webp",
-    "Oaksworn": "items/Offhand/Shields/Uniques/Oaksworn.webp",
-    "Obern's Bastion": "items/Armours/Boots/Uniques/ObernsBastion.webp",
-    "Olroth's Resolve": "items/Flasks/Uniques/OlrothsResolve.webp",
-    "Olrovasara": "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/Olrovasara.webp",
-    "Opportunity": "items/Flasks/Uniques/TranscendantThirst.webp",
-    "Original Sin": "items/Rings/Uniques/OriginalSin.webp",
-    "Oro's Sacrifice": "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/OrosSacrifice.webp",
-    "Painter's Servant": "items/Armours/Gloves/Uniques/PaintersServant.webp",
-    "Pale Sovereign's Demand": "items/Jewels/Uniques/ConquerorsDemand.webp",
-    "Palm of the Dreamer": "items/Weapons/OneHandWeapons/Scepters/Uniques/OpenPalmOfTheDreamer.webp",
-    "Pariah's Embrace": "items/Armours/BodyArmours/Uniques/PariahsEmbrace.webp",
-    "Penance": "items/Weapons/TwoHandWeapons/Crossbows/Uniques/VampiricCrossbow.webp",
-    "Perandus Seal": "items/Rings/Uniques/PerandusSeal.webp",
-    "Perfidy": "items/Armours/BodyArmours/Uniques/Perfidy.webp",
-    "Periphery": "items/Weapons/TwoHandWeapons/Bows/Uniques/Fluttermoth.webp",
-    "Pillar of the Caged God": "items/Weapons/TwoHandWeapons/WarStaves/Uniques/PillarOfTheCagedGod.webp",
-    "Plaguefinger": "items/Armours/Gloves/Uniques/Plaguefinger.webp",
-    "Polcirkeln": "items/Rings/Uniques/Polcirkeln.webp",
-    "Powertread": "items/Armours/Boots/Uniques/Powertread.webp",
-    "Pragmatism": "items/Armours/BodyArmours/Uniques/Pragmatism.webp",
-    "Prayers for Rain": "items/Armours/BodyArmours/Uniques/PrayersForRain.webp",
-    "Prism Guardian": "items/Offhand/Shields/Uniques/PrismGuardian.webp",
-    "Prism of Belief": "items/Jewels/Uniques/PrismOfBelief.webp",
-    "Prized Pain": "items/Rings/Uniques/PrizedPain.webp",
-    "Quatl's Molt": "items/Armours/BodyArmours/Uniques/QuatlsMolt.webp",
-    "Quecholli": "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/Quecholli.webp",
-    "Queen of the Forest": "items/Armours/BodyArmours/Uniques/QueenOfTheForest.webp",
-    "Quill Rain": "items/Weapons/TwoHandWeapons/Bows/Uniques/QuillRain.webp",
-    "Radiant Grief": "items/Armours/Helmets/Uniques/RadiantGrief.webp",
-    "Rampart Raptor": "items/Weapons/TwoHandWeapons/Crossbows/Uniques/RampartRaptor.webp",
-    "Rathpith Globe": "items/Offhand/Foci/Uniques/RathpithGlobe.webp",
-    "Rearguard": "items/Quivers/Uniques/Rearguard.webp",
-    "Redbeak": "items/Weapons/OneHandWeapons/OneHandSwords/Uniques/Redbeak.webp",
-    "Redblade Banner": "items/Offhand/Shields/Uniques/RedbladeBanner.webp",
-    "Redemption": "items/Weapons/TwoHandWeapons/Crossbows/Uniques/TheRedemption.webp",
-    "Redflare Conduit": "items/Armours/BodyArmours/Uniques/RedflareConduit.webp",
-    "Reins of the Lord": "items/Amulets/Uniques/ReinsOfTheLord.webp",
-    "Requiem": "items/Weapons/OneHandWeapons/OneHandSwords/Uniques/WarpedHorizon.webp",
-    "Revered Resin": "items/Amulets/Uniques/ReveredResin.webp",
-    "Riptide": "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/Depthcharge.webp",
-    "Rise of the Phoenix": "items/Offhand/Shields/Uniques/RisenPhoenix.webp",
-    "Rite of Passage": "items/Charms/Uniques/GoldenUniqueCharm.webp",
-    "Rondel de Ezo": "items/Offhand/Shields/Uniques/RondelDeEzo.webp",
-    "Rondel of Fragility": "items/Amulets/Uniques/RondelOfFragility.webp",
-    "Runeseeker's Call": "items/Weapons/OneHandWeapons/Wands/Uniques/RunicDiviner.webp",
-    "Ryslatha's Coil": "items/Belts/Uniques/RyslathasCoil.webp",
-    "Sable Edge": "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/ReachOfNight.webp",
-    "Sacred Flame": "items/Weapons/OneHandWeapons/Scepters/Uniques/SacredFlame.webp",
-    "Sacrosanctum": "items/Armours/BodyArmours/Uniques/Sacrosanctum.webp",
-    "Sadist's Mercy": "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/Murkmaw.webp",
-    "Saffell's Frame": "items/Offhand/Shields/Uniques/SaffelsFrame.webp",
-    "Saitha's Spear": "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/SaithasSpear.webp",
-    "Sands of Silk": "items/Armours/BodyArmours/Uniques/SandsOfSilk.webp",
-    "Sandstorm Visage": "items/Armours/Helmets/Uniques/SandstormVisage.webp",
-    "Sanguine Diviner": "items/Weapons/OneHandWeapons/Wands/Uniques/SanguineDiviner.webp",
-    "Sanguis Heroum": "items/Charms/Uniques/StaunchingUniqueCharm.webp",
-    "Scold's Bridle": "items/Armours/Helmets/Uniques/ScoldsBridle.webp",
-    "Screamcatcher": "items/Weapons/TwoHandWeapons/Staves/Uniques/Screamcatcher.webp",
-    "Sculpted Suffering": "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/SculptedSuffering.webp",
-    "Seed of Cataclysm": "items/Rings/Uniques/SeedOfCataclysm.webp",
-    "Seeing Stars": "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/SeeingStars.webp",
-    "Sekhema's Resolve Cold": "items/Rings/Uniques/RimeveilSeal.webp",
-    "Sekhema's Resolve Fire": "items/Rings/Uniques/EmberheartSeal.webp",
-    "Sekhema's Resolve Lightning": "items/Rings/Uniques/StormforgedSeal.webp",
-    "Serle's Grit": "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/SerlesMasterwork.webp",
-    "Serpent's Egg": "items/Amulets/Uniques/TheSerpentsEgg.webp",
-    "Serpent's Lesson": "items/Offhand/Foci/Uniques/TonesOfFate.webp",
-    "Seske's Spoon": "items/Weapons/OneHandWeapons/Daggers/Uniques/Headscrambler.webp",
-    "Seven-League Step": "items/Armours/Boots/Uniques/SevenLeagueStep.webp",
-    "Shackles of the Wretched": "items/Armours/Gloves/Uniques/ShacklesOfTheWretched.webp",
-    "Shankgonne": "items/Armours/Boots/Uniques/Shankgonne.webp",
-    "Shattered Moon": "items/Weapons/OneHandWeapons/Wands/Uniques/ShatteredMoon.webp",
-    "Shavronne's Satchel": "items/Belts/Uniques/ShavronnesSatchel.webp",
-    "Shiversting": "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Shiversting.webp",
-    "Shyaba": "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/Shyaba.webp",
-    "Siegebreaker": "items/Belts/Uniques/Siegebreaker.webp",
-    "Sierran Inheritance": "items/Armours/BodyArmours/Uniques/MutewindSail.webp",
-    "Silks of Veneration": "items/Armours/BodyArmours/Uniques/SilksOfVeneration.webp",
-    "Silverthorne": "items/Offhand/Shields/Uniques/Silverthorne.webp",
-    "Sine Aequo": "items/Armours/Gloves/Uniques/SineAequo.webp",
-    "Sire of Shards": "items/Weapons/TwoHandWeapons/Staves/Uniques/SireOfShards.webp",
-    "Skin of the Loyal": "items/Armours/BodyArmours/Uniques/SkinOfTheLoyal.webp",
-    "Skysliver": "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/Skysliver.webp",
-    "Slivertongue": "items/Weapons/TwoHandWeapons/Bows/Uniques/Slivertongue.webp",
-    "Snakebite": "items/Armours/Gloves/Uniques/Snakebite.webp",
-    "Snakepit": "items/Rings/Uniques/Snakepit.webp",
-    "Solerai's Radiance": "items/Belts/Uniques/SoleraisRadiance.webp",
-    "Solus Ipse": "items/Armours/Helmets/Uniques/SolusIpse.webp",
-    "Sorrowshroud": "items/Armours/BodyArmours/Uniques/Sorrowshroud.webp",
-    "Soul Mantle": "items/Armours/BodyArmours/Uniques/SoulMantle.webp",
-    "Soul Tether": "items/Belts/Uniques/SoulTether.webp",
-    "Spinehail": "items/Quivers/Uniques/Spinehail.webp",
-    "Spire of Ire": "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/SpireOfIre.webp",
-    "Spiteful Floret": "items/Offhand/Talismans/Uniques/CrimsonChrysalis.webp",
-    "Splinter of Loratta": "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/SplinterOfLorrata.webp",
-    "Splinterheart": "items/Weapons/TwoHandWeapons/Bows/Uniques/Splinterheart.webp",
-    "Split Personality": "items/Jewels/Uniques/SplitPersonality.webp",
-    "Stalwart Ode": "items/Offhand/Shields/Uniques/Mageguard.webp",
-    "Starkonja's Head": "items/Armours/Helmets/Uniques/StarkonjasHead.webp",
-    "Stone of Lazhwar": "items/Amulets/Uniques/StoneOfLazhwar.webp",
-    "Strugglescream": "items/Amulets/Uniques/DeliriumAmulet.webp",
-    "Sunsplinter": "items/Offhand/Shields/Uniques/Sunsplinter.webp",
-    "Surefooted Sigil": "items/Amulets/Uniques/SurefootedSigil.webp",
-    "Surge of the Tide": "items/Offhand/Talismans/Uniques/TawhoasDominion.webp",
-    "Svalinn": "items/Offhand/Shields/Uniques/Svalinn.webp",
-    "Sylvan's Effigy": "items/Weapons/OneHandWeapons/Scepters/Uniques/Packleader.webp",
-    "Tabula Rasa": "items/Armours/BodyArmours/Uniques/TabulaRasa.webp",
-    "Tangletongue": "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/Tangletongue.webp",
-    "Taryn's Shiver": "items/Weapons/TwoHandWeapons/Staves/Uniques/TarynsShiver.webp",
-    "Temporalis": "items/Armours/BodyArmours/Uniques/PilgrimsImage.webp",
-    "Tetzlapokal's Desire": "items/Armours/BodyArmours/Uniques/TetzlapokalsDesire.webp",
-    "The Adorned": "items/Jewels/TrialmasterJewel.webp",
-    "The Anvil": "items/Amulets/Uniques/TheAnvil.webp",
-    "The Auspex": "items/Armours/BodyArmours/Uniques/The Auspex.webp",
-    "The Barrow Dweller": "items/Armours/BodyArmours/Uniques/TheBarrowDweller.webp",
-    "The Black Cat": "items/Charms/Uniques/GroundingUniqueCharm.webp",
-    "The Black Doubt": "items/Armours/BodyArmours/Uniques/TheBlackDoubt.webp",
-    "The Black Insignia": "items/Armours/Helmets/Uniques/TheBlackCrest.webp",
-    "The Blood Thorn": "items/Weapons/TwoHandWeapons/WarStaves/Uniques/TheBloodThorn.webp",
-    "The Brass Dome": "items/Armours/BodyArmours/Uniques/BrassDome.webp",
-    "The Bringer of Rain": "items/Armours/Helmets/Uniques/BringerOfRain.webp",
-    "The Burden of Shadows": "items/Weapons/TwoHandWeapons/Staves/Uniques/BurdenOfShadows.webp",
-    "The Burrower": "items/Rings/Uniques/TheBurrower.webp",
-    "The Celestial Brace": "items/Armours/Gloves/Uniques/TheCelestialBrace.webp",
-    "The Coming Calamity": "items/Armours/BodyArmours/Uniques/TheComingCalamity.webp",
-    "The Covenant": "items/Armours/BodyArmours/Uniques/TheCovenant.webp",
-    "The Dancing Mirage": "items/Armours/BodyArmours/Uniques/TheDancingMirage.webp",
-    "The Dark Defiler": "items/Weapons/OneHandWeapons/Scepters/Uniques/DarkDefiler.webp",
-    "The Deepest Tower": "items/Armours/Helmets/Uniques/TheDeepestTower.webp",
-    "The Devouring Diadem": "items/Armours/Helmets/Uniques/DevouringDiadem.webp",
-    "The Empty Roar": "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/TheEmptyRoar.webp",
-    "The Eternal Spark": "items/Offhand/Foci/Uniques/EternalSpark.webp",
-    "The Everlasting Gaze": "items/Amulets/Uniques/TheEverlastingGaze.webp",
-    "The Fall of the Axe": "items/Charms/Uniques/SilverUniqueCharm.webp",
-    "The Fallen Formation": "items/Armours/BodyArmours/Uniques/FallenFormation.webp",
-    "The Flame of Hope": "items/Weapons/TwoHandWeapons/Bows/Uniques/TheFlameOfHope.webp",
-    "The Flesh Poppet": "items/Offhand/Talismans/Uniques/TheSkinThief.webp",
-    "The Gnashing Sash": "items/Belts/Uniques/GnashingSash.webp",
-    "The Hallowed Monarch": "items/Armours/Helmets/Uniques/TheHallowedMonarch.webp",
-    "The Hammer of Faith": "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/HammerOfTheChurch.webp",
-    "The Hollow Mask": "items/Armours/Helmets/Uniques/MaskOfTheHollow.webp",
-    "The Honoured Dead": "items/Armours/Helmets/Uniques/DevotionHelm.webp",
-    "The Immortan": "items/Armours/BodyArmours/Uniques/TheRoadWarrior.webp",
-    "The Infinite Pursuit": "items/Armours/Boots/Uniques/TheInfinitePursuit.webp",
-    "The Knight-errant": "items/Armours/Boots/Uniques/KnightErrant.webp",
-    "The Last Lament": "items/Weapons/TwoHandWeapons/Crossbows/Uniques/TheGrandDesign.webp",
-    "The Lethal Draw": "items/Quivers/Uniques/TheLethalDraw.webp",
-    "The Leviathan": "items/Armours/BodyArmours/Uniques/TheLeviathan.webp",
-    "The Mutable Star": "items/Armours/BodyArmours/Uniques/MutableStar.webp",
-    "The Ordained": "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/TheOrdained.webp",
-    "The Pandemonius": "items/Amulets/Uniques/ThePandemonius.webp",
-    "The Prisoner's Manacles": "items/Armours/Gloves/Uniques/PrisonersManacles.webp",
-    "The Rat Cage": "items/Armours/BodyArmours/Uniques/TheRatCage.webp",
-    "The Raven's Flock": "items/Weapons/TwoHandWeapons/Staves/Uniques/RoostOfTheRavenKing.webp",
-    "The Sands of Time": "items/Weapons/OneHandWeapons/Scepters/Uniques/TheSandsOfTime.webp",
-    "The Searing Touch": "items/Weapons/TwoHandWeapons/Staves/Uniques/SearingTouch.webp",
-    "The Sentry": "items/Weapons/TwoHandWeapons/WarStaves/Uniques/TheSentry.webp",
-    "The Smiling Knight": "items/Armours/Helmets/Uniques/TheSmilingKnight.webp",
-    "The Sunken Vessel": "items/Armours/BodyArmours/Uniques/TheSunkenVessel.webp",
-    "The Surrender": "items/Offhand/Shields/Uniques/TheSurrender.webp",
-    "The Taming": "items/Rings/Uniques/TheTaming.webp",
-    "The Thaumic Draw": "items/Quivers/Uniques/TheThaumicDraw.webp",
-    "The Three Dragons": "items/Armours/Helmets/Uniques/TheThreeDragons.webp",
-    "The Unborn Lich": "items/Weapons/TwoHandWeapons/Staves/Uniques/KulemaksBirth.webp",
-    "The Unleashed": "items/Armours/BodyArmours/Uniques/Endurfaedyr.webp",
-    "The Vertex": "items/Armours/Helmets/Uniques/TheVertex.webp",
-    "The Vile Knight": "items/Armours/Helmets/Uniques/TheVileKnight.webp",
-    "The Wailing Wall": "items/Offhand/Shields/Uniques/TheWailingWall.webp",
-    "The Wanderer": "items/Armours/BodyArmours/Uniques/TheWanderer.webp",
-    "The Watcher in the Dark": "items/Weapons/TwoHandWeapons/Staves/Uniques/ScullStaff.webp",
-    "The Whispering Ice": "items/Weapons/TwoHandWeapons/Staves/Uniques/WhisperingIce.webp",
-    "The Wicked Quill": "items/Weapons/OneHandWeapons/Wands/Uniques/TheWickedQuill.webp",
-    "Thief's Torment": "items/Rings/Uniques/ThiefsTorment.webp",
-    "Threaded Light": "items/Offhand/Foci/Uniques/ThreadedLight.webp",
-    "Thrillsteel": "items/Armours/Helmets/Uniques/Thrillsteel.webp",
-    "Thunderfist": "items/Armours/Gloves/Uniques/Thunderfist.webp",
-    "Thunderstep": "items/Armours/Boots/Uniques/ThunderousSilence.webp",
-    "Tidebreaker": "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/Tidebreaker.webp",
-    "Titanrot Cataphract": "items/Armours/BodyArmours/Uniques/TitanrotCataphract.webp",
-    "Torchoak Step": "items/Armours/Boots/Uniques/TorchoakStep.webp",
-    "Trampletoe": "items/Armours/Boots/Uniques/Trampletoe.webp",
-    "Treefingers": "items/Armours/Gloves/Uniques/Treefingers.webp",
-    "Trenchtimbre": "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/Trenchtimbre.webp",
-    "Trephina": "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/Trephina.webp",
-    "Twisted Empyrean": "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/SpiderVerisiumMaul.webp",
-    "Tyranny's Grip": "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/ArmsLength.webp",
-    "Uhtred's Chalice": "items/Flasks/Uniques/UhtredsLegacy.webp",
-    "Umbilicus Immortalis": "items/Belts/Uniques/UmbilicusImmortalis.webp",
-    "Undying Hate": "items/Jewels/Uniques/UndyingHatred.webp",
-    "Ungil's Harmony": "items/Amulets/Uniques/UngilsHarmony.webp",
-    "Valako's Roar": "items/Charms/Uniques/TopazUniqueCharm.webp",
-    "Valako's Vice": "items/Armours/Gloves/Uniques/ValakosVice.webp",
-    "Veil of the Night": "items/Armours/Helmets/Uniques/VeilOfTheNight.webp",
-    "Veilpiercer": "items/Rings/Uniques/Veilpiercer.webp",
-    "Venopuncture": "items/Rings/Uniques/Venopuncture.webp",
-    "Ventor's Gamble": "items/Rings/Uniques/VentorsGamble.webp",
-    "Vestige of Darkness": "items/Armours/Helmets/Uniques/CrownOfTheWendigo.webp",
-    "Vigilant View": "items/Rings/Uniques/VigilantView.webp",
-    "Vile Communion": "items/Amulets/Uniques/VileCommunion.webp",
-    "Viper's Pledge": "items/Weapons/OneHandWeapons/Daggers/Uniques/TheRiver.webp",
-    "Vis Mortis": "items/Armours/BodyArmours/Uniques/VisMortis.webp",
-    "Visage of Ayah": "items/Armours/Helmets/Uniques/VisageOfAyah.webp",
-    "Voices": "items/Jewels/Uniques/Voices.webp",
-    "Voll's Protector": "items/Armours/BodyArmours/Uniques/VollsProtector.webp",
-    "Voltaxic Rift": "items/Weapons/TwoHandWeapons/Bows/Uniques/VoltaxicRift.webp",
-    "Waistgate": "items/Belts/Uniques/Waistgate.webp",
-    "Wake of Destruction": "items/Armours/Boots/Uniques/WakeOfDestruction.webp",
-    "Wandering Reliquary": "items/Armours/BodyArmours/Uniques/WanderingReliquary.webp",
-    "Wanderlust": "items/Armours/Boots/Uniques/Wanderlust.webp",
-    "Waveshaper": "items/Armours/BodyArmours/Uniques/Waveshaper.webp",
-    "Whisper of the Brotherhood": "items/Rings/Uniques/WhisperOfTheBrotherhood.webp",
-    "Widow's Reign": "items/Armours/BodyArmours/Uniques/WidowsReign.webp",
-    "Widowhail": "items/Weapons/TwoHandWeapons/Bows/Uniques/Widowhail.webp",
-    "Window to Paradise": "items/Offhand/Shields/Uniques/WindowToParadise.webp",
-    "Windripper": "items/Weapons/TwoHandWeapons/Bows/Uniques/Windripper.webp",
-    "Windscream": "items/Armours/Boots/Uniques/Windscream.webp",
-    "Wings of Caelyn": "items/Armours/Helmets/Uniques/WingsOfCaelyn.webp",
-    "Winter's Bite": "items/Weapons/OneHandWeapons/Daggers/Uniques/Nevermelt.webp",
-    "Wondertrap": "items/Armours/Boots/Uniques/Wondertrap.webp",
-    "Wulfsbane": "items/Offhand/Shields/Uniques/Wulfsbane.webp",
-    "Wylund's Stake": "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/TheStake.webp",
-    "Xoph's Blood": "items/Amulets/Uniques/XophsBlood.webp",
-    "Yoke of Suffering": "items/Amulets/Uniques/YokeOfSuffering.webp",
-    "Yriel's Fostering": "items/Armours/BodyArmours/Uniques/YrielsFostering.webp",
-    "Zerphi's Genesis": "items/Belts/Uniques/ZerphisGenesis.webp",
-    "Zerphi's Serape": "items/Armours/BodyArmours/Uniques/ZerphisSerape.webp"
+    "Ab Aeterno": [
+      "items/Armours/Boots/Uniques/AbAeterno.webp"
+    ],
+    "Abyssus": [
+      "items/Armours/Helmets/Uniques/Abyssus.webp"
+    ],
+    "Adonia's Ego": [
+      "items/Weapons/OneHandWeapons/Wands/Uniques/CourtlyDiscord.webp"
+    ],
+    "Aegis Aurora": [
+      "items/Offhand/Shields/Uniques/AegisAurora.webp"
+    ],
+    "Aerisvane's Wings": [
+      "items/Armours/Gloves/Uniques/AerisvanesWings.webp"
+    ],
+    "Against the Darkness": [
+      "items/Jewels/SanctumJewel.webp"
+    ],
+    "Agnar": [
+      "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Agnar.webp"
+    ],
+    "Ako's Answer": [
+      "items/Weapons/TwoHandWeapons/WarStaves/Uniques/AkosAnswer.webp"
+    ],
+    "Alkem Eira": [
+      "items/Offhand/Shields/Uniques/AlkemEira.webp"
+    ],
+    "Alpha's Howl": [
+      "items/Armours/Helmets/Uniques/AlphasHowl.webp"
+    ],
+    "Amor Mandragora": [
+      "items/Offhand/Talismans/Uniques/AmorMandragora.webp"
+    ],
+    "Ancestral Arbalest": [
+      "items/Weapons/TwoHandWeapons/Crossbows/Uniques/IronCommander.webp"
+    ],
+    "Andvarius": [
+      "items/Rings/Uniques/Andvarius.webp"
+    ],
+    "Apep's Supremacy": [
+      "items/Offhand/Foci/Uniques/ApepsSupremacy.webp"
+    ],
+    "Apron of Emiran": [
+      "items/Armours/BodyArmours/Uniques/ApronOfEmiran.webp"
+    ],
+    "Arakaali's Gift": [
+      "items/Charms/Uniques/AntidoteUniqueCharm.webp"
+    ],
+    "Arvil's Wheel": [
+      "items/Offhand/Shields/Uniques/ArvilsWheel.webp"
+    ],
+    "Ashcaller": [
+      "items/Weapons/OneHandWeapons/Wands/Uniques/Ashcaller.webp"
+    ],
+    "Ashrend": [
+      "items/Armours/BodyArmours/Uniques/Ashrend.webp"
+    ],
+    "Asphyxia's Wrath": [
+      "items/Quivers/Uniques/AsphyxiasWrath.webp"
+    ],
+    "Assailum": [
+      "items/Armours/Helmets/Uniques/Assailum.webp"
+    ],
+    "Astramentis": [
+      "items/Amulets/Uniques/Astramentis.webp"
+    ],
+    "Atsak's Sight": [
+      "items/Armours/Helmets/Uniques/BalefulTemperance.webp"
+    ],
+    "Atziri's Acuity": [
+      "items/Armours/Gloves/Uniques/AtzirisAcuity.webp"
+    ],
+    "Atziri's Contempt": [
+      "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/AtziriStaffBlood.webp"
+    ],
+    "Atziri's Disdain": [
+      "items/Armours/Helmets/Uniques/AtzirisDisdain.webp"
+    ],
+    "Atziri's Rule": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/AtziriStaff.webp"
+    ],
+    "Atziri's Splendour": [
+      "items/Armours/BodyArmours/Uniques/AtzirisSplendour.webp"
+    ],
+    "Atziri's Step": [
+      "items/Armours/Boots/Uniques/AtzirisStep.webp"
+    ],
+    "Aurseize": [
+      "items/Armours/Gloves/Uniques/Aurseize.webp"
+    ],
+    "Beacon of Azis": [
+      "items/Amulets/Uniques/BeaconOfAzis.webp"
+    ],
+    "Beetlebite": [
+      "items/Armours/Boots/Uniques/ChainsOfDeshret.webp"
+    ],
+    "Beira's Anguish": [
+      "items/Charms/Uniques/DousingUniqueCharm.webp"
+    ],
+    "Belly of the Beast": [
+      "items/Armours/BodyArmours/Uniques/BellyOfTheBeast.webp"
+    ],
+    "Belmund's Bandolier": [
+      "items/Belts/Uniques/BelmundsBandolier.webp"
+    ],
+    "Belmund's Bane": [
+      "items/Weapons/OneHandWeapons/Daggers/Uniques/BelmundsBane.webp"
+    ],
+    "Benevolence": [
+      "items/Weapons/OneHandWeapons/OneHandSwords/Uniques/ChayulasSword.webp"
+    ],
+    "Berek's Grip": [
+      "items/Rings/Uniques/BereksGrip.webp"
+    ],
+    "Berek's Pass": [
+      "items/Rings/Uniques/BereksPass.webp"
+    ],
+    "Berek's Respite": [
+      "items/Rings/Uniques/BereksRespite.webp"
+    ],
+    "Beyond Reach": [
+      "items/Quivers/Uniques/BreachQuiver.webp"
+    ],
+    "Bijouborne": [
+      "items/Belts/Uniques/Twinclasp.webp"
+    ],
+    "Birth of Fury": [
+      "items/Armours/Boots/Uniques/BirthOfFury.webp"
+    ],
+    "Birthright Buckle": [
+      "items/Belts/Uniques/BirthrightBuckle.webp"
+    ],
+    "Bitterbloom": [
+      "items/Armours/BodyArmours/Uniques/DarkwoodPerianth.webp"
+    ],
+    "Black Sun Crest": [
+      "items/Armours/Helmets/Uniques/BlackSunCrest.webp"
+    ],
+    "Blackbraid": [
+      "items/Armours/BodyArmours/Uniques/Blackbraid.webp"
+    ],
+    "Blackflame": [
+      "items/Rings/Uniques/Blackflame.webp"
+    ],
+    "Blackgleam": [
+      "items/Quivers/Uniques/Blackgleam.webp"
+    ],
+    "Blackheart": [
+      "items/Rings/Uniques/Blackheart.webp"
+    ],
+    "Blessed Bonds": [
+      "items/Armours/Gloves/Uniques/BlessedBonds.webp"
+    ],
+    "Blistering Bond": [
+      "items/Rings/Uniques/BlisteringBond.webp"
+    ],
+    "Blood Price": [
+      "items/Armours/Helmets/Uniques/BloodPrice.webp"
+    ],
+    "Blood of the Warrior": [
+      "items/Flasks/Uniques/BloodOfTheKarui.webp"
+    ],
+    "Bloodbarrier": [
+      "items/Offhand/Shields/Uniques/BloodBarrier.webp"
+    ],
+    "Blueflame Bracers": [
+      "items/Armours/Gloves/Uniques/SunConstrictor.webp"
+    ],
+    "Bluetongue": [
+      "items/Weapons/OneHandWeapons/OneHandSwords/Uniques/Bluetongue.webp"
+    ],
+    "Bonemeld": [
+      "items/Amulets/Uniques/Bonemeld.webp"
+    ],
+    "Bones of Ullr": [
+      "items/Armours/Boots/Uniques/BonesOfUllr.webp"
+    ],
+    "Brain Rattler": [
+      "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/Brainrattler.webp"
+    ],
+    "Bramblejack": [
+      "items/Armours/BodyArmours/Uniques/Bramblejack.webp"
+    ],
+    "Breath of the Mountains": [
+      "items/Charms/Uniques/SapphireUniqueCharm.webp"
+    ],
+    "Briarpatch": [
+      "items/Armours/Boots/Uniques/Briarpatch.webp"
+    ],
+    "Briskwrap": [
+      "items/Armours/BodyArmours/Uniques/Briskwrap.webp"
+    ],
+    "Bristleboar": [
+      "items/Armours/BodyArmours/Uniques/Bristleboar.webp"
+    ],
+    "Bronzebeard": [
+      "items/Armours/Helmets/Uniques/Bronzebeard.webp"
+    ],
+    "Brutus' Lead Sprinkler": [
+      "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/BrutusLeadSprinkler.webp"
+    ],
+    "Brynabas": [
+      "items/Belts/Uniques/Byrnabas.webp"
+    ],
+    "Brynhand's Mark": [
+      "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/BrynhandsMark.webp"
+    ],
+    "Bursting Decay": [
+      "items/Rings/Uniques/BurstingDecay.webp"
+    ],
+    "Bushwhack": [
+      "items/Armours/Boots/Uniques/Bushwack.webp"
+    ],
+    "Cadiro's Gambit": [
+      "items/Quivers/Uniques/PerandusTurnstile.webp"
+    ],
+    "Calgyra's Arc": [
+      "items/Offhand/Shields/Uniques/CalgyrasArc.webp"
+    ],
+    "Call of the Brotherhood": [
+      "items/Rings/Uniques/CallOfTheBrotherhood.webp"
+    ],
+    "Candlemaker": [
+      "items/Armours/Gloves/Uniques/Candlemaker.webp"
+    ],
+    "Carnage Heart": [
+      "items/Amulets/Uniques/CarnageHeart.webp"
+    ],
+    "Carrion Call": [
+      "items/Offhand/Foci/Uniques/CarrionCall.webp"
+    ],
+    "Cat O' Nine Tails": [
+      "items/Belts/Uniques/CatONineTails.webp"
+    ],
+    "Chainsting": [
+      "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/Chainsting.webp"
+    ],
+    "Chernobog's Pillar": [
+      "items/Offhand/Shields/Uniques/ChernobogsPillar.webp"
+    ],
+    "Chober Chaber": [
+      "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/ChoberChaber.webp"
+    ],
+    "Choir of the Storm": [
+      "items/Amulets/Uniques/ChoirOfTheStorm.webp"
+    ],
+    "Cloak of Defiance": [
+      "items/Armours/BodyArmours/Uniques/CloakOfDefiance.webp"
+    ],
+    "Cloak of Flame": [
+      "items/Armours/BodyArmours/Uniques/CloakOfFlame.webp"
+    ],
+    "Coat of Red": [
+      "items/Armours/BodyArmours/Uniques/CoatOfRed.webp"
+    ],
+    "Collapsing Horizon": [
+      "items/Weapons/TwoHandWeapons/WarStaves/Uniques/CollapsingHorizon.webp"
+    ],
+    "Constricting Command": [
+      "items/Armours/Helmets/Uniques/ConstrictingCommand.webp"
+    ],
+    "Controlled Metamorphosis": [
+      "items/Jewels/BreachJewel.webp"
+    ],
+    "Cornathaum": [
+      "items/Armours/Helmets/Uniques/Cornathaum.webp"
+    ],
+    "Corona of the Red Sun": [
+      "items/Armours/Helmets/Uniques/CoronaOfTheRedSun.webp"
+    ],
+    "Corpsewade": [
+      "items/Armours/Boots/Uniques/Corpsewade.webp"
+    ],
+    "Cospri's Will": [
+      "items/Armours/BodyArmours/Uniques/CosprisWill.webp"
+    ],
+    "Couture of Crimson": [
+      "items/Armours/BodyArmours/Uniques/CoutureOfCrimson.webp"
+    ],
+    "Coward's Legacy": [
+      "items/Belts/Uniques/CowardsLegacy.webp"
+    ],
+    "Cracklecreep": [
+      "items/Rings/Uniques/Cracklecreep.webp"
+    ],
+    "Cradle of Blood": [
+      "items/Flasks/Uniques/CradleOfBlood.webp"
+    ],
+    "Crest of Ardura": [
+      "items/Offhand/Shields/Uniques/CrestOfArdura.webp"
+    ],
+    "Crown of Eyes": [
+      "items/Armours/Helmets/Uniques/CrownOfEyes.webp"
+    ],
+    "Crown of Thorns": [
+      "items/Armours/Helmets/Uniques/CrownOfThorns.webp"
+    ],
+    "Crown of the Pale King": [
+      "items/Armours/Helmets/Uniques/CrownOfThePaleKing.webp"
+    ],
+    "Crown of the Victor": [
+      "items/Armours/Helmets/Uniques/CrownOfTheVictor.webp"
+    ],
+    "Cursecarver": [
+      "items/Weapons/OneHandWeapons/Wands/Uniques/Clawmark.webp"
+    ],
+    "Daevata's Wind": [
+      "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/DaevatasWind.webp"
+    ],
+    "Daresso's Defiance": [
+      "items/Armours/BodyArmours/Uniques/DaressosDefiance.webp"
+    ],
+    "Darkness Enthroned": [
+      "items/Belts/Uniques/DarknessEnthroned.webp"
+    ],
+    "Darkray Vectors": [
+      "items/Armours/Boots/Uniques/DarkrayVectors.webp"
+    ],
+    "Death Articulated": [
+      "items/Armours/Gloves/Uniques/DeathArticulated.webp"
+    ],
+    "Death Rush": [
+      "items/Rings/Uniques/DeathRush.webp"
+    ],
+    "Death's Hand": [
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/DeathsHand.webp"
+    ],
+    "Death's Harp": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/DeathsHarp.webp"
+    ],
+    "Deathblow": [
+      "items/Armours/Gloves/Uniques/Deathblow.webp"
+    ],
+    "Deathrattle": [
+      "items/Offhand/Foci/Uniques/DeathRattle.webp"
+    ],
+    "Decree of Acuity": [
+      "items/Armours/Helmets/Uniques/SightlessConviction.webp"
+    ],
+    "Decree of Flight": [
+      "items/Armours/Boots/Uniques/BoundlessAuthority.webp"
+    ],
+    "Decree of Loyalty": [
+      "items/Armours/BodyArmours/Uniques/UnfalteringFaith.webp"
+    ],
+    "Defiance of Destiny": [
+      "items/Amulets/Uniques/DefianceOfDestiny.webp"
+    ],
+    "Deidbell": [
+      "items/Armours/Helmets/Uniques/Deidbell.webp"
+    ],
+    "Demon Stitcher": [
+      "items/Armours/Gloves/Uniques/DemonStitcher.webp"
+    ],
+    "Dionadair": [
+      "items/Offhand/Shields/Uniques/Dionadair.webp"
+    ],
+    "Doedre's Damning": [
+      "items/Rings/Uniques/DoedresDamning.webp"
+    ],
+    "Doedre's Tenure": [
+      "items/Armours/Gloves/Uniques/EnraptHands.webp"
+    ],
+    "Doomfletch": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/Doomfletch.webp"
+    ],
+    "Doomgate": [
+      "items/Offhand/Shields/Uniques/Doomgate.webp"
+    ],
+    "Doryani's Prototype": [
+      "items/Armours/BodyArmours/Uniques/DoryanisPrototype.webp"
+    ],
+    "Double Vision": [
+      "items/Weapons/TwoHandWeapons/Crossbows/Uniques/DoubleVision.webp"
+    ],
+    "Dreadfist": [
+      "items/Armours/Gloves/Uniques/Dreadfist.webp"
+    ],
+    "Dreadroar": [
+      "items/Amulets/Uniques/Dreadroar.webp"
+    ],
+    "Dream Fragments": [
+      "items/Rings/Uniques/DreamFragments.webp"
+    ],
+    "Dreamer's Benediction": [
+      "items/Armours/Gloves/Uniques/HandOfTheLords.webp"
+    ],
+    "Drillneck": [
+      "items/Quivers/Uniques/Drillneck.webp"
+    ],
+    "Duality": [
+      "items/Weapons/TwoHandWeapons/WarStaves/Uniques/Stjorvar.webp"
+    ],
+    "Dunkelhalt": [
+      "items/Offhand/Shields/Uniques/Dunkelhalt.webp"
+    ],
+    "Dusk Vigil": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/DuskVigil.webp"
+    ],
+    "Duskblight": [
+      "items/Armours/Boots/Uniques/Duskblight.webp"
+    ],
+    "Dustbloom": [
+      "items/Armours/BodyArmours/Uniques/Dustbloom.webp"
+    ],
+    "Earthbound": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/Earthbound.webp"
+    ],
+    "Echo of Kalandra": [
+      "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/IterExsilium.webp"
+    ],
+    "Edge of Confluence": [
+      "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/EdgeOfConfluence.webp"
+    ],
+    "Edyrn's Tusks": [
+      "items/Armours/BodyArmours/Uniques/EdyrnsTusks.webp"
+    ],
+    "Effigy of Cruelty": [
+      "items/Offhand/Foci/Uniques/EffigyOfCruelty.webp"
+    ],
+    "Elevore": [
+      "items/Armours/Helmets/Uniques/Elevore.webp"
+    ],
+    "Elysium": [
+      "items/Weapons/OneHandWeapons/OneHandSwords/Uniques/WarpedHorizon.webp"
+    ],
+    "Empire's Grasp": [
+      "items/Armours/Gloves/Uniques/EmpiresGrasp.webp"
+    ],
+    "Enezun's Charge": [
+      "items/Weapons/OneHandWeapons/Wands/Uniques/EnezunsCharge.webp"
+    ],
+    "Enfolding Dawn": [
+      "items/Armours/BodyArmours/Uniques/EnfoldingDawn.webp"
+    ],
+    "Erian's Cobble": [
+      "items/Armours/Helmets/Uniques/GrimrotCoif.webp"
+    ],
+    "Ervig's Cane": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/ErvigsRuin.webp"
+    ],
+    "Essentia Sanguis": [
+      "items/Armours/Gloves/Uniques/EssentiaSanguis.webp"
+    ],
+    "Eventide Petals": [
+      "items/Amulets/Uniques/Nattblom.webp"
+    ],
+    "Evergrasping Ring": [
+      "items/Rings/Uniques/EvergraspingRing.webp"
+    ],
+    "Eye of Chayula": [
+      "items/Amulets/Uniques/EyeOfChayula.webp"
+    ],
+    "Eyes of the Runefather": [
+      "items/Offhand/Shields/Uniques/Vindromyr.webp"
+    ],
+    "Ezomyte Peak": [
+      "items/Armours/Helmets/Uniques/EzomytePeak.webp"
+    ],
+    "Facebreaker": [
+      "items/Armours/Gloves/Uniques/Facebreaker.webp"
+    ],
+    "Fairgraves' Curse": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/DealersHand.webp"
+    ],
+    "Feathered Fortress": [
+      "items/Offhand/Shields/Uniques/FeatheredFortress.webp"
+    ],
+    "Fellflight": [
+      "items/Amulets/Uniques/Fellflight.webp"
+    ],
+    "Fidelio": [
+      "items/Armours/Helmets/Uniques/Fidelio.webp"
+    ],
+    "Fireflower": [
+      "items/Amulets/Uniques/Fireflower.webp"
+    ],
+    "Fixation of Yix": [
+      "items/Amulets/Uniques/FixationOfYix.webp"
+    ],
+    "Flesh Crucible": [
+      "items/Jewels/Uniques/Vivisection.webp"
+    ],
+    "Font of Power": [
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/FontOfPower.webp"
+    ],
+    "For Utopia": [
+      "items/Charms/Uniques/StoneUniqueCharm.webp"
+    ],
+    "Forbidden Gaze": [
+      "items/Armours/Helmets/Uniques/ForbiddenGaze.webp"
+    ],
+    "Forgotten Warden": [
+      "items/Armours/BodyArmours/Uniques/TheAncientOrder.webp"
+    ],
+    "Forsaken Bangle": [
+      "items/Charms/Uniques/ChaosUniqueCharm.webp"
+    ],
+    "Foxshade": [
+      "items/Armours/BodyArmours/Uniques/Foxform.webp"
+    ],
+    "From Nothing": [
+      "items/Jewels/RitualJewel.webp"
+    ],
+    "Frostbreath": [
+      "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/Frostbreath.webp"
+    ],
+    "Fury of the King": [
+      "items/Offhand/Talismans/Uniques/VesselOfWrath.webp"
+    ],
+    "Gamblesprint": [
+      "items/Armours/Boots/Uniques/Gamblesprint.webp"
+    ],
+    "Geofri's Sanctuary": [
+      "items/Armours/BodyArmours/Uniques/GeofrisSanctuary.webp"
+    ],
+    "Ghostmarch": [
+      "items/Armours/Boots/Uniques/Ghostmarch.webp"
+    ],
+    "Ghostwrithe": [
+      "items/Armours/BodyArmours/Uniques/Ghostwrithe.webp"
+    ],
+    "Gifts from Above": [
+      "items/Rings/Uniques/GiftsFromAbove.webp"
+    ],
+    "Glimpse of Chaos": [
+      "items/Armours/Helmets/Uniques/GlimpseOfChaos.webp"
+    ],
+    "Gloamgown": [
+      "items/Armours/BodyArmours/Uniques/Gloamgown.webp"
+    ],
+    "Gloomform": [
+      "items/Armours/BodyArmours/Uniques/GatheringGloom.webp"
+    ],
+    "Glowswarm": [
+      "items/Rings/Uniques/Glowswarm.webp"
+    ],
+    "Goldrim": [
+      "items/Armours/Helmets/Uniques/Goldrim.webp"
+    ],
+    "Goregirdle": [
+      "items/Belts/Uniques/Goregirdle.webp"
+    ],
+    "Grand Spectrum": [
+      "items/Jewels/Uniques/GrandSpectrum_Ruby.webp",
+      "items/Jewels/Uniques/GrandSpectrum_Emerald.webp",
+      "items/Jewels/Uniques/GrandSpectrum_Sapphire.webp"
+    ],
+    "Grasp of Undeath": [
+      "items/Weapons/OneHandWeapons/Wands/Uniques/RodOfEnervation.webp"
+    ],
+    "Gravebind": [
+      "items/Armours/Gloves/Uniques/Gravebind.webp"
+    ],
+    "Graveturn Bell": [
+      "items/Weapons/OneHandWeapons/Wands/Uniques/DeadRinger.webp"
+    ],
+    "Greed's Embrace": [
+      "items/Armours/BodyArmours/Uniques/GreedsEmbrace.webp"
+    ],
+    "Greentusk": [
+      "items/Weapons/OneHandWeapons/OneHandSwords/Uniques/Greentusk.webp"
+    ],
+    "Greymake": [
+      "items/Armours/Helmets/Uniques/Greymake.webp"
+    ],
+    "Grip of Kulemak": [
+      "items/Rings/Uniques/TokenOfPassage01.webp",
+      "items/Rings/Uniques/TokenOfPassage02.webp",
+      "items/Rings/Uniques/TokenOfPassage03.webp",
+      "items/Rings/Uniques/TokenOfPassage04.webp",
+      "items/Rings/Uniques/TokenOfPassage05.webp"
+    ],
+    "Grip of Winter": [
+      "items/Armours/Gloves/Uniques/GripOfWinter.webp"
+    ],
+    "Guiding Palm": [
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmFire.webp",
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmCold.webp",
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmLightning.webp"
+    ],
+    "Guiding Palm of the Eye": [
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmCold.webp"
+    ],
+    "Guiding Palm of the Heart": [
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmFire.webp"
+    ],
+    "Guiding Palm of the Mind": [
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmLightning.webp"
+    ],
+    "Hand of Weeping Black": [
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/ArmOfSaresh.webp"
+    ],
+    "Hand of Wisdom and Action": [
+      "items/Armours/Gloves/Uniques/HandOfWisdomAndAction.webp"
+    ],
+    "Hateforge": [
+      "items/Armours/Gloves/Uniques/Hateforge.webp"
+    ],
+    "Headhunter": [
+      "items/Belts/Uniques/Headhunter.webp"
+    ],
+    "Heart of the Well": [
+      "items/Jewels/Uniques/ApostatesHeart.webp"
+    ],
+    "Heartbound Loop": [
+      "items/Rings/Uniques/HeartboundLoop.webp"
+    ],
+    "Heatshiver": [
+      "items/Armours/Helmets/Uniques/Heatshiver.webp"
+    ],
+    "Heroic Tragedy": [
+      "items/Jewels/ExpeditionJewel.webp"
+    ],
+    "Hiltless": [
+      "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Hiltless.webp"
+    ],
+    "Hinekora's Sight": [
+      "items/Amulets/Uniques/HinekorasSight.webp"
+    ],
+    "Hinekora's Will": [
+      "items/Amulets/Uniques/HinekorasFarsight.webp"
+    ],
+    "Hoghunt": [
+      "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/Hoghunt.webp"
+    ],
+    "Horns of Bynden": [
+      "items/Armours/Helmets/Uniques/HornsOfBrynden.webp"
+    ],
+    "Horror's Flight": [
+      "items/Armours/Gloves/Uniques/ChokingMists.webp"
+    ],
+    "Hrimnor's Hymn": [
+      "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/HrimnorsHymn.webp"
+    ],
+    "Husk of Dreams": [
+      "items/Armours/BodyArmours/Uniques/HuskOfDreams.webp"
+    ],
+    "Hyrri's Ire": [
+      "items/Armours/BodyArmours/Uniques/HyrrisIre.webp"
+    ],
+    "Hysseg's Claw": [
+      "items/Offhand/Talismans/Uniques/HandOfTheClan.webp"
+    ],
+    "Icefang Orbit": [
+      "items/Rings/Uniques/IcefangOrbit.webp"
+    ],
+    "Icetomb": [
+      "items/Armours/BodyArmours/Uniques/Icetomb.webp"
+    ],
+    "Idle Hands": [
+      "items/Armours/Gloves/Uniques/IdleHands.webp"
+    ],
+    "Idol of Uldurn": [
+      "items/Amulets/Uniques/IdolOfUldurn.webp"
+    ],
+    "Igniferis": [
+      "items/Amulets/Uniques/Igniferis.webp"
+    ],
+    "Immaculate Adherence": [
+      "items/Amulets/Uniques/ChainsOfAdherence.webp"
+    ],
+    "Indigon": [
+      "items/Armours/Helmets/Uniques/Indigon.webp"
+    ],
+    "Infernoclasp": [
+      "items/Belts/Uniques/Infernoclasp.webp"
+    ],
+    "Ingenuity": [
+      "items/Belts/Uniques/Widowmaker.webp"
+    ],
+    "Innsmouth": [
+      "items/Armours/Helmets/Uniques/Innsmouth.webp"
+    ],
+    "Ironbound": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/Ironbound.webp"
+    ],
+    "Irongrasp": [
+      "items/Armours/BodyArmours/Uniques/Irongrasp.webp"
+    ],
+    "Ironride": [
+      "items/Armours/Helmets/Uniques/Ironride.webp"
+    ],
+    "Jarngreipr": [
+      "items/Armours/Gloves/Uniques/Jarngreipr.webp"
+    ],
+    "Kalandra's Touch": [
+      "items/Rings/MirrorRing.webp"
+    ],
+    "Kaltenhalt": [
+      "items/Offhand/Shields/Uniques/Kaltenhalt.webp"
+    ],
+    "Kaom's Heart": [
+      "items/Armours/BodyArmours/Uniques/KaomsHeart.webp"
+    ],
+    "Kaom's Roots": [
+      "items/Armours/Boots/Uniques/KaomsRoots.webp"
+    ],
+    "Keelhaul": [
+      "items/Belts/Uniques/Keelhaul.webp"
+    ],
+    "Keeper of the Arc": [
+      "items/Armours/Helmets/Uniques/KeeperOfTheArc.webp"
+    ],
+    "Killjoy": [
+      "items/Armours/Gloves/Uniques/Killjoy.webp"
+    ],
+    "Kingsguard": [
+      "items/Armours/BodyArmours/Uniques/Kingsguard.webp"
+    ],
+    "Kitoko's Current": [
+      "items/Armours/Gloves/Uniques/GaruksCurrent.webp"
+    ],
+    "Lavianga's Spirits": [
+      "items/Flasks/Uniques/LaviangasSpirit.webp"
+    ],
+    "Leer Cast": [
+      "items/Armours/Helmets/Uniques/Leercast.webp"
+    ],
+    "Legionstride": [
+      "items/Armours/Boots/Uniques/Legionstride.webp"
+    ],
+    "Leopold's Applause": [
+      "items/Armours/Gloves/Uniques/LeopoldsApplause.webp"
+    ],
+    "Levinstone": [
+      "items/Rings/Uniques/StoneOfOndar.webp"
+    ],
+    "Lifesprig": [
+      "items/Weapons/OneHandWeapons/Wands/Uniques/Lifesprig.webp"
+    ],
+    "Lightning Coil": [
+      "items/Armours/BodyArmours/Uniques/LightningCoil.webp"
+    ],
+    "Ligurium Talisman": [
+      "items/Amulets/Uniques/LiguriumTalisman.webp"
+    ],
+    "Liminal Coil": [
+      "items/Weapons/OneHandWeapons/Wands/Uniques/CoilOfUndoing.webp"
+    ],
+    "Lioneye's Glare": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/LioneyesGlare.webp"
+    ],
+    "Lochtonial Caress": [
+      "items/Armours/Gloves/Uniques/LochtonialCaress.webp"
+    ],
+    "Loreweave": [
+      "items/Armours/BodyArmours/Uniques/Loreweave.webp"
+    ],
+    "Luminous Pace": [
+      "items/Armours/Boots/Uniques/BatedPace.webp"
+    ],
+    "Lycosidae": [
+      "items/Offhand/Shields/Uniques/Lycosa.webp"
+    ],
+    "Mageblood": [
+      "items/Belts/Uniques/Mageblood.webp"
+    ],
+    "Mahuxotl's Machination": [
+      "items/Offhand/Shields/Uniques/MahuxotlsMachination.webp"
+    ],
+    "Makoto": [
+      "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Makoto.webp"
+    ],
+    "Maligaro's Virtuosity": [
+      "items/Armours/Gloves/Uniques/MaligarosVirtuosity.webp"
+    ],
+    "Marohi Erqi": [
+      "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/MarohiErqi.webp"
+    ],
+    "Mask of the Sanguimancer": [
+      "items/Armours/Helmets/Uniques/PhantomBlood.webp"
+    ],
+    "Mask of the Stitched Demon": [
+      "items/Armours/Helmets/Uniques/MaskOfTheStitchedDemon.webp"
+    ],
+    "Matsya": [
+      "items/Weapons/TwoHandWeapons/WarStaves/Uniques/Matsya.webp"
+    ],
+    "Megalomaniac": [
+      "items/Jewels/DeliriumJewel.webp"
+    ],
+    "Meginord's Girdle": [
+      "items/Belts/Uniques/MeginordsGirdle.webp"
+    ],
+    "Melting Maelstrom": [
+      "items/Flasks/Uniques/MeltingMaelstrom.webp"
+    ],
+    "Merit of Service": [
+      "items/Offhand/Shields/Uniques/MeritOfService.webp"
+    ],
+    "Midnight Braid": [
+      "items/Belts/Uniques/MidnightBraid.webp"
+    ],
+    "Mind of the Council": [
+      "items/Armours/Helmets/Uniques/MindOfTheCouncil.webp"
+    ],
+    "Ming's Heart": [
+      "items/Rings/Uniques/MingsHeart.webp"
+    ],
+    "Mist Whisper": [
+      "items/Weapons/TwoHandWeapons/Crossbows/Uniques/MistWhisper.webp"
+    ],
+    "Mjölner": [
+      "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/Mjolner.webp"
+    ],
+    "Morior Invictus": [
+      "items/Armours/BodyArmours/Uniques/MoriorInvictus_M.webp"
+    ],
+    "Murkshaft": [
+      "items/Quivers/Uniques/Murkshaft.webp"
+    ],
+    "Myris Uxor": [
+      "items/Armours/Helmets/Uniques/MyrisUxor.webp"
+    ],
+    "Nascent Hope": [
+      "items/Charms/Uniques/ThawingUniqueCharm.webp"
+    ],
+    "Nazir's Judgement": [
+      "items/Weapons/TwoHandWeapons/WarStaves/Uniques/NazirsJudgement.webp"
+    ],
+    "Nebuloch": [
+      "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/Nebuloch.webp"
+    ],
+    "Necromantle": [
+      "items/Armours/BodyArmours/Uniques/Necromantle.webp"
+    ],
+    "Ngamahu's Chosen": [
+      "items/Charms/Uniques/RubyUniqueCharm.webp"
+    ],
+    "Nightfall": [
+      "items/Offhand/Shields/Uniques/TulShield.webp"
+    ],
+    "Nighthowl": [
+      "items/Amulets/Uniques/Nighthowl.webp"
+    ],
+    "Nightscale": [
+      "items/Armours/Gloves/Uniques/Nightscale.webp"
+    ],
+    "Nightwalker": [
+      "items/Armours/Boots/Uniques/Shadowstep.webp"
+    ],
+    "Nocturne": [
+      "items/Offhand/Shields/Uniques/Nocturne.webp"
+    ],
+    "Northpaw": [
+      "items/Armours/Gloves/Uniques/Northpaw.webp"
+    ],
+    "Oaksworn": [
+      "items/Offhand/Shields/Uniques/Oaksworn.webp"
+    ],
+    "Obern's Bastion": [
+      "items/Armours/Boots/Uniques/ObernsBastion.webp"
+    ],
+    "Olroth's Resolve": [
+      "items/Flasks/Uniques/OlrothsResolve.webp"
+    ],
+    "Olrovasara": [
+      "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/Olrovasara.webp"
+    ],
+    "Opportunity": [
+      "items/Flasks/Uniques/TranscendantThirst.webp"
+    ],
+    "Original Sin": [
+      "items/Rings/Uniques/OriginalSin.webp"
+    ],
+    "Oro's Sacrifice": [
+      "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/OrosSacrifice.webp"
+    ],
+    "Painter's Servant": [
+      "items/Armours/Gloves/Uniques/PaintersServant.webp"
+    ],
+    "Pale Sovereign's Demand": [
+      "items/Jewels/Uniques/ConquerorsDemand.webp"
+    ],
+    "Palm of the Dreamer": [
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/OpenPalmOfTheDreamer.webp"
+    ],
+    "Pariah's Embrace": [
+      "items/Armours/BodyArmours/Uniques/PariahsEmbrace.webp"
+    ],
+    "Penance": [
+      "items/Weapons/TwoHandWeapons/Crossbows/Uniques/VampiricCrossbow.webp"
+    ],
+    "Perandus Seal": [
+      "items/Rings/Uniques/PerandusSeal.webp"
+    ],
+    "Perfidy": [
+      "items/Armours/BodyArmours/Uniques/Perfidy.webp"
+    ],
+    "Periphery": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/Fluttermoth.webp"
+    ],
+    "Pillar of the Caged God": [
+      "items/Weapons/TwoHandWeapons/WarStaves/Uniques/PillarOfTheCagedGod.webp"
+    ],
+    "Plaguefinger": [
+      "items/Armours/Gloves/Uniques/Plaguefinger.webp"
+    ],
+    "Polcirkeln": [
+      "items/Rings/Uniques/Polcirkeln.webp"
+    ],
+    "Powertread": [
+      "items/Armours/Boots/Uniques/Powertread.webp"
+    ],
+    "Pragmatism": [
+      "items/Armours/BodyArmours/Uniques/Pragmatism.webp"
+    ],
+    "Prayers for Rain": [
+      "items/Armours/BodyArmours/Uniques/PrayersForRain.webp"
+    ],
+    "Prism Guardian": [
+      "items/Offhand/Shields/Uniques/PrismGuardian.webp"
+    ],
+    "Prism of Belief": [
+      "items/Jewels/Uniques/PrismOfBelief.webp"
+    ],
+    "Prized Pain": [
+      "items/Rings/Uniques/PrizedPain.webp"
+    ],
+    "Quatl's Molt": [
+      "items/Armours/BodyArmours/Uniques/QuatlsMolt.webp"
+    ],
+    "Quecholli": [
+      "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/Quecholli.webp"
+    ],
+    "Queen of the Forest": [
+      "items/Armours/BodyArmours/Uniques/QueenOfTheForest.webp"
+    ],
+    "Quill Rain": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/QuillRain.webp"
+    ],
+    "Radiant Grief": [
+      "items/Armours/Helmets/Uniques/RadiantGrief.webp"
+    ],
+    "Rampart Raptor": [
+      "items/Weapons/TwoHandWeapons/Crossbows/Uniques/RampartRaptor.webp"
+    ],
+    "Rathpith Globe": [
+      "items/Offhand/Foci/Uniques/RathpithGlobe.webp"
+    ],
+    "Rearguard": [
+      "items/Quivers/Uniques/Rearguard.webp"
+    ],
+    "Redbeak": [
+      "items/Weapons/OneHandWeapons/OneHandSwords/Uniques/Redbeak.webp"
+    ],
+    "Redblade Banner": [
+      "items/Offhand/Shields/Uniques/RedbladeBanner.webp"
+    ],
+    "Redemption": [
+      "items/Weapons/TwoHandWeapons/Crossbows/Uniques/TheRedemption.webp"
+    ],
+    "Redflare Conduit": [
+      "items/Armours/BodyArmours/Uniques/RedflareConduit.webp"
+    ],
+    "Reins of the Lord": [
+      "items/Amulets/Uniques/ReinsOfTheLord.webp"
+    ],
+    "Requiem": [
+      "items/Weapons/OneHandWeapons/OneHandSwords/Uniques/WarpedHorizon.webp"
+    ],
+    "Revered Resin": [
+      "items/Amulets/Uniques/ReveredResin.webp"
+    ],
+    "Riptide": [
+      "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/Depthcharge.webp"
+    ],
+    "Rise of the Phoenix": [
+      "items/Offhand/Shields/Uniques/RisenPhoenix.webp"
+    ],
+    "Rite of Passage": [
+      "items/Charms/Uniques/GoldenUniqueCharm.webp"
+    ],
+    "Rondel de Ezo": [
+      "items/Offhand/Shields/Uniques/RondelDeEzo.webp"
+    ],
+    "Rondel of Fragility": [
+      "items/Amulets/Uniques/RondelOfFragility.webp"
+    ],
+    "Runeseeker's Call": [
+      "items/Weapons/OneHandWeapons/Wands/Uniques/RunicDiviner.webp"
+    ],
+    "Ryslatha's Coil": [
+      "items/Belts/Uniques/RyslathasCoil.webp"
+    ],
+    "Sable Edge": [
+      "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/ReachOfNight.webp"
+    ],
+    "Sacred Flame": [
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/SacredFlame.webp"
+    ],
+    "Sacrosanctum": [
+      "items/Armours/BodyArmours/Uniques/Sacrosanctum.webp"
+    ],
+    "Sadist's Mercy": [
+      "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/Murkmaw.webp"
+    ],
+    "Saffell's Frame": [
+      "items/Offhand/Shields/Uniques/SaffelsFrame.webp"
+    ],
+    "Saitha's Spear": [
+      "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/SaithasSpear.webp"
+    ],
+    "Sands of Silk": [
+      "items/Armours/BodyArmours/Uniques/SandsOfSilk.webp"
+    ],
+    "Sandstorm Visage": [
+      "items/Armours/Helmets/Uniques/SandstormVisage.webp"
+    ],
+    "Sanguine Diviner": [
+      "items/Weapons/OneHandWeapons/Wands/Uniques/SanguineDiviner.webp"
+    ],
+    "Sanguis Heroum": [
+      "items/Charms/Uniques/StaunchingUniqueCharm.webp"
+    ],
+    "Scold's Bridle": [
+      "items/Armours/Helmets/Uniques/ScoldsBridle.webp"
+    ],
+    "Screamcatcher": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/Screamcatcher.webp"
+    ],
+    "Sculpted Suffering": [
+      "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/SculptedSuffering.webp"
+    ],
+    "Seed of Cataclysm": [
+      "items/Rings/Uniques/SeedOfCataclysm.webp"
+    ],
+    "Seeing Stars": [
+      "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/SeeingStars.webp"
+    ],
+    "Sekhema's Resolve Cold": [
+      "items/Rings/Uniques/RimeveilSeal.webp"
+    ],
+    "Sekhema's Resolve Fire": [
+      "items/Rings/Uniques/EmberheartSeal.webp"
+    ],
+    "Sekhema's Resolve Lightning": [
+      "items/Rings/Uniques/StormforgedSeal.webp"
+    ],
+    "Serle's Grit": [
+      "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/SerlesMasterwork.webp"
+    ],
+    "Serpent's Egg": [
+      "items/Amulets/Uniques/TheSerpentsEgg.webp"
+    ],
+    "Serpent's Lesson": [
+      "items/Offhand/Foci/Uniques/TonesOfFate.webp"
+    ],
+    "Seske's Spoon": [
+      "items/Weapons/OneHandWeapons/Daggers/Uniques/Headscrambler.webp"
+    ],
+    "Seven-League Step": [
+      "items/Armours/Boots/Uniques/SevenLeagueStep.webp"
+    ],
+    "Shackles of the Wretched": [
+      "items/Armours/Gloves/Uniques/ShacklesOfTheWretched.webp"
+    ],
+    "Shankgonne": [
+      "items/Armours/Boots/Uniques/Shankgonne.webp"
+    ],
+    "Shattered Moon": [
+      "items/Weapons/OneHandWeapons/Wands/Uniques/ShatteredMoon.webp"
+    ],
+    "Shavronne's Satchel": [
+      "items/Belts/Uniques/ShavronnesSatchel.webp"
+    ],
+    "Shiversting": [
+      "items/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Shiversting.webp"
+    ],
+    "Shyaba": [
+      "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/Shyaba.webp"
+    ],
+    "Siegebreaker": [
+      "items/Belts/Uniques/Siegebreaker.webp"
+    ],
+    "Sierran Inheritance": [
+      "items/Armours/BodyArmours/Uniques/MutewindSail.webp"
+    ],
+    "Silks of Veneration": [
+      "items/Armours/BodyArmours/Uniques/SilksOfVeneration.webp"
+    ],
+    "Silverthorne": [
+      "items/Offhand/Shields/Uniques/Silverthorne.webp"
+    ],
+    "Sine Aequo": [
+      "items/Armours/Gloves/Uniques/SineAequo.webp"
+    ],
+    "Sire of Shards": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/SireOfShards.webp"
+    ],
+    "Skin of the Loyal": [
+      "items/Armours/BodyArmours/Uniques/SkinOfTheLoyal.webp"
+    ],
+    "Skysliver": [
+      "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/Skysliver.webp"
+    ],
+    "Slivertongue": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/Slivertongue.webp"
+    ],
+    "Snakebite": [
+      "items/Armours/Gloves/Uniques/Snakebite.webp"
+    ],
+    "Snakepit": [
+      "items/Rings/Uniques/Snakepit.webp"
+    ],
+    "Solerai's Radiance": [
+      "items/Belts/Uniques/SoleraisRadiance.webp"
+    ],
+    "Solus Ipse": [
+      "items/Armours/Helmets/Uniques/SolusIpse.webp"
+    ],
+    "Sorrowshroud": [
+      "items/Armours/BodyArmours/Uniques/Sorrowshroud.webp"
+    ],
+    "Soul Mantle": [
+      "items/Armours/BodyArmours/Uniques/SoulMantle.webp"
+    ],
+    "Soul Tether": [
+      "items/Belts/Uniques/SoulTether.webp"
+    ],
+    "Spinehail": [
+      "items/Quivers/Uniques/Spinehail.webp"
+    ],
+    "Spire of Ire": [
+      "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/SpireOfIre.webp"
+    ],
+    "Spiteful Floret": [
+      "items/Offhand/Talismans/Uniques/CrimsonChrysalis.webp"
+    ],
+    "Splinter of Loratta": [
+      "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/SplinterOfLorrata.webp"
+    ],
+    "Splinterheart": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/Splinterheart.webp"
+    ],
+    "Split Personality": [
+      "items/Jewels/Uniques/SplitPersonality.webp"
+    ],
+    "Stalwart Ode": [
+      "items/Offhand/Shields/Uniques/Mageguard.webp"
+    ],
+    "Starkonja's Head": [
+      "items/Armours/Helmets/Uniques/StarkonjasHead.webp"
+    ],
+    "Stone of Lazhwar": [
+      "items/Amulets/Uniques/StoneOfLazhwar.webp"
+    ],
+    "Strugglescream": [
+      "items/Amulets/Uniques/DeliriumAmulet.webp"
+    ],
+    "Sunsplinter": [
+      "items/Offhand/Shields/Uniques/Sunsplinter.webp"
+    ],
+    "Surefooted Sigil": [
+      "items/Amulets/Uniques/SurefootedSigil.webp"
+    ],
+    "Surge of the Tide": [
+      "items/Offhand/Talismans/Uniques/TawhoasDominion.webp"
+    ],
+    "Svalinn": [
+      "items/Offhand/Shields/Uniques/Svalinn.webp"
+    ],
+    "Sylvan's Effigy": [
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/Packleader.webp"
+    ],
+    "Tabula Rasa": [
+      "items/Armours/BodyArmours/Uniques/TabulaRasa.webp"
+    ],
+    "Tangletongue": [
+      "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/Tangletongue.webp"
+    ],
+    "Taryn's Shiver": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/TarynsShiver.webp"
+    ],
+    "Temporalis": [
+      "items/Armours/BodyArmours/Uniques/PilgrimsImage.webp"
+    ],
+    "Tetzlapokal's Desire": [
+      "items/Armours/BodyArmours/Uniques/TetzlapokalsDesire.webp"
+    ],
+    "The Adorned": [
+      "items/Jewels/TrialmasterJewel.webp"
+    ],
+    "The Anvil": [
+      "items/Amulets/Uniques/TheAnvil.webp"
+    ],
+    "The Auspex": [
+      "items/Armours/BodyArmours/Uniques/The Auspex.webp"
+    ],
+    "The Barrow Dweller": [
+      "items/Armours/BodyArmours/Uniques/TheBarrowDweller.webp"
+    ],
+    "The Black Cat": [
+      "items/Charms/Uniques/GroundingUniqueCharm.webp"
+    ],
+    "The Black Doubt": [
+      "items/Armours/BodyArmours/Uniques/TheBlackDoubt.webp"
+    ],
+    "The Black Insignia": [
+      "items/Armours/Helmets/Uniques/TheBlackCrest.webp"
+    ],
+    "The Blood Thorn": [
+      "items/Weapons/TwoHandWeapons/WarStaves/Uniques/TheBloodThorn.webp"
+    ],
+    "The Brass Dome": [
+      "items/Armours/BodyArmours/Uniques/BrassDome.webp"
+    ],
+    "The Bringer of Rain": [
+      "items/Armours/Helmets/Uniques/BringerOfRain.webp"
+    ],
+    "The Burden of Shadows": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/BurdenOfShadows.webp"
+    ],
+    "The Burrower": [
+      "items/Rings/Uniques/TheBurrower.webp"
+    ],
+    "The Celestial Brace": [
+      "items/Armours/Gloves/Uniques/TheCelestialBrace.webp"
+    ],
+    "The Coming Calamity": [
+      "items/Armours/BodyArmours/Uniques/TheComingCalamity.webp"
+    ],
+    "The Covenant": [
+      "items/Armours/BodyArmours/Uniques/TheCovenant.webp"
+    ],
+    "The Dancing Mirage": [
+      "items/Armours/BodyArmours/Uniques/TheDancingMirage.webp"
+    ],
+    "The Dark Defiler": [
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/DarkDefiler.webp"
+    ],
+    "The Deepest Tower": [
+      "items/Armours/Helmets/Uniques/TheDeepestTower.webp"
+    ],
+    "The Devouring Diadem": [
+      "items/Armours/Helmets/Uniques/DevouringDiadem.webp"
+    ],
+    "The Empty Roar": [
+      "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/TheEmptyRoar.webp"
+    ],
+    "The Eternal Spark": [
+      "items/Offhand/Foci/Uniques/EternalSpark.webp"
+    ],
+    "The Everlasting Gaze": [
+      "items/Amulets/Uniques/TheEverlastingGaze.webp"
+    ],
+    "The Fall of the Axe": [
+      "items/Charms/Uniques/SilverUniqueCharm.webp"
+    ],
+    "The Fallen Formation": [
+      "items/Armours/BodyArmours/Uniques/FallenFormation.webp"
+    ],
+    "The Flame of Hope": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/TheFlameOfHope.webp"
+    ],
+    "The Flesh Poppet": [
+      "items/Offhand/Talismans/Uniques/TheSkinThief.webp"
+    ],
+    "The Gnashing Sash": [
+      "items/Belts/Uniques/GnashingSash.webp"
+    ],
+    "The Hallowed Monarch": [
+      "items/Armours/Helmets/Uniques/TheHallowedMonarch.webp"
+    ],
+    "The Hammer of Faith": [
+      "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/HammerOfTheChurch.webp"
+    ],
+    "The Hollow Mask": [
+      "items/Armours/Helmets/Uniques/MaskOfTheHollow.webp"
+    ],
+    "The Honoured Dead": [
+      "items/Armours/Helmets/Uniques/DevotionHelm.webp"
+    ],
+    "The Immortan": [
+      "items/Armours/BodyArmours/Uniques/TheRoadWarrior.webp"
+    ],
+    "The Infinite Pursuit": [
+      "items/Armours/Boots/Uniques/TheInfinitePursuit.webp"
+    ],
+    "The Knight-errant": [
+      "items/Armours/Boots/Uniques/KnightErrant.webp"
+    ],
+    "The Last Lament": [
+      "items/Weapons/TwoHandWeapons/Crossbows/Uniques/TheGrandDesign.webp"
+    ],
+    "The Lethal Draw": [
+      "items/Quivers/Uniques/TheLethalDraw.webp"
+    ],
+    "The Leviathan": [
+      "items/Armours/BodyArmours/Uniques/TheLeviathan.webp"
+    ],
+    "The Mutable Star": [
+      "items/Armours/BodyArmours/Uniques/MutableStar.webp"
+    ],
+    "The Ordained": [
+      "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/TheOrdained.webp"
+    ],
+    "The Pandemonius": [
+      "items/Amulets/Uniques/ThePandemonius.webp"
+    ],
+    "The Prisoner's Manacles": [
+      "items/Armours/Gloves/Uniques/PrisonersManacles.webp"
+    ],
+    "The Rat Cage": [
+      "items/Armours/BodyArmours/Uniques/TheRatCage.webp"
+    ],
+    "The Raven's Flock": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/RoostOfTheRavenKing.webp"
+    ],
+    "The Sands of Time": [
+      "items/Weapons/OneHandWeapons/Scepters/Uniques/TheSandsOfTime.webp"
+    ],
+    "The Searing Touch": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/SearingTouch.webp"
+    ],
+    "The Sentry": [
+      "items/Weapons/TwoHandWeapons/WarStaves/Uniques/TheSentry.webp"
+    ],
+    "The Smiling Knight": [
+      "items/Armours/Helmets/Uniques/TheSmilingKnight.webp"
+    ],
+    "The Sunken Vessel": [
+      "items/Armours/BodyArmours/Uniques/TheSunkenVessel.webp"
+    ],
+    "The Surrender": [
+      "items/Offhand/Shields/Uniques/TheSurrender.webp"
+    ],
+    "The Taming": [
+      "items/Rings/Uniques/TheTaming.webp"
+    ],
+    "The Thaumic Draw": [
+      "items/Quivers/Uniques/TheThaumicDraw.webp"
+    ],
+    "The Three Dragons": [
+      "items/Armours/Helmets/Uniques/TheThreeDragons.webp"
+    ],
+    "The Unborn Lich": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/KulemaksBirth.webp"
+    ],
+    "The Unleashed": [
+      "items/Armours/BodyArmours/Uniques/Endurfaedyr.webp"
+    ],
+    "The Vertex": [
+      "items/Armours/Helmets/Uniques/TheVertex.webp"
+    ],
+    "The Vile Knight": [
+      "items/Armours/Helmets/Uniques/TheVileKnight.webp"
+    ],
+    "The Wailing Wall": [
+      "items/Offhand/Shields/Uniques/TheWailingWall.webp"
+    ],
+    "The Wanderer": [
+      "items/Armours/BodyArmours/Uniques/TheWanderer.webp"
+    ],
+    "The Watcher in the Dark": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/ScullStaff.webp"
+    ],
+    "The Whispering Ice": [
+      "items/Weapons/TwoHandWeapons/Staves/Uniques/WhisperingIce.webp"
+    ],
+    "The Wicked Quill": [
+      "items/Weapons/OneHandWeapons/Wands/Uniques/TheWickedQuill.webp"
+    ],
+    "Thief's Torment": [
+      "items/Rings/Uniques/ThiefsTorment.webp"
+    ],
+    "Threaded Light": [
+      "items/Offhand/Foci/Uniques/ThreadedLight.webp"
+    ],
+    "Thrillsteel": [
+      "items/Armours/Helmets/Uniques/Thrillsteel.webp"
+    ],
+    "Thunderfist": [
+      "items/Armours/Gloves/Uniques/Thunderfist.webp"
+    ],
+    "Thunderstep": [
+      "items/Armours/Boots/Uniques/ThunderousSilence.webp"
+    ],
+    "Tidebreaker": [
+      "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/Tidebreaker.webp"
+    ],
+    "Titanrot Cataphract": [
+      "items/Armours/BodyArmours/Uniques/TitanrotCataphract.webp"
+    ],
+    "Torchoak Step": [
+      "items/Armours/Boots/Uniques/TorchoakStep.webp"
+    ],
+    "Trampletoe": [
+      "items/Armours/Boots/Uniques/Trampletoe.webp"
+    ],
+    "Treefingers": [
+      "items/Armours/Gloves/Uniques/Treefingers.webp"
+    ],
+    "Trenchtimbre": [
+      "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/Trenchtimbre.webp"
+    ],
+    "Trephina": [
+      "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/Trephina.webp"
+    ],
+    "Twisted Empyrean": [
+      "items/Weapons/TwoHandWeapons/TwoHandMaces/Uniques/SpiderVerisiumMaul.webp"
+    ],
+    "Tyranny's Grip": [
+      "items/Weapons/OneHandWeapons/OneHandSpears/Uniques/ArmsLength.webp"
+    ],
+    "Uhtred's Chalice": [
+      "items/Flasks/Uniques/UhtredsLegacy.webp"
+    ],
+    "Umbilicus Immortalis": [
+      "items/Belts/Uniques/UmbilicusImmortalis.webp"
+    ],
+    "Undying Hate": [
+      "items/Jewels/Uniques/UndyingHatred.webp"
+    ],
+    "Ungil's Harmony": [
+      "items/Amulets/Uniques/UngilsHarmony.webp"
+    ],
+    "Valako's Roar": [
+      "items/Charms/Uniques/TopazUniqueCharm.webp"
+    ],
+    "Valako's Vice": [
+      "items/Armours/Gloves/Uniques/ValakosVice.webp"
+    ],
+    "Veil of the Night": [
+      "items/Armours/Helmets/Uniques/VeilOfTheNight.webp"
+    ],
+    "Veilpiercer": [
+      "items/Rings/Uniques/Veilpiercer.webp"
+    ],
+    "Venopuncture": [
+      "items/Rings/Uniques/Venopuncture.webp"
+    ],
+    "Ventor's Gamble": [
+      "items/Rings/Uniques/VentorsGamble.webp"
+    ],
+    "Vestige of Darkness": [
+      "items/Armours/Helmets/Uniques/CrownOfTheWendigo.webp"
+    ],
+    "Vigilant View": [
+      "items/Rings/Uniques/VigilantView.webp"
+    ],
+    "Vile Communion": [
+      "items/Amulets/Uniques/VileCommunion.webp"
+    ],
+    "Viper's Pledge": [
+      "items/Weapons/OneHandWeapons/Daggers/Uniques/TheRiver.webp"
+    ],
+    "Vis Mortis": [
+      "items/Armours/BodyArmours/Uniques/VisMortis.webp"
+    ],
+    "Visage of Ayah": [
+      "items/Armours/Helmets/Uniques/VisageOfAyah.webp"
+    ],
+    "Voices": [
+      "items/Jewels/Uniques/Voices.webp"
+    ],
+    "Voll's Protector": [
+      "items/Armours/BodyArmours/Uniques/VollsProtector.webp"
+    ],
+    "Voltaxic Rift": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/VoltaxicRift.webp"
+    ],
+    "Waistgate": [
+      "items/Belts/Uniques/Waistgate.webp"
+    ],
+    "Wake of Destruction": [
+      "items/Armours/Boots/Uniques/WakeOfDestruction.webp"
+    ],
+    "Wandering Reliquary": [
+      "items/Armours/BodyArmours/Uniques/WanderingReliquary.webp"
+    ],
+    "Wanderlust": [
+      "items/Armours/Boots/Uniques/Wanderlust.webp"
+    ],
+    "Waveshaper": [
+      "items/Armours/BodyArmours/Uniques/Waveshaper.webp"
+    ],
+    "Whisper of the Brotherhood": [
+      "items/Rings/Uniques/WhisperOfTheBrotherhood.webp"
+    ],
+    "Widow's Reign": [
+      "items/Armours/BodyArmours/Uniques/WidowsReign.webp"
+    ],
+    "Widowhail": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/Widowhail.webp"
+    ],
+    "Window to Paradise": [
+      "items/Offhand/Shields/Uniques/WindowToParadise.webp"
+    ],
+    "Windripper": [
+      "items/Weapons/TwoHandWeapons/Bows/Uniques/Windripper.webp"
+    ],
+    "Windscream": [
+      "items/Armours/Boots/Uniques/Windscream.webp"
+    ],
+    "Wings of Caelyn": [
+      "items/Armours/Helmets/Uniques/WingsOfCaelyn.webp"
+    ],
+    "Winter's Bite": [
+      "items/Weapons/OneHandWeapons/Daggers/Uniques/Nevermelt.webp"
+    ],
+    "Wondertrap": [
+      "items/Armours/Boots/Uniques/Wondertrap.webp"
+    ],
+    "Wulfsbane": [
+      "items/Offhand/Shields/Uniques/Wulfsbane.webp"
+    ],
+    "Wylund's Stake": [
+      "items/Weapons/OneHandWeapons/OneHandMaces/Uniques/TheStake.webp"
+    ],
+    "Xoph's Blood": [
+      "items/Amulets/Uniques/XophsBlood.webp"
+    ],
+    "Yoke of Suffering": [
+      "items/Amulets/Uniques/YokeOfSuffering.webp"
+    ],
+    "Yriel's Fostering": [
+      "items/Armours/BodyArmours/Uniques/YrielsFostering.webp"
+    ],
+    "Zerphi's Genesis": [
+      "items/Belts/Uniques/ZerphisGenesis.webp"
+    ],
+    "Zerphi's Serape": [
+      "items/Armours/BodyArmours/Uniques/ZerphisSerape.webp"
+    ]
   }
 }

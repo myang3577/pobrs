@@ -23,9 +23,10 @@ pub struct ItemArtManifest {
     /// Base item metadata path (for example `Metadata/Items/Rings/Ring1`) to the relative path of
     /// its art under `assets/{game}/`.
     pub bases: BTreeMap<String, String>,
-    /// Unique item name (for example `Bramblejack`) to the relative path of its art under
-    /// `assets/{game}/`.
-    pub uniques: BTreeMap<String, String>,
+    /// Unique item name (for example `Bramblejack`) to the relative path of each distinct art
+    /// under `assets/{game}/`, in the order of `UniqueStashLayout`. A unique with a row for each
+    /// base or variant (for example Grand Spectrum) has more than one art.
+    pub uniques: BTreeMap<String, Vec<String>>,
 }
 
 impl ItemArtManifest {

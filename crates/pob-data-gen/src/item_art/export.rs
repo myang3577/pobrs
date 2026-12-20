@@ -38,8 +38,10 @@ pub struct ItemArtSummary {
     pub client_build: u32,
     /// Number of base items with art.
     pub base_count: usize,
-    /// Number of unique items with art.
+    /// Number of unique item names with art.
     pub unique_count: usize,
+    /// Unique item names with more than one art, one for each base or variant.
+    pub multi_art_uniques: Vec<String>,
     /// Number of image files written.
     pub image_count: usize,
     /// Art paths that the tables name but the game files do not hold.
@@ -83,24 +85,34 @@ fn write_items(
     let dds_paths: Vec<&str> = sources
         .bases
         .values()
-        .chain(sources.uniques.values())
+        .chain(sources.uniques.values().flatten())
         .map(String::as_str)
         .collect();
     let written = write_art(files, &dds_paths, staging)?;
     // Art paths that differ only in case share the file of the first path.
-    let to_files = |items: &BTreeMap<String, String>| {
-        items
-            .iter()
-            .filter_map(|(key, art)| {
-                Some((key.clone(), written.files.get(&file_key(art))?.clone()))
-            })
-            .collect()
-    };
+    let file_of = |art: &String| written.files.get(&file_key(art)).cloned();
+    let bases = sources
+        .bases
+        .iter()
+        .filter_map(|(id, art)| Some((id.clone(), file_of(art)?)))
+        .collect();
+    let mut uniques = BTreeMap::new();
+    for (name, arts) in &sources.uniques {
+        let mut unique_files: Vec<String> = Vec::new();
+        for file in arts.iter().filter_map(file_of) {
+            if !unique_files.contains(&file) {
+                unique_files.push(file);
+            }
+        }
+        if !unique_files.is_empty() {
+            uniques.insert(name.clone(), unique_files);
+        }
+    }
     let manifest = ItemArtManifest {
         game: config.game,
         client_build: config.client_build,
-        bases: to_files(&sources.bases),
-        uniques: to_files(&sources.uniques),
+        bases,
+        uniques,
     };
     let manifest_path = staging.join("manifest.json");
     let text = serde_json::to_string_pretty(&manifest)
@@ -112,6 +124,12 @@ fn write_items(
         client_build: config.client_build,
         base_count: manifest.bases.len(),
         unique_count: manifest.uniques.len(),
+        multi_art_uniques: manifest
+            .uniques
+            .iter()
+            .filter(|(_, files)| files.len() > 1)
+            .map(|(name, _)| name.clone())
+            .collect(),
         image_count: written.files.len(),
         missing: written.missing,
     })
