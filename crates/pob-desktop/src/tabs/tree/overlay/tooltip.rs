@@ -129,7 +129,6 @@ impl TreeTab {
                 .traced_nodes(traced_nodes)
                 .preview(self.diff.preview().cloned())
                 .alone(self.diff.alone().cloned())
-                .show_diffs(self.diff.show_diffs())
                 .gold_per_point(gold_per_point)
                 .global_block(global_block)
                 .note(node_note)

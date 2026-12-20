@@ -11,7 +11,7 @@ use gpui::{AnyElement, App, Context, Entity, SharedString, Window};
 use pob_session::BuildView;
 use rubigo::{Button, Modal, Select, SelectEntry, SelectOption};
 
-use self::attribute::{AttributePickerState, HeldAttributeKeys};
+use self::attribute::AttributePickerState;
 use self::note::NodeNoteState;
 use self::tattoo::TattooPickerState;
 use self::variant::VariantPickerState;
@@ -166,10 +166,9 @@ pub(crate) struct ChoiceModalAccess<V: 'static> {
     pub(crate) note: fn(&mut V) -> &mut NodeNoteState,
 }
 
-/// Combined state for all node choice modals and held attribute hotkeys.
+/// Combined state for all node choice modals.
 pub(crate) struct ChoicesState {
     pub(crate) attribute: AttributePickerState,
-    pub(crate) held_attributes: HeldAttributeKeys,
     pub(crate) variant: VariantPickerState,
     pub(crate) tattoo: TattooPickerState,
     pub(crate) note: NodeNoteState,
@@ -186,7 +185,6 @@ impl ChoicesState {
     ) -> Self {
         Self {
             attribute: AttributePickerState::new(access_attr, cx),
-            held_attributes: HeldAttributeKeys::default(),
             variant: VariantPickerState::new(access_var, cx),
             tattoo: TattooPickerState::new(access_tat, cx),
             note: NodeNoteState::new(window, cx),

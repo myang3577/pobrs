@@ -309,6 +309,26 @@ fn run_export_assets(
     write_json(val, out)
 }
 
+#[cfg(feature = "game-files")]
+fn run_export_item_art(
+    [game, install, spec, client_build, out_dir]: [&str; 5],
+    out: &mut impl Write,
+) -> Result<(), String> {
+    use pob_data_gen::item_art::{ItemArtConfig, export_item_art};
+    let summary = export_item_art(&ItemArtConfig {
+        game: parse_game(game)?,
+        install: PathBuf::from(install),
+        spec: PathBuf::from(spec),
+        client_build: client_build
+            .parse()
+            .map_err(|err| format!("invalid client build '{client_build}': {err}"))?,
+        out_dir: PathBuf::from(out_dir),
+    })?;
+    let val =
+        serde_json::to_value(summary).map_err(|err| format!("failed to encode summary: {err}"))?;
+    write_json(val, out)
+}
+
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
     match args {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
@@ -326,13 +346,18 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, game, pob_src, raw_json, out_dir] if cmd == "export-assets" => {
             run_export_assets(game, pob_src, raw_json, out_dir, out)
         }
+        #[cfg(feature = "game-files")]
+        [cmd, game, install, spec, client_build, out_dir] if cmd == "export-item-art" => {
+            run_export_item_art([game, install, spec, client_build, out_dir], out)
+        }
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
                   <display.json> | inspect-assets <manifest.json> | merge-runes \
                   <game-data.json> <ModRunes.lua> | merge-uniques <game-data.json> \
                   <uniques.json> | export-assets <poe1|poe2> <pob-src> \
-                  <raw-assets.json> <out-assets-dir>"
+                  <raw-assets.json> <out-assets-dir> | export-item-art <poe1|poe2> \
+                  <Content.ggpk or Steam folder> <spec.lua> <client-build> <out-items-dir>"
                 .to_owned(),
         ),
     }

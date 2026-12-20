@@ -11,7 +11,6 @@ use pob_session::views::skill_views::SkillGroupView;
 use pob_session::views::skill_views::display::{fixed_weapon_set_tooltip, group_source_note};
 use rubigo::{Button, Checkbox, Theme};
 
-use super::super::previews::show_skill_diffs;
 use super::GroupHeaderControls;
 use crate::widgets::colors;
 use rubigo::TextTooltip;
@@ -127,13 +126,14 @@ impl GroupHeaderControls {
         cx: &Context<Self>,
     ) -> AnyElement {
         let theme = Theme::get(cx);
-        let show_diffs = game == Game::Poe2 && show_skill_diffs(self.session.read(cx));
         let heading = if group.enabled {
             "Disabling this group will give you"
         } else {
             "Enabling this group will give you"
         };
-        let tip = self.enabled_hover.render_tooltip(show_diffs, heading, cx);
+        let tip = (game == Game::Poe2)
+            .then(|| self.enabled_hover.render_tooltip(heading, cx))
+            .flatten();
 
         let gi = self.group_index;
         let check = div()

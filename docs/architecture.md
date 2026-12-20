@@ -33,6 +33,7 @@ flowchart TD
     POE1 --> CORE["crates/pob-core (ModDB, XML/share code, graph primitives)"]
     POE2 --> CORE
     DATAGEN["crates/pob-data-gen (upstream Lua -> internal data schema)"] --> CORE
+    DATAGEN -. export only .-> GAMEFILES["crates/pob-game-files (read local game installs)"]
 ```
 
 ### Crate Responsibilities
@@ -118,7 +119,13 @@ flowchart TD
   on each other: the desktop shell gives the tree model the marks of the build.
 - **`crates/pob-data-gen`**: Deterministic offline compiler that reads pinned upstream
   `PathOfBuilding` and `PathOfBuilding-PoE2` Lua `src/Data/` and `src/TreeData/` tables and emits
-  versioned internal data bundles.
+  versioned internal data bundles. With the `game-files` feature, it also exports the item art of
+  a local game install.
+- **`crates/pob-game-files`**: Read-only access to a local game install: the `Content.ggpk` pack or
+  the Steam `Bundles2` folder, the bundle index, Oodle-compressed bundles, and `.datc64` tables
+  with the layouts of upstream `src/Export/spec.lua`. It is game-neutral. Only the export of
+  `pob-data-gen` uses it, so the app does not link its Oodle decompressor (`oozextract`, a port of
+  GPL code with an unclear license).
 - **`crates/pob-fixtures`**: Test data that the tests of several crates share.
 - **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
   stat snapshots, runs `pob-build`, compares outputs under tolerance rules, and produces scorecards.
@@ -141,16 +148,23 @@ flowchart TD
     or `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
     and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+8` select tab 1 to 8 of the tab group
     and `Cmd+9` selects the last tab. A number past the last tab, or a window that is alone, does
-    nothing. On macOS, the app tabs (Tree to Party) use `Ctrl+1` to `Ctrl+7` as upstream.
+    nothing.
   - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
-    Quit), File, Edit, View, and Window menus. `Cmd+W` closes the window (a window with unsaved
-    changes asks first), `Cmd+M` minimizes it, `Cmd+H` hides the app, and `Ctrl+Cmd+F` enters
-    full screen. The upstream Ctrl keys stay: `Ctrl+W` closes the build and `Ctrl+M` manages the
-    passive trees. Undo and Redo of the Edit menu edit the focused text field, or else the build.
+    Quit), File (New Window, Open, Save, Save As), Edit, View, and Window menus. `Cmd+W` closes the
+    window (a window with unsaved changes asks first), `Cmd+M` minimizes it, `Cmd+H` hides the
+    app, and `Ctrl+Cmd+F` enters full screen. `Ctrl+W` closes the build. Undo and Redo of the Edit
+    menu edit the focused text field, or else the build. GPUI shows no menu bar on Windows and
+    Linux, so the sidebar keeps an About button there.
+  - pobrs has one small shortcut scheme (`actions.rs`). "Mod" is Cmd on macOS and Ctrl elsewhere.
+    Mod+N, Mod+O (Saved builds), Mod+S, Mod+Shift+S, Mod+Z, and Mod+Shift+Z do the same in every
+    view. Mod+F searches the active view, Mod+C copies the hovered object or else the selected
+    one, and Mod+V pastes where the clipboard fits (`app/view_shortcuts.rs`). A build code or link
+    pasted outside a text field opens the Import tab with it. Shift+F10 or the Menu key opens the
+    context menu of the focused element (`rubigo::ContextMenu`). Text fields keep their own keys.
   - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
-    (`widgets::pointer`), so Ctrl+click zooms the tree in, toggles a socket group, and allocates
-    in PoE 2 weapon set 1 (with Shift), as upstream.
+    (`widgets::pointer`), so Ctrl+click zooms the tree in and allocates in PoE 2 weapon set 1
+    (with Shift), as upstream.
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
     Cancel stops the quit. Before the app quits, it checks every window again. A window whose build
@@ -203,6 +217,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   stat and the value range per item category of each mod), the pseudo stats of
   `Data/TradeSiteStats.lua`, and `Data/CurrencyNames.lua`. The trade search loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
+- **Item art from the game files**: `task export:game-files` reads the art of base items and
+  uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
+  `manifest.json` keyed by base metadata path and unique name. `client_build` in
+  `docs/upstream-pins.toml` records the client build of each game (`CFBundleVersion` of the macOS
+  app); the export fails when the installed client differs. The table layouts come from
+  `src/Export/spec.lua` of the pinned upstream checkout, so the client and the pin must match.
 
 ## Build Files
 

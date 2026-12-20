@@ -28,9 +28,7 @@ use pob_session::BuildView;
 use pob_session::views::items::crafting::anoint::AnointRankSettings;
 use pob_session::views::items::crafting::craft_item::CraftChoice;
 
-pub use self::actions::{
-    CopyItem, FindInDatabase, ITEMS_TAB_CONTEXT, OpenHoveredItem, PasteItem, bind_keys,
-};
+pub use self::actions::{ITEMS_TAB_CONTEXT, OpenHoveredItem, bind_keys};
 use self::confirm::ConfirmState;
 use self::database::{DatabaseBrowser, DatabaseEvent};
 use self::display::OpenControls;
@@ -203,11 +201,6 @@ impl ItemsTab {
 
     fn build<'a>(&self, cx: &'a App) -> Option<&'a BuildView> {
         self.session.read(cx).build()
-    }
-
-    fn show_diffs(&self, cx: &App) -> bool {
-        self.build(cx)
-            .is_none_or(|build| build.view_state.show_item_stat_differences)
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {

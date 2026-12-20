@@ -22,6 +22,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
   - PoE 2: `../PathOfBuilding-PoE2` (`PathOfBuildingCommunity/PathOfBuilding-PoE2`)
   - Parity corpus: `../pobrs-parity` (`myang3577/pobrs-parity`)
 - Docker Desktop running (exporters and golden capture run inside `pobrs-lua-parity:latest`).
+- Both game clients installed and updated (the item art export reads them). On macOS:
+  `~/Library/Application Support/Path of Exile/Content.ggpk` and
+  `~/Library/Application Support/Path of Exile 2/Content.ggpk`.
 
 ## Steps
 
@@ -53,7 +56,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
 ### 2. Update upstream checkouts and pins
 
 1. Check out the target SHA(s) in `../PathOfBuilding` and `../PathOfBuilding-PoE2`.
-2. Update `commit` in `docs/upstream-pins.toml`.
+2. Update `commit` in `docs/upstream-pins.toml`. Set `client_build` of each game to the build of the
+   installed client (`CFBundleVersion` of `<install folder>/<game>.app/Contents/Info.plist`). Open
+   each client first and let its update finish.
 3. For a tree version bump, set `target_tree` and add the version to `trees` in
    `docs/upstream-pins.toml`. `trees` must have every tree version that a `../pobrs-parity` build
    uses. A build of another version does not load. Then update:
@@ -74,10 +79,22 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
-2. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
+2. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
+
+   ```sh
+   mise exec -- task export:game-files \
+     POB1_DIR=<path-to-PathOfBuilding> \
+     POB2_DIR=<path-to-PathOfBuilding-PoE2>
+   ```
+
+   The defaults of `POE1_INSTALL` and `POE2_INSTALL` are the macOS `Content.ggpk` paths. Pass a
+   Steam folder that holds `Bundles2` instead where needed. Explain a large change in the counts
+   of the summary.
+
+3. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
    with the pinned bundles. An upstream schema change can drop entries without an exporter error.
    Explain every decrease before you continue.
-3. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
+4. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
    due to upstream schema changes, update the exporter and `pob-data-gen` first and add unit tests.
    When upstream renames or removes a constant, update `crates/pob-data-gen/src/constants/` and the
    constants of `crates/pob-fixtures`.

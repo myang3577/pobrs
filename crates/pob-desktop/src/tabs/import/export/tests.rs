@@ -6,7 +6,7 @@ use gpui::{Entity, TestAppContext};
 use pob_session::SessionError;
 use pob_session::import::{SHARE_SITE, TransferError};
 
-use crate::actions::OpenImport;
+use crate::tabs::TabId;
 use crate::tabs::import::ImportTab;
 use crate::tabs::test_shell::{TestShell, open_test_shell};
 
@@ -14,7 +14,9 @@ const LINK: &str = "https://pobb.in/xz9HuGz0QQKc";
 
 /// The Import tab with a generated share code.
 fn generated(shell: &mut TestShell<'_>) -> (Entity<ImportTab>, String) {
-    shell.cx.dispatch_action(OpenImport);
+    shell
+        .app
+        .update(shell.cx, |app, cx| app.select_tab(TabId::import_tab(), cx));
     shell.cx.run_until_parked();
     let tab = shell
         .app

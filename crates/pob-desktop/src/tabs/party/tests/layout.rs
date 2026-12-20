@@ -11,12 +11,14 @@ fn advanced_editors_grow_again_after_returning_to_the_tab(cx: &mut TestAppContex
     };
     test.click("party-advanced");
     test.click("Warcry Skills");
-    test.cx.simulate_keystrokes("ctrl-6");
+    test.app
+        .update(test.cx, |app, cx| app.select_tab(TabId::Notes, cx));
     assert_eq!(
         test.app.read_with(test.cx, |app, _| app.active_tab()),
         Some(TabId::Notes)
     );
-    test.cx.simulate_keystrokes("ctrl-7");
+    test.app
+        .update(test.cx, |app, cx| app.select_tab(TabId::Party, cx));
     assert_eq!(
         test.app.read_with(test.cx, |app, _| app.active_tab()),
         Some(TabId::Party)
