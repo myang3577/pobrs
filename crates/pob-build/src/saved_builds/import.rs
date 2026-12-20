@@ -45,17 +45,21 @@ impl SavedBuildsStore {
             )));
         }
         fs::create_dir_all(&self.dir).map_err(|err| copy_error("Builds", &err))?;
+        let store = fs::canonicalize(&self.dir).map_err(|err| read_error(&self.dir, &err))?;
         let mut report = BuildsImport::default();
-        import_dir(source, &self.dir, "", &mut report)?;
+        import_dir(source, &self.dir, &store, "", &mut report)?;
         report.copied.sort_unstable();
         report.clashes.sort_unstable();
         Ok(report)
     }
 }
 
+/// Copies the builds and folders in `source` into `target`. `store` is the canonical path of the
+/// store folder, which the walk skips.
 fn import_dir(
     source: &Path,
     target: &Path,
+    store: &Path,
     prefix: &str,
     report: &mut BuildsImport,
 ) -> Result<(), BuildError> {
@@ -67,7 +71,11 @@ fn import_dir(
             continue;
         };
         if kind.is_dir() {
-            import_folder(&entry.path(), target, prefix, name, report)?;
+            // The source can contain the store, and a copy of the store into itself never ends.
+            if fs::canonicalize(entry.path()).is_ok_and(|path| path == store) {
+                continue;
+            }
+            import_folder(&entry.path(), target, store, prefix, name, report)?;
         } else if kind.is_file() {
             import_file(&entry.path(), target, prefix, name, report)?;
         }
@@ -80,6 +88,7 @@ fn import_dir(
 fn import_folder(
     source: &Path,
     target: &Path,
+    store: &Path,
     prefix: &str,
     name: &str,
     report: &mut BuildsImport,
@@ -95,7 +104,7 @@ fn import_folder(
             report.clashes.push(path);
             Ok(())
         }
-        _ => import_dir(source, &dir, &format!("{path}/"), report),
+        _ => import_dir(source, &dir, store, &format!("{path}/"), report),
     }
 }
 
@@ -172,6 +181,23 @@ mod tests {
             again.clashes,
             ["Leveling/Acts/Act 1", "Leveling/Kept", "Mine"]
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_source_that_contains_the_store_skips_the_store() -> TestResult {
+        let dir = TempDir::new("import_builds_contains_store")?;
+        let store = SavedBuildsStore::new(dir.0.join("pobrs/builds"));
+        store.save("Mine", "<Mine/>")?;
+        fs::write(dir.0.join("Top.xml"), "<Top/>")?;
+
+        let report = store.import_builds(&dir.0)?;
+        assert_eq!(report.copied, ["Top"]);
+        assert_eq!(build_paths(&store)?, ["Mine", "Top"]);
+        // The copy of the folder that holds the store does not contain the store again.
+        let copy = dir.0.join("pobrs/builds/pobrs");
+        assert!(copy.is_dir());
+        assert!(!copy.join("builds").exists());
         Ok(())
     }
 

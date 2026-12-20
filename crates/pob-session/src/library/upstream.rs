@@ -183,6 +183,10 @@ impl Library {
     pub fn import_upstream(&self, sources: &[UpstreamFolder]) -> UpstreamImport {
         let mut report = UpstreamImport::default();
         for source in sources {
+            if let Some(error) = self.overlap_error(&source.builds) {
+                report.errors.push(error);
+                continue;
+            }
             match self.with_saved_builds(|builds| builds.import_builds(&source.builds)) {
                 Ok(builds) => {
                     report.builds.copied.extend(builds.copied);
@@ -200,6 +204,26 @@ impl Library {
         report.builds.copied.sort_unstable();
         report.builds.clashes.sort_unstable();
         report
+    }
+
+    /// Why the upstream builds folder `builds` cannot be copied: it contains the user folder, so
+    /// the copy would go into itself, or it is inside the user folder.
+    fn overlap_error(&self, builds: &Path) -> Option<String> {
+        let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let user = canonical(self.user_folder().root());
+        let source = canonical(builds);
+        let reason = if user.starts_with(&source) {
+            "contains"
+        } else if source.starts_with(&user) {
+            "is inside"
+        } else {
+            return None;
+        };
+        Some(format!(
+            "The folder {} was not copied, because it {reason} the pobrs folder {}.",
+            builds.display(),
+            user.display()
+        ))
     }
 
     fn import_shared(&self, settings: &Path, report: &mut UpstreamImport) -> Result<(), String> {

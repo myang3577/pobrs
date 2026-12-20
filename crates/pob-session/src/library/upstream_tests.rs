@@ -167,3 +167,27 @@ fn a_damaged_upstream_settings_file_is_reported() -> TestResult {
     assert!(error.contains("Settings.xml"), "{error}");
     Ok(())
 }
+
+#[test]
+fn a_folder_that_contains_or_is_inside_the_user_folder_is_not_copied() -> TestResult {
+    let home = TempDir::new("upstream_overlap")?;
+    let documents = home.0.join("Documents");
+    let user = documents.join("pobrs");
+    fs::create_dir_all(&user)?;
+    fs::write(documents.join("Notes.xml"), "<PathOfBuilding/>")?;
+    let library = Sessions::new(&user, AssetStore::default())
+        .library()
+        .clone();
+
+    for picked in [documents.clone(), user.clone(), user.join("builds")] {
+        fs::create_dir_all(user.join("builds"))?;
+        let report = library.import_upstream(&[UpstreamFolder::picked(&picked)]);
+        assert_eq!(report.builds.copied, Vec::<String>::new(), "{picked:?}");
+        let [error] = report.errors.as_slice() else {
+            return Err(format!("expected one error for {picked:?}").into());
+        };
+        assert!(error.contains("pobrs folder"), "{error}");
+    }
+    assert_eq!(fs::read_dir(user.join("builds"))?.count(), 0);
+    Ok(())
+}
