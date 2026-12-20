@@ -319,9 +319,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   must rank its lines the same way, and across the table each upstream value must map to one
   extracted value that never decreases. A row that breaks the map has a `statOrder` difference.
   The stat descriptions have no Lua export: `merge-extracted-tables` extracts the scopes that the
-  skills of the bundle use. A
-  registered table with an empty or missing ledger has zero waivers. Adding or changing a waived
-  field requires a change to that game's upstream commit or client build.
+  skills of the bundle use. A registered table with an empty or missing ledger has zero waivers.
+  Adding or changing a waived field requires a change to that game's upstream commit or client
+  build.
 - **Item art from the game files**: `task export:game-files` reads the art of base items and
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
   `manifest.json` keyed by base metadata path and unique name. `client_build` in
