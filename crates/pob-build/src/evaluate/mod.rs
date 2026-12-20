@@ -449,11 +449,12 @@ pub fn passive_tree_annotations(
     }
 }
 
-/// Returns all jewel radii of `game_data`, in upstream `data.jewelRadii` order and tree units.
+/// Returns all jewel radii of `game_data` on `tree`, in upstream `data.jewelRadius` order and tree
+/// units. `PoE` 1 trees up to 3.15 have the old radii.
 #[must_use]
-pub fn jewel_radii(game_data: &GameData) -> Vec<JewelRadiusDef> {
+pub fn jewel_radii(game_data: &GameData, tree: &PassiveTreeData) -> Vec<JewelRadiusDef> {
     match game_data.game {
-        Game::Poe1 => pob_poe1::calc::jewel_radii(),
+        Game::Poe1 => pob_poe1::calc::jewel_radii(&tree.tree_version),
         Game::Poe2 => pob_poe2::calc::jewel_radii(&game_data.data),
     }
 }
