@@ -16,10 +16,6 @@ license = "BSD-3-Clause"
 reason = "Required by tiny-skia, tiny-skia-path, and transitive dependencies of image and GPUI 0.3.0."
 
 [[licenses]]
-license = "CC0-1.0"
-reason = "Required by tiny-keccak (via const-random and zed-xim in gpui_platform_linux 0.3.0)."
-
-[[licenses]]
 license = "ISC"
 reason = "Required by libloading (via zed-font-kit, wayland-sys, and wgpu-hal in gpui_platform 0.3.0)."
 
@@ -36,17 +32,13 @@ tool = "cargo-deny"
 key = "advisories.ignore"
 value = [
   { id = "RUSTSEC-2026-0192", reason = "GPUI 0.3.0 uses the unmaintained ttf-parser 0.25.1 directly and through gpui_renderer_wgpu and fontdb." },
-  { id = "RUSTSEC-2026-0370", reason = "GPUI 0.3.0 Linux Wayland/X11 backends pull the unmaintained zvariant 5.15.1 through accesskit_unix and ashpd (via zbus 5.19.0)." },
-  { id = "RUSTSEC-2026-0371", reason = "GPUI 0.3.0 Linux Wayland/X11 backends pull the unmaintained zbus_names 4.3.5 through accesskit_unix and ashpd (via zbus 5.19.0)." },
-  { id = "RUSTSEC-2026-0372", reason = "GPUI 0.3.0 Linux Wayland/X11 backends pull the unmaintained zvariant_derive 5.15.1 through zvariant 5.15.1 in accesskit_unix and ashpd." },
 ]
-reason = "GPUI 0.3.0 and its Linux Wayland/X11 backends still depend on these unmaintained crates."
+reason = "GPUI 0.3.0 still depends on this unmaintained crate."
 
 [[rules]]
 tool = "cargo-deny"
 key = "bans.skip"
 value = [
-  { crate = "ashpd@0.13.13", reason = "gpui_platform_linux 0.3.0 pulls ashpd 0.13 alongside ashpd 0.14 from oo7." },
   { crate = "bit-set@0.8.0", reason = "Older major version via fancy-regex; proptest in GPUI 0.3.0 test-support uses bit-set 0.11." },
   { crate = "bit-vec@0.8.0", reason = "Older major version via bit-set 0.8 in fancy-regex; proptest in GPUI 0.3.0 test-support uses bit-vec 0.10." },
   { crate = "convert_case@0.10.0", reason = "GPUI pulls derive_more with convert_case 0.10 alongside proptest-macro with 0.11." },
@@ -56,7 +48,6 @@ value = [
   { crate = "foreign-types@0.3.2", reason = "Transitive older major version via openssl in native-tls and gpui_platform_apple." },
   { crate = "getrandom@0.3.4", reason = "GPUI 0.3.0 pulls getrandom 0.3 through rand_core 0.9 alongside getrandom 0.4." },
   { crate = "harfrust@0.5.2", reason = "GPUI 0.3.0 text crates pull harfrust 0.5 alongside 0.12." },
-  { crate = "hashbrown@0.14.5", reason = "gpui_platform 0.3.0 transitive dependencies pull hashbrown 0.14 alongside 0.17." },
   { crate = "hashbrown@0.16.1", reason = "GPUI 0.3.0 pulls hashbrown 0.16 alongside 0.17." },
   { crate = "heck@0.4.1", reason = "GPUI 0.3.0 macro crates pull heck 0.4 alongside 0.5." },
   { crate = "jiff@0.2.46", reason = "GPUI 0.3.0 pulls jiff 0.2 alongside jiff 1 from rmcp 3.16 in pob-mcp and pob-desktop." },
@@ -85,11 +76,9 @@ value = [
   { crate = "toml@0.8.23", reason = "cbindgen in gpui_platform_apple 0.3.0 pulls toml 0.8 alongside 1.2." },
   { crate = "toml_datetime@0.6.11", reason = "toml 0.8 in gpui_platform_apple 0.3.0 build pulls toml_datetime 0.6 alongside 1.1." },
   { crate = "toml_edit@0.22.27", reason = "toml 0.8 in gpui_platform_apple 0.3.0 build pulls toml_edit 0.22 alongside 0.25." },
-  { crate = "windows-link@0.2.1", reason = "backtrace, x11rb, and jiff in GPUI 0.3.0 pull windows-link 0.2 alongside 0.1 and 0.101." },
+  { crate = "windows-link@0.2.1", reason = "backtrace and jiff in GPUI 0.3.0 pull windows-link 0.2 alongside 0.1 and 0.101." },
   { crate = "windows-sys@0.61.2", reason = "async-io and zbus in GPUI 0.3.0 pull windows-sys 0.61 alongside 0.101." },
   { crate = "winnow@0.7.15", reason = "toml 0.8 in gpui_platform_apple 0.3.0 build pulls winnow 0.7 alongside 1.0." },
-  { crate = "zbus@5.19.0", reason = "gpui_platform_linux 0.3.0 pulls zbus 5 via ashpd 0.13 alongside zbus 6 via oo7." },
-  { crate = "zbus_macros@5.19.0", reason = "gpui_platform_linux 0.3.0 pulls zbus_macros 5 via zbus 5 alongside zbus_macros 6." },
 ]
 reason = "Transitive duplicate versions required by GPUI 0.3.0, native-tls, image, and fancy-regex."
 

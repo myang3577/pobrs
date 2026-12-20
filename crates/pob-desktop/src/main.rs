@@ -41,19 +41,6 @@ fn app_data_dir() -> PathBuf {
         return PathBuf::from(appdata).join(APP_IDENTIFIER);
     }
 
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    {
-        if let Some(xdg) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
-            return PathBuf::from(xdg).join(APP_IDENTIFIER);
-        }
-        if let Some(home) = std::env::var_os("HOME") {
-            return PathBuf::from(home)
-                .join(".local")
-                .join("share")
-                .join(APP_IDENTIFIER);
-        }
-    }
-
     std::env::temp_dir().join("pobrs")
 }
 
