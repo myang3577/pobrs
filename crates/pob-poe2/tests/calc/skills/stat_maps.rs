@@ -32,6 +32,7 @@ fn tree_node(
         stats,
         in_edges,
         out_edges: Vec::new(),
+        connection_orbits: BTreeMap::new(),
         grant_passive_points: 0,
         orbit_index: None,
         orbit: None,

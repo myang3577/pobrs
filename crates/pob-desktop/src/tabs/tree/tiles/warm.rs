@@ -81,7 +81,7 @@ fn image_of(item: &DrawItem) -> Option<ImageId> {
         DrawItem::Sprite(sprite) => Some(sprite.image),
         DrawItem::StraightConnector(connector) => Some(connector.image),
         DrawItem::OrbitConnector(connector) => Some(connector.image),
-        DrawItem::Clear(_) | DrawItem::Stroke(_) | DrawItem::Fill(_) | DrawItem::Text(_) => None,
+        DrawItem::Clear(_) | DrawItem::Stroke(_) | DrawItem::Fill(_) => None,
     }
 }
 

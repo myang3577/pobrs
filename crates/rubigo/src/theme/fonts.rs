@@ -20,9 +20,6 @@ impl Error for FontRegistrationError {
     }
 }
 
-/// Geist Semi Bold, for text that an app draws itself, such as into an image.
-pub const GEIST_SEMIBOLD: &[u8] = include_bytes!("../../assets/fonts/Geist-SemiBold.ttf");
-
 /// Register the bundled fonts, install the default theme and the toasts, and bind the keys of the
 /// controls.
 /// Call once before opening a window.
@@ -34,7 +31,7 @@ pub fn init(cx: &mut App) -> Result<(), FontRegistrationError> {
     let fonts: [&[u8]; 5] = [
         include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
         include_bytes!("../../assets/fonts/Geist-Medium.ttf"),
-        GEIST_SEMIBOLD,
+        include_bytes!("../../assets/fonts/Geist-SemiBold.ttf"),
         include_bytes!("../../assets/fonts/GeistMono-Regular.ttf"),
         include_bytes!("../../assets/fonts/GeistMono-Medium.ttf"),
     ];

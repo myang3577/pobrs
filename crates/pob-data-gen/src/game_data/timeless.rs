@@ -1,9 +1,25 @@
 //! Legion (timeless jewel) passive tables from `Data/TimelessJewelData` and the node index of the
 //! lookup tables.
 
+mod abyss;
+mod legion;
+mod lut;
+// The generator and its commands run in the export only, like the other readers of the game
+// files.
+#[cfg(feature = "game-files")]
+mod cli;
+#[cfg(feature = "game-files")]
+pub mod tables;
+#[cfg(feature = "game-files")]
+pub use cli::dispatch_timeless_cli;
+
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+
+pub use self::abyss::{AbyssComponent, AbyssLut, AbyssModifications, TIMELESS_ADDITIONS, ZORATH};
+pub use self::legion::{LegionLut, legion_seed_range};
+pub use self::lut::TimelessLuts;
 
 /// Value range of one stat of a Legion passive (`stats[key]` in `LegionPassives.lua`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

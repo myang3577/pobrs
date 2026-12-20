@@ -55,7 +55,6 @@ rubigo.workspace = true
 rustc-hash.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-skrifa.workspace = true
 tiny-skia.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]

@@ -20,14 +20,64 @@ fn is_class_to_ascendancy_edge(first: &TreeNode, second: &TreeNode) -> bool {
         || (second.kind == DataKind::ClassStart && first.ascendancy_name.is_some())
 }
 
-/// The arc of an edge whose nodes share a group and an orbit around it. Upstream draws those
-/// edges along the orbit. Edges that link an ascendancy to the main tree stay straight.
-fn edge_arc(tree: &PassiveTreeData, first: &TreeNode, second: &TreeNode) -> Option<OrbitArc> {
+/// The arc that upstream `PassiveTree:BuildConnector` draws the edge along, else `None` for a
+/// straight edge. A `PoE` 2 connection with an orbit that is not 0 follows a circle of that
+/// orbit's radius through both nodes, with the center on the side of its sign, when the nodes are
+/// close enough for one. Else an edge whose nodes share a group and an orbit follows that orbit.
+/// Edges that link an ascendancy to the main tree stay straight.
+fn edge_arc(
+    tree: &PassiveTreeData,
+    (first, first_at): (&TreeNode, Point),
+    (second, second_at): (&TreeNode, Point),
+) -> Option<OrbitArc> {
+    if first.ascendancy_name != second.ascendancy_name {
+        return None;
+    }
+    let declared = first
+        .connection_orbits
+        .get(&second.id)
+        .map(|&orbit| (orbit, first_at, second_at))
+        .or_else(|| {
+            second
+                .connection_orbits
+                .get(&first.id)
+                .map(|&orbit| (orbit, second_at, first_at))
+        });
+    match declared {
+        Some((orbit, from, to)) => connection_arc(tree.game, orbit, from, to),
+        None => shared_orbit_arc(tree, first, second),
+    }
+}
+
+/// The circle of the radius of `orbit` through `from` and `to` (the node that lists the
+/// connection first), with the center to the right of the way from `from` to `to` when `orbit`
+/// is positive. `None` when the radius is unknown or too small to reach both nodes.
+fn connection_arc(game: Game, orbit: i32, from: Point, to: Point) -> Option<OrbitArc> {
+    let radius = orbit_radius(game, orbit.unsigned_abs());
+    let (dx, dy) = (to.x - from.x, to.y - from.y);
+    let distance = dx.hypot(dy);
+    if radius <= 0.0 || distance <= 0.0 || distance >= radius * 2.0 {
+        return None;
+    }
+    let side = if orbit > 0 { 1.0 } else { -1.0 };
+    let offset = (radius * radius - distance * distance / 4.0).sqrt() * side;
+    Some(OrbitArc {
+        center: Point::new(
+            from.x + dx / 2.0 + offset * (dy / distance),
+            from.y + dy / 2.0 - offset * (dx / distance),
+        ),
+        radius,
+    })
+}
+
+/// The orbit of two nodes that share a group and an orbit around it.
+fn shared_orbit_arc(
+    tree: &PassiveTreeData,
+    first: &TreeNode,
+    second: &TreeNode,
+) -> Option<OrbitArc> {
     let (group_id, orbit) = (first.group_id?, first.orbit?);
-    if second.group_id != Some(group_id)
-        || second.orbit != Some(orbit)
-        || first.ascendancy_name != second.ascendancy_name
-    {
+    if second.group_id != Some(group_id) || second.orbit != Some(orbit) {
         return None;
     }
     let radius = orbit_radius(tree.game, orbit);
@@ -86,8 +136,9 @@ fn graph_node(tree: &PassiveTreeData, node: &TreeNode, (x, y): (f64, f64)) -> Gr
     }
 }
 
-/// The edges between shown nodes, sorted by their ends, each pair once.
-fn edges(tree: &PassiveTreeData, shown: &FxHashSet<u32>) -> Vec<Edge> {
+/// The edges between shown nodes, sorted by their ends, each pair once. `shown` maps each shown
+/// node to its position.
+fn edges(tree: &PassiveTreeData, shown: &FxHashMap<u32, Point>) -> Vec<Edge> {
     let by_id: FxHashMap<u32, &TreeNode> = tree.nodes.iter().map(|n| (n.id, n)).collect();
     let mut pairs: Vec<(u32, u32)> = tree
         .nodes
@@ -98,7 +149,7 @@ fn edges(tree: &PassiveTreeData, shown: &FxHashSet<u32>) -> Vec<Edge> {
             let incoming = node.in_edges.iter().map(move |&from| (from, id));
             outgoing.chain(incoming)
         })
-        .filter(|(a, b)| shown.contains(a) && shown.contains(b))
+        .filter(|(a, b)| shown.contains_key(a) && shown.contains_key(b))
         .map(|(a, b)| (a.min(b), a.max(b)))
         .collect();
     pairs.sort_unstable();
@@ -106,14 +157,15 @@ fn edges(tree: &PassiveTreeData, shown: &FxHashSet<u32>) -> Vec<Edge> {
     pairs
         .into_iter()
         .filter_map(|(from, to)| {
-            let (first, second) = (by_id.get(&from)?, by_id.get(&to)?);
+            let (first, second) = (*by_id.get(&from)?, *by_id.get(&to)?);
             if is_class_to_ascendancy_edge(first, second) {
                 return None;
             }
+            let ends = ((first, *shown.get(&from)?), (second, *shown.get(&to)?));
             Some(Edge {
                 from,
                 to,
-                arc: edge_arc(tree, first, second),
+                arc: edge_arc(tree, ends.0, ends.1),
             })
         })
         .collect()
@@ -141,7 +193,10 @@ impl TreeGraph {
     #[must_use]
     pub fn from_tree(tree: &PassiveTreeData) -> Self {
         let shown = shown_nodes(tree);
-        let ids: FxHashSet<u32> = shown.iter().map(|(node, _)| node.id).collect();
+        let positions: FxHashMap<u32, Point> = shown
+            .iter()
+            .map(|&(node, (x, y))| (node.id, Point::new(x, y)))
+            .collect();
         let visible_groups: FxHashSet<u32> =
             shown.iter().filter_map(|(node, _)| node.group_id).collect();
         let nodes = shown
@@ -155,6 +210,6 @@ impl TreeGraph {
             image_nodes: image_nodes(tree),
             ascendancies: ascendancies(tree),
         };
-        Self::with_parts(tree.game, nodes, edges(tree, &ids), Arc::new(art))
+        Self::with_parts(tree.game, nodes, edges(tree, &positions), Arc::new(art))
     }
 }
