@@ -37,21 +37,18 @@ local function sorted_tags(base)
 	return tags
 end
 
-return function(src, codec, array, bases)
+return function(src, codec, array, bases, load_mods)
 	local file = assert(io.open(src .. "/Modules/Data.lua"))
 	local text = file:read("*a")
 	file:close()
 	local first = assert(text:find(BLOCK_START, 1, true), "no rare-like unique block")
 	local last = assert(text:find(BLOCK_END, first), "no end of the rare-like unique block")
 	local block = assert(loadstring(text:sub(first, last - 1), "rareLikeUniques"))
-	local mod = function(name)
-		return dofile(src .. "/Data/" .. name .. ".lua")
-	end
 	local data = {
 		itemBases = bases,
 		itemBaseLists = base_lists(bases),
-		itemMods = { Explicit = mod("ModExplicit"), JewelAbyss = mod("ModJewelAbyss"), JewelCharm = mod("ModJewelCharm") },
-		veiledMods = mod("ModVeiled"),
+		itemMods = { Explicit = load_mods("ModExplicit"), JewelAbyss = load_mods("ModJewelAbyss"), JewelCharm = load_mods("ModJewelCharm") },
+		veiledMods = load_mods("ModVeiled"),
 	}
 	setfenv(block, { data = data, copyTable = deep_copy, pairs = pairs, ipairs = ipairs, table = table })
 	block()

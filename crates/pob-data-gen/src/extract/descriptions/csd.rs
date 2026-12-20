@@ -7,17 +7,17 @@ use std::collections::HashMap;
 use pob_core::Game;
 use pob_game_files::GameFiles;
 
-use super::item_type_file::decode_utf16_le;
+use crate::extract::tables::decode_utf16_le;
 
 /// Limit matching one stat's minimum value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Limit {
+pub(in crate::extract) enum Limit {
     Not(i32),
     Range(Option<i32>, Option<i32>),
 }
 
 impl Limit {
-    pub(super) const fn matches(self, value: f64) -> bool {
+    pub(in crate::extract) const fn matches(self, value: f64) -> bool {
         match self {
             Self::Not(forbidden) => (value - forbidden as f64).abs() > f64::EPSILON,
             Self::Range(min, max) => {
@@ -37,32 +37,32 @@ impl Limit {
 
 /// One transform directive on a stat description line (for example `negate 1`).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct SpecialOp {
-    pub(super) key: String,
-    pub(super) stat_index: Option<usize>,
+pub(in crate::extract) struct SpecialOp {
+    pub(in crate::extract) key: String,
+    pub(in crate::extract) stat_index: Option<usize>,
 }
 
 /// One wording variant inside a stat descriptor.
 #[derive(Debug, Clone)]
-pub(super) struct Variant {
-    pub(super) limits: Vec<Limit>,
-    pub(super) text: String,
-    pub(super) ops: Vec<SpecialOp>,
+pub(in crate::extract) struct Variant {
+    pub(in crate::extract) limits: Vec<Limit>,
+    pub(in crate::extract) text: String,
+    pub(in crate::extract) ops: Vec<SpecialOp>,
 }
 
 /// A parsed stat descriptor block (`description` ...).
 #[derive(Debug, Clone)]
-pub(super) struct Descriptor {
-    pub(super) order: u32,
-    pub(super) stats: Vec<String>,
-    pub(super) variants: Vec<Variant>,
+pub(in crate::extract) struct Descriptor {
+    pub(in crate::extract) order: u32,
+    pub(in crate::extract) stats: Vec<String>,
+    pub(in crate::extract) variants: Vec<Variant>,
 }
 
 /// Loaded stat descriptions indexed by stat ID.
-pub(super) struct StatDescriptorTable {
-    pub(super) game: Game,
-    pub(super) descriptors: Vec<Descriptor>,
-    pub(super) by_stat: HashMap<String, usize>,
+pub(in crate::extract) struct StatDescriptorTable {
+    pub(in crate::extract) game: Game,
+    pub(in crate::extract) descriptors: Vec<Descriptor>,
+    pub(in crate::extract) by_stat: HashMap<String, usize>,
 }
 
 struct ParseCursor {
@@ -73,18 +73,27 @@ struct ParseCursor {
 
 impl StatDescriptorTable {
     /// Loads the `.csd` file and its `include` chain for `game`.
-    pub(super) fn load(files: &GameFiles, game: Game) -> Result<Self, String> {
+    pub(in crate::extract) fn load(files: &GameFiles, game: Game) -> Result<Self, String> {
         let entry_path = match game {
             Game::Poe1 => "Metadata/StatDescriptions/tincture_stat_descriptions.csd",
             Game::Poe2 => "Data/StatDescriptions/stat_descriptions.csd",
         };
+        Self::load_files(files, game, &[entry_path])
+    }
+
+    pub(in crate::extract) fn load_files(
+        files: &GameFiles,
+        game: Game,
+        paths: &[&str],
+    ) -> Result<Self, String> {
         let mut table = Self {
             game,
             descriptors: Vec::new(),
             by_stat: HashMap::new(),
         };
-        let mut next_order = 1_u32;
-        table.parse_file(files, entry_path, &mut next_order)?;
+        for path in paths {
+            table.parse_file(files, path, &mut 1)?;
+        }
         Ok(table)
     }
 
@@ -163,7 +172,7 @@ impl StatDescriptorTable {
     }
 
     /// Returns the order of `stat` (used by `PoE` 1 granted-effect ordering).
-    pub(super) fn stat_order(&self, stat: &str) -> Option<u32> {
+    pub(in crate::extract) fn stat_order(&self, stat: &str) -> Option<u32> {
         let idx = *self.by_stat.get(stat)?;
         Some(self.descriptors[idx].order)
     }
@@ -319,7 +328,7 @@ fn parse_special_ops(special: &str) -> Vec<SpecialOp> {
 }
 
 /// Ports `escapeGGGString` from upstream `Modules/Common.lua`.
-pub(super) fn escape_ggg_string(text: &str) -> String {
+pub(in crate::extract) fn escape_ggg_string(text: &str) -> String {
     strip_square_links(&strip_angle_brace_tags(text))
 }
 

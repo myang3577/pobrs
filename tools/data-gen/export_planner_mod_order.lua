@@ -1,10 +1,10 @@
 -- Stat order for advanced copies of unique items (Item.lua, uniqueModStatOrder).
-return function(src, codec)
+return function(load_mods, codec)
 	local exact, normalized = {}, {}
 	local function record(orders, line, order)
 		orders[line] = math.min(orders[line] or math.huge, order)
 	end
-	for _, mod in pairs(dofile(src .. "/Data/ModItemExclusive.lua")) do
+	for _, mod in pairs(load_mods("ModItemExclusive")) do
 		for index, line in ipairs(mod) do
 			local key = line:lower():gsub("\n", " ")
 			local normal = key:gsub("%d+%.?%d*", "#"):gsub("%(%-?#%-#%)", "#")

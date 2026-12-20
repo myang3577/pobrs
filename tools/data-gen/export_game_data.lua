@@ -697,9 +697,10 @@ file:write(",\n")
 local skill_count = write_section(file, "skills", skills, encode_skill)
 file:write(",\n")
 local minion_count = write_map_section(file, "minions", minions, encode_minion)
+local load_mods = dofile(script_dir .. "/load_mod_tables.lua")(src, os.getenv("MODS_IN"))
 local affixes_json, clusters_json, affix_count, cluster_count, scalability_json =
 	dofile(script_dir .. "/export_item_mods.lua")(
-		game, src, codec, array, dofile(script_dir .. "/export_craft_sources.lua")
+		game, src, codec, array, dofile(script_dir .. "/export_craft_sources.lua"), load_mods
 	)
 file:write(',\n"item_affixes":', affixes_json)
 file:write(',\n"mod_scalability":', scalability_json)
@@ -710,7 +711,7 @@ if game == "poe2" then
 		dofile(script_dir .. "/export_character_melee_skills.lua")(src, codec, array, gems)
 	file:write(',\n"character_melee_skills":', melee_skills)
 	file:write(',\n"character_skill_display_mods":', display_skills)
-	file:write(',\n"planner_mod_order":', dofile(script_dir .. "/export_planner_mod_order.lua")(src, codec))
+	file:write(',\n"planner_mod_order":', dofile(script_dir .. "/export_planner_mod_order.lua")(load_mods, codec))
 	file:write(',\n"jewel_radii":', dofile(script_dir .. "/export_jewel_radii.lua")(src, codec, array))
 end
 if clusters_json then
@@ -719,8 +720,8 @@ end
 if game == "poe1" then
 	file:write(',\n"crucible":', dofile(script_dir .. "/export_crucible.lua")(src, codec, array))
 	file:write(',\n"enchantments":', dofile(script_dir .. "/export_enchantments.lua")(src, codec, array))
-	file:write(',\n"vestigial_mods":', dofile(script_dir .. "/export_vestigial.lua")(src, codec, array))
-	file:write(',\n"unique_valid_bases":', dofile(script_dir .. "/export_unique_bases.lua")(src, codec, array, bases))
+	file:write(',\n"vestigial_mods":', dofile(script_dir .. "/export_vestigial.lua")(src, codec, array, load_mods))
+	file:write(',\n"unique_valid_bases":', dofile(script_dir .. "/export_unique_bases.lua")(src, codec, array, bases, load_mods))
 	file:write(',\n"tattoos":', dofile(script_dir .. "/export_tattoos.lua")(src, codec, array))
 end
 -- Both games have Legion passives. Only PoE 1 has the lookup tables and their node index.

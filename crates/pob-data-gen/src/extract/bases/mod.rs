@@ -2,17 +2,9 @@
 //! local Path of Exile install, with upstream `src/Export/Scripts/bases.lua` rules ported.
 
 #[cfg(feature = "game-files")]
-mod csd;
-#[cfg(feature = "game-files")]
-mod csd_format;
-#[cfg(feature = "game-files")]
-mod csd_ops;
-#[cfg(feature = "game-files")]
 mod item_type_file;
 #[cfg(feature = "game-files")]
 mod poe1;
-#[cfg(feature = "game-files")]
-mod poe1_granted;
 #[cfg(feature = "game-files")]
 mod poe2;
 #[cfg(feature = "game-files")]

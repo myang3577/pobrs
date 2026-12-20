@@ -2,7 +2,7 @@
 -- `ModGraft`, `ModCharm`)
 -- and PoE 1 cluster jewel definitions (`ClusterJewels.lua`) as JSON fragments for the game data
 -- bundle, and the value rules of modifier lines (`ModScalability.lua`). Returns a function
--- `(game, src, codec, array, craft_sources) -> affixes_json, clusters_json, counts, scalability_json`.
+-- `(game, src, codec, array, craft_sources, load_mods) -> affixes_json, clusters_json, counts, scalability_json`.
 
 local AFFIX_TYPES = {
 	Prefix = "prefix",
@@ -23,23 +23,23 @@ local RUNE_INFLUENCES = {
 }
 
 local POE1_MOD_SOURCES = {
-	{ source = "explicit", file = "ModExplicit.lua", keyed = true },
-	{ source = "master", file = "ModMaster.lua", keyed = false },
-	{ source = "jewel", file = "ModJewel.lua", keyed = true },
-	{ source = "abyss_jewel", file = "ModJewelAbyss.lua", keyed = true },
-	{ source = "cluster_jewel", file = "ModJewelCluster.lua", keyed = true },
-	{ source = "flask", file = "ModFlask.lua", keyed = true },
-	{ source = "tincture", file = "ModTincture.lua", keyed = true },
-	{ source = "graft", file = "ModGraft.lua", keyed = true },
-	{ source = "charm", file = "ModJewelCharm.lua", keyed = true },
+	{ source = "explicit", file = "ModExplicit", keyed = true },
+	{ source = "master", file = "ModMaster", keyed = false },
+	{ source = "jewel", file = "ModJewel", keyed = true },
+	{ source = "abyss_jewel", file = "ModJewelAbyss", keyed = true },
+	{ source = "cluster_jewel", file = "ModJewelCluster", keyed = true },
+	{ source = "flask", file = "ModFlask", keyed = true },
+	{ source = "tincture", file = "ModTincture", keyed = true },
+	{ source = "graft", file = "ModGraft", keyed = true },
+	{ source = "charm", file = "ModJewelCharm", keyed = true },
 }
 
 local POE2_MOD_SOURCES = {
-	{ source = "explicit", file = "ModItem.lua", keyed = true },
-	{ source = "jewel", file = "ModJewel.lua", keyed = true },
-	{ source = "flask", file = "ModFlask.lua", keyed = true },
-	{ source = "charm", file = "ModCharm.lua", keyed = true },
-	{ source = "prosperos_coin", file = "ModAssassinCoin.lua", keyed = true },
+	{ source = "explicit", file = "ModItem", keyed = true },
+	{ source = "jewel", file = "ModJewel", keyed = true },
+	{ source = "flask", file = "ModFlask", keyed = true },
+	{ source = "charm", file = "ModCharm", keyed = true },
+	{ source = "prosperos_coin", file = "ModAssassinCoin", keyed = true },
 }
 
 local CLUSTER_LIMITS = {
@@ -186,12 +186,12 @@ local function encode_affix(game, source, key, id, mod, codec, array)
 	}, str)
 end
 
-local function export_affixes(game, src, codec, array, craft_sources)
+local function export_affixes(game, src, codec, array, craft_sources, load_mods)
 	local specs = game == "poe1" and POE1_MOD_SOURCES or POE2_MOD_SOURCES
 	local encoded = {}
 	local seen_ids = {}
 	for _, spec in ipairs(specs) do
-		local tbl = dofile(src .. "/Data/" .. spec.file)
+		local tbl = spec.keyed and load_mods(spec.file) or dofile(src .. "/Data/" .. spec.file .. ".lua")
 		if spec.keyed then
 			-- The corruption implicits of cluster jewels are those of the other jewels.
 			local keys = sorted_string_keys(tbl, function(mod)
@@ -216,7 +216,7 @@ local function export_affixes(game, src, codec, array, craft_sources)
 			end
 		end
 	end
-	for _, entry in ipairs(craft_sources(game, src)) do
+	for _, entry in ipairs(craft_sources(game, src, load_mods)) do
 		local id = seen_ids[entry.id] and (entry.source .. ":" .. entry.id) or entry.id
 		local affix = encode_affix(game, entry.source, entry.key or entry.id, id, entry.mod, codec, array)
 		if affix then
@@ -273,8 +273,8 @@ local function export_cluster_jewels(src, codec, array)
 end
 
 -- The rules for rolls and magnitudes of each modifier line, as a JSON object.
-local function export_mod_scalability(src, codec, array)
-	local tbl = dofile(src .. "/Data/ModScalability.lua")
+local function export_mod_scalability(load_mods, codec, array)
+	local tbl = load_mods("ModScalability")
 	local function encode_rule(rule)
 		return encode_obj({
 			{ "scalable", rule.isScalable and "true" or "false" },
@@ -288,11 +288,11 @@ local function export_mod_scalability(src, codec, array)
 	return "{\n" .. table.concat(encoded, ",\n") .. "\n}"
 end
 
-return function(game, src, codec, array, craft_sources)
-	local affixes_json, affix_count = export_affixes(game, src, codec, array, craft_sources)
+return function(game, src, codec, array, craft_sources, load_mods)
+	local affixes_json, affix_count = export_affixes(game, src, codec, array, craft_sources, load_mods)
 	local clusters_json, cluster_count = nil, 0
 	if game == "poe1" then
 		clusters_json, cluster_count = export_cluster_jewels(src, codec, array)
 	end
-	return affixes_json, clusters_json, affix_count, cluster_count, export_mod_scalability(src, codec, array)
+	return affixes_json, clusters_json, affix_count, cluster_count, export_mod_scalability(load_mods, codec, array)
 end

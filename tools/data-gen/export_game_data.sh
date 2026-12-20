@@ -52,6 +52,13 @@ OUT_NAME="game-data-${GAME}.json"
 STAGE="$(mktemp -d "$OUT_DIR/.game-data-${GAME}.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
+"$DATA_GEN_BIN" prepare-extracted-mods "$GAME" "$PINS_FILE" "$INSTALL" \
+  "$POB_REPO/src/Export/spec.lua" "$STAGE/mods.json"
+MODS_IN=""
+if [[ -f "$STAGE/mods.json" ]]; then
+  MODS_IN="/out/mods.json"
+fi
+
 docker run --rm \
   --network none \
   -u "$(id -u):$(id -g)" \
@@ -82,6 +89,7 @@ docker run --rm \
   -e "POB_COMMIT=$COMMIT" \
   -e "POB_SRC=/pob/src" \
   -e "GAME_DATA_OUT=/out/$OUT_NAME" \
+  -e "MODS_IN=$MODS_IN" \
   "$IMAGE" \
   luajit /tools/export_game_data.lua
 
