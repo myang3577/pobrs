@@ -13,6 +13,8 @@ mod essence;
 #[cfg(feature = "game-files")]
 mod flavour_text;
 #[cfg(feature = "game-files")]
+mod jewels;
+#[cfg(feature = "game-files")]
 mod liquid_emotions;
 #[cfg(feature = "game-files")]
 mod mods;

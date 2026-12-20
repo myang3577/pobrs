@@ -14,6 +14,7 @@ use super::data_parity::small::{
 };
 use super::essence::extract_essence;
 use super::flavour_text::extract_flavour_text;
+use super::jewels::cli::{check_jewel_table_parity, merge_jewel_tables};
 use super::liquid_emotions::extract_liquid_emotions;
 use super::mods::cli::{read_mods_table, run_export_mods};
 use crate::assets::export::replace_file_atomic;
@@ -192,6 +193,9 @@ fn merge_extracted_tables(
             &GameInstall::vendored(PathBuf::from(install), client_build),
         )?;
         replace_json_table(data_path, ExtractedTable::FlavourText.as_str(), &flavour)?;
+    }
+    if game == Game::Poe1 {
+        merge_jewel_tables(pin, install, data_path)?;
     }
     let bundle = GameDataBundle::from_path(data_path)?;
     if bundle.game != game || bundle.upstream_commit != pin.commit {
@@ -387,7 +391,13 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
             }))
         }
         [cmd, game, install, client_build, upstream, ledger, repo] => match parse_game(game) {
-            Ok(g) => dispatch_small_parity(cmd, g, [install, client_build, upstream, ledger, repo]),
+            Ok(g) => {
+                let args: [&str; 5] = [install, client_build, upstream, ledger, repo];
+                dispatch_small_parity(cmd, g, args).or_else(|| {
+                    check_jewel_table_parity(cmd, g, args)
+                        .map(|report| report.map(|report| parity_summary(&report)))
+                })
+            }
             Err(err) if cmd.starts_with("data-parity-") => Some(Err(err)),
             Err(_) => None,
         },

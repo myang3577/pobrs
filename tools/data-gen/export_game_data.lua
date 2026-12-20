@@ -698,7 +698,7 @@ local skill_count = write_section(file, "skills", skills, encode_skill)
 file:write(",\n")
 local minion_count = write_map_section(file, "minions", minions, encode_minion)
 local load_mods = dofile(script_dir .. "/load_mod_tables.lua")(src, os.getenv("MODS_IN"))
-local affixes_json, clusters_json, affix_count, cluster_count, scalability_json =
+local affixes_json, affix_count, scalability_json =
 	dofile(script_dir .. "/export_item_mods.lua")(
 		game, src, codec, array, dofile(script_dir .. "/export_craft_sources.lua"), load_mods
 	)
@@ -714,15 +714,10 @@ if game == "poe2" then
 	file:write(',\n"planner_mod_order":', dofile(script_dir .. "/export_planner_mod_order.lua")(load_mods, codec))
 	file:write(',\n"jewel_radii":', dofile(script_dir .. "/export_jewel_radii.lua")(src, codec, array))
 end
-if clusters_json then
-	file:write(',\n"cluster_jewels":', clusters_json)
-end
 if game == "poe1" then
 	file:write(',\n"crucible":', dofile(script_dir .. "/export_crucible.lua")(src, codec, array))
-	file:write(',\n"enchantments":', dofile(script_dir .. "/export_enchantments.lua")(src, codec, array))
 	file:write(',\n"vestigial_mods":', dofile(script_dir .. "/export_vestigial.lua")(src, codec, array, load_mods))
 	file:write(',\n"unique_valid_bases":', dofile(script_dir .. "/export_unique_bases.lua")(src, codec, array, bases, load_mods))
-	file:write(',\n"tattoos":', dofile(script_dir .. "/export_tattoos.lua")(src, codec, array))
 end
 -- Both games have Legion passives. Only PoE 1 has the lookup tables and their node index.
 local legion_json, index_json = dofile(script_dir .. "/export_timeless.lua")(src, codec, array, game == "poe1")
@@ -737,14 +732,13 @@ file:write("\n}\n")
 file:close()
 
 io.stderr:write(string.format(
-	"bases=%d gems=%d skills=%d minions=%d affixes=%d cluster_jewels=%d stat_sets_with_stat_map=%d stat_map_entries=%d "
+	"bases=%d gems=%d skills=%d minions=%d affixes=%d stat_sets_with_stat_map=%d stat_map_entries=%d "
 		.. "skills_with_base_mods=%d base_mods=%d level_rows_padded=%d level_rows_truncated=%d typeless_mods_skipped=%d\n",
 	base_count,
 	gem_count,
 	skill_count,
 	minion_count,
 	affix_count,
-	cluster_count,
 	stat_map_skills,
 	stat_map_stats,
 	base_mod_skills,

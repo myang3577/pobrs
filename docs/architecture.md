@@ -307,12 +307,15 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Game data tables from the game files**: tables listed in `extracted_tables` of
-  `docs/upstream-pins.toml` (`bases`, `mods`, `costs`, `flavour_text`, `essence`, and PoE 2
-  `liquid_emotions`) come directly from the local game installs at `client_build` using
-  `pob-game-files` and the vendored JSON `.datc64` schemas in `crates/pob-data-gen/schemas/`
+  `docs/upstream-pins.toml` (`bases`, `mods`, `costs`, `flavour_text`, `essence`, PoE 2
+  `liquid_emotions`, and PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`) come
+  directly from the local game installs at `client_build` using `pob-game-files` and the vendored
+  JSON `.datc64` schemas in `crates/pob-data-gen/schemas/`
   (never linked into the app). `task data:parity` compares each extracted table field by field
-  against upstream's Lua export. The ledger in `crates/pob-data-gen/ledger/` records the reason,
-  the stable row ID, and the expected differences in each field. Each difference lists the
+  against upstream's Lua export. It also checks `legion`, but the export keeps upstream's
+  `LegionPassives.lua`, because the committed timeless jewel tables index its rows. The ledger in
+  `crates/pob-data-gen/ledger/` records the reason, the stable row ID, and the expected
+  differences in each field. Each difference lists the
   extracted and upstream values. Mods compare the description order (`statOrder`) by relation,
   because each client patch renumbers it and `pobrs` only compares orders with each other: a row
   must rank its lines the same way, and across the table each upstream value must map to one

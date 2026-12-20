@@ -91,12 +91,13 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
-   The game-data export extracts `bases`, `mods`, `costs`, `flavour_text`, `essence`, and PoE 2
-   `liquid_emotions` from both local installs (`POE1_INSTALL` and `POE2_INSTALL`) using the
-   vendored JSON schemas, and the asset export reads the UI art (and the PoE 2 gem art) from the
-   same installs. Both installs must match the pinned `client_build`. The export also downloads the
-   `tree_art` tags from GitHub. Run `mise exec -- task data:parity` to check extracted tables
-   against upstream.
+   The game-data export extracts `bases`, `mods`, `costs`, `flavour_text`, `essence`, PoE 2
+   `liquid_emotions`, and PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and `tattoos` from
+   both local installs (`POE1_INSTALL` and `POE2_INSTALL`) using the vendored JSON schemas, and the
+   asset export reads the UI art (and the PoE 2 gem art) from the same installs. Both installs must
+   match the pinned `client_build`. The export also downloads the `tree_art` tags from GitHub. Run
+   `mise exec -- task data:parity` to check extracted tables (and `legion`, which the export still
+   takes from upstream's Lua so that it matches the timeless jewel tables) against upstream.
 
 3. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
 

@@ -11,8 +11,8 @@ use crate::extract::tables::{
 };
 
 use super::csd::StatDescriptorTable;
-use super::csd_format::{DescribedStats, FormatterLookups, StatRange};
-use super::mod_stats::load_item_class_names;
+use super::csd_format::{DescribedStats, FormatterLookups, StatRange, describe_stats};
+use super::mod_stats::{load_item_class_names, read_mod_stats};
 
 /// Optional tables for `PoE` 1 granted-effect lines and formatter names.
 pub(in crate::extract) struct Poe1ExtraLookups {
@@ -73,6 +73,31 @@ impl Poe1ExtraLookups {
             }
         }
         Ok(skip)
+    }
+
+    /// Loads `Poe1ExtraLookups` together with one `PoE` 1 `.csd` description file.
+    pub(in crate::extract) fn load_with_csd(
+        files: &GameFiles,
+        schema: &SpecSchema,
+        base_items: &DatTable,
+        csd_path: &str,
+    ) -> Result<(Self, StatDescriptorTable), String> {
+        let lookups = Self::load(files, schema, base_items)?;
+        let descriptors = StatDescriptorTable::load_files(files, Poe1, &[csd_path])?;
+        Ok((lookups, descriptors))
+    }
+
+    pub(in crate::extract) fn describe_mod(
+        &self,
+        stat_desc: &StatDescriptorTable,
+        stats_table: &DatTable,
+        mod_row: DatRow<'_>,
+    ) -> Result<DescribedStats, String> {
+        let skip = self.buff_template_stats(mod_row, stats_table)?;
+        let values = read_mod_stats(mod_row, stats_table, &skip)?;
+        let mut desc = describe_stats(stat_desc, &values, &self.formatters);
+        self.insert_granted_effects(stat_desc, stats_table, mod_row, &values, &mut desc)?;
+        Ok(desc)
     }
 
     pub(in crate::extract) fn insert_granted_effects(
