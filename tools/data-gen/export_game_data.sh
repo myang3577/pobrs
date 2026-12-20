@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Export a normalized GameDataBundle JSON file (base items, gems, skills) from a pinned PoB repo
-# via Docker. The gems and skills come from the game install when the pins extract them. A second
-# run loads the whole application and exports the unique item table. For poe2, the rune and soul
-# core table is merged in from Data/ModRunes.lua. The hand-written rule tables (configuration
-# options and small item and jewel maps) come from data-src/<game>/. For poe1, the Legion and
-# Abyss timeless jewel lookup tables are written to <out_dir>/timeless.
+# via Docker. When pinned, gems and skills come from the game install. The hand-written rule tables
+# (configuration options and small item and jewel maps) come from `data-src/<game>/`.
+# `pob-data-gen build-uniques` builds uniques, rares, Viscera, and Foulborn modifiers from
+# `data-src/<game>/` and extracted game tables. For PoE 2, the export merges runes and soul cores
+# from Data/ModRunes.lua and replaces them with extracted runes when pinned. For PoE 1, the export
+# writes Legion and Abyss timeless jewel lookup tables to <out_dir>/timeless.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,6 +34,7 @@ esac
 
 POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
 COMMIT="$(git -C "$POB_REPO" rev-parse HEAD)"
+TARGET_TREE="$(read_pin "$GAME" target_tree)"
 
 check_pinned_checkout "$GAME" "$POB_REPO"
 
@@ -99,24 +101,6 @@ docker run --rm \
   -v "$SCRIPT_DIR:/tools:ro" \
   -v "$STAGE:/out:rw" \
   -w /pob/src \
-  -e "CI=true" \
-  -e "LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;" \
-  -e "UNIQUES_OUT=/out/uniques.json" \
-  -e "EXTRACTED_DIR=/out/extracted" \
-  "$IMAGE" \
-  luajit /tools/export_uniques.lua >"$STAGE/uniques.log" ||
-  {
-    cat "$STAGE/uniques.log" >&2
-    exit 1
-  }
-
-docker run --rm \
-  --network none \
-  -u "$(id -u):$(id -g)" \
-  -v "$POB_REPO:/pob:ro" \
-  -v "$SCRIPT_DIR:/tools:ro" \
-  -v "$STAGE:/out:rw" \
-  -w /pob/src \
   -e CI=true \
   -e 'LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;' \
   -e "POB_GAME=$GAME" \
@@ -144,19 +128,21 @@ if [[ "$GAME" == "poe1" ]]; then
   done
 fi
 
-# Publish the bundle only after the merges and validation succeed. merge-rule-tables writes the
-# tables of data-src (the rare-like unique bases read the bases of the Lua export).
-# merge-extracted-tables writes the tables of the game install and validates the whole bundle. The
-# Lua export does not write the stat descriptions, so the bundle is valid only when the pins
-# extract them.
+# Merge the rule tables and client tables before building items so they use the bases and
+# renamed_bases that the bundle ships. merge-rule-tables writes the tables of data-src (the
+# rare-like unique bases read the bases of the Lua export). merge-extracted-tables writes the
+# tables of the game install and validates the whole bundle (the Lua export does not write stat
+# descriptions, so the bundle is valid only when the pins extract them). Publish only after the
+# merges, pin and bundle validation, and item build succeed.
 BUNDLE="$STAGE/$OUT_NAME"
 if [[ "$GAME" == "poe2" ]]; then
   "$DATA_GEN_BIN" merge-runes "$BUNDLE" "$POB_REPO/src/Data/ModRunes.lua"
 fi
-"$DATA_GEN_BIN" merge-uniques "$BUNDLE" "$STAGE/uniques.json"
 "$DATA_GEN_BIN" merge-rule-tables "$GAME" "$REPO_ROOT/data-src" "$STAGE/mods.json" \
   "$STAGE/extracted/misc.json" "$BUNDLE"
 "$DATA_GEN_BIN" merge-extracted-tables "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
+"$DATA_GEN_BIN" build-uniques "$GAME" "$REPO_ROOT/data-src" "$PINS_FILE" "$INSTALL" \
+  "$OUT_DIR/tree-${GAME}-${TARGET_TREE}.json" "$STAGE/mods.json" "$STAGE/extracted" "$BUNDLE"
 
 if [[ "$GAME" == "poe1" ]]; then
   mkdir -p "$OUT_DIR/timeless"

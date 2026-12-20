@@ -1,0 +1,49 @@
+# Frozen unique item (The Balance of Terror). Derived from Path of Building Community (MIT).
+
+The Balance of Terror
+Cobalt Jewel
+League: Sanctum
+Source: Drops from unique{Lycia, Herald of the Scourge} in normal{The Beyond}
+Has Alt Variant: true
+Has Alt Variant Two: true
+Selected Alt Variant Two: 1
+Limited to: 1
+LevelReq: 56
+Variant: None
+Variant: Conductivity: Lightning Exposure
+Variant: Conductivity: Unaffected by Shock
+Variant: Despair: Immune to Curses
+Variant: Despair: Inflict Withered
+Variant: Elemental Weakness: Immune to Exposure
+Variant: Elemental Weakness: Physical Damage as a Random Element
+Variant: Enfeeble: Critical Strike Multiplier
+Variant: Enfeeble: Take no Extra Crit Damage
+Variant: Flammability: Fire Exposure
+Variant: Flammability: Unaffected by Ignite
+Variant: Frostbite: Cold Exposure
+Variant: Frostbite: Unaffected by Freeze
+Variant: Punishment: Immune to Reflected Damage
+Variant: Punishment: Intimidate
+Variant: Temporal Chains: Action Speed
+Variant: Temporal Chains: Cooldown Recovery Rate
+Variant: Vulnerability: Double Damage
+Variant: Vulnerability: Unaffected by Bleeding
++(10-15)% to all Elemental Resistances
+{variant:2}Inflict Lightning Exposure on Hit if you've cast Conductivity in the past 10 seconds
+{variant:3}You are Unaffected by Shock if you've cast Conductivity in the past 10 seconds
+{variant:4}Immune to Curses if you've cast Despair in the past 10 seconds
+{variant:5}Inflict Withered for 2 seconds on Hit if you've cast Despair in the past 10 seconds
+{variant:6}Immune to Exposure if you've cast Elemental Weakness in the past 10 seconds
+{variant:7}Gain (30-40)% of Physical Damage as a Random Element if you've cast Elemental Weakness in the past 10 seconds
+{variant:8}+(30-40)% to Critical Strike Multiplier if you've cast Enfeeble in the past 10 seconds
+{variant:9}Take no Extra Damage from Critical Strikes if you've cast Enfeeble in the past 10 seconds
+{variant:10}Inflict Fire Exposure on Hit if you've cast Flammability in the past 10 seconds
+{variant:11}You are Unaffected by Ignite if you've cast Flammability in the past 10 seconds
+{variant:12}Cold Exposure on Hit if you've cast Frostbite in the past 10 seconds
+{variant:13}You are Unaffected by Freeze if you've cast Frostbite in the past 10 seconds
+{variant:14}Immune to Reflected Damage if you've cast Punishment in the past 10 seconds
+{variant:15}Intimidate Enemies on Hit if you've cast Punishment in the past 10 seconds
+{variant:16}Action Speed cannot be Slowed below Base Value if you've cast Temporal Chains in the past 10 seconds
+{variant:17}(20-25)% increased Cooldown Recovery Rate if you've cast Temporal Chains in the past 10 seconds
+{variant:18}(6-10)% chance to deal Double Damage if you've cast Vulnerability in the past 10 seconds
+{variant:19}You are Unaffected by Bleeding if you've cast Vulnerability in the past 10 seconds

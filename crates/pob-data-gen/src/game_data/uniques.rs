@@ -1,6 +1,36 @@
 //! Unique items, their flavour text, and rare item templates of a game data bundle
 //! (`data.uniques`, `data.flavourText`, and `data.rares` upstream).
 
+#[cfg(feature = "game-files")]
+mod build;
+#[cfg(feature = "game-files")]
+mod foulborn;
+#[cfg(feature = "game-files")]
+mod generated_poe1;
+#[cfg(feature = "game-files")]
+mod generated_poe2;
+#[cfg(feature = "game-files")]
+mod mods;
+#[cfg(feature = "game-files")]
+mod range;
+#[cfg(feature = "game-files")]
+mod rares;
+#[cfg(feature = "game-files")]
+mod rares_format;
+#[cfg(all(test, feature = "game-files"))]
+mod tests;
+#[cfg(feature = "game-files")]
+mod text;
+#[cfg(feature = "game-files")]
+mod unique_parse;
+#[cfg(feature = "game-files")]
+mod viscera;
+#[cfg(feature = "game-files")]
+mod watchers_eye;
+
+#[cfg(feature = "game-files")]
+pub use build::{check_unique_texts, dispatch_uniques_cli};
+
 use serde::{Deserialize, Serialize};
 
 use super::GameDataBundle;
