@@ -343,27 +343,6 @@ impl BuildSession {
             })
     }
 
-    /// Whether the app checks for updates and downloads them without a request. The default is
-    /// `true`.
-    #[must_use]
-    pub fn auto_update(&self) -> bool {
-        self.settings.auto_update()
-    }
-
-    /// Remembers whether the app checks for updates and downloads them without a request.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the settings file cannot be written.
-    pub fn set_auto_update(&self, enabled: bool) -> Result<(), SessionError> {
-        self.settings
-            .remember_auto_update(enabled)
-            .map_err(|source| SessionError::UserFolder {
-                path: self.library.user_folder().settings_file(),
-                source,
-            })
-    }
-
     /// Opens the saved build that was open at the end of the last launch, as upstream does.
     /// Returns why the build did not open. The session then keeps its new build. A build for
     /// another game version opens converted: the user converted it when they opened it.

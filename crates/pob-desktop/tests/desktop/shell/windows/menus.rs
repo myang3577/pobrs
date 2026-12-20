@@ -11,9 +11,9 @@ use crate::shell::{
 };
 use crate::support::app::new_fixture;
 
-#[test]
-fn the_menu_bar_has_the_standard_macos_menus() {
-    let all = menus::menus();
+#[gpui::test]
+fn the_menu_bar_has_the_standard_macos_menus(cx: &mut TestAppContext) {
+    let all = cx.update(|cx| menus::menus(cx));
     let names: Vec<String> = all.iter().map(|menu| menu.name.to_string()).collect();
     assert_eq!(names, ["pobrs", "File", "Edit", "View", "Window"]);
 

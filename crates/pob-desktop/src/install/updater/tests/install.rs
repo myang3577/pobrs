@@ -11,14 +11,22 @@ use super::{
     RecordingLauncher, TestApp, TestResult, WINDOWS_ASSET, WINDOWS_PAYLOAD, names, write_bundle,
 };
 
-#[test]
-fn macos_swaps_the_bundle_and_opens_it_after_this_process_exits() -> TestResult {
-    let app = TestApp::new("updater_install_macos", Platform::MacosAarch64)?;
+fn staged_app(
+    label: &str,
+    platform: Platform,
+) -> Result<(TestApp, super::super::Updater), Box<dyn std::error::Error>> {
+    let app = TestApp::new(label, platform)?;
     let updater = app.updater()?;
     assert!(matches!(
-        updater.check(CheckTrigger::Automatic),
+        updater.check(CheckTrigger::Automatic, || true),
         UpdateStatus::ReadyToRestart { .. }
     ));
+    Ok((app, updater))
+}
+
+#[test]
+fn macos_swaps_the_bundle_and_opens_it_after_this_process_exits() -> TestResult {
+    let (app, updater) = staged_app("updater_install_macos", Platform::MacosAarch64)?;
     updater.install()?;
 
     let bundle = app.bundle();
@@ -87,7 +95,7 @@ fn an_install_that_cannot_start_the_relaunch_reports_it() -> TestResult {
     };
     let updater = app.updater()?;
     assert!(matches!(
-        updater.check(CheckTrigger::Automatic),
+        updater.check(CheckTrigger::Automatic, || true),
         UpdateStatus::ReadyToRestart { .. }
     ));
     assert!(matches!(updater.install(), Err(UpdateError::Relaunch(_))));
@@ -106,7 +114,7 @@ fn a_failed_install_keeps_the_staged_update_for_another_try() -> TestResult {
     let app = TestApp::new("updater_install_fails", Platform::MacosAarch64)?;
     let updater = app.updater()?;
     assert!(matches!(
-        updater.check(CheckTrigger::Automatic),
+        updater.check(CheckTrigger::Automatic, || true),
         UpdateStatus::ReadyToRestart { .. }
     ));
     // Without the installed bundle, the first rename of the swap fails.
@@ -127,7 +135,7 @@ fn a_failed_install_keeps_the_staged_update_for_another_try() -> TestResult {
 
     write_bundle(&app.bundle(), b"0.2.0")?;
     assert!(matches!(
-        updater.check(CheckTrigger::Automatic),
+        updater.check(CheckTrigger::Automatic, || true),
         UpdateStatus::ReadyToRestart { .. }
     ));
     assert_eq!(
@@ -191,12 +199,7 @@ fn the_relaunch_waits_for_the_process_then_opens_the_bundle() {
 
 #[test]
 fn windows_starts_the_verified_installer_in_passive_mode() -> TestResult {
-    let app = TestApp::new("updater_install_windows", Platform::WindowsX86_64)?;
-    let updater = app.updater()?;
-    assert!(matches!(
-        updater.check(CheckTrigger::Automatic),
-        UpdateStatus::ReadyToRestart { .. }
-    ));
+    let (app, updater) = staged_app("updater_install_windows", Platform::WindowsX86_64)?;
     updater.install()?;
     let setup = app.staging_dir().join("0.3.0").join(WINDOWS_ASSET);
     assert_eq!(
@@ -216,7 +219,7 @@ fn windows_refuses_an_installer_that_changed_after_the_download() -> TestResult 
     let app = TestApp::new("updater_install_changed", Platform::WindowsX86_64)?;
     let updater = app.updater()?;
     assert!(matches!(
-        updater.check(CheckTrigger::Automatic),
+        updater.check(CheckTrigger::Automatic, || true),
         UpdateStatus::ReadyToRestart { .. }
     ));
     let mut changed = WINDOWS_PAYLOAD.to_vec();

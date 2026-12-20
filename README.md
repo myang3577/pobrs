@@ -170,6 +170,8 @@ task clean          # remove build artifacts
   - Reusable workflow (and manual `workflow_dispatch`) that packages `pobrs` with `cargo-packager`
     (`task package`) on macOS arm64 (`.dmg` and `.app.tar.gz`) and Windows x64 (NSIS installer),
     bundling the committed `data/` and registering the `pob://` and `pob2://` URL schemes.
+  - Each platform caches the release build of the dependencies (separate from the CI caches) and
+    the `cargo-packager` binary (keyed by its version). Only runs on `main` save these caches.
   - When a `tag` input is set, it generates `latest.json`, signs it with minisign using
     `UPDATE_SIGNING_KEY`, uploads the installers and `.app.tar.gz`, and then uploads `latest.json`
     and `latest.json.minisig` to that GitHub Release. Manual runs without a tag upload workflow
