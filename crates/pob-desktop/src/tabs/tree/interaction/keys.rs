@@ -6,7 +6,7 @@ use pob_tree_model::search::MatchStep;
 
 use super::node_copy::format_node_copy;
 use crate::tabs::tree::TreeTab;
-use crate::tabs::tree::view::PAN_STEP;
+use crate::tabs::tree::view::{PAN_STEP, SHIFT_ZOOM_STEPS};
 
 /// Key context of the focused tree canvas.
 pub const TREE_CONTEXT: &str = "TreeCanvas";
@@ -23,8 +23,12 @@ actions!(
     [
         /// Zoom the tree in one step about the view center.
         ZoomIn,
+        /// Zoom the tree in three steps about the view center (`Shift+PageUp`).
+        ZoomInFast,
         /// Zoom the tree out one step about the view center.
         ZoomOut,
+        /// Zoom the tree out three steps about the view center (`Shift+PageDown`).
+        ZoomOutFast,
         /// Fit the whole tree in the view.
         ResetView,
         /// Move the tree left.
@@ -48,8 +52,10 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("shift-=", ZoomIn, canvas),
         KeyBinding::new("=", ZoomIn, canvas),
         KeyBinding::new("pageup", ZoomIn, canvas),
+        KeyBinding::new("shift-pageup", ZoomInFast, canvas),
         KeyBinding::new("-", ZoomOut, canvas),
         KeyBinding::new("pagedown", ZoomOut, canvas),
+        KeyBinding::new("shift-pagedown", ZoomOutFast, canvas),
         KeyBinding::new("0", ResetView, canvas),
         KeyBinding::new("left", PanLeft, canvas),
         KeyBinding::new("right", PanRight, canvas),
@@ -68,11 +74,34 @@ impl TreeTab {
         self.set_hover(None, cx);
     }
 
+    pub(crate) fn zoom_in_fast(&mut self, _: &ZoomInFast, _: &mut Window, cx: &mut Context<Self>) {
+        if self.has_open_modal() {
+            return;
+        }
+        self.view.zoom_steps(SHIFT_ZOOM_STEPS);
+        self.on_camera_changed(cx);
+        self.set_hover(None, cx);
+    }
+
     pub(crate) fn zoom_out(&mut self, _: &ZoomOut, _: &mut Window, cx: &mut Context<Self>) {
         if self.has_open_modal() {
             return;
         }
         self.view.zoom_out();
+        self.on_camera_changed(cx);
+        self.set_hover(None, cx);
+    }
+
+    pub(crate) fn zoom_out_fast(
+        &mut self,
+        _: &ZoomOutFast,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.has_open_modal() {
+            return;
+        }
+        self.view.zoom_steps(-SHIFT_ZOOM_STEPS);
         self.on_camera_changed(cx);
         self.set_hover(None, cx);
     }

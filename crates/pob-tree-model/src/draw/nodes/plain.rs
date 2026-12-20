@@ -62,13 +62,17 @@ const START_DISCS: [(f64, Paint); 5] = [
 /// The vertex radii of the four-point star of a mastery: long and short in turn.
 const STAR_SHARES: [f64; 8] = [0.9, 0.3, 0.9, 0.3, 0.9, 0.3, 0.9, 0.3];
 
-/// Pushes the plain shape of the node and its path and hover rings, unless it is off the view.
-pub(super) fn push_plain_node(out: &mut Vec<DrawItem>, frame: &Frame<'_>, node: &GraphNode) {
+fn plain_node_geom(frame: &Frame<'_>, node: &GraphNode) -> Option<(Point, f64)> {
     let center = frame.project(node.position);
     let radius = (NodeRadii::PLAIN.of(node.kind) * frame.camera.scale).max(MIN_DRAW_RADIUS);
-    if is_offscreen(center, radius, frame.size) {
+    (!is_offscreen(center, radius, frame.size)).then_some((center, radius))
+}
+
+/// Pushes the plain shape of the node and its path and hover rings, unless it is off the view.
+pub(super) fn push_plain_node(out: &mut Vec<DrawItem>, frame: &Frame<'_>, node: &GraphNode) {
+    let Some((center, radius)) = plain_node_geom(frame, node) else {
         return;
-    }
+    };
     let on_path = frame.path.contains(&node.id);
     let allocated = frame.is_allocated(node.id);
     let drawn = if on_path || allocated {
@@ -79,6 +83,23 @@ pub(super) fn push_plain_node(out: &mut Vec<DrawItem>, frame: &Frame<'_>, node: 
     let colors = node_colors(frame, node, on_path, allocated);
     push_shape(out, node.kind, center, drawn, colors);
     push_path_and_hover(out, frame, node.id, center, radius + RING_GAP);
+}
+
+/// Pushes a plain green shape for a compare-only node outside the active graph.
+pub(super) fn push_compare_only_plain(
+    out: &mut Vec<DrawItem>,
+    frame: &Frame<'_>,
+    node: &GraphNode,
+    color: Rgba,
+) {
+    let Some((center, radius)) = plain_node_geom(frame, node) else {
+        return;
+    };
+    let colors = PlainNodeColors {
+        fill: color,
+        frame: color,
+    };
+    push_shape(out, node.kind, center, radius * ALLOCATED_GROWTH, colors);
 }
 
 fn node_colors(

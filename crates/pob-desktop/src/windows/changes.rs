@@ -1,6 +1,7 @@
 //! The changes that agents make to the builds of the windows.
 
 use gpui::App;
+use pob_build::PreviewStatDelta;
 use pob_session::{ChangeSource, SessionChange, SessionId, Sessions};
 
 use super::WindowSessions;
@@ -14,19 +15,18 @@ pub(super) fn show_agent_changes(sessions: &Sessions, cx: &App) {
         while let Ok(change) = changes.recv().await {
             if let SessionChange::Build {
                 id,
-                source: ChangeSource::Agent { label },
+                source: ChangeSource::Agent { label, changes },
             } = change
             {
-                cx.update(|cx| show_in_window(id, label, cx));
+                cx.update(|cx| show_in_window(id, label, changes, cx));
             }
         }
     })
     .detach();
 }
 
-/// Reads the build of the window of the session `id` again, after the edits in its queue, and
-/// shows `label`, what the agent did.
-fn show_in_window(id: SessionId, label: String, cx: &mut App) {
+/// Refreshes the window of session `id`, records the activity entry, and shows a short toast.
+fn show_in_window(id: SessionId, label: String, changes: Vec<PreviewStatDelta>, cx: &mut App) {
     let Some(window) = cx
         .global::<WindowSessions>()
         .windows
@@ -35,14 +35,14 @@ fn show_in_window(id: SessionId, label: String, cx: &mut App) {
     else {
         return;
     };
-    let controller = cx
+    let handle = cx
         .windows()
         .into_iter()
         .filter(|handle| handle.window_id() == window)
-        .find_map(|handle| handle.downcast::<DesktopApp>())
-        .and_then(|handle| handle.read(cx).ok())
-        .map(|app| app.session().clone());
-    if let Some(controller) = controller {
-        controller.update(cx, |controller, cx| controller.show_agent_change(label, cx));
+        .find_map(|handle| handle.downcast::<DesktopApp>());
+    if let Some(handle) = handle {
+        let _ = handle.update(cx, |app, window, cx| {
+            app.on_agent_change(label, changes, window, cx);
+        });
     }
 }

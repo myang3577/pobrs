@@ -15,7 +15,7 @@ pub use controls::{
     OpenContextMenu, ScrollArea, ScrollAxes, ScrollAxis, ScrollKeys, Scrollbar, ScrollbarHandle,
     SectionHeader, Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement, Slider,
     SliderEvent, Tab, Tabs, TextArea, TextAreaEvent, TextInput, TextInputEvent, TextTooltip,
-    ToastId, ToastStack, Toasts, Tooltip, focus_ring, scroll_x, scroll_y,
+    ToastAction, ToastId, ToastStack, Toasts, Tooltip, focus_ring, scroll_x, scroll_y,
 };
 pub use icon::{Icon, IconName};
 pub use theme::{FontRegistrationError, Theme, init};

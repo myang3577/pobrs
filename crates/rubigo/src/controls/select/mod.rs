@@ -7,8 +7,8 @@ mod width;
 use std::{cell::Cell, rc::Rc, time::Instant};
 
 use gpui::{
-    AnyElement, App, AppContext, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle,
-    Focusable, KeyDownEvent, Pixels, ScrollStrategy, SharedString, Subscription,
+    AnyElement, AnyImageCache, App, AppContext, Bounds, Context, ElementId, Entity, EventEmitter,
+    FocusHandle, Focusable, KeyDownEvent, Pixels, ScrollStrategy, SharedString, Subscription,
     UniformListScrollHandle, Window,
 };
 
@@ -63,6 +63,7 @@ pub struct Select {
     placement: SelectPlacement,
     max_height: Pixels,
     option_tooltip: Option<TooltipBuilder>,
+    image_cache: Option<AnyImageCache>,
     type_ahead: TypeAhead,
 }
 
@@ -100,8 +101,16 @@ impl Select {
             placement: SelectPlacement::Below,
             max_height,
             option_tooltip: None,
+            image_cache: None,
             type_ahead: TypeAhead::default(),
         }
+    }
+
+    /// Use `cache` to lazily load and cache option icons without reserving space when missing.
+    #[must_use]
+    pub fn image_cache(mut self, cache: impl Into<AnyImageCache>) -> Self {
+        self.image_cache = Some(cache.into());
+        self
     }
 
     /// Set the initially selected entry index.

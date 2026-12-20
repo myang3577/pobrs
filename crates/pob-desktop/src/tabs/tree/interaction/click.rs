@@ -37,8 +37,7 @@ impl TreeTab {
         cx.notify();
     }
 
-    /// Routes a left-click (or `Ctrl+Shift` weapon-set click) on node `id` in allocation mode
-    /// `mode`.
+    /// Routes a left-click on node `id` in allocation mode `mode`.
     pub(super) fn handle_node_click(&mut self, id: u32, mode: u32, cx: &mut Context<Self>) {
         self.choices.tattoo.target.close();
         let trace_nodes = self.active_trace_nodes();

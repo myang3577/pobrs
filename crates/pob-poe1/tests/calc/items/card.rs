@@ -170,3 +170,54 @@ fn a_tincture_shows_its_mana_burn_and_cooldown_in_the_build() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn a_weapon_card_shows_its_type_line_and_non_weapons_do_not() -> TestResult {
+    let mut bundle = data()?;
+    let weapon = serde_json::json!({
+        "phys_min": 10.0, "phys_max": 20.0, "fire_min": 0.0, "fire_max": 0.0,
+        "cold_min": 0.0, "cold_max": 0.0, "lightning_min": 0.0, "lightning_max": 0.0,
+        "chaos_min": 0.0, "chaos_max": 0.0, "crit_chance_base": 5.0,
+        "attack_rate_base": 1.2, "range": 11.0, "reload_time_base": null
+    });
+    for (name, item_type, sub_type) in [
+        ("Imperial Skean", "Dagger", Some("Rune Dagger")),
+        ("Maelstrom Staff", "Staff", Some("Warstaff")),
+        ("Jewelled Foil", "Thrusting One Handed Sword", None),
+        ("Simple Bow", "Bow", None),
+    ] {
+        let mut base = base_json(name, item_type, &Value::Null, &weapon);
+        base["sub_type"] = serde_json::json!(sub_type);
+        bundle.bases.push(serde_json::from_value(base)?);
+    }
+    let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    assert_eq!(
+        card(&item("Imperial Skean", &[]), &bundle, &[START_NODE])?
+            .type_line
+            .as_deref(),
+        Some("Rune Dagger")
+    );
+    assert_eq!(
+        card(&item("Maelstrom Staff", &[]), &bundle, &[START_NODE])?
+            .type_line
+            .as_deref(),
+        Some("Warstaff")
+    );
+    assert_eq!(
+        card(&item("Jewelled Foil", &[]), &bundle, &[START_NODE])?
+            .type_line
+            .as_deref(),
+        Some("One Handed Sword")
+    );
+    assert_eq!(
+        card(&item("Simple Bow", &[]), &bundle, &[START_NODE])?
+            .type_line
+            .as_deref(),
+        Some("Bow")
+    );
+    assert_eq!(
+        card(&item("Plate Vest", &[]), &bundle, &[START_NODE])?.type_line,
+        None
+    );
+    Ok(())
+}

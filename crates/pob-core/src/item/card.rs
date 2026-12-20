@@ -90,8 +90,11 @@ pub struct CardNode {
 /// The computed content of an item card.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ItemCard {
-    /// The item type line above the properties, such as `Ezomyte Body Armour` (`PoE` 2). `None`
-    /// when the card of the game has no such line.
+    /// Upstream metadata path of the resolved base item (for example
+    /// `Metadata/Items/Rings/Ring1`), used to look up base item art.
+    pub base_id: Option<String>,
+    /// The item type line above the properties, such as `Ezomyte Body Armour` (`PoE` 2) or
+    /// `Rune Dagger` (`PoE` 1 weapons). `None` when the item has no such line.
     pub type_line: Option<String>,
     /// Header badge markers that the item text does not give, such as `Mutated` for a unique of
     /// Vaal origin (`PoE` 2).

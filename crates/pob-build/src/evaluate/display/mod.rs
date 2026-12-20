@@ -1,7 +1,6 @@
 //! What the sidebar and the Calcs tab show of a calculation, by the display lists of upstream.
 
 mod actor;
-mod breakdown_index;
 mod breakdown_view;
 mod calcs;
 #[cfg(test)]
@@ -12,8 +11,6 @@ mod mod_table_tags;
 #[cfg(test)]
 mod mod_table_tests;
 mod sidebar;
-#[cfg(test)]
-mod sidebar_tests;
 mod skill_messages;
 mod warnings;
 #[cfg(test)]
@@ -26,7 +23,6 @@ use pob_core::mod_db::{ModQuery, ModQueryResult};
 use super::UnifiedCalcOutput;
 use actor::Actor;
 
-pub(super) use breakdown_index::breakdown_cell;
 pub use breakdown_view::{
     BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView, BreakdownView,
 };

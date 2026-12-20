@@ -118,10 +118,12 @@ flowchart TD
     the Summary view of the Compare tab that differ. It does not add a build to the Compare tab of
     the session.
   - `Sessions` sends a `SessionChange` to its receivers when a session opens or closes. Each
-    write of an agent calls `BuildSession::notify_change` with `ChangeSource::Agent` and a label,
-    and each queued window operation that changes the build calls it with `ChangeSource::User`.
-    After an agent change, the desktop app reads the build of that window again through its
-    `SessionController` queue and shows the label in the header until the next change.
+    write of an agent calls `BuildSession::notify_change` with `ChangeSource::Agent` (carrying the
+    label and sidebar stat changes), and each queued window operation that changes the build calls
+    it with `ChangeSource::User`. After an agent change, the desktop app refreshes that window's
+    build through its `SessionController` queue, records the entry in the window's in-memory Agent
+    tab activity log, and shows a short per-window `Agent: <label> · View` toast whose `View`
+    action opens the Agent tab.
   - The resource `pobrs://session/<id>/build.xml` of each open session is its build XML. A change
     of a build sends a resource update, and a session that opens or closes sends a resource list
     change. A client with a connection (protocol before 2026-07-28) subscribes with
@@ -202,8 +204,9 @@ flowchart TD
     `itemLib.wiki` builds the URL.
   - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
-    (`widgets::input::pointer`), so Ctrl+click zooms the tree in and allocates in PoE 2 weapon set
-    1 (with Shift), as upstream. No context menu opens while Ctrl is down.
+    (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu
+    opens while Ctrl is down. PoE 2 weapon-set allocation uses the `Allocate to:` selector on the
+    tree toolbar (or the weapon-set header badge).
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Errors, as upstream `Launch.lua`: the panic hook (`windows::crash`) writes a crash log to
     `logs/` of the user folder, never to `builds/`. Each queued operation and each read of a
@@ -235,8 +238,11 @@ flowchart TD
       the tab.
   - An agent never switches tabs or moves the view of a window.
   - The app starts the `pob-mcp` endpoint at launch and stops it at quit, in development and
-    release builds alike. When the port is in use, the app runs without it and the first window
-    shows a toast with the port. `Sessions` records which window is active, for `list_sessions`.
+    release builds alike. The Agent tab shows the endpoint URL, listening status or bind error,
+    Claude Code and Cursor setup lines with copy buttons, the window's session ID, and the
+    in-memory activity log of agent changes. When the port is in use, the app runs without it, the
+    Agent tab shows the bind error, and the first window shows a toast with the port. `Sessions`
+    records which window is active, for `list_sessions`.
   - Single instance: the first process locks `instance.lock` in the app data directory, listens on
     a loopback port, and writes the port and a random token to `instance.json`. On Unix, only the
     owner can read that file. A later launch sends its links and the token to that port and exits.
@@ -266,6 +272,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   available versions. The Tree tab shows
   the old-version notice and converts a spec to another version, as upstream
   `TreeTab:ConvertToVersion` does.
+- **Game version of a build**: a build whose `targetVersion` is not the live version (`3_0`, or
+  `0_1` for `PoE` 2; a build without it is `2_6` or `0_0`) opens only after the "Game Version"
+  prompt of upstream `buildMode:OpenConversionPopup`. Convert gives it the live `targetVersion`
+  and changes nothing else; Cancel keeps the active build. Every open of the desktop asks: Saved
+  builds, an XML file, the Import tab, and build links. Agents and the reopen of the last build
+  convert without a prompt.
 - **Complete game data**: If a file, field, or constant is missing, `GameData` fails to load and
   the error names what is missing. The typed constants of `pob-data-gen` list every constant that an
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
@@ -408,8 +420,9 @@ Implemented:
   offense and defense calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
 - **Desktop app**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-session`). It has
-  the Import/Export Build, Notes, Configuration, Tree, Skills, Items, Calcs, Party, and Compare
-  tabs, the sidebar stat list of upstream with its breakdowns, saved builds, and undo and redo.
+  the Import/Export Build, Notes, Agent, Configuration, Tree, Skills, Items, Calcs, Party, and
+  Compare tabs, the sidebar stat list of upstream with its breakdowns, saved builds, and undo and
+  redo.
 - **Passive tree**: `pob-tree-model` geometry and tiled CPU rasterizer in `pob-desktop` with search
   and keyboard navigation, PoE 1 cluster jewel subgraphs, PoE 2 weapon-set allocation, a node power
   heatmap, and anoint and timeless jewel annotations.

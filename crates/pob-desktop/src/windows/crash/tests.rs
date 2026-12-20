@@ -4,6 +4,8 @@
 use std::fs;
 use std::time::{Duration, UNIX_EPOCH};
 
+use pob_fixtures::DesktopFixture;
+
 use super::log::{log_text, record_last_crash, take_last_crash, write_log};
 use super::{CrashKind, guard, install};
 
@@ -36,9 +38,8 @@ fn guard_returns_the_report_of_a_panic_with_its_crash_log() -> TestResult {
 
 #[test]
 fn the_next_launch_shows_the_panic_that_stopped_the_app_once() -> TestResult {
-    let root = std::env::temp_dir().join(format!("pobrs-crash-next-launch-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    let dir = root.join("logs");
+    let fixture = DesktopFixture::new("crash_next_launch")?;
+    let dir = fixture.root().join("logs");
     assert!(take_last_crash(&dir).is_none());
 
     let time = UNIX_EPOCH + Duration::from_secs(1_797_703_391);
@@ -69,6 +70,5 @@ fn the_next_launch_shows_the_panic_that_stopped_the_app_once() -> TestResult {
         take_last_crash(&dir).map(|last| last.log),
         Some("lost".to_owned())
     );
-    fs::remove_dir_all(&root)?;
     Ok(())
 }

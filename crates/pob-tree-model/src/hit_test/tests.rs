@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 
-use super::HitQuery;
+use super::{HitQuery, node_at_slice};
 use crate::camera::Camera;
 use crate::geometry::Point;
 use crate::layout::{GraphNode, NodeStyle, TreeGraph};
@@ -251,4 +251,18 @@ fn finds_a_locked_node_only_when_it_is_allocated() {
     // The unallocated locked node is no target, so the next node in reach wins.
     assert_eq!(at(&NodeSet::default()), Some(2));
     assert_eq!(at(&allocated), Some(1));
+}
+
+#[test]
+fn node_at_slice_finds_nearest_compare_only_node() {
+    let nodes = [
+        node(70_000, NodeStyle::Notable, 100.0, 50.0),
+        node(70_001, NodeStyle::Normal, 200.0, 50.0),
+    ];
+    let hit = |x: f64, y: f64| {
+        node_at_slice(&nodes, UNSCALED, Point::new(x, y), NodeRadii::PLAIN).map(|node| node.id)
+    };
+    assert_eq!(hit(100.0, 50.0), Some(70_000));
+    assert_eq!(hit(200.0, 50.0), Some(70_001));
+    assert_eq!(hit(400.0, 400.0), None);
 }

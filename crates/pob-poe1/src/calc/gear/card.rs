@@ -42,7 +42,8 @@ pub fn item_card(
     let base_attributes = [parsed.str_req, parsed.dex_req, parsed.int_req].map(f64::from);
     let lines = lines(&parsed);
     ItemCard {
-        type_line: None,
+        base_id: base.and_then(|base| base.base_id.clone()),
+        type_line: base.and_then(weapon_type_line),
         badge_markers: Vec::new(),
         properties: base.map_or_default(|base| properties(&item, base)),
         usage: base.map_or_default(|base| usage_lines(&parsed, base)),
@@ -86,6 +87,23 @@ impl ItemCardContext {
     pub fn apply(&self, card: &mut ItemCard) {
         card.set_build(&self.build, |data| self.consumables.stats(data));
     }
+}
+
+/// Weapon type line shown above weapon properties (`ItemsTabClass:AddItemTooltip`,
+/// `weaponTypeInfo[base.type].label or base.subType or base.type`).
+fn weapon_type_line(base: &BaseItemDef) -> Option<String> {
+    base.weapon.as_ref()?;
+    let label = match base.item_type.as_str() {
+        "Sceptre" => Some("Sceptre"),
+        "Thrusting One Handed Sword" => Some("One Handed Sword"),
+        _ => None,
+    };
+    Some(
+        label
+            .or(base.sub_type.as_deref())
+            .unwrap_or(&base.item_type)
+            .to_owned(),
+    )
 }
 
 fn properties(item: &SlotItem, base: &BaseItemDef) -> Vec<CardProperty> {

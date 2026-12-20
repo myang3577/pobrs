@@ -88,6 +88,7 @@ pub(crate) fn select_class_of(
 mod tests {
     use pob_core::Game;
     use pob_data_gen::tree::VariantRequirement;
+    use pob_fixtures::DesktopFixture;
     use pob_session::views::tree::nodes::{NodeChoice, TreeNodeKind, TreeNodeView};
     use pob_session::{BuildView, SessionKind, Sessions};
 
@@ -99,8 +100,8 @@ mod tests {
         class_name: &str,
         ascendancy: Option<&str>,
     ) -> Result<BuildView, Box<dyn std::error::Error>> {
-        let dir = std::env::temp_dir().join("pobrs-class-click-test");
-        let session = Sessions::new(&dir, pob_session::assets::AssetStore::default())
+        let dir = DesktopFixture::new("class_click_test")?;
+        let session = Sessions::new(dir.root(), pob_session::assets::AssetStore::default())
             .open(SessionKind::Window, Game::Poe1)
             .1;
         let mut view = session.new_build(Game::Poe1)?;

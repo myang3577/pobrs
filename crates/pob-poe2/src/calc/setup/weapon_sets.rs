@@ -156,6 +156,7 @@ struct SetEnvs<'a> {
     game: Poe2GameData<'a>,
     mode: CalcMode,
     choices: MainGroupChoices,
+    exclude_granted_node: Option<u32>,
     envs: [OnceCell<Env<'static>>; 3],
 }
 
@@ -165,12 +166,14 @@ impl<'a> SetEnvs<'a> {
         game: Poe2GameData<'a>,
         mode: CalcMode,
         choices: MainGroupChoices,
+        exclude_granted_node: Option<u32>,
     ) -> Self {
         Self {
             doc,
             game,
             mode,
             choices,
+            exclude_granted_node,
             envs: [OnceCell::new(), OnceCell::new(), OnceCell::new()],
         }
     }
@@ -181,7 +184,7 @@ impl<'a> SetEnvs<'a> {
     fn with_envs(
         doc: &'a BuildDocument,
         game: Poe2GameData<'a>,
-        (mode, choices): (CalcMode, MainGroupChoices),
+        (mode, choices, exclude_granted_node): (CalcMode, MainGroupChoices, Option<u32>),
         envs: [Option<Env<'static>>; 3],
     ) -> Self {
         let envs = envs.map(|env| {
@@ -197,6 +200,7 @@ impl<'a> SetEnvs<'a> {
             game,
             mode,
             choices,
+            exclude_granted_node,
             envs,
         }
     }
@@ -216,7 +220,13 @@ impl<'a> SetEnvs<'a> {
     }
 
     fn build(&self, set: WeaponSet) -> Env<'static> {
-        build_env_for_set(self.doc, self.game, self.mode, set.number())
+        build_env_for_set(
+            self.doc,
+            self.game,
+            self.mode,
+            set.number(),
+            self.exclude_granted_node,
+        )
     }
 
     fn get(&self, set: WeaponSet) -> &Env<'static> {
@@ -324,7 +334,7 @@ pub fn skill_group_weapon_sets(
 ) -> Vec<GroupWeaponSets> {
     let known = skill::with_known_gems(doc, game.data);
     let doc = known.as_ref().unwrap_or(doc);
-    let envs = SetEnvs::new(doc, game, CalcMode::Effective, MainGroupChoices::Main);
+    let envs = SetEnvs::new(doc, game, CalcMode::Effective, MainGroupChoices::Main, None);
     let statuses = groups(doc).iter().enumerate();
     statuses
         .map(|(index, group)| envs.status(index, group))
@@ -362,7 +372,11 @@ pub(in crate::calc) fn resolve<'a>(
     game: Poe2GameData<'a>,
     mode: CalcMode,
 ) -> (Cow<'a, BuildDocument>, Env<'static>) {
-    resolve_with(doc, SetEnvs::new(doc, game, mode, MainGroupChoices::Main)).0
+    resolve_with(
+        doc,
+        SetEnvs::new(doc, game, mode, MainGroupChoices::Main, None),
+    )
+    .0
 }
 
 /// [`resolve`] for `doc`, whose main group has `choices`, with the skill groups that `grant`
@@ -371,10 +385,10 @@ pub(in crate::calc) fn resolve<'a>(
 pub(in crate::calc) fn resolve_granted<'a>(
     doc: &'a BuildDocument,
     game: Poe2GameData<'a>,
-    (mode, choices): (CalcMode, MainGroupChoices),
+    (mode, choices, exclude_granted_node): (CalcMode, MainGroupChoices, Option<u32>),
     grant: impl FnOnce(&BuildDocument, &Env<'_>) -> Option<BuildDocument>,
 ) -> (Cow<'a, BuildDocument>, Env<'static>) {
-    let envs = SetEnvs::new(doc, game, mode, choices);
+    let envs = SetEnvs::new(doc, game, mode, choices, exclude_granted_node);
     let ((resolved, mut env), envs) = resolve_with(doc, envs);
     let Some(granted) = grant(doc, &env) else {
         return (resolved, env);
@@ -387,7 +401,7 @@ pub(in crate::calc) fn resolve_granted<'a>(
         }
     }
     built[set.index()] = Some(env);
-    let envs = SetEnvs::with_envs(&granted, game, (mode, choices), built);
+    let envs = SetEnvs::with_envs(&granted, game, (mode, choices, exclude_granted_node), built);
     let ((resolved, env), envs) = resolve_with(&granted, envs);
     let resolved = match resolved {
         Cow::Owned(resolved) => Some(resolved),
@@ -479,6 +493,7 @@ pub(in crate::calc) fn with_main_skill(
     (group_index, skill_index): (usize, usize),
     game: Poe2GameData<'_>,
     mode: CalcMode,
+    exclude_granted_node: Option<u32>,
 ) -> (BuildDocument, Env<'static>) {
     let mut main = doc.clone();
     let items = WeaponSet::of_items(doc);
@@ -491,7 +506,13 @@ pub(in crate::calc) fn with_main_skill(
         group.main_active_skill = number(skill_index);
         set = selected(stored_choice(group), items);
     }
-    let mut envs = SetEnvs::new(&main, game, mode, MainGroupChoices::Main);
+    let mut envs = SetEnvs::new(
+        &main,
+        game,
+        mode,
+        MainGroupChoices::Main,
+        exclude_granted_node,
+    );
     let count = envs.available_count();
     let mut env = envs.take(set);
     for other in WeaponSet::ALL {
@@ -509,6 +530,7 @@ pub(in crate::calc) struct OtherWeaponSet<'a> {
     pub(in crate::calc) doc: &'a BuildDocument,
     pub(in crate::calc) game: Poe2GameData<'a>,
     pub(in crate::calc) mode: CalcMode,
+    pub(in crate::calc) exclude_granted_node: Option<u32>,
 }
 
 impl OtherWeaponSet<'_> {
@@ -519,8 +541,13 @@ impl OtherWeaponSet<'_> {
         group_index: usize,
         skill_index: usize,
     ) -> Performed<'static> {
-        let (doc, env) =
-            with_main_skill(self.doc, (group_index, skill_index), self.game, self.mode);
+        let (doc, env) = with_main_skill(
+            self.doc,
+            (group_index, skill_index),
+            self.game,
+            self.mode,
+            self.exclude_granted_node,
+        );
         let Performed { doc, env, output } = perform(&doc, env, self.game, (None, false));
         Performed {
             doc: Cow::Owned(doc.into_owned()),

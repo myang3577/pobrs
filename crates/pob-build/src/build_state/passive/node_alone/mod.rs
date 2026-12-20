@@ -6,12 +6,11 @@
 mod tests;
 
 use super::{
-    apply_nodes_allocation, cluster_subgraphs_for, forget_node_choices, preview_data_and_tree,
-    validate_node_target,
+    apply_nodes_allocation, forget_node_choices, preview_data_and_tree, validate_preview_node,
 };
 use crate::build_state::BuildState;
 use crate::build_state::edit::{active_spec_mut, not_found};
-use crate::evaluate::{CLUSTER_NODE_ID_MIN, active_spec, diff_outputs};
+use crate::evaluate::diff_outputs;
 use crate::{BuildError, NodeDiffPreview, evaluate_build};
 
 impl BuildState {
@@ -31,11 +30,7 @@ impl BuildState {
         weapon_set: u32,
     ) -> Result<NodeDiffPreview, BuildError> {
         let (doc, game_data, tree) = preview_data_and_tree(self, weapon_set)?;
-        let allocated = active_spec(doc).is_some_and(|spec| spec.nodes.contains(&node_id));
-        let subgraphs = (allocated || node_id >= CLUSTER_NODE_ID_MIN)
-            .then(|| cluster_subgraphs_for(doc, tree))
-            .flatten();
-        validate_node_target(Some(tree), subgraphs.as_ref(), node_id)?;
+        let (allocated, _) = validate_preview_node(doc, tree, node_id)?;
         let before = self.evaluate_cached_output(doc, game_data)?;
         let mut preview_doc = doc.clone();
         let spec =

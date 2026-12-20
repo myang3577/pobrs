@@ -1,0 +1,384 @@
+//! Resolves 2D item art paths from [`ItemArtManifest`].
+
+use std::path::Path;
+
+use pob_core::Game;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::item_art::ItemArtManifest;
+
+use crate::BuildSession;
+use crate::views::items::BuildItemView;
+
+/// Item text and resolved fields used to look up item art.
+#[derive(Debug, Clone, Copy)]
+pub struct ItemArtSource<'a> {
+    /// Raw item text.
+    pub raw: &'a str,
+    /// Resolved base name, when known.
+    pub base_name: Option<&'a str>,
+    /// Resolved base item metadata path, when known.
+    pub base_id: Option<&'a str>,
+    /// Effective 1-based variant index, when known.
+    pub selected_variant: Option<u32>,
+}
+
+impl<'a> ItemArtSource<'a> {
+    /// An item whose art is resolved from its text.
+    #[must_use]
+    pub const fn text(raw: &'a str) -> Self {
+        Self {
+            raw,
+            base_name: None,
+            base_id: None,
+            selected_variant: None,
+        }
+    }
+}
+
+impl<'a> From<&'a BuildItemView> for ItemArtSource<'a> {
+    fn from(item: &'a BuildItemView) -> Self {
+        Self {
+            raw: &item.raw,
+            base_name: Some(&item.craft_state.base_name),
+            base_id: item.base_id.as_deref(),
+            selected_variant: item.controls.selected_variant,
+        }
+    }
+}
+
+/// Information about an item used to look up its 2D art in [`ItemArtManifest`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ItemArtQuery<'a> {
+    /// Whether the item is a unique (including relic and foil uniques).
+    pub is_unique: bool,
+    /// Item title / unique name (for example `Grand Spectrum` or `Bramblejack`).
+    pub name: Option<&'a str>,
+    /// Base item name (for example `Ruby`, `Crimson Jewel`, or `Shrine Sceptre`).
+    pub base_name: Option<&'a str>,
+    /// Upstream base item metadata path (for example `Metadata/Items/Rings/Ring1`).
+    pub base_id: Option<&'a str>,
+    /// Selected variant label, if any (for example `Fire`, `Cold`, or `Lightning`).
+    pub variant: Option<&'a str>,
+    /// Raw item text, used as a fallback hint for multi-art uniques without a variant header.
+    pub raw: Option<&'a str>,
+}
+
+/// Resolves the relative item art path (under `assets/<game>/`) for `query` in `manifest`.
+///
+/// Uniques look up by name first (stripping a `Foulborn ` prefix when needed); when a unique has
+/// several arts in stash order, the art whose distinct filename tokens match the item's base,
+/// selected variant, or text wins, falling back to the first art. Uniques absent from
+/// `manifest.uniques` fall back to base item art by `base_id`.
+#[must_use]
+pub fn resolve_item_art<'a>(
+    manifest: &'a ItemArtManifest,
+    query: &ItemArtQuery<'_>,
+) -> Option<&'a str> {
+    if query.is_unique
+        && let Some(name) = query.name.map(str::trim).filter(|name| !name.is_empty())
+        && let Some(arts) = unique_arts(manifest, name)
+        && let Some(picked) = pick_unique_art(arts, query)
+    {
+        return Some(picked);
+    }
+    query
+        .base_id
+        .and_then(|id| manifest.bases.get(id))
+        .map(String::as_str)
+}
+
+fn unique_arts<'a>(manifest: &'a ItemArtManifest, name: &str) -> Option<&'a [String]> {
+    manifest
+        .uniques
+        .get(name)
+        .or_else(|| {
+            name.strip_prefix("Foulborn ")
+                .and_then(|rest| manifest.uniques.get(rest))
+        })
+        .filter(|arts| !arts.is_empty())
+        .map(Vec::as_slice)
+}
+
+fn pick_unique_art<'a>(arts: &'a [String], query: &ItemArtQuery<'_>) -> Option<&'a str> {
+    if arts.len() <= 1 {
+        return arts.first().map(String::as_str);
+    }
+    let stems: Vec<Vec<String>> = arts.iter().map(|path| stem_tokens(path)).collect();
+    let distinct: Vec<Vec<&str>> = stems
+        .iter()
+        .map(|tokens| {
+            tokens
+                .iter()
+                .map(String::as_str)
+                .filter(|token| {
+                    token.len() >= 2
+                        && token.bytes().all(|byte| byte.is_ascii_alphabetic())
+                        && !stems.iter().all(|other| other.iter().any(|t| t == token))
+                })
+                .collect()
+        })
+        .collect();
+
+    for source in [query.base_name, query.variant, query.raw] {
+        let Some(text) = source.filter(|text| !text.is_empty()) else {
+            continue;
+        };
+        let words = text_words(text);
+        let best = distinct
+            .iter()
+            .enumerate()
+            .filter_map(|(index, tokens)| {
+                let score = tokens
+                    .iter()
+                    .filter(|token| words.iter().any(|word| word == *token))
+                    .count();
+                (score > 0).then_some((score, index))
+            })
+            .max_by(|(score_a, idx_a), (score_b, idx_b)| {
+                score_a.cmp(score_b).then_with(|| idx_b.cmp(idx_a))
+            });
+        if let Some((_, index)) = best {
+            return Some(arts[index].as_str());
+        }
+    }
+    arts.first().map(String::as_str)
+}
+
+/// Splits the filename stem of `path` on non-alphanumeric delimiters and CamelCase boundaries.
+fn stem_tokens(path: &str) -> Vec<String> {
+    let stem = Path::new(path)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or(path);
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut prev_lower = false;
+    for ch in stem.chars() {
+        if !ch.is_ascii_alphanumeric() {
+            if !current.is_empty() {
+                tokens.push(std::mem::take(&mut current));
+            }
+            prev_lower = false;
+            continue;
+        }
+        if ch.is_ascii_uppercase() && prev_lower && !current.is_empty() {
+            tokens.push(std::mem::take(&mut current));
+        }
+        prev_lower = ch.is_ascii_lowercase();
+        current.push(ch.to_ascii_lowercase());
+    }
+    if !current.is_empty() {
+        tokens.push(current);
+    }
+    tokens
+}
+
+fn text_words(text: &str) -> Vec<String> {
+    text.split(|ch: char| !ch.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect()
+}
+
+/// Header and variant fields read from raw item text for art lookup.
+struct ParsedArtHeader<'a> {
+    is_unique: bool,
+    name: Option<&'a str>,
+    base_name: Option<&'a str>,
+    saved_base_id: Option<&'a str>,
+    variant: Option<&'a str>,
+}
+
+#[derive(Default)]
+struct ArtHeaderAcc<'a> {
+    is_unique: bool,
+    one_line_rarity: bool,
+    header_lines: Vec<&'a str>,
+    in_header: bool,
+    variants: Vec<&'a str>,
+    selected_variant: Option<usize>,
+    saved_base_id: Option<&'a str>,
+    variant_base_ids: Vec<(usize, &'a str)>,
+}
+
+impl<'a> ArtHeaderAcc<'a> {
+    fn feed_line(&mut self, line: &'a str) {
+        if line == "--------" {
+            if !self.header_lines.is_empty() {
+                self.in_header = false;
+            }
+            return;
+        }
+        if self.feed_header_meta(line) || self.feed_variant_meta(line) {
+            return;
+        }
+        if self.in_header && self.header_lines.len() < 2 && !line.contains(':') {
+            self.header_lines.push(line);
+        } else {
+            self.in_header = false;
+        }
+    }
+
+    fn feed_header_meta(&mut self, line: &'a str) -> bool {
+        if let Some(rarity) = line.strip_prefix("Rarity:") {
+            let value = rarity.trim().to_ascii_uppercase();
+            self.is_unique = matches!(value.as_str(), "UNIQUE" | "RELIC");
+            self.one_line_rarity = matches!(value.as_str(), "NORMAL" | "MAGIC");
+            return true;
+        }
+        line.starts_with("Item Class:")
+    }
+
+    fn feed_variant_meta(&mut self, line: &'a str) -> bool {
+        if let Some(value) = line.strip_prefix("Variant:") {
+            let trimmed = value.trim();
+            let label = trimmed
+                .strip_prefix('{')
+                .and_then(|rest| rest.split_once('}'))
+                .map_or(trimmed, |(_, name)| name.trim());
+            self.variants.push(label);
+            self.in_header = false;
+            return true;
+        }
+        if let Some(value) = line.strip_prefix("Selected Variant:") {
+            self.selected_variant = value.trim().parse::<usize>().ok().filter(|&n| n > 0);
+            self.in_header = false;
+            return true;
+        }
+        if let Some(id) = line.strip_prefix("BaseTypeId:") {
+            self.saved_base_id = Some(id.trim());
+            self.in_header = false;
+            return true;
+        }
+        if let Some((variant_list, id)) = parse_variant_base_id(line) {
+            for variant in variant_list {
+                self.variant_base_ids.push((variant, id));
+            }
+            self.in_header = false;
+            return true;
+        }
+        false
+    }
+
+    fn finish(self, selected_variant: Option<u32>) -> ParsedArtHeader<'a> {
+        let active = selected_variant
+            .and_then(|index| usize::try_from(index).ok())
+            .or(self.selected_variant)
+            .unwrap_or(self.variants.len());
+        let variant = active
+            .checked_sub(1)
+            .and_then(|idx| self.variants.get(idx).copied());
+        let saved_base_id = self.saved_base_id.or_else(|| {
+            (active > 0)
+                .then(|| {
+                    self.variant_base_ids
+                        .iter()
+                        .find(|(idx, _)| *idx == active)
+                        .map(|(_, id)| *id)
+                })
+                .flatten()
+        });
+        let name = self.header_lines.first().copied();
+        let base_name = if self.one_line_rarity {
+            name
+        } else {
+            self.header_lines.get(1).copied().or(name)
+        };
+        ParsedArtHeader {
+            is_unique: self.is_unique,
+            name,
+            base_name,
+            saved_base_id,
+            variant,
+        }
+    }
+}
+
+fn parse_art_header(raw: &str, selected_variant: Option<u32>) -> ParsedArtHeader<'_> {
+    let mut acc = ArtHeaderAcc {
+        in_header: true,
+        ..ArtHeaderAcc::default()
+    };
+    for line in raw.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        acc.feed_line(line);
+    }
+    acc.finish(selected_variant)
+}
+
+fn parse_variant_base_id(line: &str) -> Option<(Vec<usize>, &str)> {
+    let rest = line.strip_prefix("{variant:")?;
+    let (nums, tail) = rest.split_once('}')?;
+    let id = tail.trim().strip_prefix("BaseTypeId:")?.trim();
+    let indices: Vec<usize> = nums
+        .split(',')
+        .filter_map(|num| num.trim().parse::<usize>().ok())
+        .collect();
+    (!indices.is_empty() && !id.is_empty()).then_some((indices, id))
+}
+
+fn strip_paren_suffix(name: &str) -> &str {
+    match name.find(" (") {
+        Some(start) if name.ends_with(')') => &name[..start],
+        _ => name,
+    }
+}
+
+/// Resolves the relative item art path for raw item text using `manifest` and optional `data`.
+#[must_use]
+pub fn resolve_item_art_from_raw<'a>(
+    manifest: &'a ItemArtManifest,
+    data: Option<&GameDataBundle>,
+    source: ItemArtSource<'_>,
+) -> Option<&'a str> {
+    let parsed = parse_art_header(source.raw, source.selected_variant);
+    let base_name = source
+        .base_name
+        .filter(|name| !name.is_empty())
+        .or(parsed.base_name)
+        .map(strip_paren_suffix);
+    let base_id = source
+        .base_id
+        .filter(|id| !id.is_empty())
+        .or(parsed.saved_base_id)
+        .or_else(|| {
+            let data = data?;
+            let found = base_name
+                .and_then(|name| data.base_by_name(name))
+                .or_else(|| {
+                    parsed
+                        .name
+                        .and_then(|name| data.longest_base_name_in(name))
+                        .and_then(|name| data.base_by_name(name))
+                })?;
+            found.base_id.as_deref()
+        });
+    resolve_item_art(
+        manifest,
+        &ItemArtQuery {
+            is_unique: parsed.is_unique,
+            name: parsed.name,
+            base_name,
+            base_id,
+            variant: parsed.variant,
+            raw: Some(source.raw),
+        },
+    )
+}
+
+impl BuildSession {
+    /// Resolves the relative item art path (under `assets/<game>/`) for an item of `game`.
+    ///
+    /// Returns `None` silently when the game has no item art manifest (for example `PoE` 1 before
+    /// art export) or when the item has no art in the manifest.
+    #[must_use]
+    pub fn resolve_item_art(&self, game: Game, source: ItemArtSource<'_>) -> Option<String> {
+        let manifest = self.assets.item_art_manifest(game).ok().flatten()?;
+        let data = self
+            .game_data
+            .games()
+            .iter()
+            .find(|loaded| loaded.game == game)
+            .map(|loaded| &loaded.data);
+        resolve_item_art_from_raw(&manifest, data, source).map(str::to_owned)
+    }
+}

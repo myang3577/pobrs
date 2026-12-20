@@ -7,6 +7,7 @@
 mod activity;
 mod cancel;
 mod commands;
+mod conversion;
 mod imports;
 mod library;
 pub(crate) mod outbox;
@@ -17,6 +18,7 @@ mod skills;
 mod startup;
 mod view_state;
 
+pub use activity::AgentActivityEntry;
 pub use skills::OwnedGemPick;
 pub use startup::{GameDataLoad, StartupBuild};
 
@@ -29,6 +31,7 @@ use pob_session::{BuildSession, BuildView, SessionError};
 
 pub(crate) use cancel::CancelableTask;
 use commands::read_ascendancies;
+use conversion::ConversionPrompt;
 pub(crate) use queue::QuitRevision;
 use queue::{OpCallback, OpOutput, OpResult, PendingOp};
 pub use shared_items::SharedItemList;
@@ -140,8 +143,8 @@ pub struct SessionController {
     notice: Option<String>,
     /// Why the last build that the session opened did not load, until the window shows it.
     failed_load: Option<String>,
-    /// What the last agent change did, until the next change of the build.
-    agent_activity: Option<String>,
+    /// In-memory log of agent changes to this window's build, newest first.
+    agent_activity: Vec<AgentActivityEntry>,
     queue: VecDeque<PendingOp>,
     running: bool,
     running_edit: bool,
@@ -149,6 +152,8 @@ pub struct SessionController {
     /// The saves of the active build that wait or run.
     pending_saves: usize,
     active_task: Option<Task<()>>,
+    /// The open that waits for the user to convert its build to the live game version.
+    conversion: Option<ConversionPrompt>,
 }
 
 impl EventEmitter<SessionEvent> for SessionController {}
@@ -194,13 +199,14 @@ impl SessionController {
             error: None,
             notice: None,
             failed_load: None,
-            agent_activity: None,
+            agent_activity: Vec::new(),
             queue: VecDeque::new(),
             running: false,
             running_edit: false,
             loading_startup: false,
             pending_saves: 0,
             active_task: None,
+            conversion: None,
         }
     }
 

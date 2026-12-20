@@ -119,7 +119,7 @@ impl Tools {
                 SessionError::BuildChanged { current, .. } => ToolError::Conflict(id, current),
                 error => error.into(),
             })?;
-        agent_changed(&session, &params.label);
+        agent_changed(&session, &params.label, applied.changes.clone());
         Ok(session_read(
             id,
             applied.revision,

@@ -120,7 +120,8 @@ pub struct UnifiedCalcOutput {
     pub minion_skill: SkillState,
     /// How the build uses the config options. Only [`evaluate_shown_build`] sets it.
     pub config_usage: Option<ConfigUsage>,
-    /// Breakdowns of the Calcs tab. Only the calculation of the Calcs tab makes them.
+    /// Breakdowns of the Calcs tab and the sidebar. Only the calculations of the Calcs tab and
+    /// [`evaluate_shown_build`] make them.
     pub breakdowns: Breakdowns,
     /// The buffs that the build exports for party members, with "Export Support" on.
     pub party_exports: Option<PartyExports>,
@@ -229,6 +230,9 @@ pub struct NodeDiffPreview {
     pub node_id: u32,
     /// Whether the node would be allocated (`true`) or unallocated (`false`) after toggling.
     pub allocated: bool,
+    /// Whether the node is not tree-allocated and is granted by an item (anoint, instill, or
+    /// Forbidden jewel pair). When `true`, `deltas` show the stat change from removing it.
+    pub granted: bool,
     /// Non-zero changes across key headline stats.
     pub deltas: Vec<PreviewStatDelta>,
     /// Node IDs removed when unallocating `node_id` (empty on allocation).
@@ -256,6 +260,7 @@ pub(crate) fn diff_outputs(
     NodeDiffPreview {
         node_id,
         allocated,
+        granted: false,
         deltas: stat_deltas(display, before, after),
         removed_nodes,
     }
@@ -309,6 +314,20 @@ pub fn evaluate_build(
     evaluate_request(doc, game_data, &CalcRequest::default(), None).map(|(output, _)| output)
 }
 
+/// Calculates a build while excluding one item-granted passive node (anoint, instill, or
+/// Forbidden pair) to preview the stat changes from removing it.
+pub(crate) fn evaluate_build_without_granted(
+    doc: &BuildDocument,
+    game_data: &GameData,
+    node_id: u32,
+) -> Result<UnifiedCalcOutput, BuildError> {
+    let request = CalcRequest {
+        exclude_granted_node: Some(node_id),
+        ..CalcRequest::default()
+    };
+    evaluate_request(doc, game_data, &request, None).map(|(output, _)| output)
+}
+
 /// Calculates top-level and minion summary stats without per-hand tables or breakdowns, for batch
 /// sweeps such as node power and anoint ranking.
 pub(crate) fn evaluate_summary(
@@ -323,7 +342,8 @@ pub(crate) fn evaluate_summary(
 }
 
 /// Calculates like [`evaluate_build`], with what the app shows besides the stats: the skills that
-/// the player cannot pay, and how the build uses the config options. It takes more time.
+/// the player cannot pay, how the build uses the config options, and the breakdowns that the
+/// sidebar rows link to. It takes more time.
 ///
 /// # Errors
 ///
@@ -339,6 +359,7 @@ pub fn evaluate_shown_build(
             ..CalcLists::default()
         },
         config_usage: true,
+        purpose: CalcPurpose::Calcs,
         ..CalcRequest::default()
     };
     evaluate_request(doc, game_data, &request, None).map(|(output, _)| output)
