@@ -535,7 +535,10 @@ the `pob` and `pob2` URL schemes.
 - **Link schemes**: at its first launch and after each update, a packaged app makes itself the
   handler of `pob://` and `pob2://` links, also when upstream Path of Building is installed. macOS
   sets the default app in Launch Services and asks the user to confirm. Windows writes the
-  protocol keys under `HKEY_CURRENT_USER\Software\Classes`. `link-handler-version` in the app
+  protocol keys under `HKEY_CURRENT_USER\Software\Classes` with the same values as the NSIS
+  installer (`crates/pob-desktop/packaging/installer.nsi`). The installer also writes these keys.
+  The uninstaller removes the key of a scheme only if its open command still starts this install's
+  `pobrs.exe`. `link-handler-version` in the app
   data directory records the version that claimed them. A failure shows a toast and does not stop
   the start. `task dev:desktop` does not claim them.
 - **Release workflow**: `.github/workflows/release.yml` packages the GPUI desktop app with the
