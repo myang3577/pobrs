@@ -1,6 +1,8 @@
 //! Match base items by metadata path and compare the matched rows.
 
 mod fields;
+#[cfg(feature = "game-files")]
+mod json_file;
 pub(in crate::extract::data_parity) mod keyed;
 #[cfg(feature = "game-files")]
 mod rows;
@@ -90,3 +92,6 @@ fn index_bases<'a>(
     }
     Ok(index)
 }
+
+#[cfg(feature = "game-files")]
+pub use json_file::compare_json_files;

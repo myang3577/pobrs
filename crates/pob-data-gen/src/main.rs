@@ -264,6 +264,14 @@ fn run_export_item_art(
 }
 
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
+    if let [cmd, left, right] = args
+        && cmd == "compare-json"
+    {
+        return write_json(
+            pob_data_gen::extract::data_parity::compare_json_files(left, right)?,
+            out,
+        );
+    }
     if let Some(result) = pob_data_gen::extract::cli::dispatch_extract_cli(args) {
         let (summary, failure) = result?;
         write_json(summary, out)?;
@@ -307,7 +315,7 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
-                  <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
+                  <display.json> | compare-json <left.json> <right.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
                   <out.json> | merge-runes <game-data.json> <ModRunes.lua> | merge-bases \
                   <game-data.json> <bases.json> | merge-minions <poe1|poe2> <pins.toml> <install> \
                   <data-src> <game-data.json> | merge-boss-skills <poe1|poe2> <pins.toml> \
