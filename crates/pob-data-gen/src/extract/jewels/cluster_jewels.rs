@@ -1,5 +1,5 @@
 //! Extracts `PoE` 1 cluster jewel base definitions and enchantment skills from game files,
-//! matching upstream `Export/Scripts/cluster.lua` and `export_item_mods.lua`.
+//! matching upstream `Export/Scripts/cluster.lua`.
 
 use std::collections::{BTreeMap, HashMap};
 

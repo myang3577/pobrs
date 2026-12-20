@@ -12,7 +12,6 @@ use super::super::level::{
 /// The stats and levels of a skill.
 pub(super) struct SkillStats {
     pub(super) stats: Vec<String>,
-    pub(super) not_minion_stats: Vec<String>,
     pub(super) constant_stats: Vec<(String, f64)>,
     pub(super) levels: Vec<SkillLevel>,
 }
@@ -47,7 +46,6 @@ impl SkillStats {
         };
         let mut skill = Self {
             stats: Vec::new(),
-            not_minion_stats: Vec::new(),
             constant_stats: Vec::new(),
             levels: Vec::new(),
         };
@@ -115,7 +113,6 @@ impl SkillStats {
             let id = stat.str("Id")?;
             self.add_level_stat(
                 level,
-                *stat,
                 &id,
                 first || !order.seen.contains(&id),
                 first,
@@ -140,7 +137,6 @@ impl SkillStats {
             let id = stat.str("Id")?;
             self.add_level_stat(
                 level,
-                *stat,
                 &id,
                 !order.seen.contains(&id),
                 first,
@@ -157,9 +153,6 @@ impl SkillStats {
         for stat in stat_row.links("AdditionalBooleanStats", "Stats")? {
             let id = stat.str("Id")?;
             if order.seen.insert(id.clone()) {
-                if stat.flag("CannotGrantToMinion")? {
-                    self.not_minion_stats.push(id.clone());
-                }
                 self.stats.push(id);
             }
         }
@@ -168,14 +161,9 @@ impl SkillStats {
 
     /// Adds a stat with a level value: a new stat joins the skill's stats, and a stat that the
     /// first level has at a later position gets zeros for the stats before it.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the arguments are the locals of upstream's stat loop"
-    )]
     fn add_level_stat(
         &mut self,
         level: &mut SkillLevel,
-        stat: Row<'_>,
         id: &str,
         add: bool,
         first: bool,
@@ -188,9 +176,6 @@ impl SkillStats {
             // Upstream prints that a later level adds a stat, and keeps it.
             if first {
                 order.order.push(id.to_owned());
-                if stat.flag("CannotGrantToMinion")? {
-                    self.not_minion_stats.push(id.to_owned());
-                }
             }
         } else if order.order.get(*position - 1).map(String::as_str) != Some(id) {
             while *position < order.order.len()

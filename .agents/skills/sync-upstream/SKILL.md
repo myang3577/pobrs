@@ -57,6 +57,10 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    - **Hand-written rule tables**: the upstream sources of the table in `data-src/README.md`
      (`Modules/ConfigOptions.lua`, `Modules/BuildDisplayStats.lua`, `Modules/CalcSections.lua`,
      `Modules/Data.lua`, and the small `Data/` maps).
+   - **Hard-coded item table rules**: diff the upstream sources of the rules in
+     `crates/pob-data-gen/src/game_data/item_tables/` (`RUNE_INFLUENCES` and the Time-Lost jewel
+     radius prefix of `PoE` 2 `src/Modules/Data.lua`, and the planner normalization of
+     `src/Classes/Item.lua`) and port their changes.
 6. Report the summary (old pin, target SHA, changed areas, tree version change) and continue.
 
 ### 2. Update upstream checkouts and pins
@@ -117,9 +121,10 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
      - A new field that the app does not know fails the export. Add it to the types of
        `crates/pob-data-gen` first.
    - **Skill rules** (`skills/*.txt`, `global.toml`, and `skill_stat_map.json`):
-     - Port skill directives into `skills/*.txt`. Keep the final definition when upstream repeats
-       a skill id. Add new template file names to `TEMPLATES` in `extract/skills/<game>/mod.rs`.
-       Add new flag and skill type names to `global.toml` before using them in a template.
+     - Port skill directives and table fields into `skills/*.txt`. Keep the final definition when
+       upstream repeats a skill ID. Add new template file names to `TEMPLATES` in
+       `extract/skills/<game>/mod.rs`. Add new flag and skill type names to `global.toml` before
+       using them in a template. The skill exporter reports the location of unsupported syntax.
      - Port `Data/SkillStatMap.lua` by stat id into `skill_stat_map.json`. Keep explicit `null`
        for unused scaling fields and `skill_flag`. The flag masks and `SkillType` names must be
        defined in `global.toml`.
