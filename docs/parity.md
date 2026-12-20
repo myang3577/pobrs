@@ -83,8 +83,9 @@ It fails in these conditions:
   extraction source of a table permits additions only for the affected game and matrix cases:
   `<game>/bases/<case>` for `bases`, `<game>/mods/<case>` for `mods`, `essence`,
   `liquid_emotions`, `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`,
-  `<game>/skills/<case>` for `costs`, and `<game>/uniques/<case>` for `flavour_text`. The check
-  lists the new entries.
+  `<game>/skills/<case>` for `costs`, and `<game>/uniques/<case>` for `flavour_text`. No matrix
+  case kind is for a data file table, such as `misc` or `runes`, so a change of their source
+  permits no addition. The check lists the new entries.
 
 The check needs about 5 seconds. The `parity` Cargo profile keeps the build short after a change:
 it is a release build that is incremental.

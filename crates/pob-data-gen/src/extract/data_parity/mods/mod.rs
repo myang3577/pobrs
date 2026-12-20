@@ -60,7 +60,7 @@ pub(in crate::extract) fn check_mods_parity(
     )
 }
 
-fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff> {
+pub(super) fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff> {
     let mut diffs = compare_json_rows_with(extracted, upstream, mod_field_equal);
     let orders: Vec<_> = extracted
         .iter()

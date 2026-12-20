@@ -1,5 +1,5 @@
--- Exports a normalized constants JSON file from an upstream PoB `Data/Misc.lua` and
--- `Data/SkillStatMap.lua`.
+-- Exports a normalized constants JSON file from an upstream PoB `Data/Misc.lua`, or its table
+-- extracted from the game files, and `Data/SkillStatMap.lua`.
 -- Run inside the pobrs-lua-parity Docker image (see export_constants.sh):
 --   POB_GAME=poe1 POB_COMMIT=<sha> POB_SRC=/pob/src CONSTANTS_OUT=/out/constants-poe1.json \
 --     luajit /tools/export_constants.lua
@@ -119,7 +119,7 @@ local function high_precision_mods(tbl)
 	return "[" .. table.concat(parts, ",") .. "]", #parts
 end
 
-local misc = dofile(src .. "/Data/Misc.lua")
+local misc = dofile(script_dir .. "/load_data_file.lua")(src, "misc")
 local data_file = assert(io.open(src .. "/Modules/Data.lua", "rb"))
 local data_source = data_file:read("*a")
 data_file:close()

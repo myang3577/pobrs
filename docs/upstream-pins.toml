@@ -72,6 +72,10 @@ extracted_tables = [
   "cluster_jewels",
   "crucible",
   "tattoos",
+  "misc",
+  "currency_names",
+  "master_mods",
+  "viscera",
   "stat_descriptions",
 ]
 tree_art_repo = "grindinggear/skilltree-export"
@@ -90,6 +94,11 @@ extracted_tables = [
   "flavour_text",
   "essence",
   "liquid_emotions",
+  "misc",
+  "currency_names",
+  "character_melee_skills",
+  "character_skill_display_mods",
+  "runes",
   "stat_descriptions",
 ]
 tree_art_repo = "grindinggear/poe2-skilltree-export"

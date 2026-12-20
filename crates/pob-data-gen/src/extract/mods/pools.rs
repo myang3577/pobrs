@@ -16,8 +16,8 @@ use crate::extract::tables::{col_bool, col_int, col_int_list, col_key, read_tabl
 
 type Pools = BTreeMap<&'static str, BTreeMap<String, ExportedMod>>;
 
-pub(super) struct ModExtractor {
-    mods: DatTable,
+pub(in crate::extract) struct ModExtractor {
+    pub(in crate::extract) mods: DatTable,
     pub(super) stats: DatTable,
     types: DatTable,
     families: DatTable,
@@ -31,8 +31,29 @@ enum Lookups {
     Poe2(FormatterLookups),
 }
 
+/// A `Mods` row with the text that upstream `describeMod` gives it.
+pub(in crate::extract) struct DescribedMod {
+    pub(in crate::extract) id: String,
+    pub(in crate::extract) name: String,
+    pub(in crate::extract) generation: i32,
+    pub(in crate::extract) level: i32,
+    /// `ModType` ID.
+    pub(in crate::extract) group: String,
+    pub(in crate::extract) family: Vec<String>,
+    /// `Tags` IDs.
+    pub(in crate::extract) tags: Vec<String>,
+    /// `ImplicitTags` IDs.
+    pub(in crate::extract) mod_tags: Vec<String>,
+    pub(in crate::extract) lines: Vec<String>,
+    pub(in crate::extract) stat_order: Vec<f64>,
+}
+
 impl ModExtractor {
-    pub(super) fn load(game: Game, files: &GameFiles, schema: &SpecSchema) -> Result<Self, String> {
+    pub(in crate::extract) fn load(
+        game: Game,
+        files: &GameFiles,
+        schema: &SpecSchema,
+    ) -> Result<Self, String> {
         let table = |name| read_table(files, schema, game, name);
         let lookups = match game {
             Game::Poe1 => Lookups::Poe1(Box::new(Poe1ExtraLookups::load(
@@ -138,6 +159,34 @@ impl ModExtractor {
         Ok(())
     }
 
+    /// Describes the `Mods` row `index` with `descriptors`, as upstream `describeMod` does.
+    pub(in crate::extract) fn describe_row(
+        &self,
+        game: Game,
+        index: usize,
+        descriptors: &StatDescriptorTable,
+    ) -> Result<DescribedMod, String> {
+        let row = self
+            .mods
+            .row(index)
+            .ok_or_else(|| format!("no Mods row {index}"))?;
+        let info = ModRow::read(row, &self.families, &self.tags, game)?;
+        let desc = self.describe(row, &info, descriptors)?;
+        let type_key = col_key(row, "Type")?.ok_or("missing Type")?;
+        Ok(DescribedMod {
+            group: lookup_id(&self.types, type_key, "Type")?,
+            level: col_int(row, "Level")?,
+            tags: read_ids(row, "Tags", &self.tags)?,
+            mod_tags: read_mod_implicit_tags(row, &self.tags)?,
+            lines: desc.lines,
+            stat_order: desc.orders.into_iter().map(round_order).collect(),
+            id: info.id,
+            name: info.name,
+            generation: info.generation,
+            family: info.family,
+        })
+    }
+
     fn describe(
         &self,
         row: DatRow<'_>,
@@ -231,11 +280,7 @@ impl ModExtractor {
             kind: ExportedMod::kind(game, info),
             affix: info.name.clone(),
             lines: desc.lines,
-            stat_order: desc
-                .orders
-                .into_iter()
-                .map(|order| (order * 10.0).round() / 10.0)
-                .collect(),
+            stat_order: desc.orders.into_iter().map(round_order).collect(),
             level: col_int(row, "Level")?,
             group: lookup_id(&self.types, type_key, "Type")?,
             weight_key,
@@ -248,4 +293,10 @@ impl ModExtractor {
             node_type,
         })
     }
+}
+
+/// A stat order as upstream writes it: with one decimal place for the lines after the first of a
+/// description.
+pub(in crate::extract) fn round_order(order: f64) -> f64 {
+    (order * 10.0).round() / 10.0
 }

@@ -13,7 +13,7 @@ use pob_data_gen::assets::game_files::GameInstall;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::display::DisplayData;
-use pob_data_gen::extract::cli::replace_json_table as replace_table;
+use pob_data_gen::extract::cli::{parse_game, replace_json_table as replace_table};
 use pob_data_gen::game_data::{
     FoulbornModDef, GameDataBundle, RareTemplateDef, UniqueItemDef, parse_mod_runes,
 };
@@ -243,14 +243,6 @@ fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String>
     }
     replace_table(data_path, "foulborn", &foulborn)?;
     Ok(uniques.len())
-}
-
-fn parse_game(value: &str) -> Result<Game, String> {
-    match value {
-        "poe1" => Ok(Game::Poe1),
-        "poe2" => Ok(Game::Poe2),
-        other => Err(format!("unknown game '{other}' (expected poe1 or poe2)")),
-    }
 }
 
 fn inspect_display(path: &Path, out: &mut impl Write) -> Result<(), String> {

@@ -98,6 +98,7 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
     };
 
     let pin = "[poe2]\ncommit = \"test\"\nclient_build = 334416\n";
+    // `misc` goes to the Lua export, and `merge-extracted-tables` writes `runes`.
     for table in [
         "bases",
         "mods",
@@ -105,6 +106,8 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
         "flavour_text",
         "essence",
         "liquid_emotions",
+        "misc",
+        "runes",
         "stat_descriptions",
     ] {
         fs::write(&pins, format!("{pin}extracted_tables = ['{table}']\n"))?;

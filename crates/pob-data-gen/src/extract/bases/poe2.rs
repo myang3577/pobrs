@@ -9,7 +9,8 @@ use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 use super::poe2_stats::{build_armor, build_flask_or_charm, build_weapon};
 use super::rules::{Directive, RuleSection};
 use super::shared::{
-    BaseEmitter, CommonTables, PreparedBase, RuleState, base_def_shell, lookups_with_classes,
+    BaseEmitter, CommonTables, DisplaySkill, DisplaySkills, PreparedBase, RuleState,
+    base_def_shell, lookups_with_classes,
 };
 use crate::extract::descriptions::csd::StatDescriptorTable;
 use crate::extract::descriptions::csd_format::{FormatterLookups, describe_stats};
@@ -97,6 +98,8 @@ impl Poe2Tables {
 struct Poe2Implicits {
     text: Option<String>,
     mod_types: Vec<Vec<String>>,
+    /// The `Grants Skill: <name>` lines and the skills they show.
+    display_skills: Vec<(String, DisplaySkill)>,
     no_reservation: bool,
 }
 
@@ -105,6 +108,7 @@ pub(super) struct Poe2Emitter<'a> {
     stat_desc: &'a StatDescriptorTable,
     explicit_ids: HashSet<String>,
     emitted_ids: HashSet<String>,
+    pub(super) display_skills: DisplaySkills,
 }
 
 impl<'a> Poe2Emitter<'a> {
@@ -118,7 +122,32 @@ impl<'a> Poe2Emitter<'a> {
             stat_desc,
             explicit_ids: HashSet::new(),
             emitted_ids: HashSet::new(),
+            display_skills: DisplaySkills::new(),
         })
+    }
+
+    /// Records the display skills of a base, as upstream `bases.lua` writes them to
+    /// `Data/CharacterSkillDisplayMods.lua`.
+    fn record_display_skills(
+        &mut self,
+        item_type: &str,
+        found: Vec<(String, DisplaySkill)>,
+    ) -> Result<(), String> {
+        if found.is_empty() {
+            return Ok(());
+        }
+        let skills = self.display_skills.entry(item_type.to_owned()).or_default();
+        for (line, skill) in found {
+            // Weapon types can show the same skill name with different gems, but not one type.
+            if skills
+                .get(&line)
+                .is_some_and(|previous| previous.game_id != skill.game_id)
+            {
+                return Err(format!("ambiguous display skill for {item_type}: {line}"));
+            }
+            skills.insert(line, skill);
+        }
+        Ok(())
     }
 }
 
@@ -223,6 +252,7 @@ impl BaseEmitter for Poe2Emitter<'_> {
         base.quality =
             (prepared.it_data.max_quality != 0.0).then_some(prepared.it_data.max_quality);
         base.granted_skills_have_no_reservation = implicits.no_reservation;
+        self.record_display_skills(&state.item_type, implicits.display_skills)?;
         base.weapon = weapon;
         base.armor = armor;
         base.flask = flask;
@@ -265,6 +295,7 @@ fn build_implicits(
     let described = describe_sorted_implicits(tables, stat_desc, &mod_keys)?;
     let mut implicit_lines = Vec::new();
     let mut implicit_mod_types = Vec::new();
+    let mut display_skills = Vec::new();
     for (_, mod_key, lines, mod_tags, is_unscalable) in described {
         for line in lines {
             while implicit_mod_types.len() < implicit_lines.len() {
@@ -278,14 +309,16 @@ fn build_implicits(
             implicit_lines.push(text);
             implicit_mod_types.push(mod_tags.clone());
         }
-        if let Some(skill_line) = display_skill_line(tables, mod_key)? {
-            implicit_lines.push(skill_line);
+        if let Some((skill_line, skill)) = display_skill(tables, mod_key)? {
+            implicit_lines.push(skill_line.clone());
+            display_skills.push((skill_line, skill));
         }
     }
     let no_reservation = append_inherent_skills(tables, row_idx, &mut implicit_lines)?;
     Ok(Poe2Implicits {
         text: (!implicit_lines.is_empty()).then(|| implicit_lines.join("\n")),
         mod_types: implicit_mod_types,
+        display_skills,
         no_reservation,
     })
 }
@@ -343,7 +376,10 @@ fn describe_sorted_implicits(
     Ok(described)
 }
 
-fn display_skill_line(tables: &Poe2Tables, mod_key: usize) -> Result<Option<String>, String> {
+fn display_skill(
+    tables: &Poe2Tables,
+    mod_key: usize,
+) -> Result<Option<(String, DisplaySkill)>, String> {
     let Some(display_row) = tables
         .display_by_mod
         .get(&mod_key)
@@ -360,9 +396,12 @@ fn display_skill_line(tables: &Poe2Tables, mod_key: usize) -> Result<Option<Stri
     else {
         return Ok(None);
     };
-    Ok(Some(format!(
-        "Grants Skill: {}",
-        col_str(gem_base, "Name")?
+    Ok(Some((
+        format!("Grants Skill: {}", col_str(gem_base, "Name")?),
+        DisplaySkill {
+            game_id: col_str(gem_base, "Id")?,
+            off_hand_only: col_bool(display_row, "OffHandOnly")?,
+        },
     )))
 }
 

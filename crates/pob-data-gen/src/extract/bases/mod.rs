@@ -18,5 +18,6 @@ mod tests;
 
 #[cfg(feature = "game-files")]
 pub use shared::{
-    BasesConfig, BasesSummary, ExtractedBases, extract_bases, extract_bases_from_files,
+    BasesConfig, BasesSummary, DisplaySkill, DisplaySkills, ExtractedBases, extract_bases,
+    extract_bases_from_files,
 };

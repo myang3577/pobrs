@@ -3,7 +3,7 @@
 pub(super) mod cli;
 mod poe1;
 mod poe2;
-mod pools;
+pub(super) mod pools;
 mod scalability;
 
 use std::collections::BTreeMap;

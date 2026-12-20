@@ -13,6 +13,21 @@ pub enum ExtractedTable {
     Bases,
     /// Item modifier pools and modifier value rules.
     Mods,
+    /// Game constants and per-level monster tables (upstream `Data/Misc.lua`).
+    Misc,
+    /// Names of the currency base items (upstream `Data/CurrencyNames.lua`).
+    CurrencyNames,
+    /// `PoE` 2 default attack skills by weapon class (upstream `Data/CharacterMeleeSkills.lua`).
+    CharacterMeleeSkills,
+    /// `PoE` 2 skills that equipment implicits grant (upstream
+    /// `Data/CharacterSkillDisplayMods.lua`).
+    CharacterSkillDisplayMods,
+    /// `PoE` 1 crafting bench modifiers (upstream `Data/ModMaster.lua`).
+    MasterMods,
+    /// `PoE` 2 runes and soul cores (upstream `Data/ModRunes.lua`).
+    Runes,
+    /// `PoE` 1 Viscera items (upstream `Data/Viscera.lua`).
+    Viscera,
     /// Skill cost resources (`Data/Costs.lua`).
     Costs,
     /// Unique item flavour text and `PoE` 2 origins (`Data/FlavourText.lua`).
@@ -43,6 +58,13 @@ impl ExtractedTable {
         match self {
             Self::Bases => "bases",
             Self::Mods => "mods",
+            Self::Misc => "misc",
+            Self::CurrencyNames => "currency_names",
+            Self::CharacterMeleeSkills => "character_melee_skills",
+            Self::CharacterSkillDisplayMods => "character_skill_display_mods",
+            Self::MasterMods => "master_mods",
+            Self::Runes => "runes",
+            Self::Viscera => "viscera",
             Self::Costs => "costs",
             Self::FlavourText => "flavour_text",
             Self::Essence => "essence",
@@ -56,22 +78,59 @@ impl ExtractedTable {
         }
     }
 
-    /// The only game that has the table, when the other game does not.
-    const fn only_game(self) -> Option<Game> {
+    /// The table with this name in the pins and ledgers.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|table| table.as_str() == name)
+    }
+
+    /// Whether the game has the table.
+    #[must_use]
+    pub const fn exists_in(self, game: Game) -> bool {
         match self {
-            Self::Enchantments | Self::ClusterJewels | Self::Crucible | Self::Tattoos => {
-                Some(Game::Poe1)
-            }
-            Self::LiquidEmotions => Some(Game::Poe2),
             Self::Bases
             | Self::Mods
+            | Self::Misc
+            | Self::CurrencyNames
             | Self::Costs
             | Self::FlavourText
             | Self::Essence
             | Self::Legion
-            | Self::StatDescriptions => None,
+            | Self::StatDescriptions => true,
+            Self::CharacterMeleeSkills
+            | Self::CharacterSkillDisplayMods
+            | Self::Runes
+            | Self::LiquidEmotions => matches!(game, Game::Poe2),
+            Self::MasterMods
+            | Self::Viscera
+            | Self::Enchantments
+            | Self::ClusterJewels
+            | Self::Crucible
+            | Self::Tattoos => matches!(game, Game::Poe1),
         }
     }
+
+    const ALL: [Self; 19] = [
+        Self::Bases,
+        Self::Mods,
+        Self::Misc,
+        Self::CurrencyNames,
+        Self::CharacterMeleeSkills,
+        Self::CharacterSkillDisplayMods,
+        Self::MasterMods,
+        Self::Runes,
+        Self::Viscera,
+        Self::Costs,
+        Self::FlavourText,
+        Self::Essence,
+        Self::LiquidEmotions,
+        Self::Enchantments,
+        Self::ClusterJewels,
+        Self::Crucible,
+        Self::Tattoos,
+        Self::Legion,
+        Self::StatDescriptions,
+    ];
 }
 
 /// Repository and game client pins for an upstream section.
@@ -123,6 +182,11 @@ pub fn parse_pins(text: &str) -> Result<BTreeMap<String, Pin>, String> {
 /// Rejects tables that the section's game does not have, and `legion`, which the export keeps
 /// from upstream.
 fn check_extracted_tables(section: &str, pin: &Pin) -> Result<(), String> {
+    let game = match section {
+        "poe1" => Game::Poe1,
+        "poe2" => Game::Poe2,
+        _ => return Ok(()),
+    };
     for &table in &pin.extracted_tables {
         if table == ExtractedTable::Legion {
             return Err(format!(
@@ -130,11 +194,9 @@ fn check_extracted_tables(section: &str, pin: &Pin) -> Result<(), String> {
                  use upstream's rows"
             ));
         }
-        if let Some(only) = table.only_game()
-            && only.as_str() != section
-        {
+        if !table.exists_in(game) {
             return Err(format!(
-                "{PINS_PATH}: [{section}] cannot enable {only}-only table {}",
+                "{PINS_PATH}: [{section}] extracts {}, which {game} does not have",
                 table.as_str()
             ));
         }
@@ -166,8 +228,18 @@ mod tests {
             "[poe2]\ncommit = 'c'\nextracted_tables = ['bases']",
             "[parity]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['bases']",
             "[other]\ncommit = 'c'",
+            "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = ['runes']",
+            "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['viscera']",
         ] {
             assert!(parse_pins(config).is_err(), "{config}");
         }
+    }
+
+    #[test]
+    fn table_names_round_trip() {
+        for table in ExtractedTable::ALL {
+            assert_eq!(ExtractedTable::from_name(table.as_str()), Some(table));
+        }
+        assert_eq!(ExtractedTable::from_name("skills"), None);
     }
 }

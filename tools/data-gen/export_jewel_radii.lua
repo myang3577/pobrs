@@ -1,7 +1,7 @@
 -- Exports the PoE 2 jewel radii (`data.jewelRadii["0_1"]` in `Modules/Data.lua`), with
 -- `PassiveTreeJewelDistanceMultiplier` (`Data/Misc.lua`) already applied to `inner` and `outer`.
 -- The `col` color code `^xRRGGBB` becomes `#rrggbb`.
--- Returns a function `(src, codec, array) -> jewel_radii_json`.
+-- Returns a function `(src, codec, array, load_data_file) -> jewel_radii_json`.
 
 local function data_literal(source, name)
 	local start = source:find("\n" .. name .. " = {", 1, true)
@@ -13,8 +13,8 @@ local function data_literal(source, name)
 	return chunk()
 end
 
-return function(src, codec, array)
-	local misc = dofile(src .. "/Data/Misc.lua")
+return function(src, codec, array, load_data_file)
+	local misc = load_data_file(src, "misc")
 	local multiplier = misc.gameConstants and misc.gameConstants["PassiveTreeJewelDistanceMultiplier"]
 	assert(type(multiplier) == "number" and multiplier > 0, "missing PassiveTreeJewelDistanceMultiplier")
 
