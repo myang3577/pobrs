@@ -4,6 +4,7 @@
 mod activity;
 mod agents;
 mod builds;
+mod builds_keys;
 mod header_controls;
 mod help;
 #[path = "../support/keys.rs"]
