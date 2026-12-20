@@ -120,8 +120,6 @@ tasks:
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe1:trade
-        vars:
-          POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe2:constants
       - task: export:poe2:display
         vars:
@@ -133,8 +131,6 @@ tasks:
         vars:
           POB2_DIR: "{{.POB2_DIR}}"
       - task: export:poe2:trade
-        vars:
-          POB2_DIR: "{{.POB2_DIR}}"
 
   export:poe1:constants:
     internal: true
