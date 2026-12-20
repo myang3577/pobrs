@@ -1,7 +1,8 @@
 //! The Atlas tree canvas: the `PoE` 1 Atlas passive tree in its art, with pan, zoom, fit, the
 //! hover tooltip, and the path preview of the owner. The owner keeps the allocation: it passes
-//! the allocated nodes, the choices, and the search matches, previews paths on hover, and
-//! receives a [`AtlasCanvasEvent::NodeClicked`] on each click of a node.
+//! the allocated nodes, the choices, and the search matches, previews paths on hover with a
+//! callback that owns its data, and receives a [`AtlasCanvasEvent::NodeClicked`] on each click
+//! of a node.
 
 mod data;
 mod pointer;
@@ -28,8 +29,9 @@ use crate::tabs::tree::canvas::{
 use crate::tabs::tree::tiles::warm;
 
 /// The unallocated nodes of the path to a node, from the allocated side to the node. Empty when
-/// the node is allocated or no path reaches it.
-pub type PathPreview = Box<dyn Fn(u32, &App) -> Vec<u32>>;
+/// the node is allocated or no path reaches it. The callback runs inside the update of the
+/// canvas, so it must not read an entity: it works on a snapshot that it owns.
+pub type PathPreview = Box<dyn Fn(u32) -> Vec<u32>>;
 
 /// What the owner of the canvas tells it to show.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -116,10 +118,12 @@ impl AtlasTreeCanvas {
         cx.notify();
     }
 
-    /// Previews on hover the path that `preview` returns for the hovered node.
+    /// Previews on hover the path that `preview` returns for the hovered node. `preview` owns
+    /// what it needs, such as an `Arc` of the allocation and the graph. The owner calls this
+    /// again when that snapshot changes.
     pub fn set_path_preview(
         &mut self,
-        preview: impl Fn(u32, &App) -> Vec<u32> + 'static,
+        preview: impl Fn(u32) -> Vec<u32> + 'static,
         cx: &mut Context<Self>,
     ) {
         self.path_preview = Some(Box::new(preview));

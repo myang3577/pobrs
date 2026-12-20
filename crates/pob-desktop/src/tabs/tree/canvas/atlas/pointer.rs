@@ -175,7 +175,7 @@ impl AtlasTreeCanvas {
         cx: &mut Context<Self>,
     ) {
         let path = match (hover, &self.path_preview) {
-            (Some((id, _)), Some(preview)) => preview(id, cx),
+            (Some((id, _)), Some(preview)) => preview(id),
             _ => Vec::new(),
         };
         self.pointer.hover = hover.map(|(node, window_position)| Hover {

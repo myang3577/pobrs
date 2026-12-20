@@ -7,8 +7,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    Entity, Modifiers, MouseButton, Pixels, Point as GpuiPoint, ScrollDelta, ScrollEvent,
-    TestAppContext, VisualTestContext, point, px,
+    AppContext, Entity, Modifiers, MouseButton, Pixels, Point as GpuiPoint, ScrollDelta,
+    ScrollEvent, TestAppContext, VisualTestContext, point, px,
 };
 use pob_data_gen::tree::atlas::AtlasTreeData;
 use pob_session::assets::AssetStore;
@@ -156,7 +156,7 @@ fn check_hovering_a_node_previews_the_path_and_shows_the_tooltip(
             ..AtlasMarks::default()
         };
         canvas.set_marks(marks, cx);
-        canvas.set_path_preview(move |id, _| vec![first, id], cx);
+        canvas.set_path_preview(move |id| vec![first, id], cx);
     });
     shown.hover(second)?;
     let (hover, path, length, tooltip) = shown.canvas.read_with(shown.cx, |canvas, _| {
@@ -181,6 +181,69 @@ fn check_hovering_a_node_previews_the_path_and_shows_the_tooltip(
         (canvas.hover_marks.hover, canvas.render_tooltip().is_none())
     });
     assert_eq!(cleared, (None, true));
+    Ok(())
+}
+
+/// An owner of the canvas that allocates a node on each click, as the Atlas tab does.
+struct Owner {
+    canvas: Entity<AtlasTreeCanvas>,
+    allocated: Vec<u32>,
+}
+
+#[gpui::test]
+fn the_owner_updates_the_canvas_while_a_node_is_hovered(cx: &mut TestAppContext) {
+    let result = check_the_owner_updates_the_canvas_while_a_node_is_hovered(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_the_owner_updates_the_canvas_while_a_node_is_hovered(
+    cx: &mut TestAppContext,
+) -> TestResult {
+    let mut shown = show(cx)?;
+    let (first, second) = shown.chain()?;
+    let canvas = shown.canvas.clone();
+    let owner = shown.cx.update(|_, cx| {
+        cx.new(|cx| {
+            cx.subscribe(
+                &canvas,
+                |owner: &mut Owner, _, event: &AtlasCanvasEvent, cx| {
+                    let AtlasCanvasEvent::NodeClicked(id) = *event;
+                    owner.allocated.push(id);
+                    // The owner is in its own update here. The canvas must not read it.
+                    let marks = AtlasMarks {
+                        allocated: owner.allocated.iter().copied().collect(),
+                        ..AtlasMarks::default()
+                    };
+                    let allocated = Arc::new(owner.allocated.clone());
+                    owner.canvas.update(cx, |canvas, cx| {
+                        canvas.set_marks(marks, cx);
+                        canvas
+                            .set_path_preview(move |id| [allocated.as_slice(), &[id]].concat(), cx);
+                    });
+                },
+            )
+            .detach();
+            Owner {
+                canvas: canvas.clone(),
+                allocated: vec![START],
+            }
+        })
+    });
+    shown.canvas.update(shown.cx, |canvas, cx| {
+        canvas.set_path_preview(|id| vec![id], cx);
+    });
+    shown.hover(first)?;
+    shown.click(first)?;
+    let (hover, path) = shown.canvas.read_with(shown.cx, |canvas, _| {
+        (canvas.hover_marks.hover, canvas.hover_marks.path.clone())
+    });
+    assert_eq!(hover, Some(first));
+    assert_eq!(path, [START, first, first]);
+    assert_eq!(
+        owner.read_with(shown.cx, |owner, _| owner.allocated.clone()),
+        [START, first]
+    );
+    shown.hover(second)?;
     Ok(())
 }
 
