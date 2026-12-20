@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Export the trade search data (trade stats of mods, pseudo stats, currency names) from a pinned
-# PoB repo via Docker. The currency names come from the game install when
-# docs/upstream-pins.toml extracts them.
+# PoB repo via Docker. The PoE 1 export loads the whole application for the stat descriptions.
+# The currency names come from the game install when docs/upstream-pins.toml extracts them.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -62,7 +62,8 @@ docker run --rm \
   -v "$OUT_DIR:/out:rw" \
   -v "$STAGE:/extracted:ro" \
   -w /pob/src \
-  -e "LUA_PATH=/pob/runtime/lua/?.lua;;" \
+  -e CI=true \
+  -e 'LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;' \
   -e "EXTRACTED_DIR=/extracted" \
   -e "POB_GAME=$GAME" \
   -e "POB_COMMIT=$COMMIT" \

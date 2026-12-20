@@ -11,7 +11,7 @@ use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
 
 use crate::shell::agents::notify_agent_change;
-use crate::support::app::{init_app, new_fixture, open_app_window, write_both_games};
+use crate::support::app::{init_app, new_fixture, offline, open_app_window, write_both_games};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -89,7 +89,7 @@ fn open_three(
     cx: &mut TestAppContext,
 ) -> Option<(DesktopFixture, Sessions, [TabWindow; 3])> {
     let fixture = new_fixture(label)?;
-    let sessions = init_app(&fixture, write_both_games(&fixture), cx);
+    let sessions = init_app(&fixture, write_both_games(&fixture), offline(), cx);
     let windows = std::array::from_fn(|_| TabWindow::open(cx));
     Some((fixture, sessions, windows))
 }

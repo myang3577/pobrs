@@ -33,9 +33,10 @@ impl ItemsTab {
             },
         );
         let page = item_page(&item.raw, &item.craft_state.base_name);
+        let trade = self.search_trade_entry(&item.raw, item.equipped_slot.clone(), cx);
         join_groups([
             vec![edit],
-            vec![copy, share],
+            vec![copy, share, trade],
             vec![wiki_entry(build.game, page)],
         ])
     }

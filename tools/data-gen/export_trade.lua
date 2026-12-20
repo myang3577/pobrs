@@ -1,7 +1,8 @@
 -- Exports the trade search data of upstream as JSON: the trade stats of each mod with their value
 -- ranges per item category (`Data/QueryMods.lua`), the pseudo stats of the trade site
 -- (`Data/TradeSiteStats.lua`), and the names of the currency base items
--- (`Data/CurrencyNames.lua`, or its table extracted from the game files).
+-- (`Data/CurrencyNames.lua`, or its table extracted from the game files). The PoE 1 export adds the
+-- group `PearlOfTsoatha`: the support gems of that ring, which upstream makes in code.
 -- Run inside the pobrs-lua-parity Docker image (see export_trade.sh):
 --   POB_GAME=poe1 POB_COMMIT=<sha> POB_SRC=/pob/src TRADE_OUT=/out/trade-poe1.json \
 --     luajit /tools/export_trade.lua
@@ -78,6 +79,35 @@ local function query_mod(key, entry)
 	})
 end
 
+-- The support gems that Pearl of Tsoatha grants as query mods of rings with the value 1, as
+-- `TradeQueryGenerator:ExecuteQuery` makes them (PoE 1). The trade site has one option stat for
+-- each socket slot and support gem, and the stat descriptions give its mod line.
+local PEARL_STAT_HASH = "4089743927"
+local function pearl_mods()
+	-- The stat descriptions need the whole application.
+	dofile("HeadlessWrapper.lua")
+	local supports = dofile(src .. "/Data/PearlSupports.lua")
+	local entries = {}
+	for slot = 1, 4 do
+		for support = 1, #supports do
+			local stats = {
+				local_pearl_random_support_gem_2_level = 20,
+				local_pearl_random_support_gem_2_slot_index = slot,
+				local_pearl_random_support_gem_2_index = support,
+			}
+			local text = table.concat(data.describeStats(stats, "stat_descriptions"), " ")
+			local id = string.format("explicit.stat_%s|%d|%d", PEARL_STAT_HASH, slot, support)
+			local key = string.format("%d_%03d", slot, support)
+			entries[#entries + 1] = str(key) .. ":" .. obj({
+				{ "trade_id", str(id) },
+				{ "text", str(text) },
+				{ "ranges", "{" .. str("Ring") .. ":[1,1]}" },
+			})
+		end
+	end
+	return "{" .. table.concat(entries, ",") .. "}"
+end
+
 local function query_mods()
 	local mods = dofile(src .. "/Data/QueryMods.lua")
 	local groups = {}
@@ -86,9 +116,16 @@ local function query_mods()
 		for _, key in ipairs(sorted_string_keys(mods[mod_type])) do
 			entries[#entries + 1] = str(key) .. ":" .. query_mod(key, mods[mod_type][key])
 		end
-		groups[#groups + 1] = str(mod_type) .. ":{" .. table.concat(entries, ",") .. "}"
+		groups[mod_type] = "{" .. table.concat(entries, ",") .. "}"
 	end
-	return "{" .. table.concat(groups, ",") .. "}"
+	if game == "poe1" then
+		groups.PearlOfTsoatha = pearl_mods()
+	end
+	local parts = {}
+	for _, mod_type in ipairs(sorted_string_keys(groups)) do
+		parts[#parts + 1] = str(mod_type) .. ":" .. groups[mod_type]
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
 end
 
 local function pseudo_stats()

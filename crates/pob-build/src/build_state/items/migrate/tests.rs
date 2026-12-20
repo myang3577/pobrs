@@ -181,3 +181,48 @@ fn a_new_poe2_armor_takes_the_runes_and_the_sockets_of_the_worn_one() -> TestRes
     );
     Ok(())
 }
+
+#[test]
+fn trade_listings_copy_keep_or_lose_the_anoint_and_the_eldritch_implicits() -> TestResult {
+    use super::listing_text;
+    use crate::trade::{TradeModsMode, TradeResultMods};
+
+    let state = poe1_state(&[("Amulet", ANOINTED), ("Helmet", ELDRITCH)])?;
+    let doc = state.active_build_ref()?;
+    let data = &state.game_data(Game::Poe1).ok_or("no game data")?.data;
+    let mods = |anoints, added| TradeResultMods { anoints, added };
+    let (copy, keep, remove) = (
+        TradeModsMode::CopyCurrent,
+        TradeModsMode::Keep,
+        TradeModsMode::Remove,
+    );
+    let amulet = "Rarity: RARE\nNew Charm\nAmber Amulet\nImplicits: 1\n{enchant}Allocates Juggernaut\n+30 to maximum Life";
+    let text = |text, slot, anoints, added| {
+        listing_text(doc, data, text, Some(slot), mods(anoints, added))
+    };
+    // Copy replaces the anoint of the listing with the anoint of the worn amulet.
+    assert_eq!(
+        text(amulet, "Amulet", copy, keep),
+        "Rarity: RARE\nNew Charm\nAmber Amulet\nImplicits: 1\n{enchant}Allocates Heavy Buffer\n+30 to maximum Life"
+    );
+    assert_eq!(text(amulet, "Amulet", keep, keep), amulet);
+    assert_eq!(
+        text(amulet, "Amulet", remove, keep),
+        "Rarity: RARE\nNew Charm\nAmber Amulet\nImplicits: 0\n+30 to maximum Life"
+    );
+    let helmet = "Rarity: RARE\nNew Hat\nIron Hat\nSearing Exarch Item\nImplicits: 1\n\
+                  5% increased Global Physical Damage\n+40 to maximum Life";
+    assert_eq!(
+        text(helmet, "Helmet", keep, remove),
+        "Rarity: RARE\nNew Hat\nIron Hat\nSearing Exarch Item\nImplicits: 0\n+40 to maximum Life"
+    );
+    let copied = text(helmet, "Helmet", keep, copy);
+    assert!(
+        copied.contains(
+            "Implicits: 2\n{implicit}10% increased Fire Damage\n{implicit}+5% to Cold Resistance"
+        ),
+        "{copied}"
+    );
+    assert!(!copied.contains("Global Physical Damage"), "{copied}");
+    Ok(())
+}

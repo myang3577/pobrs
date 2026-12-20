@@ -49,6 +49,7 @@ pob-data-gen.workspace = true
 pob-format.workspace = true
 pob-mcp.workspace = true
 pob-session.workspace = true
+pob-trade.workspace = true
 pob-tree-model.workspace = true
 rubigo.workspace = true
 rustc-hash.workspace = true

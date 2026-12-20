@@ -10,8 +10,8 @@ use rubigo::{Button, TextArea, Theme};
 
 use super::{GenerationScoped, ModalContext, TargetSlot, cancel_modal_button, closeable_modal};
 #[cfg(test)]
-pub(crate) use crate::dialogs::note_markup::wrap_selection;
-use crate::dialogs::note_markup::{render_color_markup_row, render_font_markup_row};
+pub(crate) use crate::dialogs::planner_note::markup::wrap_selection;
+use crate::dialogs::planner_note::markup::{render_color_markup_row, render_font_markup_row};
 
 /// Open note modal target.
 #[derive(Debug, Clone, PartialEq, Eq)]
