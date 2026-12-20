@@ -6,11 +6,19 @@ use gpui::{
 };
 use rubigo::{Button, FocusNext, FocusPrevious, Modal, Select, SelectEntry, TextInput};
 
+/// Whether the window draws the input outside the modal.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OutsideInput {
+    Drawn,
+    Gone,
+}
+
 struct Harness {
     outside_input: Entity<TextInput>,
     modal_input: Entity<TextInput>,
     modal_select: Entity<Select>,
     modal_open: bool,
+    outside_input_state: OutsideInput,
     close_on_escape: bool,
     focus_modal_input: bool,
     outside_clicks: usize,
@@ -31,6 +39,7 @@ impl Harness {
                 .selected(Some(0))
             }),
             modal_open: false,
+            outside_input_state: OutsideInput::Drawn,
             close_on_escape: true,
             focus_modal_input: false,
             outside_clicks: 0,
@@ -58,7 +67,9 @@ impl Render for Harness {
                         cx.notify();
                     })),
             )
-            .child(div().w(px(160.)).child(self.outside_input.clone()))
+            .when(self.outside_input_state == OutsideInput::Drawn, |el| {
+                el.child(div().w(px(160.)).child(self.outside_input.clone()))
+            })
             .when(self.modal_open, |el| {
                 el.child(
                     Modal::new("test-modal", "Confirm")
@@ -157,6 +168,22 @@ fn modal_focuses_its_initial_focus_and_restores_the_earlier_focus(cx: &mut TestA
     cx.simulate_keystrokes("escape");
     assert!(!view.read_with(cx, |v, _| v.modal_open));
     assert!(is_focused(&outside, cx));
+}
+
+#[gpui::test]
+fn modal_does_not_restore_focus_to_an_element_that_is_gone(cx: &mut TestAppContext) {
+    let (view, outside, cx) = open_modal_window(cx);
+    show_modal(&view, true, cx);
+    view.update(cx, |this, cx| {
+        this.outside_input_state = OutsideInput::Gone;
+        cx.notify();
+    });
+    cx.run_until_parked();
+
+    // The input keeps its focus handle, but the window does not draw it, so it takes no keys.
+    cx.simulate_keystrokes("escape");
+    assert!(!view.read_with(cx, |v, _| v.modal_open));
+    assert!(!is_focused(&outside, cx));
 }
 
 #[gpui::test]

@@ -194,8 +194,8 @@ impl BuildsModal {
 
     /// Cancels the active inline form and returns focus to the list.
     pub fn cancel_pending(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.pending = None;
-        if self.selected.is_some() {
+        // The focus was in the form, which goes away; without it, the keys leave the dialog.
+        if self.pending.take().is_some() || self.selected.is_some() {
             window.focus(&self.list_handles.focus, cx);
         }
         cx.notify();
@@ -359,9 +359,11 @@ impl BuildsModal {
                         Ok(list) => {
                             this.list = list;
                             this.list_from_mutation = true;
-                            this.pending = None;
+                            let form_closed = this.pending.take().is_some();
                             this.selected = next_selection;
-                            if this.selected.is_some() {
+                            // The focus was in a closed form; without it, the keys leave the
+                            // dialog.
+                            if form_closed || this.selected.is_some() {
                                 window.focus(&this.list_handles.focus, cx);
                             }
                         }

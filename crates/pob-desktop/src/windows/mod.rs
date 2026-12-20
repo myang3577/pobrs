@@ -17,7 +17,7 @@ pub(crate) mod user_folder;
 pub mod welcome;
 pub(crate) mod window_tabs;
 
-pub use agents::serve_agents;
+pub use agents::{McpEndpointStatus, default_endpoint_url, serve_agents};
 pub(crate) use quit::QuitAnswer;
 pub use quit::is_quitting;
 

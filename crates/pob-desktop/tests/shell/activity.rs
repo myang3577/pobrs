@@ -1,75 +1,32 @@
-//! What a window shows of agents: its session ID and build name in the title, and the last agent
-//! change in its header until the next change. A user edit tells the sessions too.
+//! Agent activity in a window: window title names the session, each agent change shows a short
+//! per-window toast whose View button opens the Agent tab, and the Agent tab lists agent edits
+//! newest-first with their label, time, and sidebar stat changes.
 
-use gpui::{TestAppContext, VisualTestContext, px, size};
+use gpui::{Modifiers, TestAppContext};
+use pob_desktop::TabId;
+use pob_desktop::tabs::agent::AgentTab;
 use pob_session::edit::build_edits::BuildEdit;
 use pob_session::{ChangeSource, SessionChange, Sessions};
+use rubigo::Toasts;
 
 use crate::agents::{AgentWindow, notify_agent_change, open_agent_window};
 use crate::support::{init_app, new_fixture, write_both_games};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-const STATUS_LINE: &str = "header-agent-activity";
-
-/// The header controls next to which the status line shows.
-const HEADER_CONTROLS: [&str; 9] = [
-    "game-poe1",
-    "game-poe2",
-    "header-builds",
-    "header-save",
-    "header-save-as",
-    "header-undo",
-    "header-redo",
-    "header-build-name",
-    "header-level-mode",
-];
-
-const LONG_LABEL: &str = "Allocate 24 passive nodes on the path to Resolute Technique, then equip \
-    the two-handed axe of the clipboard and set the level of the main skill gem to 21";
-
 #[gpui::test]
-fn a_window_names_its_session_and_shows_the_last_agent_change(cx: &mut TestAppContext) {
+fn agent_changes_show_a_toast_and_appear_in_the_agent_tab(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("agent_activity") else {
         return;
     };
     let sessions = init_app(&fixture, write_both_games(&fixture), cx);
-    let result = show_agent_activity(&sessions, cx);
+    let result = check_agent_activity(&sessions, cx);
     assert!(result.is_ok(), "{result:?}");
 }
 
-/// Asserts that the status line of a long label is at most its maximum width and is clear of
-/// each header control. The app sets no minimum window size, so it checks the default window
-/// width and a narrow width, at which the status line and the build name are at their minimum
-/// widths.
-fn assert_status_line_fits(visual: &mut VisualTestContext) -> TestResult {
-    for width in [1280., 800.] {
-        visual.simulate_resize(size(px(width), px(800.)));
-        visual.refresh()?;
-        let line = visual.debug_bounds(STATUS_LINE).ok_or("no status line")?;
-        assert!(
-            line.size.width <= px(280.),
-            "the status line is {line:?} at {width}"
-        );
-        for control in HEADER_CONTROLS {
-            let bounds = visual.debug_bounds(control).ok_or(control)?;
-            assert!(
-                !line.intersects(&bounds),
-                "the status line {line:?} covers {control} {bounds:?} at {width}"
-            );
-        }
-    }
-    Ok(())
-}
-
-/// Whether the window draws the status line of agents.
-fn shows_status_line(visual: &mut VisualTestContext) -> Result<bool, Box<dyn std::error::Error>> {
-    visual.refresh()?;
-    Ok(visual.debug_bounds(STATUS_LINE).is_some())
-}
-
-fn show_agent_activity(sessions: &Sessions, cx: &mut TestAppContext) -> TestResult {
+fn check_agent_activity(sessions: &Sessions, cx: &mut TestAppContext) -> TestResult {
     let AgentWindow {
+        app,
         controller,
         visual,
         session,
@@ -78,26 +35,90 @@ fn show_agent_activity(sessions: &Sessions, cx: &mut TestAppContext) -> TestResu
         visual.window_title().as_deref(),
         Some("New Marauder build · w1")
     );
-    assert!(!shows_status_line(visual)?, "no agent changed the build");
+    assert!(controller.read_with(visual, |c, _| c.agent_activity().is_empty()));
 
     session.save_build("Agent Build")?;
-    notify_agent_change(&session, "save_build");
+    notify_agent_change(&session, "save_build", Vec::new());
     visual.run_until_parked();
     assert_eq!(visual.window_title().as_deref(), Some("Agent Build · w1"));
+
     let expected = session.revision()?;
-    session.apply_edits(&[BuildEdit::SetLevel { level: 42 }], expected)?;
-    notify_agent_change(&session, "Level 42");
+    let applied = session.apply_edits(&[BuildEdit::SetLevel { level: 42 }], expected)?;
+    assert!(
+        !applied.changes.is_empty(),
+        "level edit produces sidebar stat changes"
+    );
+    notify_agent_change(&session, "Level 42", applied.changes);
     visual.run_until_parked();
     assert_eq!(visual.window_title().as_deref(), Some("• Agent Build · w1"));
-    let activity = controller.read_with(visual, |controller, _| {
-        controller.agent_activity().map(str::to_owned)
-    });
-    assert_eq!(activity.as_deref(), Some("Level 42"));
-    assert!(shows_status_line(visual)?);
-    notify_agent_change(&session, LONG_LABEL);
-    visual.run_until_parked();
-    assert_status_line_fits(visual)?;
 
+    // Toast shows the latest agent change and replaces the earlier one.
+    let window_id = visual.update(|window, _| window.window_handle().window_id());
+    let messages = visual.update(|_, cx| Toasts::messages(window_id, cx));
+    assert_eq!(messages.len(), 1);
+    assert_eq!(messages[0].as_ref(), "Agent: Level 42");
+
+    // Clicking View on the toast opens the Agent tab and dismisses the toast.
+    visual.refresh()?;
+    let view_btn = visual
+        .debug_bounds("toast-action-2")
+        .ok_or("toast View button should be rendered")?;
+    visual.simulate_click(view_btn.center(), Modifiers::none());
+    visual.run_until_parked();
+    assert_eq!(
+        app.read_with(visual, |app, _| app.active_tab()),
+        Some(TabId::Agent)
+    );
+    assert!(
+        visual
+            .update(|_, cx| Toasts::messages(window_id, cx))
+            .is_empty(),
+        "View dismisses the toast"
+    );
+
+    // Agent tab lists newest first with label, time, and stat changes.
+    let entries = controller.read_with(visual, |c, _| c.agent_activity().to_vec());
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].label, "Level 42");
+    assert_ne!(entries[0].time, "");
+    assert_ne!(entries[0].changes, [] as [pob_build::PreviewStatDelta; 0]);
+    assert_eq!(entries[1].label, "save_build");
+    assert_eq!(entries[1].changes, [] as [pob_build::PreviewStatDelta; 0]);
+
+    visual.refresh()?;
+    assert!(visual.debug_bounds("agent-session-id").is_some());
+    assert!(visual.debug_bounds("agent-activity-0").is_some());
+    assert!(visual.debug_bounds("agent-activity-deltas-0").is_some());
+    assert!(visual.debug_bounds("agent-activity-1").is_some());
+
+    // Copy buttons put Claude Code and Cursor setup lines on the clipboard.
+    let claude_copy = visual
+        .debug_bounds("agent-copy-claude")
+        .ok_or("Claude Code copy button")?;
+    visual.simulate_click(claude_copy.center(), Modifiers::none());
+    visual.run_until_parked();
+    assert_eq!(
+        visual
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .as_deref(),
+        Some(AgentTab::claude_code_command("http://127.0.0.1:7627/mcp").as_str())
+    );
+
+    let cursor_copy = visual
+        .debug_bounds("agent-copy-cursor")
+        .ok_or("Cursor copy button")?;
+    visual.simulate_click(cursor_copy.center(), Modifiers::none());
+    visual.run_until_parked();
+    assert_eq!(
+        visual
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .as_deref(),
+        Some(AgentTab::cursor_config("http://127.0.0.1:7627/mcp").as_str())
+    );
+
+    // A user edit emits ChangeSource::User and keeps the in-memory activity log intact.
     let changes = sessions.changes();
     controller.update(visual, |controller, cx| {
         controller.run_edit(|session| session.update_notes("User notes".to_owned()), cx);
@@ -110,10 +131,10 @@ fn show_agent_activity(sessions: &Sessions, cx: &mut TestAppContext) -> TestResu
             source: ChangeSource::User,
         }
     );
-    let activity = controller.read_with(visual, |controller, _| {
-        controller.agent_activity().map(str::to_owned)
-    });
-    assert_eq!(activity, None, "a user edit ends the status line");
-    assert!(!shows_status_line(visual)?);
+    assert_eq!(
+        controller.read_with(visual, |c, _| c.agent_activity().len()),
+        2,
+        "user edits keep the window's agent activity log"
+    );
     Ok(())
 }

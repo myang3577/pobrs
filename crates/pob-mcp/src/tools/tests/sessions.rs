@@ -77,7 +77,8 @@ fn an_opened_build_is_a_change_of_the_new_session() -> TestResult {
         SessionChange::Build {
             id,
             source: ChangeSource::Agent {
-                label: "open_session".to_owned()
+                label: "open_session".to_owned(),
+                changes: Vec::new(),
             },
         }
     );

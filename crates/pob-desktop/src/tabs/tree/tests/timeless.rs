@@ -66,14 +66,16 @@ fn finder_button_opens_a_dialog_that_blocks_the_whole_window(cx: &mut TestAppCon
         click_finder_button(&mut opened)?;
         assert!(opened.app.read_with(opened.cx, DesktopApp::has_open_modal));
 
-        // The backdrop covers the header: its game switch does not respond.
-        let selector: &'static str = Box::leak(format!("game-{}", Game::Poe2).into_boxed_str());
+        // The backdrop covers the header: its game select does not open.
         let switch = opened
             .cx
-            .debug_bounds(selector)
-            .ok_or("the header shows no game switch")?;
+            .debug_bounds("header-game")
+            .ok_or("the header shows no game select")?;
         opened.cx.simulate_click(switch.center(), Modifiers::none());
         settle(opened.cx);
+        assert!(!opened.app.read_with(opened.cx, |app, cx| {
+            app.header().read(cx).game_select().read(cx).is_open()
+        }));
         assert_eq!(
             opened
                 .session

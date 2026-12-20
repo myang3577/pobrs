@@ -116,7 +116,7 @@ impl Tools {
         }
         // The session opened with a new build, which the opened build replaced.
         if !matches!(from, BuildSource::New(_)) {
-            super::agent_changed(&session, "open_session");
+            super::agent_changed(&session, "open_session", Vec::new());
         }
         self.entry(id)
     }

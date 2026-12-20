@@ -118,10 +118,12 @@ flowchart TD
     the Summary view of the Compare tab that differ. It does not add a build to the Compare tab of
     the session.
   - `Sessions` sends a `SessionChange` to its receivers when a session opens or closes. Each
-    write of an agent calls `BuildSession::notify_change` with `ChangeSource::Agent` and a label,
-    and each queued window operation that changes the build calls it with `ChangeSource::User`.
-    After an agent change, the desktop app reads the build of that window again through its
-    `SessionController` queue and shows the label in the header until the next change.
+    write of an agent calls `BuildSession::notify_change` with `ChangeSource::Agent` (carrying the
+    label and sidebar stat changes), and each queued window operation that changes the build calls
+    it with `ChangeSource::User`. After an agent change, the desktop app refreshes that window's
+    build through its `SessionController` queue, records the entry in the window's in-memory Agent
+    tab activity log, and shows a short per-window `Agent: <label> · View` toast whose `View`
+    action opens the Agent tab.
   - The resource `pobrs://session/<id>/build.xml` of each open session is its build XML. A change
     of a build sends a resource update, and a session that opens or closes sends a resource list
     change. A client with a connection (protocol before 2026-07-28) subscribes with
@@ -236,8 +238,11 @@ flowchart TD
       the tab.
   - An agent never switches tabs or moves the view of a window.
   - The app starts the `pob-mcp` endpoint at launch and stops it at quit, in development and
-    release builds alike. When the port is in use, the app runs without it and the first window
-    shows a toast with the port. `Sessions` records which window is active, for `list_sessions`.
+    release builds alike. The Agent tab shows the endpoint URL, listening status or bind error,
+    Claude Code and Cursor setup lines with copy buttons, the window's session ID, and the
+    in-memory activity log of agent changes. When the port is in use, the app runs without it, the
+    Agent tab shows the bind error, and the first window shows a toast with the port. `Sessions`
+    records which window is active, for `list_sessions`.
   - Single instance: the first process locks `instance.lock` in the app data directory, listens on
     a loopback port, and writes the port and a random token to `instance.json`. On Unix, only the
     owner can read that file. A later launch sends its links and the token to that port and exits.
@@ -413,8 +418,9 @@ Implemented:
   offense and defense calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
 - **Desktop app**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-session`). It has
-  the Import/Export Build, Notes, Configuration, Tree, Skills, Items, Calcs, Party, and Compare
-  tabs, the sidebar stat list of upstream with its breakdowns, saved builds, and undo and redo.
+  the Import/Export Build, Notes, Agent, Configuration, Tree, Skills, Items, Calcs, Party, and
+  Compare tabs, the sidebar stat list of upstream with its breakdowns, saved builds, and undo and
+  redo.
 - **Passive tree**: `pob-tree-model` geometry and tiled CPU rasterizer in `pob-desktop` with search
   and keyboard navigation, PoE 1 cluster jewel subgraphs, PoE 2 weapon-set allocation, a node power
   heatmap, and anoint and timeless jewel annotations.

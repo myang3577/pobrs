@@ -6,4 +6,5 @@ mod lifecycle;
 mod menus;
 #[cfg(target_os = "macos")]
 mod native_tabs;
+mod nested_dialogs;
 mod tab_bar;

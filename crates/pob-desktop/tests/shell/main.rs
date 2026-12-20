@@ -5,7 +5,7 @@ mod activity;
 mod agents;
 mod builds;
 mod crash;
-mod header_controls;
+mod header;
 mod help;
 #[path = "../support/keys.rs"]
 mod keys;
