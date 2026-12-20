@@ -57,6 +57,8 @@ pub enum ExtractedTable {
     BossSkills,
     /// Hand-written global skill stat mappings (`Data/SkillStatMap.lua`).
     SkillStatMap,
+    /// Trade query modifiers and pseudo stats (`Data/QueryMods.lua`, `Data/TradeSiteStats.lua`).
+    Trade,
 }
 
 impl ExtractedTable {
@@ -87,6 +89,7 @@ impl ExtractedTable {
             Self::Minions => "minions",
             Self::BossSkills => "boss_skills",
             Self::SkillStatMap => "skill_stat_map",
+            Self::Trade => "trade",
         }
     }
 
@@ -111,7 +114,8 @@ impl ExtractedTable {
             | Self::StatDescriptions
             | Self::Skills
             | Self::Minions
-            | Self::SkillStatMap => true,
+            | Self::SkillStatMap
+            | Self::Trade => true,
             Self::CharacterMeleeSkills
             | Self::CharacterSkillDisplayMods
             | Self::Runes
@@ -126,7 +130,7 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 23] = [
+    const ALL: [Self; 24] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
@@ -150,6 +154,7 @@ impl ExtractedTable {
         Self::Minions,
         Self::BossSkills,
         Self::SkillStatMap,
+        Self::Trade,
     ];
 }
 

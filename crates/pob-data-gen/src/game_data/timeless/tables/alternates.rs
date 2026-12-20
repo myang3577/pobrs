@@ -22,6 +22,8 @@ pub struct AlternatePassive {
     pub index: u32,
     /// The passive id (`Id`), for example `vaal_notable_random_offense`.
     pub id: String,
+    /// The passive name (`Name`), for example `Might of the Vaal`.
+    pub name: String,
     /// The jewel type (the row of `AlternateTreeVersions`).
     pub jewel_type: u32,
     /// The kinds of passive it replaces (`PassiveType`).

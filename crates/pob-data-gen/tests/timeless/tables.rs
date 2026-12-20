@@ -38,6 +38,7 @@ pub(super) fn tables() -> AlternateTables {
         let passive = |offset, kinds, stats, additions| AlternatePassive {
             index: first + offset,
             id: format!("passive_{}", first + offset),
+            name: format!("Passive {}", first + offset),
             jewel_type,
             passive_kinds: kinds,
             stat_count: 2,

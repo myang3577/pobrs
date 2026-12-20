@@ -321,10 +321,11 @@ const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.js
     data-parity-boss-skills poe1 <install> <client-build> <data-src> <upstream.json> \
     <ledger-dir> <repo-root> | \
     data-parity-<enchantments|cluster-jewels|crucible|tattoos|legion> <poe1|poe2> \
-    <install> <client-build> <upstream.json> <ledger-dir> <repo-root> | export-timeless \
-    <Content.ggpk or Steam folder> <client-build> <data.json> <game-data.json> \
-    <out-timeless-dir> | check-timeless <Content.ggpk or Steam folder> \
-    <client-build> <data.json> <committed-timeless-dir> \
+    <install> <client-build> <upstream.json> <ledger-dir> <repo-root> | export-legion \
+    <poe1|poe2> <Content.ggpk or Steam folder> <client-build> <out-legion.json> | export-timeless \
+    <Content.ggpk or Steam folder> <client-build> <data.json> <legion.json> <game-data.json> \
+    <out-timeless-dir> <out-index.json> | check-timeless <Content.ggpk or Steam folder> \
+    <client-build> <data.json> <legion.json> <committed-timeless-dir> \
     <committed-game-data.json> <scratch-dir> | export-display <poe1|poe2> \
     <pins.toml> <data-src> <out.json> | export-constants <poe1|poe2> <pins.toml> \
     <Content.ggpk or Steam folder> <data-src> <out.json> | merge-rule-tables \

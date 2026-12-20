@@ -7,6 +7,7 @@ use pob_core::Game;
 use serde_json::{Value, json};
 
 use super::data_files::cli::dispatch_data_file_cli;
+use super::data_files::trade::cli::dispatch_trade_cli;
 use super::data_parity::mods::check_mods_parity;
 use super::data_parity::small::{
     check_costs_parity, check_essence_parity, check_flavour_text_parity,
@@ -467,7 +468,8 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
         _ => dispatch_merge_cli(args)
             .or_else(|| dispatch_data_file_cli(args))
             .or_else(|| dispatch_skills_cli(args))
-            .or_else(|| dispatch_monsters_cli(args)),
+            .or_else(|| dispatch_monsters_cli(args))
+            .or_else(|| dispatch_trade_cli(args)),
     }
 }
 

@@ -1,4 +1,5 @@
 [tools]
+"aqua:linebender/resvg" = { version = "0.51.0", os = ["macos"] }
 "cargo:cargo-packager" = { version = "0.11.8", locked = true }
 "github:myang3577/repoctl" = "0.0.51"
 rust = { version = "1.100.1", components = "clippy,rustfmt" }

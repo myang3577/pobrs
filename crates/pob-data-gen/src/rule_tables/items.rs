@@ -92,3 +92,14 @@ pub(super) fn renamed_bases(dir: &Path) -> Result<Value, String> {
     let renamed: BTreeMap<String, String> = read_toml(&dir.join("renamed_bases.toml"))?;
     Ok(json!(renamed))
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DropOnly {
+    pub(crate) delve: BTreeMap<String, Vec<String>>,
+    pub(crate) incursion: BTreeMap<String, Vec<String>>,
+}
+
+/// Reads `data-src/poe1/drop_only.toml`.
+pub(crate) fn read_drop_only(dir: &Path) -> Result<DropOnly, String> {
+    read_toml(&dir.join("drop_only.toml"))
+}

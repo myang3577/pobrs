@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 
-pub(in super::super) fn test_ring_base(
+pub(in crate::extract) fn test_ring_base(
     id: &str,
     name: &str,
     req_level: u32,
