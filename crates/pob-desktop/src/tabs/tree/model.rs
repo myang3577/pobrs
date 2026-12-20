@@ -6,18 +6,16 @@ use pob_core::Game;
 use pob_data_gen::game_data::JewelRadiusDef;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_session::views::override_views::NodeOverrideView;
-use pob_session::views::tree::nodes::{AttributeOptionView, TreeNodeKind, TreeNodeView};
+use pob_session::views::tree::nodes::{AttributeOptionView, TreeNodeView};
+use pob_session::views::tree::paths::{BuildPaths, PathSources};
 use pob_session::views::tree::{TattooView, TreeNodeViews, tree_node_views};
 use pob_session::{BuildSession, BuildView, SessionError};
 use pob_tree_model::art::{ImageId, TreeArt};
 use pob_tree_model::color::Rgba;
-use pob_tree_model::geometry::{Point, Size};
-use pob_tree_model::layout::{ClusterGraph, GraphNode, NodeStyle, NodeTextOverride, TreeGraph};
-use pob_tree_model::overlay::{
-    AnnotationIndex, FixedJewelRadii, SpecCompare, WeaponSetNodes, socket_radii,
-};
-use pob_tree_model::path::UnconnectedNodes;
-use pob_tree_model::scene::{BuildMarks, NodeSet};
+use pob_tree_model::geometry::Size;
+use pob_tree_model::layout::{ClusterGraph, TreeGraph};
+use pob_tree_model::overlay::{AnnotationIndex, FixedJewelRadii, SpecCompare, socket_radii};
+use pob_tree_model::scene::BuildMarks;
 use rustc_hash::FxHashMap;
 
 use super::raster::ArtPixmaps;
@@ -182,32 +180,6 @@ pub(crate) struct BuildTree {
     pub(crate) overrides: FxHashMap<u32, NodeOverrideView>,
 }
 
-fn node_style(kind: TreeNodeKind) -> NodeStyle {
-    match kind {
-        TreeNodeKind::Normal => NodeStyle::Normal,
-        TreeNodeKind::Notable => NodeStyle::Notable,
-        TreeNodeKind::Keystone => NodeStyle::Keystone,
-        TreeNodeKind::Mastery => NodeStyle::Mastery,
-        TreeNodeKind::Socket => NodeStyle::Socket,
-        TreeNodeKind::Start => NodeStyle::Start,
-    }
-}
-
-fn cluster_node(view: &TreeNodeView) -> GraphNode {
-    GraphNode {
-        name: view.name.clone(),
-        ascendancy_name: view.ascendancy_name.clone(),
-        stats: view.stats.clone(),
-        icon: view.icon.clone(),
-        inactive_icon: view.inactive_icon.clone(),
-        active_icon: view.active_icon.clone(),
-        active_effect_image: view.active_effect_image.clone(),
-        node_overlay: view.node_overlay.clone(),
-        connection_art: view.connection_art.clone(),
-        ..GraphNode::new(view.id, node_style(view.kind), Point::new(view.x, view.y))
-    }
-}
-
 impl BuildTree {
     /// The tree of `data` as `build` shows it. Without a build of the game of the tree, the
     /// tree shows without marks.
@@ -221,40 +193,20 @@ impl BuildTree {
                 overrides: FxHashMap::default(),
             };
         };
-        let allocated: NodeSet = build.allocated_nodes.iter().copied().collect();
-        let cluster = ClusterGraph {
-            nodes: build.cluster_graph.nodes.iter().map(cluster_node).collect(),
-            edges: build
-                .cluster_graph
-                .edges
-                .iter()
-                .map(|&[from, to]| (from, to))
-                .collect(),
+        let paths = BuildPaths::new(&data.graph, &PathSources::of(build));
+        let base_marks = BuildMarks {
+            allocated: paths.allocated,
+            weapon_sets: paths.weapon_sets,
+            unconnected: paths.unconnected,
+            ..build_marks(data, build, &paths.cluster)
         };
-        let choices: Vec<NodeTextOverride> = build
-            .node_overrides
-            .iter()
-            .map(|view| NodeTextOverride {
-                node_id: view.node_id,
-                name: view.name.clone(),
-                icon: view.icon.clone(),
-                active_effect_image: view.active_effect_image.clone(),
-                stats: view.stats.clone(),
-                variant_effect_id: view.variant_effect_id,
-            })
-            .collect();
-        let graph = data
-            .graph
-            .with_cluster(&cluster)
-            .with_choices(&allocated, &choices);
-        let base_marks = build_marks(data, build, allocated, &cluster, &graph);
         let overrides = build
             .node_overrides
             .iter()
             .map(|ov| (ov.node_id, ov.clone()))
             .collect();
         Self {
-            graph: Arc::new(graph),
+            graph: Arc::new(paths.graph),
             marks: Arc::new(base_marks.clone()),
             base_marks,
             cluster_nodes: build
@@ -309,13 +261,8 @@ impl BuildTree {
     }
 }
 
-fn build_marks(
-    data: &TreeData,
-    build: &BuildView,
-    allocated: NodeSet,
-    cluster: &ClusterGraph,
-    graph: &TreeGraph,
-) -> BuildMarks {
+/// The marks of `build` on the tree of `data` besides the marks of its paths.
+fn build_marks(data: &TreeData, build: &BuildView, cluster: &ClusterGraph) -> BuildMarks {
     let cluster_sockets = cluster.socket_ids();
     let items: FxHashMap<u32, &str> = build
         .jewel_items
@@ -343,24 +290,7 @@ fn build_marks(
         &fixed,
         annotations.map(|annotations| annotations.jewel_radii.as_slice()),
     );
-    let unconnected = annotations.map_or_default(|annotations| {
-        annotations
-            .unconnected_nodes
-            .iter()
-            .flat_map(|socket| socket.node_ids.iter().copied())
-            .collect()
-    });
-    let unconnected = UnconnectedNodes::new(graph, &allocated, unconnected);
-    let [first, second, third] = &build.weapon_set_nodes;
-    let set = |nodes: &Vec<u32>| nodes.iter().copied().collect();
     BuildMarks {
-        allocated,
-        weapon_sets: WeaponSetNodes {
-            first: set(first),
-            second: set(second),
-            third: set(third),
-        },
-        unconnected,
         annotations: annotations.map_or_else(AnnotationIndex::default, AnnotationIndex::new),
         cluster_sockets,
         socket_jewels,
@@ -373,7 +303,11 @@ fn build_marks(
 }
 
 #[cfg(test)]
-pub(crate) fn test_tree_node(id: u32, kind: TreeNodeKind, name: &str) -> TreeNodeView {
+pub(crate) fn test_tree_node(
+    id: u32,
+    kind: pob_session::views::tree::nodes::TreeNodeKind,
+    name: &str,
+) -> TreeNodeView {
     TreeNodeView {
         choice: None,
         variant_requirement: None,
