@@ -78,8 +78,10 @@ It fails in these conditions:
   load-and-save, or give the same values in its shown calculation; a base build does not match; a
   build planner case fails to export or has invalid JSON; a failing corpus build, upstream save,
   matrix case, variation, or build planner file is not in the ledger; or a ledger entry passes.
-- The ledger has an entry that it did not have when the branch left the local `origin/main`. A
-  branch that changes a commit in `docs/upstream-pins.toml` can add entries. The check lists them.
+- The ledger has an entry that it did not have when the branch left the local `origin/main`.
+  A change to a pinned `commit` in `docs/upstream-pins.toml` allows additions. A change to the
+  extraction source of a table permits additions only for the affected game and matrix cases.
+  For bases, these are `<game>/bases/<case>`. The check lists the new entries.
 
 The check needs about 5 seconds. The `parity` Cargo profile keeps the build short after a change:
 it is a release build that is incremental.
@@ -239,8 +241,10 @@ copy of a process that has loaded the data but no build. Thus no case can change
 does not have, and for a ledger entry that passes. The verify scorecard and `check` output list the
 ledgered failures.
 
-- **Only a change of the upstream or parity pins can add entries.** All other branches can only
-  remove entries. `task parity` checks this.
+- A change to an upstream or parity corpus commit can add entries. A change to
+  `extracted_tables` or its `client_build` can add entries only for cases that exercise the
+  affected table in that game. When these pins stay the same, the ledger can only shrink.
+  `task parity` checks this.
 - An entry can have a reason, such as an upstream error or a deferred feature. Put it on the line
   before the entry, after `#` and a space. `write-ledger` keeps it.
 
@@ -285,13 +289,13 @@ Each failing case is in the ledger.
 | poe1 | `tree`    |   535 |   535 |    0 |            0 |       254 |
 | poe1 | `uniques` | 1,344 | 1,344 |    0 |            0 |         0 |
 | poe1 | All       | 9,167 | 9,146 |    0 |           21 |     4,409 |
-| poe2 | `bases`   | 2,571 | 2,570 |    1 |            0 |        25 |
+| poe2 | `bases`   | 2,571 | 2,569 |    2 |            0 |        25 |
 | poe2 | `config`  |   279 |   267 |    0 |           12 |       362 |
 | poe2 | `mods`    | 1,995 | 1,995 |    0 |            0 |     1,744 |
 | poe2 | `skills`  | 1,616 | 1,616 |    0 |            0 |        11 |
 | poe2 | `tree`    |   278 |   267 |   11 |            0 |       201 |
 | poe2 | `uniques` |   430 |   430 |    0 |            0 |        13 |
-| poe2 | All       | 7,169 | 7,145 |   12 |           12 |     2,356 |
+| poe2 | All       | 7,169 | 7,144 |   13 |           12 |     2,356 |
 
 ## Variations
 
@@ -378,16 +382,18 @@ the engine does not emit.
 
 ### Ledger Entries of Upstream Bugs
 
-`crates/pob-parity/ledger/` has 127 entries, each with a reason; PoE 1 has none. Each comes from
-an upstream bug at the pinned commit, or from a first-calculation quirk of upstream:
+`crates/pob-parity/ledger/` has 128 entries, each with a reason; PoE 1 has none. Each comes from
+an upstream bug at the pinned commit, a game hotfix in the pinned `client_build` newer than
+upstream's export, or a first-calculation quirk of upstream:
 
-| Upstream bug                                                                                                                                                                                                                                                                                                                | Entries |
+| Upstream bug or client hotfix                                                                                                                                                                                                                                                                                               | Entries |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------: |
 | Living Lightning II shows its minion skills on the player, where their `timeOverride` is 0, so upstream computes an infinite speed. `pobrs` ignores a `timeOverride` of 0.                                                                                                                                                  |      75 |
 | `PassiveTree.lua` puts the lines and mods of every option of a multiple-choice node into the node for display, and `PassiveSpec.lua` processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options upstream. `pobrs` applies only the selected option. |      45 |
 | Living Lightning gets its `BaseFlag` tag from the first granted effect of its gem, which has no base flags, so upstream does not apply "+2 to Limit" of temporary minion skills (Expendable Army) to it.                                                                                                                    |       2 |
 | `ModParser.lua` writes `SupportedGemProperty` without `keyOfScaledMod`, so upstream adds the amulet mod again without scaling and counts Carnage Heart's "+4 to Level of Enfeeble Skills" twice.                                                                                                                            |       1 |
 | `ItemsTab.lua` `IsItemValidForSlot` matches `"Mana Flask"` in the base name, so upstream unequips `Anemic Flask`.                                                                                                                                                                                                           |       1 |
+| Game hotfix in `client_build` 334416 raised `Runemastered Studded Boots` (evasion, ward, and requirements) after upstream's 1.0 launch export.                                                                                                                                                                              |       1 |
 | The `1_0` tree has no `applyToArmour` node, so Smith's Masterwork counts no notable upstream. `pobrs` reads the stat text.                                                                                                                                                                                                  |       1 |
 | Upstream selects `Punch` only on its first calculation after a tree load (`wS-S5R5EYZfC/wand_stale_last`), and the `MainHand` table, whose missing values come only from failing cases.                                                                                                                                     |       2 |
 

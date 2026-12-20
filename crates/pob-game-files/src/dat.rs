@@ -215,7 +215,10 @@ impl DatTable {
         let mut reader = Reader::new(&self.data);
         reader.bytes(at)?;
         Ok(match ty {
-            ColumnType::Bool => Value::Bool(reader.bytes(1)?[0] != 0),
+            // Matches upstream Dat64File.lua (`b:byte(o) == 1`): some columns typed as Bool (for
+            // example `SkillGems.IsSupport` in PoE 2) store non-boolean values such as `2` for meta
+            // gems.
+            ColumnType::Bool => Value::Bool(reader.bytes(1)?[0] == 1),
             ColumnType::Int => Value::Int(i32::from_le_bytes(reader.array()?)),
             ColumnType::UInt | ColumnType::Enum => Value::UInt(reader.u32()?),
             ColumnType::UInt16 => Value::UInt(u32::from(u16::from_le_bytes(reader.array()?))),
@@ -335,6 +338,34 @@ mod tests {
         assert_eq!(
             cell("Values"),
             Some(Value::List(vec![Value::Int(7), Value::Int(-3)]))
+        );
+    }
+
+    #[test]
+    fn bool_column_only_treats_one_as_true() {
+        // Matches upstream Dat64File.lua (`b:byte(o) == 1`): PoE 2 `SkillGems.IsSupport` uses 2
+        // for meta gems, which must read as `false`.
+        let mut data = 3u32.to_le_bytes().to_vec();
+        data.extend_from_slice(&[0u8, 1u8, 2u8]);
+        data.extend_from_slice(&[0xBB; 8]);
+        let columns = vec![DatColumn {
+            name: "Flag".to_owned(),
+            ty: ColumnType::Bool,
+            list: false,
+        }];
+        let table = DatTable::parse(data, columns);
+        let flags: Vec<_> = table
+            .ok()
+            .into_iter()
+            .flat_map(|t| {
+                (0..t.row_count())
+                    .filter_map(move |i| t.row(i)?.get("Flag").ok())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert_eq!(
+            flags,
+            [Value::Bool(false), Value::Bool(true), Value::Bool(false)]
         );
     }
 }

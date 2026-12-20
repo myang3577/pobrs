@@ -12,7 +12,6 @@ mod loadouts;
 mod regressions;
 mod sets;
 mod shortcuts;
-mod similar_builds;
 mod unsaved;
 mod windows;
 

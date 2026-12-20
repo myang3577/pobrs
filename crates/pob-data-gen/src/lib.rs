@@ -4,6 +4,7 @@ pub mod assets;
 pub mod constants;
 pub mod display;
 pub mod engine_tables;
+pub mod extract;
 pub mod game_data;
 pub mod item_art;
 pub mod stat_descriptions;

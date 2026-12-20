@@ -285,12 +285,20 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   that needs a damaged table fails and names the file.
 - **Committed game data**: The repository includes the exported data and art in `data/`. Builds,
   development runs, and packages use this copy. Re-export it during a data sync, which uses the
-  pinned upstream checkouts, Docker, Lua, the game installs, and GGG's tree exports (a network
-  download). The full parity corpus stays in `pobrs-parity`.
+  pinned upstream checkouts, Docker, Lua, both local game installs, and GGG's tree exports (a
+  network download). The full parity corpus stays in `pobrs-parity`.
 - **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
   stat and the value range per item category of each mod), the pseudo stats of
   `Data/TradeSiteStats.lua`, and `Data/CurrencyNames.lua`. The trade search loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
+- **Game data tables from the game files**: tables listed in `extracted_tables` of
+  `docs/upstream-pins.toml` (starting with `bases`) are extracted directly from the local game
+  installs at `client_build` using `pob-game-files` and upstream's `src/Export/spec.lua` layouts
+  (never linked into the app). `task data:parity` compares each extracted table field by field
+  against upstream's Lua export. The ledger in `crates/pob-data-gen/ledger/` records the reason,
+  the item metadata path, and each expected field difference as a pair of extracted and upstream
+  values. A registered table with an empty or missing ledger has zero waivers. Adding or changing
+  a waived field requires a change to that game's upstream commit or client build.
 - **Item art from the game files**: `task export:game-files` reads the art of base items and
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
   `manifest.json` keyed by base metadata path and unique name. `client_build` in
