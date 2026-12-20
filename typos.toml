@@ -5,10 +5,16 @@
 implicits = "implicits"
 explicits = "explicits"
 prosperos = "prosperos"
+immortalis = "immortalis"
+vermillion = "vermillion"
+criticals = "criticals"
 CPY = "CPY"
 
 [default.extend-identifiers]
 implicits = "implicits"
 explicits = "explicits"
 prosperos = "prosperos"
+immortalis = "immortalis"
+vermillion = "vermillion"
+criticals = "criticals"
 CPY001 = "CPY001"

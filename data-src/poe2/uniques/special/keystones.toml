@@ -1,0 +1,43 @@
+# Non-timeless keystones used to generate From Nothing and Flesh Crucible.
+# Derived from Path of Building Community PoE 2 `Modules/Data.lua` and `Generated.lua` (MIT).
+
+excluded_item_keystones = ["Acrobatics", "Walker of the Wilds"]
+
+keystones = [
+  "Acrobatics",
+  "Ancestral Bond",
+  "Avatar of Fire",
+  "Blackflame Covenant",
+  "Blood Magic",
+  "Bulwark",
+  "Chaos Inoculation",
+  "Conduit",
+  "Crimson Assault",
+  "Dance with Death",
+  "Eldritch Battery",
+  "Elemental Equilibrium",
+  "Eternal Youth",
+  "Giant's Blood",
+  "Glancing Blows",
+  "Heartstopper",
+  "Hollow Palm Technique",
+  "Iron Reflexes",
+  "Lord of the Wilds",
+  "Mind Over Matter",
+  "Necromantic Talisman",
+  "Oasis",
+  "Pain Attunement",
+  "Primal Hunger",
+  "Resolute Technique",
+  "Resonance",
+  "Ritual Cadence",
+  "Scarred Faith",
+  "Trarthan Ingenuity",
+  "Trusted Kinship",
+  "Unwavering Stance",
+  "Vaal Pact",
+  "Walker of the Wilds",
+  "Whispers of Doom",
+  "Wildsurge Incantation",
+  "Zealot's Oath",
+]

@@ -138,3 +138,15 @@ reason = "Path of Exile item terminology: explicits are the rolled modifiers of 
 [[words]]
 word = "prosperos"
 reason = "Path of Exile 2 item and modifier identifier: Prospero's Coin and EnableProsperosCoins."
+
+[[words]]
+word = "immortalis"
+reason = "Path of Exile unique belt name: Umbilicus Immortalis."
+
+[[words]]
+word = "vermillion"
+reason = "Path of Exile base item name: Vermillion Ring."
+
+[[words]]
+word = "criticals"
+reason = "Path of Exile 2 unique modifier identifier on Dreadfist: UniqueCriticalsCannotConsumeImpale1."

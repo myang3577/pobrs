@@ -1,0 +1,851 @@
+# Foulborn unique modifier mutations (unique title -> original mod ID -> mutated mod ID).
+# Derived from Path of Building Community `Data/ModFoulbornMap.jsonc` (MIT).
+
+[uniques.Abyssus]
+MeleeWeaponCriticalStrikeMultiplierUniqueHelmetStr3 = "MutatedUniqueHelmetStr3BleedDotMultiplier"
+
+[uniques."Aegis Aurora"]
+WeaponElementalDamageUniqueShieldStrInt4 = "MutatedUniqueShieldStrInt4DamageCannotBeReflected"
+
+[uniques."Al Dhih"]
+LocalIncreasedPhysicalDamagePercentUniqueClaw6 = "MutatedUniqueClaw6ChaosDamage"
+
+[uniques."Alberon's Warpath"]
+PercentageStrengthUniqueBootsStrInt2 = "MutatedUniqueBootsStrInt2PercentageIntelligence"
+
+[uniques."Alpha's Howl"]
+LocalIncreaseSocketedAuraGemLevelUniqueHelmetDex5 = "MutatedUniqueHelmetDex5LocalIncreaseSocketedMinionGemLevel"
+ManaReservationEfficiencyUniqueHelmetDex5_ = "MutatedUniqueHelmetDex5LifeReservationEfficiency"
+
+[uniques."Ambu's Charge"]
+AllResistancesUniqueBodyStrInt2 = "MutatedUniqueBodyStrInt2MaximumEnduranceCharges"
+
+[uniques.Anathema]
+PowerChargeOnCurseUnique__1 = "MutatedUniqueRing75CurseDuration"
+
+[uniques."Ancestral Vision"]
+DexterityUnique__26 = "MutatedUniqueJewel177ChanceToSuppressSpells"
+ModifiersToSuppressionApplyToAilmentAvoidUnique__1 = "MutatedUniqueJewel177SpellDamageSuppressed"
+
+[uniques."Apep's Rage"]
+SpellAddedChaosDamageUniqueWand7 = "MutatedUniqueWand7AddedChaosDamageFromManaCost"
+
+[uniques."Asenath's Gentle Touch"]
+CurseOnHitTemporalChainsUnique__1 = "MutatedUniqueGlovesInt3PunishmentOnHit"
+
+[uniques."Asenath's Mark"]
+IncreasedAttackSpeedUniqueIntHelmet2 = "MutatedUniqueHelmetInt2GlobalCooldownRecovery"
+
+[uniques.Ashcaller]
+SpellAddedFireDamageUnique__3 = "MutatedUniqueWand14MinionPhysicalDamageAddedAsFire"
+
+[uniques.Ashrend]
+RangedWeaponPhysicalDamagePlusPercentUnique__1 = "MutatedUniqueBodyDex3MeleeFireDamage"
+
+[uniques."Astral Projector"]
+NovaSpellsAreaOfEffectUnique__1 = "MutatedUniqueRing64GlobalEnergyShieldPercent"
+
+[uniques.Astramentis]
+PhysicalAttackDamageReducedUniqueAmulet8 = "MutatedUniqueAmulet8ChaosResistance"
+
+[uniques.Aurseize]
+AllResistancesUniqueGlovesStrDex2 = "MutatedUniqueGlovesStrDex2IncreasedGold"
+
+[uniques.Auxium]
+ManaLeechPermyriadPerPowerChargeUniqueBelt5_ = "MutatedUniqueBelt5IncreasedEnergyShieldPerPowerCharge"
+
+[uniques."Badge of the Brotherhood"]
+TravelSkillCooldownRecoveryPerFrenzyChargeUnique__1 = "MutatedUniqueAmulet57MovementVelocityPerFrenzyCharge"
+
+[uniques."Belly of the Beast"]
+AllResistancesUniqueBodyStrDex1 = "MutatedUniqueBodyStrDex1MaximumRage"
+
+[uniques."Belt of the Deceiver"]
+NearbyEnemiesAreIntimidatedUnique__1 = "MutatedUniqueBelt13NearbyEnemiesAreUnnerved"
+ReducedCriticalStrikeDamageTakenUniqueBelt13 = "MutatedUniqueBelt13CurseEffectOnYou"
+
+[uniques."Berek's Grip"]
+EnergyShieldLeechPermyriadOnFrozenEnemiesUniqueRing19 = "MutatedUniqueRing19FrozenMonstersTakePercentIncreasedDamage"
+LifeLeechPermyriadOnFrozenEnemiesUniqueRing19 = "MutatedUniqueRing19EnemiesShockedByHitsAreDebilitated"
+
+[uniques."Berek's Pass"]
+ArmourWhileFrozenUniqueRing18 = "MutatedUniqueRing18RecoupWhileFrozen"
+DamageWhileIgnitedUniqueRing18 = "MutatedUniqueRing18ActionSpeedMinimumWhileIgnited"
+
+[uniques."Berek's Respite"]
+IgniteNearbyEnemyOnIgnitedKillUniqueRing20 = "MutatedUniqueRing20IgnitedEnemiesExplode"
+ShockNearbyEnemyOnShockedKillUniqueRing20 = "MutatedUniqueRing20ShockedEnemiesExplode"
+
+[uniques.Bramblejack]
+IncreasedLifeUniqueBodyStr2 = "MutatedUniqueBodyStr2LocalPhysicalDamageReductionRating"
+
+[uniques."Bronn's Lithe"]
+IncreasedAttackSpeedUniqueBodyDex5 = "MutatedUniqueBodyDex5MovementSkillCooldown"
+
+[uniques."Call of the Brotherhood"]
+SpellChanceToShockFrozenEnemiesUniqueRing34 = "MutatedUniqueRing34GainPowerChargeOnKillingFrozenEnemy"
+
+[uniques."Carcass Jack"]
+AreaDamageUniqueBodyDexInt1 = "MutatedUniqueBodyDexInt1AuraEffectOnEnemies"
+AreaOfEffectUniqueBodyDexInt1 = "MutatedUniqueBodyDexInt1DisplaySocketedGemsSupportedByIntensify"
+
+[uniques."Chalice of Horrors"]
+BlockChanceVersusCursedEnemiesUnique__1 = "MutatedUniqueShieldDex4ChaosDamageOverTimeMultiplier"
+
+[uniques."Cherrubim's Maleficence"]
+IncreasedLifeLeechRateUniqueBodyStrDex4 = "MutatedUniqueBodyStrDex4PhysicalDamageTakenAsChaos"
+
+[uniques."Chin Sol"]
+KnockbackCloseRangeUniqueBow6 = "MutatedUniqueBow6ProjectilesPierceAllNearbyTargets"
+PhysicalBowDamageCloseRangeUniqueBow6 = "MutatedUniqueBow6ChinsolDamageAgainstEnemiesOutsideCloseRange"
+
+[uniques."Choir of the Storm"]
+CriticalChanceIncreasedByUncappedLightningResistanceUnique__1 = "MutatedUniqueAmulet42ManaIncreasedPerOvercappedLightningResistUniqueAmulet42"
+MaximumManaUnique__3 = "MutatedUniqueAmulet41MaximumLightningResistance"
+
+[uniques."Cloak of Defiance"]
+IncreasedManaUniqueBodyDexInt2 = "MutatedUniqueBodyDexInt2EldritchBattery"
+LocalIncreasedEvasionAndEnergyShieldUniqueBodyDexInt2 = "MutatedUniqueBodyDexInt2GainManaAsExtraEnergyShield"
+
+[uniques."Cloak of Flame"]
+BurnDurationUniqueBodyInt2 = "MutatedUniqueBodyInt2DamageWhileIgnited"
+FireResistUniqueBodyInt2 = "MutatedUniqueBodyInt2FireDamageLifeLeechPermyriad"
+
+[uniques."Cospri's Malice"]
+SpellAddedColdDamageUnique__4 = "MutatedUniqueOneHandSword21IncreasedWeaponElementalDamagePercent"
+
+[uniques."Cospri's Will"]
+ChanceToPoisonCursedEnemiesOnHitUnique__1 = "MutatedUniqueBodyDex9WitherOnHitChanceVsCursedEnemies"
+
+[uniques."Crown of the Pale King"]
+LifeLeechPermyriadUniqueHelmetDexInt6 = "MutatedUniqueHelmetDexInt6RetaliationSkillCooldownRecoveryRate"
+
+[uniques."Cybil's Paw"]
+LifeGainedOnSpellHitUniqueClaw7 = "MutatedUniqueClaw7RecoverEnergyShieldFromEvasionOnBlock"
+
+[uniques."Darkray Vectors"]
+EvasionRatingPerFrenzyChargeUniqueBootsStrDex2 = "MutatedUniqueBootsStrDex2IncreasedAccuracyPerFrenzy"
+
+[uniques.Darkscorn]
+PhysicalDamageConvertToChaosUniqueBow5 = "MutatedUniqueBow5UnholyMightOnCritChance"
+
+[uniques."Death Rush"]
+MaximumLifeOnKillPercentUnique__5 = "MutatedUniqueRing12AdditionalVaalSoulOnKill"
+
+[uniques."Death's Hand"]
+PowerChargeOnStunUniqueSceptre10 = "MutatedUniqueSceptre10PowerChargeOnStunUniqueSceptre10"
+
+[uniques."Death's Harp"]
+LocalIncreasedPhysicalDamagePercentUniqueBow3 = "MutatedUniqueBow3ChaosDamageAsPortionOfDamage"
+
+[uniques."Death's Oath"]
+IncreasedAttackSpeedUniqueBodyStr3 = "MutatedUniqueBodyStr3WitheredEffect"
+
+[uniques."Defiance of Destiny"]
+GainMissingLifeOnHitUnique__1 = "MutatedUniqueAmulet76GainMissingManaPercentWhenHit"
+
+[uniques.Deidbell]
+DexterityUniqueHelmetStrDex3 = "MutatedUniqueHelmetStrDex3WarcryCooldownSpeed"
+SkillsExertAttacksDoNotCountChanceUnique__1 = "MutatedUniqueHelmetStrDex3WarcryBuffEffect"
+
+[uniques."Devoto's Devotion"]
+DexterityUniqueHelmetStrDex2 = "MutatedUniqueHelmetStrDex2ChanceToSuppressSpells"
+MovementVelocityUniqueHelmetStrDex2 = "MutatedUniqueHelmetStrDex2AttackSpeedWithMovementSkills"
+
+[uniques."Dialla's Malefaction"]
+LocalCanSocketIgnoringColourUnique__1 = "MutatedUniqueBodyInt16LocalIncreaseSocketedGemLevel"
+SocketedGemsInBlueSocketEffectUnique__1 = "MutatedUniqueBodyInt16BlueSocketGemsIgnoreAttributeRequirements"
+
+[uniques."Doedre's Scorn"]
+IncreaseSocketedCurseGemLevelUniqueHelmetInt9 = "MutatedUniqueHelmetInt9WeaponTreeSupportImpendingDoom"
+
+[uniques.Doomfletch]
+LocalIncreasedAttackSpeedUniqueBow11 = "MutatedUniqueBow11SupportedByPrismaticBurst"
+
+[uniques.Doomsower]
+AttackSkillsHavePhysToExtraFireDamagePerSocketedRedGemUniqueTwoHandSword8 = "MutatedUniqueTwoHandSword8RecoupedAsLifePerRedGem"
+VaalPactIfAllSocketedGemsAreRedUniqueTwoHandSword8 = "MutatedUniqueTwoHandSword8ImmortalAmbitionIfAllSocketsRed"
+
+[uniques."Doon Cuebiyari"]
+ArmourPerStrengthInOffHandUniqueSceptre6 = "MutatedUniqueSceptre6EnergyShieldPerStrengthIfInOffHand"
+DamagePerStrengthInMainHandUniqueSceptre6 = "MutatedUniqueSceptre6ManaPerStrengthIfInMainHand"
+
+[uniques."Doryani's Fist"]
+ChanceToShockUniqueGlovesStr4 = "MutatedUniqueGlovesStr4SapChance"
+
+[uniques."Dream Fragments"]
+ManaRegenerationUniqueRing5 = "MutatedUniqueRing5StunRecovery"
+
+[uniques.Dreamfeather]
+LocalAddedPhysicalDamageUniqueOneHandSword9 = "MutatedUniqueOneHandSword9AttackSpeedPer200Accuracy"
+
+[uniques.Drillneck]
+IncreasedAttackSpeedUniqueQuiver3 = "MutatedUniqueQuiver3ImpaleEffect"
+
+[uniques."Dyadian Dawn"]
+FasterBurnFromAttacksEnemiesUniqueBelt14 = "MutatedUniqueBelt14AllDamageCanIgnite"
+LifeLeechPermyriadFromAttacksAgainstChilledEnemiesUniqueBelt14 = "MutatedUniqueBelt14MaximumLifeOnChillPercent"
+
+[uniques."Edge of Madness"]
+LocalIncreaseSocketedActiveSkillGemLevelUniqueTwoHandSword7_ = "MutatedUniqueTwoHandSword7AccuracyRatingPerLevel"
+
+[uniques."Emperor's Vigilance"]
+SpellBlockPercentageUnique__3_ = "MutatedUniqueShieldStrInt13LocalMaximumQuality"
+
+[uniques."Esh's Mirror"]
+LightningResistUnique__7 = "MutatedUniqueShieldInt8DamageCannotBeReflected"
+ShockProliferationUnique__2 = "MutatedUniqueShieldInt8AlwaysShockLowLifeEnemies"
+
+[uniques."Esh's Visage"]
+ChaosDamageDoesNotBypassESNotLowLifeOrManaUnique__1 = "MutatedUniqueShieldInt9ChaosDamageDoesNotBypassESWhileNotLowMana"
+LightningResistUnique__8 = "MutatedUniqueShieldInt9DamageCannotBeReflected"
+
+[uniques."Eye of Chayula"]
+ItemFoundRarityIncreaseUniqueAmulet6 = "MutatedUniqueUniqueAmulet6IncreasedGoldFound"
+MaximumLifeUniqueAmulet6 = "MutatedUniqueUniqueAmulet6ReducedMaximumMana"
+
+[uniques.Facebreaker]
+CriticalMultiplierUniqueGlovesDexInt2 = "MutatedUniqueGlovesDexInt2UnarmedAreaOfEffect"
+
+[uniques.Firesong]
+FireResistUnique__31 = "MutatedUniqueJewel174FireDamageOverTimeMultiplier"
+SelfIgniteDurationAllElementalAilmentsUnique__1 = "MutatedUniqueJewel174BurnDurationForJewel"
+
+[uniques."Flesh and Spirit"]
+HealOnRampageUniqueGlovesStrDex5 = "MutatedUniqueGlovesStrDex5VaalSkillDuration"
+
+[uniques.Fleshcrafter]
+MinionEnergyShieldRechargeDelayUnique__1 = "MutatedUniqueBodyInt20MinionLeechEnergyShieldFromElementalDamage"
+
+[uniques.Frostbreath]
+LocalIncreasedAttackSpeedUnique__11 = "MutatedUniqueOneHandMace10LocalCriticalStrikeChance"
+
+[uniques."Gang's Momentum"]
+MovementVelocityUniqueBootsStrInt3 = "MutatedUniqueBootsStrInt3MovementVelocityWhileIgnited"
+
+[uniques.Ghostwrithe]
+ChaosResistUnique__26 = "MutatedUniqueBodyInt21ChaosDamageTakenRecoupedAsLifeActual"
+MaximumLifeConvertedToEnergyShieldUnique__2 = "MutatedUniqueBodyInt21MaximumEnergyShieldIsEqualToPercentOfMaximumLife"
+
+[uniques."Gifts from Above"]
+CriticalStrikeChanceUniqueRing11_ = "MutatedUniqueRing11ConsecratedGroundEffect"
+
+[uniques.Goldrim]
+AllResistancesUniqueHelmetDex3 = "MutatedUniqueHelmetDex3ChaosResistance"
+
+[uniques.Goldwyrm]
+ItemFoundRarityIncreaseUnique__10 = "MutatedUniqueBootsDex2IncreasedGold"
+
+[uniques."Great Old One's Ward"]
+SpellBlockPercentageUniqueShieldDex6 = "MutatedUniqueShieldDex6ImpaleChanceForJewel"
+
+[uniques."Greed's Embrace"]
+ItemFoundRarityIncreaseUniqueBodyStr5 = "MutatedUniqueBodyStr5ExperienceIncrease"
+
+[uniques."Gruthkul's Pelt"]
+IncreasedPhysicalDamagePercentUnique__4 = "MutatedUniqueBodyStrDex8AttackDamage"
+SpellsAreDisabledUnique__1 = "MutatedUniqueBodyStrDex7WarcriesAreDisabled"
+
+[uniques."Hand of Thought and Motion"]
+CriticalStrikeChancePerIntelligenceUnique__1 = "MutatedUniqueClaw16AccuracyRatingPercentPer25Intelligence"
+RecoverPercentMaxLifeOnKillUnique__3 = "MutatedUniqueClaw16PercentageStrength"
+
+[uniques."Hand of Wisdom and Action"]
+IncreasedAttackSpeedPerDexterityUnique__1 = "MutatedUniqueClaw17CriticalStrikeMultiplierPer25Dexterity"
+LifeLeechFromAttacksPermyriadUnique__1 = "MutatedUniqueClaw17PercentageStrength"
+
+[uniques.Headhunter]
+DamageOnRareMonstersUniqueBelt7 = "MutatedUniqueBelt7CullingStrike"
+GainRareMonsterModsOnKillUniqueBelt7_ = "MutatedUniqueBelt7GainSoulEaterStackOnHit"
+StrengthUniqueBelt7 = "MutatedUniqueBelt7RareAndUniqueEnemiesHaveIcons"
+
+[uniques."Heartbound Loop"]
+LifeRegenerationUniqueRing33 = "MutatedUniqueRing33MinionSkillManaCost"
+
+[uniques.Heatshiver]
+ManaRegenerationUniqueDexHelmet2 = "MutatedUniqueHelmetDex2ConvertColdToFire"
+
+[uniques."Hinekora's Sight"]
+IncreasedEvasionRatingUnique__6_ = "MutatedUniqueAmulet31LightRadius"
+
+[uniques."Hyrri's Ire"]
+ChanceToSuppressSpellsUniqueBodyDex1 = "MutatedUniqueBodyDex1SpellDamageSuppressed"
+
+[uniques."Incandescent Heart"]
+IncreasedLifeUniqueBodyStrInt5 = "MutatedUniqueBodyStrInt5LightRadiusAppliesToAccuracy"
+
+[uniques."Infernal Mantle"]
+CriticalStrikeChanceUniqueBodyInt4 = "MutatedUniqueBodyInt4GainManaAsExtraEnergyShield"
+
+[uniques."Inpulsa's Broken Heart"]
+IncreasedDamageIfShockedRecentlyUnique__1 = "MutatedUniqueBodyDexInt6PurityOfLightningNoReservation"
+
+[uniques."Inspired Learning"]
+StealRareModUniqueJewel3 = "MutatedUniqueJewel3GainRandomRareMonsterModOnKillWhileXSmallPassivesAllocatedInRadius"
+
+[uniques."Intuitive Leap"]
+JewelUniqueAllocateDisconnectedPassives = "MutatedUniqueJewel6KeystoneCanBeAllocatedInMassiveRadiusWithoutBeingConnected"
+
+[uniques."Jorrhast's Blacksteel"]
+IncreasedCastSpeedUniqueTwoHandMace8 = "MutatedUniqueTwoHandMace8IncreasedMinionDamageIfYouHitEnemy"
+NumberOfAdditionalAnimateWeaponCopiesUniqueTwoHandMace8 = "MutatedUniqueTwoHandMace8DoubleAnimateWeaponLimit"
+
+[uniques."Kalisa's Grace"]
+GainCriticalStrikeChanceOnManaSpentUnique__1 = "MutatedUniqueGlovesInt4GainManaCostReductionOnManaSpent"
+SupportedByFasterCastUnique__1 = "MutatedUniqueGlovesInt4DisplaySocketedGemsSupportedByFocusedChannelling"
+
+[uniques."Kaom's Primacy"]
+CullingStrike = "MutatedUniqueTwoHandAxe1MaximumEnduranceCharges"
+
+[uniques."Kaom's Roots"]
+IncreasedLifeUniqueBootsStr2 = "MutatedUniqueBootsStr2Strength"
+
+[uniques."Kaom's Spirit"]
+FireResistUnique__30 = "MutatedUniqueGlovesStr12RageLossDelay"
+
+[uniques."Khatal's Geyser"]
+IncreasedManaUnique__31 = "MutatedUniqueUniqueAmulet81PercentIncreasedMana"
+ManaFlaskEffectsAreNotRemovedAtFullManaUnique__1 = "MutatedUniqueUniqueAmulet81ManaFlaskChargesEvery3Seconds"
+
+[uniques."Khatal's Weeping"]
+IncreasedLifeUnique__127 = "MutatedUniqueUniqueAmulet85PercentIncreasedLife"
+LifeFlaskPassiveChargeGainOnLowLifeUnique__1 = "MutatedUniqueUniqueAmulet85LifeFlaskChargesEvery3Seconds"
+
+[uniques.Kikazaru]
+LifeRegenerationPerLevelUnique__1 = "MutatedUniqueRing26ManaPerLevel"
+
+[uniques."Kiloava's Bluster"]
+AdditionalBlockChanceUnique__10 = "MutatedUniqueShieldDex9DegenDamageTaken"
+TreatResistancesAsMaxChanceUnique__1 = "MutatedUniqueShieldDex9TreatElementalResistanceAsInverted"
+
+[uniques.Kintsugi]
+IncreasedEvasionIfHitRecentlyUnique___1 = "MutatedUniqueBodyDex8ChanceToSuppressIfYouHaveSuppressedRecently"
+ReducedDamageIfNotHitRecentlyUnique__1 = "MutatedUniqueBodyDex8SuppressionPreventionIfYouHaventSuppressedRecently"
+
+[uniques."Kitava's Thirst"]
+ChanceToCastOnManaSpentUnique__1 = "MutatedUniqueHelmetStrInt6ChanceToCastOnManaSpent"
+
+[uniques."Kongming's Stratagem"]
+FireDamageToBlindEnemies__1 = "MutatedUniqueShieldInt6EnchantmentBlind"
+
+[uniques."Kongor's Undying Rage"]
+AlwaysHits = "MutatedUniqueTwoHandMace6KeystoneBattlemage"
+NoBonusesFromCriticalStrikes = "MutatedUniqueTwoHandMace6LoseLifePercentOnCrit"
+
+[uniques."Le Heup of All"]
+AllDamageUniqueRing6 = "MutatedUniqueRing6AllDefences"
+ItemFoundRarityIncreaseUniqueRing6 = "MutatedUniqueRing6CriticalStrikeMultiplier"
+
+[uniques."Lightning Coil"]
+IncreasedLifeUniqueBodyStrDex2 = "MutatedUniqueBodyStrDex2ChaosDamageTakenAsLightning"
+
+[uniques."Lioneye's Fall"]
+UniqueJewelMeleeToBow = "MutatedUniqueJewel5EvasionModifiersInRadiusAreTransformedToArmour"
+
+[uniques."Lioneye's Remorse"]
+IncreasedLifeUniqueShieldStr1 = "MutatedUniqueShieldStr1MaximumLifeAddedAsArmour"
+
+[uniques."Lioneye's Vision"]
+SocketedGemsSupportedByPierceUniqueBodyStr6 = "MutatedUniqueBodyStr6ChanceToAvoidProjectiles"
+
+[uniques."Lori's Lantern"]
+EnemyExtraDamageRollsOnLowLifeUniqueRing9 = "MutatedUniqueRing9ExtraDamageRollsWhileLowLife"
+MovementVelocityOnLowLifeUniqueRing9 = "MutatedUniqueRing9IncreasedAttackSpeedWhenOnLowLife"
+
+[uniques."Maata's Teaching"]
+LocalCriticalStrikeChanceUnique__21 = "MutatedUniqueSceptre25MinionCriticalStrikeMultiplier"
+
+[uniques.Mageblood]
+MagicUtilityFlasksAlwaysApplyUnique__1 = "MutatedUniqueBelt43MagicUtilityFlasksAlwaysApplyRightmost"
+
+[uniques."Malachai's Loop"]
+IncreasedSpellDamagePerPowerChargeUnique__1 = "MutatedUniqueShieldInt7DodgeChancePerPowerCharge"
+
+[uniques."Malachai's Simula"]
+SpellsDoubleDamageChanceUnique__1 = "MutatedUniqueHelmetDexInt1MinionDoubleDamage"
+
+[uniques."Maligaro's Restraint"]
+AddedLightningDamageUniqueBelt12 = "MutatedUniqueBelt12ConvertLightningDamageToChaos"
+
+[uniques."Maligaro's Virtuosity"]
+CriticalStrikeChanceUniqueGlovesDex2 = "MutatedUniqueGlovesDex2CriticalStrikesNonDamagingAilmentEffect"
+CriticalStrikeMultiplierIs250Unique__1 = "MutatedUniqueGlovesDex2ActionSpeedMinimum90"
+
+[uniques."Maloney's Mechanism"]
+IncreasedAttackSpeedUnique__4_ = "MutatedUniqueQuiver15SupportedByArrowNova"
+
+[uniques."Matua Tupuna"]
+LocalIncreaseSocketedMinionGemLevelUniqueShieldInt2 = "MutatedUniqueShieldInt2LocalIncreaseSocketedAuraLevel"
+
+[uniques."Meginord's Girdle"]
+BeltFlaskLifeRecoveryRateUniqueBelt4 = "MutatedUniqueBelt4PercentageStrength"
+
+[uniques."Meginord's Vise"]
+StrengthUniqueGlovesStr2 = "MutatedUniqueGlovesStr2StrengthRequirementAndTripleDamageChance"
+
+[uniques."Midnight Bargain"]
+LifeReservationUniqueWand2 = "MutatedUniqueWand2LifeAndEnergyShieldDegenPerMinion"
+MaximumMinionCountUniqueWand2Updated = "MutatedUniqueWand2MaximumGolems"
+
+[uniques."Might of the Meek"]
+PassiveEffectivenessJewelUnique__1_ = "MutatedUniqueJewel112Small"
+
+[uniques."Mind of the Council"]
+MaximumManaUnique___2 = "MutatedUniqueHelmetInt11PhysicalDamageRemovedFromManaBeforeLife"
+
+[uniques."Ming's Heart"]
+MaximumLifeUniqueRing16 = "MutatedUniqueRing16DisablesOtherRingSlot"
+
+[uniques.Mjolner]
+AdditionalChainUniqueOneHandMace3 = "MutatedUniqueOneHandMace3AreaOfEffect"
+CastSocketedLightningSpellsOnHit = "MutatedUniqueOneHandMace3LightningBoltOnHit"
+
+[uniques."Mokou's Embrace"]
+ColdResistUniqueRing24 = "MutatedUniqueRing24MaximumFireResist"
+
+[uniques."Moonbender's Wing"]
+LocalIncreasedPhysicalDamagePercentUniqueOneHandAxe8 = "MutatedUniqueOneHandAxe8LocalIncreasedAttackSpeed"
+
+[uniques."Ngamahu's Flame"]
+PenetrateEnemyFireResistUnique__1 = "MutatedUniqueTwoHandAxe14AttackAdditionalProjectiles"
+
+[uniques."Null and Void"]
+ManaRegenerationUniqueGlovesStrInt2 = "MutatedUniqueGlovesStrInt2LifeRegenerationRatePercentage"
+
+[uniques."Null's Inclination"]
+AddedChaosDamageUniqueBow12 = "MutatedUniqueBow12MinionAddedChaosDamage"
+CastSocketedMinionSpellsOnKillUniqueBow12 = "MutatedUniqueBow12DisplaySupportedBySummonPhantasm"
+ChaosResistUniqueBow12 = "MutatedUniqueBow12SummonWrithingWormEveryXMs"
+
+[uniques."Piscator's Vigil"]
+LocalCriticalStrikeChanceUniqueWand6_ = "MutatedUniqueWand6WeaponTreeFishingWishEffectOfAncientFish"
+
+[uniques."Presence of Chayula"]
+ChaosResistUnique__5 = "MutatedUniqueAmulet43ChaosDamageTakenRecoupedAsLife"
+MaximumLifeConvertedToEnergyShieldUnique__1 = "MutatedUniqueAmulet43RecoupEnergyShieldInsteadOfLife"
+
+[uniques."Prism Guardian"]
+SocketedItemsHaveReducedReservationUniqueShieldStrInt2 = "MutatedUniqueShieldStrInt2SocketedGemQuality"
+
+[uniques.Pyre]
+BurnDamageUniqueRing15 = "MutatedUniqueRing15ColdDamageTakenAsFire"
+
+[uniques."Queen of the Forest"]
+MovementVelicityPerEvasionUniqueBodyDex6 = "MutatedUniqueBodyDex6ProjectileSpeedPercentPerEvasionRatingUpToCap"
+MovementVeolcityUniqueBodyDex6 = "MutatedUniqueBodyDex6DamageTaken"
+
+[uniques."Quill Rain"]
+ManaGainPerTargetUnique__2 = "MutatedUniqueBow4BowAttacksUsableWithoutMana"
+ProjectileSpeedUniqueBow4_ = "MutatedUniqueBow4AreaOfEffect"
+
+[uniques."Rathpith Globe"]
+SpellCriticalStrikeChancePerLifeUnique__1 = "MutatedUniqueShieldInt1DamageOverTimePer100PlayerMaxLife"
+SpellDamagePerLifeUnique__1 = "MutatedUniqueShieldInt1NonDamagingAilmentWithCritsEffectPer100MaxLife"
+
+[uniques."Razor of the Seventh Sun"]
+IncreasedMeleePhysicalDamageAgainstIgnitedEnemiesUnique__1 = "MutatedUniqueOneHandSword20LocalWeaponMoreIgniteDamage"
+
+[uniques.Rearguard]
+ProjectileSpeedUniqueQuiver4 = "MutatedUniqueQuiver4BowStunThresholdReduction"
+
+[uniques."Rebuke of the Vaal"]
+LocalIncreasedAttackSpeedOneHandSword3 = "MutatedUniqueOneHandSword3TrapThrowSpeed"
+
+[uniques.Reefbane]
+FishingLureTypeUnique__1__ = "MutatedUniqueFishingRod2FishingLureType"
+IncreasedCastSpeedUnique__3 = "MutatedUniqueFishingRod2AvoidInterruptionWhileCasting"
+
+[uniques.Repentance]
+PercentageStrengthUnique__5 = "MutatedUniqueGlovesStrInt4PercentageIntelligence"
+
+[uniques."Reverberation Rod"]
+LocalIncreaseSocketedGemLevelUniqueWand8 = "MutatedUniqueWand8SupportedByAwakenedSpellCascade"
+
+[uniques."Rigwald's Command"]
+IncreasedAccuracyUnique__2 = "MutatedUniqueOneHandSword15DualWieldingSpellBlockForJewel"
+
+[uniques."Rigwald's Quills"]
+IncreasedProjectileDamageUnique___4 = "MutatedUniqueQuiver10ChanceToAggravateBleed"
+
+[uniques."Rigwald's Savagery"]
+DualWieldingPhysicalDamageUnique__1 = "MutatedUniqueOneHandAxe9MeleeHitsCannotBeEvadedWhileWieldingSword"
+
+[uniques."Rime Gaze"]
+ItemActsAsConcentratedAOESupportUniqueHelmetInt4 = "MutatedUniqueHelmetInt4SupportedByFrigidBond"
+
+[uniques."Rise of the Phoenix"]
+LifeRegenerationUniqueShieldStrInt5 = "MutatedUniqueShieldStrInt5FlatEnergyShieldRegenerationPerMinute"
+MovementVelocityOnLowLifeUniqueShieldStrInt5 = "MutatedUniqueShieldStrInt5CastSpeedOnLowLife"
+
+[uniques.Rive]
+CausesBleedingUnique__2Updated = "MutatedUniqueClaw13CrushOnHitChance"
+IncreaseBleedDurationPerIntelligenceUnique__1 = "MutatedUniqueClaw13PhysicalSkillEffectDurationPerIntelligence"
+
+[uniques."Romira's Banquet"]
+IncreasedAccuracyUniqueRing17 = "MutatedUniqueRing17IncreasedMaximumPowerCharges"
+
+[uniques."Sadima's Touch"]
+ItemFoundRarityIncreaseUnique__7 = "MutatedUniqueGlovesInt1IncreasedGold"
+
+[uniques."Saffell's Frame"]
+SpellBlockPercentageUniqueShieldStrInt1 = "MutatedUniqueShieldStrInt1EnergyShieldIncreasedByChaosResistance"
+
+[uniques."Saresh's Darkness"]
+ChaosResistUnique__37 = "MutatedUniqueUniqueBelt52ChaosDamage"
+PoisonDurationUnique__3 = "MutatedUniqueUniqueBelt52AvoidPoison"
+
+[uniques."Scold's Bridle"]
+ReducedCastSpeedUniqueHelmetInt8 = "MutatedUniqueHelmetInt8ManaCostReduction"
+
+[uniques."Seven-League Step"]
+MovementVelocityUnique___6 = "MutatedUniqueBootsDex5ActionSpeedReduction"
+
+[uniques."Severed in Sleep"]
+MinionChaosResistanceUnique___1 = "MutatedUniqueOneHandSword22MinionUnholyMightChance"
+MinionWitherOnHitUnique__1 = "MutatedUniqueOneHandSword22MinionBaseCriticalStrikeChance"
+
+[uniques."Shackles of the Wretched"]
+StunRecoveryUniqueGlovesStrInt1 = "MutatedUniqueGlovesStrInt1SelfCurseDuration"
+
+[uniques."Shadows and Dust"]
+ManaLeechPermyriadUniqueGlovesDexInt6 = "MutatedUniqueGlovesDexInt6BlindEffect"
+
+[uniques."Shavronne's Revelation"]
+LeftRingSlotMaximumEnergyShieldUnique__1 = "MutatedUniqueRing13LeftRingSlotEvasionRating"
+RightRingSlotMaximumManaUnique__1 = "MutatedUniqueRing13RightRingSlotArmour"
+
+[uniques."Shavronne's Wrappings"]
+ReducedEnergyShieldDelayUniqueBodyInt1 = "MutatedUniqueBodyInt1SupportedByLivingLightning"
+
+[uniques.Singularity]
+SpellAddedLightningDamageUnique__2 = "MutatedUniqueSceptre13ColdDamageOverTimeMultiplier"
+
+[uniques."Sire of Shards"]
+IncreasedProjectileDamageUniqueStaff10 = "MutatedUniqueStaff10DisplaySocketedSkillsChain"
+
+[uniques."Skin of the Lords"]
+AllDefencesUnique__2 = "MutatedUniqueBodyInt14IncreasedAllResistances"
+LocalIncreaseSocketedGemLevelUnique__11_ = "MutatedUniqueBodyInt14aSocketedGemQuality"
+
+[uniques."Skin of the Loyal"]
+AllDefencesUnique__2 = "MutatedUniqueBodyInt13IncreasedAllResistances"
+LocalIncreaseSocketedGemLevelUnique__5 = "MutatedUniqueBodyInt13SocketedGemQuality"
+
+[uniques.Skyforth]
+PowerChargeOnCriticalStrikeChanceUnique__1 = "MutatedUniqueBootsInt7PowerChargeOnCriticalStrikeChance"
+
+[uniques.Snakebite]
+IncreasedLifeUniqueGlovesDexInt5 = "MutatedUniqueGlovesDexInt5LocalEnergyShield"
+
+[uniques."Solaris Lorica"]
+ChaosDamageTakenUniqueBodyStr4 = "MutatedUniqueBodyStr4ElementalDamageTakenAsChaos"
+
+[uniques."Solerai's Radiance"]
+FireResistUnique__38 = "MutatedUniqueUniqueBelt55FireDamage"
+IgniteDurationUnique__4 = "MutatedUniqueUniqueBelt55IgniteDurationOnYou"
+
+[uniques."Song of the Sirens"]
+FishingExoticFishUniqueFishingRod1 = "MutatedUniqueFishingRod1FishingMutatedFish"
+FishingLureTypeUniqueFishingRod1 = "MutatedUniqueFishingRod1FishingLureType"
+
+[uniques."Soul Mantle"]
+DisplaySocketedGemGetsSpellTotemBodyInt7 = "MutatedUniqueBodyInt7SupportedByFlamewood"
+
+[uniques."Soul Strike"]
+IncreasedEnergyShieldUniqueQuiver7 = "MutatedUniqueQuiver7MaximumLifeConvertedToEnergyShield"
+ReducedEnergyShieldDelayUniqueQuiver7 = "MutatedUniqueQuiver7StartEnergyShieldRechargeOnSkillChance"
+
+[uniques."Soul Tether"]
+KeystoneSoulTetherUnique__1 = "MutatedUniqueBelt21EverlastingSacrifice"
+MaximumEnergyShieldAsPercentageOfLifeUnique__1 = "MutatedUniqueBelt21AnimalCharmLeechPercentIsInstant"
+
+[uniques.Soulthirst]
+IncreasedFlaskDurationUnique__1 = "MutatedUniqueBelt18ManaRecoveryRate"
+
+[uniques."Starkonja's Head"]
+IncreasedLifeUniqueHelmetDex4 = "MutatedUniqueHelmetDex4IncreasedMana"
+
+[uniques.Stormshroud]
+LightningResistUnique__28 = "MutatedUniqueJewel173ShockDuration"
+ShockAvoidanceAllElementalAilmentsUnique__1 = "MutatedUniqueJewel173ShockEffect"
+
+[uniques.Sunblast]
+TrapDurationUniqueBelt6 = "MutatedUniqueBelt6TrapAreaOfEffect"
+
+[uniques."The Anticipation"]
+AdditionalBlockChanceUnique__2 = "MutatedUniqueShieldStr8MaximumBlockChance"
+GainArmourIfBlockedRecentlyUnique__1 = "MutatedUniqueShieldStr8ArmourAppliesToElementalIfBlockedRecently"
+
+[uniques."The Aylardex"]
+IncreasedLifeUnique__15 = "MutatedUniqueAmluet24EldritchBattery"
+
+[uniques."The Bane of Hope"]
+ChaosResistUnique__37 = "MutatedUniqueUniqueBow27ImpalesChanceToLastAdditionalHit"
+PoisonDurationUnique__3 = "MutatedUniqueUniqueBow27AttackSpeed"
+
+[uniques."The Baron"]
+AdditionalZombiesPerXStrengthUnique__1 = "MutatedUniqueHelmetStr6AdditionalZombiesPerXIntelligence"
+ZombiesLeechLifeToYouAt1000StrengthUnique__1 = "MutatedUniqueHelmetStr6ZombiesLeechEnergyShieldToYouAt1000Intelligence"
+
+[uniques."The Blue Dream"]
+ChaosDamageAsPortionOfLightningDamageUnique__1 = "MutatedUniqueJewel90ExtraDamageRollsWithLightningIfBlockedSpellRecently"
+LightningResistAlsoGrantsPowerChargeOnKillJewelUnique__1 = "MutatedUniqueJewel89LightningResistAlsoGrantsMaximumESPercent"
+
+[uniques."The Blue Nightmare"]
+ChaosDamageAsPortionOfLightningDamageUnique__1 = "MutatedUniqueJewel90ExtraDamageRollsWithLightningIfBlockedSpellRecently"
+LightningResistConvertedToSpellBlockChanceScaledJewelUnique__1 = "MutatedUniqueJewel90UniqueJewelLightningResistAlsoGrantsConvertLightningToChaos"
+
+[uniques."The Brass Dome"]
+MaximumElementalResistanceUnique__1__ = "MutatedUniqueBodyStr7PrismaticBulwark"
+NoMaximumLifePerStrengthUnique__2 = "MutatedUniqueBodyStr7GainNoInherentBonusFromStrength"
+
+[uniques."The Bringer of Rain"]
+DisplaySocketedGemGetsFasterAttackUniqueHelmetStrDex4 = "MutatedUniqueHelmetStrDex4SupportedBySadism"
+
+[uniques."The Coming Calamity"]
+HeraldsAlwaysCost45Unique__1 = "MutatedUniqueBodyInt12HeraldEffectOnSelf"
+StunAvoidancePerHeraldUnique__1 = "MutatedUniqueBodyInt12HeraldOfDoom"
+
+[uniques."The Consuming Dark"]
+ChaosDamageChanceToPoisonUnique__1 = "MutatedUniqueDagger10ChaosDamageCanIgnite"
+
+[uniques."The Covenant"]
+LifeCostAsManaCostUnique__1 = "MutatedUniqueBodyInt3BloodMagic"
+
+[uniques."The Dancing Dervish"]
+LocalIncreasedPhysicalDamagePercentUnique__7 = "MutatedUniqueTwoHandSword9LocalLightningDamage"
+
+[uniques."The Desecrated Chalice"]
+ChaosDamageLifeLeechPermyriadUnique__3 = "MutatedUniqueUniqueTwoHandMace16ChaosResistance"
+LocalCriticalStrikeChanceUnique__27 = "MutatedUniqueUniqueTwoHandMace16LocalAttackSpeed"
+PhysicalAddedAsChaosIfUsedAmethystFlaskRecentlyUnique__1 = "MutatedUniqueUniqueTwoHandMace16PhysicalAddedAsChaos"
+
+[uniques."The Embalmer"]
+PoisonDurationUnique__2 = "MutatedUniqueGlovesDexInt7PoisonSpread"
+SupportedByVileToxinsUnique__1 = "MutatedUniqueGlovesDexInt7FasterPoisonDamage"
+
+[uniques."The Flame of Hope"]
+FireDamagePercentUnique__15 = "MutatedUniqueUniqueBow26FireDamageOverTimeMultiplier"
+LocalIncreasedAttackSpeedUnique__45 = "MutatedUniqueUniqueBow26LocalCriticalStrikeChance"
+
+[uniques."The Formless Flame"]
+ArmourIncreasedByUncappedFireResistanceUnique__1 = "MutatedUniqueHelmetStr4TotemLifeIncreasedByOvercappedFireResistance"
+FireResistUnique__10 = "MutatedUniqueHelmetStr4FireDamageTakenAsPhysical"
+
+[uniques."The Formless Inferno"]
+FireResistUnique__10 = "MutatedUniqueHelmetStr4FireDamageTakenAsPhysical"
+SupportedByInfernalLegionUnique__1 = "MutatedUniqueHelmetStr5SupportedByMinionLife"
+
+[uniques."The Fourth Vow"]
+PhysicalDamageBypassesEnergyShieldUnique__1 = "MutatedUniqueBodyStrInt15NonChaosDamageBypassEnergyShieldPercent"
+
+[uniques."The Green Dream"]
+ChaosDamageAsPortionOfColdDamageUnique__1 = "MutatedUniqueJewel88ExtraDamageRollsWithColdIfSuppressedRecently"
+ColdResistAlsoGrantsFrenzyChargeOnKillJewelUnique__1 = "MutatedUniqueJewel87ColdResistAlsoGrantsMaximumManaPercent"
+
+[uniques."The Green Nightmare"]
+ChaosDamageAsPortionOfColdDamageUnique__1 = "MutatedUniqueJewel88ExtraDamageRollsWithColdIfSuppressedRecently"
+ColdResistConvertedToDodgeChanceScaledJewelUnique__1 = "MutatedUniqueJewel88UniqueJewelColdResistAlsoGrantsConvertColdToChaos"
+
+[uniques."The Gull"]
+IncreasedLifeUnique__46 = "MutatedUniqueHelmetDexInt3MaximumLifeConvertedToEnergyShield"
+
+[uniques."The Halcyon"]
+ColdResistUnique__11 = "MutatedUniqueAmulet39PhysicalDamageTakenAsCold"
+IncreasedDamageIfFrozenRecentlyUnique__1 = "MutatedUniqueAmulet39CannotBeFrozen"
+
+[uniques."The Harvest"]
+LocalIncreasedPhysicalDamagePercentUniqueTwoHandAxe8 = "MutatedUniqueTwoHandAxe8SpellDamage"
+
+[uniques."The Infinite Pursuit"]
+CannotBeStunnedWhileBleedingUnique__1 = "MutatedUniqueBootsStr6ImmuneToElementalAilmentsWhileBleeding"
+NoExtraBleedDamageWhileMovingUnique__1 = "MutatedUniqueBootsStr6IncreasedArmourWhileBleeding"
+
+[uniques."The Iron Fortress"]
+BlockChancePer50StrengthUnique__1 = "MutatedUniqueBodyStr9SpellBlockPer50Strength"
+ExtraRollsSpellBlockUnique__1 = "MutatedUniqueBodyStr9AttackBlockLuck"
+
+[uniques."The Magnate"]
+BeltIncreasedFlaskChargesGainedUniqueBelt2 = "MutatedUniqueBelt2FlaskEffect"
+
+[uniques."The Oppressor"]
+BaseBlockDamageTakenUnique__1___ = "MutatedUniqueShieldStrDex8SpellBlockPercentage"
+SpellDamageSuppressedUnique__2 = "MutatedUniqueShieldStrDex8MonsterChanceToAvoid"
+
+[uniques."The Pandemonius"]
+ColdDamagePercentUnique___11 = "MutatedUniqueAmulet40CannotBeChilled"
+ColdResistUnique__11 = "MutatedUniqueAmulet39PhysicalDamageTakenAsCold"
+
+[uniques."The Perfect Form"]
+KeystonePhaseAcrobaticsUnique__1 = "MutatedUniqueBodyDex11GhostDance"
+LocalIncreasedEvasionRatingPercentUnique__4 = "MutatedUniqueBodyDex11EvasionRatingPer10PlayerLife"
+
+[uniques."The Poet's Pen"]
+AddsPhysicalDamagePer3PlayerLevelsUnique__1_ = "MutatedUniqueWand18SpellAddedPhysicalDamagePerLevel"
+
+[uniques."The Red Dream"]
+ChaosDamageAsPortionOfFireDamageUnique__1 = "MutatedUniqueJewel86ExtraDamageRollsWithFireIfBlockedAttackRecently"
+FireResistAlsoGrantsEnduranceChargeOnKillJewelUnique__1 = "MutatedUniqueJewel85FireResistAlsoGrantsMaximumLifePercent"
+
+[uniques."The Red Nightmare"]
+ChaosDamageAsPortionOfFireDamageUnique__1 = "MutatedUniqueJewel86ExtraDamageRollsWithFireIfBlockedAttackRecently"
+FireResistConvertedToBlockChanceScaledJewelUnique__1_ = "MutatedUniqueJewel86UniqueJewelFireResistAlsoGrantsConvertFireToChaos"
+
+[uniques."The Red Trail"]
+FrenzyChargeOnHitWhileBleedingUnique__1 = "MutatedUniqueBottsStr7GainPowerChargeOnHitWhileBleeding"
+PhysicalDamageReductionWhileNotMovingUnique__1 = "MutatedUniqueBootsStr7GainEnduranceChargeEveryXSecondsWhileStationary"
+
+[uniques."The Sacred Chalice"]
+LocalCriticalStrikeChanceUnique__28 = "MutatedUniqueUniqueTwoHandMace15LocalAttackSpeed"
+PhysicalAddedAsColdIfUsedSapphireFlaskRecentlyUnique__1 = "MutatedUniqueUniqueTwoHandMace15PhysicalAddedAsCold"
+PhysicalAddedAsFireIfUsedRubyFlaskRecentlyUnique__1 = "MutatedUniqueUniqueTwoHandMace15PhysicalAddedAsFire"
+PhysicalAddedAsLightningIfUsedTopazFlaskRecentlyUnique__1 = "MutatedUniqueUniqueTwoHandMace15PhysicalAddedAsLightning"
+
+[uniques."The Searing Touch"]
+IncreasedCastSpeedUniqueStaff1 = "MutatedUniqueStaff1SearingBondTotemsAllowed"
+
+[uniques."The Snowblind Grace"]
+ArcticArmourBuffEffectUnique__1_ = "MutatedUniqueBodyDex10PurityOfIceNoReservation"
+LocalIncreasedEvasionRatingPercentUnique__5 = "MutatedUniqueBodyDex10EvasionRatingPer10PlayerLife"
+
+[uniques."The Squire"]
+AllSocketsAreWhiteUniqueShieldStrDex7_ = "MutatedUniqueShieldStrDex7LocalGemsSocketedHaveNoAttributeRequirements"
+IncreaseSocketedSupportGemQualityUnique__1___ = "MutatedUniqueShieldStrDex7LocalIncreaseSocketedGemLevel"
+
+[uniques."The Surrender"]
+AdditionalBlockChanceUnique__2 = "MutatedUniqueShieldStr8MaximumBlockChance"
+GainLifeOnBlockUnique__1 = "MutatedUniqueShieldStr9GainEnergyShieldOnBlock"
+
+[uniques."The Three Dragons"]
+ColdIgnitesUniqueHelmetDexInt4_ = "MutatedUniqueHelmetDexInt4ChaosDamageCanIgnite"
+FireShocksUniqueHelmetDexInt4 = "MutatedUniqueHelmetDexInt4ChaosDamageCanShock"
+LightningFreezesUniqueHelmetDexInt4 = "MutatedUniqueHelmetDexInt4ChaosDamageCanFreeze"
+
+[uniques."The Whispering Ice"]
+SpellDamagePerIntelligenceUniqueStaff12 = "MutatedUniqueStaff12AreaOfEffectPer20Int"
+
+[uniques."Thief's Torment"]
+ReducedCurseEffectUniqueRing7 = "MutatedUniqueRing7NonDamagingAilmentEffectOnSelf"
+
+[uniques.Thunderfist]
+LightningAilmentEffectUnique__1 = "MutatedUniqueGlovesDexInt3HeraldOfThunderBuffEffect"
+
+[uniques.Timeclasp]
+SkillEffectDurationUnique__2_ = "MutatedUniqueRing27DebuffTimePassed"
+
+[uniques.Tinkerskin]
+GainFrenzyChargeOnTrapTriggeredUnique__1 = "MutatedUniqueBodyDexInt5TrapSkillCooldownCount"
+
+[uniques."Tremor Rod"]
+SupportedByRemoteMineUniqueStaff11 = "MutatedUniqueStaff11AnimalCharmMineAuraEffect"
+
+[uniques.Tulborn]
+GainPowerChargeOnKillingFrozenEnemyUnique__1 = "MutatedUniqueWand15PowerChargeOnManaSpent"
+SpellAddedColdDamageUnique__7 = "MutatedUniqueWand15GlobalIncreaseColdSpellSkillGemLevel"
+
+[uniques.Tulfall]
+AddedColdDamagePerPowerChargeUnique__2 = "MutatedUniqueWand16ColdDamageOverTimeMultiplierPerPowerCharge"
+GainPowerChargeOnKillingFrozenEnemyUnique__1 = "MutatedUniqueWand15PowerChargeOnManaSpent"
+
+[uniques."Umbilicus Immortalis"]
+CannotBeAffectedByFlasksUnique__1 = "MutatedUniqueBelt19FlaskChargesUsed"
+LifeRegenerationRatePercentUnique__1 = "MutatedUniqueBelt19AnimalCharmFlaskChargesEvery3Secondsage"
+
+[uniques."United in Dream"]
+MinionChaosResistanceUnique__2__ = "MutatedUniqueOneHandSword23MinionUnholyMightChance"
+MinionsRecoverLifeOnKillingPoisonedEnemyUnique__1_ = "MutatedUniqueOneHandSword23MinionSkillGemQuality"
+
+[uniques."Unnatural Instinct"]
+AllocatedNonNotablesGrantNothingUnique__1_ = "MutatedUniqueJewel125AllocatedNotablePassiveSkillsInRadiusDoNothing"
+GrantsStatsFromNonNotablesInRadiusUnique__1 = "MutatedUniqueJewel125GrantsAllBonusesOfUnallocatedNotablesInRadius"
+
+[uniques."Utula's Hunger"]
+IncreasedLifeNoLifeModifiersUnique__1 = "MutatedUniqueBodyStr13MaximumEnergyShieldIfNoDefenceModifiersOnEquipment"
+
+[uniques."Uul-Netol's Embrace"]
+LocalChanceToBleedUnique__1 = "MutatedUniqueTwoHandAxe12FasterBleedDamage"
+LocalReducedAttackSpeedUnique__3 = "MutatedUniqueTwoHandAxe12PercentageIntelligence"
+
+[uniques."Uul-Netol's Kiss"]
+CurseLevel10VulnerabilityOnHitUnique__1 = "MutatedUniqueTwoHandAxe11WarcriesExertAnAdditionalAttack"
+ExertedAttackDamageUnique__1 = "MutatedUniqueTwoHandAxe11WarcryCooldownSpeed"
+
+[uniques."Vaal Caress"]
+OnslaughtOnVaalSkillUseUniqueGlovesStrDex4 = "MutatedUniqueGlovesStrDex4AdrenalineOnVaalSkillUse"
+
+[uniques."Veil of the Night"]
+AllDefencesUniqueHelmetStrInt4_ = "MutatedUniqueHelmetStrInt4MaximumLifeIncreasePercent"
+
+[uniques."Ventor's Gamble"]
+IncreasedLifeUniqueRing32 = "MutatedUniqueRing32EnergyShieldAndMana"
+
+[uniques."Veruso's Battering Rams"]
+CannotBeShockedWhileMaximumEnduranceChargesUnique_1 = "MutatedUniqueGlovesStr7CannotBeIgnitedAtMaxEnduranceCharges"
+
+[uniques."Victario's Flight"]
+MovementVelocityUnique__19 = "MutatedUniqueBootsDex3ActionSpeedReduction"
+
+[uniques."Victario's Influence"]
+IncreasedAuraRadiusUniqueBodyDexInt4 = "MutatedUniqueBodyDexInt4NonCurseAuraDuration"
+
+[uniques."Vis Mortis"]
+MinionElementalDamageAddedAsChaosUnique__1 = "MutatedUniqueBodyInt9MinionHasUnholyMight"
+
+[uniques."Voice of the Storm"]
+LightningNonCriticalStrikesLuckyUnique__1 = "MutatedUniqueAmulet41EnemyExtraDamageRolls"
+MaximumManaUnique__3 = "MutatedUniqueAmulet41MaximumLightningResistance"
+
+[uniques."Void Battery"]
+CriticalStrikeChanceUniqueWand3 = "MutatedUniqueWand3AreaOfEffectPerPowerCharge"
+
+[uniques.Voidbringer]
+SpellCriticalStrikeChanceUniqueGlovesInt6 = "MutatedUniqueGlovesInt6ChaosDamagePerCorruptedItem"
+
+[uniques."Voll's Devotion"]
+EnduranceChargeDurationUniqueAmulet14 = "MutatedUniqueAmulet14LosePowerChargesOnMaxPowerCharges"
+PowerChargeDurationUniqueAmulet14 = "MutatedUniqueAmulet14GainPowerChargesNotLostRecently"
+
+[uniques."Voll's Protector"]
+MaximumManaUniqueBodyStrInt1 = "MutatedUniqueBodyStrInt1ChaosResistance"
+
+[uniques."Voll's Vision"]
+IncreasedLifeWhileNoCorruptedItemsUnique__1 = "MutatedUniqueHelmStrInt7MaximumEnergyShieldAsPercentageOfLifeWithNoCorruptItems"
+LifeRegenerationPerMinuteWhileNoCorruptedItemsUnique__1 = "MutatedUniqueHelmStrInt7LifeRegenerationPercentAppliesToEnergyShieldWithNoCorruptedItems"
+
+[uniques."Warped Timepiece"]
+MovementVelocityUniqueAmulet20 = "MutatedUniqueAmulet20CurseEffectTemporalChains"
+
+[uniques."Warrior's Legacy"]
+RingAttackSpeedUnique__1 = "MutatedUniqueRing63MaximumLifeIncreasePercent"
+
+[uniques.Windscream]
+CurseAreaOfEffectUnique__3 = "MutatedUniqueBootsStr1CurseImmunity"
+
+[uniques.Witchbane]
+ImmuneToCursesRemainingDurationUnique__1 = "MutatedUniqueJewel175CurseEnemiesExplode25%Chaos"
+IntelligenceUnique__31 = "MutatedUniqueJewel175CurseDuration"
+
+[uniques.Wyrmsign]
+ItemActsAsConcentratedAOESupportUnique__1 = "MutatedUniqueGlovesStrDex7SupportedByManaforgedArrows"
+
+[uniques."Xoph's Blood"]
+FireResistUnique__9 = "MutatedUniqueAmulet37PhysicalDamageTakenAsFire"
+KeystoneAvatarOfFireUnique__1 = "MutatedUniqueAmulet38KeystoneElementalOverload"
+
+[uniques."Xoph's Heart"]
+FireResistUnique__9 = "MutatedUniqueAmulet37PhysicalDamageTakenAsFire"
+NearbyEnemiesCoveredInAshUnique__1 = "MutatedUniqueAmulet37NearbyEnemiesDebilitated"
+
+[uniques."Xoph's Inception"]
+AlwaysPierceBurningEnemiesUnique__1 = "MutatedUniqueBow18DisplaySupportedByReturningProjectiles"
+PhysicalAddedAsFireUnique__3 = "MutatedUniqueBow18FasterIgnite"
+
+[uniques."Xoph's Nurture"]
+ConvertPhysicalToFireUnique__1 = "MutatedUniqueBow19AllDamageCanIgnite"
+SupportedByIgniteProliferationUnique1 = "MutatedUniqueBow19SupportedByImmolate"
+
+[uniques."Ylfeban's Trickery"]
+ShockedGroundWhenHitUnique__1 = "MutatedUniqueHelmetInt10AdditiveSpellModifiersApplyToRetaliationAttackDamage"
+
+[uniques."Zahndethus' Cassock"]
+LightRadiusUniqueBodyInt8 = "MutatedUniqueBodyInt8ProfaneGroundInsteadOfConsecratedGround"
