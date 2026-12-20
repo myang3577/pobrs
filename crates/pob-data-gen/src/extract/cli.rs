@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::costs::extract_costs;
 use super::data_files::cli::dispatch_data_file_cli;
 use super::data_files::extract_runes;
 use super::data_parity::mods::check_mods_parity;
@@ -14,11 +13,12 @@ use super::data_parity::small::{
     check_costs_parity, check_essence_parity, check_flavour_text_parity,
     check_liquid_emotions_parity,
 };
-use super::essence::extract_essence;
 use super::flavour_text::extract_flavour_text;
 use super::jewels::cli::{check_jewel_table_parity, merge_jewel_tables};
-use super::liquid_emotions::extract_liquid_emotions;
 use super::mods::cli::{read_mods_table, run_export_mods};
+use super::small::costs::extract_costs;
+use super::small::essence::extract_essence;
+use super::small::liquid_emotions::extract_liquid_emotions;
 use super::stat_descriptions::cli::{merge_stat_descriptions, run_stat_descriptions_parity};
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, convert_spec_lua_to_json};
