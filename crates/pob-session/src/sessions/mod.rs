@@ -13,7 +13,7 @@ use crate::library::Library;
 use crate::settings::UserFolder;
 use crate::settings::data_load::LoadedGameData;
 use crate::settings::store::SettingsStore;
-use crate::{BuildRevision, BuildSession};
+use crate::{BuildRevision, BuildSession, SessionError};
 
 mod changes;
 #[cfg(test)]
@@ -186,6 +186,28 @@ impl Sessions {
     #[must_use]
     pub fn assets(&self) -> &AssetStore {
         &self.inner.assets
+    }
+
+    /// Whether the app checks for updates and downloads them without a request. The default is
+    /// `true`.
+    #[must_use]
+    pub fn auto_update(&self) -> bool {
+        self.inner.settings.auto_update()
+    }
+
+    /// Remembers whether the app checks for updates and downloads them without a request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the settings file cannot be written.
+    pub fn set_auto_update(&self, enabled: bool) -> Result<(), SessionError> {
+        self.inner
+            .settings
+            .remember_auto_update(enabled)
+            .map_err(|source| SessionError::UserFolder {
+                path: self.inner.library.user_folder().settings_file(),
+                source,
+            })
     }
 
     pub(crate) fn game_data(&self) -> &LoadedGameData {

@@ -1,34 +1,17 @@
 //! Many windows in one process: New Window, a later launch, closing a window, and a quit that
 //! asks each window with unsaved changes.
 
-use gpui::{AnyWindowHandle, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
+use gpui::{AnyWindowHandle, Modifiers, MouseButton, TestAppContext};
 use pob_core::Game;
 use pob_desktop::actions::{NewWindow, Quit};
-use pob_desktop::{DesktopApp, SessionController, StartupBuild, windows};
+use pob_desktop::{DesktopApp, StartupBuild, windows};
 use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
 
 use crate::support::app::{init_app, new_fixture, offline, open_app_window, write_both_games};
-
-/// One open window of the app.
-struct AppWindow {
-    app: Entity<DesktopApp>,
-    session: Entity<SessionController>,
-    cx: &'static mut VisualTestContext,
-}
+use crate::support::windows::AppWindow;
 
 impl AppWindow {
-    fn of(window: AnyWindowHandle, cx: &TestAppContext) -> Option<Self> {
-        let cx = VisualTestContext::from_window(window, cx).into_mut();
-        let app = window.downcast::<DesktopApp>()?.root(cx).ok()?;
-        let session = app.read_with(cx, |app, _| app.session().clone());
-        Some(Self { app, session, cx })
-    }
-
-    fn handle(&mut self) -> AnyWindowHandle {
-        self.cx.update(|window, _| window.window_handle())
-    }
-
     /// The game, level, and dirty flag of the build.
     fn build(&mut self) -> Option<(Game, u32, bool)> {
         self.session.read_with(self.cx, |session, _| {
@@ -36,19 +19,6 @@ impl AppWindow {
                 .build()
                 .map(|build| (build.game, build.level, session.is_dirty()))
         })
-    }
-
-    fn make_dirty(&mut self, notes: &str) {
-        let notes = notes.to_owned();
-        self.session.update(self.cx, |session, cx| {
-            session.run_edit(move |session| session.update_notes(notes), cx);
-        });
-        self.cx.run_until_parked();
-    }
-
-    fn prompt_open(&mut self) -> bool {
-        self.app
-            .read_with(self.cx, |app, _| app.is_unsaved_prompt_open())
     }
 }
 

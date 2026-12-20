@@ -1,7 +1,12 @@
-//! The About dialog: the version, the link to the release notes, and the keys of the app.
+//! The About dialog: the version, the link to the release notes, the updates, and the keys of the
+//! app.
+
+mod updates;
 
 use gpui::{App, FontWeight, IntoElement, Window, div, prelude::*, px};
 use rubigo::{Button, Modal, SectionHeader, Theme};
+
+use updates::render_update_row;
 
 /// The release notes of every version.
 pub const RELEASES_URL: &str = "https://github.com/myang3577/pobrs/releases";
@@ -90,6 +95,7 @@ pub fn render_about_modal(
                 .on_click(|_, _, cx| cx.open_url(RELEASES_URL))
                 .self_start(),
         )
+        .child(render_update_row(cx))
         .child(SectionHeader::new("Keys"))
         .child(
             div()
