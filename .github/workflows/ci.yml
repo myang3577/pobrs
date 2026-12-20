@@ -17,11 +17,41 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  ci:
-    name: Check and test
+  # Decides whether the change needs the tests. See `tools/ci/changes.sh` for the rules.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      # The diff needs the history of the base and the head, but no file contents.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: tools/ci
+          persist-credentials: false
+      - name: Find the scope of the checks
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          scope="$(tools/ci/changes.sh "$EVENT_NAME" "$BASE_SHA" "$HEAD_SHA")"
+          echo "Scope: $scope"
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+
+  lint:
+    name: Lint
     runs-on: macos-latest
-    timeout-minutes: 35
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,10 +64,11 @@ jobs:
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: git remote set-head origin "$DEFAULT_BRANCH"
-      - name: Install project tools and repoctl
+      # The lint and test jobs install the same tools, so they share one complete mise cache.
+      - name: Install project tools
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          install_args: rust task github:myang3577/repoctl
+          install_args: rust task github:myang3577/repoctl aqua:nextest-rs/nextest/cargo-nextest
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -46,16 +77,54 @@ jobs:
         run: task install:deps
       - name: Check repository with repoctl
         run: repoctl check
-      - name: Run unit and workspace tests
-        run: task test
-      - name: Build release binaries on main
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        run: task build
+
+  # Each shard compiles all test binaries and runs half of the tests. The compile costs less than
+  # the test run, so two parallel shards finish sooner than one job.
+  test:
+    name: Test (${{ matrix.partition }}/2)
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs-only'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # `task test` also runs the doc tests and the parity check, so only one shard runs it.
+          - partition: 1
+            task: test
+          - partition: 2
+            task: test:workspace
+    env:
+      NEXTEST_PROFILE: ci
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install project tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: rust task github:myang3577/repoctl aqua:nextest-rs/nextest/cargo-nextest
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: partition-${{ matrix.partition }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install project dependencies
+        run: task install:deps
+      - name: Run tests
+        env:
+          PARTITION: ${{ matrix.partition }}
+          TASK: ${{ matrix.task }}
+        run: task "$TASK" -- --partition "count:$PARTITION/2"
 
   # The release build is the only other place that compiles the Windows code, so this job runs
   # clippy on Windows to catch Windows-only breakage. It skips tests to save runner minutes.
   windows-clippy:
     name: Clippy on Windows
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs-only'
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -73,3 +142,28 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  # The one check that the ruleset requires. Skipped jobs pass, and failed or cancelled jobs fail.
+  ci-passed:
+    name: CI passed
+    needs:
+      - changes
+      - lint
+      - test
+      - windows-clippy
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check the results of the jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          results="$(jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<<"$NEEDS")"
+          echo "$results"
+          failed="$(awk '$2 != "success" && $2 != "skipped" { print $1 }' <<<"$results")"
+          if [[ -n "$failed" ]]; then
+            echo "::error::Jobs that failed or were cancelled: $(paste -sd ' ' - <<<"$failed")"
+            exit 1
+          fi

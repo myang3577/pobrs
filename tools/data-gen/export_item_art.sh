@@ -10,12 +10,11 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$SCRIPT_DIR/pins.sh"
 
 GAME="${1:-}"
-POB_REPO_RAW="${2:-}"
-INSTALL="${3:-}"
-OUT_DIR_RAW="${4:-}"
+INSTALL="${2:-}"
+OUT_DIR_RAW="${3:-}"
 
-if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$INSTALL" || -z "$OUT_DIR_RAW" ]]; then
-  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <Content.ggpk or Steam folder> <out_dir>" >&2
+if [[ -z "$GAME" || -z "$INSTALL" || -z "$OUT_DIR_RAW" ]]; then
+  echo "Usage: $0 <poe1|poe2> <Content.ggpk or Steam folder> <out_dir>" >&2
   exit 2
 fi
 
@@ -24,9 +23,6 @@ if [[ "$GAME" != "poe1" && "$GAME" != "poe2" ]]; then
   exit 2
 fi
 CLIENT_BUILD="$(read_pin "$GAME" client_build)"
-
-POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
-check_pinned_checkout "$GAME" "$POB_REPO"
 
 DATA_GEN_BIN="$REPO_ROOT/target/release/pob-data-gen"
 if [[ ! -x "$DATA_GEN_BIN" ]]; then
