@@ -196,14 +196,9 @@ pub(crate) struct ArtPixmaps {
 
 impl std::fmt::Debug for ArtPixmaps {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let decoded = self
-            .images
-            .iter()
-            .filter(|image| image.get().is_some())
-            .count();
         f.debug_struct("ArtPixmaps")
             .field("images", &self.images.len())
-            .field("decoded", &decoded)
+            .field("decoded", &self.decoded())
             .finish_non_exhaustive()
     }
 }
@@ -240,6 +235,27 @@ impl ArtPixmaps {
             .get(id.index())?
             .get_or_init(|| (self.decode)(id).and_then(premultiplied).map(MipChain::new))
             .as_ref()
+    }
+
+    /// Decodes the image `id`, unless it has decoded. A draw that reads the image while it
+    /// decodes waits for this decode.
+    pub(crate) fn decode(&self, id: ImageId) {
+        let _ = self.chain(id);
+    }
+
+    /// Whether the image `id` has decoded, or failed to.
+    pub(crate) fn is_decoded(&self, id: ImageId) -> bool {
+        self.images
+            .get(id.index())
+            .is_some_and(|image| image.get().is_some())
+    }
+
+    /// The number of images that have decoded, or failed to.
+    pub(crate) fn decoded(&self) -> usize {
+        self.images
+            .iter()
+            .filter(|image| image.get().is_some())
+            .count()
     }
 
     /// The pixel size of the image `id`, once it has loaded.

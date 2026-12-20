@@ -1,0 +1,350 @@
+# Ported from upstream src/Export/Bases/*.txt (MIT).
+# Each #section resets state, matching processTemplateFile in bases.lua.
+
+#section axe
+#type One Handed Axe
+#influenceBaseTag axe
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/OneHandAxes/AbstractOneHandAxe
+#type Two Handed Axe
+#influenceBaseTag 2h_axe
+#socketLimit 6
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/TwoHandAxes/AbstractTwoHandAxe
+
+#section bow
+#type Bow
+#influenceBaseTag bow
+#socketLimit 6
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/Bows/AbstractBow
+
+#section claw
+#type Claw
+#influenceBaseTag claw
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/Claws/AbstractClaw
+
+#section dagger
+#type Dagger
+#influenceBaseTag dagger
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/Daggers/AbstractDagger
+#type Dagger
+#subType Rune Dagger
+#influenceBaseTag rune_dagger
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/Daggers/AbstractRuneDagger
+
+#section fishing
+#type Fishing Rod
+#socketLimit 4
+#forceShow true
+#baseMatch Metadata/Items/Weapons/TwoHandWeapon/FishingRods/FishingRod
+
+#section mace
+#type One Handed Mace
+#influenceBaseTag mace
+#socketLimit 3
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/OneHandMaces/AbstractOneHandMace
+#type Sceptre
+#influenceBaseTag sceptre
+#baseMatch BaseType Metadata/Items/Weapons/OneHandWeapons/OneHandMaces/AbstractSceptre
+#type Two Handed Mace
+#influenceBaseTag 2h_mace
+#socketLimit 6
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/TwoHandMaces/AbstractTwoHandMace
+
+#section staff
+#type Staff
+#influenceBaseTag staff
+#socketLimit 6
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/Staves/AbstractStaff
+#type Staff
+#subType Warstaff
+#influenceBaseTag warstaff
+#socketLimit 6
+#baseMatch BaseType Metadata/Items/Weapons/TwoHandWeapons/Staves/AbstractWarstaff
+
+#section sword
+#type One Handed Sword
+#socketLimit 3
+#influenceBaseTag sword
+#baseMatch Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/OneHandSword
+#base Metadata/items/Weapons/OneHandWeapons/OneHandSwords/OneHandSwordC
+#forceHide true
+#base Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/StormBladeOneHand
+#forceHide false
+#type One Handed Sword
+#subType Thrusting
+#influenceBaseTag sword
+#baseMatch Metadata/Items/Weapons/OneHandWeapons/OneHandThrustingSwords/Rapier
+#type Two Handed Sword
+#subType
+#socketLimit 6
+#influenceBaseTag 2h_sword
+#baseMatch Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/TwoHandSword
+#forceHide true
+#base Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/StormBladeTwoHand
+#forceHide false
+
+#section wand
+#type Wand
+#influenceBaseTag wand
+#socketLimit 3
+#baseMatch Metadata/Items/Weapons/OneHandWeapons/Wands/Wand[EKM]?%d+
+#type Wand
+#influenceBaseTag wand
+#socketLimit 3
+#base Metadata/Items/Weapons/OneHandWeapons/Wands/WandAtlas1
+#type Wand
+#influenceBaseTag wand
+#socketLimit 3
+#base Metadata/Items/Weapons/OneHandWeapons/Wands/WandMinion1
+#type Wand
+#influenceBaseTag wand
+#socketLimit 3
+#base Metadata/Items/Weapons/OneHandWeapons/Wands/WandMinion2
+
+#section helmet
+#type Helmet
+#influenceBaseTag helmet
+#socketLimit 4
+#subType Armour
+#baseMatch Metadata/Items/Armours/Helmets/HelmetStr%d+
+#subType Evasion
+#baseMatch Metadata/Items/Armours/Helmets/HelmetDex%d+
+#subType Energy Shield
+#baseMatch Metadata/Items/Armours/Helmets/HelmetInt%d+
+#subType Armour/Evasion
+#baseMatch Metadata/Items/Armours/Helmets/HelmetStrDex%d+
+#baseMatch Metadata/Items/Armours/Helmets/HelmetStrDexRitual%d+
+#subType Armour/Energy Shield
+#baseMatch Metadata/Items/Armours/Helmets/HelmetStrInt%d+
+#baseMatch Metadata/Items/Armours/Helmets/HelmetStrIntRitual%d+
+#base Metadata/Items/Armours/Helmets/HelmetAtlas1
+#subType Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/Helmets/HelmetDexInt%d+
+#baseMatch Metadata/Items/Armours/Helmets/HelmetDexIntRitual%d+
+#subType Ward
+#baseMatch Metadata/Items/Armours/Helmets/HelmetExpedition%d+
+#subType
+#base Metadata/Items/Armours/Helmets/HelmetWreath1
+
+#section body
+#type Body Armour
+#influenceBaseTag body_armour
+#socketLimit 6
+#subType Armour
+#baseMatch Metadata/Items/Armours/BodyArmours/BodyStr%d+
+#subType Evasion
+#baseMatch Metadata/Items/Armours/BodyArmours/BodyDex%d+
+#subType Energy Shield
+#baseMatch Metadata/Items/Armours/BodyArmours/BodyInt%d+
+#subType Armour/Evasion
+#baseMatch Metadata/Items/Armours/BodyArmours/BodyStrDex%d+
+#subType Armour/Energy Shield
+#baseMatch Metadata/Items/Armours/BodyArmours/BodyStrInt%d+
+#subType Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/BodyArmours/BodyDexInt%d+
+#subType Armour/Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/BodyArmours/BodyStrDexInt%d+
+#forceHide true
+#base Metadata/Items/Armours/BodyArmours/BodyDemigods1
+
+#section gloves
+#type Gloves
+#influenceBaseTag gloves
+#socketLimit 4
+#subType Armour
+#baseMatch Metadata/Items/Armours/Gloves/GlovesStr%d+
+#baseMatch Metadata/Items/Armours/Gloves/GlovesStrRitual%d+
+#base Metadata/Items/Armours/Gloves/GlovesAtlasStr
+#subType Evasion
+#baseMatch Metadata/Items/Armours/Gloves/GlovesDex%d+
+#baseMatch Metadata/Items/Armours/Gloves/GlovesDexRitual%d+
+#base Metadata/Items/Armours/Gloves/GlovesAtlasDex
+#subType Energy Shield
+#baseMatch Metadata/Items/Armours/Gloves/GlovesInt%d+
+#baseMatch Metadata/Items/Armours/Gloves/GlovesIntRitual%d+
+#base Metadata/Items/Armours/Gloves/GlovesAtlasInt
+#subType Armour/Evasion
+#baseMatch Metadata/Items/Armours/Gloves/GlovesStrDex%d+
+#subType Armour/Energy Shield
+#baseMatch Metadata/Items/Armours/Gloves/GlovesStrInt%d+
+#base Metadata/Items/Armours/Gloves/GlovesAtlasStrInt
+#subType Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/Gloves/GlovesDexInt%d+
+#subType Ward
+#baseMatch Metadata/Items/Armours/Gloves/GlovesExpedition%d+
+#subType
+#base Metadata/Items/Armours/Gloves/GlovesDemigods1
+
+#section boots
+#type Boots
+#influenceBaseTag boots
+#socketLimit 4
+#subType Armour
+#baseMatch Metadata/Items/Armours/Boots/BootsStr%d+
+#baseMatch Metadata/Items/Armours/Boots/BootsStrRitual%d+
+#subType Evasion
+#baseMatch Metadata/Items/Armours/Boots/BootsDex%d+
+#baseMatch Metadata/Items/Armours/Boots/BootsDexRitual%d+
+#subType Energy Shield
+#baseMatch Metadata/Items/Armours/Boots/BootsInt%d+
+#baseMatch Metadata/Items/Armours/Boots/BootsIntRitual%d+
+#subType Armour/Evasion
+#baseMatch Metadata/Items/Armours/Boots/BootsStrDex%d+
+#forceShow true
+#base Metadata/Items/Armours/Boots/BootsAtlas2 Two-Toned Boots (Armour/Evasion)
+#forceShow false
+#subType Armour/Energy Shield
+#baseMatch Metadata/Items/Armours/Boots/BootsStrInt%d+
+#forceShow true
+#base Metadata/Items/Armours/Boots/BootsAtlas3 Two-Toned Boots (Armour/Energy Shield)
+#forceShow false
+#subType Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/Boots/BootsDexInt%d+
+#base Metadata/Items/Armours/Boots/BootsAtlas4
+#forceShow true
+#base Metadata/Items/Armours/Boots/BootsAtlas1 Two-Toned Boots (Evasion/Energy Shield)
+#forceShow false
+#subType Ward
+#baseMatch Metadata/Items/Armours/Boots/BootsExpedition%d+
+#subType
+#base Metadata/Items/Armours/Boots/BootsDemigods1
+
+#section shield
+#type Shield
+#influenceBaseTag shield
+#socketLimit 3
+#subType Armour
+#baseMatch Metadata/Items/Armours/Shields/ShieldStr%d+
+#baseMatch Metadata/Items/Armours/Shields/ShieldStrE%d+
+#subType Evasion
+#baseMatch Metadata/Items/Armours/Shields/ShieldDex%d+
+#baseMatch Metadata/Items/Armours/Shields/ShieldDexE%d+
+#subType Energy Shield
+#baseMatch Metadata/Items/Armours/Shields/ShieldInt%d+
+#baseMatch Metadata/Items/Armours/Shields/ShieldIntE%d+
+#subType Armour/Evasion
+#baseMatch Metadata/Items/Armours/Shields/ShieldStrDex%d+
+#subType Armour/Energy Shield
+#baseMatch Metadata/Items/Armours/Shields/ShieldStrInt%d+
+#subType Evasion/Energy Shield
+#baseMatch Metadata/Items/Armours/Shields/ShieldDexInt%d+
+#subType
+#base Metadata/Items/Armours/Shields/ShieldDemigods
+
+#section quiver
+#type Quiver
+#influenceBaseTag quiver
+#forceHide true
+#baseMatch Metadata/Items/Quivers/Quiver%d[0123]?$
+#forceHide false
+#base Metadata/Items/Quivers/Quiver14
+#forceShow true
+#baseMatch Metadata/Items/Quivers/QuiverNew%d+
+#baseMatch Metadata/Items/Quivers/Descent
+#forceShow false
+#baseMatch Metadata/Items/Quivers/QuiverAtlas%d+
+
+#section amulet
+#type Amulet
+#influenceBaseTag amulet
+#baseMatch Metadata/Items/Amulets/Amulet%d+
+#baseMatch Metadata/Items/Amulet/AmuletAtlas%d+
+#forceShow true
+#baseMatch Metadata/Items/Amulets/AmuletE%d+
+#forceShow false
+#base Metadata/Items/Amulet/AmuletVictor1
+#subType Talisman
+#baseMatch Metadata/Items/Amulets/Talismans/Talisman
+#forceShow true
+#base Metadata/Items/Amulets/Talismans/Talisman2_6_1 Avian Twins Talisman (Fire-To-Cold)
+#base Metadata/Items/Amulets/Talismans/Talisman2_6_2 Avian Twins Talisman (Fire-To-Lightning)
+#base Metadata/Items/Amulets/Talismans/Talisman2_6_3 Avian Twins Talisman (Cold-To-Lightning)
+#base Metadata/Items/Amulets/Talismans/Talisman2_6_4 Avian Twins Talisman (Cold-To-Fire)
+#base Metadata/Items/Amulets/Talismans/Talisman2_6_5 Avian Twins Talisman (Lightning-To-Cold)
+#base Metadata/Items/Amulets/Talismans/Talisman3_6_1 Monkey Paw Talisman (Power)
+#base Metadata/Items/Amulets/Talismans/Talisman3_6_2 Monkey Paw Talisman (Frenzy)
+
+#section ring
+#type Ring
+#influenceBaseTag ring
+#baseMatch Metadata/Items/Rings/Ring%d+
+#baseMatch Metadata/Items/Rings/RingAtlas%d+
+#forceShow true
+#base Metadata/Items/Rings/Ring12 Two-Stone Ring (Fire/Lightning)
+#base Metadata/Items/Rings/Ring13 Two-Stone Ring (Cold/Lightning)
+#base Metadata/Items/Rings/Ring14 Two-Stone Ring (Fire/Cold)
+#baseMatch Metadata/Items/Rings/RingE%d+
+#baseMatch Metadata/Items/Rings/RingK%d+
+#baseMatch Metadata/Items/Rings/RingR%d+
+#baseMatch Metadata/Items/Rings/RingB%d+
+#baseMatch Metadata/Items/Rings/MirrorRing
+#forceShow false
+#base Metadata/Items/Rings/BreachRing
+#base Metadata/Items/Rings/RingDemigods1
+#base Metadata/Items/Rings/RingVictor1
+
+#section belt
+#type Belt
+#influenceBaseTag belt
+#baseMatch Metadata/Items/Belts/Belt%d+
+#forceShow true
+#baseMatch Metadata/Items/Belts/BeltE%d+
+#forceShow false
+#baseMatch Metadata/Items/Belts/BeltAtlas%d+
+#base Metadata/Items/Belts/BeltAbyss
+#base Metadata/Items/Belts/BeltFaridun
+#base Metadata/Items/Belts/BeltDemigods1
+
+#section jewel
+#type Jewel
+#base Metadata/Items/Jewels/JewelStr
+#base Metadata/Items/Jewels/JewelDex
+#base Metadata/Items/Jewels/JewelInt
+#base Metadata/Items/Jewels/JewelPrismatic
+#subType Abyss
+#base Metadata/Items/Jewels/JewelAbyssSummoner
+#base Metadata/Items/Jewels/JewelAbyssCaster
+#base Metadata/Items/Jewels/JewelAbyssMelee
+#base Metadata/Items/Jewels/JewelAbyssRanged
+#base Metadata/Items/Jewels/JewelAbyssConglomerate
+#subType Cluster
+#base Metadata/Items/Jewels/JewelPassiveTreeExpansionLarge
+#base Metadata/Items/Jewels/JewelPassiveTreeExpansionMedium
+#base Metadata/Items/Jewels/JewelPassiveTreeExpansionSmall
+#subType Timeless
+#base Metadata/Items/Jewels/JewelTimeless
+#subType Blightcore
+#base Metadata/Items/Jewels/JewelBlighted
+#subType Charm
+#base Metadata/Items/AnimalCharms/StrAnimalCharm
+#base Metadata/Items/AnimalCharms/DexAnimalCharm
+#base Metadata/Items/AnimalCharms/IntAnimalCharm
+
+#section flask
+#type Flask
+#subType Life
+#baseMatch Metadata/Items/Flasks/FlaskLife
+#subType Mana
+#baseMatch Metadata/Items/Flasks/FlaskMana
+#subType Hybrid
+#baseMatch Metadata/Items/Flasks/FlaskHybrid
+#subType Utility
+#baseMatch Metadata/Items/Flasks/FlaskUtility
+
+#section tincture
+#type Tincture
+#baseMatch Metadata/Items/Tinctures/Tincture%d
+
+#section graft
+#type Graft
+#baseMatch Metadata/Items/Chayula/UulNetolGraft%d+
+#baseMatch Metadata/Items/Chayula/XophGraft%d+
+#baseMatch Metadata/Items/Chayula/EshGraft%d+
+#baseMatch Metadata/Items/Chayula/TulGraft%d+
+
+#section wickerman
+#type Viscera
+#baseMatch BaseType Metadata/Items/Viscera/VisceraBase

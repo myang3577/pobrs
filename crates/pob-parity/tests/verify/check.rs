@@ -10,7 +10,9 @@ use serde_json::json;
 
 use crate::TestResult;
 use crate::common::TempDir;
-use crate::fixture::{both_games_fixture, case_id, make_clean, write_case_golden};
+use crate::fixture::{
+    both_games_fixture, case_id, make_clean, matrix_dir, write_case_golden, write_zst,
+};
 use crate::git::{commit, git, init};
 
 type Error = Box<dyn std::error::Error>;
@@ -157,6 +159,68 @@ fn a_branch_that_changes_a_pin_lists_the_new_entries_by_cause() -> TestResult {
     );
     assert!(text.contains("## Different result: 1 groups"), "{text}");
     assert!(text.contains(&format!("\n    {id}\n")), "{text}");
+    Ok(())
+}
+
+#[test]
+fn extracted_bases_pin_only_allows_base_cases_of_that_game() -> TestResult {
+    let fixture = Fixture::new("check-extraction-pin", "")?;
+    let mods_golden = matrix_dir(&fixture.options.corpus, Game::Poe1).join("golden/mods.jsonl.zst");
+    let clean_mods = fs::read(&mods_golden)?;
+    let unrelated = fixture.fail_case()?;
+    let boots = "poe2/bases/Runemastered Studded Boots";
+    let matrix = matrix_dir(&fixture.options.corpus, Game::Poe2);
+    let case = json!({"id": boots, "base": "plain", "set": {}});
+    fs::write(matrix.join("cases/bases.jsonl"), case.to_string())?;
+    let golden = json!({"id": boots, "output": {"Str": 1.0}});
+    write_zst(&matrix.join("golden/bases.jsonl.zst"), &golden.to_string())?;
+    let ledger_path = "crates/pob-parity/ledger/poe2/entries.txt";
+    let pins_path = "docs/upstream-pins.toml";
+    let pins = fs::read_to_string(fixture.options.repository.join(pins_path))?
+        .replace("[poe2]\n", "[poe2]\nclient_build = 334416\n");
+    fixture.write(pins_path, &pins)?;
+    commit(&fixture.options.repository)?;
+    fixture.set_origin_main()?;
+    fixture.write(ledger_path, &format!("{boots}\n"))?;
+
+    let extracted = pins.replace("334416\n", "334416\nextracted_tables = ['bases']\n");
+    fixture.write(pins_path, &extracted)?;
+    let outcome = fixture.check()?;
+    assert!(
+        !outcome.success,
+        "unledgered case should fail: {}",
+        outcome.text
+    );
+    assert!(!outcome.text.contains(ADDED), "{}", outcome.text);
+
+    fixture.write_ledger(&format!("{unrelated}\n"))?;
+    let outcome = fixture.check()?;
+    assert!(!outcome.success, "{}", outcome.text);
+    assert!(
+        outcome
+            .text
+            .contains(&format!("can add entries: 1\n  {unrelated}\n")),
+        "{}",
+        outcome.text
+    );
+
+    fs::write(&mods_golden, clean_mods)?;
+    fixture.write_ledger("")?;
+    let outcome = fixture.check()?;
+    assert!(outcome.success, "{}", outcome.text);
+    assert!(outcome.text.contains(boots), "{}", outcome.text);
+
+    commit(&fixture.options.repository)?;
+    fixture.set_origin_main()?;
+    fixture.fail_case()?;
+    fixture.write_ledger(&format!("{unrelated}\n"))?;
+    fixture.write(
+        pins_path,
+        &extracted.replace("['bases']", "[\n  \"bases\", # same table\n]"),
+    )?;
+    let outcome = fixture.check()?;
+    assert!(!outcome.success, "{}", outcome.text);
+    assert!(outcome.text.contains(ADDED), "{}", outcome.text);
     Ok(())
 }
 

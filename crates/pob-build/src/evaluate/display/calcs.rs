@@ -14,7 +14,6 @@ use pob_data_gen::display::{
 use pob_format::localize_number;
 
 use super::actor::{Actor, MINION_PREFIX};
-use super::breakdown_index::sidebar_breakdown_label;
 
 /// A section of the Calcs tab with at least one row.
 #[derive(Debug, Clone, PartialEq)]
@@ -180,30 +179,8 @@ impl<'a> CalcSections<'a> {
         })
     }
 
-    /// Single-part breakdown of `key` directly from the actor, when no Calcs cell indexes it
-    /// (`Build.lua` `GetSidebarBreakdown` fallback).
-    pub(crate) fn direct_breakdown(
-        &self,
-        data: &'a DisplayData,
-        key: &'a str,
-        show_minion: bool,
-    ) -> Option<CellBreakdown<'a>> {
-        let breakdown = self.actor.breakdown(key)?;
-        let label = sidebar_breakdown_label(data, show_minion, key).unwrap_or(key);
-        Some(CellBreakdown {
-            label,
-            parts: vec![CellPart {
-                label: None,
-                breakdown: Some(Cow::Borrowed(breakdown)),
-                mods: None,
-                explicit_mod_type: None,
-                multi_stat: true,
-            }],
-        })
-    }
-
     /// Whether the actor and its skill meet a condition (`CalcsTab:CheckFlag`).
-    fn meets(&self, condition: &DisplayCondition) -> bool {
+    pub(super) fn meets(&self, condition: &DisplayCondition) -> bool {
         let skill = self.actor.skill;
         let flag = |name: &String| skill.has_flag(name);
         let data = |name: &String| skill.data.contains(name);
@@ -321,7 +298,7 @@ impl<'a> CalcSections<'a> {
             .collect()
     }
 
-    fn part(&self, entry: &'a CalcEntry) -> CellPart<'a> {
+    pub(super) fn part(&self, entry: &'a CalcEntry) -> CellPart<'a> {
         let breakdown = entry
             .breakdown
             .as_deref()

@@ -3,6 +3,7 @@
 use pob_build::{BuildError, BuildState, GemPick, GemUpdate, active_spec, group_display_label};
 use pob_core::build_xml::{BuildDocument, SkillGroup};
 
+use super::allocate::allocate_paths;
 use super::{BuildEdit, GroupRef, NodeRef};
 use crate::SessionError;
 use crate::edit::ConfigValue;
@@ -30,7 +31,7 @@ fn apply_edit(state: &mut BuildState, edit: &BuildEdit) -> Result<(), BuildError
     match edit {
         BuildEdit::AllocateNodes { nodes } => {
             let ids = node_ids(state, nodes, false)?;
-            state.allocate_passive_nodes(&ids, 0)
+            allocate_paths(state, &ids)
         }
         BuildEdit::DeallocateNodes { nodes } => {
             for id in node_ids(state, nodes, true)? {

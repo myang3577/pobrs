@@ -37,6 +37,8 @@ pub struct BaseItemOption {
 pub struct UniqueItemOption {
     /// The unique item.
     pub item: UniqueItemDef,
+    /// Upstream metadata path of the item's base, when the game data has it.
+    pub base_id: Option<String>,
     /// The lines of the text that give the base of a variant, when the variants have different
     /// bases.
     pub base_lines: Vec<String>,
@@ -49,6 +51,8 @@ pub struct UniqueItemOption {
 pub struct RareItemOption {
     /// The template.
     pub item: RareTemplateDef,
+    /// Upstream metadata path of the item's base, when the game data has it.
+    pub base_id: Option<String>,
     /// Primary equipment slot of the item class. Absent for items that have no equipment slot.
     pub default_slot: Option<String>,
 }
@@ -252,23 +256,37 @@ impl BaseItemOption {
     }
 }
 
+fn base_id_and_slot(
+    item_type: &str,
+    base_name: &str,
+    data: &GameDataBundle,
+) -> (Option<String>, Option<String>) {
+    let base = data.base_by_name(base_name);
+    (
+        base.and_then(|base| base.base_id.clone()),
+        default_slot_for_base(item_type, base).map(str::to_owned),
+    )
+}
+
 impl UniqueItemOption {
     fn from_def(def: &UniqueItemDef, data: &GameDataBundle) -> Self {
+        let (base_id, default_slot) = base_id_and_slot(&def.item_type, &def.base_name, data);
         Self {
             item: def.clone(),
+            base_id,
             base_lines: variant_base_lines(&def.raw, data),
-            default_slot: default_slot_for_base(&def.item_type, data.base_by_name(&def.base_name))
-                .map(str::to_owned),
+            default_slot,
         }
     }
 }
 
 impl RareItemOption {
     fn from_def(def: &RareTemplateDef, data: &GameDataBundle) -> Self {
+        let (base_id, default_slot) = base_id_and_slot(&def.item_type, &def.base_name, data);
         Self {
             item: def.clone(),
-            default_slot: default_slot_for_base(&def.item_type, data.base_by_name(&def.base_name))
-                .map(str::to_owned),
+            base_id,
+            default_slot,
         }
     }
 }

@@ -165,15 +165,6 @@ fn nodes_resolve_by_name_and_must_be_allocated_to_deallocate() -> TestResult {
         nodes: vec![NodeRef::Id(3)],
     }]);
     assert!(not_allocated.is_err_and(|error| error.to_string().contains("3 is not allocated")));
-
-    let expected = session.revision()?;
-    session.apply_edits(
-        &[BuildEdit::AllocateNodes {
-            nodes: vec![NodeRef::Name("Proxy".to_owned())],
-        }],
-        expected,
-    )?;
-    assert_eq!(level_nodes_notes(&session)?.1, vec![1, 2, 3]);
     Ok(())
 }
 

@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use pob_core::Game;
+use pob_data_gen::extract::pins::game_pin;
 
 use crate::cli::CliOutcome;
 use crate::ledger::{self, EntryKind};
@@ -47,20 +48,15 @@ pub fn check(options: &CheckOptions) -> Result<CliOutcome, String> {
     for game in [Game::Poe1, Game::Poe2] {
         entries.extend(ledger::ids(&verify.ledger, game)?);
     }
-    let added = branch.added(&entries);
+    let (added, disallowed) = branch.additions(&entries);
     let inputs = GameInputs::load_all(&verify)?;
     for game in &inputs {
         check_data(game, &branch.pins, options)?;
     }
     let report = verify_loaded(&inputs, &verify)?;
-    if !report.is_clean() || (!added.is_empty() && !branch.changes_pins()) {
-        let added = if branch.changes_pins() {
-            BTreeSet::new()
-        } else {
-            added
-        };
+    if !report.is_clean() || !disallowed.is_empty() {
         return Ok(CliOutcome {
-            text: summary::failure(&report, &added, options),
+            text: summary::failure(&report, &disallowed, options),
             success: false,
         });
     }
@@ -89,9 +85,7 @@ pub fn check(options: &CheckOptions) -> Result<CliOutcome, String> {
 /// Rejects data of another upstream commit. All its differences would look like engine errors.
 fn check_data(inputs: &GameInputs, pins: &Pins, options: &CheckOptions) -> Result<(), String> {
     let game = inputs.game_data.game;
-    let pin = pins
-        .get(game.as_str())
-        .ok_or_else(|| format!("no pinned commit of {game}"))?;
+    let pin = &game_pin(pins, game)?.commit;
     let commit = &inputs.game_data.data.upstream_commit;
     if commit == pin {
         return Ok(());

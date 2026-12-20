@@ -5,7 +5,6 @@
 
 mod affixes;
 mod boss_skills;
-mod bundle_file;
 mod cluster_jewels;
 mod config_options;
 mod items;
@@ -29,7 +28,6 @@ pub use affixes::{
     ItemAffixDef, VestigialModDef,
 };
 pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
-pub use bundle_file::replace_table;
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use config_options::{
     ConfigAmount, ConfigCache, ConfigChoice, ConfigEffect, ConfigHeading, ConfigMods, ConfigOption,

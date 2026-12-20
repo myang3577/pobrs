@@ -104,7 +104,7 @@ pub fn stat_breakdown_with(
         return Ok(None);
     }
     let own_doc = OnceCell::new();
-    let mut env = setup::build_env(build, &own_doc, data, (mode, None))?;
+    let mut env = setup::build_env(build, &own_doc, data, (mode, None, None))?;
     let mut out = Poe1CalcOutput::default();
     let mut breakdown = StatBreakdown::new(stat_key);
     if offense::is_offense(stat_key) {

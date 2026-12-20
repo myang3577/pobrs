@@ -6,6 +6,9 @@ use gpui::{
 };
 use pob_build::TreeSpecDiff;
 use pob_session::BuildView;
+use pob_session::views::tree::cluster::ClusterGraphView;
+use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
+use pob_tree_model::layout::TreeGraph;
 use pob_tree_model::overlay::SpecCompare;
 use pob_tree_model::scene::NodeSet;
 use rubigo::{Checkbox, Select, SelectEvent, Theme};
@@ -14,6 +17,7 @@ use rustc_hash::FxHashMap;
 use super::spec_select::{MANAGE_TREES_LABEL, spec_list_text};
 use super::{compact_above_select, sync_select_labels};
 use crate::session::SessionController;
+use crate::tabs::tree::model::cluster_node;
 
 /// Key identifying a `(base_spec, target_spec)` pair in a build generation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,9 +60,52 @@ pub(crate) fn spec_compare_overlay(diff: &TreeSpecDiff) -> (SpecCompare, FxHashM
             removed,
             moved,
             changed,
+            compare_only_nodes: Vec::new(),
+            compare_only_edges: Vec::new(),
         },
         compared_masteries,
     )
+}
+
+/// Populates `overlay.compare_only_nodes` and `overlay.compare_only_edges` from the compared
+/// spec's cluster subgraph for allocated nodes outside `active_graph`, returning their tooltip
+/// views (`PassiveTreeView.lua:325-338,1126-1166`).
+#[must_use]
+pub(crate) fn enrich_compare_only(
+    overlay: &mut SpecCompare,
+    compared_cluster: &ClusterGraphView,
+    active_graph: &TreeGraph,
+    active_allocated: &NodeSet,
+) -> FxHashMap<u32, TreeNodeView> {
+    let mut views = FxHashMap::default();
+    let mut compare_only_ids = NodeSet::default();
+    overlay.compare_only_nodes.clear();
+    overlay.compare_only_edges.clear();
+    for node in &compared_cluster.nodes {
+        if !active_graph.contains(node.id)
+            && overlay.added.contains(&node.id)
+            && node.kind != TreeNodeKind::Start
+        {
+            compare_only_ids.insert(node.id);
+            overlay.compare_only_nodes.push(cluster_node(node));
+            views.insert(node.id, node.clone());
+        }
+    }
+    if !compare_only_ids.is_empty() {
+        let in_compared = |id: u32| {
+            overlay.added.contains(&id)
+                || (active_allocated.contains(&id) && !overlay.removed.contains(&id))
+        };
+        for &[from, to] in &compared_cluster.edges {
+            if (compare_only_ids.contains(&from) || compare_only_ids.contains(&to))
+                && in_compared(from)
+                && in_compared(to)
+            {
+                overlay.compare_only_edges.push((from, to));
+            }
+        }
+    }
+    views
 }
 
 /// State of the `Compare:` spec control and its asynchronously loaded [`TreeSpecDiff`].
@@ -72,6 +119,7 @@ pub(crate) struct SpecCompareState {
     pair_key: Option<PairKey>,
     request_revision: Option<u64>,
     overlay: Option<SpecCompare>,
+    compared_cluster: ClusterGraphView,
     compared_masteries: FxHashMap<u32, u32>,
     task: Option<Task<()>>,
     _subscription: Subscription,
@@ -113,6 +161,7 @@ impl SpecCompareState {
             pair_key: None,
             request_revision: None,
             overlay: None,
+            compared_cluster: ClusterGraphView::default(),
             compared_masteries: FxHashMap::default(),
             task: None,
             _subscription: subscription,
@@ -122,6 +171,11 @@ impl SpecCompareState {
     #[must_use]
     pub(crate) fn overlay(&self) -> Option<&SpecCompare> {
         self.overlay.as_ref()
+    }
+
+    #[must_use]
+    pub(crate) const fn compared_cluster(&self) -> &ClusterGraphView {
+        &self.compared_cluster
     }
 
     #[must_use]
@@ -145,6 +199,7 @@ impl SpecCompareState {
         self.pair_key = None;
         self.request_revision = None;
         self.overlay = None;
+        self.compared_cluster = ClusterGraphView::default();
         self.compared_masteries.clear();
         self.task = None;
     }
@@ -193,6 +248,7 @@ impl SpecCompareState {
         // Keep the previous overlay visible while refetching the same pair after a build edit.
         if self.pair_key.as_ref() != Some(&next_pair) {
             self.overlay = None;
+            self.compared_cluster = ClusterGraphView::default();
             self.compared_masteries.clear();
         }
         self.pair_key = Some(next_pair.clone());
@@ -200,9 +256,14 @@ impl SpecCompareState {
 
         let base = build.sets.active_spec;
         let target = self.compare_spec;
-        let query = session
-            .read(cx)
-            .query(move |session| session.compare_tree_specs(base, target), cx);
+        let query = session.read(cx).query(
+            move |session| {
+                let diff = session.compare_tree_specs(base, target)?;
+                let cluster = session.spec_cluster_graph(target)?;
+                Ok((diff, cluster))
+            },
+            cx,
+        );
         self.task = Some(cx.spawn(async move |this, cx| {
             let diff_result = query.await;
             let _ = this.update(cx, |view, cx| {
@@ -212,12 +273,14 @@ impl SpecCompareState {
                 {
                     return;
                 }
-                if let Ok(diff) = diff_result {
+                if let Ok((diff, cluster)) = diff_result {
                     let (overlay, masteries) = spec_compare_overlay(&diff);
                     state.overlay = Some(overlay);
+                    state.compared_cluster = cluster;
                     state.compared_masteries = masteries;
                 } else {
                     state.overlay = None;
+                    state.compared_cluster = ClusterGraphView::default();
                     state.compared_masteries.clear();
                 }
                 on_done(view, cx);
@@ -308,5 +371,47 @@ mod tests {
         assert!(overlay.changed.contains(&60));
         assert_eq!(masteries.get(&50), Some(&500));
         assert_eq!(masteries.get(&60), Some(&601));
+    }
+
+    #[test]
+    fn enrich_compare_only_collects_allocated_cluster_nodes_outside_active_graph() {
+        use pob_core::Game;
+        use pob_session::views::tree::cluster::ClusterGraphView;
+        use pob_session::views::tree::nodes::TreeNodeKind;
+        use pob_tree_model::geometry::Point;
+        use pob_tree_model::layout::{GraphNode, NodeStyle, TreeGraph};
+        use pob_tree_model::scene::NodeSet;
+
+        use super::enrich_compare_only;
+        use crate::tabs::tree::model::test_tree_node;
+
+        let active_graph = TreeGraph::from_parts(
+            Game::Poe1,
+            vec![GraphNode::new(5, NodeStyle::Socket, Point::new(0.0, 0.0))],
+            Vec::new(),
+        );
+        let active_allocated: NodeSet = [5].into_iter().collect();
+        let diff = TreeSpecDiff {
+            added_nodes: vec![70_000],
+            ..TreeSpecDiff::default()
+        };
+        let (mut overlay, _) = spec_compare_overlay(&diff);
+        let mut notable = test_tree_node(70_000, TreeNodeKind::Notable, "Feed the Fury");
+        notable.x = 40.0;
+        let unalloc_cluster = test_tree_node(70_001, TreeNodeKind::Normal, "Unallocated");
+        let cluster = ClusterGraphView {
+            nodes: vec![notable, unalloc_cluster],
+            edges: vec![[5, 70_000], [70_000, 70_001]],
+        };
+
+        let views = enrich_compare_only(&mut overlay, &cluster, &active_graph, &active_allocated);
+        assert_eq!(overlay.compare_only_nodes.len(), 1);
+        assert_eq!(overlay.compare_only_nodes[0].id, 70_000);
+        assert_eq!(overlay.compare_only_edges, vec![(5, 70_000)]);
+        assert_eq!(
+            views.get(&70_000).map(|n| n.name.as_str()),
+            Some("Feed the Fury")
+        );
+        assert!(!views.contains_key(&70_001));
     }
 }

@@ -16,7 +16,8 @@ use super::game_tables::read_alternate_tables;
 use super::local_ids::JEWEL_TYPES;
 use crate::assets::export::export_staged;
 use crate::assets::game_files::GameInstall;
-use crate::game_data::{TimelessIndex, TimelessLuts, replace_table};
+use crate::extract::cli::replace_json_table;
+use crate::game_data::{TimelessIndex, TimelessLuts};
 
 /// Configuration of the timeless jewel table export.
 #[derive(Debug, Clone)]
@@ -129,7 +130,7 @@ pub fn export_timeless_tables(
         }
         Ok((vanity.index, summaries))
     })?;
-    replace_table(&config.game_data, "timeless_index", &index)?;
+    replace_json_table(&config.game_data, "timeless_index", &index)?;
     Ok(TimelessExportSummary {
         client_build: config.install.client_build,
         alternate_passive_count: tables.passives.len(),

@@ -11,6 +11,7 @@ use gpui::{
 use pob_session::views::skill_views::display::POE1_GROUP_SLOTS;
 use rubigo::{Select, SelectEntry};
 
+use crate::assets::item_art::card_manifests;
 use crate::session::SessionController;
 use crate::widgets::item_card::ItemCardView;
 use crate::widgets::tooltip_box;
@@ -81,13 +82,9 @@ fn render_slot_option_tooltip(
                 .into_any_element(),
         );
     };
+    let item = build.all_items.iter().find(|entry| entry.id == item.id)?;
     let card = build.item_cards.get(&item.id).cloned();
-    let manifest = session
-        .build_session()
-        .assets()
-        .game_asset_manifest(session.active_game())
-        .ok()
-        .flatten();
+    let (manifest, art) = card_manifests(session.build_session(), build.game, item.into());
     Some(
         ItemCardView::new(item.raw.clone(), card)
             .id("socketed-in-item-card")
@@ -96,6 +93,7 @@ fn render_slot_option_tooltip(
                 item.craft_state.base_lines.clone(),
             )
             .manifest(manifest)
+            .item_art(art)
             .into_any_element(),
     )
 }

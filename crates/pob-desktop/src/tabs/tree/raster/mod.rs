@@ -2,6 +2,7 @@
 //! tiled and orbit connectors, strokes with dashes and glows, fills, and text.
 
 mod art;
+pub(crate) mod art_cache;
 mod bounds;
 mod glow;
 mod path;

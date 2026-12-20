@@ -10,7 +10,7 @@ mod summary;
 mod tree;
 
 use gpui::{
-    Bounds, ClipboardItem, Entity, FocusHandle, Modifiers, Pixels, TestAppContext,
+    Bounds, ClipboardItem, Entity, FocusHandle, Focusable, Modifiers, Pixels, TestAppContext,
     VisualTestContext,
 };
 use pob_fixtures::DesktopFixture;
@@ -21,7 +21,7 @@ use crate::tabs::test_shell::{TestShell, open_test_shell};
 use crate::{DesktopApp, SessionController, TabId};
 
 /// A level 42 `PoE` 1 Marauder with the class start only.
-pub(super) const OTHER_XML: &str = r#"<PathOfBuilding><Build level="42" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
+pub(super) const OTHER_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="42" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
 
 /// The shell with game data, a build, and the Compare tab open.
 pub(super) struct CompareTest<'a> {
@@ -137,9 +137,10 @@ impl<'a> CompareTest<'a> {
         self.settle();
     }
 
-    /// Takes the focus from the focused element.
+    /// Moves the focus from the focused element to the shell.
     pub(super) fn blur(&mut self) {
-        self.cx.update(gpui::Window::blur);
+        let shell = self.app.read_with(self.cx, Focusable::focus_handle);
+        self.cx.update(|window, cx| window.focus(&shell, cx));
         self.settle();
     }
 

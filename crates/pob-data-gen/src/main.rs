@@ -13,8 +13,9 @@ use pob_data_gen::assets::game_files::GameInstall;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::display::DisplayData;
+use pob_data_gen::extract::cli::replace_json_table as replace_table;
 use pob_data_gen::game_data::{
-    FoulbornModDef, GameDataBundle, RareTemplateDef, UniqueItemDef, parse_mod_runes, replace_table,
+    FoulbornModDef, GameDataBundle, RareTemplateDef, UniqueItemDef, parse_mod_runes,
 };
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::Deserialize;
@@ -363,6 +364,11 @@ fn run_export_timeless(
 }
 
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
+    if let Some(result) = pob_data_gen::extract::cli::dispatch_extract_cli(args) {
+        let (summary, failure) = result?;
+        write_json(summary, out)?;
+        return failure.map_or(Ok(()), Err);
+    }
     match args {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
         [cmd, path] if cmd == "inspect-game-data" => inspect_game_data(Path::new(path), out),
@@ -398,13 +404,17 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
                   <display.json> | inspect-assets <manifest.json> | merge-runes \
-                  <game-data.json> <ModRunes.lua> | merge-uniques <game-data.json> \
-                  <uniques.json> | export-assets <poe1|poe2> <pob-src> \
-                  <raw-assets.json> <out-assets-dir> [--install <Content.ggpk or Steam folder> \
-                  <spec.lua> <client-build>] [<tree-version>=<ggg-tree-export>...] \
-                  | export-item-art <poe1|poe2> \
-                  <Content.ggpk or Steam folder> <spec.lua> <client-build> <out-items-dir> \
-                  | export-timeless <Content.ggpk or Steam folder> <spec.lua> <client-build> \
+                  <game-data.json> <ModRunes.lua> | merge-bases <game-data.json> <bases.json> | \
+                  merge-extracted-tables <poe1|poe2> <pins.toml> <install> <spec.lua> \
+                  <game-data.json> | \
+                  merge-uniques <game-data.json> <uniques.json> | export-assets <poe1|poe2> \
+                  <pob-src> <raw-assets.json> <out-assets-dir> [--install <Content.ggpk or Steam \
+                  folder> <spec.lua> <client-build>] [<tree-version>=<ggg-tree-export>...] | \
+                  export-item-art <poe1|poe2> <Content.ggpk or Steam folder> <spec.lua> \
+                  <client-build> <out-items-dir> | export-bases <poe1|poe2> <install> <spec.lua> \
+                  <client-build> <out-bases.json> | data-parity <poe1|poe2> <install> <spec.lua> \
+                  <client-build> <upstream-bases.json> <ledger-dir> <repo-root> | \
+                  export-timeless <Content.ggpk or Steam folder> <spec.lua> <client-build> \
                   <data.json> <game-data.json> <out-timeless-dir>"
                 .to_owned(),
         ),

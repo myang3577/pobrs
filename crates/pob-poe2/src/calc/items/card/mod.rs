@@ -89,6 +89,7 @@ pub fn item_card(
     }
     properties.extend(equipment_properties(&env, base));
     ItemCard {
+        base_id: base.base_id.clone(),
         type_line: Some(type_line(base, entry)),
         badge_markers,
         properties,

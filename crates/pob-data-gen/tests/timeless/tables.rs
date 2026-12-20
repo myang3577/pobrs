@@ -1,14 +1,11 @@
 //! Tests for the timeless jewel table generator: tables of a small tree, read back with the lookup
 //! table reader.
 
-use std::fs;
-use std::path::PathBuf;
-
 use pob_data_gen::game_data::timeless_tables::{
     AlternateAddition, AlternatePassive, AlternateTables, Generator, StatRange,
 };
 use pob_data_gen::game_data::{TimelessIndex, TimelessLuts};
-use pob_fixtures::write_timeless_table;
+use pob_fixtures::{DesktopFixture, write_timeless_table};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -78,17 +75,6 @@ fn tables() -> AlternateTables {
     tables
 }
 
-/// A new temporary folder for the tables. The process id keeps parallel test runs apart.
-fn table_dir(name: &str) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    let dir = std::env::temp_dir().join(format!(
-        "pobrs-timeless-tables-{name}-{}",
-        std::process::id()
-    ));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir)?;
-    Ok(dir)
-}
-
 fn write(dir: &std::path::Path, jewel_type: u8, table: &[u8]) -> TestResult {
     let file = TimelessLuts::table_file(jewel_type).ok_or("no table file")?;
     write_timeless_table(&dir.join(file), table)?;
@@ -127,9 +113,10 @@ fn the_node_index_has_the_notables_then_the_small_passives() -> TestResult {
 fn glorious_vanity_entries_read_back_as_replacements_and_rolls() -> TestResult {
     let tables = tables();
     let vanity = Generator::new(TREE.as_bytes(), &tables)?.glorious_vanity()?;
-    let dir = table_dir("vanity")?;
-    write(&dir, 1, &vanity.table)?;
-    let luts = TimelessLuts::new(dir.clone());
+    let temp = DesktopFixture::new("timeless_tables_vanity")?;
+    let dir = temp.root();
+    write(dir, 1, &vanity.table)?;
+    let luts = TimelessLuts::new(dir.to_path_buf());
     let lut = luts.legion_lut(1, &vanity.index)?;
     let index = &vanity.index;
     for seed in [100, 4321, 8000] {
@@ -141,7 +128,6 @@ fn glorious_vanity_entries_read_back_as_replacements_and_rolls() -> TestResult {
         assert_eq!(index.global_id(1, u32::from(small[0])), 2 + ADDITIONS);
         assert!((1..=3).contains(&small[1]) && (4..=6).contains(&small[2]));
     }
-    let _ = fs::remove_dir_all(&dir);
     Ok(())
 }
 
@@ -150,11 +136,12 @@ fn other_legion_tables_name_one_alternate_passive_per_notable() -> TestResult {
     let tables = tables();
     let generator = Generator::new(TREE.as_bytes(), &tables)?;
     let index: TimelessIndex = generator.glorious_vanity()?.index;
-    let dir = table_dir("legion")?;
+    let temp = DesktopFixture::new("timeless_tables_legion")?;
+    let dir = temp.root();
     for jewel_type in 2..=6 {
-        write(&dir, jewel_type, &generator.table(u32::from(jewel_type))?)?;
+        write(dir, jewel_type, &generator.table(u32::from(jewel_type))?)?;
     }
-    let luts = TimelessLuts::new(dir.clone());
+    let luts = TimelessLuts::new(dir.to_path_buf());
     // Lethal Pride adds stats to every notable. Heroic Tragedy replaces them.
     let pride = luts.legion_lut(2, &index)?;
     let tragedy = luts.legion_lut(6, &index)?;
@@ -168,7 +155,6 @@ fn other_legion_tables_name_one_alternate_passive_per_notable() -> TestResult {
         pride.lookup(&index, 10_000, 30).is_empty(),
         "small passives have no cell"
     );
-    let _ = fs::remove_dir_all(&dir);
     Ok(())
 }
 
@@ -177,10 +163,11 @@ fn abyss_tables_read_back_for_sockets_paths_and_ascendancies() -> TestResult {
     let tables = tables();
     let generator = Generator::new(TREE.as_bytes(), &tables)?;
     let index = generator.glorious_vanity()?.index;
-    let dir = table_dir("abyss")?;
-    write(&dir, 7, &generator.table(7)?)?;
-    write(&dir, 11, &generator.table(11)?)?;
-    let luts = TimelessLuts::new(dir.clone());
+    let temp = DesktopFixture::new("timeless_tables_abyss")?;
+    let dir = temp.root();
+    write(dir, 7, &generator.table(7)?)?;
+    write(dir, 11, &generator.table(11)?)?;
+    let luts = TimelessLuts::new(dir.to_path_buf());
     let tecrod = luts.abyss_lut(7)?;
     assert_eq!(tecrod.seed_range(), (100, 8000, 1));
     // The walk from socket 10 reaches every passive but the class start, and changes all but the
@@ -198,6 +185,5 @@ fn abyss_tables_read_back_for_sockets_paths_and_ascendancies() -> TestResult {
     // type and one of the replacement.
     let kinds: Vec<u8> = path[&51].iter().map(|part| part.kind).collect();
     assert_eq!(kinds, [1, 2, 2]);
-    let _ = fs::remove_dir_all(&dir);
     Ok(())
 }

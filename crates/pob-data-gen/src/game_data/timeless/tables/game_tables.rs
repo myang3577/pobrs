@@ -4,46 +4,22 @@ use pob_game_files::{DatRow, Value};
 
 use super::alternates::{AlternateAddition, AlternatePassive, AlternateTables, StatRange};
 use crate::assets::game_files::{OpenInstall, key, read_table, text};
-
-fn cell(row: DatRow<'_>, column: &str) -> Result<Value, String> {
-    row.get(column).map_err(|err| err.to_string())
-}
-
-fn int(row: DatRow<'_>, column: &str) -> Result<i32, String> {
-    match cell(row, column)? {
-        Value::Int(value) => Ok(value),
-        other => Err(format!("column {column} holds {other:?}, not an Int")),
-    }
-}
+use crate::extract::tables::{col_int, col_int_list, col_interval};
 
 /// An `Int` cell that is a weight or a count.
 fn unsigned(row: DatRow<'_>, column: &str) -> Result<u32, String> {
-    let value = int(row, column)?;
+    let value = col_int(row, column)?;
     u32::try_from(value).map_err(|_| format!("column {column} holds {value}"))
 }
 
 fn range(row: DatRow<'_>, column: &str) -> Result<StatRange, String> {
-    match cell(row, column)? {
-        Value::Interval(min, max) => Ok(StatRange { min, max }),
-        other => Err(format!("column {column} holds {other:?}, not an Interval")),
-    }
+    let (min, max) = col_interval(row, column)?;
+    Ok(StatRange { min, max })
 }
 
-fn int_list(row: DatRow<'_>, column: &str) -> Result<Vec<i32>, String> {
-    let Value::List(values) = cell(row, column)? else {
-        return Err(format!("column {column} is not a list"));
-    };
-    values
-        .into_iter()
-        .map(|value| match value {
-            Value::Int(value) => Ok(value),
-            other => Err(format!("column {column} holds {other:?}, not an Int")),
-        })
-        .collect()
-}
-
+/// The number of entries of a list cell, null keys included.
 fn list_len(row: DatRow<'_>, column: &str) -> Result<usize, String> {
-    match cell(row, column)? {
+    match row.get(column).map_err(|err| err.to_string())? {
         Value::List(values) => Ok(values.len()),
         other => Err(format!("column {column} holds {other:?}, not a list")),
     }
@@ -69,7 +45,7 @@ fn common(row: DatRow<'_>) -> Result<Common, String> {
     Ok(Common {
         index: u32::try_from(row.index()).map_err(|err| err.to_string())?,
         jewel_type: jewel_type(row)?,
-        passive_kinds: int_list(row, "PassiveType")?,
+        passive_kinds: col_int_list(row, "PassiveType")?,
         stat_count: list_len(row, "StatsKeys")?,
         spawn_weight: unsigned(row, "SpawnWeight")?,
     })

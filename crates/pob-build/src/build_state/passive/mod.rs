@@ -59,7 +59,10 @@ use weapon_sets::{
 
 use super::BuildState;
 use super::edit::{active_spec_mut, not_found};
-use crate::evaluate::{CLUSTER_NODE_ID_MIN, active_spec, diff_outputs};
+use crate::evaluate::{
+    CLUSTER_NODE_ID_MIN, active_spec, diff_outputs, evaluate_build_without_granted,
+    passive_tree_annotations,
+};
 use crate::{BuildError, NodeDiffPreview, evaluate_build};
 
 /// How newly allocated nodes join the tree.
@@ -178,6 +181,19 @@ pub(super) fn spec_and_tree<'a>(
     let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
     let tree = game_data.tree_for_version(spec.tree_version.as_deref())?;
     Ok((spec, tree))
+}
+
+pub(super) fn validate_preview_node(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    node_id: u32,
+) -> Result<(bool, Option<pob_poe1::calc::ClusterSubgraphs>), BuildError> {
+    let allocated = active_spec(doc).is_some_and(|spec| spec.nodes.contains(&node_id));
+    let subgraphs = (allocated || node_id >= CLUSTER_NODE_ID_MIN)
+        .then(|| cluster_subgraphs_for(doc, tree))
+        .flatten();
+    validate_node_target(Some(tree), subgraphs.as_ref(), node_id)?;
+    Ok((allocated, subgraphs))
 }
 
 fn validate_mastery_target(
@@ -330,13 +346,25 @@ impl BuildState {
         weapon_set: u32,
     ) -> Result<NodeDiffPreview, BuildError> {
         let (doc, game_data, tree) = preview_data_and_tree(self, weapon_set)?;
-        let needs_clusters = node_id >= CLUSTER_NODE_ID_MIN
-            || active_spec(doc).is_some_and(|spec| spec.nodes.contains(&node_id));
-        let subgraphs = needs_clusters
-            .then(|| cluster_subgraphs_for(doc, tree))
-            .flatten();
-        validate_node_target(Some(tree), subgraphs.as_ref(), node_id)?;
+        let (allocated, subgraphs) = validate_preview_node(doc, tree, node_id)?;
         let before = self.evaluate_cached_output(doc, game_data)?;
+        if !allocated
+            && passive_tree_annotations(doc, game_data)?
+                .anointed_nodes
+                .iter()
+                .any(|node| node.node_id == node_id)
+        {
+            let after = evaluate_build_without_granted(doc, game_data, node_id)?;
+            let mut preview = diff_outputs(
+                node_id,
+                false,
+                Vec::new(),
+                &game_data.display,
+                (&before, &after),
+            );
+            preview.granted = true;
+            return Ok(preview);
+        }
         let unconnected = toggle_unconnected_nodes(doc, tree, game_data, node_id);
         let graph = UnallocationGraph {
             tree: Some(tree),
@@ -490,6 +518,7 @@ impl BuildState {
             return Ok(NodeDiffPreview {
                 node_id,
                 allocated: true,
+                granted: false,
                 removed_nodes: Vec::new(),
                 deltas: Vec::new(),
             });

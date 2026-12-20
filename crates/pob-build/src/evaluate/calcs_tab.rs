@@ -8,7 +8,7 @@ use pob_data_gen::display::DisplayData;
 
 use super::display::{
     BreakdownTableView, BreakdownView, CalcSectionView, CalcSections, CellBreakdown, ModTableSpec,
-    breakdown_cell, calc_sections, mod_section_table,
+    calc_sections, mod_section_table,
 };
 use super::{CalcsSkillTarget, UnifiedCalcOutput, check_target, evaluate_request};
 use crate::{BuildError, GameData};
@@ -166,10 +166,9 @@ pub fn calcs_view(
     Ok(calculation.view(doc, game_data, target, cell))
 }
 
-/// The breakdown that the sidebar shows for a stat: the whole breakdown of the first Calcs cell of
-/// the breakdown `key` in the main output, or the actor's breakdown of `key` when no Calcs cell
-/// indexes it (`GetSidebarBreakdown`). A `Minion.` prefix names a breakdown of the minion. `None`
-/// when the breakdown is missing or empty.
+/// The breakdown that the sidebar shows for the row with the breakdown `key`
+/// (`GetSidebarBreakdown`). A `Minion.` prefix names a row of the minion. `None` when the row
+/// has no breakdown or it shows nothing.
 ///
 /// # Errors
 ///
@@ -186,7 +185,6 @@ pub fn sidebar_breakdown(
     if key.is_empty() {
         return Ok(None);
     }
-    let cell = breakdown_cell(&game_data.display, key);
     let target = CalcsSkillTarget {
         show_minion,
         ..CalcsSkillTarget::default()
@@ -196,10 +194,7 @@ pub fn sidebar_breakdown(
     if show_minion && !sections.has_minion() {
         return Ok(None);
     }
-    let breakdown = match cell {
-        Some(cell) => sections.cell_breakdown(&game_data.display, &cell),
-        None => sections.direct_breakdown(&game_data.display, key, show_minion),
-    };
+    let breakdown = sections.sidebar_breakdown(&game_data.display, key, show_minion);
     Ok(breakdown.and_then(|b| cell_breakdown_view(b, doc, game_data)))
 }
 

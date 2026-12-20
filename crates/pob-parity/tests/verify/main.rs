@@ -45,6 +45,8 @@ fn verifies_both_games() -> TestResult {
         assert_eq!(game.evaluated_builds, 1);
         assert_eq!((game.parse_failures, game.golden_failures), (1, 1));
         assert_eq!(game.calc_failures, 0);
+        // The shown calculation of the good build gives the same values.
+        assert_eq!(game.shown_build_failures, 0);
         assert_eq!(game.golden_keys, 3);
         assert_eq!(game.exact_keys, 1);
         assert_eq!(game.mismatched_keys, 1);

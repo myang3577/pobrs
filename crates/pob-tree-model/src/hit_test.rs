@@ -121,5 +121,27 @@ impl TreeGraph {
     }
 }
 
+/// The node in `nodes` nearest to `point` (in view pixels), when the pointer is on or near it.
+/// Used to hit-test compare-only nodes outside the active [`TreeGraph`].
+#[must_use]
+pub fn node_at_slice(
+    nodes: &[GraphNode],
+    camera: Camera,
+    point: Point,
+    radii: NodeRadii,
+) -> Option<&GraphNode> {
+    let world = camera.unproject(point);
+    let min_reach = MIN_GRAB_PX / camera.scale;
+    let mut best: Option<(f64, usize)> = None;
+    for (index, node) in nodes.iter().enumerate() {
+        let reach = radii.of(node.kind).max(min_reach);
+        let distance = node.position.distance(world);
+        if distance <= reach && best.is_none_or(|(nearest, _)| distance < nearest) {
+            best = Some((distance, index));
+        }
+    }
+    best.and_then(|(_, index)| nodes.get(index))
+}
+
 #[cfg(test)]
 mod tests;

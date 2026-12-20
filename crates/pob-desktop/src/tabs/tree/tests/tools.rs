@@ -3,13 +3,16 @@
 
 use std::time::Duration;
 
-use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, point, px};
+use gpui::{Modifiers, MouseButton, TestAppContext};
 use pob_build::{PowerMetric, SetKind};
 use pob_core::Game;
 use pob_session::settings::view_state::ViewStateChange;
 use pob_tree_model::search::MatchStep;
 
-use super::{TestResult, active_spec, add_bossing_spec, click_node, open_rich, settle, show_power};
+use super::{
+    TestResult, active_spec, add_bossing_spec, click_node, open_rich, select_alloc_mode, settle,
+    show_power,
+};
 use crate::tabs::tree::overlay::power_report::rows::PowerReportFilter;
 use crate::tabs::tree::toolbar::version::copy_and_convert;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
@@ -218,7 +221,7 @@ fn toggle_node(opened: &mut super::Opened<'_>, node_id: u32) {
 }
 
 #[gpui::test]
-fn alt_wheel_refreshes_node_power_for_the_new_weapon_set(cx: &mut TestAppContext) {
+fn toolbar_alloc_mode_refreshes_node_power_for_the_new_weapon_set(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe2, cx)?;
         show_power(&mut opened, true);
@@ -230,19 +233,7 @@ fn alt_wheel_refreshes_node_power_for_the_new_weapon_set(cx: &mut TestAppContext
         };
         assert_eq!(weapon_set(&opened), Some(0));
 
-        let at =
-            opened.tab.read_with(opened.cx, |tab, _| tab.pointer.origin) + point(px(40.), px(40.));
-        let alt = Modifiers {
-            alt: true,
-            ..Modifiers::default()
-        };
-        opened.cx.simulate_mouse_move(at, None, alt);
-        opened.cx.simulate_event(ScrollEvent {
-            position: at,
-            delta: ScrollDelta::Pixels(point(px(0.), px(100.))),
-            modifiers: alt,
-            ..ScrollEvent::default()
-        });
+        select_alloc_mode(&mut opened, 1);
         // No result of the previous set stays.
         assert_eq!(opened.tab.read_with(opened.cx, |tab, _| tab.alloc_mode), 1);
         assert_ne!(weapon_set(&opened), Some(0));

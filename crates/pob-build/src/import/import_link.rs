@@ -27,7 +27,7 @@ pub(crate) fn set_import_link(doc: &mut BuildDocument, link: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::import_build_input;
+    use crate::{OldVersion, import_build_input};
 
     fn import_link(doc: &BuildDocument) -> Option<&str> {
         doc.import_attribute(IMPORT_LINK)
@@ -75,12 +75,17 @@ mod tests {
         let mut state = crate::BuildState::new();
         assert!(
             state
-                .import_build_to(BUILD, ImportTarget::Active, None)
+                .import_build_to(BUILD, ImportTarget::Active, None, OldVersion::Ask)
                 .is_err()
         );
         state.import_build(BUILD)?;
         state.mark_saved("folder/Saved");
-        state.import_build_to(BUILD, ImportTarget::Active, Some("https://pobb.in/new"))?;
+        state.import_build_to(
+            BUILD,
+            ImportTarget::Active,
+            Some("https://pobb.in/new"),
+            OldVersion::Ask,
+        )?;
         assert_eq!(state.active_build_name(), Some("folder/Saved"));
         assert!(state.is_dirty());
         let doc = state
@@ -88,7 +93,7 @@ mod tests {
             .ok_or(crate::BuildError::NoActiveBuild)?;
         assert_eq!(import_link(doc), Some("https://pobb.in/new"));
 
-        state.import_build_to(BUILD, ImportTarget::New, None)?;
+        state.import_build_to(BUILD, ImportTarget::New, None, OldVersion::Ask)?;
         assert_eq!(state.active_build_name(), None);
         assert!(!state.is_dirty());
         Ok(())
