@@ -13,8 +13,8 @@ if [[ $# -ne 1 || ! "$1" =~ ^(required|optional)$ ]]; then
 fi
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-# shellcheck source=tools/data-gen/pins.sh
-source tools/data-gen/pins.sh
+# shellcheck source=tools/parity/upstream.sh
+source tools/parity/upstream.sh
 
 main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 corpus="$(dirname "$main")/pobrs-parity"
