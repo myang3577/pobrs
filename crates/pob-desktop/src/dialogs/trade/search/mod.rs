@@ -69,6 +69,8 @@ struct Results {
     order: Vec<usize>,
     /// Position in `order` of the chosen listing.
     chosen: usize,
+    /// What the user needs to know about the results.
+    note: Option<&'static str>,
 }
 
 impl Results {

@@ -14,10 +14,12 @@ use crate::{ITEMS_XML, ItemsShell, open_items_on, write_poe1_data};
 
 const SITE: &str = "https://www.pathofexile.com/";
 
-/// A trade site with one league, and one helmet with 90 life for each search.
+/// A trade site with one league, and one helmet with 90 life for each search. As the real site,
+/// it can refuse weighted searches to a player without a login.
 #[derive(Debug, Default)]
 struct FakeSite {
     requests: Mutex<Vec<TradeRequest>>,
+    weights_need_login: bool,
 }
 
 fn answer(status: u16, body: &Value) -> TradeAnswer {
@@ -51,6 +53,17 @@ impl TradeTransport for FakeSite {
                 { "id": "Keepers", "realm": "xbox" },
             ] });
             return Ok(answer(200, &leagues));
+        }
+        let weighted = request
+            .body
+            .as_deref()
+            .is_some_and(|body| body.contains("\"weight\""));
+        if url.starts_with(&format!("{SITE}api/trade/search/"))
+            && weighted
+            && self.weights_need_login
+        {
+            let error = json!({ "error": { "code": 2, "message": "Query is too complex. Please reduce the amount of filters used.\nLogging in will increase this limit." } });
+            return Ok(answer(400, &error));
         }
         if url.starts_with(&format!("{SITE}api/trade/search/")) {
             return Ok(answer(
@@ -184,6 +197,49 @@ fn the_trade_search_finds_rates_and_equips_a_better_helmet(cx: &mut TestAppConte
         copied.as_deref(),
         Some("@seller Hi, I would like to buy your Doom Visor")
     );
+}
+
+#[gpui::test]
+fn without_a_login_the_search_rates_the_items_with_the_best_mods(cx: &mut TestAppContext) {
+    let site = Arc::new(FakeSite {
+        weights_need_login: true,
+        ..FakeSite::default()
+    });
+    let Some(mut shell) = open_trade("items_trade_count", &site, cx) else {
+        return;
+    };
+    shell.click("items-trade-search");
+    shell.pick("trade-weight-stat", "Life");
+    shell.click("trade-weight");
+    shell.keys("1 enter");
+    shell.click("trade-find-helmet");
+    let requests = site.requests();
+    assert!(
+        requests.iter().any(|request| request
+            .body
+            .as_deref()
+            .is_some_and(|body| body.contains("\"count\""))),
+        "{requests:?}"
+    );
+    // Open search keeps the weighted search, which the site shows to a player who logs in.
+    shell.click("trade-page-helmet");
+    let page = shell.cx.opened_url().unwrap_or_default();
+    assert!(
+        page.starts_with("https://www.pathofexile.com/trade/search/Keepers/"),
+        "{page}"
+    );
+    assert!(!page.ends_with("/abc"), "{page}");
+    shell.click("trade-equip-helmet");
+    let equipped = shell.build().is_some_and(|build| {
+        build.all_items.iter().any(|item| {
+            item.raw.contains("+90 to maximum Life")
+                && build
+                    .items
+                    .iter()
+                    .any(|slot| slot.slot == "Helmet" && slot.id == item.id)
+        })
+    });
+    assert!(equipped, "the listing is equipped");
 }
 
 #[gpui::test]

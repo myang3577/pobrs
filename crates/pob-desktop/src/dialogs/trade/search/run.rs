@@ -5,8 +5,8 @@ use gpui::{AsyncApp, Context, WeakEntity};
 use pob_build::CancelToken;
 use pob_build::trade::{TradeListingRating, TradeQuery};
 use pob_trade::{
-    Realm, TradeError, TradeListing, TradeSearchOutcome, TradeWatch, query_page_url,
-    search_page_url, weighted_search_body,
+    Realm, TradeError, TradeListing, TradeSearchOutcome, TradeWatch, count_search_body,
+    query_page_url, search_page_url, weighted_search_body,
 };
 
 use super::{Results, Stage, TradeSearchDialog, has_site};
@@ -16,6 +16,9 @@ use crate::session::CancelableTask;
 
 /// The most listings that a search fetches: two pages, the default of upstream.
 const MAX_LISTINGS: usize = 20;
+
+/// The note of the results of the search without a login.
+const COUNT_NOTE: &str = "Without a login, the trade site does not sort by the weighted sum:                           these are the items with 2 of the best mods, rated here. Open search                           shows the weighted search on the trade site.";
 
 /// Why a search found nothing to show.
 enum Failure {
@@ -94,14 +97,19 @@ impl TradeSearchDialog {
             });
             let outcome =
                 Self::search(&this, index, (client, realm, &league), &query, &token, cx).await;
-            let outcome = match outcome {
+            let (outcome, counted) = match outcome {
                 Ok(outcome) => outcome,
                 Err(error) => {
                     Self::finish(&this, index, Err((Failure::from(error), Some(page))), cx);
                     return;
                 }
             };
-            let page = search_page_url(realm, &league, &outcome.search_id);
+            // The page of a search without a login stays the weighted search.
+            let page = if counted {
+                page
+            } else {
+                search_page_url(realm, &league, &outcome.search_id)
+            };
             let _ = this.update(cx, |this, cx| {
                 this.rows[index].stage = Stage::Rating;
                 this.rows[index].page = Some(page.clone());
@@ -121,7 +129,11 @@ impl TradeSearchDialog {
                 )
             });
             let result = match rating.await {
-                Ok(ratings) => Ok(rated(outcome, ratings, realm, league)),
+                Ok(ratings) => {
+                    let mut results = rated(outcome, ratings, realm, league);
+                    results.note = counted.then_some(COUNT_NOTE);
+                    Ok(results)
+                }
                 Err(error) => Err((
                     Failure::Message(capitalized(&error.to_string())),
                     Some(page),
@@ -134,7 +146,9 @@ impl TradeSearchDialog {
         cx.notify();
     }
 
-    /// Searches the trade site, and shows the waits for the rate limits in the row.
+    /// Searches the trade site, and shows the waits for the rate limits in the row. When the
+    /// weighted search needs a login, it searches the items with the best mods, and the result
+    /// says so.
     async fn search(
         this: &WeakEntity<Self>,
         index: usize,
@@ -142,7 +156,7 @@ impl TradeSearchDialog {
         query: &TradeQuery,
         token: &CancelToken,
         cx: &mut AsyncApp,
-    ) -> Result<TradeSearchOutcome, TradeError> {
+    ) -> Result<(TradeSearchOutcome, bool), TradeError> {
         let (waits, waited) = async_channel::unbounded::<i64>();
         let shown = this.clone();
         let notices = cx.spawn(async move |cx| {
@@ -156,6 +170,7 @@ impl TradeSearchDialog {
             }
         });
         let body = weighted_search_body(client.game(), &query.query);
+        let counted = count_search_body(client.game(), &query.query);
         let (league, token) = (league.to_owned(), token.clone());
         let outcome = cx
             .background_executor()
@@ -167,7 +182,15 @@ impl TradeSearchDialog {
                     cancel: &token,
                     on_wait: &on_wait,
                 };
-                client.search_weight_adjusted(realm, &league, body, MAX_LISTINGS, watch)
+                match client.search_weight_adjusted(realm, &league, body, MAX_LISTINGS, watch) {
+                    Err(TradeError::LoginRequired) => {
+                        let counted = counted.ok_or(TradeError::LoginRequired)?;
+                        client
+                            .search_and_fetch(realm, &league, counted, MAX_LISTINGS, watch)
+                            .map(|outcome| (outcome, true))
+                    }
+                    outcome => outcome.map(|outcome| (outcome, false)),
+                }
             })
             .await;
         drop(notices);
@@ -193,7 +216,10 @@ impl TradeSearchDialog {
                 Ok(results) if results.rated.is_empty() => {
                     state.notice = Some("No found item fits this slot.".to_owned());
                 }
-                Ok(results) => state.results = Some(results),
+                Ok(results) => {
+                    state.notice = results.note.map(str::to_owned);
+                    state.results = Some(results);
+                }
                 Err((failure, page)) => {
                     if page.is_some() {
                         state.page = page;
@@ -231,5 +257,6 @@ fn rated(
         order: (0..rated.len()).collect(),
         rated,
         chosen: 0,
+        note: None,
     }
 }

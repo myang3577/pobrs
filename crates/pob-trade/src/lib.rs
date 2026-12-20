@@ -21,7 +21,7 @@ pub use listing::{TradeListing, TradePrice, TradeSortMode, sort_listings};
 pub use timeless::{TimelessTradeSearch, timeless_query, timeless_seeds_per_search};
 pub use transport::{SystemClock, TradeAnswer, TradeClock, TradeRequest, TradeTransport};
 pub use urls::{Realm, listing_page_query, query_page_url, search_page_url};
-pub use weighted_search::{TradeSearchOutcome, weighted_search_body};
+pub use weighted_search::{TradeSearchOutcome, count_search_body, weighted_search_body};
 
 /// The reason a trade site request failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
