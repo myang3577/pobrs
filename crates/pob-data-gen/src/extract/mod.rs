@@ -17,6 +17,8 @@ mod jewels;
 mod mods;
 pub mod pins;
 #[cfg(feature = "game-files")]
+mod skills;
+#[cfg(feature = "game-files")]
 mod small;
 #[cfg(feature = "game-files")]
 mod stat_descriptions;
