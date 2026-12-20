@@ -3,7 +3,6 @@
 //! Switches between tools in the same window while preserving each tool's open document, undo
 //! history, and home/document view state. Clicking the active tool toggles its home page.
 
-pub(crate) mod atlas_placeholder;
 pub(crate) mod menu;
 #[cfg(test)]
 mod tests;

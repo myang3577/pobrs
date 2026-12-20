@@ -5,12 +5,12 @@ use rubigo::{Button, Theme};
 
 use super::{BuildsHome, BuildsHomeEvent};
 use crate::header::game_metadata::display_build_name;
-use crate::widgets::colors;
+use crate::home::document_home::{DocumentHome, back_button, home_header_row, home_title};
+use crate::widgets::import_code::ImportCodeBox;
 
 impl BuildsHome {
     /// Top row of the Builds home page: Back button returning to the open build and page title.
     pub(super) fn render_header_row(&self, cx: &Context<Self>) -> Div {
-        let theme = Theme::get(cx);
         let back_label = self.session.read(cx).build().map_or_else(
             || "\u{2190} Back".to_owned(),
             |build| {
@@ -23,42 +23,15 @@ impl BuildsHome {
             },
         );
 
-        div()
-            .flex()
-            .items_center()
-            .gap(px(12.))
-            .px(px(16.))
-            .py(px(8.))
-            .border_b_1()
-            .border_color(colors::border())
-            .bg(theme.colors.surface)
-            .child(
-                div()
-                    .debug_selector(|| "builds-home-back".to_owned())
-                    .child(
-                        Button::new("builds-home-back", back_label)
-                            .compact()
-                            .text_size(theme.text.compact)
-                            .on_click(cx.listener(|_, _, _, cx| {
-                                cx.emit(BuildsHomeEvent::Back);
-                            })),
-                    ),
-            )
-            .child(
-                div()
-                    .id("builds-home-title")
-                    .debug_selector(|| "builds-home-title".to_owned())
-                    .text_size(theme.text.title)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.colors.text)
-                    .child("Builds"),
-            )
+        home_header_row(cx)
+            .child(back_button("builds-home-back", back_label, cx))
+            .child(home_title("builds-home-title", "Builds", cx))
     }
 
     /// Action toolbar (New build, New Folder, Open/Save XML) and search/sort/filter controls.
     pub(super) fn render_toolbar(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
-        let busy = self.busy;
+        let busy = self.state.busy;
         let can_save_xml = self.session.read(cx).build().is_some();
 
         div()
@@ -115,7 +88,7 @@ impl BuildsHome {
                             .debug_selector(|| "builds-search".to_owned())
                             .flex_1()
                             .min_w(px(200.))
-                            .child(self.search_input.clone()),
+                            .child(self.state.search_input.clone()),
                     )
                     .child(div().min_w(px(160.)).child(self.sort_select.clone()))
                     .child(div().min_w(px(130.)).child(self.game_select.clone())),
@@ -126,7 +99,7 @@ impl BuildsHome {
     pub(super) fn render_import_panel(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
         let code = self.import_box.read(cx);
-        let can_import = !self.busy && code.can_import();
+        let can_import = !self.state.busy && code.can_import();
         let label = code.import_label();
 
         div()
@@ -150,5 +123,14 @@ impl BuildsHome {
                         .on_click(cx.listener(|this, _, _, cx| this.submit_import(cx))),
                 ),
             )
+    }
+
+    /// Reads the right-column Import box and imports it as a new build.
+    pub fn submit_import(&mut self, cx: &mut Context<Self>) {
+        if self.state.busy || !self.import_box.read(cx).can_import() {
+            return;
+        }
+        self.import_box.update(cx, ImportCodeBox::read);
+        cx.notify();
     }
 }

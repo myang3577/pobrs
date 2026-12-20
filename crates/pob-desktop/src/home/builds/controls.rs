@@ -4,13 +4,13 @@ use gpui::{AppContext, Context, Entity, Subscription, Window};
 use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_session::settings::BuildSort;
-use rubigo::{Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent};
+use rubigo::{Select, SelectEntry, SelectEvent, SelectPlacement, TextInput};
 
 use super::rules::{GAME_FILTERS, game_filter_label, search_placeholder};
 use super::{BuildsHome, BuildsHomeEvent};
+use crate::home::document_home::{DocumentHome, subscribe_search};
 use crate::session::{SessionController, SessionEvent};
 use crate::tabs::import::ImportRequest;
-use crate::widgets::document_list::ListBanner;
 use crate::widgets::import_code::{ImportCodeBox, ImportCodeEvent};
 
 /// Controls owned by [`BuildsHome`] and their subscriptions.
@@ -118,28 +118,11 @@ impl Controls {
                 if let SelectEvent::Change(ix) = *event
                     && let Some(&game) = GAME_FILTERS.get(ix)
                 {
-                    this.query.game = game;
+                    this.game = game;
                     cx.notify();
                 }
             }),
-            cx.subscribe_in(
-                search_input,
-                window,
-                |this, field, event, window, cx| match *event {
-                    TextInputEvent::Change => {
-                        this.query.search = field.read(cx).text().to_string();
-                        cx.notify();
-                    }
-                    TextInputEvent::Cancel => {
-                        if this.pending.is_some() {
-                            this.cancel_pending(window, cx);
-                        } else {
-                            cx.emit(BuildsHomeEvent::Back);
-                        }
-                    }
-                    TextInputEvent::Submit => {}
-                },
-            ),
+            subscribe_search(search_input, window, cx),
             cx.subscribe(
                 import_box,
                 |this, _, event: &ImportCodeEvent, cx| match event {
@@ -160,10 +143,10 @@ impl Controls {
 impl BuildsHome {
     /// Sorts the list by `sort` and remembers it for the next launch.
     pub(super) fn apply_sort(&mut self, sort: BuildSort, cx: &mut Context<Self>) {
-        if self.query.sort == sort {
+        if self.sort == sort {
             return;
         }
-        self.query.sort = sort;
+        self.sort = sort;
         cx.notify();
         let remember = self
             .session
@@ -172,10 +155,7 @@ impl BuildsHome {
         cx.spawn(async move |this, cx| {
             if let Err(err) = remember.await {
                 let _ = this.update(cx, |home, cx| {
-                    home.banner = Some(ListBanner {
-                        is_error: true,
-                        message: err.to_string(),
-                    });
+                    home.state.show_error(err.to_string());
                     cx.notify();
                 });
             }
@@ -185,7 +165,7 @@ impl BuildsHome {
 
     /// Shows the builds of `game` only, or of both games with `None`.
     pub fn set_game_filter(&mut self, game: Option<Game>, cx: &mut Context<Self>) {
-        self.query.game = game;
+        self.game = game;
         let index = select_index(&GAME_FILTERS, &game);
         self.game_select
             .update(cx, |select, cx| select.set_selected(index, cx));

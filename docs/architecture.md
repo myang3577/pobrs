@@ -219,8 +219,8 @@ flowchart TD
     document when the home page already shows. A switch is blocked while a modal is open. A dot on
     a tool means its document has unsaved changes (the same check as the close and quit prompts).
     A right click on a tool opens its context menu: new document, home page, the three most
-    recently saved builds (Builds only), and Open in new window. Atlas has only a placeholder page
-    for now; Undo, Redo, Save, Save As, and Ctrl+W do nothing there.
+    recently saved documents of the tool, and Open in new window. In the Atlas tool (`atlas/`),
+    Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
   - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
     Quit), File (New Window, Open, Save, Save As), Edit, View (Builds, Atlas, full screen), and
     Window menus. `Cmd+W` closes the window (a window with unsaved changes asks first), `Cmd+M`

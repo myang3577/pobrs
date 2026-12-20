@@ -281,6 +281,38 @@ fn save_save_as_and_load_round_trip_through_library() -> TestResult {
 }
 
 #[test]
+fn saved_name_follows_renames_and_deletes_and_budget_reads_the_tree() -> TestResult {
+    let (_fixture, session) = open_session("atlas_session_saved_name")?;
+    session.library().create_atlas_folder("League")?;
+    session.save_as("League/Mapping")?;
+
+    // A rename of another tree or of a folder with a similar prefix changes nothing.
+    session.rename_saved(false, "League/Map", "League/Other");
+    session.rename_saved(true, "Leag", "Old");
+    assert_eq!(session.saved_name().as_deref(), Some("League/Mapping"));
+
+    assert_eq!(session.point_budget("3_30", AtlasVariant::Standard)?, 150);
+    assert!(session.point_budget("2_0", AtlasVariant::Standard).is_err());
+
+    session.rename_saved(true, "League", "Archive/League");
+    assert_eq!(
+        session.saved_name().as_deref(),
+        Some("Archive/League/Mapping")
+    );
+    session.rename_saved(false, "Archive/League/Mapping", "Archive/Bossing");
+    assert_eq!(session.saved_name().as_deref(), Some("Archive/Bossing"));
+    assert!(!session.is_dirty());
+
+    // Deleting the folder of the tree forgets its name and leaves it dirty.
+    session.forget_saved(true, "Archive/Boss");
+    assert_eq!(session.saved_name().as_deref(), Some("Archive/Bossing"));
+    session.forget_saved(true, "Archive");
+    assert_eq!(session.saved_name(), None);
+    assert!(session.is_dirty());
+    Ok(())
+}
+
+#[test]
 fn variant_switch_preserves_node_ids_and_recalculates_stats() -> TestResult {
     let (_fixture, session) = open_session("atlas_session_variant")?;
 

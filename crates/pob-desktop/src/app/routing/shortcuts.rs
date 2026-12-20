@@ -1,14 +1,16 @@
-//! Keyboard action handlers of [`DesktopApp`]: undo, redo, save, save as, the build list, close
-//! build, and popover dismissal. Every handler waits while a dialog is open, and save, save as,
-//! the build list, and close build ignore the repeats of a held key.
+//! Keyboard action handlers of [`DesktopApp`]: undo, redo, save, save as, the home page of the
+//! active tool, close build, and popover dismissal. Every handler waits while a dialog is open,
+//! and save, save as, the home page, and close build ignore the repeats of a held key.
 
-use gpui::{Context, Window};
+use gpui::{Context, Entity, Window};
 use rubigo::controls::text_edit;
 
 use super::super::DesktopApp;
 use crate::actions::{
     CloseBuild, DismissPopover, OpenBuildList, Redo, Save, SaveAs, Undo, in_text_control,
 };
+use crate::atlas::controller::AtlasController;
+use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
 use crate::session::SessionController;
 use crate::widgets::input::key_repeat;
@@ -27,7 +29,7 @@ impl DesktopApp {
         } else if !self.has_open_modal(cx) {
             match self.active_tool {
                 ToolId::Builds => self.session.update(cx, SessionController::undo),
-                ToolId::Atlas => {}
+                ToolId::Atlas => self.atlas.controller.update(cx, AtlasController::undo),
             }
         }
     }
@@ -45,7 +47,7 @@ impl DesktopApp {
         } else if !self.has_open_modal(cx) {
             match self.active_tool {
                 ToolId::Builds => self.session.update(cx, SessionController::redo),
-                ToolId::Atlas => {}
+                ToolId::Atlas => self.atlas.controller.update(cx, AtlasController::redo),
             }
         }
     }
@@ -59,7 +61,7 @@ impl DesktopApp {
         if !self.has_open_modal(cx) && !key_repeat::is_repeat(cx) {
             match self.active_tool {
                 ToolId::Builds => self.quick_save(window, cx),
-                ToolId::Atlas => {}
+                ToolId::Atlas => self.save_atlas_tree(window, cx),
             }
         }
     }
@@ -103,7 +105,7 @@ impl DesktopApp {
                     self.open_save_as_dialog(window, cx);
                 }
             }
-            ToolId::Atlas => {}
+            ToolId::Atlas => self.open_atlas_save_as(window, cx),
         }
     }
 
@@ -144,9 +146,7 @@ impl DesktopApp {
         match self.active_tool {
             ToolId::Builds => {
                 if let Some(home) = self.builds_home() {
-                    if home.read(cx).pending_label().is_some() {
-                        home.update(cx, |home, cx| home.cancel_pending(window, cx));
-                    } else {
+                    if !cancel_home_form(&home, window, cx) {
                         self.close_builds_home(cx);
                     }
                     return;
@@ -156,9 +156,25 @@ impl DesktopApp {
                 });
             }
             ToolId::Atlas => {
-                self.atlas.close_home();
-                cx.notify();
+                if let Some(home) = self.atlas_home()
+                    && !cancel_home_form(&home, window, cx)
+                {
+                    self.close_atlas_home(cx);
+                }
             }
         }
     }
+}
+
+/// Cancels the inline form of `home`. Returns `false` when it has none.
+fn cancel_home_form<H: DocumentHome>(
+    home: &Entity<H>,
+    window: &mut Window,
+    cx: &mut Context<DesktopApp>,
+) -> bool {
+    let has_form = home.read(cx).pending_label().is_some();
+    if has_form {
+        home.update(cx, |home, cx| home.cancel_pending(window, cx));
+    }
+    has_form
 }

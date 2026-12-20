@@ -15,7 +15,7 @@ type TransferDone = Box<dyn FnOnce(Result<String, String>, &mut App)>;
 impl BuildsHome {
     /// Opens the native file picker for `Open XML file…`.
     pub fn open_xml_file(&mut self, cx: &mut Context<Self>) {
-        if self.busy {
+        if self.state.busy {
             return;
         }
         let receiver = cx.prompt_for_paths(PathPromptOptions {
@@ -39,7 +39,7 @@ impl BuildsHome {
 
     /// Opens the native save-file prompt for `Save XML file…`.
     pub fn save_xml_file(&mut self, cx: &mut Context<Self>) {
-        if self.busy || self.session.read(cx).build().is_none() {
+        if self.state.busy || self.session.read(cx).build().is_none() {
             return;
         }
         let dir = self.session.read(cx).build_session().library().builds_dir();
@@ -87,7 +87,7 @@ impl BuildsHome {
             Ok(Some(path)) => self.export_xml_path(path, cx),
             Ok(None) => {}
             Err(message) => {
-                self.banner = Some(ListBanner {
+                self.state.banner = Some(ListBanner {
                     is_error: true,
                     message: format!("The file dialog failed: {message}"),
                 });
@@ -120,25 +120,25 @@ impl BuildsHome {
         cx: &mut Context<Self>,
         dispatch: impl FnOnce(&mut SessionController, TransferDone, &mut Context<SessionController>),
     ) {
-        self.busy = true;
-        self.banner = None;
+        self.state.busy = true;
+        self.state.banner = None;
         let weak = cx.entity().downgrade();
         let on_done: TransferDone = Box::new(move |result, cx| {
             let _ = weak.update(cx, |this, cx| {
-                this.busy = false;
+                this.state.busy = false;
                 match result {
                     Ok(_) if leaves_on_success => {
                         cx.emit(BuildsHomeEvent::Back);
                         return;
                     }
                     Ok(message) => {
-                        this.banner = Some(ListBanner {
+                        this.state.banner = Some(ListBanner {
                             is_error: false,
                             message,
                         });
                     }
                     Err(message) => {
-                        this.banner = Some(ListBanner {
+                        this.state.banner = Some(ListBanner {
                             is_error: true,
                             message,
                         });

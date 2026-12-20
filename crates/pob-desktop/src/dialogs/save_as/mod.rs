@@ -1,10 +1,15 @@
-//! `Save As` modal with duplicate-name validation and inline folder browser.
+//! `Save As` modal with duplicate-name validation and inline folder browser, for a build or an
+//! atlas tree.
+
+mod target;
+
+pub use target::{SaveAsTarget, SavedPaths};
 
 use gpui::{
     App, Context, Div, ElementId, Entity, EventEmitter, Focusable, IntoElement, ParentElement,
     Render, SharedString, Stateful, Styled, Subscription, Task, Window, div, prelude::*, px,
 };
-use pob_build::{SavedBuildList, SavedFolderEntry};
+use pob_build::SavedFolderEntry;
 use rubigo::{
     Button, Modal, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent,
     Theme,
@@ -12,8 +17,6 @@ use rubigo::{
 
 use crate::dialogs::form_helpers::labeled_field;
 use crate::dialogs::sets::render_error_box;
-use crate::home::builds::rules::BUILDS_FOLDER_NAME;
-use crate::session::SessionController;
 use crate::widgets::colors;
 use crate::widgets::document_list::rules::{
     NAME_SEPARATOR_HINT, compare_natural, folder_of, has_separator, join_path, name_of,
@@ -22,7 +25,7 @@ use crate::widgets::document_list::rules::{
 /// Events emitted by [`SaveAsModal`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveAsEvent {
-    /// Active build was saved.
+    /// The document was saved.
     Saved,
     /// Dialog closed without saving.
     Cancel,
@@ -34,11 +37,11 @@ enum FolderSort {
     Edited,
 }
 
-/// The `Save` / `Save As` dialog: a build name and a folder of the saved-builds library.
+/// The `Save` / `Save As` dialog: a document name and a folder of its library.
 pub struct SaveAsModal {
-    session: Entity<SessionController>,
+    target: SaveAsTarget,
     title: &'static str,
-    list: SavedBuildList,
+    list: SavedPaths,
     loaded: bool,
     folder: String,
     sort: FolderSort,
@@ -55,16 +58,9 @@ pub struct SaveAsModal {
 impl EventEmitter<SaveAsEvent> for SaveAsModal {}
 
 impl SaveAsModal {
-    /// Opens `Save As` (or `Save` when the active build is unnamed).
-    pub fn new(
-        session: Entity<SessionController>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let active_name = session
-            .read(cx)
-            .build()
-            .and_then(|b| b.session.active_build_name.clone());
+    /// Opens `Save As` (or `Save` when the document of `target` is unnamed).
+    pub fn new(target: SaveAsTarget, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let active_name = target.saved_name(cx);
         let title = if active_name.is_none() {
             "Save"
         } else {
@@ -75,12 +71,12 @@ impl SaveAsModal {
 
         let (name_input, new_folder_input, sort_select, subscriptions) =
             init_save_as_controls(initial_name, window, cx);
-        let load_task = spawn_saved_list(&session, cx);
+        let load_task = spawn_saved_list(&target, cx);
 
         Self {
-            session,
+            target,
             title,
-            list: SavedBuildList::default(),
+            list: SavedPaths::default(),
             loaded: false,
             folder: initial_folder,
             sort: FolderSort::Name,
@@ -95,13 +91,13 @@ impl SaveAsModal {
         }
     }
 
-    /// Current build name input text.
+    /// Current document name input text.
     #[must_use]
     pub fn name(&self, cx: &App) -> String {
         self.name_input.read(cx).text().to_string()
     }
 
-    /// Sets the build name input text.
+    /// Sets the document name input text.
     pub fn set_name(&mut self, value: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.name_input
             .update(cx, |input, cx| input.set_text(value, cx));
@@ -114,7 +110,7 @@ impl SaveAsModal {
         &self.folder
     }
 
-    /// Whether the saved builds list has finished loading.
+    /// Whether the saved documents list has finished loading.
     #[must_use]
     pub const fn is_loaded(&self) -> bool {
         self.loaded
@@ -126,7 +122,7 @@ impl SaveAsModal {
         self.error.as_deref()
     }
 
-    /// Whether the current build name collides (case-insensitively) with an existing build in the
+    /// Whether the current name collides (case-insensitively) with an existing document in the
     /// target folder.
     #[must_use]
     pub fn is_duplicate(&self, cx: &App) -> bool {
@@ -136,9 +132,9 @@ impl SaveAsModal {
         }
         let target = join_path(&self.folder, &trimmed).to_lowercase();
         self.list
-            .builds
+            .documents
             .iter()
-            .any(|entry| entry.path.to_lowercase() == target)
+            .any(|path| path.to_lowercase() == target)
     }
 
     /// Whether the `Save` button is enabled.
@@ -180,33 +176,31 @@ impl SaveAsModal {
         self.busy = true;
         self.error = None;
         let weak = cx.entity().downgrade();
-        let target = next_path.clone();
-        self.session.update(cx, |session, cx| {
-            session.create_saved_folder(
-                next_path,
-                move |result, cx| {
-                    let _ = weak.update(cx, |this, cx| {
-                        this.busy = false;
-                        match result {
-                            Ok(list) => {
-                                this.list = list;
-                                this.loaded = true;
-                                this.folder = target;
-                                this.creating_folder = false;
-                                this.new_folder_input.update(cx, |f, cx| f.set_text("", cx));
-                            }
-                            Err(err) => this.error = Some(err),
+        let folder = next_path.clone();
+        self.target.clone().create_folder(
+            next_path,
+            Box::new(move |result, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.busy = false;
+                    match result {
+                        Ok(list) => {
+                            this.list = list;
+                            this.loaded = true;
+                            this.folder = folder;
+                            this.creating_folder = false;
+                            this.new_folder_input.update(cx, |f, cx| f.set_text("", cx));
                         }
-                        cx.notify();
-                    });
-                },
-                cx,
-            );
-        });
+                        Err(err) => this.error = Some(err),
+                    }
+                    cx.notify();
+                });
+            }),
+            cx,
+        );
         cx.notify();
     }
 
-    /// Saves the active build under `join_path(folder, name)` and closes the modal on success.
+    /// Saves the document under `join_path(folder, name)` and closes the modal on success.
     pub fn submit_save(&mut self, cx: &mut Context<Self>) {
         if !self.can_submit(cx) {
             return;
@@ -216,24 +210,22 @@ impl SaveAsModal {
         self.busy = true;
         self.error = None;
         let weak = cx.entity().downgrade();
-        self.session.update(cx, |session, cx| {
-            session.save_build(
-                target,
-                move |result, cx| {
-                    let _ = weak.update(cx, |this, cx| {
-                        this.busy = false;
-                        match result {
-                            Ok(_) => cx.emit(SaveAsEvent::Saved),
-                            Err(err) => {
-                                this.error = Some(err);
-                                cx.notify();
-                            }
+        self.target.clone().save(
+            target,
+            move |result, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.busy = false;
+                    match result {
+                        Ok(()) => cx.emit(SaveAsEvent::Saved),
+                        Err(err) => {
+                            this.error = Some(err);
+                            cx.notify();
                         }
-                    });
-                },
-                cx,
-            );
-        });
+                    }
+                });
+            },
+            cx,
+        );
         cx.notify();
     }
 
@@ -344,10 +336,11 @@ impl SaveAsModal {
 
     fn render_folder_browser(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
+        let root = self.target.root_name();
         let folder_label = if self.folder.is_empty() {
-            format!("Folder: {BUILDS_FOLDER_NAME}")
+            format!("Folder: {root}")
         } else {
-            format!("Folder: {BUILDS_FOLDER_NAME}/{}", self.folder)
+            format!("Folder: {root}/{}", self.folder)
         };
 
         div()
@@ -455,11 +448,8 @@ fn init_save_as_controls(
     (name_input, new_folder_input, sort_select, subscriptions)
 }
 
-fn spawn_saved_list(
-    session: &Entity<SessionController>,
-    cx: &mut Context<SaveAsModal>,
-) -> Task<()> {
-    let query = session.read(cx).query_saved_builds(cx);
+fn spawn_saved_list(target: &SaveAsTarget, cx: &mut Context<SaveAsModal>) -> Task<()> {
+    let query = target.query(cx);
     cx.spawn(async move |this, cx| {
         let outcome = query.await;
         let _ = this.update(cx, |modal, cx| {
@@ -467,7 +457,7 @@ fn spawn_saved_list(
                 modal.list = entries;
                 modal.loaded = true;
             } else if let Err(failure) = outcome {
-                modal.error = Some(failure.to_string());
+                modal.error = Some(failure.clone());
             }
             cx.notify();
         });
@@ -493,7 +483,7 @@ impl Render for SaveAsModal {
                 let _ = close_esc.update(cx, |_, cx| cx.emit(SaveAsEvent::Cancel));
             })
             .child(labeled_field(
-                "Enter new build name:",
+                format!("Enter new {} name:", self.target.noun()),
                 self.name_input.clone(),
                 cx,
             ));
@@ -510,7 +500,10 @@ impl Render for SaveAsModal {
                 div()
                     .text_size(theme.text.small)
                     .text_color(theme.colors.text_muted)
-                    .child("A build with that name already exists in this folder."),
+                    .child(format!(
+                        "A {} with that name already exists in this folder.",
+                        self.target.noun()
+                    )),
             );
         }
 

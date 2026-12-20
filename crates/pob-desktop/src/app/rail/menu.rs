@@ -1,7 +1,6 @@
 //! Right-click context menu for tool rail items.
 
 use gpui::{App, WeakEntity};
-use pob_build::SavedBuildEntry;
 use rubigo::{IconName, MenuItem};
 
 use super::ToolId;
@@ -13,20 +12,18 @@ use crate::windows;
 /// Maximum number of recent documents listed in a rail item's context menu.
 pub(crate) const MAX_RECENT_DOCUMENTS: usize = 3;
 
-/// Returns up to [`MAX_RECENT_DOCUMENTS`] saved build paths ordered from most recently modified
-/// to oldest, breaking ties by natural path order.
+/// Returns up to [`MAX_RECENT_DOCUMENTS`] of the saved document `(path, modified)` pairs, from the
+/// most recently modified to the oldest, breaking ties by natural path order.
 #[must_use]
-pub(crate) fn recent_build_paths(builds: &[SavedBuildEntry]) -> Vec<String> {
-    let mut sorted: Vec<&SavedBuildEntry> = builds.iter().collect();
-    sorted.sort_by(|a, b| {
-        b.modified
-            .cmp(&a.modified)
-            .then_with(|| compare_natural(&a.path, &b.path))
-    });
+pub(crate) fn recent_paths<'a>(
+    documents: impl IntoIterator<Item = (&'a str, Option<u64>)>,
+) -> Vec<String> {
+    let mut sorted: Vec<(&str, Option<u64>)> = documents.into_iter().collect();
+    sorted.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| compare_natural(a.0, b.0)));
     sorted
         .into_iter()
         .take(MAX_RECENT_DOCUMENTS)
-        .map(|entry| entry.path.clone())
+        .map(|(path, _)| path.to_owned())
         .collect()
 }
 
@@ -37,21 +34,13 @@ pub(crate) fn rail_item_menu(
     app: &WeakEntity<DesktopApp>,
     cx: &App,
 ) -> Vec<MenuItem> {
-    let new_doc = match tool {
-        ToolId::Builds => view_entry(
-            tool.new_document_label(),
-            IconName::FilePlus,
-            app,
-            |app, window, cx| {
-                app.new_document_for_tool(ToolId::Builds, window, cx);
-            },
-        )
-        .shortcut(mod_key("N")),
-        ToolId::Atlas => MenuItem::action(tool.new_document_label(), |_, _| {})
-            .icon(IconName::FilePlus)
-            .shortcut(mod_key("N"))
-            .disabled(true),
-    };
+    let new_doc = view_entry(
+        tool.new_document_label(),
+        IconName::FilePlus,
+        app,
+        move |app, window, cx| app.new_document_for_tool(tool, window, cx),
+    )
+    .shortcut(mod_key("N"));
 
     let home = view_entry(
         tool.home_label(),
@@ -74,12 +63,10 @@ pub(crate) fn rail_item_menu(
 }
 
 fn recent_menu_group(tool: ToolId, app: &WeakEntity<DesktopApp>, cx: &App) -> Vec<MenuItem> {
-    if tool != ToolId::Builds {
-        return Vec::new();
-    }
-    let paths = app
-        .upgrade()
-        .map_or_default(|entity| entity.read(cx).recent_build_paths(cx));
+    let paths = app.upgrade().map_or_default(|entity| match tool {
+        ToolId::Builds => entity.read(cx).recent_build_paths(cx),
+        ToolId::Atlas => entity.read(cx).recent_atlas_paths(cx),
+    });
     if paths.is_empty() {
         return Vec::new();
     }
@@ -89,10 +76,11 @@ fn recent_menu_group(tool: ToolId, app: &WeakEntity<DesktopApp>, cx: &App) -> Ve
         let label = path.clone();
         group.push(view_entry(
             label,
-            IconName::Swords,
+            tool.icon(),
             app,
-            move |app, window, cx| {
-                app.open_recent_build(path.clone(), window, cx);
+            move |app, window, cx| match tool {
+                ToolId::Builds => app.open_recent_build(path.clone(), window, cx),
+                ToolId::Atlas => app.open_recent_atlas_tree(path.clone(), window, cx),
             },
         ));
     }

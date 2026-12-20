@@ -10,9 +10,10 @@ use gpui::{
 };
 use rubigo::{Button, Theme};
 
+use super::cells::{render_badge, render_column_header};
 use super::menu::{DocumentListMenus, wrap_list_menu, wrap_row_menu};
 use super::rules::{breadcrumbs, can_move_to, join_path};
-use super::{DocumentListLabels, DocumentRow, EntryId, EntryKind};
+use super::{DocumentListLabels, DocumentRow, EntryId, EntryKind, ListColumn};
 use crate::actions::in_text_control;
 use crate::dialogs::form_helpers::{ListHandles, style_selectable_row, track_selected_bounds};
 use crate::widgets::colors;
@@ -216,6 +217,9 @@ pub(crate) fn render_document_list(
     );
     div()
         .when(fill_height, |el| el.flex().flex_col().flex_1().min_h_0())
+        .when(!labels.columns.is_empty(), |el| {
+            el.child(render_column_header(labels, cx))
+        })
         .child(wrapped)
 }
 
@@ -270,7 +274,7 @@ fn populate_list_rows(
         let is_cut = cut_entry == Some(&sel);
         let row_bounds = is_selected.then(|| Rc::clone(selected_bounds));
         let row_el = render_document_row(
-            labels.id_prefix,
+            (labels.id_prefix, labels.columns),
             index,
             row,
             prefix_len,
@@ -297,7 +301,7 @@ fn populate_list_rows(
     reason = "Row rendering needs id prefix, index, row, prefix length, visual flags, bounds probe, focus, and callbacks."
 )]
 fn render_document_row(
-    id_prefix: &'static str,
+    (id_prefix, columns): (&'static str, &'static [ListColumn]),
     index: usize,
     row: &DocumentRow,
     prefix_len: usize,
@@ -372,16 +376,17 @@ fn render_document_row(
     .when_some(row.badge.clone().filter(|b| !b.is_empty()), |el, badge| {
         el.child(render_badge(badge, is_selected, cx))
     })
-    .child(
+    .children(row.details.iter().enumerate().map(|(index, detail)| {
         div()
             .flex_none()
+            .when_some(columns.get(index), |cell, column| cell.w(px(column.width)))
             .text_color(if is_selected {
                 white()
             } else {
                 theme.colors.text_muted
             })
-            .child(row.detail.clone()),
-    );
+            .child(detail.clone())
+    }));
 
     let Some(edits) = &handlers.edits else {
         return el;
@@ -416,21 +421,6 @@ fn attach_row_drag_drop(
             });
     }
     el
-}
-
-/// Renders a compact pill badge on a document row (e.g. `PoE 1` or `PoE 2`).
-fn render_badge(badge: SharedString, is_selected: bool, cx: &App) -> Div {
-    div()
-        .flex_none()
-        .px(px(4.))
-        .border_1()
-        .border_color(colors::border())
-        .text_color(if is_selected {
-            white()
-        } else {
-            Theme::get(cx).colors.text_muted
-        })
-        .child(badge)
 }
 
 /// Row callbacks invoked by keyboard shortcuts in the listbox.

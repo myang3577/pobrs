@@ -3,6 +3,7 @@
 use gpui::{Context, Entity, Window};
 
 use super::DesktopApp;
+use crate::atlas::controller::AtlasController;
 use crate::header::{HeaderEvent, HeaderView};
 use crate::session::SessionEvent;
 use crate::sidebar::SidebarEvent;
@@ -36,10 +37,14 @@ impl DesktopApp {
             }
             // Upstream opens the Tree tab after an import that it calculated.
             SessionEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
+            SessionEvent::LibraryChanged => {
+                self.atlas
+                    .controller
+                    .update(cx, AtlasController::reload_library);
+            }
             SessionEvent::Imported { evaluated: false }
             | SessionEvent::Updated
-            | SessionEvent::Saved
-            | SessionEvent::LibraryChanged => {}
+            | SessionEvent::Saved => {}
         }
         cx.notify();
     }

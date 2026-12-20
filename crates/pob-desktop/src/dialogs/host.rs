@@ -10,7 +10,7 @@ use crate::dialogs::loadouts::{
     ManageLoadoutsEvent, ManageLoadoutsModal, render_loadouts_help_modal,
 };
 use crate::dialogs::monster_library::{MonsterLibraryEvent, MonsterLibraryModal};
-use crate::dialogs::save_as::{SaveAsEvent, SaveAsModal};
+use crate::dialogs::save_as::{SaveAsEvent, SaveAsModal, SaveAsTarget};
 use crate::dialogs::similar_builds::{SimilarBuildsEvent, SimilarBuildsModal};
 use crate::session::SessionController;
 
@@ -129,15 +129,15 @@ impl DialogHost {
         self.active = None;
     }
 
-    /// Opens `Save` / `Save As` in standalone mode.
+    /// Opens `Save` / `Save As` of `target` in standalone mode.
     pub(crate) fn open_save_as<V: 'static>(
         &mut self,
-        session: Entity<SessionController>,
+        target: SaveAsTarget,
         access: fn(&mut V) -> &mut Self,
         window: &mut Window,
         cx: &mut Context<V>,
     ) {
-        let modal = cx.new(|cx| SaveAsModal::new(session, window, cx));
+        let modal = cx.new(|cx| SaveAsModal::new(target, window, cx));
         let sub = cx.subscribe(&modal, move |view, _, _: &SaveAsEvent, cx| {
             access(view).close();
             cx.notify();
@@ -150,16 +150,17 @@ impl DialogHost {
         cx.notify();
     }
 
-    /// Opens `Save` in naming mode to save an unnamed build before completing a pending guard.
+    /// Opens `Save` in naming mode to save an unnamed document of `target` before completing a
+    /// pending guard.
     pub(crate) fn open_save_as_for_guard<V: 'static>(
         &mut self,
-        session: Entity<SessionController>,
+        target: SaveAsTarget,
         access: fn(&mut V) -> &mut Self,
         callbacks: GuardSaveCallbacks<V>,
         window: &mut Window,
         cx: &mut Context<V>,
     ) {
-        let modal = cx.new(|cx| SaveAsModal::new(session, window, cx));
+        let modal = cx.new(|cx| SaveAsModal::new(target, window, cx));
         let sub = cx.subscribe_in(
             &modal,
             window,

@@ -26,10 +26,10 @@ use pob_session::settings::CloseGuard;
 use guard::PendingGuard;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastId, ToastStack, Toasts};
 
+use crate::atlas::AtlasTool;
 use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderView, PendingClassChange};
 use crate::home::builds::BuildsHome;
-use crate::rail::atlas_placeholder::AtlasTool;
 use crate::rail::{ToolId, render_tool_rail};
 use crate::session::SessionController;
 use crate::sidebar::SidebarPanel;
@@ -152,6 +152,7 @@ impl DesktopApp {
             cx,
         ));
         subscriptions.extend(Self::observe_session(&session, window, cx));
+        let atlas = tools::atlas::new_atlas_tool(&session, &mut subscriptions, window, cx);
         subscriptions.extend(Self::observe_window(window, cx));
 
         Self::guard_window_close(window, cx);
@@ -174,7 +175,7 @@ impl DesktopApp {
             opened_link,
             active_tool: ToolId::Builds,
             builds_home: None,
-            atlas: AtlasTool::new(),
+            atlas,
             active_tab: None,
             tab_focus: None,
             startup_tab_pending: true,
@@ -228,6 +229,7 @@ impl DesktopApp {
                 this.on_session_event(*event, window, cx);
             }),
             cx.observe_in(session, window, |this, _, window, cx| {
+                this.sync_atlas_game(cx);
                 this.sync_startup_tab(cx);
                 this.sync_window_title(window, cx);
                 cx.notify();
@@ -250,16 +252,24 @@ impl DesktopApp {
         ]
     }
 
-    /// Default focus target when no control holds focus: the Builds home page while it shows,
-    /// else the shell root.
+    /// Default focus target when no control holds focus: the home page of the active tool while
+    /// it shows, else the shell root.
     pub(super) fn default_focus_handle(&self, cx: &App) -> FocusHandle {
-        if self.active_tool == ToolId::Builds
-            && !self.has_open_modal(cx)
-            && let Some((home, _)) = &self.builds_home
-        {
-            return home.focus_handle(cx);
+        if self.has_open_modal(cx) {
+            return self.focus_handle.clone();
         }
-        self.focus_handle.clone()
+        let home = match self.active_tool {
+            ToolId::Builds => self
+                .builds_home
+                .as_ref()
+                .map(|(home, _)| home.focus_handle(cx)),
+            ToolId::Atlas => self
+                .atlas
+                .home
+                .as_ref()
+                .map(|(home, _)| home.focus_handle(cx)),
+        };
+        home.unwrap_or_else(|| self.focus_handle.clone())
     }
 
     /// Without focus, no key context matches and the keys do nothing. Focus the nearest drawn
@@ -367,6 +377,7 @@ impl DesktopApp {
             || self.import.read(cx).has_dialog(cx)
             || self.compare.read(cx).has_open_modal(cx)
             || self.opened_link.read(cx).is_open()
+            || self.atlas.workspace.read(cx).has_open_modal()
     }
 }
 
@@ -395,6 +406,7 @@ impl Render for DesktopApp {
         self.sync_window_title(window, cx);
         let mut tab_dialogs = self.tree_dialogs(cx);
         tab_dialogs.extend(self.items_dialogs(cx));
+        tab_dialogs.extend(self.atlas_dialog(cx));
         let root = self.route_window_events(cx);
         let theme = Theme::get(cx);
         root.flex()

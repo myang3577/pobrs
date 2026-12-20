@@ -5,6 +5,7 @@
 //! builders. Callers supply [`DocumentListLabels`] (such as `"Builds"` / `"build"` or
 //! `"Atlas trees"` / `"atlas tree"`) and their own storage callbacks.
 
+mod cells;
 pub(crate) mod forms;
 pub(crate) mod list;
 pub mod menu;
@@ -44,8 +45,9 @@ pub struct DocumentRow {
     pub path: String,
     /// Optional pill badge rendered before the right-hand detail (e.g. `"PoE 1"`).
     pub badge: Option<SharedString>,
-    /// Right-hand detail column (e.g. `"Level 90 Assassin"`).
-    pub detail: SharedString,
+    /// Right-hand detail cells, one for each of [`DocumentListLabels::columns`] (e.g.
+    /// `"Level 90 Assassin"`).
+    pub details: Vec<SharedString>,
 }
 
 impl DocumentRow {
@@ -60,7 +62,7 @@ impl DocumentRow {
 }
 
 /// Document-specific wording and element-ID prefix for a document list instance.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DocumentListLabels {
     /// Prefix for element IDs and debug selectors (e.g. `"builds"`, `"atlas"`).
     pub id_prefix: &'static str,
@@ -74,6 +76,18 @@ pub struct DocumentListLabels {
     pub empty_text: &'static str,
     /// Accessible label of the listbox element.
     pub list_aria_label: &'static str,
+    /// The titled detail columns after the name. Empty for a list without a header row, whose
+    /// details take their own width.
+    pub columns: &'static [ListColumn],
+}
+
+/// A titled detail column of a document list.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ListColumn {
+    /// The header of the column.
+    pub title: &'static str,
+    /// The width of the column in pixels.
+    pub width: f32,
 }
 
 /// Status or error banner shown above a document list.

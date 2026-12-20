@@ -143,6 +143,22 @@ impl AtlasState {
     }
 }
 
+/// The rest of `saved_name` after `path` when `path` is the saved tree itself or, with
+/// `is_folder`, a folder that holds it.
+fn saved_path_below<'a>(
+    saved_name: Option<&'a str>,
+    is_folder: bool,
+    path: &str,
+) -> Option<&'a str> {
+    let rest = saved_name?.strip_prefix(path)?;
+    let below = if is_folder {
+        rest.starts_with('/')
+    } else {
+        rest.is_empty()
+    };
+    below.then_some(rest)
+}
+
 fn push_bounded(stack: &mut Vec<AtlasTree>, doc: AtlasTree) {
     if stack.len() == HISTORY_LIMIT {
         stack.remove(0);
@@ -269,6 +285,22 @@ impl AtlasSession {
         let game_data = self.game_data.poe1()?;
         let data = game_data.atlas_tree(Some(&version), variant.into())?;
         Ok(read(data))
+    }
+
+    /// Returns the point budget of the atlas tree `version` and `variant`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `PoE 1` game data is not loaded or does not contain that atlas tree
+    /// version and variant.
+    pub fn point_budget(
+        &self,
+        version: &str,
+        variant: AtlasVariant,
+    ) -> Result<usize, SessionError> {
+        let game_data = self.game_data.poe1()?;
+        let data = game_data.atlas_tree(Some(version), variant.into())?;
+        Ok(planner::points(data, &AtlasLoadout::default()).budget)
     }
 
     /// Returns a consistent UI snapshot of the open atlas session, including point budget and
@@ -453,6 +485,25 @@ impl AtlasSession {
             state.clean = Some(doc);
         }
         Ok((saved_path, list))
+    }
+
+    /// Follows the rename or move of the saved atlas tree, or of a folder (`is_folder`), at
+    /// `from` to `to`. The dirty state does not change.
+    pub fn rename_saved(&self, is_folder: bool, from: &str, to: &str) {
+        let mut state = self.lock();
+        if let Some(rest) = saved_path_below(state.saved_name.as_deref(), is_folder, from) {
+            state.saved_name = Some(format!("{to}{rest}"));
+        }
+    }
+
+    /// Forgets the saved name after the saved atlas tree, or a folder (`is_folder`) with it, at
+    /// `path` is deleted. The open tree then has no clean state and is dirty.
+    pub fn forget_saved(&self, is_folder: bool, path: &str) {
+        let mut state = self.lock();
+        if saved_path_below(state.saved_name.as_deref(), is_folder, path).is_some() {
+            state.saved_name = None;
+            state.clean = None;
+        }
     }
 
     /// Restores the atlas document from before the last edit.

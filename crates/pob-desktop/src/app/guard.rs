@@ -1,5 +1,5 @@
-//! Unsaved-build confirmation for window close, quit, game switch, new or closed build, loading a
-//! saved build, and imports.
+//! Unsaved-changes confirmation for window close, quit, game switch, new or closed build, loading a
+//! saved build, imports, and new or opened atlas trees.
 
 use std::path::PathBuf;
 
@@ -8,6 +8,7 @@ use pob_core::Game;
 use pob_session::settings::ClosePrompt;
 
 use super::DesktopApp;
+use crate::dialogs::save_as::SaveAsTarget;
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::rail::ToolId;
 use crate::session::SessionController;
@@ -26,12 +27,24 @@ pub(super) enum PendingGuard {
     LoadSaved(String),
     ImportFile(PathBuf),
     Import(ImportRequest),
+    NewAtlasTree,
+    LoadAtlasTree(String),
 }
 
 impl PendingGuard {
-    /// Whether this guard closes the window or app and therefore protects every dirty tool.
-    pub(super) const fn is_window_wide(&self) -> bool {
-        matches!(self, Self::CloseWindow(_) | Self::QuitApp(_))
+    /// The tools whose unsaved changes this guard protects: every tool when the window or app
+    /// closes, else the tool of the document that the guarded action replaces.
+    pub(super) const fn tools(&self) -> &'static [ToolId] {
+        match self {
+            Self::CloseWindow(_) | Self::QuitApp(_) => &ToolId::ALL,
+            Self::NewAtlasTree | Self::LoadAtlasTree(_) => &[ToolId::Atlas],
+            Self::SwitchGame(_)
+            | Self::NewBuild(_)
+            | Self::CloseBuild(_)
+            | Self::LoadSaved(_)
+            | Self::ImportFile(_)
+            | Self::Import(_) => &[ToolId::Builds],
+        }
     }
 }
 
@@ -74,7 +87,7 @@ impl DesktopApp {
         let Some(pending) = &self.pending_guard else {
             return Vec::new();
         };
-        self.dirty_documents(pending.is_window_wide(), cx)
+        self.dirty_documents(pending.tools(), cx)
     }
 
     /// Queues the edit of the focused Party editor, so that the dirty check and a save include it.
@@ -122,7 +135,9 @@ impl DesktopApp {
                 | PendingGuard::CloseBuild(_)
                 | PendingGuard::LoadSaved(_)
                 | PendingGuard::ImportFile(_)
-                | PendingGuard::Import(_) => {}
+                | PendingGuard::Import(_)
+                | PendingGuard::NewAtlasTree
+                | PendingGuard::LoadAtlasTree(_) => {}
             }
             cx.notify();
         }
@@ -195,20 +210,12 @@ impl DesktopApp {
 
     /// Advances the queued guard saves one tool at a time until all succeed or one cancels.
     pub(super) fn save_next_guard_tool(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        while let Some(tool) = self.guard_save_queue.pop_front() {
+        if let Some(tool) = self.guard_save_queue.pop_front() {
             match tool {
-                ToolId::Builds => {
-                    self.save_builds_for_guard(window, cx);
-                    return;
-                }
-                ToolId::Atlas => {
-                    if !self.atlas.save_for_guard() {
-                        self.cancel_pending_guard(cx);
-                        return;
-                    }
-                    self.sync_window_title(window, cx);
-                }
+                ToolId::Builds => self.save_builds_for_guard(window, cx),
+                ToolId::Atlas => self.save_atlas_for_guard(window, cx),
             }
+            return;
         }
         if let Some(pending) = self.pending_guard.take() {
             self.complete_guard(pending, window, cx);
@@ -223,7 +230,7 @@ impl DesktopApp {
             .is_some_and(|b| b.session.active_build_name.is_some());
         if !is_named {
             self.dialogs.open_save_as_for_guard(
-                self.session.clone(),
+                SaveAsTarget::Build(self.session.clone()),
                 |this: &mut Self| &mut this.dialogs,
                 Self::guard_save_callbacks(),
                 window,
@@ -289,6 +296,8 @@ impl DesktopApp {
                     session.import_build(request.code, request.target, request.import_link, cx);
                 });
             }
+            PendingGuard::NewAtlasTree => self.new_atlas_tree(window, cx),
+            PendingGuard::LoadAtlasTree(path) => self.load_atlas_tree(path, window, cx),
         }
         cx.notify();
     }

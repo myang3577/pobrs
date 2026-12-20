@@ -3,6 +3,7 @@
 
 use gpui::{Modifiers, TestAppContext, VisualTestContext};
 use pob_desktop::home::builds::BuildsHome;
+use pob_desktop::home::document_home::DocumentHome;
 
 use super::{open_builds_home, save_library, secondary_key, visible_paths};
 use crate::shell::{open_shell, write_both_games};

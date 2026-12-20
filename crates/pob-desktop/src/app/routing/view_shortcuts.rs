@@ -3,12 +3,14 @@
 //! pastes where the clipboard fits. A build code or link that is pasted outside a text field
 //! opens the Import tab with it.
 
-use gpui::{Context, Focusable, Window};
+use gpui::{Context, Entity, Focusable, Window};
 use pob_build::{BuildInputKind, check_build_input};
 
 use super::super::DesktopApp;
 use crate::actions::{CopyObject, FocusSearch, PasteObject};
+use crate::home::atlas::AtlasHome;
 use crate::home::builds::BuildsHome;
+use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::tabs::items::ItemsTab;
@@ -22,7 +24,19 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.has_open_modal(cx) || self.active_tool != ToolId::Builds {
+        if self.has_open_modal(cx) {
+            return;
+        }
+        if self.active_tool == ToolId::Atlas {
+            let search = match self.atlas_home() {
+                Some(home) => home.read(cx).search_focus_handle(cx),
+                None => self
+                    .atlas_workspace()
+                    .read(cx)
+                    .search_input()
+                    .focus_handle(cx),
+            };
+            window.focus(&search, cx);
             return;
         }
         if let Some((home, _)) = &self.builds_home {
@@ -57,7 +71,13 @@ impl DesktopApp {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.copy_crash(cx) || self.has_open_modal(cx) || self.active_tool != ToolId::Builds {
+        if self.copy_crash(cx) || self.has_open_modal(cx) {
+            return;
+        }
+        if self.active_tool == ToolId::Atlas {
+            if let Some(home) = self.atlas_home() {
+                home.update(cx, AtlasHome::copy_selected);
+            }
             return;
         }
         if let Some(home) = self.builds_home() {
@@ -81,12 +101,11 @@ impl DesktopApp {
         if self.has_open_modal(cx) {
             return;
         }
-        if self.active_tool == ToolId::Builds
-            && let Some(home) = self
-                .builds_home()
-                .filter(|home| home.read(cx).has_clipboard())
-        {
-            home.update(cx, |home, cx| home.paste_clipboard(window, cx));
+        let pasted = match self.active_tool {
+            ToolId::Builds => paste_into_home(self.builds_home(), window, cx),
+            ToolId::Atlas => paste_into_home(self.atlas_home(), window, cx),
+        };
+        if pasted {
             return;
         }
         let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
@@ -120,4 +139,17 @@ impl DesktopApp {
         self.tab_focus = Some(self.import.read(cx).import_focus_handle(cx));
         cx.notify();
     }
+}
+
+/// Pastes the list clipboard of `home` when it holds an entry. Returns whether it pasted.
+fn paste_into_home<H: DocumentHome>(
+    home: Option<Entity<H>>,
+    window: &mut Window,
+    cx: &mut Context<DesktopApp>,
+) -> bool {
+    let Some(home) = home.filter(|home| home.read(cx).has_clipboard()) else {
+        return false;
+    };
+    home.update(cx, |home, cx| home.paste_clipboard(window, cx));
+    true
 }

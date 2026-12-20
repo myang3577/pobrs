@@ -2,7 +2,6 @@
 //! tree canvas share it: the camera, the tiles of a frame, the raster jobs that paint more, the
 //! paint of the tiles, and the pointer events of the canvas.
 
-pub mod atlas;
 pub(crate) mod view;
 
 use std::sync::Arc;
