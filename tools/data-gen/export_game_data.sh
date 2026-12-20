@@ -3,6 +3,8 @@
 # via Docker. The gems and skills come from the game install when the pins extract them. A second run loads the whole application and exports the unique item table. For poe2, the rune and soul
 # core table is merged in from Data/ModRunes.lua. For poe1, the Legion and Abyss timeless jewel
 # lookup tables are written to <out_dir>/timeless.
+# Prerequisite: <out_dir>/constants-<game>.json from export_constants.sh. The minion export reads its
+# skill_stat_map. `task export:data` runs export_constants.sh first.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,6 +39,12 @@ check_pinned_checkout "$GAME" "$POB_REPO"
 DATA_GEN_BIN="$REPO_ROOT/target/release/pob-data-gen"
 if [[ ! -x "$DATA_GEN_BIN" ]]; then
   echo "ERROR: $DATA_GEN_BIN not found (build pob-data-gen --release --features game-files first)" >&2
+  exit 1
+fi
+
+CONSTANTS_IN="$OUT_DIR_RAW/constants-${GAME}.json"
+if [[ ! -f "$CONSTANTS_IN" ]]; then
+  echo "ERROR: $CONSTANTS_IN not found (run export_constants.sh $GAME first)" >&2
   exit 1
 fi
 
@@ -144,7 +152,7 @@ if [[ "$GAME" == "poe2" ]]; then
 fi
 "$DATA_GEN_BIN" merge-uniques "$BUNDLE" "$STAGE/uniques.json"
 "$DATA_GEN_BIN" merge-minions "$GAME" "$PINS_FILE" "$INSTALL" \
-  "$REPO_ROOT/data-src" "$OUT_DIR/constants-${GAME}.json" "$BUNDLE"
+  "$REPO_ROOT/data-src" "$CONSTANTS_IN" "$BUNDLE"
 "$DATA_GEN_BIN" merge-boss-skills "$GAME" "$PINS_FILE" "$INSTALL" \
   "$REPO_ROOT/data-src" "$BUNDLE"
 "$DATA_GEN_BIN" merge-extracted-tables "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"

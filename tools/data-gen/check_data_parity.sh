@@ -87,6 +87,31 @@ export_reference() {
     luajit "/tools/export_upstream_$table.lua"
 }
 
+# Exports constants-<game>.json of the pinned checkout to $TMP_DIR. The minion check reads its
+# skill_stat_map from there, not from the committed data/, which is stale after a pin change until
+# `task export:data` runs.
+export_constants() {
+  local game="$1" repo="$2" install="$3"
+  local extracted="$TMP_DIR/$game-extracted-data-files"
+  mkdir -p "$extracted"
+  "$DATA_GEN_BIN" prepare-extracted-data-files "$game" "$PINS_FILE" "$install" "$extracted" || return 1
+  docker run --rm \
+    --network none \
+    -u "$(id -u):$(id -g)" \
+    -v "$repo:/pob:ro" \
+    -v "$SCRIPT_DIR:/tools:ro" \
+    -v "$TMP_DIR:/out:rw" \
+    -w /pob/src \
+    -e 'LUA_PATH=/pob/runtime/lua/?.lua;;' \
+    -e "EXTRACTED_DIR=/out/$game-extracted-data-files" \
+    -e "POB_GAME=$game" \
+    -e "POB_COMMIT=$(git -C "$repo" rev-parse HEAD)" \
+    -e "POB_SRC=/pob/src" \
+    -e "CONSTANTS_OUT=/out/$game-constants.json" \
+    "$IMAGE" \
+    luajit /tools/export_constants.lua
+}
+
 check_game() {
   local game="$1" repo="$2" install="$3"
   local client_build status=0
@@ -165,9 +190,9 @@ check_game() {
     status=1
   fi
 
-  if export_reference "$game" "$repo" minions; then
+  if export_constants "$game" "$repo" "$install" && export_reference "$game" "$repo" minions; then
     "$DATA_GEN_BIN" data-parity-minions "$game" "$install" "$client_build" \
-      "$REPO_ROOT/data-src" "$REPO_ROOT/data/constants-$game.json" \
+      "$REPO_ROOT/data-src" "$TMP_DIR/$game-constants.json" \
       "$TMP_DIR/$game-upstream-minions.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
     status=1
