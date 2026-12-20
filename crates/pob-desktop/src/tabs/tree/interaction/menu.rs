@@ -76,6 +76,7 @@ impl TreeTab {
             vec![self.allocate_entry(id, menu.allocated, &tab)],
             self.attribute_entries(&menu, &tab),
             choices,
+            self.compared_tree_entries(&tab, cx),
             vec![copy_name_entry(&menu.node.name)],
             vec![self.node_wiki_entry(&menu, cx)],
             remove_jewel,
@@ -268,5 +269,36 @@ impl TreeTab {
             Some(item) if self.role.shows_active() => item_wiki_entry(menu.game, item),
             _ => wiki_entry(menu.game, &menu.node.name),
         }
+    }
+}
+
+impl TreeTab {
+    /// The copies of the tree of a compared build to the active build, as the buttons of the
+    /// Compare tab do: "Copy tree to my build", and "Copy tree and use", which also makes it the
+    /// active tree.
+    fn compared_tree_entries(&self, tab: &WeakEntity<Self>, cx: &App) -> Vec<MenuItem> {
+        let Some(compared) = self.role.compared_build() else {
+            return Vec::new();
+        };
+        let index = compared.read(cx).active();
+        [
+            ("Copy tree to my build", IconName::Import, false),
+            ("Copy tree and use", IconName::CircleCheck, true),
+        ]
+        .into_iter()
+        .map(|(label, icon, activate)| {
+            entry(label, icon, tab, move |tab, cx| {
+                if let Some(index) = index {
+                    tab.session.update(cx, |session, cx| {
+                        session.run_edit(
+                            move |session| session.copy_compared_spec(index, activate),
+                            cx,
+                        );
+                    });
+                }
+            })
+            .disabled(index.is_none())
+        })
+        .collect()
     }
 }

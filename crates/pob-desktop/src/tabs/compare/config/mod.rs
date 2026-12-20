@@ -3,6 +3,7 @@
 //! and the options of both builds side by side in their sections, each editable.
 
 mod frame;
+mod menu;
 mod render;
 
 use std::collections::HashMap;

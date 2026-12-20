@@ -8,6 +8,7 @@ use super::CompareTest;
 use crate::tabs::compare::CompareSubView;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::role::TreeRole;
+use crate::widgets::context_menu::test_support::{labels, run};
 
 /// A compared build that allocates the notable `Brute` (node 2).
 const RIVAL_XML: &str = "<PathOfBuilding><Build level=\"42\" className=\"Marauder\"/>\
@@ -132,6 +133,42 @@ fn copies_the_compared_tree_and_uses_the_copy(cx: &mut TestAppContext) {
     let (titles, now_active) = spec_titles(&mut test);
     assert_eq!(titles.len(), before.len() + 2);
     assert_eq!(now_active, u32::try_from(titles.len()).ok());
+}
+
+#[gpui::test]
+fn the_menu_of_a_node_of_the_compared_tree_copies_the_tree(cx: &mut TestAppContext) {
+    let Some(mut test) = open_tree("compare_tree_menu", cx) else {
+        return;
+    };
+    test.click("compare-tree-overlay");
+    let (before, _) = spec_titles(&mut test);
+    let compared = trees(&mut test).pop();
+    assert!(
+        compared.is_some(),
+        "the Compare tab shows the compared tree"
+    );
+    let Some(compared) = compared else {
+        return;
+    };
+    let items = compared.update(test.cx, |tab, cx| {
+        tab.node_menu(2, point(px(0.), px(0.)), cx)
+    });
+    assert_eq!(
+        labels(&items),
+        [
+            "Unallocate",
+            "|",
+            "Copy tree to my build",
+            "Copy tree and use",
+            "|",
+            "Copy name",
+            "|",
+            "Open wiki page"
+        ]
+    );
+    let ran = run(&items, "Copy tree to my build", test.cx);
+    assert!(ran.is_ok(), "{ran:?}");
+    assert_eq!(spec_titles(&mut test).0.len(), before.len() + 1);
 }
 
 #[gpui::test]

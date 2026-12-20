@@ -110,6 +110,20 @@ impl CompareTest<'_> {
 }
 
 #[gpui::test]
+fn the_menu_of_a_row_copies_and_equips_the_compared_item(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_menu", cx) else {
+        return;
+    };
+    let count = test.item_count();
+    // Copy to my build | Equip
+    test.choose_in_menu("compare-row-ring-1", "down enter");
+    assert_eq!(test.item_count(), count + 1);
+    assert_eq!(test.ring_title().as_deref(), Some("Doom Bite — Steel Ring"));
+    test.choose_in_menu("compare-row-ring-1", "down down enter");
+    assert_eq!(test.ring_title().as_deref(), Some("Gale Loop — Steel Ring"));
+}
+
+#[gpui::test]
 fn each_slot_shows_the_item_of_each_build(cx: &mut TestAppContext) {
     let Some(mut test) = open_items("compare_items_rows", cx) else {
         return;

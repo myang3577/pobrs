@@ -115,29 +115,25 @@ impl CompareItems {
             })
             .child(" ")
             .child(div().text_color(diff_color(diff, cx)).child(diff.text()));
-        div()
-            .flex()
-            .flex_col()
-            .child(heading)
-            .child(
-                columns()
-                    .child(expanded_item(
-                        row.primary.as_ref(),
-                        own.as_ref(),
-                        &marks_of(other.as_ref()),
-                        None,
-                        format!("compare-mods-{key}-primary"),
-                        cx,
-                    ))
-                    .child(expanded_item(
-                        row.compared.as_ref(),
-                        other.as_ref(),
-                        &marks_of(own.as_ref()),
-                        self.render_copies(row, cx),
-                        format!("compare-mods-{key}-compared"),
-                        cx,
-                    )),
-            )
-            .into_any_element()
+        let block = div().flex().flex_col().child(heading).child(
+            columns()
+                .child(expanded_item(
+                    row.primary.as_ref(),
+                    own.as_ref(),
+                    &marks_of(other.as_ref()),
+                    None,
+                    format!("compare-mods-{key}-primary"),
+                    cx,
+                ))
+                .child(expanded_item(
+                    row.compared.as_ref(),
+                    other.as_ref(),
+                    &marks_of(own.as_ref()),
+                    self.render_copies(row, cx),
+                    format!("compare-mods-{key}-compared"),
+                    cx,
+                )),
+        );
+        Self::with_copy_menu(row, block, cx)
     }
 }
