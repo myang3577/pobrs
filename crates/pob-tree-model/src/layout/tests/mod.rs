@@ -1,6 +1,7 @@
 //! Tests of the tree graph.
 
 mod art;
+mod atlas;
 mod choices;
 mod cluster;
 mod from_tree;

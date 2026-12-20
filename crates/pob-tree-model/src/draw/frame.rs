@@ -77,7 +77,10 @@ impl<'a> Frame<'a> {
         let hover = marks.hover.filter(|_| pointer);
         let path: &[u32] = if pointer { &marks.path } else { &[] };
         let base = BasePointer::of(scene);
-        let art = scene.art.filter(|art| art.game() == scene.graph.game());
+        let graph = scene.graph;
+        let art = scene
+            .art
+            .filter(|art| art.game() == graph.game() && art.kind() == graph.kind());
         Self {
             graph: scene.graph,
             art,
@@ -112,11 +115,16 @@ impl<'a> Frame<'a> {
         !self.locked.contains(&id)
     }
 
+    /// The ring radius of the node, in tree units.
+    pub(crate) fn node_radius(&self, node: &GraphNode) -> f64 {
+        self.graph.node_radius(&self.radii, node)
+    }
+
     /// The center and the ring radius of the node plus `gap`, in pixels, unless the ring is
     /// off the view.
     pub(crate) fn halo(&self, node: &GraphNode, gap: f64) -> Option<(Point, f64)> {
         let center = self.project(node.position);
-        let radius = (self.radii.of(node.kind) * self.camera.scale).max(MIN_DRAW_RADIUS) + gap;
+        let radius = (self.node_radius(node) * self.camera.scale).max(MIN_DRAW_RADIUS) + gap;
         (!is_offscreen(center, radius, self.size)).then_some((center, radius))
     }
 

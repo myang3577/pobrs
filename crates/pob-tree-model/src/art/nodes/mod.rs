@@ -1,5 +1,6 @@
 //! The sprites of each node state, as upstream `PassiveTreeView.lua` picks them.
 
+mod atlas;
 mod jewels;
 mod poe1;
 mod poe2;
@@ -137,7 +138,14 @@ impl TreeArt {
             on_path,
             unseen_path_tint,
         };
-        self.pick_node_art(&node_art_input(graph, build, node, pointer))
+        let input = node_art_input(graph, build, node, pointer);
+        match graph.atlas() {
+            Some(layout) => NodeArt {
+                frame_tint: input.frame_tint,
+                ..atlas::node_art(self, layout, &input)
+            },
+            None => self.pick_node_art(&input),
+        }
     }
 
     /// The sprites of a compare-only node: drawn allocated and tinted green

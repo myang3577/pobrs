@@ -8,12 +8,13 @@ mod rings;
 mod tint;
 
 use pob_core::Game;
-use pob_data_gen::assets::{ExtraTreeImage, GameAssetManifest, SpriteRect};
+use pob_data_gen::assets::{ExtraTreeImage, GameAssetManifest, SpriteRect, TreeVersionArt};
 use rustc_hash::FxHashMap;
 
 pub(crate) use self::nodes::NodeArt;
 pub use self::tint::Tint;
 use crate::geometry::Size;
+use crate::layout::TreeKind;
 
 /// An image of the art: a sprite sheet or a standalone image. The renderer loads it from
 /// [`TreeArt::image_path`].
@@ -87,6 +88,7 @@ struct ImageEntry {
 #[derive(Debug, Clone, PartialEq)]
 pub struct TreeArt {
     game: Game,
+    kind: TreeKind,
     images: Vec<ImageEntry>,
     by_path: FxHashMap<String, ImageId>,
     sprites: FxHashMap<String, FxHashMap<String, Sprite>>,
@@ -102,8 +104,21 @@ impl TreeArt {
     #[must_use]
     pub fn new(manifest: &GameAssetManifest, version: &str) -> Option<Self> {
         let art = manifest.trees.get(version)?;
+        Some(Self::of_version(manifest, TreeKind::Character, art))
+    }
+
+    /// The art of Atlas tree `version` of `manifest`. `None` when the manifest has no Atlas art
+    /// of the version.
+    #[must_use]
+    pub fn atlas(manifest: &GameAssetManifest, version: &str) -> Option<Self> {
+        let art = manifest.atlas_trees.get(version)?;
+        Some(Self::of_version(manifest, TreeKind::Atlas, art))
+    }
+
+    fn of_version(manifest: &GameAssetManifest, kind: TreeKind, art: &TreeVersionArt) -> Self {
         let mut tree = Self {
             game: manifest.game,
+            kind,
             images: Vec::new(),
             by_path: FxHashMap::default(),
             sprites: FxHashMap::default(),
@@ -126,7 +141,7 @@ impl TreeArt {
             let id = tree.intern(path);
             tree.named.insert(name.clone(), id);
         }
-        Some(tree)
+        tree
     }
 
     fn intern(&mut self, path: &str) -> ImageId {
@@ -164,6 +179,12 @@ impl TreeArt {
     #[must_use]
     pub fn game(&self) -> Game {
         self.game
+    }
+
+    /// The kind of tree that the art draws.
+    #[must_use]
+    pub fn kind(&self) -> TreeKind {
+        self.kind
     }
 
     /// The paths of the images under `assets/{game}/`, by [`ImageId::index`].

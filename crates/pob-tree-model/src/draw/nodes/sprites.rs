@@ -99,7 +99,7 @@ pub(super) fn push_effects(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
 fn node_screen_bounds(frame: &Frame<'_>, node: &GraphNode) -> Option<(Point, f64)> {
     let scale = frame.camera.scale;
     let center = frame.project(node.position);
-    let radius = frame.radii.of(node.kind) * scale;
+    let radius = frame.node_radius(node) * scale;
     let reach = if node.kind == NodeStyle::Start {
         radius.max(START_ART_REACH * scale)
     } else {
