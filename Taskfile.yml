@@ -106,8 +106,6 @@ tasks:
     internal: true
     deps:
       - task: export:poe1:constants
-        vars:
-          POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe1:display
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
@@ -121,8 +119,6 @@ tasks:
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe2:constants
-        vars:
-          POB2_DIR: "{{.POB2_DIR}}"
       - task: export:poe2:display
         vars:
           POB2_DIR: "{{.POB2_DIR}}"
@@ -142,7 +138,9 @@ tasks:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
     cmds:
-      - ./tools/data-gen/export_constants.sh poe1 "{{.POB1_DIR}}" data "{{.POE1_INSTALL}}"
+      - >-
+        ./target/release/pob-data-gen export-constants poe1 docs/upstream-pins.toml
+        "{{.POE1_INSTALL}}" data-src data/constants-poe1.json
 
   export:poe1:display:
     internal: true
@@ -154,14 +152,12 @@ tasks:
   export:poe1:tree:
     internal: true
     cmds:
-      - ./tools/data-gen/export_tree.sh poe1 "{{.POB1_DIR}}" data
+      - ./tools/data-gen/export_tree.sh poe1 data
 
   export:poe1:game-data:
     internal: true
     deps:
       - task: export:poe1:tree
-        vars:
-          POB1_DIR: "{{.POB1_DIR}}"
     vars:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
@@ -190,7 +186,9 @@ tasks:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'
     cmds:
-      - ./tools/data-gen/export_constants.sh poe2 "{{.POB2_DIR}}" data "{{.POE2_INSTALL}}"
+      - >-
+        ./target/release/pob-data-gen export-constants poe2 docs/upstream-pins.toml
+        "{{.POE2_INSTALL}}" data-src data/constants-poe2.json
 
   export:poe2:display:
     internal: true
@@ -201,15 +199,18 @@ tasks:
 
   export:poe2:tree:
     internal: true
+    vars:
+      SUPPORT: '{{env "HOME"}}/Library/Application Support'
+      POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'
     cmds:
-      - ./tools/data-gen/export_tree.sh poe2 "{{.POB2_DIR}}" data
+      - ./tools/data-gen/export_tree.sh poe2 data "{{.POE2_INSTALL}}"
 
   export:poe2:game-data:
     internal: true
     deps:
       - task: export:poe2:tree
         vars:
-          POB2_DIR: "{{.POB2_DIR}}"
+          POE2_INSTALL: "{{.POE2_INSTALL}}"
     vars:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'

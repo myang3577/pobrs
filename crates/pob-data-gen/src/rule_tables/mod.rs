@@ -1,10 +1,12 @@
 //! Builds the hand-written rule tables from `data-src/<game>/`, which pobrs owns: the
 //! configuration options, the display lists, the hand-written constants, and the small maps of
 //! items and jewels. The files derive from upstream Path of Building files (MIT, see
-//! `data-src/README.md`). A sync ports the upstream changes into them by hand.
+//! `data-src/README.md`). A sync ports the upstream changes into them by hand. The constants file
+//! adds the hand-written constants to the constants of the game files.
 
 mod config_options;
 mod constants;
+mod constants_file;
 mod display;
 mod expression;
 mod items;
@@ -125,9 +127,11 @@ pub fn dispatch_rule_tables_cli(args: &[String]) -> Option<Result<Value, String>
                 display::export(game, commit, path(data_src), path(out))
             }))
         }
-        [cmd, game, data_src, misc, constants] if cmd == "merge-rule-constants" => {
+        [cmd, game, pins, install, data_src, out] if cmd == "export-constants" => {
             Some(parse_game(game).and_then(|game| {
-                constants::merge(game, path(data_src), path(misc), path(constants))
+                let pins = parse_pins(&read_text(path(pins))?)?;
+                let pin = game_pin(&pins, game)?;
+                constants_file::export(game, pin, [path(install), path(data_src), path(out)])
             }))
         }
         [cmd, data_src, out] if cmd == "prepare-drop-only-mods" => Some(items::prepare_drop_only(

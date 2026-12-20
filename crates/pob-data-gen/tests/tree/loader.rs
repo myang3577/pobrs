@@ -164,7 +164,7 @@ fn alternate_ascendancies_default_to_empty_and_round_trip() -> Result<(), String
     let json = serde_json::to_value(&base).map_err(|err| err.to_string())?;
     assert!(json.get("alternate_ascendancies").is_none());
 
-    // Same shape as `tools/data-gen/export_tree.lua`; a bloodline can lack a start node.
+    // A bloodline can lack a start node.
     let mut raw: serde_json::Value = serde_json::from_str(FIXTURE).map_err(|e| e.to_string())?;
     raw["alternate_ascendancies"] = serde_json::json!([
         {"id": 5, "upstream_id": "Oshabi", "name": "Oshabi Bloodline", "start_node": 11},
