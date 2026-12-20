@@ -12,7 +12,7 @@ use pob_session::views::items::crafting::affixes::{
     slot_groups, slot_keys, slot_number, slot_patch, slot_position, taken_keys,
 };
 use pob_session::views::items::mod_dialogs::sort_by_score;
-use rubigo::{Slider, SliderEvent};
+use rubigo::{Select, Slider, SliderEvent};
 
 use super::ItemControls;
 use super::layout::{SLIDER_WIDTH, control_row, select, select_with, slider_row, subsection};
@@ -268,7 +268,8 @@ impl AffixControls {
             let tooltips = OptionTooltips::default();
             let attached = tooltips.clone();
             let (session, owner) = (controls.session.clone(), cx.entity().downgrade());
-            let configure = move |select| attached.attach(select, session, owner);
+            let configure =
+                move |select, cx: &mut Context<Select>| attached.attach(select, session, owner, cx);
             let (choice, choice_sub) = Choice::new(
                 select_with(
                     format!("affix-slot-{index}"),

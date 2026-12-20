@@ -110,7 +110,8 @@ fn dialog_select(
     aria_label: impl Into<SharedString>,
     cx: &mut App,
 ) -> Entity<Select> {
-    let fit = |select: Select| select.fit_widest_option(px(SELECT_MAX_WIDTH));
+    let fit =
+        |select: Select, _: &mut Context<Select>| select.fit_widest_option(px(SELECT_MAX_WIDTH));
     choice::select_with(id, aria_label, fit, cx)
 }
 
@@ -123,9 +124,9 @@ fn tooltip_select<V: 'static>(
 ) -> Entity<Select> {
     let (tooltips, session) = (tooltips.clone(), session.clone());
     let owner = cx.entity().downgrade();
-    let configure = move |select: Select| {
+    let configure = move |select: Select, cx: &mut Context<Select>| {
         let select = select.fit_widest_option(px(SELECT_MAX_WIDTH));
-        tooltips.attach(select, session, owner)
+        tooltips.attach(select, session, owner, cx)
     };
     choice::select_with(id.to_owned(), aria_label.to_owned(), configure, cx)
 }

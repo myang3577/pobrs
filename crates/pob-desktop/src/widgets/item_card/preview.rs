@@ -17,7 +17,7 @@ use crate::widgets::gem_tooltip::{GemTooltipState, load_skill_tooltip};
 /// Delay before the card of an item outside the build is calculated.
 const CARD_DELAY: Duration = Duration::from_millis(100);
 /// Delay before the stat changes of an item are calculated.
-const COMPARE_DELAY: Duration = Duration::from_millis(150);
+pub const COMPARE_DELAY: Duration = Duration::from_millis(150);
 
 /// The item that a preview shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -78,7 +78,11 @@ type Owner<'a, V> = (
 );
 
 /// Runs `work` on the background executor after `delay`.
-async fn delayed_query<T: Send + 'static>(
+///
+/// # Errors
+///
+/// Returns the error of `work`.
+pub async fn delayed_query<T: Send + 'static>(
     session: &Entity<SessionController>,
     delay: Duration,
     work: impl FnOnce(&BuildSession) -> Result<T, SessionError> + Send + 'static,

@@ -141,7 +141,7 @@ impl ItemsTab {
             let select = Select::new(id, Vec::new(), cx)
                 .aria_label(aria_label)
                 .dim_when_disabled(false);
-            tooltips.attach(select, session, owner)
+            tooltips.attach(select, session, owner, cx)
         })
     }
 

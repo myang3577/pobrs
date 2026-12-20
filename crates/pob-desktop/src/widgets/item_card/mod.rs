@@ -28,7 +28,7 @@ use rubigo::Theme;
 pub use self::diffs::ItemDiffSection;
 pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
-pub use self::preview::{ItemPreview, PreviewTarget};
+pub use self::preview::{COMPARE_DELAY, ItemPreview, PreviewTarget, delayed_query};
 use self::sections::CardExtras;
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 

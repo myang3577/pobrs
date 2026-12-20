@@ -1,23 +1,27 @@
 //! Tooltips of the options of the Items tab drop-downs. An item option shows the card of the item
 //! and its stat changes in the slot (`ItemSlotControl.lua:58-66`). A modifier option shows its
 //! lines and the stat changes of the item with it (`ItemsTabClass:AddModComparisonTooltip`).
+//!
+//! As [`ItemPreview`](crate::widgets::item_card::ItemPreview), only the option that the pointer
+//! stays on is calculated, after a short delay.
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
+use std::collections::HashMap;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Entity, InteractiveElement, IntoElement, ParentElement, WeakEntity, div,
+    AnyElement, App, Context, Entity, InteractiveElement, IntoElement, ParentElement, Subscription,
+    Task, WeakEntity, div,
 };
-use pob_build::{ComparedItem, ItemAffixPreviews, PreviewStatDelta};
+use pob_build::{ComparedItem, ItemAffixPreviews, ItemComparison, PreviewStatDelta};
 use pob_core::item::card::ItemCard;
 use pob_data_gen::assets::GameAssetManifest;
 use pob_session::{BuildSession, SessionError};
-use rubigo::{Select, Theme};
+use rubigo::{Select, SelectEvent, Theme};
 
 use crate::session::SessionController;
-use crate::widgets::item_card::{ItemCardView, ItemDiffSection};
+use crate::widgets::item_card::{COMPARE_DELAY, ItemCardView, ItemDiffSection, delayed_query};
 use crate::widgets::stat_deltas::render_stat_diff_section;
 use crate::widgets::tooltip_box;
 
@@ -64,7 +68,27 @@ struct State {
     manifest: Option<Arc<GameAssetManifest>>,
     revision: u64,
     loaded: HashMap<String, Vec<ItemDiffSection>>,
-    in_flight: HashSet<String>,
+    /// The key of the pointed option whose stat changes wait for the delay or calculate, and the
+    /// task. Dropping the task stops it.
+    pending: Option<(String, Task<()>)>,
+    /// Drops the pending task when the pointer leaves its option or the drop-down closes.
+    pointed: Option<Subscription>,
+}
+
+impl State {
+    fn key_at(&self, index: usize) -> Option<String> {
+        self.options.get(index)?.as_ref().map(TooltipOption::key)
+    }
+
+    /// The pending task, unless it calculates the option at `index`.
+    fn take_other_pending(&mut self, index: Option<usize>) -> Option<(String, Task<()>)> {
+        let pointed = index.and_then(|index| self.key_at(index));
+        let same = self
+            .pending
+            .as_ref()
+            .is_some_and(|(key, _)| Some(key) == pointed.as_ref());
+        if same { None } else { self.pending.take() }
+    }
 }
 
 /// The tooltips of the options of one drop-down, which the drop-down reads when the pointer is
@@ -79,7 +103,17 @@ impl OptionTooltips {
         select: Select,
         session: Entity<SessionController>,
         owner: WeakEntity<V>,
+        cx: &mut Context<Select>,
     ) -> Select {
+        let weak = Rc::downgrade(&self.0);
+        let pointed = cx.subscribe_self(move |_, event: &SelectEvent, _| {
+            let (SelectEvent::Point(index), Some(state)) = (event, weak.upgrade()) else {
+                return;
+            };
+            let canceled = state.borrow_mut().take_other_pending(*index);
+            drop(canceled);
+        });
+        self.0.borrow_mut().pointed = Some(pointed);
         let state = Rc::clone(&self.0);
         select.option_tooltip(move |index, _, cx| tooltip(&state, index, (&session, &owner), cx))
     }
@@ -109,14 +143,18 @@ impl OptionTooltips {
         (revision, manifest): (u64, Option<Arc<GameAssetManifest>>),
     ) {
         let mut state = self.0.borrow_mut();
-        if state.revision != revision {
+        let canceled = if state.revision == revision {
+            None
+        } else {
             state.revision = revision;
             state.loaded.clear();
-            state.in_flight.clear();
-        }
+            state.pending.take()
+        };
         state.options = options;
         state.query = query;
         state.manifest = manifest;
+        drop(state);
+        drop(canceled);
     }
 }
 
@@ -126,22 +164,16 @@ fn tooltip<V: 'static>(
     owner: (&Entity<SessionController>, &WeakEntity<V>),
     cx: &mut App,
 ) -> Option<AnyElement> {
-    let (option, diffs, manifest, start) = {
-        let mut guard = state.borrow_mut();
+    let (option, diffs, manifest) = {
+        let guard = state.borrow();
         let option = guard.options.get(index).cloned().flatten()?;
-        let key = option.key();
-        let diffs = guard.loaded.get(&key).cloned();
-        let start = diffs.is_none() && guard.in_flight.insert(key);
-        (
-            option,
-            diffs.unwrap_or_default(),
-            guard.manifest.clone(),
-            start,
-        )
+        let diffs = guard.loaded.get(&option.key()).cloned();
+        (option, diffs, guard.manifest.clone())
     };
-    if start {
+    if diffs.is_none() {
         load(state, &option, owner, cx);
     }
+    let diffs = diffs.unwrap_or_default();
     let theme = Theme::get(cx);
     Some(match option {
         TooltipOption::Item { raw, card, .. } => ItemCardView::new(raw, card.map(|card| *card))
@@ -167,7 +199,8 @@ fn tooltip<V: 'static>(
     })
 }
 
-/// Calculates the stat changes of `option` on the background executor.
+/// Calculates the stat changes of `option` on the background executor after a short delay,
+/// unless they already wait or calculate. It drops the pending task of another option.
 fn load<V: 'static>(
     state: &Rc<RefCell<State>>,
     option: &TooltipOption,
@@ -175,47 +208,121 @@ fn load<V: 'static>(
     cx: &mut App,
 ) {
     let key = option.key();
-    let revision = state.borrow().revision;
-    let query = state.borrow().query.clone();
+    let (revision, query) = {
+        let guard = state.borrow();
+        if guard
+            .pending
+            .as_ref()
+            .is_some_and(|(pending, _)| *pending == key)
+        {
+            return;
+        }
+        (guard.revision, guard.query.clone())
+    };
     let option = option.clone();
-    let (state, session, owner) = (Rc::clone(state), session.clone(), owner.clone());
-    cx.defer(move |cx| {
-        let task = session.read(cx).query(
-            move |session| {
-                let (item, slot) = match &option {
-                    TooltipOption::Item { id, slot, .. } => {
-                        (ComparedItem::Id(*id), Some(slot.clone()))
-                    }
-                    TooltipOption::Modifier { key, .. } => {
-                        let Some(query) = query else {
-                            return Ok(Vec::new());
-                        };
-                        let previews = query(session, std::slice::from_ref(key))?;
-                        let Some(Some(text)) = previews.texts.into_iter().next() else {
-                            return Ok(Vec::new());
-                        };
-                        (ComparedItem::Text(text), previews.slot)
-                    }
-                };
-                session.compare_item(&item, slot.as_deref())
-            },
-            cx,
-        );
-        cx.spawn(async move |cx| {
-            let result = task.await;
-            cx.update(|cx| {
-                let mut guard = state.borrow_mut();
-                if guard.revision != revision {
-                    return;
-                }
-                guard.in_flight.remove(&key);
-                let sections = result
-                    .map_or_default(|comparisons| ItemDiffSection::from_comparisons(&comparisons));
-                guard.loaded.insert(key, sections);
-                drop(guard);
+    let (weak, session, owner) = (Rc::downgrade(state), session.clone(), owner.clone());
+    let task_key = key.clone();
+    let task = cx.spawn(async move |cx| {
+        let work = move |session: &BuildSession| comparisons(session, &option, query);
+        let result = delayed_query(&session, COMPARE_DELAY, work, cx).await;
+        let sections =
+            result.map_or_default(|comparisons| ItemDiffSection::from_comparisons(&comparisons));
+        cx.update(|cx| {
+            if store(&weak, revision, task_key, sections) {
                 let _ = owner.update(cx, |_, cx| cx.notify());
-            });
-        })
-        .detach();
+            }
+        });
     });
+    let canceled = state.borrow_mut().pending.replace((key, task));
+    drop(canceled);
+}
+
+/// Keeps the stat changes of option `key` that a task calculated at build `revision`. `false`
+/// when the tooltips are gone or the build changed.
+fn store(
+    state: &Weak<RefCell<State>>,
+    revision: u64,
+    key: String,
+    sections: Vec<ItemDiffSection>,
+) -> bool {
+    let Some(state) = state.upgrade() else {
+        return false;
+    };
+    let mut guard = state.borrow_mut();
+    if guard.revision != revision {
+        return false;
+    }
+    guard.loaded.insert(key, sections);
+    true
+}
+
+/// The stat changes of `option`: an item in its slot, or the item with a modifier against the
+/// item without it in the same place.
+fn comparisons(
+    session: &BuildSession,
+    option: &TooltipOption,
+    query: Option<PreviewQuery>,
+) -> Result<Vec<ItemComparison>, SessionError> {
+    match option {
+        TooltipOption::Item { id, slot, .. } => {
+            session.compare_item(&ComparedItem::Id(*id), Some(slot))
+        }
+        TooltipOption::Modifier { key, .. } => {
+            let Some(query) = query else {
+                return Ok(Vec::new());
+            };
+            let previews = query(session, std::slice::from_ref(key))?;
+            let Some(Some(modified)) = previews.texts.first() else {
+                return Ok(Vec::new());
+            };
+            session.compare_item_mod(&previews.base, modified, previews.slot.as_deref())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::Task;
+
+    use super::{State, TooltipOption};
+
+    fn modifiers(keys: &[&str]) -> State {
+        let option = |key: &&str| {
+            Some(TooltipOption::Modifier {
+                key: (*key).to_owned(),
+                lines: Vec::new(),
+            })
+        };
+        State {
+            options: keys.iter().map(option).collect(),
+            pending: Some(("a".to_owned(), Task::ready(()))),
+            ..State::default()
+        }
+    }
+
+    fn pending_key(stale: Option<(String, Task<()>)>) -> Option<String> {
+        stale.map(|(key, _)| key)
+    }
+
+    #[test]
+    fn the_pending_calculation_stops_when_the_pointer_leaves_its_option() {
+        let mut state = modifiers(&["a", "b"]);
+        assert_eq!(pending_key(state.take_other_pending(Some(0))), None);
+        assert!(state.pending.is_some(), "the pointed option keeps its task");
+        assert_eq!(
+            pending_key(state.take_other_pending(Some(1))),
+            Some("a".to_owned())
+        );
+        assert!(state.pending.is_none());
+    }
+
+    #[test]
+    fn the_pending_calculation_stops_when_the_drop_down_closes() {
+        let mut state = modifiers(&["a"]);
+        assert_eq!(
+            pending_key(state.take_other_pending(None)),
+            Some("a".to_owned())
+        );
+        assert!(state.pending.is_none());
+    }
 }
