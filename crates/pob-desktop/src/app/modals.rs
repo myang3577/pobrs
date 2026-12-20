@@ -1,11 +1,12 @@
 //! Modal dialog rendering for [`DesktopApp`].
 
-use gpui::{AnyElement, Context, Div, div, prelude::*};
+use gpui::{AnyElement, Context, Div, IntoElement, div, prelude::*};
 
 use super::DesktopApp;
 use crate::actions::ToggleAbout;
 use crate::dialogs::about::render_about_modal;
 use crate::dialogs::class_change::render_class_change_modal;
+use crate::dialogs::game_version::render_game_version_modal;
 use crate::dialogs::unsaved_changes::{
     ModalCallback, UnsavedModalActions, render_unsaved_changes_modal,
 };
@@ -49,26 +50,7 @@ impl DesktopApp {
             ));
         }
 
-        if let Some(pending) = &self.pending_class_change {
-            let reset_app = cx.entity().downgrade();
-            let connect_app = cx.entity().downgrade();
-            let cancel_app = cx.entity().downgrade();
-            layer = layer.child(render_class_change_modal(
-                &pending.class_name,
-                move |_, cx| {
-                    let _ = reset_app.update(cx, |this, cx| this.confirm_class_change(false, cx));
-                },
-                move |_, cx| {
-                    let _ = connect_app.update(cx, |this, cx| this.confirm_class_change(true, cx));
-                },
-                move |_, cx| {
-                    let _ = cancel_app.update(cx, |this, cx| {
-                        this.pending_class_change = None;
-                        cx.notify();
-                    });
-                },
-            ));
-        }
+        layer = layer.children(self.render_class_change(cx));
 
         if let Some(dialog) = self.dialogs.render(|this: &mut Self| &mut this.dialogs, cx) {
             layer = layer.child(dialog);
@@ -95,6 +77,9 @@ impl DesktopApp {
         layer = layer
             .children(self.config.read(cx).render_dialogs(cx))
             .children(tab_dialogs);
+
+        // An open from `Saved builds` waits under the prompt, as upstream shows it over the list.
+        layer = layer.children(self.render_conversion_prompt(cx));
 
         // The unsaved-changes prompt comes over every other dialog, so that a window close or a
         // quit always asks. Naming the build in `Saved builds` for its Save hides it until the
@@ -135,5 +120,48 @@ impl DesktopApp {
         }
 
         layer
+    }
+
+    /// The game version prompt of a build open that waits for the user.
+    fn render_conversion_prompt(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
+        let convert_to = self.session.read(cx).conversion_prompt()?;
+        let convert_session = self.session.downgrade();
+        let cancel_session = self.session.downgrade();
+        Some(render_game_version_modal(
+            convert_to,
+            move |_, cx| {
+                let _ = convert_session.update(cx, |session, cx| {
+                    session.answer_conversion(true, cx);
+                });
+            },
+            move |_, cx| {
+                let _ = cancel_session.update(cx, |session, cx| {
+                    session.answer_conversion(false, cx);
+                });
+            },
+        ))
+    }
+
+    /// The class change question of the tree, while it waits for the user.
+    fn render_class_change(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
+        let pending = self.pending_class_change.as_ref()?;
+        let reset_app = cx.entity().downgrade();
+        let connect_app = cx.entity().downgrade();
+        let cancel_app = cx.entity().downgrade();
+        Some(render_class_change_modal(
+            &pending.class_name,
+            move |_, cx| {
+                let _ = reset_app.update(cx, |this, cx| this.confirm_class_change(false, cx));
+            },
+            move |_, cx| {
+                let _ = connect_app.update(cx, |this, cx| this.confirm_class_change(true, cx));
+            },
+            move |_, cx| {
+                let _ = cancel_app.update(cx, |this, cx| {
+                    this.pending_class_change = None;
+                    cx.notify();
+                });
+            },
+        ))
     }
 }

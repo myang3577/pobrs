@@ -22,7 +22,7 @@ const NODE: u32 = 2;
 const ROW: &str = "breakdown-part-0-0-0-0";
 const ITEM_CARD: &str = "calcs-breakdown-item-card";
 
-const BRUTE_XML: &str = r#"<PathOfBuilding><Build level="1" className="Marauder"/>
+const BRUTE_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="1" className="Marauder"/>
 <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1,2"/></Tree>
 <Items activeItemSet="1">
 <Item id="1">Rarity: NORMAL
@@ -30,7 +30,7 @@ Iron Ring</Item>
 <ItemSet id="1"/>
 </Items></PathOfBuilding>"#;
 
-const BLOODGRIP_XML: &str = r#"<PathOfBuilding><Build level="30" className="Marauder"/>
+const BLOODGRIP_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="30" className="Marauder"/>
 <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
 <Items activeItemSet="1">
 <Item id="1">Rarity: UNIQUE

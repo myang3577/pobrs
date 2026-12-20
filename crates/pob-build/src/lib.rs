@@ -71,7 +71,7 @@ pub use export::{
 };
 pub use game_data::{GameData, PassiveTrees};
 pub use import::{
-    BuildInputKind, BuildLink, BuildSummary, ImportTarget, check_build_input,
+    BuildInputKind, BuildLink, BuildSummary, ImportTarget, OldVersion, check_build_input,
     convert_legacy_formats, find_build_link, import_build_input, is_build_site_url,
     settle_imported_build,
 };

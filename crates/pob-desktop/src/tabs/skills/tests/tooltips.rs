@@ -6,7 +6,7 @@ use pob_build::ImportTarget;
 use crate::tabs::TabId;
 use crate::tabs::test_shell::open_test_shell;
 
-const GROUP_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder" mainSocketGroup="1"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" slot="Helmet"><Gem nameSpec="Fireball" level="20" quality="0" enabled="true" count="1"/></Skill></SkillSet></Skills></PathOfBuilding>"#;
+const GROUP_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="90" className="Marauder" mainSocketGroup="1"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" slot="Helmet"><Gem nameSpec="Fireball" level="20" quality="0" enabled="true" count="1"/></Skill></SkillSet></Skills></PathOfBuilding>"#;
 
 #[gpui::test]
 fn the_remove_and_gem_kind_buttons_tell_what_they_do(cx: &mut TestAppContext) {

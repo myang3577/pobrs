@@ -8,7 +8,7 @@ use crate::tabs::compare::CompareSubView;
 use crate::tabs::compare::summary::CompareSummary;
 
 /// `OTHER_XML` with a ring of `+10 to Strength`.
-const RING_XML: &str = r#"<PathOfBuilding><Build level="42" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree><Items activeItemSet="1"><Item id="1">Rarity: RARE
+const RING_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="42" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree><Items activeItemSet="1"><Item id="1">Rarity: RARE
 Doom Bite
 Steel Ring
 +10 to Strength</Item><ItemSet id="1"><Slot name="Ring 1" itemId="1"/></ItemSet></Items></PathOfBuilding>"#;

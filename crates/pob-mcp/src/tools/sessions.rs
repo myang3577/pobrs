@@ -1,6 +1,6 @@
 //! The tools that list, open, and close sessions.
 
-use pob_build::BuildInputKind;
+use pob_build::{BuildInputKind, OldVersion};
 use pob_session::{BuildSession, SessionEntry, SessionId, SessionKind};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -142,13 +142,14 @@ impl Tools {
     }
 }
 
-/// Makes the build `from` the active build of `session`.
+/// Makes the build `from` the active build of `session`. A build for another game version opens
+/// converted to the live version, as after the convert prompt of the desktop.
 fn open_build(session: &BuildSession, from: &BuildSource) -> ToolResult<()> {
     match from {
         BuildSource::Code(code) => import_input(session, code, &BuildInputKind::Code)?,
         BuildSource::Xml(xml) => import_input(session, xml, &BuildInputKind::Xml)?,
         BuildSource::SavedBuild(path) => {
-            session.load_saved_build(path)?;
+            session.load_saved_build(path, OldVersion::Convert)?;
         }
         BuildSource::New(_) => {}
     }

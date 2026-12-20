@@ -276,6 +276,7 @@ impl DesktopApp {
         self.about_open
             || self.pending_class_change.is_some()
             || self.pending_guard.is_some()
+            || self.session.read(cx).conversion_prompt().is_some()
             || self.dialogs.is_open()
             || self.tree.read(cx).has_open_modal()
             || self.config.read(cx).has_open_modal(cx)

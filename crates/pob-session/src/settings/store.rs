@@ -300,12 +300,13 @@ impl BuildSession {
     }
 
     /// Opens the saved build that was open at the end of the last launch, as upstream does.
-    /// Returns why the build did not open. The session then keeps its new build.
+    /// Returns why the build did not open. The session then keeps its new build. A build for
+    /// another game version opens converted: the user converted it when they opened it.
     #[must_use]
     pub fn reopen_last_build(&self) -> Option<String> {
         self.library.with_saved_builds(|builds| {
             let path = self.settings.snapshot().last_build?;
-            self.load_saved_build_from(builds, &path)
+            self.load_saved_build_from(builds, &path, pob_build::OldVersion::Convert)
                 .err()
                 .map(|message| format!("The last build did not open: {message}"))
         })

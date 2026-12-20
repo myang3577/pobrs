@@ -7,6 +7,7 @@ use pob_core::build_xml::{
 use pob_data_gen::default_tree_version;
 
 use super::BuildState;
+use crate::import::live_target_version;
 use crate::{BuildError, BuildSummary, GameData};
 
 /// Starting class and its tree class ID when the game data is not loaded.
@@ -14,14 +15,6 @@ const fn default_class(game: Game) -> (&'static str, u32) {
     match game {
         Game::Poe1 => ("Marauder", 1),
         Game::Poe2 => ("Warrior", 6),
-    }
-}
-
-/// Upstream `liveTargetVersion` of each game.
-const fn target_version(game: Game) -> &'static str {
-    match game {
-        Game::Poe1 => "3_0",
-        Game::Poe2 => "0_1",
     }
 }
 
@@ -55,7 +48,7 @@ fn blank_build(game: Game, game_data: Option<&GameData>) -> BuildDocument {
         game,
         meta: BuildMeta {
             level: 1,
-            target_version: Some(target_version(game).to_owned()),
+            target_version: Some(live_target_version(game).to_owned()),
             class_name: Some(class_name.to_owned()),
             ascend_class_name: None,
             main_socket_group: 1,

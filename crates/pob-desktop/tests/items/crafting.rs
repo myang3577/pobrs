@@ -22,7 +22,7 @@ use crate::{ItemsShell, open_items_with, write_poe1_data};
 /// A rare ring with a crafted and a custom modifier, a unique ring with variants and a roll, and a
 /// rare amulet.
 const CRAFT_XML: &str = r#"<PathOfBuilding>
-  <Build level="85" className="Marauder"/>
+  <Build targetVersion="3_0" level="85" className="Marauder"/>
   <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1,2"/></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
@@ -56,13 +56,13 @@ Implicits: 0
 
 fn item_build(game: Game, slot: &str, raw: &str) -> String {
     let tree = pob_data_gen::default_tree_version(game);
-    let (root, class) = match game {
-        Game::Poe1 => ("PathOfBuilding", "Marauder"),
-        Game::Poe2 => ("PathOfBuilding2", "Sorceress"),
+    let (root, class, target) = match game {
+        Game::Poe1 => ("PathOfBuilding", "Marauder", "3_0"),
+        Game::Poe2 => ("PathOfBuilding2", "Sorceress", "0_1"),
     };
     format!(
         r#"<{root}>
-  <Build level="85" className="{class}"/>
+  <Build targetVersion="{target}" level="85" className="{class}"/>
   <Tree activeSpec="1"><Spec treeVersion="{tree}" classId="1" nodes="1"/></Tree>
   <Items activeItemSet="1">
     <Item id="1">{raw}</Item>

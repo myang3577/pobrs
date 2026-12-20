@@ -10,7 +10,7 @@ use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::role::TreeRole;
 
 /// A compared build that allocates the notable `Brute` (node 2).
-const RIVAL_XML: &str = "<PathOfBuilding><Build level=\"42\" className=\"Marauder\"/>\
+const RIVAL_XML: &str = "<PathOfBuilding><Build targetVersion=\"3_0\" level=\"42\" className=\"Marauder\"/>\
     <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2\"/></Tree></PathOfBuilding>";
 
 /// The Compare tab of a new build with `RIVAL_XML` compared, on the Tree view.
