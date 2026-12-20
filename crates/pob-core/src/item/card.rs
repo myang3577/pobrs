@@ -90,6 +90,12 @@ pub struct CardNode {
 /// The computed content of an item card.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ItemCard {
+    /// The item type line above the properties, such as `Ezomyte Body Armour` (`PoE` 2). `None`
+    /// when the card of the game has no such line.
+    pub type_line: Option<String>,
+    /// Header badge markers that the item text does not give, such as `Mutated` for a unique of
+    /// Vaal origin (`PoE` 2).
+    pub badge_markers: Vec<String>,
     /// Weapon and armor values. Empty for other items.
     pub properties: Vec<CardProperty>,
     /// What a flask, charm, or tincture does when it is used. Empty for other items.
@@ -106,6 +112,8 @@ pub struct ItemCard {
     pub cluster_nodes: Vec<CardNode>,
     /// The skills that the item grants, and the supports of `ExtraSupport` lines.
     pub granted_skills: Vec<NodeGrantedSkill>,
+    /// Lines of the flavour text of a unique item or of its base. Empty when it has none.
+    pub flavour: Vec<String>,
     /// The values of a flask, charm, or tincture that its effective stats read.
     pub consumable: Option<ConsumableData>,
     /// What the build has that the requirements compare with. `None` without a calculation.

@@ -1,19 +1,22 @@
 //! Folder breadcrumb path and build list rendering with keyboard navigation and drag-and-drop.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    App, Div, ElementId, FocusHandle, FontWeight, KeyDownEvent, ParentElement, Role, ScrollHandle,
-    SharedString, Stateful, Styled, Window, div, prelude::*, px, rgb, white,
+    App, Bounds, Div, ElementId, FocusHandle, FontWeight, KeyDownEvent, MouseButton, ParentElement,
+    Pixels, Role, ScrollHandle, SharedString, Stateful, Styled, Window, div, prelude::*, px, rgb,
+    white,
 };
 use pob_build::SavedKind;
 use rubigo::{Button, Theme};
 
+use super::menu::{BuildListMenus, wrap_list_menu, wrap_row_menu};
 use super::rules::{
     BuildRowEntry, SelectedRow, breadcrumbs, can_move_to, character_text, game_badge, join_path,
 };
 use crate::actions::in_text_control;
-use crate::dialogs::form_helpers::{ListHandles, style_selectable_row};
+use crate::dialogs::form_helpers::{ListHandles, style_selectable_row, track_selected_bounds};
 use crate::widgets::colors;
 use crate::widgets::sets::DragGhost;
 
@@ -36,6 +39,8 @@ pub(crate) struct BuildListHandlers {
     pub(crate) open: BuildRowCallback,
     /// The changes of the entries. `None` for a list that only opens builds.
     pub(crate) edits: Option<BuildListEdits>,
+    /// Context menus for rows and empty space. `None` for read-only pickers.
+    pub(crate) menus: Option<BuildListMenus>,
 }
 
 /// Callbacks that change the entries of the builds list: rename, delete, the clipboard, and
@@ -120,19 +125,13 @@ pub(crate) fn render_build_list(
     cx: &App,
 ) -> Div {
     let theme = Theme::get(cx);
-    if rows.is_empty() {
-        return div().child(
-            div()
-                .text_size(theme.text.compact)
-                .text_color(theme.colors.text_muted)
-                .child("No saved builds."),
-        );
-    }
-
     let prefix_len = join_path(folder, "").len();
     let row_selections: Rc<Vec<SelectedRow>> =
         Rc::new(rows.iter().map(BuildRowEntry::selection).collect());
     let selected_clone = selected.cloned();
+    let selected_in_rows = selected.filter(|sel| row_selections.contains(sel)).cloned();
+    let selected_bounds = Rc::new(Cell::new(None));
+    let bg_focus = list_handles.focus.clone();
     let key_handlers = ListKeyHandlers {
         scroll: list_handles.scroll.clone(),
         select: Rc::clone(&handlers.select),
@@ -147,17 +146,23 @@ pub(crate) fn render_build_list(
 
     let mut list = div()
         .id("builds-list")
+        .debug_selector(|| "builds-list".to_owned())
         .role(Role::ListBox)
         .aria_label("Saved builds list")
         .track_focus(&list_handles.focus)
+        .w_full()
         .flex()
         .flex_col()
+        .min_h(px(168.))
         .max_h(px(360.))
         .overflow_y_scroll()
         .track_scroll(&list_handles.scroll)
         .border_1()
         .border_color(colors::border())
         .bg(theme.colors.background)
+        .on_mouse_down(MouseButton::Right, move |_, window, cx| {
+            window.focus(&bg_focus, cx);
+        })
         .on_key_down(move |event: &KeyDownEvent, window, cx| {
             if handle_build_list_key(
                 event,
@@ -171,28 +176,47 @@ pub(crate) fn render_build_list(
             }
         });
 
-    for (index, row) in rows.iter().enumerate() {
-        let sel = row.selection();
-        let is_selected = selected == Some(&sel);
-        let is_cut = cut_row == Some(&sel);
-        list = list.child(render_build_row(
-            index,
-            row,
-            prefix_len,
-            is_selected,
-            is_cut,
-            list_handles.focus.clone(),
-            handlers,
-            cx,
-        ));
+    if rows.is_empty() {
+        list = list.child(
+            div()
+                .px(px(6.))
+                .py(px(6.))
+                .text_size(theme.text.compact)
+                .text_color(theme.colors.text_muted)
+                .child("No saved builds."),
+        );
+    } else {
+        for (index, row) in rows.iter().enumerate() {
+            let sel = row.selection();
+            let is_selected = selected == Some(&sel);
+            let is_cut = cut_row == Some(&sel);
+            let row_bounds = is_selected.then(|| Rc::clone(&selected_bounds));
+            let row_el = render_build_row(
+                index,
+                row,
+                prefix_len,
+                is_selected,
+                is_cut,
+                row_bounds,
+                list_handles.focus.clone(),
+                handlers,
+                cx,
+            );
+            list = list.child(wrap_row_menu(index, sel, row_el, handlers.menus.as_ref()));
+        }
     }
 
-    div().child(list)
+    div().child(wrap_list_menu(
+        list,
+        selected_in_rows,
+        selected_bounds,
+        handlers.menus.as_ref(),
+    ))
 }
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "Row rendering needs index, entry, prefix length, visual flags, focus, and callbacks."
+    reason = "Row rendering needs index, entry, prefix length, visual flags, bounds probe, focus, and callbacks."
 )]
 fn render_build_row(
     index: usize,
@@ -200,6 +224,7 @@ fn render_build_row(
     prefix_len: usize,
     is_selected: bool,
     is_cut: bool,
+    selected_bounds: Option<Rc<Cell<Option<Bounds<Pixels>>>>>,
     list_focus: FocusHandle,
     handlers: &BuildListHandlers,
     cx: &App,
@@ -216,33 +241,48 @@ fn render_build_row(
     let sel = row.selection();
     let click_sel = sel.clone();
     let dbl_sel = sel.clone();
-    let drag_sel = sel.clone();
+    let right_sel = sel.clone();
+    let drag_sel = sel;
     let drag_label: SharedString = primary_text.clone().into();
     let on_select = Rc::clone(&handlers.select);
+    let right_select = Rc::clone(&handlers.select);
     let on_open = Rc::clone(&handlers.open);
+    let right_focus = list_focus.clone();
 
-    let mut el = style_selectable_row(
-        div()
-            .id(ElementId::Name(format!("builds-row-{index}").into()))
-            .debug_selector(move || format!("builds-row-{index}"))
-            .role(Role::ListBoxOption)
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .px(px(6.))
-            .py(px(3.))
-            .border_b_1()
-            .border_color(colors::border())
-            .text_size(theme.text.compact)
-            .cursor_default(),
-        is_selected,
-        cx,
+    let el = track_selected_bounds(
+        style_selectable_row(
+            div()
+                .id(ElementId::Name(format!("builds-row-{index}").into()))
+                .debug_selector(move || format!("builds-row-{index}"))
+                .relative()
+                .role(Role::ListBoxOption)
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .px(px(6.))
+                .py(px(3.))
+                .border_b_1()
+                .border_color(colors::border())
+                .text_size(theme.text.compact)
+                .cursor_default(),
+            is_selected,
+            cx,
+        ),
+        selected_bounds,
     )
     .on_click(move |event, window, cx| {
         window.focus(&list_focus, cx);
         on_select(click_sel.clone(), window, cx);
         if event.click_count() == 2 {
             on_open(dbl_sel.clone(), window, cx);
+        }
+    })
+    .on_mouse_down(MouseButton::Right, move |event, window, cx| {
+        window.focus(&right_focus, cx);
+        let event = crate::widgets::input::pointer::pressed(event, cx);
+        if event.button == MouseButton::Left {
+            cx.stop_propagation();
+            right_select(right_sel.clone(), window, cx);
         }
     })
     .child(
@@ -269,6 +309,16 @@ fn render_build_row(
     let Some(edits) = &handlers.edits else {
         return el;
     };
+    attach_row_drag_drop(el, row, drag_sel, drag_label, edits)
+}
+
+fn attach_row_drag_drop(
+    mut el: Stateful<Div>,
+    row: &BuildRowEntry,
+    drag_sel: SelectedRow,
+    drag_label: SharedString,
+    edits: &BuildListEdits,
+) -> Stateful<Div> {
     el = el.on_drag(BuildDrag(drag_sel), move |_, _, _, cx| {
         let text = drag_label.clone();
         cx.new(|_| DragGhost(text))

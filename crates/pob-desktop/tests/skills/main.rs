@@ -1,8 +1,11 @@
 //! GPUI shell interaction tests for the Skills tab and Monster Library dialog.
 
+mod context_menus;
 mod ctrl_click;
 mod fixture;
 mod gem_select;
+#[path = "../support/menu.rs"]
+mod menu;
 mod regressions;
 #[path = "../support/scroll.rs"]
 mod scroll;
@@ -146,12 +149,15 @@ fn socket_list_click_modifiers_and_delete_confirmations_work(cx: &mut TestAppCon
     };
     let before = toggles(visual);
     click_row(prev_idx, MouseButton::Left, Modifiers::control(), visual);
+    visual.simulate_modifiers_change(Modifiers::control());
     click_row(last_idx, MouseButton::Right, Modifiers::control(), visual);
+    visual.simulate_modifiers_change(Modifiers::none());
     assert_eq!(toggles(visual), before);
 
-    // Right-click sets main socket group.
-    click_row(prev_idx, MouseButton::Right, Modifiers::none(), visual);
+    // The first entry of the menu of a group sets the main socket group.
     click_row(last_idx, MouseButton::Right, Modifiers::none(), visual);
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
     let main_group = session.read_with(visual, |s, _| s.build().map(|b| b.main_socket_group));
     assert_eq!(main_group, u32::try_from(last_idx + 1).ok());
 
@@ -311,7 +317,7 @@ fn monster_library_modal_adds_removes_saves_and_undoes(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
-fn poe2_shift_right_click_opens_planner_note_and_empty_data_stays_safe(cx: &mut TestAppContext) {
+fn poe2_gem_menu_opens_planner_note_and_empty_data_stays_safe(cx: &mut TestAppContext) {
     let Some((_fixture, app, session, visual)) = open_skills_tab("skills_poe2_planner_note", cx)
     else {
         return;
@@ -325,12 +331,15 @@ fn poe2_shift_right_click_opens_planner_note_and_empty_data_stays_safe(cx: &mut 
     visual.simulate_keystrokes("a r c enter");
     visual.run_until_parked();
 
+    // The menu of a gem: Enabled | Choose gem... · Add note... | ...
     click_selector_with(
         "gem-select-slot-0",
         MouseButton::Right,
-        Modifiers::shift(),
+        Modifiers::none(),
         visual,
     );
+    visual.simulate_keystrokes("down down down enter");
+    visual.run_until_parked();
     assert!(app.read_with(visual, DesktopApp::has_open_modal));
 
     // Also verify empty baseline game data opens Skills cleanly.

@@ -15,6 +15,7 @@ use rubigo::{Button, Checkbox, Theme};
 use super::super::previews::bounds_probe;
 use super::{CORRUPT_COL_W, ENABLED_COL_W, GemRowControls, NAME_COL_W, NUM_COL_W, REMOVE_COL_W};
 use crate::widgets::colors;
+use crate::widgets::context_menu::object_menu;
 use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
 use rubigo::TextTooltip;
 
@@ -252,6 +253,11 @@ impl Render for GemRowControls {
             .child(cells);
 
         let vaal_row = gem.and_then(|g| self.render_vaal_rows(g, cx));
+        let row = cx.entity().downgrade();
+        let main_row = object_menu(("gem-menu", idx), main_row, move |_, cx| {
+            row.update(cx, |row, cx| row.gem_menu(cx))
+                .unwrap_or_default()
+        });
         div()
             .flex()
             .flex_col()

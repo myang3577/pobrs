@@ -183,27 +183,12 @@ impl CrucibleDialog {
             return;
         };
         let item_id = self.item_id;
-        let task = self.session.read(cx).query(
+        self.hover_task = Some(ItemPreview::show_first(
+            &self.session,
             move |session| session.crucible_mod_previews(item_id, &[mod_id]),
+            |d: &mut Self| &mut d.hover_preview,
             cx,
-        );
-        self.hover_task = Some(cx.spawn(async move |dialog, cx| {
-            let target = task.await.ok().and_then(|previews| {
-                let raw = previews.texts.into_iter().flatten().next()?;
-                let mut target = PreviewTarget::text(&raw);
-                target.slot = previews.slot;
-                Some(target)
-            });
-            let _ = dialog.update(cx, |dialog, cx| {
-                let session = dialog.session.clone();
-                dialog.hover_preview.set(
-                    target.as_ref(),
-                    &session,
-                    |d: &mut Self| &mut d.hover_preview,
-                    cx,
-                );
-            });
-        }));
+        ));
     }
 
     fn can_add(&self) -> bool {

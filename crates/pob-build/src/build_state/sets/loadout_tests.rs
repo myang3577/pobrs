@@ -12,16 +12,16 @@ const GAMES: [Game; 2] = [Game::Poe1, Game::Poe2];
 
 /// A build with two of each set. The second spec allocates node 2 and has another class.
 fn loadout_xml(game: Game) -> String {
-    let (root, class, other_class) = match game {
-        Game::Poe1 => ("PathOfBuilding", "Marauder", 3),
-        Game::Poe2 => ("PathOfBuilding2", "Sorceress", 8),
+    let (root, class, other_class, tree) = match game {
+        Game::Poe1 => ("PathOfBuilding", "Marauder", 3, "3_30"),
+        Game::Poe2 => ("PathOfBuilding2", "Sorceress", 8, "0_5"),
     };
     format!(
         r#"<{root}>
   <Build level="30" className="{class}" mainSocketGroup="1"/>
   <Tree activeSpec="1">
-    <Spec classId="1" nodes="1"/>
-    <Spec classId="{other_class}" nodes="1,2"/>
+    <Spec treeVersion="{tree}" classId="1" nodes="1"/>
+    <Spec treeVersion="{tree}" classId="{other_class}" nodes="1,2"/>
   </Tree>
   <Skills activeSkillSet="1"><SkillSet id="1"/><SkillSet id="5"/></Skills>
   <Items activeItemSet="1"><ItemSet id="1"/><ItemSet id="3"/></Items>

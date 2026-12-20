@@ -31,6 +31,7 @@ fn def(name: &str, item_type: &str) -> BaseItemDef {
         flask: None,
         charm: None,
         tincture: None,
+        flavour_text: Vec::new(),
     }
 }
 

@@ -5,6 +5,7 @@ mod click;
 pub(crate) mod diff;
 mod hover;
 pub(crate) mod keys;
+mod menu;
 pub(crate) mod node_copy;
 pub(crate) mod saved_view;
 pub(crate) mod search;
@@ -36,7 +37,6 @@ enum PressKind {
     Primary,
     Zoom,
     WeaponSet(u32),
-    Context { shift: bool },
 }
 
 /// A mouse press on the canvas.
@@ -168,7 +168,7 @@ impl TreeTab {
             return;
         }
         window.focus(&self.focus_handle, cx);
-        let event = crate::widgets::pointer::pressed(event, cx);
+        let event = crate::widgets::input::pointer::pressed(event, cx);
         let at = self.local(event.position);
         let modified = is_modified(event.modifiers);
         let is_poe2 = self
@@ -215,7 +215,7 @@ impl TreeTab {
         if self.has_open_modal() {
             return;
         }
-        let event = crate::widgets::pointer::released(event, cx);
+        let event = crate::widgets::input::pointer::released(event, cx);
         let at = self.local(event.position);
         if press.button != event.button || at.distance(press.at) > CLICK_SLOP {
             return;
@@ -226,11 +226,6 @@ impl TreeTab {
             PressKind::Primary => {
                 if let Some(id) = self.node_at(at) {
                     self.handle_node_click(id, self.alloc_mode, cx);
-                }
-            }
-            PressKind::Context { shift } => {
-                if let Some(id) = self.node_at(at) {
-                    self.handle_node_context_menu(id, shift, event.position, cx);
                 }
             }
         }
@@ -384,13 +379,8 @@ fn classify_press(
             button,
             kind: PressKind::Primary,
         }),
-        MouseButton::Right => Some(Press {
-            at,
-            drag_from: None,
-            button,
-            kind: PressKind::Context { shift },
-        }),
-        MouseButton::Middle | MouseButton::Navigate(_) => None,
+        // A right click opens the node menu of the canvas.
+        MouseButton::Right | MouseButton::Middle | MouseButton::Navigate(_) => None,
     }
 }
 

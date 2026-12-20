@@ -127,8 +127,6 @@ impl Overlays {
         cx.new(|cx| {
             Select::new("gallery-filter-select", entries, cx)
                 .selected(Some(0))
-                .filterable(true)
-                .filter_placeholder("Filter items...")
                 .aria_label("Filterable item")
         })
     }

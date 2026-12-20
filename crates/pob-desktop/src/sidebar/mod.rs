@@ -23,7 +23,7 @@ use warnings::render_warnings;
 
 use crate::session::SessionController;
 use crate::tabs::TabId;
-use crate::widgets::focus_within::{FocusTargets, FocusWithin};
+use crate::widgets::input::focus_within::{FocusTargets, FocusWithin};
 
 /// Fixed width of the left sidebar, matching upstream `Build.lua`.
 pub const SIDEBAR_WIDTH_PX: f32 = 300.0;

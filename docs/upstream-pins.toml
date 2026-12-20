@@ -1,22 +1,75 @@
 # Pinned upstream commits used for data compilation and parity verification.
 # Update these intentionally when syncing game patches or refreshing golden snapshots.
-# `target_tree` is the passive tree of new builds. `trees` lists every exported passive tree.
+# `target_tree` is the passive tree of new builds. `trees` lists every exported passive tree, in
+# the order of upstream `treeVersionList`.
 # `client_build` is the build of the game client (`CFBundleVersion` of the macOS app) that the item
 # art export reads. The export fails when the installed client differs.
+# `tree_art` is the tag of `tree_art_repo` (GGG's passive tree export) that holds the tree sheets of
+# a tree version, as `<version>=<tag>`. The asset export downloads it. A tree version without one
+# keeps the art of the upstream commit: the PoE 1 sheets and standalone images of `TreeData/`, and
+# the PoE 2 texture arrays.
 
 [poe1]
 repo = "PathOfBuildingCommunity/PathOfBuilding"
 commit = "cf0ab206182edaa900295504079614d497258a1f"
 target_tree = "3_30"
-trees = ["3_28", "3_29", "3_30"]
+trees = [
+  "2_6",
+  "3_6",
+  "3_7",
+  "3_8",
+  "3_9",
+  "3_10",
+  "3_11",
+  "3_12",
+  "3_13",
+  "3_14",
+  "3_15",
+  "3_16",
+  "3_17",
+  "3_18",
+  "3_19",
+  "3_20",
+  "3_21",
+  "3_22_ruthless",
+  "3_22",
+  "3_23_ruthless",
+  "3_23",
+  "3_24_ruthless",
+  "3_24",
+  "3_25_ruthless",
+  "3_25_ruthless_alternate",
+  "3_25_alternate",
+  "3_25",
+  "3_26_ruthless",
+  "3_26_ruthless_alternate",
+  "3_26_alternate",
+  "3_26",
+  "3_27_ruthless",
+  "3_27_ruthless_alternate",
+  "3_27_alternate",
+  "3_27",
+  "3_28_ruthless",
+  "3_28_ruthless_alternate",
+  "3_28_alternate",
+  "3_28",
+  "3_29_ruthless",
+  "3_29",
+  "3_30_ruthless",
+  "3_30",
+]
 client_build = 333804
+tree_art_repo = "grindinggear/skilltree-export"
+tree_art = ["3_28=3.28.0", "3_29=3.29.1", "3_30=3.30.0"]
 
 [poe2]
 repo = "PathOfBuildingCommunity/PathOfBuilding-PoE2"
 commit = "18719539359dcfdc7a8121d88dbc6c2ca60ad816"
 target_tree = "1_0"
-trees = ["0_3", "0_4", "0_5", "1_0"]
+trees = ["0_1", "0_2", "0_3", "0_4", "0_5", "1_0"]
 client_build = 334416
+tree_art_repo = "grindinggear/poe2-skilltree-export"
+tree_art = ["1_0=1.0.0"]
 
 [parity]
 repo = "myang3577/pobrs-parity"

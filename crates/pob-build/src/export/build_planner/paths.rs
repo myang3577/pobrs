@@ -2,6 +2,8 @@
 //! `DisplayPath`). Paths are text, as upstream builds them, with the separator of the home
 //! directory.
 
+use crate::game_data::tree_versions::tree_version_label;
+
 /// Part of the default directory after the home directory.
 const DEFAULT_DIR_PARTS: [&str; 4] = ["Documents", "My Games", "Path of Exile 2", "BuildPlanner"];
 
@@ -28,7 +30,7 @@ fn safe_file_name(name: &str) -> String {
 
 /// ` [0.5]` for the tree version `0_5`.
 fn tree_version_suffix(tree_version: &str) -> String {
-    format!(" [{}]", tree_version.replace('_', "."))
+    format!(" [{}]", tree_version_label(tree_version))
 }
 
 /// The directory part of `path` with its last separator, or `None` when it has no separator.

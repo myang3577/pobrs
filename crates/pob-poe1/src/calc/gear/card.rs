@@ -1,5 +1,7 @@
 //! The computed content of an item card (`ItemsTabClass:AddItemTooltip`).
 
+mod flavour;
+
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::{
     ArmorCard, CardLine, CardLineKind, CardProperty, CardSection, ItemCard, WeaponCard,
@@ -9,6 +11,7 @@ use pob_core::item::requirements::{CardBuild, CardRequirements};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use pob_data_gen::tree::PassiveTreeData;
 
+use self::flavour::flavour_text;
 use super::{SlotItem, active_item_lines, process};
 use crate::calc::Poe1CalcOutput;
 use crate::calc::buffs::flasks::{ConsumableEffects, consumable_data, usage_lines};
@@ -37,7 +40,10 @@ pub fn item_card(
         .and_then(|name| data.base_by_name(name));
     let level = parsed.level_req.or_else(|| base.map(|base| base.req_level));
     let base_attributes = [parsed.str_req, parsed.dex_req, parsed.int_req].map(f64::from);
+    let lines = lines(&parsed);
     ItemCard {
+        type_line: None,
+        badge_markers: Vec::new(),
         properties: base.map_or_default(|base| properties(&item, base)),
         usage: base.map_or_default(|base| usage_lines(&parsed, base)),
         requirements: CardRequirements {
@@ -47,7 +53,8 @@ pub fn item_card(
             class_attribute: CLASS_ATTRIBUTE,
         },
         class_restriction: parsed.class_restriction.clone(),
-        lines: lines(&parsed),
+        flavour: flavour_text(&parsed, base, &lines, data),
+        lines,
         jewel_sockets: item.abyssal_sockets,
         cluster_nodes: cluster::card_nodes(&parsed, tree),
         granted_skills: node_granted_skills(data, &active_item_lines(&parsed)),

@@ -14,8 +14,8 @@ mod tests;
 mod tree;
 
 use gpui::{
-    AnyElement, App, Context, Entity, FocusHandle, IntoElement, Render, Subscription, Window, div,
-    prelude::*, px,
+    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, IntoElement, Render, Subscription,
+    Window, div, prelude::*, px,
 };
 use rubigo::{Tab, Tabs, Theme};
 
@@ -30,7 +30,7 @@ use self::skills::CompareSkills;
 use self::summary::CompareSummary;
 use self::tree::CompareTree;
 use crate::session::SessionController;
-use crate::tabs::tree::TreeTab;
+use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::widgets::form;
 
 /// Side padding of a view button (`0.5rem`).
@@ -95,6 +95,8 @@ pub struct CompareTab {
     _subscriptions: Vec<Subscription>,
 }
 
+impl EventEmitter<TreeTabEvent> for CompareTab {}
+
 impl CompareTab {
     /// The Compare tab of the build of `session`. `passive_tree` draws the tree of the active build
     /// around a jewel socket.
@@ -117,6 +119,9 @@ impl CompareTab {
             cx.notify();
         }));
         subscriptions.push(cx.observe(&session, |_, _, cx| cx.notify()));
+        subscriptions.push(cx.subscribe(&tree, |_, _, event: &TreeTabEvent, cx| {
+            cx.emit(event.clone());
+        }));
         Self {
             session,
             model,

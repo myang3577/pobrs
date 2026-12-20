@@ -19,7 +19,7 @@ use self::rows::{
 };
 use crate::tabs::tree::toolbar::power_stats::metric_label;
 use crate::widgets::colors;
-use crate::widgets::focus_within::FocusTargets;
+use crate::widgets::input::focus_within::FocusTargets;
 use rubigo::TextTooltip;
 
 /// Tracks the focused row along with its allocated state when focused so allocation edits clear

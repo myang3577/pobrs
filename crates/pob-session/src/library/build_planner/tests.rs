@@ -84,7 +84,7 @@ fn single_export_returns_a_typed_write_error() -> TestResult {
         .load_game_data(test_data_internal(Game::Poe2)?);
     state.import_build(
         r#"<PathOfBuilding2><Build className="Witch"/><Tree activeSpec="1">
-        <Spec classId="1"/></Tree></PathOfBuilding2>"#,
+        <Spec treeVersion="1_0" classId="1"/></Tree></PathOfBuilding2>"#,
     )?;
     let fixture = DesktopFixture::new("build_planner_single")?;
     let blocked = fixture.root().join("blocked");
