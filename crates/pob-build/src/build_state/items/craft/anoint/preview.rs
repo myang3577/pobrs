@@ -29,6 +29,7 @@ impl BuildState {
             .collect();
         Ok(ItemAffixPreviews {
             slot: comparison_slot(doc, build_item_id(self, item_id), raw, data),
+            base: raw.text.clone(),
             texts,
         })
     }
