@@ -5,7 +5,7 @@ use pob_core::build_xml::BuildDocument;
 
 use super::DISPLAY_ITEM_ID;
 use crate::build_state::items::active_item_set_ref;
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 use crate::{BuildError, BuildState, ItemCraftPatch};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

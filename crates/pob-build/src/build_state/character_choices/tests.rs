@@ -3,7 +3,7 @@
 use pob_core::build_xml::ConfigInput;
 
 use crate::build_state::BuildState;
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 use crate::{BuildError, evaluate_build, tests};
 use pob_core::Game;
 

@@ -4,7 +4,7 @@ use pob_core::Game;
 use serde_json::json;
 
 use super::super::*;
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 use crate::tests::{data_with_tree, game_data, tree_fixture};
 use crate::{CalcsSkillTarget, MinionChoices, MinionSource, SkillChoices, calcs_view};
 

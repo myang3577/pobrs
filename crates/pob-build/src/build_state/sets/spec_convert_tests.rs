@@ -5,8 +5,8 @@ use pob_core::build_xml::TreeSpec;
 use serde_json::{Value, json};
 
 use super::{TreeVersionOption, TreeVersions, tree_versions};
-use crate::edit_tests::{doc, state_with, tree_data};
 use crate::evaluate::active_spec;
+use crate::tests::edit::{doc, state_with, tree_data};
 use crate::{BuildError, BuildState};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

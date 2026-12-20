@@ -2,10 +2,10 @@
 
 use pob_core::Game;
 
-use super::*;
 use crate::GemPick;
-use crate::edit_tests::{RICH_XML, doc, state_with, tree_data};
 use crate::evaluate::PlayerProgress;
+use crate::tests::edit::{RICH_XML, doc, state_with, tree_data};
+use crate::*;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

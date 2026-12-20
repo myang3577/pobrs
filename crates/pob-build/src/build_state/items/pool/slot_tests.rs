@@ -3,7 +3,7 @@
 use pob_core::Game;
 
 use crate::BuildError;
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 
 #[test]
 fn equip_cannot_overwrite_a_saved_graft_on_a_wickerman_tree()

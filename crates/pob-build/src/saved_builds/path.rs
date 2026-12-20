@@ -1,14 +1,12 @@
-//! Paths of saved builds and folders, relative to the builds directory.
+//! Paths of saved documents and folders, relative to a store directory.
 //!
-//! A path uses `/` between its parts, for example `Leveling/My build`. The path of a build has no
-//! file extension.
+//! A path uses `/` between its parts, for example `Leveling/My build`. The path of a document has
+//! no file extension.
 
 use std::path::PathBuf;
 
 use crate::BuildError;
 
-/// File extension of a saved build.
-pub(super) const EXTENSION: &str = "xml";
 /// Longest file name in UTF-8 bytes (`NAME_MAX` of common file systems).
 const MAX_FILE_NAME_BYTES: usize = 255;
 /// Device names that Windows reserves in every directory, with or without an extension.
@@ -29,12 +27,20 @@ fn is_windows_reserved(name: &str) -> bool {
 }
 
 /// Returns an error if a file or folder name can leave its directory or is not portable.
-pub(super) fn validate_name(kind: &str, name: &str) -> Result<(), BuildError> {
+///
+/// Pass an empty `extension` for folder names, or the store extension (without a leading dot) for
+/// document file names.
+pub(super) fn validate_name(kind: &str, name: &str, extension: &str) -> Result<(), BuildError> {
     let invalid = |reason: &str| Err(BuildError::InvalidInput(format!("{kind} name {reason}")));
     if name.trim().is_empty() {
         return invalid("is empty");
     }
-    if name.len() + 1 + EXTENSION.len() > MAX_FILE_NAME_BYTES {
+    let suffix_len = if extension.is_empty() {
+        0
+    } else {
+        1 + extension.len()
+    };
+    if name.len() + suffix_len > MAX_FILE_NAME_BYTES {
         return invalid("is too long");
     }
     if is_windows_reserved(name) {
@@ -52,29 +58,29 @@ pub(super) fn validate_name(kind: &str, name: &str) -> Result<(), BuildError> {
     Ok(())
 }
 
-/// A path that cannot leave the builds directory.
+/// A path that cannot leave the store directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct StorePath {
     /// The path with `/` between its parts.
     pub(super) text: String,
-    /// The folder of the path. Empty for the builds directory.
+    /// The folder of the path. Empty for the store root directory.
     pub(super) folder: String,
     /// The last part of the path.
     pub(super) name: String,
 }
 
 impl StorePath {
-    fn parse(kind: &str, text: &str, trim_name: bool) -> Result<Self, BuildError> {
+    fn parse(kind: &str, text: &str, extension: &str, trim_name: bool) -> Result<Self, BuildError> {
         let (folder, name) = text.rsplit_once('/').unwrap_or(("", text));
         let name = if trim_name { name.trim() } else { name };
         if !folder.is_empty() {
             folder
                 .split('/')
-                .try_for_each(|part| validate_name("folder", part))?;
+                .try_for_each(|part| validate_name("folder", part, ""))?;
         } else if text.starts_with('/') {
             return Err(BuildError::InvalidInput("folder name is empty".to_owned()));
         }
-        validate_name(kind, name)?;
+        validate_name(kind, name, extension)?;
         let text = if folder.is_empty() {
             name.to_owned()
         } else {
@@ -87,36 +93,36 @@ impl StorePath {
         })
     }
 
-    /// The path of a saved build that exists.
-    pub(super) fn build(text: &str) -> Result<Self, BuildError> {
-        Self::parse("build", text, false)
+    /// The path of a saved document that exists.
+    pub(super) fn document(text: &str, extension: &str) -> Result<Self, BuildError> {
+        Self::parse("document", text, extension, false)
     }
 
-    /// The path of a new build. Blank space around its name goes away.
-    pub(super) fn new_build(text: &str) -> Result<Self, BuildError> {
-        Self::parse("build", text, true)
+    /// The path of a new document. Blank space around its name goes away.
+    pub(super) fn new_document(text: &str, extension: &str) -> Result<Self, BuildError> {
+        Self::parse("document", text, extension, true)
     }
 
     /// The path of a folder that exists.
     pub(super) fn folder(text: &str) -> Result<Self, BuildError> {
-        Self::parse("folder", text, false)
+        Self::parse("folder", text, "", false)
     }
 
     /// The path of a new folder. Blank space around its name goes away.
     pub(super) fn new_folder(text: &str) -> Result<Self, BuildError> {
-        Self::parse("folder", text, true)
+        Self::parse("folder", text, "", true)
     }
 
-    /// The directories from the builds directory to the folder of the path.
+    /// The directories from the store root to the folder of the path.
     pub(super) fn parents(&self) -> impl Iterator<Item = PathBuf> + '_ {
         let parts: Vec<&str> = self.folder.split('/').filter(|p| !p.is_empty()).collect();
         (1..=parts.len()).map(move |count| parts[..count].iter().collect())
     }
 
-    /// The file of a build with this path.
-    pub(super) fn build_file(&self) -> PathBuf {
+    /// The file of a document with this path and `extension`.
+    pub(super) fn file(&self, extension: &str) -> PathBuf {
         let mut file = PathBuf::from(&self.folder);
-        file.push(format!("{}.{EXTENSION}", self.name));
+        file.push(format!("{}.{extension}", self.name));
         file
     }
 

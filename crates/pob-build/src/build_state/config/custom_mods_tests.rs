@@ -1,7 +1,7 @@
 //! Tests that a custom modifier block edit keeps the unmodeled data of the blocks that remain.
 
 use super::tests::mod_block;
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 use crate::{BuildState, CustomModifierInput};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

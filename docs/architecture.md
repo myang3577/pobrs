@@ -30,7 +30,8 @@ flowchart TD
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
     APP --> POE2["crates/pob-poe2 (PoE 2 rules + calc engine)"]
-    POE1 --> CORE["crates/pob-core (ModDB, XML/share code, graph primitives)"]
+    APP --> CORE["crates/pob-core (ModDB, XML/share code, graph primitives)"]
+    POE1 --> CORE
     POE2 --> CORE
     DATAGEN["crates/pob-data-gen (upstream Lua -> internal data schema)"] --> CORE
     DATAGEN -. export only .-> GAMEFILES["crates/pob-game-files (read local game installs)"]
@@ -57,7 +58,9 @@ flowchart TD
   spirit reservation, uncut/meta gem rules, charms, config options, and calc engine.
 - **`crates/pob-build`**: `BuildState` manages the active build and the loaded `GameData` for both
   games. Many states can share one loaded `GameData`. It handles game switching, build
-  import/export, undo history, passive tree editing, node power, and summary view models.
+  import/export, undo history, passive tree editing, node power, and summary view models. Its
+  `atlas` module (`pob_build::atlas`) models the Path of Exile 1 atlas passive tree document
+  (`AtlasTree`, loadouts, variants, validation, JSON persistence, and share-link conversion).
 - **`crates/pob-build` trade search** (`pob_build::trade`): the weighted trade searches of
   upstream `TradeQueryGenerator.lua`. A search tests each mod of `data/trade-<game>.json` that rolls
   on the item of the slot, weighs its trade stat by the change of the weighted stats, and rates the
@@ -96,7 +99,8 @@ flowchart TD
   - User folder: the user picks one folder for all user data at the first launch. There is no
     default. The welcome window asks for it (and can import upstream builds) until
     `location.json` in the app data directory names a usable folder. The folder has `builds/`
-    (both games, in folders), `shared-items/{poe1,poe2}.json`,
+    (both games, in folders), `atlas/` (atlas passive trees, in folders),
+    `shared-items/{poe1,poe2}.json`,
     `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build and the build list
     sort), and `logs/` (the crash logs of the app). A folder that has this layout is used as
     is. "Change folder..." in the build list writes `location.json` first, then switches every
@@ -444,8 +448,9 @@ all of its data, also the data that `pobrs` does not use.
   selectors, the saved file, undo, and the calculation use one list of groups.
 - **Passive tree URL**: A save writes the `<URL>` of each spec from its nodes. When the URL format
   cannot hold the spec, the save keeps the loaded URL if it has the same nodes.
-- **Saved builds**: `SavedBuildsStore` keeps one XML file for each build, in folders below the builds
-  directory of the user folder. The build list shows the builds of both games with a PoE 1 or
+- **Saved builds**: `DocumentStore` keeps one XML file for each build in `builds/` (and one JSON
+  file for each atlas tree in `atlas/`), in folders below the user folder. The build list shows
+  the builds of both games with a PoE 1 or
   PoE 2 badge from the XML root element, and filters them by game. A save replaces only the saved
   build of the active build. A save, rename, or copy to a path that exists is an error, as in
   upstream. No operation leaves the directory or follows a symlink in it. At launch, the first

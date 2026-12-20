@@ -62,7 +62,7 @@ impl BuildState {
 mod tests {
     use pob_core::Game;
 
-    use crate::edit_tests::{doc, state_with};
+    use crate::tests::edit::{doc, state_with};
     use crate::tests::game_data;
     use crate::{BuildState, evaluate_build};
 

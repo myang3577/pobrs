@@ -1,6 +1,7 @@
 //! The game-neutral build facade: one build in either game, import and export, undo, passive tree
 //! edits, node power, and summary views.
 
+pub mod atlas;
 mod build_error;
 mod build_state;
 mod element;
@@ -102,17 +103,9 @@ pub use pob_poe1::calc::{
     is_child_expansion_socket,
 };
 pub use saved_builds::{
-    BuildsImport, SavedBuildEntry, SavedBuildList, SavedBuildsStore, SavedFolderEntry, SavedKind,
-    SharedItemsStore,
+    BUILD_EXTENSION, BuildsImport, DocumentList, DocumentStore, SavedBuildEntry, SavedBuildList,
+    SavedDocumentEntry, SavedFolderEntry, SavedKind, SharedItemsStore,
 };
 
-#[cfg(test)]
-mod edit_and_preview_tests;
-#[cfg(test)]
-mod edit_tests;
-#[cfg(test)]
-mod history_tests;
-#[cfg(test)]
-mod notes_tests;
 #[cfg(test)]
 mod tests;

@@ -4,7 +4,7 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
 use pob_data_gen::game_data::ConfigOptionValue;
 
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 use crate::{BuildError, BuildState, CustomModifierInput, evaluate_build};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

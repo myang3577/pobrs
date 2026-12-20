@@ -1,5 +1,5 @@
 use gpui::{Focusable, TestAppContext};
-use pob_build::SavedBuildsStore;
+use pob_build::{BUILD_EXTENSION, DocumentStore};
 use pob_core::build_xml::{BuildDocument, PartyBox};
 
 use super::PartyTest;
@@ -64,7 +64,7 @@ fn save_shortcut_writes_the_focused_party_draft_and_keeps_focus(cx: &mut TestApp
         return;
     };
     test.cx.simulate_keystrokes("ctrl-s");
-    let saved = SavedBuildsStore::new(test.fixture.root().join("builds"))
+    let saved = DocumentStore::new(test.fixture.root().join("builds"), BUILD_EXTENSION)
         .load(BUILD_NAME)
         .ok()
         .and_then(|xml| BuildDocument::parse(&xml).ok())

@@ -16,6 +16,9 @@ pub enum SessionError {
     /// The build session or calculation engine rejected the operation.
     #[error(transparent)]
     Build(#[from] BuildError),
+    /// An atlas tree document failed validation, JSON serialization, or link decoding.
+    #[error(transparent)]
+    Atlas(#[from] pob_build::atlas::AtlasError),
     /// An edit of a batch of edits failed, so the batch changed nothing.
     #[error("edit {number} ({op}) failed, so no edit changed the build: {source}")]
     BuildEdit {

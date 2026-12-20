@@ -1,7 +1,8 @@
-//! Local store of named builds. Each build is one XML file in a directory or in a folder of it.
+//! Local store of named documents in folders. Each document is one file with the configured
+//! extension in a directory or in a subfolder of it.
 //!
-//! No operation leaves the directory, follows a symlink, or replaces a build, except
-//! [`SavedBuildsStore::save`], which replaces the build of its path.
+//! No operation leaves the directory, follows a symlink, or replaces a document, except
+//! [`DocumentStore::save`], which replaces the document of its path.
 
 use std::fs;
 use std::io::{Error, ErrorKind};
@@ -23,9 +24,14 @@ use files::{
     copy_dir, fill_new_file, is_case_change, is_real_dir, is_regular_file, write_atomically,
 };
 pub use import::BuildsImport;
-pub use list::{SavedBuildEntry, SavedBuildList, SavedFolderEntry};
+pub use list::{
+    DocumentList, SavedBuildEntry, SavedBuildList, SavedDocumentEntry, SavedFolderEntry,
+};
 use path::StorePath;
 pub use shared_items::SharedItemsStore;
+
+/// File extension used for saved character builds.
+pub const BUILD_EXTENSION: &str = "xml";
 
 /// The kind of an entry in the list of saved builds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,10 +42,13 @@ pub enum SavedKind {
     Folder,
 }
 
-/// Saved builds in one directory. The directory is created when the first build is saved.
+/// Saved documents in one directory, parameterized by file extension (for example `"xml"` for
+/// builds or `"json"` for atlas trees). The directory is created when the first document or folder
+/// is written.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SavedBuildsStore {
+pub struct DocumentStore {
     dir: PathBuf,
+    extension: String,
 }
 
 fn storage_error(action: &str, name: &str, err: &Error) -> BuildError {
@@ -55,17 +64,44 @@ fn already_exists(name: &str) -> BuildError {
     ))
 }
 
-impl SavedBuildsStore {
-    /// Creates a store that keeps builds in `dir`.
+impl DocumentStore {
+    /// Creates a store that keeps documents with `extension` (without leading dot) in `dir`.
     #[must_use]
-    pub fn new(dir: impl Into<PathBuf>) -> Self {
-        Self { dir: dir.into() }
+    pub fn new(dir: impl Into<PathBuf>, extension: impl Into<String>) -> Self {
+        Self {
+            dir: dir.into(),
+            extension: extension.into(),
+        }
     }
 
     /// The directory of the store.
     #[must_use]
     pub fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    /// The file extension of documents in this store (without leading dot).
+    #[must_use]
+    pub fn extension(&self) -> &str {
+        &self.extension
+    }
+
+    /// The file on disk for an existing saved document.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the path is invalid or does not exist.
+    pub fn file_path(&self, path: &str) -> Result<PathBuf, BuildError> {
+        self.existing_document(&StorePath::document(path, &self.extension)?)
+    }
+
+    /// The directory on disk for an existing folder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the path is invalid or does not exist.
+    pub fn folder_path(&self, path: &str) -> Result<PathBuf, BuildError> {
+        self.existing_folder(&StorePath::folder(path)?)
     }
 
     /// The file or directory on disk for an existing saved build or folder.
@@ -75,8 +111,8 @@ impl SavedBuildsStore {
     /// Returns an error if the path is invalid or does not exist.
     pub fn entry_path(&self, kind: SavedKind, path: &str) -> Result<PathBuf, BuildError> {
         match kind {
-            SavedKind::Build => self.existing_build(&StorePath::build(path)?),
-            SavedKind::Folder => self.existing_folder(&StorePath::folder(path)?),
+            SavedKind::Build => self.file_path(path),
+            SavedKind::Folder => self.folder_path(path),
         }
     }
 
@@ -94,12 +130,12 @@ impl SavedBuildsStore {
         )))
     }
 
-    /// The file of a saved build that exists.
-    fn existing_build(&self, path: &StorePath) -> Result<PathBuf, BuildError> {
-        let file = self.dir.join(path.build_file());
+    /// The file of a saved document that exists.
+    fn existing_document(&self, path: &StorePath) -> Result<PathBuf, BuildError> {
+        let file = self.dir.join(path.file(&self.extension));
         if self.require_parents(path).is_err() || !is_regular_file(&file) {
             return Err(BuildError::Storage(format!(
-                "saved build '{}' not found or is not a regular file",
+                "saved document '{}' not found or is not a regular file",
                 path.text
             )));
         }
@@ -128,22 +164,31 @@ impl SavedBuildsStore {
         Ok(entry)
     }
 
-    /// Lists all saved builds and folders.
+    /// Lists all saved documents and folders in this store.
     ///
     /// # Errors
     ///
     /// Returns an error if the directory exists and cannot be read.
-    pub fn list(&self) -> Result<SavedBuildList, BuildError> {
-        SavedBuildList::read(&self.dir)
+    pub fn list(&self) -> Result<DocumentList, BuildError> {
+        DocumentList::read(&self.dir, &self.extension)
     }
 
-    /// Writes the build XML at `path`. It replaces a saved build with the same path.
+    /// Lists all saved builds and folders, parsing character metadata from each build header.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the directory exists and cannot be read.
+    pub fn list_builds(&self) -> Result<SavedBuildList, BuildError> {
+        SavedBuildList::read(&self.dir, &self.extension)
+    }
+
+    /// Writes `content` at `path`. It replaces a saved document with the same path.
     ///
     /// # Errors
     ///
     /// Returns an error if the path is invalid or the file cannot be written.
-    pub fn save(&self, path: &str, xml: &str) -> Result<(), BuildError> {
-        let path = StorePath::build(path)?;
+    pub fn save(&self, path: &str, content: &str) -> Result<(), BuildError> {
+        let path = StorePath::document(path, &self.extension)?;
         let save_error = |err: Error| storage_error("save", &path.text, &err);
         fs::create_dir_all(&self.dir).map_err(save_error)?;
         for parent in path.parents() {
@@ -153,84 +198,91 @@ impl SavedBuildsStore {
             }
         }
         self.require_parents(&path)?;
-        write_atomically(&self.dir.join(path.build_file()), xml.as_bytes()).map_err(save_error)
+        write_atomically(
+            &self.dir.join(path.file(&self.extension)),
+            content.as_bytes(),
+        )
+        .map_err(save_error)
     }
 
-    /// Writes the build XML at a path that no saved build has. Returns the path without the blank
+    /// Writes `content` at a path that no saved document has. Returns the path without the blank
     /// space around the name.
     ///
     /// # Errors
     ///
     /// Returns an error if the path is invalid or taken, or the file cannot be written.
-    pub fn save_new(&self, path: &str, xml: &str) -> Result<String, BuildError> {
-        let path = StorePath::new_build(path)?;
+    pub fn save_new(&self, path: &str, content: &str) -> Result<String, BuildError> {
+        let path = StorePath::new_document(path, &self.extension)?;
         fs::create_dir_all(&self.dir).map_err(|err| storage_error("save", &path.text, &err))?;
-        self.write_new(&path, xml.as_bytes())?;
+        self.write_new(&path, content.as_bytes())?;
         Ok(path.text)
     }
 
     fn write_new(&self, path: &StorePath, bytes: &[u8]) -> Result<(), BuildError> {
-        let file = self.new_entry(path, path.build_file())?;
+        let file = self.new_entry(path, path.file(&self.extension))?;
         fill_new_file(&file, || write_atomically(&file, bytes))
             .map_err(|err| storage_error("save", &path.text, &err))
     }
 
-    /// Reads the build XML saved at `path`.
+    /// Reads the document saved at `path`.
     ///
     /// # Errors
     ///
-    /// Returns an error if the path is invalid, no build has this path, or the file cannot be read.
+    /// Returns an error if the path is invalid, no document has this path, or the file cannot be
+    /// read.
     pub fn load(&self, path: &str) -> Result<String, BuildError> {
-        let path = StorePath::build(path)?;
-        fs::read_to_string(self.existing_build(&path)?)
+        let path = StorePath::document(path, &self.extension)?;
+        fs::read_to_string(self.existing_document(&path)?)
             .map_err(|err| storage_error("load", &path.text, &err))
     }
 
-    /// Deletes the build saved at `path`.
+    /// Deletes the document saved at `path`.
     ///
     /// # Errors
     ///
-    /// Returns an error if the path is invalid, no build has this path, or the file cannot be
+    /// Returns an error if the path is invalid, no document has this path, or the file cannot be
     /// deleted.
     pub fn delete(&self, path: &str) -> Result<(), BuildError> {
-        let path = StorePath::build(path)?;
-        fs::remove_file(self.existing_build(&path)?)
+        let path = StorePath::document(path, &self.extension)?;
+        fs::remove_file(self.existing_document(&path)?)
             .map_err(|err| storage_error("delete", &path.text, &err))
     }
 
-    /// Renames a saved build or moves it to another folder. Returns the new path.
+    /// Renames a saved document or moves it to another folder. Returns the new path.
     ///
     /// # Errors
     ///
-    /// Returns an error if a path is invalid, no build is at `from`, the folder of `to` does not
-    /// exist, something is at `to`, or the file cannot be moved.
+    /// Returns an error if a path is invalid, no document is at `from`, the folder of `to` does
+    /// not exist, something is at `to`, or the file cannot be moved.
     pub fn rename(&self, from: &str, to: &str) -> Result<String, BuildError> {
-        let (from, to) = (StorePath::build(from)?, StorePath::new_build(to)?);
-        let source = self.existing_build(&from)?;
+        let from = StorePath::document(from, &self.extension)?;
+        let to = StorePath::new_document(to, &self.extension)?;
+        let source = self.existing_document(&from)?;
         if from == to {
             return Ok(to.text);
         }
         self.require_parents(&to)?;
-        let target = self.dir.join(to.build_file());
+        let target = self.dir.join(to.file(&self.extension));
         let result = if is_case_change(&source, &target) {
             fs::rename(&source, &target)
         } else {
-            let target = self.new_entry(&to, to.build_file())?;
+            let target = self.new_entry(&to, to.file(&self.extension))?;
             fill_new_file(&target, || fs::rename(&source, &target))
         };
         result.map_err(|err| storage_error("rename", &from.text, &err))?;
         Ok(to.text)
     }
 
-    /// Copies a saved build. Returns the path of the copy.
+    /// Copies a saved document. Returns the path of the copy.
     ///
     /// # Errors
     ///
-    /// Returns an error if a path is invalid, no build is at `from`, the folder of `to` does not
-    /// exist, something is at `to`, or the file cannot be copied.
+    /// Returns an error if a path is invalid, no document is at `from`, the folder of `to` does
+    /// not exist, something is at `to`, or the file cannot be copied.
     pub fn copy(&self, from: &str, to: &str) -> Result<String, BuildError> {
-        let (from, to) = (StorePath::build(from)?, StorePath::new_build(to)?);
-        let bytes = fs::read(self.existing_build(&from)?)
+        let from = StorePath::document(from, &self.extension)?;
+        let to = StorePath::new_document(to, &self.extension)?;
+        let bytes = fs::read(self.existing_document(&from)?)
             .map_err(|err| storage_error("copy", &from.text, &err))?;
         self.write_new(&to, &bytes)?;
         Ok(to.text)

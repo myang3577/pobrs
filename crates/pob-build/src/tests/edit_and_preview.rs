@@ -3,9 +3,9 @@
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
 
-use super::*;
 use crate::GemPick;
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
+use crate::*;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -518,7 +518,7 @@ fn new_build_creates_clean_level_one_build_for_each_game() -> TestResult {
     let exported = state.export_build_xml()?;
     assert_eq!(
         BuildDocument::parse(&exported)?,
-        edit_tests::expected_export(&state)?
+        super::edit::expected_export(&state)?
     );
     Ok(())
 }

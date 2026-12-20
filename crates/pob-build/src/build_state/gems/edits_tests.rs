@@ -5,7 +5,7 @@ use pob_core::build_xml::SkillCount;
 use serde_json::json;
 
 use super::{GemUpdate, PatchField, SkillGroupUpdate};
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 use crate::tests::game_data;
 use crate::{BuildError, BuildState, evaluate_build};
 
