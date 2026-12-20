@@ -123,10 +123,12 @@ fn calculate_with(
     } else {
         MainGroupChoices::Main
     };
-    let (resolved, env) =
-        weapon_sets::resolve_granted(doc, game, (request.mode, choices), |doc, env| {
-            skill::with_granted_groups_of(doc, env, &game)
-        });
+    let (resolved, env) = weapon_sets::resolve_granted(
+        doc,
+        game,
+        (request.mode, choices, request.exclude_granted_node),
+        |doc, env| skill::with_granted_groups_of(doc, env, &game),
+    );
     let Performed {
         doc,
         mut env,
@@ -144,6 +146,7 @@ fn calculate_with(
         doc: &resolved,
         game,
         mode: request.mode,
+        exclude_granted_node: request.exclude_granted_node,
     };
     let mut queries = ModQueries::new(request).with_ignore_source_in_conditions();
     offense::calculate(&env, &doc, other_set, &mut out, breakdown, &mut queries);

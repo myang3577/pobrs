@@ -9,7 +9,7 @@ use pob_build::{
 };
 
 use crate::SessionError;
-
+use crate::views::tree::cluster::{ClusterGraphView, cluster_graph_view};
 use crate::{BuildSession, BuildView};
 
 #[cfg(test)]
@@ -174,6 +174,24 @@ impl BuildSession {
         self.lock()?
             .compare_tree_specs(base_spec_index, target_spec_index)
             .map_err(SessionError::from)
+    }
+
+    /// Returns the positioned `PoE` 1 cluster jewel subgraph for passive tree spec
+    /// `spec_index` (1-based).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the session lock fails or the active tree cannot be resolved.
+    pub fn spec_cluster_graph(&self, spec_index: u32) -> Result<ClusterGraphView, SessionError> {
+        let state = self.lock()?;
+        let Some(doc) = state.active_build() else {
+            return Ok(ClusterGraphView::default());
+        };
+        let mut preview = doc.clone();
+        preview.active_spec = spec_index;
+        let tree = state.active_tree()?;
+        let game_data = state.game_data_shared(doc.game);
+        Ok(cluster_graph_view(&preview, tree, game_data.as_deref()))
     }
 
     /// Lists the jewels and passives available in the Timeless Jewel finder.

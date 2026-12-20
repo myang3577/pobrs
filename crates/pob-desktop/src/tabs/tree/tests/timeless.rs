@@ -219,3 +219,22 @@ fn seed_apply_updates_the_session_after_the_finder_closes(cx: &mut TestAppContex
     })();
     assert!(result.is_ok(), "{result:?}");
 }
+
+#[gpui::test]
+fn socket_dropdown_renders_tree_preview_for_hovered_socket(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe1, cx)?;
+        let finder = click_finder_button(&mut opened)?;
+        // First call schedules the background socket rasterization.
+        let initial = finder.update(opened.cx, |f, cx| f.render_socket_preview(0, cx));
+        assert!(initial.is_none());
+        settle(opened.cx);
+        let ready = finder.update(opened.cx, |f, cx| f.render_socket_preview(0, cx));
+        assert!(
+            ready.is_some(),
+            "300x300 socket preview renders once rasterized"
+        );
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
