@@ -19,6 +19,8 @@ pub(super) mod skills;
 #[cfg(feature = "game-files")]
 pub(super) mod small;
 #[cfg(feature = "game-files")]
+pub(super) mod sources;
+#[cfg(feature = "game-files")]
 pub(super) mod stat_descriptions;
 #[cfg(feature = "game-files")]
 pub(super) mod trade;

@@ -48,6 +48,7 @@ Anoint / Instill speedups compare parallel `pobrs` workers against single-thread
 - [Architecture](docs/architecture.md)
 - [Parity Verification](docs/parity.md)
 - [Upstream Pins](docs/upstream-pins.toml)
+- [Update Signing](docs/update-signing.md)
 
 ## Prerequisites
 
@@ -104,29 +105,60 @@ Cursor (`~/.cursor/mcp.json`):
 { "mcpServers": { "pobrs": { "url": "http://127.0.0.1:7627/mcp" } } }
 ```
 
+## Game data export
+
+The compiled bundles and visual assets in `data/` are committed, so `task dev:desktop`,
+`task build`, and `task package` need no export step. To regenerate `data/` from local PoE 1 and
+PoE 2 game installs, `data-src/`, and public GGG endpoints (no upstream Path of Building checkout,
+Docker, or Lua required):
+
+```bash
+task export:data        # export game data, constants, display, trees, trade, and visual assets
+task export:game-files  # export base and unique item art from both local game installs
+task check:timeless     # compare generated PoE 1 timeless tables with committed ones (read-only)
+```
+
+Pass `POE1_INSTALL` or `POE2_INSTALL` to point to a Steam folder holding `Bundles2` when not using
+the default macOS `Content.ggpk` paths. Parity verification (`task parity`, `task data:parity`) and
+`task update:schema` remain available for checking against pinned upstream checkouts.
+
 ## Common commands
 
 From repo root:
 
 ```bash
-task install    # fetch Cargo dependencies and install the staged pre-commit hook
-task build      # build the release binary
-task package    # build the desktop release package for the current platform
-task test       # run Rust workspace tests
-task parity     # compare the engines with upstream on the parity corpus
-task lint       # repoctl checks
-task format     # repoctl fixes
-task update     # update Cargo.lock
-task clean      # remove build artifacts
+task install        # fetch Cargo dependencies and install the staged pre-commit hook
+task build          # build the release binary
+task package        # build the desktop release package for the current platform
+task export:data    # regenerate data/ from local game installs, data-src/, and GGG endpoints
+task test           # run Rust workspace tests (nextest), doc tests, and the parity check
+task parity         # compare the engines with upstream on the parity corpus
+task data:parity    # compare extracted tables and data-src/ sources against pinned upstream
+task lint           # repoctl checks
+task format         # repoctl fixes
+task update         # update Cargo.lock
+task clean          # remove build artifacts
 ```
 
 ## CI overview
 
 - CI: `.github/workflows/ci.yml`
-  - `Check and test` runs `repoctl check` and `task test` on macOS. It runs `task build` on pushes
-    to `main` and on manual runs.
+  - `Changes` runs `tools/ci/changes.sh`, which prints `docs-only` or `full`. It prints
+    `docs-only` only for a pull request in which every changed file matches the skip list:
+    `*.md` in any folder, `docs/**`, `.agents/**`, and `LICENSE*`. Any other file, including a
+    file in a new folder, gives `full`. Other events, an empty list, and a diff that fails also
+    give `full`, so an error can only make CI run more checks.
+  - `Lint` runs `repoctl check` on macOS. It always runs.
+  - `Test (1/2)` and `Test (2/2)` run on macOS in parallel. Each runs half of the workspace tests
+    with nextest (`--partition count:N/2`) and the nextest `ci` profile of `.config/nextest.toml`.
+    `Test (1/2)` runs `task test`, so it also runs the doc tests and the parity check.
+  - Only runs on `main` save the Cargo caches. Each job and each test shard has its own cache.
   - `Clippy on Windows` runs `cargo clippy` on the whole workspace on Windows, so Windows-only
     code is checked before release. It runs no tests.
+  - The tests and `Clippy on Windows` run unless the scope is `docs-only`.
+  - `CI passed` runs after all other jobs, also when they fail. It fails when a job failed or was
+    cancelled. Skipped jobs pass. The ruleset of `main` must require only `CI passed` and
+    `Conventional PR title`, so the jobs can change without a change to the ruleset.
   - Superseded runs cancel on PR branches and run to completion on `main`.
 - PR title: `.github/workflows/pr-title.yml`
   - `Conventional PR title` fails when a PR title is not a conventional commit. Squash merges
@@ -136,10 +168,12 @@ task clean      # remove build artifacts
     creates the GitHub Release, and calls `.github/workflows/release.yml`.
 - Release build: `.github/workflows/release.yml`
   - Reusable workflow (and manual `workflow_dispatch`) that packages `pobrs` with `cargo-packager`
-    (`task package`) on macOS arm64 (`.dmg`) and Windows x64 (NSIS installer), bundling the
-    committed `data/` and registering the `pob://` and `pob2://` URL schemes.
-  - When a `tag` input is set, it attaches both installers to that GitHub Release. Manual runs
-    without a tag upload workflow artifacts only.
+    (`task package`) on macOS arm64 (`.dmg` and `.app.tar.gz`) and Windows x64 (NSIS installer),
+    bundling the committed `data/` and registering the `pob://` and `pob2://` URL schemes.
+  - When a `tag` input is set, it generates `latest.json`, signs it with minisign using
+    `UPDATE_SIGNING_KEY`, uploads the installers and `.app.tar.gz`, and then uploads `latest.json`
+    and `latest.json.minisig` to that GitHub Release. Manual runs without a tag upload workflow
+    artifacts only.
 
 ## Releases
 
@@ -149,8 +183,10 @@ Releases are automated with `release-please` (`release-please-config.json` and
 - On each push to `main`, `release-please` opens or updates a release PR that bumps the workspace
   version in `Cargo.toml` and `Cargo.lock` and updates `CHANGELOG.md`.
 - Merge the release PR to cut a release: `release-please` tags the commit, publishes the GitHub
-  Release with changelog notes, and builds and attaches the macOS arm64 `.dmg` and Windows x64
-  NSIS installer.
+  Release with changelog notes, and builds and attaches the macOS arm64 `.dmg` and `.app.tar.gz`,
+  the Windows x64 NSIS installer, and the signed `latest.json` update manifest.
+- The release upload job signs `latest.json` with minisign using the `UPDATE_SIGNING_KEY`
+  repository secret. See [Update Signing](docs/update-signing.md) for key setup and recovery.
 - Pull request titles must use Conventional Commits (`feat:`, `fix:`, `perf:`, `revert:`,
   `chore:`, `docs:`, `ci:`, and so on), because squash merges use the PR title as the commit
   message on `main`.

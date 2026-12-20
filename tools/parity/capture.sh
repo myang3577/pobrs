@@ -3,8 +3,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source-path=SCRIPTDIR/../data-gen
-source "$SCRIPT_DIR/../data-gen/pins.sh"
+# shellcheck source-path=SCRIPTDIR
+source "$SCRIPT_DIR/upstream.sh"
 IMAGE="pobrs-lua-parity:latest"
 
 GAME="${1:-}"
@@ -37,10 +37,7 @@ COMMIT="$(git -C "$POB_REPO" rev-parse HEAD)"
 
 check_pinned_checkout "$GAME" "$POB_REPO"
 
-if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-  echo "Building Docker image $IMAGE from $POB_REPO/Dockerfile..." >&2
-  docker build -t "$IMAGE" -f "$POB_REPO/Dockerfile" "$POB_REPO"
-fi
+ensure_parity_image "$IMAGE" "$POB_REPO"
 
 docker run --rm \
   --network none \
