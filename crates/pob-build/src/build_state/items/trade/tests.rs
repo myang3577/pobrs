@@ -310,3 +310,17 @@ fn a_poe1_megalomaniac_goes_only_into_a_free_expansion_socket() -> TestResult {
     assert_eq!(socket_item(&state, 2491)?, Some(id));
     Ok(())
 }
+
+#[test]
+fn the_category_of_a_magic_item_has_its_resolved_base() -> TestResult {
+    let state = build()?;
+    let category = state
+        .trade_item_category(
+            "Rarity: MAGIC\nGold Ring of Fire\n+10 to maximum Life",
+            None,
+        )
+        .ok_or("no category")?;
+    assert_eq!(category.base, "Gold Ring");
+    assert_eq!(category.label, "Ring");
+    Ok(())
+}

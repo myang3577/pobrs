@@ -217,22 +217,24 @@ impl BuySimilarDialog {
                     .child(format!("Category: {category}"))
                     .into_any_element(),
             );
-            let dialog = cx.weak_entity();
-            let base = Checkbox::new(
-                "similar-base",
-                format!("Use specific base: {}", item.base_type),
-                filters.base_type,
-            )
-            .on_change(move |checked, _, cx| {
-                let checked = *checked;
-                let _ = dialog.update(cx, |dialog, cx| {
-                    if let Some(Ok(filters)) = &mut dialog.filters {
-                        filters.base_type = checked;
-                    }
-                    cx.notify();
+            if let Some(base_type) = &item.base_type {
+                let dialog = cx.weak_entity();
+                let base = Checkbox::new(
+                    "similar-base",
+                    format!("Use specific base: {base_type}"),
+                    filters.base_type,
+                )
+                .on_change(move |checked, _, cx| {
+                    let checked = *checked;
+                    let _ = dialog.update(cx, |dialog, cx| {
+                        if let Some(Ok(filters)) = &mut dialog.filters {
+                            filters.base_type = checked;
+                        }
+                        cx.notify();
+                    });
                 });
-            });
-            rows.push(div().child(base).into_any_element());
+                rows.push(div().child(base).into_any_element());
+            }
             rows.push(
                 div()
                     .flex()

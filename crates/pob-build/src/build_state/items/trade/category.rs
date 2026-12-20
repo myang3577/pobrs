@@ -25,6 +25,9 @@ pub struct TradeItemCategory {
     pub query: &'static str,
     /// The item type of the base, such as `Helmet`.
     pub label: String,
+    /// The name of the base, such as `Iron Hat`. The name of a magic item holds its affixes,
+    /// so only the resolved base gives it.
+    pub base: String,
 }
 
 /// The slot of an item of `item_type` when the item is in none.
@@ -67,6 +70,7 @@ impl BuildState {
         Some(TradeItemCategory {
             query,
             label: base.item_type.clone(),
+            base: base.name.clone(),
         })
     }
 }

@@ -78,6 +78,7 @@ fn helmet() -> Result<SimilarItem, Box<dyn std::error::Error>> {
     let category = TradeItemCategory {
         query: "armour.helmet",
         label: "Helmet".to_owned(),
+        base: "Iron Hat".to_owned(),
     };
     Ok(SimilarItem::new(
         Game::Poe1,
@@ -196,5 +197,39 @@ fn a_unique_is_found_by_its_known_name() -> TestResult {
     )
     .query(&item.choices());
     assert!(unknown.get("name").is_none());
+    Ok(())
+}
+
+#[test]
+fn a_magic_item_searches_its_resolved_base() -> TestResult {
+    let category = TradeItemCategory {
+        query: "accessory.ring",
+        label: "Ring".to_owned(),
+        base: "Steel Ring".to_owned(),
+    };
+    let raw = "Rarity: MAGIC\nSteel Ring of Fire";
+    let item = SimilarItem::new(
+        Game::Poe1,
+        raw,
+        &card(Vec::new()),
+        Some(category),
+        &[],
+        &trade_data()?,
+    );
+    assert_eq!(item.base_type.as_deref(), Some("Steel Ring"));
+    let mut choices = item.choices();
+    choices.base_type = true;
+    assert_eq!(item.query(&choices)["type"], "Steel Ring");
+    // Without a known base, the search has no base filter.
+    let unknown = SimilarItem::new(
+        Game::Poe1,
+        raw,
+        &card(Vec::new()),
+        None,
+        &[],
+        &trade_data()?,
+    );
+    assert_eq!(unknown.base_type, None);
+    assert!(unknown.query(&choices).get("type").is_none());
     Ok(())
 }

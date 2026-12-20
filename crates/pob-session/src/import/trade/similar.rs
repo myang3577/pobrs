@@ -87,8 +87,8 @@ pub struct SimilarItem {
     pub unique: Option<String>,
     /// Whether the unique item is Foulborn.
     pub foulborn: bool,
-    /// The base type.
-    pub base_type: String,
+    /// The base type. `None` if the game data does not know the base of the item.
+    pub base_type: Option<String>,
     /// The trade category, for an item that is not unique.
     pub category: Option<TradeItemCategory>,
     /// The defences, for armour that is not unique.
@@ -241,10 +241,10 @@ impl SimilarItem {
     ) -> Self {
         let display = ItemDisplay::parse(raw, None);
         let is_unique = display.rarity == ItemRarity::Unique;
-        let base_type = display
-            .base_type
-            .clone()
-            .unwrap_or_else(|| display.name.clone());
+        let base_type = category
+            .as_ref()
+            .map(|category| category.base.clone())
+            .or_else(|| display.base_type.clone());
         let defences = if is_unique {
             Vec::new()
         } else {
@@ -341,7 +341,9 @@ impl SimilarItem {
         let mut filters = Map::new();
         if let Some(name) = &self.unique {
             query["name"] = json!(name);
-            query["type"] = json!(self.base_type);
+            if let Some(base) = &self.base_type {
+                query["type"] = json!(base);
+            }
             if self.foulborn {
                 filters.insert(
                     "misc_filters".to_owned(),
@@ -370,8 +372,10 @@ impl SimilarItem {
                 json!({ "filters": { "category": { "option": category.query } } }),
             );
         }
-        if choices.base_type {
-            query["type"] = json!(self.base_type);
+        if choices.base_type
+            && let Some(base) = &self.base_type
+        {
+            query["type"] = json!(base);
         }
         if let Some(level) = range_value(&choices.item_level, false) {
             filters.insert(
