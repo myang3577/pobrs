@@ -274,7 +274,13 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
     if let Some(summary) = pob_data_gen::rule_tables::dispatch_rule_tables_cli(args) {
         return write_json(summary?, out);
     }
+    if let Some(result) = pob_data_gen::tree::export::dispatch_tree_export_cli(args) {
+        return result;
+    }
     match args {
+        [cmd, expected, actual] if cmd == "compare-json" => {
+            pob_data_gen::extract::data_parity::compare_json(Path::new(expected), Path::new(actual))
+        }
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
         [cmd, path] if cmd == "inspect-game-data" => inspect_game_data(Path::new(path), out),
         [cmd, path] if cmd == "inspect-constants" => inspect_constants(Path::new(path), out),
@@ -298,14 +304,17 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             run_export_item_art([game, install, client_build, out_dir], out)
         }
         _ => Err(
-            "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
+            "usage: pob-data-gen compare-json <expected.json> <actual.json> | \
+                  export-tree <poe1|poe2> <version> <pins.toml> <data-src> <input.json> \
+                  <out.json> [<poe2-install>] | inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
                   <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
                   <out.json> | merge-bases <game-data.json> <bases.json> | merge-extracted-bases \
-                  <poe1|poe2> <pins.toml> <install> <game-data.json> | merge-extracted-runes poe2 <pins.toml> \
-                  <install> <game-data.json> | merge-minions <poe1|poe2> <pins.toml> <install> \
-                  <data-src> <game-data.json> | merge-boss-skills <poe1|poe2> <pins.toml> \
-                  <install> <data-src> <game-data.json> | merge-extracted-tables <poe1|poe2> \
+                  <poe1|poe2> <pins.toml> <install> <game-data.json> | merge-extracted-runes \
+                  poe2 <pins.toml> <install> <game-data.json> | merge-minions <poe1|poe2> \
+                  <pins.toml> <install> <data-src> <game-data.json> | merge-boss-skills \
+                  <poe1|poe2> <pins.toml> <install> <data-src> <game-data.json> | \
+                  merge-extracted-tables <poe1|poe2> \
                   <pins.toml> <install> <game-data.json> | build-uniques <poe1|poe2> <data-src> \
                   <pins.toml> <install> <tree.json> <mods.json> <extracted-dir> <game-data.json> | \
                   export-assets <poe1|poe2> <pob-src> <raw-assets.json> <out-assets-dir> \
@@ -338,11 +347,11 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <out-timeless-dir> | check-timeless <Content.ggpk or Steam folder> \
                   <client-build> <data.json> <committed-timeless-dir> \
                   <committed-game-data.json> <scratch-dir> | export-display <poe1|poe2> \
-                  <pins.toml> <data-src> <out.json> | merge-rule-constants <poe1|poe2> \
-                  <data-src> <misc.json> <constants.json> | merge-rule-tables <poe1|poe2> \
-                  <data-src> <mods.json> <misc.json> <game-data.json> | merge-item-affixes \
-                  <poe1|poe2> <data-src> <mods.json> <extracted-dir> <game-data.json> | \
-                  merge-melee-skills <extracted-dir> <game-data.json>"
+                  <pins.toml> <data-src> <out.json> | export-constants <poe1|poe2> <pins.toml> \
+                  <Content.ggpk or Steam folder> <data-src> <out.json> | merge-rule-tables \
+                  <poe1|poe2> <data-src> <mods.json> <misc.json> <game-data.json> | \
+                  merge-item-affixes <poe1|poe2> <data-src> <mods.json> <extracted-dir> \
+                  <game-data.json> | merge-melee-skills <extracted-dir> <game-data.json>"
                 .to_owned(),
         ),
     }

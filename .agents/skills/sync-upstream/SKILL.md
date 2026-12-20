@@ -74,8 +74,37 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    alternate tree. Add the new version to `tree_art` of the game as `<version>=<tag>`: the tag
    of `tree_art_repo` (GGG's passive tree export) that upstream `TreeData/<version>/` came from.
    Compare the sheets of upstream with the `assets/` of the tag; it can be a patch tag, such as
-   `3.29.1` for `3_29`. A ruthless or alternate tree has no tag. Then update:
+   `3.29.1` for `3_29`. The PoE 1 ruthless and alternate variants use the base version's tag.
+   Make sure the tags cover `target_tree`. Then update:
    - `crates/pob-data-gen/src/lib.rs` (`default_tree_version`; a test compares it with the pins)
+
+#### Port and verify passive tree changes
+
+1. Diff these files between the old and new pins:
+   - PoE 1 `fix_ascendancy_positions.py`. Port changes to anchors and extra nodes to
+     `data-src/poe1/tree/ascendancies.toml`. Port changes to tag stripping and group placement to
+     `crates/pob-data-gen/src/tree/export/poe1/`.
+   - PoE 2 `src/Export/Scripts/passivetree_ggg.lua`. Port changes to
+     `crates/pob-data-gen/src/tree/export/poe2/`. The exporter reads placement distances from the
+     `Ascendancy` table of the pinned PoE 2 client.
+   - Both games' `src/Classes/PassiveTree.lua`. Port changes to tree conversion to the matching game
+     under `crates/pob-data-gen/src/tree/export/`. Update the shared graph code there for
+     game-neutral edge rules.
+2. Export the tagged trees to a scratch directory:
+
+   ```sh
+   mise exec -- cargo build --release --locked -p pob-data-gen --features game-files
+   tree_out="$(mktemp -d)"
+   mise exec -- tools/data-gen/export_tree.sh poe1 "$tree_out"
+   mise exec -- tools/data-gen/export_tree.sh poe2 "$tree_out" "<pinned PoE 2 install>"
+   ```
+
+3. Use `target/release/pob-data-gen compare-json <reference.json> <export.json>` to compare each
+   tagged export with the same version's committed bundle. Review changes against the pinned
+   upstream `src/TreeData/<version>/tree.lua` and the changes you ported. For a new version,
+   verify its node IDs, stats, choices, links, and ascendancy positions against that upstream
+   tree. Check that the exports include both target trees and all tagged PoE 1 variants in
+   `trees`. Verify that the full export leaves the frozen tree bundles byte-identical.
 
 ### 3. Re-export game data and verify exporters
 

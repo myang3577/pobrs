@@ -1,0 +1,79 @@
+{
+  "classes": [
+    {
+      "name": "Witch",
+      "base_str": 7,
+      "base_dex": 7,
+      "base_int": 15,
+      "ascendancies": [
+        { "id": "Witch3", "name": "Lich", "offsetX": 0, "offsetY": 1332, "overridePairs": [] },
+        { "id": "Witch3b", "name": "Abyssal Lich", "offsetX": 0, "offsetY": 1332 }
+      ],
+      "overridePairs": { "120": 900 }
+    }
+  ],
+  "groups": {
+    "1": { "x": 20, "y": 0, "orbits": [0], "nodes": ["100"] },
+    "2": { "x": 20, "y": 20, "orbits": [0, 1], "nodes": ["120", "121", "122"] },
+    "3": { "x": 200, "y": 0, "orbits": [0], "nodes": ["130"] }
+  },
+  "nodes": {
+    "100": {
+      "id": "WitchStart",
+      "name": "Witch",
+      "group": 1,
+      "orbit": 0,
+      "orbitIndex": 0,
+      "classStartIndex": [0],
+      "out": ["120"],
+      "in": []
+    },
+    "120": {
+      "id": "Choice",
+      "name": "Choice",
+      "group": 2,
+      "orbit": 0,
+      "orbitIndex": 0,
+      "isMultipleChoiceVariant": true,
+      "variantEffects": [{ "effect": 900 }],
+      "out": ["122"],
+      "in": [],
+      "connections": [{ "to": "122", "orbit": 0 }]
+    },
+    "121": {
+      "id": "ChoicePassive",
+      "name": "Choice Passive",
+      "group": 2,
+      "orbit": 1,
+      "orbitIndex": 0,
+      "unlockConstraint": { "nodes": [900] },
+      "out": ["120"],
+      "in": []
+    },
+    "122": {
+      "id": "Effect",
+      "group": 2,
+      "orbit": 0,
+      "orbitIndex": 0,
+      "isMastery": true,
+      "activeEffectImage": "effect.png",
+      "unlockConstraint": { "nodes": [121, 999] },
+      "out": [],
+      "in": []
+    },
+    "130": {
+      "id": "LichStart",
+      "name": "Lich",
+      "group": 3,
+      "orbit": 0,
+      "orbitIndex": 0,
+      "ascendancyId": "Witch3",
+      "isAscendancyStart": true,
+      "out": [],
+      "in": []
+    }
+  },
+  "skillOverrides": {
+    "900": { "name": "[Spirit]", "icon": "spirit.png", "stats": ["+10 to [Spirit]"] }
+  }
+}

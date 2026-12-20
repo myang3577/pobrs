@@ -1,0 +1,11 @@
+{
+  "id": "ImplantedGems",
+  "name": "Implanted Gems",
+  "group": 2,
+  "orbit": 0,
+  "orbitIndex": 0,
+  "isMultipleChoiceVariant": true,
+  "variantEffectsRenamed": [{ "effect": 900 }],
+  "out": [],
+  "in": []
+}

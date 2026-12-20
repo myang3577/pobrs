@@ -10,7 +10,11 @@ tools/bench/compare_luajit.sh --corpus <pobrs-parity> --data <data_dir> \
 ```
 
 The data directory must include recipe-bearing tree exports for the build versions and the PoE 1
-timeless LUT files. Use `tools/data-gen/export_tree.sh` to refresh trees with missing recipes.
+timeless LUT files. Copy missing frozen trees from the committed `data/` at the `pobrs` revision
+used for the benchmark. For example, restore the frozen PoE 2 `0_5` tree with
+`git show "$benchmark_rev:data/tree-poe2-0_5.json" > "$benchmark_data/tree-poe2-0_5.json"`,
+where `benchmark_rev` is that revision and `benchmark_data` is the benchmark data directory.
+Use `tools/data-gen/export_tree.sh` to regenerate trees covered by the pinned GGG tags.
 
 - LuaJIT runs in the `pobrs-lua-parity` Docker image on a Linux VM. `pobrs` runs natively on macOS.
   The full-suite peak RSS comes from `VmHWM` inside the container and `/usr/bin/time -l` on the host.

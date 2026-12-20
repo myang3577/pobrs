@@ -305,7 +305,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   skill type tables of `Data/Global.lua` (`global.toml`), and the global stat map of
   `Data/SkillStatMap.lua` (`skill_stat_map.json`, in the shape of the `skill_stat_map` key). They
   are export-time inputs. The `extract/skills/rules/` module of `pob-data-gen` reads them. The
-  skill export runs the templates. `merge-skill-stat-map` writes into `constants-<game>.json`.
+  skill export runs the templates. `export-constants` writes the stat map into
+  `constants-<game>.json`.
   A sync ports the upstream changes into them by hand.
 - **Hand-written rule tables**: pobrs owns the hand-written tables of upstream in `data-src/<game>/`
   (see `data-src/README.md`): the configuration options, the display lists of the sidebar and the
@@ -338,29 +339,29 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods`
   (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2
   `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json`. The
-  Lua constants export reads `misc`, the Lua trade export reads `currency_names`, and the game
-  data export reads `misc` and the others in Rust. `merge-extracted-bases` writes the bases before
-  `merge-rule-tables`, which reads them. `merge-extracted-runes` writes the `PoE` 2 runes. Both
-  fail when the pins do not extract their table, because the game install is the only source.
-  `merge-item-affixes` builds `item_affixes`, `mod_scalability`, and the `PoE` 2
-  `planner_mod_order` from the modifier pools, `master_mods`, `essence`, `liquid_emotions`, and
-  `data-src/poe1/drop_only.toml`. `merge-melee-skills` resolves the `PoE` 2 weapon and equipment
-  skills to the gems of the bundle. The stat descriptions have no Lua export:
-  `merge-extracted-tables` extracts the scopes that the skills of the bundle use. The `minions`
-  and `boss_skills` tables also have no Lua export: `merge-minions` combines the hand-written
-  directives in `data-src/<game>/minions/` with the game tables, `.ot`
-  object templates, and `data-src/<game>/skill_stat_map.json`, and `merge-boss-skills` extracts
-  `PoE` 1 `boss_skills` from the game install with `data-src/poe1/boss_skills.json` and reads
-  `PoE` 2 `boss_skills` directly from `data-src/poe2/boss_skills.json`. The `skills` table
-  replaces upstream `Data/Gems.lua` and `Data/Skills/*.lua`: `pob-data-gen
-  prepare-extracted-skills` runs the directives of the skill templates of
-  `data-src/<game>/skills/` (upstream `src/Export/Skills/*.txt`) on the game tables, as upstream
-  `Export/Scripts/skills.lua` does, and writes the same Lua files. It also writes the flag and
-  skill type tables of `data-src/<game>/global.toml` as `Global.lua`, in place of upstream
-  `Data/Global.lua`. The game data and asset exports load them through `export_skills.lua`
-  (`SKILL_DATA_DIR`). Data parity encodes
-  upstream's files and the written files with the same encoder and compares each gem, skill,
-  level, stat set, and stat set level. `task data:parity` compares each extracted table field
+  Lua trade export reads `currency_names`, and the game data export reads the others in Rust.
+  `merge-extracted-bases` writes the bases before `merge-rule-tables`, which reads them.
+  `merge-extracted-runes` writes the `PoE` 2 runes. Both fail when the pins do not extract their
+  table, because the game install is the only source. `merge-item-affixes` builds `item_affixes`,
+  `mod_scalability`, and the `PoE` 2 `planner_mod_order` from the modifier pools, `master_mods`,
+  `essence`, `liquid_emotions`, and `data-src/poe1/drop_only.toml`. `merge-melee-skills` resolves
+  the `PoE` 2 weapon and equipment skills to the gems of the bundle. `pob-data-gen
+  export-constants` writes `constants-<game>.json` with no Lua: the `misc` table, the stat map of
+  `skill_stat_map.json`, and the constants of `constants.toml`. The stat descriptions have no Lua
+  export: `merge-extracted-tables` extracts the scopes that the skills of the bundle use. The
+  `minions` and `boss_skills` tables also have no Lua export: `merge-minions` combines the
+  hand-written directives in `data-src/<game>/minions/` with the game tables, `.ot` object
+  templates, and `data-src/<game>/skill_stat_map.json`, and `merge-boss-skills` extracts `PoE` 1
+  `boss_skills` from the game install with `data-src/poe1/boss_skills.json` and reads `PoE` 2
+  `boss_skills` directly from `data-src/poe2/boss_skills.json`. The `skills` table replaces
+  upstream `Data/Gems.lua` and `Data/Skills/*.lua`: `pob-data-gen prepare-extracted-skills` runs
+  the directives of the skill templates of `data-src/<game>/skills/` (upstream
+  `src/Export/Skills/*.txt`) on the game tables, as upstream `Export/Scripts/skills.lua` does, and
+  writes the same Lua files. It also writes the flag and skill type tables of
+  `data-src/<game>/global.toml` as `Global.lua`, in place of upstream `Data/Global.lua`. The game
+  data and asset exports load them through `export_skills.lua` (`SKILL_DATA_DIR`). Data parity
+  encodes upstream's files and the written files with the same encoder and compares each gem,
+  skill, level, stat set, and stat set level. `task data:parity` compares each extracted table field
   by field against upstream's Lua export. It also checks `legion`, but the export keeps upstream's
   `LegionPassives.lua`, because the committed timeless jewel tables index its rows. The ledger in
   `crates/pob-data-gen/ledger/` records the reason, the stable row ID (for stat descriptions, the
@@ -398,6 +399,10 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   - `task export:timeless` replaces the committed tables and index. Run it only on the owner's
     decision. It fails on a mismatch with `legion`. It swaps the table folder and the bundle
     together, so the tables and the index always come from the same run.
+- **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for the versions in
+  `tree_art` and their listed PoE 1 variants. PoE 1 applies the ascendancy anchors and extra passives
+  from `data-src/poe1/tree/`. PoE 2 reads ascendancy placement distances from the pinned local
+  client. Historical bundles without a matching tag stay frozen in `data/`.
 - **Tree art from GGG's tree exports**: `task export:data` downloads the tree sheets and their
   rectangles from GGG's passive tree exports: `grindinggear/skilltree-export` for PoE 1 and
   `grindinggear/poe2-skilltree-export` for PoE 2. `tree_art` in `docs/upstream-pins.toml` records

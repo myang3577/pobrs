@@ -11,6 +11,8 @@ mod misc;
 mod runes;
 mod viscera;
 
+pub(crate) use self::misc::{Misc, extract as extract_misc};
+
 use pob_core::Game;
 use pob_game_files::DatTable;
 use serde::Serialize;
@@ -83,7 +85,7 @@ fn json(table: &impl Serialize) -> Result<Value, String> {
 
 /// A number as Lua writes it with `tostring`: 14 significant digits. Upstream writes these numbers
 /// into its `Data/*.lua` files.
-fn lua_number(value: f64) -> f64 {
+pub(crate) fn lua_number(value: f64) -> f64 {
     format!("{value:.13e}").parse().unwrap_or(value)
 }
 

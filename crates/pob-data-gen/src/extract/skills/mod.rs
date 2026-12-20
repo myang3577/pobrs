@@ -18,6 +18,8 @@ mod template;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use self::rules::StatMap;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -28,7 +30,7 @@ use serde::Serialize;
 use self::dat::Dat;
 use self::poe1::Poe1Skills;
 use self::poe2::Poe2Skills;
-use self::rules::{GlobalTables, StatMap, templates_dir, validate_directives, validate_references};
+use self::rules::{GlobalTables, templates_dir, validate_directives, validate_references};
 use self::template::{Directives, process_template};
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, OpenInstall};

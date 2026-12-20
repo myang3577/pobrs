@@ -91,8 +91,8 @@ fn run_export_data_file(
 }
 
 /// `prepare-extracted-data-files`: writes `<table>.json` to `out_dir` for each pinned data file
-/// table that the constants and trade exports and the game data merges read. The runes go into the
-/// bundle in `merge-extracted-runes`.
+/// table that the trade export and the game data merges read. The runes go into the bundle in
+/// `merge-extracted-runes`.
 fn run_prepare_data_files(
     game: Game,
     pin: &Pin,

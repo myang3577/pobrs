@@ -15,18 +15,20 @@ use crate::extract::tables::{col_int, col_key, col_key_list, col_str, decode_utf
 /// The keys of upstream `Data/Misc.lua` that the constants and game data exports read.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct Misc {
-    character_constants: BTreeMap<String, Json>,
-    monster_constants: BTreeMap<String, Json>,
-    game_constants: BTreeMap<String, f64>,
-    gold_respec_prices: Vec<f64>,
+pub(crate) struct Misc {
+    /// Numbers, and `true` or `false`, by stat id.
+    pub(crate) character_constants: BTreeMap<String, Json>,
+    /// Numbers, and `true` or `false`, by stat id.
+    pub(crate) monster_constants: BTreeMap<String, Json>,
+    pub(crate) game_constants: BTreeMap<String, f64>,
+    pub(crate) gold_respec_prices: Vec<f64>,
     /// The per-level tables, such as `monsterLifeTable`.
     #[serde(flatten)]
-    tables: BTreeMap<&'static str, Vec<f64>>,
+    pub(crate) tables: BTreeMap<&'static str, Vec<f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    player_minion_intrinsic_stats: Option<BTreeMap<String, f64>>,
+    pub(crate) player_minion_intrinsic_stats: Option<BTreeMap<String, f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    inevitable_crit_damage_bonus_per_reroll: Option<f64>,
+    pub(crate) inevitable_crit_damage_bonus_per_reroll: Option<f64>,
 }
 
 /// `DefaultMonsterStats` columns and the tables of `Data/Misc.lua` that list them by level.
@@ -62,7 +64,7 @@ const POE2_MONSTER_COLUMNS: [(&str, &str); 10] = [
 const INEVITABLE_CRIT_STAT: &str =
     "oracle_hits_eventually_crit_with_critical_strike_multiplier_+%_final_per_failed_roll";
 
-pub(super) fn extract(install: &OpenInstall) -> Result<Misc, String> {
+pub(crate) fn extract(install: &OpenInstall) -> Result<Misc, String> {
     let game = install.game;
     let table = |name| read_table(install, name);
     let monster_stats = table("DefaultMonsterStats")?;
