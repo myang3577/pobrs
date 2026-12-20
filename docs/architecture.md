@@ -300,6 +300,13 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   development runs, and packages use this copy. Re-export it during a data sync, which uses the
   pinned upstream checkouts, Docker, Lua, both local game installs, and GGG's tree exports (a
   network download). The full parity corpus stays in `pobrs-parity`.
+- **Hand-written rule tables**: pobrs owns the hand-written tables of upstream in `data-src/<game>/`
+  (see `data-src/README.md`): the configuration options, the display lists of the sidebar and the
+  Calcs tab, the constants of `data.misc` and `data.highPrecisionMods`, and small item and jewel
+  maps. They are export-time inputs. The `rule_tables` module of `pob-data-gen` reads them and
+  writes `display-<game>.json`, the hand-written constants of `constants-<game>.json`, and their
+  keys of `game-data-<game>.json`. Only the `PoE` 1 drop-only modifiers go through the Lua export
+  of the item affixes, as JSON. A sync ports the upstream changes into them by hand.
 - **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
   stat and the value range per item category of each mod), the pseudo stats of
   `Data/TradeSiteStats.lua`, and the currency names (`currency_names`, from the game files). The

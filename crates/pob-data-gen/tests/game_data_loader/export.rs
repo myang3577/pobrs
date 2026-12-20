@@ -41,7 +41,7 @@ fi
         &release.join("pob-data-gen"),
         r#"#!/bin/bash
 case "$1" in
-  merge-runes|merge-uniques) exit 0;;
+  merge-runes|merge-uniques|merge-rule-tables|prepare-drop-only-mods) exit 0;;
   prepare-extracted-*|merge-extracted-tables) exec "$EXPORT_TEST_BIN" "$@";;
   *) exit 1;;
 esac
