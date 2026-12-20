@@ -1,9 +1,12 @@
 //! Fixtures of the tests: small graphs, art with loaded sheets, and scenes.
 
 use std::error::Error;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
+use pob_data_gen::tree::atlas::AtlasTreeData;
 use serde_json::{Value, json};
 
 use crate::art::TreeArt;
@@ -91,4 +94,42 @@ pub(crate) fn scene<'a>(
         pointer,
         ring_clock: 0.0,
     }
+}
+
+/// The committed game data.
+fn data_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data")
+}
+
+/// The committed Standard Atlas tree of [`VERSION`].
+pub(crate) fn atlas_tree() -> Result<&'static AtlasTreeData, Box<dyn Error>> {
+    static TREE: OnceLock<Result<AtlasTreeData, String>> = OnceLock::new();
+    TREE.get_or_init(|| {
+        AtlasTreeData::from_path(&data_dir().join(format!("atlas-poe1-{VERSION}.json")))
+    })
+    .as_ref()
+    .map_err(|err| err.clone().into())
+}
+
+/// The committed Atlas art of [`VERSION`], with each image loaded at its size on disk.
+pub(crate) fn atlas_art() -> Result<&'static TreeArt, Box<dyn Error>> {
+    static ART: OnceLock<Result<TreeArt, String>> = OnceLock::new();
+    ART.get_or_init(|| load_atlas_art().map_err(|err| err.to_string()))
+        .as_ref()
+        .map_err(|err| err.clone().into())
+}
+
+fn load_atlas_art() -> Result<TreeArt, Box<dyn Error>> {
+    let assets = data_dir().join("assets/poe1");
+    let manifest = GameAssetManifest::from_path(&assets.join("manifest.json"))?;
+    let mut art = TreeArt::atlas(&manifest, VERSION).ok_or("the manifest has no Atlas art")?;
+    let images: Vec<_> = art
+        .images()
+        .map(|(id, path)| (id, path.to_owned()))
+        .collect();
+    for (id, path) in images {
+        let (width, height) = image::image_dimensions(assets.join(path))?;
+        art.set_loaded(id, Size::new(f64::from(width), f64::from(height)));
+    }
+    Ok(art)
 }

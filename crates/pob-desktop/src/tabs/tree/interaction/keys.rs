@@ -6,7 +6,7 @@ use pob_tree_model::search::MatchStep;
 
 use super::node_copy::format_node_copy;
 use crate::tabs::tree::TreeTab;
-use crate::tabs::tree::view::{PAN_STEP, SHIFT_ZOOM_STEPS};
+use crate::tabs::tree::canvas::view::{PAN_STEP, SHIFT_ZOOM_STEPS};
 
 /// Key context of the focused tree canvas.
 pub const TREE_CONTEXT: &str = "TreeCanvas";

@@ -1,5 +1,6 @@
-//! The art of each tree version, which the trees of all windows and tabs share, so that each
-//! image decodes once while some tree uses it. The art of a version that no tree uses is freed.
+//! The art of each tree version, character or Atlas, which the trees of all windows and tabs
+//! share, so that each image decodes once while some tree uses it. The art of a version that no
+//! tree uses is freed.
 
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
@@ -9,6 +10,7 @@ use pob_session::SessionError;
 use pob_session::assets::AssetStore;
 use pob_tree_model::art::{ImageId, TreeArt};
 use pob_tree_model::geometry::Size;
+use pob_tree_model::layout::TreeKind;
 use rustc_hash::FxHashMap;
 
 use super::ArtPixmaps;
@@ -52,10 +54,13 @@ impl HeldArt {
     }
 }
 
+/// A tree version: its game, its kind, and the version, such as `3_30`.
+type VersionKey = (Game, TreeKind, String);
+
 /// The art of each tree version that a tree of the process uses.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct TreeArtCache {
-    versions: Arc<Mutex<FxHashMap<(Game, String), HeldArt>>>,
+    versions: Arc<Mutex<FxHashMap<VersionKey, HeldArt>>>,
 }
 
 impl Global for TreeArtCache {}
@@ -72,15 +77,40 @@ impl TreeArtCache {
         game: Game,
         version: &str,
     ) -> Result<VersionArt, SessionError> {
+        self.art_of(assets, (game, TreeKind::Character), version)
+    }
+
+    /// The art of `PoE` 1 Atlas tree `version`, read from `assets` when no tree uses it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the `PoE` 1 asset manifest cannot be read.
+    pub(crate) fn atlas_art(
+        &self,
+        assets: &AssetStore,
+        version: &str,
+    ) -> Result<VersionArt, SessionError> {
+        self.art_of(assets, (Game::Poe1, TreeKind::Atlas), version)
+    }
+
+    fn art_of(
+        &self,
+        assets: &AssetStore,
+        (game, kind): (Game, TreeKind),
+        version: &str,
+    ) -> Result<VersionArt, SessionError> {
         // Two trees that read a version at the same time share one art.
         let mut versions = self.versions.lock().unwrap_or_else(PoisonError::into_inner);
-        let key = (game, version.to_owned());
+        let key = (game, kind, version.to_owned());
         if let Some(found) = versions.get(&key).and_then(HeldArt::upgrade) {
             return Ok(found);
         }
         versions.retain(|_, held| held.pixmaps.strong_count() > 0);
         let manifest = assets.game_asset_manifest(game)?;
-        let mut art = manifest.and_then(|manifest| TreeArt::new(&manifest, version));
+        let mut art = manifest.and_then(|manifest| match kind {
+            TreeKind::Character => TreeArt::new(&manifest, version),
+            TreeKind::Atlas => TreeArt::atlas(&manifest, version),
+        });
         let pixmaps = art
             .as_mut()
             .map_or_else(ArtPixmaps::default, |art| art_pixmaps(assets, art));

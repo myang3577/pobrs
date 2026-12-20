@@ -1,6 +1,7 @@
 //! The passive tree as a positioned graph: nodes, edges, orbit arcs, and the art placed on it.
 
 mod ascendancies;
+mod atlas;
 mod backgrounds;
 mod build;
 mod choices;
@@ -15,11 +16,13 @@ use pob_data_gen::tree::{NodeOverlay, VariantRequirement};
 use rustc_hash::FxHashMap;
 
 pub use self::ascendancies::{Ascendancy, AscendancyOwner};
+pub use self::atlas::AtlasLayout;
 pub use self::backgrounds::{ClassBackground, GroupBackground, ImageNode};
 pub use self::choices::NodeTextOverride;
 pub use self::cluster::ClusterGraph;
 use crate::geometry::Point;
 use crate::hit_test::NodeGrid;
+use crate::radii::NodeRadii;
 
 /// The class of a node, which picks its shape and art.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -175,6 +178,15 @@ pub struct Edge {
     pub arc: Option<OrbitArc>,
 }
 
+/// The kind of a passive tree, which picks its art.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TreeKind {
+    /// The passive tree of a character.
+    Character,
+    /// The `PoE` 1 Atlas passive tree.
+    Atlas,
+}
+
 /// The art of a tree version that does not change with the build.
 #[derive(Debug, Default, PartialEq)]
 struct TreeArtLayout {
@@ -183,6 +195,8 @@ struct TreeArtLayout {
     class_backgrounds: Vec<ClassBackground>,
     image_nodes: Vec<ImageNode>,
     ascendancies: Vec<Ascendancy>,
+    /// The parts of an Atlas tree. `None` for a character tree.
+    atlas: Option<AtlasLayout>,
 }
 
 /// The positioned graph of a passive tree, with indexes for lookups by node id.
@@ -245,6 +259,33 @@ impl TreeGraph {
     #[must_use]
     pub fn version(&self) -> &str {
         &self.art.version
+    }
+
+    /// The kind of the tree.
+    #[must_use]
+    pub fn kind(&self) -> TreeKind {
+        if self.art.atlas.is_some() {
+            TreeKind::Atlas
+        } else {
+            TreeKind::Character
+        }
+    }
+
+    /// The parts of an Atlas tree. `None` for a character tree.
+    #[must_use]
+    pub fn atlas(&self) -> Option<&AtlasLayout> {
+        self.art.atlas.as_ref()
+    }
+
+    /// The radius of `node` in tree units of `radii`. An Atlas gateway is as large as a
+    /// keystone.
+    #[must_use]
+    pub fn node_radius(&self, radii: &NodeRadii, node: &GraphNode) -> f64 {
+        if self.atlas().is_some_and(|atlas| atlas.is_gateway(node.id)) {
+            radii.keystone
+        } else {
+            radii.of(node.kind)
+        }
     }
 
     /// The nodes, in tree order.

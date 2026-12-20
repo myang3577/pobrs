@@ -15,7 +15,7 @@ use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::choices::{ChoiceModalAccess, ModalContext};
 use crate::tabs::tree::interaction::keys::{TREE_CONTEXT, TREE_KEY_HELP};
 use crate::tabs::tree::toolbar::{ToolbarControls, render_search_footer, render_toolbar};
-use crate::tabs::tree::{EMPTY_TEXT, TreeTab, frame};
+use crate::tabs::tree::{EMPTY_TEXT, TreeTab, canvas as tree_canvas};
 use crate::widgets::context_menu::object_menu;
 
 impl TreeTab {
@@ -252,7 +252,7 @@ impl TreeTab {
                             this.update(cx, |tab, cx| tab.prepare_frame(bounds, window, cx))
                         },
                         move |bounds, frame, window, cx| {
-                            frame::paint(&paint_this, bounds, frame, window, cx);
+                            tree_canvas::paint(&paint_this, bounds, frame, window, cx);
                         },
                     )
                     .size_full(),

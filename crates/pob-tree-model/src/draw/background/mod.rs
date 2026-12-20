@@ -1,6 +1,7 @@
-//! The art under the edges: the background tile, the class and ascendancy art, the group
-//! backgrounds, and the art of the image-only nodes.
+//! The art under the edges: the background tile, the class and ascendancy art or the Atlas
+//! background, the group backgrounds, and the art of the image-only nodes.
 
+mod atlas;
 mod class_art;
 #[cfg(test)]
 mod tests;
@@ -27,9 +28,10 @@ pub(super) fn push_background(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
     if let Some(tile) = art.background_tile(frame.camera) {
         out.push(DrawItem::Tile(tile));
     }
-    match art.game() {
-        Game::Poe1 => class_art::push_poe1_class_art(out, frame, art),
-        Game::Poe2 => class_art::push_poe2_class_art(out, frame, art),
+    match (frame.graph.atlas(), art.game()) {
+        (Some(layout), _) => atlas::push_atlas_background(out, frame, art, layout),
+        (None, Game::Poe1) => class_art::push_poe1_class_art(out, frame, art),
+        (None, Game::Poe2) => class_art::push_poe2_class_art(out, frame, art),
     }
     for group in frame.graph.group_backgrounds() {
         push_group_background(out, frame, art, group);

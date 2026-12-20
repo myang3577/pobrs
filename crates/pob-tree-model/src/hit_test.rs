@@ -87,14 +87,16 @@ pub struct HitQuery<'a> {
 
 impl TreeGraph {
     /// The node nearest to the pointer, when the pointer is on or near it. Of equally near
-    /// nodes, the first in graph order wins.
+    /// nodes, the first in graph order wins. The start node and the mastery markers of the
+    /// Atlas are never under the pointer.
     #[must_use]
     pub fn node_at(&self, query: &HitQuery<'_>) -> Option<&GraphNode> {
         let world = query.camera.unproject(query.point);
         let min_reach = MIN_GRAB_PX / query.camera.scale;
-        let reach_of = |node: &GraphNode| query.radii.of(node.kind).max(min_reach);
+        let reach_of = |node: &GraphNode| self.node_radius(&query.radii, node).max(min_reach);
         let distance = |node: &GraphNode| {
             if (query.skip_class_starts && node.is_class_start())
+                || self.atlas().is_some_and(|atlas| atlas.is_inert(node.id))
                 || !is_hit_target(node.id, query.locked, query.allocated)
             {
                 return None;

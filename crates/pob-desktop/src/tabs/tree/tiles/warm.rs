@@ -14,9 +14,9 @@ use pob_tree_model::scene::{PointerMarks, TreeScene};
 use rustc_hash::FxHashSet;
 
 use super::job::SceneParts;
+use crate::tabs::tree::canvas::view::node_bounds;
 use crate::tabs::tree::model::{BuildTree, TreeData};
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
-use crate::tabs::tree::view::node_bounds;
 
 /// The tree units around the nodes that the art covers, such as the class backgrounds.
 const ART_MARGIN: f64 = 5000.0;

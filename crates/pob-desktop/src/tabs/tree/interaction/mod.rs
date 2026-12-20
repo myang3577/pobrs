@@ -23,10 +23,11 @@ use pob_tree_model::path::{Trace, is_tracing};
 use pob_tree_model::radii::NodeRadii;
 
 use super::TreeTab;
-use super::view::{CLICK_ZOOM, pinch_zoom_factor, wheel_zoom_factor};
+use super::canvas::view::{CLICK_ZOOM, pinch_zoom_factor, wheel_zoom_factor};
+use super::canvas::view_point;
 
 /// A press that moves less than this many pixels is a click.
-const CLICK_SLOP: f64 = 4.0;
+pub(crate) const CLICK_SLOP: f64 = 4.0;
 /// The pixels of one line of a line-based wheel.
 const WHEEL_LINE: f32 = 24.0;
 
@@ -97,8 +98,7 @@ const fn is_modified(modifiers: Modifiers) -> bool {
 impl TreeTab {
     /// The view point of a window position.
     fn local(&self, position: gpui::Point<Pixels>) -> Point {
-        let at = position - self.pointer.origin;
-        Point::new(f64::from(at.x), f64::from(at.y))
+        view_point(self.pointer.origin, position)
     }
 
     pub(crate) fn update_modifiers(&mut self, modifiers: Modifiers, cx: &mut Context<Self>) {
@@ -210,22 +210,9 @@ impl TreeTab {
         if self.has_open_modal() {
             return;
         }
-        let delta = event.delta.pixel_delta(px(WHEEL_LINE));
-        // On macOS AppKit translates Shift+vertical-wheel into horizontal delta.x.
-        let dy = if delta.y != px(0.0) {
-            delta.y
-        } else if event.modifiers.shift && delta.x != px(0.0) {
-            delta.x
-        } else {
-            return;
-        };
-        self.socket_popover.close();
-        let at = self.local(event.position);
-        let factor = wheel_zoom_factor(-f64::from(dy), event.modifiers.shift);
-        self.view.update(|camera| camera.zoom_at(factor, at));
-        self.on_camera_changed(cx);
-        self.set_hover(None, cx);
-        cx.notify();
+        if let Some(factor) = scroll_zoom_factor(event) {
+            self.zoom_about(factor, event.position, cx);
+        }
     }
 
     /// Zooms about the center of a trackpad pinch.
@@ -233,11 +220,15 @@ impl TreeTab {
         if self.has_open_modal() {
             return;
         }
-        let Some(factor) = pinch_zoom_factor(event.delta) else {
-            return;
-        };
+        if let Some(factor) = pinch_zoom_factor(event.delta) {
+            self.zoom_about(factor, event.position, cx);
+        }
+    }
+
+    /// Zooms by `factor` about the window `position`.
+    fn zoom_about(&mut self, factor: f64, position: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         self.socket_popover.close();
-        let at = self.local(event.position);
+        let at = self.local(position);
         self.view.update(|camera| camera.zoom_at(factor, at));
         self.on_camera_changed(cx);
         self.set_hover(None, cx);
@@ -273,6 +264,20 @@ impl TreeTab {
             })
             .map(|node| node.id)
     }
+}
+
+/// The zoom factor of a wheel or trackpad scroll. `None` when it does not move up or down.
+pub(crate) fn scroll_zoom_factor(event: &ScrollEvent) -> Option<f64> {
+    let delta = event.delta.pixel_delta(px(WHEEL_LINE));
+    // On macOS AppKit translates Shift+vertical-wheel into horizontal delta.x.
+    let dy = if delta.y != px(0.0) {
+        delta.y
+    } else if event.modifiers.shift && delta.x != px(0.0) {
+        delta.x
+    } else {
+        return None;
+    };
+    Some(wheel_zoom_factor(-f64::from(dy), event.modifiers.shift))
 }
 
 fn classify_press(at: Point, button: MouseButton, modified: bool, shift: bool) -> Option<Press> {

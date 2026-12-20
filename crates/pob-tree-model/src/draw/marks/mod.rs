@@ -52,7 +52,7 @@ impl RingStyle<'_> {
 fn ring_around(frame: &Frame<'_>, id: u32, gap: f64, min: f64) -> Option<(Point, f64)> {
     let node = frame.graph.node(id)?;
     let center = frame.project(node.position);
-    let radius = (frame.radii.of(node.kind) * frame.camera.scale + gap).max(min);
+    let radius = (frame.node_radius(node) * frame.camera.scale + gap).max(min);
     (!is_offscreen(center, radius, frame.size)).then_some((center, radius))
 }
 
