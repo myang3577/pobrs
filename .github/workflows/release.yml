@@ -33,6 +33,8 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+    env:
+      CARGO_PACKAGER_VERSION: 0.11.8
     strategy:
       fail-fast: false
       matrix:
@@ -56,12 +58,35 @@ jobs:
         with:
           cache: false
           install_args: rust task
+      # Only runs on main save the two caches. A run on main restores only caches that runs on main
+      # saved, so other branches and pull requests cannot change what a release restores.
+      - name: Cache the release build of the dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Fetch Cargo dependencies
         shell: bash
         run: cargo fetch --locked
+      - name: Restore cargo-packager
+        id: cargo-packager-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-packager*
+          key: cargo-packager-${{ env.CARGO_PACKAGER_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Install cargo-packager
+        if: steps.cargo-packager-cache.outputs.cache-hit != 'true'
         shell: bash
-        run: cargo install cargo-packager --version "=0.11.8" --locked
+        run: cargo install cargo-packager --version "=$CARGO_PACKAGER_VERSION" --locked
+      - name: Save cargo-packager
+        if: >-
+          steps.cargo-packager-cache.outputs.cache-hit != 'true'
+          && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-packager*
+          key: ${{ steps.cargo-packager-cache.outputs.cache-primary-key }}
       - name: Build desktop release package
         shell: bash
         run: task package

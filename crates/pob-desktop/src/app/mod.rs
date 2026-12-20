@@ -206,7 +206,7 @@ impl DesktopApp {
         compare: &Entity<CompareTab>,
         opened_link: &Entity<OpenedLinkImport>,
         cx: &mut Context<Self>,
-    ) -> [Subscription; 7] {
+    ) -> [Subscription; 8] {
         [
             cx.observe(config, |_, _, cx| cx.notify()),
             cx.observe(import, |_, _, cx| cx.notify()),
@@ -215,6 +215,7 @@ impl DesktopApp {
             cx.observe(compare, |_, _, cx| cx.notify()),
             cx.observe(opened_link, |_, _, cx| cx.notify()),
             cx.observe_global::<Toasts>(|_, cx| cx.notify()),
+            Self::observe_updates(cx),
         ]
     }
 
