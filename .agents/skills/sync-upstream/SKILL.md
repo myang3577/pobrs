@@ -57,6 +57,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    - **Hand-written rule tables**: the upstream sources of the table in `data-src/README.md`
      (`Modules/ConfigOptions.lua`, `Modules/BuildDisplayStats.lua`, `Modules/CalcSections.lua`,
      `Modules/Data.lua`, and the small `Data/` maps).
+   - **Trade query mod generator**: `src/Classes/TradeQueryGenerator.lua` and
+     `src/Classes/TradeHelpers.lua` of both games, and the `tradeHashes` code of PoE 2
+     `src/Export/Scripts/mods.lua` and `src/Export/Scripts/soulcores.lua` (see step 3).
    - **Hard-coded item table rules**: diff the upstream sources of the rules in
      `crates/pob-data-gen/src/game_data/item_tables/` (`RUNE_INFLUENCES` and the Time-Lost jewel
      radius prefix of `PoE` 2 `src/Modules/Data.lua`, and the planner normalization of
@@ -150,6 +153,40 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
        modifier of `src/Modules/ConfigOptions.lua`, and `src/Data/BossSkills.lua` between
        `<pin>..<target>` and port any hand-written directive changes into
        `data-src/<game>/minions/` and `data-src/<game>/boss_skills.json` before re-exporting.
+   - **Trade query mods** (`data/trade-<game>.json`):
+     - Diff these upstream files between `<pin>..<target>` and port their changes to the Rust
+       generator in `crates/pob-data-gen/src/extract/data_files/trade/`:
+       - `src/Classes/TradeQueryGenerator.lua` of PoE 1 to `poe1/`, and of PoE 2 to `poe2/`
+         (categories and masks in `categories.rs`, special cases and line matching in
+         `rules.rs`, mod sources in `sources.rs`, and the source order in `mod.rs`).
+       - `swapInverse` of `src/Classes/TradeHelpers.lua` to `rules.rs` of the same game.
+       - The `tradeHashes` code of PoE 2 `src/Export/Scripts/mods.lua` to
+         `crates/pob-data-gen/src/extract/mods/pools.rs`, and of
+         `src/Export/Scripts/soulcores.lua` to `crates/pob-data-gen/src/extract/data_files/runes.rs`.
+       - The drop-only mod lists of PoE 1 `src/Data/IncursionDropOnly.lua` and
+         `src/Data/DelveDropOnly.lua` to `data-src/poe1/drop_only.toml`.
+     - Add a unit test in `trade/tests/` for each changed rule.
+     - Run `mise exec -- task data:parity`. It runs the export with upstream's
+       `Data/TradeSiteStats.lua` as the API input and compares the query mods with upstream's
+       `Data/QueryMods.lua` by mod group and trade stat id. Record each verified client or upstream
+       difference with its reason in `crates/pob-data-gen/ledger/<game>/trade.txt`. Remove the
+       entries that no longer differ.
+     - Export both games to a scratch directory against the live trade API and compare each file
+       with the committed one:
+
+       ```sh
+       mise exec -- cargo build --release --locked -p pob-data-gen --features game-files
+       trade_out="$(mktemp -d)"
+       mise exec -- tools/data-gen/export_trade.sh poe1 "$trade_out" "<PoE 1 install>"
+       mise exec -- tools/data-gen/export_trade.sh poe2 "$trade_out" "<PoE 2 install>"
+       target/release/pob-data-gen compare-json data/trade-poe1.json "$trade_out/trade-poe1.json"
+       target/release/pob-data-gen compare-json data/trade-poe2.json "$trade_out/trade-poe2.json"
+       ```
+
+       Explain each difference: a ported generator change, a client change, or a GGG API text
+       change. The export fails when the API lacks a required stat category or when a modifier,
+       pool, or base that the generator needs is missing. Fix the generator or
+       `data-src/poe1/drop_only.toml` for the new client instead of skipping the input.
 2. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in
    `crates/pob-data-gen/schemas/`:
 
