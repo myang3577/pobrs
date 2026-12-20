@@ -14,6 +14,9 @@ mod jewels;
 mod mod_pools;
 mod rare_like;
 
+#[cfg(feature = "game-files")]
+pub(crate) use jewels::encode_legion_source;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -97,6 +100,7 @@ fn merge_rule_tables(
     let abyss_notable_names = match game {
         Game::Poe1 => {
             items::merge_poe1(&dir, mods, &mut bundle)?;
+            bundle.insert("timeless_index".to_owned(), jewels::timeless_index(&dir)?);
             jewels::abyss_notable_names(&dir)?
         }
         Game::Poe2 => {
@@ -106,13 +110,9 @@ fn merge_rule_tables(
             Map::new()
         }
     };
-    let legion = bundle
-        .get_mut("legion")
-        .and_then(Value::as_object_mut)
-        .ok_or_else(|| format!("{} has no legion object", data_path.display()))?;
-    legion.insert(
-        "abyss_notable_names".to_owned(),
-        Value::Object(abyss_notable_names),
+    bundle.insert(
+        "legion".to_owned(),
+        jewels::legion(&dir, abyss_notable_names)?,
     );
     write_sorted(data_path, Value::Object(bundle))?;
     Ok(summary)

@@ -181,8 +181,8 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    the asset export reads the UI art (and the PoE 2 gem art) from the same installs. Both installs
    must match the pinned `client_build`. The export also downloads the `tree_art` tags from
    GitHub. Run `mise exec -- task data:parity` to check extracted tables (and `legion`, which the
-   export still takes from upstream's Lua so that it matches the timeless jewel tables) against
-   upstream. The `skills` table runs the directives of the skill templates of
+   export keeps frozen in `data-src/<game>/timeless/legion.json` so that it matches the timeless
+   jewel tables) against upstream. The `skills` table runs the directives of the skill templates of
    `data-src/<game>/skills/` on the game tables, so port the template changes of the new pin first
    (step 1). A `#skill` or `#set` that the client no longer has fails the export, as upstream's
    script does: remove or rename it in the template.
@@ -200,20 +200,34 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    of the summary.
 
 5. Compare the PoE 1 timeless jewel tables that the port generates from the PoE 1 install and
-   GGG's tree export of `target_tree` with the committed tables (`data/timeless/`, upstream's) and
-   their node index:
+   GGG's tree export of `target_tree` with the committed tables (`data/timeless/`) and their node
+   index (no upstream checkout is needed):
 
    ```sh
-   mise exec -- task check:timeless POB1_DIR=<path-to-PathOfBuilding>
+   mise exec -- task check:timeless
    ```
 
    It writes into a scratch folder and changes no committed file. Report the `differing_cells` of
    each table and the `comparison.index` differences (`size`, `resized`, `local_ids_changed`) in
-   the sync PR. Report each entry of `legion_id_mismatches` too: there, upstream's Legion data or
-   `TIMELESS_ADDITIONS` is behind the client, and `task export:timeless` would fail.
+   the sync PR. Report each entry of `legion_id_mismatches` too: there, the frozen
+   `data-src/poe1/timeless/legion.json` or `TIMELESS_ADDITIONS` is behind the client, and
+   `task export:timeless` would fail.
 
-   Do not run `task export:timeless` in a sync. It replaces the committed tables and index, and
-   the parity goldens use upstream's tables. Regenerating needs the owner's decision.
+   Do not run `task export:legion` or `task export:timeless` in a sync unless upstream regenerated
+   its tables and the owner approves. Then, instead of copying upstream files, run these steps in
+   this order:
+
+   1. `mise exec -- task export:legion` writes the Legion passives of both installs into
+      `data-src/<game>/timeless/legion.json` (the `extract_legion` that `task data:parity` checks
+      against upstream).
+   2. `mise exec -- task export:timeless` reads `data-src/poe1/timeless/legion.json` and writes
+      `data/timeless/*.zip`, `data-src/poe1/timeless/timeless_index.json`, and `timeless_index` in
+      `data/game-data-poe1.json`.
+   3. `mise exec -- task export:data` (with `POB1_DIR` and `POB2_DIR`) writes the new `legion`
+      into both bundles.
+
+   Both tasks write the `data-src` files in the `oxfmt` layout, so `task lint` passes without
+   `task format`.
 
 6. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
    with the pinned bundles. An upstream schema change can drop entries without an exporter error.

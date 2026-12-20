@@ -28,6 +28,8 @@ Each game has its own folder (`poe1/`, `poe2/`).
 | `display.json`                        | `Modules/BuildDisplayStats.lua`, `Modules/CalcSections.lua`                                               | `display-<game>.json`                                                            |
 | `constants.toml`                      | `data.misc`, `data.highPrecisionMods` of `Modules/Data.lua`                                               | `misc_constants`, `high_precision_mods` of `constants-<game>.json`               |
 | `poe1/abyss_notable_names.toml`       | `Data/TimelessJewelData/AbyssNotableNames.lua`                                                            | `legion.abyss_notable_names`                                                     |
+| `timeless/legion.json`                | `Data/TimelessJewelData/LegionPassives.lua`                                                               | `legion.nodes` and `legion.additions` of `game-data-<game>.json`                 |
+| `poe1/timeless/timeless_index.json`   | `Data/TimelessJewelData/NodeIndexMapping.lua`                                                             | `timeless_index` of `game-data-poe1.json`                                        |
 | `poe1/crucible.toml`                  | `data.casterTagCrucibleUniques`, `data.minionTagCrucibleUniques`                                          | `crucible.caster_uniques`, `crucible.minion_uniques`                             |
 | `poe1/drop_only.toml`                 | `Data/DelveDropOnly.lua`, `Data/IncursionDropOnly.lua`                                                    | the `delve` and `incursion` sources of `item_affixes`                            |
 | `poe1/rare_like_uniques.toml`         | the `validBases` of `data.rareLikeUniques`                                                                | `unique_valid_bases`                                                             |
@@ -107,6 +109,22 @@ the export puts in the number of `constants.toml`.
 - `poe1/foulborn.toml`: Foulborn unique modifier mutations (`unique -> original_mod_id ->
   mutated_mod_id`).
 
+### Timeless jewel tables
+
+`timeless/legion.json` (`poe1/` and `poe2/`) and `poe1/timeless/timeless_index.json` hold the
+frozen `legion` (without `abyss_notable_names`) and `timeless_index` bundle keys matching the
+committed `data/timeless/*.zip` tables. `task export:data` reads them directly without an upstream
+checkout. When upstream regenerates its timeless tables (with the owner's decision), run these
+steps in this order:
+
+1. `task export:legion` writes the Legion passives of both game installs into
+   `timeless/legion.json`.
+2. `task export:timeless` reads `poe1/timeless/legion.json` and writes `data/timeless/*.zip`,
+   `poe1/timeless/timeless_index.json`, and `timeless_index` in `data/game-data-poe1.json`.
+3. `task export:data` writes the new `legion` into both bundles.
+
+Both tasks write the files in the `oxfmt` layout, so `task lint` passes without `task format`.
+
 ## How the files were made
 
 A one-time converter (not in the repository) wrote the files from the pinned commits:
@@ -137,6 +155,9 @@ A one-time converter (not in the repository) wrote the files from the pinned com
    text and converting `ModFoulbornMap.jsonc` and the small rule tables into TOML.
    `poe2/uniques/special/keystones.toml` takes its keystone list from `data.keystones` in PoE 2
    `src/Modules/Data.lua`.
+9. `timeless/legion.json` and `poe1/timeless/timeless_index.json` hold the frozen `legion`
+   (`nodes`, `additions`) and `timeless_index` keys of the committed `data/game-data-<game>.json`
+   bundles.
 
 The export of each output matched the committed `data/` file after the conversion.
 
