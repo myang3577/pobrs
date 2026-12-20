@@ -104,7 +104,7 @@ pub fn run_data_parity(game: Game, args: [&str; 5]) -> Result<(Value, Option<Str
     Ok(parity_summary(&report))
 }
 
-pub(super) fn parity_summary(report: &DataParityReport) -> (Value, Option<String>) {
+pub(in crate::extract) fn parity_summary(report: &DataParityReport) -> (Value, Option<String>) {
     let summary = json!({
         "game": report.game,
         "table": report.table,
