@@ -15,7 +15,7 @@ use crate::extract::tables::{
 const JEWEL_BASES: [&str; 4] = ["Ruby", "Sapphire", "Emerald", "Diamond"];
 const AFFIX_TYPES: [&str; 2] = ["Prefix", "Suffix"];
 
-/// One Liquid Emotion entry with the fields read by `export_craft_sources.lua`.
+/// One Liquid Emotion entry with the fields that `game_data/item_tables/craft_sources.rs` reads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct LiquidEmotionEntry {
     /// Display name (`BaseItemTypes.Name`).

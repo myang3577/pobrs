@@ -57,6 +57,10 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    - **Hand-written rule tables**: the upstream sources of the table in `data-src/README.md`
      (`Modules/ConfigOptions.lua`, `Modules/BuildDisplayStats.lua`, `Modules/CalcSections.lua`,
      `Modules/Data.lua`, and the small `Data/` maps).
+   - **Hard-coded item table rules**: diff the upstream sources of the rules in
+     `crates/pob-data-gen/src/game_data/item_tables/` (`RUNE_INFLUENCES` and the Time-Lost jewel
+     radius prefix of `PoE` 2 `src/Modules/Data.lua`, and the planner normalization of
+     `src/Classes/Item.lua`) and port their changes.
 6. Report the summary (old pin, target SHA, changed areas, tree version change) and continue.
 
 ### 2. Update upstream checkouts and pins
