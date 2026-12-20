@@ -4,7 +4,7 @@ use std::path::Path;
 
 use pob_data_gen::assets::game_files::GameInstall;
 use pob_data_gen::assets::poe1_ui_files;
-use pob_game_files::testing::spec_lua;
+use pob_game_files::SpecSchema;
 
 use super::game_install::{
     UI_TEXTURE, ui_file_images, ui_images_text, ui_texture, write_game_install,
@@ -23,5 +23,11 @@ pub(crate) fn write_poe1_install(dir: &Path) -> Result<GameInstall, String> {
         ),
         (UI_TEXTURE.to_owned(), ui_texture()),
     ];
-    write_game_install(dir, "Path of Exile", CLIENT_BUILD, &spec_lua(&[]), &files)
+    write_game_install(
+        dir,
+        "Path of Exile",
+        CLIENT_BUILD,
+        SpecSchema::from_tables(&[]),
+        &files,
+    )
 }

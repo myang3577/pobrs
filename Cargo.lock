@@ -4628,6 +4628,8 @@ version = "0.1.0"
 dependencies = [
  "oozextract",
  "pob-game-files",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 

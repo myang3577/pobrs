@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use super::data_parity::mods::check_mods_parity;
 use super::mods::cli::{read_mods_table, run_export_mods};
 use crate::assets::export::replace_file_atomic;
+use crate::assets::game_files::{GameInstall, convert_spec_lua_to_json};
 use crate::extract::bases::{BasesConfig, BasesSummary, extract_bases};
 use crate::extract::data_parity::{DataParityReport, check_bases_parity};
 use crate::extract::pins::{ExtractedTable, game_pin, parse_pins};
@@ -32,15 +33,12 @@ fn to_json(summary: &impl serde::Serialize) -> Result<Value, String> {
 pub fn run_export_bases(
     game: Game,
     install: &str,
-    spec: &str,
     client_build: &str,
     out_path: &str,
 ) -> Result<Value, String> {
     let extracted = extract_bases(&BasesConfig {
         game,
-        install: PathBuf::from(install),
-        spec: PathBuf::from(spec),
-        client_build: parse_build(client_build)?,
+        install: GameInstall::vendored(PathBuf::from(install), parse_build(client_build)?),
     })?;
     let mut encoded = serde_json::to_value(&extracted.bases)
         .map_err(|err| format!("failed to encode bases: {err}"))?;
@@ -60,20 +58,11 @@ pub fn run_export_bases(
 /// # Errors
 ///
 /// Returns an error if reading game files, upstream JSON, or the ledger fails.
-pub fn run_data_parity(game: Game, args: [&str; 6]) -> Result<(Value, Option<String>), String> {
-    let [
-        install,
-        spec,
-        client_build,
-        upstream_path,
-        ledger_dir,
-        repo_root,
-    ] = args;
+pub fn run_data_parity(game: Game, args: [&str; 5]) -> Result<(Value, Option<String>), String> {
+    let [install, client_build, upstream_path, ledger_dir, repo_root] = args;
     let extracted = extract_bases(&BasesConfig {
         game,
-        install: PathBuf::from(install),
-        spec: PathBuf::from(spec),
-        client_build: parse_build(client_build)?,
+        install: GameInstall::vendored(PathBuf::from(install), parse_build(client_build)?),
     })?;
     let upstream_bytes =
         fs::read(upstream_path).map_err(|err| format!("failed to read {upstream_path}: {err}"))?;
@@ -155,7 +144,6 @@ fn merge_extracted_tables(
     game: Game,
     pins_path: &str,
     install: &str,
-    spec: &str,
     data_path: &Path,
 ) -> Result<Value, String> {
     let pins = read_pins(pins_path)?;
@@ -164,9 +152,7 @@ fn merge_extracted_tables(
     if let Some(client_build) = pin.extracted_build(table) {
         let extracted = extract_bases(&BasesConfig {
             game,
-            install: PathBuf::from(install),
-            spec: PathBuf::from(spec),
-            client_build,
+            install: GameInstall::vendored(PathBuf::from(install), client_build),
         })?;
         if extracted.bases.is_empty() {
             return Err(format!("no base item extracted for {game}"));
@@ -198,25 +184,31 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
         other => Err(format!("unknown game '{other}' (expected poe1 or poe2)")),
     };
     match args {
-        [cmd, game, install, spec, client_build, out_path] if cmd == "export-bases" => {
-            Some(parse_game(game).and_then(|g| {
-                Ok((
-                    run_export_bases(g, install, spec, client_build, out_path)?,
-                    None,
-                ))
-            }))
-        }
-        [cmd, game, install, spec, client_build, out_path] if cmd == "export-mods" => {
+        [cmd, spec_lua, out_json] if cmd == "convert-schema" => Some(
+            convert_spec_lua_to_json(Path::new(spec_lua), Path::new(out_json)).map(
+                |(table_count, column_count)| {
+                    (
+                        json!({ "table_count": table_count, "column_count": column_count }),
+                        None,
+                    )
+                },
+            ),
+        ),
+        [cmd, game, install, client_build, out_path] if cmd == "export-bases" => Some(
+            parse_game(game)
+                .and_then(|g| Ok((run_export_bases(g, install, client_build, out_path)?, None))),
+        ),
+        [cmd, game, install, client_build, out_path] if cmd == "export-mods" => {
             Some(parse_game(game).and_then(|game| {
-                run_export_mods(game, install, spec, parse_build(client_build)?, out_path)
+                run_export_mods(game, install, parse_build(client_build)?, out_path)
             }))
         }
-        [cmd, game, pins, install, spec, out_path] if cmd == "prepare-extracted-mods" => {
+        [cmd, game, pins, install, out_path] if cmd == "prepare-extracted-mods" => {
             Some(parse_game(game).and_then(|game| {
                 let pins = read_pins(pins)?;
                 let pin = game_pin(&pins, game)?;
                 match pin.extracted_build(ExtractedTable::Mods) {
-                    Some(build) => run_export_mods(game, install, spec, build, out_path),
+                    Some(build) => run_export_mods(game, install, build, out_path),
                     None => Ok((
                         json!({ "game": game, "table": "mods", "source": "upstream" }),
                         None,
@@ -239,24 +231,16 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
         [cmd, data, bases] if cmd == "merge-bases" => {
             Some(run_merge_bases(Path::new(data), Path::new(bases)).map(|val| (val, None)))
         }
-        [cmd, game, pins, install, spec, data] if cmd == "merge-extracted-tables" => {
+        [cmd, game, pins, install, data] if cmd == "merge-extracted-tables" => {
             Some(parse_game(game).and_then(|game| {
-                merge_extracted_tables(game, pins, install, spec, Path::new(data))
+                merge_extracted_tables(game, pins, install, Path::new(data))
                     .map(|value| (value, None))
             }))
         }
-        [
-            cmd,
-            game,
-            install,
-            spec,
-            client_build,
-            upstream,
-            ledger,
-            repo,
-        ] if cmd == "data-parity" => Some(parse_game(game).and_then(|g| {
-            run_data_parity(g, [install, spec, client_build, upstream, ledger, repo])
-        })),
+        [cmd, game, install, client_build, upstream, ledger, repo] if cmd == "data-parity" => Some(
+            parse_game(game)
+                .and_then(|g| run_data_parity(g, [install, client_build, upstream, ledger, repo])),
+        ),
         _ => None,
     }
 }

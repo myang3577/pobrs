@@ -1,7 +1,6 @@
 //! Shared typed `.datc64` table helpers used by game-file table extractors.
 
 use std::collections::HashMap;
-use std::path::Path;
 
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema, Value};
@@ -9,19 +8,12 @@ use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema, Value};
 use crate::assets::game_files::GameInstall;
 pub(crate) use crate::assets::game_files::{key as col_key, text as col_str};
 
-/// Opens a local game install after checking its `client_build`, and parses `spec.lua`.
+/// Opens a local game install after checking its `client_build`, and loads its `.datc64` schema.
 pub(crate) fn open_game_install(
     game: Game,
-    install: &Path,
-    spec_path: &Path,
-    expected_build: u32,
+    install: &GameInstall,
 ) -> Result<(GameFiles, SpecSchema), String> {
-    let open = GameInstall {
-        install: install.to_path_buf(),
-        spec: spec_path.to_path_buf(),
-        client_build: expected_build,
-    }
-    .open(game)?;
+    let open = install.open(game)?;
     Ok((open.files, open.schema))
 }
 

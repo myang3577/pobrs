@@ -52,8 +52,7 @@ OUT_NAME="game-data-${GAME}.json"
 STAGE="$(mktemp -d "$OUT_DIR/.game-data-${GAME}.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
-"$DATA_GEN_BIN" prepare-extracted-mods "$GAME" "$PINS_FILE" "$INSTALL" \
-  "$POB_REPO/src/Export/spec.lua" "$STAGE/mods.json"
+"$DATA_GEN_BIN" prepare-extracted-mods "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE/mods.json"
 MODS_IN=""
 if [[ -f "$STAGE/mods.json" ]]; then
   MODS_IN="/out/mods.json"
@@ -111,8 +110,7 @@ if [[ "$GAME" == "poe2" ]]; then
   "$DATA_GEN_BIN" merge-runes "$BUNDLE" "$POB_REPO/src/Data/ModRunes.lua"
 fi
 "$DATA_GEN_BIN" merge-uniques "$BUNDLE" "$STAGE/uniques.json"
-"$DATA_GEN_BIN" merge-extracted-tables "$GAME" "$PINS_FILE" "$INSTALL" \
-  "$POB_REPO/src/Export/spec.lua" "$BUNDLE"
+"$DATA_GEN_BIN" merge-extracted-tables "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
 
 if [[ "$GAME" == "poe1" ]]; then
   mkdir -p "$OUT_DIR/timeless"

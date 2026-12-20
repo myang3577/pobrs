@@ -78,20 +78,19 @@ export_reference() {
 
 check_game() {
   local game="$1" repo="$2" install="$3"
-  local client_build spec status=0
+  local client_build status=0
   client_build="$(read_pin "$game" client_build)" || return 1
-  spec="$repo/src/Export/spec.lua"
   check_pinned_checkout "$game" "$repo" || return 1
 
   if export_reference "$game" "$repo" bases; then
-    "$DATA_GEN_BIN" data-parity "$game" "$install" "$spec" "$client_build" \
+    "$DATA_GEN_BIN" data-parity "$game" "$install" "$client_build" \
       "$TMP_DIR/$game-upstream-bases.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
     status=1
   fi
 
   if export_reference "$game" "$repo" mods &&
-    "$DATA_GEN_BIN" export-mods "$game" "$install" "$spec" "$client_build" "$TMP_DIR/$game-mods.json"; then
+    "$DATA_GEN_BIN" export-mods "$game" "$install" "$client_build" "$TMP_DIR/$game-mods.json"; then
     "$DATA_GEN_BIN" data-parity-mods "$game" "$TMP_DIR/$game-mods.json" \
       "$TMP_DIR/$game-upstream-mods.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
