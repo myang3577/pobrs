@@ -2,6 +2,9 @@
 //! for every search of the app, the leagues of each realm, the currency rates, and the realm,
 //! league, and listing status that the user chose last.
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -16,6 +19,10 @@ use pob_trade::{
 
 /// Seconds between two fetches of the currency rates. The exchange has one rate an hour.
 const RATES_AGE: i64 = 61 * 60;
+
+/// Seconds after a failed fetch of the leagues before the next dialog fetches them again, so that
+/// a site that refuses requests does not get one for each dialog.
+const LEAGUES_RETRY: i64 = 30;
 
 /// A value that the app fetches from the trade site.
 #[derive(Debug, Clone)]
@@ -41,7 +48,8 @@ pub(crate) struct TradeSite {
     transport: Arc<dyn TradeTransport>,
     clock: Arc<dyn TradeClock>,
     clients: HashMap<Game, TradeClient>,
-    leagues: HashMap<Realm, Fetch<Vec<String>>>,
+    /// The leagues of each realm, with the time of the fetch.
+    leagues: HashMap<Realm, (i64, Fetch<Vec<String>>)>,
     rates: HashMap<Realm, (i64, Fetch<Arc<CurrencyRates>>)>,
     realms: HashMap<Game, Realm>,
     chosen_leagues: HashMap<Realm, String>,
@@ -53,16 +61,20 @@ impl Global for TradeSite {}
 impl TradeSite {
     /// Makes `transport` the way of the app to the trade site.
     pub(crate) fn install(transport: Arc<dyn TradeTransport>, cx: &mut App) {
-        cx.set_global(Self {
+        cx.set_global(Self::new(transport, Arc::new(SystemClock)));
+    }
+
+    fn new(transport: Arc<dyn TradeTransport>, clock: Arc<dyn TradeClock>) -> Self {
+        Self {
             transport,
-            clock: Arc::new(SystemClock),
+            clock,
             clients: HashMap::new(),
             leagues: HashMap::new(),
             rates: HashMap::new(),
             realms: HashMap::new(),
             chosen_leagues: HashMap::new(),
             status: TradeStatus::default(),
-        });
+        }
     }
 
     /// The client of `game`, or `None` when the app has no way to the trade site.
@@ -124,7 +136,8 @@ impl TradeSite {
         let fallback = || FALLBACK_LEAGUES.map(str::to_owned).to_vec();
         let state = cx
             .try_global::<Self>()
-            .and_then(|site| site.leagues.get(&realm).cloned());
+            .and_then(|site| site.leagues.get(&realm))
+            .map(|(_, state)| state.clone());
         match state {
             Some(Fetch::Ready(leagues)) => LeagueChoices {
                 leagues,
@@ -152,14 +165,30 @@ impl TradeSite {
         }
     }
 
+    /// Fetches the leagues of `realm` again if the last fetch failed at least
+    /// [`LEAGUES_RETRY`] seconds ago. A trade dialog calls it when it opens.
+    pub(crate) fn retry_leagues(realm: Realm, cx: &mut App) {
+        let Some(site) = cx.try_global::<Self>() else {
+            return;
+        };
+        let now = site.clock.now();
+        let failed = matches!(
+            site.leagues.get(&realm),
+            Some((fetched, Fetch::Failed(_))) if now - fetched >= LEAGUES_RETRY
+        );
+        if failed {
+            Self::fetch_leagues(realm, cx);
+        }
+    }
+
     /// Starts the fetch of the leagues of `realm`. `false` when the app has no trade site.
     fn fetch_leagues(realm: Realm, cx: &mut App) -> bool {
         let Some(client) = Self::client(realm.game(), cx) else {
             return false;
         };
-        cx.global_mut::<Self>()
-            .leagues
-            .insert(realm, Fetch::Loading);
+        let site = cx.global_mut::<Self>();
+        let now = site.clock.now();
+        site.leagues.insert(realm, (now, Fetch::Loading));
         let fetched = cx
             .background_executor()
             .spawn(async move { client.leagues(realm, &CancelToken::new()) });
@@ -169,7 +198,7 @@ impl TradeSite {
                 Ok(_) => Fetch::Failed("the trade site listed no league".to_owned()),
                 Err(error) => Fetch::Failed(error.to_string()),
             };
-            site.leagues.insert(realm, state);
+            site.leagues.insert(realm, (now, state));
         });
         true
     }
