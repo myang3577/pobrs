@@ -1,12 +1,13 @@
-//! Multi-column balancing for tall passive node tooltips.
+//! Multi-column balancing for tall tooltips, as upstream `Tooltip:CalculateColumns` starts a new
+//! column at a block that does not fit the view. Item cards use it too.
 
-/// Horizontal and vertical padding reserved inside the tree stage when clamping a tooltip.
+/// Horizontal and vertical padding reserved inside the view when clamping a tooltip.
 pub const TOOLTIP_PADDING: f32 = 8.0;
 const HEADER_ESTIMATE: f32 = 48.0;
 const LINE_ESTIMATE: f32 = 16.5;
 const SECTION_OVERHEAD: f32 = 9.0;
 
-/// Maximum height of a tooltip inside a stage of `stage_height`.
+/// Maximum height of a tooltip inside a view of `stage_height`.
 #[must_use]
 pub fn tooltip_max_height(stage_height: f32) -> f32 {
     (stage_height - TOOLTIP_PADDING * 2.0).max(0.0)
