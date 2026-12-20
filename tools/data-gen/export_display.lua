@@ -90,12 +90,10 @@ local function snake_case(key)
 end
 
 -- Fields that the app does not use: the layout of upstream, options that are off by default, and
--- the links from the sidebar to the breakdowns of the Calcs tab.
+-- the cells that the sidebar breakdowns skip.
 local UNUSED = {
 	bgCol = true,
 	compactValue = true,
-	ignoredSections = true,
-	modNames = true,
 	pool = true,
 	skipSideBarIndex = true,
 	textSize = true,

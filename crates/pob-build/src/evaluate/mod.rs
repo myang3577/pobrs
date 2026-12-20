@@ -99,7 +99,8 @@ pub struct UnifiedCalcOutput {
     pub minion_skill: SkillState,
     /// How the build uses the config options. Only [`evaluate_shown_build`] sets it.
     pub config_usage: Option<ConfigUsage>,
-    /// Breakdowns of the Calcs tab. Only the calculation of the Calcs tab makes them.
+    /// Breakdowns of the Calcs tab and the sidebar. Only the calculations of the Calcs tab and
+    /// [`evaluate_shown_build`] make them.
     pub breakdowns: Breakdowns,
     /// The buffs that the build exports for party members, with "Export Support" on.
     pub party_exports: Option<PartyExports>,
@@ -299,7 +300,8 @@ pub(crate) fn evaluate_summary(
 }
 
 /// Calculates like [`evaluate_build`], with what the app shows besides the stats: the skills that
-/// the player cannot pay, and how the build uses the config options. It takes more time.
+/// the player cannot pay, how the build uses the config options, and the breakdowns that the
+/// sidebar rows link to. It takes more time.
 ///
 /// # Errors
 ///
@@ -314,6 +316,7 @@ pub fn evaluate_shown_build(
             ..CalcLists::default()
         },
         config_usage: true,
+        purpose: CalcPurpose::Calcs,
         ..CalcRequest::default()
     };
     evaluate_request(doc, game_data, &request, None).map(|(output, _)| output)

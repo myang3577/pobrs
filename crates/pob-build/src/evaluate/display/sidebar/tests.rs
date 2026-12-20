@@ -24,7 +24,7 @@ fn texts(view: &SidebarView) -> Vec<(String, String)> {
         .collect()
 }
 
-pub(super) fn pairs(want: &[(&str, &str)]) -> Vec<(String, String)> {
+pub(crate) fn pairs(want: &[(&str, &str)]) -> Vec<(String, String)> {
     want.iter()
         .map(|(label, text)| ((*label).to_owned(), (*text).to_owned()))
         .collect()
@@ -187,33 +187,55 @@ fn breakdown_keys(blocks: &[Vec<SidebarRow>]) -> Vec<(String, Option<String>)> {
         .collect()
 }
 
-/// A row has the breakdown that a Calcs cell shows (`GetStatBreakdownKey`), with the prefix of
-/// the actor.
+/// A row has the breakdown key of upstream (`GetStatBreakdownKey`) with the prefix of the actor,
+/// when the calculation made a breakdown that shows something. Life has `modNames`, so it has a
+/// key without a calculated breakdown.
 #[test]
-fn rows_have_the_breakdowns_of_the_calcs_cells() -> TestResult {
-    let output =
-        UnifiedCalcOutput::poe1_stats([("Str", 10.0), ("Life", 100.0), ("Minion.Life", 50.0)]);
+fn rows_have_the_calculated_breakdowns() -> TestResult {
+    let mut output = UnifiedCalcOutput::poe1_stats([
+        ("Str", 10.0),
+        ("Life", 100.0),
+        ("FireResist", 50.0),
+        ("Minion.Life", 50.0),
+    ]);
+    let key = |name: &str, key: Option<&str>| (name.to_owned(), key.map(str::to_owned));
+    let before = view(Game::Poe1, &output)?;
+    assert_eq!(
+        breakdown_keys(&before.player),
+        [
+            key("Str", None),
+            key("Life", Some("Life")),
+            key("FireResist", None)
+        ]
+    );
+    output
+        .breakdowns
+        .set("FireResist", vec!["Total: 50%".to_owned()]);
     let shown = view(Game::Poe1, &output)?;
     assert_eq!(
         breakdown_keys(&shown.player),
         [
-            ("Str".to_owned(), None),
-            ("Life".to_owned(), Some("Life".to_owned()))
+            key("Str", None),
+            key("Life", Some("Life")),
+            key("FireResist", Some("FireResist"))
         ]
     );
     assert_eq!(
         breakdown_keys(shown.minion.as_deref().unwrap_or_default()),
-        [("Minion.Life".to_owned(), Some("Minion.Life".to_owned()))]
+        [key("Minion.Life", Some("Minion.Life"))]
     );
     Ok(())
 }
 
-/// Explicit non-empty `breakdown` keys (such as `PreEffectiveCritChance`) emit even when no Calcs
-/// cell indexes them; an explicit empty `breakdown` key emits `None`.
+/// A row of a stat with `modNames` has a breakdown without a calculated one: upstream lists the
+/// modifiers on hover. An explicit `breakdown` key needs a calculated breakdown, and an empty one
+/// with `modNames` takes the output name.
 #[test]
-fn explicit_breakdown_keys_emit_even_without_a_calcs_cell() -> TestResult {
+fn rows_with_mod_names_have_a_breakdown_without_a_calculated_one() -> TestResult {
     let mut display = pob_fixtures::display(Game::Poe1)?;
     let stats = serde_json::json!([
+        {"stat": {"stat": "Life", "label": "Total Life", "fmt": "d", "mod_names": ["Life"]}},
+        {"stat": {"stat": "Str", "label": "Strength", "fmt": "d", "mod_names": [""]}},
         {"stat": {
             "stat": "PreEffectiveCritChance",
             "label": "Crit Chance",
@@ -224,33 +246,40 @@ fn explicit_breakdown_keys_emit_even_without_a_calcs_cell() -> TestResult {
             "stat": "EffectiveSpellSuppressionChance",
             "label": "Spell Suppression Chance",
             "fmt": ".2f%%",
-            "breakdown": ""
+            "breakdown": "",
+            "mod_names": ["SpellSuppressionChance"]
         }}
     ]);
-    display.sidebar = serde_json::from_value(stats.clone())?;
-    display.minion_sidebar = serde_json::from_value(stats)?;
-    let output = UnifiedCalcOutput::poe1_stats([
+    display.sidebar = serde_json::from_value(stats)?;
+    let mut output = UnifiedCalcOutput::poe1_stats([
+        ("Life", 66.0),
+        ("Str", 32.0),
         ("PreEffectiveCritChance", 10.0),
         ("EffectiveSpellSuppressionChance", 50.0),
-        ("Minion.PreEffectiveCritChance", 15.0),
     ]);
-    let shown = sidebar_view(&display, &output, &AllocationCounts::default());
+    let keys = |output: &UnifiedCalcOutput| {
+        let shown = sidebar_view(&display, output, &AllocationCounts::default());
+        breakdown_keys(&shown.player)
+    };
+    let key = |name: &str, key: Option<&str>| (name.to_owned(), key.map(str::to_owned));
     assert_eq!(
-        breakdown_keys(&shown.player),
+        keys(&output),
         [
-            (
-                "PreEffectiveCritChance".to_owned(),
-                Some("PreEffectiveCritChance".to_owned()),
+            key("Life", Some("Life")),
+            key("Str", None),
+            key("PreEffectiveCritChance", None),
+            key(
+                "EffectiveSpellSuppressionChance",
+                Some("EffectiveSpellSuppressionChance")
             ),
-            ("EffectiveSpellSuppressionChance".to_owned(), None),
         ]
     );
+    output
+        .breakdowns
+        .set("PreEffectiveCritChance", vec!["5%".to_owned()]);
     assert_eq!(
-        breakdown_keys(shown.minion.as_deref().unwrap_or_default()),
-        [(
-            "Minion.PreEffectiveCritChance".to_owned(),
-            Some("Minion.PreEffectiveCritChance".to_owned()),
-        )]
+        keys(&output)[2],
+        key("PreEffectiveCritChance", Some("PreEffectiveCritChance"))
     );
     Ok(())
 }

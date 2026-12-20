@@ -6,8 +6,8 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModDB, ModType};
 
 use super::TestResult;
-use crate::evaluate::display::breakdown_index::breakdown_cell;
 use crate::evaluate::display::calc_sections;
+use crate::evaluate::display::sidebar::breakdown_index::breakdown_cell;
 use crate::evaluate::{CalcsSkillTarget, UnifiedCalcOutput, calcs_view, sidebar_breakdown};
 use crate::tests::game_data;
 
@@ -33,12 +33,14 @@ fn the_calcs_tab_has_the_breakdowns_of_the_calculation() -> TestResult {
 }
 
 /// Upstream shows the whole breakdown of the first Calcs cell of the breakdown of a sidebar stat
-/// (`GetSidebarBreakdown`).
+/// (`GetSidebarBreakdown`). Increased life makes the breakdown of life.
 #[test]
 fn a_sidebar_stat_shows_the_breakdown_of_its_calcs_cell() -> TestResult {
     let doc = BuildDocument::parse(
         "<PathOfBuilding><Build level=\"10\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding>",
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+         <Config><Input name=\"customMods\" string=\"10% increased maximum Life\"/></Config>\
+         </PathOfBuilding>",
     )?;
     let game_data = game_data(Game::Poe1)?;
     let life = sidebar_breakdown(&doc, &game_data, "Life")?.ok_or("no breakdown")?;
@@ -67,8 +69,8 @@ fn sidebar_breakdown_skips_gear_only_rows_for_total() -> TestResult {
     base_from_armors.cells[0].entries[0].gear_only = true;
     rows.insert(1, base_from_armors);
 
-    let cell_id = breakdown_cell(&data, "Life").ok_or("no breakdown cell")?;
-    assert_eq!(cell_id, "1.0.2.0");
+    let indexed = breakdown_cell(&data, "Life").ok_or("no breakdown cell")?;
+    assert_eq!(indexed.row.label.as_deref(), Some("Total"));
 
     let mut output = UnifiedCalcOutput::poe1_stats([("Life", 100.0)]);
     output.breakdowns.set_breakdown(
@@ -80,8 +82,8 @@ fn sidebar_breakdown_skips_gear_only_rows_for_total() -> TestResult {
     );
     let sections = calc_sections(&output, false, HashMap::new());
     let cell = sections
-        .cell_breakdown(&data, &cell_id)
-        .ok_or("no cell breakdown")?;
+        .sidebar_breakdown(&data, "Life", false)
+        .ok_or("no sidebar breakdown")?;
     assert_eq!(cell.label, "Total");
     let breakdown = cell.parts[0]
         .breakdown
@@ -129,10 +131,7 @@ fn pre_effective_crit_chance_falls_back_to_direct_breakdown() -> TestResult {
                 "gems": [],
                 "skills": [spell],
             })))?;
-        assert_eq!(
-            breakdown_cell(&game_data.display, "PreEffectiveCritChance"),
-            None
-        );
+        assert!(breakdown_cell(&game_data.display, "PreEffectiveCritChance").is_none());
         let crit = sidebar_breakdown(&doc, &game_data, "PreEffectiveCritChance")?
             .ok_or_else(|| format!("missing PreEffectiveCritChance breakdown for {game:?}"))?;
         assert_eq!(crit.parts.len(), 1);

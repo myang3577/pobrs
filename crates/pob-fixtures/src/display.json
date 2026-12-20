@@ -85,7 +85,9 @@
         "label": "Total Life",
         "fmt": "d",
         "color": "LIFE",
-        "comp_percent": true
+        "comp_percent": true,
+        "mod_names": ["Life"],
+        "ignored_sections": ["Base from Gear", "Inc. from Tree"]
       }
     },
     "gap",
@@ -276,7 +278,9 @@
         "stat": "Life",
         "label": "Total Life",
         "fmt": ".1f",
-        "color": "LIFE"
+        "color": "LIFE",
+        "mod_names": ["Life"],
+        "ignored_sections": ["Base from Gear", "Inc. from Tree"]
       }
     },
     {

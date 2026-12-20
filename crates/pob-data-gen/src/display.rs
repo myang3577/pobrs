@@ -77,15 +77,25 @@ impl DisplayData {
             .map_err(|err| format!("invalid display lists in {}: {err}", path.display()))
     }
 
-    /// Every modifier query of the cells of the Calcs tab.
+    /// Every modifier query of the cells of the Calcs tab and of the sidebar stats.
     pub fn mod_queries(&self) -> impl Iterator<Item = &ModQuery> {
-        self.calc_sections
+        let cells = self
+            .calc_sections
             .iter()
             .flat_map(|section| &section.sub_sections)
             .flat_map(|sub| &sub.rows)
             .flat_map(|row| &row.cells)
             .flat_map(|cell| &cell.entries)
-            .filter_map(|entry| entry.mods.as_ref())
+            .filter_map(|entry| entry.mods.as_ref());
+        let stats = self
+            .sidebar
+            .iter()
+            .chain(&self.minion_sidebar)
+            .filter_map(|line| match line {
+                DisplayLine::Stat(stat) => stat.mods.as_ref(),
+                _ => None,
+            });
+        cells.chain(stats)
     }
 }
 
