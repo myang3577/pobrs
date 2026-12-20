@@ -10,9 +10,7 @@ mod abyss;
 mod abyss_walk;
 mod alternates;
 mod conquest;
-#[cfg(feature = "game-files")]
 mod export;
-#[cfg(feature = "game-files")]
 mod game_tables;
 mod legion;
 mod local_ids;
@@ -20,7 +18,6 @@ mod rng;
 mod tree;
 
 pub use alternates::{AlternateAddition, AlternatePassive, AlternateTables, StatRange};
-#[cfg(feature = "game-files")]
 pub use export::{
     TimelessExportConfig, TimelessExportSummary, TimelessTableSummary, export_timeless_tables,
 };

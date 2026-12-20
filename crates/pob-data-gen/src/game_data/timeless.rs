@@ -4,6 +4,8 @@
 mod abyss;
 mod legion;
 mod lut;
+// The generator runs in the export only, like the other readers of the game files.
+#[cfg(feature = "game-files")]
 pub mod tables;
 
 use std::collections::BTreeMap;
