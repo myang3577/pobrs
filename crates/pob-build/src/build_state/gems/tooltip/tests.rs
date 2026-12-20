@@ -9,11 +9,11 @@ use crate::build_state::gems::GemPick;
 use crate::tests::game_data;
 use crate::{BuildError, BuildState};
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-const SCOPE: &str = "skill_stat_descriptions";
+pub(super) const SCOPE: &str = "skill_stat_descriptions";
 
-fn gem(name: &str, skill_id: &str, tags: &str, is_support: bool) -> Value {
+pub(super) fn gem(name: &str, skill_id: &str, tags: &str, is_support: bool) -> Value {
     json!({
         "additional_granted_effect_ids": [],
         "id": format!("Gems/{name}"), "name": name, "granted_effect_id": skill_id,
@@ -24,7 +24,7 @@ fn gem(name: &str, skill_id: &str, tags: &str, is_support: bool) -> Value {
 }
 
 /// A spell skill with a level 20 row that needs character level 70 and has `row` fields.
-fn skill(id: &str, row: &Value) -> Value {
+pub(super) fn skill(id: &str, row: &Value) -> Value {
     let mut skill = spell_skill(id, 10.0, &[], &json!([]));
     let mut level = skill["levels"][0].clone();
     level["level"] = json!(20);
@@ -52,7 +52,7 @@ fn support(id: &str, row: &Value) -> Value {
 }
 
 /// The descriptions of the fire damage and the cast speed stats.
-fn stat_descriptions() -> Value {
+pub(super) fn stat_descriptions() -> Value {
     let any = json!([null, null]);
     json!({"value_names": {}, "scopes": {SCOPE: {"parent": null,
         "stat_index": {"spell_minimum_base_fire_damage": 0, "spell_maximum_base_fire_damage": 0,
@@ -120,7 +120,7 @@ fn poe1_state() -> Result<BuildState, Box<dyn std::error::Error>> {
 }
 
 /// The lines as text: `# ` before a title, `_` around italic text, `---` for a separator.
-fn texts(lines: &[GemTooltipLine]) -> Vec<String> {
+pub(super) fn texts(lines: &[GemTooltipLine]) -> Vec<String> {
     lines
         .iter()
         .map(|line| {
@@ -135,7 +135,7 @@ fn texts(lines: &[GemTooltipLine]) -> Vec<String> {
         .collect()
 }
 
-fn color_of(lines: &[GemTooltipLine], text: &str) -> Option<GemTextColor> {
+pub(super) fn color_of(lines: &[GemTooltipLine], text: &str) -> Option<GemTextColor> {
     let line = lines
         .iter()
         .find(|line| line.spans.first().is_some_and(|s| s.text == text))?;

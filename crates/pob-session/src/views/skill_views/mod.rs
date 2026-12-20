@@ -1,6 +1,8 @@
 //! Skill group and gem view types for the desktop UI.
 
 pub mod clipboard;
+#[cfg(test)]
+mod clipboard_tests;
 pub mod count_input;
 pub mod display;
 pub mod gem_search;

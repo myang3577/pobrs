@@ -137,17 +137,18 @@ pub(in crate::calc) fn instance_stats(
 }
 
 /// Stat values of stat set `set` of `skill` at gem `level` and `quality` without other gems,
-/// items, or level bonuses: upstream `calcLib.buildSkillInstanceStats` without alternate quality.
+/// items, or level bonuses: upstream `calcLib.buildSkillInstanceStats`.
 #[must_use]
 pub fn gem_instance_stats(
     skill: &SkillDef,
     set: &StatSetDef,
     level: u32,
     quality: u32,
+    include_alt_quality: bool,
     constants: &Poe2Constants,
 ) -> BTreeMap<String, f64> {
     let base = constants.game_constants.skill_damage_base_effectiveness;
-    instance_stats(skill, set, level, quality, false, base, None)
+    instance_stats(skill, set, level, quality, include_alt_quality, base, None)
 }
 
 /// Returns the level definition of `skill` at `level`: exact match, else highest below, else first.

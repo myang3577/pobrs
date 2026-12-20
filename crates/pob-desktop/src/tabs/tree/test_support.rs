@@ -7,7 +7,7 @@ use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
 use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
-use pob_session::bundled_data::development_data_dir;
+use pob_session::settings::bundled_data::development_data_dir;
 use pob_tree_model::art::TreeArt;
 use serde_json::json;
 

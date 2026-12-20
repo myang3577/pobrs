@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::rc::Rc;
 
-use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_build::SavedKind;
 use pob_core::Game;
 use pob_desktop::actions::CopyObject;
@@ -16,7 +16,7 @@ use pob_fixtures::DesktopFixture;
 use pob_session::{BuildView, SessionError};
 
 use crate::support::new_fixture;
-use crate::{open_dirty_shell, open_shell, seed_saved_build, write_both_games};
+use crate::{click, open_dirty_shell, open_shell, seed_saved_build, write_both_games};
 
 #[expect(clippy::panic, reason = "The test edit panics on purpose.")]
 fn fail() -> Result<BuildView, SessionError> {
@@ -27,16 +27,6 @@ fn crash_message(app: &Entity<DesktopApp>, visual: &VisualTestContext) -> Option
     app.read_with(visual, |app, _| {
         app.crash().map(|crash| crash.message.clone())
     })
-}
-
-fn click(visual: &mut VisualTestContext, selector: &'static str) {
-    let _ = visual.refresh();
-    let bounds = visual.debug_bounds(selector);
-    assert!(bounds.is_some(), "{selector} shows");
-    if let Some(bounds) = bounds {
-        visual.simulate_click(bounds.center(), Modifiers::default());
-    }
-    visual.run_until_parked();
 }
 
 #[gpui::test]

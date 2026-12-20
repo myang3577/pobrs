@@ -303,6 +303,7 @@ impl DesktopApp {
             || self.crash.is_some()
             || self.pending_class_change.is_some()
             || self.pending_guard.is_some()
+            || self.session.read(cx).conversion_prompt().is_some()
             || self.dialogs.is_open()
             || self.tree.read(cx).has_open_modal()
             || self.config.read(cx).has_open_modal(cx)
@@ -364,6 +365,7 @@ impl DesktopApp {
             HeaderEvent::OpenSaveAs => self.open_save_as_dialog(window, cx),
             HeaderEvent::OpenManageLoadouts => self.open_manage_loadouts(cx),
             HeaderEvent::OpenLoadoutsHelp => self.open_loadouts_help(cx),
+            HeaderEvent::OpenSimilarBuilds => self.open_similar_builds(window, cx),
         }
     }
 
