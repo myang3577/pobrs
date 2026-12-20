@@ -7,6 +7,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use super::mods::{ModEntry, ModsFile};
+use super::text::UniqueSource;
 use crate::game_data::{GemDef, SkillDef, SkillOrigin};
 use crate::tree::{NodeKind, PassiveTreeData};
 
@@ -23,6 +24,7 @@ const LOREWEAVE_BASE_MODS: &[&str] = &[
 ];
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct KeystonesConfig {
     excluded_item_keystones: Vec<String>,
     keystones: Vec<String>,
@@ -35,7 +37,7 @@ pub(super) fn build_poe2_generated(
     skills: &[SkillDef],
     mods: &ModsFile,
     tree: &PassiveTreeData,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<UniqueSource>, String> {
     let ks_path = special_dir.join("keystones.toml");
     let ks_text = fs::read_to_string(&ks_path)
         .map_err(|err| format!("failed to read {}: {err}", ks_path.display()))?;
@@ -55,7 +57,7 @@ pub(super) fn build_poe2_generated(
         .map(|skill| (skill.id.as_str(), skill))
         .collect();
 
-    Ok(vec![
+    Ok([
         build_against_the_darkness(exclusive),
         build_from_nothing(&item_keystones),
         build_prism_of_belief(gems, &skills_by_id)?,
@@ -64,7 +66,10 @@ pub(super) fn build_poe2_generated(
         build_grip_of_kulemak(exclusive),
         build_heart_of_the_well(veiled),
         build_loreweave(exclusive),
-    ])
+    ]
+    .into_iter()
+    .map(|raw| UniqueSource::new(file!(), raw))
+    .collect())
 }
 
 /// Inserts a space between `[a-z]` and `[A-Z]` (matching Lua `gsub("([a-z])([A-Z])", "%1 %2")`).

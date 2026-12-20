@@ -80,9 +80,10 @@ pub(super) fn build_rares(
     let blocks = read_item_blocks(rares_path)?;
     let mut out = Vec::with_capacity(blocks.len());
     for block in &blocks {
-        if let Some(rare) = build_one_rare(game, block, bases, mods, scalability)? {
-            out.push(rare);
-        }
+        out.push(
+            build_one_rare(game, block, bases, mods, scalability)
+                .map_err(|err| format!("{}: {err}", rares_path.display()))?,
+        );
     }
     if out.is_empty() {
         return Err(format!(
@@ -93,7 +94,7 @@ pub(super) fn build_rares(
     Ok(out)
 }
 
-fn parse_rare_block(raw: &str) -> Option<ParsedRare> {
+fn parse_rare_block(raw: &str) -> Result<ParsedRare, String> {
     let cleaned = sanitise_text(raw);
     let lines = non_empty_lines(&cleaned);
     let mut idx = 0;
@@ -107,17 +108,20 @@ fn parse_rare_block(raw: &str) -> Option<ParsedRare> {
         idx += 1;
     }
 
+    let name = *lines
+        .get(idx)
+        .ok_or("rare or magic block has no item title")?;
     let (title, base_name_hint) = match rarity {
         Rarity::Magic => {
-            let name = (*lines.get(idx)?).to_owned();
             idx += 1;
-            (None, name)
+            (None, name.to_owned())
         }
         Rarity::Rare => {
-            let title = (*lines.get(idx)?).to_owned();
-            let base = (*lines.get(idx + 1)?).to_owned();
+            let base = *lines
+                .get(idx + 1)
+                .ok_or_else(|| format!("rare '{name}' has no base item line"))?;
             idx += 2;
-            (Some(title), base)
+            (Some(name.to_owned()), base.to_owned())
         }
     };
 
@@ -139,7 +143,7 @@ fn parse_rare_block(raw: &str) -> Option<ParsedRare> {
     for &line in &lines[idx..] {
         apply_rare_line(line, &mut parsed, &mut remaining_implicits);
     }
-    Some(parsed)
+    Ok(parsed)
 }
 
 fn apply_rare_line(line: &str, parsed: &mut ParsedRare, remaining_implicits: &mut usize) {
@@ -266,13 +270,15 @@ fn build_one_rare(
     bases: &BaseIndex<'_>,
     mods: &ModsFile,
     scalability: &ModScalability,
-) -> Result<Option<RareTemplateDef>, String> {
-    let Some(mut parsed) = parse_rare_block(raw) else {
-        return Ok(None);
-    };
-    let Some(base) = resolve_rare_base(game, &parsed, bases) else {
-        return Ok(None);
-    };
+) -> Result<RareTemplateDef, String> {
+    let mut parsed = parse_rare_block(raw)?;
+    let title = parsed.title.as_deref().unwrap_or(&parsed.base_name_hint);
+    let base = resolve_rare_base(game, &parsed, bases).ok_or_else(|| {
+        format!(
+            "template '{title}' has unknown base {:?}",
+            parsed.base_name_hint
+        )
+    })?;
 
     if parsed.implicit_lines.is_empty()
         && let Some(implicit) = &base.implicit
@@ -288,7 +294,9 @@ fn build_one_rare(
         parsed.influences = [true; 6];
     }
 
-    let pool = mods.pool(pool_name_for_base(game, base))?;
+    let pool = mods
+        .pool(pool_name_for_base(game, base))
+        .map_err(|err| format!("template '{title}': {err}"))?;
     let half_limit = match (parsed.rarity, base.item_type.as_str()) {
         (Rarity::Magic, _) => 1,
         (Rarity::Rare, "Jewel") => 2,
@@ -315,12 +323,12 @@ fn build_one_rare(
         ),
     };
 
-    Ok(Some(RareTemplateDef {
+    Ok(RareTemplateDef {
         name,
         base_name: base.name.clone(),
         item_type: base.item_type.clone(),
         raw: raw_text,
-    }))
+    })
 }
 
 fn normalise_slots(slots: &mut Vec<AffixSlot>, limit: usize, pool: &BTreeMap<String, ModEntry>) {

@@ -14,6 +14,7 @@ use super::mods::ModsFile;
 const EXCLUDED_UNIQUE: &str = "Might of the Meek";
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct FoulbornConfig {
     uniques: BTreeMap<String, BTreeMap<String, String>>,
 }

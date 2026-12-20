@@ -250,7 +250,11 @@ fn apply_alt_variant_line(line: &str, sel: &mut VariantSelection) -> bool {
 }
 
 /// Parses one raw unique item block into a normalized [`UniqueItemDef`].
-pub(super) fn parse_unique(game: Game, raw: &str, bases: &BaseIndex<'_>) -> Option<UniqueItemDef> {
+pub(super) fn parse_unique(
+    game: Game,
+    raw: &str,
+    bases: &BaseIndex<'_>,
+) -> Result<UniqueItemDef, String> {
     let cleaned = sanitise_text(raw);
     let lines = non_empty_lines(&cleaned);
     let mut title: Option<String> = None;
@@ -265,13 +269,14 @@ pub(super) fn parse_unique(game: Game, raw: &str, bases: &BaseIndex<'_>) -> Opti
             remaining.push(line);
         }
     }
-    let title = title?;
+    let title = title.ok_or("unique block has no item title")?;
+    let first_line = remaining
+        .first()
+        .ok_or_else(|| format!("unique '{title}' has no base item line"))?;
     let scanned = scan_unique_lines(&remaining, bases);
-    if scanned.base_candidates.is_empty() {
-        return None;
-    }
-
-    let base = resolve_unique_base(game, &scanned, bases)?;
+    let base = resolve_unique_base(game, &scanned, bases).ok_or_else(|| {
+        format!("unique '{title}' has no known base (first line after the title: {first_line:?})")
+    })?;
     let base_name = base.name.clone();
 
     let mut tagged_bases: Vec<&str> = Vec::new();
@@ -296,7 +301,7 @@ pub(super) fn parse_unique(game: Game, raw: &str, bases: &BaseIndex<'_>) -> Opti
     let req_level = scanned.explicit_level_req.unwrap_or(base.req_level);
     let (req_str, req_dex, req_int) = compute_attr_reqs(&title, base, &body, &scanned.sel);
 
-    Some(UniqueItemDef {
+    Ok(UniqueItemDef {
         name: title,
         base_name,
         item_type: base.item_type.clone(),
@@ -315,6 +320,7 @@ fn resolve_unique_base<'a>(
     scanned: &ScannedUnique<'_>,
     bases: &BaseIndex<'a>,
 ) -> Option<&'a BaseItemDef> {
+    scanned.base_candidates.first()?;
     let sel = &scanned.sel;
     if game == Game::Poe2 {
         if let Some(base_idx) = sel.active_base()

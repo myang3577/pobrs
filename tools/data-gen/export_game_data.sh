@@ -109,16 +109,15 @@ if [[ "$GAME" == "poe1" ]]; then
   done
 fi
 
-# Publish the bundle only after the merges and validation succeed. merge-extracted-tables writes
-# the tables of the game install and validates the whole bundle. The Lua export does not write the
-# stat descriptions, so the bundle is valid only when the pins extract them.
+# Merge the client tables before building items so they use the bases that the bundle ships.
+# Publish only after the pin and bundle validation and the item build succeed.
 BUNDLE="$STAGE/$OUT_NAME"
 if [[ "$GAME" == "poe2" ]]; then
   "$DATA_GEN_BIN" merge-runes "$BUNDLE" "$POB_REPO/src/Data/ModRunes.lua"
 fi
+"$DATA_GEN_BIN" merge-extracted-tables "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
 "$DATA_GEN_BIN" build-uniques "$GAME" "$REPO_ROOT/data-src" "$PINS_FILE" "$INSTALL" \
   "$OUT_DIR/tree-${GAME}-${TARGET_TREE}.json" "$STAGE/mods.json" "$STAGE/extracted" "$BUNDLE"
-"$DATA_GEN_BIN" merge-extracted-tables "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
 
 if [[ "$GAME" == "poe1" ]]; then
   mkdir -p "$OUT_DIR/timeless"

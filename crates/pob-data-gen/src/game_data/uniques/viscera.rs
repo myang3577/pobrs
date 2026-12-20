@@ -16,20 +16,26 @@ pub(super) fn build_viscera(
         fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
     let raw_items: Vec<String> = serde_json::from_slice(&bytes)
         .map_err(|err| format!("invalid viscera JSON in {}: {err}", path.display()))?;
-    let mut out = Vec::with_capacity(raw_items.len());
-    for raw in &raw_items {
-        if let Some(entry) = format_viscera_item(raw, bases) {
-            out.push(entry);
-        }
-    }
-    Ok(out)
+    raw_items
+        .iter()
+        .enumerate()
+        .map(|(idx, raw)| {
+            format_viscera_item(raw, bases)
+                .map_err(|err| format!("{} (item {}): {err}", path.display(), idx + 1))
+        })
+        .collect()
 }
 
-fn format_viscera_item(raw: &str, bases: &BaseIndex<'_>) -> Option<RareTemplateDef> {
+fn format_viscera_item(raw: &str, bases: &BaseIndex<'_>) -> Result<RareTemplateDef, String> {
     let cleaned = sanitise_text(raw);
     let lines = non_empty_lines(&cleaned);
-    let name = *lines.first()?;
-    let base = bases.default_by_name(lines.get(1)?)?;
+    let name = *lines.first().ok_or("Viscera block has no item title")?;
+    let base_name = *lines
+        .get(1)
+        .ok_or_else(|| format!("Viscera '{name}' has no base item line"))?;
+    let base = bases
+        .default_by_name(base_name)
+        .ok_or_else(|| format!("Viscera '{name}' has unknown base '{base_name}'"))?;
     let (count, implicit_lines) = parse_viscera_implicits(&lines[2..]);
 
     let mut out_lines = Vec::with_capacity(3 + implicit_lines.len());
@@ -38,7 +44,7 @@ fn format_viscera_item(raw: &str, bases: &BaseIndex<'_>) -> Option<RareTemplateD
     out_lines.push(format!("Implicits: {count}"));
     out_lines.extend(implicit_lines);
 
-    Some(RareTemplateDef {
+    Ok(RareTemplateDef {
         name: name.to_owned(),
         base_name: base.name.clone(),
         item_type: base.item_type.clone(),

@@ -2,6 +2,7 @@
 //! by Destiny (`Uniques/Special/WatchersEye` and `Uniques/Special/BoundByDestiny`).
 
 use std::collections::BTreeMap;
+use std::fmt::Display;
 use std::fs;
 use std::path::Path;
 
@@ -9,18 +10,85 @@ use serde::Deserialize;
 
 use super::mods::ModEntry;
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct WatchersEyeLegacyConfig {
     mods: BTreeMap<String, WatchersEyeLegacyRule>,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct WatchersEyeLegacyRule {
     version: Option<String>,
     legacy_range: Option<String>,
     rename: Option<String>,
     #[serde(default)]
     exclude: bool,
+}
+
+fn parse_legacy_config(text: &str, path: &Path) -> Result<WatchersEyeLegacyConfig, String> {
+    let config: WatchersEyeLegacyConfig =
+        toml::from_str(text).map_err(|err| format!("invalid TOML in {}: {err}", path.display()))?;
+    for (mod_id, rule) in &config.mods {
+        if let Err(err) = rule.validate() {
+            return Err(format!("{}: mod '{mod_id}': {err}", path.display()));
+        }
+    }
+    Ok(config)
+}
+
+impl WatchersEyeLegacyRule {
+    fn validate(&self) -> Result<(), &'static str> {
+        let has_legacy = self.version.is_some() || self.legacy_range.is_some();
+        match (self.exclude, has_legacy, self.rename.is_some()) {
+            (true, false, false) | (false, true, false) | (false, false, true) => (),
+            (true, _, _) => return Err("exclude cannot be combined with other fields"),
+            (false, true, true) => {
+                return Err("rename cannot be combined with version or legacy_range");
+            }
+            (false, false, false) => {
+                return Err("expected exclude, version, legacy_range, or rename");
+            }
+        }
+        if [&self.version, &self.legacy_range, &self.rename]
+            .into_iter()
+            .flatten()
+            .any(|value| value.trim().is_empty() || value.contains(['\n', '\r']))
+        {
+            return Err("version, legacy_range, and rename must each contain one nonempty line");
+        }
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct ItemVariants {
+    headers: Vec<String>,
+    modifiers: Vec<String>,
+}
+
+impl ItemVariants {
+    fn push(&mut self, header: String, lines: impl IntoIterator<Item = impl Display>) {
+        self.headers.push(header);
+        let index = self.headers.len();
+        self.modifiers.extend(
+            lines
+                .into_iter()
+                .map(|line| format!("{{variant:{index}}}{line}")),
+        );
+    }
+
+    fn finish(self, header: &str, fixed_mods: Option<&str>) -> String {
+        std::iter::once(header)
+            .chain(self.headers.iter().map(String::as_str))
+            .chain(fixed_mods)
+            .chain(self.modifiers.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
 }
 
 /// Builds Watcher's Eye, Sublime Vision, and Vorana's March from the extracted `WatchersEye` pool
@@ -31,146 +99,83 @@ pub(super) fn build_watchers_eye_group(
 ) -> Result<(String, String, String), String> {
     let legacy_text = fs::read_to_string(legacy_path)
         .map_err(|err| format!("failed to read {}: {err}", legacy_path.display()))?;
-    let legacy_cfg: WatchersEyeLegacyConfig = toml::from_str(&legacy_text)
-        .map_err(|err| format!("invalid TOML in {}: {err}", legacy_path.display()))?;
-    let legacy_rules = &legacy_cfg.mods;
+    let legacy_cfg = parse_legacy_config(&legacy_text, legacy_path)?;
 
-    let mut watchers = vec![
-        "Watcher's Eye\nPrismatic Jewel\nSource: Drops from unique{The Elder} or unique{The Elder} (Uber)\nHas Alt Variant: true\nHas Alt Variant Two: true\nSelected Variant: 5\nSelected Alt Variant: 30\nSelected Alt Variant Two: 1".to_owned(),
-        "Variant: None".to_owned(),
-    ];
-    let mut sublime = vec![
-        "Sublime Vision\nPrismatic Jewel\nShaper Item\nSource: Drops from unique{The Elder} (Uber Uber) or unique{The Shaper} (Uber)\nLimited to: 1".to_owned(),
-    ];
-    let mut vorana = vec![
-        "Vorana's March\nRunic Sabatons\nLeague: Expedition\nSource: Drops from unique{Olroth, Origin of the Fall} in normal{Expedition Logbook}\nHas Alt Variant: true\nHas Alt Variant Two: true\nHas Alt Variant Three: true\nSelected Variant: 24\nSelected Alt Variant: 10\nSelected Alt Variant Two: 11\nSelected Alt Variant Three: 13".to_owned(),
-        "Variant: None".to_owned(),
-    ];
-
-    for mod_id in pool.keys() {
-        push_variant_header(
-            mod_id,
-            legacy_rules,
-            &mut watchers,
-            &mut sublime,
-            &mut vorana,
-        );
-    }
-
-    watchers.push(
-        "Limited to: 1\n(4-6)% increased maximum Energy Shield\n(4-6)% increased maximum Life\n(4-6)% increased maximum Mana"
-            .to_owned(),
-    );
-    vorana.push(
-        "Requires Level 69, 46 Str, 46 Dex, 46 Int\nHas no Sockets\nTriggers Level 20 Summon Arbalists when Equipped\n25% increased Movement Speed"
-            .to_owned(),
-    );
-
-    let mut indexes = [2_usize, 1_usize, 2_usize];
+    let mut watchers = ItemVariants::default();
+    let mut sublime = ItemVariants::default();
+    let mut vorana = ItemVariants::default();
+    watchers.headers.push("Variant: None".to_owned());
+    vorana.headers.push("Variant: None".to_owned());
     for (mod_id, entry) in pool {
-        push_variant_mod_lines(
-            mod_id,
-            entry,
-            legacy_rules,
-            &mut indexes,
-            &mut watchers,
-            &mut sublime,
-            &mut vorana,
-        );
+        if mod_id.starts_with("SublimeVision") {
+            let name = space_upper_and_digits(&mod_id.replace("SublimeVision", ""));
+            sublime.push(format!("Variant:{name}"), &entry.lines);
+        } else if mod_id.starts_with("SummonArbalist") {
+            vorana.push(
+                format!("Variant:{}", format_vorana_variant(mod_id)),
+                &entry.lines,
+            );
+        } else {
+            push_watchers_eye_variants(&mut watchers, mod_id, entry, legacy_cfg.mods.get(mod_id));
+        }
     }
 
-    Ok((watchers.join("\n"), sublime.join("\n"), vorana.join("\n")))
+    Ok((watchers.finish(
+        "Watcher's Eye\nPrismatic Jewel\nSource: Drops from unique{The Elder} or unique{The Elder} (Uber)\nHas Alt Variant: true\nHas Alt Variant Two: true\nSelected Variant: 5\nSelected Alt Variant: 30\nSelected Alt Variant Two: 1",
+        Some("Limited to: 1\n(4-6)% increased maximum Energy Shield\n(4-6)% increased maximum Life\n(4-6)% increased maximum Mana"),
+    ), sublime.finish(
+        "Sublime Vision\nPrismatic Jewel\nShaper Item\nSource: Drops from unique{The Elder} (Uber Uber) or unique{The Shaper} (Uber)\nLimited to: 1",
+        None,
+    ), vorana.finish(
+        "Vorana's March\nRunic Sabatons\nLeague: Expedition\nSource: Drops from unique{Olroth, Origin of the Fall} in normal{Expedition Logbook}\nHas Alt Variant: true\nHas Alt Variant Two: true\nHas Alt Variant Three: true\nSelected Variant: 24\nSelected Alt Variant: 10\nSelected Alt Variant Two: 11\nSelected Alt Variant Three: 13",
+        Some("Requires Level 69, 46 Str, 46 Dex, 46 Int\nHas no Sockets\nTriggers Level 20 Summon Arbalists when Equipped\n25% increased Movement Speed"),
+    )))
 }
 
-fn push_variant_header(
+fn push_watchers_eye_variants(
+    variants: &mut ItemVariants,
     mod_id: &str,
-    legacy_rules: &BTreeMap<String, WatchersEyeLegacyRule>,
-    watchers: &mut Vec<String>,
-    sublime: &mut Vec<String>,
-    vorana: &mut Vec<String>,
-) {
-    if mod_id.starts_with("SublimeVision") {
-        let vname = space_upper_and_digits(&mod_id.replace("SublimeVision", ""));
-        sublime.push(format!("Variant:{vname}"));
-    } else if mod_id.starts_with("SummonArbalist") {
-        vorana.push(format!("Variant:{}", format_vorana_variant(mod_id)));
-    } else {
-        push_watchers_eye_variant(mod_id, legacy_rules.get(mod_id), watchers);
-    }
-}
-
-fn push_watchers_eye_variant(
-    mod_id: &str,
+    entry: &ModEntry,
     rule: Option<&WatchersEyeLegacyRule>,
-    watchers: &mut Vec<String>,
 ) {
-    let vname =
+    if rule.is_some_and(|rule| rule.exclude) {
+        return;
+    }
+    let name =
         space_upper_and_digits(&insert_aura_colon(&abbreviate_mod_id(mod_id)).replace("New", ""))
             .replace('_', "")
             .replace("E S", "ES");
     let Some(rule) = rule else {
-        watchers.push(format!("Variant:{vname}"));
+        variants.push(format!("Variant:{name}"), &entry.lines);
         return;
     };
-    if let Some(ver) = &rule.version {
-        watchers.push(format!("Variant:{vname} (Pre {ver})"));
-    }
-    if rule.legacy_range.is_some() {
-        watchers.push(format!("Variant:{vname}"));
-    }
     if let Some(rename) = &rule.rename {
-        watchers.push(format!("Variant: {rename}"));
+        variants.push(format!("Variant: {rename}"), &entry.lines);
+        return;
     }
-    let _ = rule.exclude;
-}
-
-fn push_variant_mod_lines(
-    mod_id: &str,
-    entry: &ModEntry,
-    legacy_rules: &BTreeMap<String, WatchersEyeLegacyRule>,
-    indexes: &mut [usize; 3],
-    watchers: &mut Vec<String>,
-    sublime: &mut Vec<String>,
-    vorana: &mut Vec<String>,
-) {
-    if mod_id.starts_with("SublimeVision") {
-        push_indexed_lines(sublime, indexes[1], &entry.lines);
-        indexes[1] += 1;
-    } else if mod_id.starts_with("SummonArbalist") {
-        push_indexed_lines(vorana, indexes[2], &entry.lines);
-        indexes[2] += 1;
+    let header = rule.version.as_ref().map_or_else(
+        || format!("Variant:{name}"),
+        |version| format!("Variant:{name} (Pre {version})"),
+    );
+    if let Some(range) = &rule.legacy_range {
+        variants.push(
+            header,
+            entry
+                .lines
+                .iter()
+                .map(|line| replace_parens_greedy(line, range)),
+        );
+        if rule.version.is_some() {
+            variants.push(format!("Variant:{name}"), &entry.lines);
+        }
     } else {
-        push_watchers_eye_lines(entry, legacy_rules.get(mod_id), &mut indexes[0], watchers);
+        variants.push(header, &entry.lines);
     }
 }
 
 fn push_indexed_lines(out: &mut Vec<String>, variant_idx: usize, lines: &[String]) {
     for line in lines {
         out.push(format!("{{variant:{variant_idx}}}{line}"));
-    }
-}
-
-fn push_watchers_eye_lines(
-    entry: &ModEntry,
-    rule: Option<&WatchersEyeLegacyRule>,
-    idx: &mut usize,
-    watchers: &mut Vec<String>,
-) {
-    let Some(rule) = rule else {
-        push_indexed_lines(watchers, *idx, &entry.lines);
-        *idx += 1;
-        return;
-    };
-    if let Some(legacy_range) = &rule.legacy_range {
-        for line in &entry.lines {
-            let replaced = replace_parens_greedy(line, legacy_range);
-            watchers.push(format!("{{variant:{idx}}}{replaced}"));
-        }
-        *idx += 1;
-    }
-    if rule.version.is_some() || rule.rename.is_some() {
-        push_indexed_lines(watchers, *idx, &entry.lines);
-        *idx += 1;
     }
 }
 

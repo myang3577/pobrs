@@ -15,7 +15,7 @@ use super::generated_poe1::{build_poe1_generated, load_poe1_install_data};
 use super::generated_poe2::build_poe2_generated;
 use super::mods::ModsFile;
 use super::rares::build_rares;
-use super::text::{BaseIndex, read_item_blocks};
+use super::text::{BaseIndex, UniqueSource, read_item_blocks};
 use super::unique_parse::parse_unique;
 use super::viscera::build_viscera;
 use super::{FoulbornModDef, RareTemplateDef, UniqueItemDef};
@@ -23,52 +23,8 @@ use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::GameInstall;
 use crate::extract::cli::parse_game;
 use crate::extract::pins::{game_pin, parse_pins};
-use crate::game_data::{BaseItemDef, GemDef, SkillDef};
+use crate::game_data::{BaseItemDef, GameDataBundle, GemDef, SkillDef};
 use crate::tree::PassiveTreeData;
-
-/// Static unique item file categories for `PoE` 1 (matching upstream `Data.lua` `itemTypes` +
-/// `race` + `new`).
-const POE1_UNIQUE_CATEGORIES: &[&str] = &[
-    "amulet", "axe", "belt", "body", "boots", "bow", "claw", "dagger", "fishing", "flask",
-    "gloves", "graft", "helmet", "jewel", "mace", "new", "quiver", "race", "ring", "shield",
-    "staff", "sword", "tincture", "wand",
-];
-
-/// Static unique item file categories for `PoE` 2 (matching upstream `Data.lua` `itemTypes` +
-/// `race` + `new`).
-const POE2_UNIQUE_CATEGORIES: &[&str] = &[
-    "amulet",
-    "axe",
-    "belt",
-    "body",
-    "boots",
-    "bow",
-    "claw",
-    "coin",
-    "crossbow",
-    "dagger",
-    "fishing",
-    "flail",
-    "flask",
-    "focus",
-    "gloves",
-    "helmet",
-    "incursionlimb",
-    "jewel",
-    "mace",
-    "new",
-    "quiver",
-    "race",
-    "ring",
-    "sceptre",
-    "shield",
-    "spear",
-    "staff",
-    "sword",
-    "talisman",
-    "traptool",
-    "wand",
-];
 
 /// Partial bundle fields read before writing `uniques`, `rares`, `viscera`, and `foulborn`.
 #[derive(Deserialize)]
@@ -240,32 +196,49 @@ fn run_build_uniques(args: &BuildUniquesArgs<'_>) -> Result<Value, String> {
     }))
 }
 
-fn collect_uniques(
+pub(super) fn collect_uniques(
     game: Game,
     uniques_dir: &Path,
-    generated: Vec<String>,
+    generated: Vec<UniqueSource>,
     bases: &BaseIndex<'_>,
 ) -> Result<Vec<UniqueItemDef>, String> {
-    let static_cats = match game {
-        Game::Poe1 => POE1_UNIQUE_CATEGORIES,
-        Game::Poe2 => POE2_UNIQUE_CATEGORIES,
-    };
-    let mut by_category: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-    for &cat in static_cats {
-        let path = uniques_dir.join(format!("{cat}.txt"));
-        by_category.insert(cat, read_item_blocks(&path)?);
+    let mut paths = fs::read_dir(uniques_dir)
+        .and_then(|entries| {
+            entries
+                .map(|entry| entry.map(|entry| entry.path()))
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .map_err(|err| format!("failed to list {}: {err}", uniques_dir.display()))?;
+    paths.retain(|path| path.extension().is_some_and(|ext| ext == "txt"));
+    if paths.is_empty() {
+        return Err(format!(
+            "no unique category files in {}",
+            uniques_dir.display()
+        ));
     }
-    by_category.insert("generated", generated);
+    paths.sort();
 
-    let mut uniques = Vec::new();
-    for items in by_category.values() {
-        for raw in items {
-            if let Some(unique) = parse_unique(game, raw, bases) {
-                uniques.push(unique);
-            }
-        }
+    // Keep the generated items in their original category order in the bundle.
+    let generated_path = uniques_dir.join("generated.txt");
+    let generated_position = paths.partition_point(|path| path < &generated_path);
+    let mut categories = Vec::with_capacity(paths.len() + 1);
+    for path in paths {
+        categories.push(
+            read_item_blocks(&path)?
+                .into_iter()
+                .map(|raw| UniqueSource::new(&path, raw))
+                .collect(),
+        );
     }
-    Ok(uniques)
+    categories.insert(generated_position, generated);
+    categories
+        .into_iter()
+        .flatten()
+        .map(|source| {
+            parse_unique(game, &source.raw, bases)
+                .map_err(|err| format!("{}: {err}", source.path.display()))
+        })
+        .collect()
 }
 
 fn write_tables(
@@ -306,5 +279,7 @@ fn write_tables(
     data.sort_all_objects();
     let text = serde_json::to_string(&data)
         .map_err(|err| format!("failed to serialize game data: {err}"))?;
+    serde_json::from_str::<GameDataBundle>(&text)
+        .map_err(|err| format!("invalid game data in {}: {err}", bundle_path.display()))?;
     replace_file_atomic(bundle_path, &text)
 }

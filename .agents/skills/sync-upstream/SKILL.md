@@ -73,6 +73,12 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    - Diff upstream `src/Data/Uniques/*.lua`, `src/Data/Uniques/Special/`, `src/Data/Rares.lua`, and
      `src/Data/ModFoulbornMap.jsonc` between `<pin>..<target>` and port the hunks into
      `data-src/<game>/uniques/`, `data-src/<game>/rares.txt`, and `data-src/poe1/foulborn.toml`.
+   - Diff `data.keystones` in PoE 2 `src/Modules/Data.lua` and update
+     `data-src/poe2/uniques/special/keystones.toml`.
+   - Port `src/Data/Uniques/Special/Generated.lua` changes to the special unique sources in
+     `data-src/<game>/uniques/special/` or to the generators in
+     `crates/pob-data-gen/src/game_data/uniques/` (`generated_poe1.rs`, `generated_poe2.rs`,
+     and `watchers_eye.rs`).
    - `pob-data-gen build-uniques` reads `data-src/` directly and builds the `uniques`, `rares`,
      `viscera`, and `foulborn` bundle keys in Rust without Lua.
 

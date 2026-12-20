@@ -2,9 +2,23 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::game_data::BaseItemDef;
+
+pub(super) struct UniqueSource {
+    pub(super) path: PathBuf,
+    pub(super) raw: String,
+}
+
+impl UniqueSource {
+    pub(super) fn new(path: impl Into<PathBuf>, raw: String) -> Self {
+        Self {
+            path: path.into(),
+            raw,
+        }
+    }
+}
 
 /// Returns trimmed, non-empty lines from `text`.
 pub(super) fn non_empty_lines(text: &str) -> Vec<&str> {

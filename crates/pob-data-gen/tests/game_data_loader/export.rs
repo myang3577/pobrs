@@ -41,8 +41,19 @@ fi
         &release.join("pob-data-gen"),
         r#"#!/bin/bash
 case "$1" in
-  merge-runes|build-uniques) exit 0;;
-  prepare-extracted-*|merge-extracted-tables) exec "$EXPORT_TEST_BIN" "$@";;
+  merge-runes) exit 0;;
+  build-uniques)
+    [[ -f "${9}.merged" ]] || exit 1
+    if [[ "${EXPORT_TEST_BUILD_FAILURE:-}" == yes ]]; then
+      echo 'unknown unique base' >&2
+      exit 1
+    fi
+    ;;
+  merge-extracted-tables)
+    "$EXPORT_TEST_BIN" "$@" || exit $?
+    touch "${5}.merged"
+    ;;
+  prepare-extracted-*) exec "$EXPORT_TEST_BIN" "$@";;
   *) exit 1;;
 esac
 "#,
@@ -84,7 +95,7 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
         std::iter::once(tools.clone())
             .chain(env::split_paths(&env::var_os("PATH").unwrap_or_default())),
     )?;
-    let export = || {
+    let export = |fail_build| {
         Command::new("bash")
             .arg(tools.join("export_game_data.sh"))
             .arg("poe2")
@@ -93,6 +104,7 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
             .arg(root.join("missing-install"))
             .env("PATH", &path)
             .env("EXPORT_TEST_UPSTREAM", &upstream_path)
+            .env("EXPORT_TEST_BUILD_FAILURE", fail_build)
             .env("EXPORT_TEST_BIN", env!("CARGO_BIN_EXE_pob-data-gen"))
             .output()
     };
@@ -111,7 +123,7 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
         "stat_descriptions",
     ] {
         fs::write(&pins, format!("{pin}extracted_tables = ['{table}']\n"))?;
-        let failed = export()?;
+        let failed = export("no")?;
         assert!(!failed.status.success());
         let stderr = String::from_utf8_lossy(&failed.stderr);
         assert!(stderr.contains("client build"), "{table}: {stderr}");
@@ -121,13 +133,19 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
 
     fs::write(&pins, pin)?;
     fs::write(&upstream_path, "{")?;
-    let invalid = export()?;
+    let invalid = export("no")?;
     assert!(!invalid.status.success());
     assert_eq!(fs::read_to_string(&bundle_path)?, previous);
     assert_eq!(fs::read_dir(&out)?.count(), 1);
 
     fs::write(&upstream_path, &upstream)?;
-    let success = export()?;
+    let failed_build = export("yes")?;
+    assert!(!failed_build.status.success());
+    assert!(String::from_utf8_lossy(&failed_build.stderr).contains("unknown unique base"));
+    assert_eq!(fs::read_to_string(&bundle_path)?, previous);
+    assert_eq!(fs::read_dir(&out)?.count(), 1);
+
+    let success = export("no")?;
     assert!(
         success.status.success(),
         "{}",

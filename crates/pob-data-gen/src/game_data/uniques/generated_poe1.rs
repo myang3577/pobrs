@@ -7,7 +7,7 @@ use std::path::Path;
 use pob_core::Game;
 
 use super::mods::{ModEntry, ModsFile};
-use super::text::read_item_blocks;
+use super::text::{UniqueSource, read_item_blocks};
 use super::watchers_eye::{build_bound_by_destiny, build_watchers_eye_group};
 use crate::assets::game_files::GameInstall;
 use crate::extract::tables::{col_bool, col_key, col_str, open_game_install, read_table};
@@ -89,17 +89,20 @@ pub(super) fn build_poe1_generated(
     mods: &ModsFile,
     tree: &PassiveTreeData,
     install_data: &Poe1InstallUniquesData,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<UniqueSource>, String> {
     let skills_by_id: BTreeMap<&str, &SkillDef> = skills
         .iter()
         .map(|skill| (skill.id.as_str(), skill))
         .collect();
 
+    let generated = |raw| UniqueSource::new(file!(), raw);
     let mut out = Vec::with_capacity(15);
-    out.push(build_megalomaniac(&install_data.cluster_notables));
+    out.push(generated(build_megalomaniac(
+        &install_data.cluster_notables,
+    )));
     let (shako, replica_shako) = build_shakos(gems, &skills_by_id)?;
-    out.push(shako);
-    out.push(replica_shako);
+    out.push(generated(shako));
+    out.push(generated(replica_shako));
     out.push(read_single_item(
         &special_dir.join("precursors_emblem.txt"),
     )?);
@@ -111,29 +114,30 @@ pub(super) fn build_poe1_generated(
         &special_dir.join("watchers_eye_legacy.toml"),
         mods.pool("Uniques/Special/WatchersEye")?,
     )?;
-    out.push(watchers_eye);
-    out.push(sublime_vision);
-    out.push(voranas_march);
-    out.push(build_bound_by_destiny(
-        mods.pool("Uniques/Special/BoundByDestiny")?,
-    )?);
-    out.push(build_replica_dragonfang(gems));
-    out.push(build_pearl_of_tsoatha(
+    for raw in [watchers_eye, sublime_vision, voranas_march] {
+        out.push(UniqueSource::new("watchers_eye.rs", raw));
+    }
+    out.push(UniqueSource::new(
+        "watchers_eye.rs",
+        build_bound_by_destiny(mods.pool("Uniques/Special/BoundByDestiny")?)?,
+    ));
+    out.push(generated(build_replica_dragonfang(gems)));
+    out.push(generated(build_pearl_of_tsoatha(
         &install_data.pearl_supports,
         mods.pool("ModItemExclusive")?,
-    )?);
+    )?));
 
     let (flame, flesh) = build_forbidden_jewels(tree);
-    out.push(flame);
-    out.push(flesh);
+    out.push(generated(flame));
+    out.push(generated(flesh));
     let (skin, escape) = build_keystone_items(tree);
-    out.push(skin);
-    out.push(escape);
+    out.push(generated(skin));
+    out.push(generated(escape));
 
     Ok(out)
 }
 
-fn read_single_item(path: &Path) -> Result<String, String> {
+fn read_single_item(path: &Path) -> Result<UniqueSource, String> {
     let mut blocks = read_item_blocks(path)?;
     if blocks.len() != 1 {
         return Err(format!(
@@ -142,7 +146,7 @@ fn read_single_item(path: &Path) -> Result<String, String> {
             blocks.len()
         ));
     }
-    Ok(blocks.remove(0))
+    Ok(UniqueSource::new(path, blocks.remove(0)))
 }
 
 fn mod_tag_prefix(entry: &ModEntry) -> String {

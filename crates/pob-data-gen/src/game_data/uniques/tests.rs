@@ -8,10 +8,11 @@ use std::path::PathBuf;
 use pob_core::Game;
 use pob_core::mod_scalability::ModScalability;
 
+use super::build::collect_uniques;
 use super::foulborn::build_foulborn;
 use super::mods::{ModEntry, ModsFile};
 use super::rares::build_rares;
-use super::text::{BaseIndex, parse_item_blocks, sanitise_text};
+use super::text::{BaseIndex, UniqueSource, parse_item_blocks, sanitise_text};
 use super::unique_parse::parse_unique;
 use super::viscera::build_viscera;
 use crate::game_data::{ArmorStats, BaseItemDef};
@@ -59,23 +60,92 @@ League: Harvest
 Source: Drops from boss
 +(500-700) Strength Requirement
 ";
-    let parsed = parse_unique(Game::Poe1, blunderbore, &bases);
-    assert!(parsed.is_some());
-    if let Some(u) = parsed {
-        assert_eq!(u.name, "Blunderbore");
-        assert_eq!(u.base_name, "Astral Plate");
-        assert_eq!(u.league.as_deref(), Some("Harvest"));
-        assert_eq!(u.source.as_deref(), Some("Drops from boss"));
-        assert_eq!(u.req_level, 62);
-        assert_eq!(u.req_str, 780);
-    }
+    let parsed = parse_unique(Game::Poe1, blunderbore, &bases)?;
+    assert_eq!(parsed.name, "Blunderbore");
+    assert_eq!(parsed.base_name, "Astral Plate");
+    assert_eq!(parsed.league.as_deref(), Some("Harvest"));
+    assert_eq!(parsed.source.as_deref(), Some("Drops from boss"));
+    assert_eq!(parsed.req_level, 62);
+    assert_eq!(parsed.req_str, 780);
 
     let tabula = "Tabula Rasa\nSimple Robe\nSockets: W-W-W-W-W-W\n";
-    let parsed_tabula = parse_unique(Game::Poe1, tabula, &bases);
-    assert!(parsed_tabula.is_some());
-    if let Some(u) = parsed_tabula {
-        assert_eq!((u.req_str, u.req_dex, u.req_int), (0, 0, 0));
-    }
+    let u = parse_unique(Game::Poe1, tabula, &bases)?;
+    assert_eq!((u.req_str, u.req_dex, u.req_int), (0, 0, 0));
+    Ok(())
+}
+
+#[test]
+fn discovers_unique_categories_in_bundle_order() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = pob_fixtures::DesktopFixture::new("unique_categories")?;
+    fs::write(
+        fixture.root().join("soulcore.txt"),
+        "New Category\nRuby Ring",
+    )?;
+    fs::write(
+        fixture.root().join("amulet.txt"),
+        "First Category\nRuby Ring",
+    )?;
+    let bases = [sample_base("Ruby Ring", "Ring")?];
+    let index = BaseIndex::new(&bases, &BTreeMap::new());
+    let generated = UniqueSource::new("generated_poe2.rs", "Generated Item\nRuby Ring".to_owned());
+    let uniques = collect_uniques(Game::Poe2, fixture.root(), vec![generated], &index)?;
+    let names: Vec<_> = uniques.iter().map(|item| item.name.as_str()).collect();
+    assert_eq!(names, ["First Category", "Generated Item", "New Category"]);
+    Ok(())
+}
+
+#[test]
+fn reports_source_and_item_for_unknown_or_missing_bases() -> Result<(), Box<dyn std::error::Error>>
+{
+    let fixture = pob_fixtures::DesktopFixture::new("unknown_base")?;
+    let path = fixture.root().join("ring.txt");
+    let index = BaseIndex::new(&[], &BTreeMap::new());
+    fs::write(&path, "The Lost Ring\nMissing Ring")?;
+    let unique_err = collect_uniques(Game::Poe1, fixture.root(), Vec::new(), &index)
+        .err()
+        .ok_or("accepted unknown unique base")?;
+    assert!(
+        unique_err.contains("ring.txt: unique 'The Lost Ring'"),
+        "{unique_err}"
+    );
+    assert!(unique_err.contains("Missing Ring"), "{unique_err}");
+
+    fs::write(&path, "The Lost Ring")?;
+    let unique_err = collect_uniques(Game::Poe1, fixture.root(), Vec::new(), &index)
+        .err()
+        .ok_or("accepted missing unique base")?;
+    assert!(
+        unique_err.ends_with("ring.txt: unique 'The Lost Ring' has no base item line"),
+        "{unique_err}"
+    );
+
+    let rares = fixture.root().join("rares.txt");
+    fs::write(&rares, "Rare Ring\nMissing Ring")?;
+    let rare_err = build_rares(
+        Game::Poe1,
+        &rares,
+        &index,
+        &ModsFile::default(),
+        &ModScalability::default(),
+    )
+    .err()
+    .ok_or("accepted unknown rare base")?;
+    assert!(
+        rare_err.ends_with("rares.txt: template 'Rare Ring' has unknown base \"Missing Ring\""),
+        "{rare_err}"
+    );
+
+    let viscera = fixture.root().join("viscera.json");
+    fs::write(&viscera, r#"["Witch's Head\nMissing Head"]"#)?;
+    let viscera_err = build_viscera(&viscera, &index)
+        .err()
+        .ok_or("accepted unknown viscera base")?;
+    assert!(
+        viscera_err.ends_with(
+            "viscera.json (item 1): Viscera 'Witch's Head' has unknown base 'Missing Head'"
+        ),
+        "{viscera_err}"
+    );
     Ok(())
 }
 

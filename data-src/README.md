@@ -27,6 +27,10 @@ The initial files were converted from the pinned upstream `src/Data/Uniques/*.lu
 `src/Data/Uniques/Special/{race,New,Generated}.lua`, `src/Data/Rares.lua`, and
 `src/Data/ModFoulbornMap.jsonc` files by extracting each Lua item block into blank-line-separated
 item text and converting `ModFoulbornMap.jsonc` and the small rule tables into TOML.
+`poe2/uniques/special/keystones.toml` takes its keystone list from `data.keystones` in the PoE 2
+`src/Modules/Data.lua` file.
 
 On later upstream syncs, diff the upstream files between pins and port the hunks into `data-src/`
-by hand. See `.agents/skills/sync-upstream/SKILL.md`.
+by hand. Port changes in `src/Data/Uniques/Special/Generated.lua` to the special unique sources or
+to `generated_poe1.rs`, `generated_poe2.rs`, and `watchers_eye.rs` under
+`crates/pob-data-gen/src/game_data/uniques/`. See `.agents/skills/sync-upstream/SKILL.md`.
