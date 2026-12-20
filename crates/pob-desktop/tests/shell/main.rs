@@ -4,6 +4,7 @@
 mod activity;
 mod agents;
 mod builds;
+mod crash;
 mod header_controls;
 mod help;
 #[path = "../support/keys.rs"]
@@ -15,10 +16,12 @@ mod regressions;
 mod scroll;
 mod sets;
 mod shortcuts;
+mod similar_builds;
 #[path = "../support/mod.rs"]
 mod support;
-mod unsaved_import;
-mod unsaved_prompt;
+#[path = "../support/text.rs"]
+mod text;
+mod unsaved;
 mod windows;
 
 use std::path::Path;

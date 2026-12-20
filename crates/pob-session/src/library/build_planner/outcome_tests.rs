@@ -61,10 +61,12 @@ fn loadout_export_lists_generation_failures_and_rejects_session_failures() -> Te
             errors: vec!["no build is imported".to_owned()],
         }
     );
-    let session = loadout_outcome(Err(SessionError::SessionUnavailable));
+    let session = loadout_outcome(Err(SessionError::Internal(
+        "index out of bounds".to_owned(),
+    )));
     assert_eq!(
         session.err().map(|err| err.to_string()).as_deref(),
-        Some("application session lock poisoned")
+        Some("an internal error stopped the operation: index out of bounds")
     );
     Ok(())
 }

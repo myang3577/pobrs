@@ -5,6 +5,7 @@ pub(crate) mod bars;
 mod calcs;
 pub(crate) mod config;
 mod import;
+mod item_diffs;
 mod items;
 pub(crate) mod model;
 mod skills;

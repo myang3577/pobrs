@@ -1,6 +1,9 @@
 //! The commands of the Compare tab.
 
-use pob_build::{CancelToken, ComparePowerCategories, ComparedItemPlace, LoadoutSelection};
+use pob_build::{
+    CancelToken, ComparePowerCategories, ComparedItem, ComparedItemPlace, ItemChange,
+    LoadoutSelection, WorkProgress,
+};
 
 use super::{ComparedEdit, saved_label};
 use crate::edit::config::ConfigValue;
@@ -121,7 +124,10 @@ fn the_calcs_and_the_power_report_of_a_compared_build_calculate() -> TestResult 
         support_gems: true,
         config: true,
     };
-    let report = state.compare_power_report(0, "Str", categories, &CancelToken::new())?;
+    let progress = WorkProgress::new();
+    let report =
+        state.compare_power_report(0, "Str", categories, &CancelToken::new(), &progress)?;
+    assert_eq!(progress.percent(), 100);
     let rows: Vec<_> = report
         .rows
         .iter()
@@ -202,5 +208,34 @@ fn the_same_build_has_no_calcs_differences() -> TestResult {
             .compare_calcs_differences(1, &target, &target)
             .is_err()
     );
+    Ok(())
+}
+
+#[test]
+fn node_previews_of_a_compared_build_calculate_on_that_build() -> TestResult {
+    let state = loaded_state()?;
+    state.add_compared_build(&compared_xml(), "Other")?;
+    // The active build has node 2; the compared build does not, so it allocates it.
+    let (main, alone) = state.preview_compared_nodes(0, 2, None, true, 0)?;
+    assert!(main.allocated);
+    assert!(main.deltas.iter().any(|delta| delta.stat == "Str"));
+    assert!(alone.is_some_and(|alone| alone.allocated));
+    assert!(state.preview_compared_nodes(1, 2, None, false, 0).is_err());
+    Ok(())
+}
+
+#[test]
+fn item_comparisons_of_a_compared_build_calculate_on_that_build() -> TestResult {
+    let state = loaded_state()?;
+    state.add_compared_build(&compared_xml(), "Other")?;
+    let comparisons = state.compare_compared_build_item(0, &ComparedItem::Id(1), None)?;
+    let ring = comparisons
+        .iter()
+        .find(|comparison| comparison.slot == "Ring 1")
+        .ok_or("no Ring 1 comparison")?;
+    // The compared build wears the ring, so the change takes it off.
+    assert_eq!(ring.change, ItemChange::Remove);
+    let strength = ring.deltas.iter().find(|delta| delta.stat == "Str");
+    assert_eq!(strength.map(|delta| delta.delta), Some(-20.0));
     Ok(())
 }

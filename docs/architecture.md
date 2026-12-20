@@ -69,8 +69,9 @@ flowchart TD
   `pob_session::import::TradeHttps` sends them with the HTTPS transport of build downloads. It
   sends no login and no user data.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
-  items and sets, settings, import, and visual assets. It runs on `pob-build` and lets the desktop
-  shell choose how to schedule work. One process can hold many open builds:
+  items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
+  `pob-build` and lets the desktop shell choose how to schedule work. One process can hold many
+  open builds:
   - `BuildSession` is one open build (a `BuildState`) with its views, edits, import, save, and
     load.
   - `Library` has the saved builds, shared items, and shared item sets of the user folder. All
@@ -84,14 +85,14 @@ flowchart TD
     default. The welcome window asks for it (and can import upstream builds) until
     `location.json` in the app data directory names a usable folder. The folder has `builds/`
     (both games, in folders), `shared-items/{poe1,poe2}.json`,
-    `shared-item-sets/{poe1,poe2}.json`, and `settings.json` (the last build and the build list
-    sort). A folder that has this layout is used as is. "Change folder..." in the build list
-    writes `location.json` first, then switches every session to another folder and moves no
-    file; the open builds then lose their saved build, because the new folder can have another
-    build at that path. Each window then reads the build list, shared items, and shared item sets
-    again. A pick of the current folder changes nothing. A settings file
-    that cannot be read is reported, and the app then uses the default settings and does not
-    write the file.
+    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build and the build list
+    sort), and `logs/` (the crash logs of the app). A folder that has this layout is used as
+    is. "Change folder..." in the build list writes `location.json` first, then switches every
+    session to another folder and moves no file; the open builds then lose their saved build,
+    because the new folder can have another build at that path. Each window then reads the build
+    list, shared items, and shared item sets again. A pick of the current folder changes
+    nothing. A settings file that cannot be read is reported, and the app then uses the default
+    settings and does not write the file.
   - Upstream import: "Import upstream builds..." copies the builds (with their folders) of
     `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
     or of the folder that the user picks, into `builds/`. It never replaces a build and reports
@@ -204,6 +205,20 @@ flowchart TD
     (`widgets::input::pointer`), so Ctrl+click zooms the tree in and allocates in PoE 2 weapon set
     1 (with Shift), as upstream. No context menu opens while Ctrl is down.
   - The game data loads once, when the first window opens. Each later window waits for it.
+  - Errors, as upstream `Launch.lua`: the panic hook (`windows::crash`) writes a crash log to
+    `logs/` of the user folder, never to `builds/`. Each queued operation and each read of a
+    session runs in `crash::guard`. A panic there stops only that operation and fails it. An
+    edit that panics returns the build to its state from before the edit
+    (`BuildState::recorded` and `edit_batch`), and the session lock then holds that build, so the
+    unsaved changes stay. The active window shows the error dialog: what happened to the build,
+    the error, the crash log path, Copy (also Mod+C), and Dismiss (also Enter and Escape). A
+    panic on the UI thread stops the app; the hook records it in `logs/last-crash.json`, and the
+    next launch shows it once. A panic of another thread that the app survives shows at once.
+  - A saved build that does not load, at launch or after the unsaved-changes prompt, opens
+    `Saved builds` with the error, as upstream returns to the build list.
+  - A passive node tooltip that is taller than the tree view, or an item card that is taller
+    than the window, shows its blocks in columns, as upstream `Tooltip:CalculateColumns`
+    (`widgets::passive_tooltip::columns`).
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
     Cancel stops the quit. Before the app quits, it checks every window again. A window whose build
     changed after the user answered asks again.

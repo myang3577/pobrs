@@ -318,16 +318,16 @@ pub fn render_item_art_thumb(
     Some(render_decoded_art(art.image, size_px, size_px))
 }
 
-/// Renders item art for an item card header area, sized by its inventory cells, or `None` while
-/// loading or when the art is missing.
+/// Renders item art for an item card header area, sized by its inventory cells, returning its
+/// logical height and element, or `None` while loading or when the art is missing.
 pub fn render_item_art_card(
     path: &SharedString,
     window: &Window,
     cx: &mut App,
-) -> Option<AnyElement> {
+) -> Option<(f32, AnyElement)> {
     let art = load_for_window(path, window, cx)?;
     let (width, height) = card_art_size(art.width, art.height);
-    Some(render_decoded_art(art.image, width, height))
+    Some((height, render_decoded_art(art.image, width, height)))
 }
 
 /// Decodes item art bytes (`WebP`, `PNG`, `JPEG`) into a GPUI [`DecodedItemArt`], compositing

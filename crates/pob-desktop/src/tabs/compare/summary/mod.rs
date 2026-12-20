@@ -5,11 +5,13 @@ mod report;
 mod stats;
 mod tooltip;
 
+use std::time::Duration;
+
 use gpui::{
     App, AppContext, Context, Entity, IntoElement, Pixels, Point, Render, ScrollHandle,
-    Subscription, Window, div, prelude::*, px,
+    Subscription, Task, Window, div, prelude::*, px,
 };
-use pob_build::{CancelToken, ComparePowerCategories, ComparePowerReport};
+use pob_build::{CancelToken, ComparePowerCategories, ComparePowerReport, WorkProgress};
 use pob_core::Game;
 use pob_session::views::compare::power::PowerColumn;
 use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Select, SelectEntry, SelectEvent};
@@ -17,19 +19,25 @@ use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Select, SelectEntry, SelectEvent
 use self::tooltip::NodeViews;
 use super::ComparedBuilds;
 use super::bars::LIST_MAX_WIDTH;
+use super::item_diffs::ItemDiffs;
 use crate::session::CancelableTask;
 use crate::tabs::tree::toolbar::power_stats::power_stat_options;
 use crate::widgets::input::focus_within::FocusTargets;
 
 /// The first entry of the metric list, which calculates nothing.
 const NO_METRIC: &str = "-- Select Metric --";
+/// How often the view shows the progress of a calculating report again.
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 
 /// What the report shows.
 enum ReportState {
     /// No metric is selected.
     Idle,
-    /// The report calculates.
-    Loading,
+    /// The report calculates, with its progress, which `_redraw` shows again at intervals.
+    Loading {
+        progress: WorkProgress,
+        _redraw: Task<()>,
+    },
     /// The calculation failed.
     Error(String),
     /// The rows of the report.
@@ -71,6 +79,8 @@ pub(crate) struct CompareSummary {
     /// The names of the rows with a tooltip, whose focus counts as a hover.
     focus: FocusTargets<usize>,
     node_views: NodeViews,
+    /// The stat changes on the card of the hovered item row.
+    item_diffs: ItemDiffs,
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -118,6 +128,7 @@ impl CompareSummary {
             hovered: None,
             focus: FocusTargets::default(),
             node_views: NodeViews::default(),
+            item_diffs: ItemDiffs::default(),
             scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
@@ -283,7 +294,18 @@ impl CompareSummary {
             cx.notify();
             return;
         };
-        self.report = ReportState::Loading;
+        let progress = WorkProgress::new();
+        self.report = ReportState::Loading {
+            progress: progress.clone(),
+            _redraw: cx.spawn(async move |summary, cx| {
+                loop {
+                    cx.background_executor().timer(PROGRESS_INTERVAL).await;
+                    if summary.update(cx, |_, cx| cx.notify()).is_err() {
+                        break;
+                    }
+                }
+            }),
+        };
         let ReportRequest {
             stat,
             categories,
@@ -293,7 +315,9 @@ impl CompareSummary {
         let cancel = CancelToken::new();
         let token = cancel.clone();
         let work = self.model.read(cx).session().read(cx).query(
-            move |session| session.compare_power_report(index, &stat, categories, &token),
+            move |session| {
+                session.compare_power_report(index, &stat, categories, &token, &progress)
+            },
             cx,
         );
         let task = cx.spawn(async move |summary, cx| {

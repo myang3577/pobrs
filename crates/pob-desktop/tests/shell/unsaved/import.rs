@@ -6,8 +6,8 @@ use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_desktop::{DesktopApp, SessionController};
 
-use super::{open_shell, write_both_games};
 use crate::support::new_fixture;
+use crate::{open_shell, write_both_games};
 
 const IMPORTED_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
 

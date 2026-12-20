@@ -90,7 +90,7 @@ impl CompareSummary {
                 power_stat_format(primary, &self.stat),
                 self.column,
             ),
-            ReportState::Idle | ReportState::Loading | ReportState::Error(_) => Vec::new(),
+            ReportState::Idle | ReportState::Loading { .. } | ReportState::Error(_) => Vec::new(),
         }
     }
 
@@ -166,14 +166,21 @@ impl CompareSummary {
         ))
     }
 
-    fn render_status(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let text = match &self.report {
-            ReportState::Idle => "Select a metric above to generate the power report.",
-            ReportState::Loading => "Calculating...",
-            ReportState::Ready(_) => "No differences found.",
+    /// The text in place of an empty table. A failed report shows its error banner instead.
+    pub(crate) fn status_text(&self) -> Option<String> {
+        Some(match &self.report {
+            ReportState::Idle => "Select a metric above to generate the power report.".to_owned(),
+            ReportState::Loading { progress, .. } => {
+                format!("Calculating... {}%", progress.percent())
+            }
+            ReportState::Ready(_) => "No differences found.".to_owned(),
             ReportState::Error(_) => return None,
-        };
-        let muted = !matches!(self.report, ReportState::Loading);
+        })
+    }
+
+    fn render_status(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let text = self.status_text()?;
+        let muted = !matches!(self.report, ReportState::Loading { .. });
         let theme = Theme::get(cx);
         Some(
             div()
@@ -309,7 +316,7 @@ impl CompareSummary {
         let rows = self.render_rows(primary, cx);
         let error = match &self.report {
             ReportState::Error(message) => Some(message.clone()),
-            ReportState::Idle | ReportState::Loading | ReportState::Ready(_) => None,
+            ReportState::Idle | ReportState::Loading { .. } | ReportState::Ready(_) => None,
         };
         div()
             .flex()
