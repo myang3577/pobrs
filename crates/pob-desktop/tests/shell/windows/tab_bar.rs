@@ -206,17 +206,21 @@ fn tab_labels_follow_the_window_titles(cx: &mut TestAppContext) {
         Ok(Some(false))
     );
 
+    save_w2(&sessions, "Second Build", cx);
+    assert_eq!(second.title(), "Second Build · w2");
+    assert_eq!(first.tab_selected("Second Build · w2"), Ok(Some(false)));
+    assert_eq!(first.tab_selected("New Marauder build · w2"), Ok(None));
+}
+
+fn save_w2(sessions: &Sessions, name: &str, cx: &mut TestAppContext) {
     let renamed = (|| -> TestResult {
         let session = sessions.get(&"w2".parse()?).ok_or("no session w2")?;
-        session.save_build("Second Build")?;
-        notify_agent_change(&session, "save_build");
+        session.save_build(name)?;
+        notify_agent_change(&session, "save_build", Vec::new());
         Ok(())
     })();
     assert!(renamed.is_ok(), "{renamed:?}");
     cx.run_until_parked();
-    assert_eq!(second.title(), "Second Build · w2");
-    assert_eq!(first.tab_selected("Second Build · w2"), Ok(Some(false)));
-    assert_eq!(first.tab_selected("New Marauder build · w2"), Ok(None));
 }
 
 #[gpui::test]
@@ -225,14 +229,7 @@ fn a_long_tab_label_keeps_its_close_button_in_the_tab(cx: &mut TestAppContext) {
     else {
         return;
     };
-    let renamed = (|| -> TestResult {
-        let session = sessions.get(&"w2".parse()?).ok_or("no session w2")?;
-        session.save_build(LONG_NAME)?;
-        notify_agent_change(&session, "save_build");
-        Ok(())
-    })();
-    assert!(renamed.is_ok(), "{renamed:?}");
-    cx.run_until_parked();
+    save_w2(&sessions, LONG_NAME, cx);
     assert_eq!(
         second.title(),
         format!("{LONG_NAME} · w2"),

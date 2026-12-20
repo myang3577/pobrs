@@ -42,6 +42,7 @@ async-channel.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 image.workspace = true
+jiff.workspace = true
 pob-build.workspace = true
 pob-core.workspace = true
 pob-data-gen.workspace = true

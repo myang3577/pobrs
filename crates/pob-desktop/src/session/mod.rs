@@ -17,6 +17,7 @@ mod skills;
 mod startup;
 mod view_state;
 
+pub use activity::AgentActivityEntry;
 pub use skills::OwnedGemPick;
 pub use startup::{GameDataLoad, StartupBuild};
 
@@ -130,8 +131,8 @@ pub struct SessionController {
     source: BuildSource,
     error: Option<String>,
     notice: Option<String>,
-    /// What the last agent change did, until the next change of the build.
-    agent_activity: Option<String>,
+    /// In-memory log of agent changes to this window's build, newest first.
+    agent_activity: Vec<AgentActivityEntry>,
     queue: VecDeque<PendingOp>,
     running: bool,
     running_edit: bool,
@@ -183,7 +184,7 @@ impl SessionController {
             source: BuildSource::NewOrLoaded,
             error: None,
             notice: None,
-            agent_activity: None,
+            agent_activity: Vec::new(),
             queue: VecDeque::new(),
             running: false,
             running_edit: false,

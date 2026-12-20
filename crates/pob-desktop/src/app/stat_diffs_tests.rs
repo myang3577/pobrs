@@ -57,6 +57,7 @@ fn ctrl_d_hides_the_item_stat_changes_on_each_tab_and_the_chip_shows_them_again(
         TabId::Calcs,
         TabId::Configuration,
         TabId::Notes,
+        TabId::Agent,
         TabId::Party,
         TabId::ImportExport,
         TabId::Compare,

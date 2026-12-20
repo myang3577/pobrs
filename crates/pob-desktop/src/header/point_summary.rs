@@ -76,8 +76,8 @@ pub fn render_point_summary(
         .flex()
         .flex_none()
         .items_center()
-        .gap(px(7.))
-        .px(px(7.))
+        .gap(px(5.))
+        .px(px(5.))
         .py(px(2.))
         .bg(theme.colors.background)
         .border_1()
@@ -117,7 +117,7 @@ pub fn render_point_summary(
 
     pill = pill.child(
         div()
-            .ml(px(5.))
+            .ml(px(3.))
             .when(ascend_over, |el| el.text_color(colors::stat_negative()))
             .child(budget_text(
                 counts.ascendancy,

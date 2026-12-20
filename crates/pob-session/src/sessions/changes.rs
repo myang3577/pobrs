@@ -4,23 +4,26 @@
 use std::sync::{Mutex, PoisonError};
 
 use async_channel::{Receiver, Sender};
+use pob_build::PreviewStatDelta;
 
 use super::SessionId;
 
 /// Who changed the build of a session.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ChangeSource {
     /// An agent, through the MCP endpoint.
     Agent {
         /// What the agent did, for example the label of its edits or the name of its tool.
         label: String,
+        /// The sidebar stat changes that the agent made, if any.
+        changes: Vec<PreviewStatDelta>,
     },
     /// The user, in the window of the session.
     User,
 }
 
 /// A change of the open sessions.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum SessionChange {
     /// A session opened.
     Opened(SessionId),

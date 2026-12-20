@@ -64,6 +64,8 @@ actions!(
         SelectTab6,
         /// Open workspace tab 7 (`Party`).
         SelectTab7,
+        /// Open workspace tab 8 (`Agent`).
+        SelectTab8,
         /// Focus the Calcs search field.
         FocusSearch,
         /// Show or hide the stat changes of the previews of the active tab.
@@ -176,6 +178,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-5", SelectTab5, shell),
         KeyBinding::new("ctrl-6", SelectTab6, shell),
         KeyBinding::new("ctrl-7", SelectTab7, shell),
+        KeyBinding::new("ctrl-8", SelectTab8, shell),
         KeyBinding::new("ctrl-f", FocusSearch, Some(CALCS_CONTEXT)),
     ]);
     crate::tabs::calcs::bind_keys(cx);

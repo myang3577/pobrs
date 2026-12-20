@@ -181,16 +181,13 @@ impl SessionController {
                 if changed {
                     active.notify_change(ChangeSource::User);
                 }
-                (result, changed)
+                result
             });
             let on_complete = op.on_complete;
             let error_banner = op.error_banner;
             let task = cx.spawn(async move |this, cx| {
-                let (result, changed) = bg.await;
+                let result = bg.await;
                 let _ = this.update(cx, |session, cx| {
-                    if changed {
-                        session.agent_activity = None;
-                    }
                     session.finish_op(result, error_banner, on_complete, cx);
                 });
             });

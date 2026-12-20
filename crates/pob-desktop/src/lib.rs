@@ -27,8 +27,8 @@ pub use app::DesktopApp;
 pub use assets::GameAssets;
 pub use header::{HeaderEvent, HeaderView, PendingClassChange};
 pub use session::{
-    ActionOutcome, AscendancyEntry, AscendancyKind, EditOutcome, SessionController, SessionEvent,
-    StartupBuild,
+    ActionOutcome, AgentActivityEntry, AscendancyEntry, AscendancyKind, EditOutcome,
+    SessionController, SessionEvent, StartupBuild,
 };
 pub use sidebar::{SidebarEvent, SidebarPanel};
 pub use tabs::TabId;

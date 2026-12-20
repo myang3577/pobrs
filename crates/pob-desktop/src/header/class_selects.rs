@@ -204,14 +204,14 @@ impl ClassSelects {
             .child(
                 div()
                     .debug_selector(|| "header-ascendancy".to_owned())
-                    .w(px(120.))
+                    .w(px(105.))
                     .child(self.ascendancy_select.clone()),
             )
             .when(game == Game::Poe1, |el| {
                 el.child(
                     div()
                         .debug_selector(|| "header-bloodline".to_owned())
-                        .w(px(160.))
+                        .w(px(110.))
                         .child(self.bloodline_select.clone()),
                 )
             })

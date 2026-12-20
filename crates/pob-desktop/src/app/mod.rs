@@ -1,5 +1,6 @@
 //! Root desktop shell view: header, sidebar, active workspace area, shortcuts, and close guard.
 
+mod agent;
 mod dialogs;
 mod guard;
 mod items_routing;
@@ -17,21 +18,22 @@ mod tree_routing;
 
 use gpui::{
     App, Context, Div, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Stateful,
-    Subscription, Window, div, prelude::*, px,
+    Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_session::settings::CloseGuard;
 
 use guard::PendingGuard;
-use rubigo::{FocusNext, FocusPrevious, Theme, ToastStack, Toasts};
+use rubigo::{FocusNext, FocusPrevious, Theme, ToastId, ToastStack, Toasts};
 
 use crate::actions::{
-    SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
+    SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7, SelectTab8,
 };
 use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::session::{SessionController, SessionEvent};
 use crate::sidebar::{SidebarEvent, SidebarPanel};
 use crate::tabs::TabId;
+use crate::tabs::agent::AgentTab;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
 use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
@@ -60,6 +62,7 @@ pub struct DesktopApp {
     items: Entity<ItemsTab>,
     import: Entity<ImportTab>,
     notes: Entity<NotesTab>,
+    agent: Entity<AgentTab>,
     config: Entity<ConfigTab>,
     calcs: Entity<CalcsTab>,
     party: Entity<PartyTab>,
@@ -77,6 +80,8 @@ pub struct DesktopApp {
     close_guard: CloseGuard,
     /// The title of the window, which names the build and the session.
     window_title: String,
+    /// Active agent change toast and its auto-dismiss timer for this window.
+    agent_toast: Option<(ToastId, Task<()>)>,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -99,6 +104,7 @@ impl DesktopApp {
         let calcs_overlays = cx.new(|cx| CalcsOverlays::new(session.clone(), cx));
         let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays, window, cx));
         let notes = cx.new(|cx| NotesTab::new(session.clone(), window, cx));
+        let agent = cx.new(|cx| AgentTab::new(session.clone(), cx));
         let party = cx.new(|cx| PartyTab::new(session.clone(), window, cx));
         let compare = cx.new(|cx| CompareTab::new(session.clone(), tree.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(session.clone(), window, cx));
@@ -160,6 +166,7 @@ impl DesktopApp {
             items,
             import,
             notes,
+            agent,
             config,
             calcs,
             party,
@@ -175,6 +182,7 @@ impl DesktopApp {
             dialogs: DialogHost::default(),
             close_guard: CloseGuard::default(),
             window_title: String::new(),
+            agent_toast: None,
             focus_handle,
             _subscriptions: subscriptions,
         };
@@ -468,6 +476,9 @@ impl Render for DesktopApp {
             )
             .on_action(
                 cx.listener(|this, _: &SelectTab7, _, cx| this.handle_select_tab_number(7, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &SelectTab8, _, cx| this.handle_select_tab_number(8, cx)),
             )
             .child(self.window_tabs.clone())
             .child(self.header.clone())
