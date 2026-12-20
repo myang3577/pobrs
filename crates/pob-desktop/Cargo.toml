@@ -19,17 +19,6 @@ name = "com.myang3577.pobrs"
 schemes = ["pob", "pob2"]
 role = "viewer"
 
-[package.metadata.packager.deb]
-desktop-template = "packaging/pobrs.desktop"
-depends = [
-  "libfontconfig1",
-  "libfreetype6",
-  "libssl3t64 | libssl3",
-  "libxcb1",
-  "libxkbcommon0",
-  "libxkbcommon-x11-0",
-]
-
 [package.metadata.packager.nsis]
 installer-icon = "icons/icon.ico"
 
