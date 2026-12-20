@@ -37,7 +37,7 @@ tasks:
         msg: "Missing data/. Restore the committed data directory from Git."
     cmds:
       - platforms: [darwin]
-        cmd: cargo packager --release --formats app,dmg
+        cmd: ./tools/package/macos.sh "{{.MACOS_SIGNING_IDENTITY}}"
       - platforms: [windows]
         cmd: cargo packager --release --formats nsis
 
