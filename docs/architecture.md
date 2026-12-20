@@ -69,8 +69,9 @@ flowchart TD
   `pob_session::import::TradeHttps` sends them with the HTTPS transport of build downloads. It
   sends no login and no user data.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
-  items and sets, settings, import, and visual assets. It runs on `pob-build` and lets the desktop
-  shell choose how to schedule work. One process can hold many open builds:
+  items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
+  `pob-build` and lets the desktop shell choose how to schedule work. One process can hold many
+  open builds:
   - `BuildSession` is one open build (a `BuildState`) with its views, edits, import, save, and
     load.
   - `Library` has the saved builds, shared items, and shared item sets of the user folder. All

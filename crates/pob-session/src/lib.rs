@@ -2,12 +2,12 @@
 
 pub mod assets;
 mod base_items;
-pub mod bundled_data;
 pub mod edit;
 mod error;
 pub mod gems;
 pub mod import;
 pub mod library;
+pub mod poe_ninja;
 pub mod sessions;
 pub mod settings;
 pub mod views;

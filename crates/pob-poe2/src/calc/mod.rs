@@ -40,11 +40,11 @@ pub use items::{
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
 pub(crate) use items::{is_base_skill_implicit, prepare_saved_rune_lines};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
-pub use setup::gem_stat_requirement;
 use setup::weapon_sets::{self, MainGroupChoices, OtherWeaponSet};
 pub use setup::weapon_sets::{
     FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets, skill_groups_listed,
 };
+pub use setup::{gem_stat_requirement, has_gemling_quality};
 use skill::{GemLimits, with_changed_gems};
 pub use skill::{
     compatible_support_skill_ids, gem_data, gem_instance_stats, gem_states,

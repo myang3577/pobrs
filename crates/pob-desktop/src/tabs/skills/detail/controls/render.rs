@@ -12,6 +12,7 @@ use pob_session::views::skill_views::display::{fixed_weapon_set_tooltip, group_s
 use rubigo::{Button, Checkbox, Theme};
 
 use super::GroupHeaderControls;
+use super::slot_tooltip::SOCKETED_IN_HELP;
 use crate::widgets::colors;
 use rubigo::TextTooltip;
 
@@ -166,22 +167,22 @@ impl GroupHeaderControls {
 
         let mut row = div().flex().flex_wrap().items_end().gap(px(12.));
         if game == Game::Poe1 {
+            let slot_open = self.slot_select.read(cx).is_open();
             row = row.child(
                 div()
                     .id(SharedString::from(format!("group-slot-wrap-{gi}")))
-                    .tooltip(|_, cx| {
-                        cx.new(|_| {
-                            TextTooltip(SharedString::from(
-                                "Select the item in which this skill is socketed.\n\
-                                 This will allow the skill to benefit from modifiers on the item \
-                                 that affect socketed gems.",
-                            ))
+                    .when(!slot_open, |el| {
+                        el.tooltip(|_, cx| {
+                            cx.new(|_| TextTooltip(SharedString::from(SOCKETED_IN_HELP)))
+                                .into()
                         })
-                        .into()
                     })
                     .child(stacked_label_field(
                         "Socketed in:",
-                        div().w(px(150.)).child(self.slot_select.clone()),
+                        div()
+                            .w(px(150.))
+                            .debug_selector(|| "skills-group-slot".to_owned())
+                            .child(self.slot_select.clone()),
                         theme,
                     )),
             );
