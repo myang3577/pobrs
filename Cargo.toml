@@ -40,6 +40,7 @@ rubigo = { version = "0.1.0", path = "crates/rubigo" }
 async-channel = "2.5.0"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 base64 = "0.23.1"
+block2 = "0.6.2"
 dds = { version = "0.2.0", default-features = false }
 embed-resource = "3.0.12"
 fancy-regex = "0.21.0"
@@ -55,11 +56,19 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 image-webp = "0.2.5"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+  "block2",
   "NSAccessibility",
   "NSApplication",
   "NSEvent",
   "NSResponder",
   "NSWorkspace",
+  "std",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+  "NSBundle",
+  "NSError",
+  "NSString",
+  "NSURL",
   "std",
 ] }
 png = "0.18.1"
@@ -86,6 +95,7 @@ ureq = { version = "3.5.2", default-features = false, features = [
   "socks-proxy",
 ] }
 webp = { version = "0.3.1", default-features = false }
+winreg = "0.56.0"
 
 [workspace.lints.rust]
 missing_docs = "deny"
