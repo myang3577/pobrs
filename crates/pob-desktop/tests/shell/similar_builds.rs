@@ -41,13 +41,8 @@ struct DialogShell<'a> {
 
 /// Opens the shell with the fixture `label`, imports [`BUILD_XML`], and clicks the header button.
 /// `prepare` changes the fixture before the shell opens. `None` fails the test.
-fn open_with_build<'a>(
-    label: &str,
-    prepare: impl FnOnce(&DesktopFixture),
-    cx: &'a mut TestAppContext,
-) -> Option<DialogShell<'a>> {
+fn open_with_build<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<DialogShell<'a>> {
     let fixture = new_fixture(label)?;
-    prepare(&fixture);
     let data_dir = write_both_games(&fixture);
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
     import(&session, BUILD_XML, visual);
@@ -106,7 +101,7 @@ fn checks_make_the_link_and_the_buttons_copy_and_open_it(cx: &mut TestAppContext
         modal,
         visual,
         ..
-    }) = open_with_build("similar_builds_link", |_| {}, cx)
+    }) = open_with_build("similar_builds_link", cx)
     else {
         return;
     };
@@ -156,7 +151,7 @@ fn a_pasted_builds_url_becomes_the_league_and_the_league_is_remembered(cx: &mut 
         modal,
         visual,
         ..
-    }) = open_with_build("similar_builds_league", |_| {}, cx)
+    }) = open_with_build("similar_builds_league", cx)
     else {
         return;
     };
@@ -188,19 +183,22 @@ fn a_pasted_builds_url_becomes_the_league_and_the_league_is_remembered(cx: &mut 
 
 #[gpui::test]
 fn a_failed_settings_write_shows_in_the_dialog(cx: &mut TestAppContext) {
-    // A directory in place of the settings file makes any write fail.
-    let settings_dir = |fixture: &DesktopFixture| {
-        assert!(std::fs::create_dir(fixture.root().join("settings.json")).is_ok());
-    };
     let Some(DialogShell {
-        _fixture,
+        _fixture: fixture,
         modal,
         visual,
         ..
-    }) = open_with_build("similar_builds_error", settings_dir, cx)
+    }) = open_with_build("similar_builds_error", cx)
     else {
         return;
     };
+    // A directory in place of the settings file makes any later write fail. A file that is
+    // already unreadable at launch is never written, so this happens after the launch.
+    let settings = fixture.root().join("settings.json");
+    if settings.exists() {
+        assert!(std::fs::remove_file(&settings).is_ok());
+    }
+    assert!(std::fs::create_dir(&settings).is_ok());
 
     enter_league("standard", visual);
     click("similar-builds-open", visual);
@@ -215,7 +213,7 @@ fn a_failed_settings_write_shows_in_the_dialog(cx: &mut TestAppContext) {
 fn only_the_filters_scroll_in_a_short_window(cx: &mut TestAppContext) {
     let Some(DialogShell {
         _fixture, visual, ..
-    }) = open_with_build("similar_builds_scroll", |_| {}, cx)
+    }) = open_with_build("similar_builds_scroll", cx)
     else {
         return;
     };
