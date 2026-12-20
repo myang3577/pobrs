@@ -1,0 +1,212 @@
+# The flag and skill type tables of upstream `Data/Global.lua` (PoE 1), in upstream order.
+# The skill export loads them as the Lua tables `ModFlag`, `KeywordFlag`, and `SkillType`.
+
+[mod_flags]
+# Damage modes
+Attack = 0x00000001
+Spell = 0x00000002
+Hit = 0x00000004
+Dot = 0x00000008
+Cast = 0x00000010
+# Damage sources
+Melee = 0x00000100
+Area = 0x00000200
+Projectile = 0x00000400
+SourceMask = 0x00000600
+Ailment = 0x00000800
+MeleeHit = 0x00001000
+Weapon = 0x00002000
+# Weapon types
+Axe = 0x00010000
+Bow = 0x00020000
+Claw = 0x00040000
+Dagger = 0x00080000
+Mace = 0x00100000
+Staff = 0x00200000
+Sword = 0x00400000
+Wand = 0x00800000
+Unarmed = 0x01000000
+Fishing = 0x02000000
+# Weapon classes
+WeaponMelee = 0x04000000
+WeaponRanged = 0x08000000
+Weapon1H = 0x10000000
+Weapon2H = 0x20000000
+WeaponMask = 0x2FFF0000
+
+[keyword_flags]
+# Skill keywords
+Aura = 0x00000001
+Curse = 0x00000002
+Warcry = 0x00000004
+Movement = 0x00000008
+Physical = 0x00000010
+Fire = 0x00000020
+Cold = 0x00000040
+Lightning = 0x00000080
+Chaos = 0x00000100
+Vaal = 0x00000200
+Bow = 0x00000400
+Arrow = 0x00000800
+# Skill types
+Trap = 0x00001000
+Mine = 0x00002000
+Totem = 0x00004000
+Minion = 0x00008000
+Attack = 0x00010000
+Spell = 0x00020000
+Hit = 0x00040000
+Ailment = 0x00080000
+Brand = 0x00100000
+# Other effects
+Poison = 0x00200000
+Bleed = 0x00400000
+Ignite = 0x00800000
+# Damage over Time types
+PhysicalDot = 0x01000000
+LightningDot = 0x02000000
+ColdDot = 0x04000000
+FireDot = 0x08000000
+ChaosDot = 0x10000000
+# The default behavior for KeywordFlags is to match *any* of the specified flags.
+# Including the "MatchAll" flag when creating a mod will cause *all* flags to be matched rather than any.
+MatchAll = 0x40000000
+
+[skill_types]
+# Active skill types, used in ActiveSkills.dat and GrantedEffects.dat
+# Names taken from ActiveSkillType.dat as of PoE 3.17
+Attack = 1
+Spell = 2
+Projectile = 3 # Specifically skills which fire projectiles
+DualWieldOnly = 4 # Attack requires dual wielding, only used on Dual Strike
+Buff = 5
+Minion = 6
+Damage = 7 # Skill hits (not used on attacks because all of them hit)
+Area = 8
+Duration = 9
+RequiresShield = 10
+ProjectileSpeed = 11
+HasReservation = 12
+ReservationBecomesCost = 13
+Trappable = 14 # Skill can be turned into a trap
+Totemable = 15 # Skill can be turned into a totem
+Mineable = 16 # Skill can be turned into a mine
+ElementalStatus = 17 # Causes elemental status effects, but doesn't hit (used on Herald of Ash to allow Elemental Proliferation to apply)
+MinionsCanExplode = 18
+Chains = 19
+Melee = 20
+MeleeSingleTarget = 21
+Multicastable = 22 # Spell can repeat via Spell Echo
+TotemCastsAlone = 23
+Multistrikeable = 24 # Attack can repeat via Multistrike
+CausesBurning = 25 # Deals burning damage
+SummonsTotem = 26
+TotemCastsWhenNotDetached = 27
+Physical = 28
+Fire = 29
+Cold = 30
+Lightning = 31
+Triggerable = 32
+Trapped = 33
+Movement = 34
+DamageOverTime = 35
+RemoteMined = 36
+Triggered = 37
+Vaal = 38
+Aura = 39
+CanTargetUnusableCorpse = 40 # Doesn't appear to be used at all
+RangedAttack = 41
+Chaos = 42
+FixedSpeedProjectile = 43 # Not used by any skill
+ThresholdJewelArea = 44 # Allows Burning Arrow and Vigilant Strike to be supported by Inc AoE and Conc Effect
+ThresholdJewelProjectile = 45
+ThresholdJewelDuration = 46 # Allows Burning Arrow to be supported by Inc/Less Duration and Rapid Decay
+ThresholdJewelRangedAttack = 47
+Channel = 48
+DegenOnlySpellDamage = 49 # Allows Contagion, Blight and Scorching Ray to be supported by Controlled Destruction
+InbuiltTrigger = 50 # Skill granted by item that is automatically triggered, prevents trigger gems and trap/mine/totem from applying
+Golem = 51
+Herald = 52
+AuraAffectsEnemies = 53 # Used by Death Aura, added by Blasphemy
+NoRuthless = 54
+ThresholdJewelSpellDamage = 55
+Cascadable = 56 # Spell can cascade via Spell Cascade
+ProjectilesFromUser = 57 # Skill can be supported by Volley
+MirageArcherCanUse = 58 # Skill can be supported by Mirage Archer
+ProjectileSpiral = 59 # Excludes Volley from Vaal Fireball and Vaal Spark
+SingleMainProjectile = 60 # Excludes Volley from Spectral Shield Throw
+MinionsPersistWhenSkillRemoved = 61 # Excludes Summon Phantasm on Kill from Manifest Dancing Dervish
+ProjectileNumber = 62 # Allows LMP/GMP on Rain of Arrows and Toxic Rain
+Warcry = 63 # Warcry
+Instant = 64 # Instant cast skill
+Brand = 65
+DestroysCorpse = 66 # Consumes corpses on use
+NonHitChill = 67
+ChillingArea = 68
+AppliesCurse = 69
+CanRapidFire = 70
+AuraDuration = 71
+AreaSpell = 72
+OR = 73
+AND = 74
+NOT = 75
+AppliesMaim = 76
+CreatesMinion = 77
+Guard = 78
+Travel = 79
+Blink = 80
+CanHaveBlessing = 81
+ProjectilesNotFromUser = 82
+AttackInPlaceIsDefault = 83
+Nova = 84
+InstantNoRepeatWhenHeld = 85
+InstantShiftAttackForLeftMouse = 86
+AuraNotOnCaster = 87
+Banner = 88
+Rain = 89
+Cooldown = 90
+ThresholdJewelChaining = 91
+Slam = 92
+Stance = 93
+NonRepeatable = 94 # Blood and Sand + Flesh and Stone
+OtherThingUsesSkill = 95
+Steel = 96
+Hex = 97
+Mark = 98
+Aegis = 99
+Orb = 100
+KillNoDamageModifiers = 101
+RandomElement = 102 # means elements cannot repeat
+LateConsumeCooldown = 103
+Arcane = 104 # means it is reliant on amount of mana spent
+FixedCastTime = 105
+RequiresOffHandNotWeapon = 106
+Link = 107
+Blessing = 108
+ZeroReservation = 109
+DynamicCooldown = 110
+Microtransaction = 111
+OwnerCannotUse = 112
+ProjectilesNumberModifiersNotApplied = 113
+TotemsAreBallistae = 114
+SkillGrantedBySupport = 115
+PreventHexTransfer = 116
+MinionsAreUndamagable = 117
+InnateTrauma = 118
+DualWieldRequiresDifferentTypes = 119
+NoVolley = 120
+Retaliation = 121
+NeverExertable = 122
+DisallowTriggerSupports = 123
+ProjectileCannotReturn = 124
+Offering = 125
+SupportedByBane = 126
+WandAttack = 127
+GainsIntensity = 128
+CreatesSentinelMinion = 129
+SupportedByAutoExertion = 130
+SupportedByCrabTotem = 131
+SupportedBySpellTotem = 132
+CreatesCorpse = 133
+RequiresStaff = 134
+Pact = 135
