@@ -262,7 +262,8 @@ if game == "poe1" then
 else
 	-- The gem and monster category art comes from the game files, not from this file.
 	file:write(',"trees":', encode_trees(encode_poe2_tree))
-	local icons = assert(io.open(assert(os.getenv("SKILL_ICONS_IN"), "SKILL_ICONS_IN must be set")))
+	local icons_path = assert(os.getenv("SKILL_ICONS_IN"), "SKILL_ICONS_IN must be set")
+	local icons = assert(io.open(icons_path))
 	file:write(',"skill_icons":', icons:read("*a"))
 	icons:close()
 end
