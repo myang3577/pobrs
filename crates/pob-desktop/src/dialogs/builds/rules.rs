@@ -5,6 +5,7 @@ use std::collections::HashSet;
 
 use pob_build::{SavedBuildEntry, SavedBuildList, SavedKind};
 use pob_core::Game;
+use pob_session::settings::BuildSort;
 
 /// Display name of the root saved-builds folder.
 pub const BUILDS_FOLDER_NAME: &str = "Builds";
@@ -12,45 +13,40 @@ pub const BUILDS_FOLDER_NAME: &str = "Builds";
 /// Validation hint shown whenever a build or folder name contains `/`.
 pub const NAME_SEPARATOR_HINT: &str = "A name cannot contain /. Choose the folder in the list.";
 
-/// Sort modes supported by the `Saved builds` list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum BuildSort {
-    /// Natural ascending order by path.
-    #[default]
-    Name,
-    /// Ascending by class, then ascendancy, then natural path.
-    Class,
-    /// Descending by modification time (newest first), then natural path.
-    Edited,
-    /// Ascending by character level, then natural path.
-    Level,
-}
-
-impl BuildSort {
-    /// All sort modes in toolbar dropdown order.
-    pub const ALL: [Self; 4] = [Self::Name, Self::Class, Self::Edited, Self::Level];
-
-    /// Display label in the `Sort builds` dropdown.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Name => "Sort by Name",
-            Self::Class => "Sort by Class",
-            Self::Edited => "Sort by Last Edited",
-            Self::Level => "Sort by Level",
-        }
-    }
-}
-
-/// Active folder, search query, and sort order of `Saved builds`.
+/// Active folder, search query, game filter, and sort order of `Saved builds`.
 #[derive(Debug, Clone, Default)]
 pub struct BuildQuery {
     /// Open folder path (`""` for root `Builds`).
     pub folder: String,
     /// Raw search input.
     pub search: String,
+    /// The game whose builds the list shows. `None` shows the builds of both games.
+    pub game: Option<Game>,
     /// Active sort order.
     pub sort: BuildSort,
+}
+
+/// Game filters in the order of the filter list.
+pub const GAME_FILTERS: [Option<Game>; 3] = [None, Some(Game::Poe1), Some(Game::Poe2)];
+
+/// Label of a game filter in the filter list.
+#[must_use]
+pub const fn game_filter_label(game: Option<Game>) -> &'static str {
+    match game {
+        None => "All games",
+        Some(Game::Poe1) => "PoE 1 builds",
+        Some(Game::Poe2) => "PoE 2 builds",
+    }
+}
+
+/// Badge of the game of a build in the list. Empty for a file that is not a build.
+#[must_use]
+pub const fn game_badge(game: Option<Game>) -> &'static str {
+    match game {
+        None => "",
+        Some(Game::Poe1) => "PoE 1",
+        Some(Game::Poe2) => "PoE 2",
+    }
 }
 
 /// Selection identity of a row in the `Saved builds` list.
@@ -236,6 +232,13 @@ pub fn visible_rows(list: &SavedBuildList, query: &BuildQuery) -> Vec<BuildRowEn
             modified: entry.modified,
             build: Some(entry.clone()),
         }))
+        .filter(|row| {
+            query.game.is_none()
+                || row
+                    .build
+                    .as_ref()
+                    .is_none_or(|build| build.game == query.game)
+        })
         .filter(|row| {
             if terms.is_empty() {
                 row.folder == query.folder

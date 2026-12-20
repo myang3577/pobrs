@@ -88,3 +88,87 @@ fn release(cx: &mut App) {
 pub(crate) fn is_repeat(cx: &App) -> bool {
     cx.try_global::<HeldKey>().is_some_and(|held| held.repeat)
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{
+        Context, FocusHandle, IntoElement, KeyBinding, Render, TestAppContext, VisualTestContext,
+        Window, actions, div, prelude::*,
+    };
+    #[cfg(not(target_os = "macos"))]
+    use gpui::{KeyUpEvent, Keystroke};
+
+    actions!(key_repeat_test, [Press]);
+
+    /// Counts the presses of `ctrl-d` that are no repeats, as a shortcut does.
+    struct Counter {
+        focus: FocusHandle,
+        presses: usize,
+    }
+
+    impl Render for Counter {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let root = div()
+                .id("counter")
+                .track_focus(&self.focus)
+                .on_action(cx.listener(|this, _: &Press, _, cx| {
+                    if !super::is_repeat(cx) {
+                        this.presses += 1;
+                    }
+                }));
+            #[cfg(not(target_os = "macos"))]
+            let root = super::end_on_release(root);
+            root
+        }
+    }
+
+    fn open(cx: &mut TestAppContext) -> (gpui::Entity<Counter>, &mut VisualTestContext) {
+        cx.update(|cx| {
+            super::init(cx);
+            cx.bind_keys([KeyBinding::new("ctrl-d", Press, None)]);
+        });
+        let (counter, cx) = cx.add_window_view(|_, cx| Counter {
+            focus: cx.focus_handle(),
+            presses: 0,
+        });
+        let focus = counter.read_with(cx, |counter, _| counter.focus.clone());
+        cx.update(|window, cx| window.focus(&focus, cx));
+        (counter, cx)
+    }
+
+    fn presses(counter: &gpui::Entity<Counter>, cx: &mut VisualTestContext) -> usize {
+        counter.read_with(cx, |counter, _| counter.presses)
+    }
+
+    /// The platform repeats the key-down of a held key with no key-up between.
+    #[cfg(not(target_os = "macos"))]
+    #[gpui::test]
+    fn a_held_key_acts_once_and_a_new_press_acts_again(cx: &mut TestAppContext) {
+        let (counter, cx) = open(cx);
+        cx.simulate_keystrokes("ctrl-d ctrl-d ctrl-d");
+        assert_eq!(presses(&counter, cx), 1, "the repeats do not act");
+        let keystroke = Keystroke::parse("ctrl-d");
+        assert!(keystroke.is_ok());
+        if let Ok(keystroke) = keystroke {
+            cx.simulate_event(KeyUpEvent { keystroke });
+        }
+        cx.simulate_keystrokes("ctrl-d");
+        assert_eq!(presses(&counter, cx), 2, "a new press acts");
+    }
+
+    /// `AppKit` marks the key-down events of a held key as repeats. It sends no key-up for a key
+    /// pressed with a modifier, so a second tap with the modifier held is a new press.
+    #[cfg(target_os = "macos")]
+    #[gpui::test]
+    fn a_held_key_acts_once_and_a_new_press_acts_again(cx: &mut TestAppContext) {
+        let (counter, cx) = open(cx);
+        cx.simulate_keystrokes("ctrl-d");
+        for _ in 0..3 {
+            cx.update(|_, cx| super::mark_next_repeat(cx));
+            cx.simulate_keystrokes("ctrl-d");
+        }
+        assert_eq!(presses(&counter, cx), 1, "the repeats do not act");
+        cx.simulate_keystrokes("ctrl-d");
+        assert_eq!(presses(&counter, cx), 2, "a new press acts");
+    }
+}

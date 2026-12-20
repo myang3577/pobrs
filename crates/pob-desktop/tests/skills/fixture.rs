@@ -236,7 +236,7 @@ fn press_selector_with(
     }
 }
 
-const fn row_selector(index: usize) -> &'static str {
+pub(crate) const fn row_selector(index: usize) -> &'static str {
     match index {
         0 => "socket-group-row-0",
         1 => "socket-group-row-1",

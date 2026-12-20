@@ -1,9 +1,12 @@
 //! The computed content of item cards: weapon and armor values, requirements, and rolled lines.
 
-use pob_build::ItemReader;
+use std::collections::BTreeMap;
+
+use pob_build::{GameData, ItemReader};
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::ItemCard;
+use pob_core::item::requirements::RequirementPart;
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::{Value, json};
 
@@ -41,15 +44,31 @@ fn card(game: Game, tables: Value, text: &str) -> Result<ItemCard, Box<dyn std::
     tables["game"] = json!(game);
     tables["upstream_commit"] = json!("t");
     let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(tables))?;
-    let constants = pob_fixtures::constants(game)?;
+    let game_data = GameData {
+        game,
+        tree: pob_fixtures::desktop_tree(game)?,
+        trees: BTreeMap::new(),
+        data: data.clone(),
+        constants: pob_fixtures::constants(game)?,
+        display: pob_fixtures::display(game)?,
+    };
     let item = RawItem {
         id: 1,
         text: text.to_owned(),
         ..RawItem::default()
     };
     ItemReader::new(game, Some(&data))
-        .card(&item, &constants, LEVEL)
+        .card(&item, &game_data, LEVEL)
         .ok_or_else(|| "no card".into())
+}
+
+/// The requirements of `card` as a character without a build sees them.
+fn requirements(card: &ItemCard) -> Vec<String> {
+    card.requirements
+        .parts(None)
+        .iter()
+        .map(RequirementPart::shown)
+        .collect()
 }
 
 fn properties(card: &ItemCard) -> Vec<String> {
@@ -82,7 +101,7 @@ fn poe1_weapon_card_shows_local_values_and_rolls() -> TestResult {
         ]
     );
     assert!(!card.properties[3].modified);
-    assert_eq!(card.requirements, ["Level 58", "60 Str", "87 Dex"]);
+    assert_eq!(requirements(&card), ["Level 58", "60 Str", "87 Dex"]);
     let first = &card.lines[0];
     assert_eq!(first.text, "Adds 10 to 20 Physical Damage");
     assert_eq!(first.source, Some(5));
@@ -167,7 +186,7 @@ fn poe2_cards_show_local_values_and_the_level_of_runes() -> TestResult {
         ]
     );
     // A rare item keeps the level of its text, and a rune can raise it.
-    assert_eq!(bow.requirements, ["Level 80", "163 Dex"]);
+    assert_eq!(requirements(&bow), ["Level 80", "163 Dex"]);
     let lines: Vec<_> = bow.lines.iter().map(|line| line.text.as_str()).collect();
     assert_eq!(
         lines,

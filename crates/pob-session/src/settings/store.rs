@@ -1,22 +1,53 @@
-//! Settings stored in `settings.json` in the app data directory.
+//! Settings stored in `settings.json` in the user folder.
 
 use crate::SessionError;
 
 use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use pob_build::{BuildState, SessionStatus};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
-use super::RestoreError;
+use super::{LocationFile, RestoreError, UserFolder};
 use crate::{BuildSession, SessionKind};
 
 #[cfg(test)]
 #[path = "settings_tests.rs"]
 mod tests;
+
+/// How the build list sorts the builds.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BuildSort {
+    /// Natural ascending order by path.
+    #[default]
+    Name,
+    /// Ascending by class, then ascendancy, then natural path.
+    Class,
+    /// Descending by modification time (newest first), then natural path.
+    Edited,
+    /// Ascending by character level, then natural path.
+    Level,
+}
+
+impl BuildSort {
+    /// All sort modes in the order of the sort list.
+    pub const ALL: [Self; 4] = [Self::Name, Self::Class, Self::Edited, Self::Level];
+
+    /// Label of the sort mode in the sort list.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Name => "Sort by Name",
+            Self::Class => "Sort by Class",
+            Self::Edited => "Sort by Last Edited",
+            Self::Level => "Sort by Level",
+        }
+    }
+}
 
 /// Values that the app remembers between launches.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,14 +58,51 @@ pub(crate) struct Settings {
     /// The last poe.ninja league of each game that a search used.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     poe_ninja_leagues: BTreeMap<Game, String>,
+    /// Sort mode of the build list.
+    build_sort: BuildSort,
+}
+
+/// The settings file of the user folder and an in-memory copy of it.
+#[derive(Debug)]
+struct SettingsFile {
+    path: PathBuf,
+    settings: Settings,
+    /// Why the file could not be read. The app then uses the default settings and never writes
+    /// the file, so the user can repair it.
+    error: Option<String>,
+}
+
+impl SettingsFile {
+    fn read(path: PathBuf) -> Self {
+        let read = match std::fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|err| err.to_string()),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Settings::default()),
+            Err(err) => Err(err.to_string()),
+        };
+        let (settings, error) = match read {
+            Ok(settings) => (settings, None),
+            Err(err) => (
+                Settings::default(),
+                Some(format!(
+                    "The settings file {} cannot be read: {err}. pobrs uses the default \
+                     settings and does not change the file.",
+                    path.display()
+                )),
+            ),
+        };
+        Self {
+            path,
+            settings,
+            error,
+        }
+    }
 }
 
 /// The settings file and an in-memory copy of it. One store serves every session of the
 /// process.
 #[derive(Debug, Clone)]
 pub(crate) struct SettingsStore {
-    path: PathBuf,
-    current: Arc<Mutex<Settings>>,
+    current: Arc<Mutex<SettingsFile>>,
 }
 
 /// Writes `bytes` to `path` and flushes them to disk, so a rename over another file never exposes
@@ -75,41 +143,49 @@ pub(crate) fn write_atomic_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 impl SettingsStore {
-    /// Reads the settings file. A missing or invalid file gives the default settings, so a
-    /// damaged file never stops the app from starting.
+    /// Reads the settings file. A missing file gives the default settings. A file that cannot be
+    /// read gives the default settings and an [`Self::error`].
     pub(crate) fn open(path: PathBuf) -> Self {
-        let current = std::fs::read(&path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
         Self {
-            path,
-            current: Arc::new(Mutex::new(current)),
+            current: Arc::new(Mutex::new(SettingsFile::read(path))),
         }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, SettingsFile> {
+        // Each change of the file is complete before the lock is released.
+        self.current.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Uses the settings file at `path` from now on.
+    pub(crate) fn switch(&self, path: PathBuf) {
+        *self.lock() = SettingsFile::read(path);
     }
 
     pub(crate) fn snapshot(&self) -> Settings {
-        self.current
-            .lock()
-            .map_or_default(|settings| settings.clone())
+        self.lock().settings.clone()
     }
 
-    /// Changes the settings. It writes the settings file only when a value changes.
+    /// Why the settings file could not be read.
+    pub(crate) fn error(&self) -> Option<String> {
+        self.lock().error.clone()
+    }
+
+    /// Changes the settings. It writes the settings file only when a value changes and the file
+    /// could be read.
     fn update(&self, change: impl FnOnce(&mut Settings)) -> io::Result<()> {
-        let mut settings = self
-            .current
-            .lock()
-            .map_err(|_| io::Error::other("settings lock poisoned"))?;
-        let mut updated = settings.clone();
+        let mut file = self.lock();
+        let mut updated = file.settings.clone();
         change(&mut updated);
-        if *settings == updated {
+        if file.settings == updated {
             return Ok(());
         }
-        if let Some(parent) = self.path.parent() {
-            std::fs::create_dir_all(parent)?;
+        if file.error.is_none() {
+            if let Some(parent) = file.path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            write_atomic(&file.path, &serde_json::to_vec_pretty(&updated)?)?;
         }
-        write_atomic(&self.path, &serde_json::to_vec_pretty(&updated)?)?;
-        *settings = updated;
+        file.settings = updated;
         Ok(())
     }
 
@@ -120,13 +196,12 @@ impl SettingsStore {
 
     /// The last poe.ninja league of `game`. Empty when there is none.
     pub(crate) fn poe_ninja_league(&self, game: Game) -> String {
-        self.current.lock().map_or_default(|settings| {
-            settings
-                .poe_ninja_leagues
-                .get(&game)
-                .cloned()
-                .unwrap_or_default()
-        })
+        self.lock()
+            .settings
+            .poe_ninja_leagues
+            .get(&game)
+            .cloned()
+            .unwrap_or_default()
     }
 
     /// Remembers `league` as the last poe.ninja league of `game`.
@@ -134,6 +209,16 @@ impl SettingsStore {
         self.update(|settings| {
             settings.poe_ninja_leagues.insert(game, league.to_owned());
         })
+    }
+
+    /// Remembers the sort mode of the build list.
+    pub(crate) fn remember_build_sort(&self, sort: BuildSort) -> io::Result<()> {
+        self.update(|settings| settings.build_sort = sort)
+    }
+
+    /// The sort mode of the build list.
+    pub(crate) fn build_sort(&self) -> BuildSort {
+        self.lock().settings.build_sort
     }
 }
 
@@ -146,6 +231,8 @@ pub struct DesktopStatus {
     pub app_version: String,
     /// Data directories that did not load at startup.
     pub restore_errors: Vec<RestoreError>,
+    /// Why the settings file of the user folder could not be read.
+    pub settings_error: Option<String>,
 }
 
 impl BuildSession {
@@ -154,6 +241,7 @@ impl BuildSession {
             session_status,
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
             restore_errors: self.game_data.restore_errors(),
+            settings_error: self.settings.error(),
         }
     }
 
@@ -193,6 +281,43 @@ impl BuildSession {
         self.settings
             .remember_last_build(state.active_build_name())
             .ok();
+    }
+
+    /// Uses `folder` for the user data of all sessions from now on, and records it in `location`
+    /// first, so that the next launch uses it too. The files of the old folder stay where they
+    /// are. The build of each session keeps its content but no longer has a saved build, so a
+    /// save asks for a name in the new folder. Returns `false` and changes nothing when `folder`
+    /// is the current folder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the location file cannot be written. The current folder then stays.
+    pub fn change_user_folder(
+        &self,
+        folder: &UserFolder,
+        location: &LocationFile,
+    ) -> Result<bool, SessionError> {
+        self.library.change_folder(folder, location, &self.settings)
+    }
+
+    /// The sort mode of the build list.
+    #[must_use]
+    pub fn build_sort(&self) -> BuildSort {
+        self.settings.build_sort()
+    }
+
+    /// Remembers the sort mode of the build list for the next launch.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the settings file cannot be written.
+    pub fn remember_build_sort(&self, sort: BuildSort) -> Result<(), SessionError> {
+        self.settings
+            .remember_build_sort(sort)
+            .map_err(|source| SessionError::UserFolder {
+                path: self.library.user_folder().settings_file(),
+                source,
+            })
     }
 
     /// Opens the saved build that was open at the end of the last launch, as upstream does.

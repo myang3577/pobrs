@@ -197,7 +197,7 @@ fn socket_count(
     match doc.game {
         Game::Poe1 => game_data
             .zip(reader)
-            .and_then(|(game_data, reader)| reader.card(item, &game_data.constants, doc.meta.level))
+            .and_then(|(game_data, reader)| reader.card(item, game_data, doc.meta.level))
             .map_or(0, |card| card.jewel_sockets),
         Game::Poe2 => pob_poe2::calc::jewel_socket_count(item),
     }

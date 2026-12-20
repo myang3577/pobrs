@@ -3,19 +3,16 @@
 
 use std::time::Duration;
 
-use gpui::{
-    KeyUpEvent, Keystroke, Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, point,
-    px,
-};
+use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, point, px};
 use pob_build::{PowerMetric, SetKind};
 use pob_core::Game;
 use pob_session::settings::view_state::ViewStateChange;
 use pob_tree_model::search::MatchStep;
 
-use super::{TestResult, active_spec, click_node, focus_tab, open_rich, settle};
+use super::{TestResult, active_spec, add_bossing_spec, click_node, open_rich, settle, show_power};
 use crate::tabs::tree::overlay::power_report::rows::PowerReportFilter;
 use crate::tabs::tree::toolbar::version::copy_and_convert;
-use crate::tabs::tree::{NextSpec, PrevSpec, TogglePower, TreeTab, TreeTabEvent};
+use crate::tabs::tree::{TreeTab, TreeTabEvent};
 
 #[gpui::test]
 fn search_highlights_steps_centers_and_persists_with_escape_clear(cx: &mut TestAppContext) {
@@ -93,10 +90,8 @@ fn search_highlights_steps_centers_and_persists_with_escape_clear(cx: &mut TestA
 fn power_toggle_and_report_focus_update_build_marks(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        focus_tab(&mut opened);
-        opened.cx.dispatch_action(TogglePower);
+        show_power(&mut opened, true);
         settle(opened.cx);
-        assert!(opened.tab.read_with(opened.cx, |tab, _| tab.power.shown()));
 
         opened.tab.update(opened.cx, |tab, cx| {
             tab.power
@@ -129,22 +124,14 @@ fn power_toggle_and_report_focus_update_build_marks(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn spec_stepping_spec_compare_and_class_click_work(cx: &mut TestAppContext) {
+fn spec_switch_spec_compare_and_class_click_work(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        opened.session.update(opened.cx, |session, cx| {
-            session.run_edit(
-                |session| session.create_set(SetKind::TreeSpec, Some("Bossing".to_owned()), true),
-                cx,
-            );
-        });
-        settle(opened.cx);
+        add_bossing_spec(&mut opened);
         assert_eq!(active_spec(&opened), Some(2));
         toggle_node(&mut opened, 2);
 
-        focus_tab(&mut opened);
-        opened.cx.dispatch_action(PrevSpec);
-        settle(opened.cx);
+        set_active_spec(&mut opened, 1);
         assert_eq!(active_spec(&opened), Some(1));
         opened.tab.update(opened.cx, |tab, cx| {
             tab.compare.set_comparing(true);
@@ -159,8 +146,7 @@ fn spec_stepping_spec_compare_and_class_click_work(cx: &mut TestAppContext) {
         });
         assert!(added_has_2);
 
-        opened.cx.dispatch_action(NextSpec);
-        settle(opened.cx);
+        set_active_spec(&mut opened, 2);
         assert_eq!(active_spec(&opened), Some(2));
 
         let requested = std::rc::Rc::new(std::cell::RefCell::new(None));
@@ -217,6 +203,13 @@ fn reset_tree_modal_dismisses_on_spec_switch(cx: &mut TestAppContext) {
     assert!(result.is_ok(), "{result:?}");
 }
 
+fn set_active_spec(opened: &mut super::Opened<'_>, spec_id: u32) {
+    opened.session.update(opened.cx, |session, cx| {
+        session.run_edit(move |session| session.set_active_spec(spec_id), cx);
+    });
+    settle(opened.cx);
+}
+
 fn toggle_node(opened: &mut super::Opened<'_>, node_id: u32) {
     opened.session.update(opened.cx, |session, cx| {
         session.run_edit(move |session| session.toggle_passive_node(node_id, 0), cx);
@@ -227,8 +220,8 @@ fn toggle_node(opened: &mut super::Opened<'_>, node_id: u32) {
 #[gpui::test]
 fn alt_wheel_refreshes_node_power_for_the_new_weapon_set(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
-        let opened = open_rich(Game::Poe2, cx)?;
-        opened.cx.simulate_keystrokes("p");
+        let mut opened = open_rich(Game::Poe2, cx)?;
+        show_power(&mut opened, true);
         settle(opened.cx);
         let weapon_set = |opened: &super::Opened<'_>| {
             opened.tab.read_with(opened.cx, |tab, _| {
@@ -267,11 +260,8 @@ fn alt_wheel_refreshes_node_power_for_the_new_weapon_set(cx: &mut TestAppContext
 #[gpui::test]
 fn a_new_power_request_cancels_the_running_calculation(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
-        let opened = open_rich(Game::Poe1, cx)?;
-        opened.cx.simulate_keystrokes("p");
-        opened.cx.simulate_event(KeyUpEvent {
-            keystroke: Keystroke::parse("p")?,
-        });
+        let mut opened = open_rich(Game::Poe1, cx)?;
+        show_power(&mut opened, true);
         let running = opened
             .tab
             .read_with(opened.cx, |tab, _| tab.power.running_cancel_token())
@@ -284,8 +274,7 @@ fn a_new_power_request_cancels_the_running_calculation(cx: &mut TestAppContext) 
             tab.on_power_settings_changed(cx);
         });
         assert!(running.is_canceled());
-        opened.cx.simulate_keystrokes("p");
-        assert!(!opened.tab.read_with(opened.cx, |tab, _| tab.power.shown()));
+        show_power(&mut opened, false);
         let latest = opened
             .tab
             .read_with(opened.cx, |tab, _| tab.power.running_cancel_token());
@@ -310,9 +299,7 @@ fn a_poe_1_power_report_shows_a_toast_while_it_builds(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
         // A key press runs until the report is ready; the toggle starts it.
-        opened
-            .tab
-            .update(opened.cx, |tab, cx| tab.set_power_shown(true, cx));
+        show_power(&mut opened, true);
         assert_eq!(toasts(&mut opened), ["Building Power Report..."]);
         opened.cx.update(|window, _| window.refresh());
         opened.cx.run_until_parked();
@@ -330,9 +317,7 @@ fn a_poe_1_power_report_shows_a_toast_while_it_builds(cx: &mut TestAppContext) {
 fn a_poe_2_power_report_shows_no_toast(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe2, cx)?;
-        opened
-            .tab
-            .update(opened.cx, |tab, cx| tab.set_power_shown(true, cx));
+        show_power(&mut opened, true);
         let running = opened
             .tab
             .read_with(opened.cx, |tab, _| tab.power.loading());

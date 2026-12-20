@@ -1,7 +1,7 @@
 //! Passive tree annotations: anointed nodes, jewel radii, and timeless jewel changes.
 
 use pob_core::tree_annotations::{
-    AnointedNode, ClassStartPath, JewelRadiusHighlight, PassiveTreeAnnotations,
+    AnointedNode, ClassStartPath, JewelRadiusHighlight, PassiveTreeAnnotations, RadiusAttributes,
     TimelessNodeAnnotation,
 };
 use pob_poe1::calc::passive_tree_annotations;
@@ -30,6 +30,43 @@ fn anointed_amulet_names_the_node_and_the_item() -> TestResult {
     };
     assert_eq!(annotations.anointed_nodes, [expected]);
     assert_eq!(annotations.jewel_radii, []);
+    Ok(())
+}
+
+/// The attributes that the jewel in socket 10 with `lines` counts, with nodes 11, 13, and 16 in
+/// its small radius allocated.
+fn radius_attributes(lines: &str) -> Result<Vec<RadiusAttributes>, Box<dyn std::error::Error>> {
+    let doc = Scenario {
+        radius: "Small",
+        lines,
+        nodes: &[1, 10, 11, 13, 16],
+        ..Scenario::default()
+    }
+    .doc()?;
+    Ok(passive_tree_annotations(&doc, &tree()?, &data()?)?.radius_attributes)
+}
+
+#[test]
+fn a_radius_jewel_counts_the_attributes_in_its_radius() -> TestResult {
+    let tally = RadiusAttributes {
+        socket_id: 10,
+        values: [Some(10.0), Some(14.0), Some(0.0)],
+    };
+    // A jewel without a radius function counts all attributes of the allocated nodes.
+    assert_eq!(radius_attributes("+5 to maximum Life")?, [tally]);
+    let per_stat = RadiusAttributes {
+        socket_id: 10,
+        values: [None, Some(14.0), None],
+    };
+    assert_eq!(
+        radius_attributes("1% increased Evasion Rating per 3 Dexterity Allocated in Radius")?,
+        [per_stat]
+    );
+    // A conversion jewel counts no attribute.
+    assert_eq!(
+        radius_attributes("Strength from Passives in Radius is Transformed to Dexterity")?,
+        []
+    );
     Ok(())
 }
 

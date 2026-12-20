@@ -1,17 +1,16 @@
-//! Keyboard action handlers of [`DesktopApp`]: undo, redo, save, tab selection, import, close
-//! build, and popover dismissal. Every handler waits while a dialog is open, and save, tab
-//! selection, import, and close build ignore the repeats of a held key.
+//! Keyboard action handlers of [`DesktopApp`]: undo, redo, save, save as, the build list, close
+//! build, and popover dismissal. Every handler waits while a dialog is open, and save, save as,
+//! the build list, and close build ignore the repeats of a held key.
 
-use gpui::{Context, Focusable, Window};
+use gpui::{Context, Window};
 use rubigo::controls::text_edit;
 
 use super::DesktopApp;
-use crate::actions::{CloseBuild, DismissPopover, OpenImport, Redo, Save, Undo};
-use crate::actions::{FocusSearch, in_text_control};
+use crate::actions::{
+    CloseBuild, DismissPopover, OpenBuildList, Redo, Save, SaveAs, Undo, in_text_control,
+};
 use crate::key_repeat;
 use crate::session::SessionController;
-use crate::tabs::TabId;
-use crate::tabs::config::FocusConfigSearch;
 
 impl DesktopApp {
     /// Undoes the last build edit. The Undo menu item also comes here from a text control, whose
@@ -63,43 +62,28 @@ impl DesktopApp {
         }
     }
 
-    /// Ctrl+F of the Configuration tab and of the Config view of the Compare tab.
-    pub(super) fn handle_focus_config_search(
+    pub(super) fn handle_save_as(
         &mut self,
-        _: &FocusConfigSearch,
+        _: &SaveAs,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.has_open_modal(cx) {
-            return;
-        }
-        let search = self
-            .compare
-            .read(cx)
-            .config_search(cx)
-            .filter(|_| self.active_tab == Some(TabId::Compare))
-            .unwrap_or_else(|| self.config.read(cx).search().focus_handle(cx));
-        window.focus(&search, cx);
-    }
-
-    pub(super) fn handle_select_tab_number(&mut self, number: u8, cx: &mut Context<Self>) {
         if !self.has_open_modal(cx)
             && !key_repeat::is_repeat(cx)
-            && let Some(tab) = TabId::from_shortcut_number(number)
+            && self.session.read(cx).build().is_some()
         {
-            self.select_tab(tab, cx);
+            self.open_save_as_dialog(window, cx);
         }
     }
 
-    pub(super) fn handle_open_import(
+    pub(super) fn handle_open_build_list(
         &mut self,
-        _: &OpenImport,
-        _: &mut Window,
+        _: &OpenBuildList,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if !self.has_open_modal(cx) && !key_repeat::is_repeat(cx) {
-            self.select_tab(TabId::import_tab(), cx);
-            self.tab_focus = Some(self.import.read(cx).import_focus_handle(cx));
+            self.open_builds_dialog(None, window, cx);
         }
     }
 
@@ -111,18 +95,6 @@ impl DesktopApp {
     ) {
         if !self.has_open_modal(cx) && !key_repeat::is_repeat(cx) {
             self.request_close_build(window, cx);
-        }
-    }
-
-    pub(super) fn handle_focus_calcs_search(
-        &mut self,
-        _: &FocusSearch,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.has_open_modal(cx) && self.active_tab == Some(TabId::Calcs) {
-            self.calcs
-                .update(cx, |calcs, cx| calcs.focus_search(window, cx));
         }
     }
 

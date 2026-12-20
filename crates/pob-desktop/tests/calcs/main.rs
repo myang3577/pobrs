@@ -15,7 +15,7 @@ use gpui::{
 };
 use pob_core::{CalcMode, Game};
 use pob_data_gen::game_data::GameDataBundle;
-use pob_desktop::actions::{SelectTab4, bind_keys};
+use pob_desktop::actions::bind_keys;
 use pob_desktop::tabs::TabId;
 use pob_desktop::tabs::calcs::{CalcsOverlays, CalcsTab};
 use pob_desktop::{DesktopApp, SessionController};
@@ -166,10 +166,7 @@ fn open_calcs<'a>(
     cx: &'a mut TestAppContext,
 ) -> Result<Shell<'a>, Box<dyn std::error::Error>> {
     let data = write_spell_data(fixture)?;
-    let sessions = Sessions::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    );
+    let sessions = Sessions::new(fixture.root(), pob_session::assets::AssetStore::default());
     sessions.load_game_data(&Ok(data));
     let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
     let loaded_games = session.status()?.session_status.loaded_games;
@@ -189,7 +186,7 @@ fn open_calcs_shell(
     let (app, visual) =
         cx.add_window_view(move |window, cx| DesktopApp::new(window_session, window, cx));
     visual.update(|window, _| window.activate_window());
-    visual.dispatch_action(SelectTab4);
+    app.update(visual, |app, cx| app.select_tab(TabId::Calcs, cx));
     let mut shell = Shell {
         app,
         session,

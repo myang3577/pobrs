@@ -8,7 +8,7 @@ use pob_session::views::items::crafting::properties::rune_entries;
 
 use super::ItemControls;
 use super::layout::{control_row, section, select};
-use crate::tabs::items::choice::Choice;
+use crate::tabs::items::select::choice::Choice;
 
 /// A rune drop-down.
 struct RuneBox {

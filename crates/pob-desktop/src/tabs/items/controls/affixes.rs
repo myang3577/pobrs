@@ -2,6 +2,8 @@
 //! its "Roll:" slider (upstream `craftingSorting`, `displayItemAffix`, and
 //! `displayItemAffixRange`).
 
+use std::sync::Arc;
+
 use gpui::{AppContext, Context, Div, Entity, ParentElement, Styled, Subscription, Task, div, px};
 use pob_build::{AffixGroupOption, AffixQuery, AffixType, ItemAffixSlot};
 use pob_session::views::DisplayItemView;
@@ -10,20 +12,23 @@ use pob_session::views::items::crafting::affixes::{
     slot_groups, slot_keys, slot_number, slot_patch, slot_position, taken_keys,
 };
 use pob_session::views::items::mod_dialogs::sort_by_score;
-use rubigo::{Slider, SliderEvent};
+use rubigo::{Select, Slider, SliderEvent};
 
 use super::ItemControls;
-use super::layout::{SLIDER_WIDTH, control_row, select, slider_row, subsection};
+use super::layout::{SLIDER_WIDTH, control_row, select, select_with, slider_row, subsection};
 use crate::session::SessionController;
-use crate::tabs::items::choice::Choice;
 use crate::tabs::items::dialogs::ranking::ModRanking;
 use crate::tabs::items::dialogs::sort_options;
 use crate::tabs::items::hover::tagged;
+use crate::tabs::items::select::choice::Choice;
+use crate::tabs::items::select::option_tooltips::OptionTooltips;
 use crate::widgets::colors;
 
 /// The drop-down and the "Roll:" slider of an affix slot.
 struct AffixRow {
     choice: Choice<Option<String>>,
+    /// The tooltips of the options: the lines of the middle tier of each group.
+    tooltips: OptionTooltips,
     slider: Entity<Slider>,
     committed: Option<(ItemAffixSlot, f64)>,
     _subscriptions: [Subscription; 2],
@@ -127,6 +132,8 @@ impl AffixControls {
             this.sorted(AffixType::Prefix),
             this.sorted(AffixType::Suffix),
         );
+        let revision = controls.session.read(cx).build_revision();
+        let item_id = controls.item_id;
         for (index, (row, slot)) in this.rows.iter_mut().zip(slots).enumerate() {
             let groups = if slot.affix_type == AffixType::Prefix {
                 &prefixes
@@ -138,16 +145,28 @@ impl AffixControls {
                 .as_deref()
                 .and_then(|id| group_of_tier(groups, id));
             let taken = taken_keys(&keys, index);
+            let shown: Vec<&AffixGroupOption> = groups
+                .iter()
+                .filter(|group| Some(*group) == current || !taken.contains(&group_key(group)))
+                .collect();
             let options: Vec<(String, Option<String>)> = std::iter::once(("None".to_owned(), None))
                 .chain(
-                    groups
+                    shown
                         .iter()
-                        .filter(|group| {
-                            Some(*group) == current || !taken.contains(&group_key(group))
-                        })
                         .map(|group| (group_label(group), Some(group_key(group)))),
                 )
                 .collect();
+            // Upstream adds the middle tier of a group (`main.defaultItemAffixQuality`).
+            let middle = |group: &AffixGroupOption| {
+                let id = middle_tier_id(group)?;
+                let tier = group.tiers.iter().find(|tier| tier.id == id)?;
+                Some((tier.id.clone(), tier.lines.clone()))
+            };
+            row.tooltips.set_modifiers(
+                std::iter::once(None).chain(shown.iter().map(|group| middle(group))),
+                Arc::new(move |session, ids| session.item_affix_previews(item_id, ids)),
+                revision,
+            );
             let selected = current.map(group_key);
             row.choice.set(options, Some(&selected), busy, cx);
             let position = slot_position(slot, current);
@@ -246,8 +265,19 @@ impl AffixControls {
                 affix_type_label(slots[index].affix_type),
                 slot_number(slots, index)
             );
+            let tooltips = OptionTooltips::default();
+            let attached = tooltips.clone();
+            let (session, owner) = (controls.session.clone(), cx.entity().downgrade());
+            let configure =
+                move |select, cx: &mut Context<Select>| attached.attach(select, session, owner, cx);
             let (choice, choice_sub) = Choice::new(
-                select(format!("affix-slot-{index}"), label.clone(), "None", cx),
+                select_with(
+                    format!("affix-slot-{index}"),
+                    label.clone(),
+                    "None",
+                    configure,
+                    cx,
+                ),
                 move |c: &ItemControls| c.affixes.rows.get(index).map(|row| &row.choice),
                 move |c: &mut ItemControls, key: Option<String>, cx| {
                     c.set_affix(index, key, None, cx);
@@ -273,6 +303,7 @@ impl AffixControls {
             });
             controls.affixes.rows.push(AffixRow {
                 choice,
+                tooltips,
                 slider,
                 committed: None,
                 _subscriptions: [choice_sub, slider_sub],

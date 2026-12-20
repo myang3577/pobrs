@@ -46,7 +46,7 @@ fn keeps_other_text_as_typed() {
 #[test]
 fn remembers_the_last_league_of_each_game_between_launches() -> TestResult {
     let dir = DesktopFixture::new("poe_ninja_league")?;
-    let launch = || open_session(dir.root().join("builds"), dir.root().join("settings.json"));
+    let launch = || open_session(dir.root());
     let session = launch();
     assert_eq!(session.poe_ninja_league(Game::Poe1), "");
 
@@ -69,10 +69,9 @@ fn remembers_the_last_league_of_each_game_between_launches() -> TestResult {
 #[test]
 fn a_failed_write_is_an_error() -> TestResult {
     let dir = DesktopFixture::new("poe_ninja_league_write_fails")?;
-    let path = dir.root().join("settings.json");
+    let session = open_session(dir.root());
     // A directory in place of the settings file makes any write fail.
-    std::fs::create_dir(&path)?;
-    let session = open_session(dir.root().join("builds"), path);
+    std::fs::create_dir(dir.root().join("settings.json"))?;
     let result = session.remember_poe_ninja_league(Game::Poe1, "settlers");
     assert!(matches!(result, Err(SessionError::WriteSettings(_))));
     assert_eq!(session.poe_ninja_league(Game::Poe1), "");

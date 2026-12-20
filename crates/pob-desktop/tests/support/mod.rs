@@ -52,12 +52,10 @@ pub(crate) fn init_app(
 ) -> Sessions {
     assert!(cx.update(rubigo::init).is_ok());
     cx.update(actions::bind_keys);
-    let sessions = Sessions::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    );
+    let sessions = Sessions::new(fixture.root(), pob_session::assets::AssetStore::default());
     let app_sessions = sessions.clone();
-    cx.update(|cx| windows::init(app_sessions, Ok(data_dir), cx));
+    let location = pob_session::settings::LocationFile::new(fixture.root());
+    cx.update(|cx| windows::init(app_sessions, Ok(data_dir), location, cx));
     sessions
 }
 

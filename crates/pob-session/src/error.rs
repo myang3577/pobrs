@@ -109,4 +109,22 @@ pub enum SessionError {
         /// Reason the upload failed.
         source: TransferError,
     },
+    /// A folder cannot hold the user data.
+    #[error("cannot use the folder {}: {source}", path.display())]
+    UserFolder {
+        /// The folder or the file in it that failed.
+        path: PathBuf,
+        /// File system error.
+        source: io::Error,
+    },
+    /// The file that names the user folder cannot be read or written.
+    #[error("cannot {action} {}: {message}", path.display())]
+    UserFolderLocation {
+        /// `read` or `write`.
+        action: &'static str,
+        /// The location file.
+        path: PathBuf,
+        /// Why it failed.
+        message: String,
+    },
 }

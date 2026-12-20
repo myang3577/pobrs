@@ -5,7 +5,6 @@ use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
 use pob_build::{SetKind, TreeSpecRow};
 use pob_desktop::dialogs::sets::tree_specs::format_spec_row;
 use pob_desktop::dialogs::sets::{ItemSetManagerModal, SetManagerModal, TreeSpecManagerModal};
-use pob_desktop::tabs::tree::ManageTrees;
 use pob_desktop::widgets::sets::BuildSetSelector;
 use pob_desktop::{DesktopApp, SessionController};
 
@@ -219,7 +218,6 @@ fn tree_spec_manager_handles_ctrl_m_copy_export_and_import_url(cx: &mut TestAppC
     visual.run_until_parked();
     assert!(tree.read_with(visual, |t, _| t.is_spec_manager_open()));
     assert!(tree.read_with(visual, |t, _| t.has_open_modal()));
-    let _ = ManageTrees;
 
     let session_ref = session.clone();
     let modal =
