@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Export a normalized GameDataBundle JSON file (base items, gems, skills) from a pinned PoB repo
 # via Docker. When pinned, gems, skills, minions, and PoE 1 boss skills come from the game install
-# and `data-src/<game>/`. The hand-written rule tables (configuration options and small item and
-# jewel maps) come from `data-src/<game>/`. `pob-data-gen build-uniques` builds uniques, rares,
-# Viscera, and Foulborn modifiers from `data-src/<game>/` and extracted game tables. For PoE 2, the
-# export merges runes and soul cores from Data/ModRunes.lua and replaces them with extracted runes
-# when pinned. For PoE 1, the export writes Legion and Abyss timeless jewel lookup tables to
-# <out_dir>/timeless.
+# and `data-src/<game>/`. The base items, the item affixes, and the PoE 2 runes and weapon skills
+# come from the game install. The hand-written rule tables (configuration options and small item
+# and jewel maps) come from `data-src/<game>/`. `pob-data-gen build-uniques` builds uniques, rares,
+# Viscera, and Foulborn modifiers from `data-src/<game>/` and extracted game tables. For PoE 1, the
+# export writes Legion and Abyss timeless jewel lookup tables to <out_dir>/timeless.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,11 +57,7 @@ STAGE="$(mktemp -d "$OUT_DIR/.game-data-${GAME}.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
 "$DATA_GEN_BIN" prepare-extracted-mods "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE/mods.json"
-MODS_IN=""
-if [[ -f "$STAGE/mods.json" ]]; then
-  MODS_IN="/out/mods.json"
-fi
-# The Lua exports read each `<table>.json` here in place of its upstream `Data/*.lua` file.
+# The extracted `<table>.json` files that the item tables and items read.
 "$DATA_GEN_BIN" prepare-extracted-data-files "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE/extracted"
 
 # The gem and skill files of the game files, written with the skill rules of data-src/<game>/
@@ -75,25 +70,11 @@ if [[ -f "$STAGE/skills/Gems.lua" ]]; then
   SKILL_DATA_DIR="/out/skills"
 fi
 
-"$DATA_GEN_BIN" prepare-extracted-essence "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE/essence.json"
-ESSENCES_IN=""
-if [[ -f "$STAGE/essence.json" ]]; then
-  ESSENCES_IN="/out/essence.json"
-fi
-
-DROP_ONLY_IN=""
-if [[ "$GAME" == "poe1" ]]; then
-  "$DATA_GEN_BIN" prepare-drop-only-mods "$REPO_ROOT/data-src" "$STAGE/drop-only.json" >/dev/null
-  DROP_ONLY_IN="/out/drop-only.json"
-fi
-
-LIQUID_EMOTIONS_IN=""
+"$DATA_GEN_BIN" prepare-extracted-essence "$GAME" "$PINS_FILE" "$INSTALL" \
+  "$STAGE/extracted/essence.json"
 if [[ "$GAME" == "poe2" ]]; then
   "$DATA_GEN_BIN" prepare-extracted-liquid-emotions "$GAME" "$PINS_FILE" "$INSTALL" \
-    "$STAGE/liquid-emotions.json"
-  if [[ -f "$STAGE/liquid-emotions.json" ]]; then
-    LIQUID_EMOTIONS_IN="/out/liquid-emotions.json"
-  fi
+    "$STAGE/extracted/liquid_emotions.json"
 fi
 
 docker run --rm \
@@ -109,11 +90,6 @@ docker run --rm \
   -e "POB_COMMIT=$COMMIT" \
   -e "POB_SRC=/pob/src" \
   -e "GAME_DATA_OUT=/out/$OUT_NAME" \
-  -e "MODS_IN=$MODS_IN" \
-  -e "ESSENCES_IN=$ESSENCES_IN" \
-  -e "LIQUID_EMOTIONS_IN=$LIQUID_EMOTIONS_IN" \
-  -e "DROP_ONLY_IN=$DROP_ONLY_IN" \
-  -e "EXTRACTED_DIR=/out/extracted" \
   -e "SKILL_DATA_DIR=$SKILL_DATA_DIR" \
   "$IMAGE" \
   luajit /tools/export_game_data.lua
@@ -131,14 +107,22 @@ if [[ "$GAME" == "poe1" ]]; then
 fi
 
 # Merge the rule tables and client tables before building items so they use the bases and
-# renamed_bases that the bundle ships. merge-rule-tables writes the tables of data-src (the
-# rare-like unique bases read the bases of the Lua export). merge-extracted-tables writes the
-# tables of the game install and validates the whole bundle (the Lua export does not write stat
-# descriptions, so the bundle is valid only when the pins extract them). Publish only after the
-# merges, pin and bundle validation, and item build succeed.
+# renamed_bases that the bundle ships. merge-extracted-bases writes the bases first: the rare-like
+# unique bases of merge-rule-tables read them. merge-item-affixes and merge-melee-skills write the
+# item tables of the extracted modifiers and skills. merge-extracted-runes writes the PoE 2 runes.
+# Both bases and runes come only from the game install, so these merges fail when the pins do not
+# extract them. merge-rule-tables writes the tables of
+# data-src. merge-extracted-tables writes the other tables of the game install and validates the
+# whole bundle (the Lua export does not write stat descriptions, so the bundle is valid only when
+# the pins extract them). Publish only after the merges, pin and bundle validation, and item build
+# succeed.
 BUNDLE="$STAGE/$OUT_NAME"
+"$DATA_GEN_BIN" merge-extracted-bases "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
+"$DATA_GEN_BIN" merge-item-affixes "$GAME" "$REPO_ROOT/data-src" "$STAGE/mods.json" \
+  "$STAGE/extracted" "$BUNDLE"
 if [[ "$GAME" == "poe2" ]]; then
-  "$DATA_GEN_BIN" merge-runes "$BUNDLE" "$POB_REPO/src/Data/ModRunes.lua"
+  "$DATA_GEN_BIN" merge-extracted-runes "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
+  "$DATA_GEN_BIN" merge-melee-skills "$STAGE/extracted" "$BUNDLE"
 fi
 "$DATA_GEN_BIN" merge-rule-tables "$GAME" "$REPO_ROOT/data-src" "$STAGE/mods.json" \
   "$STAGE/extracted/misc.json" "$BUNDLE"

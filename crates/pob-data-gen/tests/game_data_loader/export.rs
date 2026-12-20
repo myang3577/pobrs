@@ -41,7 +41,12 @@ fi
         &release.join("pob-data-gen"),
         r#"#!/bin/bash
 case "$1" in
-  merge-runes|merge-rule-tables|prepare-drop-only-mods) exit 0;;
+  merge-rule-tables|merge-item-affixes|merge-melee-skills) exit 0;;
+  merge-extracted-bases|merge-extracted-runes)
+    # Without the extracted table, the stand-in bundle keeps the table of its "upstream" export.
+    grep -q "${1#merge-extracted-}" "$3" || exit 0
+    exec "$EXPORT_TEST_BIN" "$@"
+    ;;
   build-uniques)
     [[ -f "${9}.merged" ]] || exit 1
     if [[ "${EXPORT_TEST_BUILD_FAILURE:-}" == yes ]]; then
@@ -114,7 +119,6 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
     };
 
     let pin = "[poe2]\ncommit = \"test\"\ntarget_tree = \"1_0\"\nclient_build = 334416\n";
-    // `misc` goes to the Lua export, and `merge-extracted-tables` writes `runes`.
     for table in [
         "bases",
         "mods",
