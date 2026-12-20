@@ -4,6 +4,7 @@
 mod game_version;
 mod keys;
 mod menus;
+mod similar;
 mod user_folder;
 
 use gpui::{ClipboardItem, Entity, Modifiers, TestAppContext, VisualTestContext};

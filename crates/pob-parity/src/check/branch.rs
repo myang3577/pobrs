@@ -5,13 +5,11 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use pob_data_gen::extract::pins::{ExtractedTable, PINS_PATH, Pin, parse_pins};
+
 use super::LEDGER;
 
-/// File with the pinned commits.
-const PINS: &str = "docs/upstream-pins.toml";
-
-/// Pinned commits by section, for example `poe1`.
-pub(super) type Pins = BTreeMap<String, String>;
+pub(super) type Pins = BTreeMap<String, Pin>;
 
 /// The current pins, and the state of the commit at which the branch left `origin/main`.
 #[derive(Debug)]
@@ -24,46 +22,57 @@ pub(super) struct Branch {
 impl Branch {
     /// Reads the branch of a checkout. It uses the local `origin/main`, without the network.
     pub(super) fn read(repository: &Path) -> Result<Self, String> {
-        let path = repository.join(PINS);
+        let path = repository.join(PINS_PATH);
         let pins = fs::read_to_string(&path)
             .map_err(|err| format!("failed to read {}: {err}", path.display()))?;
         let base = git(repository, &["merge-base", "origin/main", "HEAD"])?;
         let base = base.trim();
-        let base_pins = git(repository, &["show", &format!("{base}:{PINS}")])?;
+        let base_pins = git(repository, &["show", &format!("{base}:{PINS_PATH}")])?;
         // Every ID starts with the game, so the lines with a reason do not match.
         #[rustfmt::skip]
         let base_ledger = git(repository, &[
             "grep", "--no-color", "--no-line-number", "--no-column", "-h", "-e", "^poe", base, "--", LEDGER,
         ])?;
         Ok(Self {
-            pins: parse_pins(&pins),
-            base_pins: parse_pins(&base_pins),
+            pins: parse_pins(&pins)?,
+            base_pins: parse_pins(&base_pins)?,
             base_ledger: base_ledger.lines().map(str::to_owned).collect(),
         })
     }
 
-    /// Returns `true` when the branch changes the commit of a pin.
-    pub(super) fn changes_pins(&self) -> bool {
-        self.pins != self.base_pins
+    /// Returns entries added by the branch and the subset that the pins do not permit.
+    pub(super) fn additions(
+        &self,
+        ledger: &BTreeSet<String>,
+    ) -> (BTreeSet<String>, BTreeSet<String>) {
+        let added: BTreeSet<String> = ledger.difference(&self.base_ledger).cloned().collect();
+        let commits = |pins: &Pins| {
+            pins.iter()
+                .map(|(section, pin)| (section.clone(), pin.commit.clone()))
+                .collect::<BTreeMap<_, _>>()
+        };
+        let disallowed = if commits(&self.pins) == commits(&self.base_pins) {
+            added
+                .iter()
+                .filter(|id| !self.extraction_changed(id))
+                .cloned()
+                .collect()
+        } else {
+            BTreeSet::new()
+        };
+        (added, disallowed)
     }
 
-    /// Returns the entries that the branch adds to the ledger.
-    pub(super) fn added(&self, ledger: &BTreeSet<String>) -> BTreeSet<String> {
-        ledger.difference(&self.base_ledger).cloned().collect()
+    fn extraction_changed(&self, id: &str) -> bool {
+        let Some((game, case)) = id.split_once('/') else {
+            return false;
+        };
+        let table = ExtractedTable::Bases;
+        let source = |pins: &Pins| pins.get(game).and_then(|pin| pin.extracted_build(table));
+        case.split_once('/')
+            .is_some_and(|(kind, name)| kind == table.as_str() && !name.is_empty())
+            && source(&self.pins) != source(&self.base_pins)
     }
-}
-
-fn parse_pins(text: &str) -> Pins {
-    let mut pins = Pins::new();
-    let mut section = "";
-    for line in text.lines() {
-        if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
-            section = name;
-        } else if let Some(("commit", value)) = line.split_once(" = ") {
-            pins.insert(section.to_owned(), value.trim_matches('"').to_owned());
-        }
-    }
-    pins
 }
 
 /// Runs Git and returns its output.
@@ -81,18 +90,4 @@ fn git(repository: &Path, args: &[&str]) -> Result<String, String> {
         return Err(format!("git {} failed: {}", args.join(" "), stderr.trim()));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reads_the_commit_of_each_pin() {
-        let text = "# Pins.\n[poe1]\nrepo = \"a/b\"\ncommit = \"c1\"\ntrees = [\"3_28\"]\n\n\
-                    [parity]\ncommit = \"c2\"\n";
-        let pins = [("parity", "c2"), ("poe1", "c1")];
-        let pins = pins.map(|(section, commit)| (section.to_owned(), commit.to_owned()));
-        assert_eq!(parse_pins(text), Pins::from(pins));
-    }
 }
