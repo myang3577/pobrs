@@ -155,7 +155,7 @@ fn saving_in_the_guard_persists_the_original_then_imports_the_new_build(cx: &mut
     let saved_level = session.read_with(cx, |session, _| {
         session
             .build_session()
-            .load_saved_build("Main")
+            .load_saved_build("Main", pob_build::OldVersion::Convert)
             .map(|build| build.level)
     });
     assert_eq!(saved_level.ok(), Some(30));

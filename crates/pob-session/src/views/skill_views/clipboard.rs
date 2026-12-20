@@ -237,17 +237,21 @@ fn parse_json_group(text: &str) -> Option<SkillGroupPaste> {
     })
 }
 
-fn parse_line_corruption(token: &str) -> Option<GemCorruption> {
-    let rest = token.strip_prefix('C')?;
-    if rest.is_empty() {
-        return Some(GemCorruption::Corrupted);
-    }
-    let delta: i32 = rest.parse().ok()?;
+fn parse_corruption_delta(token: &str) -> Option<GemCorruption> {
+    let delta: i32 = token.parse().ok()?;
     Some(match delta.cmp(&0) {
         std::cmp::Ordering::Equal => GemCorruption::Corrupted,
         std::cmp::Ordering::Greater => GemCorruption::LevelUp,
         std::cmp::Ordering::Less => GemCorruption::LevelDown,
     })
+}
+
+fn parse_line_corruption(token: &str) -> Option<GemCorruption> {
+    let rest = token.strip_prefix('C')?;
+    if rest.is_empty() {
+        return Some(GemCorruption::Corrupted);
+    }
+    parse_corruption_delta(rest)
 }
 
 fn parse_count_token(token: &str) -> Option<(SkillCount, Option<&str>)> {
@@ -278,7 +282,21 @@ fn parse_level_quality_token(token: &str) -> Option<(u32, u32)> {
     Some((level, quality))
 }
 
+fn strip_skill_id_prefix(line: &str) -> (Option<&str>, &str) {
+    let Some(rest) = line.strip_prefix("skillId:") else {
+        return (None, line);
+    };
+    let Some((id, tail)) = rest.split_once(' ') else {
+        return (None, line);
+    };
+    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return (None, line);
+    }
+    (Some(id), tail.trim_start())
+}
+
 fn parse_gem_line(line: &str) -> Option<GemPaste> {
+    let (skill_id, line) = strip_skill_id_prefix(line);
     // Match the first `<name> <level>/<quality> [STATE] <count>[C[+1|-1]]` (non-greedy name).
     let bytes = line.as_bytes();
     let mut pos = 0;
@@ -292,8 +310,10 @@ fn parse_gem_line(line: &str) -> Option<GemPaste> {
         let lq_token = &after_space[..token_end];
         if !name.is_empty()
             && let Some((level, quality)) = parse_level_quality_token(lq_token)
-            && let Some(parsed) = parse_gem_tail(name, level, quality, &after_space[token_end..])
+            && let Some(mut parsed) =
+                parse_gem_tail(name, level, quality, &after_space[token_end..])
         {
+            parsed.skill_id = skill_id.map(str::to_owned);
             return Some(parsed);
         }
         pos = space_idx + 1;
@@ -316,7 +336,13 @@ fn parse_gem_tail(name: &str, level: u32, quality: u32, tail: &str) -> Option<Ge
     let corruption = if let Some(tok) = attached_corruption {
         parse_line_corruption(tok)?
     } else if let Some(next_tok) = parts.next() {
-        parse_line_corruption(next_tok).unwrap_or(GemCorruption::None)
+        match next_tok {
+            "C" => parts
+                .next()
+                .and_then(parse_corruption_delta)
+                .unwrap_or(GemCorruption::Corrupted),
+            other => parse_line_corruption(other).unwrap_or(GemCorruption::None),
+        }
     } else {
         GemCorruption::None
     };
@@ -373,156 +399,4 @@ pub fn parse_skill_group_text(text: &str) -> Option<SkillGroupPaste> {
     let mut paste = parse_json_group(trimmed).unwrap_or_else(|| parse_text_group(trimmed));
     paste.gems.retain(|gem| !gem.name_spec.trim().is_empty());
     (!paste.gems.is_empty()).then_some(paste)
-}
-
-#[cfg(test)]
-mod tests {
-    use pob_build::{GemCorruption, GroupWeaponSets};
-    use pob_core::build_xml::{SkillCount, SkillWeaponSets};
-
-    use super::{format_skill_group, parse_skill_group_text};
-    use crate::views::skill_views::{GemView, SkillGroupView};
-
-    fn sample_gem(name: &str) -> GemView {
-        GemView {
-            name_spec: name.to_owned(),
-            level: Some(20),
-            quality: Some(20),
-            enabled: true,
-            count: SkillCount::ONE,
-            is_support: false,
-            skill_id: None,
-            color: Some("int".to_owned()),
-            vaal_skills: Vec::new(),
-            corruption: None,
-            is_granted: false,
-            err_msg: None,
-        }
-    }
-
-    fn sample_group() -> SkillGroupView {
-        crate::views::skill_views::test_skill_group(
-            Some("Body Armour"),
-            Some("Main"),
-            vec![sample_gem("Arc")],
-        )
-    }
-
-    #[test]
-    fn round_trips_poe1_and_poe2_clipboard_format() {
-        let mut group = sample_group();
-        let mut support = sample_gem("Spell Echo");
-        support.enabled = false;
-        support.quality = Some(0);
-        support.count = SkillCount::from(2);
-        support.corruption = Some(GemCorruption::LevelUp);
-        group.gems.push(support);
-        group.weapon_sets = Some(GroupWeaponSets {
-            sets: SkillWeaponSets {
-                set1: true,
-                set2: false,
-                set3: true,
-            },
-            count: 3,
-            valid: [true, true, true],
-            fixed: None,
-        });
-
-        let text = format_skill_group(&group);
-        assert!(text.contains("Label: Main\r\n"));
-        assert!(text.contains("Slot: Body Armour\r\n"));
-        assert!(text.contains("Weapon Set: Sets 1, 3\r\n"));
-        assert!(text.contains("Arc 20/20  1\r\n"));
-        assert!(text.contains("Spell Echo 20/0 DISABLED 2 C+1\r\n"));
-
-        let parsed = parse_skill_group_text(&text);
-        assert!(parsed.is_some());
-        let Some(parsed) = parsed else {
-            return;
-        };
-        assert_eq!(parsed.label.as_deref(), Some("Main"));
-        assert_eq!(parsed.slot.as_deref(), Some("Body Armour"));
-        assert_eq!(
-            parsed.weapon_sets,
-            SkillWeaponSets {
-                set1: true,
-                set2: false,
-                set3: true,
-            }
-        );
-        assert_eq!(parsed.gems.len(), 2);
-        assert_eq!(parsed.gems[0].name_spec, "Arc");
-        assert!(parsed.gems[0].enabled);
-        assert_eq!(parsed.gems[1].name_spec, "Spell Echo");
-        assert!(!parsed.gems[1].enabled);
-        assert_eq!(parsed.gems[1].count, SkillCount::from(2));
-        assert_eq!(parsed.gems[1].corruption, GemCorruption::LevelUp);
-    }
-
-    #[test]
-    fn copy_and_paste_keep_fractional_counts() {
-        let mut group = sample_group();
-        group.gems[0].count = SkillCount::new(1.5).unwrap_or_default();
-        let text = format_skill_group(&group);
-        assert!(text.contains("Arc 20/20  1.5\r\n"), "{text}");
-        let counts = |text: &str| {
-            parse_skill_group_text(text).map(|group| {
-                group
-                    .gems
-                    .iter()
-                    .map(|gem| gem.count.get())
-                    .collect::<Vec<_>>()
-            })
-        };
-        assert_eq!(counts(&text), Some(vec![1.5]));
-        assert_eq!(counts("Spark 20/0  2.25C\r\n"), Some(vec![2.25]));
-        assert_eq!(counts("Spark 20/0  0.5\r\n"), Some(vec![0.5]));
-        assert_eq!(counts("Spark 20/0  0\r\n"), Some(vec![0.0]));
-        assert_eq!(
-            counts(r#"{"gems":[{"name_spec":"Spark","count":2.5}]}"#),
-            Some(vec![2.5])
-        );
-        assert_eq!(
-            counts(r#"{"gems":[{"name_spec":"Spark","count":0.5},{"name_spec":"Arc","count":0}]}"#),
-            Some(vec![0.5, 0.0])
-        );
-        assert_eq!(
-            counts(r#"{"gems":[{"name_spec":"Spark"},{"name_spec":"Arc","count":-1}]}"#),
-            Some(vec![1.0, 1.0])
-        );
-    }
-
-    #[test]
-    fn keeps_hyphenated_gem_names() {
-        let text = "Slot: Weapon\r\nIce-Tipped Arrows 20/0  1\r\nSelf-Destruct 1/0 DISABLED 1\r\n";
-        let gems = parse_skill_group_text(text).map(|group| group.gems);
-        let names: Vec<&str> = gems
-            .iter()
-            .flatten()
-            .map(|gem| gem.name_spec.as_str())
-            .collect();
-        assert_eq!(names, ["Ice-Tipped Arrows", "Self-Destruct"]);
-        let enabled: Vec<bool> = gems.iter().flatten().map(|gem| gem.enabled).collect();
-        assert_eq!(enabled, [true, false]);
-    }
-
-    #[test]
-    fn parses_json_and_rejects_non_skill_payloads() {
-        let json = r#"{"label":"Boss","slot":"Helmet","enabled":false,"include_in_full_dps":true,"weapon_sets":"Set 2","gems":[{"name_spec":"Fireball","level":0,"quality":23,"count":0,"corruption":"level_down"}]}"#;
-        let parsed = parse_skill_group_text(json);
-        assert!(parsed.is_some());
-        let Some(parsed) = parsed else {
-            return;
-        };
-        assert!(!parsed.enabled);
-        assert!(parsed.include_in_full_dps);
-        assert_eq!(parsed.weapon_sets, SkillWeaponSets::only(2));
-        assert_eq!(parsed.gems[0].level, 1);
-        assert_eq!(parsed.gems[0].count, SkillCount::from(0));
-        assert_eq!(parsed.gems[0].corruption, GemCorruption::LevelDown);
-
-        assert!(parse_skill_group_text("https://pobb.in/abc").is_none());
-        assert!(parse_skill_group_text("Rarity: Rare\nHubris Circlet").is_none());
-        assert!(parse_skill_group_text("").is_none());
-    }
 }

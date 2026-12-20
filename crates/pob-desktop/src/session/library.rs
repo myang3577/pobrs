@@ -136,7 +136,8 @@ impl SessionController {
         );
     }
 
-    /// Loads saved build `name`, replacing the active build.
+    /// Loads saved build `name`, replacing the active build. A build for another game version
+    /// asks to convert it first.
     pub fn load_saved_build(
         &mut self,
         name: String,
@@ -144,19 +145,18 @@ impl SessionController {
         on_done: impl FnOnce(Result<(), String>, &mut App) + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.run_serialized(
+        self.run_open(
             report_global_error,
-            None,
-            move |session| {
-                let build = session.load_saved_build(&name)?;
+            move |session, old| {
+                let build = session.load_saved_build(&name, old)?;
                 Ok((
                     (),
-                    Some(ActionOutcome {
+                    ActionOutcome {
                         build: Some(build),
                         notice: Some(format!("Loaded saved build \"{name}\".")),
                         replaces_build: true,
                         ..ActionOutcome::default()
-                    }),
+                    },
                 ))
             },
             on_done,
@@ -232,7 +232,8 @@ impl SessionController {
         );
     }
 
-    /// Imports an XML or share-code build file from `path` as the active build.
+    /// Imports an XML or share-code build file from `path` as the active build. A build for
+    /// another game version asks to convert it first.
     pub fn import_build_file(
         &mut self,
         path: PathBuf,
@@ -240,20 +241,19 @@ impl SessionController {
         on_done: impl FnOnce(Result<String, String>, &mut App) + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.run_serialized(
+        self.run_open(
             report_global_error,
-            None,
-            move |session| {
-                let summary = session.import_build_file(&path)?;
+            move |session, old| {
+                let summary = session.import_build_file(&path, old)?;
                 let notice = import_notice(&summary);
                 Ok((
                     notice.clone(),
-                    Some(ActionOutcome {
+                    ActionOutcome {
                         notice: Some(notice),
                         replaces_build: true,
                         imported: Some(summary.evaluated),
                         ..ActionOutcome::default()
-                    }),
+                    },
                 ))
             },
             on_done,

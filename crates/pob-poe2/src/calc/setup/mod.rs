@@ -225,6 +225,21 @@ fn resolved_config(doc: &BuildDocument, data: &GameDataBundle) -> Arc<ResolvedCo
     })
 }
 
+/// Whether allocated passives grant alternate gem quality stats (`GemlingQuality`).
+#[must_use]
+pub fn has_gemling_quality(doc: &BuildDocument, game: Poe2GameData<'_>) -> bool {
+    let weapon_set = active_item_set(doc).map_or(1, |set| set.weapon_set);
+    let config = resolved_config(doc, game.data);
+    passive_env(
+        doc,
+        game,
+        CalcMode::Effective,
+        config.set.as_ref(),
+        weapon_set,
+    )
+    .gemling_quality()
+}
+
 /// Whether the passives of `doc` set the flag `name` in the active item set's weapon set.
 pub(super) fn passives_have_flag(doc: &BuildDocument, game: Poe2GameData<'_>, name: &str) -> bool {
     let weapon_set = active_item_set(doc).map_or(1, |set| set.weapon_set);
