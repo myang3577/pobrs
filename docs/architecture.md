@@ -292,7 +292,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `Data/TradeSiteStats.lua`, and `Data/CurrencyNames.lua`. The trade search loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Game data tables from the game files**: tables listed in `extracted_tables` of
-  `docs/upstream-pins.toml` (`bases` and `mods`) come directly from the local game
+  `docs/upstream-pins.toml` (`bases`, `mods`, `legion`, and PoE 1 `enchantments`, `cluster_jewels`,
+  `crucible`, and `tattoos`) come directly from the local game
   installs at `client_build` using `pob-game-files` and upstream's `src/Export/spec.lua` layouts
   (never linked into the app). `task data:parity` compares each extracted table field by field
   against upstream's Lua export. The ledger in `crates/pob-data-gen/ledger/` records the reason,

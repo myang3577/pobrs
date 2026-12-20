@@ -70,13 +70,23 @@ impl Branch {
         let Some((kind, name)) = case.split_once('/') else {
             return false;
         };
-        let table = match kind {
-            "bases" => ExtractedTable::Bases,
-            "mods" => ExtractedTable::Mods,
+        let tables: &[ExtractedTable] = match kind {
+            "bases" => &[ExtractedTable::Bases],
+            "mods" => &[
+                ExtractedTable::Mods,
+                ExtractedTable::Enchantments,
+                ExtractedTable::ClusterJewels,
+                ExtractedTable::Crucible,
+                ExtractedTable::Tattoos,
+                ExtractedTable::Legion,
+            ],
             _ => return false,
         };
-        let source = |pins: &Pins| pins.get(game).and_then(|pin| pin.extracted_build(table));
-        !name.is_empty() && source(&self.pins) != source(&self.base_pins)
+        let source = |pins: &Pins, table| pins.get(game).and_then(|pin| pin.extracted_build(table));
+        !name.is_empty()
+            && tables
+                .iter()
+                .any(|&table| source(&self.pins, table) != source(&self.base_pins, table))
     }
 }
 
@@ -121,6 +131,39 @@ mod tests {
             denied,
             BTreeSet::from([bases, other_game, skill].map(str::to_owned))
         );
+        Ok(())
+    }
+
+    #[test]
+    fn extracted_jewel_tables_allow_mod_cases_of_that_game() -> Result<(), String> {
+        let base =
+            "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = ['bases', 'mods']";
+        for table in [
+            "enchantments",
+            "cluster_jewels",
+            "crucible",
+            "tattoos",
+            "legion",
+        ] {
+            let branch = Branch {
+                pins: parse_pins(&base.replace(
+                    "['bases', 'mods']",
+                    &format!("['bases', 'mods', '{table}']"),
+                ))?,
+                base_pins: parse_pins(base)?,
+                base_ledger: BTreeSet::new(),
+            };
+            let mods = "poe1/mods/Added Life";
+            let bases = "poe1/bases/Iron Ring";
+            let other_game = "poe2/mods/Added Life";
+            let ledger = BTreeSet::from([mods, bases, other_game].map(str::to_owned));
+            let (_, denied) = branch.additions(&ledger);
+            assert_eq!(
+                denied,
+                BTreeSet::from([bases, other_game].map(str::to_owned)),
+                "{table}"
+            );
+        }
         Ok(())
     }
 }

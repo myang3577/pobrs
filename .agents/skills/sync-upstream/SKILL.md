@@ -82,7 +82,8 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
-   The game-data export extracts base items and modifier pools from both local installs
+   The game-data export extracts base items, modifier pools, Legion passives, and PoE 1
+   enchantments, cluster jewels, Crucible modifiers, and tattoos from the local installs
    (`POE1_INSTALL` and `POE2_INSTALL`), and the asset export reads the UI art (and the PoE 2 gem
    art) from the same installs. Both installs must match the pinned `client_build`. The export also
    downloads the `tree_art` tags from GitHub. Run `mise exec -- task data:parity` to check

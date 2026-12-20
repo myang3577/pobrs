@@ -95,7 +95,7 @@ esac
     };
 
     let pin = "[poe2]\ncommit = \"test\"\nclient_build = 334416\n";
-    for table in ["bases", "mods"] {
+    for table in ["bases", "mods", "legion"] {
         fs::write(&pins, format!("{pin}extracted_tables = ['{table}']\n"))?;
         let failed = export()?;
         assert!(!failed.status.success());
