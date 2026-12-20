@@ -16,7 +16,7 @@ use crate::{open_shell, write_both_games};
 /// no gem grants a main skill and Cleave is one of the other skills.
 const BUILD_XML: &str = "<PathOfBuilding><Build level=\"90\" className=\"Marauder\" \
     ascendClassName=\"Juggernaut\" mainSocketGroup=\"1\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"1\" nodes=\"\"/></Tree>\
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" ascendClassId=\"1\" nodes=\"\"/></Tree>\
     <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" label=\"Main\">\
     <Gem nameSpec=\"Cleave\" level=\"20\" enabled=\"true\" count=\"1\"/>\
     <Gem nameSpec=\"Brutality Support\" level=\"20\" enabled=\"true\" count=\"1\"/>\
@@ -25,7 +25,7 @@ const BUILD_XML: &str = "<PathOfBuilding><Build level=\"90\" className=\"Maraude
 /// A Marauder without an ascendancy, with one Ground Slam group.
 const OTHER_BUILD_XML: &str = "<PathOfBuilding><Build level=\"80\" className=\"Marauder\" \
     ascendClassName=\"None\" mainSocketGroup=\"1\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"0\" nodes=\"\"/></Tree>\
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" ascendClassId=\"0\" nodes=\"\"/></Tree>\
     <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" label=\"Main\">\
     <Gem nameSpec=\"Ground Slam\" level=\"20\" enabled=\"true\" count=\"1\"/>\
     </Skill></SkillSet></Skills></PathOfBuilding>";
@@ -40,7 +40,7 @@ struct DialogShell<'a> {
 }
 
 /// Opens the shell with the fixture `label`, imports [`BUILD_XML`], and clicks the header button.
-/// `prepare` changes the fixture before the shell opens. `None` fails the test.
+/// `None` fails the test.
 fn open_with_build<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<DialogShell<'a>> {
     let fixture = new_fixture(label)?;
     let data_dir = write_both_games(&fixture);
