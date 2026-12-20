@@ -1,0 +1,47 @@
+//! The update row of the About dialog, the only update control on Windows, which has no menu bar:
+//! the state, the button of the next step, and the Automatic Updates check box.
+
+use gpui::{App, IntoElement, div, prelude::*, px};
+use rubigo::{Button, Checkbox, Theme};
+
+use crate::windows::updates::{self, text, text::UpdateCommand};
+
+/// The update row. A development build shows that it does not update itself.
+pub(super) fn render_update_row(cx: &App) -> impl IntoElement {
+    let theme = Theme::get(cx);
+    let row = div()
+        .debug_selector(|| "about-updates".to_owned())
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .text_size(px(13.));
+    let Some(status) = updates::status(cx) else {
+        return row.child(
+            div()
+                .text_color(theme.colors.text_muted)
+                .child("This build of pobrs does not update itself."),
+        );
+    };
+    let (label, command) = text::about_button(&status, updates::install_failed(cx));
+    row.child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .text_color(theme.colors.text_muted)
+            .child(text::about_status(&status, updates::has_checked(cx))),
+    )
+    .child(
+        Button::new("about-update", label)
+            .compact()
+            .disabled(command == UpdateCommand::Wait)
+            .on_click(move |_, _, cx| updates::run(command, cx)),
+    )
+    .child(
+        Checkbox::new(
+            "about-auto-update",
+            "Download updates automatically",
+            updates::is_automatic(cx),
+        )
+        .on_change(|enabled, _, cx| updates::set_automatic(*enabled, cx)),
+    )
+}

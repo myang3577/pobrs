@@ -9,7 +9,7 @@ use super::{
 fn failed_download(label: &str, served: Served) -> Result<String, Box<dyn std::error::Error>> {
     let app = TestApp::new(label, Platform::WindowsX86_64)?;
     app.transport.serve(WINDOWS_URL, served);
-    let status = app.updater()?.check(CheckTrigger::Automatic);
+    let status = app.updater()?.check(CheckTrigger::Automatic, || true);
     let UpdateStatus::Error {
         message,
         user_initiated,
@@ -70,7 +70,7 @@ fn a_verified_payload_without_content_length_stages() -> TestResult {
     let app = TestApp::new("updater_chunked", Platform::WindowsX86_64)?;
     app.transport
         .serve(WINDOWS_URL, Served::Chunked(WINDOWS_PAYLOAD.to_vec()));
-    let status = app.updater()?.check(CheckTrigger::Automatic);
+    let status = app.updater()?.check(CheckTrigger::Automatic, || true);
     assert!(
         matches!(status, UpdateStatus::ReadyToRestart { .. }),
         "{status:?}"

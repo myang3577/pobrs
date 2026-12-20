@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use gpui::{App, AppContext};
 use rubigo::Toasts;
 
-use crate::DesktopApp;
+use crate::windows::toast_window;
 
 /// The link schemes of upstream Path of Building for `PoE` 1 and `PoE` 2.
 pub const SCHEMES: [&str; 2] = ["pob", "pob2"];
@@ -101,17 +101,11 @@ fn record_error(record: &Path, error: &io::Error) -> String {
 
 /// Shows `error` in the active window of the app, or in its first window.
 fn show_failure(error: &str, cx: &mut App) {
-    let windows = cx.windows();
-    let window = cx
-        .active_window()
-        .into_iter()
-        .chain(windows)
-        .find(|window| window.downcast::<DesktopApp>().is_some());
-    if let Some(window) = window {
+    if let Some(window) = toast_window(cx) {
         let message = format!(
             "Links may open in another app\npobrs cannot make itself the app of pob:// and \
              pob2:// links: {error}"
         );
-        Toasts::add(window.window_id(), message, cx);
+        Toasts::add(window, message, cx);
     }
 }
