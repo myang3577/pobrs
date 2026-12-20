@@ -6,6 +6,7 @@ use gpui::{
     AnyElement, App, Context, Entity, IntoElement, KeyDownEvent, MouseButton, ParentElement,
     SharedString, Styled, anchored, deferred, div, point, prelude::*, px,
 };
+use pob_search::SearchQuery;
 use rubigo::{Button, TextInput, TextInputEvent, Theme};
 
 use super::super::previews::bounds_probe;
@@ -125,17 +126,12 @@ impl GroupHeaderControls {
         cx.notify();
     }
 
-    /// The supports that can be imbued whose name contains the typed text, as the old list did.
+    /// The supports that can be imbued whose name matches the typed search.
     fn imbued_suggestions(&self, cx: &App) -> Vec<String> {
-        let query = self
-            .imbued_input
-            .read(cx)
-            .text()
-            .trim()
-            .to_ascii_lowercase();
+        let query = SearchQuery::parse(self.imbued_input.read(cx).text());
         self.catalog
             .iter()
-            .filter(|g| g.can_imbue && g.name.to_ascii_lowercase().contains(&query))
+            .filter(|g| g.can_imbue && query.matches_text(&[&g.name]))
             .map(|g| g.name.clone())
             .collect()
     }

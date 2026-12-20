@@ -1,9 +1,9 @@
-//! Instill limits of item variants.
+//! Instill limits of item variants and the previews of candidate anoints.
 
 use pob_core::Game;
 
 use super::{TestResult, apply, craft_build, raw};
-use crate::{AnointPatch, item_craft_state};
+use crate::{AnointPatch, ComparedItem, item_craft_state};
 
 #[test]
 fn strugglescream_uses_the_instill_limit_of_the_selected_variant() -> TestResult {
@@ -41,6 +41,39 @@ fn strugglescream_uses_the_instill_limit_of_the_selected_variant() -> TestResult
                 });
             })
             .is_err()
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn previews_each_candidate_anoint_without_changing_the_item() -> TestResult {
+    for (game, base) in [(Game::Poe1, "Onyx Amulet"), (Game::Poe2, "Stellar Amulet")] {
+        let text = format!("Rarity: RARE\nGlyph Charm\n{base}\nImplicits: 0\n+10 to Intelligence");
+        let state = craft_build(game, &text)?;
+        let before = raw(&state)?.text.clone();
+        let notables = ["Heavy Buffer".to_owned(), "Quick Recovery".to_owned()];
+        let previews = state.anoint_previews(1, 0, &notables)?;
+        assert_eq!(previews.slot.as_deref(), Some("Amulet"));
+        for (preview, notable) in previews.texts.iter().zip(&notables) {
+            let preview = preview.as_deref().ok_or("missing preview")?;
+            assert!(
+                preview.contains(&format!("Allocates {notable}")),
+                "{preview}"
+            );
+        }
+        assert_eq!(raw(&state)?.text, before);
+        let anointed = previews.texts[0].clone().ok_or("missing preview")?;
+        let comparisons = state
+            .item_comparison_snapshot(&ComparedItem::Text(anointed), Some("Amulet"))?
+            .compute()?;
+        let life = comparisons
+            .iter()
+            .flat_map(|comparison| &comparison.deltas)
+            .find(|delta| delta.stat == "Life");
+        assert!(
+            life.is_some_and(|delta| delta.delta > 0.0),
+            "{game:?} {comparisons:?}"
         );
     }
     Ok(())

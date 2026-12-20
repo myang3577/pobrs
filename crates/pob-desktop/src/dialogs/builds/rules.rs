@@ -5,6 +5,7 @@ use std::collections::HashSet;
 
 use pob_build::{SavedBuildEntry, SavedBuildList, SavedKind};
 use pob_core::Game;
+use pob_search::{LineTest, SearchQuery, SearchSyntax, Subject};
 use pob_session::settings::BuildSort;
 
 /// Display name of the root saved-builds folder.
@@ -205,12 +206,7 @@ fn compare_digit_runs(left: &str, right: &str) -> Ordering {
 /// Filters and sorts `list` according to `query`.
 #[must_use]
 pub fn visible_rows(list: &SavedBuildList, query: &BuildQuery) -> Vec<BuildRowEntry> {
-    let terms: Vec<String> = query
-        .search
-        .to_lowercase()
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect();
+    let search = SearchQuery::parse_with(&query.search, &SEARCH_SYNTAX);
     let below = join_path(&query.folder, "");
 
     let mut rows: Vec<BuildRowEntry> = list
@@ -240,10 +236,10 @@ pub fn visible_rows(list: &SavedBuildList, query: &BuildQuery) -> Vec<BuildRowEn
                     .is_none_or(|build| build.game == query.game)
         })
         .filter(|row| {
-            if terms.is_empty() {
+            if search.is_empty() {
                 row.folder == query.folder
             } else {
-                row.path.starts_with(&below) && terms.iter().all(|term| matches_term(row, term))
+                row.path.starts_with(&below) && search.matches(row)
             }
         })
         .collect();
@@ -252,39 +248,28 @@ pub fn visible_rows(list: &SavedBuildList, query: &BuildQuery) -> Vec<BuildRowEn
     rows
 }
 
-fn matches_term(row: &BuildRowEntry, term: &str) -> bool {
-    if let Some(class_needle) = term.strip_prefix("class:") {
-        if class_needle.is_empty() {
-            return true;
-        }
-        let class_match = row
-            .build
-            .as_ref()
-            .and_then(|b| b.class_name.as_deref())
-            .is_some_and(|c| c.to_lowercase().contains(class_needle));
-        let ascend_match = row
-            .build
-            .as_ref()
-            .and_then(|b| b.ascend_class_name.as_deref())
-            .is_some_and(|a| a.to_lowercase().contains(class_needle));
-        let folder_match =
-            row.kind == SavedKind::Folder && row.name.to_lowercase().contains(class_needle);
-        return class_match || ascend_match || folder_match;
-    }
+/// The fields of the build search: `class:` matches the class, the ascendancy, or a folder name.
+const SEARCH_SYNTAX: SearchSyntax = SearchSyntax {
+    fields: &["class"],
+    flags: &[],
+};
 
-    let folder_prefix = join_path(&row.folder, "");
-    let candidates = [
-        row.build.as_ref().and_then(|b| b.class_name.as_deref()),
-        row.build
-            .as_ref()
-            .and_then(|b| b.ascend_class_name.as_deref()),
-        Some(folder_prefix.as_str()),
-        Some(row.name.as_str()),
-    ];
-    candidates
-        .into_iter()
-        .flatten()
-        .any(|text| text.to_lowercase().contains(term))
+impl Subject for BuildRowEntry {
+    fn any_line(&self, field: Option<&'static str>, test: &LineTest) -> bool {
+        let build = self.build.as_ref();
+        let class = build.and_then(|b| b.class_name.as_deref());
+        let ascendancy = build.and_then(|b| b.ascend_class_name.as_deref());
+        let matches = |text: Option<&str>| text.is_some_and(|text| test.matches(text));
+        if field.is_some() {
+            let folder = (self.kind == SavedKind::Folder).then_some(self.name.as_str());
+            return matches(class) || matches(ascendancy) || matches(folder);
+        }
+        let folder_prefix = join_path(&self.folder, "");
+        matches(class)
+            || matches(ascendancy)
+            || matches(Some(&folder_prefix))
+            || matches(Some(&self.name))
+    }
 }
 
 fn compare_rows(left: &BuildRowEntry, right: &BuildRowEntry, sort: BuildSort) -> Ordering {

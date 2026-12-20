@@ -349,10 +349,7 @@ impl Render for TextInput {
             .when(
                 !focused && !self.invalid && !self.core.access.disabled,
                 |field| field.hover(|style| style.shadow(hover_line)),
-            )
-            .when_some(self.tooltip.clone(), |field, text| {
-                field.tooltip(move |_, cx| cx.new(|_| TextTooltip(text.clone())).into())
-            });
+            );
 
         if self.core.access.disabled {
             field = field
@@ -402,6 +399,9 @@ impl Render for TextInput {
         }
 
         let entity = cx.weak_entity();
+        let field = field.when_some(self.tooltip.clone(), |field, text| {
+            field.tooltip(move |_, cx| cx.new(|_| TextTooltip(text.clone())).into())
+        });
         ContextMenu::new(
             "text-input-context-menu",
             field.child(text_input_element(cx.entity())),

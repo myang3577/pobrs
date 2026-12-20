@@ -1,10 +1,11 @@
-//! Keyboard selection of manual and ranked anoints.
+//! Keyboard selection of manual and ranked anoints, and the pointed anoint.
 
 use std::path::PathBuf;
 use std::time::Duration;
 
 use gpui::{KeyUpEvent, Keystroke, TestAppContext};
 use pob_core::Game;
+use pob_data_gen::tree::TreeNode;
 use pob_desktop::tabs::items::dialogs::AnointDialog;
 use pob_fixtures::{DesktopFixture, desktop_tree};
 
@@ -70,7 +71,8 @@ fn a_ranked_anoint_accepts_keyboard_selection_after_a_stat_change(cx: &mut TestA
     assert!(shell.display_raw().contains("Allocates Brute"));
 }
 
-fn wrapping_notable(fixture: &DesktopFixture) -> PathBuf {
+/// The craft data with the Brute notable changed by `edit`.
+fn edited_brute(fixture: &DesktopFixture, edit: impl FnOnce(&mut TreeNode)) -> PathBuf {
     let data = craft_data(fixture);
     let tree = desktop_tree(Game::Poe1);
     assert!(tree.is_ok(), "the test tree loads");
@@ -80,14 +82,20 @@ fn wrapping_notable(fixture: &DesktopFixture) -> PathBuf {
     let notable = tree.nodes.iter_mut().find(|node| node.name == "Brute");
     assert!(notable.is_some(), "the test tree has the Brute notable");
     if let Some(notable) = notable {
-        notable.recipe = ["Clear Oil", "Golden Oil", "Silver Oil"]
-            .map(str::to_owned)
-            .to_vec();
-        notable.stats = vec!["10% increased Damage".to_owned(); 7];
+        edit(notable);
     }
     let path = data.join(format!("tree-poe1-{}.json", tree.tree_version));
     assert!(std::fs::write(path, serde_json::to_vec(&tree).unwrap_or_default()).is_ok());
     data
+}
+
+fn wrapping_notable(fixture: &DesktopFixture) -> PathBuf {
+    edited_brute(fixture, |notable| {
+        notable.recipe = ["Clear Oil", "Golden Oil", "Silver Oil"]
+            .map(str::to_owned)
+            .to_vec();
+        notable.stats = vec!["10% increased Damage".to_owned(); 7];
+    })
 }
 
 #[gpui::test]
@@ -106,4 +114,38 @@ fn anoint_stats_wrap_back_to_the_start_of_the_result(cx: &mut TestAppContext) {
     assert!(wrapped.is_some_and(
         |word| word.left() < stats_start.left() && word.left() - row.left() < gpui::px(16.)
     ));
+}
+
+#[gpui::test]
+fn a_pointed_anoint_shows_the_anointed_item_and_ctrl_c_copies_its_name(cx: &mut TestAppContext) {
+    let Some(mut shell) = open("items_anoint_hover", cx) else {
+        return;
+    };
+    open_slot(&mut shell, "Amulet");
+    shell.click("display-dialog-Anoint...");
+    shell.click("anoint-search");
+    shell.cx.simulate_input("(bru|xyz) -name:zzz");
+    assert!(painted(&mut shell, "anoint-option-Brute"));
+    let card = "anoint-preview-card";
+    assert!(!painted(&mut shell, card));
+    shell.hover("anoint-option-Brute");
+    // The preview asks for the item, then waits a moment before it compares the stats.
+    shell.cx.run_until_parked();
+    shell
+        .cx
+        .executor()
+        .advance_clock(Duration::from_millis(200));
+    assert!(
+        painted(&mut shell, card),
+        "the pointed notable shows the item with its anoint"
+    );
+    // The card makes the list narrower, so the row moves.
+    shell.hover("anoint-option-Brute");
+    assert!(
+        painted(&mut shell, card),
+        "the card stays while the list moves"
+    );
+    shell.keys("ctrl-c");
+    let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("Brute"));
 }

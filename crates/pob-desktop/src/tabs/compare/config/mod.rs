@@ -58,8 +58,7 @@ impl CompareConfig {
         let session = model.read(cx).session().clone();
         let selector = cx.new(|cx| BuildSetSelector::config_set(session.clone(), cx));
         let search = cx.new(|cx| {
-            TextInput::new(window, cx)
-                .placeholder("Search")
+            TextInput::search(window, cx)
                 .aria_label("Search config options")
                 .max_chars(SEARCH_LIMIT)
         });

@@ -90,7 +90,7 @@ impl ModBrowser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| TextInput::new(window, cx).max_chars(SEARCH_LIMIT));
+        let search = cx.new(|cx| TextInput::search(window, cx).max_chars(SEARCH_LIMIT));
         let shown: Rc<RefCell<Vec<ModBrowserEntry>>> = Rc::default();
         let rows = Rc::clone(&shown);
         let browser = cx.weak_entity();

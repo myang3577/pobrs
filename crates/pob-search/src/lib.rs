@@ -12,9 +12,9 @@
 
 mod parse;
 mod pattern;
-mod tokens;
 #[cfg(test)]
 mod tests;
+mod tokens;
 
 pub use self::pattern::LineTest;
 
