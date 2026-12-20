@@ -4678,6 +4678,7 @@ dependencies = [
  "pob-data-gen",
  "pob-fixtures",
  "pob-format",
+ "pob-trade",
  "schemars",
  "serde",
  "serde_json",
@@ -4685,6 +4686,18 @@ dependencies = [
  "thiserror 2.0.21",
  "ureq",
  "winhttp",
+]
+
+[[package]]
+name = "pob-trade"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "flate2",
+ "pob-build",
+ "pob-core",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

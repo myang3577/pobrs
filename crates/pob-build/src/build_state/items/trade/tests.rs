@@ -1,0 +1,200 @@
+//! Weighted trade searches and listing ratings with the calculations of a small build.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::Arc;
+
+use pob_core::Game;
+use pob_fixtures::item_base;
+use serde_json::{Value, json};
+
+use super::*;
+use crate::edit_tests::state_with;
+use crate::tests::game_data;
+use crate::{BuildError, BuildState, CancelToken};
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+const LIFE: &str = "explicit.stat_3299347043";
+const STRENGTH: &str = "explicit.stat_4080418644";
+const MANA: &str = "explicit.stat_1050105434";
+
+fn helmet(life: u32) -> String {
+    format!("Rarity: RARE\nOld Helm\nIron Hat\nQuality: 10\nImplicits: 0\n+{life} to maximum Life")
+}
+
+/// A level 50 Marauder with a helmet of 30 life, and the bases Iron Hat and Gold Ring.
+fn build() -> Result<BuildState, Box<dyn std::error::Error>> {
+    let mut state = state_with(&format!(
+        "<PathOfBuilding><Build level=\"50\" className=\"Marauder\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Items activeItemSet=\"1\"><Item id=\"1\">{}</Item>\
+         <ItemSet id=\"1\"><Slot name=\"Helmet\" itemId=\"1\"/></ItemSet></Items></PathOfBuilding>",
+        helmet(30)
+    ))?;
+    let mut data = game_data(Game::Poe1)?;
+    let mut iron_hat = item_base("Iron Hat", "Helmet", &["helmet", "armour", "default"]);
+    iron_hat["armour"] = json!({
+        "armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0,
+        "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0,
+        "block_chance": 0, "movement_penalty": 0
+    });
+    let mut bundle = serde_json::to_value(&data.data)?;
+    bundle["bases"] = json!([
+        iron_hat,
+        item_base("Gold Ring", "Ring", &["ring", "default"])
+    ]);
+    data.data = serde_json::from_value(bundle)?;
+    state.load_game_data(data);
+    Ok(state)
+}
+
+fn query_mod(trade_id: &str, text: &str, ranges: &[(&str, [f64; 2])]) -> Value {
+    let ranges: BTreeMap<&str, [f64; 2]> = ranges.iter().copied().collect();
+    json!({ "trade_id": trade_id, "text": text, "ranges": ranges })
+}
+
+/// Trade data with life, strength, and mana mods of helmets, a ring mod, and the life mod
+/// again as a corrupted implicit with another range.
+fn trade_data() -> Result<Arc<TradeData>, serde_json::Error> {
+    let data = json!({
+        "game": "poe1",
+        "upstream_commit": "test",
+        "query_mods": {
+            "Explicit": {
+                "1_Life": query_mod(LIFE, "+# to maximum Life", &[("Helmet", [10.0, 49.0])]),
+                "2_Strength": query_mod(STRENGTH, "+# to Strength", &[("Helmet", [10.0, 20.0])]),
+                "3_Mana": query_mod(MANA, "+# to maximum Mana", &[("Helmet", [10.0, 20.0])]),
+                "4_Ring": query_mod("explicit.stat_1", "+# to maximum Life", &[("Ring", [10.0, 20.0])]),
+            },
+            "Corrupted": {
+                "1_Life": query_mod(LIFE, "+# to maximum Life", &[("Helmet", [1000.0, 1000.0])]),
+            },
+        },
+        "pseudo_stats": [],
+        "currency_names": {},
+    });
+    Ok(Arc::new(serde_json::from_value(data)?))
+}
+
+fn life_weights() -> Vec<TradeStatWeight> {
+    vec![TradeStatWeight {
+        stat: "Life".to_owned(),
+        weight: 1.0,
+    }]
+}
+
+fn life_query(state: &BuildState, slot: &str) -> Result<TradeQuery, BuildError> {
+    let options = TradeQueryOptions {
+        stat_weights: life_weights(),
+        ..TradeQueryOptions::default()
+    };
+    let snapshot = state.trade_query_snapshot(
+        trade_data().map_err(|error| BuildError::GameData(error.to_string()))?,
+        TradeSlot::Slot(slot.to_owned()),
+        options,
+    )?;
+    snapshot.compute(&CancelToken::new())
+}
+
+#[test]
+fn weighs_each_mod_by_the_change_of_the_weighted_stats() -> TestResult {
+    let state = build()?;
+    let found = life_query(&state, "Helmet")?;
+    let ids: Vec<&str> = found
+        .weights
+        .iter()
+        .map(|weight| weight.trade_id.as_str())
+        .collect();
+    // Mana does not raise life, and the ring mod does not roll on helmets.
+    assert_eq!(ids, [LIFE, STRENGTH]);
+    let (life, strength) = (&found.weights[0], &found.weights[1]);
+    // The tested life is 30 of the range 10 to 49, so one point weighs 1/30 of the change.
+    assert!((life.weight * 30.0 - life.mean_stat_diff).abs() < 1e-9);
+    assert!(life.weight > strength.weight && strength.weight > 0.0);
+    // The helmet in the slot has the same 30 life as the tested mod.
+    assert!((found.min_weight - life.mean_stat_diff * 0.5).abs() < 1e-9);
+    assert_eq!(
+        found.query["filters"]["type_filters"]["filters"]["category"]["option"],
+        "armour.helmet"
+    );
+    let filters = &found.query["stats"][0]["filters"];
+    assert_eq!(filters[0]["id"], LIFE);
+    assert_eq!(filters[1]["id"], "pseudo.pseudo_total_strength");
+    assert_eq!(
+        found.query["stats"][0]["value"]["min"],
+        json!(found.min_weight)
+    );
+    Ok(())
+}
+
+#[test]
+fn reports_slots_without_a_trade_category_and_canceled_searches() -> TestResult {
+    let state = build()?;
+    assert!(matches!(
+        life_query(&state, "Graft 1"),
+        Err(BuildError::InvalidInput(_))
+    ));
+    let snapshot = state.trade_query_snapshot(
+        trade_data()?,
+        TradeSlot::Slot("Helmet".to_owned()),
+        TradeQueryOptions::default(),
+    )?;
+    let cancel = CancelToken::new();
+    cancel.cancel();
+    assert!(matches!(
+        snapshot.compute(&cancel),
+        Err(BuildError::Canceled)
+    ));
+    let poe2 = Arc::new(TradeData {
+        game: Game::Poe2,
+        ..(*trade_data()?).clone()
+    });
+    let mismatch =
+        state.trade_query_snapshot(poe2, TradeSlot::Socket(1), TradeQueryOptions::default());
+    assert!(matches!(mismatch, Err(BuildError::GameMismatch { .. })));
+    Ok(())
+}
+
+#[test]
+fn rates_listings_that_fit_the_slot_with_normal_quality() -> TestResult {
+    let state = build()?;
+    let ring = "Rarity: RARE\nBand\nGold Ring\nImplicits: 0\n+90 to maximum Life".to_owned();
+    let corrupted = format!("{}\nCorrupted", helmet(60));
+    let texts = vec![helmet(60), helmet(30), ring, corrupted];
+    let snapshot = state.trade_listing_snapshot(
+        TradeSlot::Slot("Helmet".to_owned()),
+        life_weights(),
+        texts,
+    )?;
+    let ratings = snapshot.compute(&CancelToken::new())?;
+    let [Some(better), Some(same), None, Some(corrupted)] = ratings.as_slice() else {
+        return Err(format!("{ratings:?}").into());
+    };
+    assert!(better.weight > 1.0);
+    assert!((same.weight - 1.0).abs() < 1e-9);
+    assert!(score_percent(&better.changes).is_some_and(|score| score > 0.0));
+    assert_eq!(score_percent(&same.changes), Some(0.0));
+    assert!(better.item_text.contains("\nQuality: 20\n"));
+    assert!(corrupted.item_text.contains("\nQuality: 10\n"));
+    Ok(())
+}
+
+#[test]
+fn the_committed_trade_data_loads_for_both_games() -> TestResult {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    for game in [Game::Poe1, Game::Poe2] {
+        let data = TradeData::load_from_dir(game, &dir)?;
+        let helmet_life = data.group("Explicit").any(|(_, query_mod)| {
+            query_mod.trade_id == LIFE && query_mod.ranges.contains_key("Helmet")
+        });
+        assert!(helmet_life, "{game:?}");
+        assert_ne!(data.pseudo_stats.len(), 0);
+        assert_ne!(data.currency_names.len(), 0);
+    }
+    assert!(matches!(
+        TradeData::load_from_dir(Game::Poe1, Path::new("missing")),
+        Err(BuildError::GameData(_))
+    ));
+    Ok(())
+}

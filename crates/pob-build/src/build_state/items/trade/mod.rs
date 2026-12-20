@@ -1,0 +1,33 @@
+//! Weighted searches of the trade site for items that improve the build
+//! (`TradeQueryGenerator.lua` and the ratings of `TradeQuery.lua`).
+//!
+//! A search tests each mod that can roll on an item of the slot, and weighs the trade stat of
+//! each mod by how much it raises the weighted stats of the build. The trade site sorts the
+//! listings by the weighted sum of their stats.
+
+mod category;
+mod data;
+mod evaluate;
+mod generate;
+mod options;
+mod query;
+mod slot;
+mod stat_hash;
+mod stat_weights;
+mod test_item;
+
+pub use category::TradeJewelType;
+pub use data::{QueryMod, TradeData, TradeStat};
+pub use evaluate::{TradeListingRating, TradeListingSnapshot};
+pub use generate::{TradeQuery, TradeQuerySnapshot};
+pub use options::{
+    EldritchMods, TradeMaxPrice, TradeModGroup, TradeQueryOptions, TradeStatFilter, TradeStatus,
+};
+pub use query::TradeModWeight;
+pub use slot::TradeSlot;
+pub use stat_weights::{
+    TradeStatChange, TradeStatWeight, default_trade_stat_weights, score_percent,
+};
+
+#[cfg(test)]
+mod tests;
