@@ -75,7 +75,6 @@ value = [
   { crate = "thiserror-impl@1.0.69", reason = "thiserror 1.0 in GPUI 0.3.0 dependencies pulls thiserror-impl 1 alongside 2." },
   { crate = "toml@0.8.23", reason = "cbindgen in gpui_platform_apple 0.3.0 pulls toml 0.8 alongside 1.2." },
   { crate = "toml_datetime@0.6.11", reason = "toml 0.8 in gpui_platform_apple 0.3.0 build pulls toml_datetime 0.6 alongside 1.1." },
-  { crate = "toml_edit@0.22.27", reason = "toml 0.8 in gpui_platform_apple 0.3.0 build pulls toml_edit 0.22 alongside 0.25." },
   { crate = "windows-link@0.2.1", reason = "backtrace and jiff in GPUI 0.3.0 pull windows-link 0.2 alongside 0.1 and 0.101." },
   { crate = "windows-sys@0.61.2", reason = "async-io and zbus in GPUI 0.3.0 pull windows-sys 0.61 alongside 0.101." },
   { crate = "winnow@0.7.15", reason = "toml 0.8 in gpui_platform_apple 0.3.0 build pulls winnow 0.7 alongside 1.0." },
