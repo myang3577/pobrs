@@ -1,27 +1,22 @@
 #!/usr/bin/env bash
-# Export a normalized GameDataBundle JSON file (base items, gems, skills) from a pinned PoB repo
-# via Docker. When pinned, gems, skills, minions, and PoE 1 boss skills come from the game install
-# and `data-src/<game>/`. The base items, the item affixes, and the PoE 2 runes and weapon skills
-# come from the game install. The hand-written rule tables (configuration options and small item
-# and jewel maps) come from `data-src/<game>/`. `pob-data-gen build-uniques` builds uniques, rares,
-# Viscera, and Foulborn modifiers from `data-src/<game>/` and extracted game tables. For PoE 1, the
-# export keeps the committed timeless jewel lookup tables in <out_dir>/timeless and reads legion
-# and timeless_index from data-src.
+# Export a normalized GameDataBundle JSON file (base items, gems, skills, affixes, minions,
+# uniques, rule tables) in Rust with no upstream checkout, no Docker, and no Lua.
+# Game tables come from the local game install at the pinned `client_build`; hand-written rules,
+# skill templates, uniques, and frozen timeless data come from `data-src/<game>/`. For PoE 1, the
+# export keeps the committed timeless jewel lookup tables in <out_dir>/timeless.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source-path=SCRIPTDIR
 source "$SCRIPT_DIR/pins.sh"
-IMAGE="pobrs-lua-parity:latest"
 
 GAME="${1:-}"
-POB_REPO_RAW="${2:-}"
-OUT_DIR_RAW="${3:-}"
-INSTALL="${4:-}"
+OUT_DIR_RAW="${2:-}"
+INSTALL="${3:-}"
 
-if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" || -z "$INSTALL" ]]; then
-  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir> <Content.ggpk or Steam folder>" >&2
+if [[ -z "$GAME" || -z "$OUT_DIR_RAW" || -z "$INSTALL" ]]; then
+  echo "Usage: $0 <poe1|poe2> <out_dir> <Content.ggpk or Steam folder>" >&2
   exit 2
 fi
 
@@ -33,21 +28,12 @@ case "$GAME" in
     ;;
 esac
 
-POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
-COMMIT="$(read_pin "$GAME" commit)"
 TARGET_TREE="$(read_pin "$GAME" target_tree)"
-
-check_pinned_checkout "$GAME" "$POB_REPO"
 
 DATA_GEN_BIN="$REPO_ROOT/target/release/pob-data-gen"
 if [[ ! -x "$DATA_GEN_BIN" ]]; then
   echo "ERROR: $DATA_GEN_BIN not found (build pob-data-gen --release --features game-files first)" >&2
   exit 1
-fi
-
-if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-  echo "Building Docker image $IMAGE from $POB_REPO/Dockerfile..." >&2
-  docker build -t "$IMAGE" -f "$POB_REPO/Dockerfile" "$POB_REPO"
 fi
 
 mkdir -p "$OUT_DIR_RAW"
@@ -72,21 +58,8 @@ if [[ "$GAME" == "poe2" ]]; then
     "$STAGE/extracted/liquid_emotions.json"
 fi
 
-docker run --rm \
-  --network none \
-  -u "$(id -u):$(id -g)" \
-  -v "$POB_REPO:/pob:ro" \
-  -v "$SCRIPT_DIR:/tools:ro" \
-  -v "$STAGE:/out:rw" \
-  -w /pob/src \
-  -e CI=true \
-  -e 'LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;' \
-  -e "POB_GAME=$GAME" \
-  -e "POB_COMMIT=$COMMIT" \
-  -e "GAME_DATA_OUT=/out/$OUT_NAME" \
-  -e "SKILL_JSON_DIR=/out/skills" \
-  "$IMAGE" \
-  luajit /tools/export_game_data.lua
+BUNDLE="$STAGE/$OUT_NAME"
+"$DATA_GEN_BIN" init-game-data "$GAME" "$PINS_FILE" "$STAGE/skills" "$BUNDLE" >/dev/null
 
 # Timeless jewel lookup tables stay frozen in `<out_dir>/timeless`. Link them into the stage so
 # bundle validation checks that every required table is present next to the bundle.
@@ -99,12 +72,9 @@ fi
 # unique bases of merge-rule-tables read them. merge-item-affixes and merge-melee-skills write the
 # item tables of the extracted modifiers and skills. merge-extracted-runes writes the PoE 2 runes.
 # Both bases and runes come only from the game install, so these merges fail when the pins do not
-# extract them. merge-rule-tables writes the tables of
-# data-src. merge-extracted-tables writes the other tables of the game install and validates the
-# whole bundle (the Lua export does not write stat descriptions, so the bundle is valid only when
-# the pins extract them). Publish only after the merges, pin and bundle validation, and item build
-# succeed.
-BUNDLE="$STAGE/$OUT_NAME"
+# extract them. merge-rule-tables writes the tables of data-src. merge-extracted-tables writes the
+# other tables of the game install and validates the whole bundle. Publish only after the merges,
+# pin and bundle validation, and item build succeed.
 "$DATA_GEN_BIN" merge-extracted-bases "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
 "$DATA_GEN_BIN" merge-item-affixes "$GAME" "$REPO_ROOT/data-src" "$STAGE/mods.json" \
   "$STAGE/extracted" "$BUNDLE"

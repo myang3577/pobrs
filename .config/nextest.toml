@@ -1,0 +1,8 @@
+# The CI test jobs select this profile with NEXTEST_PROFILE=ci.
+[profile.ci]
+# Run every test so that one run reports all failures.
+fail-fast = false
+# Report flaky tests as failures instead of hiding them with retries.
+retries = 0
+# Print the output of each failure at once and again in the summary at the end.
+failure-output = "immediate-final"

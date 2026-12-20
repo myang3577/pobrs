@@ -45,15 +45,15 @@ Measure each development loop separately:
    - Inspect `target/cargo-timings/cargo-timing-*.html` (`UNIT_DATA`) for the slowest crates on the
      critical path.
 2. **Test and lint loops**:
-   - `cargo test --workspace --locked` (cold debug vs. warm incremental).
+   - `task test:workspace` (nextest; cold debug vs. warm incremental).
    - `task lint` (`repoctl check`) — note slowest static checks (`clippy`, `jscpd`, `cargo-deny`,
      `structlint`).
 
 ### 2. Data Export (`export`)
 
-1. With Docker Desktop running, benchmark
-   `task export:data POB1_DIR=../PathOfBuilding POB2_DIR=../PathOfBuilding-PoE2`.
-   Move `data/` aside before the benchmark and restore it afterward.
+1. Benchmark `task export:data` (no upstream checkouts, Docker, or Lua required).
+   Keep `data/assets/` in place when testing in-place preservation of frozen art, or copy `data/`
+   aside and restore it afterward.
 2. Measure both:
    - First run after a workspace build (catches Cargo feature-unification recompiles between
      `--workspace` and `-p pob-data-gen`).

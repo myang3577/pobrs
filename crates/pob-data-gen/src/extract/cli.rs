@@ -13,6 +13,7 @@ use super::data_parity::small::{
     check_costs_parity, check_essence_parity, check_flavour_text_parity,
     check_liquid_emotions_parity,
 };
+use super::data_parity::sources::check_sources;
 use super::flavour_text::extract_flavour_text;
 use super::jewels::cli::{check_jewel_table_parity, merge_jewel_tables};
 use super::mods::cli::{read_mods_table, run_export_mods};
@@ -422,6 +423,11 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
                     Path::new(repo),
                 )?;
                 Ok(parity_summary(&report))
+            }))
+        }
+        [cmd, game, pins, data_src, upstream_repo] if cmd == "check-sources" => {
+            Some(parse_game(game).and_then(|game| {
+                check_sources(game, pins, Path::new(data_src), Path::new(upstream_repo))
             }))
         }
         [cmd, data, bases] if cmd == "merge-bases" => {

@@ -29,7 +29,7 @@ fn settings_ignore_unknown_keys() -> TestResult {
     let contents: serde_json::Value = serde_json::from_slice(&std::fs::read(path)?)?;
     assert_eq!(
         contents,
-        serde_json::json!({"last_build": "Beta", "build_sort": "name"})
+        serde_json::json!({"last_build": "Beta", "build_sort": "name", "auto_update": true})
     );
     Ok(())
 }
@@ -103,6 +103,41 @@ fn the_build_sort_is_remembered() -> TestResult {
     assert_eq!(state.build_sort(), BuildSort::Name);
     state.remember_build_sort(BuildSort::Edited)?;
     assert_eq!(session(&dir).build_sort(), BuildSort::Edited);
+    Ok(())
+}
+
+#[test]
+fn automatic_updates_are_on_until_the_user_turns_them_off() -> TestResult {
+    let dir = DesktopFixture::new("auto_update")?;
+    let path = dir.root().join("settings.json");
+    std::fs::write(&path, r#"{"build_sort":"level"}"#)?;
+    let state = session(&dir);
+    assert!(
+        state.auto_update(),
+        "a file without the key keeps the default"
+    );
+
+    state.set_auto_update(false)?;
+    assert!(!session(&dir).auto_update());
+    let contents: serde_json::Value = serde_json::from_slice(&std::fs::read(&path)?)?;
+    assert_eq!(contents["auto_update"], serde_json::json!(false));
+    assert_eq!(contents["build_sort"], serde_json::json!("level"));
+
+    state.set_auto_update(true)?;
+    assert!(session(&dir).auto_update());
+    Ok(())
+}
+
+#[test]
+fn an_unreadable_settings_file_keeps_automatic_updates_on_and_unchanged() -> TestResult {
+    let dir = DesktopFixture::new("auto_update_invalid")?;
+    let path = dir.root().join("settings.json");
+    std::fs::write(&path, "{ not json")?;
+    let state = session(&dir);
+    assert!(state.auto_update());
+    state.set_auto_update(false)?;
+    assert!(!state.auto_update(), "the change applies to this launch");
+    assert_eq!(std::fs::read_to_string(&path)?, "{ not json");
     Ok(())
 }
 
