@@ -1,0 +1,1372 @@
+{
+  "column": 1,
+  "name": "General",
+  "options": [
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "None",
+          "value": 0
+        },
+        {
+          "effects": [],
+          "label": "Act 5 (-30%)",
+          "value": -30
+        },
+        {
+          "effects": [],
+          "label": "Act 10 (-60%)",
+          "value": -60
+        }
+      ],
+      "default": -60,
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Resistance penalty:",
+      "name": "resistancePenalty",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Kill all",
+          "tooltip": "Grants 1 Passive Skill Point",
+          "value": "None"
+        },
+        {
+          "effects": [],
+          "label": "Help Oak",
+          "tooltip": "+40 to Maximum Life",
+          "value": "Oak"
+        },
+        {
+          "effects": [],
+          "label": "Help Kraityn",
+          "tooltip": "8% increased Movement Speed",
+          "value": "Kraityn"
+        },
+        {
+          "effects": [],
+          "label": "Help Alira",
+          "tooltip": "+15% to all Elemental Resistances",
+          "value": "Alira"
+        }
+      ],
+      "default": "None",
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Bandit quest:",
+      "name": "bandit",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Nothing",
+          "value": "None"
+        },
+        {
+          "effects": [],
+          "label": "Soul of the Brine King",
+          "tooltip": "Soul of the Brine King\nYou cannot be Stunned if you've been Stunned or Blocked a Stunning Hit in the past 2 seconds\n\nMerveil, the Returned\n30% increased Stun and Block Recovery\n\nBelcer, the Pirate Lord\n100% chance to Avoid being Frozen\n\nNassar, Lion of the Seas\n50% reduced Effect of Chill on you\n",
+          "value": "TheBrineKing"
+        },
+        {
+          "effects": [],
+          "label": "Soul of Lunaris",
+          "tooltip": "Soul of Lunaris\n1% additional Physical Damage Reduction for each Enemy within 6 metres, up to 8%\n1% increased Movement Speed for each Enemy within 6 metres, up to 8%\n\nMutewind Leader\n10% chance to avoid Projectiles\n\nShock and Horror\n6% reduced Elemental Damage taken if you have been Hit Recently\n\nSebbert, Crescent's Point\nAvoid Projectiles that have Chained\n",
+          "value": "Lunaris"
+        },
+        {
+          "effects": [],
+          "label": "Soul of Solaris",
+          "tooltip": "Soul of Solaris\n6% additional Physical Damage Reduction while there is only one Enemy within 6 metres\n20% chance to take 50% less Area Damage from Hits\n\nForest of Flames\n8% reduced Elemental Damage taken if you haven't been Hit Recently\n\nThe Infernal King\nTake no Extra Damage from Critical Strikes if you have taken a Critical Strike Recently\n\nJorus, Sky's Edge\n50% chance to avoid Ailments from Critical Strikes\n",
+          "value": "Solaris"
+        },
+        {
+          "effects": [],
+          "label": "Soul of Arakaali",
+          "tooltip": "Soul of Arakaali\n10% reduced Damage taken from Damage Over Time\n\nThraxia\n20% increased Recovery rate of Life and Energy Shield if you've stopped taking Damage Over Time Recently\n\nEnticer of Rot\nDebuffs on you expire 20% faster\n\nArmala, the Widow\n+40% Chaos Resistance against Damage Over Time\n",
+          "value": "Arakaali"
+        }
+      ],
+      "default": "None",
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Major God:",
+      "name": "pantheonMajorGod",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Nothing",
+          "value": "None"
+        },
+        {
+          "effects": [],
+          "label": "Soul of Gruthkul",
+          "tooltip": "Soul of Gruthkul\n1% additional Physical Damage Reduction for each Hit you've taken Recently up to a maximum of 5%\n\nErebix, Light's Bane\nEnemies that have Hit you with an Attack Recently have 8% reduced Attack Speed\n",
+          "value": "Gruthkul"
+        },
+        {
+          "effects": [],
+          "label": "Soul of Yugul",
+          "tooltip": "Soul of Yugul\nYou and your Minions prevent +50% of Reflected Damage\n50% chance to Reflect Hexes\n\nVarhesh, Shimmering Aberration\n30% reduced Effect of Curses on you\n",
+          "value": "Yugul"
+        },
+        {
+          "effects": [],
+          "label": "Soul of Abberath",
+          "tooltip": "Soul of Abberath\n60% less Duration of Ignite on You\n\nMephod, the Earth Scorcher\nUnaffected by Burning Ground\n10% increased Movement Speed while on Burning Ground\n",
+          "value": "Abberath"
+        },
+        {
+          "effects": [],
+          "label": "Soul of Tukohama",
+          "tooltip": "Soul of Tukohama\n3% additional Physical Damage Reduction per second you've been stationary, up to a maximum of 9%\n\nTahsin, Warmaker\nRegenerate 2% of Life per second while stationary\n",
+          "value": "Tukohama"
+        },
+        {
+          "effects": [],
+          "label": "Soul of Garukhan",
+          "tooltip": "Soul of Garukhan\n60% reduced Effect of Shock on you\n\nStalker of the Endless Dunes\nCannot be Blinded\nYou cannot be Maimed\n",
+          "value": "Garukhan"
+        },
+        {
+          "effects": [],
+          "label": "Soul of Ralakesh",
+          "tooltip": "Soul of Ralakesh\n25% reduced Physical Damage over Time taken while moving\nMoving while Bleeding doesn't cause you to take extra Damage\n\nDrek, Apex Hunter\nCorrupted Blood cannot be inflicted on you if you have at least 5 Corrupted Blood Debuffs on you\n",
+          "value": "Ralakesh"
+        },
+        {
+          "effects": [],
+          "label": "Soul of Ryslatha",
+          "tooltip": "Soul of Ryslatha\nLife Flasks gain 3 Charges every 3 seconds if you haven't used a Life Flask Recently\n60% increased Life Recovery from Flasks used when on Low Life\n\nGorulis, Will-Thief\nEnemies you've Hit Recently have 50% reduced Life Regeneration rate\n",
+          "value": "Ryslatha"
+        },
+        {
+          "effects": [],
+          "label": "Soul of Shakari",
+          "tooltip": "Soul of Shakari\n50% less Duration of Poisons on You\nYou cannot be Poisoned while there are at least 3 Poisons on you\n\nTerror of the Infinite Drifts\n5% reduced Chaos Damage taken\n25% reduced Chaos Damage over Time taken while on Caustic Ground\n",
+          "value": "Shakari"
+        }
+      ],
+      "default": "None",
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Minor God:",
+      "name": "pantheonMinorGod",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "detonateDeadCorpseLife",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [],
+            "value": {
+              "key": "corpseLife",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Enemy Corpse Life:",
+      "name": "detonateDeadCorpseLife",
+      "show_all": "nowhere",
+      "tooltip": "Sets the maximum life of the target corpse for Detonate Dead and similar skills.\nFor reference, a level 70 monster has 6937 base life, and a level 80 monster has 12787.",
+      "visibility": [
+        {
+          "kind": "ifSkillData",
+          "values": ["explodeCorpse"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "conditionStationary",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:StationarySeconds",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "conditionStationary",
+            "offset": 0,
+            "scale": 0
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Stationary",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Time spent stationary",
+      "name": "conditionStationary",
+      "show_all": "everywhere",
+      "tooltip": "Applies mods that use `while stationary` and `per / every second while stationary`",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["Stationary"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Moving",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you always moving?",
+      "name": "conditionMoving",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["Moving"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:FullLife",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you always on Full Life?",
+      "name": "conditionFullLife",
+      "show_all": "everywhere",
+      "tooltip": "You can be considered to be on Full Life if you have at least {full_life}% Life left.\nYou will automatically be considered to be on Full Life if you have Chaos Inoculation,\nbut you can use this option to force it if necessary.",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["FullLife"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "missingUnreservedLifePercent",
+            "max": 100,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "MissingUnreservedLifePercent",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Missing unreserved Life % (override):",
+      "name": "missingUnreservedLifePercent",
+      "show_all": "everywhere",
+      "tooltip": "For recovery scaling per missing unreserved Life.\nBlank assumes full unreserved Life, or Petrified Blood's non-flask recovery limit:\n50% maximum Life (55% with the Low Life mastery), accounting for reservation.\nAn explicit value, including 0, overrides this assumption.\nDoes not change other Full/Low Life settings.",
+      "visibility": [
+        {
+          "kind": "ifStat",
+          "values": ["MissingUnreservedLifePercent"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:LowLife",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you always on Low Life?",
+      "name": "conditionLowLife",
+      "show_all": "everywhere",
+      "tooltip": "You will automatically be considered to be on Low Life if you have at least {low_life_reserved}% Life reserved\nbut you can use this option to force it if necessary.",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["LowLife"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:FullMana",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you always on Full Mana?",
+      "name": "conditionFullMana",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["FullMana"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:LowMana",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you always on Low Mana?",
+      "name": "conditionLowMana",
+      "show_all": "everywhere",
+      "tooltip": "You will automatically be considered to be on Low Mana if you have at least 50% mana reserved,\nbut you can use this option to force it if necessary.",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["LowMana"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:FullEnergyShield",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you always on Full Energy Shield?",
+      "name": "conditionFullEnergyShield",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["FullEnergyShield"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:LowEnergyShield",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you always on Low Energy Shield?",
+      "name": "conditionLowEnergyShield",
+      "show_all": "everywhere",
+      "tooltip": "You will automatically be considered to be on Low Energy Shield if you have at least 50% ES reserved,\nbut you can use this option to force it if necessary.",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["LowEnergyShield"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:HaveEnergyShield",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Do you always have Energy Shield?",
+      "name": "conditionHaveEnergyShield",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["HaveEnergyShield"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:UnbrokenWard",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Do you have unbroken Ward?",
+      "name": "conditionUnbrokenWard",
+      "show_all": "everywhere",
+      "tooltip": "You will automatically be considered to have unbroken Ward if you have Olroth's Resolve active or\nan Iron Flask with enough Flask Charges gained on Ward Break.",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["UnbrokenWard"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "MinionModifier",
+            "tags": [],
+            "value": {
+              "mod": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:FullLife",
+                "tags": [],
+                "value": true
+              }
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are your Minions always on Full Life?",
+      "name": "minionsConditionFullLife",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifMinionCond",
+          "values": ["FullLife"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "MinionModifier",
+            "tags": [],
+            "value": {
+              "mod": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:LowLife",
+                "tags": [],
+                "value": true
+              }
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are your Minions always on Low Life?",
+      "name": "minionsConditionLowLife",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifMinionCond",
+          "values": ["LowLife"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "MinionModifier",
+            "tags": [],
+            "value": {
+              "mod": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:FullEnergyShield",
+                "tags": [],
+                "value": true
+              }
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Minion is always on Full Energy Shield?",
+      "name": "minionsConditionFullEnergyShield",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifMinionCond",
+          "values": ["FullEnergyShield"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:MinionsCreatedRecently",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Have your Minions been created Recently?",
+      "name": "minionsConditionCreatedRecently",
+      "show_all": "nowhere",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["MinionsCreatedRecently"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Average",
+          "value": "AVERAGE"
+        },
+        {
+          "effects": [],
+          "label": "Crits Only",
+          "value": "CRIT"
+        }
+      ],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Ailment calculation mode:",
+      "name": "ailmentMode",
+      "show_all": "everywhere",
+      "tooltip": "Controls how the base damage for applying Ailments is calculated:\n\tAverage: damage is based on the average application, including both crits and non-crits\n\tCrits Only: damage is based solely on Ailments inflicted with crits",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Average",
+          "value": "AVERAGE"
+        },
+        {
+          "effects": [],
+          "label": "Fire",
+          "value": "FIRE"
+        },
+        {
+          "effects": [],
+          "label": "Cold",
+          "value": "COLD"
+        },
+        {
+          "effects": [],
+          "label": "Lightning",
+          "value": "LIGHTNING"
+        }
+      ],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Random element mode:",
+      "name": "physMode",
+      "show_all": "everywhere",
+      "tooltip": "Controls how modifiers which choose a random element will function.\n\tAverage: Modifiers will grant one third of their value to Fire, Cold, and Lightning simultaneously\n\tFire / Cold / Lightning: Modifiers will grant their full value as the specified element\nIf a modifier chooses between just two elements, the full value can only be given as those two elements.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["randomPhys"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Minimum",
+          "value": "MIN"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:LifeRegenBurstAvg",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Average",
+          "value": "AVERAGE"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:LifeRegenBurstFull",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Burst",
+          "value": "FULL"
+        }
+      ],
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Life regen calculation mode:",
+      "name": "lifeRegenMode",
+      "show_all": "everywhere",
+      "tooltip": "Controls how life regeneration is calculated:\n\tMinimum: does not include burst regen\n\tAverage: includes burst regen, averaged based on uptime\n\tBurst: includes full burst regen",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["LifeRegenBurstAvg", "LifeRegenBurstFull"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Minimum",
+          "value": "MIN"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:AverageResourceGain",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Average",
+          "value": "AVERAGE"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:MaxResourceGain",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Maximum",
+          "value": "MAX"
+        }
+      ],
+      "default": "AVERAGE",
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Resource gain calculation mode:",
+      "name": "resourceGainMode",
+      "show_all": "everywhere",
+      "tooltip": "Controls how resource on hit/kill is calculated:\n\tMinimum: does not include chances\n\tAverage: includes chance gains, averaged based on uptime\n\tMaximum: treats all chances as certain",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["AverageResourceGain"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Average",
+          "value": 1
+        },
+        {
+          "effects": [],
+          "label": "Unlucky",
+          "value": 2
+        },
+        {
+          "effects": [],
+          "label": "Very Unlucky",
+          "value": 4
+        }
+      ],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "EHP calc unlucky:",
+      "name": "EHPUnluckyWorstOf",
+      "show_all": "everywhere",
+      "tooltip": "Sets the EHP calc to pretend its unlucky and reduce the effects of random events such as\n\tBlock/Spell Block Chance\n\tDodge/Spell Dodge Chance\n\tSpell Suppression Chance\n\tAvoidance Chance",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Disable EHP gain when hit:",
+      "name": "DisableEHPGainOnBlock",
+      "show_all": "everywhere",
+      "tooltip": "Sets the EHP calc to not apply gain on block, suppress or Defiance of Destiny effects",
+      "visibility": [
+        {
+          "kind": "ifMod",
+          "values": [
+            "LifeOnBlock",
+            "ManaOnBlock",
+            "EnergyShieldOnBlock",
+            "EnergyShieldOnSpellBlock",
+            "LifeOnSuppress",
+            "EnergyShieldOnSuppress",
+            "MissingLifeBeforeEnemyHit",
+            "MissingManaBeforeEnemyHit"
+          ]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Minimum",
+          "value": "MIN"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:ArmourAvg",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Average",
+          "value": "AVERAGE"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:ArmourMax",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Maximum",
+          "value": "MAX"
+        }
+      ],
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Armour calculation mode:",
+      "name": "armourCalculationMode",
+      "show_all": "everywhere",
+      "tooltip": "Controls how Defending with Double Armour is calculated:\n\tMinimum: never Defend with Double Armour\n\tAverage: Damage Reduction from Defending with Double Armour is proportional to chance\n\tMaximum: always Defend with Double Armour\nThis setting has no effect if you have 100% chance to Defend with Double Armour.",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["ArmourMax", "ArmourAvg"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Average",
+          "value": "AVERAGE"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:WarcryMaxHit",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Max Hit",
+          "value": "MAX"
+        }
+      ],
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Exerted/Boosted calc mode:",
+      "name": "warcryMode",
+      "show_all": "nowhere",
+      "tooltip": "Controls how exerted attacks from Warcries are calculated:\nAverage: Averages out Warcry usage with cast time, attack speed and warcry cooldown.\nMax Hit: Shows maximum hit for lining up all warcries.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Fist of War",
+            "Infernal Cry",
+            "Ancestral Cry",
+            "Enduring Cry",
+            "General's Cry",
+            "Intimidating Cry",
+            "Rallying Cry",
+            "Seismic Cry",
+            "Battlemage's Cry",
+            "Vengeful Cry"
+          ]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Average",
+          "value": "AVERAGE"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:PactMaxHit",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Max Hit",
+          "value": "MAX"
+        }
+      ],
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Pact calc mode:",
+      "name": "pactMode",
+      "show_all": "nowhere",
+      "tooltip": "Controls how Empowered spells from Pacts are calculated:\nAverage: Averages the effect based on Pact uptime.\nMax Hit: Applies the full effect to one Empowered spell.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Pact of Beidat", "Pact of Ghorr", "Pact of K'Tash", "Pact of Lycia"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:EVBypass",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Disable Emperor's Vigilance Bypass",
+      "name": "EVBypass",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["EVBypass"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Don't disable items",
+      "name": "ignoreItemDisablers",
+      "show_all": "everywhere",
+      "tooltip": "Ignore the effects of things which disable items, like Bringer of Rain",
+      "visibility": [
+        {
+          "kind": "ifTagType",
+          "values": ["DisablesItem"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Ignore Jewel Limits",
+      "name": "ignoreJewelLimits",
+      "show_all": "everywhere",
+      "tooltip": "Ignore the limits on jewels",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Empty Red Sockets",
+      "name": "overrideEmptyRedSockets",
+      "show_all": "everywhere",
+      "tooltip": "This option allows you to override the default calculation for the number of Empty Red Sockets.\nThe default calculation assumes enabled gems in skill socket groups fill the item in socket order disregarding gem colour.\nLeave blank for default calculation.",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["EmptyRedSocketsInAnySlot"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Empty Green Sockets",
+      "name": "overrideEmptyGreenSockets",
+      "show_all": "everywhere",
+      "tooltip": "This option allows you to override the default calculation for the number of Empty Green Sockets.\nThe default calculation assumes enabled gems in skill socket groups fill the item in socket order disregarding gem colour.\nLeave blank for default calculation.",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["EmptyGreenSocketsInAnySlot"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Empty Blue Sockets",
+      "name": "overrideEmptyBlueSockets",
+      "show_all": "everywhere",
+      "tooltip": "This option allows you to override the default calculation for the number of Empty Blue Sockets.\nThe default calculation assumes enabled gems in skill socket groups fill the item in socket order disregarding gem colour.\nLeave blank for default calculation.",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["EmptyBlueSocketsInAnySlot"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Empty White Sockets",
+      "name": "overrideEmptyWhiteSockets",
+      "show_all": "everywhere",
+      "tooltip": "This option allows you to override the default calculation for the number of Empty White Sockets.\nThe default calculation assumes enabled gems in skill socket groups fill the item in socket order disregarding gem colour.\nLeave blank for default calculation.",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["EmptyWhiteSocketsInAnySlot"]
+        }
+      ],
+      "zero_applies": false
+    }
+  ]
+}

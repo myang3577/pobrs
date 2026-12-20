@@ -41,7 +41,7 @@ fi
         &release.join("pob-data-gen"),
         r#"#!/bin/bash
 case "$1" in
-  merge-runes) exit 0;;
+  merge-runes|merge-rule-tables|prepare-drop-only-mods) exit 0;;
   build-uniques)
     [[ -f "${9}.merged" ]] || exit 1
     if [[ "${EXPORT_TEST_BUILD_FAILURE:-}" == yes ]]; then

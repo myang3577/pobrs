@@ -7,6 +7,9 @@ Building Community under the MIT license below.
 
 ## Path of Building Community
 
+The data derives from Path of Building Community: the pinned upstream files, and the hand-written
+rule tables of `data-src/`, which pobrs keeps from those files.
+
 ```text
 Copyright (c) 2016 David Gowor
 

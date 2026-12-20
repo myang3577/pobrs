@@ -1,0 +1,114 @@
+# Hand-written constants of upstream `Modules/Data.lua`.
+
+# `data.misc` ("magic numbers"). A string is the upstream Lua expression: numbers, `+`, `-`,
+# `*`, `/`, parentheses, and the game constants `data.<table>["<key>"]` of `Data/Misc.lua`.
+[misc]
+ServerTickTime = 0.033
+ServerTickRate = '1 / 0.033'
+AccuracyPerDexBase = 2
+LowPoolThreshold = 0.5
+TemporalChainsEffectCap = 75
+BuffExpirationSlowCap = 0.25
+DamageReductionCap = 'data.characterConstants["maximum_physical_damage_reduction_%"]'
+EnemyPhysicalDamageReductionCap = 'data.monsterConstants["maximum_physical_damage_reduction_%"]'
+ResistFloor = -200
+MaxResistCap = 90
+EvadeChanceCap = 95
+DodgeChanceCap = 75
+BlockChanceCap = 90
+SuppressionChanceCap = 100
+SuppressionEffect = 40
+AvoidChanceCap = 75
+FortifyBaseDuration = 6
+ManaRegenBase = 'data.characterConstants["mana_regeneration_rate_per_minute_%"] / 60 / 100'
+EnergyShieldRechargeBase = 'data.characterConstants["energy_shield_recharge_rate_per_minute_%"] / 60 / 100'
+EnergyShieldRechargeDelay = 2
+WardRechargeDelay = 2
+Transfiguration = 0.3
+EnemyMaxResist = 'data.monsterConstants["base_maximum_all_resistances_%"]'
+LeechRateBase = 0.02
+DotDpsCap = 35791394 # (2 ^ 31 - 1) / 60 (int max / 60 seconds)
+BleedPercentBase = 70
+BleedDurationBase = 5
+PoisonPercentBase = 0.30
+PoisonDurationBase = 2
+IgnitePercentBase = 0.9
+IgniteDurationBase = 4
+ImpaleStoredDamageBase = 0.1
+TrapTriggerRadiusBase = 10
+MineDetonationRadiusBase = 60
+MineAuraRadiusBase = 35
+BrandAttachmentRangeBase = 30
+ProjectileDistanceCap = 150
+PlayerMovementSpeed = 'data.characterConstants["base_speed"]'
+MinStunChanceNeeded = 20
+StunBaseMult = 200
+StunBaseDuration = 0.35
+StunNotMeleeDamageMult = 0.75
+MaxEnemyLevel = 85
+maxExperiencePenaltyFreeAreaLevel = 70
+experiencePenaltyMultiplier = 0.06
+# Expected values to calculate EHP
+stdBossDPSMult = '4 / 4.40'
+pinnacleBossDPSMult = '8 / 4.40'
+pinnacleBossPen = '15 / 5'
+uberBossDPSMult = '10 / 4.25'
+uberBossPen = '40 / 5'
+# ehp helper function magic numbers
+ehpCalcSpeedUp = 8
+# max damage can be increased for more accuracy
+ehpCalcMaxDamage = 100000000
+# max iterations can be increased for more accuracy this should be perfectly accurate unless it runs out of iterations and so high eHP values will be underestimated.
+ehpCalcMaxIterationsToCalc = 50
+# more iterations would reduce the cases where max hit would result in overkill damage or leave some life.
+maxHitSmoothingPasses = 8
+# maximum increase for stat weights, only used in trader for now.
+maxStatIncrease = 2 # 100% increased
+# PvP scaling used for hogm
+PvpElemental1 = 0.55
+PvpElemental2 = 150
+PvpNonElemental1 = 0.57
+PvpNonElemental2 = 90
+MatchingSocketQualityBonus = 10
+
+# `data.highPrecisionMods`: the decimal places of a modifier by name and type.
+[high_precision_mods]
+CritChance = { BASE = 2 }
+SelfCritChance = { BASE = 2 }
+LifeRegenPercent = { BASE = 2 }
+ManaRegenPercent = { BASE = 2 }
+EnergyShieldRegenPercent = { BASE = 2 }
+LifeRegen = { BASE = 1 }
+ManaRegen = { BASE = 1 }
+EnergyShieldRegen = { BASE = 1 }
+RageRegen = { BASE = 1 }
+LifeDegenPercent = { BASE = 2 }
+LifeDegenPercentTincture = { BASE = 2 }
+ManaDegenPercent = { BASE = 2 }
+ManaDegenPercentTincture = { BASE = 2 }
+EnergyShieldDegenPercent = { BASE = 2 }
+LifeDegen = { BASE = 1 }
+ManaDegen = { BASE = 1 }
+EnergyShieldDegen = { BASE = 1 }
+DamageLifeLeech = { BASE = 2 }
+PhysicalDamageLifeLeech = { BASE = 2 }
+ElementalDamageLifeLeech = { BASE = 2 }
+FireDamageLifeLeech = { BASE = 2 }
+ColdDamageLifeLeech = { BASE = 2 }
+LightningDamageLifeLeech = { BASE = 2 }
+ChaosDamageLifeLeech = { BASE = 2 }
+DamageManaLeech = { BASE = 2 }
+PhysicalDamageManaLeech = { BASE = 2 }
+ElementalDamageManaLeech = { BASE = 2 }
+FireDamageManaLeech = { BASE = 2 }
+ColdDamageManaLeech = { BASE = 2 }
+LightningDamageManaLeech = { BASE = 2 }
+ChaosDamageManaLeech = { BASE = 2 }
+DamageEnergyShieldLeech = { BASE = 2 }
+PhysicalDamageEnergyShieldLeech = { BASE = 2 }
+ElementalDamageEnergyShieldLeech = { BASE = 2 }
+FireDamageEnergyShieldLeech = { BASE = 2 }
+ColdDamageEnergyShieldLeech = { BASE = 2 }
+LightningDamageEnergyShieldLeech = { BASE = 2 }
+ChaosDamageEnergyShieldLeech = { BASE = 2 }
+SupportManaMultiplier = { MORE = 4 }

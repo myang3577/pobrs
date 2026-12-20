@@ -275,6 +275,9 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
     if let Some(summary) = pob_data_gen::game_data::dispatch_uniques_cli(args) {
         return write_json(summary?, out);
     }
+    if let Some(summary) = pob_data_gen::rule_tables::dispatch_rule_tables_cli(args) {
+        return write_json(summary?, out);
+    }
     match args {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
         [cmd, path] if cmd == "inspect-game-data" => inspect_game_data(Path::new(path), out),
@@ -335,7 +338,11 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <Content.ggpk or Steam folder> <client-build> <data.json> <game-data.json> \
                   <out-timeless-dir> | check-timeless <Content.ggpk or Steam folder> \
                   <client-build> <data.json> <committed-timeless-dir> \
-                  <committed-game-data.json> <scratch-dir>"
+                  <committed-game-data.json> <scratch-dir> | export-display <poe1|poe2> \
+                  <pins.toml> <data-src> <out.json> | merge-rule-constants <poe1|poe2> \
+                  <data-src> <misc.json> <constants.json> | prepare-drop-only-mods <data-src> \
+                  <out.json> | merge-rule-tables <poe1|poe2> <data-src> <mods.json> \
+                  <misc.json> <game-data.json>"
                 .to_owned(),
         ),
     }

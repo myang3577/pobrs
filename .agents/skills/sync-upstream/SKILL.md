@@ -51,6 +51,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    - **Tree version bump**: new version directory under `src/TreeData/<version>/tree.lua`.
    - **Engine or rule changes**: `src/Modules/Calc*.lua`, `ModParser.lua`, `Item.lua`,
      `PassiveSpec.lua`, `Data*LookUpTableHelper.lua`, or `src/Classes/TreeTab.lua`.
+   - **Hand-written rule tables**: the upstream sources of the table in `data-src/README.md`
+     (`Modules/ConfigOptions.lua`, `Modules/BuildDisplayStats.lua`, `Modules/CalcSections.lua`,
+     `Modules/Data.lua`, and the small `Data/` maps).
 6. Report the summary (old pin, target SHA, changed areas, tree version change) and continue.
 
 ### 2. Update upstream checkouts and pins
@@ -69,19 +72,30 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
 
 ### 3. Re-export game data and verify exporters
 
-1. Port hand-written upstream unique, rare, and Foulborn diffs into `data-src/<game>/`:
-   - Diff upstream `src/Data/Uniques/*.lua`, `src/Data/Uniques/Special/`, `src/Data/Rares.lua`, and
-     `src/Data/ModFoulbornMap.jsonc` between `<pin>..<target>` and port the hunks into
-     `data-src/<game>/uniques/`, `data-src/<game>/rares.txt`, and `data-src/poe1/foulborn.toml`.
-   - Diff `data.keystones` in PoE 2 `src/Modules/Data.lua` and update
-     `data-src/poe2/uniques/special/keystones.toml`.
-   - Port `src/Data/Uniques/Special/Generated.lua` changes to the special unique sources in
-     `data-src/<game>/uniques/special/` or to the generators in
-     `crates/pob-data-gen/src/game_data/uniques/` (`generated_poe1.rs`, `generated_poe2.rs`,
-     and `watchers_eye.rs`).
-   - `pob-data-gen build-uniques` reads `data-src/` directly and builds the `uniques`, `rares`,
-     `viscera`, and `foulborn` bundle keys in Rust without Lua.
-
+1. Port the changes of the hand-written sources into `data-src/<game>/` by hand. For each
+   upstream source in `data-src/README.md`, read `git diff <pin>..<target> -- <file>` and make the
+   same change in its `data-src` file:
+   - **Rule tables** (`config_options/`, `display.json`, `constants.toml`, and small `Data/` maps):
+     - TOML maps keep the upstream order and comments. A `data.misc` entry keeps its upstream Lua
+       expression.
+     - `display.json` keeps the shape of the exported key. The section files of `config_options/`
+       keep the rows in upstream order, with the form that `data-src/README.md` gives. For a changed
+       `apply` function, write the modifiers that it adds as the `effects` of the option or choice,
+       in the shape of the other options.
+     - A new field that the app does not know fails the export. Add it to the types of
+       `crates/pob-data-gen` first.
+   - **Uniques, rares, and Foulborn**:
+     - Diff upstream `src/Data/Uniques/*.lua`, `src/Data/Uniques/Special/`, `src/Data/Rares.lua`,
+       and `src/Data/ModFoulbornMap.jsonc` between `<pin>..<target>` and port the hunks into
+       `data-src/<game>/uniques/`, `data-src/<game>/rares.txt`, and `data-src/poe1/foulborn.toml`.
+     - Diff `data.keystones` in PoE 2 `src/Modules/Data.lua` and update
+       `data-src/poe2/uniques/special/keystones.toml`.
+     - Port `src/Data/Uniques/Special/Generated.lua` changes to the special unique sources in
+       `data-src/<game>/uniques/special/` or to the generators in
+       `crates/pob-data-gen/src/game_data/uniques/` (`generated_poe1.rs`, `generated_poe2.rs`,
+       and `watchers_eye.rs`).
+     - `pob-data-gen build-uniques` reads `data-src/` directly and builds the `uniques`, `rares`,
+       `viscera`, and `foulborn` bundle keys in Rust without Lua.
 2. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in
    `crates/pob-data-gen/schemas/`:
 

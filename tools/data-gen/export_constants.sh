@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Export a normalized constants JSON file (Misc.lua constants and SkillStatMap.lua) from a
 # pinned PoB repo via Docker. The Misc.lua tables come from the game install when
-# docs/upstream-pins.toml extracts them.
+# docs/upstream-pins.toml extracts them. The hand-written constants come from
+# data-src/<game>/constants.toml.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -68,6 +69,9 @@ docker run --rm \
   -e "CONSTANTS_OUT=/out/$OUT_NAME" \
   "$IMAGE" \
   luajit /tools/export_constants.lua
+
+"$DATA_GEN_BIN" merge-rule-constants "$GAME" "$REPO_ROOT/data-src" "$STAGE/misc.json" \
+  "$OUT_DIR/$OUT_NAME" >/dev/null
 
 # The engine does not load a file that lacks a constant, so check the file now.
 "$DATA_GEN_BIN" inspect-constants "$OUT_DIR/$OUT_NAME" >/dev/null
