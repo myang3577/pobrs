@@ -4562,6 +4562,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "pob-trade"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "flate2",
+ "pob-build",
+ "pob-core",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "pob-tree-model"
 version = "0.1.0"
 dependencies = [

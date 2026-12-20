@@ -12,6 +12,7 @@ members = [
   "crates/pob-poe1",
   "crates/pob-poe2",
   "crates/pob-session",
+  "crates/pob-trade",
   "crates/pob-tree-model",
   "crates/rubigo",
 ]
