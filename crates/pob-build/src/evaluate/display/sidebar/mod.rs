@@ -1,5 +1,10 @@
 //! Rows of the stat sidebar (`Build.lua` `RefreshStatList` and `AddDisplayStatList`).
 
+mod breakdown;
+pub(super) mod breakdown_index;
+#[cfg(test)]
+pub(super) mod tests;
+
 use pob_core::{FullDpsPart, Game};
 use pob_data_gen::display::{
     DisplayData, DisplayLine, DisplayNote, DisplayStat, NumberFormat, StatSuffix,
@@ -7,10 +12,10 @@ use pob_data_gen::display::{
 use pob_format::localize_number;
 
 use super::actor::Actor;
-use super::breakdown_index::breakdown_cell;
 use super::skill_messages::SkillMessages;
 use super::warnings;
 use crate::evaluate::{AllocationCounts, UnifiedCalcOutput};
+use breakdown::{row_breakdown_key, stat_name};
 
 /// Pools that a skill cost can exceed: the name in the warning, and the output with the skills.
 const COST_WARNINGS: &[(&str, &str)] = &[
@@ -166,14 +171,6 @@ fn flag_warnings(actor: &Actor<'_>) -> impl Iterator<Item = String> {
         .map(|&(_, warning)| warning.to_owned())
 }
 
-/// The output name of a stat.
-fn stat_name(stat: &DisplayStat) -> String {
-    match &stat.child_stat {
-        Some(child) => format!("{}.{child}", stat.stat),
-        None => stat.stat.clone(),
-    }
-}
-
 /// Whether the skill has the flags that the stat needs.
 pub(super) fn has_flags(stat: &DisplayStat, actor: &Actor<'_>) -> bool {
     let set = |name: &String| actor.skill.has_flag(name);
@@ -209,7 +206,6 @@ fn shown_value(stat: &DisplayStat, actor: &Actor<'_>) -> Option<f64> {
 }
 
 struct ActorSidebar<'a> {
-    data: &'a DisplayData,
     game: Game,
     actor: Actor<'a>,
     /// `PoE` 1 removes the zeros at the end of a fraction, and shows one decimal place of the
@@ -218,9 +214,8 @@ struct ActorSidebar<'a> {
 }
 
 impl<'a> ActorSidebar<'a> {
-    fn new(data: &'a DisplayData, actor: Actor<'a>) -> Self {
+    fn new(data: &DisplayData, actor: Actor<'a>) -> Self {
         Self {
-            data,
             game: data.game,
             actor,
             strip_zeros: data.game == Game::Poe1,
@@ -263,21 +258,10 @@ impl<'a> ActorSidebar<'a> {
             skill_part: None,
             source: None,
             negative: self.is_negative(stat, value),
-            breakdown: self.breakdown(stat, &name),
+            breakdown: row_breakdown_key(stat, &self.actor).map(|key| self.actor.key(&key)),
             scale: stat.scale.factor(),
             lower_is_better: stat.lower_is_better,
         })
-    }
-
-    /// The breakdown key of the actor, when a Calcs cell shows it or the display stat names one
-    /// (`GetStatBreakdownKey`).
-    fn breakdown(&self, stat: &DisplayStat, name: &str) -> Option<String> {
-        let key = stat.breakdown.as_deref().unwrap_or(name);
-        if key.is_empty() {
-            return None;
-        }
-        let has_breakdown = stat.breakdown.is_some() || breakdown_cell(self.data, key).is_some();
-        has_breakdown.then(|| self.actor.key(key))
     }
 
     fn note(&self, stat: &DisplayStat, value: f64) -> Option<String> {
