@@ -210,7 +210,7 @@ local function export_affixes(game, src, codec, array, craft_sources, load_mods,
 			end
 		end
 	end
-	for _, entry in ipairs(craft_sources(game, src, load_mods)) do
+	for _, entry in ipairs(craft_sources(game, load_mods)) do
 		local id = seen_ids[entry.id] and (entry.source .. ":" .. entry.id) or entry.id
 		local affix = encode_affix(game, entry.source, entry.key or entry.id, id, entry.mod, codec, array)
 		if affix then

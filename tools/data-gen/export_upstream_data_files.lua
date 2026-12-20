@@ -14,7 +14,7 @@ local function data(name)
 	return dofile(src .. "/Data/" .. name .. ".lua")
 end
 
--- The keys of `Data/Misc.lua` that `export_constants.lua` and `export_jewel_radii.lua` read.
+-- The keys of `Data/Misc.lua` that the constants export and the jewel radii read.
 local function misc()
 	local misc = data("Misc")
 	local out = {

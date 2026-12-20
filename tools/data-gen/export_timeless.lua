@@ -82,33 +82,16 @@ local function encode_index(mapping, codec)
 	)
 end
 
--- Display names of the Abyss notables by stat id.
-local function encode_abyss_names(names, codec)
-	local keys = {}
-	for key in pairs(names) do
-		keys[#keys + 1] = key
-	end
-	table.sort(keys)
-	local parts = {}
-	for i, key in ipairs(keys) do
-		parts[i] = codec.str(key) .. ":" .. codec.str(names[key])
-	end
-	return "{" .. table.concat(parts, ",") .. "}"
-end
-
 return function(src, codec, array, has_lookup_tables)
 	local dir = src .. "/Data/TimelessJewelData/"
 	local legion = dofile(dir .. "LegionPassives.lua")
 	local encode = function(node)
 		return encode_legion_node(node, codec)
 	end
-	-- Only the game with the lookup tables has Abyss jewels.
-	local abyss_names = has_lookup_tables and dofile(dir .. "AbyssNotableNames.lua") or {}
 	local legion_json = string.format(
-		'{"nodes":%s,"additions":%s,"abyss_notable_names":%s}',
+		'{"nodes":%s,"additions":%s}',
 		array(legion.nodes, encode),
-		array(legion.additions, encode),
-		encode_abyss_names(abyss_names, codec)
+		array(legion.additions, encode)
 	)
 	if not has_lookup_tables then
 		return legion_json, nil

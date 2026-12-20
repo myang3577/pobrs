@@ -1,5 +1,6 @@
 -- Exports a normalized constants JSON file from an upstream PoB `Data/Misc.lua`, or its table
--- extracted from the game files, and `Data/SkillStatMap.lua`.
+-- extracted from the game files, and `Data/SkillStatMap.lua`. `pob-data-gen merge-rule-constants`
+-- then adds the hand-written constants of `data-src/<game>/constants.toml`.
 -- Run inside the pobrs-lua-parity Docker image (see export_constants.sh):
 --   POB_GAME=poe1 POB_COMMIT=<sha> POB_SRC=/pob/src CONSTANTS_OUT=/out/constants-poe1.json \
 --     luajit /tools/export_constants.lua
@@ -25,14 +26,6 @@ local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script dire
 local codec = dofile(script_dir .. "/stat_map_codec.lua")
 local str, num, sorted_string_keys, is_array = codec.str, codec.num, codec.sorted_string_keys, codec.is_array
 codec.skill_type_names = codec.build_skill_type_names(SkillType)
-
-local function count_keys(tbl)
-	local count = 0
-	for _ in pairs(tbl) do
-		count = count + 1
-	end
-	return count
-end
 
 -- Boolean constants, such as `enable_weapon_sets`, export as 1 or 0.
 local function number_map(tbl)
@@ -79,53 +72,7 @@ local function gold_respec_prices(misc)
 	return "[" .. table.concat(parts, ",") .. "]"
 end
 
--- `data.misc` and `data.highPrecisionMods` are table literals in Modules/Data.lua. That module
--- needs the whole PoB runtime, so evaluate only the literal text. `data.misc` reads constants from
--- `Data/Misc.lua`, so those are the `data` of the chunk.
-local function data_literal(source, name, env)
-	local start = source:find("\n" .. name .. " = {", 1, true)
-	assert(start, "missing " .. name .. " in Modules/Data.lua")
-	local body_start = source:find("{", start, true)
-	local body_end = source:find("\n}\n", body_start, true)
-	assert(body_end, "unterminated " .. name)
-	local chunk = assert(load("return " .. source:sub(body_start, body_end + 2), "=" .. name, "t", env))
-	return chunk()
-end
-
--- Numeric entries only. Upstream also keeps booleans or tables here, which calcs do not read.
-local function misc_numbers(tbl)
-	local numbers = {}
-	for key, value in pairs(tbl) do
-		if type(value) == "number" then
-			numbers[key] = value
-		end
-	end
-	return numbers
-end
-
--- `{ [name] = { [mod_type] = precision } }` becomes a sorted flat list.
-local function high_precision_mods(tbl)
-	local parts = {}
-	for _, name in ipairs(sorted_string_keys(tbl)) do
-		for _, mod_type in ipairs(sorted_string_keys(tbl[name])) do
-			parts[#parts + 1] = string.format(
-				'{"name":%s,"mod_type":%s,"precision":%s}',
-				str(name),
-				str(mod_type),
-				num(tbl[name][mod_type])
-			)
-		end
-	end
-	return "[" .. table.concat(parts, ",") .. "]", #parts
-end
-
 local misc = dofile(script_dir .. "/load_data_file.lua")(src, "misc")
-local data_file = assert(io.open(src .. "/Modules/Data.lua", "rb"))
-local data_source = data_file:read("*a")
-data_file:close()
-local misc_constants = misc_numbers(data_literal(data_source, "data.misc", { data = misc }))
-local precision_json, precision_count =
-	high_precision_mods(data_literal(data_source, "data.highPrecisionMods", {}))
 local stat_map_source = assert(loadfile(src .. "/Data/SkillStatMap.lua"))
 local stat_map_json, stat_count =
 	codec.encode_stat_map(stat_map_source()(codec.make_mod, codec.make_flag, codec.make_skill_data))
@@ -139,8 +86,6 @@ local fields = {
 	'"monster_tables":' .. monster_tables(misc),
 	'"gold_respec_prices":' .. gold_respec_prices(misc),
 	'"skill_stat_map":' .. stat_map_json,
-	'"misc_constants":' .. number_map(misc_constants),
-	'"high_precision_mods":' .. precision_json,
 }
 if game == "poe2" then
 	local bonus = misc.inevitableCritDamageBonusPerReroll
@@ -151,11 +96,8 @@ local out = assert(io.open(out_path, "w"))
 out:write("{", table.concat(fields, ","), "}\n")
 out:close()
 io.stderr:write(string.format(
-	"exported %d skill stats, %d misc constants, %d high precision mods (%d misplaced tags moved, "
-		.. "%d non-tag values dropped)\n",
+	"exported %d skill stats (%d misplaced tags moved, %d non-tag values dropped)\n",
 	stat_count,
-	count_keys(misc_constants),
-	precision_count,
 	codec.normalized_count,
 	codec.dropped_count
 ))

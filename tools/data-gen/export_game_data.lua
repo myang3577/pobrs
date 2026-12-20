@@ -715,19 +715,11 @@ local affixes_json, affix_count, scalability_json =
 file:write(',\n"item_affixes":', affixes_json)
 file:write(',\n"mod_scalability":', scalability_json)
 if game == "poe2" then
-	local renamed_bases = dofile(src .. "/Data/RenamedBases_1_0.lua")
-	file:write(',\n"renamed_bases":', string_map(renamed_bases))
 	local melee_skills, display_skills =
 		dofile(script_dir .. "/export_character_melee_skills.lua")(src, codec, array, gems, load_data_file)
 	file:write(',\n"character_melee_skills":', melee_skills)
 	file:write(',\n"character_skill_display_mods":', display_skills)
 	file:write(',\n"planner_mod_order":', dofile(script_dir .. "/export_planner_mod_order.lua")(load_mods, codec))
-	file:write(',\n"jewel_radii":', dofile(script_dir .. "/export_jewel_radii.lua")(src, codec, array, load_data_file))
-end
-if game == "poe1" then
-	file:write(',\n"crucible":', dofile(script_dir .. "/export_crucible.lua")(src, codec, array))
-	file:write(',\n"vestigial_mods":', dofile(script_dir .. "/export_vestigial.lua")(src, codec, array, load_mods))
-	file:write(',\n"unique_valid_bases":', dofile(script_dir .. "/export_unique_bases.lua")(src, codec, array, bases, load_mods))
 end
 -- Both games have Legion passives. Only PoE 1 has the lookup tables and their node index.
 local legion_json, index_json = dofile(script_dir .. "/export_timeless.lua")(src, codec, array, game == "poe1")
@@ -736,7 +728,6 @@ if index_json then
 	file:write(',\n"timeless_index":', index_json)
 end
 file:write(',\n"boss_skills":', dofile(script_dir .. "/export_boss_skills.lua")(src, codec))
-file:write(',\n"config_options":', dofile(script_dir .. "/export_config_options.lua")(codec, game, script_dir))
 file:write("\n}\n")
 file:close()
 
