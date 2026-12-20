@@ -71,7 +71,7 @@ pub fn init(
     changes::show_agent_changes(&sessions, cx);
     tree_art::warm_agent_sessions(&sessions, cx);
     motion::sync_reduce_motion(cx);
-    crate::key_repeat::init(cx);
+    crate::widgets::input::key_repeat::init(cx);
     TradeSite::install(trade, cx);
     cx.set_global(WindowSessions {
         sessions,

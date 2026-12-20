@@ -1,4 +1,5 @@
-//! How the user points and focuses: the mouse buttons as pressed, and the focus as a hover.
+//! How the user points, focuses, and repeats held keys.
 
 pub mod focus_within;
+pub(crate) mod key_repeat;
 pub mod pointer;

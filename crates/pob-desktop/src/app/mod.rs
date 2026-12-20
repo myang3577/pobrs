@@ -24,9 +24,9 @@ use pob_session::settings::CloseGuard;
 use guard::PendingGuard;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastId, ToastStack, Toasts};
 
-use crate::dialogs::builds::DialogBanner;
 use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
+use crate::home::builds::BuildsHome;
 use crate::session::{SessionController, SessionEvent};
 use crate::sidebar::{SidebarEvent, SidebarPanel};
 use crate::tabs::TabId;
@@ -41,6 +41,7 @@ use crate::tabs::notes::NotesTab;
 use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
+use crate::widgets::document_list::ListBanner;
 use crate::windows::crash::{CrashReport, PendingCrashes};
 use crate::windows::window_tabs::WindowTabBar;
 
@@ -66,6 +67,7 @@ pub struct DesktopApp {
     party: Entity<PartyTab>,
     compare: Entity<CompareTab>,
     opened_link: Entity<OpenedLinkImport>,
+    builds_home: Option<(Entity<BuildsHome>, Subscription)>,
     active_tab: Option<TabId>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
     tab_focus: Option<FocusHandle>,
@@ -168,6 +170,7 @@ impl DesktopApp {
             party,
             compare,
             opened_link,
+            builds_home: None,
             active_tab: None,
             tab_focus: None,
             startup_tab_pending: true,
@@ -222,16 +225,27 @@ impl DesktopApp {
         ]
     }
 
+    /// Default focus target when no control holds focus: the Builds home page while it shows,
+    /// else the shell root.
+    pub(super) fn default_focus_handle(&self, cx: &App) -> FocusHandle {
+        if !self.has_open_modal(cx)
+            && let Some((home, _)) = &self.builds_home
+        {
+            return home.focus_handle(cx);
+        }
+        self.focus_handle.clone()
+    }
+
     /// Without focus, no key context matches and the keys do nothing. Focus the nearest drawn
-    /// ancestor of the lost focus, which keeps an open dialog focused, else the shell. A popup
-    /// that a later frame draws keeps its focus.
+    /// ancestor of the lost focus, which keeps an open dialog focused, else the shell or active
+    /// home page. A popup that a later frame draws keeps its focus.
     fn restore_lost_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if window.focused(cx).is_some() {
             return;
         }
         let target = window
             .focus_lost_restore_target(cx)
-            .unwrap_or_else(|| self.focus_handle.clone());
+            .unwrap_or_else(|| self.default_focus_handle(cx));
         // GPUI does not redraw for a focus change in this listener; without a redraw, the drawn
         // frame keeps no focus and misses the next loss.
         window.defer(cx, move |window, cx| window.focus(&target, cx));
@@ -253,7 +267,7 @@ impl DesktopApp {
         #[cfg(target_os = "macos")]
         let root = crate::windows::menus::handle_window_actions(root, cx);
         #[cfg(not(target_os = "macos"))]
-        let root = crate::key_repeat::end_on_release(root);
+        let root = crate::widgets::input::key_repeat::end_on_release(root);
         root
     }
 
@@ -343,11 +357,11 @@ impl DesktopApp {
                     .session
                     .update(cx, |session, _| session.take_failed_load())
                 {
-                    let banner = DialogBanner {
+                    let banner = ListBanner {
                         is_error: true,
                         message,
                     };
-                    self.open_builds_dialog(Some(banner), window, cx);
+                    self.open_builds_home(Some(banner), window, cx);
                 }
             }
             // Upstream opens the Tree tab after an import that it calculated.
@@ -375,7 +389,7 @@ impl DesktopApp {
                 cx.notify();
             }
             HeaderEvent::OpenImport => self.select_tab(TabId::import_tab(), cx),
-            HeaderEvent::OpenBuilds => self.open_builds_dialog(None, window, cx),
+            HeaderEvent::OpenBuilds => self.open_builds_home(None, window, cx),
             HeaderEvent::Save => self.quick_save(window, cx),
             HeaderEvent::OpenSaveAs => self.open_save_as_dialog(window, cx),
             HeaderEvent::OpenManageLoadouts => self.open_manage_loadouts(cx),
@@ -463,14 +477,16 @@ impl Focusable for DesktopApp {
 impl Render for DesktopApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(handle) = self.tab_focus.take() {
-            window.defer(cx, move |window, cx| window.focus(&handle, cx));
+            if !self.has_open_modal(cx) {
+                window.defer(cx, move |window, cx| window.focus(&handle, cx));
+            }
         } else if window.focused(cx).is_none() {
             // A focused control that goes away, such as the Cancel button of the display item,
             // leaves no focus and no focus-out event; the shell shortcuts need the root focus.
-            let root = self.focus_handle.clone();
+            let target = self.default_focus_handle(cx);
             window.defer(cx, move |window, cx| {
                 if window.focused(cx).is_none() {
-                    window.focus(&root, cx);
+                    window.focus(&target, cx);
                 }
             });
         }
@@ -501,13 +517,16 @@ impl Render for DesktopApp {
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
                     if window.focused(cx).is_none() {
-                        window.focus(&this.focus_handle, cx);
+                        let target = this.default_focus_handle(cx);
+                        window.focus(&target, cx);
                     }
                 }),
             )
             .child(self.window_tabs.clone())
             .child(self.header.clone())
-            .child(
+            .child(if let Some((home, _)) = &self.builds_home {
+                home.clone().into_any_element()
+            } else {
                 div()
                     .flex()
                     .flex_1()
@@ -522,11 +541,13 @@ impl Render for DesktopApp {
                             .min_h_0()
                             .child(status::render_banners(&self.session, cx))
                             .child(self.render_active_tab(cx)),
-                    ),
-            )
-            .when(!self.has_open_modal(cx), |root| {
-                root.child(self.calcs.read(cx).overlays().clone())
+                    )
+                    .into_any_element()
             })
+            .when(
+                !self.has_open_modal(cx) && !self.is_builds_home_open(),
+                |root| root.child(self.calcs.read(cx).overlays().clone()),
+            )
             .child(ToastStack::new("toasts").w(px(TOAST_WIDTH_PX)))
             .child(self.render_modals(tab_dialogs, cx))
     }

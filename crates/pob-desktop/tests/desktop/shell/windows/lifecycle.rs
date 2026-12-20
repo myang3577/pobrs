@@ -289,21 +289,21 @@ fn quit_asks_again_for_a_window_that_changed_after_the_check(cx: &mut TestAppCon
 }
 
 #[gpui::test]
-fn new_window_key_starts_a_new_build_inside_saved_builds(cx: &mut TestAppContext) {
+fn new_window_key_starts_a_new_build_inside_builds_home(cx: &mut TestAppContext) {
     let Some((_fixture, _, mut first)) = open_first("new_window_key", cx) else {
         return;
     };
-    // Outside Saved builds, the key opens a window.
+    // Outside Builds home, the key opens a window.
     first.cx.simulate_keystrokes("secondary-n");
     cx.run_until_parked();
     assert_eq!(cx.windows().len(), 2);
     first.make_dirty("Unsaved");
 
-    // Saved builds takes the key from its header and from its text fields: its New build asks
+    // Builds home takes the key from its header and from its text fields: its New build asks
     // about the unsaved changes, and no window opens.
-    for target in ["saved-builds-modal-close", "builds-search"] {
+    for target in ["builds-home-back", "builds-search"] {
         first.app.update_in(first.cx, |app, window, cx| {
-            app.open_builds_dialog(None, window, cx);
+            app.open_builds_home(None, window, cx);
         });
         first.cx.run_until_parked();
         let bounds = first.cx.debug_bounds(target);
@@ -311,7 +311,7 @@ fn new_window_key_starts_a_new_build_inside_saved_builds(cx: &mut TestAppContext
         let Some(bounds) = bounds else {
             return;
         };
-        // A mouse down focuses the control without a click, which would close the dialog.
+        // A mouse down focuses the control without a click, which would leave the home page.
         first
             .cx
             .simulate_mouse_down(bounds.center(), MouseButton::Left, Modifiers::default());
@@ -319,8 +319,10 @@ fn new_window_key_starts_a_new_build_inside_saved_builds(cx: &mut TestAppContext
         cx.run_until_parked();
         assert_eq!(cx.windows().len(), 2, "{target}: no window opens");
         assert!(
-            !first.app.read_with(first.cx, |app, _| app.is_builds_open()),
-            "{target}: Saved builds closes for the new build"
+            !first
+                .app
+                .read_with(first.cx, |app, _| app.is_builds_home_open()),
+            "{target}: Builds home closes for the new build"
         );
         assert!(first.prompt_open(), "{target}: the new build asks first");
         first.app.update(first.cx, DesktopApp::cancel_pending_guard);

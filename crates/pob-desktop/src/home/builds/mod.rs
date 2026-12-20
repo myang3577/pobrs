@@ -1,11 +1,9 @@
-//! `Saved builds` dialog with folders, search, sorting, drag-and-drop, clipboard moves, inline
-//! action forms, save form, and native XML open/save prompts.
+//! Builds home page: full-pane saved builds browser, search, sort, game filter, drag-and-drop,
+//! clipboard moves, inline action forms, XML file import/export, Import box, and user folder
+//! controls.
 
 mod actions;
 mod controls;
-mod forms;
-pub(crate) mod list;
-pub mod menu;
 pub mod rules;
 #[cfg(test)]
 mod rules_tests;
@@ -17,89 +15,68 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui::{
-    App, Context, Entity, EventEmitter, Focusable, IntoElement, KeyDownEvent, ParentElement,
-    Render, SharedString, Styled, Subscription, Task, Window, div, px,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent,
+    MouseButton, ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div,
+    prelude::*, px,
 };
-use pob_build::{SavedBuildList, SavedKind};
+use pob_build::SavedBuildList;
 use pob_session::settings::{BuildSort, UserFolder};
-use rubigo::{Modal, Select, TextInput, Theme};
+use rubigo::{Select, TextInput, Theme};
 
-use crate::actions::{BUILDS_DIALOG_CONTEXT, in_text_control};
+use crate::actions::{BUILDS_HOME_CONTEXT, in_text_control};
 use crate::dialogs::form_helpers::ListHandles;
 use crate::session::SessionController;
+use crate::tabs::import::ImportRequest;
 use crate::widgets::colors;
-use controls::Controls;
-use forms::PendingAction;
-use list::{
-    BuildDropCallback, BuildListEdits, BuildListHandlers, render_build_list, render_folder_path,
+use crate::widgets::document_list::forms::PendingAction;
+use crate::widgets::document_list::list::{
+    DocumentDropCallback, DocumentListEdits, DocumentListHandlers, ListHeight,
+    render_document_list, render_folder_path,
 };
-use menu::BuildListMenus;
-use rules::{BuildQuery, BuildRowEntry, SelectedRow, folder_of, join_path, name_of, visible_rows};
+use crate::widgets::document_list::menu::DocumentListMenus;
+use crate::widgets::document_list::rules::folder_of;
+use crate::widgets::document_list::{
+    ClipboardMode, DocumentRow, EntryId, EntryKind, ListBanner, ListClipboard, render_banner,
+};
+use crate::widgets::import_code::ImportCodeBox;
+use controls::Controls;
+use rules::{BUILDS_LIST_LABELS, BuildQuery, BuildRowEntry, visible_rows};
 
-/// Banner shown inside [`BuildsModal`].
+/// Width of the right-hand Import and user-folder column.
+const RIGHT_COLUMN_WIDTH_PX: f32 = 330.;
+
+/// Events emitted by [`BuildsHome`] to the desktop shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DialogBanner {
-    /// `true` for red error border/text, `false` for green info status.
-    pub is_error: bool,
-    /// Banner message.
-    pub message: String,
-}
-
-/// Configuration options when opening [`BuildsModal`].
-#[derive(Debug, Clone, Default)]
-pub struct BuildsModalOptions {
-    /// Whether the `New` toolbar button and `Ctrl/Cmd+N` shortcut are enabled.
-    pub allow_new_build: bool,
-    /// Whether the `Open XML file…` / `Save XML file…` row is rendered.
-    pub show_xml_files: bool,
-    /// Optional initial status or error banner (e.g. after guarded XML import).
-    pub initial_banner: Option<DialogBanner>,
-}
-
-/// Events emitted by [`BuildsModal`] to the desktop shell.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum BuildsModalEvent {
-    /// User closed the dialog without completing a guarded save.
-    Close,
-    /// User clicked `New` or pressed `Ctrl/Cmd+N` (dialog closes first).
+pub enum BuildsHomeEvent {
+    /// User clicked Back, pressed Escape, or finished loading a build.
+    Back,
+    /// User clicked `New build` or pressed `Ctrl/Cmd+N` (home closes first).
     NewBuild,
     /// User opened a saved build while the active build has unsaved changes.
     GuardedLoad(String),
     /// User picked an XML file to open while the active build has unsaved changes.
     GuardedOpenXml(PathBuf),
-    /// Active build was saved via the bottom save form.
-    Saved,
+    /// User submitted a build code, XML, or link from the Import box (always imports as new).
+    Import(ImportRequest),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ClipboardMode {
-    Copy,
-    Cut,
-}
-
-#[derive(Debug, Clone)]
-pub(super) struct BuildClipboard {
-    pub(super) mode: ClipboardMode,
-    pub(super) row: SelectedRow,
-}
-
-/// The `Saved builds` modal dialog.
-pub struct BuildsModal {
+/// The full-pane Builds home page.
+pub struct BuildsHome {
     pub(super) session: Entity<SessionController>,
-    pub(super) options: BuildsModalOptions,
     pub(super) list: SavedBuildList,
     pub(super) list_from_mutation: bool,
     pub(super) query: BuildQuery,
-    pub(super) selected: Option<SelectedRow>,
+    pub(super) selected: Option<EntryId>,
     pub(super) pending: Option<PendingAction>,
-    pub(super) clipboard: Option<BuildClipboard>,
-    pub(super) banner: Option<DialogBanner>,
+    pub(super) clipboard: Option<ListClipboard>,
+    pub(super) banner: Option<ListBanner>,
     pub(super) busy: bool,
     pub(super) sort_select: Entity<Select>,
     pub(super) game_select: Entity<Select>,
     pub(super) search_input: Entity<TextInput>,
-    pub(super) save_input: Entity<TextInput>,
+    pub(super) import_box: Entity<ImportCodeBox>,
     pub(super) list_handles: ListHandles,
+    focus_handle: FocusHandle,
     /// The user folder whose builds the list shows.
     user_folder: UserFolder,
     load_task: Option<Task<()>>,
@@ -107,13 +84,19 @@ pub struct BuildsModal {
     _subscriptions: Vec<Subscription>,
 }
 
-impl EventEmitter<BuildsModalEvent> for BuildsModal {}
+impl EventEmitter<BuildsHomeEvent> for BuildsHome {}
 
-impl BuildsModal {
-    /// Opens `Saved builds` initialized to the active build's folder and selection.
+impl Focusable for BuildsHome {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
+impl BuildsHome {
+    /// Opens the Builds home page initialized to the active build's folder and selection.
     pub fn new(
         session: Entity<SessionController>,
-        options: BuildsModalOptions,
+        initial_banner: Option<ListBanner>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -127,19 +110,18 @@ impl BuildsModal {
             )
         };
         let initial_folder = active_name.as_deref().map_or_default(folder_of).to_owned();
-        let initial_selected = active_name.as_ref().map(|path| SelectedRow {
-            kind: SavedKind::Build,
+        let initial_selected = active_name.as_ref().map(|path| EntryId {
+            kind: EntryKind::Document,
             path: path.clone(),
         });
-        let initial_save_name = active_name.as_deref().map_or_default(name_of).to_owned();
 
-        let controls = Controls::new(&session, game, sort, initial_save_name, window, cx);
+        let controls = Controls::new(&session, game, sort, window, cx);
         let load_task = spawn_initial_list(&session, cx);
+        let focus_handle = cx.focus_handle();
 
         Self {
             session,
-            banner: options.initial_banner.clone(),
-            options,
+            banner: initial_banner,
             list: SavedBuildList::default(),
             list_from_mutation: false,
             query: BuildQuery {
@@ -155,8 +137,9 @@ impl BuildsModal {
             sort_select: controls.sort_select,
             game_select: controls.game_select,
             search_input: controls.search_input,
-            save_input: controls.save_input,
+            import_box: controls.import_box,
             list_handles: ListHandles::new(cx),
+            focus_handle,
             user_folder,
             load_task: Some(load_task),
             file_task: None,
@@ -184,33 +167,40 @@ impl BuildsModal {
 
     /// Currently selected row, if any.
     #[must_use]
-    pub const fn selected(&self) -> Option<&SelectedRow> {
+    pub const fn selected(&self) -> Option<&EntryId> {
         self.selected.as_ref()
     }
 
     /// Active inline form label (`"New Folder"`, `"Rename Build"`, `"Confirm Delete"`, etc.).
     #[must_use]
-    pub fn pending_label(&self) -> Option<&'static str> {
-        self.pending.as_ref().map(PendingAction::aria_label)
+    pub fn pending_label(&self) -> Option<String> {
+        self.pending
+            .as_ref()
+            .map(|pending| pending.aria_label(BUILDS_LIST_LABELS))
     }
 
-    /// Current dialog banner, if any.
+    /// Current status or error banner, if any.
     #[must_use]
-    pub const fn banner(&self) -> Option<&DialogBanner> {
+    pub const fn banner(&self) -> Option<&ListBanner> {
         self.banner.as_ref()
     }
 
-    /// Current text of the bottom `Build name` input.
+    /// Right-column build import box.
     #[must_use]
-    pub fn save_name(&self, cx: &App) -> String {
-        self.save_input.read(cx).text().to_string()
+    pub const fn import_box(&self) -> &Entity<ImportCodeBox> {
+        &self.import_box
     }
 
-    /// Sets the bottom `Build name` input text.
-    pub fn set_save_name(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
-        self.save_input
-            .update(cx, |field, cx| field.set_text(text, cx));
-        cx.notify();
+    /// Focus handle of the search input.
+    #[must_use]
+    pub fn search_focus_handle(&self, cx: &App) -> FocusHandle {
+        self.search_input.focus_handle(cx)
+    }
+
+    /// Whether the internal list clipboard holds a copied or cut entry.
+    #[must_use]
+    pub const fn has_clipboard(&self) -> bool {
+        self.clipboard.is_some()
     }
 
     /// Sets the search filter text.
@@ -232,7 +222,7 @@ impl BuildsModal {
     }
 
     /// Selects a row and clears any pending inline form when selection changes.
-    pub fn select_row(&mut self, row: SelectedRow, cx: &mut Context<Self>) {
+    pub fn select_row(&mut self, row: EntryId, cx: &mut Context<Self>) {
         if self.selected.as_ref() != Some(&row) {
             self.selected = Some(row);
             self.pending = None;
@@ -248,23 +238,7 @@ impl BuildsModal {
         cx.notify();
     }
 
-    /// Label of the bottom save submit button (`"Save"` or `"Save As"`).
-    #[must_use]
-    pub fn save_button_label(&self, cx: &App) -> &'static str {
-        let active_name = self
-            .session
-            .read(cx)
-            .build()
-            .and_then(|b| b.session.active_build_name.clone());
-        let raw = self.save_input.read(cx).text().to_string();
-        let trimmed = raw.trim();
-        let is_save_as = active_name.as_deref().is_some_and(|active| {
-            !trimmed.is_empty() && join_path(&self.query.folder, trimmed) != active
-        });
-        if is_save_as { "Save As" } else { "Save" }
-    }
-
-    fn on_dialog_key_down(
+    fn on_home_key_down(
         &mut self,
         event: &KeyDownEvent,
         window: &mut Window,
@@ -276,12 +250,12 @@ impl BuildsModal {
             return;
         }
         match event.keystroke.key.as_str() {
-            // As in upstream, Ctrl+N starts a new build also from the text fields.
-            "n" if self.options.allow_new_build => {
+            // As in upstream, Ctrl/Cmd+N starts a new build also from the text fields.
+            "n" => {
                 cx.stop_propagation();
-                cx.emit(BuildsModalEvent::NewBuild);
+                cx.emit(BuildsHomeEvent::NewBuild);
             }
-            "v" if !in_text_control(window) => {
+            "v" if !in_text_control(window) && self.clipboard.is_some() => {
                 cx.stop_propagation();
                 self.paste_clipboard(window, cx);
             }
@@ -295,7 +269,7 @@ impl BuildsModal {
         }
     }
 
-    fn build_list_handlers(cx: &Context<Self>) -> BuildListHandlers {
+    fn build_list_handlers(cx: &Context<Self>) -> DocumentListHandlers {
         let sel_v = cx.entity().downgrade();
         let open_v = cx.entity().downgrade();
         let ren_v = cx.entity().downgrade();
@@ -304,7 +278,7 @@ impl BuildsModal {
         let cut_v = cx.entity().downgrade();
         let drop_v = cx.entity().downgrade();
 
-        let edits = BuildListEdits {
+        let edits = DocumentListEdits {
             rename: Rc::new(move |row, window, cx| {
                 let _ = ren_v.update(cx, |this, cx| {
                     this.start_row_action(row, "rename", window, cx);
@@ -329,7 +303,7 @@ impl BuildsModal {
         };
         let row_menu_v = cx.entity().downgrade();
         let empty_menu_v = cx.entity().downgrade();
-        BuildListHandlers {
+        DocumentListHandlers {
             select: Rc::new(move |row, _, cx| {
                 let _ = sel_v.update(cx, |this, cx| this.select_row(row, cx));
             }),
@@ -337,7 +311,7 @@ impl BuildsModal {
                 let _ = open_v.update(cx, |this, cx| this.open_row(row, cx));
             }),
             edits: Some(edits),
-            menus: Some(BuildListMenus {
+            menus: Some(DocumentListMenus {
                 row: Rc::new(move |row, _, cx| {
                     row_menu_v
                         .update(cx, |this, cx| this.row_menu(row, cx))
@@ -355,17 +329,17 @@ impl BuildsModal {
 
 fn spawn_initial_list(
     session: &Entity<SessionController>,
-    cx: &mut Context<BuildsModal>,
+    cx: &mut Context<BuildsHome>,
 ) -> Task<()> {
     let query = session.read(cx).query_saved_builds(cx);
     cx.spawn(async move |this, cx| {
         let result = query.await;
-        let _ = this.update(cx, |modal, cx| {
+        let _ = this.update(cx, |home, cx| {
             match result {
-                Ok(first) if !modal.list_from_mutation => modal.list = first,
+                Ok(first) if !home.list_from_mutation => home.list = first,
                 Ok(_) => {}
                 Err(err) => {
-                    modal.banner = Some(DialogBanner {
+                    home.banner = Some(ListBanner {
                         is_error: true,
                         message: err.to_string(),
                     });
@@ -376,25 +350,29 @@ fn spawn_initial_list(
     })
 }
 
-impl Render for BuildsModal {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::get(cx);
-        let rows = self.visible_rows();
-        let cut_row = self
+impl BuildsHome {
+    fn render_list_column(&self, cx: &Context<Self>) -> gpui::Div {
+        let rows: Vec<DocumentRow> = self
+            .visible_rows()
+            .iter()
+            .map(BuildRowEntry::to_document_row)
+            .collect();
+        let cut_entry = self
             .clipboard
             .as_ref()
             .filter(|c| c.mode == ClipboardMode::Cut)
-            .map(|c| &c.row);
+            .map(|c| &c.entry);
 
         let nav_v = cx.entity().downgrade();
         let drop_crumb_v = cx.entity().downgrade();
-        let drop_on_crumb: BuildDropCallback = Rc::new(move |row, target, window, cx| {
+        let drop_on_crumb: DocumentDropCallback = Rc::new(move |row, target, window, cx| {
             let _ = drop_crumb_v.update(cx, |this, cx| {
                 this.move_row_to_folder(row, &target, window, cx);
             });
         });
         let path_bar = render_folder_path(
             &self.query.folder,
+            BUILDS_LIST_LABELS,
             move |folder, _, cx| {
                 let _ = nav_v.update(cx, |this, cx| this.navigate_breadcrumb(folder, cx));
             },
@@ -403,45 +381,37 @@ impl Render for BuildsModal {
         );
 
         let handlers = Self::build_list_handlers(cx);
-        let build_list = render_build_list(
+        let build_list = render_document_list(
             &self.query.folder,
             &rows,
             self.selected.as_ref(),
-            cut_row,
+            cut_entry,
+            BUILDS_LIST_LABELS,
+            ListHeight::Fill,
             &self.list_handles,
             &handlers,
             cx,
         );
 
-        let close_v = cx.entity().downgrade();
-        let mut body = div()
+        let mut left = div()
             .flex()
+            .flex_1()
             .flex_col()
+            .min_w_0()
+            .min_h_0()
             .gap(px(8.))
+            .p(px(16.))
             .child(self.render_toolbar(cx));
 
         if let Some(banner) = &self.banner {
-            let color = if banner.is_error {
-                theme.colors.danger
-            } else {
-                colors::ok()
-            };
-            body = body.child(
-                div()
-                    .px(px(10.))
-                    .py(px(6.))
-                    .border_1()
-                    .border_color(color)
-                    .text_size(theme.text.compact)
-                    .text_color(color)
-                    .child(banner.message.clone()),
-            );
+            left = left.child(render_banner(banner, cx));
         }
 
         if let Some(pending) = &self.pending {
             let submit_v = cx.entity().downgrade();
             let cancel_v = cx.entity().downgrade();
-            body = body.child(pending.render(
+            left = left.child(pending.render(
+                BUILDS_LIST_LABELS,
                 self.busy,
                 move |window, cx| {
                     let _ = submit_v.update(cx, |this, cx| this.submit_pending(window, cx));
@@ -453,23 +423,58 @@ impl Render for BuildsModal {
             ));
         }
 
-        body = body
+        left.child(path_bar).child(build_list)
+    }
+
+    fn render_side_column(&self, cx: &Context<Self>) -> gpui::Div {
+        let theme = Theme::get(cx);
+        div()
+            .w(px(RIGHT_COLUMN_WIDTH_PX))
+            .flex_none()
+            .flex()
+            .flex_col()
+            .gap(px(16.))
+            .p(px(16.))
+            .border_l_1()
+            .border_color(colors::border())
+            .bg(theme.colors.surface)
+            .child(self.render_import_panel(cx))
             .child(self.render_user_folder(cx))
-            .child(path_bar)
-            .child(build_list)
-            .child(self.render_save_form(cx));
+    }
+}
 
-        if self.options.show_xml_files {
-            body = body.child(self.render_xml_buttons(cx));
-        }
-
-        Modal::new("saved-builds-modal", "Saved builds")
-            .key_context(BUILDS_DIALOG_CONTEXT)
-            .on_key_down(cx.listener(Self::on_dialog_key_down))
-            .w(px(720.))
-            .on_close(move |_, cx| {
-                let _ = close_v.update(cx, |_, cx| cx.emit(BuildsModalEvent::Close));
-            })
-            .child(body)
+impl Render for BuildsHome {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::get(cx);
+        div()
+            .id("builds-home")
+            .key_context(BUILDS_HOME_CONTEXT)
+            .track_focus(&self.focus_handle)
+            .on_key_down(cx.listener(Self::on_home_key_down))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    if window.focused(cx).is_none() {
+                        window.focus(&this.focus_handle, cx);
+                    }
+                }),
+            )
+            .flex()
+            .flex_1()
+            .flex_col()
+            .min_w_0()
+            .min_h_0()
+            .bg(theme.colors.background)
+            .text_color(theme.colors.text)
+            .child(self.render_header_row(cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .child(self.render_list_column(cx))
+                    .child(self.render_side_column(cx)),
+            )
     }
 }

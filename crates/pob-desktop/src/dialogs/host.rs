@@ -1,14 +1,11 @@
-//! Host for shell-level dialogs (`Saved builds`, `Save As`, `Manage Loadouts`, `Loadouts` help,
-//! `Similar builds on poe.ninja`).
-
-use std::path::PathBuf;
+//! Host for shell-level dialogs (`Save As`, `Manage Loadouts`, `Loadouts` help,
+//! `Similar builds on poe.ninja`, and Monster Library).
 
 use gpui::{AnyElement, AppContext, Context, Entity, IntoElement, Subscription, Window};
 
 use pob_build::MonsterLibrary;
 use pob_session::BuildView;
 
-use crate::dialogs::builds::{BuildsModal, BuildsModalEvent, BuildsModalOptions, DialogBanner};
 use crate::dialogs::loadouts::{
     ManageLoadoutsEvent, ManageLoadoutsModal, render_loadouts_help_modal,
 };
@@ -17,31 +14,24 @@ use crate::dialogs::save_as::{SaveAsEvent, SaveAsModal};
 use crate::dialogs::similar_builds::{SimilarBuildsEvent, SimilarBuildsModal};
 use crate::session::SessionController;
 
-/// Callbacks bridging [`DialogHost`] events back into [`crate::DesktopApp`].
-pub(crate) struct ShellDialogCallbacks<V> {
-    pub(crate) new_build: fn(&mut V, &mut Window, &mut Context<V>),
-    pub(crate) guarded_load: fn(&mut V, String, &mut Context<V>),
-    pub(crate) guarded_open_xml: fn(&mut V, PathBuf, &mut Context<V>),
-    pub(crate) guard_saved: fn(&mut V, &mut Window, &mut Context<V>),
-    pub(crate) guard_canceled: fn(&mut V, &mut Context<V>),
+/// Callbacks bridging guarded `Save As` completion back into [`crate::DesktopApp`].
+pub(crate) struct GuardSaveCallbacks<V> {
+    pub(crate) saved: fn(&mut V, &mut Window, &mut Context<V>),
+    pub(crate) canceled: fn(&mut V, &mut Context<V>),
 }
 
-impl<V> Clone for ShellDialogCallbacks<V> {
+impl<V> Clone for GuardSaveCallbacks<V> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<V> Copy for ShellDialogCallbacks<V> {}
+impl<V> Copy for GuardSaveCallbacks<V> {}
 
 enum ActiveShellDialog {
-    Builds {
-        modal: Entity<BuildsModal>,
-        naming_for_guard: bool,
-        _sub: Subscription,
-    },
     SaveAs {
         modal: Entity<SaveAsModal>,
+        naming_for_guard: bool,
         _sub: Subscription,
     },
     ManageLoadouts {
@@ -71,17 +61,12 @@ impl DialogHost {
         self.active.is_some()
     }
 
-    #[must_use]
-    pub(crate) const fn is_builds_open(&self) -> bool {
-        matches!(self.active, Some(ActiveShellDialog::Builds { .. }))
-    }
-
-    /// Whether `Saved builds` is open to name the build that the unsaved-changes prompt saves.
+    /// Whether `Save As` is open to name the build that the unsaved-changes prompt saves.
     #[must_use]
     pub(crate) const fn is_naming_for_guard(&self) -> bool {
         matches!(
             self.active,
-            Some(ActiveShellDialog::Builds {
+            Some(ActiveShellDialog::SaveAs {
                 naming_for_guard: true,
                 ..
             })
@@ -125,14 +110,6 @@ impl DialogHost {
     }
 
     #[must_use]
-    pub(crate) fn builds_modal(&self) -> Option<Entity<BuildsModal>> {
-        match &self.active {
-            Some(ActiveShellDialog::Builds { modal, .. }) => Some(modal.clone()),
-            _ => None,
-        }
-    }
-
-    #[must_use]
     pub(crate) fn save_as_modal(&self) -> Option<Entity<SaveAsModal>> {
         match &self.active {
             Some(ActiveShellDialog::SaveAs { modal, .. }) => Some(modal.clone()),
@@ -152,101 +129,7 @@ impl DialogHost {
         self.active = None;
     }
 
-    /// Opens `Saved builds` in standard header mode (with `New` and XML file buttons).
-    pub(crate) fn open_builds<V: 'static>(
-        &mut self,
-        session: Entity<SessionController>,
-        initial_banner: Option<DialogBanner>,
-        access: fn(&mut V) -> &mut Self,
-        callbacks: ShellDialogCallbacks<V>,
-        window: &mut Window,
-        cx: &mut Context<V>,
-    ) {
-        let options = BuildsModalOptions {
-            allow_new_build: true,
-            show_xml_files: true,
-            initial_banner,
-        };
-        self.open_builds_inner(session, options, false, access, callbacks, window, cx);
-    }
-
-    /// Opens `Saved builds` in naming mode to save an unnamed build before completing a guard.
-    pub(crate) fn open_builds_for_guard<V: 'static>(
-        &mut self,
-        session: Entity<SessionController>,
-        access: fn(&mut V) -> &mut Self,
-        callbacks: ShellDialogCallbacks<V>,
-        window: &mut Window,
-        cx: &mut Context<V>,
-    ) {
-        self.open_builds_inner(
-            session,
-            BuildsModalOptions::default(),
-            true,
-            access,
-            callbacks,
-            window,
-            cx,
-        );
-    }
-
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "Modal wiring passes session, options, mode flag, host accessor, callbacks, and window."
-    )]
-    fn open_builds_inner<V: 'static>(
-        &mut self,
-        session: Entity<SessionController>,
-        options: BuildsModalOptions,
-        naming_for_guard: bool,
-        access: fn(&mut V) -> &mut Self,
-        callbacks: ShellDialogCallbacks<V>,
-        window: &mut Window,
-        cx: &mut Context<V>,
-    ) {
-        let modal = cx.new(|cx| BuildsModal::new(session, options, window, cx));
-        let sub = cx.subscribe_in(
-            &modal,
-            window,
-            move |view, _, event, window, cx| match event {
-                BuildsModalEvent::Close => {
-                    let was_naming = access(view).is_naming_for_guard();
-                    access(view).close();
-                    if was_naming {
-                        (callbacks.guard_canceled)(view, cx);
-                    }
-                    cx.notify();
-                }
-                BuildsModalEvent::NewBuild => {
-                    access(view).close();
-                    (callbacks.new_build)(view, window, cx);
-                }
-                BuildsModalEvent::GuardedLoad(path) => {
-                    access(view).close();
-                    (callbacks.guarded_load)(view, path.clone(), cx);
-                }
-                BuildsModalEvent::GuardedOpenXml(path) => {
-                    access(view).close();
-                    (callbacks.guarded_open_xml)(view, path.clone(), cx);
-                }
-                BuildsModalEvent::Saved => {
-                    let was_naming = access(view).is_naming_for_guard();
-                    if was_naming {
-                        access(view).close();
-                        (callbacks.guard_saved)(view, window, cx);
-                    }
-                }
-            },
-        );
-        self.active = Some(ActiveShellDialog::Builds {
-            modal,
-            naming_for_guard,
-            _sub: sub,
-        });
-        cx.notify();
-    }
-
-    /// Opens `Save As`.
+    /// Opens `Save` / `Save As` in standalone mode.
     pub(crate) fn open_save_as<V: 'static>(
         &mut self,
         session: Entity<SessionController>,
@@ -259,7 +142,44 @@ impl DialogHost {
             access(view).close();
             cx.notify();
         });
-        self.active = Some(ActiveShellDialog::SaveAs { modal, _sub: sub });
+        self.active = Some(ActiveShellDialog::SaveAs {
+            modal,
+            naming_for_guard: false,
+            _sub: sub,
+        });
+        cx.notify();
+    }
+
+    /// Opens `Save` in naming mode to save an unnamed build before completing a pending guard.
+    pub(crate) fn open_save_as_for_guard<V: 'static>(
+        &mut self,
+        session: Entity<SessionController>,
+        access: fn(&mut V) -> &mut Self,
+        callbacks: GuardSaveCallbacks<V>,
+        window: &mut Window,
+        cx: &mut Context<V>,
+    ) {
+        let modal = cx.new(|cx| SaveAsModal::new(session, window, cx));
+        let sub = cx.subscribe_in(
+            &modal,
+            window,
+            move |view, _, event: &SaveAsEvent, window, cx| {
+                let was_naming = access(view).is_naming_for_guard();
+                access(view).close();
+                if was_naming {
+                    match event {
+                        SaveAsEvent::Saved => (callbacks.saved)(view, window, cx),
+                        SaveAsEvent::Cancel => (callbacks.canceled)(view, cx),
+                    }
+                }
+                cx.notify();
+            },
+        );
+        self.active = Some(ActiveShellDialog::SaveAs {
+            modal,
+            naming_for_guard: true,
+            _sub: sub,
+        });
         cx.notify();
     }
 
@@ -328,7 +248,6 @@ impl DialogHost {
         cx: &Context<V>,
     ) -> Option<AnyElement> {
         match self.active.as_ref()? {
-            ActiveShellDialog::Builds { modal, .. } => Some(modal.clone().into_any_element()),
             ActiveShellDialog::SaveAs { modal, .. } => Some(modal.clone().into_any_element()),
             ActiveShellDialog::ManageLoadouts { modal, .. } => {
                 Some(modal.clone().into_any_element())

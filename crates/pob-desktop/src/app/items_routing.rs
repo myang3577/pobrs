@@ -11,8 +11,8 @@ use crate::tabs::items::ItemsTab;
 type ItemsHandler<A> = fn(&mut ItemsTab, &A, &mut Window, &mut Context<ItemsTab>);
 
 impl DesktopApp {
-    fn items_visible(&self) -> bool {
-        self.active_tab == Some(TabId::Items)
+    pub(super) fn items_visible(&self) -> bool {
+        !self.is_builds_home_open() && self.active_tab == Some(TabId::Items)
     }
 
     /// The open Items dialogs, for the shell modal layer.

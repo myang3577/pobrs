@@ -107,11 +107,19 @@ impl DesktopApp {
             .loaded_games
             .contains(&status.session_status.active_game);
         self.startup_tab_pending = false;
-        self.select_tab(TabId::startup_tab(loaded), cx);
+        self.apply_tab(TabId::startup_tab(loaded), false, cx);
     }
 
-    /// Shows `tab`. The previous tab resets its transient state, and the new tab gets the focus.
+    /// Shows `tab` and closes the Builds home page if it is open. The previous tab resets its
+    /// transient state, and the new tab gets the focus.
     pub fn select_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        self.apply_tab(tab, true, cx);
+    }
+
+    fn apply_tab(&mut self, tab: TabId, close_home: bool, cx: &mut Context<Self>) {
+        if close_home {
+            self.builds_home = None;
+        }
         if self.active_tab == Some(TabId::ImportExport) && tab != TabId::ImportExport {
             self.import.update(cx, ImportTab::leave);
         }
@@ -131,7 +139,8 @@ impl DesktopApp {
         }
         // The focus leaves the previous tab, which is no longer drawn, so that the shell
         // shortcuts keep working. Upstream puts the caret in the notes when the Notes tab opens.
-        if self.active_tab != Some(tab) {
+        // When the Builds home page stays open (e.g. startup load failure), keep its focus.
+        if self.active_tab != Some(tab) && !self.is_builds_home_open() {
             self.tab_focus = Some(match tab {
                 TabId::Notes => self.notes.read(cx).area().read(cx).focus_handle(cx),
                 TabId::ImportExport

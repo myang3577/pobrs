@@ -1,4 +1,6 @@
-//! Layout pieces of the form tabs: headings, labeled fields, banners, and tooltips.
+//! Layout pieces of the form tabs: headings, labeled fields, banners, tooltips, and resize grips.
+
+pub mod resize_grip;
 
 use gpui::{
     App, AppContext, Div, ElementId, FontWeight, Hsla, IntoElement, SharedString, Stateful, div,

@@ -87,7 +87,7 @@ impl DesktopApp {
             .children(self.render_crash_modal(cx))
     }
 
-    /// The unsaved-changes prompt of the pending guard. Naming the build in `Saved builds` for its
+    /// The unsaved-changes prompt of the pending guard. Naming the build in `Save As` for its
     /// Save hides it until the save ends.
     fn render_unsaved_prompt(&self, cx: &Context<Self>) -> Option<AnyElement> {
         if self.pending_guard.is_none() || self.dialogs.is_naming_for_guard() {

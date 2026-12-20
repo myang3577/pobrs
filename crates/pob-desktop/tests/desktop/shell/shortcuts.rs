@@ -78,7 +78,7 @@ fn the_dropped_upstream_keys_have_no_binding(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn mod_o_opens_the_build_list_and_mod_shift_s_saves_as(cx: &mut TestAppContext) {
+fn mod_o_opens_builds_home_and_mod_shift_s_saves_as(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("shortcut_open_save_as") else {
         return;
     };
@@ -86,12 +86,38 @@ fn mod_o_opens_the_build_list_and_mod_shift_s_saves_as(cx: &mut TestAppContext) 
     let (app, _, visual) = open_shell(&fixture, data_dir, cx);
     visual.simulate_keystrokes(with_mod("cmd-o", "ctrl-o"));
     visual.run_until_parked();
-    assert!(app.read_with(visual, |app, _| app.builds_modal().is_some()));
+    assert!(app.read_with(visual, |app, _| app.builds_home().is_some()));
+    assert!(!app.read_with(visual, DesktopApp::has_open_modal));
     visual.simulate_keystrokes("escape");
     visual.run_until_parked();
-    assert!(!app.read_with(visual, DesktopApp::has_open_modal));
+    assert!(!app.read_with(visual, |app, _| app.is_builds_home_open()));
 
     visual.simulate_keystrokes(with_mod("cmd-shift-s", "ctrl-shift-s"));
     visual.run_until_parked();
     assert!(app.read_with(visual, |app, _| app.save_as_modal().is_some()));
+}
+
+#[gpui::test]
+fn items_and_tree_key_routing_stay_off_while_builds_home_is_open(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("shortcut_home_isolation") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (app, _, visual) = open_shell(&fixture, data_dir, cx);
+    app.update(visual, |app, cx| app.select_tab(TabId::Items, cx));
+    visual.run_until_parked();
+    assert!(
+        bound_action("e", visual).is_some(),
+        "Items tab binds e while visible"
+    );
+
+    app.update_in(visual, |app, window, cx| {
+        app.open_builds_home(None, window, cx);
+    });
+    visual.run_until_parked();
+    assert_eq!(
+        bound_action("e", visual),
+        None,
+        "Items tab key routing must not fire while Builds home is shown"
+    );
 }

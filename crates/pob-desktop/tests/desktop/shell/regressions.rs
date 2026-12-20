@@ -38,10 +38,10 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
     // Shell shortcuts work immediately via keystrokes.
     visual.simulate_keystrokes("ctrl-o");
     visual.run_until_parked();
-    assert!(app.read_with(visual, |view, _| view.builds_modal().is_some()));
+    assert!(app.read_with(visual, |view, _| view.builds_home().is_some()));
     visual.simulate_keystrokes("escape");
     visual.run_until_parked();
-    assert!(app.read_with(visual, |view, _| view.builds_modal().is_none()));
+    assert!(app.read_with(visual, |view, _| view.builds_home().is_none()));
 
     // Dirty Quit while focus is None still routes through the guarded quit prompt.
     session.update(visual, |s, cx| {
@@ -71,7 +71,7 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
     visual.simulate_keystrokes("ctrl-o");
     visual.run_until_parked();
     assert!(
-        app.read_with(visual, |view, _| view.builds_modal().is_some()),
+        app.read_with(visual, |view, _| view.builds_home().is_some()),
         "root focus must recover after blur"
     );
     visual.simulate_keystrokes("escape");
@@ -118,10 +118,10 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
         None
     );
     assert!(
-        app.read_with(visual, |view, _| view.is_builds_open()),
-        "Ctrl+W must open Saved builds after closing a clean build"
+        app.read_with(visual, |view, _| view.is_builds_home_open()),
+        "Ctrl+W must open Builds home after closing a clean build"
     );
-    app.update(visual, DesktopApp::close_shell_dialog);
+    app.update(visual, DesktopApp::close_builds_home);
     visual.run_until_parked();
 
     // Dirty build: Ctrl+W prompts before replacing the build.
@@ -159,7 +159,7 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
     );
     assert_eq!(game_and_level(&session, visual), (Game::Poe1, Some(1)));
     assert!(!session.read_with(visual, |s, _| s.is_dirty()));
-    assert!(app.read_with(visual, |view, _| view.is_builds_open()));
+    assert!(app.read_with(visual, |view, _| view.is_builds_home_open()));
 }
 
 #[gpui::test]

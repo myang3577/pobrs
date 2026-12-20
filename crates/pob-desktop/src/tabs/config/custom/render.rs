@@ -10,7 +10,7 @@ use gpui::{
 use rubigo::{Button, Checkbox, Theme};
 
 use super::{Block, CustomMods, group_label};
-use crate::widgets::resize_grip::resize_grip_lines;
+use crate::widgets::form::resize_grip::resize_grip_lines;
 
 /// The drag of the corner grip of an editor.
 struct EditorResize {

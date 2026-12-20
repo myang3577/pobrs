@@ -1,18 +1,18 @@
-//! Native `Open XML file…` and `Save XML file…` file-prompt flows for [`super::BuildsModal`].
+//! Native `Open XML file…` and `Save XML file…` file-prompt flows for [`super::BuildsHome`].
 
 use std::future::Future;
 use std::path::PathBuf;
 
-use gpui::{App, Context, Div, ParentElement, PathPromptOptions, Styled, div, px};
-use rubigo::{Button, Theme};
+use gpui::{App, Context, PathPromptOptions};
 
-use super::rules::name_of;
-use super::{BuildsModal, BuildsModalEvent, DialogBanner};
+use super::{BuildsHome, BuildsHomeEvent};
 use crate::session::SessionController;
+use crate::widgets::document_list::ListBanner;
+use crate::widgets::document_list::rules::name_of;
 
 type TransferDone = Box<dyn FnOnce(Result<String, String>, &mut App)>;
 
-impl BuildsModal {
+impl BuildsHome {
     /// Opens the native file picker for `Open XML file…`.
     pub fn open_xml_file(&mut self, cx: &mut Context<Self>) {
         if self.busy {
@@ -70,8 +70,8 @@ impl BuildsModal {
     ) {
         self.file_task = Some(cx.spawn(async move |this, cx| {
             let picked = fut.await;
-            let _ = this.update(cx, |modal, cx| {
-                modal.finish_path_prompt(picked, is_open, cx);
+            let _ = this.update(cx, |home, cx| {
+                home.finish_path_prompt(picked, is_open, cx);
             });
         }));
     }
@@ -87,7 +87,7 @@ impl BuildsModal {
             Ok(Some(path)) => self.export_xml_path(path, cx),
             Ok(None) => {}
             Err(message) => {
-                self.banner = Some(DialogBanner {
+                self.banner = Some(ListBanner {
                     is_error: true,
                     message: format!("The file dialog failed: {message}"),
                 });
@@ -98,7 +98,7 @@ impl BuildsModal {
 
     fn import_xml_path(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         if self.session.read(cx).has_unsaved_work() {
-            cx.emit(BuildsModalEvent::GuardedOpenXml(path));
+            cx.emit(BuildsHomeEvent::GuardedOpenXml(path));
             return;
         }
         self.run_xml_transfer(cx, move |session, on_done, cx| {
@@ -124,11 +124,11 @@ impl BuildsModal {
             let _ = weak.update(cx, |this, cx| {
                 this.busy = false;
                 this.banner = Some(match result {
-                    Ok(message) => DialogBanner {
+                    Ok(message) => ListBanner {
                         is_error: false,
                         message,
                     },
-                    Err(message) => DialogBanner {
+                    Err(message) => ListBanner {
                         is_error: true,
                         message,
                     },
@@ -139,29 +139,5 @@ impl BuildsModal {
         self.session
             .update(cx, |session, cx| dispatch(session, on_done, cx));
         cx.notify();
-    }
-
-    pub(super) fn render_xml_buttons(&self, cx: &Context<Self>) -> Div {
-        let theme = Theme::get(cx);
-        let can_save = self.session.read(cx).build().is_some();
-        div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap(px(8.))
-            .child(
-                Button::new("builds-open-xml", "Open XML file\u{2026}")
-                    .compact()
-                    .text_size(theme.text.compact)
-                    .disabled(self.busy)
-                    .on_click(cx.listener(|this, _, _, cx| this.open_xml_file(cx))),
-            )
-            .child(
-                Button::new("builds-save-xml", "Save XML file\u{2026}")
-                    .compact()
-                    .text_size(theme.text.compact)
-                    .disabled(self.busy || !can_save)
-                    .on_click(cx.listener(|this, _, _, cx| this.save_xml_file(cx))),
-            )
     }
 }

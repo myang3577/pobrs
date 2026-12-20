@@ -1,12 +1,11 @@
-//! Ctrl/Cmd+N after nested dialogs and prompts: the unsaved-changes prompt that `Saved builds`
-//! opens, `Saved builds` that the prompt opens, the inline Delete prompt of `Saved builds`, and its
-//! search field that gives up the focus. The focus stays in the open dialog, or goes back to the
-//! shell, so that the key acts at once.
+//! Ctrl/Cmd+N after nested dialogs and prompts: the unsaved-changes prompt that the Builds home
+//! page opens, the `Save As` dialog that the prompt opens for unnamed builds, the inline Delete
+//! prompt of Builds home, and its search field that gives up the focus. The focus stays in the
+//! open page or dialog, or goes back to the shell, so that the key acts at once.
 
-use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, Window, point, px};
-use pob_build::SavedKind;
+use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, Window};
 use pob_core::Game;
-use pob_desktop::dialogs::builds::rules::SelectedRow;
+use pob_desktop::widgets::document_list::{EntryId, EntryKind};
 use pob_desktop::{DesktopApp, StartupBuild};
 use pob_fixtures::DesktopFixture;
 
@@ -57,21 +56,25 @@ fn window_count(visual: &mut VisualTestContext) -> usize {
     visual.update(|_, cx| cx.windows().len())
 }
 
-fn builds_open(app: &Entity<DesktopApp>, visual: &VisualTestContext) -> bool {
-    app.read_with(visual, |app, _| app.is_builds_open())
+fn builds_home_open(app: &Entity<DesktopApp>, visual: &VisualTestContext) -> bool {
+    app.read_with(visual, |app, _| app.is_builds_home_open())
+}
+
+fn save_as_open(app: &Entity<DesktopApp>, visual: &VisualTestContext) -> bool {
+    app.read_with(visual, |app, _| app.is_save_as_open())
 }
 
 fn prompt_open(app: &Entity<DesktopApp>, visual: &VisualTestContext) -> bool {
     app.read_with(visual, |app, _| app.is_unsaved_prompt_open())
 }
 
-fn open_saved_builds(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
+fn open_builds_home(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
     app.update_in(visual, |app, window, cx| {
-        app.open_builds_dialog(None, window, cx);
+        app.open_builds_home(None, window, cx);
     });
     visual.run_until_parked();
     next_frame(visual);
-    assert!(builds_open(app, visual));
+    assert!(builds_home_open(app, visual));
 }
 
 /// Asserts that Ctrl/Cmd+N opens one window, and makes the first window active again.
@@ -84,23 +87,23 @@ fn assert_new_window_key_opens_a_window(visual: &mut VisualTestContext, case: &s
 }
 
 #[gpui::test]
-fn new_window_key_works_after_the_prompt_that_saved_builds_opened(cx: &mut TestAppContext) {
+fn new_window_key_works_after_the_prompt_that_builds_home_opened(cx: &mut TestAppContext) {
     let Some((_fixture, app, visual)) = open_dirty_window("nested_prompt_new_window", cx) else {
         return;
     };
     for close in ["escape", "unsaved-cancel"] {
-        open_saved_builds(&app, visual);
+        open_builds_home(&app, visual);
         let search = visual.debug_bounds("builds-search");
-        assert!(search.is_some(), "the search field of Saved builds shows");
+        assert!(search.is_some(), "the search field of Builds home shows");
         // A mouse down focuses the field without a click.
         visual.simulate_mouse_down(
             search.unwrap_or_default().center(),
             MouseButton::Left,
             Modifiers::default(),
         );
-        // New build in Saved builds asks about the unsaved changes.
+        // New build in Builds home asks about the unsaved changes.
         keys(visual, "secondary-n");
-        assert!(!builds_open(&app, visual));
+        assert!(!builds_home_open(&app, visual));
         assert!(prompt_open(&app, visual));
         if close == "escape" {
             press(visual, "escape");
@@ -114,30 +117,31 @@ fn new_window_key_works_after_the_prompt_that_saved_builds_opened(cx: &mut TestA
 }
 
 #[gpui::test]
-fn new_window_key_works_after_saved_builds_that_the_prompt_opened(cx: &mut TestAppContext) {
+fn new_window_key_works_after_save_as_that_the_prompt_opened(cx: &mut TestAppContext) {
     let Some((_fixture, app, visual)) = open_dirty_window("nested_naming_new_window", cx) else {
         return;
     };
-    for close in ["escape", "saved-builds-modal-close"] {
+    for close in ["escape", "save-as-modal-close"] {
         app.update(visual, DesktopApp::request_new_build);
         visual.run_until_parked();
         next_frame(visual);
-        // Save of an unnamed build opens Saved builds to name it.
+        // Save of an unnamed build opens Save As (titled "Save") to name it.
         click(visual, "unsaved-save");
-        assert!(builds_open(&app, visual));
+        assert!(save_as_open(&app, visual));
         if close == "escape" {
             press(visual, "escape");
             next_frame(visual);
         } else {
             click(visual, close);
         }
-        assert!(!builds_open(&app, visual), "{close} closes Saved builds");
+        assert!(!save_as_open(&app, visual), "{close} closes Save As");
+        assert!(!prompt_open(&app, visual), "{close} cancels the guard");
         assert_new_window_key_opens_a_window(visual, close);
     }
 }
 
 #[gpui::test]
-fn saved_builds_keeps_the_focus_after_its_delete_prompt(cx: &mut TestAppContext) {
+fn builds_home_keeps_the_focus_after_its_delete_prompt(cx: &mut TestAppContext) {
     let Some((_fixture, app, visual)) = open_dirty_window("nested_delete_prompt", cx) else {
         return;
     };
@@ -146,28 +150,28 @@ fn saved_builds_keeps_the_focus_after_its_delete_prompt(cx: &mut TestAppContext)
         session.save_build("Doomed".to_owned(), |_, _| {}, cx);
     });
     visual.run_until_parked();
-    open_saved_builds(&app, visual);
-    let modal = app.read_with(visual, |app, _| app.builds_modal());
-    let Some(modal) = modal else {
+    open_builds_home(&app, visual);
+    let home = app.read_with(visual, |app, _| app.builds_home());
+    let Some(home) = home else {
         return;
     };
-    modal.update_in(visual, |modal, window, cx| {
-        let row = SelectedRow {
-            kind: SavedKind::Build,
+    home.update_in(visual, |home, window, cx| {
+        let row = EntryId {
+            kind: EntryKind::Document,
             path: "Doomed".to_owned(),
         };
-        modal.start_row_action(row, "delete", window, cx);
+        home.start_row_action(row, "delete", window, cx);
     });
     visual.run_until_parked();
     next_frame(visual);
     click(visual, "builds-delete-confirm");
-    assert!(builds_open(&app, visual), "Saved builds stays open");
+    assert!(builds_home_open(&app, visual), "Builds home stays open");
 
-    // The key is New build of Saved builds, which asks about the build that has no file now.
+    // The key is New build of Builds home, which asks about the build that has no file now.
     let windows = window_count(visual);
     keys(visual, "secondary-n");
     assert_eq!(window_count(visual), windows, "no window opens");
-    assert!(!builds_open(&app, visual));
+    assert!(!builds_home_open(&app, visual));
     assert!(prompt_open(&app, visual));
     press(visual, "escape");
     next_frame(visual);
@@ -176,24 +180,26 @@ fn saved_builds_keeps_the_focus_after_its_delete_prompt(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn saved_builds_keeps_the_focus_when_its_search_field_gives_it_up(cx: &mut TestAppContext) {
+fn builds_home_keeps_the_focus_when_its_search_field_gives_it_up(cx: &mut TestAppContext) {
     let Some((_fixture, app, visual)) = open_dirty_window("nested_search_blur", cx) else {
         return;
     };
-    open_saved_builds(&app, visual);
+    open_builds_home(&app, visual);
     let search = visual.debug_bounds("builds-search");
-    let close = visual.debug_bounds("saved-builds-modal-close");
-    assert!(search.is_some() && close.is_some(), "Saved builds shows");
-    let (search, close) = (search.unwrap_or_default(), close.unwrap_or_default());
+    let title = visual.debug_bounds("builds-home-title");
+    assert!(search.is_some() && title.is_some(), "Builds home shows");
+    let (search, title) = (search.unwrap_or_default(), title.unwrap_or_default());
     visual.simulate_mouse_down(search.center(), MouseButton::Left, Modifiers::default());
     // A mouse down on the title takes the focus from the search field.
-    let title = point(search.left() + px(8.), close.center().y);
-    visual.simulate_mouse_down(title, MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_down(title.center(), MouseButton::Left, Modifiers::default());
     visual.run_until_parked();
     next_frame(visual);
 
     let windows = window_count(visual);
     keys(visual, "secondary-n");
     assert_eq!(window_count(visual), windows, "no window opens");
-    assert!(!builds_open(&app, visual), "New build of Saved builds acts");
+    assert!(
+        !builds_home_open(&app, visual),
+        "New build of Builds home acts"
+    );
 }
