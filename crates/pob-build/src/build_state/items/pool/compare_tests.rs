@@ -3,7 +3,7 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::{ComparedItem, ItemChange};
+use super::{ComparedItem, ItemChange, ItemComparison};
 use crate::build_state::gems::edits_tests::{active_gem, spell_skill};
 use crate::edit_tests::{doc, state_with};
 use crate::tests::game_data;
@@ -72,7 +72,12 @@ fn compare(
     slot: Option<&str>,
 ) -> Result<Vec<Change>, BuildError> {
     let comparisons = state.item_comparison_snapshot(item, slot)?.compute()?;
-    Ok(comparisons
+    Ok(changes(comparisons))
+}
+
+/// The change, the slot, the replaced item, and the change of life of each of `comparisons`.
+fn changes(comparisons: Vec<ItemComparison>) -> Vec<Change> {
+    comparisons
         .into_iter()
         .map(|entry| {
             let life = entry.deltas.iter().find(|delta| delta.stat == "Life");
@@ -83,7 +88,7 @@ fn compare(
                 life.map_or(0.0, |delta| delta.delta),
             )
         })
-        .collect())
+        .collect()
 }
 
 fn slots_of(state: &BuildState, text: &str) -> Result<Vec<String>, BuildError> {
@@ -121,6 +126,24 @@ fn a_worn_ring_shows_its_removal_and_the_other_ring_slots() -> TestResult {
         state.item_comparison_snapshot(&ComparedItem::Id(9), None),
         Err(BuildError::InvalidInput(_) | BuildError::NotFound(_))
     ));
+    Ok(())
+}
+
+#[test]
+fn a_mod_compares_the_item_with_and_without_it_in_the_same_slot() -> TestResult {
+    let worn = "RARE\nWorn\nGold Ring\n+30 to maximum Life";
+    let state = build(Game::Poe1, &[("Ring 1", worn)])?;
+    let draft = "Rarity: RARE\nDraft\nGold Ring";
+    let modified = format!("{draft}\n+5 to maximum Life");
+    let snapshot = state.mod_comparison_snapshot(draft, &modified, Some("Ring 1"))?;
+    let ring = |replaced: &str, life| {
+        let replaced = Some(replaced.to_owned());
+        (ItemChange::Equip, "Ring 1".to_owned(), replaced, life)
+    };
+    assert_eq!(changes(snapshot.compute()?), [ring("Draft", 5.0)]);
+    // Against the build as it is, the worn ring also leaves the slot.
+    let equipped = compare(&state, &ComparedItem::Text(modified), Some("Ring 1"))?;
+    assert_eq!(equipped, [ring("Worn", -25.0)]);
     Ok(())
 }
 

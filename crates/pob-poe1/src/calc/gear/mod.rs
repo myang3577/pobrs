@@ -20,7 +20,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModVal
 use pob_data_gen::game_data::{ArmorStats, BaseItemDef, GameDataBundle};
 
 pub(super) use self::anoints::missing_anoints;
-pub use self::card::item_card;
+pub use self::card::{ItemCardContext, item_card};
 pub(super) use self::disabled::disabled_slots;
 pub(super) use self::equipped::{
     active_slots, equipped_parsed, find_item, flask_type, flasks, other_weapon_set, set_slot,

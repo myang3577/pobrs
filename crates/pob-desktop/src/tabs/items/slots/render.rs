@@ -17,7 +17,7 @@ use super::super::ItemsTab;
 use super::super::drag::DraggedItem;
 use super::super::hover::{BoundsCell, HoverPlace, probe, tagged};
 use super::{SlotControl, SocketRow};
-use crate::widgets::item_card::floating_card;
+use crate::widgets::item_card::{floating_card, socket_radius_attributes};
 use rubigo::TextTooltip;
 
 /// Minimum width of a slot label.
@@ -324,9 +324,13 @@ impl ItemsTab {
                 .image(&self.tree, node_id, self.revision, cx, |tab: &mut Self| {
                     &mut tab.slots.preview
                 });
+        let radius = self
+            .build(cx)
+            .and_then(|build| socket_radius_attributes(build, node_id));
         let card = hovered
             .then(|| self.preview_card(&self.hover.preview, cx))
-            .flatten();
+            .flatten()
+            .map(|card| card.radius_attributes(radius));
         if preview.is_none() && card.is_none() {
             return None;
         }

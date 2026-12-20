@@ -1,12 +1,12 @@
 //! Import form state across tab switches and link downloads.
 
 use gpui::TestAppContext;
-use pob_desktop::actions::{OpenImport, SelectTab6};
+use pob_desktop::TabId;
 use pob_desktop::tabs::import::ImportTab;
 use pob_desktop::tabs::import::mode::ImportMode;
 use pob_desktop::widgets::import_code::{ImportCodeBox, ImportCodeEvent, ImportedCode};
 
-use super::{OTHER_XML, code_state, enter_code, open_import};
+use super::{OTHER_XML, code_state, enter_code, open_import, show_import};
 use crate::support::new_fixture;
 
 #[gpui::test]
@@ -14,13 +14,13 @@ fn leaving_the_tab_resets_the_import_form(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("import_form_reset") else {
         return;
     };
-    let (_, _, tab, cx) = open_import(&fixture, cx);
+    let (app, _, tab, cx) = open_import(&fixture, cx);
     tab.update(cx, |tab, cx| tab.choose_mode(ImportMode::Comparison, cx));
     enter_code(&tab, OTHER_XML, cx);
     assert!(code_state(&tab, cx).1);
 
-    cx.dispatch_action(SelectTab6);
-    cx.dispatch_action(OpenImport);
+    app.update(cx, |app, cx| app.select_tab(TabId::Notes, cx));
+    show_import(&app, cx);
     assert_eq!(code_state(&tab, cx), (String::new(), false));
     assert_eq!(tab.read_with(cx, ImportTab::mode), ImportMode::New);
     assert!(tab.read_with(cx, |tab, cx| {
@@ -73,12 +73,12 @@ fn leaving_the_tab_cancels_a_link_download(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("import_link_leave") else {
         return;
     };
-    let (_, _, tab, cx) = open_import(&fixture, cx);
+    let (app, _, tab, cx) = open_import(&fixture, cx);
     enter_code(&tab, "https://pobb.in/abc", cx);
-    cx.update(|window, cx| {
+    cx.update(|_, cx| {
         tab.update(cx, ImportTab::submit_import);
         assert!(tab.read(cx).code_box().read(cx).fetching());
-        window.dispatch_action(Box::new(SelectTab6), cx);
+        app.update(cx, |app, cx| app.select_tab(TabId::Notes, cx));
     });
     assert!(tab.read_with(cx, |tab, cx| {
         let code = tab.code_box().read(cx);

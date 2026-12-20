@@ -28,7 +28,7 @@ pub use self::diffs::{diff_sections, gold_refund};
 use self::socket::{render_allocated_socket, render_compared_unallocated_socket};
 use crate::assets::asset_path;
 use crate::widgets::colors;
-use crate::widgets::gem_tooltip::{GemTooltipCard, GemTooltipState};
+use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 
 /// The height of the header art, in pixels.
 const HEADER_HEIGHT: f32 = 38.0;
@@ -170,7 +170,7 @@ pub enum ComparedSocketState {
     /// Compared build has an empty socket here.
     Empty,
     /// Compared build sockets this jewel here.
-    Jewel(JewelCardData),
+    Jewel(Box<JewelCardData>),
 }
 
 /// The tooltip of a hovered passive node.
@@ -193,12 +193,13 @@ pub struct PassiveTooltip {
     pub(super) traced_nodes: Option<usize>,
     pub(super) preview: Option<NodeDiffPreview>,
     pub(super) alone: Option<NodeDiffPreview>,
-    pub(super) show_diffs: bool,
     pub(super) gold_per_point: u32,
     pub(super) global_block: Option<GlobalNodeBlock>,
     pub(super) note: NodeNoteState,
     pub(super) socket_mode: SocketTooltipMode,
     pub(super) socketed_jewel: Option<JewelCardData>,
+    /// `[Str, Dex, Int]` that the socketed jewel counts in its radius.
+    pub(super) radius_attributes: Option<[Option<f64>; 3]>,
     pub(super) compared_socket: ComparedSocketState,
     granted_skills: Vec<(String, GemTooltipState)>,
     max_height: Option<f32>,
@@ -224,12 +225,12 @@ impl PassiveTooltip {
             traced_nodes: None,
             preview: None,
             alone: None,
-            show_diffs: true,
             gold_per_point: 0,
             global_block: None,
             note: NodeNoteState::Unsupported,
             socket_mode: SocketTooltipMode::Standard,
             socketed_jewel: None,
+            radius_attributes: None,
             compared_socket: ComparedSocketState::None,
             granted_skills: Vec::new(),
             max_height: None,
@@ -326,12 +327,6 @@ impl PassiveTooltip {
         self
     }
 
-    /// Whether stat differences are visible (`Ctrl+D` toggle).
-    pub const fn show_diffs(mut self, show: bool) -> Self {
-        self.show_diffs = show;
-        self
-    }
-
     /// Gold refund cost per point at the build's character level.
     pub const fn gold_per_point(mut self, gold: u32) -> Self {
         self.gold_per_point = gold;
@@ -363,6 +358,12 @@ impl PassiveTooltip {
     /// Jewel currently socketed in this socket.
     pub fn socketed_jewel(mut self, jewel: Option<JewelCardData>) -> Self {
         self.socketed_jewel = jewel;
+        self
+    }
+
+    /// The `[Str, Dex, Int]` that the socketed jewel counts in its radius.
+    pub const fn radius_attributes(mut self, values: Option<[Option<f64>; 3]>) -> Self {
+        self.radius_attributes = values;
         self
     }
 
@@ -430,32 +431,7 @@ impl PassiveTooltip {
     }
 
     fn render_granted_skills(&self, theme: &Theme) -> Option<Div> {
-        if self.granted_skills.is_empty() {
-            return None;
-        }
-        let mut panel = div()
-            .max_w(px(420.))
-            .px(px(7.7))
-            .py(px(4.9))
-            .bg(rgb(0x0014_1416))
-            .border_1()
-            .border_color(theme.colors.accent)
-            .text_size(theme.text.small)
-            .line_height(gpui::relative(1.25))
-            .text_color(theme.colors.text)
-            .flex()
-            .flex_col()
-            .gap(px(6.));
-        for (idx, (name, state)) in self.granted_skills.iter().enumerate() {
-            panel = panel.child(
-                div()
-                    .when(idx > 0, |el| {
-                        el.pt(px(6.)).border_t_1().border_color(colors::border())
-                    })
-                    .child(GemTooltipCard::new(name.clone(), state.clone())),
-            );
-        }
-        Some(panel)
+        granted_skills_panel(&self.granted_skills, theme)
     }
 }
 

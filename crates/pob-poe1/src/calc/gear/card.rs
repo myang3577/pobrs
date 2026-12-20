@@ -3,23 +3,32 @@
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::{
     ArmorCard, CardLine, CardLineKind, CardProperty, CardSection, ItemCard, WeaponCard,
-    is_zero_line, requirement_texts,
+    is_zero_line,
 };
+use pob_core::item::requirements::{CardBuild, CardRequirements};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+use pob_data_gen::tree::PassiveTreeData;
 
-use super::{SlotItem, process};
-use crate::calc::buffs::flasks::usage_lines;
+use super::{SlotItem, active_item_lines, process};
+use crate::calc::Poe1CalcOutput;
+use crate::calc::buffs::flasks::{ConsumableEffects, consumable_data, usage_lines};
 use crate::calc::cluster;
-use crate::calc::setup::is_jewel_line;
+use crate::calc::setup::{Env, is_jewel_line, node_granted_skills};
 use crate::item::{ItemBases, ItemModLine, ParsedItem};
 use crate::mod_parser::parse_line;
 
 /// Attributes that each class starts with.
 const CLASS_ATTRIBUTE: f64 = 14.0;
 
-/// Computes the card of `raw`. `bases` is the base table of `data`.
+/// Computes the card of `raw`. `bases` is the base table of `data`, and `tree` has the notables of
+/// cluster jewels.
 #[must_use]
-pub fn item_card(raw: &RawItem, data: &GameDataBundle, bases: &ItemBases) -> ItemCard {
+pub fn item_card(
+    raw: &RawItem,
+    data: &GameDataBundle,
+    bases: &ItemBases,
+    tree: &PassiveTreeData,
+) -> ItemCard {
     // A weapon in the main hand has local values.
     let (item, parsed, _) = process("Weapon 1", raw, data, bases);
     let base = parsed
@@ -27,12 +36,48 @@ pub fn item_card(raw: &RawItem, data: &GameDataBundle, bases: &ItemBases) -> Ite
         .as_deref()
         .and_then(|name| data.base_by_name(name));
     let level = parsed.level_req.or_else(|| base.map(|base| base.req_level));
+    let base_attributes = [parsed.str_req, parsed.dex_req, parsed.int_req].map(f64::from);
     ItemCard {
         properties: base.map_or_default(|base| properties(&item, base)),
         usage: base.map_or_default(|base| usage_lines(&parsed, base)),
-        requirements: requirement_texts(level.unwrap_or(0), item.req, CLASS_ATTRIBUTE),
+        requirements: CardRequirements {
+            level: level.unwrap_or(0),
+            attributes: item.req,
+            base_attributes,
+            class_attribute: CLASS_ATTRIBUTE,
+        },
+        class_restriction: parsed.class_restriction.clone(),
         lines: lines(&parsed),
         jewel_sockets: item.abyssal_sockets,
+        cluster_nodes: cluster::card_nodes(&parsed, tree),
+        granted_skills: node_granted_skills(data, &active_item_lines(&parsed)),
+        consumable: base.and_then(|base| consumable_data(&parsed, base)),
+        build: None,
+        effective: None,
+    }
+}
+
+/// What a calculated build gives the cards of items: what the requirements compare with and the
+/// sums that the effective stats of flasks and tinctures read.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ItemCardContext {
+    build: CardBuild,
+    consumables: ConsumableEffects,
+}
+
+impl ItemCardContext {
+    /// The context of the build of `env` after the calculation of `output`.
+    pub(in crate::calc) fn of(env: &Env<'_>, output: &Poe1CalcOutput) -> Self {
+        let character = (env.doc.meta.level, env.doc.meta.class_name.clone());
+        Self {
+            build: CardBuild::of(character, &env.db, |name| output.stat(name)),
+            consumables: ConsumableEffects::of(env, output),
+        }
+    }
+
+    /// Puts what the build gives into `card`.
+    pub fn apply(&self, card: &mut ItemCard) {
+        card.set_build(&self.build, |data| self.consumables.stats(data));
     }
 }
 

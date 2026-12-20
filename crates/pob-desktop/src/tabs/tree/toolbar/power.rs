@@ -189,11 +189,6 @@ impl NodePowerState {
     }
 
     #[must_use]
-    pub(crate) const fn shown(&self) -> bool {
-        self.shown
-    }
-
-    #[must_use]
     pub(crate) const fn report_open(&self) -> bool {
         self.report_open
     }

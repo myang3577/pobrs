@@ -102,6 +102,9 @@ tasks:
       - task: export:poe1:assets
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
+      - task: export:poe1:trade
+        vars:
+          POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe2:constants
         vars:
           POB2_DIR: "{{.POB2_DIR}}"
@@ -115,6 +118,9 @@ tasks:
         vars:
           POB2_DIR: "{{.POB2_DIR}}"
       - task: export:poe2:assets
+        vars:
+          POB2_DIR: "{{.POB2_DIR}}"
+      - task: export:poe2:trade
         vars:
           POB2_DIR: "{{.POB2_DIR}}"
 
@@ -143,6 +149,11 @@ tasks:
     cmds:
       - ./tools/data-gen/export_assets.sh poe1 "{{.POB1_DIR}}" data
 
+  export:poe1:trade:
+    internal: true
+    cmds:
+      - ./tools/data-gen/export_trade.sh poe1 "{{.POB1_DIR}}" data
+
   export:poe2:constants:
     internal: true
     cmds:
@@ -170,6 +181,11 @@ tasks:
       POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'
     cmds:
       - ./tools/data-gen/export_assets.sh poe2 "{{.POB2_DIR}}" data "{{.POE2_INSTALL}}"
+
+  export:poe2:trade:
+    internal: true
+    cmds:
+      - ./tools/data-gen/export_trade.sh poe2 "{{.POB2_DIR}}" data
 
   clean:
     desc: Remove Cargo build artifacts

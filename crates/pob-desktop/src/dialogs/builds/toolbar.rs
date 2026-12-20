@@ -81,7 +81,8 @@ impl BuildsModal {
                         selected,
                         cx,
                     ))
-                    .child(div().min_w(px(160.)).child(self.sort_select.clone())),
+                    .child(div().min_w(px(160.)).child(self.sort_select.clone()))
+                    .child(div().min_w(px(130.)).child(self.game_select.clone())),
             )
             .child(
                 div()

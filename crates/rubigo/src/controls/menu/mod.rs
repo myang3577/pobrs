@@ -13,6 +13,7 @@ use super::{focus_ring, track_bounds};
 use crate::{Theme, layers};
 use popup::{MenuPopup, MenuPopupEvent};
 
+pub use keys::OpenContextMenu;
 pub(super) use keys::bind_keys;
 pub use popup::{MenuAction, MenuItem};
 
@@ -54,18 +55,21 @@ impl OpenMenu {
 #[derive(Default)]
 struct ContextMenuState {
     open: Option<(Point<Pixels>, OpenMenu)>,
+    bounds: Rc<Cell<Bounds<Pixels>>>,
 }
 
 impl ContextMenuState {
+    /// Open the menu at `position`. A menu opened from the keyboard highlights its first item.
     fn open_at(
         &mut self,
         position: Point<Pixels>,
         items: Vec<MenuItem>,
-        previous_focus: Option<FocusHandle>,
+        from_keyboard: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let popup = cx.new(|cx| MenuPopup::new(items, previous_focus, false, None, cx));
+        let previous_focus = window.focused(cx);
+        let popup = cx.new(|cx| MenuPopup::new(items, previous_focus, from_keyboard, None, cx));
         let entry = OpenMenu::open(popup, |this: &mut Self, _| this.open = None, window, cx);
         self.open = Some((position, entry));
     }
@@ -73,8 +77,9 @@ impl ContextMenuState {
 
 /// Wraps an element so right-clicking opens a themed menu at the pointer position.
 ///
-/// The menu items are built on demand when the user right-clicks. Keyboard navigation, Escape
-/// dismissal, click-outside dismissal, and focus restoration are built in.
+/// [`OpenContextMenu`] (`Shift+F10` or the Menu key) opens the menu below the top-left corner of
+/// the element while the focus is in it. The menu items are built on demand. Keyboard
+/// navigation, Escape dismissal, click-outside dismissal, and focus restoration are built in.
 #[derive(IntoElement)]
 #[must_use]
 pub struct ContextMenu {
@@ -121,16 +126,23 @@ impl RenderOnce for ContextMenu {
             cx,
             |_, _| ContextMenuState::default(),
         );
-        let open = state
-            .read(cx)
-            .open
-            .as_ref()
-            .map(|(position, entry)| (*position, entry.popup.clone()));
-        let build_items = self.build_items;
+        let (open, bounds) = {
+            let state = state.read(cx);
+            let open = state
+                .open
+                .as_ref()
+                .map(|(position, entry)| (*position, entry.popup.clone()));
+            (open, state.bounds.clone())
+        };
+        let build_items = Rc::new(self.build_items);
+        let key_build_items = build_items.clone();
+        let key_state = state.clone();
+        let row_height = Theme::get(cx).space.row_height;
         let disabled = self.disabled;
 
         let mut wrapper = div()
             .id(self.id)
+            .relative()
             .when(!disabled, |el| {
                 el.on_mouse_down(MouseButton::Right, move |event, window, cx| {
                     cx.stop_propagation();
@@ -138,12 +150,25 @@ impl RenderOnce for ContextMenu {
                     if items.is_empty() {
                         return;
                     }
-                    let previous_focus = window.focused(cx);
                     state.update(cx, |state, cx| {
-                        state.open_at(event.position, items, previous_focus, window, cx);
+                        state.open_at(event.position, items, false, window, cx);
+                    });
+                })
+                .on_action(move |_: &OpenContextMenu, window, cx| {
+                    let items = key_build_items(window, cx);
+                    if items.is_empty() {
+                        cx.propagate();
+                        return;
+                    }
+                    key_state.update(cx, |state, cx| {
+                        let bounds = state.bounds.get();
+                        let top = (bounds.top() + row_height).min(bounds.bottom());
+                        let position = Point::new(bounds.left(), top);
+                        state.open_at(position, items, true, window, cx);
                     });
                 })
             })
+            .child(track_bounds(bounds))
             .child(self.child)
             .when_some(open, |el, (position, popup)| {
                 el.child(

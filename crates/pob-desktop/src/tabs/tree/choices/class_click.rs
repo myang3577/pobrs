@@ -100,7 +100,7 @@ mod tests {
         ascendancy: Option<&str>,
     ) -> Result<BuildView, Box<dyn std::error::Error>> {
         let dir = std::env::temp_dir().join("pobrs-class-click-test");
-        let session = Sessions::new(dir.join("builds"), dir.join("settings.json"))
+        let session = Sessions::new(&dir, pob_session::assets::AssetStore::default())
             .open(SessionKind::Window, Game::Poe1)
             .1;
         let mut view = session.new_build(Game::Poe1)?;

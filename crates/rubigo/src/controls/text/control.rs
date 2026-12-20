@@ -17,6 +17,7 @@ use super::keys::{
 };
 use super::offsets::{next_boundary, next_word_end, previous_boundary, previous_word_start};
 use super::primary;
+use crate::IconName;
 use crate::controls::MenuItem;
 
 /// Shared state owned by both [`super::TextInput`] and [`super::TextArea`].
@@ -225,33 +226,39 @@ pub(super) fn shared_context_menu<T: TextControl>(
         MenuItem::action("Undo", move |window, cx| {
             let _ = undo_entity.update(cx, |this, cx| undo(this, window, cx));
         })
+        .icon(IconName::Undo2)
         .shortcut(undo_key)
         .disabled(!editable || !can_undo),
         MenuItem::action("Redo", move |window, cx| {
             let _ = redo_entity.update(cx, |this, cx| redo(this, window, cx));
         })
+        .icon(IconName::Redo2)
         .shortcut(redo_key)
         .disabled(!editable || !can_redo),
         MenuItem::separator(),
         MenuItem::action("Cut", move |window, cx| {
             let _ = cut_entity.update(cx, |this, cx| cut(this, window, cx));
         })
+        .icon(IconName::Scissors)
         .shortcut(cut_key)
         .disabled(!editable || !has_selection),
         MenuItem::action("Copy", move |_, cx| {
             let _ = copy_entity.update(cx, |this, cx| copy(this, cx));
         })
+        .icon(IconName::Copy)
         .shortcut(copy_key)
         .disabled(!has_selection),
         MenuItem::action("Paste", move |window, cx| {
             let _ = paste_entity.update(cx, |this, cx| paste(this, window, cx));
         })
+        .icon(IconName::ClipboardPaste)
         .shortcut(paste_key)
         .disabled(!editable || !has_clipboard),
         MenuItem::separator(),
         MenuItem::action("Select All", move |window, cx| {
             let _ = select_all_entity.update(cx, |this, cx| select_all(this, window, cx));
         })
+        .icon(IconName::TextSelect)
         .shortcut(select_all_key)
         .disabled(!has_text),
     ]

@@ -1,6 +1,7 @@
 //! Check that a save of `pobrs` writes the state of the app as a save of upstream writes it: the
-//! calculated results of `<Build>`, `<TimelessData>`, the cluster hash format of each spec, the
-//! stat difference toggle of the items, `<Calcs>`, and `<TreeView>`.
+//! calculated results of `<Build>`, `<TimelessData>`, the cluster hash format of each spec,
+//! `<Calcs>`, and `<TreeView>`. The stat difference toggles are not compared: `pobrs` always
+//! shows stat differences.
 //!
 //! The upstream save of a build is `<game>/saved/<build>.xml` in the corpus, which
 //! `tools/parity/save.sh` writes. The values of the stats are not compared here: the golden
@@ -117,12 +118,6 @@ fn summary(root: Node<'_, '_>) -> Vec<(String, String)> {
         let version = attribute_values(spec, &["clusterHashFormatVersion"]);
         lines.push(("Tree/Spec".to_owned(), version));
     }
-    for items in elements("Items") {
-        lines.push((
-            "Items".to_owned(),
-            attribute_values(items, &["showStatDifferences"]),
-        ));
-    }
     for calcs in elements("Calcs") {
         for node in calcs.children().filter(Node::is_element) {
             let name = node.tag_name().name();
@@ -142,13 +137,7 @@ fn summary(root: Node<'_, '_>) -> Vec<(String, String)> {
         }
     }
     for view in elements("TreeView") {
-        let attributes = [
-            "zoomLevel",
-            "zoomX",
-            "zoomY",
-            "searchStr",
-            "showStatDifferences",
-        ];
+        let attributes = ["zoomLevel", "zoomX", "zoomY", "searchStr"];
         lines.push(("TreeView".to_owned(), attribute_values(view, &attributes)));
     }
     lines
@@ -184,10 +173,15 @@ mod tests {
 
     #[test]
     fn the_same_data_has_no_difference() -> Result<(), String> {
-        // Values of the stats and the spelling of numbers are not compared.
+        // Values of the stats, the spelling of numbers, and the stat difference toggle are not
+        // compared.
         let ours = UPSTREAM
             .replace(r#"value="10""#, r#"value="11""#)
-            .replace(r#"zoomLevel="3""#, r#"zoomLevel="3.0""#);
+            .replace(r#"zoomLevel="3""#, r#"zoomLevel="3.0""#)
+            .replace(
+                r#"showStatDifferences="true""#,
+                r#"showStatDifferences="false""#,
+            );
         assert_eq!(saved_differences(&ours, UPSTREAM)?, Vec::<String>::new());
         Ok(())
     }

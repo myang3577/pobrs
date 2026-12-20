@@ -7,6 +7,8 @@ pub(crate) mod saved_builds;
 pub mod shared_item_sets;
 mod shared_items;
 mod store;
+/// The import of the user data of upstream Path of Building.
+pub mod upstream;
 
 pub use shared_items::SharedItemView;
 pub use store::Library;
@@ -15,3 +17,5 @@ pub use store::Library;
 mod saved_builds_tests;
 #[cfg(test)]
 mod shared_items_tests;
+#[cfg(test)]
+mod upstream_tests;

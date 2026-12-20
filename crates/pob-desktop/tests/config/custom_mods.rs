@@ -2,7 +2,7 @@
 
 use gpui::TestAppContext;
 use pob_build::ImportTarget;
-use pob_desktop::actions::{SelectTab5, SelectTab6};
+use pob_desktop::TabId;
 use pob_session::views::config_views::CustomModBlockView;
 
 use super::{CONFIG_XML, Config, open_config};
@@ -139,10 +139,8 @@ fn groups_stay_across_tab_switches_and_reset_for_a_new_build(cx: &mut TestAppCon
     let mut config = open_config(&fixture, cx);
     config.click("custom-mod-editor-0");
     config.type_text("+7 to Strength");
-    config.cx.dispatch_action(SelectTab6);
-    config.cx.run_until_parked();
-    config.cx.dispatch_action(SelectTab5);
-    config.cx.run_until_parked();
+    config.show(TabId::Notes);
+    config.show(TabId::Configuration);
     assert_eq!(
         groups(&mut config),
         [group("Default", true, "+7 to Strength")]
@@ -151,8 +149,7 @@ fn groups_stay_across_tab_switches_and_reset_for_a_new_build(cx: &mut TestAppCon
         session.import_build(CONFIG_XML.to_owned(), ImportTarget::New, None, cx);
     });
     config.cx.run_until_parked();
-    config.cx.dispatch_action(SelectTab5);
-    config.cx.run_until_parked();
+    config.show(TabId::Configuration);
     assert_eq!(groups(&mut config), []);
     config.click("custom-mod-add-group");
     assert_eq!(

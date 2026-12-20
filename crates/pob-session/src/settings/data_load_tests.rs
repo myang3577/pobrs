@@ -11,7 +11,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 /// The sessions of `fixture` and their first session.
 fn open(fixture: &DesktopFixture) -> (Sessions, BuildSession) {
     let root = fixture.root();
-    let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
+    let sessions = Sessions::new(root, crate::assets::AssetStore::default());
     let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
     (sessions, session)
 }
