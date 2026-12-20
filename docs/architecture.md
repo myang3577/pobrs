@@ -248,7 +248,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   that needs a damaged table fails and names the file.
 - **Committed game data**: The repository includes the exported data and art in `data/`. Builds,
   development runs, and packages use this copy. Re-export it during a data sync, which uses the
-  pinned upstream checkouts, Docker, and Lua. The full parity corpus stays in `pobrs-parity`.
+  pinned upstream checkouts, Docker, Lua, the PoE 2 game install, and GGG's tree exports (a network
+  download). The full parity corpus stays in `pobrs-parity`.
 - **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
   stat and the value range per item category of each mod), the pseudo stats of
   `Data/TradeSiteStats.lua`, and `Data/CurrencyNames.lua`. The trade search loads it on first use.
@@ -259,6 +260,19 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `docs/upstream-pins.toml` records the client build of each game (`CFBundleVersion` of the macOS
   app); the export fails when the installed client differs. The table layouts come from
   `src/Export/spec.lua` of the pinned upstream checkout, so the client and the pin must match.
+- **Tree art from GGG's tree exports**: `task export:data` downloads the tree sheets and their
+  rectangles from GGG's passive tree exports: `grindinggear/skilltree-export` for PoE 1 and
+  `grindinggear/poe2-skilltree-export` for PoE 2. `tree_art` in `docs/upstream-pins.toml` records
+  the tag of each tree version that takes its art from them (PoE 1 3.28 to 3.30, PoE 2 1.0).
+  Upstream `TreeData/<version>/` holds the same files. The other tree versions (the older, ruthless,
+  and alternate trees) are frozen history and keep the art of the upstream commit: the PoE 1
+  sheets and standalone images of `TreeData/`, and the PoE 2 texture arrays. The PoE 2 connector
+  art (`*_orbit_*.png`) is upstream's copy: upstream makes it from the game art with a GIMP script.
+- **PoE 2 UI art from the game files**: the PoE 2 asset export reads the gem icons, the gem hover
+  backgrounds, the monster category icons, and the UI images of upstream `src/Assets/` that the
+  game has (`Art/UIImages1.txt`) from the local install, which must be the pinned `client_build`.
+  The other images of `src/Assets/` (the slot icons, the jewel radius rings, and images that
+  upstream resized) and all PoE 1 UI art stay upstream's copies.
 
 ## Build Files
 

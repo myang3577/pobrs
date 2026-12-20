@@ -61,7 +61,10 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    each client first and let its update finish.
 3. For a tree version bump, set `target_tree` and make `trees` in `docs/upstream-pins.toml` the
    upstream `treeVersionList` (`src/GameVersions.lua`), in its order, with every ruthless and
-   alternate tree. Then update:
+   alternate tree. Add the new version to `tree_art` of the game as `<version>=<tag>`: the tag
+   of `tree_art_repo` (GGG's passive tree export) that upstream `TreeData/<version>/` came from.
+   Compare the sheets of upstream with the `assets/` of the tag; it can be a patch tag, such as
+   `3.29.1` for `3_29`. A ruthless or alternate tree has no tag. Then update:
    - `crates/pob-data-gen/src/lib.rs` (`default_tree_version`; a test compares it with the pins)
 
 ### 3. Re-export game data and verify exporters
@@ -78,6 +81,10 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
      POB1_DIR=<path-to-PathOfBuilding> \
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
+
+   The PoE 2 asset export reads the gem and UI art from the PoE 2 install (`POE2_INSTALL`, as in
+   the next step), which must be at the pinned `client_build`. The export also downloads the
+   `tree_art` tags from GitHub.
 
 2. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
 

@@ -98,7 +98,6 @@ pub(super) fn decode_sheet(path: &Path) -> Result<RgbaImage, String> {
 
 /// The `libwebp` quality, 0 to 100: its default. The size per pixel is close to that of the
 /// upstream 1.0 sheets.
-#[cfg(feature = "webp-encoder")]
 const QUALITY: f32 = 75.0;
 
 /// Writes `img` as a lossy `WebP` file with a lossless alpha channel.
@@ -122,16 +121,9 @@ pub(crate) fn write_lossy_webp(path: &Path, img: &RgbaImage) -> Result<(), Strin
     fs::write(path, &encoded).map_err(|err| format!("failed to write {}: {err}", path.display()))
 }
 
-#[cfg(feature = "webp-encoder")]
 fn encode_lossy_webp(img: &RgbaImage) -> Result<Vec<u8>, String> {
     webp::Encoder::from_rgba(&img.pixels, img.width, img.height)
         .encode_simple(false, QUALITY)
         .map(|encoded| encoded.to_vec())
         .map_err(|err| format!("{err:?}"))
-}
-
-/// Without the encoder, only the crates that read the exported data use this crate.
-#[cfg(not(feature = "webp-encoder"))]
-fn encode_lossy_webp(_img: &RgbaImage) -> Result<Vec<u8>, String> {
-    Err("pob-data-gen was built without the `webp-encoder` feature".to_owned())
 }
