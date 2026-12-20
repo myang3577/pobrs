@@ -14,7 +14,7 @@ use pob_core::Game;
 use pob_game_files::{GameFiles, SpecSchema, client_build};
 
 pub(crate) use self::tables::{key, keys, read_table, text};
-pub(crate) use self::textures::read_texture;
+pub(crate) use self::textures::{Texture, read_texture};
 pub use self::ui_files::UiFile;
 pub(crate) use self::ui_files::{SHARED_HEADERS, export_ui_files, header_parts, headers};
 pub(crate) use self::ui_images::UiImages;

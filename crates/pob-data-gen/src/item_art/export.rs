@@ -43,6 +43,8 @@ pub struct ItemArtSummary {
     pub image_count: usize,
     /// Art paths that the tables name but the game files do not hold.
     pub missing: Vec<String>,
+    /// Art paths whose bundle is not downloaded on disk (skipped; next sync fills them in).
+    pub not_downloaded: Vec<String>,
 }
 
 /// Reads the item art of a game install and writes it as lossy `WebP` files with
@@ -116,5 +118,6 @@ fn write_items(
             .collect(),
         image_count: written.files.len(),
         missing: written.missing,
+        not_downloaded: written.not_downloaded,
     })
 }

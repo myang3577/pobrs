@@ -297,6 +297,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `docs/upstream-pins.toml` records the client build of each game (`CFBundleVersion` of the macOS
   app); the export fails when the installed client differs. The table layouts come from
   `src/Export/spec.lua` of the pinned upstream checkout, so the client and the pin must match.
+  Images whose bundle the client has not downloaded yet are skipped and listed in the export
+  summary (`not_downloaded`); game tables remain required.
 - **Tree art from GGG's tree exports**: `task export:data` downloads the tree sheets and their
   rectangles from GGG's passive tree exports: `grindinggear/skilltree-export` for PoE 1 and
   `grindinggear/poe2-skilltree-export` for PoE 2. `tree_art` in `docs/upstream-pins.toml` records

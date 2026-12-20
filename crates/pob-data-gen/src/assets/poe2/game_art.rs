@@ -141,8 +141,7 @@ fn art_arrays(
     }
     let textures: Vec<(String, Vec<ArtSprite>)> = by_texture.into_iter().collect();
     let decoded = par_try_map(&textures, |_, (path, _)| {
-        read_texture(&install.files, path)?
-            .ok_or_else(|| format!("the game files have no texture {path}"))
+        read_texture(&install.files, path)?.require(path)
     })?;
     let mut by_size: BTreeMap<(u32, u32), SizeGroup> = BTreeMap::new();
     for ((_, texture_sprites), image) in textures.into_iter().zip(decoded) {
@@ -198,8 +197,7 @@ pub(crate) fn read_monster_categories(
         let image = ui
             .get(&hud)
             .ok_or_else(|| format!("monster category {category}: no UI image '{hud}'"))?;
-        let texture = read_texture(&install.files, &image.texture)?
-            .ok_or_else(|| format!("the game files have no texture {}", image.texture))?;
+        let texture = read_texture(&install.files, &image.texture)?.require(&image.texture)?;
         let icon = match ui.texture_rect(&image.texture) {
             Some(rect) => rect.crop(&texture)?,
             None => texture,

@@ -125,54 +125,63 @@ fn tables() -> Result<Vec<(String, Vec<u8>)>, String> {
     ])
 }
 
-/// Writes a `PoE 1` pack (version 3) with its client app, and returns the export config.
-fn write_poe1_install(root: &Path) -> Result<ItemArtConfig, String> {
+/// Writes a `PoE 1` install with its client app, and returns the export config and the total
+/// uncompressed byte length of its data bundle. `Bramblejack.dds` is placed last so tests can
+/// zero out its final bundle block without touching tables or other art.
+fn write_poe1_install(root: &Path, layout: Layout) -> Result<(ItemArtConfig, usize), String> {
     let tables = tables()?;
     let (spec, tables) = tables.split_first().ok_or("no spec")?;
+    let mut files: Vec<(&str, Vec<u8>)> = tables
+        .iter()
+        .map(|(path, bytes)| (path.as_str(), bytes.clone()))
+        .collect();
     // The ring art is a link to the file that holds the image.
-    let mut files: Vec<(&str, Vec<u8>)> = vec![
+    files.extend([
         (
             "Art/2DItems/Rings/IronRing.dds",
             b"*Art/2DItems/Rings/IronRingArt.dds".to_vec(),
         ),
         ("Art/2DItems/Rings/IronRingArt.dds", solid_dds(RED)),
-        (
-            "Art/2DItems/Armours/Uniques/Bramblejack.dds",
-            solid_dds(BLUE),
-        ),
         ("Art/2DItems/Jewels/GrandSpectrumRuby.dds", solid_dds(RED)),
         (
             "Art/2DItems/Jewels/GrandSpectrumEmerald.dds",
             solid_dds(GREEN),
         ),
-    ];
-    files.extend(
-        tables
-            .iter()
-            .map(|(path, bytes)| (path.as_str(), bytes.clone())),
-    );
+        (
+            "Art/2DItems/Armours/Uniques/Bramblejack.dds",
+            solid_dds(BLUE),
+        ),
+    ]);
+    let data_len: usize = files.iter().map(|(_, bytes)| bytes.len()).sum();
     let files: Vec<(&str, &[u8])> = files
         .iter()
         .map(|(path, bytes)| (*path, &bytes[..]))
         .collect();
     let install = root.join("install");
     fs::create_dir_all(&install).map_err(|err| err.to_string())?;
-    write_install(&install, Layout::GgpkV3, &files).map_err(|err| err.to_string())?;
+    write_install(&install, layout, &files).map_err(|err| err.to_string())?;
     write_file(
         &install.join("Path of Exile.app/Contents/Info.plist"),
         format!("<dict><key>CFBundleVersion</key><string>{CLIENT_BUILD}</string></dict>")
             .as_bytes(),
     )?;
     write_file(&root.join(&spec.0), &spec.1)?;
-    Ok(ItemArtConfig {
-        game: Game::Poe1,
-        install: GameInstall {
-            install: install.join("Content.ggpk"),
-            spec: root.join(&spec.0),
-            client_build: CLIENT_BUILD,
+    let install_path = match layout {
+        Layout::Folder => install,
+        Layout::GgpkV3 | Layout::GgpkV4 => install.join("Content.ggpk"),
+    };
+    Ok((
+        ItemArtConfig {
+            game: Game::Poe1,
+            install: GameInstall {
+                install: install_path,
+                spec: root.join(&spec.0),
+                client_build: CLIENT_BUILD,
+            },
+            out_dir: root.join("out/assets/poe1/items"),
         },
-        out_dir: root.join("out/assets/poe1/items"),
-    })
+        data_len,
+    ))
 }
 
 fn decode_webp(path: &Path) -> Result<(u32, u32, Vec<u8>), String> {
@@ -196,7 +205,7 @@ fn near(pixels: &[u8], channels: usize, rgba: [u8; 4]) -> bool {
 #[test]
 fn exports_base_and_unique_art() -> Result<(), String> {
     let root = fresh_temp_dir("item-art")?;
-    let config = write_poe1_install(&root)?;
+    let (config, _) = write_poe1_install(&root, Layout::GgpkV3)?;
     let summary = export_item_art(&config)?;
     assert_eq!(
         (
@@ -208,6 +217,7 @@ fn exports_base_and_unique_art() -> Result<(), String> {
     );
     assert_eq!(summary.multi_art_uniques, ["Grand Spectrum"]);
     assert_eq!(summary.missing, ["Art/2DItems/Gone.dds"]);
+    assert_eq!(summary.not_downloaded, Vec::<String>::new());
 
     let manifest = ItemArtManifest::from_path(&config.out_dir.join("manifest.json"))?;
     let ring = "items/Rings/IronRing.webp".to_owned();
@@ -252,10 +262,70 @@ fn exports_base_and_unique_art() -> Result<(), String> {
 #[test]
 fn client_build_must_match_the_pin() -> Result<(), String> {
     let root = fresh_temp_dir("item-art-build")?;
-    let mut config = write_poe1_install(&root)?;
+    let (mut config, _) = write_poe1_install(&root, Layout::GgpkV3)?;
     config.install.client_build = CLIENT_BUILD + 1;
     let err = export_item_art(&config).err().unwrap_or_default();
     assert!(err.contains("build 333804"), "{err}");
+    assert!(!config.out_dir.exists());
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn skips_not_downloaded_art_and_records_it() -> Result<(), String> {
+    let root = fresh_temp_dir("item-art-not-downloaded")?;
+    let (config, data_len) = write_poe1_install(&root, Layout::Folder)?;
+    let bundle_path = config.install.install.join("Bundles2/Data.bundle.bin");
+    let mut bundle = fs::read(&bundle_path).map_err(|err| err.to_string())?;
+    // Stored blocks in `write_install` are 64 bytes plus a 2-byte header.
+    let last_block_len = ((data_len - 1) % 64) + 1 + 2;
+    let start = bundle.len() - last_block_len;
+    bundle[start..].fill(0);
+    fs::write(&bundle_path, bundle).map_err(|err| err.to_string())?;
+
+    let summary = export_item_art(&config)?;
+    assert_eq!(
+        (
+            summary.base_count,
+            summary.unique_count,
+            summary.image_count
+        ),
+        (3, 1, 3)
+    );
+    assert_eq!(summary.missing, ["Art/2DItems/Gone.dds"]);
+    assert_eq!(
+        summary.not_downloaded,
+        ["Art/2DItems/Armours/Uniques/Bramblejack.dds"]
+    );
+
+    let manifest = ItemArtManifest::from_path(&config.out_dir.join("manifest.json"))?;
+    assert!(!manifest.uniques.contains_key("Bramblejack"));
+    assert!(manifest.uniques.contains_key("Grand Spectrum"));
+    assert_eq!(manifest.bases.len(), 3);
+    assert!(
+        !config
+            .out_dir
+            .join("Armours/Uniques/Bramblejack.webp")
+            .exists()
+    );
+    assert!(config.out_dir.join("Rings/IronRing.webp").is_file());
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn not_downloaded_table_still_fails() -> Result<(), String> {
+    let root = fresh_temp_dir("item-art-table-not-downloaded")?;
+    let (config, _) = write_poe1_install(&root, Layout::Folder)?;
+    let bundle_path = config.install.install.join("Bundles2/Data.bundle.bin");
+    let len = fs::metadata(&bundle_path)
+        .map_err(|err| err.to_string())?
+        .len();
+    let zeros = vec![0u8; usize::try_from(len).map_err(|err| err.to_string())?];
+    fs::write(&bundle_path, zeros).map_err(|err| err.to_string())?;
+
+    let err = export_item_art(&config).err().unwrap_or_default();
+    assert!(err.contains("is not downloaded"), "{err}");
     assert!(!config.out_dir.exists());
     let _ = fs::remove_dir_all(&root);
     Ok(())
