@@ -54,6 +54,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    - **Hand-written skill rules**: `src/Export/Skills/*.txt`, `src/Data/SkillStatMap.lua`, and the
      `ModFlag`, `KeywordFlag`, and `SkillType` tables of `src/Data/Global.lua`, which pobrs keeps
      in `data-src/<game>/` (see `data-src/README.md`).
+   - **Hand-written rule tables**: the upstream sources of the table in `data-src/README.md`
+     (`Modules/ConfigOptions.lua`, `Modules/BuildDisplayStats.lua`, `Modules/CalcSections.lua`,
+     `Modules/Data.lua`, and the small `Data/` maps).
 6. Report the summary (old pin, target SHA, changed areas, tree version change) and continue.
 
 ### 2. Update upstream checkouts and pins
@@ -72,22 +75,17 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
 
 ### 3. Re-export game data and verify exporters
 
-1. Port the changes of the hand-written skill rules into `data-src/<game>/` by hand. For each
-   source, read `git diff <pin>..<target> -- <file>` in the upstream checkout and make the same
-   change:
-   - `src/Export/Skills/<name>.txt`: apply the same hunks to `data-src/<game>/skills/<name>.txt`.
-     The files stay copies of upstream's. A new template file also needs its name in `TEMPLATES`
-     of `crates/pob-data-gen/src/extract/skills/<game>/mod.rs`.
-   - `src/Data/Global.lua`: add, change, or remove the entry in `[mod_flags]`, `[keyword_flags]`,
-     or `[skill_types]` of `data-src/<game>/global.toml`, in upstream order. A new skill type of the
-     client that the templates read must be in `[skill_types]`, or the export fails.
-   - `src/Data/SkillStatMap.lua`: change the entry of the stat in
-     `data-src/<game>/skill_stat_map.json`, in the shape of the other entries. `flags` and
-     `keyword_flags` are the numbers of the `ModFlag` and `KeywordFlag` sums of `global.toml`, a
-     `SkillType` tag names the skill type, and a missing `div`, `mult`, `value`, `base`, or
-     `skill_flag` is `null`.
-   - Check the result with `mise exec -- task data:parity`: the skills check runs the
-     `data-src` templates on the game tables and compares them with upstream's `Data/Skills/`.
+1. Port the changes of the hand-written rule tables into `data-src/<game>/` by hand. For each
+   upstream source in `data-src/README.md`, read `git diff <pin>..<target> -- <file>` and make the
+   same change in its `data-src` file:
+   - TOML maps keep the upstream order and comments. A `data.misc` entry keeps its upstream Lua
+     expression.
+   - `display.json` keeps the shape of the exported key. The section files of `config_options/`
+     keep the rows in upstream order, with the form that `data-src/README.md` gives. For a changed
+     `apply` function, write the modifiers that it adds as the `effects` of the option or choice,
+     in the shape of the other options.
+   - A new field that the app does not know fails the export. Add it to the types of
+     `crates/pob-data-gen` first.
 2. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in
    `crates/pob-data-gen/schemas/`:
 

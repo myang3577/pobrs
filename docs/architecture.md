@@ -304,9 +304,16 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `data-src/<game>/` (see `data-src/README.md`): the skill templates (`skills/*.txt`), the flag and
   skill type tables of `Data/Global.lua` (`global.toml`), and the global stat map of
   `Data/SkillStatMap.lua` (`skill_stat_map.json`, in the shape of the `skill_stat_map` key). They
-  are export-time inputs. The `skill_rules` module of `pob-data-gen` reads them: the skill export
-  runs the templates, and `merge-skill-stat-map` writes the stat map into `constants-<game>.json`.
+  are export-time inputs. The `extract/skills/rules/` module of `pob-data-gen` reads them. The
+  skill export runs the templates. `merge-skill-stat-map` writes into `constants-<game>.json`.
   A sync ports the upstream changes into them by hand.
+- **Hand-written rule tables**: pobrs owns the hand-written tables of upstream in `data-src/<game>/`
+  (see `data-src/README.md`): the configuration options, the display lists of the sidebar and the
+  Calcs tab, the constants of `data.misc` and `data.highPrecisionMods`, and small item and jewel
+  maps. They are export-time inputs. The `rule_tables` module of `pob-data-gen` reads them and
+  writes `display-<game>.json`, the hand-written constants of `constants-<game>.json`, and their
+  keys of `game-data-<game>.json`. Only the `PoE` 1 drop-only modifiers go through the Lua export
+  of the item affixes, as JSON. A sync ports the upstream changes into them by hand.
 - **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
   stat and the value range per item category of each mod), the pseudo stats of
   `Data/TradeSiteStats.lua`, and the currency names (`currency_names`, from the game files). The

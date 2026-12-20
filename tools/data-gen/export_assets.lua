@@ -266,6 +266,12 @@ local function encode_poe2_skill_icons()
 	local function stub()
 		return {}
 	end
+	-- `SKILL_DATA_DIR` has the skill files that `pob-data-gen export-skills` wrote from the game
+	-- files. Without it, the export reads upstream's.
+	local data_dir = os.getenv("SKILL_DATA_DIR")
+	if data_dir == nil or data_dir == "" then
+		data_dir = pob_src .. "/Data"
+	end
 	local skills = {}
 	for _, name in ipairs(POE2_SKILL_FILES) do
 		dofile(data_dir .. "/Skills/" .. name .. ".lua")(skills, stub, stub, stub)

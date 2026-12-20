@@ -1,0 +1,150 @@
+//! Builds the hand-written rule tables from `data-src/<game>/`, which pobrs owns: the
+//! configuration options, the display lists, the hand-written constants, and the small maps of
+//! items and jewels. The files derive from upstream Path of Building files (MIT, see
+//! `data-src/README.md`). A sync ports the upstream changes into them by hand.
+
+mod config_options;
+mod constants;
+mod display;
+mod expression;
+mod items;
+mod jewels;
+mod mod_pools;
+mod rare_like;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use pob_core::Game;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Number, Value, json};
+
+use crate::assets::export::replace_file_atomic;
+use crate::extract::cli::parse_game;
+use crate::extract::pins::{game_pin, parse_pins};
+use crate::game_data::GemDef;
+
+/// The folder of the rule tables of `game` in `data_src`.
+pub(crate) fn game_dir(data_src: &Path, game: Game) -> PathBuf {
+    data_src.join(game.as_str())
+}
+
+pub(crate) fn read_text(path: &Path) -> Result<String, String> {
+    fs::read_to_string(path).map_err(|err| format!("failed to read {}: {err}", path.display()))
+}
+
+fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
+    toml::from_str(&read_text(path)?).map_err(|err| format!("invalid {}: {err}", path.display()))
+}
+
+fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
+    serde_json::from_str(&read_text(path)?)
+        .map_err(|err| format!("invalid {}: {err}", path.display()))
+}
+
+/// A JSON number as Lua writes it: an integral value without a fraction.
+fn lua_number(value: f64) -> Result<Value, String> {
+    // Integral values up to 2^53 convert to `i64` without loss.
+    const EXACT_INTEGER: f64 = 9_007_199_254_740_992.0;
+    if value.fract() == 0.0 && value.abs() <= EXACT_INTEGER {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the value is an exact integer"
+        )]
+        return Ok(Value::from(value as i64));
+    }
+    Number::from_f64(value)
+        .map(Value::Number)
+        .ok_or_else(|| format!("{value} is not a finite number"))
+}
+
+/// Writes `data` with sorted keys, as the other merges of the game data bundle do.
+fn write_sorted(path: &Path, mut data: Value) -> Result<(), String> {
+    data.sort_all_objects();
+    let text = serde_json::to_string(&data)
+        .map_err(|err| format!("failed to serialize {}: {err}", path.display()))?;
+    replace_file_atomic(path, &text)
+}
+
+fn read_object(path: &Path) -> Result<Map<String, Value>, String> {
+    match read_json(path)? {
+        Value::Object(object) => Ok(object),
+        _ => Err(format!("{} is not a JSON object", path.display())),
+    }
+}
+
+/// Builds the rule tables of the game data bundle from `data-src` and writes them into the
+/// bundle. `mods` is the modifier pool file of `prepare-extracted-mods`, and `misc` the `misc`
+/// table of `prepare-extracted-data-files`.
+fn merge_rule_tables(
+    game: Game,
+    data_src: &Path,
+    [mods, misc, data_path]: [&Path; 3],
+) -> Result<Value, String> {
+    let dir = game_dir(data_src, game);
+    let mut bundle = read_object(data_path)?;
+    let gems = bundle
+        .get("gems")
+        .map(Vec::<GemDef>::deserialize)
+        .ok_or_else(|| format!("{} has no gems", data_path.display()))?
+        .map_err(|err| format!("invalid gems in {}: {err}", data_path.display()))?;
+    let config_options = config_options::read(&dir, &gems)?;
+    let summary = json!({ "config_sections": config_options.len() });
+    bundle.insert("config_options".to_owned(), Value::Array(config_options));
+    let abyss_notable_names = match game {
+        Game::Poe1 => {
+            items::merge_poe1(&dir, mods, &mut bundle)?;
+            jewels::abyss_notable_names(&dir)?
+        }
+        Game::Poe2 => {
+            bundle.insert("renamed_bases".to_owned(), items::renamed_bases(&dir)?);
+            bundle.insert("jewel_radii".to_owned(), jewels::jewel_radii(&dir, misc)?);
+            // Only PoE 1 has Abyss jewels.
+            Map::new()
+        }
+    };
+    let legion = bundle
+        .get_mut("legion")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| format!("{} has no legion object", data_path.display()))?;
+    legion.insert(
+        "abyss_notable_names".to_owned(),
+        Value::Object(abyss_notable_names),
+    );
+    write_sorted(data_path, Value::Object(bundle))?;
+    Ok(summary)
+}
+
+/// Dispatches the rule table commands. Returns `None` when `args` is not one of them.
+#[must_use]
+pub fn dispatch_rule_tables_cli(args: &[String]) -> Option<Result<Value, String>> {
+    let path = Path::new;
+    match args {
+        [cmd, game, pins, data_src, out] if cmd == "export-display" => {
+            Some(parse_game(game).and_then(|game| {
+                let pins = parse_pins(&read_text(path(pins))?)?;
+                let commit = &game_pin(&pins, game)?.commit;
+                display::export(game, commit, path(data_src), path(out))
+            }))
+        }
+        [cmd, game, data_src, misc, constants] if cmd == "merge-rule-constants" => {
+            Some(parse_game(game).and_then(|game| {
+                constants::merge(game, path(data_src), path(misc), path(constants))
+            }))
+        }
+        [cmd, data_src, out] if cmd == "prepare-drop-only-mods" => Some(items::prepare_drop_only(
+            &game_dir(path(data_src), Game::Poe1),
+            path(out),
+        )),
+        [cmd, game, data_src, mods, misc, data] if cmd == "merge-rule-tables" => {
+            Some(parse_game(game).and_then(|game| {
+                merge_rule_tables(game, path(data_src), [path(mods), path(misc), path(data)])
+            }))
+        }
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests;

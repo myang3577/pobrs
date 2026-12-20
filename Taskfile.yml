@@ -157,7 +157,9 @@ tasks:
   export:poe1:display:
     internal: true
     cmds:
-      - ./tools/data-gen/export_display.sh poe1 "{{.POB1_DIR}}" data
+      - >-
+        ./target/release/pob-data-gen export-display poe1 docs/upstream-pins.toml data-src
+        data/display-poe1.json
 
   export:poe1:tree:
     internal: true
@@ -199,7 +201,9 @@ tasks:
   export:poe2:display:
     internal: true
     cmds:
-      - ./tools/data-gen/export_display.sh poe2 "{{.POB2_DIR}}" data
+      - >-
+        ./target/release/pob-data-gen export-display poe2 docs/upstream-pins.toml data-src
+        data/display-poe2.json
 
   export:poe2:tree:
     internal: true

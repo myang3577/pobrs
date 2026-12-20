@@ -8,10 +8,11 @@ mod stat_map;
 #[cfg(test)]
 mod tests;
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
+
+use crate::rule_tables::{game_dir, read_text};
 
 pub(super) use self::global::GlobalTables;
 pub(super) use self::stat_map::merge as merge_stat_map;
@@ -20,14 +21,6 @@ pub(super) use self::stat_map::merge as merge_stat_map;
 /// directives on the game tables.
 pub(super) fn templates_dir(data_src: &Path, game: Game) -> PathBuf {
     game_dir(data_src, game).join("skills")
-}
-
-fn game_dir(data_src: &Path, game: Game) -> PathBuf {
-    data_src.join(game.as_str())
-}
-
-fn read_text(path: &Path) -> Result<String, String> {
-    fs::read_to_string(path).map_err(|err| format!("failed to read {}: {err}", path.display()))
 }
 
 /// Reads the rule file `name` of `game` with `parse`.

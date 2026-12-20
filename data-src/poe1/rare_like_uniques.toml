@@ -1,0 +1,30 @@
+# The `validBases` of upstream `data.rareLikeUniques` of `Modules/Data.lua`: the bases whose spawn
+# tags `ItemClass:CanHaveMod` checks for a rare-like unique instead of the base of the item. The
+# other rare-like uniques have no `validBases`.
+#
+# A unique has one of:
+# - `base_list`: the shown bases of `data.itemBaseLists`, as `<type>` or `<type>: <sub type>`.
+# - `base`: one base, with the spawn tags of `add_tags`. `add_veiled_prefix_tags` also adds the
+#   veiled prefix tags of the spawn weights of `Data/ModVeiled.lua`.
+
+["subsume the source"]
+base_list = "Jewel: Abyss"
+
+["dread captain's cutlass"]
+base = "Ghostflame Blade"
+add_tags = ["deepwater_sword"]
+
+["cane of kulemak"]
+base = "Serpentine Staff"
+add_tags = ["catarina_veiled_prefix"]
+
+["replica paradoxica"]
+base = "Vaal Rapier"
+add_veiled_prefix_tags = true
+
+["the queen's hunger"]
+base = "Vaal Regalia"
+add_tags = ["catarina_veiled_prefix"]
+
+["that which was taken"]
+base_list = "Jewel: Charm"

@@ -1,0 +1,7626 @@
+{
+  "column": 2,
+  "name": "Skill Options",
+  "options": [
+    {
+      "label": "Adhesive Grenades:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Adhesive Grenades II"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "adhesiveGrenadesStationary",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:GrenadeStationarySeconds",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of seconds stationary:",
+      "name": "adhesiveGrenadesStationary",
+      "show_all": "configurationTab",
+      "tooltip": "The number of seconds grenades have been stationary, which is used to determine the damage bonus from Adhesive Grenades.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Adhesive Grenades II"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Arcane Cloak:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Arcane Cloak"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:ArcaneCloakUsedRecently",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Include in Mana spent Recently?",
+      "name": "arcaneCloakUsedRecentlyCheck",
+      "show_all": "configurationTab",
+      "tooltip": "When enabled, the mana spent by Arcane Cloak used at full mana \nwill be added to the value provided in # of Mana spent Recently.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Arcane Cloak"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Arc:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Arc"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:ArcLightningInfused",
+            "tags": [
+              {
+                "neg": true,
+                "type": "Condition",
+                "var": "CannotConsumeInfusion"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Lightning Infused?",
+      "name": "arcLightningInfused",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Arc"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Eldritch Empowerment:",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["EldritchEmpowerment"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:EldritchEmpowermentSacrifice",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you Sacrificing?",
+      "name": "eldritchEmpowermentSacrifice",
+      "show_all": "everywhere",
+      "tooltip": "Sacrifice 5% Energy Shield when you cast a Spell to give that Spell 30% more Damage.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["EldritchEmpowerment"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Unwilling Offering:",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["UnwillingOffering"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "unwillingOfferingPower",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:UnwillingOfferingPower",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Power of Culled Enemy?",
+      "name": "unwillingOfferingPower",
+      "show_all": "everywhere",
+      "tooltip": "Offerings created by culling enemies gain 1% increased effect per Power.\nUnique enemies always have 20 Power.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["UnwillingOffering"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Aspect of the Avian:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Avian"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:AviansMightActive",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is Avian's Might active?",
+      "name": "aspectOfTheAvianAviansMight",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Avian"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:AviansFlightActive",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is Avian's Flight active?",
+      "name": "aspectOfTheAvianAviansFlight",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Avian"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Aspect of the Cat:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Cat"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:CatsStealthActive",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is Cat's Stealth active?",
+      "name": "aspectOfTheCatCatsStealth",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Cat"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:CatsAgilityActive",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is Cat's Agility active?",
+      "name": "aspectOfTheCatCatsAgility",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Cat"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Aspect of the Crab:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Crab"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "overrideCrabBarriers",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "CrabBarriers",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Crab Barriers (if not maximum):",
+      "name": "overrideCrabBarriers",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Crab"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Aspect of the Spider:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Spider"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "aspectOfTheSpiderWebStacks",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "ExtraSkillMod",
+            "tags": [
+              {
+                "skillName": "Aspect of the Spider",
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "mod": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:SpiderWebApplyStack",
+                "tags": [],
+                "value": null
+              }
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Spider's Web Stacks:",
+      "name": "aspectOfTheSpiderWebStacks",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Spider"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Banner Skills:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Dread Banner", "War Banner", "Defiance Banner"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:BannerPlanted",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is Banner Planted?",
+      "name": "bannerPlanted",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Dread Banner", "War Banner", "Defiance Banner"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "bannerValour",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:ValourStacks",
+            "tags": [
+              {
+                "type": "IgnoreCond"
+              },
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Banner Valour:",
+      "name": "bannerValour",
+      "show_all": "configurationTab",
+      "tooltip": "The amount of valour consumed for the placed banner",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Dread Banner", "War Banner", "Defiance Banner"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Unbound Avatar:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Unbound Avatar"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Unbound",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you Unbound?",
+      "name": "Unbound",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Unbound Avatar"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Bladestorm:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Bladestorm"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:BladestormInBloodstorm",
+            "tags": [
+              {
+                "includeTransfigured": true,
+                "skillName": "Bladestorm",
+                "type": "SkillName"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Are you in a Bloodstorm?",
+      "name": "bladestormInBloodstorm",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Bladestorm"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:BladestormInSandstorm",
+            "tags": [
+              {
+                "includeTransfigured": true,
+                "skillName": "Bladestorm",
+                "type": "SkillName"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Are you in a Sandstorm?",
+      "name": "bladestormInSandstorm",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Bladestorm"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Blood Sacrament:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Blood Sacrament"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:BloodSacramentReservationEHP",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Count Skill Reservation towards eHP?",
+      "name": "bloodSacramentReservationEHP",
+      "show_all": "configurationTab",
+      "tooltip": "Use this option to disable the skill reservation factoring into eHP calculations",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Blood Sacrament"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Brand Skills:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Armageddon Brand",
+            "Storm Brand",
+            "Arcanist Brand",
+            "Penance Brand",
+            "Wintertide Brand"
+          ]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "ActiveBrands",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:ConfigActiveBrands",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "count",
+      "label": "# of active Brands:",
+      "name": "ActiveBrands",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Armageddon Brand",
+            "Storm Brand",
+            "Arcanist Brand",
+            "Penance Brand",
+            "Wintertide Brand"
+          ]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "BrandsAttachedToEnemy",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:ConfigBrandsAttachedToEnemy",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Brands attached to the enemy:",
+      "name": "BrandsAttachedToEnemy",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyMult",
+          "values": ["BrandsAttached"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "default": true,
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:TargetingBrandedEnemy",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Skill is targeting the Branded enemy",
+      "name": "targetBrandedEnemy",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["TargetingBrandedEnemy"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:BrandLastQuarter",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:BrandLastHalf",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Last 25% of attached duration?",
+      "name": "BrandsInLastQuarter",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["BrandLastQuarter"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:BrandLastHalf",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Last 50% of attached duration?",
+      "name": "BrandsInLastHalf",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["BrandLastHalf"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Carrion Golem:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Carrion Golem"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "carrionGolemNearbyMinion",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:NearbyNonGolemMinion",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "count",
+      "label": "# of Nearby Non-Golem Minions:",
+      "name": "carrionGolemNearbyMinion",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Carrion Golem"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:CarrionEqualChaosGolem",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "# Carrion Golem = # Chaos Golem:",
+      "name": "carrionGolemEqualsChaosGolem",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["CarrionEqualChaosGolem"]
+        },
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Chaos Golem"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:ChaosEqualStoneGolem",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "# Chaos Golem = # Stone Golem:",
+      "name": "chaosGolemEqualsStoneGolem",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["ChaosEqualStoneGolem"]
+        },
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Stone Golem"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:StoneEqualCarrionGolem",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "# Stone Golem = # Carrion Golem:",
+      "name": "stoneGolemEqualsCarrionGolem",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["StoneEqualCarrionGolem"]
+        },
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Carrion Golem"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Clash Support:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Clash"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:EnemyHigherLifePercent",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Enemy Life % higher than Player?",
+      "name": "clashCondition",
+      "show_all": "configurationTab",
+      "tooltip": "Does the Enemy have a higher percentage of Life remaining than the player",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Clash"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Cold Snap:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Cold Snap"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "CooldownRecovery",
+            "tags": [
+              {
+                "includeTransfigured": true,
+                "skillName": "Cold Snap",
+                "type": "SkillName"
+              }
+            ],
+            "value": 0
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Bypass CD?",
+      "name": "ColdSnapBypassCD",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Cold Snap"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Consecrated Path of Endurance:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Consecrated Path of Endurance"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "default": true,
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "CooldownRecovery",
+            "tags": [
+              {
+                "skillName": "Consecrated Path of Endurance",
+                "type": "SkillName"
+              }
+            ],
+            "value": 0
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Bypass CD?",
+      "name": "ConcPathBypassCD",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Consecrated Path of Endurance"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Drain Ailments:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Drain Ailments"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:AilmentConsumed",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Consumed an Ailment?",
+      "name": "conditionAilmentConsumed",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Drain Ailments"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Elemental Discharge:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Elemental Discharge"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:IgniteConsumed",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Consumed Ignite",
+      "name": "conditionIgniteConsumed",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Elemental Discharge"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:FreezeConsumed",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Consumed Freeze",
+      "name": "conditionFreezeConsumed",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Elemental Discharge"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:ShockConsumed",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Consumed Shock",
+      "name": "conditionShockConsumed",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Elemental Discharge"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Cruelty:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Cruelty"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "overrideCruelty",
+            "max": 40,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "Cruelty",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Damage % (if not maximum):",
+      "name": "overrideCruelty",
+      "show_all": "configurationTab",
+      "tooltip": "Cruelty is a buff provided by Cruelty Support which grants\nup to 40% more damage over time to the skills it supports.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Cruelty"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Cyclone:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Cyclone"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:ChannellingCyclone",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Are you Channelling Cyclone?",
+      "name": "channellingCycloneCheck",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Cyclone"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Dark Pact:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Dark Pact"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "darkPactSkeletonLife",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillName": "Dark Pact",
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "skeletonLife",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Skeleton Life:",
+      "name": "darkPactSkeletonLife",
+      "show_all": "configurationTab",
+      "tooltip": "Sets the maximum Life of the Skeleton that is being targeted.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Dark Pact"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Demon Form:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Demon Form"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "default": true,
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:DemonForm",
+            "tags": [
+              {
+                "stat": "Life",
+                "threshold": 2,
+                "type": "StatThreshold"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you in Demon Form?",
+      "name": "inDemonForm",
+      "show_all": "configurationTab",
+      "tooltip": "Players need a minimum of 2 Life to enter Demon Form, so you cannot use it with Chaos Inoculation",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Demon Form"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "demonFormStacks",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:DemonFlameStacks",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "DemonForm"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Demonflame Stacks",
+      "name": "demonFormStacks",
+      "placeholder": 10,
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Demon Form"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Embrace Madness:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Embrace Madness"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:AffectedByGloriousMadness",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is Embrace Madness active?",
+      "name": "embraceMadnessActive",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Embrace Madness"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Eye of Winter:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Eye of Winter"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:EyeOfWinterCold",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Eye of Winter gained Cold Damage:",
+      "name": "eyeOfWinterCold",
+      "show_all": "configurationTab",
+      "tooltip": "Eye of Winter has passed over Cold Ground Effect or Orb.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Eye of Winter"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:EyeOfWinterFire",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Eye of Winter gained Fire Damage:",
+      "name": "eyeOfWinterFire",
+      "show_all": "configurationTab",
+      "tooltip": "Eye of Winter has passed over Fire Ground Effect or Orb.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Eye of Winter"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:EyeOfWinterLightning",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Eye of Winter gained Lightning Damage:",
+      "name": "eyeOfWinterLightning",
+      "show_all": "configurationTab",
+      "tooltip": "Eye of Winter has passed over Lightning Ground Effect or Orb.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Eye of Winter"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "default": 10,
+      "effects": [
+        {
+          "amount": {
+            "input": "touchedDebuffsCount",
+            "offset": 0,
+            "scale": 6,
+            "to": 10
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "DamageTaken",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AffectedByGloriousMadness"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "{input} Eroding Touch Stacks"
+        },
+        {
+          "amount": {
+            "input": "touchedDebuffsCount",
+            "offset": 0,
+            "scale": -6,
+            "to": 10
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "ActionSpeed",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AffectedByGloriousMadness"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "{input} Paralysing Touch Stacks"
+        },
+        {
+          "amount": {
+            "input": "touchedDebuffsCount",
+            "offset": 0,
+            "scale": -9,
+            "to": 10
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "FlaskChargesGained",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AffectedByGloriousMadness"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "{input} Diluting Touch Stacks"
+        },
+        {
+          "amount": {
+            "input": "touchedDebuffsCount",
+            "offset": 0,
+            "scale": -9,
+            "to": 10
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "FlaskEffect",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AffectedByGloriousMadness"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "{input} Diluting Touch Stacks"
+        },
+        {
+          "amount": {
+            "input": "touchedDebuffsCount",
+            "offset": 0,
+            "scale": -9,
+            "to": 10
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "LifeRecoveryRate",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AffectedByGloriousMadness"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "{input} Wasting Touch Stacks"
+        },
+        {
+          "amount": {
+            "input": "touchedDebuffsCount",
+            "offset": 0,
+            "scale": -9,
+            "to": 10
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "EnergyShieldRecoveryRate",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AffectedByGloriousMadness"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "{input} Wasting Touch Stacks"
+        },
+        {
+          "amount": {
+            "from": 11,
+            "input": "touchedDebuffsCount",
+            "offset": 60,
+            "scale": 0
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "DamageTaken",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AffectedByGloriousMadness"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "10 Eroding Touch Stacks"
+        },
+        {
+          "amount": {
+            "from": 11,
+            "input": "touchedDebuffsCount",
+            "offset": -60,
+            "scale": 0
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "ActionSpeed",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AffectedByGloriousMadness"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "10 Paralysing Touch Stacks"
+        },
+        {
+          "amount": {
+            "from": 11,
+            "input": "touchedDebuffsCount",
+            "offset": -90,
+            "scale": 0
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "FlaskChargesGained",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AffectedByGloriousMadness"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "10 Diluting Touch Stacks"
+        },
+        {
+          "amount": {
+            "from": 11,
+            "input": "touchedDebuffsCount",
+            "offset": -90,
+            "scale": 0
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "FlaskEffect",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AffectedByGloriousMadness"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "10 Diluting Touch Stacks"
+        },
+        {
+          "amount": {
+            "from": 11,
+            "input": "touchedDebuffsCount",
+            "offset": -90,
+            "scale": 0
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "LifeRecoveryRate",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AffectedByGloriousMadness"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "10 Wasting Touch Stacks"
+        },
+        {
+          "amount": {
+            "from": 11,
+            "input": "touchedDebuffsCount",
+            "offset": -90,
+            "scale": 0
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "EnergyShieldRecoveryRate",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AffectedByGloriousMadness"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "10 Wasting Touch Stacks"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Glorious Madness Stacks",
+      "name": "touchedDebuffsCount",
+      "show_all": "nowhere",
+      "tooltip": "Glorious Madness Stacks grants:\n\tEroding Touch: 6% inc Damage Taken per stack\n\tParalysing Touch: 6% reduced Action Speed per stack\n\tDiluting Touch: 9% reduced Flask charges gained and 9% reduced Flask Effect per stack\n\tWasting Touch: 9% reduced Life and Energy Shield recovery rate per stack",
+      "visibility": [
+        {
+          "kind": "ifOption",
+          "values": ["embraceMadnessActive"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "label": "Flame Wall:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Flame Wall"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:FlameWallAddedDamage",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Projectile Travelled through?",
+      "name": "flameWallAddedDamage",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Flame Wall"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:FlameWallInfused",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "FlameWallAddedDamage"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Lightning Infused?",
+      "name": "flameWallInfused",
+      "show_all": "nowhere",
+      "visibility": [
+        {
+          "kind": "ifOption",
+          "values": ["flameWallAddedDamage"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Flicker Strike:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Flicker Strike"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "default": true,
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "CooldownRecovery",
+            "tags": [
+              {
+                "includeTransfigured": true,
+                "skillName": "Flicker Strike",
+                "type": "SkillName"
+              }
+            ],
+            "value": 0
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Bypass CD?",
+      "name": "FlickerStrikeBypassCD",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Flicker Strike"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:ElementalConfluxLightningEffect",
+                "tags": [
+                  {
+                    "type": "GlobalEffect"
+                  }
+                ],
+                "value": 3
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            },
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:ElementalConfluxColdEffect",
+                "tags": [
+                  {
+                    "type": "GlobalEffect"
+                  }
+                ],
+                "value": 3
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            },
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:ElementalConfluxFireEffect",
+                "tags": [
+                  {
+                    "type": "GlobalEffect"
+                  }
+                ],
+                "value": 3
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Average",
+          "value": 1
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:ElementalConfluxLightningEffect",
+                "tags": [
+                  {
+                    "type": "GlobalEffect"
+                  }
+                ],
+                "value": 1
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            },
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:ElementalConfluxColdEffect",
+                "tags": [
+                  {
+                    "type": "GlobalEffect"
+                  }
+                ],
+                "value": 0
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            },
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:ElementalConfluxFireEffect",
+                "tags": [
+                  {
+                    "type": "GlobalEffect"
+                  }
+                ],
+                "value": 0
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Lightning",
+          "value": 2
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:ElementalConfluxLightningEffect",
+                "tags": [
+                  {
+                    "type": "GlobalEffect"
+                  }
+                ],
+                "value": 0
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            },
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:ElementalConfluxColdEffect",
+                "tags": [
+                  {
+                    "type": "GlobalEffect"
+                  }
+                ],
+                "value": 1
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            },
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:ElementalConfluxFireEffect",
+                "tags": [
+                  {
+                    "type": "GlobalEffect"
+                  }
+                ],
+                "value": 0
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Cold",
+          "value": 3
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:ElementalConfluxLightningEffect",
+                "tags": [
+                  {
+                    "type": "GlobalEffect"
+                  }
+                ],
+                "value": 0
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            },
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:ElementalConfluxColdEffect",
+                "tags": [
+                  {
+                    "type": "GlobalEffect"
+                  }
+                ],
+                "value": 0
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            },
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "Multiplier:ElementalConfluxFireEffect",
+                "tags": [
+                  {
+                    "type": "GlobalEffect"
+                  }
+                ],
+                "value": 1
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Fire",
+          "value": 4
+        }
+      ],
+      "default": 1,
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Elemental Conflux Element:",
+      "name": "elementalConfluxElement",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Elemental Conflux"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Fresh Meat:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Fresh Meat"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:FreshMeatActive",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is Fresh Meat active?",
+      "name": "freshMeatBuffs",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Fresh Meat"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Frost Shield:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Frost Shield"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "frostShieldStages",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:FrostShieldStage",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Stages:",
+      "name": "frostShieldStages",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Frost Shield"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Greater Harbinger of Time:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Greater Harbinger of Time"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:GreaterHarbingerOfTime",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is Slipstream active?:",
+      "name": "greaterHarbingerOfTimeSlipstream",
+      "show_all": "configurationTab",
+      "tooltip": "Greater Harbinger of Time Slipstream buff grants:\n10% increased Action Speed\nBuff affects the player and allies\nBuff has a base duration of 8s with a 10s Cooldown",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Greater Harbinger of Time"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Harbinger of Time:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Harbinger of Time"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:HarbingerOfTime",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is Slipstream active?:",
+      "name": "harbingerOfTimeSlipstream",
+      "show_all": "configurationTab",
+      "tooltip": "Harbinger of Time Slipstream buff grants:\n10% increased Action Speed\nBuff affects the player, allies and enemies in a small radius\nBuff has a base duration of 8s with a 20s Cooldown",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Harbinger of Time"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Hex:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["MaxDoom"]
+        },
+        {
+          "kind": "ifSkillFlag",
+          "values": ["hex"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierHexDoom",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:HexDoomStack",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Doom on Hex:",
+      "name": "multiplierHexDoom",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["MaxDoom"]
+        },
+        {
+          "kind": "ifSkillFlag",
+          "values": ["hex"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Herald of Agony:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Herald of Agony"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "heraldOfAgonyVirulenceStack",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:VirulenceStack",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Virulence Stacks:",
+      "name": "heraldOfAgonyVirulenceStack",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Herald of Agony"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Herald of Ash:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Herald of Ash"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "hoaOverkill",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillName": "Herald of Ash",
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "hoaOverkill",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Overkill damage:",
+      "name": "hoaOverkill",
+      "show_all": "configurationTab",
+      "tooltip": "Herald of Ash's base Burning damage is equal to 25% of Overkill damage.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Herald of Ash"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Ice Nova:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Ice Nova of Frostbolts"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:CastOnFrostbolt",
+            "tags": [
+              {
+                "skillName": "Ice Nova of Frostbolts",
+                "type": "SkillName"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Cast on Frostbolt?",
+      "name": "iceNovaCastOnFrostbolt",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Ice Nova of Frostbolts"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Incision Support:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Incision"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "incisionConsumedRecently",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:IncisionConsumedRecently",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Incisions consumed recently:",
+      "name": "incisionConsumedRecently",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Incision"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Inexorable Critical Support:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Inexorable Critical I", "Inexorable Critical II"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "default": 10,
+      "effects": [
+        {
+          "amount": {
+            "input": "SecondsSinceInevitableCrit",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:SecondsSinceInevitableCrit",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "SecondsSinceInevitableCrit",
+            "offset": 0,
+            "scale": 0,
+            "to": 3
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:CritRecently",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "SecondsSinceInevitableCrit",
+            "offset": 0,
+            "scale": 0,
+            "to": 3
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:SkillCritRecently",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of seconds since Inevitable Crit:",
+      "name": "SecondsSinceInevitableCrit",
+      "show_all": "configurationTab",
+      "tooltip": "Also implies you've crit recently if the value is 3s or below",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Inexorable Critical I", "Inexorable Critical II"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Infusion:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Infused Channelling"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:InfusionActive",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is Infusion active?",
+      "name": "infusedChannellingInfusion",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Infused Channelling"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Intensify:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Intensify", "Crackling Lance", "Pinpoint"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "intensifyIntensity",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:Intensity",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Intensity:",
+      "name": "intensifyIntensity",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Intensify", "Crackling Lance", "Pinpoint"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Into the Breach:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Into the Breach"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "default": 10,
+      "effects": [
+        {
+          "amount": {
+            "input": "purpleFlameStacks",
+            "max": 10,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:PurpleFlamesCount",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Purple Flames collected:",
+      "name": "purpleFlameStacks",
+      "show_all": "configurationTab",
+      "tooltip": "Number of Purple Flames of Chayula collected (max 10).",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Into the Breach"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Leylines:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Leylines"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:OnLeyline",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you on a Leyline?",
+      "name": "onLeyline",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Leylines"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Link Skills:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Destructive Link",
+            "Flame Link",
+            "Intuitive Link",
+            "Protective Link",
+            "Soul Link",
+            "Vampiric Link"
+          ]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierLinkedTargets",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:LinkedTargets",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of linked Targets:",
+      "name": "multiplierLinkedTargets",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Destructive Link",
+            "Flame Link",
+            "Intuitive Link",
+            "Protective Link",
+            "Soul Link",
+            "Vampiric Link"
+          ]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:LinkedToMinion",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Linked To Minion?",
+      "name": "linkedToMinion",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Condition:CanLinkToMinions"]
+        },
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Destructive Link",
+            "Flame Link",
+            "Intuitive Link",
+            "Protective Link",
+            "Soul Link",
+            "Vampiric Link"
+          ]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "linkedSourceRate",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "IntuitiveLinkSourceRate",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "float",
+      "label": "Source rate for Intuitive Link",
+      "name": "linkedSourceRate",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Intuitive Link"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "label": "Manabond:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Manabond"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "manabondMissingUnreservedManaPercentage",
+            "max": 100,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillName": "Manabond",
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "ManabondMissingUnreservedManaPercentage",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Missing Unreserved Mana %:",
+      "name": "manabondMissingUnreservedManaPercentage",
+      "show_all": "configurationTab",
+      "tooltip": "Ignores values outside the 0-100 range, defaults to 100% if not specified. \nA more realistic value would be to match your Arcane Cloak spend %.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Manabond"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Meat Shield:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Meat Shield"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:MeatShieldEnemyNearYou",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy near you?",
+      "name": "meatShieldEnemyNearYou",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Meat Shield"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Momentum:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Momentum"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Moved2m",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Moved 2m during Skill use?",
+      "name": "momentumDamage",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["CanPerformSkillWhileMoving"]
+        },
+        {
+          "kind": "ifSkill",
+          "values": ["Momentum"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Stoicism:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Stoicism I", "Stoicism II"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "stoicismSeconds",
+            "offset": 0,
+            "scale": 0
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:UsingStoicism",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "stoicismSeconds",
+            "max": 20,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:StoicismSeconds",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "stoicismSeconds",
+            "offset": 20,
+            "scale": 0
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:StoicismCap",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Seconds building Stoicism:",
+      "name": "stoicismSeconds",
+      "show_all": "configurationTab",
+      "tooltip": "Seconds since last reset. Stoicism I: 1%/s (full 20s). Stoicism II: 2%/s (full 10s).",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Stoicism I", "Stoicism II"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Parry:",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["CanParry"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:ParryActive",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Enemy has Parry Debuff",
+      "name": "parryActive",
+      "show_all": "everywhere",
+      "tooltip": "The Parry debuff grants:\n\tEnemies take 50% more Attack Damage",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["CanParry"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Plague Bearer:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Plague Bearer"]
+        }
+      ]
+    },
+    {
+      "choices": [
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:PlagueBearerIncubating",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Incubating",
+          "value": "INC"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:PlagueBearerInfecting",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Infecting",
+          "value": "INF"
+        }
+      ],
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "State:",
+      "name": "plagueBearerState",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Plague Bearer"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Perforate:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Perforate"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "perforateSpikeOverlap",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:PerforateSpikeOverlap",
+            "tags": [
+              {
+                "includeTransfigured": true,
+                "skillName": "Perforate",
+                "type": "SkillName"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "count",
+      "label": "# of Overlapping Spikes:",
+      "name": "perforateSpikeOverlap",
+      "show_all": "configurationTab",
+      "tooltip": "Affects the DPS of Perforate in Blood Stance.\nMaximum is limited by the number of Spikes of Perforate.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Perforate"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Physical Aegis:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Physical Aegis"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:PhysicalAegisDepleted",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is Physical Aegis depleted?",
+      "name": "physicalAegisDepleted",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Physical Aegis"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Predator:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Predator"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:EnemyHasDeathmark",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy marked with Signal Prey?",
+      "name": "deathmarkDeathmarkActive",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Predator"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Pride:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Pride"]
+        }
+      ]
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Initial effect",
+          "value": "MIN"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:PrideMaxEffect",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Maximum effect",
+          "value": "MAX"
+        }
+      ],
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Pride Aura Effect:",
+      "name": "prideEffect",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Pride", "AzmeriDemonPhysicalDamageAura"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Rage Vortex:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Rage Vortex"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "sacrificedRageCount",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:RageSacrificedStacks",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Amount of Rage Sacrificed (if not maximum):",
+      "name": "sacrificedRageCount",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Rage Vortex"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Raise Spectre:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkillFlag",
+          "values": ["spectre"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "default": true,
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillType": "Buff",
+                "type": "SkillType"
+              },
+              {
+                "partialMatch": true,
+                "skillName": "Spectre",
+                "summonSkill": true,
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "enable",
+              "value": true
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Enable buffs:",
+      "name": "raiseSpectreEnableBuffs",
+      "show_all": "configurationTab",
+      "tooltip": "Enable any buff skills that your spectres have.",
+      "visibility": [
+        {
+          "kind": "ifSkillFlag",
+          "values": ["spectre"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "default": true,
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillType": "AppliesCurse",
+                "type": "SkillType"
+              },
+              {
+                "partialMatch": true,
+                "skillName": "Spectre",
+                "summonSkill": true,
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "enable",
+              "value": true
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Enable curses:",
+      "name": "raiseSpectreEnableCurses",
+      "show_all": "configurationTab",
+      "tooltip": "Enable any curse skills that your spectres have.",
+      "visibility": [
+        {
+          "kind": "ifSkillFlag",
+          "values": ["spectre"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:SummonedSpectreInPast8Sec",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Summoned Spectre in past 8 Seconds?",
+      "name": "conditionSummonedSpectreInPast8Sec",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["SummonedSpectreInPast8Sec"]
+        },
+        {
+          "kind": "ifSkillFlag",
+          "values": ["spectre"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "raiseSpectreBladeVortexBladeCount",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillId": "DemonModularBladeVortexSpectre",
+                "type": "SkillId"
+              }
+            ],
+            "value": {
+              "key": "dpsMultiplier",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "raiseSpectreBladeVortexBladeCount",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillId": "GhostPirateBladeVortexSpectre",
+                "type": "SkillId"
+              }
+            ],
+            "value": {
+              "key": "dpsMultiplier",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Blade Vortex blade count:",
+      "name": "raiseSpectreBladeVortexBladeCount",
+      "show_all": "configurationTab",
+      "tooltip": "Sets the blade count for Blade Vortex skills used by spectres.\nDefault is 1; maximum is 5.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["DemonModularBladeVortexSpectre", "GhostPirateBladeVortexSpectre"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "raiseSpectreKaomFireBeamTotemStage",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:KaomFireBeamTotemStage",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Scorching Ray Totem stage count:",
+      "name": "raiseSpectreKaomFireBeamTotemStage",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["KaomFireBeamTotemSpectre"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillId": "DropBearSummonedRallyingCry",
+                "type": "SkillId"
+              }
+            ],
+            "value": {
+              "key": "enable",
+              "value": true
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Enable Summoned Ursa's Rallying Cry:",
+      "name": "raiseSpectreEnableSummonedUrsaRallyingCry",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["DropBearSummonedRallyingCry"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillId": "AzmeriDualStrikeDemonFireEnrage",
+                "type": "SkillId"
+              }
+            ],
+            "value": {
+              "key": "enable",
+              "value": false
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Disable Slashing Horror's Enrage:",
+      "name": "raiseSpectreEnableSlashingHorrorEnrage",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["AzmeriDualStrikeDemonFireEnrage"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillId": "ABTTAzmeriShepherdSpellDamage",
+                "type": "SkillId"
+              }
+            ],
+            "value": {
+              "key": "enable",
+              "value": false
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Sanguimancer Demon not on Low Life:",
+      "name": "raiseSpectreEnableSanguimancerDemonLowLife",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["ABTTAzmeriShepherdSpellDamage"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Raise Spiders:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Raise Spiders"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "raiseSpidersSpiderCount",
+            "max": 20,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:RaisedSpider",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Spiders:",
+      "name": "raiseSpidersSpiderCount",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Raise Spiders"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Raise Zombie:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["SummonedZombieInPast8Sec"]
+        },
+        {
+          "kind": "ifSkill",
+          "values": ["Raise Zombie"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:SummonedZombieInPast8Sec",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Summoned Zombie in past 8 Seconds?",
+      "name": "conditionSummonedZombieInPast8Sec",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["SummonedZombieInPast8Sec"]
+        },
+        {
+          "kind": "ifSkill",
+          "values": ["Raise Zombie"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:AnimatingLingeringBlades",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you animating Lingering Blades?",
+      "name": "animateWeaponLingeringBlade",
+      "show_all": "configurationTab",
+      "tooltip": "Enables additional damage given to Lingering Blades\nThe exact weapon is unknown but should be similar to Glass Shank",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Animate Weapon"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Rising Tempest:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Rising Tempest"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:DifferentElementalSkillUsedRecently",
+            "tags": [],
+            "value": 1
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Lightning Skill used Recently:",
+      "name": "risingTempestLightning",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Rising Tempest"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:DifferentElementalSkillUsedRecently",
+            "tags": [],
+            "value": 1
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Cold Skill used Recently:",
+      "name": "risingTempestCold",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Rising Tempest"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:DifferentElementalSkillUsedRecently",
+            "tags": [],
+            "value": 1
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Fire Skill used Recently:",
+      "name": "risingTempestFire",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Rising Tempest"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Scavenged Plating:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Scavenged Plating"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "scavengedPlatingStacks",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:ScavengedPlatingStacks",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Scavenged Plating Stacks:",
+      "name": "scavengedPlatingStacks",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Scavenged Plating"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Shrapnel Ballista:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Shrapnel Ballista"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "ShrapnelBallistaProjectileOverlap",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "includeTransfigured": true,
+                "skillName": "Shrapnel Ballista",
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "ShrapnelBallistaProjectileOverlap",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "count",
+      "label": "# of Shotgunning Projectiles:",
+      "name": "ShrapnelBallistaProjectileOverlap",
+      "show_all": "configurationTab",
+      "tooltip": "Maximum is limited by the number of Projectiles., default of 1, if Arrow nova then default of maximum projectiles",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Shrapnel Ballista"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Sigil of Power:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Sigil of Power"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "sigilOfPowerStages",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:SigilOfPowerStage",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Stages:",
+      "name": "sigilOfPowerStages",
+      "placeholder": 1,
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Sigil of Power"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "label": "Siphoning Trap:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Siphoning Trap"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "siphoningTrapAffectedEnemies",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:EnemyAffectedBySiphoningTrap",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "siphoningTrapAffectedEnemies",
+            "offset": 0,
+            "scale": 0
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:SiphoningTrapSiphoning",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Enemies affected:",
+      "name": "siphoningTrapAffectedEnemies",
+      "show_all": "configurationTab",
+      "tooltip": "Sets the number of enemies affected by Siphoning Trap.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Siphoning Trap"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Spearfield:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Spearfield"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:SpearOlderThanHalfSecond",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Spear older than 0.5s?",
+      "name": "conditionOldSpear",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Spearfield"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Spectral Wolf:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Spectral Wolf"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "configSpectralWolfCount",
+            "max": 10,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:SpectralWolfCount",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Active Spectral Wolves:",
+      "name": "configSpectralWolfCount",
+      "show_all": "configurationTab",
+      "tooltip": "Sets the number of active Spectral Wolves.\nThe maximum number of Spectral Wolves is 10.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Spectral Wolf"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Spiraling Conspiracy:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Spiraling Conspiracy"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "configMistRavenCount",
+            "max": 30,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:MistRavenCount",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Active Mist Ravens:",
+      "name": "configMistRavenCount",
+      "show_all": "configurationTab",
+      "tooltip": "Sets the number of active Spiraling Conspiracy.\nThe maximum number of Spiraling Conspiracy is 30.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Spiraling Conspiracy"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Stance Skills:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Blood and Sand",
+            "Flesh and Stone",
+            "Lacerate",
+            "Bladestorm",
+            "Perforate",
+            "Perforate of Duality"
+          ]
+        }
+      ]
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Blood Stance",
+          "value": "BLOOD"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:SandStance",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Sand Stance",
+          "value": "SAND"
+        }
+      ],
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Stance:",
+      "name": "bloodSandStance",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Blood and Sand",
+            "Flesh and Stone",
+            "Lacerate",
+            "Bladestorm",
+            "Perforate",
+            "Perforate of Duality"
+          ]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:ChangedStanceRecently",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Changed Stance recently?",
+      "name": "changedStance",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["ChangedStanceRecently"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Steel Skills:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Splitting Steel of Ammunition",
+            "Shattering Steel of Ammunition",
+            "Lancing Steel",
+            "Shrapnel Ballista of Steel"
+          ]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "shardsConsumed",
+            "max": 12,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:SteelShardConsumed",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Steel Shards consumed:",
+      "name": "shardsConsumed",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Splitting Steel of Ammunition",
+            "Shattering Steel of Ammunition",
+            "Lancing Steel",
+            "Shrapnel Ballista of Steel"
+          ]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "steelWards",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:SteelWardCount",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Steel Wards:",
+      "name": "steelWards",
+      "show_all": "configurationTab",
+      "tooltip": "Steel Wards are gained from using Shattering Steel of Ammunition with at least 2 Steel Shards.\nYou can have up to 6 Steel Wards, and each grants +8% chance to Block Projectile Attack Damage.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Shattering Steel of Ammunition"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Storm Rain:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Storm Rain"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "stormRainBeamOverlap",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillName": "Storm Rain",
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "beamOverlapMultiplier",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Overlapping Beams:",
+      "name": "stormRainBeamOverlap",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Storm Rain"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Storm Rain of the Conduit:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Storm Rain of the Conduit"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "stormRainActiveArrows",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillName": "Storm Rain of the Conduit",
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "activeArrowMultiplier",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Active Arrows:",
+      "name": "stormRainActiveArrows",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Storm Rain of the Conduit"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Summon Companion:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkillFlag",
+          "values": ["summonBeast"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "default": true,
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillType": "Buff",
+                "type": "SkillType"
+              },
+              {
+                "partialMatch": true,
+                "skillName": "Companion",
+                "summonSkill": true,
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "enable",
+              "value": true
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Enable buffs:",
+      "name": "summonCompanionEnableBuffs",
+      "show_all": "configurationTab",
+      "tooltip": "Enable any buff skills that your Companions have.",
+      "visibility": [
+        {
+          "kind": "ifSkillFlag",
+          "values": ["summonBeast"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "default": true,
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillType": "AppliesCurse",
+                "type": "SkillType"
+              },
+              {
+                "partialMatch": true,
+                "skillName": "Companion",
+                "summonSkill": true,
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "enable",
+              "value": true
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Enable curses:",
+      "name": "summonCompanionEnableCurses",
+      "show_all": "configurationTab",
+      "tooltip": "Enable any curse skills that your Companions have.",
+      "visibility": [
+        {
+          "kind": "ifSkillFlag",
+          "values": ["summonBeast"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Summon Elemental Relic:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Elemental Relic"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "default": true,
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillId": "Anger",
+                "type": "SkillId"
+              },
+              {
+                "skillName": "Summon Elemental Relic",
+                "summonSkill": true,
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "enable",
+              "value": true
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Enable Anger Aura:",
+      "name": "summonElementalRelicEnableAngerAura",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Elemental Relic"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "default": true,
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillId": "Hatred",
+                "type": "SkillId"
+              },
+              {
+                "skillName": "Summon Elemental Relic",
+                "summonSkill": true,
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "enable",
+              "value": true
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Enable Hatred Aura:",
+      "name": "summonElementalRelicEnableHatredAura",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Elemental Relic"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "default": true,
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillId": "Wrath",
+                "type": "SkillId"
+              },
+              {
+                "skillName": "Summon Elemental Relic",
+                "summonSkill": true,
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "enable",
+              "value": true
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Enable Wrath Aura:",
+      "name": "summonElementalRelicEnableWrathAura",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Elemental Relic"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Summon Holy Relic:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Holy Relic"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:HolyRelicBoonActive",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Enable Holy Relic's Boon Aura:",
+      "name": "summonHolyRelicEnableHolyRelicBoon",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Holy Relic"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Summon Lightning Golem:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Lightning Golem"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillId": "LightningGolemWrath",
+                "type": "SkillId"
+              }
+            ],
+            "value": {
+              "key": "enable",
+              "value": true
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Enable Wrath Aura:",
+      "name": "summonLightningGolemEnableWrath",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Lightning Golem"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Summon Reaper:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Reaper"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillId": "ReaperConsumeMinionForBuff",
+                "type": "SkillId"
+              }
+            ],
+            "value": {
+              "key": "enable",
+              "value": true
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Reaper Consumed recently?",
+      "name": "summonReaperConsumeRecently",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Reaper"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Thirst for Blood:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Thirst for Blood"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "nearbyBleedingEnemies",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:NearbyBleedingEnemies",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Nearby Bleeding Enemies:",
+      "name": "nearbyBleedingEnemies",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Thirst for Blood"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Tornado Shot:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Tornado Shot"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "tornadoShotSecondaryHitChance",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillName": "Tornado Shot",
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "tornadoShotSecondaryHitChance",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "% chance for second proj to hit:",
+      "name": "tornadoShotSecondaryHitChance",
+      "show_all": "configurationTab",
+      "tooltip": "Override to the percent chance for the secondary projectiles to hit, default of 60% or 80% with helm enchant. (20% per secondary projectile)",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Tornado Shot"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Toxic Rain:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Toxic Rain"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "toxicRainPodOverlap",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "includeTransfigured": true,
+                "skillName": "Toxic Rain",
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "podOverlapMultiplier",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "count",
+      "label": "# of Overlapping Pods:",
+      "name": "toxicRainPodOverlap",
+      "show_all": "configurationTab",
+      "tooltip": "Maximum is limited by the number of Projectiles.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Toxic Rain"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Trauma:",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["HasTrauma"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "traumaStacks",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:TraumaStacks",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Trauma Stacks:",
+      "name": "traumaStacks",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["HasTrauma"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Trinity:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Trinity"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "configResonanceCount",
+            "max": 300,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:ResonanceCount",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Total Resonance Count:",
+      "name": "configResonanceCount",
+      "show_all": "configurationTab",
+      "tooltip": "Sets the total Resonance Count.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Trinity"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Twister:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Twister"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:TwisterCold",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Twister gained Cold Element:",
+      "name": "twisterCold",
+      "show_all": "configurationTab",
+      "tooltip": "Twister has passed over Cold Ground or consumed a Cold Whirlwind.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Twister"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:TwisterFire",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Twister gained Fire Element:",
+      "name": "twisterFire",
+      "show_all": "configurationTab",
+      "tooltip": "Twister has passed over Fire Ground or consumed a Fire Whirlwind.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Twister"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:TwisterLightning",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Twister gained Lightning Element:",
+      "name": "twisterLightning",
+      "show_all": "configurationTab",
+      "tooltip": "Twister has passed over Lightning Ground or consumed a Lightning Whirlwind.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Twister"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Unhinge:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Unhinge"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Insane",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Are you Insane?",
+      "name": "conditionInsane",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["Insane"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:ColdUnravel",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Unravelling Frost",
+          "value": "Cold"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:FireUnravel",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Unravelling Flame",
+          "value": "Fire"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:LightningUnravel",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Unravelling Bolt",
+          "value": "Lightning"
+        }
+      ],
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Acolyte's Unravelling:",
+      "name": "conditionUnravelling",
+      "show_all": "everywhere",
+      "tooltip": "While affected by Unravelling, your Chaos Damage randomly either also contributes to Freeze buildup,\nIgnite chance and magnitude, or Shock chance - changing which it contributes to every two seconds. ",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Unravelling"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Vigilant Strike:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Vigilant Strike"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "default": true,
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "CooldownRecovery",
+            "tags": [
+              {
+                "skillName": "Vigilant Strike",
+                "type": "SkillName"
+              }
+            ],
+            "value": 0
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Bypass CD?",
+      "name": "VigilantStrikeBypassCD",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Vigilant Strike"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Voltaxic Burst:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Voltaxic Burst"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "voltaxicBurstSpellsQueued",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:WhirlwindStages",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Casts currently waiting:",
+      "name": "voltaxicBurstSpellsQueued",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Voltaxic Burst"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Vortex:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Vortex of Projection"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:CastOnFrostbolt",
+            "tags": [
+              {
+                "skillName": "Vortex of Projection",
+                "type": "SkillName"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Cast on Frostbolt?",
+      "name": "vortexCastOnFrostbolt",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Vortex of Projection"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Meta Skills:",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifSkillType",
+          "values": ["Meta"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "monsterPower",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "MonsterPower",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Monster Power:",
+      "name": "monsterPower",
+      "placeholder": 20,
+      "show_all": "everywhere",
+      "tooltip": "Meta Skills gain Energy in proportion to the Power of the enemies involved.\nPower is assumed to be 20, the Power of a Unique enemy, but you can override it here.\n\tEach enemy's Power is its base Power multiplied by a rarity coefficient\n\tBase Power is usually between 0.5 and 3, depending on how strong the monster is\n\tThe rarity coefficient is 1, 2 or 5 for Normal, Magic or Rare enemies\n\tUnique enemies always have 20 Power\n\nThe total Power of a full pack is usually also around 15 to 20, but only if you hit every monster in it.",
+      "visibility": [
+        {
+          "kind": "ifSkillType",
+          "values": ["Meta"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierCharmChargesUsedPerSecond",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:CharmChargesUsedPerSecond",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "float",
+      "label": "Charm Charges used per second:",
+      "name": "multiplierCharmChargesUsedPerSecond",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Cast on Charm Use"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "label": "Warcry Skills:",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["UsesWarcryPower"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierWarcryPower",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "WarcryPower",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Warcry Power:",
+      "name": "multiplierWarcryPower",
+      "show_all": "everywhere",
+      "tooltip": "Power determines how strong your Warcry buffs will be, and is based on the total strength of nearby enemies.\nPower is assumed to be 20 if your target is a Boss, but you can override it here if necessary.\n\tEach Normal enemy grants 1 Power\n\tEach Magic enemy grants 2 Power\n\tEach Rare enemy grants 10 Power\n\tEach Unique enemy grants 20 Power",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["UsesWarcryPower"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Whirlwind Stages:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Whirlwind Lance", "Whirling Slash"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "whirlwindStages",
+            "max": 3,
+            "offset": -1,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:WhirlwindStageAfterFirst",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "whirlwindStages",
+            "max": 4,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:WhirlwindStages",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Whirlwind Stages:",
+      "name": "whirlwindStages",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Whirlwind Lance", "Whirling Slash"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Whirlwind Buffs:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Whirlwind Lance", "Whirling Slash"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:WhirlwindBuffCold",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Chilled",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Whirlwind gained Cold Element:",
+      "name": "whirlwindBuffCold",
+      "show_all": "configurationTab",
+      "tooltip": "Whirlwind has passed over Cold Ground.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Whirlwind Lance", "Whirling Slash"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:WhirlwindBuffFire",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Ignited",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Whirlwind gained Fire Element:",
+      "name": "whirlwindBuffFire",
+      "show_all": "configurationTab",
+      "tooltip": "Whirlwind has passed over Fire Ground.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Whirlwind Lance", "Whirling Slash"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:WhirlwindBuffLightning",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Shocked",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Whirlwind gained Lightning Element:",
+      "name": "whirlwindBuffLightning",
+      "show_all": "configurationTab",
+      "tooltip": "Whirlwind has passed over Lightning Ground.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Whirlwind Lance", "Whirling Slash"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Wind Dancer:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Wind Dancer"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "windDancerStacks",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:WindDancerStacks",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "# of Wind Dancer Stacks:",
+      "name": "windDancerStacks",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Wind Dancer"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Empowered",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is the skill Empowered?",
+      "name": "conditionEmpowered",
+      "show_all": "everywhere",
+      "tooltip": "Skills can be temporarily Empowered by certain buff skills.",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["Empowered"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierWoCExpiredDuration",
+            "max": 100,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:WoCDurationExpired",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "% Wave of Conviction duration expired:",
+      "name": "multiplierWoCExpiredDuration",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifMod",
+          "values": ["WaveOfConvictionDurationDotMulti"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:AbsolutionSkillDamageCountedOnce",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "check",
+      "label": "Absolution: Count skill damage once",
+      "name": "absolutionSkillDamageCountedOnce",
+      "show_all": "configurationTab",
+      "tooltip": "Your Absolution Skill Damage will not be scaled with Count setting.\nBy default it multiplies both minion count and skill hit count which leads to incorrect\nTotal DPS calculation since Absolution cannot inherently shotgun.\nDo not enable if you use Spell Totem support, Spell Cascade support or similar supports",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Absolution"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Molten Shell:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Molten Shell"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "MoltenShellDamageMitigated",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillName": "Molten Shell",
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "MoltenShellDamageMitigated",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Damage mitigated:",
+      "name": "MoltenShellDamageMitigated",
+      "show_all": "configurationTab",
+      "tooltip": "Molten Shell reflects damage to the enemy,\nbased on the amount of damage it has mitigated.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Molten Shell"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Vaal Molten Shell:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Vaal Molten Shell"]
+        }
+      ]
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "VaalMoltenShellDamageMitigated",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "LIST",
+            "name": "SkillData",
+            "tags": [
+              {
+                "skillName": "Molten Shell",
+                "type": "SkillName"
+              }
+            ],
+            "value": {
+              "key": "VaalMoltenShellDamageMitigated",
+              "value": null
+            }
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Damage mitigated:",
+      "name": "VaalMoltenShellDamageMitigated",
+      "show_all": "configurationTab",
+      "tooltip": "Vaal Molten Shell reflects damage to the enemy,\nbased on the amount of damage it has mitigated in the last second.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Vaal Molten Shell"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Multi-part area skills:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Seismic Trap", "Lightning Spire Trap", "Explosive Trap"]
+        }
+      ]
+    },
+    {
+      "choices": [
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "EnemyRadius",
+                "tags": [],
+                "value": 2
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Small",
+          "value": "Small"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "EnemyRadius",
+                "tags": [],
+                "value": 3
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Medium",
+          "value": "Medium"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "EnemyRadius",
+                "tags": [],
+                "value": 5
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Large",
+          "value": "Large"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "BASE",
+                "name": "EnemyRadius",
+                "tags": [],
+                "value": 11
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Huge",
+          "value": "Huge"
+        }
+      ],
+      "default": "Medium",
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "list",
+      "label": "Enemy size preset:",
+      "name": "enemySizePreset",
+      "show_all": "configurationTab",
+      "tooltip": "Configure the radius of an enemy hitbox which is used in calculating some area multi-hitting (shotgunning) effects.\n\nSmall sets the radius to 2.\n\tMost monsters and the players' character are this size.\nMedium sets the radius to 3.\n\tThis is the size of most humanoid bosses (i.e. The Maven; The Shaper; Izaro)\nLarge sets the radius to 5.\n\tThis is the size of some larger bosses (i.e. King Kaom; Vaal Oversoul)\nHuge sets the radius to 11.\n\tThis is the size of some of the largest bosses (i.e. Nucleus of the Maven; Tsoagoth, The Brine King)",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Seismic Trap", "Lightning Spire Trap", "Explosive Trap"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "enemyRadius",
+            "min": 1,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "EnemyRadius",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "include_transfigured": true,
+      "kind": "countAllowZero",
+      "label": "Enemy radius:",
+      "name": "enemyRadius",
+      "show_all": "configurationTab",
+      "tooltip": "Configure the radius of an enemy hitbox to calculate some area overlapping (shotgunning) effects.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Seismic Trap", "Lightning Spire Trap", "Explosive Trap"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "TotalSpectreLife",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "TotalSpectreLife",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Total Spectre Life override:",
+      "name": "TotalSpectreLife",
+      "show_all": "everywhere",
+      "tooltip": "Overrides the automatically calculated total Life of your damageable Spectres that can be taken before yours",
+      "visibility": [
+        {
+          "kind": "ifMod",
+          "values": ["TakenFromSpectresBeforeYou"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "TotalTotemLife",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "TotalTotemLife",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Total Totem Life:",
+      "name": "TotalTotemLife",
+      "show_all": "nowhere",
+      "tooltip": "The total life of your Totems (excluding Vaal Rejuvenation Totem) that can be taken before yours (used by totem mastery)",
+      "visibility": [
+        {
+          "kind": "ifMod",
+          "values": ["TakenFromTotemsBeforeYou"]
+        },
+        {
+          "kind": "ifOption",
+          "values": ["conditionHaveTotem"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "TotalRadianceSentinelLife",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "TotalRadianceSentinelLife",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Total life pool of Sentinel of Radiance",
+      "name": "TotalRadianceSentinelLife",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifMod",
+          "values": ["takenFromRadianceSentinelBeforeYou"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "TotalVaalRejuvenationTotemLife",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "TotalVaalRejuvenationTotemLife",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Total Vaal Rejuvenation Totem Life:",
+      "name": "TotalVaalRejuvenationTotemLife",
+      "show_all": "configurationTab",
+      "tooltip": "The total life of your Vaal Rejuvenation Totems that can be taken before yours",
+      "visibility": [
+        {
+          "kind": "ifMod",
+          "values": ["takenFromVaalRejuvenationTotemsBeforeYou"]
+        },
+        {
+          "kind": "ifSkill",
+          "values": ["Vaal Rejuvenation Totem"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "TotalCompanionLife",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "TotalCompanionLife",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Total Companion Life override:",
+      "name": "TotalCompanionLife",
+      "show_all": "everywhere",
+      "tooltip": "Overrides the automatically calculated total Life of your damageable Companions\nthat can be taken before yours (e.g. Starkonja's Head, Loyalty)",
+      "visibility": [
+        {
+          "kind": "ifMod",
+          "values": ["TakenFromCompanionBeforeYou", "TakenFromCompanionBeforeYouFromDeflected"]
+        }
+      ],
+      "zero_applies": true
+    }
+  ]
+}

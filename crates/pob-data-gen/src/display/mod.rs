@@ -1,8 +1,8 @@
 //! Display lists of upstream: the rows of the stat sidebar (`Modules/BuildDisplayStats.lua`) and
 //! the sections of the Calcs tab (`Modules/CalcSections.lua`).
 //!
-//! The JSON is produced by `tools/data-gen/export_display.sh` from pinned upstream `PoB` data. A
-//! field that the app does not know is an error, so a sync of upstream shows it.
+//! `pob-data-gen export-display` writes the JSON from `data-src/<game>/display.json`, which pobrs
+//! owns. A field that the app does not know is an error, so a sync of upstream shows it.
 
 mod calc_section;
 mod lua_function;
