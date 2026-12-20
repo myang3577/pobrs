@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use pob_core::Game;
-use pob_game_files::{DatTable, GameFiles, SpecSchema};
+use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 
 use super::csd::StatDescriptorTable;
 use super::csd_format::{StatRange, describe_stats, lua_round};
@@ -36,6 +36,7 @@ struct Poe1Tables {
     tincture_by_base: HashMap<usize, usize>,
     attr_reqs: DatTable,
     attr_by_base_id: HashMap<String, usize>,
+    flavour_text: Option<DatTable>,
     extra: Poe1ExtraLookups,
 }
 
@@ -49,6 +50,7 @@ impl Poe1Tables {
         };
         let attr_reqs = read_table(files, schema, Game::Poe1, "ComponentAttributeRequirements")?;
         let attr_by_base_id = index_by_str(&attr_reqs, "BaseItemType")?;
+        let flavour_text = read_optional_table(files, schema, Game::Poe1, "FlavourText")?;
         let extra = Poe1ExtraLookups::load(files, schema, &common.base_items)?;
         Ok(Self {
             common,
@@ -56,6 +58,7 @@ impl Poe1Tables {
             tincture_by_base,
             attr_reqs,
             attr_by_base_id,
+            flavour_text,
             extra,
         })
     }
@@ -142,6 +145,7 @@ impl BaseEmitter for Poe1Emitter<'_> {
         base.armor = armor;
         base.flask = flask;
         base.tincture = tincture;
+        base.flavour_text = read_flavour_text(tables, row)?;
         Ok(Some((key, base)))
     }
 }
@@ -329,4 +333,86 @@ fn read_attr_reqs(tables: &Poe1Tables, base_id: &str) -> Result<(u32, u32, u32),
         u32::try_from(col_int(attr, "Dex")?.max(0)).unwrap_or(0),
         u32::try_from(col_int(attr, "Int")?.max(0)).unwrap_or(0),
     ))
+}
+
+fn read_flavour_text(tables: &Poe1Tables, row: DatRow<'_>) -> Result<Vec<String>, String> {
+    let Some(flavour_table) = tables.flavour_text.as_ref() else {
+        return Ok(Vec::new());
+    };
+    let Some(flavour_row) = col_key(row, "FlavourTextKey")?.and_then(|key| flavour_table.row(key))
+    else {
+        return Ok(Vec::new());
+    };
+    let raw = col_str(flavour_row, "Text")?;
+    Ok(clean_and_split_flavour_text(&raw))
+}
+
+/// Ports upstream `bases.lua` `cleanAndSplit` for `FlavourText.Text`.
+fn clean_and_split_flavour_text(raw: &str) -> Vec<String> {
+    let normalized = raw.replace("\r\n", "\n").replace("<default>", "\n^8");
+    let mut lines: Vec<String> = Vec::new();
+    for part in normalized.split('\n') {
+        let trimmed = part.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let cleaned = strip_angle_tags(&unwrap_braces(trimmed));
+        let line = cleaned.trim();
+        if line.starts_with("^8") && lines.last().is_none_or(|prev| !prev.is_empty()) {
+            lines.push(String::new());
+        }
+        if !line.is_empty() {
+            lines.push(line.to_owned());
+        }
+    }
+    lines
+}
+
+fn unwrap_braces(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        let after_open = &rest[open + 1..];
+        if let Some(close) = after_open.find('}') {
+            out.push_str(&after_open[..close]);
+            rest = &after_open[close + 1..];
+        } else {
+            out.push('{');
+            rest = after_open;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn strip_angle_tags(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(open) = rest.find("<<") {
+        out.push_str(&rest[..open]);
+        let after_open = &rest[open + 2..];
+        if let Some(close) = after_open.find(">>") {
+            rest = &after_open[close + 2..];
+        } else {
+            out.push_str("<<");
+            rest = after_open;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cleans_and_splits_flavour_text_like_upstream() {
+        let raw = "  {First} <<skip>> line \r\n\r\n<default>Note line\n  <<only>>  ";
+        assert_eq!(
+            clean_and_split_flavour_text(raw),
+            vec!["First  line", "", "^8Note line"]
+        );
+    }
 }

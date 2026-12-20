@@ -161,6 +161,35 @@ fn a_branch_that_changes_a_pin_lists_the_new_entries_by_cause() -> TestResult {
 }
 
 #[test]
+fn a_branch_that_changes_client_build_or_extracted_tables_can_add_entries() -> TestResult {
+    let fixture = Fixture::new("check-client-pin", "")?;
+    let id = fixture.fail_case()?;
+    fixture.write_ledger(&format!("{id}\n"))?;
+    fixture.write(
+        "docs/upstream-pins.toml",
+        "[poe1]\nrepo = \"r\"\ncommit = \"test\"\nclient_build = 333804\n\n\
+         [poe2]\nrepo = \"r\"\ncommit = \"test\"\nclient_build = 334416\n\n\
+         [parity]\nrepo = \"r\"\ncommit = \"a\"\n",
+    )?;
+    let outcome = fixture.check()?;
+    assert!(outcome.success, "{}", outcome.text);
+    commit(&fixture.options.repository)?;
+    fixture.set_origin_main()?;
+
+    // Switching a table into extracted_tables also counts as a pin change.
+    fixture.write(
+        "docs/upstream-pins.toml",
+        "[poe1]\nrepo = \"r\"\ncommit = \"test\"\nclient_build = 333804\n\
+         extracted_tables = [\"bases\"]\n\n\
+         [poe2]\nrepo = \"r\"\ncommit = \"test\"\nclient_build = 334416\n\n\
+         [parity]\nrepo = \"r\"\ncommit = \"a\"\n",
+    )?;
+    let outcome = fixture.check()?;
+    assert!(outcome.success, "{}", outcome.text);
+    Ok(())
+}
+
+#[test]
 fn a_branch_can_remove_a_ledger_entry() -> TestResult {
     let id = case_id(Game::Poe1);
     let fixture = Fixture::new("check-removed", &format!("{id}\n"))?;

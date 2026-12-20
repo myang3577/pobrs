@@ -31,7 +31,7 @@ Rules:
 - CI runs `repoctl check`. It must pass before merge.
 - Run `task parity` before a PR that changes an engine, a parser, or the data. CI does not run it.
   See `docs/parity.md`. A PR can only remove entries of `crates/pob-parity/ledger`, unless it
-  changes the pins.
+  changes a pin (`commit`, `client_build`, or `extracted_tables`) in `docs/upstream-pins.toml`.
 
 ## Architecture and Parity Boundaries
 

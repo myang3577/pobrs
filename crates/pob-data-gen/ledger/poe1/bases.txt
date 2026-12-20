@@ -1,0 +1,328 @@
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Adherent's Crown
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Al-Hezmin's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Ancestor's Club
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Arachnid Egg Sac
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Arachnid Fangs
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Arachnid Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Aristocrat's Torso
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Armoured Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Artificial Appendage
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Bandit Rogue's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Bandit Warrior's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Bandit Witch's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Baran's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Bat's Wings
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Bear Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Blackened Lungs
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Blackguard's Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Blazing Skull
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Bloodied Arm
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Boar Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Bonestalker's Ribcage
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Broken Bust
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Brute's Arm
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Calcified Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Captain's Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Carved Haunches
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Champion's Banner
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Chaos Golem's Core
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Charred Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Chimera's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Chimeral Eye
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Chitinous Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Coagulated Essence
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Cobra Tail
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Conjoined Hound Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Constrictor's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Construct's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Corrupted Carapace
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Coven Queen's Crown
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Crescent Blade
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Crustacean's Claw
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Cutthroat's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Defaced Bust
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Desert Queen's Crown
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Desert Sword
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Despot's Fist
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Dessicated Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Devourer's Antenna
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Diseased Wing
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Distended Stomach
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Drox's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Eater of Worlds' Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Elder's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Elemental Essence
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Engorged Eye
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Enslaver's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Eradicator's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Flaming Furnace
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Flaming Goat Hoof
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Flaming Ribbon
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Flayed Arm
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Flayed Visage
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Flesh-fused Lantern
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Galvanic Tentacle
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Gargantuan Claws
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Gelid Fangs
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Gemling Torso
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/General's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Ghostly Claw
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Gladiator's Heart
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Goatman's Horn
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Golden Ankh
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Golemic Stone
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Hag's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Hag's Stomach
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Hallowed Descry
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Heretical Tome
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Hollowed Skull
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Hydra's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Incarnation of Dread's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Incarnation of Fear's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Incarnation of Neglect's Cube
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Infected Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Infested Torso
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Inquisitor's Claw
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Inquisitor's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Justicar's Helm
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/King Crab's Claw
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Lion's Claws
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Lithic Haunches
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Lunar Bow
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Mariner's Tricorne
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Maven's Orrery
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Minotaur's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Molten Core
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Necromancer's Mask
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Nightmarish Book of Depravity
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Nightmarish Core of the Unbreakable
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Nightmarish Head of Uhtred
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Nightmarish Wings of Catarina
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Nightmarish Wings of Lycia
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Noble's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Ornate Torso
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Osseous Scythe
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Osseous Talon
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Overseer's Whip
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Phoenix's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Pit Fighter's Helm
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Poacher's Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Pocked Arm
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Pocked Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Primate Foot
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Prosthetic Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Purifier's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Ravenous Skull
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Resplendent Sceptre
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Scarecrow's Pitchfork
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Scholar's Arm
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Scholar's Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Scorched Arm
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Scorpion Stinger
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Scout's Bow
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Sea Witch's Tentacle
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Searing Exarch's Descry
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Severed Rhoa Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Severed Scythe-hand
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Severed Stinger
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Shaper's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Siren's Tentacle
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Sirus' Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Skeletal Archer's Arm
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Skeletal Beast Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Skeletal Tail
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Skeletal Warrior's Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Skeleton Wheel
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Smouldering Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Smuggler's Hand
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Solar Shield
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Soldier's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Spectral Hood
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Spider Queen's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Spiked Carapace
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Spined Claws
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Stag Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Statue Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Sun-bleached Breastplate
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Swordmaster's Blade
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Templar Banner
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Templar Skull
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Terrifying Maw
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Thaumaturge's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Totemic Visage
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Ursine Flesh
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Vaal Appendage
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Venarius' Scripture
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Vendigo Claws
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Veritania's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Voidbearer's Leg
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Voltaic Apparatus
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Voltaic Skull
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Vulture's Gut
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Warden's Arm
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Witch's Head
+# Upstream GGPKData.lua omits Metadata/Items/Viscera/VisceraBase.it from itFiles, missing the inherited default tag
+poe1/bases/Wraith Claws

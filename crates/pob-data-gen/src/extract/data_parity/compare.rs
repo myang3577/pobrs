@@ -139,6 +139,12 @@ fn diff_base_fields(ext: &BaseItemDef, up: &BaseItemDef) -> Vec<FieldDiff> {
     diff_flask(&mut diffs, "flask", ext.flask.as_ref(), up.flask.as_ref());
     diff_flask(&mut diffs, "charm", ext.charm.as_ref(), up.charm.as_ref());
     diff_tincture(&mut diffs, ext.tincture.as_ref(), up.tincture.as_ref());
+    cmp_eq(
+        &mut diffs,
+        "flavour_text",
+        &ext.flavour_text,
+        &up.flavour_text,
+    );
     diffs
 }
 

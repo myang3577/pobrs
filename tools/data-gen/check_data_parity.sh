@@ -38,6 +38,10 @@ find_pinned_repo() {
 POB1_REPO="$(find_pinned_repo poe1 "${POB1_DIR:-}" PathOfBuilding || true)"
 POB2_REPO="$(find_pinned_repo poe2 "${POB2_DIR:-}" PathOfBuilding-PoE2 || true)"
 
+if [[ -z "$POB1_REPO" ]]; then
+  echo "ERROR: could not find PathOfBuilding at pinned commit $(read_pin poe1 commit) (set POB1_DIR)" >&2
+  exit 1
+fi
 if [[ -z "$POB2_REPO" ]]; then
   echo "ERROR: could not find PathOfBuilding-PoE2 at pinned commit $(read_pin poe2 commit) (set POB2_DIR)" >&2
   exit 1
@@ -55,12 +59,11 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 check_game() {
-  local game="$1" repo="$2" install="$3" allow_unfinished="$4"
-  local client_build upstream_json err_file
+  local game="$1" repo="$2" install="$3"
+  local client_build upstream_json
   client_build="$(read_pin "$game" client_build)"
   check_pinned_checkout "$game" "$repo"
   upstream_json="$TMP_DIR/${game}-upstream-bases.json"
-  err_file="$TMP_DIR/${game}-err.txt"
 
   docker run --rm \
     --network none \
@@ -74,22 +77,9 @@ check_game() {
     "$IMAGE" \
     luajit /tools/export_upstream_bases.lua
 
-  if "$DATA_GEN_BIN" data-parity "$game" "$install" "$repo/src/Export/spec.lua" \
-    "$client_build" "$upstream_json" "$LEDGER_DIR" "$REPO_ROOT" 2>"$err_file"; then
-    return 0
-  fi
-  if [[ "$allow_unfinished" == "true" ]] && grep -q "has not finished its update" "$err_file"; then
-    echo "NOTE: $game skipped ($(cat "$err_file"))" >&2
-    return 0
-  fi
-  cat "$err_file" >&2
-  return 1
+  "$DATA_GEN_BIN" data-parity "$game" "$install" "$repo/src/Export/spec.lua" \
+    "$client_build" "$upstream_json" "$LEDGER_DIR" "$REPO_ROOT"
 }
 
-check_game poe2 "$POB2_REPO" "$POE2_INSTALL" false
-
-if [[ -n "$POB1_REPO" && -e "$POE1_INSTALL" ]]; then
-  check_game poe1 "$POB1_REPO" "$POE1_INSTALL" true
-else
-  echo "NOTE: poe1 skipped (install or pinned PathOfBuilding checkout unavailable)" >&2
-fi
+check_game poe1 "$POB1_REPO" "$POE1_INSTALL"
+check_game poe2 "$POB2_REPO" "$POE2_INSTALL"

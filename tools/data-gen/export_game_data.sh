@@ -14,9 +14,10 @@ IMAGE="pobrs-lua-parity:latest"
 GAME="${1:-}"
 POB_REPO_RAW="${2:-}"
 OUT_DIR_RAW="${3:-}"
+INSTALL="${4:-}"
 
-if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" ]]; then
-  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir>" >&2
+if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" || -z "$INSTALL" ]]; then
+  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir> <Content.ggpk or Steam folder>" >&2
   exit 2
 fi
 
@@ -98,10 +99,11 @@ if [[ "$GAME" == "poe1" ]]; then
   done
 fi
 
-# export_game_data.lua does not emit runes or uniques, so merge them on every export.
+# export_game_data.lua does not emit runes or uniques, and bases come from the local game install.
 if [[ "$GAME" == "poe2" ]]; then
   "$DATA_GEN_BIN" merge-runes "$OUT_DIR/$OUT_NAME" "$POB_REPO/src/Data/ModRunes.lua"
 fi
 "$DATA_GEN_BIN" merge-uniques "$OUT_DIR/$OUT_NAME" "$UNIQUES_DIR/uniques.json"
+"$SCRIPT_DIR/export_bases.sh" "$GAME" "$POB_REPO" "$INSTALL" "$OUT_DIR"
 
 echo "Wrote $OUT_DIR/$OUT_NAME" >&2

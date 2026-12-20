@@ -176,6 +176,7 @@ local function encode_base(key, base)
 		{ "flask", opt(base.flask, encode_flask) },
 		{ "charm", opt(base.charm, encode_flask) },
 		{ "tincture", opt(base.tincture, encode_tincture) },
+		{ "flavour_text", base.flavourText and array(base.flavourText, str) or nil },
 	})
 end
 
