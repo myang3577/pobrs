@@ -11,8 +11,8 @@ use pob_session::views::items::database::{
 use rubigo::{TextInput, TextInputEvent};
 use std::collections::HashMap;
 
-use super::super::choice::{self, Choice};
 use super::super::hover::BoundsCell;
+use super::super::select::choice::{self, Choice};
 use super::DatabaseBrowser;
 use crate::tabs::tree::toolbar::power_stats::item_sort_stats;
 

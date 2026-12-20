@@ -8,6 +8,7 @@ mod calc {
     mod dot;
     mod fixtures;
     mod items {
+        mod card;
         mod equipment;
         mod rings;
     }

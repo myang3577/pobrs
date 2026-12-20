@@ -27,6 +27,8 @@ pub struct CrucibleOption {
     pub id: String,
     /// Modifier lines and tier, as shown in the selector.
     pub label: String,
+    /// Modifier lines.
+    pub lines: Vec<String>,
 }
 
 /// The options and saved choice of one Crucible node.
@@ -178,6 +180,7 @@ fn nodes_for(
                 .push(CrucibleOption {
                     id: modifier.id.clone(),
                     label: label.clone(),
+                    lines: lines.clone(),
                 });
         }
     }

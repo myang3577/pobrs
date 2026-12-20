@@ -1,7 +1,8 @@
-//! The computed card and the stat changes of a hovered or shown item, fetched on the background
-//! executor after a short delay, so that a pointer that moves over a list does not calculate each
-//! row.
+//! The computed card, the stat changes, and the granted skills of a hovered or shown item,
+//! fetched on the background executor after a short delay, so that a pointer that moves over a
+//! list does not calculate each row.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use gpui::{AsyncApp, Context, Entity, Task};
@@ -11,6 +12,7 @@ use pob_session::{BuildSession, SessionError};
 
 use super::ItemDiffSection;
 use crate::session::SessionController;
+use crate::widgets::gem_tooltip::{GemTooltipState, load_skill_tooltip};
 
 /// Delay before the card of an item outside the build is calculated.
 const CARD_DELAY: Duration = Duration::from_millis(100);
@@ -98,6 +100,8 @@ pub struct ItemPreview {
     diffs: Vec<ItemDiffSection>,
     card_task: Option<Task<()>>,
     diff_task: Option<Task<()>>,
+    /// Gem tooltips of the granted skills, by skill ID and level.
+    skill_tooltips: BTreeMap<(String, u32), GemTooltipState>,
 }
 
 impl ItemPreview {
@@ -124,6 +128,25 @@ impl ItemPreview {
         }
     }
 
+    /// The gem tooltips of the skills that the shown item grants, in card order. A tooltip that
+    /// is not there yet is loading.
+    #[must_use]
+    pub fn skills(&self) -> Vec<(String, GemTooltipState)> {
+        self.card().map_or_default(|card| {
+            card.granted_skills
+                .iter()
+                .map(|skill| {
+                    let key = (skill.skill_id.clone(), skill.level);
+                    let state = self.skill_tooltips.get(&key).cloned();
+                    (
+                        skill.skill_id.clone(),
+                        state.unwrap_or(GemTooltipState::Loading),
+                    )
+                })
+                .collect()
+        })
+    }
+
     /// Shows `target`, or nothing. The same target at the same build revision keeps its results;
     /// a new build revision calculates its stat changes again. `access` finds this preview in the
     /// view `V` that owns it.
@@ -140,6 +163,9 @@ impl ItemPreview {
         if same_item && self.revision == revision && self.show_diffs == show_diffs {
             return;
         }
+        if self.revision != revision {
+            self.skill_tooltips.clear();
+        }
         if !same_item {
             self.card = None;
             self.card_task = None;
@@ -147,6 +173,7 @@ impl ItemPreview {
             self.target = target.cloned();
             self.fetch_card((session, access), cx);
         }
+        self.fetch_skills((session, access), cx);
         self.revision = revision;
         self.show_diffs = show_diffs;
         self.diff_task = None;
@@ -184,10 +211,39 @@ impl ItemPreview {
                     .is_some_and(|target| target.raw == raw)
                 {
                     preview.card = Some(card);
+                    preview.fetch_skills((&session, access), cx);
                     cx.notify();
                 }
             });
         }));
+    }
+
+    /// Loads the gem tooltips of the skills of the card that are not there yet.
+    fn fetch_skills<V: 'static>(&mut self, (session, access): Owner<'_, V>, cx: &mut Context<V>) {
+        let Some(card) = self.card() else {
+            return;
+        };
+        let game = session.read(cx).active_game();
+        let missing: Vec<(String, u32)> = card
+            .granted_skills
+            .iter()
+            .map(|skill| (skill.skill_id.clone(), skill.level))
+            .filter(|key| !self.skill_tooltips.contains_key(key))
+            .collect();
+        for key in missing {
+            self.skill_tooltips
+                .insert(key.clone(), GemTooltipState::Loading);
+            let (skill_id, level) = key.clone();
+            let task = load_skill_tooltip(session, game, skill_id, level, cx);
+            cx.spawn(async move |view, cx| {
+                let state = task.await;
+                let _ = view.update(cx, |view, cx| {
+                    access(view).skill_tooltips.insert(key, state);
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
     }
 
     fn fetch_diffs<V: 'static>(&mut self, (session, access): Owner<'_, V>, cx: &mut Context<V>) {

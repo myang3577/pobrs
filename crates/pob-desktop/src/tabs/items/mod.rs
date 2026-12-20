@@ -3,7 +3,6 @@
 //! `ItemsTab`.
 
 mod actions;
-mod choice;
 mod clipboard;
 mod confirm;
 mod controls;
@@ -14,6 +13,7 @@ mod drag;
 mod hover;
 mod layout;
 mod pool;
+mod select;
 mod shared;
 mod slots;
 

@@ -27,8 +27,8 @@ use super::{
     dialog_body, dialog_error, dialog_select, item_modal, load, muted,
 };
 use crate::session::SessionController;
-use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
+use crate::tabs::items::select::choice::Choice;
 use crate::tabs::tree::TreeTab;
 use crate::widgets::passive_tooltip::RecipeIngredient;
 

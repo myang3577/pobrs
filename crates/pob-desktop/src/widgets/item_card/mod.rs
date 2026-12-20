@@ -8,6 +8,7 @@
 mod diffs;
 mod floating;
 mod header;
+mod lines;
 mod preview;
 mod sections;
 
@@ -20,6 +21,7 @@ use gpui::{
 };
 use pob_core::item::card::ItemCard;
 use pob_data_gen::assets::GameAssetManifest;
+use pob_session::views::BuildView;
 use pob_session::views::items::card::{ItemArtRarity, ItemDisplay, ItemRarity, ResolvedBase};
 use rubigo::Theme;
 
@@ -27,6 +29,8 @@ pub use self::diffs::ItemDiffSection;
 pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
 pub use self::preview::{ItemPreview, PreviewTarget};
+use self::sections::CardExtras;
+use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 
 /// Card text size (`13px`).
 const CARD_TEXT: f32 = 13.;
@@ -53,6 +57,18 @@ pub fn rarity_color(rarity: ItemRarity, art: ItemArtRarity) -> Hsla {
     }
 }
 
+/// The `[Str, Dex, Int]` that the jewel in the tree socket `socket` of `build` counts in its
+/// radius, for the `Attributes in Radius:` line of its card.
+#[must_use]
+pub fn socket_radius_attributes(build: &BuildView, socket: u32) -> Option<[Option<f64>; 3]> {
+    build
+        .tree_annotations
+        .radius_attributes
+        .iter()
+        .find(|attributes| attributes.socket_id == socket)
+        .map(|attributes| attributes.values)
+}
+
 /// The color of an item name in an item list: the color of its rarity.
 #[must_use]
 pub fn item_name_color(raw: &str) -> Hsla {
@@ -73,6 +89,8 @@ pub struct ItemCardView {
     manifest: Option<Arc<GameAssetManifest>>,
     toggle: Option<LineToggle>,
     bordered: bool,
+    extras: CardExtras,
+    skills: Vec<(String, GemTooltipState)>,
 }
 
 impl ItemCardView {
@@ -88,7 +106,27 @@ impl ItemCardView {
             manifest: None,
             toggle: None,
             bordered: true,
+            extras: CardExtras::default(),
+            skills: Vec::new(),
         }
+    }
+
+    /// Shows the database lines of the item: its variant, league, source, and upgrades.
+    pub const fn database(mut self, database: bool) -> Self {
+        self.extras.database = database;
+        self
+    }
+
+    /// The `[Str, Dex, Int]` that the jewel counts in the radius of its tree socket.
+    pub const fn radius_attributes(mut self, values: Option<[Option<f64>; 3]>) -> Self {
+        self.extras.radius = values;
+        self
+    }
+
+    /// The gem tooltips of the skills that the item grants, which show beside the card.
+    pub fn skills(mut self, skills: Vec<(String, GemTooltipState)>) -> Self {
+        self.skills = skills;
+        self
     }
 
     /// The element ID of the card. Cards with line toggles need a unique one.
@@ -164,7 +202,8 @@ impl RenderOnce for ItemCardView {
         let has_art = art.header.is_some();
         let mut parts: Vec<AnyElement> = vec![header::render(&display, art.header.as_ref(), color)];
         let separator = || art.separator.clone().map(header::separator);
-        let blocks = sections::blocks(&display, &self.id, self.toggle.as_ref(), theme);
+        let line_toggle = (&self.id, self.toggle.as_ref());
+        let blocks = sections::blocks(&display, line_toggle, self.extras, theme);
         for content in blocks {
             parts.extend(separator());
             parts.push(block(has_art, color).child(content).into_any_element());
@@ -173,7 +212,8 @@ impl RenderOnce for ItemCardView {
             parts.extend(separator());
             parts.push(block(has_art, color).child(diffs).into_any_element());
         }
-        div()
+        let skills = granted_skills_panel(&self.skills, theme);
+        let card = div()
             .id(self.id)
             .flex()
             .flex_col()
@@ -187,6 +227,16 @@ impl RenderOnce for ItemCardView {
             .when(self.bordered, |el| el.border_1().border_color(color))
             .when(has_art, |el| el.pb(px(8.)).overflow_hidden())
             .when(!has_art, |el| el.px(px(12.)).py(px(8.)))
-            .children(parts)
+            .children(parts);
+        match skills {
+            Some(skills) => div()
+                .flex()
+                .items_start()
+                .gap(px(5.))
+                .child(card)
+                .child(skills)
+                .into_any_element(),
+            None => card.into_any_element(),
+        }
     }
 }

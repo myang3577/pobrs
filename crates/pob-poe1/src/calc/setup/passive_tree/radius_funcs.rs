@@ -42,6 +42,9 @@ pub(super) enum Func {
     UnallocatedBonuses(NodeKind),
     /// Adds `PassiveSkillEffect` INC to the non-keystone nodes in radius, or only to tattoos.
     PassiveEffect { inc: f64, tattoos_only: bool },
+    /// Counts the attributes of the allocated nodes in radius of a jewel without another function
+    /// (the default function of `CalcSetup.lua`). It changes nothing.
+    Tally,
 }
 
 /// Arguments of `getSimpleConv`.
@@ -72,6 +75,7 @@ impl Func {
     pub(super) const fn kind(&self) -> Kind {
         match self {
             Self::PerStat(per) if !per.unallocated => Kind::SelfAllocated,
+            Self::Tally => Kind::SelfAllocated,
             Self::PerStat(_) | Self::UnallocatedBonuses(_) => Kind::SelfUnallocated,
             Self::Threshold { .. } => Kind::Threshold,
             Self::Grant { .. }

@@ -197,6 +197,17 @@ pub(crate) fn sorceress_class() -> Value {
         "base_str": 7, "base_dex": 7, "base_int": 15 })
 }
 
+/// A Silver Charm item base.
+pub(crate) fn silver_charm() -> Value {
+    json!({
+        "implicit_mod_types": [],
+        "name": "Silver Charm", "item_type": "Charm", "tags": [], "req_level": 12,
+        "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
+        "charm": { "life": 0.0, "mana": 0.0, "duration": 4.0, "charges_used": 20.0,
+                   "charges_max": 20.0, "buff": [] }
+    })
+}
+
 /// A life flask item base.
 pub(crate) fn life_flask() -> Value {
     json!({

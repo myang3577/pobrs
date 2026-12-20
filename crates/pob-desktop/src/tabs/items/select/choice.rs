@@ -3,7 +3,7 @@
 use gpui::{App, AppContext, Context, Div, Entity, SharedString, Subscription};
 use rubigo::{Select, SelectEntry, SelectEvent};
 
-use super::hover::tagged;
+use super::super::hover::tagged;
 
 /// A [`Select`] and the value of each of its options.
 pub(crate) struct Choice<T> {

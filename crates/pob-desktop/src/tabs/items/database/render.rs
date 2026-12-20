@@ -436,7 +436,9 @@ impl DatabaseBrowser {
             .id("db-hover-card")
             .manifest(manifest)
             .ranges(picker.kind == DatabaseKind::Unique)
-            .diffs(self.preview.diffs());
+            .database(true)
+            .diffs(self.preview.diffs())
+            .skills(self.preview.skills());
         if let Some((base_name, base_lines)) = &target.base {
             card = card.base(base_name.clone(), base_lines.clone());
         }

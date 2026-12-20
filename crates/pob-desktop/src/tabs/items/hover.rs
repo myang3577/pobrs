@@ -191,7 +191,8 @@ impl ItemsTab {
         let mut card = ItemCardView::new(target.raw.clone(), preview.card().cloned())
             .id("items-hover-card")
             .manifest(self.manifest(cx))
-            .diffs(preview.diffs());
+            .diffs(preview.diffs())
+            .skills(preview.skills());
         if let Some((base_name, base_lines)) = &target.base {
             card = card.base(base_name.clone(), base_lines.clone());
         }
