@@ -2,6 +2,7 @@
 //! tree window, and the shell parts (guard, title, Save As, `PoE` 2 empty state).
 
 mod home;
+mod links;
 mod window;
 
 use gpui::{Entity, Modifiers, VisualTestContext};

@@ -29,6 +29,7 @@ pub(super) enum PendingGuard {
     Import(ImportRequest),
     NewAtlasTree,
     LoadAtlasTree(String),
+    ImportAtlasLink(String),
 }
 
 impl PendingGuard {
@@ -37,7 +38,9 @@ impl PendingGuard {
     pub(super) const fn tools(&self) -> &'static [ToolId] {
         match self {
             Self::CloseWindow(_) | Self::QuitApp(_) => &ToolId::ALL,
-            Self::NewAtlasTree | Self::LoadAtlasTree(_) => &[ToolId::Atlas],
+            Self::NewAtlasTree | Self::LoadAtlasTree(_) | Self::ImportAtlasLink(_) => {
+                &[ToolId::Atlas]
+            }
             Self::SwitchGame(_)
             | Self::NewBuild(_)
             | Self::CloseBuild(_)
@@ -137,8 +140,10 @@ impl DesktopApp {
                 | PendingGuard::ImportFile(_)
                 | PendingGuard::Import(_)
                 | PendingGuard::NewAtlasTree
-                | PendingGuard::LoadAtlasTree(_) => {}
+                | PendingGuard::LoadAtlasTree(_)
+                | PendingGuard::ImportAtlasLink(_) => {}
             }
+            self.tab_focus = Some(self.default_focus_handle(cx));
             cx.notify();
         }
     }
@@ -298,6 +303,7 @@ impl DesktopApp {
             }
             PendingGuard::NewAtlasTree => self.new_atlas_tree(window, cx),
             PendingGuard::LoadAtlasTree(path) => self.load_atlas_tree(path, window, cx),
+            PendingGuard::ImportAtlasLink(link) => self.import_atlas_link(&link, window, cx),
         }
         cx.notify();
     }
