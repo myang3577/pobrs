@@ -1,7 +1,10 @@
-//! Tests for the `uniques` table of a game data bundle.
+//! Tests for the `uniques` and `flavour_text` tables of a game data bundle, and the flavour text of
+//! bases.
 
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::json;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 #[test]
 fn bundle_holds_its_uniques() -> Result<(), serde_json::Error> {
@@ -16,5 +19,64 @@ fn bundle_holds_its_uniques() -> Result<(), serde_json::Error> {
     assert_eq!(with.uniques.len(), 1);
     assert_eq!(with.viscera.len(), 1);
     assert_eq!(with.viscera[0].name, "Lesser Scorched Arm");
+    Ok(())
+}
+
+fn flavour_bundle(
+    game: &str,
+    base: &serde_json::Value,
+) -> Result<GameDataBundle, serde_json::Error> {
+    let flavour =
+        |id: &str, name: &str, text: &[&str]| json!({"id": id, "name": name, "text": text});
+    let tables = json!({
+        "game": game, "upstream_commit": "test",
+        "bases": [base],
+        "flavour_text": [
+            flavour("UniqueJewel165", "Grand Spectrum", &["A wellspring of vitality bubbling from within."]),
+            flavour("UniqueRing2", "Kaom's Way", &["A token from the sea"]),
+            flavour("UniqueJewel166", "Grand Spectrum", &["A mountain fortress safe from the storm."]),
+        ],
+    });
+    serde_json::from_value(pob_fixtures::complete_game_data(tables))
+}
+
+fn base(name: &str) -> serde_json::Value {
+    json!({"name": name, "item_type": "Amulet", "tags": [], "implicit_mod_types": [],
+        "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "granted_skills_have_no_reservation": false})
+}
+
+#[test]
+fn the_flavour_texts_of_a_name_keep_the_upstream_order() -> TestResult {
+    for game in ["poe1", "poe2"] {
+        let data = flavour_bundle(game, &base("Amber Amulet"))?;
+        let ids: Vec<_> = data
+            .flavour_texts("Grand Spectrum")
+            .map(|entry| entry.id.as_str())
+            .collect();
+        assert_eq!(ids, ["UniqueJewel165", "UniqueJewel166"], "{game}");
+        assert_eq!(data.flavour_texts("Missing").count(), 0, "{game}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_base_has_flavour_text_only_when_the_export_writes_it() -> TestResult {
+    let mut talisman = base("Black Maw Talisman");
+    talisman["flavour_text"] =
+        json!(["\"I know where we found our belief in", "the First Ones.\""]);
+    let data = flavour_bundle("poe1", &talisman)?;
+    let lines = data
+        .base_by_name("Black Maw Talisman")
+        .map(|base| &base.flavour_text);
+    assert_eq!(lines.map(Vec::len), Some(2));
+
+    let data = flavour_bundle("poe1", &base("Amber Amulet"))?;
+    let lines = data
+        .base_by_name("Amber Amulet")
+        .map(|base| &base.flavour_text);
+    assert_eq!(lines, Some(&Vec::new()));
+    let saved = serde_json::to_value(data.base_by_name("Amber Amulet").ok_or("no base")?)?;
+    assert!(saved.get("flavour_text").is_none());
     Ok(())
 }

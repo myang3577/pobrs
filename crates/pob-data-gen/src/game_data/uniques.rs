@@ -1,7 +1,9 @@
-//! Unique items and rare item templates of a game data bundle (`data.uniques` and `data.rares`
-//! upstream).
+//! Unique items, their flavour text, and rare item templates of a game data bundle
+//! (`data.uniques`, `data.flavourText`, and `data.rares` upstream).
 
 use serde::{Deserialize, Serialize};
+
+use super::GameDataBundle;
 
 /// A unique item as normalized `PoB` item text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,4 +55,25 @@ pub struct FoulbornModDef {
     pub original: Vec<String>,
     /// Lines of the Foulborn modifier.
     pub mutated: Vec<String>,
+}
+
+/// The flavour text of a unique item (`Data/FlavourText.lua`). Some names have several entries,
+/// such as the variants of Grand Spectrum.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FlavourTextDef {
+    /// Upstream id, such as `UniqueJewel165`.
+    pub id: String,
+    /// Name of the unique item.
+    pub name: String,
+    /// Lines of the text.
+    pub text: Vec<String>,
+}
+
+impl GameDataBundle {
+    /// Returns the flavour text entries of the unique item `name`, in upstream order.
+    pub fn flavour_texts(&self, name: &str) -> impl Iterator<Item = &FlavourTextDef> {
+        self.flavour_text
+            .iter()
+            .filter(move |entry| entry.name == name)
+    }
 }
