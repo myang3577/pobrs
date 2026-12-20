@@ -38,6 +38,22 @@ pub(crate) struct OpenInstall {
 }
 
 impl GameInstall {
+    /// The install of the command-line arguments `<Content.ggpk or Steam folder> <spec.lua>
+    /// <client-build>`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the client build is not a number.
+    pub fn parse([install, spec, client_build]: [&str; 3]) -> Result<Self, String> {
+        Ok(Self {
+            install: PathBuf::from(install),
+            spec: PathBuf::from(spec),
+            client_build: client_build
+                .parse()
+                .map_err(|err| format!("invalid client build '{client_build}': {err}"))?,
+        })
+    }
+
     /// Opens the install of `game` and reads its table layouts.
     ///
     /// # Errors

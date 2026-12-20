@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::timeless::TimelessIndex;
+use super::TimelessIndex;
 
 /// Glorious Vanity: the only table with data for every passive and variable entry sizes.
 const GLORIOUS_VANITY: u8 = 1;
@@ -229,7 +229,7 @@ fn vanity_entry(
 
 #[cfg(test)]
 mod tests {
-    use super::super::timeless::TimelessNodeIndex;
+    use super::super::TimelessNodeIndex;
     use super::*;
 
     const SEEDS: usize = 7901;

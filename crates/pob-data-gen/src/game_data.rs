@@ -13,9 +13,6 @@ mod runes;
 mod skills;
 mod tattoos;
 mod timeless;
-mod timeless_abyss;
-mod timeless_legion;
-mod timeless_lut;
 mod uniques;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -48,12 +45,14 @@ pub use skills::{
     SupportedSkills,
 };
 pub use tattoos::TattooDef;
-pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex};
-pub use timeless_abyss::{
-    AbyssComponent, AbyssLut, AbyssModifications, TIMELESS_ADDITIONS, ZORATH,
+#[cfg(feature = "game-files")]
+pub use timeless::dispatch_timeless_cli;
+#[cfg(feature = "game-files")]
+pub use timeless::tables as timeless_tables;
+pub use timeless::{
+    AbyssComponent, AbyssLut, AbyssModifications, LegionData, LegionLut, LegionNodeDef, LegionStat,
+    TIMELESS_ADDITIONS, TimelessIndex, TimelessLuts, TimelessNodeIndex, ZORATH, legion_seed_range,
 };
-pub use timeless_legion::{LegionLut, legion_seed_range};
-pub use timeless_lut::TimelessLuts;
 pub use uniques::{FlavourTextDef, FoulbornModDef, RareTemplateDef, UniqueItemDef};
 
 use crate::engine_tables::EngineTables;
