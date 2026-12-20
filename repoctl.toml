@@ -140,6 +140,14 @@ word = "prosperos"
 reason = "Path of Exile 2 item and modifier identifier: Prospero's Coin and EnableProsperosCoins."
 
 [[words]]
+word = "duplicants"
+reason = "Path of Exile 2 skill type identifier: NotUsedByDuplicants in the game's ActiveSkillType table."
+
+[[words]]
+word = "insteaf"
+reason = "A misspelling in the Path of Exile 2 game text of Mounted Charge, which the data parity ledger records verbatim."
+
+[[words]]
 word = "immortalis"
 reason = "Path of Exile unique belt name: Umbilicus Immortalis."
 

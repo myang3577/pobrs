@@ -249,7 +249,9 @@ ledgered failures.
   `extracted_tables` or its `client_build` can add entries only for cases that exercise the
   affected table in that game. When these pins stay the same, the ledger can only shrink.
   `task parity` checks this. Only gem tooltips use `stat_descriptions`, and no case compares them,
-  so a change to that table permits no additions.
+  so a change to that table permits no additions. A change to `costs` or `skills` permits
+  additions for `skills` matrix cases of that game, and a change to `skills` also for its
+  `variations/granted` and `variations/skills` cases.
 - An entry can have a reason, such as an upstream error or a deferred feature. Put it on the line
   before the entry, after `#` and a space. `write-ledger` keeps it.
 
@@ -297,10 +299,10 @@ Each failing case is in the ledger.
 | poe2 | `bases`   | 2,571 | 2,569 |    2 |            0 |        25 |
 | poe2 | `config`  |   279 |   267 |    0 |           12 |       362 |
 | poe2 | `mods`    | 1,995 | 1,995 |    0 |            0 |     1,744 |
-| poe2 | `skills`  | 1,616 | 1,616 |    0 |            0 |        11 |
+| poe2 | `skills`  | 1,616 | 1,602 |   14 |            0 |        11 |
 | poe2 | `tree`    |   278 |   267 |   11 |            0 |       201 |
 | poe2 | `uniques` |   430 |   430 |    0 |            0 |        13 |
-| poe2 | All       | 7,169 | 7,144 |   13 |           12 |     2,356 |
+| poe2 | All       | 7,169 | 7,130 |   27 |           12 |     2,356 |
 
 ## Variations
 
@@ -379,15 +381,15 @@ the engine does not emit.
 | poe1 | All        | 1,756 | 1,732 |    0 |           24 |
 | poe2 | `config`   |    35 |    30 |    1 |            4 |
 | poe2 | `disabled` |     7 |     7 |    0 |            0 |
-| poe2 | `granted`  |   302 |   264 |   38 |            0 |
+| poe2 | `granted`  |   302 |   263 |   39 |            0 |
 | poe2 | `items`    |   650 |   633 |    0 |           17 |
 | poe2 | `party`    |     6 |     6 |    0 |            0 |
 | poe2 | `skills`   |   620 |   511 |   73 |           36 |
-| poe2 | All        | 1,620 | 1,451 |  112 |           57 |
+| poe2 | All        | 1,620 | 1,450 |  113 |           57 |
 
 ### Ledger Entries of Upstream Bugs
 
-`crates/pob-parity/ledger/` has 128 entries, each with a reason; PoE 1 has none. Each comes from
+`crates/pob-parity/ledger/` has 143 entries, each with a reason; PoE 1 has none. Each comes from
 an upstream bug at the pinned commit, a game hotfix in the pinned `client_build` newer than
 upstream's export, or a first-calculation quirk of upstream:
 
@@ -399,6 +401,7 @@ upstream's export, or a first-calculation quirk of upstream:
 | `ModParser.lua` writes `SupportedGemProperty` without `keyOfScaledMod`, so upstream adds the amulet mod again without scaling and counts Carnage Heart's "+4 to Level of Enfeeble Skills" twice.                                                                                                                            |       1 |
 | `ItemsTab.lua` `IsItemValidForSlot` matches `"Mana Flask"` in the base name, so upstream unequips `Anemic Flask`.                                                                                                                                                                                                           |       1 |
 | Game hotfix in `client_build` 334416 raised `Runemastered Studded Boots` (evasion, ward, and requirements) after upstream's 1.0 launch export.                                                                                                                                                                              |       1 |
+| Game changes in `client_build` 334416 to seven skills (Blazing Glare, Conduit of the Stormy Seas, Exsanguinate, Explosive Shot, Forge of the Molten One, Perfect Draw, and Tempest of the Snowy Peaks) after upstream's last skill export. The skills data parity ledger lists them.                                        |      15 |
 | The `1_0` tree has no `applyToArmour` node, so Smith's Masterwork counts no notable upstream. `pobrs` reads the stat text.                                                                                                                                                                                                  |       1 |
 | Upstream selects `Punch` only on its first calculation after a tree load (`wS-S5R5EYZfC/wand_stale_last`), and the `MainHand` table, whose missing values come only from failing cases.                                                                                                                                     |       2 |
 

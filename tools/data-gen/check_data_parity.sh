@@ -78,6 +78,8 @@ export_reference() {
     -e "ESSENCE_OUT=/out/$game-upstream-essence.json" \
     -e "LIQUID_EMOTIONS_OUT=/out/$game-upstream-liquid-emotions.json" \
     -e "STAT_DESCRIPTIONS_OUT=/out/$game-upstream-stat_descriptions.json" \
+    -e "SKILL_DATA_DIR=${SKILL_DATA_DIR:-/pob/src/Data}" \
+    -e "SKILLS_OUT=/out/$game-${SKILLS_SIDE:-upstream}-skills.json" \
     -e "OUT_DIR=/out" \
     "$IMAGE" \
     luajit "/tools/export_upstream_$table.lua"
@@ -145,6 +147,18 @@ check_game() {
   if export_reference "$game" "$repo" stat_descriptions; then
     "$DATA_GEN_BIN" data-parity-stat-descriptions "$game" "$install" "$client_build" \
       "$TMP_DIR/$game-upstream-stat_descriptions.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  # Both sides of the skills check go through the same encoder: upstream's Data folder, and the
+  # files that export-skills writes from the game files with upstream's templates.
+  if "$DATA_GEN_BIN" export-skills "$game" "$install" "$client_build" "$repo/src/Export/Skills" \
+    "$TMP_DIR/$game-skills" >/dev/null &&
+    export_reference "$game" "$repo" skills &&
+    SKILL_DATA_DIR="/out/$game-skills" SKILLS_SIDE=extracted export_reference "$game" "$repo" skills; then
+    "$DATA_GEN_BIN" data-parity-skills "$game" "$TMP_DIR/$game-extracted-skills.json" \
+      "$TMP_DIR/$game-upstream-skills.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
     status=1
   fi
