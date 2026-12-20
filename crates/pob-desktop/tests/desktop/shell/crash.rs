@@ -197,7 +197,7 @@ fn a_guarded_load_that_fails_returns_to_the_build_list(cx: &mut TestAppContext) 
     let error = builds_error(&app, visual);
     assert!(
         error.is_some(),
-        "Saved builds shows why the build did not load"
+        "the Builds home page shows why the build did not load"
     );
     assert_eq!(
         session.read_with(visual, |s, _| s.error().map(str::to_owned)),

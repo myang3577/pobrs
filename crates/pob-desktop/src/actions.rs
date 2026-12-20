@@ -43,7 +43,7 @@ actions!(
         Save,
         /// Save the active build under a new name.
         SaveAs,
-        /// Open the `Saved builds` list.
+        /// Open the Builds home page.
         OpenBuildList,
         /// Quit the application. Each window with unsaved changes asks first.
         Quit,

@@ -42,10 +42,6 @@ pub struct DocumentRow {
     pub kind: EntryKind,
     /// Full relative path.
     pub path: String,
-    /// Parent folder path (`""` at root).
-    pub folder: String,
-    /// Base document or folder name.
-    pub name: String,
     /// Optional pill badge rendered before the right-hand detail (e.g. `"PoE 1"`).
     pub badge: Option<SharedString>,
     /// Right-hand detail column (e.g. `"Level 90 Assassin"`).

@@ -5,6 +5,7 @@
 mod game_version;
 mod keys;
 mod menus;
+mod reopen;
 mod similar;
 mod user_folder;
 
@@ -69,6 +70,37 @@ pub(crate) fn secondary_key(key: &str) -> String {
     } else {
         format!("ctrl-{key}")
     }
+}
+
+/// Opens a shell and the home with the build `Pinnacle` cut and the folder `Acts` open.
+pub(crate) fn shell_with_cut_pinnacle_in_acts<'a>(
+    fixture_name: &str,
+    cx: &'a mut TestAppContext,
+) -> Option<(
+    Entity<DesktopApp>,
+    &'a mut VisualTestContext,
+    Entity<BuildsHome>,
+)> {
+    let fixture = new_fixture(fixture_name)?;
+    let data_dir = write_both_games(&fixture);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
+    save_library(&session, visual, &["Acts"], &["Pinnacle"]);
+    visual.run_until_parked();
+    let home = open_builds_home(&app, visual)?;
+    let pinnacle = EntryId {
+        kind: EntryKind::Document,
+        path: "Pinnacle".to_owned(),
+    };
+    let acts = EntryId {
+        kind: EntryKind::Folder,
+        path: "Acts".to_owned(),
+    };
+    home.update(visual, |h, cx| {
+        h.set_clipboard(true, pinnacle, cx);
+        h.open_row(acts, cx);
+    });
+    visual.run_until_parked();
+    Some((app, visual, home))
 }
 
 pub(crate) fn open_builds_home(
@@ -324,30 +356,9 @@ fn builds_home_clipboard_and_folder_delete_rules_work(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn paste_in_builds_search_types_text_and_keeps_the_cut_build(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("builds_search_paste") else {
+    let Some((_, visual, home)) = shell_with_cut_pinnacle_in_acts("builds_search_paste", cx) else {
         return;
     };
-    let data_dir = write_both_games(&fixture);
-    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
-
-    save_library(&session, visual, &["Acts"], &["Pinnacle"]);
-    visual.run_until_parked();
-    let Some(home) = open_builds_home(&app, visual) else {
-        return;
-    };
-    let pinnacle = EntryId {
-        kind: EntryKind::Document,
-        path: "Pinnacle".to_owned(),
-    };
-    let acts = EntryId {
-        kind: EntryKind::Folder,
-        path: "Acts".to_owned(),
-    };
-    home.update(visual, |h, cx| {
-        h.set_clipboard(true, pinnacle, cx);
-        h.open_row(acts, cx);
-    });
-    visual.run_until_parked();
 
     let bounds = visual.debug_bounds("builds-search");
     assert!(
@@ -419,12 +430,16 @@ fn save_as_modal_validates_duplicates_and_creates_folders(cx: &mut TestAppContex
 }
 
 #[gpui::test]
-fn xml_file_export_import_and_dirty_guard_reopen_builds_home_with_banner(cx: &mut TestAppContext) {
+fn xml_file_import_leaves_the_home_and_a_failed_import_keeps_it_with_the_error(
+    cx: &mut TestAppContext,
+) {
     let Some(fixture) = new_fixture("xml_files_flow") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
     let xml_path = fixture.root().join("exported.xml");
+    let bad_path = fixture.root().join("bad.xml");
+    assert!(std::fs::write(&bad_path, "not a build").is_ok());
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
     session.update(visual, |s, cx| {
@@ -450,6 +465,7 @@ fn xml_file_export_import_and_dirty_guard_reopen_builds_home_with_banner(cx: &mu
     }));
     assert!(session.read_with(visual, |s, _| s.is_dirty()));
 
+    // A dirty build asks first. The import then shows the imported build, not the home.
     let open_path = xml_path.clone();
     home.update(visual, BuildsHome::open_xml_file);
     visual.simulate_path_prompt_response(move |_| Some(vec![open_path.clone()]));
@@ -461,16 +477,38 @@ fn xml_file_export_import_and_dirty_guard_reopen_builds_home_with_banner(cx: &mu
         a.discard_pending_guard(window, cx);
     });
     visual.run_until_parked();
-    assert!(app.read_with(visual, |a, _| a.is_builds_home_open()));
-    let reopened = app.read_with(visual, |a, _| a.builds_home());
-    assert!(reopened.is_some(), "the Builds home page opens again");
-    let Some(reopened) = reopened else {
+    assert!(!app.read_with(visual, |a, _| a.is_builds_home_open()));
+    assert!(!session.read_with(visual, |s, _| s.is_dirty()));
+
+    // A saved build imports at once and also leaves the home.
+    session.update(visual, |s, cx| {
+        s.save_build("Kept".to_owned(), |_, _| {}, cx);
+    });
+    visual.run_until_parked();
+    let Some(home) = open_builds_home(&app, visual) else {
         return;
     };
-    assert!(reopened.read_with(visual, |h, _| {
-        h.banner()
-            .is_some_and(|b| !b.is_error && b.message.starts_with("Imported PoE 1"))
-    }));
+    let open_path = xml_path.clone();
+    home.update(visual, BuildsHome::open_xml_file);
+    visual.simulate_path_prompt_response(move |_| Some(vec![open_path.clone()]));
+    visual.run_until_parked();
+    assert!(!app.read_with(visual, |a, _| a.is_unsaved_prompt_open()));
+    assert!(!app.read_with(visual, |a, _| a.is_builds_home_open()));
+
+    // A file that does not import keeps the home with the error. The imported build has no name,
+    // so a save avoids the unsaved-changes prompt.
+    session.update(visual, |s, cx| {
+        s.save_build("Imported".to_owned(), |_, _| {}, cx);
+    });
+    visual.run_until_parked();
+    let Some(home) = open_builds_home(&app, visual) else {
+        return;
+    };
+    home.update(visual, BuildsHome::open_xml_file);
+    visual.simulate_path_prompt_response(move |_| Some(vec![bad_path.clone()]));
+    visual.run_until_parked();
+    assert!(app.read_with(visual, |a, _| a.is_builds_home_open()));
+    assert!(home.read_with(visual, |h, _| h.banner().is_some_and(|b| b.is_error)));
 }
 
 #[gpui::test]

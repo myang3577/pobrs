@@ -34,6 +34,15 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // An open home keeps its folder, search, form, and clipboard.
+        if let Some((home, _)) = &self.builds_home {
+            let focus = home.focus_handle(cx);
+            home.update(cx, |home, cx| home.set_banner(initial_banner, cx));
+            self.tab_focus = Some(focus.clone());
+            window.focus(&focus, cx);
+            cx.notify();
+            return;
+        }
         let home = cx.new(|cx| BuildsHome::new(self.session.clone(), initial_banner, window, cx));
         let focus = home.focus_handle(cx);
         let sub = cx.subscribe_in(&home, window, |this, _, event, _, cx| match event {

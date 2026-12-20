@@ -276,8 +276,8 @@ impl DesktopApp {
         });
     }
 
-    /// Imports a build file after the guard and reopens the Builds home page with the result
-    /// banner.
+    /// Imports a build file after the guard. The imported build stays shown; the Builds home page
+    /// opens again only with the error when the import fails.
     fn import_guarded_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let window_handle = window.window_handle();
         let app_weak = cx.entity().downgrade();
@@ -286,15 +286,12 @@ impl DesktopApp {
                 path,
                 false,
                 move |result, cx: &mut App| {
-                    let banner = match result {
-                        Ok(message) => ListBanner {
-                            is_error: false,
-                            message,
-                        },
-                        Err(message) => ListBanner {
-                            is_error: true,
-                            message,
-                        },
+                    let Err(message) = result else {
+                        return;
+                    };
+                    let banner = ListBanner {
+                        is_error: true,
+                        message,
                     };
                     let _ = window_handle.update(cx, |_, window, cx| {
                         let _ = app_weak.update(cx, |this, cx| {

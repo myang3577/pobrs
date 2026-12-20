@@ -198,7 +198,7 @@ flowchart TD
     menu edit the focused text field, or else the build. GPUI shows no menu bar on Windows and
     Linux, so the sidebar keeps an About button there.
   - pobrs has one small shortcut scheme (`actions.rs`). "Mod" is Cmd on macOS and Ctrl elsewhere.
-    Mod+N, Mod+O (Saved builds), Mod+S, Mod+Shift+S, Mod+Z, and Mod+Shift+Z do the same in every
+    Mod+N, Mod+O (Builds home page), Mod+S, Mod+Shift+S, Mod+Z, and Mod+Shift+Z do the same in every
     view. Mod+F searches the active view, Mod+C copies the hovered object or else the selected
     one, and Mod+V pastes where the clipboard fits (`app/view_shortcuts.rs`). A build code or link
     pasted outside a text field opens the Import tab with it. Shift+F10 or the Menu key opens the
@@ -231,14 +231,14 @@ flowchart TD
     panic on the UI thread stops the app; the hook records it in `logs/last-crash.json`, and the
     next launch shows it once. A panic of another thread that the app survives shows at once.
   - A saved build that does not load, at launch or after the unsaved-changes prompt, opens
-    `Saved builds` with the error, as upstream returns to the build list.
+    the Builds home page with the error, as upstream returns to the build list.
   - A passive node tooltip that is taller than the tree view, or an item card that is taller
     than the window, shows its blocks in columns, as upstream `Tooltip:CalculateColumns`
     (`widgets::passive_tooltip::columns`).
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
     Cancel stops the quit. Before the app quits, it checks every window again. A window whose build
     changed after the user answered asks again.
-  - New Window does not apply in `Saved builds`, where Ctrl/Cmd+N starts a new build.
+  - New Window does not apply on the Builds home page, where Ctrl/Cmd+N starts a new build.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
   - The window title, which is also its tab label, names the build and ends in the session ID:
     - a saved build: `<build name> · w1`, for example `Cyclone Slayer · w1`;

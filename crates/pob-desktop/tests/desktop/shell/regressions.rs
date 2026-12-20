@@ -107,7 +107,8 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
     assert_eq!(game_and_level(&session, visual), (Game::Poe1, Some(77)));
     assert!(!session.read_with(visual, |s, _| s.is_dirty()));
 
-    // Ctrl+W on a clean build starts a clean level-1 build of the same game and opens Saved builds.
+    // Ctrl+W on a clean build starts a clean level-1 build of the same game and opens the Builds
+    // home page.
     visual.simulate_keystrokes("ctrl-w");
     visual.run_until_parked();
     assert_eq!(game_and_level(&session, visual), (Game::Poe1, Some(1)));
@@ -134,7 +135,7 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
     assert!(app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
     assert_eq!(game_and_level(&session, visual), (Game::Poe1, Some(42)));
 
-    // Canceling keeps edits; discarding resets to a clean build and opens Saved builds.
+    // Canceling keeps edits; discarding resets to a clean build and opens the Builds home page.
     app.update(visual, DesktopApp::cancel_pending_guard);
     visual.run_until_parked();
     // Flush entities dropped by the test-mode frame redraw so ModalState release restores focus.
