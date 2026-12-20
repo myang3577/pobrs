@@ -9,8 +9,6 @@ mod macos;
 mod registry;
 #[cfg(test)]
 mod tests;
-#[cfg(any(not(any(target_os = "macos", target_os = "windows")), test))]
-mod xdg;
 
 use std::fs;
 use std::io;
@@ -47,12 +45,6 @@ fn system() -> impl SchemeHandlers {
 #[cfg(target_os = "windows")]
 fn system() -> impl SchemeHandlers {
     registry::UserClasses
-}
-
-/// The handler calls of the current operating system.
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn system() -> impl SchemeHandlers {
-    xdg::XdgMime
 }
 
 /// Makes a packaged pobrs the handler of [`SCHEMES`] in the background when the app data folder

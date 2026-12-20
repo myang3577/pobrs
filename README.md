@@ -5,6 +5,7 @@ Unified Rust and GPUI desktop rewrite of Path of Building for Path of Exile 1 an
 ## Capabilities
 
 `pobrs` is one native GPUI desktop app for both games. It switches between PoE 1 and PoE 2 in place.
+It runs on macOS and Windows.
 
 - Import and export of builds (share codes, links to build sites, and XML), with undo and redo,
   and saved builds in folders. Share uploads a build code to pobb.in and copies the link.
@@ -122,12 +123,12 @@ task clean      # remove build artifacts
 ## CI overview
 
 - CI: `.github/workflows/ci.yml`
-  - `Check and test` runs `repoctl check` and `task test`. It runs `task build` on pushes to `main`
-    and on manual runs.
+  - `Check and test` runs `repoctl check` and `task test` on macOS. It runs `task build` on pushes
+    to `main` and on manual runs.
 - Release: `.github/workflows/release.yml`
   - `Build desktop bundle` packages the `pobrs` desktop app with `cargo-packager` (`task package`) on
-    macOS (`.app` and `.dmg`), Windows (NSIS installer), and Linux (`.deb` and `.AppImage`),
-    bundling the committed `data/` and registering the `pob://` and `pob2://` URL schemes.
+    macOS (`.app` and `.dmg`) and Windows (NSIS installer), bundling the committed `data/` and
+    registering the `pob://` and `pob2://` URL schemes.
 
 ## Repository checks
 

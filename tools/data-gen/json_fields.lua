@@ -53,27 +53,10 @@ return function(codec)
 		end)
 	end
 
-	local function string_list(val)
-		if val == nil then
-			return {}
-		elseif type(val) == "string" then
-			return { val }
-		end
-		return val
-	end
-
 	local function number_map(tbl)
 		local fields = {}
 		for _, key in ipairs(sorted_keys(tbl, is_string_key)) do
 			fields[#fields + 1] = { key, num(tbl[key]) }
-		end
-		return obj(fields)
-	end
-
-	local function string_map(tbl)
-		local fields = {}
-		for _, key in ipairs(sorted_keys(tbl, is_string_key)) do
-			fields[#fields + 1] = { key, str(tbl[key]) }
 		end
 		return obj(fields)
 	end
@@ -100,9 +83,7 @@ return function(codec)
 		is_numeric_key = is_numeric_key,
 		is_string_key = is_string_key,
 		true_keys = true_keys,
-		string_list = string_list,
 		number_map = number_map,
-		string_map = string_map,
 		list_dir = list_dir,
 	}
 end

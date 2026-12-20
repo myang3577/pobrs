@@ -16,7 +16,6 @@ use super::keys::{
     ShowCharacterPalette, Undo, WordLeft, WordRight,
 };
 use super::offsets::{next_boundary, next_word_end, previous_boundary, previous_word_start};
-use super::primary;
 use crate::IconName;
 use crate::controls::MenuItem;
 
@@ -308,10 +307,6 @@ pub(super) fn notify_selection<T: TextControl>(
     cx: &mut Context<T>,
 ) {
     window.notify_text_selection_changed(&this.core().focus_handle);
-    let buffer = &this.core().buffer;
-    if primary::SUPPORTED && !buffer.selected_range.is_empty() {
-        primary::write(&buffer.text()[buffer.selected_range.clone()], cx);
-    }
     this.pause_blinking(window, cx);
     this.on_selection_updated(window, cx);
     cx.notify();
@@ -485,22 +480,6 @@ fn paste<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>)
         let normalized = this.normalize_input(&text, range.clone()).into_owned();
         edit(this, range, &normalized, EditKind::Other, window, cx);
     }
-}
-
-/// Pastes the primary selection at `offset`, as a middle click does in the text fields of Linux.
-pub(super) fn paste_primary_at<T: TextControl>(
-    this: &mut T,
-    offset: usize,
-    window: &mut Window,
-    cx: &mut Context<T>,
-) {
-    window.focus(&this.core().focus_handle, cx);
-    let Some(text) = primary::read(cx) else {
-        return;
-    };
-    let range = offset..offset;
-    let normalized = this.normalize_input(&text, range.clone()).into_owned();
-    edit(this, range, &normalized, EditKind::Other, window, cx);
 }
 
 fn undo<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>) {

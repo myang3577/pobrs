@@ -7,6 +7,8 @@ mod affixes;
 mod boss_skills;
 mod cluster_jewels;
 mod config_options;
+#[cfg(feature = "game-files")]
+mod item_tables;
 mod items;
 mod minions;
 mod runes;
@@ -35,6 +37,8 @@ pub use config_options::{
     ConfigVisibility, ConfigVisibilityRule, RequiredChoice, ResolvedConfig,
     config_condition_sources, config_mods, config_with_defaults,
 };
+#[cfg(feature = "game-files")]
+pub use item_tables::dispatch_item_tables_cli;
 use items::BaseNames;
 pub use items::{ArmorStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats};
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};

@@ -6,7 +6,7 @@ use rubigo::{Button, Modal, SectionHeader, Theme};
 /// The release notes of every version.
 pub const RELEASES_URL: &str = "https://github.com/myang3577/pobrs/releases";
 
-/// The keys of the app. "Mod" is Cmd on macOS and Ctrl on Windows and Linux. A context menu
+/// The keys of the app. "Mod" is Cmd on macOS and Ctrl on Windows. A context menu
 /// shows the key of each of its entries.
 const SHORTCUTS: &[(&str, &str)] = &[
     ("Mod+N", "New window with a new build"),
