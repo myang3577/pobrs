@@ -338,6 +338,13 @@ the `pob` and `pob2` URL schemes.
   (`Contents/Resources/data` on macOS, `<install_dir>/data` on Windows, and
   `usr/lib/pobrs/data` on Linux `.deb` and `.AppImage`). The Import/Export tab shows the load
   status and any startup data errors for each game.
+- **Link schemes**: at its first launch and after each update, a packaged app makes itself the
+  handler of `pob://` and `pob2://` links, also when upstream Path of Building is installed. macOS
+  sets the default app in Launch Services and asks the user to confirm. Windows writes the
+  protocol keys under `HKEY_CURRENT_USER\Software\Classes`. Linux runs `xdg-mime default
+  pobrs.desktop` for both `x-scheme-handler` types. `link-handler-version` in the app data
+  directory records the version that claimed them. A failure shows a toast and does not stop the
+  start. `task dev:desktop` does not claim them.
 - **Release workflow**: `.github/workflows/release.yml` packages the GPUI desktop app with the
   committed `data/` on Linux, macOS, and Windows on `v*` tags and manual dispatch.
 
