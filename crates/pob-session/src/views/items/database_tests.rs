@@ -206,6 +206,44 @@ fn filters_by_query_in_each_search_mode() {
 }
 
 #[test]
+fn matches_anchored_regexes_against_individual_lines_in_both_modes() {
+    let items = vec![
+        CatalogItem {
+            raw:
+                "Rarity: UNIQUE\nEmber Band\nRuby Ring\n+10 to Strength\n25% increased Fire Damage"
+                    .to_owned(),
+            ..unique("Ember Band", "Ruby Ring", "Ring")
+        },
+        CatalogItem {
+            raw: "Rarity: UNIQUE\nPlain Band\nIron Ring\n+10 to Dexterity\n+20 to maximum Life"
+                .to_owned(),
+            ..unique("Plain Band", "Iron Ring", "Ring")
+        },
+    ];
+    let limits = CharacterLimits::default();
+    let run = |query: &str, search_mode: SearchMode| {
+        let filters = DatabaseFilters {
+            query: query.to_owned(),
+            search_mode,
+            source: SourceFilter::Any,
+            ..DatabaseFilters::default()
+        };
+        names(&filter_items(&items, &filters, &limits, Game::Poe1))
+    };
+
+    for mode in [SearchMode::Anywhere, SearchMode::Modifiers] {
+        assert_eq!(run(r"/^\d+% increased/", mode), ["Ember Band"]);
+        assert_eq!(run(r"/^\+10 to/", mode), ["Ember Band", "Plain Band"]);
+        assert_eq!(run(r"/^\+20 to maximum Life$/", mode), ["Plain Band"]);
+    }
+    assert_eq!(
+        run("/^Rarity:/", SearchMode::Anywhere),
+        ["Ember Band", "Plain Band"]
+    );
+    assert_eq!(run("/^Rarity:/", SearchMode::Modifiers), Vec::<&str>::new());
+}
+
+#[test]
 fn lists_type_groups_leagues_and_game_choices() {
     let items = catalog();
     assert_eq!(

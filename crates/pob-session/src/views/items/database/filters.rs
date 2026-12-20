@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::Game;
-use pob_format::search::SearchQuery;
+use pob_format::search::{LineTest, SearchQuery, Subject};
 
 use super::CatalogItem;
 use super::slot_match::catalog_item_matches_slot;
@@ -314,6 +314,27 @@ fn matches_requirement(
     }
 }
 
+/// Every line of a catalog item: its name, base name, item type, and raw lines.
+struct ItemAnywhere<'a>(&'a CatalogItem);
+
+impl Subject for ItemAnywhere<'_> {
+    fn any_line(&self, _: Option<&'static str>, test: &LineTest) -> bool {
+        test.matches(&self.0.name)
+            || test.matches(&self.0.base_name)
+            || test.matches(&self.0.item_type)
+            || self.0.raw.lines().any(|line| test.matches(line))
+    }
+}
+
+/// Each line of newline-separated item modifier text.
+struct ModifierLines<'a>(&'a str);
+
+impl Subject for ModifierLines<'_> {
+    fn any_line(&self, _: Option<&'static str>, test: &LineTest) -> bool {
+        self.0.lines().any(|line| test.matches(line))
+    }
+}
+
 /// Whether the lines of `item` that `mode` searches match `query`.
 fn matches_query(item: &CatalogItem, query: &SearchQuery, mode: SearchMode) -> bool {
     if query.is_empty() {
@@ -321,10 +342,11 @@ fn matches_query(item: &CatalogItem, query: &SearchQuery, mode: SearchMode) -> b
     }
     match mode {
         SearchMode::Names => query.matches_text(&[&item.name, &item.base_name]),
-        SearchMode::Modifiers => query.matches_text(&[item_modifier_text(&item.raw)]),
-        SearchMode::Anywhere => {
-            query.matches_text(&[&item.name, &item.base_name, &item.item_type, &item.raw])
+        SearchMode::Modifiers => {
+            let modifiers = item_modifier_text(&item.raw);
+            query.matches(&ModifierLines(&modifiers))
         }
+        SearchMode::Anywhere => query.matches(&ItemAnywhere(item)),
     }
 }
 
