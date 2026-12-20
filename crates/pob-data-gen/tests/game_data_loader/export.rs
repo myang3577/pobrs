@@ -83,6 +83,8 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
     let upstream_path = root.join("upstream.json");
     fs::write(&bundle_path, &previous)?;
     fs::write(&upstream_path, &upstream)?;
+    // The prerequisite of the script: export_constants.sh writes it first.
+    fs::write(out.join("constants-poe2.json"), "{}")?;
 
     let path = env::join_paths(
         std::iter::once(tools.clone())
@@ -121,7 +123,7 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
         let stderr = String::from_utf8_lossy(&failed.stderr);
         assert!(stderr.contains("client build"), "{table}: {stderr}");
         assert_eq!(fs::read_to_string(&bundle_path)?, previous);
-        assert_eq!(fs::read_dir(&out)?.count(), 1);
+        assert_eq!(fs::read_dir(&out)?.count(), 2);
     }
 
     fs::write(&pins, pin)?;
@@ -129,9 +131,16 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
     let invalid = export()?;
     assert!(!invalid.status.success());
     assert_eq!(fs::read_to_string(&bundle_path)?, previous);
-    assert_eq!(fs::read_dir(&out)?.count(), 1);
+    assert_eq!(fs::read_dir(&out)?.count(), 2);
 
     fs::write(&upstream_path, &upstream)?;
+    fs::remove_file(out.join("constants-poe2.json"))?;
+    let missing = export()?;
+    assert!(!missing.status.success());
+    let stderr = String::from_utf8_lossy(&missing.stderr);
+    assert!(stderr.contains("constants-poe2.json not found"), "{stderr}");
+    assert_eq!(fs::read_to_string(&bundle_path)?, previous);
+    fs::write(out.join("constants-poe2.json"), "{}")?;
     let success = export()?;
     assert!(
         success.status.success(),
