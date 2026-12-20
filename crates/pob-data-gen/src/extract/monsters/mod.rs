@@ -10,7 +10,7 @@ mod spawn;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 use pob_core::Game;
@@ -24,17 +24,19 @@ use crate::assets::game_files::GameInstall;
 use crate::game_data::{BossSkillDef, MinionDef};
 
 /// Extracts the `minions` table for `game` from `install`, `data-src/<game>/minions/`, and the
-/// `skill_stat_map` of `constants_path`.
+/// `skill_stat_map` of `constants_path`. A hand-written skill id must be a `GrantedEffects` row or
+/// one of `known_skills`.
 pub(super) fn extract_minions(
     game: Game,
     install: &GameInstall,
     data_src: &Path,
     constants_path: &Path,
+    known_skills: &HashSet<String>,
 ) -> Result<BTreeMap<String, MinionDef>, String> {
     let open = install.open(game)?;
     let sources = load_minion_sources(data_src, game)?;
     let skill_stat_map = load_skill_stat_map(constants_path)?;
-    extract_minions_from_install(&open, &sources, &skill_stat_map)
+    extract_minions_from_install(&open, &sources, &skill_stat_map, known_skills)
 }
 
 /// Extracts `PoE` 1 `boss_skills` from `install` and `data-src/poe1/boss_skills.json`.

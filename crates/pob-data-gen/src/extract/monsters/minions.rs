@@ -50,10 +50,13 @@ const POE2_TABLES: [&str; 12] = [
 const KEPT_MONSTER_TAGS: [&str; 4] = ["beast", "construct", "skeleton", "spider"];
 
 /// Extracts the full `minions` map (skill minions + spectres) from an open game install.
+/// `known_skills` holds the skill ids without a `GrantedEffects` row that a hand-written skill may
+/// name: the skills that the skill templates define by hand.
 pub(super) fn extract_minions_from_install(
     install: &OpenInstall,
     sources: &MinionSources,
     skill_stat_map: &BTreeMap<String, SkillStatMapping>,
+    known_skills: &HashSet<String>,
 ) -> Result<BTreeMap<String, MinionDef>, String> {
     let mut table_names: Vec<&'static str> = match install.game {
         Game::Poe1 => POE1_TABLES.to_vec(),
@@ -62,7 +65,14 @@ pub(super) fn extract_minions_from_install(
     table_names.push("GrantedEffects");
     let dat = Dat::load(install, &table_names)?;
     let mut templates = ObjectTemplateReader::new(&install.files);
-    extract_minions_from_dat(install.game, &dat, &mut templates, sources, skill_stat_map)
+    extract_minions_from_dat(
+        install.game,
+        &dat,
+        &mut templates,
+        sources,
+        skill_stat_map,
+        known_skills,
+    )
 }
 
 pub(super) fn extract_minions_from_dat(
@@ -71,6 +81,7 @@ pub(super) fn extract_minions_from_dat(
     templates: &mut ObjectTemplateReader<'_>,
     sources: &MinionSources,
     skill_stat_map: &BTreeMap<String, SkillStatMapping>,
+    known_skills: &HashSet<String>,
 ) -> Result<BTreeMap<String, MinionDef>, String> {
     let spawn_index = SpawnIndex::build(game, dat)?;
     let spectre_overrides = build_spectre_overrides(game, dat)?;
@@ -83,26 +94,41 @@ pub(super) fn extract_minions_from_dat(
         spectre_overrides: &spectre_overrides,
         itemised_corpses: &itemised_corpses,
         skill_stat_map,
+        known_skills,
     };
 
     let mut minions = BTreeMap::new();
-    for (id, custom) in &sources.minions.custom {
-        minions.insert(id.clone(), custom.clone());
-    }
-    for directive in &sources.minions.entries {
-        let def = build_minion(&ctx, templates, directive, false)?;
-        minions.insert(directive.output_id().to_owned(), def);
-    }
-    for (id, custom) in &sources.spectres.custom {
-        let mut custom = custom.clone();
-        custom.limit = Some("ActiveSpectreLimit".to_owned());
-        minions.insert(id.clone(), custom);
-    }
-    for directive in &sources.spectres.entries {
-        let def = build_minion(&ctx, templates, directive, true)?;
-        minions.insert(directive.output_id().to_owned(), def);
+    for (file, is_spectre) in [(&sources.minions, false), (&sources.spectres, true)] {
+        for (id, custom) in &file.custom {
+            check_skill_ids(&ctx, &custom.skill_list).map_err(|err| file.entry_error(id, &err))?;
+            let mut custom = custom.clone();
+            if is_spectre {
+                custom.limit = Some("ActiveSpectreLimit".to_owned());
+            }
+            minions.insert(id.clone(), custom);
+        }
+        for directive in &file.entries {
+            let id = directive.output_id();
+            let def = build_minion(&ctx, templates, directive, is_spectre)
+                .map_err(|err| file.entry_error(id, &err))?;
+            minions.insert(id.to_owned(), def);
+        }
     }
     Ok(minions)
+}
+
+/// Fails when a hand-written skill id is neither a `GrantedEffects` row nor a known skill.
+fn check_skill_ids(ctx: &MinionContext<'_>, ids: &[String]) -> Result<(), String> {
+    for id in ids {
+        if !ctx.known_skills.contains(id)
+            && ctx.dat.row_by_str("GrantedEffects", "Id", id)?.is_none()
+        {
+            return Err(format!(
+                "unknown skill '{id}': no GrantedEffects row and no skill template"
+            ));
+        }
+    }
+    Ok(())
 }
 
 struct MinionContext<'a> {
@@ -112,6 +138,7 @@ struct MinionContext<'a> {
     spectre_overrides: &'a HashMap<String, usize>,
     itemised_corpses: &'a HashSet<usize>,
     skill_stat_map: &'a BTreeMap<String, SkillStatMapping>,
+    known_skills: &'a HashSet<String>,
 }
 
 fn build_spectre_overrides(game: Game, dat: &Dat) -> Result<HashMap<String, usize>, String> {
@@ -219,6 +246,7 @@ fn build_minion(
     };
     let monster = build_monster_meta(ctx, variety, &name, limit.as_deref(), directive)?;
     let mut skill_list = variety.link_ids("GrantedEffects", "GrantedEffects")?;
+    check_skill_ids(ctx, &directive.extra_skills)?;
     skill_list.extend(directive.extra_skills.iter().cloned());
     let mod_list = build_mod_list(ctx, templates, variety, &mods, &directive.extra_mods)?;
     let opt_pct = |raw: i32| (raw != 0).then(|| f64::from(raw) / 100.0);

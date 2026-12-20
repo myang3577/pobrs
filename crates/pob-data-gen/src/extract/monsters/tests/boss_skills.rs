@@ -185,20 +185,18 @@ fn add_boss_skill_tables(tables: &mut BTreeMap<&'static str, DatTable>) -> Resul
     Ok(())
 }
 
-#[test]
-fn extracts_poe1_boss_skill_old_method_with_uber_mods() -> Result<(), String> {
-    let mut tables = build_boss_monster_tables()?;
-    add_boss_skill_tables(&mut tables)?;
-    let dat = Dat::from_tables(tables);
-
-    let source = BossSkillsSource {
+/// A source with one old-method skill `Boss Slam` of the map boss `Boss`.
+fn boss_slam_source(granted_id: &str) -> BossSkillsSource {
+    BossSkillsSource {
+        path: "boss_skills.json".into(),
         bosses: vec![BossDirective {
+            name: "Boss".to_owned(),
             monster_id: "Metadata/Monsters/Boss".to_owned(),
             earlier_uber: false,
             map_boss: true,
             skills: vec![BossSkillDirective {
                 name: "Boss Slam".to_owned(),
-                granted_id: "BossSlam".to_owned(),
+                granted_id: granted_id.to_owned(),
                 granted_id2: None,
                 granted_id_uber: None,
                 skill_index: 1,
@@ -219,8 +217,16 @@ fn extracts_poe1_boss_skill_old_method_with_uber_mods() -> Result<(), String> {
                 uber_enemy_mods: vec![],
             }],
         }],
-    };
+    }
+}
 
+#[test]
+fn extracts_poe1_boss_skill_old_method_with_uber_mods() -> Result<(), String> {
+    let mut tables = build_boss_monster_tables()?;
+    add_boss_skill_tables(&mut tables)?;
+    let dat = Dat::from_tables(tables);
+
+    let source = boss_slam_source("BossSlam");
     let result = extract_poe1_boss_skills_from_dat(&dat, &source)?;
     let slam = result
         .get("Boss Slam")
@@ -240,5 +246,20 @@ fn extracts_poe1_boss_skill_old_method_with_uber_mods() -> Result<(), String> {
         .get("Physical")
         .ok_or("missing uber Physical")?;
     assert!((uber_phys.lowest - 9.68).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn a_boss_skill_without_a_granted_effects_row_names_the_file_and_entry() -> Result<(), String> {
+    let mut tables = build_boss_monster_tables()?;
+    add_boss_skill_tables(&mut tables)?;
+    let dat = Dat::from_tables(tables);
+    let Err(err) = extract_poe1_boss_skills_from_dat(&dat, &boss_slam_source("MissingSlam")) else {
+        return Err("an unknown granted effect must fail".to_owned());
+    };
+    assert_eq!(
+        err,
+        "boss_skills.json: boss 'Boss' skill 'Boss Slam': missing GrantedEffects row 'MissingSlam'"
+    );
     Ok(())
 }

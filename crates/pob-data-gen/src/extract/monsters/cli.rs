@@ -1,9 +1,10 @@
 //! Command-line handlers for `minions` and `boss_skills` export and data parity.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 use pob_core::Game;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::source::read_json;
@@ -49,9 +50,20 @@ pub(in crate::extract) fn dispatch_monsters_cli(
             repo,
         ] if cmd == "data-parity-minions" => Some(parse_game(game).and_then(|game| {
             let install = GameInstall::parse([install, client_build])?;
-            let extracted =
-                extract_minions(game, &install, Path::new(data_src), Path::new(constants))?;
             let upstream: BTreeMap<String, MinionDef> = read_json(Path::new(upstream))?;
+            // The check compares every skill list with upstream, so the skills that upstream's
+            // minions name stand in for the skill templates.
+            let known_skills = upstream
+                .values()
+                .flat_map(|minion| minion.skill_list.iter().cloned())
+                .collect();
+            let extracted = extract_minions(
+                game,
+                &install,
+                Path::new(data_src),
+                Path::new(constants),
+                &known_skills,
+            )?;
             let report = check_minions_parity(
                 game,
                 &extracted,
@@ -107,7 +119,13 @@ fn merge_minions(
         ));
     };
     let install = GameInstall::vendored(install.into(), client_build);
-    let minions = extract_minions(game, &install, data_src, constants_path)?;
+    let minions = extract_minions(
+        game,
+        &install,
+        data_src,
+        constants_path,
+        &bundle_skill_ids(bundle)?,
+    )?;
     replace_json_table(bundle, ExtractedTable::Minions.as_str(), &minions)?;
     Ok((
         json!({
@@ -119,6 +137,21 @@ fn merge_minions(
         }),
         None,
     ))
+}
+
+/// Reads the ids of the `skills` of `bundle`, which include the skills that the skill templates
+/// define by hand.
+fn bundle_skill_ids(bundle: &Path) -> Result<HashSet<String>, String> {
+    #[derive(Deserialize)]
+    struct Bundle {
+        skills: Vec<Skill>,
+    }
+    #[derive(Deserialize)]
+    struct Skill {
+        id: String,
+    }
+    let parsed: Bundle = read_json(bundle)?;
+    Ok(parsed.skills.into_iter().map(|skill| skill.id).collect())
 }
 
 fn merge_boss_skills(

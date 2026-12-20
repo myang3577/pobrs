@@ -1,6 +1,7 @@
 //! Unit tests for `minions` and `boss_skills` extraction and `data-src` loading.
 
 mod boss_skills;
+mod data_src;
 mod minions;
 
 use pob_game_files::testing::datc64;

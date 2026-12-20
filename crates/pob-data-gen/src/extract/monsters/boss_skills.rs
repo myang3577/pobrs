@@ -72,9 +72,11 @@ pub(super) fn extract_poe1_boss_skills_from_dat(
 
     let mut out = BTreeMap::new();
     for boss in &source.bosses {
-        let boss_ctx = resolve_boss(&env, boss)?;
+        let boss_ctx = resolve_boss(&env, boss).map_err(|err| source.boss_error(boss, &err))?;
         for skill in &boss.skills {
-            let def = extract_skill(&env, &boss_ctx, skill)?;
+            let def = extract_skill(&env, &boss_ctx, skill)
+                .and_then(|def| def.validate().map(|()| def))
+                .map_err(|err| source.skill_error(boss, &skill.name, &err))?;
             out.insert(skill.name.clone(), def);
         }
     }

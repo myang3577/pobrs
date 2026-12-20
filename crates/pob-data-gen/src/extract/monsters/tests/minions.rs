@@ -1,6 +1,6 @@
 //! Unit tests for `PoE` 1 and `PoE` 2 minion and spectre extraction.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
 use pob_game_files::{ColumnType, DatTable, Value};
@@ -153,7 +153,10 @@ fn build_poe1_monster_tables() -> Result<BTreeMap<&'static str, DatTable>, Strin
             "GrantedEffects",
             table(
                 &[col("Id", ColumnType::String)],
-                &[vec![Value::String("Melee".into())]],
+                &[
+                    vec![Value::String("Melee".into())],
+                    vec![Value::String("ExtraSkill".into())],
+                ],
             )?,
         ),
         ("MonsterVarieties", varieties),
@@ -246,18 +249,16 @@ fn add_poe1_spawn_tables(tables: &mut BTreeMap<&'static str, DatTable>) -> Resul
     Ok(())
 }
 
-#[test]
-fn extracts_poe1_spectre_with_stats_corpse_and_spawns() -> Result<(), String> {
-    let mut tables = build_poe1_monster_tables()?;
-    add_poe1_spawn_tables(&mut tables)?;
-    let dat = Dat::from_tables(tables);
-
-    let sources = MinionSources {
+/// Sources with one `PoE` 1 spectre directive for `TestBeast` that adds `extra_skill`.
+fn test_beast_sources(extra_skill: &str) -> MinionSources {
+    MinionSources {
         minions: MinionSourceFile {
+            path: "minions.json".into(),
             entries: vec![],
             custom: BTreeMap::new(),
         },
         spectres: MinionSourceFile {
+            path: "spectres.json".into(),
             entries: vec![MinionDirective {
                 id: None,
                 variety_id: "Metadata/Monsters/TestBeast".to_owned(),
@@ -265,12 +266,21 @@ fn extracts_poe1_spectre_with_stats_corpse_and_spawns() -> Result<(), String> {
                 hostile: false,
                 recommended_spectre: true,
                 recommended_beast: false,
-                extra_skills: vec!["ExtraSkill".to_owned()],
+                extra_skills: vec![extra_skill.to_owned()],
                 extra_mods: vec![],
             }],
             custom: BTreeMap::new(),
         },
-    };
+    }
+}
+
+#[test]
+fn extracts_poe1_spectre_with_stats_corpse_and_spawns() -> Result<(), String> {
+    let mut tables = build_poe1_monster_tables()?;
+    add_poe1_spawn_tables(&mut tables)?;
+    let dat = Dat::from_tables(tables);
+
+    let sources = test_beast_sources("ExtraSkill");
     let stat_map = BTreeMap::from([(
         "life_regeneration_rate_per_minute_%".to_owned(),
         SkillStatMapping {
@@ -292,7 +302,14 @@ fn extracts_poe1_spectre_with_stats_corpse_and_spawns() -> Result<(), String> {
     )]);
     let extracted = with_test_files("empty-tpl", &[], |files| {
         let mut reader = ObjectTemplateReader::new(files);
-        extract_minions_from_dat(Game::Poe1, &dat, &mut reader, &sources, &stat_map)
+        extract_minions_from_dat(
+            Game::Poe1,
+            &dat,
+            &mut reader,
+            &sources,
+            &stat_map,
+            &HashSet::new(),
+        )
     })?;
 
     let beast = extracted
@@ -320,6 +337,41 @@ fn extracts_poe1_spectre_with_stats_corpse_and_spawns() -> Result<(), String> {
     assert_eq!(
         monster.spawn_locations,
         vec!["Strand (Map)", "The Coast (Act 1)"]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_spectre_skill_must_be_a_granted_effect_or_a_template_skill() -> Result<(), String> {
+    let mut tables = build_poe1_monster_tables()?;
+    add_poe1_spawn_tables(&mut tables)?;
+    let dat = Dat::from_tables(tables);
+    let extract = |skill: &str| {
+        let sources = test_beast_sources(skill);
+        with_test_files("spectre-skill", &[], |files| {
+            let mut reader = ObjectTemplateReader::new(files);
+            extract_minions_from_dat(
+                Game::Poe1,
+                &dat,
+                &mut reader,
+                &sources,
+                &BTreeMap::new(),
+                &HashSet::from(["TemplateSkill".to_owned()]),
+            )
+        })
+    };
+    let extracted = extract("TemplateSkill")?;
+    let beast = extracted
+        .get("Metadata/Monsters/TestBeast")
+        .ok_or("missing extracted spectre")?;
+    assert_eq!(beast.skill_list, vec!["Melee", "TemplateSkill"]);
+    let Err(err) = extract("MissingSkill") else {
+        return Err("an unknown extra skill must fail".to_owned());
+    };
+    assert_eq!(
+        err,
+        "spectres.json: entry 'Metadata/Monsters/TestBeast': unknown skill 'MissingSkill': no \
+         GrantedEffects row and no skill template"
     );
     Ok(())
 }

@@ -8,7 +8,7 @@ use super::source::{BossSkillDirective, OldMethodDamage};
 use crate::extract::skills::dat::Row;
 use crate::game_data::BossSkillDamage;
 
-const DAMAGE_TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
+pub(super) const DAMAGE_TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
 
 type MinMaxDamage = (Option<f64>, Option<f64>);
 type MinMaxDamageMap = HashMap<&'static str, MinMaxDamage>;
