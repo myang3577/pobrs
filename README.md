@@ -104,20 +104,39 @@ Cursor (`~/.cursor/mcp.json`):
 { "mcpServers": { "pobrs": { "url": "http://127.0.0.1:7627/mcp" } } }
 ```
 
+## Game data export
+
+The compiled bundles and visual assets in `data/` are committed, so `task dev:desktop`,
+`task build`, and `task package` need no export step. To regenerate `data/` from local PoE 1 and
+PoE 2 game installs, `data-src/`, and public GGG endpoints (no upstream Path of Building checkout,
+Docker, or Lua required):
+
+```bash
+task export:data        # export game data, constants, display, trees, trade, and visual assets
+task export:game-files  # export base and unique item art from both local game installs
+task check:timeless     # compare generated PoE 1 timeless tables with committed ones (read-only)
+```
+
+Pass `POE1_INSTALL` or `POE2_INSTALL` to point to a Steam folder holding `Bundles2` when not using
+the default macOS `Content.ggpk` paths. Parity verification (`task parity`, `task data:parity`) and
+`task update:schema` remain available for checking against pinned upstream checkouts.
+
 ## Common commands
 
 From repo root:
 
 ```bash
-task install    # fetch Cargo dependencies and install the staged pre-commit hook
-task build      # build the release binary
-task package    # build the desktop release package for the current platform
-task test       # run Rust workspace tests (nextest), doc tests, and the parity check
-task parity     # compare the engines with upstream on the parity corpus
-task lint       # repoctl checks
-task format     # repoctl fixes
-task update     # update Cargo.lock
-task clean      # remove build artifacts
+task install        # fetch Cargo dependencies and install the staged pre-commit hook
+task build          # build the release binary
+task package        # build the desktop release package for the current platform
+task export:data    # regenerate data/ from local game installs, data-src/, and GGG endpoints
+task test           # run Rust workspace tests (nextest), doc tests, and the parity check
+task parity         # compare the engines with upstream on the parity corpus
+task data:parity    # compare extracted tables and data-src/ sources against pinned upstream
+task lint           # repoctl checks
+task format         # repoctl fixes
+task update         # update Cargo.lock
+task clean          # remove build artifacts
 ```
 
 ## CI overview

@@ -282,6 +282,7 @@ fn run_export_item_art(
 }
 
 const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.json> | \
+    check-sources <poe1|poe2> <pins.toml> <data-src> <upstream-repo> | \
     export-tree <poe1|poe2> <version> <pins.toml> <data-src> <input.json> \
     <out.json> [<poe2-install>] | inspect-tree <tree.json> | inspect-game-data \
     <game-data.json> | inspect-constants <constants.json> | inspect-display \
@@ -318,6 +319,7 @@ const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.js
     <install> <client-build> <data-src> <upstream.json> <ledger-dir> <repo-root> | \
     export-skills <poe1|poe2> <install> <client-build> <data-src> <out.json> | \
     prepare-extracted-skills <poe1|poe2> <pins.toml> <install> <data-src> <out-dir> | \
+    init-game-data <poe1|poe2> <pins.toml> <skill-json-dir> <out.json> | \
     data-parity-boss-skills poe1 <install> <client-build> <data-src> <upstream.json> \
     <ledger-dir> <repo-root> | \
     data-parity-<enchantments|cluster-jewels|crucible|tattoos|legion> <poe1|poe2> \

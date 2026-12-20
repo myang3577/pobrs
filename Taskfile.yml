@@ -49,29 +49,20 @@ tasks:
 
   export:data:
     desc: Export pinned game data and visual assets into data (needs both local game installs)
-    requires:
-      vars: [POB1_DIR, POB2_DIR]
     cmds:
       - task: export:prep
-        vars:
-          POB1_DIR: "{{.POB1_DIR}}"
       - task: export:all
-        vars:
-          POB1_DIR: "{{.POB1_DIR}}"
-          POB2_DIR: "{{.POB2_DIR}}"
 
   export:game-files:
     desc: Export the item art of PoE 1 and PoE 2 from the local game installs into data
-    requires:
-      vars: [POB1_DIR, POB2_DIR]
     vars:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
       POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'
     cmds:
       - cargo build --quiet --release --locked -p pob-data-gen --features game-files
-      - ./tools/data-gen/export_item_art.sh poe1 "{{.POB1_DIR}}" "{{.POE1_INSTALL}}" data
-      - ./tools/data-gen/export_item_art.sh poe2 "{{.POB2_DIR}}" "{{.POE2_INSTALL}}" data
+      - ./tools/data-gen/export_item_art.sh poe1 "{{.POE1_INSTALL}}" data
+      - ./tools/data-gen/export_item_art.sh poe2 "{{.POE2_INSTALL}}" data
 
   export:timeless:
     desc: Regenerate the PoE 1 timeless jewel tables into data (only on the owner's decision)
@@ -109,16 +100,11 @@ tasks:
       - ./tools/data-gen/timeless.sh check "{{.POE1_INSTALL}}" data
 
   export:prep:
-    desc: Build pob-data-gen once and ensure the parity Docker image exists before export
+    desc: Build pob-data-gen once and prepare output directories before export
     internal: true
     cmds:
       - mkdir -p data/assets
       - cargo build --quiet --release --locked -p pob-data-gen --features game-files
-      - |
-        IMAGE="pobrs-lua-parity:latest"
-        if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-          docker build -t "$IMAGE" -f "{{.POB1_DIR}}/Dockerfile" "{{.POB1_DIR}}"
-        fi
 
   export:all:
     desc: Run all independent PoE 1 and PoE 2 export steps in parallel
@@ -126,20 +112,12 @@ tasks:
     deps:
       - task: export:poe1:constants
       - task: export:poe1:display
-        vars:
-          POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe1:game-data
-        vars:
-          POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe1:assets
       - task: export:poe1:trade
       - task: export:poe2:constants
       - task: export:poe2:display
-        vars:
-          POB2_DIR: "{{.POB2_DIR}}"
       - task: export:poe2:game-data
-        vars:
-          POB2_DIR: "{{.POB2_DIR}}"
       - task: export:poe2:assets
       - task: export:poe2:trade
 
@@ -173,7 +151,7 @@ tasks:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
     cmds:
-      - ./tools/data-gen/export_game_data.sh poe1 "{{.POB1_DIR}}" data "{{.POE1_INSTALL}}"
+      - ./tools/data-gen/export_game_data.sh poe1 data "{{.POE1_INSTALL}}"
 
   export:poe1:assets:
     internal: true
@@ -226,7 +204,7 @@ tasks:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'
     cmds:
-      - ./tools/data-gen/export_game_data.sh poe2 "{{.POB2_DIR}}" data "{{.POE2_INSTALL}}"
+      - ./tools/data-gen/export_game_data.sh poe2 data "{{.POE2_INSTALL}}"
 
   export:poe2:assets:
     internal: true
