@@ -516,8 +516,14 @@ the `pob` and `pob2` URL schemes.
   protocol keys under `HKEY_CURRENT_USER\Software\Classes`. `link-handler-version` in the app
   data directory records the version that claimed them. A failure shows a toast and does not stop
   the start. `task dev:desktop` does not claim them.
-- **Release workflow**: `.github/workflows/release.yml` packages the GPUI desktop app with the
-  committed `data/` on macOS and Windows on `v*` tags and manual dispatch.
+- **Release workflow**: `.github/workflows/release-please.yml` runs `release-please` on pushes to
+  `main`. Merging the release PR bumps the workspace version in `Cargo.toml` and `Cargo.lock`,
+  updates `CHANGELOG.md`, tags the release, and calls `.github/workflows/release.yml` to package
+  the GPUI desktop app with the committed `data/` on macOS arm64 (`.dmg`) and Windows x64 (NSIS
+  installer) and attach both installers to the GitHub Release. Manual dispatch of `release.yml`
+  without a tag uploads workflow artifacts only. PR titles must use Conventional Commits (squash
+  merges write them to `main`); include `Release-As: <version>` in a commit body to force a
+  version.
 
 ## Implementation Status
 
