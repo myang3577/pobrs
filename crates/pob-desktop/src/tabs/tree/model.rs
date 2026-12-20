@@ -10,15 +10,15 @@ use pob_session::views::tree::nodes::{AttributeOptionView, TreeNodeView};
 use pob_session::views::tree::paths::{BuildPaths, PathSources};
 use pob_session::views::tree::{TattooView, TreeNodeViews, tree_node_views};
 use pob_session::{BuildSession, BuildView, SessionError};
-use pob_tree_model::art::{ImageId, TreeArt};
+use pob_tree_model::art::TreeArt;
 use pob_tree_model::color::Rgba;
-use pob_tree_model::geometry::Size;
 use pob_tree_model::layout::{ClusterGraph, TreeGraph};
 use pob_tree_model::overlay::{AnnotationIndex, FixedJewelRadii, SpecCompare, socket_radii};
 use pob_tree_model::scene::BuildMarks;
 use rustc_hash::FxHashMap;
 
 use super::raster::ArtPixmaps;
+use super::raster::art_cache::{TreeArtCache, VersionArt};
 
 /// Ascendancy or bloodline entry from the passive tree, used when clicking an ascendancy node.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,13 +87,17 @@ pub(crate) struct TreeData {
 }
 
 impl TreeData {
-    /// Reads the tree of the active build of `game`, decodes its art, and indexes its nodes.
-    /// `None` without game data.
+    /// Reads the tree of the active build of `game` and its art from `art_cache`, and indexes
+    /// its nodes. `None` without game data.
     ///
     /// # Errors
     ///
     /// Returns an error if the session is unavailable or the tree version is missing.
-    pub(crate) fn load(session: &BuildSession, game: Game) -> Result<Option<Self>, SessionError> {
+    pub(crate) fn load(
+        session: &BuildSession,
+        game: Game,
+        art_cache: &TreeArtCache,
+    ) -> Result<Option<Self>, SessionError> {
         let read = session.with_game_tree(game, |bundle, tree| {
             let graph = TreeGraph::from_tree(tree);
             let shown = graph
@@ -112,11 +116,7 @@ impl TreeData {
             tattoo_groups,
             attribute_options,
         } = views;
-        let manifest = session.assets().game_asset_manifest(game)?;
-        let mut art = manifest.and_then(|manifest| TreeArt::new(&manifest, graph.version()));
-        let pixmaps = art
-            .as_mut()
-            .map_or_else(ArtPixmaps::default, |art| art_pixmaps(session, art));
+        let VersionArt { art, pixmaps } = art_cache.art(session.assets(), game, graph.version())?;
         Ok(Some(Self {
             game,
             graph: Arc::new(graph),
@@ -124,35 +124,11 @@ impl TreeData {
             tattoo_groups,
             attribute_options,
             ascendancies,
-            art: art.map(Arc::new),
-            pixmaps: Arc::new(pixmaps),
+            art,
+            pixmaps,
             radii,
         }))
     }
-}
-
-fn art_pixmaps(session: &BuildSession, art: &mut TreeArt) -> ArtPixmaps {
-    let game = art.game();
-    let paths: Vec<(ImageId, String)> = art
-        .images()
-        .map(|(id, path)| (id, path.to_owned()))
-        .collect();
-    for (id, path) in &paths {
-        let size = session
-            .assets()
-            .resolve_asset(game, path)
-            .ok()
-            .and_then(|file| image::image_dimensions(file).ok());
-        if let Some((width, height)) = size.filter(|&(width, height)| width > 0 && height > 0) {
-            art.set_loaded(*id, Size::new(f64::from(width), f64::from(height)));
-        }
-    }
-    let session = session.clone();
-    let count = paths.len();
-    ArtPixmaps::new(count, move |id| {
-        let (_, path) = paths.get(id.index())?;
-        session.assets().decode_sprite_sheet(game, path).ok()
-    })
 }
 
 /// Overlay marks supplied by interactive tools (search, spec compare, power heatmap, report focus).

@@ -1,8 +1,10 @@
 //! Keyboard actions and bindings of the Tree tab: canvas pan/zoom/reset, search focus and
-//! stepping, spec stepping, power toggle, stat diff toggle (`Ctrl+D`), and hovered node copy
-//! (`Ctrl+C`).
+//! stepping, spec stepping, power toggle, stat diff toggle (`Ctrl+D`), hovered node copy
+//! (`Ctrl+C`), and the held `PoE` 2 attribute keys.
 
-use gpui::{App, ClipboardItem, Context, Focusable, KeyBinding, Window, actions};
+use gpui::{
+    App, ClipboardItem, Context, Focusable, KeyBinding, KeyDownEvent, KeyUpEvent, Window, actions,
+};
 use pob_tree_model::search::MatchStep;
 
 use super::node_copy::format_node_copy;
@@ -278,5 +280,34 @@ impl TreeTab {
             return;
         }
         self.open_spec_manager(cx);
+    }
+}
+
+/// The `PoE` 2 attribute keys that the user holds while the Tree tab shows.
+impl TreeTab {
+    pub(crate) fn on_tab_key_down(
+        &mut self,
+        event: &KeyDownEvent,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        let mods = event.keystroke.modifiers;
+        if self.has_open_modal() || mods.control || mods.platform || mods.alt {
+            return;
+        }
+        self.choices
+            .held_attributes
+            .set_key(&event.keystroke.key.to_ascii_lowercase(), true);
+    }
+
+    pub(crate) fn on_tab_key_up(
+        &mut self,
+        event: &KeyUpEvent,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        self.choices
+            .held_attributes
+            .set_key(&event.keystroke.key.to_ascii_lowercase(), false);
     }
 }

@@ -8,6 +8,9 @@ mod motion;
 #[cfg(target_os = "macos")]
 pub(crate) mod native_tabs;
 pub(crate) mod quit;
+mod tree_art;
+#[cfg(test)]
+mod tree_art_tests;
 pub(crate) mod window_tabs;
 
 pub use agents::serve_agents;
@@ -47,6 +50,7 @@ impl Global for WindowSessions {}
 pub fn init(sessions: Sessions, data_dir: Result<PathBuf, SessionError>, cx: &mut App) {
     let game_data = GameDataLoad::new(sessions.clone(), data_dir);
     changes::show_agent_changes(&sessions, cx);
+    tree_art::warm_agent_sessions(&sessions, cx);
     motion::sync_reduce_motion(cx);
     crate::key_repeat::init(cx);
     cx.set_global(WindowSessions {

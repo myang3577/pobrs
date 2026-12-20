@@ -19,6 +19,7 @@ use super::TreeTab;
 use super::tiles::grid::{TileGrid, TileIndex};
 use super::tiles::job::{self, LayerKind, SceneParts};
 use super::tiles::layer::{LayerKey, LayerSlot, TileDraw};
+use super::tiles::warm;
 
 /// What the paint of one frame reads.
 pub(crate) struct Frame {
@@ -126,15 +127,20 @@ impl TreeTab {
         frame
     }
 
+    /// Decodes the art that the tree of the build draws in the background, so that the first
+    /// paint of the tree does not wait for it.
+    pub(super) fn warm_art(&self, cx: &Context<Self>) {
+        if let Some(parts) = self.scene_parts() {
+            warm::warm(parts, cx.background_executor());
+        }
+    }
+
     fn scene_parts(&self) -> Option<SceneParts> {
         let tree = self.tree.as_ref()?;
         Some(SceneParts {
-            graph: Arc::clone(&tree.build.graph),
-            art: tree.data.art.clone(),
-            pixmaps: Arc::clone(&tree.data.pixmaps),
-            build: Arc::clone(&tree.build.marks),
             pointer: Arc::clone(&self.marks),
             ring_clock: self.ring_clock,
+            ..SceneParts::base(&tree.data, &tree.build)
         })
     }
 
