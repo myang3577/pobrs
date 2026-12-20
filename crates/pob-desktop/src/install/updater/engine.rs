@@ -148,15 +148,19 @@ impl Updater {
         self.finish(result, user_initiated)
     }
 
-    /// Downloads the release of [`UpdateStatus::Available`]. In another state it does nothing.
+    /// Downloads the release of [`UpdateStatus::Available`]. In another state it returns the state
+    /// and does nothing.
     #[must_use]
     pub fn download(&self) -> UpdateStatus {
         let release = {
-            let state = self.state();
-            match (&state.status, &state.release) {
+            let mut state = self.state();
+            let release = match (&state.status, &state.release) {
                 (UpdateStatus::Available { .. }, Some(release)) => release.clone(),
                 _ => return state.status.clone(),
-            }
+            };
+            // A second call while this one runs sees the download and returns.
+            state.status = downloading(&release, 0);
+            release
         };
         let result = self.download_release(&release);
         self.finish(result, true)

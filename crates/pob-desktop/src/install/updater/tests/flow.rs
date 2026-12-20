@@ -65,6 +65,12 @@ fn manual_mode_stops_at_available_until_the_user_downloads() -> TestResult {
         app.transport.requests(),
         [MANIFEST_URL, SIGNATURE_URL, WINDOWS_URL]
     );
+    assert_eq!(
+        updater.download(),
+        ready(),
+        "a second download does nothing"
+    );
+    assert_eq!(app.transport.requests().len(), 3);
     Ok(())
 }
 
