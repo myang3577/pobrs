@@ -1,6 +1,7 @@
 //! The conqueror of a timeless jewel, read from its item text.
 
 use pob_core::Game;
+use pob_core::item::timeless_seed;
 
 /// Pairs of upstream names.
 type Pairs = &'static [(&'static str, &'static str)];
@@ -50,48 +51,16 @@ const POE2_CONQUERORS: [(&str, &str); 8] = [
     ("vorana", "kalguur"),
 ];
 
-/// The upstream timeless jewel lines that name the conqueror, in lower case: the text before
-/// the number, and the text between the number and the name.
-const POE1_LINES: [(&str, &str); 8] = [
-    ("bathed in the blood of ", " sacrificed in the name of "),
-    (
-        "carved to glorify ",
-        " new faithful converted by high templar ",
-    ),
-    ("commanded leadership over ", " warriors under "),
-    ("commissioned ", " coins to commemorate "),
-    ("denoted service of ", " dekhara in the akhara of "),
-    ("remembrancing ", " songworthy deeds by the line of "),
-    ("subjugating ", " souls in the thrall of "),
-    ("binding ", " souls to phylacteries to sustain "),
-];
-
-const POE2_LINES: [(&str, &str); 2] = [
-    ("remembrancing ", " songworthy deeds by the line of "),
-    ("glorifying the defilement of ", " souls in tribute to "),
-];
-
-/// The name in `line` of the form `{before}{number}{between}{name}`.
-fn conqueror_name<'a>(line: &'a str, (before, between): (&str, &str)) -> Option<&'a str> {
-    let rest = line.strip_prefix(before)?;
-    let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-    let name = rest.get(digits..)?.strip_prefix(between)?;
-    (digits > 0 && !name.is_empty()).then_some(name)
-}
-
 /// The type of the conqueror of the timeless jewel in `text`, such as `kalguur`, as upstream
 /// `jewelData.conqueredBy.conqueror.type`. `None` for a jewel without a known conqueror.
 pub(super) fn conqueror_type(game: Game, text: &str) -> Option<&'static str> {
-    let (lines, types): (Pairs, Pairs) = match game {
-        Game::Poe1 => (&POE1_LINES, &POE1_CONQUERORS),
-        Game::Poe2 => (&POE2_LINES, &POE2_CONQUERORS),
+    let types: Pairs = match game {
+        Game::Poe1 => &POE1_CONQUERORS,
+        Game::Poe2 => &POE2_CONQUERORS,
     };
     for raw in text.lines() {
         let line = raw.trim().to_lowercase();
-        if let Some(name) = lines
-            .iter()
-            .find_map(|&pattern| conqueror_name(&line, pattern))
-        {
+        if let Some((_, name)) = timeless_seed(game, &line) {
             return types
                 .iter()
                 .find(|(known, _)| *known == name)

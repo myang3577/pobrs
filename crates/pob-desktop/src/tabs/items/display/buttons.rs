@@ -1,6 +1,6 @@
 //! The buttons of the display item: "Craft item..." and "Create custom..." while no item is open;
-//! Add to build or Save, Edit..., and Cancel of the open item; and the dialogs that the controls
-//! of the open item open.
+//! Add to build or Save, Edit..., Cancel, and Buy similar of the open item; and the dialogs that
+//! the controls of the open item open.
 
 use gpui::{AppContext, Context, Div, ParentElement, Styled, Window, div, px};
 use pob_session::BuildSession;
@@ -71,6 +71,7 @@ impl ItemsTab {
             "Add to build"
         };
         let raw = item.raw.clone();
+        let similar = (item.raw.clone(), item.equipped_slot.clone());
         div()
             .flex()
             .gap(px(12.))
@@ -93,6 +94,15 @@ impl ItemsTab {
                 "Cancel",
                 busy,
                 cx.listener(|tab, _, _, cx| tab.close_display_item(cx)),
+            ))
+            .child(button(
+                "display-buy-similar".to_owned(),
+                "Buy similar",
+                busy,
+                cx.listener(move |tab, _, window, cx| {
+                    let (raw, slot) = similar.clone();
+                    tab.open_buy_similar(raw, slot, window, cx);
+                }),
             ))
     }
 

@@ -1,12 +1,24 @@
 //! Shell setup shared by the `pob-desktop` interaction tests.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use gpui::{Bounds, Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::{DesktopApp, SessionController, StartupBuild, actions, windows};
 use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
+use pob_trade::{TradeAnswer, TradeError, TradeRequest, TradeTransport};
+
+/// The trade site of the tests that do not search it: every request fails without the network.
+#[derive(Debug, Clone, Copy)]
+struct OfflineTrade;
+
+impl TradeTransport for OfflineTrade {
+    fn send(&self, _: &TradeRequest) -> Result<TradeAnswer, TradeError> {
+        Err(TradeError::Request("the tests have no network".to_owned()))
+    }
+}
 
 /// Creates the fixture `label`. A failure fails the test: callers return early on `None` only
 /// because the lints forbid `expect`.
@@ -39,15 +51,35 @@ pub(crate) fn open_shell<'a>(
     Entity<SessionController>,
     &'a mut VisualTestContext,
 ) {
-    let _ = init_app(fixture, data_dir, cx);
+    open_shell_with_trade(fixture, data_dir, offline(), cx)
+}
+
+/// The trade site without the network.
+pub(crate) fn offline() -> Arc<dyn TradeTransport> {
+    Arc::new(OfflineTrade)
+}
+
+/// [`open_shell`] with `trade` as the trade site.
+pub(crate) fn open_shell_with_trade<'a>(
+    fixture: &DesktopFixture,
+    data_dir: PathBuf,
+    trade: Arc<dyn TradeTransport>,
+    cx: &'a mut TestAppContext,
+) -> (
+    Entity<DesktopApp>,
+    Entity<SessionController>,
+    &'a mut VisualTestContext,
+) {
+    let _ = init_app(fixture, data_dir, trade, cx);
     open_app_window(Game::Poe1, StartupBuild::LastBuild, cx)
 }
 
-/// Sets up the app as `main` does, with the sessions of `fixture` and the game data in
-/// `data_dir`. Returns the sessions of the app.
+/// Sets up the app as `main` does, with the sessions of `fixture`, the game data in `data_dir`,
+/// and `trade` as the trade site. Returns the sessions of the app.
 pub(crate) fn init_app(
     fixture: &DesktopFixture,
     data_dir: PathBuf,
+    trade: Arc<dyn TradeTransport>,
     cx: &mut TestAppContext,
 ) -> Sessions {
     assert!(cx.update(rubigo::init).is_ok());
@@ -55,7 +87,7 @@ pub(crate) fn init_app(
     let sessions = Sessions::new(fixture.root(), pob_session::assets::AssetStore::default());
     let app_sessions = sessions.clone();
     let location = pob_session::settings::LocationFile::new(fixture.root());
-    cx.update(|cx| windows::init(app_sessions, Ok(data_dir), location, cx));
+    cx.update(|cx| windows::init(app_sessions, Ok(data_dir), location, trade, cx));
     sessions
 }
 

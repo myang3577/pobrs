@@ -26,6 +26,40 @@ pub struct TradeSearchOutcome {
     pub search_id: String,
 }
 
+/// The best mods of the weighted group that a search without a login looks for.
+const COUNT_FILTERS: usize = 15;
+/// How many of those mods each item of a search without a login has.
+const COUNT_MIN: u32 = 2;
+
+/// The API body of the search that a player without a login can run in place of the weighted
+/// search `query`: the site allows weighted searches only after a login, but it allows a search
+/// of items with 2 of the 15 best mods, sorted by the value of the best mod. `None` when the
+/// query has no weighted group.
+#[must_use]
+pub fn count_search_body(game: Game, query: &Value) -> Option<Value> {
+    let mut query = query.clone();
+    let group = query.pointer_mut("/stats/0")?;
+    if group.get("type").and_then(Value::as_str) != Some("weight") {
+        return None;
+    }
+    let ids: Vec<Value> = group
+        .get("filters")?
+        .as_array()?
+        .iter()
+        .filter_map(|filter| filter.get("id").cloned())
+        .take(COUNT_FILTERS)
+        .collect();
+    let first = ids.first()?.as_str()?.to_owned();
+    let min = COUNT_MIN.min(u32::try_from(ids.len()).unwrap_or(COUNT_MIN));
+    let filters: Vec<Value> = ids.into_iter().map(|id| json!({ "id": id })).collect();
+    *group = json!({ "type": "count", "value": { "min": min }, "filters": filters });
+    Some(search_body(
+        game,
+        &query,
+        &json!({ format!("stat.{first}"): "desc" }),
+    ))
+}
+
 /// The minimum of the first stat group of an API body.
 fn min_weight(body: &Value) -> f64 {
     body.pointer("/query/stats/0/value/min")

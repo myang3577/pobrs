@@ -1,9 +1,13 @@
 //! Listings of the fetch API as item text that the item parser reads
 //! (`TradeQueryRequests:FetchResultBlock`).
 
+mod sort;
+
 use pob_core::Game;
 use pob_core::item::escape_ggg_string;
 use serde_json::Value;
+
+pub use self::sort::{TradeSortMode, sort_listings};
 
 /// The asking price of a listing.
 #[derive(Debug, Clone, PartialEq)]
@@ -31,6 +35,19 @@ pub struct TradeListing {
     pub seller: String,
     /// Sum of the weighted stat group of the search. It is 0 for a search without one.
     pub weight: f64,
+}
+
+impl TradeListing {
+    /// The whisper that buys the item in game, for a listing that has one and is not an instant
+    /// buyout. The buyer of another listing finds it on the trade site.
+    #[must_use]
+    pub fn whisper_to_copy(&self) -> Option<&str> {
+        let buyout = self
+            .price
+            .as_ref()
+            .is_some_and(|price| price.kind == "~b/o");
+        self.whisper.as_deref().filter(|_| !buyout)
+    }
 }
 
 /// Trade API keys of the `PoE` 1 influences, in the order of `itemLib.influenceInfo.all`, with the

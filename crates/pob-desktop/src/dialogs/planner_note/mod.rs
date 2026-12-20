@@ -1,5 +1,7 @@
 //! Reusable `PoE` 2 `BuildPlanner` note editor modal for gems, items, and equipment slots.
 
+pub(crate) mod markup;
+
 use gpui::{
     Context, Entity, EventEmitter, Focusable, IntoElement, ParentElement, Render, Styled, Task,
     Window, div, prelude::*, px,
@@ -7,9 +9,7 @@ use gpui::{
 use pob_build::{PlannerNote, PlannerNoteTarget};
 use rubigo::{Button, Modal, TextArea, Theme};
 
-use super::note_markup::{
-    insert_text_at_selection, render_color_markup_row, render_font_markup_row,
-};
+use self::markup::{insert_text_at_selection, render_color_markup_row, render_font_markup_row};
 use crate::session::SessionController;
 use rubigo::TextTooltip;
 
