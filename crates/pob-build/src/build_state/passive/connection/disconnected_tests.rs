@@ -77,7 +77,7 @@ fn an_import_prunes_twice_as_upstream_does() -> TestResult {
 #[test]
 fn a_poe1_import_keeps_the_nodes_without_a_path() -> TestResult {
     let xml = "<PathOfBuilding><Build level=\"20\" className=\"Witch\"/><Tree activeSpec=\"1\">\
-               <Spec classId=\"1\" nodes=\"1,2,3,4\"/></Tree></PathOfBuilding>";
+               <Spec treeVersion=\"test\" classId=\"1\" nodes=\"1,2,3,4\"/></Tree></PathOfBuilding>";
     let state = state(Game::Poe1, xml)?;
     assert_eq!(spec(&state)?.nodes, [1, 2, 3, 4]);
     Ok(())

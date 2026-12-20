@@ -5,6 +5,7 @@ mod browser;
 pub(crate) mod catalog;
 mod custom;
 mod hover;
+mod menu;
 pub(crate) mod option;
 mod preview;
 pub(crate) mod render;
@@ -13,11 +14,10 @@ pub(crate) mod row;
 use std::collections::{HashMap, HashSet};
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, Focusable, KeyBinding, ScrollHandle,
-    Subscription, Window, actions, point, px,
+    AnyElement, App, AppContext, Context, Entity, Focusable, ScrollHandle, Subscription, Window,
+    point, px,
 };
 use pob_core::Game;
-use pob_session::settings::view_state::ViewStateChange;
 use pob_session::views::config_tab::layout::{SECTION_GAP, SECTION_WIDTH};
 use rubigo::{TextInput, TextInputEvent};
 
@@ -28,30 +28,14 @@ use self::option::OptionControl;
 use self::preview::Preview;
 use self::row::SectionModel;
 use crate::session::SessionController;
-use crate::widgets::focus_within::FocusWithin;
+use crate::widgets::input::focus_within::FocusWithin;
 use crate::widgets::sets::BuildSetSelector;
 
-/// Key context of the shell while the Configuration tab shows.
-pub(crate) const CONFIG_CONTEXT: &str = "ConfigurationTab";
 /// The longest search of upstream.
 const SEARCH_LIMIT: usize = 100;
 
-actions!(
-    configuration,
-    [
-        /// Focus the search of the Configuration tab.
-        FocusConfigSearch,
-    ]
-);
-
-/// Binds the search key of the tab. It also works from a text field, so the user can go to the
-/// search while typing a value.
+/// Binds the keys of the modifier browser of the tab.
 pub(crate) fn bind_keys(cx: &mut App) {
-    let search = Some(CONFIG_CONTEXT);
-    cx.bind_keys([KeyBinding::new("ctrl-f", FocusConfigSearch, search)]);
-    if cfg!(target_os = "macos") {
-        cx.bind_keys([KeyBinding::new("cmd-f", FocusConfigSearch, search)]);
-    }
     browser::bind_keys(cx);
 }
 
@@ -91,11 +75,7 @@ impl ConfigTab {
         cx: &mut Context<Self>,
     ) -> Self {
         let selector = cx.new(|cx| BuildSetSelector::config_set(session.clone(), cx));
-        let search = cx.new(|cx| {
-            TextInput::new(window, cx)
-                .placeholder("Search")
-                .max_chars(SEARCH_LIMIT)
-        });
+        let search = cx.new(|cx| TextInput::search(window, cx).max_chars(SEARCH_LIMIT));
         let custom = cx.new(|cx| CustomMods::new(session.clone(), window, cx));
         let preview = cx.new(|_| Preview::default());
         let subscriptions = vec![
@@ -191,28 +171,6 @@ impl ConfigTab {
     fn clear_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         clear_search_field(&self.search, window, cx);
         self.scroll.set_offset(point(px(0.), px(0.)));
-        cx.notify();
-    }
-
-    /// Whether the tooltips show stat changes. The Configuration tab shares the toggle of the
-    /// items (upstream `ItemsTab`), which the build saves.
-    fn shows_diffs(&self, cx: &App) -> bool {
-        self.session
-            .read(cx)
-            .build()
-            .is_none_or(|build| build.view_state.show_item_stat_differences)
-    }
-
-    /// Shows or hides the stat changes of the tooltips (Ctrl+D).
-    pub(crate) fn toggle_diffs(&mut self, cx: &mut Context<Self>) {
-        let show = !self.shows_diffs(cx);
-        self.session.update(cx, |session, cx| {
-            if session.build().is_some() {
-                session.set_view_state(ViewStateChange::ItemStatDifferences { show }, cx);
-            }
-        });
-        self.refresh_preview(cx);
-        self.custom.update(cx, CustomMods::refresh_preview);
         cx.notify();
     }
 

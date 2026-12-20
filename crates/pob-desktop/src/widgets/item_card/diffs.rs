@@ -33,6 +33,16 @@ impl ItemDiffSection {
     }
 }
 
+/// The estimated count of text lines of the sections: a heading and a row of badges for each
+/// two changes.
+pub(super) fn line_estimate(sections: &[ItemDiffSection]) -> usize {
+    sections
+        .iter()
+        .filter(|section| !section.deltas.is_empty())
+        .map(|section| 1 + section.deltas.len().div_ceil(2))
+        .sum()
+}
+
 /// The sections that have stat changes, or `None` when no section has one.
 pub(super) fn render(
     id: &ElementId,

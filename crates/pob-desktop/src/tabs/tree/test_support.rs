@@ -51,10 +51,7 @@ pub(crate) fn sessions_with_art(fixture: &DesktopFixture) -> Result<Sessions, Bo
     let copy = data.join("assets/poe1");
     copy_dir(&art.join("tree"), &copy.join("tree"))?;
     std::fs::copy(art.join("manifest.json"), copy.join("manifest.json"))?;
-    let sessions = Sessions::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    );
+    let sessions = Sessions::new(fixture.root(), pob_session::assets::AssetStore::default());
     sessions.load_game_data(&Ok(data));
     Ok(sessions)
 }

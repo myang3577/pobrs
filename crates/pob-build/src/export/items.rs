@@ -17,7 +17,8 @@ pub(super) fn items_element(doc: &BuildDocument) -> Element {
         Game::Poe2 => element.attr_opt("weaponSet", active_weapon_set.as_ref()),
     };
     element
-        .attr("showStatDifferences", doc.show_item_stat_differences)
+        // pobrs always shows stat differences.
+        .attr("showStatDifferences", true)
         .children(doc.items.iter().map(item_element))
         .children(
             doc.item_sets

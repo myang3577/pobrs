@@ -217,6 +217,8 @@ local function encode_base(key, base)
 		{ "flask", opt(base.flask, encode_flask) },
 		{ "charm", opt(base.charm, encode_flask) },
 		{ "tincture", opt(base.tincture, encode_tincture) },
+		-- Only the bases that have flavour text write it.
+		{ "flavour_text", base.flavourText and array(base.flavourText, str) or nil },
 	})
 end
 
@@ -727,6 +729,7 @@ file:write(',\n"legion":', legion_json)
 if index_json then
 	file:write(',\n"timeless_index":', index_json)
 end
+file:write(',\n"flavour_text":', dofile(script_dir .. "/export_flavour_text.lua")(src, codec, array))
 -- `Data/Costs.lua`: the resources of skill costs, in the order that gem tooltips list them.
 file:write(',\n"costs":', array(dofile(src .. "/Data/Costs.lua"), function(cost)
 	return obj({

@@ -16,6 +16,7 @@ use crate::tabs::config::option::OptionControl;
 use crate::tabs::config::render::option_tooltip;
 use crate::tabs::config::row::tooltip_lines;
 use crate::widgets::colors;
+use crate::widgets::context_menu::object_menu;
 use crate::widgets::form::{FIELD_WIDTH, PARAGRAPH_MARGIN, muted};
 
 /// Gap between the rows of the header (0.3rem) and between its columns (0.6rem).
@@ -195,7 +196,8 @@ impl CompareConfig {
                 .w(px(DIFF_BAR))
                 .bg(colors::warn())
         });
-        div()
+        let (view, menu_id) = (cx.entity().downgrade(), id.clone());
+        let el = div()
             .id(SharedString::from(format!("compare-config-row-{id}")))
             .debug_selector(move || selector)
             .relative()
@@ -221,8 +223,13 @@ impl CompareConfig {
                     )
                     .children(Side::BOTH.map(|side| self.render_cell(row, side, cx))),
             )
-            .children(self.render_tooltip(row, cx))
-            .into_any_element()
+            .children(self.render_tooltip(row, cx));
+        let key = SharedString::from(format!("compare-config-menu-{menu_id}"));
+        object_menu(key, el, move |_, cx| {
+            view.update(cx, |view, cx| view.option_menu(&menu_id, cx))
+                .unwrap_or_default()
+        })
+        .into_any_element()
     }
 
     fn render_section(&self, section: &SectionFrame, cx: &Context<Self>) -> Div {

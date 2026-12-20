@@ -4,6 +4,7 @@ mod build_diff;
 mod markdown;
 mod report;
 mod round_trip;
+mod shown_build;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -325,9 +326,13 @@ fn verify_build(
     game_data: &GameData,
 ) -> Result<BuildOutcome, Failure> {
     let golden = GoldenSnapshot::from_path(golden_path).map_err(|e| (FailureStage::Golden, e))?;
-    let (actual, warnings) = evaluate_output(build_path, game_data)?;
-    let tally = compare_output(&golden, &actual, warnings.len());
+    let doc = read_build(build_path, game_data)?;
+    let output = evaluate_doc(&doc, game_data)?;
+    let tally = compare_output(&golden, &actual_values(&output), output.warnings.len());
     let mut hard_failures = Vec::new();
+    if let Err(failure) = shown_build::check_shown_build(&doc, game_data, &output) {
+        hard_failures.push(failure);
+    }
     if let Err(failure) = round_trip::check_build(build_path, game_data) {
         hard_failures.push(failure);
     }
@@ -355,22 +360,36 @@ pub(super) fn evaluate_output(
     build_path: &Path,
     game_data: &GameData,
 ) -> Result<(BTreeMap<String, StatValue>, Vec<String>), Failure> {
+    let output = evaluate_doc(&read_build(build_path, game_data)?, game_data)?;
+    Ok((actual_values(&output), output.warnings))
+}
+
+/// Reads a build file without the passive nodes that a load of the file unallocates.
+fn read_build(build_path: &Path, game_data: &GameData) -> Result<BuildDocument, Failure> {
     let xml = fs::read_to_string(build_path).map_err(|e| {
         (
             FailureStage::Parse,
             format!("{}: {e}", build_path.display()),
         )
     })?;
-    let output = evaluate_xml(&xml, game_data)?;
-    Ok((actual_values(&output), output.warnings))
+    parse_xml(&xml, game_data)
+}
+
+/// Parses a build without the passive nodes that a load of it unallocates.
+fn parse_xml(xml: &str, game_data: &GameData) -> Result<BuildDocument, Failure> {
+    let mut doc = BuildDocument::parse(xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
+    convert_legacy_formats(&mut doc, game_data);
+    drop_disconnected_nodes(&mut doc, game_data);
+    Ok(doc)
+}
+
+fn evaluate_doc(doc: &BuildDocument, game_data: &GameData) -> Result<UnifiedCalcOutput, Failure> {
+    evaluate_build(doc, game_data).map_err(|e| (FailureStage::Calc, e.to_string()))
 }
 
 /// Calculates a build file without the passive nodes that a load of the file unallocates.
 pub(crate) fn evaluate_xml(xml: &str, game_data: &GameData) -> Result<UnifiedCalcOutput, Failure> {
-    let mut doc = BuildDocument::parse(xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
-    convert_legacy_formats(&mut doc, game_data);
-    drop_disconnected_nodes(&mut doc, game_data);
-    evaluate_build(&doc, game_data).map_err(|e| (FailureStage::Calc, e.to_string()))
+    evaluate_doc(&parse_xml(xml, game_data)?, game_data)
 }
 
 /// Returns the golden stat value of one key.

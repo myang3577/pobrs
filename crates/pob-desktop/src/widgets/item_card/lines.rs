@@ -1,0 +1,185 @@
+//! The card lines that come from the database or from the calculated build: database lines,
+//! colored requirements, the class and radius attribute lines of a jewel, cluster jewel nodes,
+//! flavour text, and the effective stats of flasks, charms, and tinctures.
+
+use gpui::{AnyElement, Hsla, IntoElement, ParentElement, Styled, div, px, rgb};
+use pob_core::item::card::CardNode;
+use pob_core::item::consumable::EffectiveStats;
+use pob_core::item::requirements::StatState;
+use pob_session::views::items::card::{CardColor, CardText, ItemDisplay};
+use rubigo::Theme;
+
+use super::sections::{CardBlock, VALUE, column, line};
+use crate::widgets::colors;
+
+/// Text size of the effective stats, smaller than the card text as upstream.
+const EFFECTIVE_TEXT: f32 = 12.;
+
+/// The color of a database text part (`colorCodes` of `Data/Global.lua`).
+fn card_color(color: CardColor) -> Hsla {
+    match color {
+        CardColor::Variant => rgb(0xff_ff_30),
+        CardColor::League => rgb(0xff_55_55),
+        CardColor::Negative => rgb(0xdd_00_22),
+        CardColor::Source => rgb(0x88_ff_ff),
+        CardColor::Unique => rgb(0xaf_60_25),
+        CardColor::Normal => rgb(0xc8_c8_c8),
+        CardColor::Currency => rgb(0xaa_9e_82),
+        CardColor::Prophecy => rgb(0xb5_4b_ff),
+    }
+    .into()
+}
+
+/// The color of a value that a requirement or the build checks (`main:StatColor`).
+pub(super) fn state_color(state: StatState, theme: &Theme) -> Hsla {
+    match state {
+        StatState::Plain => theme.colors.text,
+        StatState::Modified => rgb(VALUE).into(),
+        StatState::Unmet => colors::stat_negative(),
+        StatState::Met => colors::ok(),
+    }
+}
+
+/// The database lines of a card: variant, league, availability, source, and upgrades.
+pub(super) fn database_block(display: &ItemDisplay, theme: &Theme) -> Option<CardBlock> {
+    let text_line = |text: &CardText| {
+        let parts: Vec<(&str, Hsla)> = text
+            .iter()
+            .map(|part| (part.text.as_str(), card_color(part.color)))
+            .collect();
+        line(&parts, theme.colors.text)
+    };
+    column(display.database.iter().map(text_line).collect())
+}
+
+/// `Requires Level 60, 120 Str`, with the values that the build does not meet in red.
+pub(super) fn requirements_line(display: &ItemDisplay, theme: &Theme) -> Option<AnyElement> {
+    if display.requirements.is_empty() {
+        return None;
+    }
+    let muted = theme.colors.text_muted;
+    let mut parts: Vec<(String, Hsla)> = vec![("Requires ".to_owned(), muted)];
+    for (index, part) in display.requirements.iter().enumerate() {
+        if index > 0 {
+            parts.push((", ".to_owned(), muted));
+        }
+        let value = (part.value.clone(), state_color(part.state, theme));
+        if part.label.is_empty() {
+            parts.push(value);
+        } else if part.label_first {
+            parts.push((format!("{} ", part.label), muted));
+            parts.push(value);
+        } else {
+            parts.push(value);
+            parts.push((format!(" {}", part.label), muted));
+        }
+    }
+    let parts: Vec<(&str, Hsla)> = parts.iter().map(|(text, c)| (text.as_str(), *c)).collect();
+    Some(line(&parts, theme.colors.text))
+}
+
+/// `Requires Class Witch`, green when the build has the class and red when it does not.
+pub(super) fn class_line(display: &ItemDisplay, theme: &Theme) -> Option<AnyElement> {
+    let (class, state) = display.class_restriction.as_ref()?;
+    Some(line(
+        &[
+            ("Requires Class ", theme.colors.text_muted),
+            (class, state_color(*state, theme)),
+        ],
+        theme.colors.text,
+    ))
+}
+
+/// `Attributes in Radius: 40 Str, 12 Int` of a jewel in a tree socket.
+pub(super) fn radius_line(values: [Option<f64>; 3], theme: &Theme) -> Option<AnyElement> {
+    let names = [("Str", "str"), ("Dex", "dex"), ("Int", "int")];
+    let shown: Vec<(String, Hsla)> = names
+        .into_iter()
+        .zip(values)
+        .filter_map(|((name, color), value)| {
+            let value = value.filter(|value| *value != 0.0)?;
+            let text = format!("{} {name}", pob_core::item::consumable::whole(value));
+            Some((text, colors::gem_color(Some(color), theme.colors.text)))
+        })
+        .collect();
+    if shown.is_empty() {
+        return None;
+    }
+    let muted = theme.colors.text_muted;
+    let mut parts: Vec<(&str, Hsla)> = vec![("Attributes in Radius: ", muted)];
+    for (index, (text, color)) in shown.iter().enumerate() {
+        if index > 0 {
+            parts.push((", ", muted));
+        }
+        parts.push((text, *color));
+    }
+    Some(line(&parts, theme.colors.text))
+}
+
+/// The notables or the keystone of a cluster jewel, each with its stats.
+pub(super) fn cluster_block(nodes: &[CardNode], theme: &Theme) -> Option<CardBlock> {
+    let lines = nodes.iter().flat_map(|node| {
+        let name = div()
+            .w_full()
+            .text_color(rgb(VALUE))
+            .child(node.name.clone())
+            .into_any_element();
+        let stats = node.stats.iter().map(|stat| {
+            div()
+                .w_full()
+                .text_color(theme.colors.text_muted)
+                .child(stat.clone())
+                .into_any_element()
+        });
+        std::iter::once(name).chain(stats)
+    });
+    column(lines.collect())
+}
+
+/// The flavour text of a unique item or of its base, in italics in the unique color.
+pub(super) fn flavour_block(flavour: &[String]) -> Option<CardBlock> {
+    let lines = flavour.iter().map(|text| {
+        div()
+            .w_full()
+            .italic()
+            .text_color(card_color(CardColor::Unique))
+            .child(text.clone())
+            .into_any_element()
+    });
+    column(lines.collect())
+}
+
+/// What the build makes of a flask, charm, or tincture.
+pub(super) fn effective_block(stats: &EffectiveStats, theme: &Theme) -> CardBlock {
+    let heading = div()
+        .w_full()
+        .text_color(theme.colors.text)
+        .child(stats.heading.clone())
+        .into_any_element();
+    let lines = stats.lines.iter().map(|stat| {
+        let parts: Vec<(&str, Hsla)> = stat
+            .spans
+            .iter()
+            .map(|span| {
+                let color = if span.value {
+                    theme.colors.text
+                } else {
+                    theme.colors.text_muted
+                };
+                (span.text.as_str(), color)
+            })
+            .collect();
+        line(&parts, theme.colors.text)
+    });
+    CardBlock {
+        lines: 1 + stats.lines.len(),
+        content: div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .text_size(px(EFFECTIVE_TEXT))
+            .child(heading)
+            .children(lines)
+            .into_any_element(),
+    }
+}

@@ -59,7 +59,7 @@ impl GroupIdentity {
 /// Events emitted by [`SkillGroupDetail`] to [`crate::tabs::skills::SkillsTab`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SkillGroupDetailEvent {
-    /// User Shift+Right-clicked a `PoE` 2 gem to edit its `BuildPlanner` note.
+    /// User chose "Add note..." in the menu of a `PoE` 2 gem to edit its `BuildPlanner` note.
     OpenPlannerNote {
         group_index: usize,
         gem_index: usize,
@@ -156,6 +156,11 @@ impl SkillGroupDetail {
     pub(crate) fn request_focus_first_gem(&mut self, cx: &mut Context<Self>) {
         self.pending_focus_first_gem = true;
         cx.notify();
+    }
+
+    /// Row `gem_index` of the gem table.
+    pub(crate) fn gem_row(&self, gem_index: usize) -> Option<&Entity<GemRowControls>> {
+        self.rows.get(gem_index).map(|(row, _)| row)
     }
 
     #[cfg(test)]

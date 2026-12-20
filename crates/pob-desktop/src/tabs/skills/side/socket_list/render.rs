@@ -4,17 +4,18 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    Bounds, Context, IntoElement, MouseButton, MouseDownEvent, ParentElement, Render, Role,
+    Bounds, Context, IntoElement, MouseButton, MouseDownEvent, ParentElement, Pixels, Render, Role,
     SharedString, Styled, Window, anchored, canvas, deferred, div, point, prelude::*, px,
 };
 use pob_session::BuildView;
 use pob_session::views::skill_views::SkillGroupView;
 use pob_session::views::skill_views::display::{SocketGroupRowDisplay, format_socket_group_row};
-use rubigo::{Button, ScrollArea, ScrollAxes, Scrollbar, Theme};
+use rubigo::{Button, ContextMenu, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::{SocketGroupsEvent, SocketGroupsList};
 use crate::sidebar::group_tooltip::render_group_tooltip;
 use crate::widgets::colors;
+use crate::widgets::context_menu::object_menu;
 use crate::widgets::sets::DragGhost;
 use crate::widgets::slot_icon::{equipped_item_hint, render_slot_icon};
 
@@ -25,21 +26,12 @@ const LIST_HEIGHT_PX: f32 = 300.0;
 struct SkillGroupDrag(usize);
 
 impl SocketGroupsList {
-    /// A Left press on row `index` selects the group, and a Ctrl or Cmd press toggles it.
-    fn left_press_row(&self, index: usize, event: &MouseDownEvent, cx: &mut Context<Self>) {
-        if event.modifiers.control || event.modifiers.platform {
-            self.session
-                .update(cx, |session, cx| session.toggle_skill_group(index, cx));
-        } else {
-            cx.emit(SocketGroupsEvent::Select(index));
-        }
-    }
-
     fn render_row(
         &self,
         index: usize,
         group: &SkillGroupView,
         build: &BuildView,
+        selected_bounds: Option<Rc<Cell<Option<Bounds<Pixels>>>>>,
         cx: &Context<Self>,
     ) -> impl IntoElement {
         let theme = Theme::get(cx);
@@ -59,9 +51,9 @@ impl SocketGroupsList {
         let row_bounds = Rc::new(Cell::new(Bounds::default()));
         let probe_bounds = Rc::clone(&row_bounds);
         let hover_bounds = row_bounds;
-        let include_full_dps = group.include_in_full_dps;
+        let list = cx.entity().downgrade();
 
-        div()
+        let row = div()
             .id(SharedString::from(format!("socket-group-row-{index}")))
             .debug_selector(move || format!("socket-group-row-{index}"))
             .relative()
@@ -81,7 +73,12 @@ impl SocketGroupsList {
             })
             .child(
                 canvas(
-                    move |bounds, _, _| probe_bounds.set(bounds),
+                    move |bounds, _, _| {
+                        probe_bounds.set(bounds);
+                        if let Some(selected) = &selected_bounds {
+                            selected.set(Some(bounds));
+                        }
+                    },
                     |_, (), _, _| {},
                 )
                 .absolute()
@@ -94,27 +91,21 @@ impl SocketGroupsList {
             }))
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                cx.listener(move |this, _: &MouseDownEvent, window, cx| {
                     window.focus(&this.focus_handle, cx);
-                    this.left_press_row(index, event, cx);
+                    cx.emit(SocketGroupsEvent::Select(index));
                 }),
             )
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    // The focus returns to the list when the menu of the row closes.
                     window.focus(&this.focus_handle, cx);
-                    cx.stop_propagation();
-                    let event = crate::widgets::pointer::pressed(event, cx);
+                    // A macOS Ctrl+click arrives as a right click; it selects as a click does.
+                    let event = crate::widgets::input::pointer::pressed(event, cx);
                     if event.button == MouseButton::Left {
-                        this.left_press_row(index, &event, cx);
-                    } else if event.modifiers.control || event.modifiers.platform {
-                        this.session.update(cx, |session, cx| {
-                            session.set_skill_group_full_dps(index, !include_full_dps, cx);
-                        });
-                    } else if let Ok(one_based) = u32::try_from(index + 1) {
-                        this.session.update(cx, |session, cx| {
-                            session.set_main_socket_group(one_based, cx);
-                        });
+                        cx.stop_propagation();
+                        cx.emit(SocketGroupsEvent::Select(index));
                     }
                 }),
             )
@@ -131,23 +122,21 @@ impl SocketGroupsList {
                         to: index,
                     });
                 }
-            }))
+            }));
+        object_menu(("socket-group-menu", index), row, move |_, cx| {
+            list.update(cx, |list, cx| list.group_menu(index, cx))
+                .unwrap_or_default()
+        })
+        .w_full()
     }
-}
-
-impl Render for SocketGroupsList {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_list(
+        &self,
+        build: Option<&BuildView>,
+        groups_len: usize,
+        cx: &Context<Self>,
+    ) -> ContextMenu {
         let theme = Theme::get(cx);
-        let build = self.session.read(cx).build().cloned();
-        let can_edit = build.is_some();
-        let groups_len = build.as_ref().map_or(0, |b| b.skills.len());
-        let selected_group = build
-            .as_ref()
-            .and_then(|b| self.selected_index.and_then(|idx| b.skills.get(idx)));
-        let can_delete = can_edit && selected_group.is_some_and(|g| g.source.is_none());
-
         let list_probe = Rc::clone(&self.list_bounds);
-        let selected_for_delete = self.selected_index;
         let last_index = groups_len.saturating_sub(1);
 
         let mut list = div()
@@ -179,9 +168,12 @@ impl Render for SocketGroupsList {
                 }
             }));
 
-        if let Some(build) = &build {
+        let selected_bounds = Rc::new(Cell::new(None));
+        if let Some(build) = build {
             for (index, group) in build.skills.iter().enumerate() {
-                list = list.child(self.render_row(index, group, build, cx));
+                let row_selected =
+                    (self.selected_index == Some(index)).then(|| Rc::clone(&selected_bounds));
+                list = list.child(self.render_row(index, group, build, row_selected, cx));
             }
         }
         // After the rows, so that the child index of a row is its group index for the scroll.
@@ -190,6 +182,32 @@ impl Render for SocketGroupsList {
                 .absolute()
                 .inset_0(),
         );
+        let list_weak = cx.entity().downgrade();
+        object_menu("socket-group-list-menu", list, |_, _| Vec::new())
+            .on_keyboard(move |_, cx| {
+                let items = list_weak
+                    .update(cx, |list, cx| {
+                        list.selected_index
+                            .map_or_default(|index| list.group_menu(index, cx))
+                    })
+                    .unwrap_or_default();
+                (selected_bounds.get(), items)
+            })
+            .w_full()
+    }
+}
+
+impl Render for SocketGroupsList {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let build = self.session.read(cx).build().cloned();
+        let can_edit = build.is_some();
+        let groups_len = build.as_ref().map_or(0, |b| b.skills.len());
+        let selected_group = build
+            .as_ref()
+            .and_then(|b| self.selected_index.and_then(|idx| b.skills.get(idx)));
+        let can_delete = can_edit && selected_group.is_some_and(|g| g.source.is_none());
+        let selected_for_delete = self.selected_index;
+        let list = self.render_list(build.as_ref(), groups_len, cx);
 
         let tooltip_lines = self.hovered_index.and_then(|hovered| {
             self.tooltip_cache

@@ -1,14 +1,31 @@
-//! `PoE 2` passive tree sheets of 1.0 from upstream `spriteCoords`, and the check that the tree
-//! view gets every category it draws with.
+//! `PoE 2` passive tree sheets of 1.0 from GGG's `poe2-skilltree-export`, and the check that the
+//! tree view gets every category it draws with.
 
 use std::fs;
+use std::path::PathBuf;
 
-use pob_data_gen::assets::{GameAssetManifest, SpriteRect, export_assets};
+use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, SpriteRect, export_assets};
 
 use crate::fixtures::{
-    POE2_RAW_JSON, gradient_img_4x4, tree_rect, with_raw_json, write_file, write_poe2_fixture,
+    POE2_TREE_SHEETS, gradient_img_4x4, poe2_sheet_json, tree_rect, write_file, write_poe2_fixture,
 };
 use crate::support::{fresh_temp_dir, read_png_rgba};
+
+/// The `assets/` folder of the `1_0` GGG export.
+fn export_assets_dir(config: &ExportAssetsConfig) -> Result<PathBuf, String> {
+    let dir = config.tree_art.get("1_0").ok_or("no 1_0 tree art")?;
+    Ok(dir.join("assets"))
+}
+
+/// Replaces the frames of the sheet `JSON` file `json` of the `1_0` GGG export.
+fn write_sheet_frames(config: &ExportAssetsConfig, json: &str, frames: &str) -> Result<(), String> {
+    let (_, image, _) = POE2_TREE_SHEETS
+        .iter()
+        .find(|(name, _, _)| *name == json)
+        .ok_or_else(|| format!("no sheet {json}"))?;
+    let text = poe2_sheet_json(image, frames);
+    write_file(&export_assets_dir(config)?.join(json), text.as_bytes())
+}
 
 fn rect<'a>(
     manifest: &'a GameAssetManifest,
@@ -57,11 +74,11 @@ fn tree_sheets_export_into_the_categories_of_the_tree_view() -> Result<(), Strin
     assert_eq!(rect(&manifest, "frame", "PSSkillFrame")?.w, 2);
     rect(&manifest, "masteryActiveEffect", "Art/effect.png")?;
 
-    // The tree renderer loads the upstream sheets as they are.
+    // The tree renderer loads the GGG sheets as they are.
     for sheet in ["skills.webp", "background-witch.webp"] {
-        let upstream = fs::read(config.pob_src.join("TreeData/1_0").join(sheet));
+        let ggg = fs::read(export_assets_dir(&config)?.join(sheet));
         let exported = fs::read(out.join("tree/1_0").join(sheet));
-        assert_eq!(upstream.ok(), exported.ok(), "{sheet}");
+        assert_eq!(ggg.ok(), exported.ok(), "{sheet}");
     }
     // Upstream draws no `Background2` tile behind the `PoE 2` tree.
     assert!(!out.join("tree/1_0/background.webp").exists());
@@ -122,20 +139,10 @@ fn tree_without_sprites_fails_and_keeps_the_previous_export() -> Result<(), Stri
     let root = fresh_temp_dir("poe2-tree-empty")?;
     let config = write_poe2_fixture(&root)?;
     export_assets(&config)?;
-    let start = POE2_RAW_JSON
-        .find(r#""sprite_coords""#)
-        .ok_or("no sprite_coords")?;
-    let end = start
-        + POE2_RAW_JSON[start..]
-            .find(r#""assets""#)
-            .ok_or("no 1_0 assets")?;
-    let empty = format!(
-        r#"{}"sprite_coords": {{}}, {}"#,
-        &POE2_RAW_JSON[..start],
-        &POE2_RAW_JSON[end..]
-    );
-    let empty = with_raw_json(&config, "raw_poe2_empty_tree.json", &empty)?;
-    let err = export_assets(&empty)
+    for (json, _, _) in POE2_TREE_SHEETS {
+        write_sheet_frames(&config, json, "")?;
+    }
+    let err = export_assets(&config)
         .err()
         .ok_or("expected a missing category error")?;
     assert!(
@@ -160,12 +167,12 @@ fn tree_without_sprites_fails_and_keeps_the_previous_export() -> Result<(), Stri
 fn sprite_outside_its_sheet_fails() -> Result<(), String> {
     let root = fresh_temp_dir("poe2-tree-outside")?;
     let config = write_poe2_fixture(&root)?;
-    let outside = POE2_RAW_JSON.replace(
-        r#""Art/b.png": { "x": 2, "y": 2, "w": 2, "h": 2 }"#,
-        r#""Art/b.png": { "x": 3, "y": 2, "w": 2, "h": 2 }"#,
-    );
-    let outside = with_raw_json(&config, "raw_poe2_outside.json", &outside)?;
-    let err = export_assets(&outside)
+    write_sheet_frames(
+        &config,
+        "skills.json",
+        r#""skills:Art/b.png": { "frame": { "x": 3, "y": 2, "w": 2, "h": 2 } }"#,
+    )?;
+    let err = export_assets(&config)
         .err()
         .ok_or("expected an outside sheet error")?;
     assert!(
@@ -180,20 +187,35 @@ fn sprite_outside_its_sheet_fails() -> Result<(), String> {
 fn unknown_tree_sheet_fails() -> Result<(), String> {
     let root = fresh_temp_dir("poe2-tree-unknown")?;
     let config = write_poe2_fixture(&root)?;
-    write_file(&config.pob_src.join("TreeData/1_0/oils.webp"), b"not read")?;
-    let unknown = POE2_RAW_JSON.replace(
-        r#""sprite_coords": {"#,
-        r#""sprite_coords": {
-             "oils.webp": { "Oil": { "x": 0, "y": 0, "w": 1, "h": 1 } },"#,
-    );
-    let unknown = with_raw_json(&config, "raw_poe2_unknown.json", &unknown)?;
-    let err = export_assets(&unknown)
+    let frame_json = poe2_sheet_json("oils.webp", "");
+    write_file(
+        &export_assets_dir(&config)?.join("frame.json"),
+        frame_json.as_bytes(),
+    )?;
+    let err = export_assets(&config)
         .err()
         .ok_or("expected an unknown sheet error")?;
     assert!(
         err.contains("unrecognized PoE 2 tree sheet 'oils.webp'"),
         "{err}"
     );
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn classes_without_ascendancies_have_no_class_sheet() -> Result<(), String> {
+    let root = fresh_temp_dir("poe2-tree-classes")?;
+    let config = write_poe2_fixture(&root)?;
+    // The fixture has no `background-marauder.json`; the export does not read it.
+    export_assets(&config)?;
+    let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
+    let art = manifest.trees.get("1_0").ok_or("no 1_0 art")?;
+    let classes = art
+        .sprites
+        .get("ascendancyBackground")
+        .ok_or("no class art")?;
+    assert_eq!(classes.keys().collect::<Vec<_>>(), ["classWitch:Class0"]);
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }

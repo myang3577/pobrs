@@ -6,6 +6,7 @@ use std::io::BufReader;
 use std::path::Path;
 
 use pob_core::Game;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 /// A sprite rectangle inside a sprite sheet image.
@@ -98,9 +99,14 @@ impl GameAssetManifest {
     ///
     /// Returns an error if the file cannot be read or is not valid manifest JSON.
     pub fn from_path(path: &Path) -> Result<Self, String> {
-        let file =
-            File::open(path).map_err(|err| format!("failed to open {}: {err}", path.display()))?;
-        serde_json::from_reader(BufReader::new(file))
-            .map_err(|err| format!("failed to parse {}: {err}", path.display()))
+        read_json(path)
     }
+}
+
+/// Loads and parses a JSON file.
+pub(crate) fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
+    let file =
+        File::open(path).map_err(|err| format!("failed to open {}: {err}", path.display()))?;
+    serde_json::from_reader(BufReader::new(file))
+        .map_err(|err| format!("failed to parse {}: {err}", path.display()))
 }

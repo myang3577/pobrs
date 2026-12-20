@@ -1,6 +1,5 @@
-//! The view state that a save writes: the passive tree view, the stat difference toggles, the
-//! skill, the options, and the sections of the Calcs tab, and the state of the timeless jewel seed
-//! finder.
+//! The view state that a save writes: the passive tree view, the skill, the options, and the
+//! sections of the Calcs tab, and the state of the timeless jewel seed finder.
 
 use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, TimelessFinderState, TreeViewState};
@@ -55,15 +54,6 @@ impl BuildState {
             };
         });
         Ok(())
-    }
-
-    /// Sets whether item tooltips show the stat differences (`<Items showStatDifferences>`).
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported.
-    pub fn set_item_stat_differences(&mut self, show: bool) -> Result<(), BuildError> {
-        self.change_saved_view(|doc| doc.show_item_stat_differences = show)
     }
 
     /// Sets whether a sub-section of the Calcs tab is collapsed. `subsection` is the ID of

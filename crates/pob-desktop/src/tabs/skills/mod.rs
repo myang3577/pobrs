@@ -8,14 +8,14 @@ mod side;
 mod tests;
 
 use gpui::{
-    AnyElement, App, Context, Entity, IntoElement, KeyBinding, ParentElement, Render, ScrollHandle,
-    Styled, Subscription, WeakEntity, Window, actions, div, prelude::*, px,
+    AnyElement, App, Context, Entity, IntoElement, ParentElement, Render, ScrollHandle, Styled,
+    Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use pob_build::PlannerNoteTarget;
 use pob_core::Game;
-use pob_session::views::skill_views::clipboard::parse_skill_group_text;
+use pob_session::views::skill_views::clipboard::{format_skill_group, parse_skill_group_text};
 use pob_session::views::skill_views::display::socket_group_display_label;
-use rubigo::{ScrollArea, ScrollAxes, Scrollbar};
+use rubigo::{MenuItem, ScrollArea, ScrollAxes, Scrollbar};
 
 use confirm_modal::{ConfirmModalKind, render_confirm_modal};
 use detail::{SkillGroupDetail, SkillGroupDetailEvent};
@@ -25,35 +25,7 @@ use crate::dialogs::planner_note::{PlannerNoteEvent, PlannerNoteModal};
 use crate::session::{EditOutcome, SessionController};
 use crate::widgets::sets::BuildSetSelector;
 
-/// Key context active on the desktop shell while the Skills tab is visible.
-pub const SKILLS_TAB_CONTEXT: &str = "SkillsTab";
-
-const SKILLS_NON_TEXT_CONTEXT: &str = "SkillsTab && !TextControl";
 const SIDE_COLUMN_WIDTH_PX: f32 = 360.0;
-
-actions!(
-    pob_skills,
-    [
-        /// Paste a socket group from the clipboard into the active skill set.
-        PasteSkillGroup,
-    ]
-);
-
-/// Registers Skills-tab keyboard bindings.
-pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new(
-        "ctrl-v",
-        PasteSkillGroup,
-        Some(SKILLS_NON_TEXT_CONTEXT),
-    )]);
-    if cfg!(target_os = "macos") {
-        cx.bind_keys([KeyBinding::new(
-            "cmd-v",
-            PasteSkillGroup,
-            Some(SKILLS_NON_TEXT_CONTEXT),
-        )]);
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SelectionTarget {
@@ -178,15 +150,33 @@ impl SkillsTab {
             .running_ranking_cancel_token(gem_index, cx)
     }
 
-    /// Pastes a skill group from the system clipboard when no modal is open.
-    pub fn paste_from_clipboard(&mut self, cx: &mut Context<Self>) {
-        if self.has_open_modal(cx) || self.session.read(cx).build().is_none() {
+    /// Pastes the skill group of the clipboard `text` when no modal is open (Mod+V).
+    pub fn paste_group(&mut self, text: &str, cx: &mut Context<Self>) {
+        if self.has_open_modal(cx) {
             return;
         }
-        let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
+        self.add_group_text(text, cx);
+    }
+
+    /// Adds a copy of socket group `index` after the last group.
+    fn duplicate_group(&mut self, index: usize, cx: &mut Context<Self>) {
+        let text = self
+            .session
+            .read(cx)
+            .build()
+            .and_then(|build| build.skills.get(index))
+            .map(format_skill_group);
+        if let Some(text) = text {
+            self.add_group_text(&text, cx);
+        }
+    }
+
+    /// Adds the skill group of `text` after the last group and selects it.
+    fn add_group_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        if self.session.read(cx).build().is_none() {
             return;
-        };
-        let Some(paste) = parse_skill_group_text(&text) else {
+        }
+        let Some(paste) = parse_skill_group_text(text) else {
             return;
         };
         let on_done =
@@ -224,6 +214,24 @@ impl SkillsTab {
         self.sync_selection_children(cx);
     }
 
+    /// The context menu of socket group `index`.
+    pub fn group_menu(&self, index: usize, cx: &mut App) -> Vec<MenuItem> {
+        self.socket_list
+            .update(cx, |list, cx| list.group_menu(index, cx))
+    }
+
+    /// The context menu of gem `gem_index` of the selected socket group. The row after the last
+    /// gem adds a gem.
+    pub fn gem_menu(&self, gem_index: usize, cx: &mut App) -> Vec<MenuItem> {
+        let row = self.detail.read(cx).gem_row(gem_index).cloned();
+        row.map_or_else(Vec::new, |row| row.update(cx, |row, cx| row.gem_menu(cx)))
+    }
+
+    /// Copies the hovered socket group, else the selected one (Mod+C).
+    pub fn copy_group(&mut self, cx: &mut Context<Self>) {
+        self.socket_list.update(cx, |list, cx| list.copy_group(cx));
+    }
+
     fn sync_selection_children(&mut self, cx: &mut Context<Self>) {
         let resolved = self.selected_group_index(cx);
         if let (Some(SelectionTarget::Last), Some(idx)) = (self.selection, resolved) {
@@ -250,6 +258,7 @@ impl SkillsTab {
             }
             SocketGroupsEvent::NewGroup => self.add_new_group(cx),
             SocketGroupsEvent::RequestDelete(index) => self.request_delete_group(index, cx),
+            SocketGroupsEvent::Duplicate(index) => self.duplicate_group(index, cx),
             SocketGroupsEvent::RequestDeleteAll => {
                 self.confirm_modal = Some(ConfirmModalKind::DeleteAll);
                 cx.notify();

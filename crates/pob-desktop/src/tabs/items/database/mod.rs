@@ -2,6 +2,7 @@
 //! viscera. `PoE` 1 picks one with the "Import from:" drop-down; `PoE` 2 with buttons, or shows
 //! both stacked in a window at least 980 pixels high.
 
+mod menu;
 mod picker;
 mod ranking;
 mod render;
@@ -16,9 +17,9 @@ use pob_session::{BuildSession, SessionError};
 use rubigo::TextInput;
 
 use self::picker::Picker;
-use super::choice::{self, Choice};
+use super::select::choice::{self, Choice};
 use crate::session::{CancelableTask, SessionController, SessionEvent};
-use crate::widgets::focus_within::FocusTargets;
+use crate::widgets::input::focus_within::FocusTargets;
 use crate::widgets::item_card::ItemPreview;
 
 /// Window height from which `PoE` 2 shows both databases (`ItemsTab.lua`).
@@ -31,6 +32,8 @@ pub enum DatabaseEvent {
     Open(String),
     /// The item text under the pointer changed, for the copy key.
     Hover(Option<String>),
+    /// Copy item text, from the menu of a row.
+    Copy(String),
 }
 
 /// The load state of the list of a database.

@@ -39,7 +39,11 @@ pub(super) fn download_text(
             return Err(TransferError::Timeout);
         }
         let answer = send(Request::Get(&url), time_left)?;
-        match (answer.status, answer.location) {
+        let location = answer
+            .headers
+            .iter()
+            .find_map(|(name, value)| name.eq_ignore_ascii_case("location").then(|| value.clone()));
+        match (answer.status, location) {
             (200, _) => return read_text(answer.body),
             (301 | 302 | 303 | 307 | 308, Some(location)) => {
                 url = redirect_url(&url, &location).ok_or(TransferError::InvalidRedirect)?;
@@ -58,7 +62,10 @@ mod tests {
     fn answer(status: u16, location: Option<&str>, body: &'static [u8]) -> Answer {
         Answer {
             status,
-            location: location.map(str::to_owned),
+            headers: location
+                .map(|location| ("Location".to_owned(), location.to_owned()))
+                .into_iter()
+                .collect(),
             body: Box::new(body),
         }
     }

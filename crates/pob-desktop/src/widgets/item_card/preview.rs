@@ -1,21 +1,23 @@
-//! The computed card and the stat changes of a hovered or shown item, fetched on the background
-//! executor after a short delay, so that a pointer that moves over a list does not calculate each
-//! row.
+//! The computed card, the stat changes, and the granted skills of a hovered or shown item,
+//! fetched on the background executor after a short delay, so that a pointer that moves over a
+//! list does not calculate each row.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use gpui::{AsyncApp, Context, Entity, Task};
-use pob_build::ComparedItem;
+use pob_build::{ComparedItem, ItemAffixPreviews};
 use pob_core::item::card::ItemCard;
 use pob_session::{BuildSession, SessionError};
 
 use super::ItemDiffSection;
 use crate::session::SessionController;
+use crate::widgets::gem_tooltip::{GemTooltipState, load_skill_tooltip};
 
 /// Delay before the card of an item outside the build is calculated.
 const CARD_DELAY: Duration = Duration::from_millis(100);
 /// Delay before the stat changes of an item are calculated.
-const COMPARE_DELAY: Duration = Duration::from_millis(150);
+pub const COMPARE_DELAY: Duration = Duration::from_millis(150);
 
 /// The item that a preview shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -55,6 +57,15 @@ impl PreviewTarget {
         }
     }
 
+    /// The first item text of `previews`, compared in their slot.
+    #[must_use]
+    pub fn first_preview(previews: ItemAffixPreviews) -> Option<Self> {
+        let raw = previews.texts.into_iter().flatten().next()?;
+        let mut target = Self::text(&raw);
+        target.slot = previews.slot;
+        Some(target)
+    }
+
     /// The preview of item text that is not in the build.
     #[must_use]
     pub fn text(raw: &str) -> Self {
@@ -76,7 +87,11 @@ type Owner<'a, V> = (
 );
 
 /// Runs `work` on the background executor after `delay`.
-async fn delayed_query<T: Send + 'static>(
+///
+/// # Errors
+///
+/// Returns the error of `work`.
+pub async fn delayed_query<T: Send + 'static>(
     session: &Entity<SessionController>,
     delay: Duration,
     work: impl FnOnce(&BuildSession) -> Result<T, SessionError> + Send + 'static,
@@ -93,11 +108,12 @@ async fn delayed_query<T: Send + 'static>(
 pub struct ItemPreview {
     target: Option<PreviewTarget>,
     revision: u64,
-    show_diffs: bool,
     card: Option<ItemCard>,
     diffs: Vec<ItemDiffSection>,
     card_task: Option<Task<()>>,
     diff_task: Option<Task<()>>,
+    /// Gem tooltips of the granted skills, by skill ID and level.
+    skill_tooltips: BTreeMap<(String, u32), GemTooltipState>,
 }
 
 impl ItemPreview {
@@ -114,14 +130,48 @@ impl ItemPreview {
         target.card.as_ref().or(self.card.as_ref())
     }
 
-    /// The stat changes of the shown item. Empty until they are there and while diffs are hidden.
+    /// The stat changes of the shown item. Empty until they are there.
     #[must_use]
     pub fn diffs(&self) -> Vec<ItemDiffSection> {
-        if self.show_diffs {
-            self.diffs.clone()
-        } else {
-            Vec::new()
-        }
+        self.diffs.clone()
+    }
+
+    /// The gem tooltips of the skills that the shown item grants, in card order. A tooltip that
+    /// is not there yet is loading.
+    #[must_use]
+    pub fn skills(&self) -> Vec<(String, GemTooltipState)> {
+        self.card().map_or_default(|card| {
+            card.granted_skills
+                .iter()
+                .map(|skill| {
+                    let key = (skill.skill_id.clone(), skill.level);
+                    let state = self.skill_tooltips.get(&key).cloned();
+                    (
+                        skill.skill_id.clone(),
+                        state.unwrap_or(GemTooltipState::Loading),
+                    )
+                })
+                .collect()
+        })
+    }
+
+    /// Asks `work` for the texts of an item after candidate changes, and shows the first one.
+    /// `access` finds this preview in the view `V` that owns it. Dropping the task stops it.
+    pub fn show_first<V: 'static>(
+        session: &Entity<SessionController>,
+        work: impl FnOnce(&BuildSession) -> Result<ItemAffixPreviews, SessionError> + Send + 'static,
+        access: fn(&mut V) -> &mut Self,
+        cx: &mut Context<V>,
+    ) -> Task<()> {
+        let task = session.read(cx).query(work, cx);
+        let session = session.clone();
+        cx.spawn(async move |view, cx| {
+            let target = task.await.ok().and_then(PreviewTarget::first_preview);
+            let _ = view.update(cx, |view, cx| {
+                access(view).set(target.as_ref(), &session, access, cx);
+                cx.notify();
+            });
+        })
     }
 
     /// Shows `target`, or nothing. The same target at the same build revision keeps its results;
@@ -130,15 +180,17 @@ impl ItemPreview {
     pub fn set<V: 'static>(
         &mut self,
         target: Option<&PreviewTarget>,
-        show_diffs: bool,
         session: &Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
         cx: &mut Context<V>,
     ) {
         let revision = session.read(cx).build_revision();
         let same_item = self.target.as_ref() == target;
-        if same_item && self.revision == revision && self.show_diffs == show_diffs {
+        if same_item && self.revision == revision {
             return;
+        }
+        if self.revision != revision {
+            self.skill_tooltips.clear();
         }
         if !same_item {
             self.card = None;
@@ -147,15 +199,10 @@ impl ItemPreview {
             self.target = target.cloned();
             self.fetch_card((session, access), cx);
         }
+        self.fetch_skills((session, access), cx);
         self.revision = revision;
-        self.show_diffs = show_diffs;
         self.diff_task = None;
-        if !same_item || !show_diffs {
-            self.diffs.clear();
-        }
-        if show_diffs {
-            self.fetch_diffs((session, access), cx);
-        }
+        self.fetch_diffs((session, access), cx);
     }
 
     fn fetch_card<V: 'static>(&mut self, (session, access): Owner<'_, V>, cx: &mut Context<V>) {
@@ -184,10 +231,39 @@ impl ItemPreview {
                     .is_some_and(|target| target.raw == raw)
                 {
                     preview.card = Some(card);
+                    preview.fetch_skills((&session, access), cx);
                     cx.notify();
                 }
             });
         }));
+    }
+
+    /// Loads the gem tooltips of the skills of the card that are not there yet.
+    fn fetch_skills<V: 'static>(&mut self, (session, access): Owner<'_, V>, cx: &mut Context<V>) {
+        let Some(card) = self.card() else {
+            return;
+        };
+        let game = session.read(cx).active_game();
+        let missing: Vec<(String, u32)> = card
+            .granted_skills
+            .iter()
+            .map(|skill| (skill.skill_id.clone(), skill.level))
+            .filter(|key| !self.skill_tooltips.contains_key(key))
+            .collect();
+        for key in missing {
+            self.skill_tooltips
+                .insert(key.clone(), GemTooltipState::Loading);
+            let (skill_id, level) = key.clone();
+            let task = load_skill_tooltip(session, game, skill_id, level, cx);
+            cx.spawn(async move |view, cx| {
+                let state = task.await;
+                let _ = view.update(cx, |view, cx| {
+                    access(view).skill_tooltips.insert(key, state);
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
     }
 
     fn fetch_diffs<V: 'static>(&mut self, (session, access): Owner<'_, V>, cx: &mut Context<V>) {

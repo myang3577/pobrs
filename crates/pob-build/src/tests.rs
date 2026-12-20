@@ -1,6 +1,5 @@
 //! Tests with minimal inline fixtures.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -32,7 +31,7 @@ pub(crate) fn data_with_tree(
     let data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
     })))?;
-    let trees = BTreeMap::from([(version, tree.clone())]);
+    let trees = [(version, tree.clone())].into_iter().collect();
     Ok(GameData {
         game,
         tree,
@@ -44,13 +43,13 @@ pub(crate) fn data_with_tree(
 }
 
 fn xml(game: Game) -> String {
-    let (root, class) = match game {
-        Game::Poe1 => ("PathOfBuilding", "Marauder"),
-        Game::Poe2 => ("PathOfBuilding2", "Sorceress"),
+    let (root, class, tree) = match game {
+        Game::Poe1 => ("PathOfBuilding", "Marauder", "3_30"),
+        Game::Poe2 => ("PathOfBuilding2", "Sorceress", "0_5"),
     };
     format!(
         "<{root}><Build level=\"10\" className=\"{class}\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></{root}>"
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"{tree}\" classId=\"1\" nodes=\"\"/></Tree></{root}>"
     )
 }
 
@@ -212,7 +211,7 @@ pub(crate) fn tree_fixture(
 #[test]
 fn active_spec_index_is_one_based_and_falls_back_to_first() -> TestResult {
     let xml = "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
-        <Tree activeSpec=\"2\"><Spec classId=\"1\" nodes=\"1\"/><Spec classId=\"1\" nodes=\"2\"/>\
+        <Tree activeSpec=\"2\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1\"/><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"2\"/>\
         </Tree></PathOfBuilding>";
     let mut doc = import_build_input(xml)?;
     assert_eq!(active_spec_index(&doc), Some(1));

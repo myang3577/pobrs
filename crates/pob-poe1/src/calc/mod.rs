@@ -36,7 +36,8 @@ pub use cluster::{
 pub use defense::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};
 pub use gear::{
-    ReplacedJewel, SocketLayout, equipment_off_hand_compatible, item_card, item_socket_layout,
+    ItemCardContext, ReplacedJewel, SocketLayout, equipment_off_hand_compatible, item_card,
+    item_socket_layout,
 };
 pub use offense::skill::{gem_states, group_active_skill_entries, group_display_label};
 pub use output::Poe1CalcOutput;
@@ -103,6 +104,8 @@ pub struct CalcResponse {
     pub mods: Vec<ModQueryResult>,
     /// How the build uses the config options, if the request asks for it.
     pub config_usage: Option<ConfigUsage>,
+    /// What the build gives the cards of items, if the request asks for it.
+    pub item_card: Option<ItemCardContext>,
 }
 
 /// Calculates the `mainOutput` stats of the active build configuration.
@@ -202,12 +205,17 @@ fn calculate_with(
         buffs::effect_lists::add_player_lists(&env, &mut output);
     }
     let config_usage = request.config_usage.then(|| config::usage::of_build(&env));
+    let item_card = request
+        .lists
+        .item_card
+        .then(|| ItemCardContext::of(&env, &output));
     output.calc_warnings = std::mem::take(&mut env.calc_warnings);
     output.calc_warnings.aspects = active_aspects(&env, &output) > 1;
     Ok(CalcResponse {
         output,
         mods: queries.finish(),
         config_usage,
+        item_card,
     })
 }
 

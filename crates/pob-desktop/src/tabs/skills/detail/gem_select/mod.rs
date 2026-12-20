@@ -33,8 +33,6 @@ pub(crate) enum GemSelectEvent {
     Pick(OwnedGemPick),
     /// User cleared an existing gem (Enter on `<No matches>`).
     Remove,
-    /// User Shift+Right-clicked a filled `PoE` 2 gem to edit its `BuildPlanner` note.
-    OpenPlannerNote,
     /// Hover or focus changed on this gem row (drives support highlighting).
     RowActive(bool),
 }
@@ -79,7 +77,7 @@ impl GemSelect {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let input = cx.new(|cx| TextInput::new(window, cx).compact().context_menu(false));
+        let input = cx.new(|cx| TextInput::search(window, cx).compact().context_menu(false));
         let focus_handle = input.read(cx).focus_handle(cx);
         let subscriptions = vec![
             cx.subscribe_in(&input, window, |this, input, event, window, cx| {

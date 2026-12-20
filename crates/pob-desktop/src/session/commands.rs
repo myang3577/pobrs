@@ -8,7 +8,7 @@ use pob_session::BuildSession;
 use pob_session::edit::tree_choices::TreeChoice;
 
 use super::queue::{OpOutput, OpResult, PendingOp};
-use super::{ActionOutcome, AscendancyEntry, AscendancyKind, SessionController};
+use super::{ActionOutcome, AscendancyEntry, AscendancyKind, SessionController, SessionEvent};
 
 /// Bloodlines that players cannot obtain any more; upstream lists them only while selected.
 const LEGACY_BLOODLINES: [&str; 3] = ["Warden", "Warlock", "Primalist"];
@@ -17,6 +17,13 @@ impl SessionController {
     /// Re-evaluates the active build and refreshes cached status on the background executor.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         self.run_action(|_| Ok(ActionOutcome::default()), cx);
+    }
+
+    /// Reads the status of the active build again after a change of the user folder, and tells
+    /// the views of the user folder to read it again.
+    pub fn reload_library(&mut self, cx: &mut Context<Self>) {
+        self.refresh(cx);
+        cx.emit(SessionEvent::LibraryChanged);
     }
 
     /// Undoes the last build edit when history is available; an empty stack is a no-op.
@@ -132,6 +139,7 @@ impl SessionController {
                         saved,
                         imported: None,
                         startup_error: None,
+                        load_error: None,
                     }))
                 }),
                 on_complete: Some(Box::new(move |status, session, cx| {

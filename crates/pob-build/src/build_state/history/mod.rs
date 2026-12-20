@@ -6,6 +6,9 @@ mod view_state;
 #[cfg(test)]
 mod view_state_tests;
 
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::sync::Arc;
+
 use pob_core::build_xml::BuildDocument;
 
 use super::BuildState;
@@ -92,6 +95,35 @@ impl History {
     }
 }
 
+/// The result of the engine work after an edit.
+enum Settled {
+    /// The edit did not change the build.
+    Unchanged,
+    /// The edit changed the build. Holds the calculation of the build when the engine work
+    /// needed one.
+    Changed(Option<Arc<UnifiedCalcOutput>>),
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Makes the engine work after the next edit on this thread panic.
+    static PANIC_AFTER_EDIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Makes the engine work after the next edit on this thread panic.
+#[cfg(test)]
+fn request_panic_after_edit() {
+    PANIC_AFTER_EDIT.set(true);
+}
+
+#[cfg(test)]
+fn panic_after_edit_if_requested() {
+    assert!(
+        !PANIC_AFTER_EDIT.take(),
+        "engine work after the edit failed"
+    );
+}
+
 /// Adds a snapshot. The oldest snapshot goes when the stack is full.
 fn push_bounded(stack: &mut Vec<BuildDocument>, doc: BuildDocument) {
     if stack.len() == HISTORY_LIMIT {
@@ -104,47 +136,70 @@ impl BuildState {
     /// Runs an edit of the active build and records an undo entry when it succeeds and changes
     /// the build.
     ///
-    /// The build stays unchanged when the edit fails, and so does the history.
+    /// The build stays unchanged when the edit fails, and so does the history. When the edit or
+    /// the engine work after it panics, the build returns to its state from before the edit and
+    /// the panic continues.
     pub(crate) fn recorded<T>(
         &mut self,
         edit: impl FnOnce(&mut Self) -> Result<T, BuildError>,
     ) -> Result<T, BuildError> {
         let before = self.build.clone();
-        match edit(self) {
-            Ok(value) => {
-                self.sync_forbidden_jewels(before.as_ref().map(|(doc, _)| doc));
-                self.sync_granted_groups();
-                let changed = before.as_ref().map(|(doc, _)| doc) != self.active_build();
-                if let Some((doc, _)) = before.filter(|_| changed) {
-                    if let Some((edited, _)) = &mut self.build {
-                        edited.discard_orphaned_unmodeled();
-                    }
-                    let output = self.follow_points();
-                    if output.is_some() {
-                        // A granted gem can take its level from the level that auto mode just set.
-                        self.sync_granted_groups();
-                    }
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            let value = edit(self)?;
+            Ok((value, self.settle_edit(before.as_ref().map(|(doc, _)| doc))))
+        }));
+        match result {
+            Ok(Ok((value, Settled::Changed(output)))) => {
+                if let Some((doc, _)) = before {
                     self.history.record(doc);
-                    self.count_edit();
-                    self.invalidate_eval_caches();
-                    if let Some(output) = output {
-                        self.store_active_output(&output);
-                    }
+                }
+                self.count_edit();
+                self.invalidate_eval_caches();
+                if let Some(output) = output {
+                    self.store_active_output_arc(output);
                 }
                 Ok(value)
             }
-            Err(err) => {
+            Ok(Ok((value, Settled::Unchanged))) => Ok(value),
+            Ok(Err(err)) => {
                 self.build = before;
                 Err(err)
             }
+            Err(panic) => {
+                self.build = before;
+                self.invalidate_eval_caches();
+                resume_unwind(panic);
+            }
         }
+    }
+
+    /// Runs the engine work that follows an edit of the active build: the sync of forbidden
+    /// jewels and granted gems, and the level of a build whose level follows its points.
+    fn settle_edit(&mut self, before: Option<&BuildDocument>) -> Settled {
+        self.sync_forbidden_jewels(before);
+        self.sync_granted_groups();
+        if before.is_none() || before == self.active_build() {
+            return Settled::Unchanged;
+        }
+        if let Some((edited, _)) = &mut self.build {
+            edited.discard_orphaned_unmodeled();
+        }
+        let output = self.follow_points();
+        if output.is_some() {
+            // A granted gem can take its level from the level that auto mode just set.
+            self.sync_granted_groups();
+        }
+        #[cfg(test)]
+        panic_after_edit_if_requested();
+        Settled::Changed(output.map(Arc::new))
     }
 
     /// Runs `edits` as one edit: the undo history gets one entry for all of them, the entry of
     /// the build from before the first edit.
     ///
     /// When an edit fails, the build, its undo history, and [`Self::edit_count`] return to their
-    /// state from before the batch.
+    /// state from before the batch. When an edit panics, they also return to it, and the panic
+    /// continues.
     ///
     /// # Errors
     ///
@@ -157,8 +212,18 @@ impl BuildState {
         let edit_count = self.edit_count;
         let editing_notes = self.history.editing_notes;
         self.history.batching = true;
-        let result = edits(self);
+        let result = catch_unwind(AssertUnwindSafe(|| edits(self)));
         self.history.batching = false;
+        let result = match result {
+            Ok(result) => result,
+            Err(panic) => {
+                self.build = before;
+                self.invalidate_eval_caches();
+                self.history.editing_notes = editing_notes;
+                self.edit_count = edit_count;
+                resume_unwind(panic);
+            }
+        };
         match result {
             Ok(value) => {
                 if let Some((doc, _)) = before

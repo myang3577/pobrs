@@ -1,4 +1,4 @@
-//! Icons and equipped details for the items in the slot popovers.
+//! Icons, equipped details, and tooltips for the items in the slot popovers.
 
 use std::collections::BTreeSet;
 
@@ -11,6 +11,26 @@ use rubigo::{SelectEntry, SelectOption};
 
 use super::ItemsTab;
 use crate::assets::asset_path;
+use crate::tabs::items::select::option_tooltips::TooltipOption;
+
+/// The tooltips of the options of [`ItemsTab::slot_options`]: the card and the stat changes of
+/// each item in `slot`. The "None" option has none.
+pub(super) fn slot_tooltips(
+    build: &BuildView,
+    choices: &[SlotChoice],
+    slot: &str,
+) -> Vec<Option<TooltipOption>> {
+    let items = choices.iter().map(|choice| {
+        let item = build.all_items.iter().find(|item| item.id == choice.id)?;
+        Some(TooltipOption::Item {
+            id: choice.id,
+            raw: item.raw.clone(),
+            card: build.item_cards.get(&choice.id).cloned().map(Box::new),
+            slot: slot.to_owned(),
+        })
+    });
+    std::iter::once(None).chain(items).collect()
+}
 
 impl ItemsTab {
     pub(super) fn slot_options(

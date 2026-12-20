@@ -11,7 +11,7 @@ use pob_data_gen::game_data::{
 };
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
-use super::radius_geometry::{TreeGeometry, jewel_ring};
+use super::jewel_radius::{TreeGeometry, jewel_ring};
 use super::timeless::{Change, entry_notable_change, substitute, vaal_base, vaal_small_change};
 use super::timeless_abyss::{abyss_change, abyss_path};
 use super::timeless_catalog::{TimelessJewelKind, TimelessModRef, timeless_jewel_kind};
@@ -349,7 +349,7 @@ pub fn timeless_radius_nodes_with(
     tree: &PassiveTreeData,
     socket: u32,
 ) -> Vec<u32> {
-    let Some(ring) = jewel_ring("Large", &[]) else {
+    let Some(ring) = jewel_ring(tree, "Large", &[]) else {
         return Vec::new();
     };
     let mut ids: Vec<u32> = geometry

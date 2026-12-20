@@ -32,10 +32,7 @@ impl DesktopApp {
         if !self.items_visible() {
             return root;
         }
-        root.on_action(forward(ItemsTab::copy_item, cx))
-            .on_action(forward(ItemsTab::paste_item, cx))
-            .on_action(forward(ItemsTab::open_hovered_item, cx))
-            .on_action(forward(ItemsTab::find_in_database, cx))
+        root.on_action(forward(ItemsTab::open_hovered_item, cx))
     }
 }
 

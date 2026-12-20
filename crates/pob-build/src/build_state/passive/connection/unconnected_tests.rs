@@ -42,7 +42,7 @@ fn state(nodes: &str) -> Result<BuildState, Box<dyn std::error::Error>> {
     )?);
     state.import_build(&format!(
         "<PathOfBuilding><Build level=\"90\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"{nodes}\"><Sockets>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"{nodes}\"><Sockets>\
          <Socket nodeId=\"10\" itemId=\"1\"/></Sockets></Spec></Tree>\
          <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\nTest Jewel\nCobalt Jewel\n\
          Radius: Small\nPassives in Radius can be Allocated without being connected to your tree\

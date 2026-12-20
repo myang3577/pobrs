@@ -42,7 +42,7 @@ impl ItemMeta {
             is_jewel: is_jewel_text(&raw.text),
             controls: reader.controls(raw),
             craft_state: reader.craft_state(raw),
-            card: game_data.and_then(|game_data| reader.card(raw, &game_data.constants, level)),
+            card: game_data.and_then(|game_data| reader.card(raw, game_data, level)),
         }
     }
 }

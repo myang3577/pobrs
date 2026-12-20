@@ -50,7 +50,7 @@ pub(super) fn sorted_nodes(state: &BuildState) -> Result<Vec<u32>, &'static str>
 pub(super) fn poe2_build(class_name: &str, nodes: &str, overrides: &str) -> String {
     format!(
         "<PathOfBuilding2><Build level=\"20\" className=\"{class_name}\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"{nodes}\">\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"{nodes}\">\
          <Overrides>{overrides}</Overrides></Spec></Tree></PathOfBuilding2>"
     )
 }
@@ -121,7 +121,7 @@ fn preview_node_toggle_reports_pruned_tail_in_removed_nodes() -> TestResult {
     state.load_game_data(chain_data()?);
     state.import_build(
         "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,3,4\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"1,2,3,4\"/></Tree>\
          </PathOfBuilding>",
     )?;
 
@@ -141,7 +141,7 @@ fn preview_allocation_reports_empty_removed_nodes() -> TestResult {
     state.load_game_data(chain_data()?);
     state.import_build(
         "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"1\"/></Tree>\
          </PathOfBuilding>",
     )?;
 
@@ -162,7 +162,7 @@ fn passive_preview_reuses_the_current_build_output_after_edits() -> TestResult {
     state.load_game_data(chain_data()?);
     state.import_build(
         "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"1\"/></Tree>\
          </PathOfBuilding>",
     )?;
     let before = state
@@ -183,7 +183,7 @@ fn passive_preview_reuses_the_current_build_output_after_edits() -> TestResult {
 }
 
 const MASTERY_BUILD: &str = "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
-     <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,3\" \
+     <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"1,2,3\" \
      masteryEffects=\"{3,102}\"/></Tree></PathOfBuilding>";
 
 fn mastery_node(id: u32, name: &str) -> Value {

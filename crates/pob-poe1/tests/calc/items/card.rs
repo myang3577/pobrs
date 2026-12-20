@@ -1,0 +1,172 @@
+//! The lines of an item card that come from the game data and the calculated build: cluster jewel
+//! notables, granted skills, class requirements, requirement colors, and the effective stats of
+//! flasks and tinctures.
+
+use pob_core::build_xml::RawItem;
+use pob_core::item::card::{CardNode, ItemCard};
+use pob_core::item::consumable::EffectiveStats;
+use pob_core::item::requirements::StatState;
+use pob_core::tree_annotations::NodeGrantedSkill;
+use pob_core::{CalcLists, CalcRequest};
+use pob_data_gen::game_data::GameDataBundle;
+use pob_poe1::calc::{Poe1GameData, calculate_request, item_card};
+use pob_poe1::item::ItemBases;
+use serde_json::Value;
+
+use crate::calc::buffs::tinctures::tincture_bundle;
+use crate::calc::fixtures::START_NODE;
+use crate::{Gear, Node, Spec, TestResult, base_json, build_xml, constants, data, item, tree};
+
+type Res<T> = Result<T, Box<dyn std::error::Error>>;
+
+/// The card of `text` in a build with `nodes` and the bases of `bundle`.
+fn card(text: &str, bundle: &GameDataBundle, nodes: &[Node]) -> Res<ItemCard> {
+    let raw = RawItem {
+        id: 1,
+        text: text.to_owned(),
+        ..RawItem::default()
+    };
+    Ok(item_card(
+        &raw,
+        bundle,
+        &ItemBases::from_bundle(bundle),
+        &tree(nodes)?,
+    ))
+}
+
+/// The card of the item of `gear[0]` with what the calculated build of `spec` gives it.
+fn build_card(spec: &Spec<'_>, bundle: &GameDataBundle) -> Res<ItemCard> {
+    let nodes = [START_NODE];
+    let (tree, constants) = (tree(&nodes)?, constants()?);
+    let game = Poe1GameData {
+        tree: &tree,
+        data: bundle,
+        constants: &constants,
+    };
+    let request = CalcRequest {
+        lists: CalcLists {
+            item_card: true,
+            ..CalcLists::default()
+        },
+        ..CalcRequest::default()
+    };
+    let response = calculate_request(&build_xml(spec)?, &game, &request)?;
+    let context = response.item_card.ok_or("no item card context")?;
+    let mut card = card(&spec.gear[0].text, bundle, &nodes)?;
+    context.apply(&mut card);
+    Ok(card)
+}
+
+fn effective_lines(card: &ItemCard) -> Vec<String> {
+    card.effective
+        .as_ref()
+        .map_or_default(EffectiveStats::texts)
+}
+
+#[test]
+fn a_cluster_jewel_card_shows_its_notables_with_their_stats() -> TestResult {
+    let mut bundle = data()?;
+    let jewel = base_json("Large Cluster Jewel", "Jewel", &Value::Null, &Value::Null);
+    bundle.bases.push(serde_json::from_value(jewel)?);
+    let nodes = [
+        START_NODE,
+        Node(3000, "Deep Cuts", "notable", &["+25 to maximum Life"]),
+    ];
+    let text = item(
+        "Large Cluster Jewel",
+        &[
+            "Adds 8 Passive Skills",
+            "1 Added Passive Skill is Deep Cuts",
+        ],
+    );
+    let notable = CardNode {
+        name: "Deep Cuts".to_owned(),
+        stats: vec!["+25 to maximum Life".to_owned()],
+    };
+    assert_eq!(card(&text, &bundle, &nodes)?.cluster_nodes, [notable]);
+    Ok(())
+}
+
+#[test]
+fn a_card_lists_the_granted_skills_and_the_class_of_the_item() -> TestResult {
+    let text = item(
+        "Plate Vest",
+        &[
+            "Grants Level 20 Determination Skill",
+            "Requires Class Witch",
+        ],
+    );
+    let card = card(&text, &data()?, &[START_NODE])?;
+    let skill = NodeGrantedSkill {
+        skill_id: "Determination".to_owned(),
+        level: 20,
+    };
+    assert_eq!(card.granted_skills, [skill]);
+    assert_eq!(card.class_restriction.as_deref(), Some("Witch"));
+    Ok(())
+}
+
+#[test]
+fn the_build_colors_the_requirements_that_it_does_not_meet() -> TestResult {
+    let gear = [Gear {
+        slot: "Body Armour",
+        text: item("Plate Vest", &["LevelReq: 60"]),
+    }];
+    let spec = Spec {
+        gear: &gear,
+        ..Spec::default()
+    };
+    let card = build_card(&spec, &data()?)?;
+    let build = card.build.as_ref().ok_or("no build")?;
+    assert_eq!(build.class_name.as_deref(), Some("Marauder"));
+    let parts = card.requirements.parts(Some(build));
+    assert_eq!(parts[0].shown(), "Level 60");
+    assert_eq!(parts[0].state, StatState::Unmet);
+    Ok(())
+}
+
+#[test]
+fn a_utility_flask_shows_its_duration_and_uptime_in_the_build() -> TestResult {
+    let gear = [Gear {
+        slot: "Flask 1",
+        text: item("Granite Flask", &[]),
+    }];
+    let duration = r#"<Input name="customMods" string="25% increased Flask Effect Duration"/>"#;
+    let spec = Spec {
+        gear: &gear,
+        config: &[duration],
+        ..Spec::default()
+    };
+    assert_eq!(
+        effective_lines(&build_card(&spec, &data()?)?),
+        [
+            "Effective flask stats:",
+            "Flask effect duration: 7.50s",
+            "Flask uptime: 0% average, 0% minimum",
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_tincture_shows_its_mana_burn_and_cooldown_in_the_build() -> TestResult {
+    let gear = [Gear {
+        slot: "Flask 1",
+        text: item("Ashbark Tincture", &[]),
+    }];
+    let spec = Spec {
+        gear: &gear,
+        ..Spec::default()
+    };
+    // A round trip indexes the tincture bases of the bundle.
+    let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(tincture_bundle()?)?)?;
+    assert_eq!(
+        effective_lines(&build_card(&spec, &bundle)?),
+        [
+            "Effective tincture stats:",
+            "Mana Burn Inflicted Every Second: 1.00",
+            "Tincture Cooldown when deactivated: 8.00 seconds",
+        ]
+    );
+    Ok(())
+}

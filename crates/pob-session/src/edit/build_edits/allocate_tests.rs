@@ -35,7 +35,9 @@ fn start_only() -> Result<BuildSession, Box<dyn std::error::Error>> {
         nodes.extend([json!(3), json!(5)]);
     }
     data.tree = serde_json::from_value(tree)?;
-    data.trees = [(data.tree.tree_version.clone(), data.tree.clone())].into();
+    data.trees = [(data.tree.tree_version.clone(), data.tree.clone())]
+        .into_iter()
+        .collect();
     session.lock()?.load_game_data(data);
     Ok(session)
 }

@@ -93,7 +93,6 @@ impl TreeTab {
                         input.update(cx, |field, cx| field.set_text(saved_search, cx));
                     });
                 }
-                self.diff.sync_from_build(saved.show_stat_differences);
                 self.refresh_overlay_marks();
             }
         }

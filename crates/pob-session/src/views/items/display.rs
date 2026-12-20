@@ -37,7 +37,10 @@ impl DisplayItemView {
             return;
         };
         let (item, card) = Self::of(display, doc, game_data);
-        if let Some(card) = card {
+        if let Some(mut card) = card {
+            if let Some(context) = &view.item_card_context {
+                context.apply(&mut card);
+            }
             view.item_cards.insert(item.id, card);
         }
         view.display_item = Some(item);
@@ -54,8 +57,8 @@ impl DisplayItemView {
         let equipped_slot = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id)
             .and_then(|set| set.slots.iter().find(|slot| Some(slot.item_id) == saved_id))
             .map(|slot| slot.name.clone());
-        let card = game_data
-            .and_then(|game_data| reader.card(&display.item, &game_data.constants, doc.meta.level));
+        let card =
+            game_data.and_then(|game_data| reader.card(&display.item, game_data, doc.meta.level));
         let view = Self {
             id: display.item.id,
             saved_id,

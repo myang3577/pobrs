@@ -1,5 +1,6 @@
-//! The blocks of an item card below the header: stats, runes, enchants, implicits, explicits,
-//! and flags. Each block shows only when it has lines.
+//! The blocks of an item card below the header: database lines, stats, runes, enchants,
+//! implicits, explicits, cluster jewel nodes, flags, flavour text, and effective stats. Each block
+//! shows only when it has lines.
 
 use std::ops::Range;
 
@@ -13,12 +14,16 @@ use pob_session::views::items::card::{DisplayMod, ItemDisplay};
 use rubigo::Theme;
 
 use super::LineToggle;
+use super::lines::{
+    class_line, cluster_block, database_block, effective_block, flavour_block, radius_line,
+    requirements_line,
+};
 use crate::widgets::colors;
 use crate::widgets::toggle_button::ToggleButton;
 use rubigo::TextTooltip;
 
 /// Color of a modified value and of an explicit modifier.
-const VALUE: u32 = 0x88_88_ff;
+pub(super) const VALUE: u32 = 0x88_88_ff;
 
 fn kind_color(kind: CardLineKind) -> Hsla {
     match kind {
@@ -40,7 +45,7 @@ fn value_color(modified: bool, theme: &Theme) -> Hsla {
 }
 
 /// A centered line of `parts`, each in its own color.
-fn line(parts: &[(&str, Hsla)], base: Hsla) -> AnyElement {
+pub(super) fn line(parts: &[(&str, Hsla)], base: Hsla) -> AnyElement {
     let mut text = String::new();
     let mut runs: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
     for (part, color) in parts {
@@ -61,9 +66,32 @@ fn line(parts: &[(&str, Hsla)], base: Hsla) -> AnyElement {
         .into_any_element()
 }
 
-fn stats_block(display: &ItemDisplay, theme: &Theme) -> Option<AnyElement> {
+/// The characters of a modifier line that fit on one line of the card, to estimate its wraps.
+const LINE_CHARS: usize = 48;
+
+/// A block of the card, with its estimated count of text lines for the columns of a tall card.
+pub(super) struct CardBlock {
+    /// The estimated count of text lines.
+    pub(super) lines: usize,
+    /// The lines of the block.
+    pub(super) content: AnyElement,
+}
+
+/// What a card shows besides its item text and its computed card.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct CardExtras {
+    /// Whether the card shows the database lines.
+    pub(super) database: bool,
+    /// `[Str, Dex, Int]` that the jewel counts in the radius of its tree socket.
+    pub(super) radius: Option<[Option<f64>; 3]>,
+}
+
+fn stats_block(display: &ItemDisplay, extras: CardExtras, theme: &Theme) -> Option<CardBlock> {
     let muted = theme.colors.text_muted;
     let mut lines = Vec::new();
+    if let Some(type_line) = &display.type_line {
+        lines.push(line(&[(type_line, muted)], theme.colors.text));
+    }
     if let Some(catalyst) = &display.catalyst {
         lines.push(line(
             &[("Catalyst: ", muted), (catalyst, rgb(VALUE).into())],
@@ -80,30 +108,34 @@ fn stats_block(display: &ItemDisplay, theme: &Theme) -> Option<AnyElement> {
             theme.colors.text,
         ));
     }
+    lines.extend(class_line(display, theme));
+    lines.extend(extras.radius.and_then(|values| radius_line(values, theme)));
     for usage in &display.usage {
         lines.push(line(
             &[(&usage.text, value_color(usage.modified, theme))],
             theme.colors.text,
         ));
     }
-    if !display.requirements.is_empty() {
-        let list = display.requirements.join(", ");
-        lines.push(line(
-            &[("Requires ", muted), (&list, theme.colors.text)],
-            theme.colors.text,
-        ));
-    }
+    lines.extend(requirements_line(display, theme));
     column(lines)
 }
 
-fn column(lines: Vec<AnyElement>) -> Option<AnyElement> {
-    (!lines.is_empty()).then(|| {
-        div()
+/// A block of `lines`, each one text line high. `None` without lines.
+pub(super) fn column(lines: Vec<AnyElement>) -> Option<CardBlock> {
+    let count = lines.len();
+    wrapped_column(count, lines)
+}
+
+/// A block of `lines`, `count` text lines high. `None` without lines.
+fn wrapped_column(count: usize, lines: Vec<AnyElement>) -> Option<CardBlock> {
+    (!lines.is_empty()).then(|| CardBlock {
+        lines: count,
+        content: div()
             .w_full()
             .flex()
             .flex_col()
             .children(lines)
-            .into_any_element()
+            .into_any_element(),
     })
 }
 
@@ -166,8 +198,13 @@ fn mod_block(
     id: &ElementId,
     toggle: Option<&LineToggle>,
     theme: &Theme,
-) -> Option<AnyElement> {
-    column(
+) -> Option<CardBlock> {
+    let count = mods
+        .iter()
+        .map(|item| item.text.chars().count().div_ceil(LINE_CHARS).max(1))
+        .sum();
+    wrapped_column(
+        count,
         mods.iter()
             .enumerate()
             .map(|(index, item)| {
@@ -184,10 +221,10 @@ fn mod_block(
 /// The contents of the blocks of `display`, in card order.
 pub(super) fn blocks(
     display: &ItemDisplay,
-    id: &ElementId,
-    toggle: Option<&LineToggle>,
+    (id, toggle): (&ElementId, Option<&LineToggle>),
+    extras: CardExtras,
     theme: &Theme,
-) -> Vec<AnyElement> {
+) -> Vec<CardBlock> {
     let runes = column(
         display
             .runes
@@ -215,12 +252,22 @@ pub(super) fn blocks(
             .collect(),
     );
     [
-        stats_block(display, theme),
+        extras
+            .database
+            .then(|| database_block(display, theme))
+            .flatten(),
+        stats_block(display, extras, theme),
         runes,
         mod_block(&display.enchants, "enchant", id, toggle, theme),
         mod_block(&display.implicits, "implicit", id, toggle, theme),
         mod_block(&display.explicits, "explicit", id, toggle, theme),
+        cluster_block(&display.cluster_nodes, theme),
         flags,
+        flavour_block(&display.flavour),
+        display
+            .effective
+            .as_ref()
+            .map(|stats| effective_block(stats, theme)),
     ]
     .into_iter()
     .flatten()

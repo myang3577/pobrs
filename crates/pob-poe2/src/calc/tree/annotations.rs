@@ -8,7 +8,7 @@ use pob_core::tree_annotations::{AnointedNode, JewelRadiusHighlight, PassiveTree
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
-use super::node_tooltip::threshold_sockets;
+use super::node_tooltip::socket_annotations;
 use super::radius::socketed_radii;
 use super::timeless::timeless_annotations;
 use super::unconnected_nodes;
@@ -46,18 +46,16 @@ pub fn passive_tree_annotations(
     let inc_totals = tree_node_inc_totals(tree, doc, spec, &skipped);
     let (_, time_lost_radius_inc) = inc_totals;
     let slot_flags = tree_slot_flags(tree, doc, spec, &skipped);
+    let (threshold_sockets, radius_attributes) =
+        socket_annotations((doc, spec), (tree, bundle), (&skipped, &active), inc_totals);
     PassiveTreeAnnotations {
         class_start_paths: Vec::new(),
         anointed_nodes: anointed_nodes(doc, spec, (tree, bundle), &active, slot_flags),
         timeless_nodes: timeless_annotations(doc, spec, tree, bundle, &active),
         jewel_radii: jewel_radii(doc, spec, (tree, bundle), &active, time_lost_radius_inc),
-        threshold_sockets: threshold_sockets(
-            (doc, spec),
-            (tree, bundle),
-            (&skipped, &active),
-            inc_totals,
-        ),
+        threshold_sockets,
         unconnected_nodes: unconnected_nodes(doc, tree, bundle),
+        radius_attributes,
     }
 }
 
