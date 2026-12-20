@@ -62,15 +62,15 @@ fn item_state(game: Game, item: &str, groups: &str) -> Result<BuildState, Failur
         "game": game, "upstream_commit": "test", "gems": gems, "skills": skills,
         "bases": [bow_base()],
     })))?;
-    let (root, class, skills) = match game {
-        Game::Poe1 => ("PathOfBuilding", "Marauder", "Skill Gems"),
-        Game::Poe2 => ("PathOfBuilding2", "Sorceress", "Skills"),
+    let (root, class, skills, tree) = match game {
+        Game::Poe1 => ("PathOfBuilding", "Marauder", "Skill Gems", "3_30"),
+        Game::Poe2 => ("PathOfBuilding2", "Sorceress", "Skills", "0_5"),
     };
     let mut state = BuildState::new();
     state.load_game_data(game_data);
     state.import_build(&format!(
         "<{root}><Build level=\"80\" className=\"{class}\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"{tree}\" classId=\"1\" nodes=\"1\"/></Tree>\
          <Items activeItemSet=\"1\"><Item id=\"1\">{item}</Item>\
          <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/></ItemSet></Items>\
          <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">{groups}</SkillSet></Skills>\

@@ -59,9 +59,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
 2. Update `commit` in `docs/upstream-pins.toml`. Set `client_build` of each game to the build of the
    installed client (`CFBundleVersion` of `<install folder>/<game>.app/Contents/Info.plist`). Open
    each client first and let its update finish.
-3. For a tree version bump, set `target_tree` and add the version to `trees` in
-   `docs/upstream-pins.toml`. `trees` must have every tree version that a `../pobrs-parity` build
-   uses. A build of another version does not load. Then update:
+3. For a tree version bump, set `target_tree` and make `trees` in `docs/upstream-pins.toml` the
+   upstream `treeVersionList` (`src/GameVersions.lua`), in its order, with every ruthless and
+   alternate tree. Then update:
    - `crates/pob-data-gen/src/lib.rs` (`default_tree_version`; a test compares it with the pins)
 
 ### 3. Re-export game data and verify exporters

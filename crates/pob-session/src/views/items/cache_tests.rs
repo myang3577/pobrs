@@ -16,7 +16,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const ITEMS_XML: &str = r#"<PathOfBuilding>
   <Build level="72" className="Marauder"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
 Doom Bite

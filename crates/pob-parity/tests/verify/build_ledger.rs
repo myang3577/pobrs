@@ -4,6 +4,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
 
+use pob_core::Game;
 use pob_parity::check::{CheckOptions, check};
 use pob_parity::cli;
 use pob_parity::verify::{DiffOptions, FailureStage, diff_build, render_markdown, verify_corpus};
@@ -50,11 +51,15 @@ fn run_write_ledger(
 fn write_differing_upstream_save(corpus: &Path) -> TestResult {
     let saved_dir = corpus.join("poe2/saved");
     fs::create_dir_all(&saved_dir)?;
+    let tree = pob_data_gen::default_tree_version(Game::Poe2);
     fs::write(
         saved_dir.join("a_good.xml"),
-        "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" mainSocketGroup=\"1\">\
-         <PlayerStat stat=\"Life\" value=\"999999\"/></Build>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding2>",
+        format!(
+            "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" mainSocketGroup=\"1\">\
+             <PlayerStat stat=\"Life\" value=\"999999\"/></Build>\
+             <Tree activeSpec=\"1\"><Spec treeVersion=\"{tree}\" classId=\"1\" nodes=\"\"/>\
+             </Tree></PathOfBuilding2>"
+        ),
     )?;
     Ok(())
 }

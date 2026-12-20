@@ -108,7 +108,7 @@ fn dual_effect_part_state(
 
     let xml = format!(
         r#"<PathOfBuilding><Build level="30" className="Marauder" mainSocketGroup="{main_socket_group}"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1">
 <Skill enabled="true" mainActiveSkill="{main_active_skill}">
 <Gem nameSpec="Frozen Legion" gemId="Gems/Frozen Legion" skillId="FrozenLegion" level="1" quality="0" enabled="true" count="1"/>
@@ -214,7 +214,7 @@ fn adopted_group_state() -> Result<BuildSession, Box<dyn std::error::Error>> {
     state.lock()?.load_game_data(game_data);
     state.import_build(
         r#"<PathOfBuilding2><Build level="30" className="Sorceress" mainSocketGroup="1"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="1_0" classId="1" nodes="1"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1">
   <Skill enabled="true" mainActiveSkill="2">
     <Gem skillId="Sigil" nameSpec="Sigil" level="1"/>

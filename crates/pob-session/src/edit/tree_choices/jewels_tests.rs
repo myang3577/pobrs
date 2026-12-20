@@ -6,7 +6,7 @@ use crate::tests::loaded_state;
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const XML: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,5\"/></Tree>\
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2,5\"/></Tree>\
     <Items activeItemSet=\"1\">\
     <Item id=\"1\">Rarity: RARE\nBrood Eye\nCobalt Jewel\n+25 to Strength</Item>\
     <Item id=\"2\">Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength</Item>\

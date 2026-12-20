@@ -6,7 +6,7 @@ use crate::{BuildError, BuildState};
 
 /// Nodes 1 and 2 of the test tree have notes. The note of node 4 is empty, so it is dropped.
 const POE2_BUILD: &str = "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\">\
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"0_5\" classId=\"1\" nodes=\"1,2\">\
     <Notes><Note nodeId=\"2\">Take first\nthen more</Note><Note nodeId=\"1\" text=\"Old\"/>\
     <Note nodeId=\"4\"></Note></Notes></Spec></Tree></PathOfBuilding2>";
 
@@ -67,7 +67,7 @@ fn set_node_note_rejects_unknown_nodes_and_poe1_builds() -> TestResult {
     let mut poe1 = BuildState::new();
     poe1.import_build(
         "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding>",
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding>",
     )?;
     assert!(matches!(
         poe1.set_node_note(2, "x"),

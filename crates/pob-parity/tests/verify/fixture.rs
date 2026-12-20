@@ -25,9 +25,11 @@ pub(crate) fn build_xml(game: Game) -> String {
         Game::Poe1 => ("PathOfBuilding", "Marauder"),
         Game::Poe2 => ("PathOfBuilding2", "Sorceress"),
     };
+    let tree = pob_data_gen::default_tree_version(game);
     format!(
         "<{root}><Build level=\"20\" className=\"{class}\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></{root}>"
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"{tree}\" classId=\"1\" nodes=\"\"/></Tree>\
+         </{root}>"
     )
 }
 

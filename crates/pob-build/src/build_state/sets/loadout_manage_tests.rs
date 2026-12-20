@@ -10,7 +10,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const BASE_XML: &str = r#"<PathOfBuilding>
   <Build level="30" className="Marauder" mainSocketGroup="1"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1,2"/></Tree>
   <Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true"><Gem nameSpec="Cleave" level="20" enabled="true" count="1"/></Skill></SkillSet></Skills>
   <Items activeItemSet="1"><ItemSet id="1"/></Items>
   <Config activeConfigSet="1"><ConfigSet id="1"><Input name="usePowerCharges" boolean="true"/></ConfigSet></Config>
@@ -145,7 +145,7 @@ fn reorder_keeps_every_spec_when_specs_that_are_not_adjacent_share_a_title() -> 
     state.import_build(
         r#"<PathOfBuilding>
   <Build level="30" className="Marauder"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1"/><Spec title="Boss" classId="1" nodes="1"/><Spec classId="1" nodes="2"/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/><Spec treeVersion="3_30" title="Boss" classId="1" nodes="1"/><Spec treeVersion="3_30" classId="1" nodes="2"/></Tree>
   <Items activeItemSet="1"><ItemSet id="1"/><ItemSet id="2" title="Boss"/></Items>
   <Skills activeSkillSet="1"><SkillSet id="1"/></Skills>
   <Config activeConfigSet="1"><ConfigSet id="1"/></Config>
