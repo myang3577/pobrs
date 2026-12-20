@@ -76,10 +76,9 @@ impl Updater {
     ///
     /// # Errors
     ///
-    /// Returns an error while [`RELEASE_PUBLIC_KEY`] is unset, in a development build, on a
-    /// platform without a payload, or when the executable path is unknown.
+    /// Returns an error in a development build, on a platform without a payload, or when the
+    /// executable path is unknown.
     pub fn for_this_app(app_data_dir: PathBuf) -> Result<Self, UpdateError> {
-        let public_key = RELEASE_PUBLIC_KEY.ok_or(UpdateError::NoReleaseKey)?;
         if !cfg!(packaged_bundle) {
             return Err(UpdateError::NotPackaged);
         }
@@ -88,7 +87,7 @@ impl Updater {
             .map_err(|err| UpdateError::Manifest(err.to_string()))?;
         let current_exe = std::env::current_exe().context("cannot find the pobrs executable")?;
         Self::new(UpdaterSetup {
-            public_key: public_key.to_owned(),
+            public_key: RELEASE_PUBLIC_KEY.to_owned(),
             current_version,
             platform,
             app_data_dir,

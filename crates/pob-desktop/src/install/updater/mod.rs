@@ -31,10 +31,10 @@ pub use macos::ManualInstallReason;
 pub use manifest::Platform;
 pub use transport::{Response, UpdateTransport, UreqTransport};
 
-/// PLACEHOLDER: the base64 minisign public key of the release signing key (the secret
-/// `UPDATE_SIGNING_KEY`), the second line of its `.pub` file. It is `None` until the owner
-/// provides the key, and [`Updater::for_this_app`] then refuses to run. Never put a test key here.
-pub const RELEASE_PUBLIC_KEY: Option<&str> = None;
+/// The base64 minisign public key of the release signing key (the secret `UPDATE_SIGNING_KEY`),
+/// the second line of its `.pub` file: SLH-DSA key `57E267B0F09B985C`, made with minisign 2.0.1.
+/// Never put a test key here.
+pub const RELEASE_PUBLIC_KEY: &str = "U0xcmJvwsGfiV5CG0Txm7CKfwh79K7WOrHhAk5TxCbTxwu9Yjeasw13H";
 
 /// The update manifest of the latest release.
 const MANIFEST_URL: &str =

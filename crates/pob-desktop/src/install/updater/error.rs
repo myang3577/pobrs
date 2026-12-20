@@ -11,9 +11,6 @@ pub enum UpdateError {
     /// A development build never updates itself.
     #[error("only a packaged pobrs updates itself")]
     NotPackaged,
-    /// The app has no public key for the release signatures yet.
-    #[error("this pobrs has no key to verify updates")]
-    NoReleaseKey,
     /// No update payload exists for this operating system and processor.
     #[error("updates are not available for this platform")]
     UnsupportedPlatform,

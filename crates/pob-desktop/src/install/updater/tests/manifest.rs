@@ -1,9 +1,10 @@
 //! The signature and the fields of `latest.json`.
 
+use minisign_verify::Signature;
 use serde_json::{Value, json};
 
 use super::super::manifest::{self, ASSET_URL_PREFIX, Release};
-use super::super::{Platform, UpdateError};
+use super::super::{Platform, RELEASE_PUBLIC_KEY, UpdateError};
 use super::{MANIFEST, SIGNATURE, SLH_SIGNATURE, SLH_TEST_KEY, TEST_KEY, TestResult, version};
 
 fn verified(key: &str, manifest: &[u8], signature: &str) -> Result<Option<Release>, UpdateError> {
@@ -93,6 +94,26 @@ fn a_changed_manifest_or_another_key_fails_the_signature() {
             "{case}: {result:?}"
         );
     }
+}
+
+#[test]
+fn the_release_key_is_a_valid_slh_dsa_key() -> TestResult {
+    let key = manifest::public_key(RELEASE_PUBLIC_KEY)?;
+    // `minisign-verify` checks the algorithm before the key ID, so an SLH-DSA signature of another
+    // key fails on the key ID and an Ed25519 signature fails on the algorithm.
+    let slh_dsa = Signature::decode(SLH_SIGNATURE)?;
+    let result = key.verify(MANIFEST, &slh_dsa, false);
+    assert!(
+        matches!(result, Err(minisign_verify::Error::UnexpectedKeyId)),
+        "{result:?}"
+    );
+    let ed25519 = Signature::decode(SIGNATURE)?;
+    let result = key.verify(MANIFEST, &ed25519, false);
+    assert!(
+        matches!(result, Err(minisign_verify::Error::UnexpectedAlgorithm)),
+        "{result:?}"
+    );
+    Ok(())
 }
 
 #[test]

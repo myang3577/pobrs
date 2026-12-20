@@ -4,8 +4,7 @@ use std::fs;
 
 use super::super::staging::UpdatePaths;
 use super::super::{
-    CheckTrigger, ManualInstallReason, Platform, RELEASE_PUBLIC_KEY, UpdateError, UpdateStatus,
-    Updater, UpdaterSetup,
+    CheckTrigger, ManualInstallReason, Platform, UpdateError, UpdateStatus, Updater, UpdaterSetup,
 };
 use super::super::{MANIFEST_URL, SIGNATURE_URL};
 use super::{MACOS_URL, Served, TestApp, TestResult, WINDOWS_URL, names, version, write_bundle};
@@ -207,16 +206,10 @@ fn a_translocated_or_read_only_app_needs_a_manual_install() -> TestResult {
 }
 
 #[test]
-fn the_app_updater_refuses_to_run_without_the_release_key_or_a_package() {
+fn the_app_updater_refuses_to_run_in_a_development_build() {
     let result = Updater::for_this_app(std::env::temp_dir());
-    match RELEASE_PUBLIC_KEY {
-        None => assert!(
-            matches!(result, Err(UpdateError::NoReleaseKey)),
-            "{result:?}"
-        ),
-        Some(_) => assert!(
-            matches!(result, Err(UpdateError::NotPackaged)),
-            "{result:?}"
-        ),
-    }
+    assert!(
+        matches!(result, Err(UpdateError::NotPackaged)),
+        "{result:?}"
+    );
 }
