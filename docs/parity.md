@@ -81,7 +81,8 @@ It fails in these conditions:
 - The ledger has an entry that it did not have when the branch left the local `origin/main`.
   A change to a pinned `commit` in `docs/upstream-pins.toml` allows additions. A change to the
   extraction source of a table permits additions only for the affected game and matrix cases.
-  For bases, these are `<game>/bases/<case>`. The check lists the new entries.
+  For bases, these are `<game>/bases/<case>`, and for mods, `<game>/mods/<case>`. The check
+  lists the new entries.
 
 The check needs about 5 seconds. The `parity` Cargo profile keeps the build short after a change:
 it is a release build that is incremental.

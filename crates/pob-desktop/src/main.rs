@@ -7,6 +7,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui::{App, AsyncApp};
 use gpui_platform::application;
@@ -21,7 +22,7 @@ use pob_desktop::windows::welcome::{self, StartApp};
 use pob_desktop::{GameAssets, StartupBuild, actions, windows};
 use pob_session::Sessions;
 use pob_session::assets::AssetStore;
-use pob_session::import::OpenedLinks;
+use pob_session::import::{OpenedLinks, TradeHttps};
 use pob_session::settings::{LocationFile, UserFolderProblem};
 
 const APP_IDENTIFIER: &str = "com.myang3577.pobrs";
@@ -130,7 +131,13 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
         let app_location = location.clone();
         let start: StartApp = Box::new(move |sessions, cx| {
             let endpoint = pob_mcp::start(sessions.clone());
-            windows::init(sessions, bundled_data::dir(), app_location, cx);
+            windows::init(
+                sessions,
+                bundled_data::dir(),
+                app_location,
+                Arc::new(TradeHttps),
+                cx,
+            );
             let first_window = windows::open_window(Game::Poe1, StartupBuild::LastBuild, cx);
             windows::serve_agents(endpoint, first_window, cx);
             windows::serve_launches(launches, cx);

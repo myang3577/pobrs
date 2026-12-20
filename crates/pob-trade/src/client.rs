@@ -3,6 +3,8 @@
 //!
 //! Each method blocks its thread until the answer comes. Clones of one [`CancelToken`] stop it.
 
+mod leagues;
+
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -14,6 +16,8 @@ use crate::listing::parse_listing;
 use crate::rate_limit::{BLOCKED, RateLimiter};
 use crate::urls::{Realm, SITE, build_url, trade_path};
 use crate::{TradeAnswer, TradeClock, TradeError, TradeListing, TradeRequest, TradeTransport};
+
+pub use self::leagues::league_choices;
 
 /// Listings of one fetch request.
 const FETCH_BLOCK: usize = 10;

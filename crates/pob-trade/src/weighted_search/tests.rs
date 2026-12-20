@@ -234,3 +234,29 @@ fn weighted_bodies_sort_by_the_weighted_sum() {
         json!({ "query": query, "sort": { "statgroup.0": "desc" } })
     );
 }
+
+#[test]
+fn a_search_without_login_counts_the_best_weighted_mods() -> Result<(), &'static str> {
+    let filters: Vec<Value> = (0..20)
+        .map(|index| json!({ "id": format!("explicit.stat_{index}"), "value": { "weight": 1 } }))
+        .collect();
+    let query = json!({
+        "status": { "option": "securable" },
+        "stats": [
+            { "type": "weight", "value": { "min": 10 }, "filters": filters },
+            { "type": "and", "filters": [] },
+        ],
+    });
+    let body = count_search_body(Game::Poe1, &query).ok_or("no body")?;
+    let group = &body["query"]["stats"][0];
+    assert_eq!(group["type"], "count");
+    assert_eq!(group["value"], json!({ "min": 2 }));
+    assert_eq!(group["filters"].as_array().map(Vec::len), Some(15));
+    assert_eq!(group["filters"][0], json!({ "id": "explicit.stat_0" }));
+    assert_eq!(body["query"]["stats"][1]["type"], "and");
+    assert_eq!(body["sort"], json!({ "stat.explicit.stat_0": "desc" }));
+    assert_eq!(body["engine"], "new");
+    let plain = json!({ "stats": [{ "type": "and", "filters": [] }] });
+    assert_eq!(count_search_body(Game::Poe1, &plain), None);
+    Ok(())
+}

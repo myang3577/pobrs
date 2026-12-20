@@ -32,7 +32,7 @@ fn query(
     options: &TradeQueryOptions,
 ) -> Result<Value, BuildError> {
     let target = QueryTarget {
-        category: "accessory.ring",
+        kind: QueryKind::Category("accessory.ring"),
         min_weight: 12.5,
         weights,
     };
@@ -182,4 +182,40 @@ fn poe2_filters_the_lowest_number_of_augment_sockets() -> TestResult {
 fn a_search_without_weights_is_an_error() {
     let found = query(Game::Poe1, &[], &TradeQueryOptions::default());
     assert!(matches!(found, Err(BuildError::InvalidInput(_))));
+}
+
+#[test]
+fn a_unique_search_names_the_unique_and_its_base() -> TestResult {
+    let weights = forty_weights();
+    let unique = |category| QueryTarget {
+        kind: QueryKind::Unique {
+            name: "Megalomaniac",
+            base_type: Some("Medium Cluster Jewel"),
+            category,
+        },
+        min_weight: 1.0,
+        weights: &weights,
+    };
+    let options = TradeQueryOptions::default();
+    let found = build_query(Game::Poe1, &unique(None), &options)?;
+    assert_eq!(found["name"], "Megalomaniac");
+    assert_eq!(found["type"], "Medium Cluster Jewel");
+    assert!(found["filters"].get("type_filters").is_none());
+    // The name and the base take the complexity of one stat filter.
+    let category = build_query(Game::Poe1, &query_target_of(&weights), &options)?;
+    assert_eq!(weighted_count(&found), weighted_count(&category) - 1);
+    let found = build_query(Game::Poe1, &unique(Some("jewel")), &options)?;
+    assert_eq!(
+        found["filters"]["type_filters"]["filters"]["rarity"]["option"],
+        "unique"
+    );
+    Ok(())
+}
+
+fn query_target_of(weights: &[TradeModWeight]) -> QueryTarget<'_> {
+    QueryTarget {
+        kind: QueryKind::Category("jewel"),
+        min_weight: 1.0,
+        weights,
+    }
 }
