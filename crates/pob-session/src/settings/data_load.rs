@@ -1,9 +1,10 @@
 //! Game data loading and diagnostics at startup.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Once, OnceLock};
 
-use pob_build::GameData;
+use pob_build::trade::TradeData;
+use pob_build::{BuildError, GameData};
 use pob_core::Game;
 
 use crate::{SessionError, Sessions};
@@ -30,6 +31,8 @@ pub(crate) struct LoadedGameData {
 struct GameDataLoad {
     initialize: Once,
     loaded: OnceLock<Loaded>,
+    /// The trade search data of each game, which loads on first use.
+    trade: [OnceLock<Result<Arc<TradeData>, String>>; 2],
 }
 
 #[derive(Debug)]
@@ -45,6 +48,24 @@ impl LoadedGameData {
             .loaded
             .get()
             .map_or(&[], |loaded| loaded.games.as_slice())
+    }
+
+    /// The trade search data of `game` in `dir`, the data directory of the game. It loads once.
+    pub(crate) fn trade(
+        &self,
+        game: Game,
+        dir: Option<&Path>,
+    ) -> Result<Arc<TradeData>, SessionError> {
+        let dir = dir.ok_or(BuildError::GameDataNotLoaded(game))?;
+        let slot = &self.inner.trade[usize::from(game == Game::Poe2)];
+        let loaded = slot.get_or_init(|| {
+            TradeData::load_from_dir(game, dir)
+                .map(Arc::new)
+                .map_err(|error| error.to_string())
+        });
+        loaded
+            .clone()
+            .map_err(|message| BuildError::GameData(message).into())
     }
 
     /// The games that did not load.

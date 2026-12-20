@@ -3,6 +3,9 @@
 
 use pob_core::Game;
 
+use crate::BuildState;
+use crate::build_state::items::craft::identity::{raw_base_name, resolve_base};
+
 /// The kind of jewel that a jewel search looks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TradeJewelType {
@@ -13,6 +16,59 @@ pub enum TradeJewelType {
     Abyss,
     /// A radius jewel, such as a Time-Lost jewel (`PoE` 2).
     Radius,
+}
+
+/// The trade category of an item, for a search of similar items.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TradeItemCategory {
+    /// The `category` option of the trade site, such as `armour.helmet`.
+    pub query: &'static str,
+    /// The item type of the base, such as `Helmet`.
+    pub label: String,
+}
+
+/// The slot of an item of `item_type` when the item is in none.
+fn default_slot(item_type: &str) -> &'static str {
+    match item_type {
+        "Helmet" => "Helmet",
+        "Body Armour" => "Body Armour",
+        "Gloves" => "Gloves",
+        "Boots" => "Boots",
+        "Amulet" => "Amulet",
+        "Ring" => "Ring 1",
+        "Belt" => "Belt",
+        "Jewel" => "Jewel",
+        "Flask" => "Flask 1",
+        _ => "Weapon 1",
+    }
+}
+
+impl BuildState {
+    /// The trade category of the item `raw_text` in `slot`, or in the slot of its base, for the
+    /// game of the active build. `None` for an unknown base or an item without a category.
+    #[must_use]
+    pub fn trade_item_category(
+        &self,
+        raw_text: &str,
+        slot: Option<&str>,
+    ) -> Option<TradeItemCategory> {
+        let game = self.active_build_ref().ok()?.game;
+        let data = &self.game_data(game)?.data;
+        let base = resolve_base(&raw_base_name(raw_text), data)?;
+        let slot = slot.unwrap_or_else(|| default_slot(&base.item_type));
+        let abyss = base.tags.iter().any(|tag| tag == "abyss_jewel");
+        let jewel_type = if abyss {
+            TradeJewelType::Abyss
+        } else {
+            TradeJewelType::Base
+        };
+        let item = (base.item_type.as_str(), base.sub_type.as_deref());
+        let (query, _) = slot_category(game, Some(slot), Some(item), jewel_type)?;
+        Some(TradeItemCategory {
+            query,
+            label: base.item_type.clone(),
+        })
+    }
 }
 
 /// The category of a search: the item category filter of the trade site and the category of the

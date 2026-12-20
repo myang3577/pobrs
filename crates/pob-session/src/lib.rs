@@ -2,7 +2,6 @@
 
 pub mod assets;
 mod base_items;
-pub mod bundled_data;
 pub mod edit;
 mod error;
 pub mod gems;
@@ -10,6 +9,7 @@ pub mod import;
 pub mod library;
 pub mod sessions;
 pub mod settings;
+pub mod trade;
 pub mod views;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
