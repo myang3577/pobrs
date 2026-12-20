@@ -1,10 +1,11 @@
-//! The chosen listing of a row of the trade search.
+//! The chosen listing and the notes of a row of the trade search.
 
 use pob_build::trade::TradeListingRating;
 use pob_trade::{Realm, TradeListing};
 use serde_json::Value;
 
 use super::Results;
+use super::run::COUNT_NOTE;
 
 fn rated(id: &str) -> (TradeListing, TradeListingRating) {
     let listing = TradeListing {
@@ -57,4 +58,10 @@ fn a_new_sort_keeps_the_chosen_listing() {
     assert_eq!(results.chosen_position(), 1);
     results.order = vec![1, 0, 2];
     assert_eq!(results.chosen_position(), 0);
+}
+
+#[test]
+fn the_note_without_a_login_has_single_spaces() {
+    assert!(!COUNT_NOTE.contains("  "), "{COUNT_NOTE}");
+    assert!(COUNT_NOTE.contains("weighted sum: these are"));
 }
