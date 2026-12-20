@@ -309,8 +309,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Game data tables from the game files**: tables listed in `extracted_tables` of
   `docs/upstream-pins.toml` (`bases`, `mods`, `costs`, `flavour_text`, `essence`, PoE 2
-  `liquid_emotions`, `stat_descriptions`, PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and
-  `tattoos`, and the data file tables) come directly from the local game installs at
+  `liquid_emotions`, `stat_descriptions`, `skills`, PoE 1 `enchantments`, `cluster_jewels`,
+  `crucible`, and `tattoos`, and the data file tables) come directly from the local game installs at
   `client_build` using `pob-game-files` and the vendored JSON `.datc64` schemas in
   `crates/pob-data-gen/schemas/` (never linked into the app). The data file tables replace the
   upstream `Data/*.lua` files that the Lua exports read, in the shape of those files: `misc`
@@ -320,7 +320,13 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json` for
   the constants, trade, and game data exports, and `merge-extracted-tables` writes the runes into
   the bundle. The stat descriptions have no Lua export: `merge-extracted-tables` extracts the
-  scopes that the skills of the bundle use. `task data:parity` compares each extracted table field
+  scopes that the skills of the bundle use. The `skills` table replaces upstream `Data/Gems.lua`
+  and `Data/Skills/*.lua`: `pob-data-gen prepare-extracted-skills` runs the directives of
+  upstream's skill templates (`src/Export/Skills/*.txt`, one input folder) on the game tables, as
+  upstream `Export/Scripts/skills.lua` does, and writes the same Lua files. The game data and
+  asset exports load them through `export_skills.lua` (`SKILL_DATA_DIR`). Data parity encodes
+  upstream's files and the written files with the same encoder and compares each gem, skill,
+  level, stat set, and stat set level. `task data:parity` compares each extracted table field
   by field against upstream's Lua export. It also checks `legion`, but the export keeps upstream's
   `LegionPassives.lua`, because the committed timeless jewel tables index its rows. The ledger in
   `crates/pob-data-gen/ledger/` records the reason, the stable row ID (for stat descriptions, the

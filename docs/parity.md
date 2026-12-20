@@ -249,7 +249,8 @@ ledgered failures.
   `extracted_tables` or its `client_build` can add entries only for cases that exercise the
   affected table in that game. When these pins stay the same, the ledger can only shrink.
   `task parity` checks this. Only gem tooltips use `stat_descriptions`, and no case compares them,
-  so a change to that table permits no additions.
+  so a change to that table permits no additions. A change to `costs` or `skills` permits
+  additions for `skills` matrix cases of that game.
 - An entry can have a reason, such as an upstream error or a deferred feature. Put it on the line
   before the entry, after `#` and a space. `write-ledger` keeps it.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Export a normalized GameDataBundle JSON file (base items, gems, skills) from a pinned PoB repo
-# via Docker. A second run loads the whole application and exports the unique item table. For poe2, the rune and soul
+# via Docker. The gems and skills come from the game install when the pins extract them. A second run loads the whole application and exports the unique item table. For poe2, the rune and soul
 # core table is merged in from Data/ModRunes.lua. For poe1, the Legion and Abyss timeless jewel
 # lookup tables are written to <out_dir>/timeless.
 set -euo pipefail
@@ -60,6 +60,15 @@ fi
 # The Lua exports read each `<table>.json` here in place of its upstream `Data/*.lua` file.
 "$DATA_GEN_BIN" prepare-extracted-data-files "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE/extracted"
 
+# The gem and skill files of the game files, written with upstream's skill templates
+# (`Export/Skills/*.txt`), when the pins extract the skills table.
+"$DATA_GEN_BIN" prepare-extracted-skills "$GAME" "$PINS_FILE" "$INSTALL" \
+  "$POB_REPO/src/Export/Skills" "$STAGE/skills" >/dev/null
+SKILL_DATA_DIR=""
+if [[ -f "$STAGE/skills/Gems.lua" ]]; then
+  SKILL_DATA_DIR="/out/skills"
+fi
+
 "$DATA_GEN_BIN" prepare-extracted-essence "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE/essence.json"
 ESSENCES_IN=""
 if [[ -f "$STAGE/essence.json" ]]; then
@@ -110,6 +119,7 @@ docker run --rm \
   -e "ESSENCES_IN=$ESSENCES_IN" \
   -e "LIQUID_EMOTIONS_IN=$LIQUID_EMOTIONS_IN" \
   -e "EXTRACTED_DIR=/out/extracted" \
+  -e "SKILL_DATA_DIR=$SKILL_DATA_DIR" \
   "$IMAGE" \
   luajit /tools/export_game_data.lua
 
