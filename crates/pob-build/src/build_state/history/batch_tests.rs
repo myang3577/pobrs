@@ -103,6 +103,27 @@ fn a_panic_in_an_edit_keeps_the_build() -> TestResult {
 }
 
 #[test]
+fn a_panic_after_an_edit_keeps_the_build() -> TestResult {
+    let mut state = state()?;
+    let before = level_nodes_notes(&state);
+    let (edit_count, revision) = (state.edit_count(), state.revision());
+    super::request_panic_after_edit();
+    let panicked = catch_unwind(AssertUnwindSafe(|| state.toggle_passive_node(2, 0)));
+    assert!(panicked.is_err());
+    assert_eq!(level_nodes_notes(&state), before);
+    assert_eq!(state.edit_count(), edit_count);
+    assert_ne!(state.revision(), revision);
+    assert!(!state.can_undo());
+    assert!(!state.is_dirty());
+
+    // The next edit records its own undo step.
+    state.toggle_passive_node(2, 0)?;
+    state.undo()?;
+    assert_eq!(level_nodes_notes(&state), before);
+    Ok(())
+}
+
+#[test]
 fn a_panic_in_a_batch_keeps_the_build_and_ends_the_batch() -> TestResult {
     let mut state = state()?;
     let before = level_nodes_notes(&state);
