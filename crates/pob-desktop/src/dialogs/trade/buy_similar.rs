@@ -6,7 +6,7 @@ use gpui::{
     SharedString, Styled, Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_core::Game;
-use pob_session::trade::{SimilarChoices, SimilarItem, SimilarRange};
+use pob_session::import::trade::{SimilarChoices, SimilarItem, SimilarRange};
 use pob_trade::query_page_url;
 use rubigo::{Button, Checkbox, NumberField, Theme};
 

@@ -16,12 +16,23 @@ use crate::widgets::gem_tooltip::{GemTooltipState, load_skill_tooltip};
 /// Debounce before sending hover preview calculations to the session.
 const PREVIEW_DEBOUNCE: Duration = Duration::from_millis(80);
 
+/// The build whose stat changes a hover preview calculates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PreviewBuild {
+    /// The active build.
+    Active,
+    /// The compared build at this 0-based position, which the Compare tab shows.
+    Compared(usize),
+}
+
 /// Key identifying one hover diff request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct DiffKey {
+    build: PreviewBuild,
     revision: u64,
     alloc_mode: u32,
     node_id: u32,
+    granted: bool,
     path: Vec<u32>,
 }
 
@@ -56,7 +67,8 @@ impl DiffState {
         self.task = None;
     }
 
-    /// Requests debounced preview and delivers `(preview, alone)` into `access` on `V`.
+    /// Requests debounced preview of `build` at `revision` and delivers `(preview, alone)` into
+    /// `access` on `V`.
     #[expect(
         clippy::too_many_arguments,
         reason = "Hover preview needs build revision, mode, node identity, and path."
@@ -64,11 +76,12 @@ impl DiffState {
     pub(crate) fn request_into<V: 'static>(
         &mut self,
         session: Entity<SessionController>,
-        revision: u64,
+        (build, revision): (PreviewBuild, u64),
         alloc_mode: u32,
         node_id: u32,
         kind: NodeStyle,
         path: Option<&[u32]>,
+        granted: bool,
         access: fn(&mut V) -> &mut Self,
         on_updated: fn(&mut V, &mut Context<V>),
         cx: &mut Context<V>,
@@ -77,15 +90,21 @@ impl DiffState {
             self.clear_preview();
             return;
         }
-        let Some(req) = preview_request(node_id, kind, path) else {
+        let Some(req) = preview_request(node_id, kind, path, granted) else {
             self.clear_preview();
             return;
         };
         let next_key = DiffKey {
+            build,
             revision,
             alloc_mode,
             node_id,
-            path: path.map_or_default(<[u32]>::to_vec),
+            granted,
+            path: if granted {
+                Vec::new()
+            } else {
+                path.map_or_default(<[u32]>::to_vec)
+            },
         };
         if self.key.as_ref() == Some(&next_key) {
             return;
@@ -98,7 +117,7 @@ impl DiffState {
             PreviewRequest::Node(_) => None,
             PreviewRequest::Path(nodes) => Some(nodes.to_vec()),
         };
-        let want_alone = needs_alone_preview(kind, path);
+        let want_alone = needs_alone_preview(kind, path, granted);
         let generation = session.read(cx).build_generation();
 
         self.task = Some(spawn_diff_task(
@@ -155,6 +174,7 @@ fn spawn_diff_task<V: 'static>(
 ) -> Task<()> {
     let node_id = next_key.node_id;
     let alloc_mode = next_key.alloc_mode;
+    let build = next_key.build;
     cx.spawn(async move |this, cx| {
         cx.background_executor().timer(PREVIEW_DEBOUNCE).await;
         let query = session.read_with(cx, |session, cx| {
@@ -162,6 +182,15 @@ fn spawn_diff_task<V: 'static>(
                 let path_clone = req_path.clone();
                 session.query(
                     move |session| {
+                        if let PreviewBuild::Compared(index) = build {
+                            return session.preview_compared_nodes(
+                                index,
+                                node_id,
+                                path_clone.as_deref(),
+                                want_alone,
+                                alloc_mode,
+                            );
+                        }
                         let main = match path_clone {
                             Some(nodes) => session.preview_nodes_allocation(&nodes, alloc_mode)?,
                             None => session.preview_node_toggle(node_id, alloc_mode)?,

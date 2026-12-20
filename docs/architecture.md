@@ -44,6 +44,13 @@ flowchart TD
   - Modifier database (`ModDB`, `ModList`, `ModStore`, value/tag primitives).
   - Modifier parser parts that are the same in both games (`mod_parser`).
   - Passive skill graph primitives, radius queries, and stat formatting utilities.
+- **`crates/pob-format`**: The text formats of the UI, without a UI toolkit and without game rules:
+  number separators for display and numeric input, and the one search syntax of every search
+  field and long drop-down (`pob_format::search`). Every word must match; `|` or `,` separates
+  alternatives, and `(a|b)` groups them. A word can be a `"quoted phrase"`, a `/regex/`, or a
+  `-word` or `!word` that excludes. Each search names its own `field:` prefixes and `is:` flags
+  (`SearchSyntax`), such as `name:`, `stat:`, and `is:notable` of the passive tree.
+  `SYNTAX_HELP` is the tooltip of every search field.
 - **`crates/pob-poe1`**: PoE 1 data loaders, mod parser, item parser, passive spec (including
   cluster and timeless jewels), skill resolution, config options, and calc engine.
 - **`crates/pob-poe2`**: PoE 2 data loaders, mod parser, item parser, weapon-set passive trees,
@@ -67,14 +74,16 @@ flowchart TD
   search without one finds the items with 2 of the 15 best weighted mods, and the app rates them.
   The crate also writes the trade site addresses of Buy Similar, of one listing, and of the seeds
   of the Timeless Jewel finder.
-- **Trade dialogs** (`pob-desktop/src/dialogs/trade`): "Trade for these items" of the Items tab,
-  Buy Similar (the display item, the item menus, and the Compare tab), and the trade controls of
-  the Timeless Jewel finder. One app state holds a client of each game, so the rate limits hold for
-  every search, and the leagues, the currency rates, and the last realm, league, and status. The
-  app passes the transport to `windows::init`; the tests pass one without the network.
+- **Trade dialogs** (`pob-desktop/src/dialogs/trade`, on `pob_session::import::trade`): "Trade for
+  these items" of the Items tab, Buy Similar (the display item, the item menus, and the Compare
+  tab), and the trade controls of the Timeless Jewel finder. One app state holds a client of each
+  game, so the rate limits hold for every search, and the leagues, the currency rates, and the
+  last realm, league, and status. The app passes the transport to `windows::init`; the tests pass
+  one without the network.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
-  items and sets, settings, import, and visual assets. It runs on `pob-build` and lets the desktop
-  shell choose how to schedule work. One process can hold many open builds:
+  items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
+  `pob-build` and lets the desktop shell choose how to schedule work. One process can hold many
+  open builds:
   - `BuildSession` is one open build (a `BuildState`) with its views, edits, import, save, and
     load.
   - `Library` has the saved builds, shared items, and shared item sets of the user folder. All
@@ -88,14 +97,14 @@ flowchart TD
     default. The welcome window asks for it (and can import upstream builds) until
     `location.json` in the app data directory names a usable folder. The folder has `builds/`
     (both games, in folders), `shared-items/{poe1,poe2}.json`,
-    `shared-item-sets/{poe1,poe2}.json`, and `settings.json` (the last build and the build list
-    sort). A folder that has this layout is used as is. "Change folder..." in the build list
-    writes `location.json` first, then switches every session to another folder and moves no
-    file; the open builds then lose their saved build, because the new folder can have another
-    build at that path. Each window then reads the build list, shared items, and shared item sets
-    again. A pick of the current folder changes nothing. A settings file
-    that cannot be read is reported, and the app then uses the default settings and does not
-    write the file.
+    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build and the build list
+    sort), and `logs/` (the crash logs of the app). A folder that has this layout is used as
+    is. "Change folder..." in the build list writes `location.json` first, then switches every
+    session to another folder and moves no file; the open builds then lose their saved build,
+    because the new folder can have another build at that path. Each window then reads the build
+    list, shared items, and shared item sets again. A pick of the current folder changes
+    nothing. A settings file that cannot be read is reported, and the app then uses the default
+    settings and does not write the file.
   - Upstream import: "Import upstream builds..." copies the builds (with their folders) of
     `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
     or of the folder that the user picks, into `builds/`. It never replaces a build and reports
@@ -191,6 +200,9 @@ flowchart TD
     one, and Mod+V pastes where the clipboard fits (`app/view_shortcuts.rs`). A build code or link
     pasted outside a text field opens the Import tab with it. Shift+F10 or the Menu key opens the
     context menu of the focused element (`rubigo::ContextMenu`). Text fields keep their own keys.
+  - Every search field is a `TextInput::search` with the `pob_format::search` help as its tooltip. A
+    `Select` with more than 15 options has a search field at the top of its list; a shorter one
+    keeps type-to-find.
   - A right click opens the context menu of the object under the pointer: a saved build, folder, or
     empty space in the build list, a passive node or jewel socket, a socket group, a gem, an item
     (slot, socket, item list, shared item, item card), an item database row, a set manager row, a
@@ -202,9 +214,24 @@ flowchart TD
     `itemLib.wiki` builds the URL.
   - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
-    (`widgets::input::pointer`), so Ctrl+click zooms the tree in and allocates in PoE 2 weapon set
-    1 (with Shift), as upstream. No context menu opens while Ctrl is down.
+    (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu
+    opens while Ctrl is down. PoE 2 weapon-set allocation uses the `Allocate to:` selector on the
+    tree toolbar (or the weapon-set header badge).
   - The game data loads once, when the first window opens. Each later window waits for it.
+  - Errors, as upstream `Launch.lua`: the panic hook (`windows::crash`) writes a crash log to
+    `logs/` of the user folder, never to `builds/`. Each queued operation and each read of a
+    session runs in `crash::guard`. A panic there stops only that operation and fails it. An
+    edit that panics returns the build to its state from before the edit
+    (`BuildState::recorded` and `edit_batch`), and the session lock then holds that build, so the
+    unsaved changes stay. The active window shows the error dialog: what happened to the build,
+    the error, the crash log path, Copy (also Mod+C), and Dismiss (also Enter and Escape). A
+    panic on the UI thread stops the app; the hook records it in `logs/last-crash.json`, and the
+    next launch shows it once. A panic of another thread that the app survives shows at once.
+  - A saved build that does not load, at launch or after the unsaved-changes prompt, opens
+    `Saved builds` with the error, as upstream returns to the build list.
+  - A passive node tooltip that is taller than the tree view, or an item card that is taller
+    than the window, shows its blocks in columns, as upstream `Tooltip:CalculateColumns`
+    (`widgets::passive_tooltip::columns`).
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
     Cancel stops the quit. Before the app quits, it checks every window again. A window whose build
     changed after the user answered asks again.
@@ -252,6 +279,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   available versions. The Tree tab shows
   the old-version notice and converts a spec to another version, as upstream
   `TreeTab:ConvertToVersion` does.
+- **Game version of a build**: a build whose `targetVersion` is not the live version (`3_0`, or
+  `0_1` for `PoE` 2; a build without it is `2_6` or `0_0`) opens only after the "Game Version"
+  prompt of upstream `buildMode:OpenConversionPopup`. Convert gives it the live `targetVersion`
+  and changes nothing else; Cancel keeps the active build. Every open of the desktop asks: Saved
+  builds, an XML file, the Import tab, and build links. Agents and the reopen of the last build
+  convert without a prompt.
 - **Complete game data**: If a file, field, or constant is missing, `GameData` fails to load and
   the error names what is missing. The typed constants of `pob-data-gen` list every constant that an
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables

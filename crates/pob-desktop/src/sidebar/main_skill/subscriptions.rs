@@ -2,9 +2,10 @@
 
 use gpui::{Context, Entity, Subscription};
 use pob_build::{PatchField, SkillChoicesUpdate};
+use pob_session::BuildView;
 use rubigo::{NumberField, NumberFieldEvent, Select, SelectEvent};
 
-use super::{MAX_COUNT, MainSkillControls, main_group_index};
+use super::{MAX_COUNT, MainSkillControls};
 
 pub(super) struct SkillControlRefs<'a> {
     pub(super) group: &'a Entity<Select>,
@@ -36,7 +37,11 @@ pub(super) fn subscribe_all<V: 'static>(
         cx.subscribe(refs.active_skill, move |view, _, event, cx| {
             if let SelectEvent::Change(index) = *event {
                 let controls = get(view);
-                if let Some(group_index) = controls.target.build(cx).and_then(main_group_index) {
+                if let Some(group_index) = controls
+                    .target
+                    .build(cx)
+                    .and_then(BuildView::main_group_index)
+                {
                     let active = u32::try_from(index + 1).unwrap_or(1);
                     controls
                         .target

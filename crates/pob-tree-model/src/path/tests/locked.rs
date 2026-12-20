@@ -6,7 +6,7 @@ use super::set;
 use crate::layout::{GraphNode, NodeStyle, TreeGraph};
 use crate::path::locked::{
     UNSEEN_PATH_ID, is_hit_target, is_unlocked, is_unseen_path_hover, is_unseen_path_tint,
-    locked_nodes, shown_hover,
+    locked_nodes, missing_unlock_nodes, shown_hover,
 };
 use crate::test_support::{graph, node};
 
@@ -101,4 +101,38 @@ fn keeps_allocated_locked_nodes_as_hit_targets_and_shows_no_tooltip_for_locked_n
     assert_eq!(shown_hover(Some(1), &locked), None);
     assert_eq!(shown_hover(Some(4), &locked), Some(4));
     assert_eq!(shown_hover(None, &locked), None);
+}
+
+#[test]
+fn reports_unallocated_required_unlock_node_names() {
+    let named = |id: u32, name: &str, unlock_nodes: &[u32]| GraphNode {
+        name: name.to_owned(),
+        unlock_nodes: unlock_nodes.to_vec(),
+        ..node(id, NodeStyle::Notable, 0.0, 0.0)
+    };
+    let graph = graph(
+        Game::Poe2,
+        vec![
+            named(10, "Autumn Forest", &[]),
+            named(11, "Spring Forest", &[]),
+            named(12, "Viridi's Boon", &[10, 11]),
+        ],
+        &[],
+    );
+    assert_eq!(
+        missing_unlock_nodes(&graph, &set(&[]), 12),
+        ["Autumn Forest", "Spring Forest"]
+    );
+    assert_eq!(
+        missing_unlock_nodes(&graph, &set(&[10]), 12),
+        ["Spring Forest"]
+    );
+    assert_eq!(
+        missing_unlock_nodes(&graph, &set(&[10, 11]), 12),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        missing_unlock_nodes(&graph, &set(&[]), 10),
+        Vec::<String>::new()
+    );
 }

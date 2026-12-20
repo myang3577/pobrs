@@ -148,6 +148,9 @@ pub struct BaseItemDef {
     pub charm: Option<FlaskStats>,
     /// Tincture statistics (`PoE 1`).
     pub tincture: Option<TinctureStats>,
+    /// Flavour text of the base, such as a Talisman (`PoE 1`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub flavour_text: Vec<String>,
 }
 
 impl BaseItemDef {

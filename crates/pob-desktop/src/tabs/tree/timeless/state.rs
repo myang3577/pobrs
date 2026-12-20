@@ -1,12 +1,15 @@
 //! Core state and catalog synchronization for the Timeless Jewel Finder modal.
 
-use gpui::{App, Context, Entity, ScrollHandle, Subscription, Task, Window};
+use gpui::{
+    AnyElement, App, Context, Entity, InteractiveElement, IntoElement, ParentElement, ScrollHandle,
+    Styled, Subscription, Task, Window, div, px, rgba,
+};
 use pob_build::{
     TimelessConquerorOption, TimelessFinderCatalog, TimelessJewelTypeOption, TimelessModOption,
     TimelessNodeOption, TimelessSeedSearchRequest, TimelessSeedSearchResult, TimelessSocketOption,
 };
 use pob_session::settings::view_state::TimelessFinderView;
-use rubigo::{Select, SelectEntry, SelectOption, Slider, TextArea, TextInput};
+use rubigo::{Select, SelectEntry, SelectOption, Slider, TextArea, TextInput, Theme};
 use rustc_hash::FxHashSet;
 
 use super::controls::{build_controls, wire_subscriptions};
@@ -16,7 +19,12 @@ use super::saved::{
 use super::search_list::{NodeWeights, ascendancy_outcome, has_second_stat, is_ascendancy_outcome};
 use super::trade::TimelessTrade;
 use crate::session::{CancelableTask, SessionController};
+use crate::tabs::tree::TreeTab;
+use crate::tabs::tree::raster::SocketPreview;
 use crate::tabs::tree::toolbar::power_stats::timeless_fallback_stats;
+
+/// Side of the Timeless Jewel socket tree preview, in pixels (`TimelessJewelSocketControl.lua`).
+const SOCKET_PREVIEW_SIDE: f64 = 300.0;
 
 /// Active list tab in the lower-left pane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +53,8 @@ pub(crate) enum PendingOp {
 /// Entity owning all state and child controls for one open Timeless Jewel Finder dialog.
 pub(crate) struct TimelessFinderEntity {
     pub(crate) session: Entity<SessionController>,
+    pub(crate) tree: Entity<TreeTab>,
+    pub(crate) socket_preview: SocketPreview,
     pub(crate) build_generation: u64,
     pub(crate) saved: TimelessFinderView,
     pub(crate) jewel_type: u8,
@@ -109,6 +119,7 @@ impl TimelessFinderEntity {
     /// `<TimelessData>`.
     pub(crate) fn new(
         session: Entity<SessionController>,
+        tree: Entity<TreeTab>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -132,6 +143,8 @@ impl TimelessFinderEntity {
 
         let mut entity = Self {
             session,
+            tree,
+            socket_preview: SocketPreview::with_side(SOCKET_PREVIEW_SIDE),
             build_generation: generation,
             saved,
             jewel_type,
@@ -186,6 +199,53 @@ impl TimelessFinderEntity {
         };
         entity.load_catalog(cx);
         entity
+    }
+
+    /// Renders the 300x300 tree preview around the socket option at `entry_ix`, with a subtle
+    /// center crosshair (`TimelessJewelSocketControl.lua:25-55`).
+    pub(crate) fn render_socket_preview(
+        &self,
+        entry_ix: usize,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let &node_id = self.socket_ids.get(entry_ix)?;
+        let revision = self.session.read(cx).build_revision();
+        let image =
+            self.socket_preview
+                .image(&self.tree, node_id, revision, cx, |finder: &mut Self| {
+                    &mut finder.socket_preview
+                })?;
+        let theme = Theme::get(cx);
+        let crosshair = rgba(0xff_ff_ff_33);
+        Some(
+            div()
+                .debug_selector(|| "timeless-socket-preview".to_owned())
+                .relative()
+                .flex_none()
+                .size(px(300.))
+                .border_1()
+                .border_color(theme.colors.border_strong)
+                .child(image)
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(149.))
+                        .top_0()
+                        .w(px(2.))
+                        .h_full()
+                        .bg(crosshair),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .top(px(149.))
+                        .left_0()
+                        .h(px(2.))
+                        .w_full()
+                        .bg(crosshair),
+                )
+                .into_any_element(),
+        )
     }
 
     pub(crate) fn current_jewel(&self) -> Option<&TimelessJewelTypeOption> {

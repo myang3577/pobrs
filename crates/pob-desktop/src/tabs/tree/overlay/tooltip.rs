@@ -8,7 +8,7 @@ use pob_core::Game;
 use pob_session::BuildView;
 use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 use pob_tree_model::path::PathFinder;
-use pob_tree_model::path::locked::locked_nodes;
+use pob_tree_model::path::locked::{locked_nodes, missing_unlock_nodes};
 
 use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::TreeTab;
@@ -27,21 +27,33 @@ impl TreeTab {
         }
         let tree = self.tree.as_ref()?;
         let hover = self.pointer.hover.as_ref()?;
-        let (node, replaced) = tree.build.effective_node(&tree.data, hover.node)?;
+        let (node, replaced, compare_only) =
+            if let Some((node, replaced)) = tree.build.effective_node(&tree.data, hover.node) {
+                (node, replaced, false)
+            } else {
+                let node = tree.build.compare_only_nodes.get(&hover.node).cloned()?;
+                (node, false, true)
+            };
 
         if self.pointer.held_ctrl || (self.pointer.held_shift && node.kind == TreeNodeKind::Socket)
         {
             return None;
         }
-        let locked = locked_nodes(&tree.build.graph, &tree.build.marks.allocated, false);
-        if locked.contains(&node.id) {
-            return None;
+        if !compare_only {
+            let locked = locked_nodes(&tree.build.graph, &tree.build.marks.allocated, false);
+            if locked.contains(&node.id) && !tree.build.marks.allocated.contains(&node.id) {
+                return None;
+            }
         }
 
         let hover_pos = hover.window_position;
         let path_length = hover.path_length;
         let traced_nodes = hover.traced_nodes;
-        let tooltip = self.build_passive_tooltip(node, replaced, path_length, traced_nodes, cx)?;
+        let tooltip = if compare_only {
+            self.build_compare_only_tooltip(node, cx)?
+        } else {
+            self.build_passive_tooltip(node, replaced, path_length, traced_nodes, cx)?
+        };
 
         let at: GpuiPoint<Pixels> = hover_pos + point(px(TOOLTIP_OFFSET), px(TOOLTIP_OFFSET));
         Some(
@@ -103,6 +115,8 @@ impl TreeTab {
             &tree.build.marks.unconnected,
         );
         let global_block = finder.global_block(node.id, weapon_set(self.alloc_mode));
+        let missing_unlock =
+            missing_unlock_nodes(&tree.build.graph, &tree.build.marks.allocated, node.id);
         let without_path = finder.allocates_without_path(node.id);
         let node_note = node_note_state(game, build.as_ref(), node.id);
         let compared_socket = self.compared_socket(node.id, cx);
@@ -110,11 +124,7 @@ impl TreeTab {
             .as_ref()
             .map_or(0, |b| b.allocation_counts.gold_per_point);
         let granted_skills = self.tooltip_granted_skills(game, &node, cx);
-        let max_height = (self.view.size.height > 100.0).then(|| {
-            #[expect(clippy::cast_possible_truncation, reason = "Stage height fits f32.")]
-            let h = self.view.size.height as f32;
-            tooltip_max_height(h)
-        });
+        let max_height = self.tooltip_max_height();
 
         Some(
             PassiveTooltip::new(node)
@@ -135,6 +145,7 @@ impl TreeTab {
                 .alone(self.diff.alone().cloned())
                 .gold_per_point(gold_per_point)
                 .global_block(global_block)
+                .missing_unlock_nodes(missing_unlock)
                 .note(node_note)
                 .allocated_socket(
                     is_allocated_socket,
@@ -146,6 +157,42 @@ impl TreeTab {
                 .granted_skills(granted_skills)
                 .max_height(max_height),
         )
+    }
+
+    fn build_compare_only_tooltip(
+        &self,
+        node: TreeNodeView,
+        cx: &Context<Self>,
+    ) -> Option<PassiveTooltip> {
+        let tree = self.tree.as_ref()?;
+        let manifest = self
+            .session
+            .read(cx)
+            .build_session()
+            .assets()
+            .game_asset_manifest(tree.data.game)
+            .ok()
+            .flatten();
+        let header = manifest
+            .as_ref()
+            .and_then(|m| HeaderSlices::of(m, &node, false));
+        let compared_socket = self.compared_socket(node.id, cx);
+        Some(
+            PassiveTooltip::new(node)
+                .compare_only(true)
+                .header(header)
+                .manifest(manifest)
+                .compared_socket(compared_socket)
+                .max_height(self.tooltip_max_height()),
+        )
+    }
+
+    fn tooltip_max_height(&self) -> Option<f32> {
+        (self.view.size.height > 100.0).then(|| {
+            #[expect(clippy::cast_possible_truncation, reason = "Stage height fits f32.")]
+            let h = self.view.size.height as f32;
+            tooltip_max_height(h)
+        })
     }
 
     fn mastery_tooltip_info(

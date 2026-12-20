@@ -113,6 +113,8 @@ fn shows_all_options_but_the_excluded_ones_and_the_skipped_sections_with_show_al
     assert_eq!(shown[0].title(), "Combat");
     let searched = compare_config_sections(&catalog, &primary, &primary, "lev", true);
     assert_eq!(rows(&searched), [("level".to_owned(), false)]);
+    let grouped = compare_config_sections(&catalog, &primary, &primary, "(pow|lev) -lev", true);
+    assert_eq!(rows(&grouped), [("power".to_owned(), false)]);
     Ok(())
 }
 

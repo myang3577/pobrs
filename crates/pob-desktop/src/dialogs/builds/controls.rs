@@ -54,7 +54,7 @@ impl Controls {
                 .selected(Some(0))
         });
         let search_input = cx.new(|cx| {
-            TextInput::new(window, cx)
+            TextInput::search(window, cx)
                 .placeholder(search_placeholder(game))
                 .compact()
         });

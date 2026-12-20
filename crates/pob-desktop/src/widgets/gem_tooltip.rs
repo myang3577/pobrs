@@ -198,6 +198,7 @@ fn span_color(color: GemTextColor, line_color: Hsla, theme: &Theme) -> Hsla {
         GemTextColor::Normal | GemTextColor::Gem => line_color,
         GemTextColor::Label => theme.colors.text_muted,
         GemTextColor::Magic => colors::tone_color(Some("magic"), theme.colors.text),
+        GemTextColor::Enchanted => rgb(0xb8_da_f1).into(),
         GemTextColor::Warning => rgb(0xff_99_22).into(),
         GemTextColor::Unsupported => colors::stat_negative(),
         GemTextColor::Unique => colors::tone_color(Some("unique"), theme.colors.text),

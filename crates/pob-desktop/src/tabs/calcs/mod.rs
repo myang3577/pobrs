@@ -17,6 +17,7 @@ use gpui::{
 };
 use pob_build::MonsterLibrary;
 use pob_core::Game;
+use pob_format::search::SearchQuery;
 use pob_session::settings::view_state::{CalcsSkillView, ViewStateChange};
 use pob_session::views::calcs_tab::{CalcsOptions, CalcsSelection, clamped_group_index};
 use rubigo::{Select, TextInput, TextInputEvent};
@@ -73,7 +74,7 @@ impl CalcsTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| TextInput::new(window, cx).placeholder("Search").compact());
+        let search = cx.new(|cx| TextInput::search(window, cx).compact());
         let (details, mut subscriptions) =
             SkillDetails::new("calcs", "Calculation Mode", window, cx);
         subscriptions.push(cx.observe(&session, |tab, _, cx| tab.sync(cx)));
@@ -164,9 +165,9 @@ impl CalcsTab {
         window.focus(&handle, cx);
     }
 
-    /// The text of the search.
-    fn search_text(&self, cx: &App) -> String {
-        self.search.read(cx).text().to_string()
+    /// The query of the search.
+    fn search_query(&self, cx: &App) -> SearchQuery {
+        SearchQuery::parse(self.search.read(cx).text())
     }
 
     fn limit_search(input: &Entity<TextInput>, cx: &mut Context<Self>) {

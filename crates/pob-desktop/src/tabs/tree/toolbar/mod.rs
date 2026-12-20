@@ -1,6 +1,7 @@
 //! Tree tab bottom toolbar: spec selector, spec compare, reset tree, version selector, search,
-//! Timeless Jewel finder trigger, and node power controls.
+//! Timeless Jewel finder trigger, `PoE` 2 weapon-set allocation selector, and node power controls.
 
+pub(crate) mod alloc_mode;
 pub(crate) mod power;
 pub(crate) mod power_stats;
 pub(crate) mod reset;
@@ -9,8 +10,8 @@ pub(crate) mod spec_select;
 pub(crate) mod version;
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, IntoElement, ParentElement, SharedString, Stateful,
-    Styled, Window, div, prelude::*, px,
+    AnyElement, App, Context, Div, Entity, IntoElement, ParentElement, Stateful, Styled, Window,
+    div, prelude::*, px,
 };
 use pob_core::Game;
 use rubigo::{Button, Select, SelectEntry, SelectPlacement, TextInput, Theme};
@@ -57,14 +58,13 @@ pub(super) fn sync_select_labels(
     select.update(cx, |s, cx| s.set_selected(selected, cx));
 }
 
+use self::alloc_mode::AllocModeSelectState;
 use self::power::NodePowerState;
 use self::reset::ResetTreeState;
 use self::spec_compare::SpecCompareState;
 use self::spec_select::SpecSelectState;
 use self::version::TreeVersionState;
 use super::interaction::keys::{SEARCH_CONTEXT, SearchPrev};
-use super::interaction::search::SEARCH_HELP;
-use rubigo::TextTooltip;
 
 /// All toolbar controls owned by [`super::TreeTab`].
 pub(crate) struct ToolbarControls<'a> {
@@ -75,6 +75,7 @@ pub(crate) struct ToolbarControls<'a> {
     pub(crate) compare: &'a SpecCompareState,
     pub(crate) version: &'a TreeVersionState,
     pub(crate) search_input: &'a Entity<TextInput>,
+    pub(crate) alloc_mode: &'a AllocModeSelectState,
     pub(crate) power: &'a NodePowerState,
 }
 
@@ -139,6 +140,10 @@ pub(crate) fn render_toolbar<V: 'static>(
                 )
             },
         )
+        .when(
+            controls.has_build && controls.has_tree && controls.game == Game::Poe2,
+            |bar| bar.child(controls.alloc_mode.render(cx)),
+        )
         .when(controls.has_build && controls.has_tree, |bar| {
             bar.child(controls.power.render(on_toggle_power, on_toggle_report, cx))
         })
@@ -163,7 +168,7 @@ fn toolbar_bar(id: &'static str, theme: &Theme) -> Stateful<Div> {
         .text_color(theme.colors.text)
 }
 
-/// The node search of the bar, with its help and `Shift+Enter` for the previous match.
+/// The node search of the bar, with `Shift+Enter` for the previous match.
 fn search_field<V: 'static>(
     input: &Entity<TextInput>,
     on_search_prev: impl Fn(&mut V, &mut Context<V>) + 'static,
@@ -173,10 +178,6 @@ fn search_field<V: 'static>(
     div()
         .id("tree-search-wrap")
         .key_context(SEARCH_CONTEXT)
-        .tooltip(|_, cx| {
-            cx.new(|_| TextTooltip(SharedString::from(SEARCH_HELP)))
-                .into()
-        })
         .on_action(move |_: &SearchPrev, _, cx| {
             let _ = entity.update(cx, |view, cx| on_search_prev(view, cx));
         })

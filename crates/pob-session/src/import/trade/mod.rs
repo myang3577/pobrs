@@ -2,12 +2,13 @@
 //! listings, and the searches of similar items (`TradeQuery.lua`, `CompareBuySimilar.lua`).
 //!
 //! The calculations run outside the session lock. The requests to the trade site are in
-//! `pob_trade`; the transport is [`crate::import::TradeHttps`].
+//! `pob_trade`; [`TradeHttps`] sends them.
 
 mod matching;
 mod similar;
 #[cfg(test)]
 mod tests;
+mod transport;
 
 use std::sync::Arc;
 
@@ -21,6 +22,7 @@ use pob_core::Game;
 pub use self::similar::{
     SimilarChoices, SimilarDefence, SimilarItem, SimilarKind, SimilarMod, SimilarRange,
 };
+pub use self::transport::TradeHttps;
 use crate::{BuildSession, BuildView, SessionError};
 
 impl BuildSession {

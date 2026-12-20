@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::Game;
+use pob_format::search::{LineTest, SearchQuery, Subject};
 
 use super::CatalogItem;
 use super::slot_match::catalog_item_matches_slot;
@@ -200,7 +201,7 @@ pub const fn slot_filters_for_game(game: Game) -> &'static [&'static str] {
 /// The filters of a database.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct DatabaseFilters {
-    /// Search text. Each text between `|` is enough for a match.
+    /// Search text in the syntax of `pob_format::search`.
     pub query: String,
     /// Where the search looks.
     pub search_mode: SearchMode,
@@ -313,25 +314,40 @@ fn matches_requirement(
     }
 }
 
-fn matches_query(item: &CatalogItem, filters: &DatabaseFilters) -> bool {
-    if filters.query.trim().is_empty() {
+/// Every line of a catalog item: its name, base name, item type, and raw lines.
+struct ItemAnywhere<'a>(&'a CatalogItem);
+
+impl Subject for ItemAnywhere<'_> {
+    fn any_line(&self, _: Option<&'static str>, test: &LineTest) -> bool {
+        test.matches(&self.0.name)
+            || test.matches(&self.0.base_name)
+            || test.matches(&self.0.item_type)
+            || self.0.raw.lines().any(|line| test.matches(line))
+    }
+}
+
+/// Each line of newline-separated item modifier text.
+struct ModifierLines<'a>(&'a str);
+
+impl Subject for ModifierLines<'_> {
+    fn any_line(&self, _: Option<&'static str>, test: &LineTest) -> bool {
+        self.0.lines().any(|line| test.matches(line))
+    }
+}
+
+/// Whether the lines of `item` that `mode` searches match `query`.
+fn matches_query(item: &CatalogItem, query: &SearchQuery, mode: SearchMode) -> bool {
+    if query.is_empty() {
         return true;
     }
-    let text = match filters.search_mode {
-        SearchMode::Names => format!("{}, {}", item.name, item.base_name),
-        SearchMode::Modifiers => item_modifier_text(&item.raw),
-        SearchMode::Anywhere => format!(
-            "{}, {}, {}\n{}",
-            item.name, item.base_name, item.item_type, item.raw
-        ),
+    match mode {
+        SearchMode::Names => query.matches_text(&[&item.name, &item.base_name]),
+        SearchMode::Modifiers => {
+            let modifiers = item_modifier_text(&item.raw);
+            query.matches(&ModifierLines(&modifiers))
+        }
+        SearchMode::Anywhere => query.matches(&ItemAnywhere(item)),
     }
-    .to_lowercase();
-    filters
-        .query
-        .to_lowercase()
-        .split('|')
-        .map(str::trim)
-        .any(|part| !part.is_empty() && text.contains(part))
 }
 
 /// The items that pass each filter, in database order.
@@ -342,6 +358,7 @@ pub fn filter_items<'a>(
     limits: &CharacterLimits,
     game: Game,
 ) -> Vec<&'a CatalogItem> {
+    let query = SearchQuery::parse(&filters.query);
     items
         .iter()
         .filter(|item| {
@@ -350,7 +367,7 @@ pub fn filter_items<'a>(
                 && matches_league(item, &filters.league)
                 && filters.source.matches(item)
                 && matches_requirement(item, filters.requirement, limits)
-                && matches_query(item, filters)
+                && matches_query(item, &query, filters.search_mode)
         })
         .collect()
 }

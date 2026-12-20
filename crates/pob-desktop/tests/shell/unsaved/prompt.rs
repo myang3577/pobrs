@@ -4,7 +4,7 @@ use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use pob_desktop::DesktopApp;
 use pob_desktop::tabs::tree::TreeTab;
 
-use super::open_dirty_shell;
+use crate::open_dirty_shell;
 use crate::support::new_fixture;
 
 /// Closes the window, and answers Cancel with a click on the prompt.

@@ -1,26 +1,37 @@
-//! The search of the passive tree, as upstream `PassiveTreeView.lua` searches the nodes, with
-//! more syntax.
+//! The search of the passive tree, as upstream `PassiveTreeView.lua` searches the nodes, in the
+//! syntax of `pob_format::search`.
 //!
-//! Commas separate alternatives, and a node matches when it passes every word of one
-//! alternative. A word matches the names and the stat lines without regard to case. A word can
-//! be a `"quoted phrase"` or a `/pattern/flags` regular expression. A leading `-` or `!` negates
-//! a word. The prefixes `name:`, `stat:`, and `oil:`, `emotion:`, or `distilled:` (recipes)
-//! limit a word to one field, and `is:` tests a flag: `allocated`, `unallocated`, `cluster`,
-//! `keystone`, `mastery`, `notable`, `small`, or `socket`.
+//! A word matches the names and the stat lines. The fields `name:`, `stat:`, and `oil:`,
+//! `emotion:`, or `distilled:` (recipes) limit a word to one field, and `is:` tests a flag:
+//! `allocated`, `unallocated`, `cluster`, `keystone`, `mastery`, `notable`, `small`, or
+//! `socket`.
 
-mod pattern;
-mod query;
 mod subject;
 #[cfg(test)]
 mod tests;
 
 use pob_core::tree_annotations::TimelessNodeAnnotation;
+use pob_format::search::{SearchQuery, SearchSyntax};
 use rustc_hash::FxHashMap;
 
-use self::query::{Term, Token, tokens};
-use self::subject::Subject;
+use self::subject::NodeSubject;
 use crate::layout::TreeGraph;
 use crate::scene::NodeSet;
+
+/// The fields and the flags of the tree search.
+pub const SYNTAX: SearchSyntax = SearchSyntax {
+    fields: &["name", "stat", "oil", "emotion", "distilled"],
+    flags: &[
+        "allocated",
+        "unallocated",
+        "cluster",
+        "keystone",
+        "mastery",
+        "notable",
+        "small",
+        "socket",
+    ],
+};
 
 /// The state of the build that some search words read.
 #[derive(Debug, Clone, Copy)]
@@ -36,58 +47,28 @@ pub struct SearchContext<'a> {
     pub locked: &'a NodeSet,
 }
 
-/// A parsed search query.
-#[derive(Debug, Clone, Default)]
-pub struct SearchQuery {
-    alternatives: Vec<Vec<Term>>,
-}
-
-impl SearchQuery {
-    /// The query of `text`. See the module documentation for the syntax.
-    #[must_use]
-    pub fn parse(text: &str) -> Self {
-        let mut alternatives = vec![Vec::new()];
-        for token in tokens(text) {
-            match token {
-                Token::Comma => alternatives.push(Vec::new()),
-                Token::Word(word) => {
-                    if let (Some(term), Some(terms)) = (Term::parse(word), alternatives.last_mut())
-                    {
-                        terms.push(term);
-                    }
-                }
-            }
-        }
-        alternatives.retain(|terms| !terms.is_empty());
-        Self { alternatives }
+/// The ids of the nodes of `graph` that match `query`, a query of [`SYNTAX`], in graph order.
+/// An empty query matches no node.
+#[must_use]
+pub fn matching_nodes(
+    query: &SearchQuery,
+    graph: &TreeGraph,
+    context: &SearchContext<'_>,
+) -> Vec<u32> {
+    if query.is_empty() {
+        return Vec::new();
     }
-
-    /// Whether the query has no word, so it matches no node.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.alternatives.is_empty()
-    }
-
-    /// The ids of the nodes of `graph` that match, in graph order.
-    #[must_use]
-    pub fn matching_nodes(&self, graph: &TreeGraph, context: &SearchContext<'_>) -> Vec<u32> {
-        if self.is_empty() {
-            return Vec::new();
-        }
-        let mut subject = Subject::default();
-        graph
-            .nodes()
-            .iter()
-            .filter(|node| !context.locked.contains(&node.id))
-            .filter(|node| {
-                subject.fill(node, context);
-                self.alternatives
-                    .iter()
-                    .any(|terms| terms.iter().all(|term| term.matches(&subject)))
-            })
-            .map(|node| node.id)
-            .collect()
-    }
+    let mut subject = NodeSubject::default();
+    graph
+        .nodes()
+        .iter()
+        .filter(|node| !context.locked.contains(&node.id))
+        .filter(|node| {
+            subject.fill(node, context);
+            query.matches(&subject)
+        })
+        .map(|node| node.id)
+        .collect()
 }
 
 /// The direction of a step through the search matches.

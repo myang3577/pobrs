@@ -20,7 +20,7 @@ use pob_fixtures::DesktopFixture;
 
 use support::{open_shell, write_both_games};
 
-const CONFIG_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
+const CONFIG_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="90" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
 
 /// The shell on the Configuration tab of a calculated build.
 struct Config<'a> {

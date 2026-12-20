@@ -67,6 +67,16 @@ impl DrawList {
                 nodes::push_node(&mut list.items, &frame, node);
             }
         }
+        if let Some(hover_id) = frame.hover
+            && !frame.graph.contains(hover_id)
+            && let Some(node) = frame
+                .build
+                .spec_compare
+                .as_ref()
+                .and_then(|compare| compare.compare_only_node(hover_id))
+        {
+            nodes::push_compare_only_hover(&mut list.items, &frame, node);
+        }
         rings::push_jewel_layer(&mut list.items, &frame);
         marks::push_hover_annotations(&mut list.items, &frame);
         list.push_marks(&frame);

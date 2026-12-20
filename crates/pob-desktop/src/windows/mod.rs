@@ -1,8 +1,10 @@
 //! The windows of the process. Each window has its own session, and all sessions share the build
-//! library, the settings, and the game data.
+//! library, the settings, and the game data. [`crash`] shows the errors of the process in the
+//! windows.
 
 mod agents;
 mod changes;
+pub mod crash;
 pub mod menus;
 mod motion;
 #[cfg(target_os = "macos")]
@@ -61,6 +63,8 @@ pub fn init(
     cx: &mut App,
 ) {
     let game_data = GameDataLoad::new(sessions.clone(), data_dir);
+    crash::set_logs_dir(sessions.library().user_folder().logs_dir());
+    crash::serve(cx);
     changes::show_agent_changes(&sessions, cx);
     motion::sync_reduce_motion(cx);
     crate::key_repeat::init(cx);
@@ -124,6 +128,12 @@ pub(crate) fn user_folder_location(cx: &App) -> LocationFile {
 /// Makes each window read the user folder and the status of its build again after a change of the
 /// user folder.
 pub(crate) fn reload_libraries(cx: &mut App) {
+    let folder = cx
+        .global::<WindowSessions>()
+        .sessions
+        .library()
+        .user_folder();
+    crash::set_logs_dir(folder.logs_dir());
     let controllers: Vec<_> = cx
         .windows()
         .into_iter()

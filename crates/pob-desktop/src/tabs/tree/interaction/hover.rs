@@ -20,7 +20,7 @@ struct TraceOutcome {
 type HoverCompute = (
     Option<Hover>,
     PointerMarks,
-    Option<(u32, NodeStyle, Option<Vec<u32>>)>,
+    Option<(u32, NodeStyle, Option<Vec<u32>>, bool)>,
 );
 
 impl TreeTab {
@@ -57,6 +57,7 @@ impl TreeTab {
             &trace_out,
             &tree.build.graph,
             &marks.allocated,
+            &marks.annotations.anointed,
             &finder,
             mode,
             self.power_report.hovered_node(),
@@ -69,31 +70,31 @@ impl TreeTab {
 
     fn sync_hover_diff(
         &mut self,
-        hover_meta: Option<(u32, NodeStyle, Option<Vec<u32>>)>,
+        hover_meta: Option<(u32, NodeStyle, Option<Vec<u32>>, bool)>,
         next: &mut PointerMarks,
         cx: &mut Context<Self>,
     ) {
-        // The tree of a compared build shows no stat changes, as the calculation is of the
-        // active build.
-        let Some((node_id, kind, path_opt)) = hover_meta.filter(|_| self.role.shows_active())
-        else {
+        let build = self.role.preview_build(cx);
+        let (Some((node_id, kind, path_opt, granted)), Some(build)) = (hover_meta, build) else {
             self.diff.clear_preview();
             return;
         };
-        let rev = self.session.read(cx).build_revision();
+        let rev = self.shown_revision(cx);
         self.diff.request_into(
             self.session.clone(),
-            rev,
+            (build, rev),
             self.alloc_mode,
             node_id,
             kind,
             path_opt.as_deref(),
+            granted,
             |tab: &mut Self| &mut tab.diff,
             Self::on_diff_updated,
             cx,
         );
         if let Some(preview) = self.diff.preview()
             && !preview.allocated
+            && !preview.granted
             && preview.node_id == node_id
         {
             next.refund = preview.removed_nodes.iter().copied().collect();
@@ -105,7 +106,7 @@ impl TreeTab {
         let refund: NodeSet = self
             .diff
             .preview()
-            .filter(|p| !p.allocated && Some(p.node_id) == next.hover)
+            .filter(|p| !p.allocated && !p.granted && Some(p.node_id) == next.hover)
             .map_or_default(|p| p.removed_nodes.iter().copied().collect());
         if next.refund != refund {
             next.refund = refund;
@@ -133,9 +134,9 @@ impl TreeTab {
             .as_ref()
             .map(|hover| (hover.node, hover.window_position));
         let still = hover.filter(|(node, _)| {
-            self.tree
-                .as_ref()
-                .is_some_and(|tree| tree.build.graph.contains(*node))
+            self.tree.as_ref().is_some_and(|tree| {
+                tree.build.graph.contains(*node) || tree.build.compare_only_nodes.contains_key(node)
+            })
         });
         self.set_hover(still, cx);
     }
@@ -162,11 +163,16 @@ fn step_trace(
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Hover marks combine graph, allocation, granted annotations, path finder, and report state."
+)]
 fn compute_hover_marks(
     effective_hover: Option<(u32, gpui::Point<Pixels>)>,
     trace_out: &TraceOutcome,
     graph: &pob_tree_model::layout::TreeGraph,
     allocated: &NodeSet,
+    anointed: &NodeSet,
     finder: &PathFinder<'_>,
     mode: Option<WeaponSet>,
     report_hovered: Option<u32>,
@@ -193,7 +199,8 @@ fn compute_hover_marks(
         next.hover = Some(node);
         next.path = trace_out.path.clone().unwrap_or(path);
         if let Some(gnode) = graph.node(node) {
-            hover_meta = Some((node, gnode.kind, path_opt));
+            let granted = !allocated.contains(&node) && anointed.contains(&node);
+            hover_meta = Some((node, gnode.kind, path_opt, granted));
         }
         Hover {
             node,

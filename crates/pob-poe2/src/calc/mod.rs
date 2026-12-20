@@ -40,11 +40,11 @@ pub use items::{
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
 pub(crate) use items::{is_base_skill_implicit, prepare_saved_rune_lines};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
-pub use setup::gem_stat_requirement;
 use setup::weapon_sets::{self, MainGroupChoices, OtherWeaponSet};
 pub use setup::weapon_sets::{
     FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets, skill_groups_listed,
 };
+pub use setup::{gem_stat_requirement, has_gemling_quality};
 use skill::{GemLimits, with_changed_gems};
 pub use skill::{
     compatible_support_skill_ids, gem_data, gem_instance_stats, gem_states,
@@ -123,10 +123,12 @@ fn calculate_with(
     } else {
         MainGroupChoices::Main
     };
-    let (resolved, env) =
-        weapon_sets::resolve_granted(doc, game, (request.mode, choices), |doc, env| {
-            skill::with_granted_groups_of(doc, env, &game)
-        });
+    let (resolved, env) = weapon_sets::resolve_granted(
+        doc,
+        game,
+        (request.mode, choices, request.exclude_granted_node),
+        |doc, env| skill::with_granted_groups_of(doc, env, &game),
+    );
     let Performed {
         doc,
         mut env,
@@ -144,6 +146,7 @@ fn calculate_with(
         doc: &resolved,
         game,
         mode: request.mode,
+        exclude_granted_node: request.exclude_granted_node,
     };
     let mut queries = ModQueries::new(request).with_ignore_source_in_conditions();
     offense::calculate(&env, &doc, other_set, &mut out, breakdown, &mut queries);

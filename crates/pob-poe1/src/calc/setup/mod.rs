@@ -440,15 +440,18 @@ fn add_passive_tree(
     (tree, spec, class): (&PassiveTreeData, &TreeSpec, &TreeClass),
     (doc, data, options): (&BuildDocument, &GameDataBundle, &ItemBases),
     item_entries: &mut [ItemEntry],
-    replaced: Option<ReplacedJewel<'_>>,
+    (replaced, exclude_granted_node): (Option<ReplacedJewel<'_>>, Option<u32>),
 ) -> Result<Conquests, CalcError> {
     let node_index = OnceCell::new();
-    let granted = cluster::granted_nodes(
+    let mut granted = cluster::granted_nodes(
         &node_index,
         tree,
         &class.name,
         item_entries.iter().map(|(_, parsed, _)| parsed),
     );
+    if let Some(excluded) = exclude_granted_node {
+        granted.retain(|node| node.id != excluded);
+    }
     let original =
         replaced.map(|jewel| (jewel.socket, gear::spec_jewel(doc, spec, jewel, options)));
     let original = original
@@ -480,7 +483,7 @@ pub(super) fn build_env<'a>(
         data,
         constants,
     }: &Poe1GameData<'a>,
-    (mode, replaced): (CalcMode, Option<ReplacedJewel<'_>>),
+    (mode, replaced, exclude_granted_node): (CalcMode, Option<ReplacedJewel<'_>>, Option<u32>),
 ) -> Result<Env<'a>, CalcError> {
     if doc.game != Game::Poe1 {
         return Err(CalcError::WrongGame);
@@ -509,7 +512,7 @@ pub(super) fn build_env<'a>(
         (tree, spec, class),
         (doc, data, &options),
         &mut item_entries,
-        replaced,
+        (replaced, exclude_granted_node),
     )?;
     setup_items::record_gem_game_ids(&mut db, data);
     let allocated = keystones::allocated(tree, data, spec, &conquests);

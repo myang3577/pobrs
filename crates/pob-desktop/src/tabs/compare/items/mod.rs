@@ -23,6 +23,7 @@ use self::previews::EquipPreview;
 use self::sets::SideSets;
 use super::ComparedBuilds;
 use super::bars::sets::SetKind;
+use super::item_diffs::ItemDiffs;
 use crate::session::SessionController;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::raster::SocketPreview;
@@ -109,6 +110,8 @@ pub(crate) struct CompareItems {
     /// The elements whose focus counts as a hover. `Equip` holds its button, the tab stop.
     focus: FocusTargets<HoverTarget>,
     equip: EquipPreview,
+    /// The stat changes on the card of the hovered item.
+    item_diffs: ItemDiffs,
     socket_preview: SocketPreview,
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
@@ -136,6 +139,7 @@ impl CompareItems {
             hover: None,
             focus: FocusTargets::with_tab_stops(|target| !matches!(target, HoverTarget::Equip(_))),
             equip: EquipPreview::default(),
+            item_diffs: ItemDiffs::default(),
             socket_preview: SocketPreview::default(),
             scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,

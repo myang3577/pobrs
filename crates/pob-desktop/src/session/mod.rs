@@ -7,6 +7,7 @@
 mod activity;
 mod cancel;
 mod commands;
+mod conversion;
 mod imports;
 mod library;
 pub(crate) mod outbox;
@@ -29,9 +30,12 @@ use pob_session::{BuildSession, BuildView, SessionError};
 
 pub(crate) use cancel::CancelableTask;
 use commands::read_ascendancies;
+use conversion::ConversionPrompt;
 pub(crate) use queue::QuitRevision;
 use queue::{OpCallback, OpOutput, OpResult, PendingOp};
 pub use shared_items::SharedItemList;
+
+use crate::windows::crash;
 
 /// An ascendancy or bloodline read from the active passive tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,6 +103,9 @@ pub enum SessionEvent {
     /// The user folder changed. Views of its saved builds, shared items, and shared item sets read
     /// them again, because the IDs and paths of the old folder can name other entries in it.
     LibraryChanged,
+    /// The build that the session opened at startup did not load. The window returns to the
+    /// build list with [`SessionController::take_failed_load`].
+    LoadFailed,
     /// An import replaced the active build. `evaluated` tells whether it was calculated.
     Imported {
         /// Whether game data calculated the imported build.
@@ -133,6 +140,8 @@ pub struct SessionController {
     source: BuildSource,
     error: Option<String>,
     notice: Option<String>,
+    /// Why the last build that the session opened did not load, until the window shows it.
+    failed_load: Option<String>,
     /// What the last agent change did, until the next change of the build.
     agent_activity: Option<String>,
     queue: VecDeque<PendingOp>,
@@ -142,6 +151,8 @@ pub struct SessionController {
     /// The saves of the active build that wait or run.
     pending_saves: usize,
     active_task: Option<Task<()>>,
+    /// The open that waits for the user to convert its build to the live game version.
+    conversion: Option<ConversionPrompt>,
 }
 
 impl EventEmitter<SessionEvent> for SessionController {}
@@ -186,6 +197,7 @@ impl SessionController {
             source: BuildSource::NewOrLoaded,
             error: None,
             notice: None,
+            failed_load: None,
             agent_activity: None,
             queue: VecDeque::new(),
             running: false,
@@ -193,6 +205,7 @@ impl SessionController {
             loading_startup: false,
             pending_saves: 0,
             active_task: None,
+            conversion: None,
         }
     }
 
@@ -305,6 +318,11 @@ impl SessionController {
         cx.notify();
     }
 
+    /// Takes why the last build that the session opened did not load.
+    pub const fn take_failed_load(&mut self) -> Option<String> {
+        self.failed_load.take()
+    }
+
     /// Clears the error banner message and notifies observers.
     pub fn clear_error(&mut self, cx: &mut Context<Self>) {
         if self.error.take().is_some() {
@@ -326,14 +344,20 @@ impl SessionController {
     }
 
     /// Runs a read-only calculation on the background executor without blocking the edit queue.
+    /// A read that panics fails, and the active window shows the error dialog.
     pub fn query<T: Send + 'static>(
         &self,
         work: impl FnOnce(&BuildSession) -> Result<T, SessionError> + Send + 'static,
         cx: &App,
     ) -> Task<Result<T, SessionError>> {
         let session = self.session.clone();
-        cx.background_executor()
-            .spawn(async move { work(&session) })
+        let read = cx
+            .background_executor()
+            .spawn(async move { crash::guard(|| work(&session)) });
+        cx.spawn(async move |cx| match read.await {
+            Ok(result) => result,
+            Err(report) => cx.update(|cx| crash::operation_failed(report, cx)),
+        })
     }
 
     /// Queues a build edit on the background executor and updates cached view models.
@@ -453,10 +477,6 @@ impl SessionController {
                     let settings_error = (startup == StartupBuild::LastBuild)
                         .then(|| status.settings_error.clone())
                         .flatten();
-                    let startup_error = [settings_error, reopen_error]
-                        .into_iter()
-                        .flatten()
-                        .reduce(|first, second| format!("{first}\n{second}"));
                     let build = session.build_view()?;
                     let ascendancies =
                         read_ascendancies(session, status.session_status.active_game);
@@ -468,7 +488,8 @@ impl SessionController {
                         replaces_build: true,
                         saved: false,
                         imported: None,
-                        startup_error,
+                        startup_error: settings_error,
+                        load_error: reopen_error,
                     }))
                 }),
                 on_complete: Some(Box::new(|_, _, cx| cx.notify())),

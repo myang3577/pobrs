@@ -3,8 +3,8 @@
 
 use pob_trade::{TradeAnswer, TradeError, TradeRequest, TradeTransport};
 
-use super::TransferError;
-use super::transport::{Answer, Request, TIME_LIMIT, https_request, read_text};
+use crate::import::TransferError;
+use crate::import::transport::{Answer, Request, TIME_LIMIT, https_request, read_text};
 
 /// Sends the requests of the trade search over HTTPS with the proxy of the system. The requests
 /// have the User-Agent of the app and nothing about the user or the computer.

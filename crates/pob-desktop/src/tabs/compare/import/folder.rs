@@ -67,7 +67,7 @@ impl FolderList {
         cx: &mut Context<Self>,
     ) -> Self {
         let search = cx.new(|cx| {
-            TextInput::new(window, cx)
+            TextInput::search(window, cx)
                 .aria_label("Search")
                 .placeholder(search_placeholder(game))
                 .compact()

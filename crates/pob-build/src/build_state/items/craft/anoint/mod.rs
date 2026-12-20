@@ -1,5 +1,7 @@
 //! Anoints (`PoE` 1) and instilled modifiers (`PoE` 2): `Allocates <Notable>` lines.
 
+mod preview;
+
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;

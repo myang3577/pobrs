@@ -17,6 +17,7 @@ use pob_desktop::install::{bundled_data, link_handler};
 use pob_desktop::instance::{self, Claim, Instance};
 use pob_desktop::tabs::import::opened_link::OpenedLinkQueue;
 use pob_desktop::tabs::import::planner::BuildPlannerDir;
+use pob_desktop::windows::crash;
 use pob_desktop::windows::welcome::{self, StartApp};
 use pob_desktop::{GameAssets, StartupBuild, actions, windows};
 use pob_session::Sessions;
@@ -66,6 +67,7 @@ fn init_app(cx: &mut App) {
 }
 
 fn main() -> ExitCode {
+    crash::install();
     let data_dir = app_data_dir();
     let links = OpenedLinks::from_args(std::env::args().skip(1)).take();
     match instance::claim(&data_dir) {

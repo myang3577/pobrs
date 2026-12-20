@@ -335,3 +335,14 @@ pub(super) fn hover_node(opened: &mut Opened<'_>, id: u32) -> Result<(), &'stati
     settle(opened.cx);
     Ok(())
 }
+
+/// Chooses `index` (`0` = Both/All, `1..=3` = Set 1..3) in the `PoE` 2 toolbar selector.
+pub(super) fn select_alloc_mode(opened: &mut Opened<'_>, index: usize) {
+    let select = opened
+        .tab
+        .read_with(opened.cx, |tab, _| tab.alloc_mode_select.select());
+    select.update(opened.cx, |select, cx| {
+        select.set_selected(Some(index), cx);
+        cx.emit(rubigo::SelectEvent::Change(index));
+    });
+}

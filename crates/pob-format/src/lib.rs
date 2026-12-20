@@ -1,8 +1,10 @@
-//! Number separators for display and numeric input.
+//! The text formats of the UI: number separators for display and numeric input, and the
+//! syntax of every search ([`search`]).
 
 use std::borrow::Cow;
 use std::sync::OnceLock;
 
+pub mod search;
 mod system;
 
 static SYSTEM: OnceLock<NumberLocale> = OnceLock::new();

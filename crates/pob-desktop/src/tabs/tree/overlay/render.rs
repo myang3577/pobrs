@@ -97,6 +97,7 @@ impl TreeTab {
                 compare: &self.compare,
                 version: &self.version,
                 search_input: &self.search_input,
+                alloc_mode: &self.alloc_mode_select,
                 power: &self.power,
             },
             |t: &mut Self| &mut t.reset,
@@ -106,7 +107,8 @@ impl TreeTab {
             },
             |t: &mut Self, cx| t.step_search(MatchStep::Previous, cx),
             |t: &mut Self, window, cx| {
-                t.timeless.open(t.session.clone(), window, cx);
+                let tree = cx.entity();
+                t.timeless.open(t.session.clone(), tree, window, cx);
                 cx.notify();
             },
             |t: &mut Self, checked, cx| t.set_power_shown(checked, cx),
@@ -235,7 +237,9 @@ impl TreeTab {
             .min_h_0()
             .overflow_hidden()
             .on_action(cx.listener(Self::zoom_in))
+            .on_action(cx.listener(Self::zoom_in_fast))
             .on_action(cx.listener(Self::zoom_out))
+            .on_action(cx.listener(Self::zoom_out_fast))
             .on_action(cx.listener(Self::reset_view))
             .on_action(cx.listener(Self::pan_left))
             .on_action(cx.listener(Self::pan_right))

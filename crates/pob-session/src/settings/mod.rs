@@ -1,6 +1,7 @@
-//! The user folder, desktop settings, view state, closing with unsaved changes, and the place of
-//! the game data that ships with the app.
+//! The user folder, desktop settings, view state, the bundled game data, and closing with unsaved
+//! changes.
 
+/// The location of the game data that ships with the desktop app.
 pub mod bundled_data;
 mod close_guard;
 pub(crate) mod data_load;

@@ -1,5 +1,6 @@
 //! The notable lists of the Anoint Item dialog: the notables that match the search, or the
-//! ranked notables with their stat changes. Each one is a button that chooses it.
+//! ranked notables with their stat changes. Each one is a button that chooses it, and pointing
+//! at one shows the item with that anoint.
 
 use gpui::{
     AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString,
@@ -71,6 +72,10 @@ impl AnointDialog {
                 .hover(move |style| style.bg(hover).text_color(gpui::white()))
                 .on_click(cx.listener(move |d, _, _, cx| d.select(chosen.clone(), cx)));
         }
+        let pointed = name.to_owned();
+        row = row.on_hover(cx.listener(move |d, hovered: &bool, _, cx| {
+            d.hover(&pointed, *hovered, cx);
+        }));
         row.into_any_element()
     }
 
