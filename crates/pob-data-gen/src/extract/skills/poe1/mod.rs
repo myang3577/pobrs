@@ -4,19 +4,20 @@ mod gems;
 mod levels;
 
 use std::collections::{BTreeSet, HashMap};
-use std::fmt::Write as _;
 
 pub(super) use self::gems::GEM_LIST;
 use self::levels::SkillStats;
 use super::dat::{Dat, Row};
 use super::gem_list::{ExportedGems, base_item, support_name};
-use super::level::LevelPart;
-use super::lua::{clean_and_split, differs, letter_runs, num, skill_args};
+use super::level::write_levels;
+use super::lua::{clean_and_split, differs, letter_runs, skill_args};
+use super::rules::GlobalTables;
 use super::shared::{
     write_base_mods, write_cast_time, write_description, write_flavour_text, write_skill_types,
     write_stats, write_support_flags, write_support_types, write_weapon_types,
 };
-use super::template::Directives;
+use super::syntax::{Table, Value};
+use super::template::{Directives, Template};
 
 /// The templates of `data-src/<game>/skills/` (upstream `Export/Skills`), in the order of the
 /// export.
@@ -84,7 +85,7 @@ pub(super) struct Poe1Skills<'a> {
 struct Skill {
     is_support: bool,
     base_flags: Vec<String>,
-    mods: Vec<String>,
+    mods: Vec<Value>,
     stats: SkillStats,
     quality_stats: Vec<(String, f64)>,
 }
@@ -102,10 +103,11 @@ impl<'a> Poe1Skills<'a> {
         }
     }
 
-    fn skill(&mut self, args: &str, out: &mut String) -> Result<(), String> {
+    fn skill(&mut self, args: &str, template: &mut Template<'_>) -> Result<(), String> {
         let dat = self.dat;
         let (granted_id, _) = skill_args(args);
-        let _ = writeln!(out, "skills[\"{granted_id}\"] = {{");
+        let globals = template.globals();
+        let out = template.start_skill(granted_id)?;
         let granted = dat
             .row_by_str("GrantedEffects", "Id", granted_id)?
             .ok_or_else(|| format!("Unknown GE: \"{granted_id}\""))?;
@@ -119,15 +121,15 @@ impl<'a> Poe1Skills<'a> {
         }
         self.no_gem = false;
         let add_skill_types = self.add_skill_types.take();
-        let _ = writeln!(out, "\tcolor = {},", granted.int("Attribute")?);
+        out.set("color", granted.int("Attribute")?);
         let stat_set = granted
             .link("GrantedEffectStatSets", "GrantedEffectStatSets")?
             .ok_or_else(|| format!("{granted_id} has no GrantedEffectStatSets"))?;
         write_effectiveness(out, stat_set)?;
         if is_support {
-            write_support(out, granted)?;
+            write_support(out, granted, globals)?;
         } else {
-            self.write_active(out, granted, add_skill_types.as_deref())?;
+            self.write_active(out, granted, add_skill_types.as_deref(), globals)?;
         }
         let stats = SkillStats::read(dat, granted, stat_set, &mut self.interpolations)?;
         self.skill = Some(Skill {
@@ -142,70 +144,52 @@ impl<'a> Poe1Skills<'a> {
 
     fn write_active(
         &self,
-        out: &mut String,
+        out: &mut Table,
         granted: Row<'_>,
         add_skill_types: Option<&[String]>,
+        globals: &GlobalTables,
     ) -> Result<(), String> {
         let active = active_skill(granted)?;
         write_description(out, &active.str("Description")?);
-        write_skill_types(out, active, add_skill_types)?;
+        write_skill_types(out, active, add_skill_types, globals)?;
         write_weapon_types(out, &weapon_types(active)?);
         let scope = self
             .stat_scopes
             .get(&active.str("Id")?)
             .map_or("skill_stat_descriptions", String::as_str);
-        let _ = writeln!(out, "\tstatDescriptionScope = \"{scope}\",");
-        let totem = active.int("SkillTotem")?;
-        if totem <= 21 {
-            let _ = writeln!(out, "\tskillTotemId = {totem},");
-        }
+        out.set("statDescriptionScope", scope);
         write_cast_time(out, granted)
     }
 
-    fn mods(&mut self, args: &str, out: &mut String) -> Result<(), String> {
+    fn mods(&mut self, args: &str, template: &mut Template<'_>) -> Result<(), String> {
         let skill = self.skill.take().ok_or("#mods without #skill")?;
+        let out = template.skill()?;
         if !args.contains("noBaseFlags") && !skill.is_support {
-            out.push_str("\tbaseFlags = {\n");
-            for flag in &skill.base_flags {
-                let _ = writeln!(out, "\t\t{flag} = true,");
-            }
-            out.push_str("\t},\n");
-        }
-        if !args.contains("noBaseMods") {
-            write_base_mods(out, "\t", &skill.mods);
-        }
-        if !args.contains("noQualityStats") && !skill.quality_stats.is_empty() {
-            out.push_str("\tqualityStats = {\n");
-            for (stat, value) in &skill.quality_stats {
-                let _ = writeln!(out, "\t\t{{ \"{stat}\", {} }},", num(*value));
-            }
-            out.push_str("\t},\n");
-        }
-        let stats = &skill.stats;
-        if !args.contains("noStats") {
-            write_stats(
-                out,
-                "\t",
-                &stats.constant_stats,
-                &stats.stats,
-                &stats.not_minion_stats,
+            out.set(
+                "baseFlags",
+                Table::fields(skill.base_flags.into_iter().map(|flag| (flag, true))),
             );
         }
-        if !args.contains("noLevels") {
-            out.push_str("\tlevels = {\n");
-            let order = [
-                LevelPart::Values,
-                LevelPart::Extra,
-                LevelPart::Interpolation,
-                LevelPart::Cost,
-            ];
-            for level in &stats.levels {
-                level.write(out, "\t\t", &order);
-            }
-            out.push_str("\t},\n");
+        if !args.contains("noBaseMods") {
+            write_base_mods(out, skill.mods);
         }
-        out.push('}');
-        Ok(())
+        if !args.contains("noQualityStats") && !skill.quality_stats.is_empty() {
+            out.set(
+                "qualityStats",
+                Table::sequence(
+                    skill.quality_stats.into_iter().map(|(stat, value)| {
+                        Table::sequence([Value::from(stat), Value::from(value)])
+                    }),
+                ),
+            );
+        }
+        if !args.contains("noStats") {
+            write_stats(out, &skill.stats.constant_stats, &skill.stats.stats);
+        }
+        if !args.contains("noLevels") {
+            write_levels(out, &skill.stats.levels)?;
+        }
+        template.end_skill()
     }
 
     fn current(&mut self, directive: &str) -> Result<&mut Skill, String> {
@@ -216,7 +200,7 @@ impl<'a> Poe1Skills<'a> {
 }
 
 impl Directives for Poe1Skills<'_> {
-    fn run(&mut self, name: &str, args: &str, out: &mut String) -> Result<bool, String> {
+    fn run(&mut self, name: &str, args: &str, out: &mut Template<'_>) -> Result<(), String> {
         match name {
             "noGem" => self.no_gem = true,
             "addSkillTypes" => {
@@ -230,14 +214,15 @@ impl Directives for Poe1Skills<'_> {
                     .base_flags
                     .extend(letter_runs(args).into_iter().map(str::to_owned));
             }
-            "baseMod" => self.current(name)?.mods.push(args.to_owned()),
             "mods" => self.mods(args, out)?,
-            _ => return Ok(false),
+            _ => return Err("unknown directive".to_owned()),
         }
-        Ok(true)
+        Ok(())
     }
 
-    fn start_template(&mut self, _name: &'static str) {}
+    fn base_mods(&mut self) -> Result<&mut Vec<Value>, String> {
+        Ok(&mut self.current("baseMod")?.mods)
+    }
 
     fn gems(&self) -> &ExportedGems {
         &self.gems
@@ -279,7 +264,7 @@ impl<'a> GemMatch<'a> {
         granted: Row<'_>,
         args: &str,
         no_gem: bool,
-        out: &mut String,
+        out: &mut Table,
     ) -> Result<(), String> {
         let true_name = gems.true_name(self.gem_effect)?;
         let is_support = granted.flag("IsSupport")?;
@@ -287,7 +272,7 @@ impl<'a> GemMatch<'a> {
             (Some(gem), Some(effect)) if !no_gem => {
                 gems.effects.insert(effect.str("Id")?);
                 if is_support {
-                    let _ = writeln!(out, "\tname = \"{}\",", support_name(base_item(gem)?)?);
+                    out.set("name", support_name(base_item(gem)?)?);
                     write_description(out, &effect.str("Description")?);
                     return Ok(());
                 }
@@ -296,8 +281,8 @@ impl<'a> GemMatch<'a> {
                     Some(name) if !self.secondary => name,
                     _ => display.clone(),
                 };
-                let _ = writeln!(out, "\tname = \"{name}\",");
-                let _ = writeln!(out, "\tbaseTypeName = \"{display}\",");
+                out.set("name", name);
+                out.set("baseTypeName", display);
             }
             _ => {
                 let (_, display_name) = skill_args(args);
@@ -306,8 +291,8 @@ impl<'a> GemMatch<'a> {
                     Some(name) => name,
                     None => active_skill(granted)?.str("DisplayName")?,
                 };
-                let _ = writeln!(out, "\tname = \"{name}\",");
-                out.push_str("\thidden = true,\n");
+                out.set("name", name);
+                out.set("hidden", true);
             }
         }
         Ok(())
@@ -320,28 +305,28 @@ fn active_skill(granted: Row<'_>) -> Result<Row<'_>, String> {
         .ok_or_else(|| "an active skill has no ActiveSkill".to_owned())
 }
 
-fn write_effectiveness(out: &mut String, stat_set: Row<'_>) -> Result<(), String> {
+fn write_effectiveness(out: &mut Table, stat_set: Row<'_>) -> Result<(), String> {
     let base = stat_set.float("BaseEffectiveness")?;
     if differs(base, 1.0) {
-        let _ = writeln!(out, "\tbaseEffectiveness = {},", num(base));
+        out.set("baseEffectiveness", base);
     }
     let incremental = stat_set.float("IncrementalEffectiveness")?;
     if incremental != 0.0 {
-        let _ = writeln!(out, "\tincrementalEffectiveness = {},", num(incremental));
+        out.set("incrementalEffectiveness", incremental);
     }
     Ok(())
 }
 
-fn write_support(out: &mut String, granted: Row<'_>) -> Result<(), String> {
-    out.push_str("\tsupport = true,\n");
-    let is_trigger = write_support_types(out, granted)?;
+fn write_support(out: &mut Table, granted: Row<'_>, globals: &GlobalTables) -> Result<(), String> {
+    out.set("support", true);
+    let is_trigger = write_support_types(out, granted, globals)?;
     write_support_flags(out, granted, is_trigger)?;
     if let Some(plus) = granted.link("PlusVersionOf", "GrantedEffects")? {
-        let _ = writeln!(out, "\tplusVersionOf = \"{}\",", plus.str("Id")?);
+        out.set("plusVersionOf", plus.str("Id")?);
     }
     let classes = granted.link_ids("WeaponRestrictions", "ItemClasses")?;
     write_weapon_types(out, &weapon_names(&classes));
-    out.push_str("\tstatDescriptionScope = \"gem_stat_descriptions\",\n");
+    out.set("statDescriptionScope", "gem_stat_descriptions");
     Ok(())
 }
 

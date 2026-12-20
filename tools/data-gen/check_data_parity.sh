@@ -79,9 +79,8 @@ export_reference() {
     -e "ESSENCE_OUT=/out/$game-upstream-essence.json" \
     -e "LIQUID_EMOTIONS_OUT=/out/$game-upstream-liquid-emotions.json" \
     -e "STAT_DESCRIPTIONS_OUT=/out/$game-upstream-stat_descriptions.json" \
-    -e "SKILL_DATA_DIR=${SKILL_DATA_DIR:-/pob/src/Data}" \
     -e "SKILL_STAT_MAP_OUT=/out/$game-upstream-skill-stat-map.json" \
-    -e "SKILLS_OUT=/out/$game-${SKILLS_SIDE:-upstream}-skills.json" \
+    -e "SKILLS_OUT=/out/$game-upstream-skills.json" \
     -e "MINIONS_OUT=/out/$game-upstream-minions.json" \
     -e "BOSS_SKILLS_OUT=/out/$game-upstream-boss-skills.json" \
     -e "TRADE_OUT=/out/$game-upstream-trade.json" \
@@ -157,12 +156,10 @@ check_game() {
     status=1
   fi
 
-  # Both sides of the skills check go through the same encoder: upstream's Data folder, and the
-  # files that export-skills writes from the game files with the skill rules of data-src.
+  # The Rust export and the upstream Lua reference encode the same bundle fields.
   if "$DATA_GEN_BIN" export-skills "$game" "$install" "$client_build" "$REPO_ROOT/data-src" \
-    "$TMP_DIR/$game-skills" >/dev/null &&
-    export_reference "$game" "$repo" skills &&
-    SKILL_DATA_DIR="/out/$game-skills" SKILLS_SIDE=extracted export_reference "$game" "$repo" skills; then
+    "$TMP_DIR/$game-extracted-skills.json" >/dev/null &&
+    export_reference "$game" "$repo" skills; then
     "$DATA_GEN_BIN" data-parity-skills "$game" "$TMP_DIR/$game-extracted-skills.json" \
       "$TMP_DIR/$game-upstream-skills.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else

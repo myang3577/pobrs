@@ -24,8 +24,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: linux-x64
-            os: ubuntu-latest
           - platform: macos-arm64
             os: macos-latest
           - platform: windows-x64
@@ -35,23 +33,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install GPUI Linux system dependencies
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            desktop-file-utils \
-            file \
-            libfontconfig1-dev \
-            libfreetype-dev \
-            libssl-dev \
-            libwayland-dev \
-            libxcb1-dev \
-            libxkbcommon-dev \
-            libxkbcommon-x11-dev \
-            patchelf \
-            pkg-config
       - name: Install project tools
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
