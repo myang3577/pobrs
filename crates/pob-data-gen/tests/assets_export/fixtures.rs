@@ -1,5 +1,6 @@
 //! Synthetic upstream source trees and intermediate JSON for the asset export tests.
 
+mod poe1_raw;
 mod poe2_install;
 mod tree_art;
 
@@ -15,6 +16,7 @@ use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, SpriteRect};
 
 use crate::support::{build_dx10_dds, wrap_zstd_raw};
 
+pub(crate) use self::poe1_raw::poe1_raw_json;
 pub(crate) use self::poe2_install::{GEM_COLOR, Poe2GameFiles, solid_dds, write_poe2_install};
 pub(crate) use self::tree_art::{
     POE1_OTHER_TREE_CATEGORIES, POE2_TREE_SHEETS, poe1_export_json, poe2_sheet_json,
@@ -118,18 +120,6 @@ pub(crate) fn write_webp(path: &Path, image: &RgbaImage) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// The raw `PoE 1` assets: the legion sheet that every tree version draws.
-pub(crate) const POE1_RAW_JSON: &str = r#"{
-  "game": "poe1",
-  "upstream_commit": "pin1",
-  "legion_sprites": {
-    "treeAssets": [{
-      "filename": "legion-art.png",
-      "coords": { "AbyssOrbit1": { "x": 0, "y": 0, "w": 2, "h": 2 } }
-    }]
-  }
-}"#;
-
 /// The `skills-3.png` sheet of `PoE 1` tree `3_29`. The `3_30` sheet is [`sample_img_2x2`].
 pub(crate) fn poe1_3_29_skills() -> RgbaImage {
     solid_img(2, 2, [5, 6, 7, 255])
@@ -153,15 +143,27 @@ pub(crate) fn poe1_ring_img(conqueror: usize, ring: u8) -> RgbaImage {
 
 /// Writes a `PoE 1` source tree and the GGG exports of trees `3_29` and `3_30`, and returns its
 /// export config. The trees differ only in their `skills-3.png`.
+/// Writes a `PoE 1` source tree with two tree versions: `3_29` takes its sheets from upstream
+/// `TreeData/`, and `3_30` from its GGG export.
+///
+/// The `jewel-3.png` of `3_29` is only in plain `3_28`. Newer `3_31` (wrong size) and
+/// `3_31_ruthless` (variant tree) have a sheet of the same name that the export must not take.
 pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, String> {
     let src = root.join("poe1_src");
     let img_2x2 = sample_img_2x2();
-    let mut tree_art = BTreeMap::new();
-    for (version, skills) in [("3_29", poe1_3_29_skills()), ("3_30", img_2x2.clone())] {
-        let dir = root.join("poe1_tree_art").join(version);
-        write_poe1_tree_art(&dir, &skills)?;
-        tree_art.insert(version.to_owned(), dir);
-    }
+    write_png(&src.join("TreeData/3_29/skills-3.png"), &poe1_3_29_skills())?;
+    write_png(&src.join("TreeData/3_28/jewel-3.png"), &img_2x2)?;
+    write_png(
+        &src.join("TreeData/3_31/jewel-3.png"),
+        &solid_img(1, 1, [1, 2, 3, 255]),
+    )?;
+    write_png(
+        &src.join("TreeData/3_31_ruthless/jewel-3.png"),
+        &solid_img(2, 2, [9, 9, 9, 255]),
+    )?;
+    let ggg_export = root.join("poe1_tree_art/3_30");
+    write_poe1_tree_art(&ggg_export, &img_2x2)?;
+    let tree_art = BTreeMap::from([("3_30".to_owned(), ggg_export)]);
     write_png(&src.join("TreeData/legion/legion-art.png"), &img_2x2)?;
     write_png(&src.join("TreeData/GoldenOil.png"), &img_2x2)?;
     write_png(&src.join("TreeData/BackgroundStr.png"), &img_2x2)?;
@@ -183,7 +185,7 @@ pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
     )?;
     write_file(&src.join("Assets/ascendants/slayer.jpeg"), b"fakejpg")?;
     let raw_json = root.join("raw_poe1.json");
-    write_file(&raw_json, POE1_RAW_JSON.as_bytes())?;
+    write_file(&raw_json, poe1_raw_json().as_bytes())?;
     Ok(ExportAssetsConfig {
         game: Game::Poe1,
         pob_src: src,

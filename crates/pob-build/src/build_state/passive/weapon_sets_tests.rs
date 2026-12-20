@@ -47,7 +47,7 @@ fn poe2_state_with_sets(
     state.import_build(&format!(
         "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" \
          ascendClassName=\"Stormweaver\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"1\" nodes=\"{nodes}\">\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" ascendClassId=\"1\" nodes=\"{nodes}\">\
          {weapon_sets}</Spec></Tree></PathOfBuilding2>"
     ))?;
     Ok(state)
@@ -76,7 +76,7 @@ fn weapon_set_validation_rejects_invalid_numbers_and_poe1() -> TestResult {
     let mut poe1 = BuildState::new();
     poe1.import_build(
         "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
     )?;
     assert!(matches!(
         poe1.toggle_passive_node(2, 1),

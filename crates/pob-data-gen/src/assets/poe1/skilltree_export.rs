@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use super::RawSpriteCoord;
-use crate::assets::manifest::{ExtraTreeImage, read_json};
+use super::{RawSpriteCoord, TreeSheetCopy};
+use crate::assets::manifest::{ExtraTreeImage, TreeSprites, read_json};
 
 /// The zoom level of the sheets that upstream `PassiveTree.lua` draws (`skills-3.jpg`, ...).
 const TREE_ZOOM: &str = "0.3835";
@@ -58,10 +58,10 @@ struct ExportSheet {
 }
 
 /// A sheet of one zoom level.
-pub(super) struct Sheet {
+struct Sheet {
     /// The `URL` of the sheet, such as `https://web.poecdn.com/image/passive-skill/skills-3.jpg?1`.
-    pub(super) filename: String,
-    pub(super) coords: BTreeMap<String, RawSpriteCoord>,
+    filename: String,
+    coords: BTreeMap<String, RawSpriteCoord>,
 }
 
 #[derive(Deserialize)]
@@ -74,17 +74,17 @@ struct ExportData {
 }
 
 /// The art of one tree version.
-pub(super) struct TreeExport {
+struct TreeExport {
     /// The `assets/` folder of the export.
-    pub(super) assets_dir: PathBuf,
+    assets_dir: PathBuf,
     /// The sheet of each sprite category.
-    pub(super) sheets: BTreeMap<String, Sheet>,
+    sheets: BTreeMap<String, Sheet>,
     /// The class illustrations, in class order.
-    pub(super) extra_images: Vec<ExtraTreeImage>,
+    extra_images: Vec<ExtraTreeImage>,
 }
 
 /// Reads `data.json` of the export in `export_dir`.
-pub(super) fn read_tree_export(export_dir: &Path) -> Result<TreeExport, String> {
+fn read_tree_export(export_dir: &Path) -> Result<TreeExport, String> {
     let path = export_dir.join("data.json");
     let data: ExportData = read_json(&path)?;
     let mut sheets = BTreeMap::new();
@@ -124,4 +124,26 @@ pub(super) fn read_tree_export(export_dir: &Path) -> Result<TreeExport, String> 
         sheets,
         extra_images: numbered.into_iter().map(|(_, image)| image).collect(),
     })
+}
+
+/// Copies the sheets of tree `version` from its GGG export in `export_dir` into
+/// `<out_dir>/tree/<version>/`. Returns the sprites and the class illustrations.
+pub(super) fn export_ggg_tree_sheets(
+    version: &str,
+    export_dir: &Path,
+    out_dir: &Path,
+) -> Result<(TreeSprites, Vec<ExtraTreeImage>), String> {
+    let export = read_tree_export(export_dir)?;
+    let mut copy = TreeSheetCopy::new(version, out_dir);
+    for (category, sheet) in &export.sheets {
+        copy.add(category, &sheet.filename, &sheet.coords, |base| {
+            let src = export.assets_dir.join(base);
+            if src.is_file() {
+                Ok(src)
+            } else {
+                Err(format!("missing PoE 1 tree sheet {}", src.display()))
+            }
+        })?;
+    }
+    Ok((copy.sprites, export.extra_images))
 }

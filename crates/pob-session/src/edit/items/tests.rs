@@ -6,7 +6,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const ITEM_POOL_XML: &str = r#"<PathOfBuilding>
   <Build level="50" className="Marauder" mainSocketGroup="1"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1,5"/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1,5"/></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
 Doom Bite
@@ -56,11 +56,11 @@ fn build_view_tracks_jewels_socketed_in_inactive_tree_specs() -> TestResult {
         r#"<PathOfBuilding>
   <Build level="60" className="Marauder" mainSocketGroup="1"/>
   <Tree activeSpec="1">
-    <Spec title="Leveling" classId="1" nodes="1"/>
-    <Spec title="Endgame" classId="1" nodes="1,9">
+    <Spec treeVersion="3_30" title="Leveling" classId="1" nodes="1"/>
+    <Spec treeVersion="3_30" title="Endgame" classId="1" nodes="1,9">
       <Sockets><Socket nodeId="9" itemId="5"/></Sockets>
     </Spec>
-    <Spec title="Bossing" classId="1" nodes="1,9">
+    <Spec treeVersion="3_30" title="Bossing" classId="1" nodes="1,9">
       <Sockets><Socket nodeId="9" itemId="5"/></Sockets>
     </Spec>
   </Tree>
@@ -120,7 +120,7 @@ fn desktop_item_controls_expose_metadata_and_apply_variant_roll_and_rune_edits()
     let state = loaded_state()?;
     state.import_build(
         "<PathOfBuilding><Build level=\"55\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1\"/></Tree>\
          <Items activeItemSet=\"1\"><Item id=\"7\" variant=\"1\">Rarity: UNIQUE\n\
          Test Belt\nLeather Belt\nVariant: Fire\nVariant: Cold\nSelected Variant: 1\n\
          Implicits: 0\n{variant:1}{range:0.5}+(20-40) to maximum Life\n\
@@ -215,7 +215,7 @@ fn desktop_set_item_variant_slot_and_pool_equip_duplicate_work() -> TestResult {
     let state = loaded_state()?;
     state.import_build(
         "<PathOfBuilding><Build level=\"55\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1\"/></Tree>\
          <Items activeItemSet=\"1\"><Item id=\"7\" variant=\"1\" variantAlt=\"2\">Rarity: UNIQUE\n\
          Test Ring\nSteel Ring\nVariant: Fire\nVariant: Cold\nVariant: Lightning\n\
          Has Alt Variant: true\nSelected Variant: 1\nSelected Alt Variant: 2\n\

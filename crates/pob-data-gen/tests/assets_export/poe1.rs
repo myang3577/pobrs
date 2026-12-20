@@ -4,11 +4,13 @@ use std::fs;
 
 use std::path::{Path, PathBuf};
 
+use pob_data_gen::assets::dds::write_png;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 
 use crate::fixtures::{
     POE1_OTHER_TREE_CATEGORIES, POE1_RING_CONQUERORS, poe1_3_29_skills, poe1_export_json,
-    poe1_ring_img, sample_img_2x2, tree_rect, write_file, write_poe1_fixture,
+    poe1_raw_json, poe1_ring_img, sample_img_2x2, solid_img, tree_rect, with_raw_json, write_file,
+    write_poe1_fixture,
 };
 use crate::support::{fresh_temp_dir, read_png_rgba};
 
@@ -30,16 +32,20 @@ fn exports_synthetic_poe1_assets() -> Result<(), String> {
     assert_eq!(summary.tree_versions, ["3_29", "3_30"]);
     assert_eq!(summary.portrait_count, 1);
     let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
-    for (version, art) in &manifest.trees {
-        // `normalActive`, `jewel`, `jewelRadius`, and `legion`, and the other categories of the
-        // tree view.
+    // `normalActive`, `jewel`, and `legion`, the other categories of the tree view, and the
+    // `jewelRadius` of the GGG export.
+    for (version, categories, images) in [
+        ("3_29", 3, &["Art/Str.png"][..]),
+        ("3_30", 4, &["Art/Str.png", "Art/Dex.png"][..]),
+    ] {
+        let art = manifest.trees.get(version).ok_or(version)?;
         assert_eq!(
             art.sprites.len(),
-            4 + POE1_OTHER_TREE_CATEGORIES.len(),
+            categories + POE1_OTHER_TREE_CATEGORIES.len(),
             "{version}"
         );
-        let images: Vec<_> = art.extra_images.iter().map(|i| i.image.as_str()).collect();
-        assert_eq!(images, ["Art/Str.png", "Art/Dex.png"], "{version}");
+        let names: Vec<_> = art.extra_images.iter().map(|i| i.image.as_str()).collect();
+        assert_eq!(names, images, "{version}");
         let legion = tree_rect(&manifest, version, "legion", "AbyssOrbit1")?;
         assert_eq!(legion.sheet, "tree/legion/legion-art.png");
     }
@@ -65,7 +71,7 @@ fn trees_draw_the_tree_zoom_level_of_the_ggg_export() -> Result<(), String> {
     assert_eq!((icon.x, icon.y, icon.w, icon.h), (0, 0, 2, 2));
     // `jewel-radius.png` has one size. A coordinate list takes its last value, as upstream does.
     let radius = tree_rect(&manifest, "3_30", "jewelRadius", "JewelRadius")?;
-    assert_eq!(radius.sheet, "tree/3_29/jewel-radius.png");
+    assert_eq!(radius.sheet, "tree/3_30/jewel-radius.png");
     assert_eq!((radius.x, radius.y, radius.w, radius.h), (0, 0, 2, 2));
     let _ = fs::remove_dir_all(&root);
     Ok(())
@@ -83,12 +89,38 @@ fn each_tree_version_draws_its_own_sheets() -> Result<(), String> {
         assert_eq!(icon.sheet, format!("tree/{version}/skills-3.png"));
         assert_eq!(read_png_rgba(&out.join(&icon.sheet))?, skills, "{version}");
     }
-    // The `jewel-3.png` of `3_30` equals the `3_29` sheet, so it shares that file.
+    // `3_29` has no `jewel-3.png` and loads the plain `3_28` sheet of the same size, not the newer
+    // `3_31` (wrong size) or `3_31_ruthless` (variant tree) sheet. The equal sheet of the `3_30`
+    // GGG export shares that file.
     for version in ["3_29", "3_30"] {
         let jewel = tree_rect(&manifest, version, "jewel", "JewelBlue")?;
         assert_eq!(jewel.sheet, "tree/3_29/jewel-3.png", "{version}");
     }
+    assert_eq!(
+        read_png_rgba(&out.join("tree/3_29/jewel-3.png"))?,
+        sample_img_2x2()
+    );
     assert!(!out.join("tree/3_30/jewel-3.png").exists());
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn poe1_sibling_sheet_fallback_requires_exact_dimensions() -> Result<(), String> {
+    let root = fresh_temp_dir("poe1-mismatch")?;
+    let config = write_poe1_fixture(&root)?;
+    export_assets(&config)?;
+    // No plain sibling version has a 4x4 `jewel-3.png`, so the fallback fails instead of guessing.
+    let mismatched = poe1_raw_json().replace(r#""w": 2, "h": 2,"#, r#""w": 4, "h": 4,"#);
+    let mismatched = with_raw_json(&config, "raw_poe1_mismatched.json", &mismatched)?;
+    let err = export_assets(&mismatched)
+        .err()
+        .ok_or("expected a missing sheet error")?;
+    assert!(err.contains("jewel-3.png' (4x4)"), "{err}");
+    assert!(
+        config.out_dir.join("manifest.json").is_file(),
+        "failed export keeps the old output"
+    );
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }
@@ -116,23 +148,118 @@ fn poe1_export_without_a_sheet_fails() -> Result<(), String> {
 }
 
 #[test]
+fn a_tree_version_takes_its_sheets_from_one_source() -> Result<(), String> {
+    let root = fresh_temp_dir("poe1-two-sources")?;
+    let config = write_poe1_fixture(&root)?;
+    let both = poe1_raw_json().replacen(
+        r#""3_30": { "assets": [] }"#,
+        r#""3_30": { "sprites": {}, "assets": [] }"#,
+        1,
+    );
+    let both = with_raw_json(&config, "raw_poe1_two_sources.json", &both)?;
+    let err = export_assets(&both)
+        .err()
+        .ok_or("expected a two sources error")?;
+    assert!(
+        err.contains("PoE 1 tree 3_30 must have exactly one of a GGG export and upstream sprites"),
+        "{err}"
+    );
+    let mut unexported = config.clone();
+    unexported
+        .tree_art
+        .insert("3_31".to_owned(), root.join("poe1_tree_art/3_31"));
+    let err = export_assets(&unexported)
+        .err()
+        .ok_or("expected an unexported tree error")?;
+    assert!(
+        err.contains("PoE 1 tree 3_31 has a GGG export but is not exported"),
+        "{err}"
+    );
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
 fn poe1_export_without_a_tree_view_category_fails() -> Result<(), String> {
     let root = fresh_temp_dir("poe1-missing-category")?;
     let config = write_poe1_fixture(&root)?;
-    // Only the first tree version, `3_29`, loses its frames.
-    let without_frames = poe1_export_json().replacen(r#""frame": {"#, r#""unusedFrame": {"#, 1);
-    write_file(
-        &tree_art_dir(&config, "3_29")?.join("data.json"),
-        without_frames.as_bytes(),
-    )?;
-    let err = export_assets(&config)
+    // The upstream sprites of `3_29` lose their frames.
+    let without_frames = poe1_raw_json().replacen(r#""frame": {"#, r#""unusedFrame": {"#, 1);
+    let upstream = with_raw_json(&config, "raw_poe1_without_frames.json", &without_frames)?;
+    let err = export_assets(&upstream)
         .err()
         .ok_or("expected a missing category error")?;
     assert!(
         err.contains("poe1 tree 3_29") && err.ends_with(": frame"),
         "{err}"
     );
+    // The GGG export of `3_30` loses its frames.
+    let without_frames = poe1_export_json().replacen(r#""frame": {"#, r#""unusedFrame": {"#, 1);
+    write_file(
+        &tree_art_dir(&config, "3_30")?.join("data.json"),
+        without_frames.as_bytes(),
+    )?;
+    let err = export_assets(&config)
+        .err()
+        .ok_or("expected a missing category error")?;
+    assert!(
+        err.contains("poe1 tree 3_30") && err.ends_with(": frame"),
+        "{err}"
+    );
     assert!(!config.out_dir.exists(), "a failed export writes nothing");
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+/// A tree without frame sheets, as before 3.19, draws its frames with the standalone images of
+/// `TreeData/`. Each image is a sprite of its whole size in the category of the later sheets, and
+/// the `PassiveSkillScreen` prefix of trees before 3.10 is dropped.
+#[test]
+fn poe1_tree_without_frame_sheets_takes_its_standalone_images() -> Result<(), String> {
+    let root = fresh_temp_dir("poe1-standalone-art")?;
+    let config = write_poe1_fixture(&root)?;
+    write_png(
+        &config.pob_src.join("TreeData/PSSkillFrame.png"),
+        &solid_img(3, 2, [1, 2, 3, 255]),
+    )?;
+    write_png(
+        &config
+            .pob_src
+            .join("TreeData/PassiveSkillScreenAscendancyMiddle.png"),
+        &solid_img(2, 2, [4, 5, 6, 255]),
+    )?;
+    let raw = poe1_raw_json()
+        .replacen(r#""frame": {"#, r#""unusedFrame": {"#, 1)
+        .replacen(
+            r#""assets": []"#,
+            r#""assets": ["PSSkillFrame", "PassiveSkillScreenAscendancyMiddle", "NoFile", "AmberOil"]"#,
+            1,
+        );
+    let config = with_raw_json(&config, "raw_poe1_standalone.json", &raw)?;
+    export_assets(&config)?;
+    let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
+    let sprites = &manifest.trees.get("3_29").ok_or("no 3_29")?.sprites;
+    let frame = sprites
+        .get("frame")
+        .and_then(|frames| frames.get("PSSkillFrame"))
+        .ok_or("no PSSkillFrame")?;
+    assert_eq!(
+        (frame.sheet.as_str(), frame.x, frame.y, frame.w, frame.h),
+        ("tree/3_29/PSSkillFrame.png", 0, 0, 3, 2)
+    );
+    assert!(config.out_dir.join(&frame.sheet).is_file());
+    let middle = sprites
+        .get("ascendancy")
+        .and_then(|art| art.get("AscendancyMiddle"))
+        .ok_or("no AscendancyMiddle")?;
+    assert_eq!(
+        middle.sheet,
+        "tree/3_29/PassiveSkillScreenAscendancyMiddle.png"
+    );
+    assert!(
+        sprites.values().all(|art| !art.contains_key("AmberOil")),
+        "an oil is not tree art"
+    );
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }

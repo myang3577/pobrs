@@ -88,7 +88,7 @@ pub(super) fn skill_xml(groups: &str, zero_fire_res: bool) -> String {
     };
     format!(
         r#"<PathOfBuilding><Build level="30" className="Marauder" mainSocketGroup="1"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1">{groups}</SkillSet></Skills>{cfg}</PathOfBuilding>"#
     )
 }

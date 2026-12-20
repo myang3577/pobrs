@@ -13,7 +13,7 @@ use crate::{ItemsShell, open_items_with, write_poe1_data};
 /// A rare Searing Exarch helmet in the Helmet slot.
 const HELMET_XML: &str = r#"<PathOfBuilding>
   <Build level="90" className="Marauder"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1,2"/></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
 Mind Crown

@@ -11,7 +11,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const POE1_BUILD_XML: &str = r#"<PathOfBuilding>
   <Build level="80" className="Marauder" mainSocketGroup="1"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1,2,5,2491"><Sockets><Socket nodeId="5" itemId="3"/></Sockets></Spec></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1,2,5,2491"><Sockets><Socket nodeId="5" itemId="3"/></Sockets></Spec></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
 Doom Bite
@@ -34,7 +34,7 @@ Cobalt Jewel
 
 const POE2_BUILD_XML: &str = r#"<PathOfBuilding2>
   <Build level="60" className="Sorceress" ascendClassName="Stormweaver" mainSocketGroup="1"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="1_0" classId="1" nodes="1,2"/></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
 Storm Band

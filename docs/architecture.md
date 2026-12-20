@@ -219,11 +219,19 @@ flowchart TD
 Upstream `PathOfBuilding` and `PathOfBuilding-PoE2` contain over 1 GB of Lua tables and historical
 passive trees (`TimelessJewelData` and 40+ historical tree versions).
 
-- **Pinned passive trees**: `docs/upstream-pins.toml` lists the tree versions that exports and
-  releases contain, and the target version of new builds. These are the versions that the parity
-  corpus verifies. A build of another tree version is an error that names the available versions.
-  The Tree tab converts a spec to another of these versions, as upstream `TreeTab:ConvertToVersion`
-  does.
+- **Every passive tree version**: `docs/upstream-pins.toml` lists every upstream tree version
+  (`treeVersionList`, also the ruthless and alternate trees), and the target version of new
+  builds. Exports and releases contain each version with its art, and old trees look as they did
+  upstream. The export converts the older layouts (before 3.10, and the 12 node slots of orbits 2
+  and 3 before 3.17) and the older art (sprites in `tree.lua`, frames as standalone images) to the
+  current schema. `GameData` loads each tree when a build first needs it, as upstream
+  `main:LoadTree` does. Calculations use the current game data on every tree. Trees up to 3.15
+  use the jewel radii from before 3.16 (upstream `data.setJewelRadiiGlobally`), in calculations
+  and in the drawn rings. A spec without a version opens on upstream `defaultTreeVersion` (3.6, or
+  0.1 for `PoE` 2). A build of a tree that the data does not have is an error that names the
+  available versions. The Tree tab shows
+  the old-version notice and converts a spec to another version, as upstream
+  `TreeTab:ConvertToVersion` does.
 - **Complete game data**: If a file, field, or constant is missing, `GameData` fails to load and
   the error names what is missing. The typed constants of `pob-data-gen` list every constant that an
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
@@ -244,12 +252,13 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   app); the export fails when the installed client differs. The table layouts come from
   `src/Export/spec.lua` of the pinned upstream checkout, so the client and the pin must match.
 - **Tree art from GGG's tree exports**: `task export:data` downloads the tree sheets and their
-  rectangles from GGG's passive tree exports: `grindinggear/skilltree-export` for every PoE 1 tree
-  version and `grindinggear/poe2-skilltree-export` for PoE 2 1.0. `tree_art` in
-  `docs/upstream-pins.toml` records the tag of each tree version. Upstream `TreeData/<version>/`
-  holds the same files. PoE 2 trees before 1.0 keep the texture arrays of the upstream commit, and
-  the PoE 2 connector art (`*_orbit_*.png`) is upstream's copy: upstream makes it from the game art
-  with a GIMP script.
+  rectangles from GGG's passive tree exports: `grindinggear/skilltree-export` for PoE 1 and
+  `grindinggear/poe2-skilltree-export` for PoE 2. `tree_art` in `docs/upstream-pins.toml` records
+  the tag of each tree version that takes its art from them (PoE 1 3.28 to 3.30, PoE 2 1.0).
+  Upstream `TreeData/<version>/` holds the same files. The other tree versions (the older, ruthless,
+  and alternate trees) are frozen history and keep the art of the upstream commit: the PoE 1
+  sheets and standalone images of `TreeData/`, and the PoE 2 texture arrays. The PoE 2 connector
+  art (`*_orbit_*.png`) is upstream's copy: upstream makes it from the game art with a GIMP script.
 - **PoE 2 UI art from the game files**: the PoE 2 asset export reads the gem icons, the gem hover
   backgrounds, the monster category icons, and the UI images of upstream `src/Assets/` that the
   game has (`Art/UIImages1.txt`) from the local install, which must be the pinned `client_build`.

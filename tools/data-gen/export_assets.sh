@@ -3,9 +3,10 @@
 # PoE 2 also reads its gem, monster category, and UI art from the local game install, which must be
 # the `client_build` of `docs/upstream-pins.toml`.
 # Downloads the GGG passive tree export (`tree_art` tags of `docs/upstream-pins.toml`) that holds
-# the tree sheets of each version, extracts the legion and PoE 2 DDS coordinate tables via Docker
-# (--network none), then invokes `pob-data-gen export-assets` to copy static images and the tree
-# sheets of each version, transcode PoE 2 `.dds.zst` atlases into PNG sheets, and write
+# the tree sheets of each tagged version, extracts the upstream tree sprite, legion, and PoE 2 DDS
+# coordinate tables via Docker (--network none), then invokes `pob-data-gen export-assets` to copy
+# static images and the tree sheets of each version, transcode PoE 2 `.dds.zst` atlases into PNG
+# sheets, and write
 # `<out_dir>/assets/<game>/manifest.json` atomically.
 set -euo pipefail
 
@@ -61,6 +62,18 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 RAW_NAME="raw-assets-${GAME}.json"
 
+# A tree version with a `tree_art` tag takes its sheets from the GGG export. A PoE 1 version
+# without one takes them from upstream `TreeData/`, a PoE 2 version from its texture arrays.
+TREE_ART_ARGS=()
+TREE_ART_VERSIONS=""
+for entry in $TREE_ART; do
+  version="${entry%%=*}"
+  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "${entry#*=}" \
+    "https://github.com/$TREE_ART_REPO.git" "$TMP_DIR/tree-art/$version"
+  TREE_ART_ARGS+=("$version=$TMP_DIR/tree-art/$version")
+  TREE_ART_VERSIONS="$TREE_ART_VERSIONS $version"
+done
+
 docker run --rm \
   --network none \
   -u "$(id -u):$(id -g)" \
@@ -70,32 +83,12 @@ docker run --rm \
   -w /pob/src \
   -e "POB_GAME=$GAME" \
   -e "TREE_VERSIONS=$TREE_VERSIONS" \
+  -e "TREE_ART_VERSIONS=$TREE_ART_VERSIONS" \
   -e "POB_COMMIT=$COMMIT" \
   -e "POB_SRC=/pob/src" \
   -e "ASSETS_RAW_OUT=/out/$RAW_NAME" \
   "$IMAGE" \
   luajit /tools/export_assets.lua
-
-# Every PoE 1 tree version takes its sheets from the GGG export.
-TREE_ART_ARGS=()
-for version in $TREE_VERSIONS; do
-  tag=""
-  for entry in $TREE_ART; do
-    if [[ "${entry%%=*}" == "$version" ]]; then
-      tag="${entry#*=}"
-    fi
-  done
-  if [[ -z "$tag" ]]; then
-    if [[ "$GAME" == "poe1" ]]; then
-      echo "ERROR: PoE 1 tree $version has no tree_art tag in $PINS_FILE" >&2
-      exit 1
-    fi
-    continue
-  fi
-  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" \
-    "https://github.com/$TREE_ART_REPO.git" "$TMP_DIR/tree-art/$version"
-  TREE_ART_ARGS+=("$version=$TMP_DIR/tree-art/$version")
-done
 
 INSTALL_ARGS=()
 if [[ "$GAME" == "poe2" ]]; then

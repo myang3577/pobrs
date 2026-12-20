@@ -45,7 +45,7 @@ fn linked_state(nodes: &str) -> Result<BuildState, Box<dyn std::error::Error>> {
     )?);
     state.import_build(&format!(
         "<PathOfBuilding><Build level=\"50\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
-         <Spec classId=\"1\" nodes=\"{nodes}\"/></Tree></PathOfBuilding>"
+         <Spec treeVersion=\"test\" classId=\"1\" nodes=\"{nodes}\"/></Tree></PathOfBuilding>"
     ))?;
     Ok(state)
 }
@@ -139,7 +139,7 @@ fn a_connected_class_change_keeps_the_largest_branch() -> TestResult {
     )?);
     state.import_build(
         "<PathOfBuilding><Build level=\"50\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
-         <Spec classId=\"1\" nodes=\"1,2,3,4,5,6\"/></Tree></PathOfBuilding>",
+         <Spec treeVersion=\"test\" classId=\"1\" nodes=\"1,2,3,4,5,6\"/></Tree></PathOfBuilding>",
     )?;
     state.change_class(&ClassChange {
         connect: true,
@@ -230,7 +230,7 @@ fn an_ascendancy_with_the_name_of_a_bloodline_gets_its_own_start() -> TestResult
     )?);
     state.import_build(
         "<PathOfBuilding><Build level=\"1\" className=\"Ranger\"/><Tree activeSpec=\"1\">\
-         <Spec classId=\"2\" nodes=\"1\"/></Tree></PathOfBuilding>",
+         <Spec treeVersion=\"test\" classId=\"2\" nodes=\"1\"/></Tree></PathOfBuilding>",
     )?;
     state.change_class(&ClassChange {
         class_name: "Ranger",

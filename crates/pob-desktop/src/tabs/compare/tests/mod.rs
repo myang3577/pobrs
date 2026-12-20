@@ -21,7 +21,7 @@ use crate::tabs::test_shell::{TestShell, open_test_shell};
 use crate::{DesktopApp, SessionController, TabId};
 
 /// A level 42 `PoE` 1 Marauder with the class start only.
-pub(super) const OTHER_XML: &str = r#"<PathOfBuilding><Build level="42" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree></PathOfBuilding>"#;
+pub(super) const OTHER_XML: &str = r#"<PathOfBuilding><Build level="42" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
 
 /// The shell with game data, a build, and the Compare tab open.
 pub(super) struct CompareTest<'a> {
