@@ -21,6 +21,33 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Decides whether the change needs the tests. See `tools/ci/changes.sh` for the rules.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      # The diff needs the history of the base and the head, but no file contents.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: tools/ci
+          persist-credentials: false
+      - name: Find the scope of the checks
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          scope="$(tools/ci/changes.sh "$EVENT_NAME" "$BASE_SHA" "$HEAD_SHA")"
+          echo "Scope: $scope"
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+
   lint:
     name: Lint
     runs-on: macos-latest
@@ -55,6 +82,8 @@ jobs:
   # the test run, so two parallel shards finish sooner than one job.
   test:
     name: Test (${{ matrix.partition }}/2)
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs-only'
     runs-on: macos-latest
     timeout-minutes: 30
     strategy:
@@ -94,6 +123,8 @@ jobs:
   # clippy on Windows to catch Windows-only breakage. It skips tests to save runner minutes.
   windows-clippy:
     name: Clippy on Windows
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs-only'
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -111,3 +142,28 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  # The one check that the ruleset requires. Skipped jobs pass, and failed or cancelled jobs fail.
+  ci-passed:
+    name: CI passed
+    needs:
+      - changes
+      - lint
+      - test
+      - windows-clippy
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check the results of the jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          results="$(jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<<"$NEEDS")"
+          echo "$results"
+          failed="$(awk '$2 != "success" && $2 != "skipped" { print $1 }' <<<"$results")"
+          if [[ -n "$failed" ]]; then
+            echo "::error::Jobs that failed or were cancelled: $(paste -sd ' ' - <<<"$failed")"
+            exit 1
+          fi

@@ -142,13 +142,22 @@ task clean          # remove build artifacts
 ## CI overview
 
 - CI: `.github/workflows/ci.yml`
-  - `Lint` runs `repoctl check` on macOS.
+  - `Changes` runs `tools/ci/changes.sh`, which prints `docs-only` or `full`. It prints
+    `docs-only` only for a pull request in which every changed file matches the skip list:
+    `*.md` in any folder, `docs/**`, `.agents/**`, and `LICENSE*`. Any other file, including a
+    file in a new folder, gives `full`. Other events, an empty list, and a diff that fails also
+    give `full`, so an error can only make CI run more checks.
+  - `Lint` runs `repoctl check` on macOS. It always runs.
   - `Test (1/2)` and `Test (2/2)` run on macOS in parallel. Each runs half of the workspace tests
     with nextest (`--partition count:N/2`) and the nextest `ci` profile of `.config/nextest.toml`.
     `Test (1/2)` runs `task test`, so it also runs the doc tests and the parity check.
   - Only runs on `main` save the Cargo caches. Each job and each test shard has its own cache.
   - `Clippy on Windows` runs `cargo clippy` on the whole workspace on Windows, so Windows-only
     code is checked before release. It runs no tests.
+  - The tests and `Clippy on Windows` run unless the scope is `docs-only`.
+  - `CI passed` runs after all other jobs, also when they fail. It fails when a job failed or was
+    cancelled. Skipped jobs pass. The ruleset of `main` must require only `CI passed` and
+    `Conventional PR title`, so the jobs can change without a change to the ruleset.
   - Superseded runs cancel on PR branches and run to completion on `main`.
 - PR title: `.github/workflows/pr-title.yml`
   - `Conventional PR title` fails when a PR title is not a conventional commit. Squash merges
