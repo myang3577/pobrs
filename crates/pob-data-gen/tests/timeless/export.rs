@@ -1,5 +1,5 @@
 //! Tests for the export and the check of the timeless jewel tables: the export fails on a
-//! mismatch between the game tables and `legion` of the bundle, and the check reports it and
+//! mismatch between the game tables and the committed `legion.json`, and the check reports it and
 //! still compares the tables.
 
 use std::fs;
@@ -42,8 +42,8 @@ fn legion_def(id: &str) -> serde_json::Value {
     })
 }
 
-/// A bundle whose `legion` has the ids of `tables`.
-fn write_bundle(path: &Path, tables: &AlternateTables) -> TestResult {
+/// A `legion.json` with the ids of `tables`.
+fn write_legion(path: &Path, tables: &AlternateTables) -> TestResult {
     let nodes: Vec<_> = tables
         .passives
         .iter()
@@ -54,16 +54,13 @@ fn write_bundle(path: &Path, tables: &AlternateTables) -> TestResult {
         .iter()
         .map(|row| legion_def(&row.id))
         .collect();
-    let bundle = serde_json::json!({
-        "timeless_index": TimelessIndex::default(),
-        "legion": { "nodes": nodes, "additions": additions, "abyss_notable_names": {} },
-    });
-    fs::write(path, serde_json::to_vec(&bundle)?)?;
+    let legion = serde_json::json!({ "nodes": nodes, "additions": additions });
+    fs::write(path, serde_json::to_vec(&legion)?)?;
     Ok(())
 }
 
-/// Exports the tables into `<root>/timeless` with a matching `legion`, then swaps two passives of
-/// `legion` in the bundle.
+/// Exports the tables into `<root>/timeless` with a matching `<root>/legion.json`, then swaps two
+/// passives of `legion.json`.
 fn committed_set(root: &Path, tables: &AlternateTables) -> Result<TimelessTableSet, TestError> {
     fs::create_dir_all(root)?;
     let tree_json = root.join("data.json");
@@ -72,18 +69,20 @@ fn committed_set(root: &Path, tables: &AlternateTables) -> Result<TimelessTableS
         tables: root.join("timeless"),
         game_data: root.join("game-data-poe1.json"),
     };
-    write_bundle(&set.game_data, tables)?;
+    let bundle = serde_json::json!({ "timeless_index": TimelessIndex::default() });
+    fs::write(&set.game_data, serde_json::to_vec(&bundle)?)?;
+    write_legion(&root.join("legion.json"), tables)?;
     let summary = export_timeless_tables(tables, &export_config(root, &set))?;
     assert_eq!(summary.tables.len(), 11);
-    let mut bundle: serde_json::Value = serde_json::from_slice(&fs::read(&set.game_data)?)?;
+    let bundle: serde_json::Value = serde_json::from_slice(&fs::read(&set.game_data)?)?;
     let written_index: serde_json::Value =
         serde_json::from_slice(&fs::read(root.join("timeless_index.json"))?)?;
     assert_eq!(written_index, bundle["timeless_index"]);
-    let nodes = bundle["legion"]["nodes"]
-        .as_array_mut()
-        .ok_or("no legion nodes")?;
+    let legion_path = root.join("legion.json");
+    let mut legion: serde_json::Value = serde_json::from_slice(&fs::read(&legion_path)?)?;
+    let nodes = legion["nodes"].as_array_mut().ok_or("no legion nodes")?;
     nodes.swap(0, 1);
-    fs::write(&set.game_data, serde_json::to_vec(&bundle)?)?;
+    fs::write(&legion_path, serde_json::to_vec(&legion)?)?;
     Ok(set)
 }
 
@@ -91,6 +90,7 @@ fn export_config(root: &Path, set: &TimelessTableSet) -> TimelessExportConfig {
     TimelessExportConfig {
         tree_json: root.join("data.json"),
         game_data: set.game_data.clone(),
+        legion: root.join("legion.json"),
         out_dir: set.tables.clone(),
         index_out: Some(root.join("timeless_index.json")),
     }
@@ -107,8 +107,8 @@ fn snapshot(set: &TimelessTableSet) -> Result<Vec<(PathBuf, Vec<u8>)>, TestError
     Ok(files)
 }
 
-const MISMATCH: &str = "2 rows of AlternatePassiveSkills differ from legion.nodes of the game \
-                        data: row 0 is passive_0, not passive_1; row 1 is passive_1, not passive_0";
+const MISMATCH: &str = "2 rows of AlternatePassiveSkills differ from legion.nodes of legion.json: \
+                        row 0 is passive_0, not passive_1; row 1 is passive_1, not passive_0";
 
 #[test]
 fn the_export_fails_on_a_legion_id_mismatch_and_keeps_the_committed_tables() -> TestResult {
@@ -139,6 +139,7 @@ fn the_check_reports_a_legion_id_mismatch_and_compares_the_tables() -> TestResul
         &tables,
         &TimelessCheckConfig {
             tree_json: temp.root().join("data").join("data.json"),
+            legion: temp.root().join("data").join("legion.json"),
             committed: set.clone(),
             scratch_dir: scratch_dir.clone(),
         },

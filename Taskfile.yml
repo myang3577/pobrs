@@ -78,7 +78,24 @@ tasks:
       POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
     cmds:
       - cargo build --quiet --release --locked -p pob-data-gen --features game-files
-      - ./tools/data-gen/timeless.sh export "{{.POE1_INSTALL}}" data
+      - >-
+        ./tools/data-gen/timeless.sh export "{{.POE1_INSTALL}}" data
+        data-src/poe1/timeless/timeless_index.json
+
+  export:legion:
+    desc: Regenerate the data-src Legion passives from both game installs (owner's decision only)
+    vars:
+      SUPPORT: '{{env "HOME"}}/Library/Application Support'
+      POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
+      POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'
+    cmds:
+      - cargo build --quiet --release --locked -p pob-data-gen --features game-files
+      - >-
+        ./tools/data-gen/timeless.sh legion poe1 "{{.POE1_INSTALL}}"
+        data-src/poe1/timeless/legion.json
+      - >-
+        ./tools/data-gen/timeless.sh legion poe2 "{{.POE2_INSTALL}}"
+        data-src/poe2/timeless/legion.json
 
   check:timeless:
     desc: Compare newly generated PoE 1 timeless jewel tables with the committed ones (read only)

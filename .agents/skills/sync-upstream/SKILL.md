@@ -208,11 +208,21 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    `data-src/poe1/timeless/legion.json` or `TIMELESS_ADDITIONS` is behind the client, and
    `task export:timeless` would fail.
 
-   Do not run `task export:timeless` in a sync unless upstream regenerated its tables and the owner
-   approves. When upstream regenerates its timeless tables, update the committed
-   `data-src/<game>/timeless/legion.json` sources and run `mise exec -- task export:timeless`
-   (which regenerates `data/timeless/*.zip`, `data-src/poe1/timeless/timeless_index.json`, and
-   `timeless_index` in `data/game-data-poe1.json`) instead of copying upstream files.
+   Do not run `task export:legion` or `task export:timeless` in a sync unless upstream regenerated
+   its tables and the owner approves. Then, instead of copying upstream files, run these steps in
+   this order:
+
+   1. `mise exec -- task export:legion` writes the Legion passives of both installs into
+      `data-src/<game>/timeless/legion.json` (the `extract_legion` that `task data:parity` checks
+      against upstream).
+   2. `mise exec -- task export:timeless` reads `data-src/poe1/timeless/legion.json` and writes
+      `data/timeless/*.zip`, `data-src/poe1/timeless/timeless_index.json`, and `timeless_index` in
+      `data/game-data-poe1.json`.
+   3. `mise exec -- task export:data` (with `POB1_DIR` and `POB2_DIR`) writes the new `legion`
+      into both bundles.
+
+   Both tasks write the `data-src` files in the `oxfmt` layout, so `task lint` passes without
+   `task format`.
 
 6. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
    with the pinned bundles. An upstream schema change can drop entries without an exporter error.

@@ -14,6 +14,9 @@ mod jewels;
 mod mod_pools;
 mod rare_like;
 
+#[cfg(feature = "game-files")]
+pub(crate) use jewels::encode_legion_source;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 

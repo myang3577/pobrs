@@ -13,14 +13,7 @@ use crate::extract::descriptions::csd_format::{
 use crate::extract::descriptions::mod_stats::load_item_class_names;
 use crate::extract::descriptions::poe1_granted::Poe1ExtraLookups;
 use crate::extract::tables::{col_interval, col_key_list, col_str, read_table};
-use crate::game_data::{LegionNodeDef, LegionStat};
-
-/// Game-file Legion passives: substitute nodes and stat additions in `.datc64` row order.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub(crate) struct ExtractedLegion {
-    pub(crate) nodes: Vec<LegionNodeDef>,
-    pub(crate) additions: Vec<LegionNodeDef>,
-}
+use crate::game_data::{LegionNodeDef, LegionSource, LegionStat};
 
 struct ParsedLegionStats {
     stat_lines: Vec<String>,
@@ -46,7 +39,7 @@ pub(crate) fn extract_legion(
     game: Game,
     files: &GameFiles,
     schema: &SpecSchema,
-) -> Result<ExtractedLegion, String> {
+) -> Result<LegionSource, String> {
     let stats_table = read_table(files, schema, game, "Stats")?;
     let skills_table = read_table(files, schema, game, "AlternatePassiveSkills")?;
     let additions_table = read_table(files, schema, game, "AlternatePassiveAdditions")?;
@@ -104,7 +97,7 @@ pub(crate) fn extract_legion(
         });
     }
 
-    Ok(ExtractedLegion { nodes, additions })
+    Ok(LegionSource { nodes, additions })
 }
 
 fn fix_dat_errors(id: &str, name: Option<&str>) -> String {

@@ -1,6 +1,6 @@
 //! Generates the timeless jewel tables into a scratch folder and compares them with the committed
-//! tables. It is a report: a mismatch between the game tables and `legion` is a part of it, and
-//! the comparison continues. It changes no committed file.
+//! tables. It is a report: a mismatch between the game tables and the committed Legion passives is
+//! a part of it, and the comparison continues. It changes no committed file.
 
 use std::fs;
 use std::path::PathBuf;
@@ -16,6 +16,8 @@ use super::export::{ExportInputs, TimelessExportConfig, TimelessExportSummary, w
 pub struct TimelessCheckConfig {
     /// The GGG passive tree export (`data.json`) of the target tree.
     pub tree_json: PathBuf,
+    /// The committed Legion passives (`data-src/poe1/timeless/legion.json`).
+    pub legion: PathBuf,
     /// The committed tables and bundle. The check only reads them.
     pub committed: TimelessTableSet,
     /// An empty folder for the generated tables and a copy of the committed bundle.
@@ -25,8 +27,8 @@ pub struct TimelessCheckConfig {
 /// The report of the check.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TimelessCheck {
-    /// The mismatches between the game tables and `legion` of the committed bundle, one message
-    /// per game table. `export-timeless` fails on each of them.
+    /// The mismatches between the game tables and the committed Legion passives, one message per
+    /// game table. `export-timeless` fails on each of them.
     pub legion_id_mismatches: Vec<String>,
     /// The summary of the export into the scratch folder.
     pub export: TimelessExportSummary,
@@ -64,6 +66,7 @@ pub fn check_timeless_tables(
     let export_config = TimelessExportConfig {
         tree_json: config.tree_json.clone(),
         game_data: generated.game_data.clone(),
+        legion: config.legion.clone(),
         out_dir: generated.tables.clone(),
         index_out: None,
     };

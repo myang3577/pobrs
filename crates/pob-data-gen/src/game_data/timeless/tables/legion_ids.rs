@@ -1,20 +1,21 @@
-//! Checks that the game tables match the Legion passives of the game data bundle.
+//! Checks that the game tables match the committed Legion passives
+//! (`data-src/poe1/timeless/legion.json`).
 //!
 //! A table names an alternate passive by its row. The app reads the row as
-//! `legion.additions[id]` or `legion.nodes[id - TIMELESS_ADDITIONS]`, and `legion` comes from
-//! upstream's `LegionPassives.lua`. If a client patch adds or moves rows before upstream's data
+//! `legion.additions[id]` or `legion.nodes[id - TIMELESS_ADDITIONS]`, and the bundle takes
+//! `legion` from `legion.json`. If a client patch adds or moves rows before `legion.json`
 //! follows, the tables would point to the wrong passives.
 
 use super::alternates::AlternateTables;
-use crate::game_data::{LegionData, LegionNodeDef, TIMELESS_ADDITIONS};
+use crate::game_data::{LegionNodeDef, LegionSource, TIMELESS_ADDITIONS};
 
 /// The number of mismatched rows that a message names.
 const SHOWN_MISMATCHES: usize = 5;
 
-/// The mismatches between the game tables and the Legion passives of the bundle, one message per
+/// The mismatches between the game tables and the committed Legion passives, one message per
 /// game table: the number of additions is not [`TIMELESS_ADDITIONS`], or the row ids of a game
 /// table differ from the ids of `legion.additions` or `legion.nodes`. Empty if they match.
-pub(super) fn legion_id_mismatches(tables: &AlternateTables, legion: &LegionData) -> Vec<String> {
+pub(super) fn legion_id_mismatches(tables: &AlternateTables, legion: &LegionSource) -> Vec<String> {
     let additions = tables.additions.len();
     if u32::try_from(additions).ok() != Some(TIMELESS_ADDITIONS) {
         return vec![format!(
@@ -53,7 +54,7 @@ fn table_mismatches(
 ) -> Option<String> {
     if ids.len() != defs.len() {
         return Some(format!(
-            "{table} has {} rows, but {data} of the game data has {}",
+            "{table} has {} rows, but {data} of legion.json has {}",
             ids.len(),
             defs.len()
         ));
@@ -70,7 +71,7 @@ fn table_mismatches(
     }
     let shown = mismatches[..mismatches.len().min(SHOWN_MISMATCHES)].join("; ");
     Some(format!(
-        "{} rows of {table} differ from {data} of the game data: {shown}",
+        "{} rows of {table} differ from {data} of legion.json: {shown}",
         mismatches.len()
     ))
 }
@@ -81,7 +82,7 @@ mod tests {
     use crate::game_data::timeless_tables::{
         AlternateAddition, AlternatePassive, AlternateTables, StatRange,
     };
-    use crate::game_data::{LegionData, LegionNodeDef, TIMELESS_ADDITIONS};
+    use crate::game_data::{LegionNodeDef, LegionSource, TIMELESS_ADDITIONS};
 
     fn def(id: &str) -> LegionNodeDef {
         LegionNodeDef {
@@ -95,7 +96,7 @@ mod tests {
 
     /// Game tables with [`TIMELESS_ADDITIONS`] additions and two passives, and the Legion data
     /// that matches them.
-    fn matching() -> (AlternateTables, LegionData) {
+    fn matching() -> (AlternateTables, LegionSource) {
         let additions: Vec<AlternateAddition> = (0..TIMELESS_ADDITIONS)
             .map(|index| AlternateAddition {
                 index,
@@ -119,10 +120,9 @@ mod tests {
                 additions: [0, 0],
             })
             .collect();
-        let legion = LegionData {
+        let legion = LegionSource {
             nodes: passives.iter().map(|passive| def(&passive.id)).collect(),
             additions: additions.iter().map(|addition| def(&addition.id)).collect(),
-            abyss_notable_names: std::collections::BTreeMap::new(),
         };
         (
             AlternateTables {
@@ -170,7 +170,7 @@ mod tests {
         assert_eq!(
             legion_id_mismatches(&tables, &legion),
             [
-                "1 rows of AlternatePassiveAdditions differ from legion.additions of the game data: \
+                "1 rows of AlternatePassiveAdditions differ from legion.additions of legion.json: \
               row 5 is addition_renamed, not addition_5"
             ]
         );
@@ -178,7 +178,7 @@ mod tests {
         let mismatches = legion_id_mismatches(&tables, &legion);
         assert_eq!(mismatches.len(), 2);
         assert!(
-            mismatches[1].contains("1 rows, but legion.nodes of the game data has 2"),
+            mismatches[1].contains("1 rows, but legion.nodes of legion.json has 2"),
             "{mismatches:?}"
         );
     }

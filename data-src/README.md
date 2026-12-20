@@ -114,9 +114,16 @@ the export puts in the number of `constants.toml`.
 `timeless/legion.json` (`poe1/` and `poe2/`) and `poe1/timeless/timeless_index.json` hold the
 frozen `legion` (without `abyss_notable_names`) and `timeless_index` bundle keys matching the
 committed `data/timeless/*.zip` tables. `task export:data` reads them directly without an upstream
-checkout. When upstream regenerates its timeless tables (with the owner's decision), update
-`timeless/legion.json` and run `task export:timeless`, which regenerates `data/timeless/*.zip`,
-`timeless_index` in `data/game-data-poe1.json`, and `poe1/timeless/timeless_index.json`.
+checkout. When upstream regenerates its timeless tables (with the owner's decision), run these
+steps in this order:
+
+1. `task export:legion` writes the Legion passives of both game installs into
+   `timeless/legion.json`.
+2. `task export:timeless` reads `poe1/timeless/legion.json` and writes `data/timeless/*.zip`,
+   `poe1/timeless/timeless_index.json`, and `timeless_index` in `data/game-data-poe1.json`.
+3. `task export:data` writes the new `legion` into both bundles.
+
+Both tasks write the files in the `oxfmt` layout, so `task lint` passes without `task format`.
 
 ## How the files were made
 

@@ -387,17 +387,19 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   client, applied to GGG's tree export (`data.json` of the `tree_art` tag of `target_tree`) and
   the game tables `AlternatePassiveSkills` and `AlternatePassiveAdditions` of the local install at
   the pinned `client_build` (no upstream checkout is needed).
-  - The game tables must match `legion` of the bundle: the row count of
+  - The game tables must match `data-src/poe1/timeless/legion.json`: the row count of
     `AlternatePassiveAdditions` must be `TIMELESS_ADDITIONS`, and the row ids of both tables must
-    be those of `legion.additions` and `legion.nodes`.
+    be those of its `additions` and `nodes`.
+  - `task export:legion` writes `data-src/<game>/timeless/legion.json` from the game tables of
+    both installs. Run it only on the owner's decision.
   - `task check:timeless` is a report. It generates the tables into a scratch folder and reports
-    each mismatch with `legion` (`legion_id_mismatches`), then the differences of each decoded
+    each mismatch with `legion.json` (`legion_id_mismatches`), then the differences of each decoded
     table and of the node index. A mismatch does not stop the comparison. It changes no
     committed file.
   - `task export:timeless` replaces the committed tables, the bundle `timeless_index`, and
     `data-src/poe1/timeless/timeless_index.json`. Run it only on the owner's decision. It fails on
-    a mismatch with `legion`. It swaps the table folder and the bundle together, so the tables and
-    the index always come from the same run.
+    a mismatch with `legion.json`. It swaps the table folder and the bundle together, so the
+    tables and the index always come from the same run.
 - **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for the versions in
   `tree_art` and their listed PoE 1 variants. PoE 1 applies the ascendancy anchors and extra passives
   from `data-src/poe1/tree/`. PoE 2 reads ascendancy placement distances from the pinned local
