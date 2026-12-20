@@ -18,10 +18,10 @@ use self::ggg_export::read_sheet_coords;
 use self::half_gray::add_half_gray_copy;
 pub(crate) use self::sheet_files::write_lossy_webp;
 use self::sheets::export_tree_sheets;
-use super::dds_atlas::{RawDdsCoord, RawDdsCoords, SheetFormat, insert_unique_sprites};
-use super::export::copy_file;
-use super::manifest::{SpriteRect, TreeSprites, TreeVersionArt};
-use super::required::{TreeArtFormat, check_tree_sprites};
+use crate::assets::dds_atlas::{RawDdsCoord, RawDdsCoords, SheetFormat, insert_unique_sprites};
+use crate::assets::export::copy_file;
+use crate::assets::manifest::{SpriteRect, TreeSprites, TreeVersionArt};
+use crate::assets::required::{TreeArtFormat, check_tree_sprites};
 use pob_core::Game;
 
 /// The raw art of one tree version.

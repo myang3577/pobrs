@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Export visual assets and sprite atlas manifest for a pinned PoB 1 or PoB 2 repository.
+# PoE 2 also reads its gem, monster category, and UI art from the local game install, which must be
+# the `client_build` of `docs/upstream-pins.toml`.
 # Downloads the GGG passive tree export (`tree_art` tags of `docs/upstream-pins.toml`) that holds
 # the tree sheets of each version, extracts the legion and PoE 2 DDS coordinate tables via Docker
 # (--network none), then invokes `pob-data-gen export-assets` to copy static images and the tree
@@ -16,9 +18,14 @@ IMAGE="pobrs-lua-parity:latest"
 GAME="${1:-}"
 POB_REPO_RAW="${2:-}"
 OUT_DIR_RAW="${3:-}"
+INSTALL="${4:-}"
 
 if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" ]]; then
-  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir>" >&2
+  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir> [<Content.ggpk or Steam folder> (poe2)]" >&2
+  exit 2
+fi
+if [[ "$GAME" == "poe2" && -z "$INSTALL" ]]; then
+  echo "ERROR: the PoE 2 asset export needs the game install" >&2
   exit 2
 fi
 
@@ -37,7 +44,7 @@ check_pinned_checkout "$GAME" "$POB_REPO"
 
 DATA_GEN_BIN="$REPO_ROOT/target/release/pob-data-gen"
 if [[ ! -x "$DATA_GEN_BIN" ]]; then
-  echo "ERROR: $DATA_GEN_BIN not found (build pob-data-gen --release --features webp-encoder first)" >&2
+  echo "ERROR: $DATA_GEN_BIN not found (build pob-data-gen --release --features game-files first)" >&2
   exit 1
 fi
 
@@ -90,7 +97,12 @@ for version in $TREE_VERSIONS; do
   TREE_ART_ARGS+=("$version=$TMP_DIR/tree-art/$version")
 done
 
+INSTALL_ARGS=()
+if [[ "$GAME" == "poe2" ]]; then
+  INSTALL_ARGS=(--install "$INSTALL" "$POB_REPO/src/Export/spec.lua" "$(read_pin "$GAME" client_build)")
+fi
+
 "$DATA_GEN_BIN" export-assets "$GAME" "$POB_REPO/src" "$TMP_DIR/$RAW_NAME" "$ASSETS_DIR" \
-  "${TREE_ART_ARGS[@]}"
+  ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"} ${TREE_ART_ARGS[@]+"${TREE_ART_ARGS[@]}"}
 
 echo "Wrote $ASSETS_DIR/manifest.json" >&2

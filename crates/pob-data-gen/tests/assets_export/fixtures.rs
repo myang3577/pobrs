@@ -1,5 +1,6 @@
 //! Synthetic upstream source trees and intermediate JSON for the asset export tests.
 
+mod poe2_install;
 mod tree_art;
 
 use std::collections::BTreeMap;
@@ -14,6 +15,7 @@ use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, SpriteRect};
 
 use crate::support::{build_dx10_dds, wrap_zstd_raw};
 
+pub(crate) use self::poe2_install::{GEM_COLOR, Poe2GameFiles, solid_dds, write_poe2_install};
 pub(crate) use self::tree_art::{
     POE1_OTHER_TREE_CATEGORIES, POE2_TREE_SHEETS, poe1_export_json, poe2_sheet_json,
     write_poe1_tree_art, write_poe2_tree_art,
@@ -49,13 +51,6 @@ pub(crate) const POE2_RAW_JSON: &str = r#"{
       "assets": { "CharacterOrbit0Normal": "Character_orbit_normal0.png" },
       "connection_art": { "ascendancy": "CharacterAscendancy", "default": "Character" }
     }
-  },
-  "skill_dds_coords": {
-    "gem-icons_4_4_RGBA.dds.zst": { "Art/gem.dds": { "slice": 1 } },
-    "gem-backgrounds_4_4_RGBA.dds.zst": { "ArcPlayer": { "slice": 1, "rect": [0, 0, 4, 4] } }
-  },
-  "ui_dds_coords": {
-    "monster-categories_4_4_RGBA.dds.zst": { "Beast": { "slice": 1, "rect": [0, 0, 2, 2] } }
   },
   "skill_icons": {
     "ArcPlayer": "art/GEM.dds", "FireballPlayer": "Art/gem.dds", "MissingPlayer": "Art/x.dds"
@@ -193,13 +188,14 @@ pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         game: Game::Poe1,
         pob_src: src,
         raw_json,
+        install: None,
         tree_art,
         out_dir: root.join("out/assets/poe1"),
     })
 }
 
-/// Writes a `PoE 2` source tree with two-slice `4x4` `0_5` tree arrays and one-slice `4x4`
-/// atlases, and a GGG export of `1_0` with `4x4` sheets, and returns its export config.
+/// Writes a `PoE 2` source tree with two-slice `4x4` `0_5` tree arrays, a GGG export of `1_0` with
+/// `4x4` sheets, and the game install of [`Poe2GameFiles::sample`], and returns its export config.
 pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, String> {
     let src = root.join("poe2_src");
     let tree_art_dir = root.join("poe2_tree_art/1_0");
@@ -207,14 +203,6 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
     for array in POE2_TREE_ARRAYS {
         let array_bytes = multi_slice_rgba_zst(4, 4, &POE2_ARRAY_COLORS);
         write_file(&src.join("TreeData/0_5").join(array), &array_bytes)?;
-    }
-    let dds_zst_4x4 = poe2_atlas_4x4();
-    for atlas in [
-        "Data/Skills/gem-icons_4_4_RGBA.dds.zst",
-        "Data/Skills/gem-backgrounds_4_4_RGBA.dds.zst",
-        "Assets/monster-categories_4_4_RGBA.dds.zst",
-    ] {
-        write_file(&src.join(atlas), &dds_zst_4x4)?;
     }
     for version in ["0_5", "1_0"] {
         write_png(
@@ -225,12 +213,16 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         )?;
     }
     write_png(&src.join("Assets/icon_helmet.png"), &sample_img_2x2())?;
+    // Upstream's copy of a UI image of the game: the export reads the game image instead.
+    write_png(&src.join("Assets/vaalitemicon.png"), &sample_img_2x2())?;
+    let install = write_poe2_install(&root.join("poe2_install"), &Poe2GameFiles::sample())?;
     let raw_json = root.join("raw_poe2.json");
     write_file(&raw_json, POE2_RAW_JSON.as_bytes())?;
     Ok(ExportAssetsConfig {
         game: Game::Poe2,
         pob_src: src,
         raw_json,
+        install: Some(install),
         tree_art: BTreeMap::from([("1_0".to_owned(), tree_art_dir)]),
         out_dir: root.join("out/assets/poe2"),
     })
@@ -247,11 +239,6 @@ pub(crate) fn multi_slice_rgba_zst(width: u32, height: u32, colors: &[[u8; 4]]) 
     }
     let slice_count = u32::try_from(colors.len()).unwrap_or(1);
     wrap_zstd_raw(&build_dx10_dds(width, height, 1, 28, slice_count, &payload))
-}
-
-pub(crate) fn poe2_atlas_4x4() -> Vec<u8> {
-    let rgba_4x4 = [20u8, 200, 40, 255].repeat(16);
-    wrap_zstd_raw(&build_dx10_dds(4, 4, 1, 28, 1, &rgba_4x4))
 }
 
 /// Returns `config` with its intermediate JSON replaced by `raw_text` in a new file.

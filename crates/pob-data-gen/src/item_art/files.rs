@@ -5,14 +5,11 @@ use std::path::Path;
 
 use pob_game_files::GameFiles;
 
-use super::dds_image::decode_dds_image;
 use super::manifest::ITEM_ART_DIR;
-use crate::assets::dds::RgbaImage;
+use crate::assets::game_files::read_texture;
 use crate::assets::parallel::par_try_map;
-use crate::assets::poe2_tree::write_lossy_webp;
+use crate::assets::poe2::tree::write_lossy_webp;
 
-/// A file that names another file holds `*` and the path. Follow at most this many links.
-const MAX_LINKS: usize = 4;
 const ART_ROOT: &str = "art/2ditems/";
 
 /// The file of each art path under `assets/{game}/` (for example
@@ -56,7 +53,7 @@ pub(super) fn write_art(
     }
     let unique_paths: Vec<(String, &str)> = by_file.into_iter().collect();
     let results = par_try_map(&unique_paths, |_, (_, path)| {
-        let Some(image) = read_art(files, path)? else {
+        let Some(image) = read_texture(files, path)? else {
             return Ok(None);
         };
         let file = art_file(path);
@@ -81,48 +78,9 @@ pub(super) fn write_art(
     Ok(written)
 }
 
-/// Reads and decodes one art file, or `None` if the game files do not hold it.
-fn read_art(files: &GameFiles, dds_path: &str) -> Result<Option<RgbaImage>, String> {
-    let mut path = dds_path.to_owned();
-    for _ in 0..=MAX_LINKS {
-        if !files.contains(&path) {
-            return Ok(None);
-        }
-        let data = files
-            .read(&path)
-            .map_err(|err| format!("failed to read {path}: {err}"))?;
-        match link_target(&data) {
-            Some(target) => path = target,
-            None => {
-                return decode_dds_image(&data)
-                    .map(Some)
-                    .map_err(|err| format!("failed to decode {path}: {err}"));
-            }
-        }
-    }
-    Err(format!("{dds_path} links more than {MAX_LINKS} times"))
-}
-
-/// The path that a link file (`*` and the path, in `UTF-8` or `UTF-16LE`) names.
-fn link_target(data: &[u8]) -> Option<String> {
-    let rest = data.strip_prefix(b"*")?;
-    let text = if rest.first() == Some(&0) {
-        let units: Vec<u16> = rest[1..]
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|unit| u16::from_le_bytes(*unit))
-            .collect();
-        String::from_utf16(&units).ok()?
-    } else {
-        String::from_utf8(rest.to_vec()).ok()?
-    };
-    Some(text.trim_end_matches('\0').trim().to_owned())
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{art_file, link_target};
+    use super::art_file;
 
     #[test]
     fn art_files_drop_the_item_art_folder() {
@@ -134,19 +92,5 @@ mod tests {
             art_file("Art/Other/Thing.dds"),
             "items/Art/Other/Thing.webp"
         );
-    }
-
-    #[test]
-    fn link_files_name_their_target() {
-        assert_eq!(
-            link_target(b"*Art/2DItems/Rings/IronRing.dds").as_deref(),
-            Some("Art/2DItems/Rings/IronRing.dds")
-        );
-        let utf16: Vec<u8> = "*Art/A.dds\0"
-            .encode_utf16()
-            .flat_map(u16::to_le_bytes)
-            .collect();
-        assert_eq!(link_target(&utf16).as_deref(), Some("Art/A.dds"));
-        assert_eq!(link_target(b"DDS "), None);
     }
 }

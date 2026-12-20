@@ -194,7 +194,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   that needs a damaged table fails and names the file.
 - **Committed game data**: The repository includes the exported data and art in `data/`. Builds,
   development runs, and packages use this copy. Re-export it during a data sync, which uses the
-  pinned upstream checkouts, Docker, and Lua. The full parity corpus stays in `pobrs-parity`.
+  pinned upstream checkouts, Docker, Lua, the PoE 2 game install, and GGG's tree exports (a network
+  download). The full parity corpus stays in `pobrs-parity`.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Item art from the game files**: `task export:game-files` reads the art of base items and
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
@@ -209,6 +210,11 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   holds the same files. PoE 2 trees before 1.0 keep the texture arrays of the upstream commit, and
   the PoE 2 connector art (`*_orbit_*.png`) is upstream's copy: upstream makes it from the game art
   with a GIMP script.
+- **PoE 2 UI art from the game files**: the PoE 2 asset export reads the gem icons, the gem hover
+  backgrounds, the monster category icons, and the UI images of upstream `src/Assets/` that the
+  game has (`Art/UIImages1.txt`) from the local install, which must be the pinned `client_build`.
+  The other images of `src/Assets/` (the slot icons, the jewel radius rings, and images that
+  upstream resized) and all PoE 1 UI art stay upstream's copies.
 
 ## Build Files
 

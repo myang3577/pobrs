@@ -1,17 +1,32 @@
-//! `PoE 2` gem, UI, and orbit art export, and the staging, swap, and hash of every export.
+//! `PoE 2` gem, UI, and orbit art export from a synthetic game install and upstream, and the
+//! staging, swap, and hash of every export.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
+use std::path::Path;
 
 use pob_data_gen::assets::dds::write_png;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 
 use crate::fixtures::{
-    POE2_RAW_JSON, exported_hash, multi_slice_rgba_zst, poe2_atlas_4x4, sample_img_2x2, solid_img,
-    with_raw_json, write_file, write_poe2_fixture,
+    GEM_COLOR, Poe2GameFiles, exported_hash, sample_img_2x2, solid_dds, solid_img, write_file,
+    write_poe2_fixture, write_poe2_install,
 };
 use crate::support::{fresh_temp_dir, read_png_rgba};
+
+/// `config` with a new game install of `game` in `<root>/<name>`.
+fn with_game(
+    config: &ExportAssetsConfig,
+    root: &Path,
+    name: &str,
+    game: &Poe2GameFiles,
+) -> Result<ExportAssetsConfig, String> {
+    Ok(ExportAssetsConfig {
+        install: Some(write_poe2_install(&root.join(name), game)?),
+        ..config.clone()
+    })
+}
 
 const ORBIT: &str = "CharacterOrbit0Normal";
 
@@ -34,13 +49,25 @@ fn exports_synthetic_poe2_assets() -> Result<(), String> {
     assert_eq!(summary.gem_icon_count, 1);
     assert_eq!(summary.gem_background_count, 1);
     let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
+    let icon = manifest
+        .gem_icons
+        .get("Art/gem.dds")
+        .ok_or("missing Art/gem.dds gem icon")?;
+    assert_eq!(icon.sheet, "gems/gem-icons_4_4.png");
+    // The `4x4` hover texture is downscaled by 4.
     let bg_rect = manifest
         .gem_backgrounds
         .get("ArcPlayer")
         .ok_or("missing ArcPlayer gem background")?;
+    assert_eq!(bg_rect.sheet, "gems/gem-backgrounds_4_4.png");
     assert_eq!((bg_rect.w, bg_rect.h), (1, 1));
     assert_eq!((bg_rect.orig_w, bg_rect.orig_h), (Some(4), Some(4)));
-    assert!(out.join("ui/monstercategory/beast.png").is_file());
+    // The UI image rectangle is inclusive: `0 0 1 1` is `2x2`. The test category is skipped.
+    assert_eq!(
+        read_png_rgba(&out.join("ui/monstercategory/beast.png"))?,
+        solid_img(2, 2, GEM_COLOR)
+    );
+    assert!(!out.join("ui/monstercategory/dnt_test.png").exists());
     // Exact and case-insensitive icon paths resolve to the exact `gem_icons` key.
     assert_eq!(
         manifest.skill_icons,
@@ -56,6 +83,53 @@ fn exports_synthetic_poe2_assets() -> Result<(), String> {
         assert_eq!(read_png_rgba(&out.join(orbit))?, sample_img_2x2());
     }
     assert!(!out.join("tree/1_0/orbits").exists());
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn ui_images_of_the_game_replace_the_upstream_copies() -> Result<(), String> {
+    let root = fresh_temp_dir("poe2-ui-files")?;
+    let config = write_poe2_fixture(&root)?;
+    let out = &config.out_dir;
+    export_assets(&config)?;
+    let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
+    // `vaalitemicon.png` is the `1 1 2 2` rectangle of the `4x4` UI texture, whose pixel `i` is
+    // `[i, 2i, 3i, 255]`.
+    let vaal = read_png_rgba(&out.join("ui/vaalitemicon.png"))?;
+    let expected: Vec<u8> = [5u8, 6, 9, 10]
+        .iter()
+        .flat_map(|&i| [i, 2 * i, 3 * i, 255])
+        .collect();
+    assert_eq!((vaal.width, vaal.height, vaal.pixels), (2, 2, expected));
+    // The game has no slot icons, so the export keeps the upstream copy.
+    assert_eq!(
+        read_png_rgba(&out.join("ui/icon_helmet.png"))?,
+        sample_img_2x2()
+    );
+    for key in ["vaalitemicon", "itemsheaderrareleft", "icon_helmet"] {
+        assert_eq!(
+            manifest.ui_icons.get(key),
+            Some(&format!("ui/{key}.png")),
+            "{key}"
+        );
+    }
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn poe2_export_needs_the_game_install() -> Result<(), String> {
+    let root = fresh_temp_dir("poe2-no-install")?;
+    let config = ExportAssetsConfig {
+        install: None,
+        ..write_poe2_fixture(&root)?
+    };
+    let err = export_assets(&config)
+        .err()
+        .ok_or("expected a missing install error")?;
+    assert!(err.contains("needs the game install"), "{err}");
+    assert!(!config.out_dir.exists());
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }
@@ -159,24 +233,23 @@ fn poe2_duplicate_atlas_keys_fail_without_touching_previous_output() -> Result<(
     let root = fresh_temp_dir("poe2-collision")?;
     let config = write_poe2_fixture(&root)?;
     export_assets(&config)?;
-    write_file(
-        &config
-            .pob_src
-            .join("Data/Skills/gem-icons_8_8_RGBA.dds.zst"),
-        &poe2_atlas_4x4(),
-    )?;
-    let colliding = POE2_RAW_JSON.replace(
-        r#""gem-icons_4_4_RGBA.dds.zst": { "Art/gem.dds": { "slice": 1 } },"#,
-        r#""gem-icons_4_4_RGBA.dds.zst": { "Art/gem.dds": { "slice": 1 } },
-           "gem-icons_8_8_RGBA.dds.zst": { "Art/gem.dds": { "slice": 1 } },"#,
-    );
-    let colliding = with_raw_json(&config, "raw_poe2_colliding.json", &colliding)?;
+    // A second `ArcPlayer` gem names an `8x8` texture, so the name is on two sheets.
+    let mut game = Poe2GameFiles::sample();
+    game.skill_gems
+        .push(("ArcPlayer".to_owned(), "Art/hover8.dds".to_owned()));
+    game.textures
+        .push(("Art/hover8.dds".to_owned(), solid_dds(8, 8, GEM_COLOR)));
+    let colliding = with_game(&config, &root, "install-colliding", &game)?;
     let err = export_assets(&colliding)
         .err()
         .ok_or("expected a collision error")?;
-    assert!(err.contains("sprite 'Art/gem.dds' collides"), "{err}");
+    assert!(err.contains("sprite 'ArcPlayer' collides"), "{err}");
     let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
-    assert_eq!(manifest.gem_icons.len(), 1, "previous export is intact");
+    assert_eq!(
+        manifest.gem_backgrounds.len(),
+        1,
+        "previous export is intact"
+    );
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }
@@ -186,28 +259,24 @@ fn poe2_parallel_multi_slice_export_is_deterministic() -> Result<(), String> {
     let root = fresh_temp_dir("poe2-parallel")?;
     let config = write_poe2_fixture(&root)?;
     let gem_colors: Vec<[u8; 4]> = (0..8u8).map(|i| [i * 30, 255 - i * 20, 40, 255]).collect();
-    write_file(
-        &config
-            .pob_src
-            .join("Data/Skills/gem-icons_4_4_RGBA.dds.zst"),
-        &multi_slice_rgba_zst(4, 4, &gem_colors),
-    )?;
-    let raw = POE2_RAW_JSON.replace(
-        r#""gem-icons_4_4_RGBA.dds.zst": { "Art/gem.dds": { "slice": 1 } },"#,
-        r#""gem-icons_4_4_RGBA.dds.zst": {
-             "Art/gem.dds": { "slice": 1 }, "Art/g4.dds": { "slice": 4 }, "Art/g8.dds": { "slice": 8 }
-           },"#,
-    );
-    let config = with_raw_json(&config, "raw_poe2_parallel.json", &raw)?;
+    let mut game = Poe2GameFiles::sample();
+    for (idx, color) in gem_colors.iter().enumerate() {
+        let icon = format!("Art/g{idx}.dds");
+        game.active_skills
+            .push((format!("Skill {idx}"), icon.clone()));
+        game.textures.push((icon, solid_dds(4, 4, *color)));
+    }
+    let config = with_game(&config, &root, "install-parallel", &game)?;
     export_assets(&config)?;
     let first_hash = exported_hash(&config.out_dir)?;
     let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
-    let g8 = manifest
+    assert_eq!(manifest.gem_icons.len(), 9);
+    let g7 = manifest
         .gem_icons
-        .get("Art/g8.dds")
-        .ok_or("missing Art/g8.dds")?;
-    let sheet = read_png_rgba(&config.out_dir.join(&g8.sheet))?;
-    let off = ((g8.y * sheet.width + g8.x) as usize) * 4;
+        .get("Art/g7.dds")
+        .ok_or("missing Art/g7.dds")?;
+    let sheet = read_png_rgba(&config.out_dir.join(&g7.sheet))?;
+    let off = ((g7.y * sheet.width + g7.x) as usize) * 4;
     assert_eq!(&sheet.pixels[off..off + 4], &gem_colors[7]);
 
     export_assets(&config)?;
@@ -217,23 +286,24 @@ fn poe2_parallel_multi_slice_export_is_deterministic() -> Result<(), String> {
 }
 
 #[test]
-fn poe2_parallel_export_reports_corrupt_atlas_without_clobbering() -> Result<(), String> {
+fn poe2_export_reports_a_corrupt_texture_without_clobbering() -> Result<(), String> {
     let root = fresh_temp_dir("poe2-corrupt")?;
     let config = write_poe2_fixture(&root)?;
     export_assets(&config)?;
     let prior_hash = exported_hash(&config.out_dir)?;
-    write_file(
-        &config
-            .pob_src
-            .join("Data/Skills/gem-backgrounds_4_4_RGBA.dds.zst"),
-        b"not valid zstd",
-    )?;
-    let err = export_assets(&config)
+    let mut game = Poe2GameFiles::sample();
+    for (path, bytes) in &mut game.textures {
+        if path == "Art/hover.dds" {
+            *bytes = b"not a DDS file".to_vec();
+        }
+    }
+    let corrupt = with_game(&config, &root, "install-corrupt", &game)?;
+    let err = export_assets(&corrupt)
         .err()
-        .ok_or("expected corrupt zstd failure")?;
+        .ok_or("expected a corrupt texture failure")?;
     assert!(
-        err.contains("gem-backgrounds_4_4_RGBA.dds.zst"),
-        "expected failing atlas path in error: {err}"
+        err.to_ascii_lowercase().contains("art/hover.dds"),
+        "expected the failing texture in the error: {err}"
     );
     assert_eq!(exported_hash(&config.out_dir)?, prior_hash);
     let _ = fs::remove_dir_all(&root);
@@ -244,11 +314,10 @@ fn poe2_parallel_export_reports_corrupt_atlas_without_clobbering() -> Result<(),
 fn poe2_duplicate_sheet_output_paths_are_rejected() -> Result<(), String> {
     let root = fresh_temp_dir("poe2-dup-png")?;
     let config = write_poe2_fixture(&root)?;
-    let colliding = POE2_RAW_JSON.replace(
-        r#""Beast": { "slice": 1, "rect": [0, 0, 2, 2] }"#,
-        r#""Beast": { "slice": 1, "rect": [0, 0, 2, 2] }, "beast": { "slice": 1, "rect": [0, 0, 2, 2] }"#,
-    );
-    let colliding = with_raw_json(&config, "raw_poe2_dup_png.json", &colliding)?;
+    let mut game = Poe2GameFiles::sample();
+    game.monster_categories
+        .push(("beast".to_owned(), "Art/UI/MonsterBeast".to_owned()));
+    let colliding = with_game(&config, &root, "install-dup-png", &game)?;
     let err = export_assets(&colliding)
         .err()
         .ok_or("expected duplicate sheet output path error")?;

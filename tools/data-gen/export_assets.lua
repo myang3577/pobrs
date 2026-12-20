@@ -200,11 +200,8 @@ if game == "poe1" then
 	local legion_data = dofile(pob_src .. "/TreeData/legion/tree-legion.lua")
 	file:write(',"legion_sprites":', encode_poe1_legion(legion_data))
 else
-	local skill_assets = dofile(pob_src .. "/Data/Skills/SkillAssets.lua")
-	local ui_assets = dofile(pob_src .. "/Data/Assets.lua")
+	-- The gem and monster category art comes from the game files, not from this file.
 	file:write(',"trees":', encode_trees(encode_poe2_tree))
-	file:write(',"skill_dds_coords":', encode_dds_coords_map(skill_assets.ddsCoords))
-	file:write(',"ui_dds_coords":', encode_dds_coords_map(ui_assets.ddsCoords))
 	file:write(',"skill_icons":', encode_poe2_skill_icons())
 end
 

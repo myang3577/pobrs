@@ -46147,883 +46147,883 @@
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 0,
       "y": 0,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ArcPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 177,
       "y": 0,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ArcticArmourPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 354,
       "y": 0,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ArmourBreakerPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 531,
       "y": 0,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "BarragePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 708,
       "y": 0,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "BoneCagePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1062,
       "y": 0,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "BoneOfferingPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1239,
       "y": 0,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "BoneshatterPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1416,
       "y": 0,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "BonestormPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1593,
       "y": 0,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ChargedStaffPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1770,
       "y": 0,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "CometPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 177,
       "y": 95,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ContagionPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 354,
       "y": 95,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "DarkEffigyPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 531,
       "y": 95,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "DespairPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 708,
       "y": 95,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "DetonateDeadPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 885,
       "y": 95,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "DetonatingArrowPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1062,
       "y": 95,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "EarthquakePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1416,
       "y": 95,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "EarthshatterPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1593,
       "y": 95,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ElectrocutingArrowPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1770,
       "y": 95,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "EscapeShotPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 177,
       "y": 190,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "EssenceDrainPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 354,
       "y": 190,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "FallingThunderPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 531,
       "y": 190,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "FireballPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 708,
       "y": 190,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "FirestormPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 885,
       "y": 190,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "FlameWallPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1239,
       "y": 190,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "FlameblastPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1062,
       "y": 190,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "FlickerStrikePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1416,
       "y": 190,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "FrostBombPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1770,
       "y": 190,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "FrostWallPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 0,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "FrostboltPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1593,
       "y": 190,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "FrozenLocusPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 177,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "GaleStrikePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1062,
       "y": 760,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "GasArrowPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 354,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "GlacialCascadePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 531,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "HeraldOfAshPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 708,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "HeraldOfThunderPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 885,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "HexblastPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1062,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "IceNovaPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1239,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "IceStrikePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1416,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "InfernalCryPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1593,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "KillingPalmPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1770,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "LeapSlamPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 0,
       "y": 380,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "LightningArrowPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 177,
       "y": 380,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "LightningConduitPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 354,
       "y": 380,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "LightningRodPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 531,
       "y": 380,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "LightningSpearPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 708,
       "y": 665,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "LightningWarpPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 708,
       "y": 380,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "MagmaBarrierPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 885,
       "y": 380,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ManaRemnantsPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 0,
       "y": 190,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ManaTempestPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1062,
       "y": 380,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "MetaBarrierInvocationPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 885,
       "y": 0,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "OrbOfStormsPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1239,
       "y": 380,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "PainOfferingPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1416,
       "y": 380,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "PerfectStrikePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1593,
       "y": 380,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "PlagueBearerPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1770,
       "y": 380,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "PoisonBurstArrowPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 0,
       "y": 475,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ProfaneRitualPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 354,
       "y": 475,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "RainOfArrowsPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 531,
       "y": 475,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "RaiseZombiePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 708,
       "y": 475,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ResonatingShieldPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 885,
       "y": 475,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "RollingSlamPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1239,
       "y": 95,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SeismicCryPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1062,
       "y": 475,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SerpentBearerPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1770,
       "y": 380,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ShatteringPalmPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1239,
       "y": 475,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ShieldChargePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1416,
       "y": 475,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ShockwaveTotemPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1593,
       "y": 475,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SiphoningStrikePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1770,
       "y": 475,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SnapPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 0,
       "y": 95,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SnipePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1416,
       "y": 570,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SnipersMarkPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1593,
       "y": 570,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SolarOrbPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1770,
       "y": 570,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SoulOfferingPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 177,
       "y": 475,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SparkPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 0,
       "y": 665,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SpiralVolleyPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 177,
       "y": 665,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "StaggeringPalmPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 354,
       "y": 665,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "StormcallerArrowPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 531,
       "y": 665,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SummonSkeletalArsonistsPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 0,
       "y": 570,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SummonSkeletalBrutesPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 177,
       "y": 570,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SummonSkeletalClericsPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 354,
       "y": 570,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SummonSkeletalFrostMagesPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 531,
       "y": 570,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SummonSkeletalReaversPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 708,
       "y": 570,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SummonSkeletalSnipersPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 885,
       "y": 570,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SummonSkeletalStormMagesPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1062,
       "y": 570,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SummonSkeletalWarriorsPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1239,
       "y": 570,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SunderPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 885,
       "y": 665,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "SuperchargedSlamPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1062,
       "y": 665,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "TempestBellPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1239,
       "y": 665,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "TempestFlurryPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1416,
       "y": 665,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "ToxicGrowthPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1593,
       "y": 665,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "UnearthPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 1770,
       "y": 665,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "UniqueHeraldOfAshPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 708,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "UniqueHeraldOfThunderPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 885,
       "y": 285,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "VineArrowPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 0,
       "y": 760,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "VolcanicFissurePlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 177,
       "y": 760,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "VolcanoPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 354,
       "y": 760,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "VulnerabilityPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 531,
       "y": 760,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "WaveOfFrostPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 708,
       "y": 760,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     },
     "WhirlingAssaultPlayer": {
       "sheet": "gems/gem-backgrounds_708_380.png",
       "x": 885,
       "y": 760,
-      "w": 174,
+      "w": 175,
       "h": 92,
-      "orig_w": 699,
-      "orig_h": 369
+      "orig_w": 700,
+      "orig_h": 370
     }
   },
   "skill_icons": {
@@ -47923,5 +47923,5 @@
     "WyvernFlameBreathPlayer": "Art/2DArt/SkillIcons/DruidFlameBreath.dds",
     "WyvernRendPlayer": "Art/2DArt/SkillIcons/DruidWyvernSwipe.dds"
   },
-  "export_hash": "8c5d9de386368638"
+  "export_hash": "c98c6cc29d00fb2b"
 }
