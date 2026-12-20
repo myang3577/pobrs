@@ -4,9 +4,10 @@
 use pob_data_gen::game_data::{
     GameDataBundle, LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex,
 };
-use pob_fixtures::write_timeless_table;
+use pob_fixtures::{DesktopFixture, write_timeless_table};
 use pob_poe1::calc::passive_tree_annotations;
 use std::fs;
+use std::ops::{Deref, DerefMut};
 
 use crate::{TestResult, data};
 
@@ -37,9 +38,29 @@ pub(super) fn legion_node(id: &str, lines: &[&str], stat: Option<(&str, u32)>) -
     }
 }
 
-/// Game data with test Legion passives, and Legion tables in the temporary directory `name` that
-/// change nothing. Notable 15 is the only indexed node.
-pub(super) fn timeless_data(name: &str) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+/// Game data with its timeless tables in a temporary directory, which the drop removes.
+pub(super) struct TimelessData {
+    bundle: GameDataBundle,
+    _tables: DesktopFixture,
+}
+
+impl Deref for TimelessData {
+    type Target = GameDataBundle;
+
+    fn deref(&self) -> &GameDataBundle {
+        &self.bundle
+    }
+}
+
+impl DerefMut for TimelessData {
+    fn deref_mut(&mut self) -> &mut GameDataBundle {
+        &mut self.bundle
+    }
+}
+
+/// Game data with test Legion passives, and Legion tables in a new temporary directory `name`
+/// that change nothing. Notable 15 is the only indexed node.
+pub(super) fn timeless_data(name: &str) -> Result<TimelessData, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     bundle.legion = LegionData {
         nodes: vec![
@@ -69,9 +90,8 @@ pub(super) fn timeless_data(name: &str) -> Result<GameDataBundle, Box<dyn std::e
         // Local id 0 substitutes with the first Legion passive, other ids stay.
         local_to_global: vec![vec![[0, 337]]; 6],
     };
-    let dir = std::env::temp_dir().join(format!("pobrs-timeless-{name}"));
-    fs::create_dir_all(&dir)?;
-    let bundle = bundle.with_timeless_dir(dir);
+    let tables = DesktopFixture::new(&format!("timeless_{name}"))?;
+    let bundle = bundle.with_timeless_dir(tables.root().to_path_buf());
     // No Legion passive has the id 255.
     for table in [
         "LethalPride",
@@ -83,7 +103,10 @@ pub(super) fn timeless_data(name: &str) -> Result<GameDataBundle, Box<dyn std::e
         write_table(&bundle, table, &[255; 8001])?;
     }
     write_table(&bundle, "GloriousVanity", &[0; VANITY_SEEDS + 2])?;
-    Ok(bundle)
+    Ok(TimelessData {
+        bundle,
+        _tables: tables,
+    })
 }
 
 pub(super) fn write_table(bundle: &GameDataBundle, name: &str, bytes: &[u8]) -> TestResult {
@@ -113,7 +136,7 @@ fn base(line_nodes: &'static [u32]) -> Result<(f64, f64, f64), Box<dyn std::erro
 fn conquered_keystone_is_replaced() -> TestResult {
     let nodes = &[1, 10, 21];
     let (str_base, ..) = base(nodes)?;
-    let out = scenario(LETHAL_PRIDE, nodes).run_with(&timeless_data("keystone")?)?;
+    let out = scenario(LETHAL_PRIDE, nodes).run_with(&*timeless_data("keystone")?)?;
     // The keystone gives +1 Strength. Kaom's keystone gives +50.
     assert_eq!(out.stat("Str") - str_base, 49.0);
     Ok(())
@@ -123,12 +146,12 @@ fn conquered_keystone_is_replaced() -> TestResult {
 fn normal_node_gets_attributes() -> TestResult {
     let nodes = &[1, 10, 11, 13];
     let (str_base, dex_base, _) = base(nodes)?;
-    let out = scenario(LETHAL_PRIDE, nodes).run_with(&timeless_data("small")?)?;
+    let out = scenario(LETHAL_PRIDE, nodes).run_with(&*timeless_data("small")?)?;
     // Karui passives get +4 Strength each. Maraketh would give Dexterity.
     assert_eq!(out.stat("Str") - str_base, 8.0);
     assert_eq!(out.stat("Dex") - dex_base, 0.0);
     let line = "Denoted service of 10005 dekhara in the akhara of Asenath";
-    let out = scenario(line, nodes).run_with(&timeless_data("small")?)?;
+    let out = scenario(line, nodes).run_with(&*timeless_data("small")?)?;
     assert_eq!(out.stat("Dex") - dex_base, 8.0);
     Ok(())
 }
@@ -137,7 +160,7 @@ fn normal_node_gets_attributes() -> TestResult {
 /// temporary directory `name`.
 fn assert_unconquered(name: &str, nodes: &'static [u32]) -> TestResult {
     let (str_base, ..) = base(nodes)?;
-    let out = scenario(LETHAL_PRIDE, nodes).run_with(&timeless_data(name)?)?;
+    let out = scenario(LETHAL_PRIDE, nodes).run_with(&*timeless_data(name)?)?;
     assert_eq!(out.stat("Str"), str_base);
     Ok(())
 }
@@ -195,7 +218,7 @@ fn elegant_hubris_blanks_small_passives() -> TestResult {
     let nodes = &[1, 10, 11, 12, 13, 14];
     let (str_base, dex_base, _) = base(nodes)?;
     let line = "Remembrancing 2000 songworthy deeds by the line of Cadiro";
-    let out = scenario(line, nodes).run_with(&timeless_data("hubris-small")?)?;
+    let out = scenario(line, nodes).run_with(&*timeless_data("hubris-small")?)?;
     // Nodes 11 and 12 are inside the large radius, node 13 too. Node 14 is outside.
     assert_eq!(out.stat("Str") - str_base, -30.0);
     assert_eq!(out.stat("Dex") - dex_base, -10.0);
@@ -206,7 +229,7 @@ fn elegant_hubris_blanks_small_passives() -> TestResult {
 fn militant_faith_gives_devotion() -> TestResult {
     let nodes = &[1, 10, 11];
     let line = "Carved to glorify 2000 new faithful converted by high templar Venarius";
-    let out = scenario(line, nodes).run_with(&timeless_data("faith")?)?;
+    let out = scenario(line, nodes).run_with(&*timeless_data("faith")?)?;
     assert_eq!(out.stat("Devotion"), 5.0);
     Ok(())
 }
@@ -216,7 +239,7 @@ fn radius_functions_skip_the_conquered_nodes() -> TestResult {
     let line = "Carved to glorify 2000 new faithful converted by high templar Venarius\n\
                 Allocated Small Passive Skills in Radius grant nothing\n\
                 Grants all bonuses of Unallocated Small Passive Skills in Radius";
-    let out = scenario(line, &[1, 10, 11]).run_with(&timeless_data("faith-radius")?)?;
+    let out = scenario(line, &[1, 10, 11]).run_with(&*timeless_data("faith-radius")?)?;
     // Allocated node 11 keeps its +5 Devotion. The jewel also grants the conquered stats of the
     // seven unallocated small passives (12, 13, 16, 17, 18, 23, and 24) in radius.
     assert_eq!(out.stat("Devotion"), 5.0 * 8.0);
@@ -233,7 +256,7 @@ const VANITY_SIZES: usize = 2 * VANITY_SEEDS;
 
 /// Test data for Might and Legacy of the Vaal: additions 1 and 22 roll Intelligence, addition 2
 /// rolls Strength. Seed 105 of Glorious Vanity is the one the tests fill in.
-pub(super) fn vaal_data(dir: &str) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+pub(super) fn vaal_data(dir: &str) -> Result<TimelessData, Box<dyn std::error::Error>> {
     let mut bundle = timeless_data(dir)?;
     let rolled = |id: usize, line: &str| legion_node(&format!("add_{id}"), &[line], Some(("k", 0)));
     bundle.legion.nodes.extend([
@@ -324,7 +347,7 @@ fn heroic_tragedy_small_passives_give_increased_ward() -> TestResult {
     let line = "Commissioned 2000 coins to commemorate Vorana";
     let ward_base = scenario("", nodes).run()?.stat("Ward");
     assert_eq!(ward_base, 100.0);
-    let out = scenario(line, nodes).run_with(&timeless_data("tragedy")?)?;
+    let out = scenario(line, nodes).run_with(&*timeless_data("tragedy")?)?;
     // The node is not an attribute node, so it gets the large 2% bonus.
     assert_eq!(out.stat("Ward"), 102.0);
     Ok(())
@@ -415,7 +438,7 @@ fn a_tattoo_that_a_timeless_jewel_replaces_does_not_count() -> TestResult {
         .dir()
         .ok_or("no timeless directory")?
         .to_path_buf();
-    let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&*bundle)?)?;
     let bundle = bundle.with_timeless_dir(dir);
     // Glorious Vanity replaces small node 13 (`CalcSetup.lua:749`, `PassiveSpec:ReplaceNode`).
     write_vanity(&bundle, &[0, 0], &[0, 15])?;

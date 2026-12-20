@@ -10,7 +10,7 @@ fn seeds(result: &TimelessSeedSearchResult) -> Vec<u32> {
 
 #[test]
 fn total_minimum_weight_leaves_out_the_seeds_that_score_less() -> TestResult {
-    let state = finder_state("total-minimum")?;
+    let (state, _tables) = finder_state("total-minimum")?;
     let at_least = |weight: f64| TimelessSeedSearchRequest {
         total_minimum_weight: Some(weight),
         ..request(vec![filter("karui_notable_strength", 0.0)], false)

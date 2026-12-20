@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn applied_seed_has_both_selected_devotion_modifiers() -> TestResult {
-        let mut state = finder_state("faith-mods")?;
+        let (mut state, _tables) = finder_state("faith-mods")?;
         for socket_jewel in [false, true] {
             let applied = state.apply_timeless_seed(&ApplyTimelessSeedRequest {
                 jewel_type: 4,

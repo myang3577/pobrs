@@ -123,7 +123,7 @@ fn timeless_jewel_lists_replaced_and_added_stats() -> TestResult {
         ..Scenario::default()
     }
     .doc()?;
-    let annotations = passive_tree_annotations(&doc, &tree()?, &timeless_data("annotations")?)?;
+    let annotations = passive_tree_annotations(&doc, &tree()?, &*timeless_data("annotations")?)?;
     let by_id = |id: u32| {
         annotations
             .timeless_nodes
@@ -250,7 +250,7 @@ fn timeless_annotations(
     Ok(passive_tree_annotations(
         &scenario.doc()?,
         &tree()?,
-        &timeless_data(name)?,
+        &*timeless_data(name)?,
     )?)
 }
 

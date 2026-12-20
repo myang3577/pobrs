@@ -9,7 +9,7 @@ use pob_poe1::calc::{Poe1CalcOutput, calculate_build, passive_tree_annotations};
 use crate::TestResult;
 
 use super::radius_jewels::{Scenario, tree};
-use super::timeless_jewels::{assert_table_error, timeless_data, write_table};
+use super::timeless_jewels::{TimelessData, assert_table_error, timeless_data, write_table};
 
 const TECROD: &str = "Subjugating 100 souls in the thrall of Tecrod";
 const ZORATH: &str = "Binding 100 souls to phylacteries to sustain Zorath";
@@ -17,7 +17,7 @@ const ZORATH: &str = "Binding 100 souls to phylacteries to sustain Zorath";
 /// Test data with the local ids of every jewel type: 0 is the Intelligence substitute, 1 the
 /// `+50 to Strength` keystone, 2 the `+1 to Dexterity` addition, and 3 the `+9 to Intelligence`
 /// addition.
-fn abyss_data(dir: &str) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+fn abyss_data(dir: &str) -> Result<TimelessData, Box<dyn std::error::Error>> {
     let mut bundle = timeless_data(dir)?;
     bundle.timeless_index.local_to_global = vec![vec![[0, 337], [1, 338], [2, 0], [3, 1]]; 11];
     Ok(bundle)
