@@ -106,7 +106,8 @@ fn mastery_effect_mods(
 }
 
 /// The skills of the `ExtraSkill` and `ExtraSupport` modifiers of the stat lines of a node
-/// (`PassiveTreeView.lua:1640-1660`). The level is 1 when the modifier has none.
+/// (`PassiveTreeView.lua:1640-1660`) or of an item (`ItemsTab.lua:4790-4826`). The level is 1 when
+/// the modifier has none.
 #[must_use]
 pub fn node_granted_skills(data: &GameDataBundle, stats: &[String]) -> Vec<NodeGrantedSkill> {
     parse_stats_strings(stats, "Tree")
@@ -117,9 +118,9 @@ pub fn node_granted_skills(data: &GameDataBundle, stats: &[String]) -> Vec<NodeG
             };
             let skill = match m.name.as_str() {
                 "ExtraSkill" => entry_skill(data, fields)?,
-                "ExtraSupport" => match fields.get("name")? {
-                    ModValue::Text(name) => *support_effects(data, name).first()?,
-                    _ => return None,
+                "ExtraSupport" => match fields.get("name") {
+                    Some(ModValue::Text(name)) => *support_effects(data, name).first()?,
+                    _ => entry_skill(data, fields)?,
                 },
                 _ => return None,
             };

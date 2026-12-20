@@ -6,6 +6,7 @@ use std::collections::HashSet;
 
 use pob_core::build_xml::TreeSpec;
 use pob_core::mod_db::{Mod, ModType, ModValue, StoreState};
+use pob_core::tree_annotations::{RadiusAttributes, attribute_total};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::jewel_radius::{TreeGeometry, jewel_ring};
@@ -18,15 +19,35 @@ use crate::item::ParsedItem;
 /// Attributes in radius that a threshold jewel needs.
 const THRESHOLD: f64 = 40.0;
 
+/// Attributes that a radius function counts (`data.Str`, `data.Dex`, `data.Int`).
+const ATTRIBUTES: [&str; 3] = ["Str", "Dex", "Int"];
+
 /// One radius function of a jewel socketed in the tree.
 struct Entry {
     func: Func,
+    socket: u32,
     source: String,
     nodes: HashSet<u32>,
     /// Sum of the counted attribute (`data[stat]`).
     total: f64,
     /// Modifiers collected by "grants all bonuses" jewels (`data.modList`).
     bonuses: Vec<Mod>,
+    /// The attributes that the function counts, by [`ATTRIBUTES`].
+    attributes: [Option<f64>; 3],
+}
+
+impl Entry {
+    fn new(func: Func, socket: u32, nodes: HashSet<u32>) -> Self {
+        Self {
+            func,
+            socket,
+            source: format!("Tree:{socket}"),
+            nodes,
+            total: 0.0,
+            bonuses: Vec::new(),
+            attributes: [None; 3],
+        }
+    }
 }
 
 /// Radius functions of all jewels in the tree.
@@ -49,22 +70,22 @@ impl RadiusJewels {
         let granted = granted_lines(tree, spec, granted_nodes);
         for &(socket, parsed) in jewels {
             let lines = gear::active_item_lines(parsed);
-            let funcs = parse_lines(&lines);
+            let mut funcs = parse_lines(&lines);
+            if funcs.is_empty() {
+                funcs.push(Func::Tally);
+            }
             if let Some(ring) = parsed
                 .jewel_radius_label
                 .as_deref()
-                .filter(|_| !funcs.is_empty())
                 .and_then(|label| jewel_ring(tree, label, &lines))
             {
                 let geometry = geometry.get_or_init(|| TreeGeometry::new(tree));
                 let nodes = geometry.nodes_in_radius(tree, socket, ring);
-                entries.extend(funcs.into_iter().map(|func| Entry {
-                    func,
-                    source: format!("Tree:{socket}"),
-                    nodes: nodes.clone(),
-                    total: 0.0,
-                    bonuses: Vec::new(),
-                }));
+                entries.extend(
+                    funcs
+                        .into_iter()
+                        .map(|func| Entry::new(func, socket, nodes.clone())),
+                );
             }
             if parsed.rarity.is_unique() {
                 continue;
@@ -73,13 +94,7 @@ impl RadiusJewels {
                 let geometry = geometry.get_or_init(|| TreeGeometry::new(tree));
                 let nodes = jewel_ring(tree, label, &[])
                     .map_or_default(|ring| geometry.nodes_in_radius(tree, socket, ring));
-                entries.push(Entry {
-                    func: func.clone(),
-                    source: format!("Tree:{socket}"),
-                    nodes,
-                    total: 0.0,
-                    bonuses: Vec::new(),
-                });
+                entries.push(Entry::new(func.clone(), socket, nodes));
             }
         }
         Self { entries }
@@ -190,6 +205,22 @@ impl RadiusJewels {
         out
     }
 
+    /// The attributes that the jewel of each socket counts. The last function of a socket wins, as
+    /// upstream keeps one `jewelRadiusData` for each socket.
+    pub(in crate::calc::setup) fn attributes(&self) -> Vec<RadiusAttributes> {
+        let mut out: Vec<RadiusAttributes> = Vec::new();
+        for entry in &self.entries {
+            out.retain(|known| known.socket_id != entry.socket);
+            out.push(RadiusAttributes {
+                socket_id: entry.socket,
+                values: entry.attributes,
+            });
+        }
+        out.retain(|socket| socket.values.iter().flatten().any(|value| *value != 0.0));
+        out.sort_by_key(|socket| socket.socket_id);
+        out
+    }
+
     /// Returns the modifiers that the jewels add after all nodes were counted.
     pub(in crate::calc::setup) fn finish(self) -> Vec<Mod> {
         let mut mods = Vec::new();
@@ -211,6 +242,18 @@ impl RadiusJewels {
 
 impl Entry {
     fn count_node(&mut self, kind: NodeKind, mods: &[Mod]) {
+        let counts = |name: &str| match &self.func {
+            Func::PerStat(per) => per.stats.contains(&name),
+            Func::Threshold { attributes, .. } => attributes.contains(name),
+            Func::Tally => true,
+            _ => false,
+        };
+        for (index, name) in ATTRIBUTES.into_iter().enumerate() {
+            if counts(name) {
+                let value = self.attributes[index].unwrap_or(0.0) + attribute_total(mods, name);
+                self.attributes[index] = Some(value);
+            }
+        }
         match &self.func {
             Func::PerStat(per) => {
                 let stats = per.stats.iter();

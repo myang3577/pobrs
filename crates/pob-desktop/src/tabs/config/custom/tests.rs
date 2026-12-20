@@ -31,12 +31,9 @@ fn titles(session: &BuildSession) -> Result<Vec<String>, Box<dyn std::error::Err
 #[test]
 fn a_send_for_another_config_set_changes_nothing() -> TestResult {
     let fixture = DesktopFixture::new("config_custom_send")?;
-    let session = Sessions::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    )
-    .open(SessionKind::Window, Game::Poe1)
-    .1;
+    let session = Sessions::new(fixture.root(), pob_session::assets::AssetStore::default())
+        .open(SessionKind::Window, Game::Poe1)
+        .1;
     session.import_build(TWO_SETS_XML)?;
     session.set_active_config_set(2)?;
 

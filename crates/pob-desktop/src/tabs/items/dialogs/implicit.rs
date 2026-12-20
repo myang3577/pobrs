@@ -24,8 +24,8 @@ use super::{
     preview_card, sort_options, start_mod_dialog, text_field_row,
 };
 use crate::session::SessionController;
-use crate::tabs::items::choice::Choice;
 use crate::tabs::items::hover::tagged;
+use crate::tabs::items::select::choice::Choice;
 use crate::widgets::item_card::{ItemPreview, PreviewTarget};
 
 /// The drop-downs and the text field of the dialog.

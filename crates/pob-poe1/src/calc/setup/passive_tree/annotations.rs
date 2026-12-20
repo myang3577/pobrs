@@ -92,6 +92,7 @@ pub fn passive_tree_annotations(
             (&conquests, data),
         ),
         unconnected_nodes: jewel_unconnected_nodes(&items, tree, geometry),
+        radius_attributes: radius.attributes(),
     })
 }
 

@@ -1,9 +1,13 @@
 //! GPUI interaction tests for `BuildsModal`, `SaveAsModal`, XML file prompts, unnamed build
 //! quick-save (`Ctrl/Cmd+S`), and guarded unnamed-build saving (`UnsavedChanges` / `SaveAndClose`).
 
+mod keys;
+mod user_folder;
+
 use gpui::{ClipboardItem, Entity, Modifiers, TestAppContext, VisualTestContext};
 use pob_build::SavedKind;
 use pob_desktop::actions::Save;
+use pob_desktop::dialogs::builds::BuildsModal;
 use pob_desktop::dialogs::builds::rules::SelectedRow;
 use pob_desktop::{DesktopApp, SessionController};
 
@@ -39,7 +43,7 @@ pub(crate) fn save_library(
 fn expect_builds_modal(
     app: &Entity<DesktopApp>,
     visual: &mut VisualTestContext,
-) -> Option<Entity<pob_desktop::dialogs::builds::BuildsModal>> {
+) -> Option<Entity<BuildsModal>> {
     visual.run_until_parked();
     assert!(app.read_with(visual, |a, _| a.is_builds_open()));
     let modal = app.read_with(visual, |a, _| a.builds_modal());
@@ -47,10 +51,29 @@ fn expect_builds_modal(
     modal
 }
 
+/// The paths of the rows that the list shows.
+pub(crate) fn visible_paths(
+    modal: &Entity<BuildsModal>,
+    visual: &VisualTestContext,
+) -> Vec<String> {
+    modal.read_with(visual, |m, _| {
+        m.visible_rows().into_iter().map(|row| row.path).collect()
+    })
+}
+
+/// `key` with the secondary modifier of the platform: Cmd on macOS, Ctrl elsewhere.
+pub(crate) fn secondary_key(key: &str) -> String {
+    if cfg!(target_os = "macos") {
+        format!("cmd-{key}")
+    } else {
+        format!("ctrl-{key}")
+    }
+}
+
 pub(crate) fn open_builds_modal(
     app: &Entity<DesktopApp>,
     visual: &mut VisualTestContext,
-) -> Option<Entity<pob_desktop::dialogs::builds::BuildsModal>> {
+) -> Option<Entity<BuildsModal>> {
     app.update_in(visual, |a, window, cx| {
         a.open_builds_dialog(None, window, cx);
     });
@@ -111,19 +134,14 @@ fn builds_dialog_folders_search_and_active_rename_work(cx: &mut TestAppContext) 
     // Typing a different name switches the submit button to "Save As".
     modal.update(visual, |m, cx| m.set_save_name("Uber2", cx));
     assert_eq!(
-        modal.read_with(
-            visual,
-            pob_desktop::dialogs::builds::BuildsModal::save_button_label
-        ),
+        modal.read_with(visual, BuildsModal::save_button_label),
         "Save As"
     );
 
     // Navigate to root -> Boss/Uber hidden until recursive search finds it.
     modal.update(visual, |m, cx| m.navigate_breadcrumb(String::new(), cx));
     modal.update(visual, |m, cx| m.set_search("uber", cx));
-    let found: Vec<String> = modal.read_with(visual, |m, _| {
-        m.visible_rows().into_iter().map(|r| r.path).collect()
-    });
+    let found = visible_paths(&modal, visual);
     assert_eq!(found, vec!["Boss/Uber"]);
 
     // Rename active build; active_build_name follows and remains clean.
@@ -221,10 +239,7 @@ fn builds_dialog_clipboard_and_folder_delete_rules_work(cx: &mut TestAppContext)
         modal.read_with(visual, |m, _| m.pending_label()),
         Some("Confirm Folder Delete")
     );
-    modal.update_in(
-        visual,
-        pob_desktop::dialogs::builds::BuildsModal::submit_pending,
-    );
+    modal.update_in(visual, BuildsModal::submit_pending);
     visual.run_until_parked();
     assert_eq!(active_build_name(&session, visual), None);
     assert!(session.read_with(visual, |s, _| s.is_dirty()));
@@ -267,20 +282,13 @@ fn paste_in_builds_search_types_text_and_keeps_the_cut_build(cx: &mut TestAppCon
     };
     visual.simulate_click(search.center(), Modifiers::default());
     visual.write_to_clipboard(ClipboardItem::new_string("Pinnacle".to_owned()));
-    let paste = if cfg!(target_os = "macos") {
-        "cmd-v"
-    } else {
-        "ctrl-v"
-    };
-    visual.simulate_keystrokes(paste);
+    visual.simulate_keystrokes(&secondary_key("v"));
     visual.run_until_parked();
 
     // The text field takes the paste, so the cut build stays in the root folder, and the search
     // hides the folder.
     modal.update(visual, |m, cx| m.navigate_breadcrumb(String::new(), cx));
-    let paths: Vec<String> = modal.read_with(visual, |m, _| {
-        m.visible_rows().into_iter().map(|row| row.path).collect()
-    });
+    let paths = visible_paths(&modal, visual);
     assert_eq!(paths, vec!["Pinnacle".to_owned()]);
 }
 
@@ -370,10 +378,7 @@ fn xml_file_export_import_and_dirty_guard_reopen_builds_with_banner(cx: &mut Tes
     };
 
     let save_path = xml_path.clone();
-    modal.update(
-        visual,
-        pob_desktop::dialogs::builds::BuildsModal::save_xml_file,
-    );
+    modal.update(visual, BuildsModal::save_xml_file);
     visual.simulate_new_path_selection(move |_| Some(save_path.clone()));
     visual.run_until_parked();
     assert!(xml_path.exists());
@@ -384,10 +389,7 @@ fn xml_file_export_import_and_dirty_guard_reopen_builds_with_banner(cx: &mut Tes
     assert!(session.read_with(visual, |s, _| s.is_dirty()));
 
     let open_path = xml_path.clone();
-    modal.update(
-        visual,
-        pob_desktop::dialogs::builds::BuildsModal::open_xml_file,
-    );
+    modal.update(visual, BuildsModal::open_xml_file);
     visual.simulate_path_prompt_response(move |_| Some(vec![open_path.clone()]));
     visual.run_until_parked();
     assert!(!app.read_with(visual, |a, _| a.is_builds_open()));

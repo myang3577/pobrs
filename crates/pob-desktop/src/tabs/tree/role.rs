@@ -268,7 +268,7 @@ impl TreeTab {
             .and_then(|id| build.jewel_items.iter().find(|item| item.id == id));
         jewel.map_or(ComparedSocketState::Empty, |item| {
             let card = build.item_cards.get(&item.id).cloned();
-            ComparedSocketState::Jewel((item.clone(), card))
+            ComparedSocketState::Jewel(Box::new((item.clone(), card)))
         })
     }
 }

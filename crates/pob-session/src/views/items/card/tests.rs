@@ -1,4 +1,5 @@
 use pob_core::item::card::{CardLine, CardLineKind, CardProperty, CardSection, ItemCard};
+use pob_core::item::requirements::{CardRequirements, RequirementPart};
 use pob_core::item::usage::CardUsageLine;
 
 use super::{ItemArtRarity, ItemDisplay, ItemRarity, item_modifier_text, item_rarity};
@@ -13,6 +14,13 @@ fn parse(raw: &str) -> ItemDisplay {
 
 fn texts(mods: &[super::DisplayMod]) -> Vec<&str> {
     mods.iter().map(|m| m.text.as_str()).collect()
+}
+
+pub(super) fn requirements(item: &ItemDisplay) -> Vec<String> {
+    item.requirements
+        .iter()
+        .map(RequirementPart::shown)
+        .collect()
 }
 
 fn properties(item: &ItemDisplay) -> Vec<(&str, &str)> {
@@ -56,7 +64,7 @@ fn keeps_properties_and_requirements_and_hides_internal_lines() {
         properties(&item),
         [("Item Level", "84"), ("Quality", "+20%")]
     );
-    assert_eq!(item.requirements, ["Level 60"]);
+    assert_eq!(requirements(&item), ["Level 60"]);
     assert_eq!(item.flags, ["Corrupted"]);
     assert!(!format!("{item:?}").contains("abc123"));
 }
@@ -104,7 +112,7 @@ fn reads_the_game_copy_style_with_separators_and_marker_suffixes() {
          Requires Level 60, 50 Int\n--------\n+10 to Strength (implicit)\n--------\n\
          +50 to maximum Life\n+12% to Fire Resistance (crafted)",
     );
-    assert_eq!(item.requirements, ["Level 60", "50 Int"]);
+    assert_eq!(requirements(&item), ["Level 60", "50 Int"]);
     assert_eq!(texts(&item.implicits), ["+10 to Strength"]);
     let kinds: Vec<_> = item.explicits.iter().map(|m| m.kind).collect();
     assert_eq!(kinds, [CardLineKind::Explicit, CardLineKind::Crafted]);
@@ -218,7 +226,7 @@ fn lists_the_modifier_text_of_all_variants() {
     assert_eq!(item_modifier_text(raw), "+1 Old\n+2 New");
 }
 
-const CARD_RAW: &str = "Rarity: RARE\nDoom Edge\nCorsair Sword\nQuality: 20\n\
+pub(super) const CARD_RAW: &str = "Rarity: RARE\nDoom Edge\nCorsair Sword\nQuality: 20\n\
 Physical Damage: 1-2\nSockets: R-R\nLevelReq: 5\nImplicits: 0\n\
 Adds (5-10) to (20-30) Physical Damage\nUnknown effect";
 
@@ -234,7 +242,7 @@ fn card_line(text: &str, range_text: &str, source: Option<usize>) -> CardLine {
     }
 }
 
-fn computed_card() -> ItemCard {
+pub(super) fn computed_card() -> ItemCard {
     ItemCard {
         properties: vec![
             CardProperty {
@@ -252,7 +260,12 @@ fn computed_card() -> ItemCard {
             text: "Consumes 11 of 55 Charges on use".to_owned(),
             modified: true,
         }],
-        requirements: vec!["Level 58".to_owned(), "81 Str".to_owned()],
+        requirements: CardRequirements {
+            level: 58,
+            attributes: [81.0, 0.0, 0.0],
+            base_attributes: [81.0, 0.0, 0.0],
+            class_attribute: 14.0,
+        },
         lines: vec![
             card_line(
                 "Adds 7 to 26 Physical Damage",
@@ -269,6 +282,7 @@ fn computed_card() -> ItemCard {
             },
         ],
         jewel_sockets: 0,
+        ..ItemCard::default()
     }
 }
 
@@ -286,7 +300,7 @@ fn shows_computed_numbers_and_rolled_values_of_an_item_of_the_build() {
         ]
     );
     assert!(!item.properties[2].modified);
-    assert_eq!(item.requirements, ["Level 58", "81 Str"]);
+    assert_eq!(requirements(&item), ["Level 58", "81 Str"]);
     assert_eq!(item.usage[0].text, "Consumes 11 of 55 Charges on use");
     assert_eq!(item.explicits[0].text, "Adds 7 to 26 Physical Damage");
     assert!(!item.explicits[1].supported);

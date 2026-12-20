@@ -166,10 +166,7 @@ fn open_calcs<'a>(
     cx: &'a mut TestAppContext,
 ) -> Result<Shell<'a>, Box<dyn std::error::Error>> {
     let data = write_spell_data(fixture)?;
-    let sessions = Sessions::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    );
+    let sessions = Sessions::new(fixture.root(), pob_session::assets::AssetStore::default());
     sessions.load_game_data(&Ok(data));
     let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
     let loaded_games = session.status()?.session_status.loaded_games;

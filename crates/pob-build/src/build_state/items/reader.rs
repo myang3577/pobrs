@@ -13,8 +13,8 @@ use super::controls::{
 use super::craft::{ItemCraftState, craft_state_of};
 use super::new_raw_item;
 use super::pool::compatible_item_slots;
-use crate::BuildError;
 use crate::build_state::BuildState;
+use crate::{BuildError, GameData};
 
 /// Reads the metadata of items of one game. It builds the `PoE` 1 item base table once, so
 /// reading many items does not build it again for each item.
@@ -72,15 +72,18 @@ impl<'a> ItemReader<'a> {
         craft_state_of(raw, self)
     }
 
-    /// Computed card content of `raw` for a character of `level`. `None` when the constants are
-    /// not of the game of the reader or no game data is loaded.
+    /// Computed card content of `raw` for a character of `level`. `None` when `game_data` is not
+    /// of the game of the reader or no game data is loaded.
     #[must_use]
-    pub fn card(&self, raw: &RawItem, constants: &GameConstants, level: u32) -> Option<ItemCard> {
+    pub fn card(&self, raw: &RawItem, game_data: &GameData, level: u32) -> Option<ItemCard> {
         let data = self.data?;
-        match (self.game, constants) {
-            (Game::Poe1, GameConstants::Poe1(_)) => {
-                Some(pob_poe1::calc::item_card(raw, data, &self.poe1_options))
-            }
+        match (self.game, &game_data.constants) {
+            (Game::Poe1, GameConstants::Poe1(_)) => Some(pob_poe1::calc::item_card(
+                raw,
+                data,
+                &self.poe1_options,
+                &game_data.tree,
+            )),
             (Game::Poe2, GameConstants::Poe2(constants)) => {
                 Some(pob_poe2::calc::item_card(raw, data, constants, level))
             }
@@ -96,7 +99,8 @@ impl<'a> ItemReader<'a> {
 }
 
 impl BuildState {
-    /// Computed card content of item text for the active build.
+    /// Computed card content of item text for the active build, with what the last calculation of
+    /// the build gives it.
     ///
     /// # Errors
     ///
@@ -105,12 +109,15 @@ impl BuildState {
         let doc = self.active_build_ref()?;
         let not_loaded = || BuildError::GameDataNotLoaded(doc.game);
         let game_data = self.game_data(doc.game).ok_or_else(not_loaded)?;
-        ItemReader::new(doc.game, Some(&game_data.data))
-            .card(
-                &new_raw_item(0, raw_text),
-                &game_data.constants,
-                doc.meta.level,
-            )
-            .ok_or_else(not_loaded)
+        let mut card = ItemReader::new(doc.game, Some(&game_data.data))
+            .card(&new_raw_item(0, raw_text), game_data, doc.meta.level)
+            .ok_or_else(not_loaded)?;
+        if let Some(context) = self
+            .cached_active_output_arc()
+            .and_then(|output| output.item_card.clone())
+        {
+            context.apply(&mut card);
+        }
+        Ok(card)
     }
 }

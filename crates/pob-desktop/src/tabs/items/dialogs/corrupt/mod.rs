@@ -24,7 +24,8 @@ use super::{
     dialog_error, dialog_select, footer_button, item_modal, preview_card, start_mod_dialog,
 };
 use crate::session::SessionController;
-use crate::tabs::items::choice::Choice;
+use crate::tabs::items::select::choice::Choice;
+use crate::tabs::items::select::option_tooltips::OptionTooltips;
 use crate::widgets::item_card::{ItemPreview, PreviewTarget};
 
 /// A Roll Ranges slider of an explicit modifier.
@@ -46,8 +47,8 @@ pub struct CorruptDialog {
     roll_values: HashMap<usize, f64>,
     source: Choice<String>,
     sort: Choice<String>,
-    /// The drop-down of each implicit slot.
-    slots: Vec<(Choice<String>, Subscription)>,
+    /// The drop-down of each implicit slot, with the tooltips of its options.
+    slots: Vec<(Choice<String>, Subscription, OptionTooltips)>,
     rolls: Vec<RollSlider>,
     ranking: ModRanking<Self>,
     /// The request whose item text the card shows, and the build revision of the text.

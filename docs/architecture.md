@@ -25,6 +25,7 @@ flowchart TD
     DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
     DESKTOP --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
     SESSION --> APP["crates/pob-build (build facade for both games)"]
+    TRADE["crates/pob-trade (trade site client)"] --> APP
     TREEMODEL --> APP
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
@@ -50,18 +51,47 @@ flowchart TD
 - **`crates/pob-build`**: `BuildState` manages the active build and the loaded `GameData` for both
   games. Many states can share one loaded `GameData`. It handles game switching, build
   import/export, undo history, passive tree editing, node power, and summary view models.
+- **`crates/pob-build` trade search** (`pob_build::trade`): the weighted trade searches of
+  upstream `TradeQueryGenerator.lua`. A search tests each mod of `data/trade-<game>.json` that rolls
+  on the item of the slot, weighs its trade stat by the change of the weighted stats, and rates the
+  listings in the slot.
+- **`crates/pob-trade`**: Client of the trade API of pathofexile.com (`TradeQueryRequests.lua`,
+  `TradeQueryRateLimiter.lua`): searches and fetches under the `X-Rate-Limit-*` policies, the
+  weight-adjusted search, listings as item text, the trade leagues, and the currency rates. A
+  transport trait sends the requests, so that tests answer without the network;
+  `pob_session::import::TradeHttps` sends them with the HTTPS transport of build downloads. It
+  sends no login and no user data.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, and visual assets. It runs on `pob-build` and lets the desktop
   shell choose how to schedule work. One process can hold many open builds:
   - `BuildSession` is one open build (a `BuildState`) with its views, edits, import, save, and
     load.
-  - `Library` has the saved builds, shared items, and shared item sets. All sessions share it, and
-    it uses separate locks for saved builds and shared item files.
+  - `Library` has the saved builds, shared items, and shared item sets of the user folder. All
+    sessions share it, and it uses separate locks for saved builds and shared item files.
   - `Sessions` opens, lists, and closes sessions. A session with a window has the ID `w1`, `w2`,
     ...; a session without a window has the ID `s1`, `s2`, .... A process never reuses an ID.
     `Sessions` loads the game data of each game once and gives the same `GameData` to every
     session. Concurrent callers wait until that load reaches the open sessions. It also has the
     settings file and the asset store that all sessions share.
+  - User folder: the user picks one folder for all user data at the first launch. There is no
+    default. The welcome window asks for it (and can import upstream builds) until
+    `location.json` in the app data directory names a usable folder. The folder has `builds/`
+    (both games, in folders), `shared-items/{poe1,poe2}.json`,
+    `shared-item-sets/{poe1,poe2}.json`, and `settings.json` (the last build and the build list
+    sort). A folder that has this layout is used as is. "Change folder..." in the build list
+    writes `location.json` first, then switches every session to another folder and moves no
+    file; the open builds then lose their saved build, because the new folder can have another
+    build at that path. Each window then reads the build list, shared items, and shared item sets
+    again. A pick of the current folder changes nothing. A settings file
+    that cannot be read is reported, and the app then uses the default settings and does not
+    write the file.
+  - Upstream import: "Import upstream builds..." copies the builds (with their folders) of
+    `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
+    or of the folder that the user picks, into `builds/`. It never replaces a build and reports
+    the name clashes. A source folder that contains the user folder or is inside it is not
+    copied. It copies the `<SharedItems>` of the upstream `Settings.xml` into the shared
+    items and item sets that the user folder does not have yet. The upstream folders do not
+    change.
 - **`crates/pob-mcp`**: The MCP endpoint for agents, without GPUI. Its tools list, open, and close
   sessions, read the views of a `BuildSession` (summary, stats, breakdowns, passive tree, items,
   skills, configuration, export), and search the game data. Each read returns the `generation`
@@ -210,6 +240,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 - **Committed game data**: The repository includes the exported data and art in `data/`. Builds,
   development runs, and packages use this copy. Re-export it during a data sync, which uses the
   pinned upstream checkouts, Docker, and Lua. The full parity corpus stays in `pobrs-parity`.
+- **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
+  stat and the value range per item category of each mod), the pseudo stats of
+  `Data/TradeSiteStats.lua`, and `Data/CurrencyNames.lua`. The trade search loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Item art from the game files**: `task export:game-files` reads the art of base items and
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
@@ -244,15 +277,17 @@ all of its data, also the data that `pobrs` does not use.
 - **Passive tree URL**: A save writes the `<URL>` of each spec from its nodes. When the URL format
   cannot hold the spec, the save keeps the loaded URL if it has the same nodes.
 - **Saved builds**: `SavedBuildsStore` keeps one XML file for each build, in folders below the builds
-  directory. A save replaces only the saved build of the active build. A save, rename, or copy to a
-  path that exists is an error, as in upstream. No operation leaves the directory or follows a
-  symlink in it. At launch, the first window opens the last saved build again. A rename or
-  delete of a saved build changes the build name in every open session that has that build. When
-  two sessions save the same build, the last save wins, as with two upstream instances. The
-  library holds its saved-build lock from path lookup through disk I/O and session updates.
-- **Shared items**: `SharedItemsStore` keeps one file for each game. It is a build that has only
-  items, so a shared item keeps all of its data. The Items tab also has a shared item-set list
-  in Manage Item Sets. It keeps copies of slotted equipment in an app-data file for each game.
+  directory of the user folder. The build list shows the builds of both games with a PoE 1 or
+  PoE 2 badge from the XML root element, and filters them by game. A save replaces only the saved
+  build of the active build. A save, rename, or copy to a path that exists is an error, as in
+  upstream. No operation leaves the directory or follows a symlink in it. At launch, the first
+  window opens the last saved build again. A rename or delete of a saved build changes the build
+  name in every open session that has that build. When two sessions save the same build, the last
+  save wins, as with two upstream instances. The library holds its saved-build lock from path
+  lookup through disk I/O and session updates.
+- **Shared items**: `SharedItemsStore` keeps one JSON file of items for each game, so a shared item
+  keeps all of its data. The Items tab also has a shared item-set list in Manage Item Sets. It
+  keeps copies of slotted equipment in a file of the user folder for each game.
   The `Library` lock serializes each read-modify-write of these files, so two sessions that change
   them at the same time keep both changes. The library remembers the highest ID used for each
   game and file while the process runs, so a stale selection cannot refer to a replacement.

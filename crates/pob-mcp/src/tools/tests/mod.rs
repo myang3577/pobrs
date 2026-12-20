@@ -49,7 +49,7 @@ impl Fixture {
     fn with_locale(label: &str, locale: &NumberLocale) -> Result<Self, Box<dyn std::error::Error>> {
         let files = DesktopFixture::new(label)?;
         let root = files.root();
-        let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
+        let sessions = Sessions::new(root, pob_session::assets::AssetStore::default());
         let tools = Tools::new(sessions.clone(), NumberFormat::from(locale));
         Ok(Self {
             files,

@@ -30,7 +30,7 @@ fn monster_session(
     let tree = desktop_tree(game)?;
     let data_dir = fixture.write_game_data_with_tree("data", &tree, &data)?;
     let root = fixture.root();
-    let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
+    let sessions = Sessions::new(root, pob_session::assets::AssetStore::default());
     sessions.load_game_data(&Ok(data_dir));
     let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
     assert!(

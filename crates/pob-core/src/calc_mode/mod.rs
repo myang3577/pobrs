@@ -68,6 +68,9 @@ pub struct CalcLists {
     /// The buffs, the combat effects, and the curses of the actors: the `BuffList`, `CombatList`,
     /// and `CurseList` texts of the Calcs tab.
     pub effects: bool,
+    /// What the build gives the cards of items: what the requirements compare with and the sums
+    /// that the effective stats of flasks, charms, and tinctures read.
+    pub item_card: bool,
 }
 
 impl CalcMode {

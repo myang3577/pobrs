@@ -57,7 +57,7 @@ fn session(
     xml: &str,
 ) -> Result<BuildSession, Box<dyn std::error::Error>> {
     let root = fixture.root();
-    let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
+    let sessions = Sessions::new(root, pob_session::assets::AssetStore::default());
     sessions.load_game_data(&Ok(data_dir.to_path_buf()));
     let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
     assert!(

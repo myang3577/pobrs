@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 
 use pob_core::breakdown::{Breakdowns, FullDpsPart, FullDpsSkillRow};
 use pob_core::build_xml::{BuildDocument, PartyExports, TreeSpec};
+use pob_core::item::card::ItemCard;
 use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::tree_annotations::PassiveTreeAnnotations;
@@ -57,6 +58,26 @@ pub(crate) use replaced_jewel::evaluate_with_replaced_jewel;
 pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 
 use crate::{BuildError, GameData};
+
+/// What a calculated build gives the cards of items: what the requirements compare with and the
+/// effective stats of flasks, charms, and tinctures.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ItemCardContext {
+    /// A `PoE` 1 build.
+    Poe1(pob_poe1::calc::ItemCardContext),
+    /// A `PoE` 2 build.
+    Poe2(pob_poe2::calc::ItemCardContext),
+}
+
+impl ItemCardContext {
+    /// Puts what the build gives into `card`.
+    pub fn apply(&self, card: &mut ItemCard) {
+        match self {
+            Self::Poe1(context) => context.apply(card),
+            Self::Poe2(context) => context.apply(card),
+        }
+    }
+}
 
 /// Damage stats of a skill that its minion also has.
 const MINION_DAMAGE_STATS: [&str; 8] = [
@@ -105,6 +126,8 @@ pub struct UnifiedCalcOutput {
     pub party_exports: Option<PartyExports>,
     /// Problems of the build that the sidebar shows.
     pub calc_warnings: CalcWarnings,
+    /// What the build gives the cards of items. Only [`evaluate_shown_build`] sets it.
+    pub item_card: Option<ItemCardContext>,
 }
 
 impl UnifiedCalcOutput {
@@ -128,6 +151,7 @@ impl UnifiedCalcOutput {
             breakdowns: Breakdowns::default(),
             party_exports: None,
             calc_warnings: CalcWarnings::default(),
+            item_card: None,
         }
     }
 
@@ -311,6 +335,7 @@ pub fn evaluate_shown_build(
     let request = CalcRequest {
         lists: CalcLists {
             unpayable_skills: true,
+            item_card: true,
             ..CalcLists::default()
         },
         config_usage: true,
@@ -348,7 +373,7 @@ fn evaluate_request(
             (
                 poe1_output(
                     result.output,
-                    result.config_usage,
+                    (result.config_usage, result.item_card),
                     if pob_poe1::calc::use_second_weapon_set(doc) {
                         2
                     } else {
@@ -381,7 +406,7 @@ fn evaluate_request(
 
 fn poe1_output(
     out: pob_poe1::calc::Poe1CalcOutput,
-    config_usage: Option<ConfigUsage>,
+    (config_usage, item_card): (Option<ConfigUsage>, Option<pob_poe1::calc::ItemCardContext>),
     weapon_set: u32,
 ) -> UnifiedCalcOutput {
     UnifiedCalcOutput {
@@ -401,6 +426,7 @@ fn poe1_output(
         breakdowns: out.breakdowns.unwrap_or_default(),
         party_exports: out.party_exports,
         calc_warnings: out.calc_warnings,
+        item_card: item_card.map(ItemCardContext::Poe1),
     }
 }
 
@@ -422,6 +448,7 @@ fn poe2_output(result: pob_poe2::calc::CalcResult) -> UnifiedCalcOutput {
         breakdowns: result.output.breakdowns.unwrap_or_default(),
         party_exports: result.output.party_exports,
         calc_warnings: result.output.calc_warnings,
+        item_card: result.item_card.map(ItemCardContext::Poe2),
     }
 }
 

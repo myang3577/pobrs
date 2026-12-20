@@ -4,11 +4,13 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Div, FontWeight, HighlightStyle, Hsla, IntoElement, ObjectFit, ParentElement,
-    RenderImage, RenderOnce, SharedString, Styled, StyledImage, StyledText, Window, div, img,
-    prelude::FluentBuilder, px, rgb, rgba,
+    AnyElement, App, Div, Entity, FontWeight, HighlightStyle, Hsla, IntoElement, ObjectFit,
+    ParentElement, RenderImage, RenderOnce, SharedString, Styled, StyledImage, StyledText, Task,
+    Window, div, img, prelude::FluentBuilder, px, rgb, rgba,
 };
-use pob_build::{GemLineStyle, GemTextColor, GemTooltip, GemTooltipLine, PreviewStatDelta};
+use pob_build::{
+    GemLineStyle, GemPick, GemTextColor, GemTooltip, GemTooltipLine, PreviewStatDelta,
+};
 use pob_core::Game;
 use pob_data_gen::assets::SpriteRect;
 use pob_session::BuildSession;
@@ -17,6 +19,7 @@ use rubigo::Theme;
 
 use super::colors;
 use super::stat_deltas::render_stat_diff_section;
+use crate::session::SessionController;
 
 const ART_BG_WIDTH_PX: f32 = 212.0;
 const ART_BG_HEIGHT_PX: f32 = 112.0;
@@ -82,6 +85,64 @@ impl GemTooltipCard {
         self.footer = footer;
         self
     }
+}
+
+/// Loads the gem tooltip of the skill `skill_id` of `game` at `level` on the background executor.
+pub fn load_skill_tooltip(
+    session: &Entity<SessionController>,
+    game: Game,
+    skill_id: String,
+    level: u32,
+    cx: &App,
+) -> Task<GemTooltipState> {
+    let task = session.read(cx).query(
+        move |session| {
+            let pick = GemPick {
+                name: &skill_id,
+                gem_id: None,
+                skill_id: Some(&skill_id),
+            };
+            session.gem_tooltip(game, &pick, level, 0)
+        },
+        cx,
+    );
+    cx.background_executor().spawn(async move {
+        match task.await {
+            Ok(tooltip) => GemTooltipState::Ready(tooltip),
+            Err(err) => GemTooltipState::Error(err.to_string()),
+        }
+    })
+}
+
+/// The gem tooltips of the skills that a passive node or an item grants, in one panel that shows
+/// beside its tooltip. `None` without skills.
+#[must_use]
+pub fn granted_skills_panel(skills: &[(String, GemTooltipState)], theme: &Theme) -> Option<Div> {
+    if skills.is_empty() {
+        return None;
+    }
+    let panel = div()
+        .max_w(px(420.))
+        .px(px(7.7))
+        .py(px(4.9))
+        .bg(rgb(0x0014_1416))
+        .border_1()
+        .border_color(theme.colors.accent)
+        .text_size(theme.text.small)
+        .line_height(gpui::relative(1.25))
+        .text_color(theme.colors.text)
+        .flex()
+        .flex_col()
+        .gap(px(6.));
+    Some(
+        panel.children(skills.iter().enumerate().map(|(idx, (name, state))| {
+            div()
+                .when(idx > 0, |el| {
+                    el.pt(px(6.)).border_t_1().border_color(colors::border())
+                })
+                .child(GemTooltipCard::new(name.clone(), state.clone()))
+        })),
+    )
 }
 
 /// Loads and crops the `PoE` 2 gem background and icon sprites for `(name_spec, skill_id)` on a

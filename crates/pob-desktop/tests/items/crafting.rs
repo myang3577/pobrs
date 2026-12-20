@@ -194,6 +194,22 @@ fn craft_item_creates_a_rare_with_affix_slots_and_keeps_the_choice(cx: &mut Test
     assert!(kept.is_some_and(|kept| kept.item_type == "Ring" && kept.name.is_empty()));
 }
 
+/// The highlighted option of an affix drop-down shows the lines of its modifier
+/// (`ItemsTabClass:AddModComparisonTooltip`).
+#[gpui::test]
+fn an_affix_option_shows_the_lines_of_its_modifier(cx: &mut TestAppContext) {
+    let Some(mut shell) = open("items_affix_option_tooltip", cx) else {
+        return;
+    };
+    shell.click("display-craft");
+    shell.pick("craft-type", "r");
+    shell.click("craft-create");
+    assert!(!painted(&mut shell, "option-modifier-tooltip"));
+    shell.click("affix-Prefix-1");
+    shell.keys("+");
+    assert!(painted(&mut shell, "option-modifier-tooltip"));
+}
+
 #[gpui::test]
 fn a_new_unique_opens_its_text_for_an_edit(cx: &mut TestAppContext) {
     let Some(mut shell) = open("items_craft_unique", cx) else {
