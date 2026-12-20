@@ -12,7 +12,7 @@ use pob_session::views::skill_views::GemView;
 use pob_session::views::skill_views::display::{gem_count_tooltip, shows_gem_count};
 use rubigo::{Button, Checkbox, Theme};
 
-use super::super::previews::{bounds_probe, show_skill_diffs};
+use super::super::previews::bounds_probe;
 use super::{CORRUPT_COL_W, ENABLED_COL_W, GemRowControls, NAME_COL_W, NUM_COL_W, REMOVE_COL_W};
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
@@ -71,16 +71,10 @@ impl GemRowControls {
             .then(|| gem.and_then(|g| g.color.as_deref()))
             .flatten()
             .map(|c| colors::gem_color(Some(c), theme.colors.text));
-        let show_diffs = show_skill_diffs(self.session.read(cx));
         let tip: Option<AnyElement> = self
             .hovered_quality
             .then(|| {
-                render_gem_quality_tooltip(
-                    self.quality_tooltip.as_ref(),
-                    &self.quality_deltas,
-                    show_diffs,
-                    cx,
-                )
+                render_gem_quality_tooltip(self.quality_tooltip.as_ref(), &self.quality_deltas, cx)
             })
             .flatten()
             .map(|card| {
@@ -130,13 +124,12 @@ impl GemRowControls {
                 )
                 .into_any_element();
         };
-        let show_diffs = show_skill_diffs(self.session.read(cx));
         let heading = if gem.enabled {
             "Disabling this gem will give you"
         } else {
             "Enabling this gem will give you"
         };
-        let tip = self.enabled_hover.render_tooltip(show_diffs, heading, cx);
+        let tip = self.enabled_hover.render_tooltip(heading, cx);
 
         let cell = div().id(SharedString::from(format!("gem-enabled-{gi}-{idx}")));
         self.enabled_trigger

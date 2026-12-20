@@ -216,20 +216,17 @@ pub fn render_gem_tooltip_line(
 }
 
 /// Renders the gem quality hover tooltip (`+20% Quality` lines above optional stat diff section).
-/// Returns `None` when both `quality_lines` and visible `deltas` are empty.
+/// Returns `None` when both `quality_lines` and `deltas` are empty.
 #[must_use]
 pub fn render_gem_quality_tooltip(
     tooltip: Option<&GemTooltip>,
     deltas: &[PreviewStatDelta],
-    show_diffs: bool,
     cx: &App,
 ) -> Option<Div> {
     let theme = Theme::get(cx);
     let quality_lines = tooltip.map_or(&[][..], |t| t.quality_lines.as_slice());
     let gem_color = tooltip.map_or("none", |t| t.color.as_str());
-    let diff = show_diffs
-        .then(|| render_stat_diff_section("Setting to 20 quality will give you", deltas, theme))
-        .flatten();
+    let diff = render_stat_diff_section("Setting to 20 quality will give you", deltas, theme);
     if quality_lines.is_empty() && diff.is_none() {
         return None;
     }

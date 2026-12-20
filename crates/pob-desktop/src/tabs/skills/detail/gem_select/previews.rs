@@ -27,15 +27,12 @@ impl GemSelect {
         self.choice_preview_id = Some(opt.gem_id.clone());
         self.choice_preview = None;
 
-        let (game, revision, default_quality, show_diffs) = {
+        let (game, revision, default_quality) = {
             let session = self.session.read(cx);
-            let (qual, diffs) = session.build().map_or((0, true), |b| {
-                (
-                    b.gem_options.default_gem_quality,
-                    b.view_state.show_item_stat_differences,
-                )
-            });
-            (session.active_game(), session.build_revision(), qual, diffs)
+            let qual = session
+                .build()
+                .map_or(0, |b| b.gem_options.default_gem_quality);
+            (session.active_game(), session.build_revision(), qual)
         };
         let expected_id = opt.gem_id.clone();
         let task = query_choice_preview(
@@ -48,7 +45,6 @@ impl GemSelect {
             opt.skill_id,
             opt.default_level,
             default_quality,
-            show_diffs,
             cx,
         );
         self.choice_preview_task = Some(cx.spawn(async move |this, cx| {

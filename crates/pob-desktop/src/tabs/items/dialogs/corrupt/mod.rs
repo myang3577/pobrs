@@ -21,8 +21,7 @@ use rubigo::{Slider, SliderEvent, Tab, Tabs};
 use super::ranking::ModRanking;
 use super::{
     EditingDialog, ItemDialogEvent, apply_edit, cancel_button, card_layout, dialog_body,
-    dialog_error, dialog_select, footer_button, item_modal, preview_card, show_preview,
-    start_mod_dialog,
+    dialog_error, dialog_select, footer_button, item_modal, preview_card, start_mod_dialog,
 };
 use crate::session::SessionController;
 use crate::tabs::items::choice::Choice;
@@ -217,8 +216,7 @@ impl CorruptDialog {
             };
             let _ = dialog.update(cx, |d, cx| {
                 if d.preview_key.as_ref() == Some(&key) {
-                    show_preview(
-                        &mut d.preview,
+                    d.preview.set(
                         Some(&PreviewTarget::text(&raw)),
                         &d.session,
                         |d: &mut Self| &mut d.preview,

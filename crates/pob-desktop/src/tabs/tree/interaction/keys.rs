@@ -166,11 +166,4 @@ impl TreeTab {
         let timeless = tree.build.marks.annotations.timeless.get(&node.id);
         format_node_copy(tree.data.game, &node, replaced, mastery_effect, timeless)
     }
-
-    /// Shows or hides the stat changes of the node previews.
-    pub(crate) fn toggle_show_diffs(&mut self, cx: &mut Context<Self>) {
-        self.diff.toggle_show_diffs(&self.session, cx);
-        self.refresh_hover(cx);
-        cx.notify();
-    }
 }

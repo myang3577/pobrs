@@ -12,7 +12,6 @@ use pob_session::SessionError;
 use super::{
     EditingDialog, ItemDialogEvent, apply_patch, cancel_button, card_layout, control_row,
     dialog_body, dialog_error, dialog_select, footer_button, item_modal, load, preview_card,
-    show_preview,
 };
 use crate::session::SessionController;
 use crate::tabs::items::choice::Choice;
@@ -136,13 +135,9 @@ impl CrucibleDialog {
             let target = task.await.ok().as_deref().map(PreviewTarget::text);
             let _ = dialog.update(cx, |dialog, cx| {
                 let session = dialog.session.clone();
-                show_preview(
-                    &mut dialog.preview,
-                    target.as_ref(),
-                    &session,
-                    |d: &mut Self| &mut d.preview,
-                    cx,
-                );
+                dialog
+                    .preview
+                    .set(target.as_ref(), &session, |d: &mut Self| &mut d.preview, cx);
             });
         }));
         cx.notify();
@@ -157,13 +152,8 @@ impl CrucibleDialog {
         let Some(mod_id) = mod_id else {
             self.hover_task = None;
             let session = self.session.clone();
-            show_preview(
-                &mut self.hover_preview,
-                None,
-                &session,
-                |d: &mut Self| &mut d.hover_preview,
-                cx,
-            );
+            self.hover_preview
+                .set(None, &session, |d: &mut Self| &mut d.hover_preview, cx);
             return;
         };
         let item_id = self.item_id;
@@ -180,8 +170,7 @@ impl CrucibleDialog {
             });
             let _ = dialog.update(cx, |dialog, cx| {
                 let session = dialog.session.clone();
-                show_preview(
-                    &mut dialog.hover_preview,
+                dialog.hover_preview.set(
                     target.as_ref(),
                     &session,
                     |d: &mut Self| &mut d.hover_preview,

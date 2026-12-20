@@ -7,9 +7,6 @@ mod modals;
 #[cfg(test)]
 mod save_tests;
 mod shortcuts;
-mod stat_diffs;
-#[cfg(test)]
-mod stat_diffs_tests;
 mod status;
 mod tabs;
 mod title;
@@ -450,15 +447,13 @@ impl Render for DesktopApp {
                     .child(self.sidebar.clone())
                     .child(
                         div()
-                            .relative()
                             .flex()
                             .flex_1()
                             .flex_col()
                             .min_w_0()
                             .min_h_0()
                             .child(status::render_banners(&self.session, cx))
-                            .child(self.render_active_tab(cx))
-                            .children(self.render_diffs_hidden_chip(cx)),
+                            .child(self.render_active_tab(cx)),
                     ),
             )
             .when(!self.has_open_modal(cx), |root| {

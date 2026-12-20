@@ -94,7 +94,7 @@ pub(super) fn render_diff_blocks(
         tooltip.alone.as_ref(),
         tooltip.path_length,
     );
-    if tooltip.show_diffs && !sections.is_empty() {
+    if !sections.is_empty() {
         push_diff_sections(&sections, tooltip.preview.as_ref(), theme, &mut blocks);
     }
     blocks
