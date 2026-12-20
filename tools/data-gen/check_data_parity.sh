@@ -77,6 +77,7 @@ export_reference() {
     -e "ESSENCE_OUT=/out/$game-upstream-essence.json" \
     -e "LIQUID_EMOTIONS_OUT=/out/$game-upstream-liquid-emotions.json" \
     -e "STAT_DESCRIPTIONS_OUT=/out/$game-upstream-stat_descriptions.json" \
+    -e "OUT_DIR=/out" \
     "$IMAGE" \
     luajit "/tools/export_upstream_$table.lua"
 }
@@ -135,6 +136,19 @@ check_game() {
   if export_reference "$game" "$repo" stat_descriptions; then
     "$DATA_GEN_BIN" data-parity-stat-descriptions "$game" "$install" "$client_build" \
       "$TMP_DIR/$game-upstream-stat_descriptions.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  if export_reference "$game" "$repo" jewels; then
+    local jewel_tables=(legion)
+    if [[ "$game" == "poe1" ]]; then
+      jewel_tables=(enchantments cluster_jewels crucible tattoos legion)
+    fi
+    for table in "${jewel_tables[@]}"; do
+      "$DATA_GEN_BIN" "data-parity-${table//_/-}" "$game" "$install" "$client_build" \
+        "$TMP_DIR/$game-upstream-$table.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+    done
   else
     status=1
   fi

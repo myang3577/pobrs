@@ -3,6 +3,8 @@
 //! shrink-only ledger for upstream hand edits.
 
 mod compare;
+#[cfg(feature = "game-files")]
+pub(super) mod jewels;
 mod ledger;
 #[cfg(feature = "game-files")]
 pub(super) mod mods;

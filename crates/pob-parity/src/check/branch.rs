@@ -76,6 +76,10 @@ impl Branch {
                 ExtractedTable::Mods,
                 ExtractedTable::Essence,
                 ExtractedTable::LiquidEmotions,
+                ExtractedTable::Enchantments,
+                ExtractedTable::ClusterJewels,
+                ExtractedTable::Crucible,
+                ExtractedTable::Tattoos,
             ],
             "skills" => &[ExtractedTable::Costs],
             "uniques" => &[ExtractedTable::FlavourText],
@@ -130,6 +134,33 @@ mod tests {
             denied,
             BTreeSet::from([bases, other_game, skill].map(str::to_owned))
         );
+        Ok(())
+    }
+
+    #[test]
+    fn extracted_jewel_tables_allow_mod_cases_of_that_game() -> Result<(), String> {
+        let base =
+            "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = ['bases', 'mods']";
+        for table in ["enchantments", "cluster_jewels", "crucible", "tattoos"] {
+            let branch = Branch {
+                pins: parse_pins(&base.replace(
+                    "['bases', 'mods']",
+                    &format!("['bases', 'mods', '{table}']"),
+                ))?,
+                base_pins: parse_pins(base)?,
+                base_ledger: BTreeSet::new(),
+            };
+            let mods = "poe1/mods/Added Life";
+            let bases = "poe1/bases/Iron Ring";
+            let other_game = "poe2/mods/Added Life";
+            let ledger = BTreeSet::from([mods, bases, other_game].map(str::to_owned));
+            let (_, denied) = branch.additions(&ledger);
+            assert_eq!(
+                denied,
+                BTreeSet::from([bases, other_game].map(str::to_owned)),
+                "{table}"
+            );
+        }
         Ok(())
     }
 
