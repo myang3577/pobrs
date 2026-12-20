@@ -78,7 +78,7 @@ impl DesktopApp {
             .children(self.config.read(cx).render_dialogs(cx))
             .children(tab_dialogs);
 
-        // An open from `Saved builds` waits under the prompt, as upstream shows it over the list.
+        // The Builds home page closes before a guarded open, so the prompt shows over the build.
         // The unsaved-changes prompt comes over the other dialogs, so that a window close or a
         // quit always asks. An error comes over all dialogs, as upstream draws its prompt last.
         layer

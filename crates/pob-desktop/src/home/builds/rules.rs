@@ -9,7 +9,7 @@ use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 use pob_session::settings::BuildSort;
 
 use crate::widgets::document_list::rules::{compare_natural, folder_of, join_path, name_of};
-use crate::widgets::document_list::{DocumentListLabels, DocumentRow, EntryId, EntryKind};
+use crate::widgets::document_list::{DocumentListLabels, DocumentRow, EntryKind};
 
 /// Display name of the root saved-builds folder.
 pub const BUILDS_FOLDER_NAME: &str = "Builds";
@@ -23,15 +23,6 @@ pub const BUILDS_LIST_LABELS: DocumentListLabels = DocumentListLabels {
     empty_text: "No saved builds.",
     list_aria_label: "Saved builds list",
 };
-
-/// Converts a backend [`SavedKind`] to a document list [`EntryKind`].
-#[must_use]
-pub const fn saved_kind_to_entry(kind: SavedKind) -> EntryKind {
-    match kind {
-        SavedKind::Build => EntryKind::Document,
-        SavedKind::Folder => EntryKind::Folder,
-    }
-}
 
 /// Converts a document list [`EntryKind`] back to a backend [`SavedKind`].
 #[must_use]
@@ -96,15 +87,6 @@ pub struct BuildRowEntry {
 }
 
 impl BuildRowEntry {
-    /// Selection handle for this row.
-    #[must_use]
-    pub fn id(&self) -> EntryId {
-        EntryId {
-            kind: self.kind,
-            path: self.path.clone(),
-        }
-    }
-
     /// Converts this build row into a generic [`DocumentRow`] for the shared list widget.
     #[must_use]
     pub fn to_document_row(&self) -> DocumentRow {
@@ -113,8 +95,6 @@ impl BuildRowEntry {
         DocumentRow {
             kind: self.kind,
             path: self.path.clone(),
-            folder: self.folder.clone(),
-            name: self.name.clone(),
             badge: (!badge.is_empty()).then(|| badge.into()),
             detail: detail.into(),
         }

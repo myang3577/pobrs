@@ -309,7 +309,7 @@ impl HeaderView {
                 Button::new("header-builds", "Builds")
                     .compact()
                     .px(px(4.))
-                    .tooltip("Saved builds")
+                    .tooltip("Builds home page")
                     .text_size(px(13.))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenBuilds))),
             )

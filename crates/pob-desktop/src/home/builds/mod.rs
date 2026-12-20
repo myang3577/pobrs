@@ -153,6 +153,12 @@ impl BuildsHome {
         self.load_task = Some(spawn_initial_list(&self.session, cx));
     }
 
+    /// Shows `banner` above the list, or clears it.
+    pub fn set_banner(&mut self, banner: Option<ListBanner>, cx: &mut Context<Self>) {
+        self.banner = banner;
+        cx.notify();
+    }
+
     /// Currently visible rows after filtering and sorting.
     #[must_use]
     pub fn visible_rows(&self) -> Vec<BuildRowEntry> {

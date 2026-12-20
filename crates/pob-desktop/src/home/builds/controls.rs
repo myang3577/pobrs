@@ -97,9 +97,14 @@ impl Controls {
             cx.observe(session, |_, _, cx| cx.notify()),
             cx.observe(import_box, |_, _, cx| cx.notify()),
             cx.subscribe(session, |this, session, event, cx| {
-                if *event == SessionEvent::LibraryChanged {
-                    let folder = session.read(cx).build_session().library().user_folder();
-                    this.show_user_folder(folder, cx);
+                match event {
+                    SessionEvent::LibraryChanged => {
+                        let folder = session.read(cx).build_session().library().user_folder();
+                        this.show_user_folder(folder, cx);
+                    }
+                    // Save and Save As work while the home is open and change the saved builds.
+                    SessionEvent::Saved => this.reload_list(cx),
+                    _ => {}
                 }
             }),
             cx.subscribe(sort_select, |this, _, event: &SelectEvent, cx| {

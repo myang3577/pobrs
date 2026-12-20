@@ -27,7 +27,7 @@ impl DirtyDocument {
 
 /// Callbacks for the unsaved-changes confirmation dialog.
 pub struct UnsavedModalActions {
-    /// Save every dirty document (opening Save As for unnamed ones) and proceed.
+    /// Save every dirty document (opening `Save As` for unnamed ones) and proceed.
     pub on_save: ModalCallback,
     /// Discard all unsaved changes and proceed.
     pub on_discard: ModalCallback,

@@ -101,19 +101,22 @@ impl BuildsHome {
             cx.emit(BuildsHomeEvent::GuardedOpenXml(path));
             return;
         }
-        self.run_xml_transfer(cx, move |session, on_done, cx| {
+        self.run_xml_transfer(true, cx, move |session, on_done, cx| {
             session.import_build_file(path, false, on_done, cx);
         });
     }
 
     fn export_xml_path(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        self.run_xml_transfer(cx, move |session, on_done, cx| {
+        self.run_xml_transfer(false, cx, move |session, on_done, cx| {
             session.export_build_file(path, on_done, cx);
         });
     }
 
+    /// Runs an XML import or export. A successful import leaves the home for the imported build;
+    /// every other result shows its banner.
     fn run_xml_transfer(
         &mut self,
+        leaves_on_success: bool,
         cx: &mut Context<Self>,
         dispatch: impl FnOnce(&mut SessionController, TransferDone, &mut Context<SessionController>),
     ) {
@@ -123,16 +126,24 @@ impl BuildsHome {
         let on_done: TransferDone = Box::new(move |result, cx| {
             let _ = weak.update(cx, |this, cx| {
                 this.busy = false;
-                this.banner = Some(match result {
-                    Ok(message) => ListBanner {
-                        is_error: false,
-                        message,
-                    },
-                    Err(message) => ListBanner {
-                        is_error: true,
-                        message,
-                    },
-                });
+                match result {
+                    Ok(_) if leaves_on_success => {
+                        cx.emit(BuildsHomeEvent::Back);
+                        return;
+                    }
+                    Ok(message) => {
+                        this.banner = Some(ListBanner {
+                            is_error: false,
+                            message,
+                        });
+                    }
+                    Err(message) => {
+                        this.banner = Some(ListBanner {
+                            is_error: true,
+                            message,
+                        });
+                    }
+                }
                 cx.notify();
             });
         });
