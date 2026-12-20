@@ -21,7 +21,7 @@ use super::ranking::ModRanking;
 use super::{
     EditingDialog, ItemDialogEvent, apply_edit, cancel_button, card_layout, control_group,
     control_row, dialog_body, dialog_error, dialog_select, footer_button, item_modal, muted,
-    preview_card, show_preview, sort_options, start_mod_dialog, text_field_row,
+    preview_card, sort_options, start_mod_dialog, text_field_row,
 };
 use crate::session::SessionController;
 use crate::tabs::items::hover::tagged;
@@ -250,8 +250,7 @@ impl ImplicitDialog {
             .filter(|_| source.id != ImplicitSourceId::Custom)
             .and_then(|entry| self.ranking.text(&entry.id))
             .map(PreviewTarget::text);
-        show_preview(
-            &mut self.preview,
+        self.preview.set(
             target.as_ref(),
             &self.session,
             |d: &mut Self| &mut d.preview,

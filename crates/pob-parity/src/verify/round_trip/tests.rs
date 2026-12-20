@@ -151,6 +151,15 @@ fn a_save_writes_the_default_gem_options() -> TestResult {
     Ok(())
 }
 
+/// pobrs always shows stat differences, so a save writes them shown for a build that hid them.
+#[test]
+fn a_save_shows_hidden_stat_differences() -> TestResult {
+    let hidden = r#"<Items showStatDifferences="false"/><TreeView showStatDifferences="false"/>"#;
+    let shown = r#"<Items showStatDifferences="true"/><TreeView showStatDifferences="true"/>"#;
+    assert_eq!(diff(hidden, shown)?, NONE);
+    Ok(())
+}
+
 #[test]
 fn accepts_renamed_pre_1_0_poe2_item_bases() -> TestResult {
     let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({

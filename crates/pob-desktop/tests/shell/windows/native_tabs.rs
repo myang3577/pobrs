@@ -1,11 +1,11 @@
 use gpui::{Action, Keystroke, SystemWindowTab, SystemWindowTabController, TestAppContext};
 use pob_core::Game;
+use pob_desktop::StartupBuild;
 use pob_desktop::actions::{
     MergeAllWindows, MoveTabToNewWindow, SelectLastWindowTab, SelectWindowTab1, SelectWindowTab2,
     SelectWindowTab3, SelectWindowTab4, SelectWindowTab5, SelectWindowTab6, SelectWindowTab7,
     SelectWindowTab8, ShowAllTabs, ShowNextTab, ShowPreviousTab,
 };
-use pob_desktop::{StartupBuild, TabId};
 
 use crate::support::{init_app, new_fixture, open_app_window, open_shell, write_both_games};
 
@@ -137,7 +137,7 @@ fn cmd_number_in_a_lone_window_keeps_the_app_tab(cx: &mut TestAppContext) {
     let (app, _, visual) = open_shell(&fixture, data_dir, cx);
     let window = visual.update(|window, _| window.window_handle());
 
-    // Cmd+number selects window tabs; the app tabs keep the upstream Ctrl+number keys.
+    // Cmd+number selects window tabs; Ctrl+number selects no app tab.
     let before = app.read_with(visual, |app, _| app.active_tab());
     for key in ["cmd-1", "cmd-2", "cmd-9"] {
         visual.simulate_keystrokes(key);
@@ -153,8 +153,5 @@ fn cmd_number_in_a_lone_window_keeps_the_app_tab(cx: &mut TestAppContext) {
         );
     }
     visual.simulate_keystrokes("ctrl-2");
-    assert_eq!(
-        app.read_with(visual, |app, _| app.active_tab()),
-        Some(TabId::Skills)
-    );
+    assert_eq!(app.read_with(visual, |app, _| app.active_tab()), before);
 }

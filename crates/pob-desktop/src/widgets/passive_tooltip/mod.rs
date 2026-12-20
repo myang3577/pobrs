@@ -193,7 +193,6 @@ pub struct PassiveTooltip {
     pub(super) traced_nodes: Option<usize>,
     pub(super) preview: Option<NodeDiffPreview>,
     pub(super) alone: Option<NodeDiffPreview>,
-    pub(super) show_diffs: bool,
     pub(super) gold_per_point: u32,
     pub(super) global_block: Option<GlobalNodeBlock>,
     pub(super) note: NodeNoteState,
@@ -226,7 +225,6 @@ impl PassiveTooltip {
             traced_nodes: None,
             preview: None,
             alone: None,
-            show_diffs: true,
             gold_per_point: 0,
             global_block: None,
             note: NodeNoteState::Unsupported,
@@ -326,12 +324,6 @@ impl PassiveTooltip {
     /// Stat diff preview for toggling only this node.
     pub fn alone(mut self, alone: Option<NodeDiffPreview>) -> Self {
         self.alone = alone;
-        self
-    }
-
-    /// Whether stat differences are visible (`Ctrl+D` toggle).
-    pub const fn show_diffs(mut self, show: bool) -> Self {
-        self.show_diffs = show;
         self
     }
 

@@ -2,7 +2,7 @@
 //! sections that collapse.
 
 use gpui::{Focusable, TestAppContext};
-use pob_desktop::actions::{SelectTab5, SelectTab6};
+use pob_desktop::TabId;
 
 use super::keys::press;
 use super::open_config;
@@ -178,29 +178,6 @@ fn a_toggle_during_a_search_stays_for_when_the_search_ends(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn ctrl_d_hides_the_stat_changes_and_the_build_keeps_it(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("config_ctrl_d") else {
-        return;
-    };
-    let mut config = open_config(&fixture, cx);
-    let shown = |config: &mut super::Config<'_>| {
-        config.session.read_with(config.cx, |session, _| {
-            session
-                .build()
-                .is_some_and(|build| build.view_state.show_item_stat_differences)
-        })
-    };
-    assert!(shown(&mut config));
-    assert!(!config.shows("diffs-hidden-chip"));
-    config.cx.simulate_keystrokes("secondary-d");
-    config.cx.run_until_parked();
-    assert!(!shown(&mut config));
-    assert!(config.shows("diffs-hidden-chip"));
-    config.click("diffs-hidden-chip");
-    assert!(shown(&mut config));
-}
-
-#[gpui::test]
 fn another_tab_resets_the_search_show_all_and_collapsed_sections(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("config_leave") else {
         return;
@@ -209,10 +186,8 @@ fn another_tab_resets_the_search_show_all_and_collapsed_sections(cx: &mut TestAp
     config.click("config-show-all");
     config.click("config-section-Options");
     config.search("full");
-    config.cx.dispatch_action(SelectTab6);
-    config.cx.run_until_parked();
-    config.cx.dispatch_action(SelectTab5);
-    config.cx.run_until_parked();
+    config.show(TabId::Notes);
+    config.show(TabId::Configuration);
     assert!(!config.shows("config-search-clear"));
     assert!(config.shows("config-option-conditionStationary"));
     assert!(!config.tab().read_with(config.cx, |tab, _| tab.shows_all()));

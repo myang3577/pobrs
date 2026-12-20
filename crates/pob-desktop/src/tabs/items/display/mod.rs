@@ -110,7 +110,6 @@ impl ItemsTab {
 
     /// Asks for the stat changes of the display item.
     pub(super) fn sync_display_preview(&mut self, cx: &mut Context<Self>) {
-        let show = self.show_diffs(cx);
         let target = self.build(cx).and_then(|build| {
             let item = build.display_item.as_ref()?;
             Some(PreviewTarget {
@@ -125,7 +124,6 @@ impl ItemsTab {
         let session = self.session.clone();
         self.display_preview.set(
             target.as_ref(),
-            show,
             &session,
             |tab: &mut Self| &mut tab.display_preview,
             cx,

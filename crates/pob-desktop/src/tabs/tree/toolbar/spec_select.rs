@@ -18,7 +18,7 @@ use crate::widgets::colors;
 use crate::widgets::stat_deltas::{format_thousands, gold, render_stat_diff_section};
 
 /// Label of the final entry in passive tree spec dropdowns.
-pub(crate) const MANAGE_TREES_LABEL: &str = "Manage trees... (ctrl-m)";
+pub(crate) const MANAGE_TREES_LABEL: &str = "Manage trees...";
 
 /// Formats a tree spec label for the spec selector and compare selector.
 #[must_use]

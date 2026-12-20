@@ -158,11 +158,9 @@ impl ItemsTab {
     }
 
     fn set_hover_preview(&mut self, target: Option<&PreviewTarget>, cx: &mut Context<Self>) {
-        let show = self.show_diffs(cx);
         let session = self.session.clone();
         self.hover.preview.set(
             target,
-            show,
             &session,
             |tab: &mut Self| &mut tab.hover.preview,
             cx,

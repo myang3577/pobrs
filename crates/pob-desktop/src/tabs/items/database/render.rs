@@ -348,15 +348,9 @@ impl DatabaseBrowser {
         };
         let raw = target.as_ref().map(|target| target.raw.clone());
         cx.emit(DatabaseEvent::Hover(raw));
-        let show = self
-            .session
-            .read(cx)
-            .build()
-            .is_none_or(|build| build.view_state.show_item_stat_differences);
         let session = self.session.clone();
         self.preview.set(
             target.as_ref(),
-            show,
             &session,
             |this: &mut Self| &mut this.preview,
             cx,

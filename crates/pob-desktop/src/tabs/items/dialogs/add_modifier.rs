@@ -24,7 +24,7 @@ use super::ranking::ModRanking;
 use super::tooltip_select;
 use super::{EditingDialog, ItemDialogEvent, apply_edit, apply_patch, sort_options};
 use super::{cancel_button, card_layout, control_group, control_row, dialog_body, dialog_error};
-use super::{dialog_select, footer_button, item_modal, preview_card, show_preview, text_field_row};
+use super::{dialog_select, footer_button, item_modal, preview_card, text_field_row};
 use crate::session::SessionController;
 use crate::widgets::item_card::{ItemPreview, PreviewTarget};
 
@@ -278,13 +278,8 @@ impl AddModifierDialog {
                 target
             });
         let session = self.session.clone();
-        show_preview(
-            &mut self.preview,
-            target.as_ref(),
-            &session,
-            |d: &mut Self| &mut d.preview,
-            cx,
-        );
+        self.preview
+            .set(target.as_ref(), &session, |d: &mut Self| &mut d.preview, cx);
         cx.notify();
     }
 
