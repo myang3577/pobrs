@@ -6,16 +6,15 @@ use std::path::Path;
 
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use super::expression::evaluate;
-use super::{game_dir, lua_number, read_json, read_text, read_toml};
-use crate::assets::export::replace_file_atomic;
+use super::{game_dir, lua_number, read_toml};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ConstantsSource {
-    misc: BTreeMap<String, MiscValue>,
+    pub(super) misc: BTreeMap<String, MiscValue>,
     /// Decimal places by modifier name and modifier type.
     pub(super) high_precision_mods: BTreeMap<String, BTreeMap<String, u32>>,
 }
@@ -23,7 +22,7 @@ pub(super) struct ConstantsSource {
 /// An entry of `data.misc`: a number, or an upstream Lua expression over the game constants.
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum MiscValue {
+pub(super) enum MiscValue {
     Number(f64),
     Expression(String),
 }
@@ -44,9 +43,9 @@ pub(super) fn misc_numbers(data_src: &Path, game: Game) -> Result<BTreeMap<Strin
         .collect())
 }
 
-/// Evaluates `data.misc` with the game constants of `misc`, the `Data/Misc.lua` table that
-/// `prepare-extracted-data-files` writes.
-fn misc_constants(
+/// Evaluates `data.misc` with the game constants of `misc`, the `Data/Misc.lua` table of the game
+/// files as JSON.
+pub(super) fn misc_constants(
     source: &BTreeMap<String, MiscValue>,
     misc: &Map<String, Value>,
 ) -> Result<Map<String, Value>, String> {
@@ -96,67 +95,10 @@ pub(super) fn high_precision_mods(
         .collect()
 }
 
-/// Adds the members of `fields` to the JSON object `text`. The other members keep their text:
-/// the app reads the numbers of the Lua export from that text.
-fn append_members(text: &str, fields: &[(&str, String)]) -> Result<String, String> {
-    let object: Map<String, Value> = serde_json::from_str(text)
-        .map_err(|err| format!("the constants file is not a JSON object: {err}"))?;
-    let body = text
-        .trim_end()
-        .strip_suffix('}')
-        .ok_or("the constants file does not end with '}'")?;
-    let mut out = body.to_owned();
-    for (key, json) in fields {
-        if object.contains_key(*key) {
-            return Err(format!("the constants file already has {key}"));
-        }
-        if !out.trim_end().ends_with('{') {
-            out.push(',');
-        }
-        out.push('"');
-        out.push_str(key);
-        out.push_str("\":");
-        out.push_str(json);
-    }
-    out.push_str("}\n");
-    Ok(out)
-}
-
-/// Writes `misc_constants` and `high_precision_mods` into the constants file of the Lua export.
-pub(super) fn merge(
-    game: Game,
-    data_src: &Path,
-    misc_path: &Path,
-    constants_path: &Path,
-) -> Result<Value, String> {
-    let source = read_source(data_src, game)?;
-    let misc: Map<String, Value> = read_json(misc_path)?;
-    let misc_constants = misc_constants(&source.misc, &misc)?;
-    let precision = high_precision_mods(&source.high_precision_mods);
-    let summary = json!({
-        "misc_constant_count": misc_constants.len(),
-        "high_precision_mod_count": precision.len(),
-    });
-    let encode = |err| format!("failed to encode the constants: {err}");
-    let text = append_members(
-        &read_text(constants_path)?,
-        &[
-            (
-                "misc_constants",
-                serde_json::to_string(&misc_constants).map_err(encode)?,
-            ),
-            (
-                "high_precision_mods",
-                serde_json::to_string(&precision).map_err(encode)?,
-            ),
-        ],
-    )?;
-    replace_file_atomic(constants_path, &text)?;
-    Ok(summary)
-}
-
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -186,18 +128,6 @@ mod tests {
         let missing = json!({ "characterConstants": {} });
         let missing = missing.as_object().ok_or("not an object")?;
         assert!(misc_constants(&source.misc, missing).is_err());
-        Ok(())
-    }
-
-    #[test]
-    fn members_go_after_the_text_of_the_lua_export() -> Result<(), String> {
-        let lua = "{\"game\":\"poe2\",\"table\":[7.3099999427795001]}\n";
-        assert_eq!(
-            append_members(lua, &[("misc_constants", "{\"A\":1}".to_owned())])?,
-            "{\"game\":\"poe2\",\"table\":[7.3099999427795001],\"misc_constants\":{\"A\":1}}\n"
-        );
-        assert!(append_members(lua, &[("game", "1".to_owned())]).is_err());
-        assert!(append_members("[]", &[("a", "1".to_owned())]).is_err());
         Ok(())
     }
 }

@@ -356,8 +356,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <out-timeless-dir> | check-timeless <Content.ggpk or Steam folder> \
                   <client-build> <data.json> <committed-timeless-dir> \
                   <committed-game-data.json> <scratch-dir> | export-display <poe1|poe2> \
-                  <pins.toml> <data-src> <out.json> | merge-rule-constants <poe1|poe2> \
-                  <data-src> <misc.json> <constants.json> | prepare-drop-only-mods <data-src> \
+                  <pins.toml> <data-src> <out.json> | export-constants <poe1|poe2> <pins.toml> \
+                  <Content.ggpk or Steam folder> <data-src> <out.json> | prepare-drop-only-mods <data-src> \
                   <out.json> | merge-rule-tables <poe1|poe2> <data-src> <mods.json> \
                   <misc.json> <game-data.json>"
                 .to_owned(),
