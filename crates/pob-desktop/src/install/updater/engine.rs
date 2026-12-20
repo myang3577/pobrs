@@ -120,6 +120,12 @@ impl Updater {
         })
     }
 
+    /// The version of the running app.
+    #[must_use]
+    pub fn current_version(&self) -> &Version {
+        &self.inner.current
+    }
+
     /// The current state.
     #[must_use]
     pub fn status(&self) -> UpdateStatus {

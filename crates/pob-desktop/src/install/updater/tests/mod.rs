@@ -1,5 +1,6 @@
 //! Offline tests of the updater. An in-memory transport serves the fixtures, and a recording
-//! launcher keeps the commands of an install. No test uses the network or starts a process.
+//! launcher keeps the commands of an install. No test uses the network or starts a process. The
+//! tests of the updates in the windows use the same transport, launcher, and [`TestApp`].
 //!
 //! `fixtures/latest.json` lists the two payload fixtures with their sizes and digests. Its
 //! signatures are from two test-only key pairs: Ed25519 (`minisign -G -E -W`) for
@@ -65,7 +66,7 @@ enum Served {
 
 /// Serves fixed bodies and records each requested address.
 #[derive(Clone, Default)]
-struct MockTransport {
+pub(crate) struct MockTransport {
     served: Arc<Mutex<HashMap<String, Served>>>,
     requests: Arc<Mutex<Vec<String>>>,
 }
@@ -81,6 +82,11 @@ impl MockTransport {
         transport
     }
 
+    /// Answers every request of the manifest with a network error.
+    pub(crate) fn go_offline(&self) {
+        self.serve(MANIFEST_URL, Served::Offline);
+    }
+
     fn serve(&self, url: &str, served: Served) {
         self.served
             .lock()
@@ -88,7 +94,7 @@ impl MockTransport {
             .insert(url.to_owned(), served);
     }
 
-    fn requests(&self) -> Vec<String> {
+    pub(crate) fn requests(&self) -> Vec<String> {
         self.requests
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -137,13 +143,13 @@ impl UpdateTransport for MockTransport {
 
 /// Records the program and the arguments of each command instead of starting it.
 #[derive(Clone, Default)]
-struct RecordingLauncher {
+pub(crate) struct RecordingLauncher {
     commands: Arc<Mutex<Vec<Vec<String>>>>,
-    fail: bool,
+    pub(crate) fail: bool,
 }
 
 impl RecordingLauncher {
-    fn commands(&self) -> Vec<Vec<String>> {
+    pub(crate) fn commands(&self) -> Vec<Vec<String>> {
         self.commands
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -171,15 +177,15 @@ impl Launcher for RecordingLauncher {
 }
 
 /// An app data folder and an installed app in a test folder.
-struct TestApp {
+pub(crate) struct TestApp {
     fixture: DesktopFixture,
     platform: Platform,
-    transport: MockTransport,
-    launcher: RecordingLauncher,
+    pub(crate) transport: MockTransport,
+    pub(crate) launcher: RecordingLauncher,
 }
 
 impl TestApp {
-    fn new(label: &str, platform: Platform) -> Result<Self, Box<dyn std::error::Error>> {
+    pub(crate) fn new(label: &str, platform: Platform) -> Result<Self, Box<dyn std::error::Error>> {
         let app = Self {
             fixture: DesktopFixture::new(label)?,
             platform,
@@ -222,11 +228,11 @@ impl TestApp {
         }
     }
 
-    fn updater(&self) -> Result<Updater, UpdateError> {
+    pub(crate) fn updater(&self) -> Result<Updater, UpdateError> {
         Updater::new(self.setup())
     }
 
-    fn updater_of(&self, current: &str) -> Result<Updater, UpdateError> {
+    pub(crate) fn updater_of(&self, current: &str) -> Result<Updater, UpdateError> {
         Updater::new(UpdaterSetup {
             current_version: version(current),
             ..self.setup()

@@ -13,6 +13,7 @@ pub(crate) mod quit;
 mod tree_art;
 #[cfg(test)]
 mod tree_art_tests;
+pub mod updates;
 pub(crate) mod user_folder;
 pub mod welcome;
 pub(crate) mod window_tabs;
@@ -124,13 +125,23 @@ pub fn open_window(
     })
 }
 
+/// The window that shows a toast of the app: the active window, or else the first window.
+pub(crate) fn toast_window(cx: &App) -> Option<WindowId> {
+    let windows = cx.windows();
+    cx.active_window()
+        .into_iter()
+        .chain(windows)
+        .find(|window| window.downcast::<DesktopApp>().is_some())
+        .map(|window| window.window_id())
+}
+
 /// The location file of the user folder.
 pub(crate) fn user_folder_location(cx: &App) -> LocationFile {
     cx.global::<WindowSessions>().location.clone()
 }
 
 /// Makes each window read the user folder and the status of its build again after a change of the
-/// user folder.
+/// user folder, and the menus read its settings.
 pub(crate) fn reload_libraries(cx: &mut App) {
     let folder = cx
         .global::<WindowSessions>()
@@ -147,6 +158,8 @@ pub(crate) fn reload_libraries(cx: &mut App) {
     for controller in controllers {
         controller.update(cx, SessionController::reload_library);
     }
+    // The Automatic Updates item shows the setting of the new user folder.
+    menus::refresh(cx);
 }
 
 fn window_options(cx: &App) -> WindowOptions {

@@ -16,7 +16,7 @@ mod macos;
 mod manifest;
 mod staging;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod transport;
 mod windows;
 

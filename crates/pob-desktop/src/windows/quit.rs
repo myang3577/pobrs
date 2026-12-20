@@ -1,6 +1,8 @@
 //! Quit: each window with unsaved changes asks in turn, and the app quits only when every window
 //! agrees. A Cancel in any window stops the quit. An answer applies only to the build that the
-//! window had when the user answered, so a window that changes later asks again.
+//! window had when the user answered, so a window that changes later asks again. Restart to Update
+//! asks in the same way, and installs the update after every window agrees and before the app
+//! quits.
 
 use gpui::{App, Global, WindowHandle, WindowId};
 use pob_session::settings::ClosePrompt;
@@ -21,13 +23,26 @@ pub(crate) enum QuitAnswer {
     Refuses,
 }
 
+/// What the app does when every window agrees to quit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum QuitPurpose {
+    /// Quit.
+    Quit,
+    /// Install the downloaded update, then quit. When the install fails, the app keeps running.
+    RestartToUpdate,
+}
+
+/// The answers of the windows that agreed: for each window that the user answered with Save or
+/// Don't Save, the revision of its build at that time and the prompt.
+type Agreed = FxHashMap<WindowId, (QuitRevision, ClosePrompt)>;
+
 /// A quit in progress.
 enum QuitRequest {
-    /// A window shows its prompt. `agreed` holds, for each window that the user answered with
-    /// Save or Don't Save, the revision of its build at that time and the prompt.
+    /// A window shows its prompt.
     Asking {
         window: WindowHandle<DesktopApp>,
-        agreed: FxHashMap<WindowId, (QuitRevision, ClosePrompt)>,
+        agreed: Agreed,
+        purpose: QuitPurpose,
     },
     /// Every window agreed, and the app quits.
     Quitting,
@@ -40,7 +55,7 @@ impl Global for QuitRequest {}
 pub(super) fn register(cx: &mut App) {
     // The window that dispatches the action is busy until the dispatch ends, and the quit
     // updates every window.
-    cx.on_action(|_: &Quit, cx| cx.defer(request));
+    cx.on_action(|_: &Quit, cx| cx.defer(|cx| request(QuitPurpose::Quit, cx)));
 }
 
 /// Whether every window agreed to quit, so the app quits.
@@ -49,9 +64,9 @@ pub fn is_quitting(cx: &App) -> bool {
     matches!(cx.try_global::<QuitRequest>(), Some(QuitRequest::Quitting))
 }
 
-/// Starts a quit. While a window shows its quit prompt, a second request brings that window to
-/// the front instead.
-fn request(cx: &mut App) {
+/// Starts a quit for `purpose`. While a window shows its quit prompt, a second request brings that
+/// window to the front instead, and the quit takes the new `purpose`.
+pub(crate) fn request(purpose: QuitPurpose, cx: &mut App) {
     let asked = match cx.try_global::<QuitRequest>() {
         Some(QuitRequest::Quitting) => return,
         Some(QuitRequest::Asking { window, .. }) => Some(*window),
@@ -68,15 +83,18 @@ fn request(cx: &mut App) {
             })
             .unwrap_or(false);
         if asking {
+            if let QuitRequest::Asking { purpose: asked, .. } = cx.global_mut::<QuitRequest>() {
+                *asked = purpose;
+            }
             return;
         }
     }
-    ask_next(FxHashMap::default(), cx);
+    ask_next(FxHashMap::default(), purpose, cx);
 }
 
 /// Asks every window in turn until one shows its prompt, and quits when all agree. A window
 /// whose build changed after its answer asks again.
-fn ask_next(mut agreed: FxHashMap<WindowId, (QuitRevision, ClosePrompt)>, cx: &mut App) {
+fn ask_next(mut agreed: Agreed, purpose: QuitPurpose, cx: &mut App) {
     for handle in cx.windows() {
         let Some(window) = handle.downcast::<DesktopApp>() else {
             continue;
@@ -97,7 +115,11 @@ fn ask_next(mut agreed: FxHashMap<WindowId, (QuitRevision, ClosePrompt)>, cx: &m
         match answer {
             Ok(QuitAnswer::Agrees) | Err(_) => {}
             Ok(QuitAnswer::Asking) => {
-                cx.set_global(QuitRequest::Asking { window, agreed });
+                cx.set_global(QuitRequest::Asking {
+                    window,
+                    agreed,
+                    purpose,
+                });
                 return;
             }
             Ok(QuitAnswer::Refuses) => {
@@ -105,6 +127,11 @@ fn ask_next(mut agreed: FxHashMap<WindowId, (QuitRevision, ClosePrompt)>, cx: &m
                 return;
             }
         }
+    }
+    // A failed install keeps the app running, and the dropped prompts ask again at the next
+    // close.
+    if purpose == QuitPurpose::RestartToUpdate && super::updates::install(cx).is_err() {
+        return;
     }
     for (_, prompt) in agreed.into_values() {
         prompt.close(true);
@@ -131,9 +158,14 @@ pub(crate) fn agree(id: WindowId, revision: QuitRevision, prompt: ClosePrompt, c
     ) {
         return;
     }
-    if let QuitRequest::Asking { mut agreed, .. } = cx.remove_global::<QuitRequest>() {
+    if let QuitRequest::Asking {
+        mut agreed,
+        purpose,
+        ..
+    } = cx.remove_global::<QuitRequest>()
+    {
         agreed.insert(id, (revision, prompt));
-        ask_next(agreed, cx);
+        ask_next(agreed, purpose, cx);
     }
 }
 
