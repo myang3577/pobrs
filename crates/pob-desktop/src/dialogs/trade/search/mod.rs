@@ -67,15 +67,39 @@ struct Results {
     rated: Vec<(TradeListing, TradeListingRating)>,
     /// Indexes of `rated` in the order of the sort.
     order: Vec<usize>,
-    /// Position in `order` of the chosen listing.
-    chosen: usize,
+    /// ID of the listing that the user chose, which a new sort keeps. `None` chooses the first
+    /// listing of the sort.
+    chosen: Option<String>,
     /// What the user needs to know about the results.
     note: Option<&'static str>,
 }
 
 impl Results {
+    /// Position in `order` of the chosen listing.
+    fn chosen_position(&self) -> usize {
+        self.chosen
+            .as_ref()
+            .and_then(|id| {
+                self.order.iter().position(|&at| {
+                    self.rated
+                        .get(at)
+                        .is_some_and(|(listing, _)| listing.id == *id)
+                })
+            })
+            .unwrap_or(0)
+    }
+
     fn chosen(&self) -> Option<&(TradeListing, TradeListingRating)> {
-        self.rated.get(*self.order.get(self.chosen)?)
+        self.rated.get(*self.order.get(self.chosen_position())?)
+    }
+
+    /// Chooses the listing at `position` in `order`.
+    fn choose(&mut self, position: usize) {
+        self.chosen = self
+            .order
+            .get(position)
+            .and_then(|&at| self.rated.get(at))
+            .map(|(listing, _)| listing.id.clone());
     }
 }
 
@@ -164,7 +188,7 @@ impl TradeSearchDialog {
         let subscription = cx.subscribe(&select, move |this, _, event, cx| {
             if let rubigo::SelectEvent::Change(chosen) = event {
                 if let Some(results) = &mut this.rows[index].results {
-                    results.chosen = *chosen;
+                    results.choose(*chosen);
                 }
                 this.focused = Some(index);
                 cx.notify();
@@ -192,7 +216,8 @@ impl TradeSearchDialog {
         TradeSite::rates(realm, &self.currency_names, cx)
     }
 
-    /// Sorts the results of each row again, after a change of the sort or of the rates.
+    /// Sorts the results of each row again, after a change of the sort or of the rates. Each row
+    /// keeps its chosen listing.
     fn resort(&mut self, cx: &mut Context<Self>) {
         let mode = self.controls.sort(cx);
         let rates = if mode.uses_prices() {
@@ -227,7 +252,6 @@ impl TradeSearchDialog {
                     .unwrap_or_default()
             });
             results.order = order;
-            results.chosen = 0;
             self.sync_results(index, cx);
         }
         self.notice = missing_rates.then(|| {
@@ -248,7 +272,7 @@ impl TradeSearchDialog {
                     .filter_map(|&at| results.rated.get(at))
                     .map(|(listing, rating)| result_entry(listing, rating))
                     .collect(),
-                Some(results.chosen),
+                Some(results.chosen_position()),
             ),
             None => (Vec::new(), None),
         };
@@ -294,3 +318,6 @@ fn result_entry(listing: &TradeListing, rating: &TradeListingRating) -> SelectEn
 fn has_site(cx: &App) -> bool {
     cx.has_global::<TradeSite>()
 }
+
+#[cfg(test)]
+mod tests;

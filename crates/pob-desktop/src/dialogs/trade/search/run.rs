@@ -256,7 +256,7 @@ fn rated(
         body: outcome.body,
         order: (0..rated.len()).collect(),
         rated,
-        chosen: 0,
+        chosen: None,
         note: None,
     }
 }
