@@ -25,6 +25,7 @@ pub mod widgets;
 pub mod windows;
 
 pub use app::DesktopApp;
+pub use app::rail::{self, ToolId};
 pub use assets::GameAssets;
 pub use header::{HeaderEvent, HeaderView, PendingClassChange};
 pub use session::{

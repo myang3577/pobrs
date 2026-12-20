@@ -3,7 +3,9 @@
 
 use gpui::{App, Menu, MenuItem};
 
-use crate::actions::{NewWindow, OpenBuildList, Quit, Save, SaveAs, ToggleAbout};
+use crate::actions::{
+    NewWindow, OpenBuildList, Quit, Save, SaveAs, SelectAtlasTool, SelectBuildsTool, ToggleAbout,
+};
 
 /// Sets the menus of the app and registers the app actions of their items.
 pub fn init(cx: &mut App) {
@@ -28,6 +30,10 @@ pub fn menus() -> Vec<Menu> {
                 MenuItem::action("Quit pobrs", Quit),
             ]),
             file_menu(),
+            Menu::new("View").items([
+                MenuItem::action("Builds", SelectBuildsTool),
+                MenuItem::action("Atlas", SelectAtlasTool),
+            ]),
         ]
     }
 }
@@ -53,7 +59,7 @@ mod macos {
     };
     use rubigo::controls::text_edit;
 
-    use super::{Quit, ToggleAbout, file_menu};
+    use super::{Quit, SelectAtlasTool, SelectBuildsTool, ToggleAbout, file_menu};
     use crate::actions::{
         CloseWindow, Hide, HideOthers, MergeAllWindows, Minimize, MoveTabToNewWindow, Redo,
         ShowAll, ShowAllTabs, ShowNextTab, ShowPreviousTab, ToggleFullScreen, Undo, ZoomWindow,
@@ -104,7 +110,12 @@ mod macos {
                 MenuItem::os_action("Paste", text_edit::Paste, OsAction::Paste),
                 MenuItem::os_action("Select All", text_edit::SelectAll, OsAction::SelectAll),
             ]),
-            Menu::new("View").items([MenuItem::action("Enter Full Screen", ToggleFullScreen)]),
+            Menu::new("View").items([
+                MenuItem::action("Builds", SelectBuildsTool),
+                MenuItem::action("Atlas", SelectAtlasTool),
+                MenuItem::separator(),
+                MenuItem::action("Enter Full Screen", ToggleFullScreen),
+            ]),
             Menu::new("Window").items([
                 MenuItem::action("Minimize", Minimize),
                 MenuItem::action("Zoom", ZoomWindow),

@@ -3,17 +3,19 @@
 mod agent;
 mod crash;
 mod dialogs;
+mod events;
 mod guard;
-mod items_routing;
 mod modals;
+pub mod rail;
+mod routing;
 #[cfg(test)]
 mod save_tests;
-mod shortcuts;
 mod status;
 mod tabs;
 mod title;
-mod tree_routing;
-mod view_shortcuts;
+mod tools;
+
+use std::collections::VecDeque;
 
 use gpui::{
     App, Context, Div, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Stateful,
@@ -25,10 +27,12 @@ use guard::PendingGuard;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastId, ToastStack, Toasts};
 
 use crate::dialogs::host::DialogHost;
-use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
+use crate::header::{HeaderView, PendingClassChange};
 use crate::home::builds::BuildsHome;
-use crate::session::{SessionController, SessionEvent};
-use crate::sidebar::{SidebarEvent, SidebarPanel};
+use crate::rail::atlas_placeholder::AtlasTool;
+use crate::rail::{ToolId, render_tool_rail};
+use crate::session::SessionController;
+use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
 use crate::tabs::agent::AgentTab;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
@@ -40,12 +44,9 @@ use crate::tabs::items::ItemsTab;
 use crate::tabs::notes::NotesTab;
 use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
-use crate::tabs::tree::{TreeTab, TreeTabEvent};
-use crate::widgets::document_list::ListBanner;
+use crate::tabs::tree::TreeTab;
 use crate::windows::crash::{CrashReport, PendingCrashes};
 use crate::windows::window_tabs::WindowTabBar;
-
-const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
 
 /// The width of the toasts at the bottom left, as upstream `ToastNotification`.
 const TOAST_WIDTH_PX: f32 = 312.;
@@ -67,7 +68,9 @@ pub struct DesktopApp {
     party: Entity<PartyTab>,
     compare: Entity<CompareTab>,
     opened_link: Entity<OpenedLinkImport>,
+    active_tool: ToolId,
     builds_home: Option<(Entity<BuildsHome>, Subscription)>,
+    atlas: AtlasTool,
     active_tab: Option<TabId>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
     tab_focus: Option<FocusHandle>,
@@ -76,6 +79,7 @@ pub struct DesktopApp {
     about_open: bool,
     pending_class_change: Option<PendingClassChange>,
     pending_guard: Option<PendingGuard>,
+    guard_save_queue: VecDeque<ToolId>,
     /// The report that the error dialog shows.
     crash: Option<CrashReport>,
     dialogs: DialogHost,
@@ -125,12 +129,8 @@ impl DesktopApp {
                     this.open_monster_library(event.0, window, cx);
                 },
             ),
-            cx.subscribe(&tree, |this, _, event, cx| {
-                this.on_tree_event(event, cx);
-            }),
-            cx.subscribe(&compare, |this, _, event, cx| {
-                this.on_tree_event(event, cx);
-            }),
+            cx.subscribe(&tree, |this, _, event, cx| this.on_tree_event(event, cx)),
+            cx.subscribe(&compare, |this, _, event, cx| this.on_tree_event(event, cx)),
             cx.subscribe(&import, |this, _, event: &ImportTabEvent, cx| match event {
                 ImportTabEvent::Import(request) => this.request_import(request.clone(), cx),
                 ImportTabEvent::Compared => this.select_tab(TabId::Compare, cx),
@@ -141,14 +141,16 @@ impl DesktopApp {
                     OpenedLinkEvent::Import(request) => this.request_import(request.clone(), cx),
                 },
             ),
-            cx.observe(&config, |_, _, cx| cx.notify()),
-            cx.observe(&import, |_, _, cx| cx.notify()),
-            cx.observe(&skills, |_, _, cx| cx.notify()),
-            cx.observe(&items, |_, _, cx| cx.notify()),
-            cx.observe(&compare, |_, _, cx| cx.notify()),
-            cx.observe(&opened_link, |_, _, cx| cx.notify()),
-            cx.observe_global::<Toasts>(|_, cx| cx.notify()),
         ];
+        subscriptions.extend(Self::observe_child_views(
+            &config,
+            &import,
+            &skills,
+            &items,
+            &compare,
+            &opened_link,
+            cx,
+        ));
         subscriptions.extend(Self::observe_session(&session, window, cx));
         subscriptions.extend(Self::observe_window(window, cx));
 
@@ -170,7 +172,9 @@ impl DesktopApp {
             party,
             compare,
             opened_link,
+            active_tool: ToolId::Builds,
             builds_home: None,
+            atlas: AtlasTool::new(),
             active_tab: None,
             tab_focus: None,
             startup_tab_pending: true,
@@ -178,6 +182,7 @@ impl DesktopApp {
             about_open: false,
             pending_class_change: None,
             pending_guard: None,
+            guard_save_queue: VecDeque::new(),
             crash: None,
             dialogs: DialogHost::default(),
             close_guard: CloseGuard::default(),
@@ -190,6 +195,26 @@ impl DesktopApp {
         app.sync_window_title(window, cx);
         app.take_crash(window, cx);
         app
+    }
+
+    fn observe_child_views(
+        config: &Entity<ConfigTab>,
+        import: &Entity<ImportTab>,
+        skills: &Entity<SkillsTab>,
+        items: &Entity<ItemsTab>,
+        compare: &Entity<CompareTab>,
+        opened_link: &Entity<OpenedLinkImport>,
+        cx: &mut Context<Self>,
+    ) -> [Subscription; 7] {
+        [
+            cx.observe(config, |_, _, cx| cx.notify()),
+            cx.observe(import, |_, _, cx| cx.notify()),
+            cx.observe(skills, |_, _, cx| cx.notify()),
+            cx.observe(items, |_, _, cx| cx.notify()),
+            cx.observe(compare, |_, _, cx| cx.notify()),
+            cx.observe(opened_link, |_, _, cx| cx.notify()),
+            cx.observe_global::<Toasts>(|_, cx| cx.notify()),
+        ]
     }
 
     /// Handles the events of the session and follows its changes.
@@ -228,7 +253,8 @@ impl DesktopApp {
     /// Default focus target when no control holds focus: the Builds home page while it shows,
     /// else the shell root.
     pub(super) fn default_focus_handle(&self, cx: &App) -> FocusHandle {
-        if !self.has_open_modal(cx)
+        if self.active_tool == ToolId::Builds
+            && !self.has_open_modal(cx)
             && let Some((home, _)) = &self.builds_home
         {
             return home.focus_handle(cx);
@@ -342,130 +368,6 @@ impl DesktopApp {
             || self.compare.read(cx).has_open_modal(cx)
             || self.opened_link.read(cx).is_open()
     }
-
-    fn on_session_event(
-        &mut self,
-        event: SessionEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match event {
-            SessionEvent::BuildReplaced => self.set_alloc_mode(0, cx),
-            // Upstream returns to the build list when a build fails to load.
-            SessionEvent::LoadFailed => {
-                if let Some(message) = self
-                    .session
-                    .update(cx, |session, _| session.take_failed_load())
-                {
-                    let banner = ListBanner {
-                        is_error: true,
-                        message,
-                    };
-                    self.open_builds_home(Some(banner), window, cx);
-                }
-            }
-            // Upstream opens the Tree tab after an import that it calculated.
-            SessionEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
-            SessionEvent::Imported { evaluated: false }
-            | SessionEvent::Updated
-            | SessionEvent::Saved
-            | SessionEvent::LibraryChanged => {}
-        }
-        cx.notify();
-    }
-
-    fn on_header_event(
-        &mut self,
-        _: &Entity<HeaderView>,
-        event: &HeaderEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match event {
-            HeaderEvent::SwitchGame(game) => self.request_switch_game(*game, cx),
-            HeaderEvent::CycleAllocMode => self.cycle_alloc_mode(cx),
-            HeaderEvent::RequestClassChange(pending) => {
-                self.pending_class_change = Some(pending.clone());
-                cx.notify();
-            }
-            HeaderEvent::OpenImport => self.select_tab(TabId::import_tab(), cx),
-            HeaderEvent::OpenBuilds => self.open_builds_home(None, window, cx),
-            HeaderEvent::Save => self.quick_save(window, cx),
-            HeaderEvent::OpenSaveAs => self.open_save_as_dialog(window, cx),
-            HeaderEvent::OpenManageLoadouts => self.open_manage_loadouts(cx),
-            HeaderEvent::OpenLoadoutsHelp => self.open_loadouts_help(cx),
-            HeaderEvent::OpenSimilarBuilds => self.open_similar_builds(window, cx),
-        }
-    }
-
-    fn on_sidebar_event(
-        &mut self,
-        event: SidebarEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match event {
-            SidebarEvent::SelectTab(tab) => self.select_tab(tab, cx),
-            SidebarEvent::ToggleAbout => {
-                self.about_open = !self.about_open;
-                cx.notify();
-            }
-            SidebarEvent::OpenMonsterLibrary(library) => {
-                self.open_monster_library(library, window, cx);
-            }
-        }
-    }
-
-    fn on_tree_event(&mut self, event: &TreeTabEvent, cx: &mut Context<Self>) {
-        match event {
-            TreeTabEvent::AllocModeChanged(mode) => self.set_alloc_mode(*mode, cx),
-            TreeTabEvent::RequestClassChange(pending) => {
-                self.pending_class_change = Some(pending.clone());
-                cx.notify();
-            }
-            TreeTabEvent::EditItem(id) => {
-                self.select_tab(TabId::Items, cx);
-                self.items
-                    .update(cx, |items, cx| items.open_build_item(*id, cx));
-            }
-        }
-    }
-
-    fn cycle_alloc_mode(&mut self, cx: &mut Context<Self>) {
-        let set_count = self
-            .session
-            .read(cx)
-            .build()
-            .and_then(|b| b.allocation_counts.weapon_sets.as_ref())
-            .map_or(DEFAULT_WEAPON_SET_COUNT, |ws| {
-                u32::try_from(ws.count).unwrap_or(DEFAULT_WEAPON_SET_COUNT)
-            });
-        let limit = set_count.max(self.alloc_mode) + 1;
-        self.set_alloc_mode((self.alloc_mode + 1) % limit, cx);
-    }
-
-    fn set_alloc_mode(&mut self, mode: u32, cx: &mut Context<Self>) {
-        self.alloc_mode = mode;
-        self.tree
-            .update(cx, |tree, cx| tree.set_alloc_mode(mode, cx));
-        cx.notify();
-    }
-
-    pub(super) fn confirm_class_change(&mut self, connect: bool, cx: &mut Context<Self>) {
-        let Some(pending) = self.pending_class_change.take() else {
-            return;
-        };
-        self.session.update(cx, |session, cx| {
-            session.change_class(
-                pending.class_name,
-                pending.ascendancy_name,
-                connect,
-                pending.node_id,
-                cx,
-            );
-        });
-        cx.notify();
-    }
 }
 
 impl Focusable for DesktopApp {
@@ -490,6 +392,7 @@ impl Render for DesktopApp {
                 }
             });
         }
+        self.sync_window_title(window, cx);
         let mut tab_dialogs = self.tree_dialogs(cx);
         tab_dialogs.extend(self.items_dialogs(cx));
         let root = self.route_window_events(cx);
@@ -510,6 +413,8 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_save))
             .on_action(cx.listener(Self::handle_save_as))
             .on_action(cx.listener(Self::handle_open_build_list))
+            .on_action(cx.listener(Self::handle_select_builds_tool))
+            .on_action(cx.listener(Self::handle_select_atlas_tool))
             .on_action(cx.listener(Self::handle_close_build))
             .on_action(cx.listener(Self::handle_dismiss_popover))
             .on_action(cx.listener(Self::handle_toggle_about))
@@ -523,29 +428,24 @@ impl Render for DesktopApp {
                 }),
             )
             .child(self.window_tabs.clone())
-            .child(self.header.clone())
-            .child(if let Some((home, _)) = &self.builds_home {
-                home.clone().into_any_element()
-            } else {
+            .child(
                 div()
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .child(self.sidebar.clone())
-                    .child(
-                        div()
-                            .flex()
-                            .flex_1()
-                            .flex_col()
-                            .min_w_0()
-                            .min_h_0()
-                            .child(status::render_banners(&self.session, cx))
-                            .child(self.render_active_tab(cx)),
-                    )
-                    .into_any_element()
-            })
+                    .child(render_tool_rail(
+                        self.active_tool,
+                        self.is_tool_dirty(ToolId::Builds, cx),
+                        self.is_tool_dirty(ToolId::Atlas, cx),
+                        &cx.entity().downgrade(),
+                        cx,
+                    ))
+                    .child(self.render_active_tool(cx)),
+            )
             .when(
-                !self.has_open_modal(cx) && !self.is_builds_home_open(),
+                self.active_tool == ToolId::Builds
+                    && !self.has_open_modal(cx)
+                    && !self.is_builds_home_open(),
                 |root| root.child(self.calcs.read(cx).overlays().clone()),
             )
             .child(ToastStack::new("toasts").w(px(TOAST_WIDTH_PX)))

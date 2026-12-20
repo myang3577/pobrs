@@ -12,6 +12,7 @@ use crate::dialogs::monster_library::MonsterLibraryModal;
 use crate::dialogs::save_as::SaveAsModal;
 use crate::dialogs::similar_builds::SimilarBuildsModal;
 use crate::home::builds::{BuildsHome, BuildsHomeEvent};
+use crate::rail::ToolId;
 use crate::widgets::document_list::ListBanner;
 
 impl DesktopApp {
@@ -34,6 +35,7 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.active_tool = ToolId::Builds;
         let home = cx.new(|cx| BuildsHome::new(self.session.clone(), initial_banner, window, cx));
         let focus = home.focus_handle(cx);
         let sub = cx.subscribe_in(&home, window, |this, _, event, _, cx| match event {
@@ -60,6 +62,7 @@ impl DesktopApp {
         self.builds_home = Some((home, sub));
         self.tab_focus = Some(focus.clone());
         window.focus(&focus, cx);
+        self.sync_window_title(window, cx);
         cx.notify();
     }
 
@@ -181,11 +184,7 @@ impl DesktopApp {
 
     pub(super) fn guard_save_callbacks() -> GuardSaveCallbacks<Self> {
         GuardSaveCallbacks {
-            saved: |this, window, cx| {
-                if let Some(pending) = this.pending_guard.take() {
-                    this.complete_guard(pending, window, cx);
-                }
-            },
+            saved: Self::save_next_guard_tool,
             canceled: Self::cancel_pending_guard,
         }
     }

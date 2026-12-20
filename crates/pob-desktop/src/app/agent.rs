@@ -8,6 +8,7 @@ use pob_build::PreviewStatDelta;
 use rubigo::{ToastAction, Toasts};
 
 use super::DesktopApp;
+use crate::rail::ToolId;
 use crate::tabs::TabId;
 
 /// Auto-dismiss duration for the short per-window agent change toast.
@@ -33,8 +34,11 @@ impl DesktopApp {
         }
 
         let app_weak = cx.entity().downgrade();
-        let action = ToastAction::new("View", move |_, cx| {
-            let _ = app_weak.update(cx, |app, cx| app.select_tab(TabId::Agent, cx));
+        let action = ToastAction::new("View", move |window, cx| {
+            let _ = app_weak.update(cx, |app, cx| {
+                app.select_tool(ToolId::Builds, window, cx);
+                app.select_tab(TabId::Agent, cx);
+            });
         });
         let window_id = window.window_handle().window_id();
         let id = Toasts::add_with_action(window_id, toast_message, action, cx);

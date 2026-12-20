@@ -3,7 +3,8 @@
 
 use gpui::{Action, TestAppContext};
 use pob_desktop::actions::{
-    CloseBuild, CopyObject, FocusSearch, OpenBuildList, PasteObject, Redo, Save, SaveAs, Undo,
+    CloseBuild, CopyObject, FocusSearch, OpenBuildList, PasteObject, Redo, Save, SaveAs,
+    SelectAtlasTool, SelectBuildsTool, Undo,
 };
 use pob_desktop::{DesktopApp, TabId};
 use rubigo::OpenContextMenu;
@@ -27,10 +28,12 @@ fn each_action_has_one_key_in_every_view(cx: &mut TestAppContext) {
     };
     let data_dir = write_both_games(&fixture);
     let (app, _, visual) = open_shell(&fixture, data_dir, cx);
-    let keys: [(&str, &dyn Action); 11] = [
+    let keys: [(&str, &dyn Action); 13] = [
         (with_mod("cmd-s", "ctrl-s"), &Save),
         (with_mod("cmd-shift-s", "ctrl-shift-s"), &SaveAs),
         (with_mod("cmd-o", "ctrl-o"), &OpenBuildList),
+        (with_mod("cmd-1", "ctrl-1"), &SelectBuildsTool),
+        (with_mod("cmd-2", "ctrl-2"), &SelectAtlasTool),
         (with_mod("cmd-z", "ctrl-z"), &Undo),
         (with_mod("cmd-shift-z", "ctrl-shift-z"), &Redo),
         (with_mod("cmd-f", "ctrl-f"), &FocusSearch),
@@ -63,8 +66,8 @@ fn the_dropped_upstream_keys_have_no_binding(cx: &mut TestAppContext) {
     let data_dir = write_both_games(&fixture);
     let (app, _, visual) = open_shell(&fixture, data_dir, cx);
     let dropped = [
-        "ctrl-1", "ctrl-2", "ctrl-3", "ctrl-4", "ctrl-5", "ctrl-6", "ctrl-7", "ctrl-i", "ctrl-m",
-        "ctrl-d", "p", "up", "down", "f1", "?", "/",
+        "ctrl-3", "ctrl-4", "ctrl-5", "ctrl-6", "ctrl-7", "ctrl-i", "ctrl-m", "ctrl-d", "p", "up",
+        "down", "f1", "?", "/",
     ];
     for tab in [TabId::Tree, TabId::Skills, TabId::Items] {
         app.update(visual, |app, cx| app.select_tab(tab, cx));

@@ -3,6 +3,7 @@
 use gpui::{AnyElement, Context, Entity, Focusable, prelude::*};
 
 use super::{DesktopApp, PendingGuard, status};
+use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::tabs::agent::AgentTab;
 use crate::tabs::calcs::CalcsTab;
@@ -118,6 +119,7 @@ impl DesktopApp {
 
     fn apply_tab(&mut self, tab: TabId, close_home: bool, cx: &mut Context<Self>) {
         if close_home {
+            self.active_tool = ToolId::Builds;
             self.builds_home = None;
         }
         if self.active_tab == Some(TabId::ImportExport) && tab != TabId::ImportExport {

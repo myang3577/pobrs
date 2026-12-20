@@ -87,21 +87,14 @@ impl DesktopApp {
             .children(self.render_crash_modal(cx))
     }
 
-    /// The unsaved-changes prompt of the pending guard. Naming the build in `Save As` for its
+    /// The unsaved-changes prompt of the pending guard. Naming a document in `Save As` for its
     /// Save hides it until the save ends.
     fn render_unsaved_prompt(&self, cx: &Context<Self>) -> Option<AnyElement> {
         if self.pending_guard.is_none() || self.dialogs.is_naming_for_guard() {
             return None;
         }
-        let (build_name, busy) = {
-            let session = self.session.read(cx);
-            (
-                session
-                    .build()
-                    .and_then(|b| b.session.active_build_name.clone()),
-                session.is_busy(),
-            )
-        };
+        let dirty = self.pending_guard_dirty_documents(cx);
+        let busy = self.session.read(cx).is_busy();
         let app_save = cx.entity().downgrade();
         let app_discard = cx.entity().downgrade();
         let app_cancel = cx.entity().downgrade();
@@ -112,7 +105,7 @@ impl DesktopApp {
         });
         Some(
             render_unsaved_changes_modal(
-                build_name.as_deref(),
+                &dirty,
                 busy,
                 UnsavedModalActions {
                     on_save,
