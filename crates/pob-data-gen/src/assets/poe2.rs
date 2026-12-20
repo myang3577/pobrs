@@ -1,65 +1,63 @@
-//! `PoE 2` visual asset exporter: the gem art, the monster category icons, and the UI images of
-//! the game files; the tree art of each tree version; and the other UI art of upstream. It packs
-//! the gem art and the tree arrays into `PNG` or lossy `WebP` sheets.
+//! `PoE 2` visual asset exporter: gem art, monster category icons, and UI images from the local
+//! game install; passive tree sheets from GGG's `poe2-skilltree-export` for tagged versions; and
+//! frozen pre-1.0 trees, connector art, and non-game UI icons preserved from `data/assets/poe2/`.
 
 mod game_art;
 pub(crate) mod naming;
 pub(crate) mod tree;
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use pob_core::Game;
-use serde::Deserialize;
 
 pub use self::game_art::poe2_ui_files;
 use self::game_art::{read_gem_art, read_monster_categories};
 use self::naming::{resolve_skill_icons, slugify_name};
-use self::tree::{RawPoe2Tree, TreeArrays, export_poe2_trees};
+use self::tree::export_poe2_trees;
 use super::dds_atlas::{
-    AtlasSpec, DecodedAtlas, SheetFormat, SheetWriteJob, decode_dds_arrays, grid_groups,
-    insert_unique_sprites, pack_grid_group, write_sheet_batch,
+    AtlasSpec, DecodedAtlas, SheetWriteJob, grid_groups, insert_unique_sprites, pack_grid_group,
+    write_sheet_batch,
 };
+use super::export::ExportAssetsConfig;
+use super::export::frozen::FrozenCopier;
 use super::manifest::GameAssetManifest;
 use super::parallel::par_try_map;
 use crate::assets::game_files::{OpenInstall, UiImages, export_ui_files};
-
-#[derive(Deserialize)]
-struct RawPoe2Assets {
-    upstream_commit: String,
-    /// The art of each exported tree version, keyed by version.
-    trees: BTreeMap<String, RawPoe2Tree>,
-    /// Granted effect id to upstream skill icon path (`skills[id].icon`).
-    #[serde(default)]
-    skill_icons: BTreeMap<String, String>,
-}
 
 #[derive(Clone, Copy)]
 enum AtlasTarget {
     GemIcons,
     GemBackgrounds,
-    /// The texture array of the tree version at this index of [`TreeArrays`].
-    Tree(usize),
 }
 
 /// The `ui_icons` entries of the UI art, and the `PNG` files of the monster category icons.
 type UiArt = (BTreeMap<String, String>, Vec<SheetWriteJob>);
 
-/// Writes the UI images of the game and copies the other images of upstream `src/Assets/`, and
-/// returns the files of the monster category icons in `ui/monstercategory/`.
+/// Loads `PoE 2` granted-effect icon paths (`skills[id].icon`).
+///
+/// Reads the committed manifest until the Rust skills encoder provides skill icon paths directly.
+fn load_poe2_skill_icons(frozen: &GameAssetManifest) -> BTreeMap<String, String> {
+    frozen.skill_icons.clone()
+}
+
+/// Writes the UI images of the game, preserves the frozen non-game UI images, and returns the
+/// `PNG` jobs for the monster category icons in `ui/monstercategory/`.
 fn ui_art(
     install: &OpenInstall,
     ui: &UiImages,
-    pob_src: &Path,
+    frozen: &GameAssetManifest,
+    copier: &mut FrozenCopier<'_>,
     out_dir: &Path,
 ) -> Result<UiArt, String> {
     let mut ui_icons = BTreeMap::new();
-    export_ui_files(
-        install,
-        ui,
-        &poe2_ui_files(),
-        pob_src,
-        out_dir,
+    let game_ui_files = poe2_ui_files();
+    let generated_ui: BTreeSet<&str> = game_ui_files.iter().map(|f| f.file.as_str()).collect();
+    export_ui_files(install, ui, &game_ui_files, out_dir, &mut ui_icons)?;
+    copier.preserve_ui_icons(
+        frozen,
+        &generated_ui,
+        &["ui/monstercategory/"],
         &mut ui_icons,
     )?;
     let mut jobs = Vec::new();
@@ -69,7 +67,6 @@ fn ui_art(
         jobs.push(SheetWriteJob {
             path: out_dir.join(&rel_path),
             image,
-            format: SheetFormat::Png,
         });
         ui_icons.insert(format!("monstercategory/{slug}"), rel_path);
     }
@@ -77,25 +74,14 @@ fn ui_art(
 }
 
 /// Exports all `PoE 2` visual assets and builds the [`GameAssetManifest`].
-///
-/// `tree_art` holds the GGG `poe2-skilltree-export` of each tree version from 1.0.
 pub(crate) fn export_poe2_assets(
-    raw_json: &str,
-    pob_src: &Path,
+    config: &ExportAssetsConfig,
+    frozen: &GameAssetManifest,
     install: &OpenInstall,
-    tree_art: &BTreeMap<String, PathBuf>,
     out_dir: &Path,
 ) -> Result<GameAssetManifest, String> {
-    let raw: RawPoe2Assets = serde_json::from_str(raw_json)
-        .map_err(|err| format!("failed to parse PoE 2 raw asset metadata: {err}"))?;
     let ui = UiImages::read(&install.files)?;
     let gem_art = read_gem_art(install, &ui)?;
-    let tree_arrays = TreeArrays::collect(&raw.trees, pob_src)?;
-    let tree_paths: Vec<&Path> = tree_arrays
-        .iter()
-        .map(|array| array.dds_path.as_path())
-        .collect();
-    let tree_atlases = decode_dds_arrays(&tree_paths)?;
 
     let mut specs = Vec::new();
     let mut atlases: Vec<&DecodedAtlas> = Vec::new();
@@ -109,21 +95,10 @@ pub(crate) fn export_poe2_assets(
                 file_name: &array.file_name,
                 coords: &array.coords,
                 rel_subdir: "gems".to_owned(),
-                format: SheetFormat::Png,
                 target,
             });
             atlases.push(&array.atlas);
         }
-    }
-    for (idx, (array, atlas)) in tree_arrays.iter().zip(&tree_atlases).enumerate() {
-        specs.push(AtlasSpec {
-            file_name: array.file_name,
-            coords: array.coords,
-            rel_subdir: "tree/arrays".to_owned(),
-            format: array.format,
-            target: AtlasTarget::Tree(idx),
-        });
-        atlases.push(atlas);
     }
     let groups = grid_groups(&specs);
     let packed_groups = par_try_map(&groups, |_, group| {
@@ -132,11 +107,11 @@ pub(crate) fn export_poe2_assets(
         pack_grid_group(&members, &decoded, out_dir)
     })?;
 
-    let (ui_icons, mut sheet_jobs) = ui_art(install, &ui, pob_src, out_dir)?;
+    let mut copier = FrozenCopier::new(&config.frozen_dir, out_dir);
+    let (ui_icons, mut sheet_jobs) = ui_art(install, &ui, frozen, &mut copier, out_dir)?;
 
     let mut gem_icons = BTreeMap::new();
     let mut gem_backgrounds = BTreeMap::new();
-    let mut tree_array_sprites = vec![Vec::new(); tree_arrays.len()];
     for (group, packed) in groups.iter().zip(packed_groups) {
         sheet_jobs.extend(packed.sheet_jobs);
         for (&idx, sprites) in group.iter().zip(packed.sprites) {
@@ -148,28 +123,32 @@ pub(crate) fn export_poe2_assets(
                 AtlasTarget::GemBackgrounds => {
                     insert_unique_sprites(spec.file_name, sprites, &mut gem_backgrounds)?;
                 }
-                AtlasTarget::Tree(array) => tree_array_sprites[array] = sprites,
             }
         }
     }
     write_sheet_batch(&sheet_jobs)?;
     drop(sheet_jobs);
+
     let trees = export_poe2_trees(
-        &raw.trees,
-        &tree_arrays,
-        tree_array_sprites,
-        pob_src,
-        tree_art,
+        &config.tree_versions,
+        &config.tree_art,
+        frozen,
+        &mut copier,
         out_dir,
     )?;
 
-    let skill_icons = resolve_skill_icons(&raw.skill_icons, &gem_icons);
+    let mut ascendancy_portraits = BTreeMap::new();
+    copier.preserve_portraits(frozen, &mut ascendancy_portraits)?;
+
+    let raw_skill_icons = load_poe2_skill_icons(frozen);
+    let skill_icons = resolve_skill_icons(&raw_skill_icons, &gem_icons);
+
     Ok(GameAssetManifest {
         game: Game::Poe2,
-        upstream_commit: raw.upstream_commit,
+        upstream_commit: config.upstream_commit.clone(),
         trees,
         ui_icons,
-        ascendancy_portraits: BTreeMap::new(),
+        ascendancy_portraits,
         gem_icons,
         gem_backgrounds,
         skill_icons,

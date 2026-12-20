@@ -1,5 +1,7 @@
 //! Orchestration and shared filesystem helpers for `PoE 1` and `PoE 2` visual asset export.
 
+pub(crate) mod frozen;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
@@ -9,6 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use pob_core::Game;
 use serde::Serialize;
 
+use self::frozen::load_frozen_manifest;
 use super::manifest::GameAssetManifest;
 use super::poe1::export_poe1_assets;
 use super::poe2::export_poe2_assets;
@@ -29,10 +32,13 @@ const FNV_PRIME: u64 = 0x0100_0000_01b3;
 pub struct ExportAssetsConfig {
     /// Target game (`poe1` or `poe2`).
     pub game: Game,
-    /// Path to upstream `PoB` `src/` directory.
-    pub pob_src: PathBuf,
-    /// Path to intermediate raw JSON emitted by `tools/data-gen/export_assets.lua`.
-    pub raw_json: PathBuf,
+    /// Pinned upstream commit hash written to `manifest.json` (from `docs/upstream-pins.toml`).
+    pub upstream_commit: String,
+    /// Passive tree versions to export (from `docs/upstream-pins.toml` `trees`).
+    pub tree_versions: Vec<String>,
+    /// Committed assets directory holding frozen art and its `manifest.json`
+    /// (for example `data/assets/poe1`). May equal [`Self::out_dir`] for in-place export.
+    pub frozen_dir: PathBuf,
     /// The game install that the UI images (and the `PoE 2` gem and monster category art) come
     /// from.
     pub install: GameInstall,
@@ -63,22 +69,18 @@ pub struct ExportSummary {
     pub gem_background_count: usize,
 }
 
-/// Exports visual assets for `PoE 1` or `PoE 2` into a sibling staging directory, then swaps it
-/// into `out_dir` after `manifest.json` is written and reloads cleanly.
-///
-/// The swap replaces the whole directory, so files from an earlier export (stale multi-page
-/// sheets or renamed upstream images) never remain next to the new manifest.
+/// Exports visual assets for `PoE 1` or `PoE 2` into a sibling staging directory, preserves frozen
+/// files and manifest entries from `frozen_dir`, and atomically swaps staging into `out_dir`.
 ///
 /// # Errors
 ///
-/// Returns an error if reading the intermediate JSON, decoding or copying assets, writing
+/// Returns an error if reading the frozen manifest, decoding or copying assets, writing
 /// `manifest.json`, or swapping the staging directory into `out_dir` fails.
 pub fn export_assets(config: &ExportAssetsConfig) -> Result<ExportSummary, String> {
-    let raw_text = fs::read_to_string(&config.raw_json)
-        .map_err(|err| format!("failed to read {}: {err}", config.raw_json.display()))?;
+    let frozen = load_frozen_manifest(config.game, &config.frozen_dir)?;
     let install = config.install.open(config.game)?;
     export_staged(&config.out_dir, config.game, |staging| {
-        let summary = export_into(config, &raw_text, &install, staging)?;
+        let summary = export_into(config, &frozen, &install, staging)?;
         keep_item_art(&config.out_dir, staging)?;
         Ok(summary)
     })
@@ -122,25 +124,13 @@ fn keep_item_art(out_dir: &Path, staging: &Path) -> Result<(), String> {
 
 fn export_into(
     config: &ExportAssetsConfig,
-    raw_text: &str,
+    frozen: &GameAssetManifest,
     install: &OpenInstall,
     staging: &Path,
 ) -> Result<ExportSummary, String> {
     let mut manifest = match config.game {
-        Game::Poe1 => export_poe1_assets(
-            raw_text,
-            &config.pob_src,
-            install,
-            &config.tree_art,
-            staging,
-        )?,
-        Game::Poe2 => export_poe2_assets(
-            raw_text,
-            &config.pob_src,
-            install,
-            &config.tree_art,
-            staging,
-        )?,
+        Game::Poe1 => export_poe1_assets(config, frozen, install, staging)?,
+        Game::Poe2 => export_poe2_assets(config, frozen, install, staging)?,
     };
     share_identical_tree_files(&mut manifest.trees, staging)?;
     let unhashed = serde_json::to_vec(&manifest)
@@ -322,79 +312,5 @@ pub(crate) fn copy_file(src: &Path, dst: &Path) -> Result<(), String> {
             dst.display()
         )
     })?;
-    Ok(())
-}
-
-/// Returns true when `path` has a supported raster image extension.
-pub(crate) fn is_image_file(path: &Path) -> bool {
-    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
-        return false;
-    };
-    matches!(
-        ext.to_ascii_lowercase().as_str(),
-        "png" | "jpg" | "jpeg" | "webp"
-    )
-}
-
-/// Lists regular files in `dir` in deterministic filename order.
-pub(crate) fn sorted_dir_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
-    if !dir.is_dir() {
-        return Ok(Vec::new());
-    }
-    let mut entries = Vec::new();
-    let iter =
-        fs::read_dir(dir).map_err(|err| format!("failed to read {}: {err}", dir.display()))?;
-    for entry in iter {
-        let entry =
-            entry.map_err(|err| format!("failed to read entry in {}: {err}", dir.display()))?;
-        let path = entry.path();
-        if path.is_file() {
-            entries.push(path);
-        }
-    }
-    entries.sort();
-    Ok(entries)
-}
-
-/// Lists image files directly inside `dir` as `(path, file_name, stem)` in deterministic order.
-pub(crate) fn sorted_dir_images(dir: &Path) -> Result<Vec<(PathBuf, String, String)>, String> {
-    let mut images = Vec::new();
-    for path in sorted_dir_files(dir)? {
-        if !is_image_file(&path) {
-            continue;
-        }
-        let Some(file_name) = path.file_name().and_then(|n| n.to_str()) else {
-            continue;
-        };
-        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
-            continue;
-        };
-        images.push((path.clone(), file_name.to_owned(), stem.to_owned()));
-    }
-    Ok(images)
-}
-
-/// Copies all image files directly inside `src_dir` into `dst_dir`, inserting `key -> rel_path`.
-pub(crate) fn copy_dir_images(
-    src_dir: &Path,
-    dst_dir: &Path,
-    rel_prefix: &str,
-    key_prefix: Option<&str>,
-    lowercase_key: bool,
-    target: &mut BTreeMap<String, String>,
-) -> Result<(), String> {
-    for (src, file_name, stem) in sorted_dir_images(src_dir)? {
-        copy_file(&src, &dst_dir.join(&file_name))?;
-        let stem_key = if lowercase_key {
-            stem.to_ascii_lowercase()
-        } else {
-            stem
-        };
-        let key = match key_prefix {
-            Some(prefix) => format!("{prefix}/{stem_key}"),
-            None => stem_key,
-        };
-        target.insert(key, format!("{rel_prefix}/{file_name}"));
-    }
     Ok(())
 }

@@ -392,21 +392,26 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   - `task export:timeless` replaces the committed tables and index. Run it only on the owner's
     decision. It fails on a mismatch with `legion`. It swaps the table folder and the bundle
     together, so the tables and the index always come from the same run.
-- **Tree art from GGG's tree exports**: `task export:data` downloads the tree sheets and their
-  rectangles from GGG's passive tree exports: `grindinggear/skilltree-export` for PoE 1 and
-  `grindinggear/poe2-skilltree-export` for PoE 2. `tree_art` in `docs/upstream-pins.toml` records
-  the tag of each tree version that takes its art from them (PoE 1 3.28 to 3.30, PoE 2 1.0).
-  Upstream `TreeData/<version>/` holds the same files. The other tree versions (the older, ruthless,
-  and alternate trees) are frozen history and keep the art of the upstream commit: the PoE 1
-  sheets and standalone images of `TreeData/`, and the PoE 2 texture arrays. The PoE 2 connector
-  art (`*_orbit_*.png`) is upstream's copy: upstream makes it from the game art with a GIMP script.
-- **UI art from the game files**: the asset export reads the UI images of upstream `src/Assets/`
-  that the game has (`Art/UIImages1.txt`) from the local install, which must be the pinned
-  `client_build`. For PoE 2 it also reads the gem icons, the gem hover backgrounds, and the
-  monster category icons. The other images of `src/Assets/` stay upstream's copies: the slot icons,
-  the jewel radius rings, the images that upstream resized or that differ from the game image (for
-  example the PoE 1 monster category icons), and the PoE 1 ascendancy portraits. The PoE 1 oils,
-  legion sheets, and root `TreeData/` art also stay upstream's copies.
+- **Tree art from GGG's tree exports**: `tools/data-gen/export_assets.sh` and
+  `pob-data-gen export-assets` run with no upstream checkout, no Docker, and no Lua. They download
+  the tree sheets and their rectangles from GGG's passive tree exports:
+  `grindinggear/skilltree-export` for PoE 1 and `grindinggear/poe2-skilltree-export` for PoE 2.
+  `tree_art` in `docs/upstream-pins.toml` records the tag of each tree version that takes its art
+  from them (PoE 1 3.28 to 3.30 and their ruthless/alternate variants, PoE 2 1.0). Older tree
+  versions without a `tree_art` tag (PoE 1 2.6 to 3.27, PoE 2 0.1 to 0.5) and the PoE 2 orbit
+  connector art (`*_orbit_*.png`) are frozen history in `data/assets/<game>/`.
+- **UI art from the game files and frozen assets**: the asset export reads the game UI images
+  (`Art/UIImages1.txt`) from the local install at the pinned `client_build`. For PoE 2 it also
+  reads the gem icons, the gem hover backgrounds, and the monster category icons. All other visual
+  assets stay frozen in `data/assets/<game>/` (image files and their `manifest.json` entries, not
+  in `data-src/`): historical tree sheets and packed pre-1.0 PoE 2 arrays, PoE 2 orbit connector
+  art, non-game UI icons (slot icons, shaded jewel rings, resized/custom images), PoE 1 monster
+  category icons, PoE 1 ascendancy portraits, PoE 1 oils, PoE 1 legion sheets, and PoE 1 root
+  tree art and timeless conqueror rings. On each run, `export-assets` reads the committed
+  `data/assets/<game>/manifest.json`, copies every frozen file and manifest entry into staging
+  alongside the freshly generated game and GGG art, deduplicates identical tree sheets, computes
+  `export_hash`, and swaps staging into place atomically so frozen files and manifest entries are
+  never deleted.
 
 ## Build Files
 

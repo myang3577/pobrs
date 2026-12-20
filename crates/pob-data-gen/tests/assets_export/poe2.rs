@@ -1,4 +1,4 @@
-//! `PoE 2` gem, UI, and orbit art export from a synthetic game install and upstream, and the
+//! `PoE 2` gem, UI, and orbit art export from a synthetic game install and frozen assets, and the
 //! staging, swap, and hash of every export.
 
 use std::collections::BTreeMap;
@@ -49,6 +49,7 @@ fn exports_synthetic_poe2_assets() -> Result<(), String> {
     assert_eq!(summary.gem_icon_count, 1);
     assert_eq!(summary.gem_background_count, 1);
     let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
+    assert_eq!(manifest.upstream_commit, "pin2");
     let icon = manifest
         .gem_icons
         .get("Art/gem.dds")
@@ -62,12 +63,15 @@ fn exports_synthetic_poe2_assets() -> Result<(), String> {
     assert_eq!(bg_rect.sheet, "gems/gem-backgrounds_4_4.png");
     assert_eq!((bg_rect.w, bg_rect.h), (1, 1));
     assert_eq!((bg_rect.orig_w, bg_rect.orig_h), (Some(4), Some(4)));
-    // The UI image rectangle is inclusive: `0 0 1 1` is `2x2`. The test category is skipped.
+    // The UI image rectangle is inclusive: `0 0 1 1` is `2x2`. The test category is skipped, and
+    // stale frozen monster category icons are replaced by the game install's icons.
     assert_eq!(
         read_png_rgba(&out.join("ui/monstercategory/beast.png"))?,
         solid_img(2, 2, GEM_COLOR)
     );
     assert!(!out.join("ui/monstercategory/dnt_test.png").exists());
+    assert!(!out.join("ui/monstercategory/stale_cat.png").exists());
+    assert!(!manifest.ui_icons.contains_key("monstercategory/stale_cat"));
     // Exact and case-insensitive icon paths resolve to the exact `gem_icons` key.
     assert_eq!(
         manifest.skill_icons,
@@ -76,7 +80,7 @@ fn exports_synthetic_poe2_assets() -> Result<(), String> {
             ("FireballPlayer".to_owned(), "Art/gem.dds".to_owned()),
         ])
     );
-    // Both tree versions have the same connector art, so they share one file.
+    // Both tree versions share the frozen connector art file.
     for version in ["0_5", "1_0"] {
         let orbit = orbit_path(&manifest, version)?;
         assert_eq!(orbit, "tree/0_5/orbits/Character_orbit_normal0.png");
@@ -88,7 +92,7 @@ fn exports_synthetic_poe2_assets() -> Result<(), String> {
 }
 
 #[test]
-fn ui_images_of_the_game_replace_the_upstream_copies() -> Result<(), String> {
+fn ui_images_of_the_game_replace_the_frozen_copies() -> Result<(), String> {
     let root = fresh_temp_dir("poe2-ui-files")?;
     let config = write_poe2_fixture(&root)?;
     export_assets(&config)?;
@@ -98,27 +102,17 @@ fn ui_images_of_the_game_replace_the_upstream_copies() -> Result<(), String> {
 }
 
 #[test]
-fn poe2_reexport_replaces_stale_output_and_refreshes_orbits() -> Result<(), String> {
+fn poe2_reexport_replaces_stale_output_and_keeps_frozen_orbits() -> Result<(), String> {
     let root = fresh_temp_dir("poe2-reexport")?;
     let config = write_poe2_fixture(&root)?;
     let out = &config.out_dir;
     export_assets(&config)?;
-    let orbit_v2 = solid_img(1, 1, [7, 7, 7, 255]);
-    write_png(
-        &config
-            .pob_src
-            .join("TreeData/1_0/Character_orbit_normal0.png"),
-        &orbit_v2,
-    )?;
     write_file(&out.join("gems/stale_1.png"), b"stale")?;
     export_assets(&config)?;
-    // The `1_0` art now differs from the `0_5` art, so it has its own file.
     let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
     let orbit_out = orbit_path(&manifest, "1_0")?;
-    assert_eq!(orbit_out, "tree/1_0/orbits/Character_orbit_normal0.png");
-    assert_eq!(read_png_rgba(&out.join(orbit_out))?, orbit_v2);
-    let old_orbit = out.join(orbit_path(&manifest, "0_5")?);
-    assert_eq!(read_png_rgba(&old_orbit)?, sample_img_2x2());
+    assert_eq!(orbit_out, "tree/0_5/orbits/Character_orbit_normal0.png");
+    assert_eq!(read_png_rgba(&out.join(orbit_out))?, sample_img_2x2());
     assert!(!out.join("gems/stale_1.png").exists());
     let siblings: Vec<OsString> = fs::read_dir(root.join("out/assets"))
         .map_err(|e| e.to_string())?
@@ -146,11 +140,11 @@ fn export_hash_is_stable_and_changes_with_exported_content() -> Result<(), Strin
     export_assets(&config)?;
     assert_eq!(exported_hash(&config.out_dir)?, first);
 
-    // Same manifest layout and upstream commit, different image bytes.
+    // Same manifest layout and upstream commit, different frozen orbit image bytes.
     write_png(
         &config
-            .pob_src
-            .join("TreeData/1_0/Character_orbit_normal0.png"),
+            .frozen_dir
+            .join("tree/0_5/orbits/Character_orbit_normal0.png"),
         &solid_img(2, 2, [7, 7, 7, 255]),
     )?;
     export_assets(&config)?;

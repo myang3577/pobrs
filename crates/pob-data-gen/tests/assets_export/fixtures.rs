@@ -1,81 +1,30 @@
-//! Synthetic upstream source trees and intermediate JSON for the asset export tests.
+//! Synthetic frozen asset folders, GGG tree exports, and game installs for asset export tests.
 
 mod game_install;
 mod poe1_install;
-mod poe1_raw;
 mod poe2_install;
 mod tree_art;
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::BufWriter;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use image_webp::{ColorType, WebPEncoder};
 use pob_core::Game;
 use pob_data_gen::assets::dds::{RgbaImage, write_png};
-use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, SpriteRect};
+use pob_data_gen::assets::{
+    ExportAssetsConfig, ExtraTreeImage, GameAssetManifest, SpriteRect, TreeSprites, TreeVersionArt,
+};
 
-use crate::support::{build_dx10_dds, read_png_rgba, wrap_zstd_raw};
+use crate::support::read_png_rgba;
 
 pub(crate) use self::poe1_install::write_poe1_install;
-pub(crate) use self::poe1_raw::poe1_raw_json;
 pub(crate) use self::poe2_install::{GEM_COLOR, Poe2GameFiles, solid_dds, write_poe2_install};
 pub(crate) use self::tree_art::{
     POE1_OTHER_TREE_CATEGORIES, POE2_TREE_SHEETS, poe1_export_json, poe2_sheet_json,
     write_poe1_tree_art, write_poe2_tree_art,
 };
-
-pub(crate) const POE2_RAW_JSON: &str = r#"{
-  "game": "poe2",
-  "upstream_commit": "pin2",
-  "trees": {
-    "0_5": {
-      "dds_coords": {
-        "skills_4_4_RGBA.dds.zst": { "Art/a.dds": { "slice": 1 }, "Art/b.dds": { "slice": 2 } },
-        "skills-disabled_4_4_RGBA.dds.zst": { "Art/a.dds": { "slice": 1 } },
-        "group-background_4_4_RGBA.dds.zst": {
-          "PSSkillFrame": { "slice": 1 }, "PSGroupBackground1": { "slice": 2 }
-        },
-        "ascendancy-background_4_4_RGBA.dds.zst": {
-          "ClassesDeadeye": { "slice": 1 }, "BGTree": { "slice": 2 }
-        },
-        "mastery-active-effect_4_4_RGBA.dds.zst": { "Art/effect": { "slice": 1 } },
-        "jewel-sockets_4_4_RGBA.dds.zst": { "Ruby": { "slice": 1 } },
-        "oils_4_4_RGBA.dds.zst": { "Fear": { "slice": 2 } },
-        "legion_4_4_RGBA.dds.zst": {
-          "art/textures/interface/2d/2dart/uiimages/ingame/abyss/abysspassiveskillscreenjewelcircle1.dds": {
-            "slice": 2, "rect": [0, 0, 3, 3]
-          }
-        }
-      },
-      "assets": { "CharacterOrbit0Normal": "Character_orbit_normal0.png" },
-      "connection_art": { "ascendancy": "CharacterAscendancy", "default": "Character" }
-    },
-    "1_0": {
-      "assets": { "CharacterOrbit0Normal": "Character_orbit_normal0.png" },
-      "connection_art": { "ascendancy": "CharacterAscendancy", "default": "Character" }
-    }
-  },
-  "skill_icons": {
-    "ArcPlayer": "art/GEM.dds", "FireballPlayer": "Art/gem.dds", "MissingPlayer": "Art/x.dds"
-  }
-}"#;
-
-/// The `PoE 2` `0_5` tree texture arrays of [`POE2_RAW_JSON`] that the export reads. It skips
-/// `skills-disabled`, so the fixture does not write it.
-pub(crate) const POE2_TREE_ARRAYS: &[&str] = &[
-    "skills_4_4_RGBA.dds.zst",
-    "group-background_4_4_RGBA.dds.zst",
-    "ascendancy-background_4_4_RGBA.dds.zst",
-    "mastery-active-effect_4_4_RGBA.dds.zst",
-    "jewel-sockets_4_4_RGBA.dds.zst",
-    "oils_4_4_RGBA.dds.zst",
-    "legion_4_4_RGBA.dds.zst",
-];
-
-/// The colors of the two slices of each `0_5` tree texture array.
-pub(crate) const POE2_ARRAY_COLORS: [[u8; 4]; 2] = [[200, 100, 50, 255], [10, 20, 30, 255]];
 
 pub(crate) fn sample_img_2x2() -> RgbaImage {
     RgbaImage {
@@ -112,6 +61,12 @@ pub(crate) fn write_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
     fs::write(path, bytes).map_err(|e| e.to_string())
 }
 
+/// Writes `manifest` as pretty JSON to `<dir>/manifest.json`.
+pub(crate) fn write_manifest(dir: &Path, manifest: &GameAssetManifest) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(manifest).map_err(|e| e.to_string())?;
+    write_file(&dir.join("manifest.json"), format!("{json}\n").as_bytes())
+}
+
 /// Writes `image` as a lossless `WebP` file.
 pub(crate) fn write_webp(path: &Path, image: &RgbaImage) -> Result<(), String> {
     if let Some(parent) = path.parent() {
@@ -123,7 +78,7 @@ pub(crate) fn write_webp(path: &Path, image: &RgbaImage) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// The `skills-3.png` sheet of `PoE 1` tree `3_29`. The `3_30` sheet is [`sample_img_2x2`].
+/// The `skills-3.png` sheet of frozen `PoE 1` tree `3_29`. The `3_30` sheet is [`sample_img_2x2`].
 pub(crate) fn poe1_3_29_skills() -> RgbaImage {
     solid_img(2, 2, [5, 6, 7, 255])
 }
@@ -144,91 +99,241 @@ pub(crate) fn poe1_ring_img(conqueror: usize, ring: u8) -> RgbaImage {
     solid_img(2, 2, [red, ring, 0, 255])
 }
 
-/// Writes a `PoE 1` source tree and the GGG exports of trees `3_29` and `3_30`, and returns its
-/// export config. The trees differ only in their `skills-3.png`.
-/// Writes a `PoE 1` source tree with two tree versions: `3_29` takes its sheets from upstream
-/// `TreeData/`, and `3_30` from its GGG export.
-///
-/// The `jewel-3.png` of `3_29` is only in plain `3_28`. Newer `3_31` (wrong size) and
-/// `3_31_ruthless` (variant tree) have a sheet of the same name that the export must not take.
+fn rect(sheet: &str, w: u32, h: u32) -> SpriteRect {
+    SpriteRect {
+        sheet: sheet.to_owned(),
+        x: 0,
+        y: 0,
+        w,
+        h,
+        orig_w: None,
+        orig_h: None,
+    }
+}
+
+/// Builds the frozen `PoE 1` `3_29` tree art (sheets plus legion sprite).
+fn frozen_poe1_3_29_art() -> TreeVersionArt {
+    let mut sprites = TreeSprites::new();
+    for &category in POE1_OTHER_TREE_CATEGORIES {
+        sprites.insert(
+            category.to_owned(),
+            BTreeMap::from([(category.to_owned(), rect("tree/3_29/skills-3.png", 1, 1))]),
+        );
+    }
+    sprites.insert(
+        "normalActive".to_owned(),
+        BTreeMap::from([("Art/a.png".to_owned(), rect("tree/3_29/skills-3.png", 2, 2))]),
+    );
+    sprites.insert(
+        "jewel".to_owned(),
+        BTreeMap::from([("JewelBlue".to_owned(), rect("tree/3_29/jewel-3.png", 2, 2))]),
+    );
+    sprites.insert(
+        "legion".to_owned(),
+        BTreeMap::from([(
+            "AbyssOrbit1".to_owned(),
+            rect("tree/legion/legion-art.png", 2, 2),
+        )]),
+    );
+    TreeVersionArt {
+        sprites,
+        extra_images: vec![ExtraTreeImage {
+            x: 1.0,
+            y: 2.0,
+            image: "Art/Str.png".to_owned(),
+        }],
+        images: BTreeMap::new(),
+        connection_art: BTreeMap::new(),
+    }
+}
+
+/// Writes a synthetic frozen `PoE 1` assets folder (`3_29` frozen, legion art, oils, portraits,
+/// conqueror rings, and non-game UI icons), a GGG export for `3_30`, and a synthetic game install.
 pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, String> {
-    let src = root.join("poe1_src");
+    let frozen_dir = root.join("poe1_frozen");
     let img_2x2 = sample_img_2x2();
-    write_png(&src.join("TreeData/3_29/skills-3.png"), &poe1_3_29_skills())?;
-    write_png(&src.join("TreeData/3_28/jewel-3.png"), &img_2x2)?;
     write_png(
-        &src.join("TreeData/3_31/jewel-3.png"),
-        &solid_img(1, 1, [1, 2, 3, 255]),
+        &frozen_dir.join("tree/3_29/skills-3.png"),
+        &poe1_3_29_skills(),
     )?;
+    write_png(&frozen_dir.join("tree/3_29/jewel-3.png"), &img_2x2)?;
+    write_png(&frozen_dir.join("tree/legion/legion-art.png"), &img_2x2)?;
+    write_png(&frozen_dir.join("ui/oils/GoldenOil.png"), &img_2x2)?;
+    write_png(&frozen_dir.join("ui/tree/BackgroundStr.png"), &img_2x2)?;
+    write_png(&frozen_dir.join("ui/icon_helmet.png"), &img_2x2)?;
+    // Stale frozen copy of a game UI image: the export replaces it from the game install.
+    write_png(&frozen_dir.join("ui/crusadericon.png"), &img_2x2)?;
     write_png(
-        &src.join("TreeData/3_31_ruthless/jewel-3.png"),
-        &solid_img(2, 2, [9, 9, 9, 255]),
+        &frozen_dir.join("ui/monstercategory/categorybeasts.png"),
+        &img_2x2,
     )?;
-    let ggg_export = root.join("poe1_tree_art/3_30");
-    write_poe1_tree_art(&ggg_export, &img_2x2)?;
-    let tree_art = BTreeMap::from([("3_30".to_owned(), ggg_export)]);
-    write_png(&src.join("TreeData/legion/legion-art.png"), &img_2x2)?;
-    write_png(&src.join("TreeData/GoldenOil.png"), &img_2x2)?;
-    write_png(&src.join("TreeData/BackgroundStr.png"), &img_2x2)?;
+    write_file(&frozen_dir.join("ascendants/slayer.jpeg"), b"fakejpg")?;
+
+    let mut ui_icons = BTreeMap::from([
+        ("GoldenOil".to_owned(), "ui/oils/GoldenOil.png".to_owned()),
+        (
+            "BackgroundStr".to_owned(),
+            "ui/tree/BackgroundStr.png".to_owned(),
+        ),
+        ("icon_helmet".to_owned(), "ui/icon_helmet.png".to_owned()),
+        ("crusadericon".to_owned(), "ui/crusadericon.png".to_owned()),
+        (
+            "monstercategory/categorybeasts".to_owned(),
+            "ui/monstercategory/categorybeasts.png".to_owned(),
+        ),
+    ]);
     for (idx, conqueror) in POE1_RING_CONQUERORS.iter().enumerate() {
         for ring in 1..=2 {
-            let file = format!("TreeData/PassiveSkillScreen{conqueror}JewelCircle{ring}.png");
-            write_png(&src.join(file), &poe1_ring_img(idx, ring))?;
+            let stem = format!("PassiveSkillScreen{conqueror}JewelCircle{ring}");
+            let rel = format!("ui/tree/{stem}.png");
+            write_png(&frozen_dir.join(&rel), &poe1_ring_img(idx, ring))?;
+            ui_icons.insert(stem, rel);
         }
     }
-    // Upstream does not draw the plain circle; the export leaves it out.
-    write_png(
-        &src.join("TreeData/PassiveSkillScreenJewelCircle1.png"),
-        &img_2x2,
-    )?;
-    write_png(&src.join("Assets/icon_helmet.png"), &img_2x2)?;
-    // Upstream's copy of a UI image of the game: the export reads the game image instead.
-    write_png(&src.join("Assets/crusadericon.png"), &img_2x2)?;
-    write_png(
-        &src.join("Assets/monstercategory/categorybeasts.png"),
-        &img_2x2,
-    )?;
-    write_file(&src.join("Assets/ascendants/slayer.jpeg"), b"fakejpg")?;
-    let raw_json = root.join("raw_poe1.json");
-    write_file(&raw_json, poe1_raw_json().as_bytes())?;
+
+    let frozen_manifest = GameAssetManifest {
+        game: Game::Poe1,
+        upstream_commit: "old_pin1".to_owned(),
+        trees: BTreeMap::from([("3_29".to_owned(), frozen_poe1_3_29_art())]),
+        ui_icons,
+        ascendancy_portraits: BTreeMap::from([(
+            "slayer".to_owned(),
+            "ascendants/slayer.jpeg".to_owned(),
+        )]),
+        gem_icons: BTreeMap::new(),
+        gem_backgrounds: BTreeMap::new(),
+        skill_icons: BTreeMap::new(),
+        export_hash: None,
+    };
+    write_manifest(&frozen_dir, &frozen_manifest)?;
+
+    let ggg_export = root.join("poe1_tree_art/3_30");
+    write_poe1_tree_art(&ggg_export, &img_2x2)?;
+
     Ok(ExportAssetsConfig {
         game: Game::Poe1,
-        pob_src: src,
-        raw_json,
+        upstream_commit: "pin1".to_owned(),
+        tree_versions: vec!["3_29".to_owned(), "3_30".to_owned()],
+        frozen_dir,
         install: write_poe1_install(&root.join("poe1_install"))?,
-        tree_art,
+        tree_art: BTreeMap::from([("3_30".to_owned(), ggg_export)]),
         out_dir: root.join("out/assets/poe1"),
     })
 }
 
-/// Writes a `PoE 2` source tree with two-slice `4x4` `0_5` tree arrays, a GGG export of `1_0` with
-/// `4x4` sheets, and the game install of [`Poe2GameFiles::sample`], and returns its export config.
+/// The `PoE 2` pre-1.0 sprite categories in the frozen `0_5` fixture.
+const POE2_FROZEN_CATEGORIES: &[(&str, &str, &str)] = &[
+    (
+        "ascendancyBackground",
+        "ClassesDeadeye",
+        "tree/arrays/ascendancy-background_4_4.png",
+    ),
+    ("frame", "PSSkillFrame", "tree/arrays/frame_4_4.png"),
+    (
+        "frameDisabled",
+        "PSSkillFrame",
+        "tree/arrays/frame_4_4-disabled.png",
+    ),
+    (
+        "groupBackground",
+        "PSGroupBackground1",
+        "tree/arrays/group-background_4_4.png",
+    ),
+    ("jewelSockets", "Ruby", "tree/arrays/jewel-sockets_4_4.png"),
+    ("legion", "AbyssRing", "tree/arrays/legion_4_4.png"),
+    (
+        "masteryActiveEffect",
+        "Art/effect",
+        "tree/arrays/mastery-active-effect_4_4.png",
+    ),
+    ("oils", "Fear", "tree/arrays/oils_4_4.png"),
+    ("skills", "Art/a.dds", "tree/arrays/skills_4_4.png"),
+    (
+        "skillsDisabled",
+        "Art/a.dds",
+        "tree/arrays/skills_4_4-disabled.png",
+    ),
+];
+
+/// Writes a synthetic frozen `PoE 2` assets folder (`0_5` frozen tree, `1_0` orbit connectors,
+/// skill icons, and non-game UI icons), a GGG export of `1_0`, and the synthetic game install.
 pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, String> {
-    let src = root.join("poe2_src");
+    let frozen_dir = root.join("poe2_frozen");
     let tree_art_dir = root.join("poe2_tree_art/1_0");
     write_poe2_tree_art(&tree_art_dir)?;
-    for array in POE2_TREE_ARRAYS {
-        let array_bytes = multi_slice_rgba_zst(4, 4, &POE2_ARRAY_COLORS);
-        write_file(&src.join("TreeData/0_5").join(array), &array_bytes)?;
+
+    let mut sprites_0_5 = TreeSprites::new();
+    for &(category, name, sheet) in POE2_FROZEN_CATEGORIES {
+        write_png(&frozen_dir.join(sheet), &sample_img_2x2())?;
+        sprites_0_5.insert(
+            category.to_owned(),
+            BTreeMap::from([(name.to_owned(), rect(sheet, 2, 2))]),
+        );
     }
-    for version in ["0_5", "1_0"] {
-        write_png(
-            &src.join("TreeData")
-                .join(version)
-                .join("Character_orbit_normal0.png"),
-            &sample_img_2x2(),
-        )?;
-    }
-    write_png(&src.join("Assets/icon_helmet.png"), &sample_img_2x2())?;
-    // Upstream's copy of a UI image of the game: the export reads the game image instead.
-    write_png(&src.join("Assets/vaalitemicon.png"), &sample_img_2x2())?;
+    let orbit_rel = "tree/0_5/orbits/Character_orbit_normal0.png";
+    write_png(&frozen_dir.join(orbit_rel), &sample_img_2x2())?;
+    write_png(&frozen_dir.join("ui/icon_helmet.png"), &sample_img_2x2())?;
+    // Stale frozen copies of game-sourced UI images: the export replaces them from the install.
+    write_png(&frozen_dir.join("ui/vaalitemicon.png"), &sample_img_2x2())?;
+    write_png(
+        &frozen_dir.join("ui/monstercategory/stale_cat.png"),
+        &sample_img_2x2(),
+    )?;
+
+    let orbit_images = BTreeMap::from([("CharacterOrbit0Normal".to_owned(), orbit_rel.to_owned())]);
+    let connection_art = BTreeMap::from([
+        ("ascendancy".to_owned(), "CharacterAscendancy".to_owned()),
+        ("default".to_owned(), "Character".to_owned()),
+    ]);
+    let frozen_manifest = GameAssetManifest {
+        game: Game::Poe2,
+        upstream_commit: "old_pin2".to_owned(),
+        trees: BTreeMap::from([
+            (
+                "0_5".to_owned(),
+                TreeVersionArt {
+                    sprites: sprites_0_5,
+                    extra_images: Vec::new(),
+                    images: orbit_images.clone(),
+                    connection_art: connection_art.clone(),
+                },
+            ),
+            (
+                "1_0".to_owned(),
+                TreeVersionArt {
+                    sprites: TreeSprites::new(),
+                    extra_images: Vec::new(),
+                    images: orbit_images,
+                    connection_art,
+                },
+            ),
+        ]),
+        ui_icons: BTreeMap::from([
+            ("icon_helmet".to_owned(), "ui/icon_helmet.png".to_owned()),
+            ("vaalitemicon".to_owned(), "ui/vaalitemicon.png".to_owned()),
+            (
+                "monstercategory/stale_cat".to_owned(),
+                "ui/monstercategory/stale_cat.png".to_owned(),
+            ),
+        ]),
+        ascendancy_portraits: BTreeMap::new(),
+        gem_icons: BTreeMap::new(),
+        gem_backgrounds: BTreeMap::new(),
+        skill_icons: BTreeMap::from([
+            ("ArcPlayer".to_owned(), "art/GEM.dds".to_owned()),
+            ("FireballPlayer".to_owned(), "Art/gem.dds".to_owned()),
+            ("MissingPlayer".to_owned(), "Art/x.dds".to_owned()),
+        ]),
+        export_hash: None,
+    };
+    write_manifest(&frozen_dir, &frozen_manifest)?;
+
     let install = write_poe2_install(&root.join("poe2_install"), &Poe2GameFiles::sample())?;
-    let raw_json = root.join("raw_poe2.json");
-    write_file(&raw_json, POE2_RAW_JSON.as_bytes())?;
     Ok(ExportAssetsConfig {
         game: Game::Poe2,
-        pob_src: src,
-        raw_json,
+        upstream_commit: "pin2".to_owned(),
+        tree_versions: vec!["0_5".to_owned(), "1_0".to_owned()],
+        frozen_dir,
         install,
         tree_art: BTreeMap::from([("1_0".to_owned(), tree_art_dir)]),
         out_dir: root.join("out/assets/poe2"),
@@ -236,8 +341,8 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
 }
 
 /// Checks the UI images of an export of a fixture: `ui/<from_game>.png` is the `1 1 2 2` rectangle
-/// of the `4x4` UI texture, whose pixel `i` is `[i, 2i, 3i, 255]`, and the export keeps upstream's
-/// `ui/icon_helmet.png` (the game has no slot icons). `ui_icons` names both and `header`.
+/// of the `4x4` UI texture, whose pixel `i` is `[i, 2i, 3i, 255]`, and the export preserves the
+/// frozen `ui/icon_helmet.png` (the game has no slot icons). `ui_icons` names both and `header`.
 pub(crate) fn assert_ui_files(out: &Path, from_game: &str, header: &str) -> Result<(), String> {
     let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
     let image = read_png_rgba(&out.join(format!("ui/{from_game}.png")))?;
@@ -258,33 +363,6 @@ pub(crate) fn assert_ui_files(out: &Path, from_game: &str, header: &str) -> Resu
         );
     }
     Ok(())
-}
-
-/// A `.dds.zst` texture array of one solid `width` by `height` slice for each color.
-pub(crate) fn multi_slice_rgba_zst(width: u32, height: u32, colors: &[[u8; 4]]) -> Vec<u8> {
-    let pixels_per_slice = (width as usize) * (height as usize);
-    let mut payload = Vec::with_capacity(colors.len() * pixels_per_slice * 4);
-    for &rgba in colors {
-        for _ in 0..pixels_per_slice {
-            payload.extend_from_slice(&rgba);
-        }
-    }
-    let slice_count = u32::try_from(colors.len()).unwrap_or(1);
-    wrap_zstd_raw(&build_dx10_dds(width, height, 1, 28, slice_count, &payload))
-}
-
-/// Returns `config` with its intermediate JSON replaced by `raw_text` in a new file.
-pub(crate) fn with_raw_json(
-    config: &ExportAssetsConfig,
-    name: &str,
-    raw_text: &str,
-) -> Result<ExportAssetsConfig, String> {
-    let raw_json: PathBuf = config.raw_json.with_file_name(name);
-    write_file(&raw_json, raw_text.as_bytes())?;
-    Ok(ExportAssetsConfig {
-        raw_json,
-        ..config.clone()
-    })
 }
 
 pub(crate) fn exported_hash(out: &Path) -> Result<String, String> {

@@ -14,6 +14,7 @@ use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets}
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::extract::cli::{parse_game, replace_json_table as replace_table};
+use pob_data_gen::extract::pins::{game_pin, parse_pins};
 use pob_data_gen::game_data::{GameDataBundle, parse_mod_runes};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde_json::json;
@@ -231,15 +232,27 @@ fn parse_tree_art(args: &[String]) -> Result<BTreeMap<String, PathBuf>, String> 
 
 /// Runs `export-assets`. The arguments after the game install are the tree art.
 fn run_export_assets(
-    [game_arg, pob_src, raw_json, out_dir, install, client_build]: [&str; 6],
+    [game_arg, pins_path, frozen_dir, out_dir, install]: [&str; 5],
     tree_art: &[String],
     out: &mut impl Write,
 ) -> Result<(), String> {
+    let game = parse_game(game_arg)?;
+    let pins_text = fs::read_to_string(pins_path)
+        .map_err(|err| format!("failed to read {pins_path}: {err}"))?;
+    let pins = parse_pins(&pins_text)?;
+    let pin = game_pin(&pins, game)?;
+    let client_build = pin
+        .client_build
+        .ok_or_else(|| format!("{pins_path}: [{game}] has no client_build"))?;
+    if pin.trees.is_empty() {
+        return Err(format!("{pins_path}: [{game}] has no trees"));
+    }
     let summary = export_assets(&ExportAssetsConfig {
-        game: parse_game(game_arg)?,
-        pob_src: PathBuf::from(pob_src),
-        raw_json: PathBuf::from(raw_json),
-        install: GameInstall::parse([install, client_build])?,
+        game,
+        upstream_commit: pin.commit.clone(),
+        tree_versions: pin.trees.clone(),
+        frozen_dir: PathBuf::from(frozen_dir),
+        install: GameInstall::vendored(PathBuf::from(install), client_build),
         tree_art: parse_tree_art(tree_art)?,
         out_dir: PathBuf::from(out_dir),
     })?;
@@ -290,14 +303,13 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [
             cmd,
             game,
-            pob_src,
-            raw_json,
+            pins_path,
+            frozen_dir,
             out_dir,
             install,
-            client_build,
             tree_art @ ..,
         ] if cmd == "export-assets" => run_export_assets(
-            [game, pob_src, raw_json, out_dir, install, client_build],
+            [game, pins_path, frozen_dir, out_dir, install],
             tree_art,
             out,
         ),
@@ -314,8 +326,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <install> <data-src> <game-data.json> | merge-extracted-tables <poe1|poe2> \
                   <pins.toml> <install> <game-data.json> | build-uniques <poe1|poe2> <data-src> \
                   <pins.toml> <install> <tree.json> <mods.json> <extracted-dir> <game-data.json> | \
-                  export-assets <poe1|poe2> <pob-src> <raw-assets.json> <out-assets-dir> \
-                  <Content.ggpk or Steam folder> <client-build> \
+                  export-assets <poe1|poe2> <pins.toml> <frozen-assets-dir> <out-assets-dir> \
+                  <Content.ggpk or Steam folder> \
                   [<tree-version>=<ggg-tree-export>...] | export-item-art <poe1|poe2> \
                   <Content.ggpk or Steam folder> <client-build> <out-items-dir> | export-bases \
                   <poe1|poe2> <install> <client-build> <out-bases.json> | data-parity \

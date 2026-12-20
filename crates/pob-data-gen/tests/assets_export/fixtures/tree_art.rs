@@ -80,7 +80,9 @@ pub(crate) fn poe1_export_json() -> String {
 
 /// Writes a `PoE 1` export into `dir` with `skills` as its `skills-3.png`.
 pub(crate) fn write_poe1_tree_art(dir: &Path, skills: &RgbaImage) -> Result<(), String> {
-    write_file(&dir.join("data.json"), poe1_export_json().as_bytes())?;
+    let json = poe1_export_json();
+    write_file(&dir.join("data.json"), json.as_bytes())?;
+    write_file(&dir.join("ruthless.json"), json.as_bytes())?;
     let assets = dir.join("assets");
     write_png(&assets.join("skills-3.png"), skills)?;
     write_png(&assets.join("jewel-3.png"), &sample_img_2x2())?;

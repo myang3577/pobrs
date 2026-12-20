@@ -2,7 +2,9 @@
 
 This folder holds the hand-written game data inputs and rule tables of Path of Building that pobrs
 owns. They are export-time inputs: `pob-data-gen` reads them and writes the keys of the compiled
-files in `data/`. The app does not read this folder.
+files in `data/`. The app does not read this folder. Frozen visual assets (historical tree art,
+legion sheets, oils, portraits, PoE 2 orbit art, and non-game UI icons) stay directly in
+`data/assets/<game>/` and are preserved by `export-assets`.
 
 ## License
 
