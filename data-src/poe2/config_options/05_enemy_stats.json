@@ -1,0 +1,971 @@
+{
+  "column": 2,
+  "headings": [],
+  "name": "Enemy Stats",
+  "options": [
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "628",
+      "implies": [],
+      "kind": "count",
+      "label": "Enemy Level:",
+      "name": "enemyLevel",
+      "show_all": "everywhere",
+      "tooltip": "This overrides the default enemy level used to estimate your hit, evade chance, and damage reduction.\n\nThe maximum level for normal enemies and all bosses is 85.\n\nThe default level of normal enemies and bosses scales with player level unless manually set.\n\nThe default and minimum level for pinnacle bosses and uber pinnacle bosses is 82.",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:RareOrUnique",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "629",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Rare?",
+      "name": "conditionEnemyRareOrUnique",
+      "show_all": "everywhere",
+      "tooltip": "The enemy will automatically be considered to be Unique if they are a Boss.\nUsed to set base Culling Strike Threshold.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["CanCull", "CritCanCull"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "No",
+          "value": "None"
+        },
+        {
+          "effects": [],
+          "label": "Standard Boss",
+          "value": "Boss"
+        },
+        {
+          "effects": [],
+          "label": "Guardian/Pinnacle Boss",
+          "value": "Pinnacle"
+        },
+        {
+          "effects": [],
+          "label": "Uber Pinnacle Boss",
+          "value": "Uber"
+        }
+      ],
+      "default": "Pinnacle",
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "630",
+      "implies": [],
+      "kind": "list",
+      "label": "Is the enemy a Boss?",
+      "name": "enemyIsBoss",
+      "show_all": "everywhere",
+      "tooltip": "Bosses' damage is monster damage scaled to an average damage of their attacks\nThis is divided by 4.40 to represent 4 damage types + some (40% as much) chaos\nFill in the exact damage numbers if more precision is needed\n\nBosses' armour and evasion multiplier are calculated using the average of the boss type\n\nStandard Boss adds the following modifiers:\n\t+30% to enemy Elemental Resistances\n\t90% of monster Damage of each type\n\t400% of monster Damage total\n\nGuardian / Pinnacle Boss adds the following modifiers:\n\t+50% to enemy Elemental Resistances\n\t150% of monster Armour\n\t124% of monster Evasion\n\t181% of monster Damage of each type\n\t800% of monster Damage total\n\t3% penetration\n\nUber Pinnacle Boss adds the following modifiers:\n\t+50% to enemy Elemental Resistances\n\t125% of monster Armour\n\t116% of monster Evasion\n\t70% less to enemy Damage taken\n\t235% of monster Damage of each type\n\t1000% of monster Damage total\n\t8% penetration",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "None",
+          "value": 0
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": true,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "MORE",
+                "name": "DamageTaken",
+                "tags": [],
+                "value": -16
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "20% Delirious"
+            },
+            {
+              "amount": null,
+              "enemy": true,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "INC",
+                "name": "Damage",
+                "tags": [],
+                "value": 6
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "20% Delirious"
+            }
+          ],
+          "label": "20% Delirious",
+          "value": "20Percent"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": true,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "MORE",
+                "name": "DamageTaken",
+                "tags": [],
+                "value": -32
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "40% Delirious"
+            },
+            {
+              "amount": null,
+              "enemy": true,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "INC",
+                "name": "Damage",
+                "tags": [],
+                "value": 12
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "40% Delirious"
+            }
+          ],
+          "label": "40% Delirious",
+          "value": "40Percent"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": true,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "MORE",
+                "name": "DamageTaken",
+                "tags": [],
+                "value": -48
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "60% Delirious"
+            },
+            {
+              "amount": null,
+              "enemy": true,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "INC",
+                "name": "Damage",
+                "tags": [],
+                "value": 18
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "60% Delirious"
+            }
+          ],
+          "label": "60% Delirious",
+          "value": "60Percent"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": true,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "MORE",
+                "name": "DamageTaken",
+                "tags": [],
+                "value": -64
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "80% Delirious"
+            },
+            {
+              "amount": null,
+              "enemy": true,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "INC",
+                "name": "Damage",
+                "tags": [],
+                "value": 24
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "80% Delirious"
+            }
+          ],
+          "label": "80% Delirious",
+          "value": "80Percent"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": true,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "MORE",
+                "name": "DamageTaken",
+                "tags": [],
+                "value": -80
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "100% Delirious"
+            },
+            {
+              "amount": null,
+              "enemy": true,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "INC",
+                "name": "Damage",
+                "tags": [],
+                "value": 30
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "100% Delirious"
+            }
+          ],
+          "label": "100% Delirious",
+          "value": "100Percent"
+        }
+      ],
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "631",
+      "implies": [],
+      "kind": "list",
+      "label": "Delirious Effect:",
+      "name": "deliriousPercentage",
+      "show_all": "everywhere",
+      "tooltip": "Delirium scales enemy 'less Damage Taken' as well as enemy 'increased Damage dealt'\nAt 100% effect:\nEnemies Deal 30% Increased Damage\nEnemies take 80% Less Damage",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "enemyPhysicalReduction",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "PhysicalDamageReduction",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "EnemyConfig"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "632",
+      "implies": [],
+      "kind": "integer",
+      "label": "Enemy Phys. Damage Reduction:",
+      "name": "enemyPhysicalReduction",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "enemyLightningResist",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "LightningResist",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "EnemyConfig"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "633",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Lightning Resistance:",
+      "name": "enemyLightningResist",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "enemyColdResist",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "ColdResist",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "EnemyConfig"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "634",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Cold Resistance:",
+      "name": "enemyColdResist",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "enemyFireResist",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "FireResist",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "EnemyConfig"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "635",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Fire Resistance:",
+      "name": "enemyFireResist",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "enemyChaosResist",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "ChaosResist",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "EnemyConfig"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "636",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Chaos Resistance:",
+      "name": "enemyChaosResist",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "DoNotChangeMaxResFromConfig",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "EnemyConfig"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "637",
+      "implies": [],
+      "kind": "check",
+      "label": "Enemy Max Resistance is always 75%",
+      "name": "enemyMaxResist",
+      "show_all": "everywhere",
+      "tooltip": "Enemy Maximum resistance is increased by the resistance configurations \nThis locks it at the default value",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "enemyBlockChance",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "BlockChance",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "638",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Block Chance:",
+      "name": "enemyBlockChance",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "enemyEvasion",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Evasion",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "639",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Base Evasion:",
+      "name": "enemyEvasion",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "enemyArmour",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Armour",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "640",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Base Armour:",
+      "name": "enemyArmour",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "None",
+          "tooltip": "Used to fill in defaults for specific boss skills if the boss config is not set\n\nBosses' damage is modified by roll range configuration, defaulted at a 70% roll, at the normal monster level for your character level (capped at 85)\nFill in the exact damage numbers if more precision is needed",
+          "value": "None"
+        },
+        {
+          "effects": [],
+          "label": "Atziri Flameblast",
+          "tooltip": "Used to fill in defaults for specific boss skills if the boss config is not set\n\nBosses' damage is modified by roll range configuration, defaulted at a 70% roll, at the normal monster level for your character level (capped at 85)\nFill in the exact damage numbers if more precision is needed\n\nAtziri Flameblast: The Uber variant has 10 Fire penetration (Applied on Pinnacle And Uber)",
+          "value": "Atziri Flameblast"
+        },
+        {
+          "effects": [],
+          "label": "Shaper Ball",
+          "tooltip": "Used to fill in defaults for specific boss skills if the boss config is not set\n\nBosses' damage is modified by roll range configuration, defaulted at a 70% roll, at the normal monster level for your character level (capped at 85)\nFill in the exact damage numbers if more precision is needed\n\nShaper Ball: Allocating Cosmic Wounds increases the penetration to 40% (Applied on Uber) and adds 2 projectiles",
+          "value": "Shaper Ball"
+        },
+        {
+          "effects": [],
+          "label": "Shaper Slam",
+          "tooltip": "Used to fill in defaults for specific boss skills if the boss config is not set\n\nBosses' damage is modified by roll range configuration, defaulted at a 70% roll, at the normal monster level for your character level (capped at 85)\nFill in the exact damage numbers if more precision is needed\n\nShaper Slam: Cannot be Evaded.  Allocating Cosmic Wounds increases Damage by a further 100% (Applied on Uber) and cannot be blocked or dodged",
+          "value": "Shaper Slam"
+        },
+        {
+          "effects": [],
+          "label": "Shaper Beam",
+          "tooltip": "Used to fill in defaults for specific boss skills if the boss config is not set\n\nBosses' damage is modified by roll range configuration, defaulted at a 70% roll, at the normal monster level for your character level (capped at 85)\nFill in the exact damage numbers if more precision is needed\n\nShaper Beam: Damage Over Time skill",
+          "value": "Shaper Beam"
+        },
+        {
+          "effects": [],
+          "label": "Sirus Meteor",
+          "tooltip": "Used to fill in defaults for specific boss skills if the boss config is not set\n\nBosses' damage is modified by roll range configuration, defaulted at a 70% roll, at the normal monster level for your character level (capped at 85)\nFill in the exact damage numbers if more precision is needed\n\nSirus Meteor: Earlier ones with less walls do less damage. Allocating The Perfect Storm increases Damage by a further 50% (Applied on Uber)",
+          "value": "Sirus Meteor"
+        },
+        {
+          "effects": [],
+          "label": "Cortex Ground Degen",
+          "tooltip": "Used to fill in defaults for specific boss skills if the boss config is not set\n\nBosses' damage is modified by roll range configuration, defaulted at a 70% roll, at the normal monster level for your character level (capped at 85)\nFill in the exact damage numbers if more precision is needed\n\nCortex Ground Degen: Damage Over Time skill",
+          "value": "Cortex Ground Degen"
+        },
+        {
+          "effects": [],
+          "label": "Exarch Ball",
+          "tooltip": "Used to fill in defaults for specific boss skills if the boss config is not set\n\nBosses' damage is modified by roll range configuration, defaulted at a 70% roll, at the normal monster level for your character level (capped at 85)\nFill in the exact damage numbers if more precision is needed\n\nExarch Ball: Spawns 8-18 waves of balls depending on which fight and which ball phase, Cannot be Blocked, Dodged, or Suppressed",
+          "value": "Exarch Ball"
+        },
+        {
+          "effects": [],
+          "label": "Eater Beam",
+          "tooltip": "Used to fill in defaults for specific boss skills if the boss config is not set\n\nBosses' damage is modified by roll range configuration, defaulted at a 70% roll, at the normal monster level for your character level (capped at 85)\nFill in the exact damage numbers if more precision is needed\n\nEater Beam: Allocating Insatiable Appetite causes the beam to always shock for at least 30%",
+          "value": "Eater Beam"
+        },
+        {
+          "effects": [],
+          "label": "Maven Fireball",
+          "tooltip": "Used to fill in defaults for specific boss skills if the boss config is not set\n\nBosses' damage is modified by roll range configuration, defaulted at a 70% roll, at the normal monster level for your character level (capped at 85)\nFill in the exact damage numbers if more precision is needed\n\nMaven Fireball: Allocating Throw the Gauntlet increases Damage by a further 100% (Applied on Uber) and causes the fireball to have 30 Fire penetration (Applied on Uber)",
+          "value": "Maven Fireball"
+        },
+        {
+          "effects": [],
+          "label": "Maven Memory Game",
+          "tooltip": "Used to fill in defaults for specific boss skills if the boss config is not set\n\nBosses' damage is modified by roll range configuration, defaulted at a 70% roll, at the normal monster level for your character level (capped at 85)\nFill in the exact damage numbers if more precision is needed\n\nMaven Memory Game: Cannot be Blocked, Dodged, or Suppressed. \n\tIt is three separate hits, and has a large DoT effect.  Neither is taken into account here.  \n\t\ti.e. Hits before death should be more than 3 to survive",
+          "value": "Maven Memory Game"
+        }
+      ],
+      "default": "None",
+      "effects": [],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "641",
+      "implies": [],
+      "kind": "list",
+      "label": "Boss Skill Preset",
+      "name": "presetBossSkills",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": true,
+      "id": "642",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Skill Roll Range %:",
+      "name": "enemyDamageRollRange",
+      "placeholder": 70,
+      "show_all": "everywhere",
+      "tooltip": "The percentage of the roll range the enemy hits for \n eg at 100% the enemy deals its maximum damage",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["BossSkillActive"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Average",
+          "value": "Average"
+        },
+        {
+          "effects": [],
+          "label": "Untyped",
+          "value": "Untyped"
+        },
+        {
+          "effects": [],
+          "label": "Damage Over Time",
+          "value": "DamageOverTime"
+        },
+        {
+          "effects": [],
+          "label": "Melee",
+          "value": "Melee"
+        },
+        {
+          "effects": [],
+          "label": "Projectile",
+          "value": "Projectile"
+        },
+        {
+          "effects": [],
+          "label": "Spell",
+          "value": "Spell"
+        },
+        {
+          "effects": [],
+          "label": "Projectile Spell",
+          "value": "SpellProjectile"
+        }
+      ],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "643",
+      "implies": [],
+      "kind": "list",
+      "label": "Enemy Damage Type:",
+      "name": "enemyDamageType",
+      "show_all": "everywhere",
+      "tooltip": "Controls which types of damage the EHP calculation uses:\n\tAverage: uses the Average of all typed damage types (except Damage Over Time and Untyped)\n\nIf a specific damage type is selected, that will be the only type used.",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "644",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy attack / cast time in ms:",
+      "name": "enemySpeed",
+      "placeholder": 700,
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "enemyMultiplierPvpDamage",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "MultiplierPvpDamage",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "645",
+      "implies": [],
+      "kind": "count",
+      "label": "Custom PvP Damage multiplier percent:",
+      "name": "enemyMultiplierPvpDamage",
+      "show_all": "configurationTab",
+      "tooltip": "This multiplies the damage of a given skill in pvp, for instance any with damage multiplier specific to pvp (from skill or support or item like sire of shards)",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["isPvP"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "646",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy critical strike chance:",
+      "name": "enemyCritChance",
+      "placeholder": 5,
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "647",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy critical strike multiplier:",
+      "name": "enemyCritDamage",
+      "placeholder": 30,
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "648",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Skill Physical Damage:",
+      "name": "enemyPhysicalDamage",
+      "placeholder": 7,
+      "show_all": "everywhere",
+      "tooltip": "This overrides the default damage amount used to estimate your damage reduction from armour.\nThe default is 1.5 times the enemy's base damage, which is the same value\nused in-game to calculate the estimate shown on the character sheet.",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "649",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Skill Physical Overwhelm:",
+      "name": "enemyPhysicalOverwhelm",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "650",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Skill Lightning Damage:",
+      "name": "enemyLightningDamage",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "651",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Skill Lightning Pen:",
+      "name": "enemyLightningPen",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "652",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Skill Cold Damage:",
+      "name": "enemyColdDamage",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "653",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Skill Cold Pen:",
+      "name": "enemyColdPen",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "654",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Skill Fire Damage:",
+      "name": "enemyFireDamage",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "655",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Skill Fire Pen:",
+      "name": "enemyFirePen",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "656",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Enemy Skill Chaos Damage:",
+      "name": "enemyChaosDamage",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": true
+    }
+  ]
+}

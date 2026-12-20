@@ -7,6 +7,7 @@ pub mod engine_tables;
 pub mod extract;
 pub mod game_data;
 pub mod item_art;
+pub mod rule_tables;
 pub mod stat_descriptions;
 pub mod tree;
 

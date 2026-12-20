@@ -1,0 +1,4639 @@
+{
+  "column": 1,
+  "headings": [],
+  "name": "For Effective DPS",
+  "options": [
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "skillForkCount",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "ForkedCount",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "577",
+      "implies": [],
+      "kind": "count",
+      "label": "# of times Skill has Forked:",
+      "name": "skillForkCount",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["forking"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "skillChainCount",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "ChainCount",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "578",
+      "implies": [],
+      "kind": "count",
+      "label": "# of times Skill has Chained:",
+      "name": "skillChainCount",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["chaining"]
+        },
+        {
+          "kind": "ifStat",
+          "values": ["Chain", "ChainRemaining"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "skillPierceCount",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "PiercedCount",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "579",
+      "implies": [],
+      "kind": "count",
+      "label": "# of times Skill has Pierced:",
+      "name": "skillPierceCount",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["piercing"]
+        },
+        {
+          "kind": "ifStat",
+          "values": ["PiercedCount"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "580",
+      "implies": [],
+      "kind": "count",
+      "label": "Melee distance to enemy:",
+      "name": "meleeDistance",
+      "placeholder": 15,
+      "show_all": "everywhere",
+      "tooltip": "10 units equals 1 metre",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["melee"]
+        },
+        {
+          "kind": "ifTagType",
+          "values": ["MeleeProximity"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "581",
+      "implies": [],
+      "kind": "count",
+      "label": "Projectile travel distance:",
+      "name": "projectileDistance",
+      "placeholder": 40,
+      "show_all": "everywhere",
+      "tooltip": "10 units equals 1 metre",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["projectile"]
+        },
+        {
+          "kind": "ifTagType",
+          "values": ["DistanceRamp"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:AtCloseRange",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "582",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy at Close Range?",
+      "name": "conditionAtCloseRange",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["AtCloseRange"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "enemyMultiplierEnemyPresenceSeconds",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:EnemyPresenceSeconds",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "583",
+      "implies": [],
+      "kind": "count",
+      "label": "Enemy in Your Presence Duration",
+      "name": "enemyMultiplierEnemyPresenceSeconds",
+      "show_all": "everywhere",
+      "tooltip": "Number of seconds the enemy has been in your presence.",
+      "visibility": [
+        {
+          "kind": "ifEnemyMult",
+          "values": ["EnemyPresenceSeconds"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Moving",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "584",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Moving?",
+      "name": "conditionEnemyMoving",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifMod",
+          "values": ["BleedChance"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:FullLife",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "585",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy on Full Life?",
+      "name": "conditionEnemyFullLife",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["FullLife"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:LowLife",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "586",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy on Low Life?",
+      "name": "conditionEnemyLowLife",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["LowLife"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Cursed",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "587",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Cursed?",
+      "name": "conditionEnemyCursed",
+      "show_all": "everywhere",
+      "tooltip": "The enemy will automatically be considered to be Cursed if you have at least one curse enabled,\nbut you can use this option to force it if necessary.",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["Cursed"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Stunned",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "588",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Stunned?",
+      "name": "conditionEnemyStunned",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["Stunned"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Bleeding",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "589",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Bleeding?",
+      "name": "conditionEnemyBleeding",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["Bleeding"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "overrideBleedStackPotential",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "BleedStackPotentialOverride",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "590",
+      "implies": [],
+      "kind": "count",
+      "label": "Bleed Stack Potential override:",
+      "name": "overrideBleedStackPotential",
+      "show_all": "nowhere",
+      "tooltip": "Allows you to manually set the Stack Potential value for a skill.\nStack Potential equates to the number of times you are able to inflict a Bleed on an enemy before the duration of your first Bleed expires",
+      "visibility": [
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemyBleeding"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:SingleBleed",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "591",
+      "implies": [],
+      "kind": "check",
+      "label": "Cap to Single Bleed on enemy?",
+      "name": "conditionSingleBleed",
+      "show_all": "everywhere",
+      "tooltip": "This is for Blood Sap Tincture, but will limit you to only applying a single Bleed on the enemy",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["SingleBleed"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierRuptureStacks",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:RuptureStack",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "592",
+      "implies": [],
+      "kind": "count",
+      "label": "# of Rupture stacks?",
+      "name": "multiplierRuptureStacks",
+      "show_all": "everywhere",
+      "tooltip": "Rupture applies more bleed damage and faster bleeds for 3 seconds, up to 4 stacks",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Condition:CanInflictRupture"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Poisoned",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "593",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Poisoned?",
+      "name": "conditionEnemyPoisoned",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["Poisoned"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierPoisonOnEnemy",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:PoisonStack",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "594",
+      "implies": [
+        {
+          "kind": "ifCond",
+          "values": ["Poisoned"]
+        }
+      ],
+      "kind": "count",
+      "label": "# of Poison on enemy:",
+      "name": "multiplierPoisonOnEnemy",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyMult",
+          "values": ["PoisonStack"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:NonPoisonedOnly",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "595",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy non-Poisoned?",
+      "name": "conditionNonPoisonedOnly",
+      "show_all": "everywhere",
+      "tooltip": "This is for low tolerance, but will limit you to only applying poison a single time\n(Note that you can still apply multiple stacks via 'inflict additional poison' mods)",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["NonPoisonedOnly"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierCurseExpiredOnEnemy",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:CurseExpired",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "596",
+      "implies": [],
+      "kind": "count",
+      "label": "#% of Curse Expired on enemy:",
+      "name": "multiplierCurseExpiredOnEnemy",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyMult",
+          "values": ["CurseExpired"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierCurseDurationExpiredOnEnemy",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:CurseDurationExpired",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "597",
+      "implies": [],
+      "kind": "count",
+      "label": "Curse Duration Expired on enemy:",
+      "name": "multiplierCurseDurationExpiredOnEnemy",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyMult",
+          "values": ["CurseDurationExpired"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierWitheredStackCount",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:WitheredStack",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "598",
+      "implies": [],
+      "kind": "count",
+      "label": "# of Withered Stacks:",
+      "name": "multiplierWitheredStackCount",
+      "show_all": "everywhere",
+      "tooltip": "Withered applies 6% increased Chaos Damage Taken to the enemy, up to 15 stacks.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Condition:CanWither"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierCorrosionStackCount",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:CorrosionStack",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "multiplierCorrosionStackCount",
+            "offset": -5000,
+            "scale": 0
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Armour",
+            "tags": [
+              {
+                "type": "Multiplier",
+                "var": "CorrosionStack"
+              },
+              {
+                "actor": "enemy",
+                "type": "ActorCondition",
+                "var": "CanCorrode"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Corrosion"
+        },
+        {
+          "amount": {
+            "input": "multiplierCorrosionStackCount",
+            "offset": -1000,
+            "scale": 0
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Evasion",
+            "tags": [
+              {
+                "type": "Multiplier",
+                "var": "CorrosionStack"
+              },
+              {
+                "actor": "enemy",
+                "type": "ActorCondition",
+                "var": "CanCorrode"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Corrosion"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "599",
+      "implies": [],
+      "kind": "count",
+      "label": "# of Corrosion Stacks:",
+      "name": "multiplierCorrosionStackCount",
+      "show_all": "everywhere",
+      "tooltip": "Each stack of Corrosion applies -5000 to total Armour and -1000 to total Evasion Rating to the enemy.\nCorrosion lasts 4 seconds and refreshes the duration of existing Corrosion stacks\nCorrosion has no stack limit",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Condition:CanCorrode"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierEnsnaredStackCount",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:EnsnareStackCount",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "multiplierEnsnaredStackCount",
+            "offset": 0,
+            "scale": 0
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Moving",
+            "tags": [
+              {
+                "actor": "enemy",
+                "threshold": 1,
+                "type": "MultiplierThreshold",
+                "var": "EnsnareStackCount"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "600",
+      "implies": [],
+      "kind": "count",
+      "label": "# of Ensnare Stacks:",
+      "name": "multiplierEnsnaredStackCount",
+      "show_all": "nowhere",
+      "tooltip": "While ensnared, enemies take increased Projectile Damage from Attack Hits\nEnsnared enemies always count as moving, and have less movement speed while trying to break the snare.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Ensnaring Arrow"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Maimed",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "601",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Maimed?",
+      "name": "conditionEnemyMaimed",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["Maimed"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Hindered",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "602",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Hindered?",
+      "name": "conditionEnemyHindered",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["Hindered"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Excommunicated",
+            "tags": [
+              {
+                "actor": "enemy",
+                "type": "ActorCondition",
+                "var": "CanExcommunicate"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "603",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Excommunicated?",
+      "name": "conditionEnemyExcommunicated",
+      "show_all": "everywhere",
+      "tooltip": "Excommunicated Enemies cannot deal Chaos Damage.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Condition:CanExcommunicate"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Blinded",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "604",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Blinded?",
+      "name": "conditionEnemyBlinded",
+      "show_all": "everywhere",
+      "tooltip": "In addition to allowing 'against Blinded Enemies' modifiers to apply,\n Blind applies the following effects.\n -20% Accuracy \n -20% Evasion",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "overrideBuffBlinded",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "BlindEffect",
+            "tags": [
+              {
+                "effectType": "Buff",
+                "type": "GlobalEffect"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "605",
+      "implies": [],
+      "kind": "count",
+      "label": "Effect of Blind (if not maximum):",
+      "name": "overrideBuffBlinded",
+      "show_all": "nowhere",
+      "tooltip": "If you have a guaranteed source of Blind, the strongest one will apply.",
+      "visibility": [
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemyBlinded"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Taunted",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "606",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Taunted?",
+      "name": "conditionEnemyTaunted",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["Taunted"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Debilitated",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "607",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Debilitated?",
+      "name": "conditionEnemyDebilitated",
+      "show_all": "everywhere",
+      "tooltip": "Debilitated enemies deal 10% less damage.",
+      "visibility": [
+        {
+          "kind": "ifMod",
+          "values": ["DebilitateChance"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Pacified",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "608",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Pacified?",
+      "name": "conditionEnemyPacified",
+      "show_all": "nowhere",
+      "tooltip": "Enemies are Pacified after 60% of Pacify's duration has expired",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Pacify"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Burning",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "609",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Burning?",
+      "name": "conditionEnemyBurning",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["Burning"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Ignited",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "610",
+      "implies": [
+        {
+          "kind": "ifCond",
+          "values": ["Burning"]
+        }
+      ],
+      "kind": "check",
+      "label": "Is the enemy Ignited?",
+      "name": "conditionEnemyIgnited",
+      "show_all": "everywhere",
+      "tooltip": "This also implies that the enemy is Burning.",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["Ignited"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "overrideIgniteStackPotential",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "IgniteStackPotentialOverride",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "611",
+      "implies": [],
+      "kind": "count",
+      "label": "Ignite Stack Potential override:",
+      "name": "overrideIgniteStackPotential",
+      "show_all": "nowhere",
+      "tooltip": "Allows you to manually set the Stack Potential value for a skill.\nStack Potential equates to the number of times you are able to inflict an Ignite on an enemy before the duration of your first Ignite expires",
+      "visibility": [
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemyIgnited"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Scorched",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:ScorchedConfig",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "612",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Scorched?",
+      "name": "conditionEnemyScorched",
+      "show_all": "everywhere",
+      "tooltip": "Scorched enemies have lowered elemental resistances, up to -30%.\nThis option will also allow you to input the effect of Scorched.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["inflictScorch"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "conditionScorchedEffect",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "ScorchVal",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "ScorchedConfig"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "conditionScorchedEffect",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "DesiredScorchVal",
+            "tags": [
+              {
+                "neg": true,
+                "type": "Condition",
+                "var": "ScorchedConfig"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Scorch"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "613",
+      "implies": [],
+      "kind": "count",
+      "label": "Effect of Scorched:",
+      "name": "conditionScorchedEffect",
+      "show_all": "nowhere",
+      "tooltip": "This effect will only be applied while you can inflict Scorched.",
+      "visibility": [
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemyScorched"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "ScorchStacks",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:ScorchStacks",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "614",
+      "implies": [],
+      "kind": "integer",
+      "label": "Scorch Stacks",
+      "name": "ScorchStacks",
+      "placeholder": 1,
+      "show_all": "nowhere",
+      "tooltip": "Amount of stacks of Scorch applied to the enemy.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["ScorchCanStack"]
+        },
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemyScorched"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Scorched",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:OnScorchedGround",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "615",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy on Scorched Ground?",
+      "name": "conditionEnemyOnScorchedGround",
+      "show_all": "everywhere",
+      "tooltip": "This also implies that the enemy is Scorched.",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["OnScorchedGround"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Chilled",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:ChilledConfig",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "616",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Chilled?",
+      "name": "conditionEnemyChilled",
+      "show_all": "everywhere",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierChilledByYouSeconds",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:ChilledByYouSeconds",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "multiplierChilledByYouSeconds",
+            "offset": 0,
+            "scale": 0
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:ChilledByYou",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "617",
+      "implies": [],
+      "kind": "count",
+      "label": "Seconds of chill on enemy?",
+      "name": "multiplierChilledByYouSeconds",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["ChilledByYou"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "conditionEnemyChilledEffect",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "ChillVal",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "ChilledConfig"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Chill"
+        },
+        {
+          "amount": {
+            "input": "conditionEnemyChilledEffect",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "DesiredChillVal",
+            "tags": [
+              {
+                "neg": true,
+                "type": "Condition",
+                "var": "ChilledConfig"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Chill"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "618",
+      "implies": [],
+      "kind": "count",
+      "label": "Effect of Chill:",
+      "name": "conditionEnemyChilledEffect",
+      "show_all": "nowhere",
+      "visibility": [
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemyChilled"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Chilled",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:ChilledByYourHits",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "619",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Chilled by your Hits?",
+      "name": "conditionEnemyChilledByYourHits",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["ChilledByYourHits"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "HoarfrostStacks",
+            "offset": 0,
+            "scale": 20
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "HoarfrostFreezeDuration",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "620",
+      "implies": [],
+      "kind": "count",
+      "label": "Hoarfrost Stacks",
+      "name": "HoarfrostStacks",
+      "show_all": "everywhere",
+      "tooltip": "Amount of stacks of Hoarfrost applied to the enemy.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["HitsCanInflictHoarfrost"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierBarnacleStacks",
+            "max": 10,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:BarnacleStack",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "multiplierBarnacleStacks",
+            "offset": 5,
+            "scale": 0
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "SelfFreezeDuration",
+            "tags": [
+              {
+                "type": "Multiplier",
+                "var": "BarnacleStack"
+              },
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "multiplierBarnacleStacks",
+            "offset": 5,
+            "scale": 0
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "SelfChillDuration",
+            "tags": [
+              {
+                "type": "Multiplier",
+                "var": "BarnacleStack"
+              },
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "multiplierBarnacleStacks",
+            "offset": 5,
+            "scale": 0
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "PhysicalDamageConvertToCold",
+            "tags": [
+              {
+                "type": "Multiplier",
+                "var": "BarnacleStack"
+              },
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "621",
+      "implies": [],
+      "kind": "count",
+      "label": "Barnacle Stacks",
+      "name": "multiplierBarnacleStacks",
+      "show_all": "everywhere",
+      "tooltip": "Amount of stacks of Barnacle applied to the enemy.\n\n(Enemies affected by Barnacles Convert 5% of Physical Damage to Cold and have 5% increased duration of Chill and Freeze on them.\nEach instance of Barnacles lasts 30 seconds and can be inflicted up to 10 times)",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["CanInflictBarnacles"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Frozen",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "622",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Frozen?",
+      "name": "conditionEnemyFrozen",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["Frozen"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierFrozenByYouSeconds",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:FrozenByYouSeconds",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "multiplierFrozenByYouSeconds",
+            "offset": 0,
+            "scale": 0
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:FrozenByYou",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "623",
+      "implies": [],
+      "kind": "count",
+      "label": "Seconds of freeze on enemy?",
+      "name": "multiplierFrozenByYouSeconds",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["FrozenByYou"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Brittle",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:BrittleConfig",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "624",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Brittle?",
+      "name": "conditionEnemyBrittle",
+      "show_all": "everywhere",
+      "tooltip": "Hits against Brittle enemies have up to +6% Critical Strike Chance.\nThis option will also allow you to input the effect of Brittle.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["inflictBrittle"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "conditionBrittleEffect",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "BrittleVal",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "BrittleConfig"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": {
+            "input": "conditionBrittleEffect",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "DesiredBrittleVal",
+            "tags": [
+              {
+                "neg": true,
+                "type": "Condition",
+                "var": "BrittleConfig"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Brittle"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "625",
+      "implies": [],
+      "kind": "count",
+      "label": "Effect of Brittle:",
+      "name": "conditionBrittleEffect",
+      "show_all": "nowhere",
+      "tooltip": "This effect will only be applied while you can inflict Brittle.",
+      "visibility": [
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemyBrittle"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Brittle",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:OnBrittleGround",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "626",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy on Brittle Ground?",
+      "name": "conditionEnemyOnBrittleGround",
+      "show_all": "everywhere",
+      "tooltip": "This also implies that the enemy is Brittle.",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["OnBrittleGround"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Shocked",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:ShockedConfig",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "627",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Shocked?",
+      "name": "conditionEnemyShocked",
+      "show_all": "everywhere",
+      "tooltip": "In addition to allowing any 'against Shocked Enemies' modifiers to apply,\nthis will allow you to input the effect of the Shock applied to the enemy.",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "conditionShockEffect",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "ShockVal",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "ShockedConfig"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Shock"
+        },
+        {
+          "amount": {
+            "input": "conditionShockEffect",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "DesiredShockVal",
+            "tags": [
+              {
+                "neg": true,
+                "type": "Condition",
+                "var": "ShockedConfig"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Shock"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "628",
+      "implies": [],
+      "kind": "count",
+      "label": "Effect of Shock:",
+      "name": "conditionShockEffect",
+      "show_all": "nowhere",
+      "tooltip": "If you have a guaranteed source of Shock,\nthe strongest one will apply instead unless this option would apply a stronger Shock.",
+      "visibility": [
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemyShocked"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "ShockStacks",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:ShockStacks",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "629",
+      "implies": [],
+      "kind": "count",
+      "label": "Shock Stacks",
+      "name": "ShockStacks",
+      "placeholder": 1,
+      "show_all": "nowhere",
+      "tooltip": "Amount of stacks of Shock applied to the enemy.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["ShockCanStack"]
+        },
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemyShocked"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Shocked",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:OnShockedGround",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "630",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy on Shocked Ground?",
+      "name": "conditionEnemyOnShockedGround",
+      "show_all": "everywhere",
+      "tooltip": "This also implies that the enemy is Shocked.",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["OnShockedGround"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Sapped",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:SappedConfig",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "631",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Sapped?",
+      "name": "conditionEnemySapped",
+      "show_all": "everywhere",
+      "tooltip": "Sapped enemies deal less damage, up to 20%.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["inflictSap"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "conditionSapEffect",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "SapVal",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "SappedConfig"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Sap"
+        },
+        {
+          "amount": {
+            "input": "conditionSapEffect",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "DesiredSapVal",
+            "tags": [
+              {
+                "neg": true,
+                "type": "Condition",
+                "var": "SappedConfig"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Sap"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "632",
+      "implies": [],
+      "kind": "count",
+      "label": "Effect of Sap:",
+      "name": "conditionSapEffect",
+      "show_all": "nowhere",
+      "tooltip": "If you have a guaranteed source of Sap,\nthe strongest one will apply instead unless this option would apply a stronger Sap.",
+      "visibility": [
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemySapped"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Sapped",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:OnSappedGround",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "633",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy on Sapped Ground?",
+      "name": "conditionEnemyOnSappedGround",
+      "show_all": "everywhere",
+      "tooltip": "This also implies that the enemy is Sapped.",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["OnSappedGround"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierFreezeShockIgniteOnEnemy",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:FreezeShockIgniteOnEnemy",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "634",
+      "implies": [],
+      "kind": "count",
+      "label": "# of Freeze / Shock / Ignite on enemy:",
+      "name": "multiplierFreezeShockIgniteOnEnemy",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["FreezeShockIgniteOnEnemy"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "FireExposure",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              },
+              {
+                "actor": "enemy",
+                "type": "ActorCondition",
+                "var": "CanApplyFireExposure"
+              }
+            ],
+            "value": -10
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "635",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Exposed to Fire?",
+      "name": "conditionEnemyFireExposure",
+      "show_all": "everywhere",
+      "tooltip": "This applies -10% Fire Resistance to the enemy.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["applyFireExposure"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "ColdExposure",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              },
+              {
+                "actor": "enemy",
+                "type": "ActorCondition",
+                "var": "CanApplyColdExposure"
+              }
+            ],
+            "value": -10
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "636",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Exposed to Cold?",
+      "name": "conditionEnemyColdExposure",
+      "show_all": "everywhere",
+      "tooltip": "This applies -10% Cold Resistance to the enemy.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["applyColdExposure"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "LightningExposure",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              },
+              {
+                "actor": "enemy",
+                "type": "ActorCondition",
+                "var": "CanApplyLightningExposure"
+              }
+            ],
+            "value": -10
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "637",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Exposed to Lightning?",
+      "name": "conditionEnemyLightningExposure",
+      "show_all": "everywhere",
+      "tooltip": "This applies -10% Lightning Resistance to the enemy.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["applyLightningExposure"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Intimidated",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "638",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Intimidated?",
+      "name": "conditionEnemyIntimidated",
+      "show_all": "everywhere",
+      "tooltip": "Intimidated enemies take 10% increased Attack Damage.",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Crushed",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "639",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Crushed?",
+      "name": "conditionEnemyCrushed",
+      "show_all": "everywhere",
+      "tooltip": "Crushed enemies have 15% reduced Physical Damage Reduction.",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:HallowingFlame",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "640",
+      "implies": [],
+      "kind": "check",
+      "label": "Is enemy affected by Hallowing Flame?",
+      "name": "conditionEnemyHallowingFlame",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Condition:CanInflictHallowingFlame"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierEnemyHallowingFlame",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:HallowingFlame",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "641",
+      "implies": [],
+      "kind": "count",
+      "label": "Hallowing Flame stacks",
+      "name": "multiplierEnemyHallowingFlame",
+      "placeholder": 1,
+      "show_all": "nowhere",
+      "tooltip": "Amount of Hallowing Flame stacks applied to the enemy.",
+      "visibility": [
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemyHallowingFlame"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierHallowingFlameStacksRemovedByAlly",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:HallowingFlameStacksRemovedByAlly",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "642",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Hallowing Flames removed by an ally recently",
+      "name": "multiplierHallowingFlameStacksRemovedByAlly",
+      "placeholder": 1,
+      "show_all": "nowhere",
+      "tooltip": "Amount of Hallowing Flame stacks removed from enemies by allies recently.",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["HallowingFlameStacksRemovedByAlly"]
+        },
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemyHallowingFlame"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "conditionHallowingFlameMagnitude",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "HallowingFlameMagnitude",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "643",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "Inc. magnitude of Hallowing Flame stacks",
+      "name": "conditionHallowingFlameMagnitude",
+      "show_all": "nowhere",
+      "tooltip": "The magnitude of Hallowing Flame stacks applied to the enemy",
+      "visibility": [
+        {
+          "kind": "ifOption",
+          "values": ["conditionEnemyHallowingFlame"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:NearLinkedTarget",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "644",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy near you Linked target?",
+      "name": "conditionNearLinkedTarget",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["NearLinkedTarget"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:Unnerved",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "645",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Unnerved?",
+      "name": "conditionEnemyUnnerved",
+      "show_all": "everywhere",
+      "tooltip": "Unnerved enemies take 10% increased Spell Damage.",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "CoveredInAshEffect",
+            "tags": [],
+            "value": 20
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Covered in Ash"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "646",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy covered in Ash?",
+      "name": "conditionEnemyCoveredInAsh",
+      "show_all": "everywhere",
+      "tooltip": "Covered in Ash applies the following to the enemy:\n\t20% increased Fire Damage taken\n\t20% less Movement Speed",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "CoveredInFrostEffect",
+            "tags": [],
+            "value": 20
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Covered in Frost"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "647",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy covered in Frost?",
+      "name": "conditionEnemyCoveredInFrost",
+      "show_all": "everywhere",
+      "tooltip": "Covered in Frost applies the following to the enemy:\n\t20% increased Cold Damage taken\n\t50% less Critical Strike Chance",
+      "visibility": [],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:OnConsecratedGround",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "648",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy on Consecrated Ground?",
+      "name": "conditionEnemyOnConsecratedGround",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["OnConsecratedGround"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:HaveEnergyShield",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "649",
+      "implies": [],
+      "kind": "check",
+      "label": "Does the enemy have Energy Shield?",
+      "name": "conditionEnemyHaveEnergyShield",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["HaveEnergyShield"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:OnProfaneGround",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "CurseEffectOnSelf",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "OnProfaneGround"
+              }
+            ],
+            "value": 10
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "SelfCritChance",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "OnProfaneGround"
+              }
+            ],
+            "value": 100
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "650",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy on Profane Ground?",
+      "name": "conditionEnemyOnProfaneGround",
+      "show_all": "everywhere",
+      "tooltip": "Enemies on Profane Ground receive the following modifiers:\n\t10% increased Effect of Curses\n\t100% increased chance to be Critically Hit",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Condition:CreateProfaneGround"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierEnemyAffectedByGraspingVines",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:GraspingVinesAffectingEnemy",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "651",
+      "implies": [],
+      "kind": "count",
+      "label": "# of Grasping Vines affecting enemy:",
+      "name": "multiplierEnemyAffectedByGraspingVines",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["GraspingVinesAffectingEnemy"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:OnFungalGround",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "652",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy on Fungal Ground?",
+      "name": "conditionEnemyOnFungalGround",
+      "show_all": "everywhere",
+      "tooltip": "Enemies on your Fungal Ground have -10% to all Resistances",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["OnFungalGround", "CreateFungalGround"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:OnBrineGround",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "SelfChillEffect",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "OnBrineGround"
+              }
+            ],
+            "value": 30
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "SelfBrittleEffect",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "OnBrineGround"
+              }
+            ],
+            "value": 30
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "SelfShockEffect",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "OnBrineGround"
+              }
+            ],
+            "value": 30
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "SelfSapEffect",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "OnBrineGround"
+              }
+            ],
+            "value": 30
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "Armour",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "OnBrineGround"
+              }
+            ],
+            "value": -25
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        },
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "Evasion",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "OnBrineGround"
+              }
+            ],
+            "value": -25
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "653",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy on Brine Ground?",
+      "name": "conditionEnemyOnBrineGround",
+      "show_all": "everywhere",
+      "tooltip": "Enemies on your Brine Ground have \n30% increased effect of Lightning and Cold Ailments on them and \nhave 25% reduced Armour and Evasion Rating.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["CanCreateBrineGround"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:InChillingArea",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "654",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy in a Chilling area?",
+      "name": "conditionEnemyInChillingArea",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["InChillingArea"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:EnemyInFrostGlobe",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "655",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy in the Frost Shield area?",
+      "name": "conditionEnemyInFrostGlobe",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["EnemyInFrostGlobe"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:HigherLifePercentThanPlayer",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "656",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy Life% higher than yours?",
+      "name": "conditionEnemyLifeHigherThanPlayer",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["HigherLifePercentThanPlayer"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:HitByFireDamage",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "657",
+      "implies": [],
+      "kind": "check",
+      "label": "Enemy was Hit by Fire Damage?",
+      "name": "enemyConditionHitByFireDamage",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["ElementalEquilibrium"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:HitByColdDamage",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "658",
+      "implies": [],
+      "kind": "check",
+      "label": "Enemy was Hit by Cold Damage?",
+      "name": "enemyConditionHitByColdDamage",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["ElementalEquilibrium"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:HitByLightningDamage",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "659",
+      "implies": [],
+      "kind": "check",
+      "label": "Enemy was Hit by Light. Damage?",
+      "name": "enemyConditionHitByLightningDamage",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["ElementalEquilibrium"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:InRFOrScorchingRay",
+            "tags": [],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "660",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy in RF or Scorching Ray:",
+      "name": "enemyInRFOrScorchingRay",
+      "show_all": "nowhere",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["InRFOrScorchingRay"]
+        },
+        {
+          "kind": "ifSkill",
+          "values": [
+            "righteous fire",
+            "righteous fire of arcane devotion",
+            "scorching ray",
+            "scorching ray of immolation",
+            "vaal righteous fire",
+            "vaal righteous fire of arcane devotion"
+          ]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "id": "661",
+      "implies": [],
+      "kind": "check",
+      "label": "Ignore Skill Hit Damage?",
+      "name": "EEIgnoreHitDamage",
+      "show_all": "everywhere",
+      "tooltip": "This option prevents EE from being reset by the hit damage of your main skill.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["ElementalEquilibrium"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:BetweenYouAndLinkedTarget",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "662",
+      "implies": [],
+      "kind": "check",
+      "label": "Is the enemy in your Link beams?",
+      "name": "conditionBetweenYouAndLinkedTarget",
+      "show_all": "everywhere",
+      "tooltip": "This option sets whether an enemy is between you and your linked target.",
+      "visibility": [
+        {
+          "kind": "ifEnemyCond",
+          "values": ["BetweenYouAndLinkedTarget"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "FireResist",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              },
+              {
+                "actor": "enemy",
+                "type": "ActorCondition",
+                "var": "HaveTrickstersSmile"
+              }
+            ],
+            "value": 0
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "663",
+      "implies": [],
+      "kind": "check",
+      "label": "Enemy hit you with Fire Damage?",
+      "name": "conditionEnemyFireResZero",
+      "show_all": "everywhere",
+      "tooltip": "This option sets whether or not the enemy has hit you with Fire Damage in the last 4 seconds.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Condition:HaveTrickstersSmile"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "ColdResist",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              },
+              {
+                "actor": "enemy",
+                "type": "ActorCondition",
+                "var": "HaveTrickstersSmile"
+              }
+            ],
+            "value": 0
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "664",
+      "implies": [],
+      "kind": "check",
+      "label": "Enemy hit you with Cold Damage?",
+      "name": "conditionEnemyColdResZero",
+      "show_all": "everywhere",
+      "tooltip": "This option sets whether or not the enemy has hit you with Cold Damage in the last 4 seconds.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Condition:HaveTrickstersSmile"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "OVERRIDE",
+            "name": "LightningResist",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              },
+              {
+                "actor": "enemy",
+                "type": "ActorCondition",
+                "var": "HaveTrickstersSmile"
+              }
+            ],
+            "value": 0
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "665",
+      "implies": [],
+      "kind": "check",
+      "label": "Enemy hit you with Light. Damage?",
+      "name": "conditionEnemyLightningResZero",
+      "show_all": "everywhere",
+      "tooltip": "This option sets whether or not the enemy has hit you with Lightning Damage in the last 4 seconds.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Condition:HaveTrickstersSmile"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "default": 15,
+      "effects": [
+        {
+          "amount": {
+            "input": "maniaDebuffsCount",
+            "offset": 0,
+            "scale": 4,
+            "to": 15
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "DamageTaken",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AfflictedByMania"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "{input} Mania Stacks"
+        },
+        {
+          "amount": {
+            "input": "maniaDebuffsCount",
+            "offset": 0,
+            "scale": -2,
+            "to": 15
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "ActionSpeed",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AfflictedByMania"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "{input} Mania Stacks"
+        },
+        {
+          "amount": {
+            "input": "maniaDebuffsCount",
+            "offset": 0,
+            "scale": -10,
+            "to": 15
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "LifeRecoveryRate",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AfflictedByMania"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "{input} Mania Stacks"
+        },
+        {
+          "amount": {
+            "input": "maniaDebuffsCount",
+            "offset": 0,
+            "scale": -10,
+            "to": 15
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "EnergyShieldRecoveryRate",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AfflictedByMania"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "{input} Mania Stacks"
+        },
+        {
+          "amount": {
+            "from": 16,
+            "input": "maniaDebuffsCount",
+            "offset": 60,
+            "scale": 0
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "DamageTaken",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AfflictedByMania"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "15 Mania Stacks"
+        },
+        {
+          "amount": {
+            "from": 16,
+            "input": "maniaDebuffsCount",
+            "offset": -30,
+            "scale": 0
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "ActionSpeed",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AfflictedByMania"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "15 Mania Stacks"
+        },
+        {
+          "amount": {
+            "from": 16,
+            "input": "maniaDebuffsCount",
+            "offset": -150,
+            "scale": 0
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "LifeRecoveryRate",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AfflictedByMania"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "15 Mania Stacks"
+        },
+        {
+          "amount": {
+            "from": 16,
+            "input": "maniaDebuffsCount",
+            "offset": -150,
+            "scale": 0
+          },
+          "enemy": true,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "EnergyShieldRecoveryRate",
+            "tags": [
+              {
+                "effectType": "Debuff",
+                "type": "GlobalEffect"
+              },
+              {
+                "type": "Condition",
+                "var": "AfflictedByMania"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "15 Mania Stacks"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "id": "666",
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "# of Mania Stacks",
+      "name": "maniaDebuffsCount",
+      "show_all": "everywhere",
+      "tooltip": "Mania Stacks apply:\n\t4% inc Damage Taken per stack\n\t2% reduced Action Speed per stack\n\t10% reduced Life and Energy Shield Recovery Rate per stack",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Condition:CanInflictMania"]
+        }
+      ],
+      "zero_applies": true
+    }
+  ]
+}

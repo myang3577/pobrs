@@ -136,5 +136,25 @@ word = "explicits"
 reason = "Path of Exile item terminology: explicits are the rolled modifiers of an item."
 
 [[words]]
+word = "tha"
+reason = "Upstream PoE 2 ConfigOptions.lua tooltip text (used in tha past 10s), which data-src keeps as upstream has it."
+
+[[words]]
+word = "Endur"
+reason = "Upstream ConfigOptions.lua label abbreviation (Endur. Charges), which data-src keeps as upstream has it."
+
+[[words]]
+word = "Anc"
+reason = "Upstream PoE 2 CalcSections.lua label abbreviation (Anc. Empowerment), which data-src keeps as upstream has it."
+
+[[words]]
+word = "Modifers"
+reason = "Part of the PoE 1 modifier id DivergentEvasionModifersApplyToSpellDamageUnique__1 of the game files and data-src/poe1/vestigial.toml."
+
+[[words]]
+word = "Modifyable"
+reason = "Part of the PoE 1 modifier id DivergentModifyableWhileCorruptedUnique__2 of the game files and data-src/poe1/vestigial.toml."
+
+[[words]]
 word = "prosperos"
 reason = "Path of Exile 2 item and modifier identifier: Prospero's Coin and EnableProsperosCoins."
