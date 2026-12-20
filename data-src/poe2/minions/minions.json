@@ -1,0 +1,161 @@
+{
+  "entries": [
+    {
+      "id": "RaisedZombie",
+      "variety_id": "Metadata/Monsters/Zombies/PlayerSummoned/PlayerSummonedZombie_",
+      "limit": "ActiveZombieLimit"
+    },
+    {
+      "id": "SummonedRagingSpirit",
+      "variety_id": "Metadata/Monsters/RagingSpirit/RagingSpiritPlayerSummoned",
+      "limit": "ActiveRagingSpiritLimit"
+    },
+    {
+      "id": "RaisedSkeletonSniper",
+      "variety_id": "Metadata/Monsters/Skeletons/PlayerSummoned/SkeletonArcherPlayerSummoned",
+      "limit": "ActiveSkeletonLimit"
+    },
+    {
+      "id": "RaisedSkeletonBrute",
+      "variety_id": "Metadata/Monsters/Skeletons/PlayerSummoned/SkeletonBrutePlayerSummoned_",
+      "limit": "ActiveSkeletonLimit"
+    },
+    {
+      "id": "RaisedSkeletonStormMage",
+      "variety_id": "Metadata/Monsters/Skeletons/PlayerSummoned/SkeletonStormMagePlayerSummoned_",
+      "limit": "ActiveSkeletonLimit"
+    },
+    {
+      "id": "RaisedSkeletonFrostMage",
+      "variety_id": "Metadata/Monsters/Skeletons/PlayerSummoned/SkeletonFrostMagePlayerSummoned",
+      "limit": "ActiveSkeletonLimit"
+    },
+    {
+      "id": "RaisedSkeletonCleric",
+      "variety_id": "Metadata/Monsters/Skeletons/PlayerSummoned/SkeletonClericPlayerSummoned_",
+      "limit": "ActiveSkeletonLimit"
+    },
+    {
+      "id": "RaisedSkeletonArsonist",
+      "variety_id": "Metadata/Monsters/Skeletons/PlayerSummoned/SkeletonArsonistPlayerSummoned",
+      "limit": "ActiveSkeletonLimit"
+    },
+    {
+      "id": "RaisedSkeletonReaver",
+      "variety_id": "Metadata/Monsters/Skeletons/PlayerSummoned/SkeletonReaverPlayerSummoned",
+      "limit": "ActiveSkeletonLimit",
+      "extra_mods": [
+        {
+          "name": "Condition:CanGainRage",
+          "mod_type": "FLAG",
+          "value": true,
+          "flags": 0,
+          "keyword_flags": 0,
+          "tags": []
+        }
+      ]
+    },
+    {
+      "id": "RaisedSkeletonWarriors",
+      "variety_id": "Metadata/Monsters/Skeletons/PlayerSummoned/SkeletonWarriorPlayerSummoned",
+      "limit": "ActiveSkeletonLimit"
+    },
+    {
+      "id": "SummonedHellhound",
+      "variety_id": "Metadata/Monsters/Hellhound/HellhoundPlayerSummoned"
+    },
+    {
+      "id": "AncestralSpiritTurtle",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralTurtleTotemSpirit"
+    },
+    {
+      "id": "AncestralSpiritHulk",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralJadeHulkTotemSpirit"
+    },
+    {
+      "id": "AncestralSpiritCaster",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralSpiritCasterTotemSpirit"
+    },
+    {
+      "id": "AncestralSpiritWarhorn",
+      "variety_id": "Metadata/Monsters/LeagueAncestral/AncestralKaruiHornTotemSpirit"
+    },
+    {
+      "id": "UnearthBoneConstruct",
+      "variety_id": "Metadata/Monsters/SkeletalConstruct/BoneConstructPlayerSummoned",
+      "limit": "ActiveUnearthBoneConstructLimit"
+    },
+    {
+      "id": "SummonedRhoa",
+      "variety_id": "Metadata/Monsters/RhoaPlayerSummoned/RhoaPlayerSummoned"
+    },
+    {
+      "id": "ManifestWeapon",
+      "variety_id": "Metadata/Monsters/AnimatedItem/AnimatedWeaponPlayerSummoned"
+    },
+    {
+      "id": "RavenousSwarm",
+      "variety_id": "Metadata/Monsters/Daemon/RavenousSwarmPlayer/RavenousSwarmPlayerSummoned"
+    },
+    {
+      "id": "LivingLightning",
+      "variety_id": "Metadata/Monsters/Monsters/LivingLightningPlayerSummoned",
+      "limit": "ActiveLivingLightningLimit",
+      "extra_skills": ["LivingLightningZapAttack", "LivingLightningZapSpell"]
+    },
+    {
+      "id": "TacticianMinion",
+      "variety_id": "Metadata/Monsters/Daemon/ArtilleryPlayer/SummonArtilleryDaemon"
+    },
+    {
+      "id": "HyenaMinion",
+      "variety_id": "Metadata/Monsters/HyenaMonster/HyenaCompanionPlayerSummoned",
+      "limit": "HyenaLimit"
+    },
+    {
+      "id": "WolfMinion",
+      "variety_id": "Metadata/Monsters/Wolves/WolfCompanionPlayerSummoned",
+      "limit": "WolfLimit"
+    },
+    {
+      "id": "BeetleMinion",
+      "variety_id": "Metadata/Monsters/Monsters/CorpseBeetlePlayerSummoned",
+      "limit": "BeetleLimit"
+    },
+    { "id": "WaterDjinn", "variety_id": "Metadata/Monsters/MarakethWaterDjinn/WaterDjinn" },
+    { "id": "FireDjinn", "variety_id": "Metadata/Monsters/MarakethTimeDjinn/FireDjinn" },
+    { "id": "SandDjinn", "variety_id": "Metadata/Monsters/MarakethSamdDjinn/SandDjinn" },
+    {
+      "id": "MistRaven",
+      "variety_id": "Metadata/Monsters/Daemon/TangmazuRavensDaemon/TangmazuRavensDaemon",
+      "extra_mods": [
+        {
+          "name": "CanReceiveRemnantBuffs",
+          "mod_type": "FLAG",
+          "value": true,
+          "flags": 0,
+          "keyword_flags": 0,
+          "tags": []
+        }
+      ]
+    },
+    {
+      "id": "AzmerianSwarm",
+      "variety_id": "Metadata/Monsters/UniqueItemMonsters/AzmerianSwarmMinion/AzmerianSwarmMinion",
+      "limit": "AzmerianSwarmLimit"
+    },
+    {
+      "id": "AzmerianWolf",
+      "variety_id": "Metadata/Monsters/UniqueItemMonsters/AzmerianPackleader/PackleaderWolfMinion"
+    },
+    {
+      "id": "BearCompanion",
+      "variety_id": "Metadata/Monsters/CompanionBear/CompanionBearPlayerSummoned"
+    },
+    {
+      "id": "Wardbound",
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/PlayerSummoned/WardboundMinionPlayerSummoned",
+      "limit": "WardboundLimit"
+    }
+  ]
+}
