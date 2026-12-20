@@ -14,7 +14,7 @@ use super::{
     item_modal,
 };
 use crate::session::SessionController;
-use crate::tabs::items::choice::{self, Choice};
+use crate::tabs::items::select::choice::{self, Choice};
 
 /// Width of the rarity drop-down: its longest rarity.
 const RARITY_WIDTH: f32 = 80.;

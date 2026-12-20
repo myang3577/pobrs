@@ -77,16 +77,13 @@ pub(super) const HIDDEN_KEYS: &[&str] = &[
     "Has Second Alt Variant",
     "Intangibility",
     "Item Class",
-    "League",
     "Memory Strands",
     "Prefix",
     "Selected Base Variant",
     "Selected Second Alt Variant",
-    "Source",
     "Suffix",
     "Talisman Tier",
     "Unique ID",
-    "Unreleased",
     "WardBasePercentile",
 ];
 /// Kinds that a `{kind}` tag or a ` (kind)` suffix gives, in priority order.

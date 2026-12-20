@@ -23,8 +23,7 @@ pub struct SharedItemView {
 impl Library {
     /// The shared items of a game, with all their data.
     fn shared_item_list(&self, game: Game) -> Result<Vec<RawItem>, BuildError> {
-        let _files = self.lock_shared_files();
-        self.shared_items().list(game)
+        self.lock_shared_files().items.list(game)
     }
 
     /// Lists the shared items of a game.
@@ -48,8 +47,13 @@ impl Library {
     ) -> Result<Vec<SharedItemView>, SessionError> {
         {
             let mut files = self.lock_shared_files();
-            self.shared_items()
-                .add(game, item, files.item_ids.entry(game).or_default())?;
+            let files = &mut *files;
+            files.items.add(
+                game,
+                std::slice::from_ref(item),
+                false,
+                files.item_ids.entry(game).or_default(),
+            )?;
         }
         self.shared_item_views(game)
     }
@@ -58,7 +62,9 @@ impl Library {
     fn remove_shared_item(&self, game: Game, id: u32) -> Result<Vec<SharedItemView>, SessionError> {
         {
             let mut files = self.lock_shared_files();
-            self.shared_items()
+            let files = &mut *files;
+            files
+                .items
                 .remove(game, id, files.item_ids.entry(game).or_default())?;
         }
         self.shared_item_views(game)

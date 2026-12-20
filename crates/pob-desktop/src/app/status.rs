@@ -104,6 +104,9 @@ pub(super) fn render_status_area(
             .child(render_data_status_section(&status))
             .when(!status.restore_errors.is_empty(), |el| {
                 el.child(render_restore_errors(&status.restore_errors, theme))
+            })
+            .when_some(status.settings_error.clone(), |el, error| {
+                el.child(render_settings_error(error, theme))
             });
     }
     panel
@@ -135,6 +138,23 @@ fn render_data_status_section(status: &DesktopStatus) -> Div {
         .child(SectionHeader::new("Game Data"))
         .child(game_row(Game::Poe1))
         .child(game_row(Game::Poe2))
+}
+
+fn render_settings_error(error: String, theme: &Theme) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .child(SectionHeader::new("Settings Error"))
+        .child(
+            div()
+                .p(px(8.))
+                .border_1()
+                .border_color(colors::danger())
+                .text_size(px(12.5))
+                .text_color(theme.colors.text)
+                .child(error),
+        )
 }
 
 fn render_restore_errors(errors: &[RestoreError], theme: &Theme) -> Div {

@@ -88,6 +88,18 @@ pub struct PassiveTreeAnnotations {
     pub threshold_sockets: Vec<ThresholdSocket>,
     /// Nodes that jewels let the spec allocate without a path, by socket in socket id order.
     pub unconnected_nodes: Vec<UnconnectedNodes>,
+    /// Attributes that the radius jewels in tree sockets count, in socket id order.
+    pub radius_attributes: Vec<RadiusAttributes>,
+}
+
+/// The attributes that a jewel in a tree socket counts in its radius (`jewelRadiusData`), for the
+/// `Attributes in Radius:` line of its card.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RadiusAttributes {
+    /// Node id of the jewel socket.
+    pub socket_id: u32,
+    /// `[Str, Dex, Int]` in the radius. `None` for an attribute that the jewel does not count.
+    pub values: [Option<f64>; 3],
 }
 
 /// An attribute of a threshold jewel that a socket can support.
@@ -148,18 +160,20 @@ pub fn threshold_sockets(
     sockets
 }
 
+/// The unconditional `BASE` total of the attribute `name` of `mods` (`Sum("BASE", nil, name)`).
+#[must_use]
+pub fn attribute_total(mods: &[Mod], name: &str) -> f64 {
+    mods.iter()
+        .filter(|m| m.name == name && m.mod_type == ModType::Base && m.tags.is_empty())
+        .filter_map(|m| m.value.as_number())
+        .sum()
+}
+
 fn threshold_attributes_of(mods: &[Mod]) -> Vec<ThresholdAttribute> {
     const THRESHOLD: f64 = 40.0;
     ThresholdAttribute::ALL
         .iter()
-        .filter(|(_, name)| {
-            let total: f64 = mods
-                .iter()
-                .filter(|m| m.name == *name && m.mod_type == ModType::Base && m.tags.is_empty())
-                .filter_map(|m| m.value.as_number())
-                .sum();
-            total >= THRESHOLD
-        })
+        .filter(|(_, name)| attribute_total(mods, name) >= THRESHOLD)
         .map(|&(attribute, _)| attribute)
         .collect()
 }

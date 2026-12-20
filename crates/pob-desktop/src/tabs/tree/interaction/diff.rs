@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use gpui::{Context, Entity, Task};
-use pob_build::{GemPick, NodeDiffPreview};
+use pob_build::NodeDiffPreview;
 use pob_core::Game;
 use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_tree_model::layout::NodeStyle;
@@ -11,7 +11,7 @@ use pob_tree_model::path::{PreviewRequest, needs_alone_preview, preview_request}
 use rustc_hash::FxHashMap;
 
 use crate::session::SessionController;
-use crate::widgets::gem_tooltip::GemTooltipState;
+use crate::widgets::gem_tooltip::{GemTooltipState, load_skill_tooltip};
 
 /// Debounce before sending hover preview calculations to the session.
 const PREVIEW_DEBOUNCE: Duration = Duration::from_millis(80);
@@ -125,26 +125,10 @@ impl DiffState {
             self.gem_tooltips
                 .insert(key.clone(), GemTooltipState::Loading);
             out.push((skill.skill_id.clone(), GemTooltipState::Loading));
-            let skill_id = skill.skill_id.clone();
-            let level = skill.level;
-            let task = session.read(cx).query(
-                move |session| {
-                    let pick = GemPick {
-                        name: &skill_id,
-                        gem_id: None,
-                        skill_id: Some(&skill_id),
-                    };
-                    session.gem_tooltip(game, &pick, level, 0)
-                },
-                cx,
-            );
+            let task = load_skill_tooltip(session, game, skill.skill_id.clone(), skill.level, cx);
             cx.spawn(async move |this, cx| {
-                let res = task.await;
+                let state = task.await;
                 let _ = this.update(cx, |view, cx| {
-                    let state = match res {
-                        Ok(tip) => GemTooltipState::Ready(tip),
-                        Err(err) => GemTooltipState::Error(err.to_string()),
-                    };
                     access(view).gem_tooltips.insert(key, state);
                     cx.notify();
                 });

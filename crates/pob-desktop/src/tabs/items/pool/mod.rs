@@ -15,9 +15,9 @@ use pob_session::views::items::pool::{
 };
 
 use super::ItemsTab;
-use super::choice::{self, Choice};
 use super::confirm::ConfirmAction;
 use super::hover::BoundsCell;
+use super::select::choice::{self, Choice};
 
 /// The state of the item pool.
 pub(super) struct PoolState {

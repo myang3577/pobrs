@@ -191,6 +191,7 @@ impl ItemsTab {
                 item.craft_state.base_lines.clone(),
             )
             .diffs(self.display_preview.diffs())
+            .skills(self.display_preview.skills())
             .on_toggle_line(toggle);
         column
             .children(status)

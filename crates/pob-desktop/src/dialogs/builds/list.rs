@@ -10,7 +10,7 @@ use pob_build::SavedKind;
 use rubigo::{Button, Theme};
 
 use super::rules::{
-    BuildRowEntry, SelectedRow, breadcrumbs, can_move_to, character_text, join_path,
+    BuildRowEntry, SelectedRow, breadcrumbs, can_move_to, character_text, game_badge, join_path,
 };
 use crate::actions::in_text_control;
 use crate::dialogs::form_helpers::{ListHandles, style_selectable_row};
@@ -211,6 +211,7 @@ fn render_build_row(
         SavedKind::Build => shown_path.to_owned(),
     };
     let secondary_text = row.build.as_ref().map_or_default(character_text);
+    let badge = game_badge(row.build.as_ref().and_then(|build| build.game));
 
     let sel = row.selection();
     let click_sel = sel.clone();
@@ -251,6 +252,9 @@ fn render_build_row(
             .when(is_cut, |el| el.text_color(rgb(CUT_TEXT_COLOR)))
             .child(primary_text),
     )
+    .when(!badge.is_empty(), |el| {
+        el.child(render_game_badge(badge, is_selected, cx))
+    })
     .child(
         div()
             .flex_none()
@@ -285,6 +289,21 @@ fn render_build_row(
             });
     }
     el
+}
+
+/// The `PoE 1` or `PoE 2` badge of a build row.
+fn render_game_badge(badge: &'static str, is_selected: bool, cx: &App) -> Div {
+    div()
+        .flex_none()
+        .px(px(4.))
+        .border_1()
+        .border_color(colors::border())
+        .text_color(if is_selected {
+            white()
+        } else {
+            Theme::get(cx).colors.text_muted
+        })
+        .child(badge)
 }
 
 /// The row callbacks of the keyboard of the list.

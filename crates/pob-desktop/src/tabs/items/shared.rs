@@ -45,6 +45,21 @@ impl ItemsTab {
         );
     }
 
+    /// Reads the shared items of the new user folder. An ID of the old folder can name another
+    /// item there, so the shared item selection and a waiting removal of a shared item end.
+    pub(super) fn on_library_changed(&mut self, cx: &mut Context<Self>) {
+        if self
+            .confirm
+            .as_ref()
+            .is_some_and(|confirm| matches!(confirm.action, ConfirmAction::RemoveShared(_)))
+        {
+            self.confirm = None;
+        }
+        self.shared.selected = None;
+        self.reload_shared(cx);
+        cx.notify();
+    }
+
     /// Runs a queued read or change of the shared items and shows the list that it returns.
     fn change_shared(
         &mut self,

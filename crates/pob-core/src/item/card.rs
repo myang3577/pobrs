@@ -2,7 +2,10 @@
 
 use pob_format::localize_number;
 
+use super::consumable::{ConsumableData, EffectiveStats};
+use super::requirements::{CardBuild, CardRequirements};
 use super::usage::CardUsageLine;
+use crate::tree_annotations::NodeGrantedSkill;
 
 /// A computed property of an item, for example `Attacks per Second`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,36 +78,63 @@ pub struct CardLine {
     pub source: Option<usize>,
 }
 
+/// A passive node that an item adds to the tree, for example a notable of a cluster jewel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardNode {
+    /// Name of the node.
+    pub name: String,
+    /// Stat lines of the node.
+    pub stats: Vec<String>,
+}
+
 /// The computed content of an item card.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ItemCard {
     /// Weapon and armor values. Empty for other items.
     pub properties: Vec<CardProperty>,
     /// What a flask, charm, or tincture does when it is used. Empty for other items.
     pub usage: Vec<CardUsageLine>,
-    /// What a character needs to use the item, for example `Level 60` and `120 Str`.
-    pub requirements: Vec<String>,
+    /// What a character needs to use the item.
+    pub requirements: CardRequirements,
+    /// The class of a `Requires Class` line.
+    pub class_restriction: Option<String>,
     /// Modifier lines of the selected variant, in display order.
     pub lines: Vec<CardLine>,
     /// Number of sockets that hold jewels.
     pub jewel_sockets: u32,
+    /// The notables or the keystone of a cluster jewel (`PoE` 1).
+    pub cluster_nodes: Vec<CardNode>,
+    /// The skills that the item grants, and the supports of `ExtraSupport` lines.
+    pub granted_skills: Vec<NodeGrantedSkill>,
+    /// The values of a flask, charm, or tincture that its effective stats read.
+    pub consumable: Option<ConsumableData>,
+    /// What the build has that the requirements compare with. `None` without a calculation.
+    pub build: Option<CardBuild>,
+    /// What the build makes of a flask, charm, or tincture. `None` without a calculation and for
+    /// other items.
+    pub effective: Option<EffectiveStats>,
+}
+
+impl ItemCard {
+    /// Puts what a calculated build gives into the card: `build`, and the effective stats that
+    /// `effective` makes of the values of a flask, charm, or tincture. Stats without lines do not
+    /// show.
+    pub fn set_build(
+        &mut self,
+        build: &CardBuild,
+        effective: impl FnOnce(&ConsumableData) -> Option<EffectiveStats>,
+    ) {
+        self.build = Some(build.clone());
+        self.effective = self
+            .consumable
+            .as_ref()
+            .and_then(effective)
+            .filter(|stats| !stats.lines.is_empty());
+    }
 }
 
 /// Longest weapon range that a card shows. Ranged weapons have a longer one.
 const SHOWN_RANGE: f64 = 120.0;
-
-/// Requirement texts of a level and of the `[str, dex, int]` attributes. Each class has
-/// `class_attribute` of each attribute, so the card shows only higher requirements.
-#[must_use]
-pub fn requirement_texts(level: u32, attributes: [f64; 3], class_attribute: f64) -> Vec<String> {
-    let level = (level > 0).then(|| format!("Level {level}"));
-    let attributes = ["Str", "Dex", "Int"]
-        .into_iter()
-        .zip(attributes)
-        .filter(|(_, value)| *value > class_attribute)
-        .map(|(name, value)| format!("{} {name}", localize_number(&format!("{value:.0}"))));
-    level.into_iter().chain(attributes).collect()
-}
 
 /// Whether a line only says that a value is zero. The card leaves it out
 /// (`itemLib.formatModLine`).
@@ -342,14 +372,5 @@ mod tests {
         ] {
             assert!(!is_zero_line(text), "{text}");
         }
-    }
-
-    #[test]
-    fn requirements_leave_out_what_each_character_has() {
-        assert_eq!(
-            requirement_texts(60, [120.0, 7.0, 0.0], 7.0),
-            ["Level 60", "120 Str"]
-        );
-        assert_eq!(requirement_texts(0, [0.0; 3], 7.0), Vec::<String>::new());
     }
 }

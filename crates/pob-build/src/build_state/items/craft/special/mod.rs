@@ -110,6 +110,7 @@ pub(super) fn build_mod_previews<T>(
         .collect();
     Ok(ItemAffixPreviews {
         slot: comp_slot,
+        base: raw.text.clone(),
         texts,
     })
 }

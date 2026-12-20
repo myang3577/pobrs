@@ -56,12 +56,12 @@ pub use evaluate::{
     AllocationCounts, BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView,
     BreakdownTableView, BreakdownView, CalcCellView, CalcRowView, CalcSectionView,
     CalcSubSectionView, CalcsSide, CalcsSkillTarget, CalcsView, CancelToken, CellBreakdownPart,
-    CellBreakdownView, FixedWeaponSets, GroupSpiritReservation, GroupWeaponSets, ItemDiffPreview,
-    Labyrinth, NodeDiffPreview, PlayerProgress, PreviewStatDelta, SidebarBlocks, SidebarRow,
-    SidebarView, SkillMessages, TextSpan, UnifiedCalcOutput, WeaponSetPointCounts, active_spec,
-    active_spec_index, allocation_counts, calcs_breakdown_differences, calcs_view, evaluate_build,
-    evaluate_shown_build, jewel_radii, passive_tree_annotations, sidebar_breakdown, sidebar_view,
-    skill_group_weapon_sets,
+    CellBreakdownView, FixedWeaponSets, GroupSpiritReservation, GroupWeaponSets, ItemCardContext,
+    ItemDiffPreview, Labyrinth, NodeDiffPreview, PlayerProgress, PreviewStatDelta, SidebarBlocks,
+    SidebarRow, SidebarView, SkillMessages, TextSpan, UnifiedCalcOutput, WeaponSetPointCounts,
+    active_spec, active_spec_index, allocation_counts, calcs_breakdown_differences, calcs_view,
+    evaluate_build, evaluate_shown_build, jewel_radii, passive_tree_annotations, sidebar_breakdown,
+    sidebar_view, skill_group_weapon_sets,
 };
 pub use export::{
     BuildPlannerFile, BuildPlannerLoadout, BuildPlannerSets, BuildPlannerText, PlannerNote,
@@ -101,7 +101,7 @@ pub use pob_poe1::calc::{
     is_child_expansion_socket,
 };
 pub use saved_builds::{
-    SavedBuildEntry, SavedBuildList, SavedBuildsStore, SavedFolderEntry, SavedKind,
+    BuildsImport, SavedBuildEntry, SavedBuildList, SavedBuildsStore, SavedFolderEntry, SavedKind,
     SharedItemsStore,
 };
 

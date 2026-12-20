@@ -38,6 +38,22 @@ impl BuildSession {
         snapshot.compute().map_err(SessionError::from)
     }
 
+    /// Stat changes of item text `modified` against item text `base` in the same place, outside
+    /// the session lock (`ItemsTabClass:AddModComparisonTooltip`).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the required build data is unavailable or the calculation fails.
+    pub fn compare_item_mod(
+        &self,
+        base: &str,
+        modified: &str,
+        slot: Option<&str>,
+    ) -> Result<Vec<ItemComparison>, SessionError> {
+        let snapshot = self.lock()?.mod_comparison_snapshot(base, modified, slot)?;
+        snapshot.compute().map_err(SessionError::from)
+    }
+
     /// Builds an item card from item text using the active game's display data.
     ///
     /// # Errors

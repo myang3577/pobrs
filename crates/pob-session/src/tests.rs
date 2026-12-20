@@ -140,23 +140,16 @@ fn build_view_includes_calculated_stats_once_data_is_loaded() -> TestResult {
     Ok(())
 }
 
-/// A new window session of new sessions, with saved builds in `builds_dir` and settings in the
-/// file `settings_path`.
-pub(crate) fn open_session(
-    builds_dir: std::path::PathBuf,
-    settings_path: std::path::PathBuf,
-) -> BuildSession {
-    Sessions::new(builds_dir, settings_path)
+/// A new window session of new sessions, with the user data in `user_folder`.
+pub(crate) fn open_session(user_folder: &std::path::Path) -> BuildSession {
+    Sessions::new(user_folder, AssetStore::default())
         .open(SessionKind::Window, Game::Poe1)
         .1
 }
 
-/// A state whose saved builds directory is never created.
+/// A state whose user folder is never created.
 pub(crate) fn test_state() -> BuildSession {
-    open_session(
-        std::env::temp_dir().join("pobrs-unused-builds"),
-        std::env::temp_dir().join("pobrs-unused-settings.json"),
-    )
+    open_session(&std::env::temp_dir().join("pobrs-unused-user-folder"))
 }
 
 pub(crate) fn loaded_state() -> Result<BuildSession, Box<dyn std::error::Error>> {

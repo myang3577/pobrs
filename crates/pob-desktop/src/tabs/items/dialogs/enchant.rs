@@ -21,7 +21,7 @@ use super::{
     sort_options, start_mod_dialog,
 };
 use crate::session::SessionController;
-use crate::tabs::items::choice::Choice;
+use crate::tabs::items::select::choice::Choice;
 use crate::widgets::item_card::{ItemPreview, PreviewTarget};
 use rubigo::TextTooltip;
 
