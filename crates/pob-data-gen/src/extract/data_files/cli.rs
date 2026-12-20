@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::{DATA_FILE_TABLES, extract_table};
+use super::{DATA_FILE_TABLES, extract_runes, extract_table};
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, OpenInstall};
-use crate::extract::cli::{parse_build, parse_game, read_pins};
+use crate::extract::cli::{parse_build, parse_game, read_pins, replace_json_table};
 use crate::extract::data_parity::data_files::check_data_file_parity;
 use crate::extract::pins::{ExtractedTable, Pin, game_pin};
 use crate::game_data::parse_mod_runes;
@@ -40,6 +40,12 @@ pub(in crate::extract) fn dispatch_data_file_cli(
             Some(parse_game(game).and_then(|game| {
                 let pins = read_pins(pins)?;
                 run_prepare_data_files(game, game_pin(&pins, game)?, [install, out_dir])
+                    .map(|value| (value, None))
+            }))
+        }
+        [cmd, game, pins, install, data] if cmd == "merge-extracted-runes" => {
+            Some(parse_game(game).and_then(|game| {
+                merge_extracted_runes(game, pins, install, Path::new(data))
                     .map(|value| (value, None))
             }))
         }
@@ -84,8 +90,9 @@ fn run_export_data_file(
     Ok(json!({ "game": game, "table": table.as_str(), "client_build": client_build }))
 }
 
-/// `prepare-extracted-data-files`: writes `<table>.json` to `out_dir` for each pinned table that
-/// the Lua exports read. The runes go into the bundle in `merge-extracted-tables`.
+/// `prepare-extracted-data-files`: writes `<table>.json` to `out_dir` for each pinned data file
+/// table that the constants and trade exports and the game data merges read. The runes go into the
+/// bundle in `merge-extracted-runes`.
 fn run_prepare_data_files(
     game: Game,
     pin: &Pin,
@@ -107,6 +114,31 @@ fn run_prepare_data_files(
         }
     }
     Ok(json!({ "game": game, "extracted_tables": written }))
+}
+
+/// `merge-extracted-runes`: writes the `PoE` 2 runes into a game data bundle. The game install is
+/// their only source.
+fn merge_extracted_runes(
+    game: Game,
+    pins_path: &str,
+    install: &str,
+    data_path: &Path,
+) -> Result<Value, String> {
+    if game != Game::Poe2 {
+        return Err(format!("{game} has no runes"));
+    }
+    let pins = read_pins(pins_path)?;
+    let table = ExtractedTable::Runes;
+    let client_build = game_pin(&pins, game)?
+        .extracted_build(table)
+        .ok_or_else(|| format!("the pins of {game} do not extract runes"))?;
+    let install = open(game, install, client_build)?;
+    let runes = extract_runes(&install)?;
+    if runes.is_empty() {
+        return Err(format!("no rune extracted for {game}"));
+    }
+    replace_json_table(data_path, table.as_str(), &runes)?;
+    Ok(json!({ "game": game, "rune_count": runes.len(), "client_build": client_build }))
 }
 
 /// `data-parity-data-files`: compares every data file table of `game` with upstream's. The
@@ -151,4 +183,39 @@ fn run_data_file_parity(
     }
     let failure = (!failures.is_empty()).then(|| failures.join("\n"));
     Ok((Value::Array(summaries), failure))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::env;
+    use std::fs;
+
+    use pob_core::Game;
+
+    use super::merge_extracted_runes;
+
+    #[test]
+    fn runes_merge_fails_when_the_pins_do_not_extract_runes()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = env::temp_dir().join(format!("pob-data-gen-runes-{}", std::process::id()));
+        fs::create_dir_all(&dir)?;
+        let pins = dir.join("pins.toml");
+        fs::write(
+            &pins,
+            "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['bases']\n",
+        )?;
+        let bundle = dir.join("game-data-poe2.json");
+        let result = merge_extracted_runes(
+            Game::Poe2,
+            &pins.to_string_lossy(),
+            &dir.to_string_lossy(),
+            &bundle,
+        );
+        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(
+            result.err().as_deref(),
+            Some("the pins of poe2 do not extract runes")
+        );
+        Ok(())
+    }
 }

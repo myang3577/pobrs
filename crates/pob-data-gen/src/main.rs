@@ -302,7 +302,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
                   <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
                   <out.json> | merge-bases <game-data.json> <bases.json> | merge-extracted-bases \
-                  <poe1|poe2> <pins.toml> <install> <game-data.json> | merge-minions <poe1|poe2> <pins.toml> <install> \
+                  <poe1|poe2> <pins.toml> <install> <game-data.json> | merge-extracted-runes poe2 <pins.toml> \
+                  <install> <game-data.json> | merge-minions <poe1|poe2> <pins.toml> <install> \
                   <data-src> <game-data.json> | merge-boss-skills <poe1|poe2> <pins.toml> \
                   <install> <data-src> <game-data.json> | merge-extracted-tables <poe1|poe2> \
                   <pins.toml> <install> <game-data.json> | build-uniques <poe1|poe2> <data-src> \

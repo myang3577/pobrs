@@ -109,7 +109,9 @@ fi
 # Merge the rule tables and client tables before building items so they use the bases and
 # renamed_bases that the bundle ships. merge-extracted-bases writes the bases first: the rare-like
 # unique bases of merge-rule-tables read them. merge-item-affixes and merge-melee-skills write the
-# item tables of the extracted modifiers and skills. merge-rule-tables writes the tables of
+# item tables of the extracted modifiers and skills. merge-extracted-runes writes the PoE 2 runes.
+# Both bases and runes come only from the game install, so these merges fail when the pins do not
+# extract them. merge-rule-tables writes the tables of
 # data-src. merge-extracted-tables writes the other tables of the game install and validates the
 # whole bundle (the Lua export does not write stat descriptions, so the bundle is valid only when
 # the pins extract them). Publish only after the merges, pin and bundle validation, and item build
@@ -119,6 +121,7 @@ BUNDLE="$STAGE/$OUT_NAME"
 "$DATA_GEN_BIN" merge-item-affixes "$GAME" "$REPO_ROOT/data-src" "$STAGE/mods.json" \
   "$STAGE/extracted" "$BUNDLE"
 if [[ "$GAME" == "poe2" ]]; then
+  "$DATA_GEN_BIN" merge-extracted-runes "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
   "$DATA_GEN_BIN" merge-melee-skills "$STAGE/extracted" "$BUNDLE"
 fi
 "$DATA_GEN_BIN" merge-rule-tables "$GAME" "$REPO_ROOT/data-src" "$STAGE/mods.json" \
