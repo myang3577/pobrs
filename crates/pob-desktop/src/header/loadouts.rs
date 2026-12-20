@@ -127,7 +127,7 @@ impl LoadoutsDropdown {
     pub fn render(&self) -> impl IntoElement {
         div()
             .debug_selector(|| "header-loadouts".to_owned())
-            .w(px(102.))
+            .w(px(88.))
             .child(self.select.clone())
     }
 }

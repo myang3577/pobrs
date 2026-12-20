@@ -1,6 +1,6 @@
 //! The header row at 1280 px (default window width) and narrower:
 //! - At 1280 px the whole row fits with no horizontal scroll, no overlap, and the full build name
-//!   "Unnamed build" (no truncation).
+//!   "Unnamed build" and the class, ascendancy, and game labels (no truncation).
 //! - At narrower windows, the build name truncates and the row scrolls sideways so every control
 //!   is reachable.
 
@@ -17,6 +17,9 @@ use crate::support::app::{init_app, new_fixture, offline, write_both_games};
 const BUILD_NAME: &str = "header-build-name";
 const BUILD_NAME_TEXT: &str = "header-build-name-text";
 const ROW: &str = "header-scroll";
+
+/// The width of a compact select that its label cannot use: padding, gap, and chevron.
+const SELECT_CHROME: Pixels = px(26.);
 
 /// The header controls, from left to right.
 const CONTROLS: [&str; 14] = [
@@ -169,6 +172,20 @@ fn assert_fits_at_1280(app: &Entity<DesktopApp>, visual: &mut VisualTestContext)
             .map(|(name, b)| (*name, f32::from(b.size.width)))
             .collect::<Vec<_>>()
     );
+
+    // The test text system gives every glyph a fixed advance, so these are the Geist widths at
+    // 13 px (from `Geist-Regular.ttf`). Each label must show whole, not end in an ellipsis.
+    for (control, label, text_width) in [
+        ("header-class", "Marauder", 58.1),
+        ("header-ascendancy", "Elementalist", 75.6),
+        ("header-game", "PoE 2", 35.0),
+    ] {
+        let text_area = f32::from(layout.control(control).size.width - SELECT_CHROME);
+        assert!(
+            text_area >= text_width,
+            "\"{label}\" truncated in {control} at 1280 px: text area {text_area} < text {text_width}"
+        );
+    }
     Ok(())
 }
 

@@ -286,7 +286,7 @@ impl HeaderView {
         div()
             .debug_selector(|| "header-game".to_owned())
             .flex_none()
-            .w(px(60.))
+            .w(px(66.))
             .child(self.game_select.clone())
     }
 

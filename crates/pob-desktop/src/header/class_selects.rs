@@ -198,20 +198,20 @@ impl ClassSelects {
             .child(
                 div()
                     .debug_selector(|| "header-class".to_owned())
-                    .w(px(78.))
+                    .w(px(85.))
                     .child(self.class_select.clone()),
             )
             .child(
                 div()
                     .debug_selector(|| "header-ascendancy".to_owned())
-                    .w(px(92.))
+                    .w(px(105.))
                     .child(self.ascendancy_select.clone()),
             )
             .when(game == Game::Poe1, |el| {
                 el.child(
                     div()
                         .debug_selector(|| "header-bloodline".to_owned())
-                        .w(px(92.))
+                        .w(px(86.))
                         .child(self.bloodline_select.clone()),
                 )
             })
