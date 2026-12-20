@@ -7,13 +7,11 @@ mod modals;
 #[cfg(test)]
 mod save_tests;
 mod shortcuts;
-mod stat_diffs;
-#[cfg(test)]
-mod stat_diffs_tests;
 mod status;
 mod tabs;
 mod title;
 mod tree_routing;
+mod view_shortcuts;
 
 use gpui::{
     App, Context, Div, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Stateful,
@@ -24,9 +22,6 @@ use pob_session::settings::CloseGuard;
 use guard::PendingGuard;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastStack, Toasts};
 
-use crate::actions::{
-    SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
-};
 use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::session::{SessionController, SessionEvent};
@@ -205,12 +200,12 @@ impl DesktopApp {
     fn route_window_events(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let root = div()
             .id("pobrs-shell")
-            .key_context(self.key_context(cx))
+            .key_context(self.key_context())
             .track_focus(&self.focus_handle)
             .on_modifiers_changed(|event, _, cx| {
                 crate::widgets::pointer::track_modifiers(event, cx);
             });
-        let root = self.route_tree_events(root, cx);
+        let root = Self::route_tree_events(root, cx);
         let root = self.route_items_events(root, cx);
         #[cfg(target_os = "macos")]
         let root = crate::windows::native_tabs::handle_actions(root);
@@ -424,16 +419,17 @@ impl Render for DesktopApp {
             .font_family(theme.text.family.clone())
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
             .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
-            .on_action(cx.listener(Self::handle_focus_config_search))
-            .on_action(cx.listener(Self::handle_toggle_stat_diffs))
-            .on_action(cx.listener(Self::handle_focus_calcs_search))
+            .on_action(cx.listener(Self::handle_focus_search))
+            .on_action(cx.listener(Self::handle_copy_object))
+            .on_action(cx.listener(Self::handle_paste_object))
             .on_action(cx.listener(Self::handle_undo))
             .on_action(cx.listener(Self::handle_redo))
             .on_action(cx.listener(Self::handle_save))
+            .on_action(cx.listener(Self::handle_save_as))
+            .on_action(cx.listener(Self::handle_open_build_list))
             .on_action(cx.listener(Self::handle_close_build))
             .on_action(cx.listener(Self::handle_dismiss_popover))
             .on_action(cx.listener(Self::handle_toggle_about))
-            .on_action(cx.listener(Self::handle_open_import))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
@@ -441,27 +437,6 @@ impl Render for DesktopApp {
                         window.focus(&this.focus_handle, cx);
                     }
                 }),
-            )
-            .on_action(
-                cx.listener(|this, _: &SelectTab1, _, cx| this.handle_select_tab_number(1, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &SelectTab2, _, cx| this.handle_select_tab_number(2, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &SelectTab3, _, cx| this.handle_select_tab_number(3, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &SelectTab4, _, cx| this.handle_select_tab_number(4, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &SelectTab5, _, cx| this.handle_select_tab_number(5, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &SelectTab6, _, cx| this.handle_select_tab_number(6, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &SelectTab7, _, cx| this.handle_select_tab_number(7, cx)),
             )
             .child(self.window_tabs.clone())
             .child(self.header.clone())
@@ -473,15 +448,13 @@ impl Render for DesktopApp {
                     .child(self.sidebar.clone())
                     .child(
                         div()
-                            .relative()
                             .flex()
                             .flex_1()
                             .flex_col()
                             .min_w_0()
                             .min_h_0()
                             .child(status::render_banners(&self.session, cx))
-                            .child(self.render_active_tab(cx))
-                            .children(self.render_diffs_hidden_chip(cx)),
+                            .child(self.render_active_tab(cx)),
                     ),
             )
             .when(!self.has_open_modal(cx), |root| {

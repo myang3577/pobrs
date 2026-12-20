@@ -6,8 +6,6 @@ mod database;
 mod dialogs;
 mod display;
 mod hover;
-#[path = "../support/keys.rs"]
-mod keys;
 mod pool;
 mod shared;
 mod shortcuts;
@@ -21,7 +19,6 @@ use gpui::{
 };
 use pob_build::ImportTarget;
 use pob_core::Game;
-use pob_desktop::actions::SelectTab3;
 use pob_desktop::tabs::items::ItemsTab;
 use pob_desktop::{DesktopApp, SessionController, TabId};
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree};
@@ -84,7 +81,7 @@ pub(crate) fn open_items_with<'a>(
         session.import_build(input, ImportTarget::New, None, cx);
     });
     visual.run_until_parked();
-    visual.dispatch_action(SelectTab3);
+    app.update(visual, |app, cx| app.select_tab(TabId::Items, cx));
     visual.run_until_parked();
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tab()),
@@ -192,12 +189,6 @@ impl ItemsShell<'_> {
         self.cx
             .simulate_mouse_move(center, None, Modifiers::default());
         self.cx.run_until_parked();
-    }
-
-    /// Presses and releases `key`, as a real key press does: the shell ignores the repeats of a
-    /// held key.
-    pub(crate) fn press(&mut self, key: &'static str) {
-        keys::press(self.cx, key);
     }
 
     /// Types `keys` and lets the edits run.

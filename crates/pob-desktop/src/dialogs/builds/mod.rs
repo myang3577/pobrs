@@ -16,8 +16,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui::{
-    App, Context, Entity, EventEmitter, IntoElement, KeyDownEvent, ParentElement, Render,
-    SharedString, Styled, Subscription, Task, Window, div, px,
+    App, Context, Entity, EventEmitter, Focusable, IntoElement, KeyDownEvent, ParentElement,
+    Render, SharedString, Styled, Subscription, Task, Window, div, px,
 };
 use pob_build::{SavedBuildList, SavedKind};
 use pob_session::settings::{BuildSort, UserFolder};
@@ -282,6 +282,12 @@ impl BuildsModal {
             "v" if !in_text_control(window) => {
                 cx.stop_propagation();
                 self.paste_clipboard(window, cx);
+            }
+            // Only Cmd on macOS, where Ctrl+F moves the cursor in a text field.
+            "f" if mods.secondary(cx) => {
+                cx.stop_propagation();
+                let search = self.search_input.focus_handle(cx);
+                window.focus(&search, cx);
             }
             _ => {}
         }

@@ -1,4 +1,4 @@
-//! The shortcuts of the Items tab: copy and paste of item text, `E` over a slot, and `Ctrl+D`.
+//! The shortcuts of the Items tab: copy and paste of item text, and `E` over a slot.
 
 use gpui::{ClipboardItem, TestAppContext};
 
@@ -68,21 +68,4 @@ fn e_opens_the_item_of_the_slot_under_the_pointer(cx: &mut TestAppContext) {
     shell.keys("e");
     let display = shell.build().and_then(|build| build.display_item);
     assert!(display.is_some_and(|item| item.saved_id == Some(1)));
-}
-
-#[gpui::test]
-fn ctrl_d_hides_and_shows_the_item_stat_changes(cx: &mut TestAppContext) {
-    let Some(mut shell) = open_items("items_diffs", ITEMS_XML, cx) else {
-        return;
-    };
-    let shown = |shell: &mut crate::ItemsShell<'_>| {
-        shell
-            .build()
-            .is_some_and(|build| build.view_state.show_item_stat_differences)
-    };
-    assert!(shown(&mut shell));
-    shell.press("ctrl-d");
-    assert!(!shown(&mut shell));
-    shell.press("ctrl-d");
-    assert!(shown(&mut shell));
 }

@@ -3,8 +3,8 @@ use gpui::{
     div, prelude::*, px,
 };
 use rubigo::{
-    Button, Checkbox, FocusNext, FocusPrevious, Label, Scrollbar, SectionHeader, Tab, Tabs, Theme,
-    ToastStack, Toasts, Tooltip, scroll_x, scroll_y,
+    Button, Checkbox, FocusNext, FocusPrevious, Icon, IconName, Label, Scrollbar, SectionHeader,
+    Tab, Tabs, Theme, ToastStack, Toasts, Tooltip, scroll_x, scroll_y,
 };
 
 use super::inputs::Inputs;
@@ -75,6 +75,7 @@ impl Render for Gallery {
                     .child(self.text_areas.clone())
                     .child(self.overlays.clone())
                     .child(Self::text_and_tooltip(cx))
+                    .child(Self::icons(cx))
                     .child(self.scroll_examples(cx)),
             )
             .child(Scrollbar::vertical("gallery-scrollbar", &self.page_scroll))
@@ -175,6 +176,20 @@ impl Gallery {
                     .tooltip(|_, cx| cx.new(|_| ShortcutTooltip).into())
                     .child(Label::new("Hover for a keyboard shortcut").muted()),
             )
+    }
+
+    fn icons(cx: &App) -> Div {
+        let theme = Theme::get(cx);
+        section("Icons", cx).child(row(cx).flex_wrap().gap(theme.space.lg).children(
+            IconName::ALL.iter().map(|&name| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(theme.space.sm)
+                    .child(Icon::new(name).size(px(16.)))
+                    .child(Label::new(name.lucide_name()).muted())
+            }),
+        ))
     }
 
     fn scroll_examples(&self, cx: &App) -> Div {

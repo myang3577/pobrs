@@ -25,16 +25,6 @@ const LIST_HEIGHT_PX: f32 = 300.0;
 struct SkillGroupDrag(usize);
 
 impl SocketGroupsList {
-    /// A Left press on row `index` selects the group, and a Ctrl or Cmd press toggles it.
-    fn left_press_row(&self, index: usize, event: &MouseDownEvent, cx: &mut Context<Self>) {
-        if event.modifiers.control || event.modifiers.platform {
-            self.session
-                .update(cx, |session, cx| session.toggle_skill_group(index, cx));
-        } else {
-            cx.emit(SocketGroupsEvent::Select(index));
-        }
-    }
-
     fn render_row(
         &self,
         index: usize,
@@ -59,7 +49,6 @@ impl SocketGroupsList {
         let row_bounds = Rc::new(Cell::new(Bounds::default()));
         let probe_bounds = Rc::clone(&row_bounds);
         let hover_bounds = row_bounds;
-        let include_full_dps = group.include_in_full_dps;
 
         div()
             .id(SharedString::from(format!("socket-group-row-{index}")))
@@ -94,9 +83,9 @@ impl SocketGroupsList {
             }))
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                cx.listener(move |this, _: &MouseDownEvent, window, cx| {
                     window.focus(&this.focus_handle, cx);
-                    this.left_press_row(index, event, cx);
+                    cx.emit(SocketGroupsEvent::Select(index));
                 }),
             )
             .on_mouse_down(
@@ -104,13 +93,10 @@ impl SocketGroupsList {
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                     window.focus(&this.focus_handle, cx);
                     cx.stop_propagation();
+                    // A macOS Ctrl+click arrives as a right click; it selects as a click does.
                     let event = crate::widgets::pointer::pressed(event, cx);
                     if event.button == MouseButton::Left {
-                        this.left_press_row(index, &event, cx);
-                    } else if event.modifiers.control || event.modifiers.platform {
-                        this.session.update(cx, |session, cx| {
-                            session.set_skill_group_full_dps(index, !include_full_dps, cx);
-                        });
+                        cx.emit(SocketGroupsEvent::Select(index));
                     } else if let Ok(one_based) = u32::try_from(index + 1) {
                         this.session.update(cx, |session, cx| {
                             session.set_main_socket_group(one_based, cx);

@@ -1,5 +1,5 @@
 //! Ctrl+click on a socket group row as macOS delivers it: the Ctrl key goes down, and the press
-//! comes as the Right button without Ctrl.
+//! comes as the Right button without Ctrl. It selects the group as a click does.
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use pob_desktop::SessionController;
@@ -20,7 +20,7 @@ fn main_group(session: &Entity<SessionController>, visual: &VisualTestContext) -
 }
 
 #[gpui::test]
-fn macos_ctrl_click_toggles_the_group_and_a_right_click_sets_the_main_group(
+fn macos_ctrl_click_selects_the_group_and_a_right_click_sets_the_main_group(
     cx: &mut TestAppContext,
 ) {
     let Some((_fixture, _app, session, visual)) = open_skills_tab("skills_macos_ctrl_click", cx)
@@ -39,7 +39,11 @@ fn macos_ctrl_click_toggles_the_group_and_a_right_click_sets_the_main_group(
     click_row(0, MouseButton::Right, Modifiers::none(), visual);
     visual.simulate_modifiers_change(Modifiers::none());
     visual.run_until_parked();
-    assert_ne!(enabled(&session, visual), was_enabled, "Ctrl+click toggles");
+    assert_eq!(
+        enabled(&session, visual),
+        was_enabled,
+        "Ctrl+click does not toggle"
+    );
     assert_eq!(
         main_group(&session, visual),
         Some(2),

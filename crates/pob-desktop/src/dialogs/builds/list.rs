@@ -369,7 +369,7 @@ fn handle_build_list_key(
             true
         }),
         "f2" => edit(|edits| &edits.rename, window, cx),
-        "delete" => edit(|edits| &edits.delete, window, cx),
+        "delete" | "backspace" => edit(|edits| &edits.delete, window, cx),
         _ => false,
     }
 }

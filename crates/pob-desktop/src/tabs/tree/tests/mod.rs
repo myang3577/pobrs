@@ -15,6 +15,7 @@ use gpui::{
     AppContext, Entity, Modifiers, MouseButton, Pixels, Point as GpuiPoint, TestAppContext,
     VisualTestContext, point, px,
 };
+use pob_build::SetKind;
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
@@ -255,6 +256,24 @@ pub(super) fn weapon_set_nodes(opened: &Opened<'_>, index: usize) -> Vec<u32> {
             .build()
             .map_or_else(Vec::new, |b| b.weapon_set_nodes[index].clone())
     })
+}
+
+/// Adds the passive tree `Bossing` and makes it the active one.
+pub(super) fn add_bossing_spec(opened: &mut Opened<'_>) {
+    opened.session.update(opened.cx, |session, cx| {
+        session.run_edit(
+            |session| session.create_set(SetKind::TreeSpec, Some("Bossing".to_owned()), true),
+            cx,
+        );
+    });
+    settle(opened.cx);
+}
+
+/// Shows or hides Node Power, as its toolbar check box does.
+pub(super) fn show_power(opened: &mut Opened<'_>, shown: bool) {
+    opened
+        .tab
+        .update(opened.cx, |tab, cx| tab.set_power_shown(shown, cx));
 }
 
 pub(super) fn active_spec(opened: &Opened<'_>) -> Option<u32> {
