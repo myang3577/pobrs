@@ -81,7 +81,12 @@ impl Branch {
                 ExtractedTable::Crucible,
                 ExtractedTable::Tattoos,
             ],
-            "skills" => &[ExtractedTable::Costs, ExtractedTable::Skills],
+            "skills" => &[
+                ExtractedTable::Costs,
+                ExtractedTable::Skills,
+                ExtractedTable::Minions,
+            ],
+            "config" => &[ExtractedTable::BossSkills],
             "uniques" => &[ExtractedTable::FlavourText],
             // The variations of granted skills and of skill gems run the skills of the table.
             "variations" if name.starts_with("granted/") || name.starts_with("skills/") => {
@@ -246,6 +251,23 @@ mod tests {
             "poe1/variations/config/B-iYfZBN_50L/base",
             "poe2/skills/Frost Bomb",
         ];
+        assert_eq!(
+            denied_additions([base, next], &allowed, &denied)?,
+            cases(&denied)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn extracted_minions_and_boss_skills_scope_allowed_matrix_kinds() -> Result<(), String> {
+        let base = "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = ['bases']";
+        let next = "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = \
+            ['bases', 'minions', 'boss_skills']";
+        let allowed = [
+            "poe1/skills/Raise Zombie",
+            "poe1/config/presetBossSkills=Shaper Slam",
+        ];
+        let denied = ["poe1/mods/Added Life", "poe2/skills/Raise Zombie"];
         assert_eq!(
             denied_additions([base, next], &allowed, &denied)?,
             cases(&denied)

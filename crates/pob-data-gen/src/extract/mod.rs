@@ -19,6 +19,8 @@ mod flavour_text;
 mod jewels;
 #[cfg(feature = "game-files")]
 mod mods;
+#[cfg(feature = "game-files")]
+mod monsters;
 pub mod pins;
 #[cfg(feature = "game-files")]
 mod skills;

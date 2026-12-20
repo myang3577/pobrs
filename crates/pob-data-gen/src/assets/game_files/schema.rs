@@ -55,7 +55,11 @@ mod tests {
     use super::vendored_schema;
 
     const POE1_TABLES: &[(&str, &[&str])] = &[
-        ("ActiveSkills", &["Id", "DisplayName"]),
+        (
+            "ActiveSkills",
+            &["Id", "DisplayName", "SkillTypes", "StatContextFlags"],
+        ),
+        ("ActiveSkillType", &["Id"]),
         ("AlternatePassiveAdditions", &["Id", "Stat1", "Stat2"]),
         (
             "AlternatePassiveSkills",
@@ -99,19 +103,106 @@ mod tests {
         ("FlavourText", &["Id", "Text"]),
         ("GameConstants", &["Id", "Value", "Divisor"]),
         ("GemEffects", &["Id", "GrantedEffect"]),
-        ("GrantedEffects", &["Id"]),
+        ("GrantedEffects", &["Id", "CastTime", "ActiveSkill"]),
         ("GrantedEffectsPerLevel", &["GrantedEffect", "Level"]),
+        (
+            "GrantedEffectStatSets",
+            &[
+                "Id",
+                "ImplicitStats",
+                "ConstantStats",
+                "ConstantStatsValues",
+            ],
+        ),
+        (
+            "GrantedEffectStatSetsPerLevel",
+            &[
+                "GrantedEffect",
+                "PlayerLevelReq",
+                "AttackCritChance",
+                "FloatStats",
+                "BaseResolvedValues",
+                "AdditionalStats",
+                "AdditionalStatsValues",
+                "AdditionalBooleanStats",
+            ],
+        ),
         ("IndexableNonActiveSupportGems", &["SupportGem"]),
         ("ItemClasses", &["Id", "Name"]),
+        ("ItemisedCorpse", &["Monster"]),
         ("ItemVisualIdentity", &["Id", "DDSFile"]),
+        (
+            "Maps",
+            &[
+                "MonsterPacksKey",
+                "Regular_WorldAreasKey",
+                "Unique_WorldAreasKey",
+            ],
+        ),
         ("MinionDoublingStatTypes", &["Name"]),
         ("ModFamily", &["Id"]),
         ("ModType", &["Id"]),
         ("Mods", &["Id", "Name", "Level", "Domain"]),
+        ("MonsterCategories", &["Name"]),
+        (
+            "MonsterMapDifficulty",
+            &["AreaLevel", "DamagePercentIncrease"],
+        ),
+        (
+            "MonsterPackEntries",
+            &["MonsterPacksKey", "MonsterVarietiesKey"],
+        ),
+        (
+            "MonsterPacks",
+            &["Id", "WorldAreas", "BossMonster_MonsterVarietiesKeys"],
+        ),
+        (
+            "MonsterResistances",
+            &[
+                "FireMerciless",
+                "ColdMerciless",
+                "LightningMerciless",
+                "ChaosMerciless",
+            ],
+        ),
+        (
+            "MonsterTypes",
+            &[
+                "Armour",
+                "Evasion",
+                "EnergyShield",
+                "DamageSpread",
+                "Resistances",
+                "AltLife1",
+                "AltLife2",
+                "BaseDamageIgnoresAttackSpeed",
+            ],
+        ),
+        (
+            "MonsterVarieties",
+            &[
+                "Id",
+                "Name",
+                "Type",
+                "MovementSpeed",
+                "MaximumAttackRange",
+                "ObjectType",
+                "Mods",
+                "SpecialMods",
+                "Tags",
+                "GrantedEffects",
+                "DamageMultiplier",
+                "LifeMultiplier",
+                "AttackDuration",
+                "MainHandItemClass",
+                "MonsterCategory",
+            ],
+        ),
         ("PassiveJewelRadii", &["Name"]),
         ("ShaperApparitionAbility", &["Name"]),
         ("ShieldTypes", &["BaseItemType"]),
         ("SkillGems", &["BaseItemType", "GemVariants"]),
+        ("SpectreOverrides", &["Monster", "Spectre"]),
         ("Stats", &["Id"]),
         ("Tags", &["Id"]),
         ("Tinctures", &["BaseItemType"]),
@@ -120,8 +211,10 @@ mod tests {
             &["WordsKey", "ItemVisualIdentity", "IsAlternateArt"],
         ),
         ("VillageBalancePerLevelShared", &["GoldRespec"]),
+        ("VirtualStatContextFlags", &["Id"]),
         ("WeaponTypes", &["BaseItemType"]),
         ("Words", &["Text", "Text2"]),
+        ("WorldAreas", &["Id", "Name", "Act", "Tags"]),
     ];
 
     const POE2_TABLES: &[(&str, &[&str])] = &[
@@ -152,6 +245,7 @@ mod tests {
                 "LeechResistance",
             ],
         ),
+        ("EndGameMaps", &["Id", "NativePacks"]),
         (
             "EssenceMods",
             &["Essence", "TargetItemCategory", "Mod1", "Mod2"],
@@ -189,6 +283,60 @@ mod tests {
         ("ModType", &["Id"]),
         ("Mods", &["Id", "Name", "Level", "Domain"]),
         ("MonsterCategories", &["Type", "HudImage"]),
+        (
+            "MonsterPackEntries",
+            &["MonsterPacksKey", "MonsterVarietiesKey"],
+        ),
+        (
+            "MonsterPacks",
+            &["Id", "WorldAreas", "AdditionalMonsters", "BossMonsters"],
+        ),
+        (
+            "MonsterResistances",
+            &[
+                "NormalFire",
+                "NormalCold",
+                "NormalLightning",
+                "NormalChaos",
+                "RareFire",
+                "RareCold",
+                "RareLightning",
+                "RareChaos",
+            ],
+        ),
+        (
+            "MonsterTypes",
+            &[
+                "Armour",
+                "Evasion",
+                "EnergyShield",
+                "DamageSpread",
+                "Resistances",
+                "BaseDamageIgnoresAttackSpeed",
+            ],
+        ),
+        (
+            "MonsterVarieties",
+            &[
+                "Id",
+                "Name",
+                "Type",
+                "MovementSpeed",
+                "MaximumAttackRange",
+                "ObjectType",
+                "Mods",
+                "SpecialMods",
+                "Tags",
+                "GrantedEffects",
+                "DamageMultiplier",
+                "LifeMultiplier",
+                "AttackDuration",
+                "MainHandItemClass",
+                "ExperienceMultiplier",
+                "AttackCrit",
+                "MonsterCategory",
+            ],
+        ),
         ("Origin", &["Id"]),
         ("PassiveSkills", &["Stats", "Stat1"]),
         ("PlayerMinionIntrinsicStats", &["Id", "Value"]),
@@ -231,6 +379,7 @@ mod tests {
         ("WeaponTypes", &["BaseItemType"]),
         ("WieldableClasses", &["ItemClass"]),
         ("Words", &["Text", "Text2"]),
+        ("WorldAreas", &["Id", "Name", "Act", "Tags"]),
     ];
 
     fn assert_tables(

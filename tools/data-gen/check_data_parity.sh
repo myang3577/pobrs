@@ -81,6 +81,8 @@ export_reference() {
     -e "SKILL_DATA_DIR=${SKILL_DATA_DIR:-/pob/src/Data}" \
     -e "SKILL_STAT_MAP_OUT=/out/$game-upstream-skill-stat-map.json" \
     -e "SKILLS_OUT=/out/$game-${SKILLS_SIDE:-upstream}-skills.json" \
+    -e "MINIONS_OUT=/out/$game-upstream-minions.json" \
+    -e "BOSS_SKILLS_OUT=/out/$game-upstream-boss-skills.json" \
     -e "OUT_DIR=/out" \
     "$IMAGE" \
     luajit "/tools/export_upstream_$table.lua"
@@ -171,6 +173,23 @@ check_game() {
     status=1
   fi
 
+  if export_reference "$game" "$repo" minions; then
+    "$DATA_GEN_BIN" data-parity-minions "$game" "$install" "$client_build" \
+      "$REPO_ROOT/data-src" "$TMP_DIR/$game-upstream-minions.json" \
+      "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  if [[ "$game" == "poe1" ]]; then
+    if export_reference "$game" "$repo" boss_skills; then
+      "$DATA_GEN_BIN" data-parity-boss-skills "$game" "$install" "$client_build" \
+        "$REPO_ROOT/data-src" "$TMP_DIR/$game-upstream-boss-skills.json" \
+        "$LEDGER_DIR" "$REPO_ROOT" || status=1
+    else
+      status=1
+    fi
+  fi
   if export_reference "$game" "$repo" jewels; then
     local jewel_tables=(legion)
     if [[ "$game" == "poe1" ]]; then

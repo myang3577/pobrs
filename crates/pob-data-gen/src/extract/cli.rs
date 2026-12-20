@@ -16,6 +16,7 @@ use super::data_parity::small::{
 use super::flavour_text::extract_flavour_text;
 use super::jewels::cli::{check_jewel_table_parity, merge_jewel_tables};
 use super::mods::cli::{read_mods_table, run_export_mods};
+use super::monsters::cli::dispatch_monsters_cli;
 use super::skills::cli::dispatch_skills_cli;
 use super::small::costs::extract_costs;
 use super::small::essence::extract_essence;
@@ -434,18 +435,23 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
                 )
             }))
         }
-        [cmd, game, install, client_build, upstream, ledger, repo] => match parse_game(game) {
-            Ok(g) => {
-                let args: [&str; 5] = [install, client_build, upstream, ledger, repo];
-                dispatch_install_parity(cmd, g, args).or_else(|| {
-                    check_jewel_table_parity(cmd, g, args)
-                        .map(|report| report.map(|report| parity_summary(&report)))
-                })
+        [cmd, game, install, client_build, upstream, ledger, repo]
+            if cmd.starts_with("data-parity-") =>
+        {
+            match parse_game(game) {
+                Ok(g) => {
+                    let args: [&str; 5] = [install, client_build, upstream, ledger, repo];
+                    dispatch_install_parity(cmd, g, args).or_else(|| {
+                        check_jewel_table_parity(cmd, g, args)
+                            .map(|report| report.map(|report| parity_summary(&report)))
+                    })
+                }
+                Err(err) => Some(Err(err)),
             }
-            Err(err) if cmd.starts_with("data-parity-") => Some(Err(err)),
-            Err(_) => None,
-        },
-        _ => dispatch_data_file_cli(args).or_else(|| dispatch_skills_cli(args)),
+        }
+        _ => dispatch_data_file_cli(args)
+            .or_else(|| dispatch_skills_cli(args))
+            .or_else(|| dispatch_monsters_cli(args)),
     }
 }
 

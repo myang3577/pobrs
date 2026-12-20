@@ -1,5 +1,6 @@
 //! Builds the committed tree bundles from tagged GGG passive tree exports.
 
+mod cli;
 mod graph;
 mod poe1;
 mod poe2;
@@ -12,6 +13,7 @@ use pob_core::Game;
 use serde::{Deserialize, Deserializer, de::Error as _};
 use serde_json::value::RawValue;
 
+pub use self::cli::dispatch_tree_export_cli;
 use super::PassiveTreeData;
 use crate::assets::{game_files::GameInstall, manifest::read_json};
 use crate::extract::pins::{game_pin, parse_pins};
