@@ -2,7 +2,7 @@
 
 use gpui::{
     Modifiers, MouseButton, MouseExitEvent, PinchEvent, ScrollDelta, ScrollEvent, TestAppContext,
-    VisualTestContext, point, px,
+    point, px,
 };
 use pob_core::Game;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
@@ -147,6 +147,51 @@ fn check_the_wheel_and_the_keys_zoom(cx: &mut TestAppContext) -> TestResult {
 }
 
 #[gpui::test]
+fn shift_wheel_and_shift_page_keys_zoom_three_steps(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let opened = open(cx)?;
+        let focus = opened
+            .tab
+            .read_with(opened.cx, |tab, _| tab.focus_handle.clone());
+        opened.cx.update(|window, cx| window.focus(&focus, cx));
+
+        let fit = camera(&opened)?;
+        opened.cx.simulate_keystrokes("shift-pagedown");
+        let fast_out = camera(&opened)?;
+        assert!((fit.scale / fast_out.scale - 1.25_f64.powi(3)).abs() < 1e-9);
+
+        opened.cx.simulate_keystrokes("shift-pageup");
+        let fast_in = camera(&opened)?;
+        assert!((fast_in.scale / fast_out.scale - 1.25_f64.powi(3)).abs() < 1e-9);
+
+        // Shift+wheel zooms 3 steps (cubed factor of normal wheel).
+        let at =
+            opened.tab.read_with(opened.cx, |tab, _| tab.pointer.origin) + point(px(40.), px(40.));
+        opened.cx.simulate_mouse_move(at, None, Modifiers::none());
+        let base = camera(&opened)?;
+        opened.cx.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(0.), px(-100.))),
+            ..ScrollEvent::default()
+        });
+        let single_ratio = camera(&opened)?.scale / base.scale;
+
+        opened.cx.simulate_keystrokes("0");
+        let reset = camera(&opened)?;
+        opened.cx.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(0.), px(-100.))),
+            modifiers: Modifiers::shift(),
+            ..ScrollEvent::default()
+        });
+        let shifted_ratio = camera(&opened)?.scale / reset.scale;
+        assert!((shifted_ratio - single_ratio.powi(3)).abs() < 1e-9);
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
 fn a_pinch_zooms_at_its_center(cx: &mut TestAppContext) {
     let result = check_a_pinch_zooms_at_its_center(cx);
     assert!(result.is_ok(), "{result:?}");
@@ -266,17 +311,17 @@ fn check_switching_games_at_the_same_view_size_recomputes_fit_and_reset_view(
 }
 
 #[gpui::test]
-fn alt_wheel_steps_poe2_alloc_mode_and_notifies_desktop_app(cx: &mut TestAppContext) {
-    let result = check_alt_wheel_steps_poe2_alloc_mode_and_notifies_desktop_app(cx);
+fn toolbar_selector_sets_poe2_alloc_mode_and_alt_wheel_zooms_instead(cx: &mut TestAppContext) {
+    let result = check_toolbar_selector_sets_poe2_alloc_mode_and_alt_wheel_zooms_instead(cx);
     assert!(result.is_ok(), "{result:?}");
 }
 
-fn check_alt_wheel_steps_poe2_alloc_mode_and_notifies_desktop_app(
+fn check_toolbar_selector_sets_poe2_alloc_mode_and_alt_wheel_zooms_instead(
     cx: &mut TestAppContext,
 ) -> TestResult {
     cx.update(rubigo::init)?;
     cx.update(crate::actions::bind_keys);
-    let fixture = DesktopFixture::new("tree_tab_alt_wheel")?;
+    let fixture = DesktopFixture::new("tree_tab_alloc_mode_selector")?;
     let data = fixture.write_game_data(Game::Poe1, "data")?;
     fixture.write_game_data(Game::Poe2, "data")?;
     let session = make_session(&fixture, &data, &[Game::Poe1, Game::Poe2], Game::Poe2, cx)?;
@@ -285,6 +330,12 @@ fn check_alt_wheel_steps_poe2_alloc_mode_and_notifies_desktop_app(
     settle(visual);
 
     let tree = app.read_with(visual, |app, _| app.tree_tab().clone());
+    assert!(
+        visual.debug_bounds("tree-alloc-mode-selector").is_some(),
+        "PoE 2 toolbar shows the weapon-set allocation selector"
+    );
+
+    // Alt+wheel no longer steps alloc_mode; it zooms like a normal scroll wheel.
     let at = tree.read_with(visual, |tab, _| tab.pointer.origin) + point(px(40.), px(40.));
     let before = tree
         .read_with(visual, |tab, _| tab.view.camera())
@@ -293,43 +344,39 @@ fn check_alt_wheel_steps_poe2_alloc_mode_and_notifies_desktop_app(
         alt: true,
         ..Modifiers::default()
     };
-    let scroll = |visual: &mut VisualTestContext, dy: f32| {
-        visual.simulate_mouse_move(at, None, alt);
-        visual.simulate_event(ScrollEvent {
-            position: at,
-            delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
-            modifiers: alt,
-            ..ScrollEvent::default()
-        });
-    };
-
-    for expected in [1, 2, 2] {
-        scroll(visual, 100.0);
-        assert_eq!(app.read_with(visual, |app, _| app.alloc_mode()), expected);
-        assert_eq!(tree.read_with(visual, |tab, _| tab.alloc_mode), expected);
-    }
-    for expected in [1, 0, 0] {
-        scroll(visual, -100.0);
-        assert_eq!(app.read_with(visual, |app, _| app.alloc_mode()), expected);
-        assert_eq!(tree.read_with(visual, |tab, _| tab.alloc_mode), expected);
-    }
-    assert_eq!(
-        tree.read_with(visual, |tab, _| tab.view.camera()),
-        Some(before)
-    );
-
-    session.update(visual, |session, cx| session.switch_game(Game::Poe1, cx));
-    settle(visual);
-    let poe1_before = tree
+    visual.simulate_mouse_move(at, None, alt);
+    visual.simulate_event(ScrollEvent {
+        position: at,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-100.))),
+        modifiers: alt,
+        ..ScrollEvent::default()
+    });
+    let after = tree
         .read_with(visual, |tab, _| tab.view.camera())
-        .ok_or("no PoE 1 camera")?;
-    scroll(visual, -100.0);
-    let poe1_after = tree
-        .read_with(visual, |tab, _| tab.view.camera())
-        .ok_or("no PoE 1 camera after scroll")?;
-    assert!(poe1_after.scale < poe1_before.scale);
+        .ok_or("no PoE 2 camera after scroll")?;
+    assert!(after.scale < before.scale);
     assert_eq!(app.read_with(visual, |app, _| app.alloc_mode()), 0);
     assert_eq!(tree.read_with(visual, |tab, _| tab.alloc_mode), 0);
+
+    // Selecting Set 1 / Set 2 / Both via the toolbar selector updates TreeTab and DesktopApp.
+    let select = tree.read_with(visual, |tab, _| tab.alloc_mode_select.select());
+    for (index, expected) in [(1, 1), (2, 2), (0, 0)] {
+        select.update(visual, |select, cx| {
+            select.set_selected(Some(index), cx);
+            cx.emit(rubigo::SelectEvent::Change(index));
+        });
+        settle(visual);
+        assert_eq!(app.read_with(visual, |app, _| app.alloc_mode()), expected);
+        assert_eq!(tree.read_with(visual, |tab, _| tab.alloc_mode), expected);
+    }
+
+    // PoE 1 does not show the weapon-set allocation selector.
+    session.update(visual, |session, cx| session.switch_game(Game::Poe1, cx));
+    settle(visual);
+    assert!(
+        visual.debug_bounds("tree-alloc-mode-selector").is_none(),
+        "PoE 1 toolbar hides the weapon-set allocation selector"
+    );
     Ok(())
 }
 

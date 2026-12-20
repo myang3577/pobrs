@@ -9,7 +9,8 @@ use pob_session::views::jewel_views::JewelItemView;
 use rubigo::Theme;
 
 use super::body::{
-    render_hide_tips, render_start_distance, render_threshold_lines, render_warnings, section,
+    render_compare_only_notice, render_hide_tips, render_start_distance, render_threshold_lines,
+    render_warnings, section,
 };
 use super::{ComparedSocketState, PassiveTooltip, tooltip_frame};
 use crate::widgets::item_card::ItemCardView;
@@ -124,19 +125,16 @@ pub(super) fn render_allocated_socket(
         .child(body)
 }
 
-/// Renders an unallocated socket that has a jewel in the compared build.
-pub(super) fn render_compared_unallocated_socket(
+fn render_compared_socket_with_footer(
     tooltip: &PassiveTooltip,
+    footer: AnyElement,
     theme: &Theme,
 ) -> Option<Div> {
     let ComparedSocketState::Jewel(pair) = &tooltip.compared_socket else {
         return None;
     };
     let (jewel, card) = &**pair;
-    let body = div()
-        .px(px(7.7))
-        .py(px(4.9))
-        .child(render_hide_tips(true, theme).1);
+    let body = div().px(px(7.7)).py(px(4.9)).child(footer);
     Some(
         tooltip_frame(theme)
             .child(render_jewel_card(
@@ -146,4 +144,17 @@ pub(super) fn render_compared_unallocated_socket(
             ))
             .child(body),
     )
+}
+
+/// Renders a compare-only socket that has a jewel in the compared build.
+pub(super) fn render_compare_only_socket(tooltip: &PassiveTooltip, theme: &Theme) -> Option<Div> {
+    render_compared_socket_with_footer(tooltip, render_compare_only_notice(theme).1, theme)
+}
+
+/// Renders an unallocated socket that has a jewel in the compared build.
+pub(super) fn render_compared_unallocated_socket(
+    tooltip: &PassiveTooltip,
+    theme: &Theme,
+) -> Option<Div> {
+    render_compared_socket_with_footer(tooltip, render_hide_tips(true, theme).1, theme)
 }

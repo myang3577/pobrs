@@ -140,6 +140,22 @@ impl TreeArt {
         self.pick_node_art(&node_art_input(graph, build, node, pointer))
     }
 
+    /// The sprites of a compare-only node: drawn allocated and tinted green
+    /// (`PassiveTreeView.lua:1127-1166`).
+    pub(crate) fn compare_only_node_art(&self, node: &GraphNode) -> NodeArt<'_> {
+        self.pick_node_art(&NodeArtInput {
+            node,
+            allocated: true,
+            state: FrameState::Alloc,
+            full_icon: true,
+            connected: false,
+            anointed: false,
+            cluster_socket: node.kind == NodeStyle::Socket,
+            jewel: None,
+            frame_tint: Some(Tint::BrightGreen),
+        })
+    }
+
     /// The sprites of the node of `input` for the game of the art.
     fn pick_node_art(&self, input: &NodeArtInput<'_>) -> NodeArt<'_> {
         let art = match self.game {

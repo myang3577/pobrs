@@ -36,7 +36,7 @@ use self::interaction::PointerState;
 use self::interaction::diff::DiffState;
 pub use self::interaction::keys::{
     ClearPointer, PanLeft, PanRight, ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, ZoomIn,
-    ZoomOut, bind_keys,
+    ZoomInFast, ZoomOut, ZoomOutFast, bind_keys,
 };
 use self::interaction::saved_view::SavedViewSync;
 use self::interaction::search::SearchState;
@@ -48,6 +48,7 @@ use self::recipe::EmotionIcons;
 use self::role::{ComparedMarks, TreeRole};
 use self::tiles::layer::LayerSlot;
 use self::timeless::TimelessFinderHost;
+use self::toolbar::alloc_mode::{AllocModeSelectState, DEFAULT_WEAPON_SET_COUNT};
 use self::toolbar::power::NodePowerState;
 use self::toolbar::reset::ResetTreeState;
 use self::toolbar::spec_compare::SpecCompareState;
@@ -64,7 +65,7 @@ pub(crate) const EMPTY_TEXT: &str =
 /// Events emitted by [`TreeTab`] to the root shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TreeTabEvent {
-    /// User stepped the `PoE` 2 passive allocation mode with `Alt+wheel`.
+    /// User changed the `PoE` 2 passive allocation mode on the tree toolbar.
     AllocModeChanged(u32),
     /// User clicked a class start or ascendancy node that requires confirmation before switching.
     RequestClassChange(PendingClassChange),
@@ -99,6 +100,7 @@ pub struct TreeTab {
     ring_clock: f64,
     ring_timer: Option<Task<()>>,
     pub(crate) alloc_mode: u32,
+    pub(crate) alloc_mode_select: AllocModeSelectState,
     pub(crate) emotion_icons: EmotionIcons,
 
     pub(crate) search: SearchState,
@@ -148,6 +150,7 @@ impl TreeTab {
             cx,
         );
         let version = TreeVersionState::new(|t: &mut Self| &mut t.version, cx);
+        let alloc_mode_select = AllocModeSelectState::new(Self::on_alloc_mode_selected, cx);
         let power = NodePowerState::new(
             initial_game,
             window,
@@ -192,6 +195,7 @@ impl TreeTab {
             ring_clock: 0.0,
             ring_timer: None,
             alloc_mode: 0,
+            alloc_mode_select,
             emotion_icons: EmotionIcons::default(),
             search: SearchState::default(),
             search_input,
@@ -218,6 +222,8 @@ impl TreeTab {
     ///
     /// Node Power refreshes for the new mode at once, so no marks of the previous mode stay.
     pub fn set_alloc_mode(&mut self, mode: u32, cx: &mut Context<Self>) {
+        let count = self.weapon_set_count(cx);
+        self.alloc_mode_select.sync(mode, count, cx);
         if self.alloc_mode != mode {
             self.alloc_mode = mode;
             self.refresh_power(cx);
@@ -225,6 +231,22 @@ impl TreeTab {
             self.refresh_hover(cx);
             cx.notify();
         }
+    }
+
+    fn on_alloc_mode_selected(&mut self, mode: u32, cx: &mut Context<Self>) {
+        if self.alloc_mode != mode {
+            self.set_alloc_mode(mode, cx);
+            cx.emit(TreeTabEvent::AllocModeChanged(mode));
+        }
+    }
+
+    pub(crate) fn weapon_set_count(&self, cx: &App) -> u32 {
+        self.session
+            .read(cx)
+            .build()
+            .map_or(DEFAULT_WEAPON_SET_COUNT, |build| {
+                build.sets.weapon_set_count
+            })
     }
 
     /// Whether the tab shows a tree.
@@ -338,8 +360,10 @@ impl TreeTab {
     /// Reapplies search, spec-compare, power heatmap, and power-report focus marks onto
     /// `tree.build.marks` and bumps `base_revision` when anything changed.
     pub(crate) fn refresh_overlay_marks(&mut self) {
+        let (spec_compare, compare_only_nodes) = self.spec_compare_overlay_and_views();
         let overlay = OverlayMarks {
-            spec_compare: self.spec_compare_marks(),
+            spec_compare,
+            compare_only_nodes,
             power: self.power.colors().to_vec(),
             focused: self.power_report.focused_node(),
             matches: self.search.matches().to_vec(),
@@ -369,6 +393,11 @@ impl TreeTab {
         let revision = self.shown_revision(cx);
         let build = self.shown_build(cx).cloned();
 
+        let weapon_set_count = build
+            .as_ref()
+            .map_or(DEFAULT_WEAPON_SET_COUNT, |b| b.sets.weapon_set_count);
+        self.alloc_mode_select
+            .sync(self.alloc_mode, weapon_set_count, cx);
         self.power.sync_game(game, cx);
         self.specs.sync(build.as_ref(), generation, revision, cx);
         self.version.sync(

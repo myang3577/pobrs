@@ -1,6 +1,7 @@
 //! Tree tab bottom toolbar: spec selector, spec compare, reset tree, version selector, search,
-//! Timeless Jewel finder trigger, and node power controls.
+//! Timeless Jewel finder trigger, `PoE` 2 weapon-set allocation selector, and node power controls.
 
+pub(crate) mod alloc_mode;
 pub(crate) mod power;
 pub(crate) mod power_stats;
 pub(crate) mod reset;
@@ -57,6 +58,7 @@ pub(super) fn sync_select_labels(
     select.update(cx, |s, cx| s.set_selected(selected, cx));
 }
 
+use self::alloc_mode::AllocModeSelectState;
 use self::power::NodePowerState;
 use self::reset::ResetTreeState;
 use self::spec_compare::SpecCompareState;
@@ -75,6 +77,7 @@ pub(crate) struct ToolbarControls<'a> {
     pub(crate) compare: &'a SpecCompareState,
     pub(crate) version: &'a TreeVersionState,
     pub(crate) search_input: &'a Entity<TextInput>,
+    pub(crate) alloc_mode: &'a AllocModeSelectState,
     pub(crate) power: &'a NodePowerState,
 }
 
@@ -138,6 +141,10 @@ pub(crate) fn render_toolbar<V: 'static>(
                         ),
                 )
             },
+        )
+        .when(
+            controls.has_build && controls.has_tree && controls.game == Game::Poe2,
+            |bar| bar.child(controls.alloc_mode.render(cx)),
         )
         .when(controls.has_build && controls.has_tree, |bar| {
             bar.child(controls.power.render(on_toggle_power, on_toggle_report, cx))

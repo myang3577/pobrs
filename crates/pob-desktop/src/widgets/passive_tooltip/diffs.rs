@@ -21,6 +21,12 @@ pub fn diff_sections<'a>(
     let Some(preview) = preview else {
         return Vec::new();
     };
+    if preview.granted {
+        return vec![(
+            "This node is granted by an item. Removing it will give you",
+            preview,
+        )];
+    }
     if preview.allocated {
         if path_length > 1 {
             let mut out = Vec::new();
@@ -69,7 +75,9 @@ fn push_diff_sections(
         return;
     }
     if let Some(preview) = preview {
-        let text = if preview.allocated {
+        let text = if preview.granted {
+            "This node is granted by an item. Removing it will cause no changes"
+        } else if preview.allocated {
             "No changes from allocating this node."
         } else {
             "No changes from unallocating this node."
@@ -108,7 +116,7 @@ pub fn gold_refund(
     ascendancy: bool,
 ) -> Option<(usize, u64)> {
     let preview = preview?;
-    if preview.allocated || gold_per_point == 0 {
+    if preview.allocated || preview.granted || gold_per_point == 0 {
         return None;
     }
     let count = preview.removed_nodes.len().max(1);
@@ -152,5 +160,44 @@ pub(super) fn render_gold_section(
                 .child("required to unallocate this node"),
         );
         Some((estimate_block_height(1), block.into_any_element()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_build::{NodeDiffPreview, PreviewStatDelta};
+
+    use super::{diff_sections, gold_refund};
+
+    fn preview(allocated: bool, granted: bool) -> NodeDiffPreview {
+        NodeDiffPreview {
+            node_id: 2,
+            allocated,
+            granted,
+            deltas: vec![PreviewStatDelta {
+                stat: "Life".to_owned(),
+                before: 100.0,
+                after: 80.0,
+                delta: -20.0,
+                line: "-20 Total Life".to_owned(),
+                improved: false,
+            }],
+            removed_nodes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn granted_node_uses_item_granted_heading_and_has_no_gold_refund() {
+        let granted = preview(false, true);
+        let sections = diff_sections(Some(&granted), None, 5);
+        assert_eq!(sections.len(), 1);
+        assert_eq!(
+            sections[0].0,
+            "This node is granted by an item. Removing it will give you"
+        );
+        assert_eq!(gold_refund(Some(&granted), 100, false), None);
+
+        let unalloc = preview(false, false);
+        assert_eq!(gold_refund(Some(&unalloc), 100, false), Some((1, 100)));
     }
 }

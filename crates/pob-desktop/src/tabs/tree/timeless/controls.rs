@@ -28,6 +28,22 @@ pub(super) struct FinderControls {
     pub(super) list_input: Entity<TextArea>,
 }
 
+fn build_socket_select(cx: &mut Context<TimelessFinderEntity>) -> Entity<Select> {
+    let preview_owner = cx.entity().downgrade();
+    cx.new(|cx| {
+        Select::new("tf-socket", Vec::new(), cx)
+            .aria_label("Jewel Socket")
+            .compact()
+            .closed_tooltip(true)
+            .option_tooltip(move |entry_ix, _, cx| {
+                preview_owner
+                    .update(cx, |finder, cx| finder.render_socket_preview(entry_ix, cx))
+                    .ok()
+                    .flatten()
+            })
+    })
+}
+
 pub(super) fn build_controls(
     saved: &TimelessFinderView,
     node_distance: u32,
@@ -64,11 +80,7 @@ pub(super) fn build_controls(
                 .aria_label("Conqueror")
                 .compact()
         }),
-        socket_select: cx.new(|cx| {
-            Select::new("tf-socket", Vec::new(), cx)
-                .aria_label("Jewel Socket")
-                .compact()
-        }),
+        socket_select: build_socket_select(cx),
         outcome_select: cx.new(|cx| {
             Select::new("tf-outcome", Vec::new(), cx)
                 .aria_label("Required ascendancy outcome")
