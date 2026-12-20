@@ -154,6 +154,16 @@ impl BossSkillVersion {
     }
 }
 
+/// Checks every boss skill of a bundle. See [`BossSkillDef::validate`].
+pub(super) fn check_boss_skills(skills: &BTreeMap<String, BossSkillDef>) -> Result<(), String> {
+    for (name, skill) in skills {
+        skill
+            .validate()
+            .map_err(|msg| format!("boss skill {name}: {msg}"))?;
+    }
+    Ok(())
+}
+
 fn known_key(field: &str, key: &str, options: &[(&str, &str)]) -> Result<(), String> {
     if options.iter().any(|(kind, _)| *kind == key) {
         return Ok(());
