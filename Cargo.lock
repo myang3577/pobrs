@@ -4211,7 +4211,7 @@ dependencies = [
 
 [[package]]
 name = "pob-build"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "getrandom 0.4.3",
  "pob-core",
@@ -4228,7 +4228,7 @@ dependencies = [
 
 [[package]]
 name = "pob-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64",
  "flate2",
@@ -4241,7 +4241,7 @@ dependencies = [
 
 [[package]]
 name = "pob-data-gen"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "dds",
  "flate2",
@@ -4262,7 +4262,7 @@ dependencies = [
 
 [[package]]
 name = "pob-desktop"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-channel",
  "block2 0.6.2",
@@ -4300,7 +4300,7 @@ dependencies = [
 
 [[package]]
 name = "pob-fixtures"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "flate2",
  "pob-core",
@@ -4311,7 +4311,7 @@ dependencies = [
 
 [[package]]
 name = "pob-format"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "fancy-regex",
  "objc2 0.6.5",
@@ -4321,7 +4321,7 @@ dependencies = [
 
 [[package]]
 name = "pob-game-files"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "oozextract",
  "pob-game-files",
@@ -4332,7 +4332,7 @@ dependencies = [
 
 [[package]]
 name = "pob-mcp"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-channel",
  "axum",
@@ -4353,7 +4353,7 @@ dependencies = [
 
 [[package]]
 name = "pob-parity"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "pob-build",
  "pob-core",
@@ -4369,7 +4369,7 @@ dependencies = [
 
 [[package]]
 name = "pob-poe1"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "pob-core",
  "pob-data-gen",
@@ -4379,7 +4379,7 @@ dependencies = [
 
 [[package]]
 name = "pob-poe2"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "pob-core",
  "pob-data-gen",
@@ -4391,7 +4391,7 @@ dependencies = [
 
 [[package]]
 name = "pob-session"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-channel",
  "image",
@@ -4415,7 +4415,7 @@ dependencies = [
 
 [[package]]
 name = "pob-trade"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64",
  "flate2",
@@ -4427,7 +4427,7 @@ dependencies = [
 
 [[package]]
 name = "pob-tree-model"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "image",
  "pob-build",
@@ -5054,7 +5054,7 @@ dependencies = [
 
 [[package]]
 name = "rubigo"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "gpui",
  "gpui_platform",

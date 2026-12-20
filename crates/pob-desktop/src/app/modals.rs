@@ -1,6 +1,6 @@
 //! Modal dialog rendering for [`DesktopApp`].
 
-use gpui::{AnyElement, Context, Div, IntoElement, div, prelude::*};
+use gpui::{AnyElement, Context, Div, IntoElement, Subscription, div, prelude::*};
 
 use super::DesktopApp;
 use crate::actions::ToggleAbout;
@@ -10,8 +10,19 @@ use crate::dialogs::game_version::render_game_version_modal;
 use crate::dialogs::unsaved_changes::{
     ModalCallback, UnsavedModalActions, render_unsaved_changes_modal,
 };
+use crate::windows::updates::AppUpdates;
 
 impl DesktopApp {
+    /// Draws the About dialog again when the updates change. A download changes them many times,
+    /// so the window draws again only while the dialog is open.
+    pub(super) fn observe_updates(cx: &mut Context<Self>) -> Subscription {
+        cx.observe_global::<AppUpdates>(|this: &mut Self, cx| {
+            if this.about_open {
+                cx.notify();
+            }
+        })
+    }
+
     pub(super) fn handle_toggle_about(
         &mut self,
         _: &ToggleAbout,

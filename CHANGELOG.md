@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/myang3577/pobrs/compare/v0.3.0...v0.4.0) (2026-12-20)
+
+
+### Features
+
+* **desktop:** automatic updates in the app ([#614](https://github.com/myang3577/pobrs/issues/614)) ([f772ec7](https://github.com/myang3577/pobrs/commit/f772ec72cad3760dbae838dbfbb5d05ecf3c0034))
+
 ## [0.3.0](https://github.com/myang3577/pobrs/compare/v0.2.0...v0.3.0) (2026-12-20)
 
 
