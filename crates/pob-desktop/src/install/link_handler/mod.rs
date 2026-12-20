@@ -3,7 +3,7 @@
 //! launch and after each update. The app data folder records the version that last claimed them.
 //! A development build does not claim them.
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", test))]
 mod macos;
 #[cfg(any(target_os = "windows", test))]
 mod registry;

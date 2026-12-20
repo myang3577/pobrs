@@ -1,5 +1,5 @@
 //! The claim of the link schemes: when a packaged app claims them, the record of the version, and
-//! the commands of Linux and Windows.
+//! the platform behavior on macOS, Linux, and Windows.
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -7,7 +7,7 @@ use std::path::Path;
 use pob_fixtures::DesktopFixture;
 
 use super::registry::{RegistryValue, scheme_values};
-use super::{SCHEMES, SchemeHandlers, VERSION_FILE, claim_for_version, needs_claim, xdg};
+use super::{SCHEMES, SchemeHandlers, VERSION_FILE, claim_for_version, macos, needs_claim, xdg};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -122,6 +122,39 @@ fn a_record_that_cannot_be_written_is_an_error() -> TestResult {
     assert!(error.contains(VERSION_FILE), "{error}");
     assert_eq!(system.claim_count(), 1, "the claim comes first");
     Ok(())
+}
+
+#[test]
+fn macos_claims_every_scheme_and_reports_all_failures() {
+    let mut tried = Vec::new();
+    let first_failed = macos::claim_all(&SCHEMES, |scheme| {
+        tried.push(scheme.to_owned());
+        scheme != "pob"
+    });
+    assert_eq!(tried, ["pob", "pob2"]);
+    assert_eq!(
+        first_failed,
+        Err("macOS did not make pobrs the app of pob:// links".to_owned())
+    );
+
+    let mut tried = Vec::new();
+    let both_failed = macos::claim_all(&SCHEMES, |scheme| {
+        tried.push(scheme.to_owned());
+        false
+    });
+    assert_eq!(tried, ["pob", "pob2"]);
+    assert_eq!(
+        both_failed,
+        Err("macOS did not make pobrs the app of pob:// and pob2:// links".to_owned())
+    );
+
+    let mut tried = Vec::new();
+    let succeeded = macos::claim_all(&SCHEMES, |scheme| {
+        tried.push(scheme.to_owned());
+        true
+    });
+    assert_eq!(tried, ["pob", "pob2"]);
+    assert_eq!(succeeded, Ok(()));
 }
 
 #[test]
