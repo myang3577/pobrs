@@ -146,3 +146,7 @@ reason = "Path of Exile 2 skill type identifier: NotUsedByDuplicants in the game
 [[words]]
 word = "insteaf"
 reason = "A misspelling in the Path of Exile 2 game text of Mounted Charge, which the data parity ledger records verbatim."
+
+[[words]]
+word = "ot"
+reason = "Path of Exile object template file extension (.ot) read from game files for monster stats."

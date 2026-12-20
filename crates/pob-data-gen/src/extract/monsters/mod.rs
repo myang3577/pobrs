@@ -1,0 +1,55 @@
+//! Game-file extraction and `data-src` builders for `minions` and `boss_skills`.
+
+mod boss_damage;
+mod boss_skills;
+pub(super) mod cli;
+mod minions;
+mod object_template;
+mod source;
+mod spawn;
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use pob_core::Game;
+
+use self::boss_skills::extract_poe1_boss_skills_from_install;
+use self::minions::extract_minions_from_install;
+use self::source::{
+    load_minion_sources, load_poe1_boss_skills_source, load_poe2_boss_skills, load_skill_stat_map,
+};
+use crate::assets::game_files::GameInstall;
+use crate::game_data::{BossSkillDef, MinionDef};
+
+/// Extracts the `minions` table for `game` from `install`, `data-src/<game>/minions/`, and the
+/// `skill_stat_map` of `constants_path`.
+pub(super) fn extract_minions(
+    game: Game,
+    install: &GameInstall,
+    data_src: &Path,
+    constants_path: &Path,
+) -> Result<BTreeMap<String, MinionDef>, String> {
+    let open = install.open(game)?;
+    let sources = load_minion_sources(data_src, game)?;
+    let skill_stat_map = load_skill_stat_map(constants_path)?;
+    extract_minions_from_install(&open, &sources, &skill_stat_map)
+}
+
+/// Extracts `PoE` 1 `boss_skills` from `install` and `data-src/poe1/boss_skills.json`.
+pub(super) fn extract_poe1_boss_skills(
+    install: &GameInstall,
+    data_src: &Path,
+) -> Result<BTreeMap<String, BossSkillDef>, String> {
+    let open = install.open(Game::Poe1)?;
+    let source = load_poe1_boss_skills_source(data_src)?;
+    extract_poe1_boss_skills_from_install(&open, &source)
+}
+
+/// Loads `PoE` 2 `boss_skills` from `data-src/poe2/boss_skills.json`.
+pub(super) fn build_poe2_boss_skills(
+    data_src: &Path,
+) -> Result<BTreeMap<String, BossSkillDef>, String> {
+    load_poe2_boss_skills(data_src)
+}

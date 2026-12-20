@@ -5,7 +5,7 @@
 //! loads the written files in place of upstream's.
 
 pub(super) mod cli;
-mod dat;
+pub(in crate::extract) mod dat;
 mod gem_list;
 mod level;
 mod lua;

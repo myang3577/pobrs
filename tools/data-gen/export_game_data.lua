@@ -143,102 +143,7 @@ local function load_bases()
 	return bases
 end
 
--- Minions ----------------------------------------------------------------------------------
-
--- The tags of PoE 1 monsters that upstream rules read.
-local MONSTER_TAGS = { beast = true, construct = true, skeleton = true, spider = true }
-
-local function monster_tags(minion)
-	local tags = {}
-	for _, tag in ipairs(minion.monsterTags or {}) do
-		if MONSTER_TAGS[tag] then
-			tags[#tags + 1] = tag
-		end
-	end
-	return tags
-end
-
--- PoE 2 tames monsters as companions, which have their own resistances and reservation.
-local function encode_companion(minion)
-	return obj({
-		{ "fire_resist", num(minion.companionFireResist) },
-		{ "cold_resist", num(minion.companionColdResist) },
-		{ "lightning_resist", num(minion.companionLightningResist) },
-		{ "chaos_resist", num(minion.companionChaosResist) },
-		{ "reservation", num(minion.companionReservation) },
-	})
-end
-
--- A monster that the player can raise as a specter or tame as a companion. The library of upstream
--- lists the monsters by category.
-local function encode_monster(minion)
-	local flags = minion.extraFlags or {}
-	return obj({
-		{ "category", str(minion.monsterCategory) },
-		{ "spawn_locations", array(minion.spawnLocation or {}, str) },
-		{ "recommended_spectre", tostring(flags.recommendedSpectre == true) },
-		{ "recommended_beast", tostring(flags.recommendedBeast == true) },
-		{ "itemised_corpse", tostring(minion.itemisedCorpse == true) },
-	})
-end
-
-local function encode_minion(minion)
-	local is_monster = minion.limit == "ActiveSpectreLimit" and minion.monsterCategory ~= nil
-	local mod_list = codec.encode_mod_list(minion.modList)
-	return obj({
-		{ "name", str(minion.name) },
-		{ "life", num(minion.life or 1) },
-		{ "energy_shield", opt(minion.energyShield, num) },
-		{ "armour", opt(minion.armour, num) },
-		{ "evasion", opt(minion.evasion, num) },
-		{ "fire_resist", num(minion.fireResist or 0) },
-		{ "cold_resist", num(minion.coldResist or 0) },
-		{ "lightning_resist", num(minion.lightningResist or 0) },
-		{ "chaos_resist", num(minion.chaosResist or 0) },
-		{ "damage", num(minion.damage or 1) },
-		{ "damage_spread", num(minion.damageSpread or 0) },
-		{ "attack_time", num(minion.attackTime or 1) },
-		{ "attack_range", opt(minion.attackRange, num) },
-		{ "base_movement_speed", opt(minion.baseMovementSpeed, num) },
-		{ "weapon_type", opt(minion.weaponType1, str) },
-		{ "base_damage_ignores_attack_speed", minion.baseDamageIgnoresAttackSpeed and "true" or "false" },
-		{ "crit_chance", opt(minion.critChance, num) },
-		{ "hostile", minion.hostile and "true" or "false" },
-		{ "limit", opt(minion.limit, str) },
-		{ "life_scaling", opt(minion.lifeScaling, str) },
-		{ "damage_fixup", opt(minion.damageFixup, num) },
-		{ "monster_tags", array(monster_tags(minion), str) },
-		{ "spectre_reservation", opt(minion.spectreReservation, num) },
-		{ "companion", minion.companionReservation and encode_companion(minion) or nil },
-		{ "monster", is_monster and encode_monster(minion) or nil },
-		{ "skill_list", array(minion.skillList or {}, str) },
-		{ "mod_list", mod_list },
-	})
-end
-
--- Like upstream `Data.lua`, a specter is a minion with the specter limit, and it replaces a minion
--- with the same id.
-local function load_minions()
-	local minions = dofile(src .. "/Data/Minions.lua")(codec.make_mod, codec.make_flag)
-	for id, specter in pairs(dofile(src .. "/Data/Spectres.lua")(codec.make_mod, codec.make_flag)) do
-		specter.limit = "ActiveSpectreLimit"
-		minions[id] = specter
-	end
-	return minions
-end
-
 -- Output -----------------------------------------------------------------------------------
-
--- Writes a JSON object keyed by id, for tables that the bundle stores as maps.
-local function write_map_section(file, name, tbl, encode)
-	local keys = sorted_keys(tbl, is_string_key)
-	file:write('"', name, '":{')
-	for i, key in ipairs(keys) do
-		file:write(i > 1 and ",\n" or "\n", str(key), ":", encode(tbl[key]))
-	end
-	file:write("\n}")
-	return #keys
-end
 
 local function write_section(file, name, tbl, encode)
 	local keys = sorted_keys(tbl, is_string_key)
@@ -259,7 +164,6 @@ if skill_data_dir == nil or skill_data_dir == "" then
 end
 local skill_data = dofile(script_dir .. "/export_skills.lua")(game, skill_data_dir, codec, json)
 local gems = skill_data.gems
-local minions = load_minions()
 
 local file = assert(io.open(out_path, "w"))
 file:write(string.format('{"game":%s,"upstream_commit":%s,\n', str(game), str(upstream_commit)))
@@ -268,8 +172,6 @@ file:write(",\n")
 local gem_count = write_section(file, "gems", gems, skill_data.encode_gem)
 file:write(",\n")
 local skill_count = write_section(file, "skills", skill_data.skills, skill_data.encode_skill)
-file:write(",\n")
-local minion_count = write_map_section(file, "minions", minions, encode_minion)
 local load_mods = dofile(script_dir .. "/load_mod_tables.lua")(src, os.getenv("MODS_IN"))
 local load_data_file = dofile(script_dir .. "/load_data_file.lua")
 local affixes_json, affix_count, scalability_json =
@@ -299,19 +201,17 @@ file:write(',\n"legion":', legion_json)
 if index_json then
 	file:write(',\n"timeless_index":', index_json)
 end
-file:write(',\n"boss_skills":', dofile(script_dir .. "/export_boss_skills.lua")(src, codec))
 file:write(',\n"config_options":', dofile(script_dir .. "/export_config_options.lua")(codec, game, script_dir))
 file:write("\n}\n")
 file:close()
 
 local counts = skill_data.counts()
 io.stderr:write(string.format(
-	"bases=%d gems=%d skills=%d minions=%d affixes=%d stat_sets_with_stat_map=%d stat_map_entries=%d "
+	"bases=%d gems=%d skills=%d affixes=%d stat_sets_with_stat_map=%d stat_map_entries=%d "
 		.. "skills_with_base_mods=%d base_mods=%d level_rows_padded=%d level_rows_truncated=%d typeless_mods_skipped=%d\n",
 	base_count,
 	gem_count,
 	skill_count,
-	minion_count,
 	affix_count,
 	counts.stat_map_skills,
 	counts.stat_map_stats,

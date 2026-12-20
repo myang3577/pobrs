@@ -143,6 +143,10 @@ if [[ "$GAME" == "poe2" ]]; then
   "$DATA_GEN_BIN" merge-runes "$BUNDLE" "$POB_REPO/src/Data/ModRunes.lua"
 fi
 "$DATA_GEN_BIN" merge-uniques "$BUNDLE" "$STAGE/uniques.json"
+"$DATA_GEN_BIN" merge-minions "$GAME" "$PINS_FILE" "$INSTALL" \
+  "$REPO_ROOT/data-src" "$OUT_DIR/constants-${GAME}.json" "$BUNDLE"
+"$DATA_GEN_BIN" merge-boss-skills "$GAME" "$PINS_FILE" "$INSTALL" \
+  "$REPO_ROOT/data-src" "$BUNDLE"
 "$DATA_GEN_BIN" merge-extracted-tables "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
 
 if [[ "$GAME" == "poe1" ]]; then

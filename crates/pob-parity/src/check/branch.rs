@@ -81,7 +81,12 @@ impl Branch {
                 ExtractedTable::Crucible,
                 ExtractedTable::Tattoos,
             ],
-            "skills" => &[ExtractedTable::Costs, ExtractedTable::Skills],
+            "skills" => &[
+                ExtractedTable::Costs,
+                ExtractedTable::Skills,
+                ExtractedTable::Minions,
+            ],
+            "config" => &[ExtractedTable::BossSkills],
             "uniques" => &[ExtractedTable::FlavourText],
             _ => return false,
         };
@@ -235,6 +240,23 @@ mod tests {
         let denied = ["poe1/mods/Added Life", "poe2/skills/Frost Bomb"];
         assert_eq!(
             denied_additions([base, next], &["poe1/skills/Fireball"], &denied)?,
+            cases(&denied)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn extracted_minions_and_boss_skills_scope_allowed_matrix_kinds() -> Result<(), String> {
+        let base = "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = ['bases']";
+        let next = "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = \
+            ['bases', 'minions', 'boss_skills']";
+        let allowed = [
+            "poe1/skills/Raise Zombie",
+            "poe1/config/presetBossSkills=Shaper Slam",
+        ];
+        let denied = ["poe1/mods/Added Life", "poe2/skills/Raise Zombie"];
+        assert_eq!(
+            denied_additions([base, next], &allowed, &denied)?,
             cases(&denied)
         );
         Ok(())

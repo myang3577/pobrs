@@ -51,6 +51,10 @@ pub enum ExtractedTable {
     StatDescriptions,
     /// Gems and granted effects (upstream `Data/Gems.lua` and `Data/Skills/*.lua`).
     Skills,
+    /// Minions and spectres (upstream `Data/Minions.lua` and `Data/Spectres.lua`).
+    Minions,
+    /// `PoE` 1 boss skill presets (upstream `Data/BossSkills.lua`).
+    BossSkills,
 }
 
 impl ExtractedTable {
@@ -78,6 +82,8 @@ impl ExtractedTable {
             Self::Legion => "legion",
             Self::StatDescriptions => "stat_descriptions",
             Self::Skills => "skills",
+            Self::Minions => "minions",
+            Self::BossSkills => "boss_skills",
         }
     }
 
@@ -100,7 +106,8 @@ impl ExtractedTable {
             | Self::Essence
             | Self::Legion
             | Self::StatDescriptions
-            | Self::Skills => true,
+            | Self::Skills
+            | Self::Minions => true,
             Self::CharacterMeleeSkills
             | Self::CharacterSkillDisplayMods
             | Self::Runes
@@ -110,11 +117,12 @@ impl ExtractedTable {
             | Self::Enchantments
             | Self::ClusterJewels
             | Self::Crucible
-            | Self::Tattoos => matches!(game, Game::Poe1),
+            | Self::Tattoos
+            | Self::BossSkills => matches!(game, Game::Poe1),
         }
     }
 
-    const ALL: [Self; 20] = [
+    const ALL: [Self; 22] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
@@ -135,6 +143,8 @@ impl ExtractedTable {
         Self::Legion,
         Self::StatDescriptions,
         Self::Skills,
+        Self::Minions,
+        Self::BossSkills,
     ];
 }
 

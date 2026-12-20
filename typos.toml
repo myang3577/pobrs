@@ -7,6 +7,7 @@ explicits = "explicits"
 prosperos = "prosperos"
 duplicants = "duplicants"
 insteaf = "insteaf"
+ot = "ot"
 CPY = "CPY"
 
 [default.extend-identifiers]
@@ -15,4 +16,5 @@ explicits = "explicits"
 prosperos = "prosperos"
 duplicants = "duplicants"
 insteaf = "insteaf"
+ot = "ot"
 CPY001 = "CPY001"

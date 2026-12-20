@@ -42,7 +42,7 @@ fi
         r#"#!/bin/bash
 case "$1" in
   merge-runes|merge-uniques) exit 0;;
-  prepare-extracted-*|merge-extracted-tables) exec "$EXPORT_TEST_BIN" "$@";;
+  prepare-extracted-*|merge-minions|merge-boss-skills|merge-extracted-tables) exec "$EXPORT_TEST_BIN" "$@";;
   *) exit 1;;
 esac
 "#,
@@ -59,9 +59,11 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
     let release = root.join("target/release");
     let out = root.join("data");
     let pins = root.join("docs/upstream-pins.toml");
-    for dir in [&tools, &release, &out, &root.join("docs")] {
+    let poe2_src = root.join("data-src/poe2");
+    for dir in [&tools, &release, &out, &root.join("docs"), &poe2_src] {
         fs::create_dir_all(dir)?;
     }
+    fs::write(poe2_src.join("boss_skills.json"), "{}")?;
     for name in ["export_game_data.sh", "pins.sh"] {
         fs::copy(source.join(name), tools.join(name))?;
     }
@@ -109,6 +111,7 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
         "misc",
         "runes",
         "stat_descriptions",
+        "minions",
     ] {
         fs::write(&pins, format!("{pin}extracted_tables = ['{table}']\n"))?;
         let failed = export()?;

@@ -41,6 +41,7 @@ pub struct BossSkillVersion {
     /// Use time in milliseconds.
     pub speed: f64,
     /// Critical hit chance in percent. Without one, the skill keeps the usual chance.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crit_chance: Option<f64>,
     /// Multiplier of the monster damage by damage type.
     pub damage: BTreeMap<String, BossSkillDamage>,

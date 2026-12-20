@@ -11,6 +11,8 @@ mod ledger;
 #[cfg(feature = "game-files")]
 pub(super) mod mods;
 #[cfg(feature = "game-files")]
+pub(super) mod monsters;
+#[cfg(feature = "game-files")]
 pub(super) mod skills;
 #[cfg(feature = "game-files")]
 pub(super) mod small;

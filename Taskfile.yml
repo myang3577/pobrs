@@ -109,9 +109,6 @@ tasks:
     desc: Run all independent PoE 1 and PoE 2 export steps in parallel
     internal: true
     deps:
-      - task: export:poe1:constants
-        vars:
-          POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe1:display
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
@@ -127,9 +124,6 @@ tasks:
       - task: export:poe1:trade
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
-      - task: export:poe2:constants
-        vars:
-          POB2_DIR: "{{.POB2_DIR}}"
       - task: export:poe2:display
         vars:
           POB2_DIR: "{{.POB2_DIR}}"
@@ -166,6 +160,10 @@ tasks:
 
   export:poe1:game-data:
     internal: true
+    deps:
+      - task: export:poe1:constants
+        vars:
+          POB1_DIR: "{{.POB1_DIR}}"
     vars:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
@@ -208,6 +206,10 @@ tasks:
 
   export:poe2:game-data:
     internal: true
+    deps:
+      - task: export:poe2:constants
+        vars:
+          POB2_DIR: "{{.POB2_DIR}}"
     vars:
       SUPPORT: '{{env "HOME"}}/Library/Application Support'
       POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'
