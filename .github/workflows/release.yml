@@ -8,6 +8,10 @@ on:
         description: GitHub Release tag to build and attach installers to
         required: true
         type: string
+    secrets:
+      UPDATE_SIGNING_KEY:
+        description: Unencrypted minisign private key for signing latest.json
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -35,10 +39,12 @@ jobs:
         include:
           - platform: macos-arm64
             os: macos-latest
-            installer: "*.dmg"
+            artifacts: |
+              target/release/bundle/*.dmg
+              target/release/bundle/*.app.tar.gz
           - platform: windows-x64
             os: windows-latest
-            installer: "*-setup.exe"
+            artifacts: target/release/bundle/*-setup.exe
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,39 +65,142 @@ jobs:
       - name: Build desktop release package
         shell: bash
         run: task package
+      - name: Archive macOS app bundle for auto-updates
+        if: matrix.platform == 'macos-arm64'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          dmgs=(target/release/bundle/pobrs_*_aarch64.dmg)
+          if [ "${#dmgs[@]}" -ne 1 ]; then
+            echo "Expected 1 macOS DMG, found ${#dmgs[@]}: ${dmgs[*]}" >&2
+            exit 1
+          fi
+          if [ ! -d target/release/bundle/pobrs.app ]; then
+            echo "Expected target/release/bundle/pobrs.app to exist" >&2
+            exit 1
+          fi
+          archive="${dmgs[0]%.dmg}.app.tar.gz"
+          COPYFILE_DISABLE=1 tar -C target/release/bundle -czf "$archive" pobrs.app
       - name: Upload platform release bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: pobrs-${{ matrix.platform }}
-          path: target/release/bundle/${{ matrix.installer }}
+          path: ${{ matrix.artifacts }}
           if-no-files-found: error
           retention-days: 7
 
   upload:
-    name: Upload release installers
+    name: Upload release installers and update feed
     needs: build
     if: inputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write # Attach built installers to the GitHub Release.
+      contents: write # Attach built installers and signed update feed to the GitHub Release.
     steps:
-      - name: Download release installers
+      - name: Verify signing secret is configured
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "Missing UPDATE_SIGNING_KEY secret (see docs/update-signing.md)." >&2
+            echo "Refusing to publish an unsigned latest.json." >&2
+            exit 1
+          fi
+      - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: pobrs-*
           path: dist
           merge-multiple: true
-      - name: Upload installers to GitHub Release
+      - name: Generate update manifest
+        env:
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          shopt -s nullglob
+          dmgs=(dist/*.dmg)
+          mac_tars=(dist/*.app.tar.gz)
+          win_exes=(dist/*-setup.exe)
+          if [ "${#dmgs[@]}" -ne 1 ] || [ "${#mac_tars[@]}" -ne 1 ] \
+            || [ "${#win_exes[@]}" -ne 1 ]; then
+            echo "Expected 1 .dmg, 1 .app.tar.gz, and 1 -setup.exe in dist/, found:" >&2
+            ls -la dist >&2
+            exit 1
+          fi
+          version="${TAG#v}"
+          if [ -z "$version" ] || [ "$version" = "$TAG" ]; then
+            echo "Expected release tag starting with 'v' (for example v0.3.0), got: $TAG" >&2
+            exit 1
+          fi
+          pub_date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          mac_name="$(basename "${mac_tars[0]}")"
+          mac_sha256="$(sha256sum "${mac_tars[0]}" | awk '{print $1}')"
+          mac_size="$(stat -c '%s' "${mac_tars[0]}")"
+          win_name="$(basename "${win_exes[0]}")"
+          win_sha256="$(sha256sum "${win_exes[0]}" | awk '{print $1}')"
+          win_size="$(stat -c '%s' "${win_exes[0]}")"
+          jq -n \
+            --arg version "$version" \
+            --arg pub_date "$pub_date" \
+            --arg notes_url "https://github.com/${REPO}/releases/tag/${TAG}" \
+            --arg mac_name "$mac_name" \
+            --arg mac_url "https://github.com/${REPO}/releases/download/${TAG}/${mac_name}" \
+            --arg mac_sha256 "$mac_sha256" \
+            --argjson mac_size "$mac_size" \
+            --arg win_name "$win_name" \
+            --arg win_url "https://github.com/${REPO}/releases/download/${TAG}/${win_name}" \
+            --arg win_sha256 "$win_sha256" \
+            --argjson win_size "$win_size" \
+            '{
+              version: $version,
+              pub_date: $pub_date,
+              notes_url: $notes_url,
+              platforms: {
+                "darwin-aarch64": {
+                  asset_name: $mac_name,
+                  url: $mac_url,
+                  sha256: $mac_sha256,
+                  size: $mac_size
+                },
+                "windows-x86_64": {
+                  asset_name: $win_name,
+                  url: $win_url,
+                  sha256: $win_sha256,
+                  size: $win_size
+                }
+              }
+            }' > dist/latest.json
+      - name: Install minisign
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends minisign
+      - name: Sign update manifest
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          umask 077
+          key_file="$(mktemp)"
+          trap 'rm -f -- "$key_file"' EXIT
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key_file"
+          minisign -S -s "$key_file" -m dist/latest.json -x dist/latest.json.minisig
+          rm -f -- "$key_file"
+          if [ ! -s dist/latest.json.minisig ]; then
+            echo "Expected non-empty dist/latest.json.minisig" >&2
+            exit 1
+          fi
+      - name: Upload release assets and signed update feed
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
         run: |
           shopt -s nullglob
-          files=(dist/*.dmg dist/*-setup.exe)
-          if [ "${#files[@]}" -ne 2 ]; then
-            echo "Expected 2 installers, found ${#files[@]}: ${files[*]}" >&2
+          payloads=(dist/*.dmg dist/*.app.tar.gz dist/*-setup.exe)
+          if [ "${#payloads[@]}" -ne 3 ]; then
+            echo "Expected 3 release payload assets, found ${#payloads[@]}: ${payloads[*]}" >&2
             exit 1
           fi
-          gh release upload "$TAG" "${files[@]}" --repo "$REPO" --clobber
+          gh release upload "$TAG" "${payloads[@]}" --repo "$REPO" --clobber
+          gh release upload "$TAG" dist/latest.json dist/latest.json.minisig \
+            --repo "$REPO" --clobber
