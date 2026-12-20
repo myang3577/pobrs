@@ -29,19 +29,29 @@ The game files supply the other inputs of these outputs: the game constants that
 expressions read, the jewel distance multiplier, the modifiers of the vestigial and drop-only
 lists, and the veiled spawn tags of the rare-like uniques.
 
-The JSON files keep the shape of the output key. `config_options/` has one file for each section,
-named by its position in upstream order. In `display.json`, a color is a `{color:<name>}`
-marker and a Lua function is `{"function": "<source>"}`. A function keeps `data.misc.<name>` as
-upstream has it; the export puts in the number of `constants.toml`. In `config_options/`, the
-effects of an option are the modifiers of its upstream `apply` function, and the transfigured
-gems of an `includeTransfigured` rule are in its `ifSkill` list.
+`display.json` keeps the shape of the output key. A color is a `{color:<name>}` marker and a Lua
+function is `{"function": "<source>"}`. A function keeps `data.misc.<name>` as upstream has it;
+the export puts in the number of `constants.toml`.
+
+`config_options/` has one file for each section, named by its position in upstream order:
+
+- `options` lists the rows of the section in upstream order. A row with a `name` (upstream `var`)
+  is an option. A row without one is a heading.
+- The export computes the `id` of each row (its position in the upstream list) and the `before`
+  of each heading (the number of options above it in the section).
+- The effects of an option are the modifiers of its upstream `apply` function.
+- A row with upstream `includeTransfigured` has `include_transfigured: true` and the base gem
+  names of upstream in its `ifSkill` rule. The export adds the names of all gems of the bundle
+  that share the game id of a base gem, as upstream does.
 
 ## How the files were made
 
 A one-time converter (not in the repository) wrote the files from the pinned commits:
 
 1. The JSON files are the keys of the committed `data/` files, which the pinned Lua export wrote.
-   `display.json` has `data.misc.DotDpsCap` in place of its value.
+   `display.json` has `data.misc.DotDpsCap` in place of its value. The `config_options/` files
+   have the headings in the `options` list, and the upstream base gem names of the
+   `includeTransfigured` rows, without `id` and `before`.
 2. The TOML files are the text of the upstream Lua files in upstream order, with the comments. A
    `data.misc` entry that is not a number literal keeps its Lua expression as a string.
 3. `poe1/rare_like_uniques.toml` is hand-written from the `data.rareLikeUniques` block.

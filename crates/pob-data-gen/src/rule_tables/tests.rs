@@ -7,9 +7,10 @@ use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 use serde::Deserialize;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::{config_options, constants, display, items, jewels, lua_number};
+use crate::game_data::GemDef;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -26,6 +27,7 @@ fn committed<T: for<'de> Deserialize<'de>>(name: &str) -> Result<T, String> {
 /// The keys of a committed game data bundle that the rule tables write.
 #[derive(Deserialize)]
 struct CommittedBundle {
+    gems: Vec<GemDef>,
     config_options: Value,
     #[serde(default)]
     renamed_bases: Value,
@@ -49,7 +51,7 @@ fn game_data_keys_match_the_committed_bundles() -> Result<(), String> {
         let bundle: CommittedBundle = committed(&format!("game-data-{game}.json"))?;
         let dir = super::game_dir(&data_src(), game);
         assert_eq!(
-            Value::Array(config_options::read(&dir)?),
+            Value::Array(config_options::read(&dir, &bundle.gems)?),
             bundle.config_options,
             "{game}"
         );
@@ -72,6 +74,38 @@ fn game_data_keys_match_the_committed_bundles() -> Result<(), String> {
             }
         }
     }
+    Ok(())
+}
+
+#[test]
+fn a_new_transfigured_gem_joins_the_skill_rules_of_its_base_gem() -> Result<(), String> {
+    let mut bundle: CommittedBundle = committed("game-data-poe1.json")?;
+    let base = bundle
+        .gems
+        .iter()
+        .find(|gem| gem.name == "Bladestorm")
+        .ok_or("no Bladestorm gem")?
+        .clone();
+    bundle.gems.push(GemDef {
+        id: format!("{}AltZ", base.id),
+        name: "Bladestorm of Testing".to_owned(),
+        ..base
+    });
+    let dir = super::game_dir(&data_src(), Game::Poe1);
+    let sections = config_options::read(&dir, &bundle.gems)?;
+    let heading = sections
+        .iter()
+        .filter_map(|section| section["headings"].as_array())
+        .flatten()
+        .find(|heading| heading["label"] == "Bladestorm:")
+        .ok_or("no Bladestorm heading")?;
+    assert_eq!(
+        heading["visibility"],
+        json!([{
+            "kind": "ifSkill",
+            "values": ["bladestorm", "bladestorm of testing", "bladestorm of uncertainty"],
+        }])
+    );
     Ok(())
 }
 

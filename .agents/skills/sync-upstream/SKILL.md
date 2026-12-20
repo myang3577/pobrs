@@ -77,10 +77,10 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    same change in its `data-src` file:
    - TOML maps keep the upstream order and comments. A `data.misc` entry keeps its upstream Lua
      expression.
-   - `display.json` and the section files of `config_options/` keep the shape of the exported
-     key. For a changed `apply` function, write the modifiers that it adds as the `effects` of the
-     option or choice, in the shape of the other options. Check the `ifSkill` lists of
-     `includeTransfigured` rules when upstream adds or renames a transfigured gem.
+   - `display.json` keeps the shape of the exported key. The section files of `config_options/`
+     keep the rows in upstream order, with the form that `data-src/README.md` gives. For a changed
+     `apply` function, write the modifiers that it adds as the `effects` of the option or choice,
+     in the shape of the other options.
    - A new field that the app does not know fails the export. Add it to the types of
      `crates/pob-data-gen` first.
 2. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in

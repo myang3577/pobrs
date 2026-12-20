@@ -12,6 +12,8 @@ pub mod data_parity;
 #[cfg(feature = "game-files")]
 mod descriptions;
 #[cfg(feature = "game-files")]
+pub(crate) use descriptions::csd_line::sanitise_text;
+#[cfg(feature = "game-files")]
 mod essence;
 #[cfg(feature = "game-files")]
 mod flavour_text;

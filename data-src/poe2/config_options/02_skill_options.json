@@ -1,9 +1,8 @@
 {
   "column": 2,
-  "headings": [
+  "name": "Skill Options",
+  "options": [
     {
-      "before": 0,
-      "id": "34",
       "label": "Adhesive Grenades:",
       "show_all": "configurationTab",
       "visibility": [
@@ -13,1128 +12,6 @@
         }
       ]
     },
-    {
-      "before": 1,
-      "id": "36",
-      "label": "Arcane Cloak:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Arcane Cloak"]
-        }
-      ]
-    },
-    {
-      "before": 2,
-      "id": "38",
-      "label": "Arc:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Arc"]
-        }
-      ]
-    },
-    {
-      "before": 3,
-      "id": "40",
-      "label": "Eldritch Empowerment:",
-      "show_all": "everywhere",
-      "visibility": [
-        {
-          "kind": "ifFlag",
-          "values": ["EldritchEmpowerment"]
-        }
-      ]
-    },
-    {
-      "before": 4,
-      "id": "42",
-      "label": "Unwilling Offering:",
-      "show_all": "everywhere",
-      "visibility": [
-        {
-          "kind": "ifFlag",
-          "values": ["UnwillingOffering"]
-        }
-      ]
-    },
-    {
-      "before": 5,
-      "id": "44",
-      "label": "Aspect of the Avian:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Aspect of the Avian"]
-        }
-      ]
-    },
-    {
-      "before": 7,
-      "id": "47",
-      "label": "Aspect of the Cat:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Aspect of the Cat"]
-        }
-      ]
-    },
-    {
-      "before": 9,
-      "id": "50",
-      "label": "Aspect of the Crab:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Aspect of the Crab"]
-        }
-      ]
-    },
-    {
-      "before": 10,
-      "id": "52",
-      "label": "Aspect of the Spider:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Aspect of the Spider"]
-        }
-      ]
-    },
-    {
-      "before": 11,
-      "id": "54",
-      "label": "Banner Skills:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Dread Banner", "War Banner", "Defiance Banner"]
-        }
-      ]
-    },
-    {
-      "before": 13,
-      "id": "57",
-      "label": "Unbound Avatar:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Unbound Avatar"]
-        }
-      ]
-    },
-    {
-      "before": 14,
-      "id": "59",
-      "label": "Bladestorm:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": []
-        }
-      ]
-    },
-    {
-      "before": 16,
-      "id": "62",
-      "label": "Blood Sacrament:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Blood Sacrament"]
-        }
-      ]
-    },
-    {
-      "before": 17,
-      "id": "64",
-      "label": "Brand Skills:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": []
-        }
-      ]
-    },
-    {
-      "before": 22,
-      "id": "70",
-      "label": "Carrion Golem:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": []
-        }
-      ]
-    },
-    {
-      "before": 26,
-      "id": "75",
-      "label": "Clash Support:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Clash"]
-        }
-      ]
-    },
-    {
-      "before": 27,
-      "id": "77",
-      "label": "Cold Snap:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": []
-        }
-      ]
-    },
-    {
-      "before": 28,
-      "id": "79",
-      "label": "Consecrated Path of Endurance:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Consecrated Path of Endurance"]
-        }
-      ]
-    },
-    {
-      "before": 29,
-      "id": "81",
-      "label": "Drain Ailments:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Drain Ailments"]
-        }
-      ]
-    },
-    {
-      "before": 30,
-      "id": "83",
-      "label": "Elemental Discharge:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Elemental Discharge"]
-        }
-      ]
-    },
-    {
-      "before": 33,
-      "id": "87",
-      "label": "Cruelty:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Cruelty"]
-        }
-      ]
-    },
-    {
-      "before": 34,
-      "id": "89",
-      "label": "Cyclone:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["cyclone"]
-        }
-      ]
-    },
-    {
-      "before": 35,
-      "id": "91",
-      "label": "Dark Pact:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Dark Pact"]
-        }
-      ]
-    },
-    {
-      "before": 36,
-      "id": "93",
-      "label": "Demon Form:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Demon Form"]
-        }
-      ]
-    },
-    {
-      "before": 38,
-      "id": "96",
-      "label": "Embrace Madness:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Embrace Madness"]
-        }
-      ]
-    },
-    {
-      "before": 39,
-      "id": "98",
-      "label": "Eye of Winter:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Eye of Winter"]
-        }
-      ]
-    },
-    {
-      "before": 43,
-      "id": "103",
-      "label": "Flame Wall:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Flame Wall"]
-        }
-      ]
-    },
-    {
-      "before": 45,
-      "id": "106",
-      "label": "Flicker Strike:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["flicker strike"]
-        }
-      ]
-    },
-    {
-      "before": 47,
-      "id": "109",
-      "label": "Fresh Meat:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Fresh Meat"]
-        }
-      ]
-    },
-    {
-      "before": 48,
-      "id": "111",
-      "label": "Frost Shield:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Frost Shield"]
-        }
-      ]
-    },
-    {
-      "before": 49,
-      "id": "113",
-      "label": "Greater Harbinger of Time:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Summon Greater Harbinger of Time"]
-        }
-      ]
-    },
-    {
-      "before": 50,
-      "id": "115",
-      "label": "Harbinger of Time:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Summon Harbinger of Time"]
-        }
-      ]
-    },
-    {
-      "before": 51,
-      "id": "117",
-      "label": "Hex:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifMult",
-          "values": ["MaxDoom"]
-        },
-        {
-          "kind": "ifSkillFlag",
-          "values": ["hex"]
-        }
-      ]
-    },
-    {
-      "before": 52,
-      "id": "119",
-      "label": "Herald of Agony:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Herald of Agony"]
-        }
-      ]
-    },
-    {
-      "before": 53,
-      "id": "121",
-      "label": "Herald of Ash:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Herald of Ash"]
-        }
-      ]
-    },
-    {
-      "before": 54,
-      "id": "123",
-      "label": "Ice Nova:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Ice Nova of Frostbolts"]
-        }
-      ]
-    },
-    {
-      "before": 55,
-      "id": "125",
-      "label": "Incision Support:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Incision"]
-        }
-      ]
-    },
-    {
-      "before": 56,
-      "id": "127",
-      "label": "Inexorable Critical Support:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Inexorable Critical I", "Inexorable Critical II"]
-        }
-      ]
-    },
-    {
-      "before": 57,
-      "id": "129",
-      "label": "Infusion:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Infused Channelling"]
-        }
-      ]
-    },
-    {
-      "before": 58,
-      "id": "131",
-      "label": "Intensify:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Intensify", "Crackling Lance", "Pinpoint"]
-        }
-      ]
-    },
-    {
-      "before": 59,
-      "id": "133",
-      "label": "Into the Breach:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Into the Breach"]
-        }
-      ]
-    },
-    {
-      "before": 60,
-      "id": "135",
-      "label": "Leylines:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Leylines"]
-        }
-      ]
-    },
-    {
-      "before": 61,
-      "id": "137",
-      "label": "Link Skills:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": [
-            "Destructive Link",
-            "Flame Link",
-            "Intuitive Link",
-            "Protective Link",
-            "Soul Link",
-            "Vampiric Link"
-          ]
-        }
-      ]
-    },
-    {
-      "before": 64,
-      "id": "141",
-      "label": "Manabond:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Manabond"]
-        }
-      ]
-    },
-    {
-      "before": 65,
-      "id": "143",
-      "label": "Meat Shield:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Meat Shield"]
-        }
-      ]
-    },
-    {
-      "before": 66,
-      "id": "145",
-      "label": "Momentum:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Momentum"]
-        }
-      ]
-    },
-    {
-      "before": 67,
-      "id": "147",
-      "label": "Stoicism:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Stoicism I", "Stoicism II"]
-        }
-      ]
-    },
-    {
-      "before": 68,
-      "id": "149",
-      "label": "Parry:",
-      "show_all": "everywhere",
-      "visibility": [
-        {
-          "kind": "ifFlag",
-          "values": ["CanParry"]
-        }
-      ]
-    },
-    {
-      "before": 69,
-      "id": "151",
-      "label": "Plague Bearer:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Plague Bearer"]
-        }
-      ]
-    },
-    {
-      "before": 70,
-      "id": "153",
-      "label": "Perforate:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["perforate"]
-        }
-      ]
-    },
-    {
-      "before": 71,
-      "id": "155",
-      "label": "Physical Aegis:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Physical Aegis"]
-        }
-      ]
-    },
-    {
-      "before": 72,
-      "id": "157",
-      "label": "Predator:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Predator"]
-        }
-      ]
-    },
-    {
-      "before": 73,
-      "id": "159",
-      "label": "Pride:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Pride"]
-        }
-      ]
-    },
-    {
-      "before": 74,
-      "id": "161",
-      "label": "Rage Vortex:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Rage Vortex"]
-        }
-      ]
-    },
-    {
-      "before": 75,
-      "id": "163",
-      "label": "Raise Spectre:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkillFlag",
-          "values": ["spectre"]
-        }
-      ]
-    },
-    {
-      "before": 83,
-      "id": "172",
-      "label": "Raise Spiders:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Raise Spiders"]
-        }
-      ]
-    },
-    {
-      "before": 84,
-      "id": "174",
-      "label": "Raise Zombie:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifCond",
-          "values": ["SummonedZombieInPast8Sec"]
-        },
-        {
-          "kind": "ifSkill",
-          "values": ["raise zombie"]
-        }
-      ]
-    },
-    {
-      "before": 86,
-      "id": "177",
-      "label": "Rising Tempest:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Rising Tempest"]
-        }
-      ]
-    },
-    {
-      "before": 89,
-      "id": "181",
-      "label": "Scavenged Plating:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Scavenged Plating"]
-        }
-      ]
-    },
-    {
-      "before": 90,
-      "id": "183",
-      "label": "Shrapnel Ballista:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": []
-        }
-      ]
-    },
-    {
-      "before": 91,
-      "id": "185",
-      "label": "Sigil of Power:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Sigil of Power"]
-        }
-      ]
-    },
-    {
-      "before": 92,
-      "id": "187",
-      "label": "Siphoning Trap:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Siphoning Trap"]
-        }
-      ]
-    },
-    {
-      "before": 93,
-      "id": "189",
-      "label": "Spearfield:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Spearfield"]
-        }
-      ]
-    },
-    {
-      "before": 94,
-      "id": "191",
-      "label": "Spectral Wolf:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Summon Spectral Wolf"]
-        }
-      ]
-    },
-    {
-      "before": 95,
-      "id": "193",
-      "label": "Spiraling Conspiracy:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Spiraling Conspiracy"]
-        }
-      ]
-    },
-    {
-      "before": 96,
-      "id": "195",
-      "label": "Stance Skills:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": [
-            "Blood and Sand",
-            "Flesh and Stone",
-            "Lacerate",
-            "Bladestorm",
-            "Perforate",
-            "Perforate of Duality"
-          ]
-        }
-      ]
-    },
-    {
-      "before": 98,
-      "id": "198",
-      "label": "Steel Skills:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": [
-            "Splitting Steel of Ammunition",
-            "Shattering Steel of Ammunition",
-            "Lancing Steel",
-            "Shrapnel Ballista of Steel"
-          ]
-        }
-      ]
-    },
-    {
-      "before": 100,
-      "id": "201",
-      "label": "Storm Rain:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Storm Rain"]
-        }
-      ]
-    },
-    {
-      "before": 101,
-      "id": "203",
-      "label": "Storm Rain of the Conduit:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Storm Rain of the Conduit"]
-        }
-      ]
-    },
-    {
-      "before": 102,
-      "id": "205",
-      "label": "Summon Companion:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkillFlag",
-          "values": ["summonBeast"]
-        }
-      ]
-    },
-    {
-      "before": 104,
-      "id": "208",
-      "label": "Summon Elemental Relic:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Summon Elemental Relic"]
-        }
-      ]
-    },
-    {
-      "before": 107,
-      "id": "212",
-      "label": "Summon Holy Relic:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Summon Holy Relic"]
-        }
-      ]
-    },
-    {
-      "before": 108,
-      "id": "214",
-      "label": "Summon Lightning Golem:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": []
-        }
-      ]
-    },
-    {
-      "before": 109,
-      "id": "216",
-      "label": "Summon Reaper:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": []
-        }
-      ]
-    },
-    {
-      "before": 110,
-      "id": "218",
-      "label": "Thirst for Blood:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Thirst for Blood"]
-        }
-      ]
-    },
-    {
-      "before": 111,
-      "id": "220",
-      "label": "Tornado Shot:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Tornado Shot"]
-        }
-      ]
-    },
-    {
-      "before": 112,
-      "id": "222",
-      "label": "Toxic Rain:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": []
-        }
-      ]
-    },
-    {
-      "before": 113,
-      "id": "224",
-      "label": "Trauma:",
-      "show_all": "everywhere",
-      "visibility": [
-        {
-          "kind": "ifFlag",
-          "values": ["HasTrauma"]
-        }
-      ]
-    },
-    {
-      "before": 114,
-      "id": "226",
-      "label": "Trinity:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Trinity"]
-        }
-      ]
-    },
-    {
-      "before": 115,
-      "id": "228",
-      "label": "Twister:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Twister"]
-        }
-      ]
-    },
-    {
-      "before": 118,
-      "id": "232",
-      "label": "Unhinge:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Unhinge"]
-        }
-      ]
-    },
-    {
-      "before": 120,
-      "id": "235",
-      "label": "Vigilant Strike:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Vigilant Strike"]
-        }
-      ]
-    },
-    {
-      "before": 121,
-      "id": "237",
-      "label": "Voltaxic Burst:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Voltaxic Burst"]
-        }
-      ]
-    },
-    {
-      "before": 122,
-      "id": "239",
-      "label": "Vortex:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Vortex of Projection"]
-        }
-      ]
-    },
-    {
-      "before": 123,
-      "id": "241",
-      "label": "Meta Skills:",
-      "show_all": "everywhere",
-      "visibility": [
-        {
-          "kind": "ifSkillType",
-          "values": ["Meta"]
-        }
-      ]
-    },
-    {
-      "before": 125,
-      "id": "244",
-      "label": "Warcry Skills:",
-      "show_all": "everywhere",
-      "visibility": [
-        {
-          "kind": "ifFlag",
-          "values": ["UsesWarcryPower"]
-        }
-      ]
-    },
-    {
-      "before": 126,
-      "id": "246",
-      "label": "Whirlwind Stages:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Whirlwind Lance", "Whirling Slash"]
-        }
-      ]
-    },
-    {
-      "before": 127,
-      "id": "248",
-      "label": "Whirlwind Buffs:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Whirlwind Lance", "Whirling Slash"]
-        }
-      ]
-    },
-    {
-      "before": 130,
-      "id": "252",
-      "label": "Wind Dancer:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Wind Dancer"]
-        }
-      ]
-    },
-    {
-      "before": 134,
-      "id": "257",
-      "label": "Molten Shell:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Molten Shell"]
-        }
-      ]
-    },
-    {
-      "before": 135,
-      "id": "259",
-      "label": "Vaal Molten Shell:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Vaal Molten Shell"]
-        }
-      ]
-    },
-    {
-      "before": 136,
-      "id": "261",
-      "label": "Multi-part area skills:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": []
-        }
-      ]
-    }
-  ],
-  "name": "Skill Options",
-  "options": [
     {
       "choices": [],
       "effects": [
@@ -1160,7 +37,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "35",
       "implies": [],
       "kind": "count",
       "label": "# of seconds stationary:",
@@ -1174,6 +50,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Arcane Cloak:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Arcane Cloak"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1196,7 +82,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "37",
       "implies": [],
       "kind": "check",
       "label": "Include in Mana spent Recently?",
@@ -1210,6 +95,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Arc:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Arc"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1238,7 +133,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "39",
       "implies": [],
       "kind": "check",
       "label": "Lightning Infused?",
@@ -1251,6 +145,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Eldritch Empowerment:",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["EldritchEmpowerment"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1273,7 +177,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "41",
       "implies": [],
       "kind": "check",
       "label": "Are you Sacrificing?",
@@ -1287,6 +190,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Unwilling Offering:",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["UnwillingOffering"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1313,7 +226,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "43",
       "implies": [],
       "kind": "count",
       "label": "Power of Culled Enemy?",
@@ -1327,6 +239,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Aspect of the Avian:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Avian"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1349,7 +271,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "45",
       "implies": [],
       "kind": "check",
       "label": "Is Avian's Might active?",
@@ -1384,7 +305,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "46",
       "implies": [],
       "kind": "check",
       "label": "Is Avian's Flight active?",
@@ -1397,6 +317,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Aspect of the Cat:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Cat"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1419,7 +349,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "48",
       "implies": [],
       "kind": "check",
       "label": "Is Cat's Stealth active?",
@@ -1454,7 +383,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "49",
       "implies": [],
       "kind": "check",
       "label": "Is Cat's Agility active?",
@@ -1467,6 +395,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Aspect of the Crab:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Crab"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1498,7 +436,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "51",
       "implies": [],
       "kind": "count",
       "label": "# of Crab Barriers (if not maximum):",
@@ -1511,6 +448,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Aspect of the Spider:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Aspect of the Spider"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1551,7 +498,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "53",
       "implies": [],
       "kind": "count",
       "label": "# of Spider's Web Stacks:",
@@ -1564,6 +510,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Banner Skills:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Dread Banner", "War Banner", "Defiance Banner"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1586,7 +542,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "55",
       "implies": [],
       "kind": "check",
       "label": "Is Banner Planted?",
@@ -1633,7 +588,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "56",
       "implies": [],
       "kind": "count",
       "label": "Banner Valour:",
@@ -1647,6 +601,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Unbound Avatar:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Unbound Avatar"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1669,7 +633,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "58",
       "implies": [],
       "kind": "check",
       "label": "Are you Unbound?",
@@ -1682,6 +645,17 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Bladestorm:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Bladestorm"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1710,8 +684,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "60",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Are you in a Bloodstorm?",
       "name": "bladestormInBloodstorm",
@@ -1719,7 +693,7 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Bladestorm"]
         }
       ],
       "zero_applies": false
@@ -1751,8 +725,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "61",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Are you in a Sandstorm?",
       "name": "bladestormInSandstorm",
@@ -1760,10 +734,20 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Bladestorm"]
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Blood Sacrament:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Blood Sacrament"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1786,7 +770,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "63",
       "implies": [],
       "kind": "check",
       "label": "Count Skill Reservation towards eHP?",
@@ -1800,6 +783,23 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Brand Skills:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Armageddon Brand",
+            "Storm Brand",
+            "Arcanist Brand",
+            "Penance Brand",
+            "Wintertide Brand"
+          ]
+        }
+      ]
     },
     {
       "choices": [],
@@ -1826,8 +826,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "65",
       "implies": [],
+      "include_transfigured": true,
       "kind": "count",
       "label": "# of active Brands:",
       "name": "ActiveBrands",
@@ -1835,7 +835,13 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": []
+          "values": [
+            "Armageddon Brand",
+            "Storm Brand",
+            "Arcanist Brand",
+            "Penance Brand",
+            "Wintertide Brand"
+          ]
         }
       ],
       "zero_applies": false
@@ -1865,7 +871,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "66",
       "implies": [],
       "kind": "count",
       "label": "# of Brands attached to the enemy:",
@@ -1901,7 +906,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "67",
       "implies": [],
       "kind": "check",
       "label": "Skill is targeting the Branded enemy",
@@ -1951,7 +955,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "68",
       "implies": [],
       "kind": "check",
       "label": "Last 25% of attached duration?",
@@ -1986,7 +989,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "69",
       "implies": [],
       "kind": "check",
       "label": "Last 50% of attached duration?",
@@ -1999,6 +1001,17 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Carrion Golem:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Carrion Golem"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -2025,8 +1038,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "71",
       "implies": [],
+      "include_transfigured": true,
       "kind": "count",
       "label": "# of Nearby Non-Golem Minions:",
       "name": "carrionGolemNearbyMinion",
@@ -2034,7 +1047,7 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Summon Carrion Golem"]
         }
       ],
       "zero_applies": false
@@ -2060,8 +1073,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "72",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "# Carrion Golem = # Chaos Golem:",
       "name": "carrionGolemEqualsChaosGolem",
@@ -2073,7 +1086,7 @@
         },
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Summon Chaos Golem"]
         }
       ],
       "zero_applies": false
@@ -2099,8 +1112,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "73",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "# Chaos Golem = # Stone Golem:",
       "name": "chaosGolemEqualsStoneGolem",
@@ -2112,7 +1125,7 @@
         },
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Summon Stone Golem"]
         }
       ],
       "zero_applies": false
@@ -2138,8 +1151,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "74",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "# Stone Golem = # Carrion Golem:",
       "name": "stoneGolemEqualsCarrionGolem",
@@ -2151,10 +1164,20 @@
         },
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Summon Carrion Golem"]
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Clash Support:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Clash"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -2177,7 +1200,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "76",
       "implies": [],
       "kind": "check",
       "label": "Enemy Life % higher than Player?",
@@ -2191,6 +1213,17 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Cold Snap:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Cold Snap"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -2219,8 +1252,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "78",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Bypass CD?",
       "name": "ColdSnapBypassCD",
@@ -2228,10 +1261,20 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Cold Snap"]
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Consecrated Path of Endurance:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Consecrated Path of Endurance"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -2260,7 +1303,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "80",
       "implies": [],
       "kind": "check",
       "label": "Bypass CD?",
@@ -2273,6 +1315,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Drain Ailments:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Drain Ailments"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -2300,7 +1352,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "82",
       "implies": [],
       "kind": "check",
       "label": "Consumed an Ailment?",
@@ -2313,6 +1364,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Elemental Discharge:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Elemental Discharge"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -2340,7 +1401,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "84",
       "implies": [],
       "kind": "check",
       "label": "Consumed Ignite",
@@ -2380,7 +1440,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "85",
       "implies": [],
       "kind": "check",
       "label": "Consumed Freeze",
@@ -2420,7 +1479,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "86",
       "implies": [],
       "kind": "check",
       "label": "Consumed Shock",
@@ -2433,6 +1491,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Cruelty:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Cruelty"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -2465,7 +1533,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "88",
       "implies": [],
       "kind": "count",
       "label": "Damage % (if not maximum):",
@@ -2479,6 +1546,17 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Cyclone:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Cyclone"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -2501,8 +1579,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "90",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Are you Channelling Cyclone?",
       "name": "channellingCycloneCheck",
@@ -2510,10 +1588,20 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": ["cyclone"]
+          "values": ["Cyclone"]
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Dark Pact:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Dark Pact"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -2548,7 +1636,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "92",
       "implies": [],
       "kind": "count",
       "label": "Skeleton Life:",
@@ -2562,6 +1649,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Demon Form:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Demon Form"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -2591,7 +1688,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "94",
       "implies": [],
       "kind": "check",
       "label": "Are you in Demon Form?",
@@ -2636,7 +1732,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "95",
       "implies": [],
       "kind": "count",
       "label": "Demonflame Stacks",
@@ -2650,6 +1745,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Embrace Madness:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Embrace Madness"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -2672,7 +1777,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "97",
       "implies": [],
       "kind": "check",
       "label": "Is Embrace Madness active?",
@@ -2685,6 +1789,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Eye of Winter:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Eye of Winter"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -2707,7 +1821,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "99",
       "implies": [],
       "kind": "check",
       "label": "Eye of Winter gained Cold Damage:",
@@ -2743,7 +1856,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "100",
       "implies": [],
       "kind": "check",
       "label": "Eye of Winter gained Fire Damage:",
@@ -2779,7 +1891,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "101",
       "implies": [],
       "kind": "check",
       "label": "Eye of Winter gained Lightning Damage:",
@@ -3149,7 +2260,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "102",
       "implies": [],
       "kind": "countAllowZero",
       "label": "Glorious Madness Stacks",
@@ -3163,6 +2273,16 @@
         }
       ],
       "zero_applies": true
+    },
+    {
+      "label": "Flame Wall:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Flame Wall"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -3185,7 +2305,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "104",
       "implies": [],
       "kind": "check",
       "label": "Projectile Travelled through?",
@@ -3225,7 +2344,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "105",
       "implies": [],
       "kind": "check",
       "label": "Lightning Infused?",
@@ -3238,6 +2356,17 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Flicker Strike:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Flicker Strike"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -3267,8 +2396,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "107",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Bypass CD?",
       "name": "FlickerStrikeBypassCD",
@@ -3276,7 +2405,7 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": ["flicker strike"]
+          "values": ["Flicker Strike"]
         }
       ],
       "zero_applies": false
@@ -3540,7 +2669,6 @@
       "effects": [],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "108",
       "implies": [],
       "kind": "list",
       "label": "Elemental Conflux Element:",
@@ -3553,6 +2681,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Fresh Meat:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Fresh Meat"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -3575,7 +2713,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "110",
       "implies": [],
       "kind": "check",
       "label": "Is Fresh Meat active?",
@@ -3588,6 +2725,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Frost Shield:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Frost Shield"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -3614,7 +2761,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "112",
       "implies": [],
       "kind": "count",
       "label": "Stages:",
@@ -3627,6 +2773,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Greater Harbinger of Time:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Greater Harbinger of Time"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -3649,7 +2805,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "114",
       "implies": [],
       "kind": "check",
       "label": "Is Slipstream active?:",
@@ -3663,6 +2818,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Harbinger of Time:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Harbinger of Time"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -3685,7 +2850,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "116",
       "implies": [],
       "kind": "check",
       "label": "Is Slipstream active?:",
@@ -3699,6 +2863,20 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Hex:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["MaxDoom"]
+        },
+        {
+          "kind": "ifSkillFlag",
+          "values": ["hex"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -3725,7 +2903,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "118",
       "implies": [],
       "kind": "count",
       "label": "Doom on Hex:",
@@ -3742,6 +2919,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Herald of Agony:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Herald of Agony"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -3768,7 +2955,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "120",
       "implies": [],
       "kind": "count",
       "label": "# of Virulence Stacks:",
@@ -3781,6 +2967,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Herald of Ash:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Herald of Ash"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -3815,7 +3011,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "122",
       "implies": [],
       "kind": "count",
       "label": "Overkill damage:",
@@ -3829,6 +3024,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Ice Nova:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Ice Nova of Frostbolts"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -3856,7 +3061,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "124",
       "implies": [],
       "kind": "check",
       "label": "Cast on Frostbolt?",
@@ -3869,6 +3073,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Incision Support:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Incision"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -3895,7 +3109,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "126",
       "implies": [],
       "kind": "count",
       "label": "# of Incisions consumed recently:",
@@ -3908,6 +3121,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Inexorable Critical Support:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Inexorable Critical I", "Inexorable Critical II"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -3990,7 +3213,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "128",
       "implies": [],
       "kind": "count",
       "label": "# of seconds since Inevitable Crit:",
@@ -4004,6 +3226,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Infusion:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Infused Channelling"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4026,7 +3258,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "130",
       "implies": [],
       "kind": "check",
       "label": "Is Infusion active?",
@@ -4039,6 +3270,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Intensify:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Intensify", "Crackling Lance", "Pinpoint"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4065,7 +3306,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "132",
       "implies": [],
       "kind": "count",
       "label": "# of Intensity:",
@@ -4078,6 +3318,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Into the Breach:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Into the Breach"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4106,7 +3356,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "134",
       "implies": [],
       "kind": "count",
       "label": "Purple Flames collected:",
@@ -4120,6 +3369,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Leylines:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Leylines"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4142,7 +3401,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "136",
       "implies": [],
       "kind": "check",
       "label": "Are you on a Leyline?",
@@ -4155,6 +3413,23 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Link Skills:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Destructive Link",
+            "Flame Link",
+            "Intuitive Link",
+            "Protective Link",
+            "Soul Link",
+            "Vampiric Link"
+          ]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4181,7 +3456,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "138",
       "implies": [],
       "kind": "count",
       "label": "# of linked Targets:",
@@ -4223,7 +3497,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "139",
       "implies": [],
       "kind": "check",
       "label": "Linked To Minion?",
@@ -4273,7 +3546,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "140",
       "implies": [],
       "kind": "float",
       "label": "Source rate for Intuitive Link",
@@ -4286,6 +3558,16 @@
         }
       ],
       "zero_applies": true
+    },
+    {
+      "label": "Manabond:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Manabond"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4321,7 +3603,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "142",
       "implies": [],
       "kind": "count",
       "label": "Missing Unreserved Mana %:",
@@ -4335,6 +3616,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Meat Shield:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Meat Shield"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4357,7 +3648,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "144",
       "implies": [],
       "kind": "check",
       "label": "Is the enemy near you?",
@@ -4370,6 +3660,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Momentum:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Momentum"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4392,7 +3692,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "146",
       "implies": [],
       "kind": "check",
       "label": "Moved 2m during Skill use?",
@@ -4409,6 +3708,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Stoicism:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Stoicism I", "Stoicism II"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4474,7 +3783,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "148",
       "implies": [],
       "kind": "count",
       "label": "Seconds building Stoicism:",
@@ -4488,6 +3796,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Parry:",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["CanParry"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4510,7 +3828,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "150",
       "implies": [],
       "kind": "check",
       "label": "Enemy has Parry Debuff",
@@ -4524,6 +3841,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Plague Bearer:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Plague Bearer"]
+        }
+      ]
     },
     {
       "choices": [
@@ -4573,7 +3900,6 @@
       "effects": [],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "152",
       "implies": [],
       "kind": "list",
       "label": "State:",
@@ -4586,6 +3912,17 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Perforate:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Perforate"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4618,8 +3955,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "154",
       "implies": [],
+      "include_transfigured": true,
       "kind": "count",
       "label": "# of Overlapping Spikes:",
       "name": "perforateSpikeOverlap",
@@ -4628,10 +3965,20 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": ["perforate"]
+          "values": ["Perforate"]
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Physical Aegis:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Physical Aegis"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4654,7 +4001,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "156",
       "implies": [],
       "kind": "check",
       "label": "Is Physical Aegis depleted?",
@@ -4667,6 +4013,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Predator:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Predator"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4689,7 +4045,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "158",
       "implies": [],
       "kind": "check",
       "label": "Is the enemy marked with Signal Prey?",
@@ -4702,6 +4057,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Pride:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Pride"]
+        }
+      ]
     },
     {
       "choices": [
@@ -4735,7 +4100,6 @@
       "effects": [],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "160",
       "implies": [],
       "kind": "list",
       "label": "Pride Aura Effect:",
@@ -4748,6 +4112,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Rage Vortex:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Rage Vortex"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4774,7 +4148,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "162",
       "implies": [],
       "kind": "count",
       "label": "Amount of Rage Sacrificed (if not maximum):",
@@ -4787,6 +4160,17 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Raise Spectre:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkillFlag",
+          "values": ["spectre"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -4824,8 +4208,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "164",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Enable buffs:",
       "name": "raiseSpectreEnableBuffs",
@@ -4875,8 +4259,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "165",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Enable curses:",
       "name": "raiseSpectreEnableCurses",
@@ -4916,8 +4300,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "166",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Summoned Spectre in past 8 Seconds?",
       "name": "conditionSummonedSpectreInPast8Sec",
@@ -4994,7 +4378,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "167",
       "implies": [],
       "kind": "count",
       "label": "Blade Vortex blade count:",
@@ -5034,7 +4417,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "168",
       "implies": [],
       "kind": "count",
       "label": "Scorching Ray Totem stage count:",
@@ -5077,7 +4459,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "169",
       "implies": [],
       "kind": "check",
       "label": "Enable Summoned Ursa's Rallying Cry:",
@@ -5120,7 +4501,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "170",
       "implies": [],
       "kind": "check",
       "label": "Disable Slashing Horror's Enrage:",
@@ -5163,7 +4543,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "171",
       "implies": [],
       "kind": "check",
       "label": "Sanguimancer Demon not on Low Life:",
@@ -5176,6 +4555,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Raise Spiders:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Raise Spiders"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5203,7 +4592,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "173",
       "implies": [],
       "kind": "count",
       "label": "# of Spiders:",
@@ -5216,6 +4604,21 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Raise Zombie:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["SummonedZombieInPast8Sec"]
+        },
+        {
+          "kind": "ifSkill",
+          "values": ["Raise Zombie"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5243,8 +4646,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "175",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Summoned Zombie in past 8 Seconds?",
       "name": "conditionSummonedZombieInPast8Sec",
@@ -5256,7 +4659,7 @@
         },
         {
           "kind": "ifSkill",
-          "values": ["raise zombie"]
+          "values": ["Raise Zombie"]
         }
       ],
       "zero_applies": false
@@ -5282,7 +4685,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "176",
       "implies": [],
       "kind": "check",
       "label": "Are you animating Lingering Blades?",
@@ -5296,6 +4698,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Rising Tempest:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Rising Tempest"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5318,7 +4730,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "178",
       "implies": [],
       "kind": "check",
       "label": "Lightning Skill used Recently:",
@@ -5353,7 +4764,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "179",
       "implies": [],
       "kind": "check",
       "label": "Cold Skill used Recently:",
@@ -5388,7 +4798,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "180",
       "implies": [],
       "kind": "check",
       "label": "Fire Skill used Recently:",
@@ -5401,6 +4810,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Scavenged Plating:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Scavenged Plating"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5427,7 +4846,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "182",
       "implies": [],
       "kind": "count",
       "label": "# of Scavenged Plating Stacks:",
@@ -5440,6 +4858,17 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Shrapnel Ballista:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Shrapnel Ballista"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5475,8 +4904,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "184",
       "implies": [],
+      "include_transfigured": true,
       "kind": "count",
       "label": "# of Shotgunning Projectiles:",
       "name": "ShrapnelBallistaProjectileOverlap",
@@ -5485,10 +4914,20 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Shrapnel Ballista"]
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Sigil of Power:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Sigil of Power"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5515,7 +4954,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "186",
       "implies": [],
       "kind": "countAllowZero",
       "label": "Stages:",
@@ -5529,6 +4967,16 @@
         }
       ],
       "zero_applies": true
+    },
+    {
+      "label": "Siphoning Trap:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Siphoning Trap"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5574,7 +5022,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "188",
       "implies": [],
       "kind": "count",
       "label": "# of Enemies affected:",
@@ -5588,6 +5035,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Spearfield:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Spearfield"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5610,7 +5067,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "190",
       "implies": [],
       "kind": "check",
       "label": "Spear older than 0.5s?",
@@ -5623,6 +5079,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Spectral Wolf:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Spectral Wolf"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5650,7 +5116,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "192",
       "implies": [],
       "kind": "count",
       "label": "# of Active Spectral Wolves:",
@@ -5664,6 +5129,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Spiraling Conspiracy:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Spiraling Conspiracy"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5691,7 +5166,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "194",
       "implies": [],
       "kind": "count",
       "label": "# of Active Mist Ravens:",
@@ -5705,6 +5179,23 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Stance Skills:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Blood and Sand",
+            "Flesh and Stone",
+            "Lacerate",
+            "Bladestorm",
+            "Perforate",
+            "Perforate of Duality"
+          ]
+        }
+      ]
     },
     {
       "choices": [
@@ -5738,7 +5229,6 @@
       "effects": [],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "196",
       "implies": [],
       "kind": "list",
       "label": "Stance:",
@@ -5780,7 +5270,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "197",
       "implies": [],
       "kind": "check",
       "label": "Changed Stance recently?",
@@ -5793,6 +5282,21 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Steel Skills:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": [
+            "Splitting Steel of Ammunition",
+            "Shattering Steel of Ammunition",
+            "Lancing Steel",
+            "Shrapnel Ballista of Steel"
+          ]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5820,7 +5324,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "199",
       "implies": [],
       "kind": "count",
       "label": "Steel Shards consumed:",
@@ -5864,7 +5367,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "200",
       "implies": [],
       "kind": "count",
       "label": "Steel Wards:",
@@ -5878,6 +5380,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Storm Rain:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Storm Rain"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5912,7 +5424,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "202",
       "implies": [],
       "kind": "count",
       "label": "# of Overlapping Beams:",
@@ -5925,6 +5436,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Storm Rain of the Conduit:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Storm Rain of the Conduit"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -5959,7 +5480,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "204",
       "implies": [],
       "kind": "count",
       "label": "# of Active Arrows:",
@@ -5972,6 +5492,17 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Summon Companion:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkillFlag",
+          "values": ["summonBeast"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6009,8 +5540,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "206",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Enable buffs:",
       "name": "summonCompanionEnableBuffs",
@@ -6060,8 +5591,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "207",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Enable curses:",
       "name": "summonCompanionEnableCurses",
@@ -6074,6 +5605,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Summon Elemental Relic:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Elemental Relic"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6110,7 +5651,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "209",
       "implies": [],
       "kind": "check",
       "label": "Enable Anger Aura:",
@@ -6159,7 +5699,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "210",
       "implies": [],
       "kind": "check",
       "label": "Enable Hatred Aura:",
@@ -6208,7 +5747,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "211",
       "implies": [],
       "kind": "check",
       "label": "Enable Wrath Aura:",
@@ -6221,6 +5759,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Summon Holy Relic:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Holy Relic"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6243,7 +5791,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "213",
       "implies": [],
       "kind": "check",
       "label": "Enable Holy Relic's Boon Aura:",
@@ -6256,6 +5803,17 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Summon Lightning Golem:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Lightning Golem"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6286,8 +5844,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "215",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Enable Wrath Aura:",
       "name": "summonLightningGolemEnableWrath",
@@ -6295,10 +5853,21 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Summon Lightning Golem"]
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Summon Reaper:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Summon Reaper"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6329,8 +5898,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "217",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Reaper Consumed recently?",
       "name": "summonReaperConsumeRecently",
@@ -6338,10 +5907,20 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Summon Reaper"]
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Thirst for Blood:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Thirst for Blood"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6368,7 +5947,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "219",
       "implies": [],
       "kind": "count",
       "label": "# of Nearby Bleeding Enemies:",
@@ -6381,6 +5959,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Tornado Shot:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Tornado Shot"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6415,7 +6003,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "221",
       "implies": [],
       "kind": "count",
       "label": "% chance for second proj to hit:",
@@ -6429,6 +6016,17 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Toxic Rain:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Toxic Rain"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6464,8 +6062,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "223",
       "implies": [],
+      "include_transfigured": true,
       "kind": "count",
       "label": "# of Overlapping Pods:",
       "name": "toxicRainPodOverlap",
@@ -6474,10 +6072,20 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Toxic Rain"]
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Trauma:",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["HasTrauma"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6509,7 +6117,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "225",
       "implies": [],
       "kind": "count",
       "label": "# of Trauma Stacks:",
@@ -6522,6 +6129,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Trinity:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Trinity"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6549,7 +6166,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "227",
       "implies": [],
       "kind": "count",
       "label": "Total Resonance Count:",
@@ -6563,6 +6179,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Twister:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Twister"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6585,7 +6211,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "229",
       "implies": [],
       "kind": "check",
       "label": "Twister gained Cold Element:",
@@ -6621,7 +6246,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "230",
       "implies": [],
       "kind": "check",
       "label": "Twister gained Fire Element:",
@@ -6657,7 +6281,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "231",
       "implies": [],
       "kind": "check",
       "label": "Twister gained Lightning Element:",
@@ -6671,6 +6294,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Unhinge:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Unhinge"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6693,7 +6326,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "233",
       "implies": [],
       "kind": "check",
       "label": "Are you Insane?",
@@ -6776,7 +6408,6 @@
       "effects": [],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "234",
       "implies": [],
       "kind": "list",
       "label": "Acolyte's Unravelling:",
@@ -6790,6 +6421,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Vigilant Strike:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Vigilant Strike"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6818,7 +6459,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "236",
       "implies": [],
       "kind": "check",
       "label": "Bypass CD?",
@@ -6831,6 +6471,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Voltaxic Burst:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Voltaxic Burst"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6857,7 +6507,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "238",
       "implies": [],
       "kind": "count",
       "label": "# of Casts currently waiting:",
@@ -6870,6 +6519,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Vortex:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Vortex of Projection"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6897,7 +6556,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "240",
       "implies": [],
       "kind": "check",
       "label": "Cast on Frostbolt?",
@@ -6910,6 +6568,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Meta Skills:",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifSkillType",
+          "values": ["Meta"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -6936,7 +6604,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "242",
       "implies": [],
       "kind": "count",
       "label": "Monster Power:",
@@ -6977,7 +6644,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "243",
       "implies": [],
       "kind": "float",
       "label": "Charm Charges used per second:",
@@ -6990,6 +6656,16 @@
         }
       ],
       "zero_applies": true
+    },
+    {
+      "label": "Warcry Skills:",
+      "show_all": "everywhere",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["UsesWarcryPower"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -7016,7 +6692,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "245",
       "implies": [],
       "kind": "count",
       "label": "Warcry Power:",
@@ -7030,6 +6705,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Whirlwind Stages:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Whirlwind Lance", "Whirling Slash"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -7087,7 +6772,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "247",
       "implies": [],
       "kind": "count",
       "label": "# of Whirlwind Stages:",
@@ -7100,6 +6784,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Whirlwind Buffs:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Whirlwind Lance", "Whirling Slash"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -7147,7 +6841,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "249",
       "implies": [],
       "kind": "check",
       "label": "Whirlwind gained Cold Element:",
@@ -7208,7 +6901,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "250",
       "implies": [],
       "kind": "check",
       "label": "Whirlwind gained Fire Element:",
@@ -7269,7 +6961,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "251",
       "implies": [],
       "kind": "check",
       "label": "Whirlwind gained Lightning Element:",
@@ -7283,6 +6974,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Wind Dancer:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Wind Dancer"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -7309,7 +7010,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "253",
       "implies": [],
       "kind": "countAllowZero",
       "label": "# of Wind Dancer Stacks:",
@@ -7349,7 +7049,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "254",
       "implies": [],
       "kind": "check",
       "label": "Is the skill Empowered?",
@@ -7395,7 +7094,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "255",
       "implies": [],
       "kind": "count",
       "label": "% Wave of Conviction duration expired:",
@@ -7435,8 +7133,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "256",
       "implies": [],
+      "include_transfigured": true,
       "kind": "check",
       "label": "Absolution: Count skill damage once",
       "name": "absolutionSkillDamageCountedOnce",
@@ -7445,10 +7143,20 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Absolution"]
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Molten Shell:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Molten Shell"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -7483,7 +7191,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "258",
       "implies": [],
       "kind": "count",
       "label": "Damage mitigated:",
@@ -7497,6 +7204,16 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "label": "Vaal Molten Shell:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Vaal Molten Shell"]
+        }
+      ]
     },
     {
       "choices": [],
@@ -7531,7 +7248,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "260",
       "implies": [],
       "kind": "count",
       "label": "Damage mitigated:",
@@ -7545,6 +7261,17 @@
         }
       ],
       "zero_applies": false
+    },
+    {
+      "include_transfigured": true,
+      "label": "Multi-part area skills:",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Seismic Trap", "Lightning Spire Trap", "Explosive Trap"]
+        }
+      ]
     },
     {
       "choices": [
@@ -7637,8 +7364,8 @@
       "effects": [],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "262",
       "implies": [],
+      "include_transfigured": true,
       "kind": "list",
       "label": "Enemy size preset:",
       "name": "enemySizePreset",
@@ -7647,7 +7374,7 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Seismic Trap", "Lightning Spire Trap", "Explosive Trap"]
         }
       ],
       "zero_applies": false
@@ -7678,8 +7405,8 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "263",
       "implies": [],
+      "include_transfigured": true,
       "kind": "countAllowZero",
       "label": "Enemy radius:",
       "name": "enemyRadius",
@@ -7688,7 +7415,7 @@
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": []
+          "values": ["Seismic Trap", "Lightning Spire Trap", "Explosive Trap"]
         }
       ],
       "zero_applies": true
@@ -7718,7 +7445,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "264",
       "implies": [],
       "kind": "countAllowZero",
       "label": "Total Spectre Life override:",
@@ -7758,7 +7484,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "265",
       "implies": [],
       "kind": "countAllowZero",
       "label": "Total Totem Life:",
@@ -7802,7 +7527,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "266",
       "implies": [],
       "kind": "countAllowZero",
       "label": "Total life pool of Sentinel of Radiance",
@@ -7841,7 +7565,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "267",
       "implies": [],
       "kind": "countAllowZero",
       "label": "Total Vaal Rejuvenation Totem Life:",
@@ -7885,7 +7608,6 @@
       ],
       "has_apply": true,
       "hide_if_invalid": false,
-      "id": "268",
       "implies": [],
       "kind": "countAllowZero",
       "label": "Total Companion Life override:",

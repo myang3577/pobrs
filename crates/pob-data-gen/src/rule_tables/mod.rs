@@ -16,12 +16,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Number, Value, json};
 
 use crate::assets::export::replace_file_atomic;
 use crate::extract::cli::parse_game;
 use crate::extract::pins::{game_pin, parse_pins};
+use crate::game_data::GemDef;
 
 /// The folder of the rule tables of `game` in `data_src`.
 fn game_dir(data_src: &Path, game: Game) -> PathBuf {
@@ -82,7 +84,12 @@ fn merge_rule_tables(
 ) -> Result<Value, String> {
     let dir = game_dir(data_src, game);
     let mut bundle = read_object(data_path)?;
-    let config_options = config_options::read(&dir)?;
+    let gems = bundle
+        .get("gems")
+        .map(Vec::<GemDef>::deserialize)
+        .ok_or_else(|| format!("{} has no gems", data_path.display()))?
+        .map_err(|err| format!("invalid gems in {}: {err}", data_path.display()))?;
+    let config_options = config_options::read(&dir, &gems)?;
     let summary = json!({ "config_sections": config_options.len() });
     bundle.insert("config_options".to_owned(), Value::Array(config_options));
     let abyss_notable_names = match game {
