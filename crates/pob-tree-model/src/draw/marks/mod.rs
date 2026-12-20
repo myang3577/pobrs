@@ -1,15 +1,13 @@
 //! The marks of the build, the search, and the pointer: annotations, power rings, spec
-//! comparison, refunds, search matches, the power focus, and ascendancy labels.
+//! comparison, refunds, search matches, and the power focus.
 
 mod annotations;
-mod labels;
 mod power;
 mod refund;
 #[cfg(test)]
 mod tests;
 
 pub(super) use self::annotations::{push_annotations, push_hover_annotations};
-pub(super) use self::labels::push_ascendancy_labels;
 pub(super) use self::power::{push_matches, push_power_focus, push_power_rings};
 pub(super) use self::refund::{push_refund, push_spec_compare};
 use super::frame::Frame;
