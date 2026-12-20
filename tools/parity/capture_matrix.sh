@@ -5,8 +5,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source-path=SCRIPTDIR/../data-gen
-source "$SCRIPT_DIR/../data-gen/pins.sh"
+# shellcheck source-path=SCRIPTDIR
+source "$SCRIPT_DIR/upstream.sh"
 IMAGE="pobrs-lua-parity:latest"
 
 if [[ $# -lt 4 ]]; then
@@ -26,6 +26,7 @@ if [[ ! -d "$GAME_DIR/builds" ]]; then
 fi
 
 check_pinned_checkout "$GAME" "$POB_REPO"
+ensure_parity_image "$IMAGE" "$POB_REPO"
 mkdir -p "$GAME_DIR"/{base-golden,cases,golden,no-effect}
 
 docker run --rm \

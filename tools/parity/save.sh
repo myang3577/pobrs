@@ -3,8 +3,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source-path=SCRIPTDIR/../data-gen
-source "$SCRIPT_DIR/../data-gen/pins.sh"
+# shellcheck source-path=SCRIPTDIR
+source "$SCRIPT_DIR/upstream.sh"
 IMAGE="pobrs-lua-parity:latest"
 
 if [[ $# -ne 4 || ! "$1" =~ ^(poe1|poe2)$ ]]; then
@@ -18,6 +18,7 @@ mkdir -p "$4"
 OUT_DIR="$(cd "$4" && pwd)"
 
 check_pinned_checkout "$GAME" "$POB_REPO"
+ensure_parity_image "$IMAGE" "$POB_REPO"
 
 docker run --rm \
   --network none \
