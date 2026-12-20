@@ -5,17 +5,19 @@
 use std::rc::Rc;
 
 use gpui::{
-    ClickEvent, Context, Div, IntoElement, MouseButton, SharedString, Window, div, prelude::*, px,
+    App, ClickEvent, Context, Div, IntoElement, MouseButton, SharedString, Window, div, prelude::*,
+    px,
 };
 use pob_build::{SidebarBlocks, SidebarRow};
 use pob_core::Game;
 use pob_session::BuildView;
-use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
+use rubigo::{ContextMenu, ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
 
 use super::SidebarPanel;
 use super::skill_messages::{render_disable_reason, render_skill_messages};
 use crate::header::game_metadata::game_label;
 use crate::widgets::colors;
+use crate::widgets::context_menu::{object_menu, stat_menu};
 use crate::widgets::toggle_button::ToggleButton;
 
 impl SidebarPanel {
@@ -202,8 +204,12 @@ impl SidebarPanel {
                 )
             });
 
+        let menu_value = row.text.clone();
+        let menu_key = breakdown_key.clone();
+        let mut menu_bounds = None;
         if let Some(key) = breakdown_key {
             let (tracked, row_bounds) = self.stat_focus.track(&key, item, cx);
+            menu_bounds = Some(Rc::clone(&row_bounds));
             let hover_bounds = Rc::clone(&row_bounds);
             let key_bounds = Rc::clone(&row_bounds);
             let (hover_key, key_key, debug_key) = (key.clone(), key.clone(), key.clone());
@@ -237,7 +243,7 @@ impl SidebarPanel {
                 }));
         }
 
-        item
+        with_stat_menu(row_id, item, menu_value, menu_key.zip(menu_bounds), cx)
     }
 
     /// Keeps a focus target for each row of `build` with a breakdown. The focus of a row shows its
@@ -297,4 +303,29 @@ fn actor_title(title: &'static str, theme: &Theme) -> impl IntoElement {
         .text_size(px(13.))
         .text_color(theme.colors.text)
         .child(title)
+}
+
+/// `item` with the menu of the stat row `row_id`: it shows the breakdown of `breakdown`, a key and
+/// the bounds of its row, and copies `value`.
+fn with_stat_menu(
+    row_id: usize,
+    item: impl IntoElement,
+    value: String,
+    breakdown: Option<(String, Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>)>,
+    cx: &Context<SidebarPanel>,
+) -> ContextMenu {
+    let view = cx.entity().downgrade();
+    object_menu(("stat-menu", row_id), item, move |_, _| {
+        let show = breakdown.clone().map(|(key, bounds)| {
+            let view = view.clone();
+            move |_: &mut Window, cx: &mut App| {
+                let _ = view.update(cx, |view, cx| {
+                    let top = bounds.get().top();
+                    view.breakdown
+                        .pin(key.clone(), top, cx, |v| &mut v.breakdown);
+                });
+            }
+        });
+        stat_menu(show, &value)
+    })
 }

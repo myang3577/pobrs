@@ -363,6 +363,7 @@ impl ItemSetManagerModal {
                 });
             }),
             activate: None,
+            copy: None,
             rename: Rc::new(move |window, cx| {
                 let _ = ren_v.update(cx, |this, cx| this.open_shared_rename(window, cx));
             }),

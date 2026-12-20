@@ -12,7 +12,7 @@ use gpui::{
 };
 use rubigo::{Theme, focus_ring};
 
-use super::breakdown::bounds_probe;
+use crate::widgets::breakdown::bounds_probe;
 
 /// The window bounds of an element, measured when it paints.
 pub(crate) type BoundsCell = Rc<Cell<Bounds<Pixels>>>;

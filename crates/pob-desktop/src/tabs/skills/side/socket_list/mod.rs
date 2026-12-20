@@ -1,7 +1,8 @@
-//! Socket Groups list with `New`/`Delete All`/`Delete` actions, click and right-click,
+//! Socket Groups list with `New`/`Delete All`/`Delete` actions, click and context menu,
 //! drag-and-drop reorder, keyboard navigation, and hover tooltips. Copy and Delete act on the
 //! hovered group, else the selected one.
 
+mod menu;
 mod render;
 
 use std::cell::Cell;
@@ -9,12 +10,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    Bounds, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, Pixels,
-    ScrollHandle, Subscription, Task, Window, px,
+    Bounds, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, Pixels, ScrollHandle,
+    Subscription, Task, Window, px,
 };
 use pob_build::GroupGemStates;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_session::views::skill_views::clipboard::format_skill_group;
 
 use crate::actions::in_text_control;
 use crate::session::SessionController;
@@ -27,8 +27,10 @@ pub(crate) enum SocketGroupsEvent {
     Select(usize),
     /// User clicked `New`.
     NewGroup,
-    /// User requested deleting socket group `index` (via button or Delete/Backspace key).
+    /// User requested deleting socket group `index` (via button, menu, or Delete/Backspace key).
     RequestDelete(usize),
+    /// User chose "Duplicate" in the menu of socket group `index`.
+    Duplicate(usize),
     /// User clicked `Delete All`.
     RequestDeleteAll,
     /// User reordered group `from` to `to` via drag-and-drop.
@@ -178,21 +180,10 @@ impl SocketGroupsList {
         self.hovered_index.or(self.selected_index)
     }
 
-    /// Copies the hovered group, else the selected one, as upstream "Copy" (Mod+C). A group that
-    /// an item grants has no copy.
+    /// Copies the hovered group, else the selected one, as upstream "Copy" (Mod+C).
     pub(crate) fn copy_group(&self, cx: &mut Context<Self>) {
-        let Some(index) = self.target_index() else {
-            return;
-        };
-        let text = self
-            .session
-            .read(cx)
-            .build()
-            .and_then(|b| b.skills.get(index))
-            .filter(|group| group.source.is_none())
-            .map(format_skill_group);
-        if let Some(text) = text {
-            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        if let Some(index) = self.target_index() {
+            self.copy_group_at(index, cx);
         }
     }
 

@@ -5,9 +5,8 @@ use rubigo::Theme;
 
 const TIPS: &[&str] = &[
     "- You can copy/paste socket groups using Ctrl+C and Ctrl+V.",
-    "- Ctrl + Click to enable/disable socket groups.",
-    "- Ctrl + Right click to include/exclude in FullDPS calculations.",
-    "- Right click to set as the Main skill group.",
+    "- Right click a socket group to set it as the Main skill group, to enable or disable it,",
+    "  or to include it in FullDPS calculations.",
 ];
 
 /// Renders the upstream Skills tab Usage Tips block.

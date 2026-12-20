@@ -108,6 +108,20 @@ impl<'a> CompareTest<'a> {
         }
     }
 
+    /// Right-clicks the start of the element with the debug selector `selector`, then presses
+    /// `keys` in its menu.
+    pub(super) fn choose_in_menu(&mut self, selector: &str, keys: &str) {
+        let bounds = self.bounds(selector);
+        assert!(bounds.is_some(), "{selector} shows");
+        if let Some(bounds) = bounds {
+            let at = gpui::point(bounds.left() + gpui::px(8.), bounds.center().y);
+            self.cx
+                .simulate_mouse_down(at, gpui::MouseButton::Right, Modifiers::none());
+        }
+        self.cx.simulate_keystrokes(keys);
+        self.cx.run_until_parked();
+    }
+
     /// Moves the focus to `handle`, an element that the keyboard reaches.
     pub(super) fn focus(&mut self, handle: Option<FocusHandle>) {
         assert!(handle.is_some(), "the element takes the focus");

@@ -30,11 +30,16 @@ pub(crate) fn track_activation(window: &Window, cx: &mut App) {
     ));
 }
 
+/// Whether the Ctrl key is down in the active window.
+#[must_use]
+pub(crate) fn control_held(cx: &App) -> bool {
+    cx.try_global::<ControlKey>().is_some_and(|key| key.0)
+}
+
 /// The button and modifiers that the user used: a Right button without Ctrl while the Ctrl key is
 /// down is a Ctrl+Left click.
 fn user_button(button: MouseButton, modifiers: Modifiers, cx: &App) -> (MouseButton, Modifiers) {
-    let control_key = cx.try_global::<ControlKey>().is_some_and(|key| key.0);
-    if button == MouseButton::Right && !modifiers.control && control_key {
+    if button == MouseButton::Right && !modifiers.control && control_held(cx) {
         let modifiers = Modifiers {
             control: true,
             ..modifiers
