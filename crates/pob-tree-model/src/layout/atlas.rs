@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use pob_core::Game;
 use pob_data_gen::tree::atlas::AtlasTreeData;
-use pob_data_gen::tree::{TreeGroup, TreeNode, node_position, orbit_radius};
+use pob_data_gen::tree::{TreeGroup, TreeNode, node_position};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::backgrounds::group_backgrounds;
@@ -66,15 +66,23 @@ fn shown_nodes(tree: &AtlasTreeData) -> Vec<(&TreeNode, Point)> {
         .collect()
 }
 
-/// The arc of the edge between `first` and `second`: the connection of the export when it has
-/// one (straight for orbit 0), else the orbit of the two nodes when they share one.
-fn atlas_arc(tree: &AtlasTreeData, first: &TreeNode, second: &TreeNode) -> Option<OrbitArc> {
+/// The arc of the edge between `first` (at `from`) and `second`: around the center of the
+/// connection of the export when it has one (straight for orbit 0), else along the orbit of the
+/// two nodes when they share one.
+fn atlas_arc(
+    tree: &AtlasTreeData,
+    (first, from): (&TreeNode, Point),
+    second: &TreeNode,
+) -> Option<OrbitArc> {
     match tree.connection(first.id, second.id) {
         Some(connection) => {
             let [x, y] = connection.center?;
+            let center = Point::new(x, y);
+            // The `orbit` of an export connection is one below the orbit that its arc follows,
+            // so the radius comes from the center and the nodes.
             Some(OrbitArc {
-                center: Point::new(x, y),
-                radius: orbit_radius(Game::Poe1, connection.orbit),
+                center,
+                radius: from.distance(center),
             })
         }
         None => shared_orbit_arc(&tree.tree, first, second),
@@ -83,13 +91,15 @@ fn atlas_arc(tree: &AtlasTreeData, first: &TreeNode, second: &TreeNode) -> Optio
 
 /// The edges between shown nodes, sorted by their ends, each pair once. The link of a gateway
 /// pair is left out: it crosses the whole tree.
-fn atlas_edges(tree: &AtlasTreeData, shown: &FxHashSet<u32>) -> Vec<Edge> {
-    let keep =
-        |a, b| shown.contains(&a) && shown.contains(&b) && tree.gateway_partner(a) != Some(b);
+fn atlas_edges(tree: &AtlasTreeData, shown: &FxHashMap<u32, Point>) -> Vec<Edge> {
+    let keep = |a, b| {
+        shown.contains_key(&a) && shown.contains_key(&b) && tree.gateway_partner(a) != Some(b)
+    };
     linked_pairs(&tree.tree, keep)
         .into_iter()
         .filter_map(|(from, to)| {
-            let arc = atlas_arc(tree, tree.tree.node(from)?, tree.tree.node(to)?);
+            let first = (tree.tree.node(from)?, *shown.get(&from)?);
+            let arc = atlas_arc(tree, first, tree.tree.node(to)?);
             Some(Edge { from, to, arc })
         })
         .collect()
@@ -101,7 +111,8 @@ impl TreeGraph {
     #[must_use]
     pub fn from_atlas(tree: &AtlasTreeData) -> Self {
         let shown = shown_nodes(tree);
-        let ids: FxHashSet<u32> = shown.iter().map(|(node, _)| node.id).collect();
+        let positions: FxHashMap<u32, Point> =
+            shown.iter().map(|&(node, at)| (node.id, at)).collect();
         let visible_groups: FxHashSet<u32> =
             shown.iter().filter_map(|(node, _)| node.group_id).collect();
         let nodes: Vec<GraphNode> = shown
@@ -119,8 +130,8 @@ impl TreeGraph {
                 .iter()
                 .map(|pair| (pair.from, pair.to))
                 .collect(),
-            decorative: ids
-                .iter()
+            decorative: positions
+                .keys()
                 .copied()
                 .filter(|&id| tree.is_decorative_mastery(id))
                 .collect(),
@@ -135,6 +146,11 @@ impl TreeGraph {
             atlas: Some(atlas),
             ..TreeArtLayout::default()
         };
-        Self::with_parts(Game::Poe1, nodes, atlas_edges(tree, &ids), Arc::new(art))
+        Self::with_parts(
+            Game::Poe1,
+            nodes,
+            atlas_edges(tree, &positions),
+            Arc::new(art),
+        )
     }
 }

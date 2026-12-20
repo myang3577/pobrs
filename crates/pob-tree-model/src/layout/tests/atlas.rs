@@ -1,6 +1,7 @@
 //! Tests of the graph of the committed `PoE` 1 Atlas tree.
 
 use pob_core::Game;
+use pob_data_gen::tree::orbit_radii;
 
 use super::TestResult;
 use crate::camera::Camera;
@@ -133,10 +134,10 @@ fn hits_a_gateway_as_far_out_as_a_keystone() -> TestResult {
 fn draws_arcs_along_the_connections_of_the_export() -> TestResult {
     let tree = atlas_tree()?;
     let graph = TreeGraph::from_atlas(tree);
-    // A connection with an orbit follows that orbit around the center of the export.
+    // A connection with orbit 2 follows orbit 3 around the center of the export.
     let arc = arc_of(&graph, 1481, 1733)?.ok_or("no arc")?;
     assert_eq!(arc.center, Point::new(-1530.47, -11_707.6));
-    assert!((arc.radius - 162.0).abs() < f64::EPSILON);
+    assert!((arc.radius - 335.0).abs() < 1.0);
     // Orbit 0 draws straight, though both nodes share orbit 2 of group 127.
     assert_eq!(arc_of(&graph, 43_387, 10_399)?, None);
     // Without a connection, nodes on one orbit follow it around their group.
@@ -160,5 +161,28 @@ fn moves_group_backgrounds_by_the_offsets_of_the_export() -> TestResult {
         .find(|background| background.image == "GroupBackgroundCleansingFire")
         .ok_or("no background of group 7")?;
     assert_eq!(fire.center, Point::new(-6003.69 + 3.0, -4146.12 - 14.0));
+    Ok(())
+}
+
+#[test]
+fn passes_each_export_arc_through_both_of_its_nodes() -> TestResult {
+    let tree = atlas_tree()?;
+    let graph = TreeGraph::from_atlas(tree);
+    for connection in tree.connections.iter().filter(|c| c.orbit > 0) {
+        let arc = arc_of(&graph, connection.from, connection.to)?.ok_or("no arc")?;
+        // Each arc follows an orbit of the tree.
+        assert!(
+            orbit_radii(Game::Poe1)
+                .iter()
+                .any(|r| (r - arc.radius).abs() < 1.0)
+        );
+        for id in [connection.from, connection.to] {
+            let at = graph.node(id).ok_or("no node")?.position;
+            assert!(
+                (at.distance(arc.center) - arc.radius).abs() < 1.0,
+                "{id} is off its arc"
+            );
+        }
+    }
     Ok(())
 }
