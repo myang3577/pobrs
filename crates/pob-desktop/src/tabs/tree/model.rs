@@ -7,6 +7,7 @@ use pob_data_gen::game_data::JewelRadiusDef;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_session::views::override_views::NodeOverrideView;
 use pob_session::views::tree::nodes::{AttributeOptionView, TreeNodeView};
+pub(crate) use pob_session::views::tree::paths::cluster_node;
 use pob_session::views::tree::paths::{BuildPaths, PathSources};
 use pob_session::views::tree::{TattooView, TreeNodeViews, tree_node_views};
 use pob_session::{BuildSession, BuildView, SessionError};
@@ -140,6 +141,7 @@ impl TreeData {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct OverlayMarks {
     pub(crate) spec_compare: Option<SpecCompare>,
+    pub(crate) compare_only_nodes: FxHashMap<u32, TreeNodeView>,
     pub(crate) power: Vec<(u32, Rgba)>,
     pub(crate) focused: Option<u32>,
     pub(crate) matches: Vec<u32>,
@@ -157,6 +159,8 @@ pub(crate) struct BuildTree {
     pub(crate) marks: Arc<BuildMarks>,
     /// The tooltip views of the mounted cluster jewel nodes, by node id.
     pub(crate) cluster_nodes: FxHashMap<u32, TreeNodeView>,
+    /// The tooltip views of compare-only nodes outside the active graph, by node id.
+    pub(crate) compare_only_nodes: FxHashMap<u32, TreeNodeView>,
     /// Active node overrides (tattoos, runegrafts, attributes, variants) by node id.
     pub(crate) overrides: FxHashMap<u32, NodeOverrideView>,
 }
@@ -171,6 +175,7 @@ impl BuildTree {
                 base_marks: BuildMarks::default(),
                 marks: Arc::default(),
                 cluster_nodes: FxHashMap::default(),
+                compare_only_nodes: FxHashMap::default(),
                 overrides: FxHashMap::default(),
             };
         };
@@ -196,6 +201,7 @@ impl BuildTree {
                 .iter()
                 .map(|node| (node.id, node.clone()))
                 .collect(),
+            compare_only_nodes: FxHashMap::default(),
             overrides,
         }
     }
@@ -203,6 +209,8 @@ impl BuildTree {
     /// Recomputes `self.marks` from `self.base_marks` plus the active `overlay` tool marks.
     /// Returns `true` if `marks` changed.
     pub(crate) fn apply_overlay(&mut self, overlay: &OverlayMarks) -> bool {
+        self.compare_only_nodes
+            .clone_from(&overlay.compare_only_nodes);
         let mut next = self.base_marks.clone();
         next.spec_compare.clone_from(&overlay.spec_compare);
         next.power.clone_from(&overlay.power);

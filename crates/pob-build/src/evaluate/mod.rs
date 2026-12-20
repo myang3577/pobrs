@@ -230,6 +230,9 @@ pub struct NodeDiffPreview {
     pub node_id: u32,
     /// Whether the node would be allocated (`true`) or unallocated (`false`) after toggling.
     pub allocated: bool,
+    /// Whether the node is not tree-allocated and is granted by an item (anoint, instill, or
+    /// Forbidden jewel pair). When `true`, `deltas` show the stat change from removing it.
+    pub granted: bool,
     /// Non-zero changes across key headline stats.
     pub deltas: Vec<PreviewStatDelta>,
     /// Node IDs removed when unallocating `node_id` (empty on allocation).
@@ -257,6 +260,7 @@ pub(crate) fn diff_outputs(
     NodeDiffPreview {
         node_id,
         allocated,
+        granted: false,
         deltas: stat_deltas(display, before, after),
         removed_nodes,
     }
@@ -308,6 +312,20 @@ pub fn evaluate_build(
     game_data: &GameData,
 ) -> Result<UnifiedCalcOutput, BuildError> {
     evaluate_request(doc, game_data, &CalcRequest::default(), None).map(|(output, _)| output)
+}
+
+/// Calculates a build while excluding one item-granted passive node (anoint, instill, or
+/// Forbidden pair) to preview the stat changes from removing it.
+pub(crate) fn evaluate_build_without_granted(
+    doc: &BuildDocument,
+    game_data: &GameData,
+    node_id: u32,
+) -> Result<UnifiedCalcOutput, BuildError> {
+    let request = CalcRequest {
+        exclude_granted_node: Some(node_id),
+        ..CalcRequest::default()
+    };
+    evaluate_request(doc, game_data, &request, None).map(|(output, _)| output)
 }
 
 /// Calculates top-level and minion summary stats without per-hand tables or breakdowns, for batch

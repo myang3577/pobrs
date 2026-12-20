@@ -14,21 +14,37 @@ use super::paint;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::tiles::job::render_image;
 
-/// Side of the view, in pixels.
-const SIDE: f64 = 250.;
+/// Side of the default view, in pixels.
+const DEFAULT_SIDE: f64 = 250.;
 /// Pixels for each tree unit: the view shows about the large jewel radius around the socket.
 const SCALE: f64 = 0.1;
 /// Device pixels for each view pixel.
 const DEVICE: f32 = 2.;
 
 /// The last drawn view of a view `V`: its socket, build revision, and image.
-#[derive(Default)]
 pub(crate) struct SocketPreview {
+    side: f64,
     image: Option<(u32, u64, Arc<RenderImage>)>,
     task: Option<(u32, u64, Task<()>)>,
 }
 
+impl Default for SocketPreview {
+    fn default() -> Self {
+        Self::with_side(DEFAULT_SIDE)
+    }
+}
+
 impl SocketPreview {
+    /// A socket preview whose rendered image is `side` by `side` logical pixels.
+    #[must_use]
+    pub(crate) const fn with_side(side: f64) -> Self {
+        Self {
+            side,
+            image: None,
+            task: None,
+        }
+    }
+
     /// The view of the tree of `tree` around socket `node_id` at build `revision`. `None` until
     /// it is drawn, and without a loaded tree. `get` finds the preview in the view `V`.
     pub(crate) fn image<V: 'static>(
@@ -43,9 +59,14 @@ impl SocketPreview {
             && *node == node_id
             && *at == revision
         {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "The view side is a small positive constant."
+            )]
+            let side = px(self.side as f32);
             return Some(
                 img(Arc::clone(image))
-                    .size(px(250.))
+                    .size(side)
                     .flex_none()
                     .into_any_element(),
             );
@@ -84,6 +105,7 @@ impl SocketPreview {
         let Some(loaded) = tree.read(cx).tree.as_ref() else {
             return;
         };
+        let side = self.side;
         let data = Arc::clone(&loaded.data);
         let graph = Arc::clone(&loaded.build.graph);
         let marks = Arc::clone(&loaded.build.marks);
@@ -96,12 +118,12 @@ impl SocketPreview {
             let image = cx
                 .background_executor()
                 .spawn(async move {
-                    let size = Size::new(SIDE, SIDE);
+                    let viewport = Size::new(side, side);
                     let camera = Camera {
                         scale: SCALE,
                         offset: Point::new(0., 0.),
                     }
-                    .center_on(center, size);
+                    .center_on(center, viewport);
                     let pointer = PointerMarks {
                         hover: Some(node_id),
                         ..PointerMarks::default()
@@ -110,7 +132,7 @@ impl SocketPreview {
                         graph: &graph,
                         art: data.art.as_deref(),
                         camera,
-                        size,
+                        size: viewport,
                         build: &marks,
                         pointer: &pointer,
                         ring_clock: 0.,
@@ -121,7 +143,7 @@ impl SocketPreview {
                         clippy::cast_sign_loss,
                         reason = "The view side is a small positive constant."
                     )]
-                    let pixels = (SIDE as f32 * DEVICE) as u32;
+                    let pixels = (side as f32 * DEVICE) as u32;
                     let mut pixmap = Pixmap::new(pixels, pixels)?;
                     paint(
                         &mut pixmap.as_mut(),
