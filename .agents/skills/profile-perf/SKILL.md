@@ -45,7 +45,7 @@ Measure each development loop separately:
    - Inspect `target/cargo-timings/cargo-timing-*.html` (`UNIT_DATA`) for the slowest crates on the
      critical path.
 2. **Test and lint loops**:
-   - `cargo test --workspace --locked` (cold debug vs. warm incremental).
+   - `task test:workspace` (nextest; cold debug vs. warm incremental).
    - `task lint` (`repoctl check`) — note slowest static checks (`clippy`, `jscpd`, `cargo-deny`,
      `structlint`).
 

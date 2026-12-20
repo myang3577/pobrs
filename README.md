@@ -112,7 +112,7 @@ From repo root:
 task install    # fetch Cargo dependencies and install the staged pre-commit hook
 task build      # build the release binary
 task package    # build the desktop release package for the current platform
-task test       # run Rust workspace tests
+task test       # run Rust workspace tests (nextest), doc tests, and the parity check
 task parity     # compare the engines with upstream on the parity corpus
 task lint       # repoctl checks
 task format     # repoctl fixes
@@ -123,8 +123,11 @@ task clean      # remove build artifacts
 ## CI overview
 
 - CI: `.github/workflows/ci.yml`
-  - `Check and test` runs `repoctl check` and `task test` on macOS. It runs `task build` on pushes
-    to `main` and on manual runs.
+  - `Lint` runs `repoctl check` on macOS.
+  - `Test (1/2)` and `Test (2/2)` run on macOS in parallel. Each runs half of the workspace tests
+    with nextest (`--partition count:N/2`) and the nextest `ci` profile of `.config/nextest.toml`.
+    `Test (1/2)` runs `task test`, so it also runs the doc tests and the parity check.
+  - Only runs on `main` save the Cargo caches. Each job and each test shard has its own cache.
   - `Clippy on Windows` runs `cargo clippy` on the whole workspace on Windows, so Windows-only
     code is checked before release. It runs no tests.
 - Release: `.github/workflows/release.yml`

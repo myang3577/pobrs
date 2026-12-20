@@ -250,10 +250,21 @@ tasks:
       - repoctl check
 
   test:
-    desc: Run Rust workspace tests, then the parity check
+    desc: Run the Rust workspace tests and doc tests, then the parity check
     cmds:
-      - cargo test --workspace --locked
+      - task: test:workspace
+      - task: test:doc
       - ./tools/parity/check.sh optional
+
+  test:workspace:
+    desc: Run the Rust workspace tests with nextest (give nextest options after --)
+    cmds:
+      - cargo nextest run --workspace --locked {{.CLI_ARGS}}
+
+  test:doc:
+    desc: Run the Rust doc tests, which nextest does not run
+    cmds:
+      - cargo test --doc --workspace --locked
 
   parity:
     desc: Compare the engines with upstream on the parity corpus and its ledger of known gaps
