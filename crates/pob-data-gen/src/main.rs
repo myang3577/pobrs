@@ -256,6 +256,58 @@ fn run_export_item_art(
     write_json(val, out)
 }
 
+const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.json> | \
+    export-tree <poe1|poe2> <version> <pins.toml> <data-src> <input.json> \
+    <out.json> [<poe2-install>] | inspect-tree <tree.json> | inspect-game-data \
+    <game-data.json> | inspect-constants <constants.json> | inspect-display \
+    <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
+    <out.json> | merge-bases <game-data.json> <bases.json> | merge-extracted-bases \
+    <poe1|poe2> <pins.toml> <install> <game-data.json> | merge-extracted-runes \
+    poe2 <pins.toml> <install> <game-data.json> | merge-minions <poe1|poe2> \
+    <pins.toml> <install> <data-src> <game-data.json> | merge-boss-skills \
+    <poe1|poe2> <pins.toml> <install> <data-src> <game-data.json> | \
+    merge-extracted-tables <poe1|poe2> \
+    <pins.toml> <install> <game-data.json> | build-uniques <poe1|poe2> <data-src> \
+    <pins.toml> <install> <tree.json> <mods.json> <extracted-dir> <game-data.json> | \
+    export-assets <poe1|poe2> <pob-src> <raw-assets.json> <out-assets-dir> \
+    <Content.ggpk or Steam folder> <client-build> \
+    [<tree-version>=<ggg-tree-export>...] | export-item-art <poe1|poe2> \
+    <Content.ggpk or Steam folder> <client-build> <out-items-dir> | export-bases \
+    <poe1|poe2> <install> <client-build> <out-bases.json> | data-parity \
+    <poe1|poe2> <install> <client-build> <upstream-bases.json> <ledger-dir> \
+    <repo-root> | export-mods <poe1|poe2> <install> <client-build> \
+    <out-mods.json> | prepare-extracted-mods <poe1|poe2> <pins.toml> <install> \
+    <out-mods.json> | data-parity-mods <poe1|poe2> <extracted.json> \
+    <upstream.json> <ledger-dir> <repo-root> | data-parity-costs <poe1|poe2> \
+    <install> <client-build> <upstream-costs.json> <ledger-dir> <repo-root> | \
+    data-parity-flavour-text <poe1|poe2> <install> <client-build> \
+    <upstream-flavour-text.json> <ledger-dir> <repo-root> | \
+    prepare-extracted-essence <poe1|poe2> <pins.toml> <install> <out.json> | \
+    data-parity-essence <poe1|poe2> <install> <client-build> \
+    <upstream-essence.json> <ledger-dir> <repo-root> | \
+    prepare-extracted-liquid-emotions <poe1|poe2> <pins.toml> <install> <out.json> | \
+    data-parity-liquid-emotions <poe1|poe2> <install> <client-build> \
+    <upstream-liquid-emotions.json> <ledger-dir> <repo-root> | \
+    data-parity-stat-descriptions <poe1|poe2> <install> <client-build> \
+    <upstream.json> <ledger-dir> <repo-root> | data-parity-minions <poe1|poe2> \
+    <install> <client-build> <data-src> <upstream.json> <ledger-dir> <repo-root> | \
+    export-skills <poe1|poe2> <install> <client-build> <data-src> <out.json> | \
+    prepare-extracted-skills <poe1|poe2> <pins.toml> <install> <data-src> <out-dir> | \
+    data-parity-boss-skills poe1 <install> <client-build> <data-src> <upstream.json> \
+    <ledger-dir> <repo-root> | \
+    data-parity-<enchantments|cluster-jewels|crucible|tattoos|legion> <poe1|poe2> \
+    <install> <client-build> <upstream.json> <ledger-dir> <repo-root> | export-legion \
+    <poe1|poe2> <Content.ggpk or Steam folder> <client-build> <out-legion.json> | export-timeless \
+    <Content.ggpk or Steam folder> <client-build> <data.json> <legion.json> <game-data.json> \
+    <out-timeless-dir> <out-index.json> | check-timeless <Content.ggpk or Steam folder> \
+    <client-build> <data.json> <legion.json> <committed-timeless-dir> \
+    <committed-game-data.json> <scratch-dir> | export-display <poe1|poe2> \
+    <pins.toml> <data-src> <out.json> | export-constants <poe1|poe2> <pins.toml> \
+    <Content.ggpk or Steam folder> <data-src> <out.json> | merge-rule-tables \
+    <poe1|poe2> <data-src> <mods.json> <misc.json> <game-data.json> | \
+    merge-item-affixes <poe1|poe2> <data-src> <mods.json> <extracted-dir> \
+    <game-data.json> | merge-melee-skills <extracted-dir> <game-data.json>";
+
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
     if let Some(result) = pob_data_gen::extract::cli::dispatch_extract_cli(args) {
         let (summary, failure) = result?;
@@ -303,57 +355,7 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, game, install, client_build, out_dir] if cmd == "export-item-art" => {
             run_export_item_art([game, install, client_build, out_dir], out)
         }
-        _ => Err(
-            "usage: pob-data-gen compare-json <expected.json> <actual.json> | \
-                  export-tree <poe1|poe2> <version> <pins.toml> <data-src> <input.json> \
-                  <out.json> [<poe2-install>] | inspect-tree <tree.json> | inspect-game-data \
-                  <game-data.json> | inspect-constants <constants.json> | inspect-display \
-                  <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
-                  <out.json> | merge-bases <game-data.json> <bases.json> | merge-extracted-bases \
-                  <poe1|poe2> <pins.toml> <install> <game-data.json> | merge-extracted-runes \
-                  poe2 <pins.toml> <install> <game-data.json> | merge-minions <poe1|poe2> \
-                  <pins.toml> <install> <data-src> <game-data.json> | merge-boss-skills \
-                  <poe1|poe2> <pins.toml> <install> <data-src> <game-data.json> | \
-                  merge-extracted-tables <poe1|poe2> \
-                  <pins.toml> <install> <game-data.json> | build-uniques <poe1|poe2> <data-src> \
-                  <pins.toml> <install> <tree.json> <mods.json> <extracted-dir> <game-data.json> | \
-                  export-assets <poe1|poe2> <pob-src> <raw-assets.json> <out-assets-dir> \
-                  <Content.ggpk or Steam folder> <client-build> \
-                  [<tree-version>=<ggg-tree-export>...] | export-item-art <poe1|poe2> \
-                  <Content.ggpk or Steam folder> <client-build> <out-items-dir> | export-bases \
-                  <poe1|poe2> <install> <client-build> <out-bases.json> | data-parity \
-                  <poe1|poe2> <install> <client-build> <upstream-bases.json> <ledger-dir> \
-                  <repo-root> | export-mods <poe1|poe2> <install> <client-build> \
-                  <out-mods.json> | prepare-extracted-mods <poe1|poe2> <pins.toml> <install> \
-                  <out-mods.json> | data-parity-mods <poe1|poe2> <extracted.json> \
-                  <upstream.json> <ledger-dir> <repo-root> | data-parity-costs <poe1|poe2> \
-                  <install> <client-build> <upstream-costs.json> <ledger-dir> <repo-root> | \
-                  data-parity-flavour-text <poe1|poe2> <install> <client-build> \
-                  <upstream-flavour-text.json> <ledger-dir> <repo-root> | \
-                  prepare-extracted-essence <poe1|poe2> <pins.toml> <install> <out.json> | \
-                  data-parity-essence <poe1|poe2> <install> <client-build> \
-                  <upstream-essence.json> <ledger-dir> <repo-root> | \
-                  prepare-extracted-liquid-emotions <poe1|poe2> <pins.toml> <install> <out.json> | \
-                  data-parity-liquid-emotions <poe1|poe2> <install> <client-build> \
-                  <upstream-liquid-emotions.json> <ledger-dir> <repo-root> | \
-                  data-parity-stat-descriptions <poe1|poe2> <install> <client-build> \
-                  <upstream.json> <ledger-dir> <repo-root> | data-parity-minions <poe1|poe2> \
-                  <install> <client-build> <data-src> <upstream.json> <ledger-dir> <repo-root> | \
-                  data-parity-boss-skills poe1 <install> <client-build> <data-src> <upstream.json> \
-                  <ledger-dir> <repo-root> | \
-                  data-parity-<enchantments|cluster-jewels|crucible|tattoos|legion> <poe1|poe2> \
-                  <install> <client-build> <upstream.json> <ledger-dir> <repo-root> | export-timeless \
-                  <Content.ggpk or Steam folder> <client-build> <data.json> <game-data.json> \
-                  <out-timeless-dir> <out-index.json> | check-timeless <Content.ggpk or Steam folder> \
-                  <client-build> <data.json> <committed-timeless-dir> \
-                  <committed-game-data.json> <scratch-dir> | export-display <poe1|poe2> \
-                  <pins.toml> <data-src> <out.json> | export-constants <poe1|poe2> <pins.toml> \
-                  <Content.ggpk or Steam folder> <data-src> <out.json> | merge-rule-tables \
-                  <poe1|poe2> <data-src> <mods.json> <misc.json> <game-data.json> | \
-                  merge-item-affixes <poe1|poe2> <data-src> <mods.json> <extracted-dir> \
-                  <game-data.json> | merge-melee-skills <extracted-dir> <game-data.json>"
-                .to_owned(),
-        ),
+        _ => Err(USAGE.to_owned()),
     }
 }
 

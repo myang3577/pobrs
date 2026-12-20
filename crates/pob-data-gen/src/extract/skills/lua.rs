@@ -1,13 +1,25 @@
 //! The Lua text rules of the skill export: how upstream writes numbers and strings, and the Lua
 //! patterns that read the directive arguments.
 
-use pob_core::build_xml::lua_tostring;
-
 use crate::extract::descriptions::csd_line::escape_ggg_string;
 
-/// A number as `file:write` and `tostring` write it (`%.14g`).
-pub(super) fn num(value: f64) -> String {
-    lua_tostring(value)
+/// The upstream JSON codec's 17-significant-digit number format.
+pub(super) fn format_number(value: f64) -> String {
+    let scientific = format!("{value:.16e}");
+    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
+    let exponent = exponent.parse::<i32>().unwrap_or(0);
+    let trim = |text: String| {
+        if text.contains('.') {
+            text.trim_end_matches('0').trim_end_matches('.').to_owned()
+        } else {
+            text
+        }
+    };
+    if !(-4..17).contains(&exponent) {
+        return format!("{}e{exponent:+03}", trim(mantissa.to_owned()));
+    }
+    let decimals = usize::try_from(16 - exponent).unwrap_or(0);
+    trim(format!("{value:.decimals$}"))
 }
 
 /// Lua `a ~= b` for the numbers of the game tables, which are never `NaN`.
@@ -15,25 +27,18 @@ pub(super) fn differs(a: f64, b: f64) -> bool {
     (a - b).abs() > 0.0
 }
 
-/// A description as the export writes it:
-/// `escapeGGGString(text:gsub('"','\\"'):gsub('\r',''):gsub('\n','\\n'))`.
+/// Strip the game's markup and keep the description's line breaks.
 pub(super) fn description(text: &str) -> String {
-    escape_ggg_string(
-        &text
-            .replace('"', "\\\"")
-            .replace('\r', "")
-            .replace('\n', "\\n"),
-    )
+    escape_ggg_string(&text.replace('\r', ""))
 }
 
-/// `cleanAndSplit` of the export (also in upstream's flavour text exporter): the trimmed
-/// non-empty lines, with quotes escaped.
+/// Trim and discard empty flavour text lines.
 pub(super) fn clean_and_split(text: &str) -> Vec<String> {
     text.replace("\r\n", "\n")
         .split('\n')
         .map(|line| line.trim_matches(is_lua_space))
         .filter(|line| !line.is_empty())
-        .map(|line| line.replace('"', "\\\""))
+        .map(str::to_owned)
         .collect()
 }
 
@@ -141,10 +146,10 @@ mod tests {
     }
 
     #[test]
-    fn flavour_lines_are_trimmed_and_quoted() {
+    fn flavour_lines_are_trimmed() {
         assert_eq!(
             clean_and_split(" a \"b\"\r\n\r\n c "),
-            vec!["a \\\"b\\\"".to_owned(), "c".to_owned()]
+            vec!["a \"b\"".to_owned(), "c".to_owned()]
         );
     }
 }

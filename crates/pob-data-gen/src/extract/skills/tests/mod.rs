@@ -3,6 +3,7 @@
 mod poe1;
 mod poe2;
 mod tables;
+mod templates;
 
 use std::path::Path;
 

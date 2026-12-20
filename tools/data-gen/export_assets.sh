@@ -35,7 +35,7 @@ TREE_ART_REPO="$(read_pin "$GAME" tree_art_repo)"
 TREE_ART="$(read_pin "$GAME" tree_art)"
 
 POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
-COMMIT="$(git -C "$POB_REPO" rev-parse HEAD)"
+COMMIT="$(read_pin "$GAME" commit)"
 
 check_pinned_checkout "$GAME" "$POB_REPO"
 
@@ -70,15 +70,10 @@ for entry in $TREE_ART; do
   TREE_ART_VERSIONS="$TREE_ART_VERSIONS $version"
 done
 
-# The PoE 2 skill icons come from the skill files that export-skills writes from the game files
-# and data-src/<game>/, when the pins extract the skills table.
-SKILL_DATA_DIR=""
+# Encode the PoE 2 skill icon paths from the game install and skill templates.
 if [[ "$GAME" == "poe2" ]]; then
   "$DATA_GEN_BIN" prepare-extracted-skills "$GAME" "$PINS_FILE" "$INSTALL" \
     "$REPO_ROOT/data-src" "$TMP_DIR/skills" >/dev/null
-  if [[ -f "$TMP_DIR/skills/Gems.lua" ]]; then
-    SKILL_DATA_DIR="/out/skills"
-  fi
 fi
 
 docker run --rm \
@@ -89,7 +84,7 @@ docker run --rm \
   -v "$TMP_DIR:/out:rw" \
   -w /pob/src \
   -e "POB_GAME=$GAME" \
-  -e "SKILL_DATA_DIR=$SKILL_DATA_DIR" \
+  -e "SKILL_ICONS_IN=/out/skills/skill-icons.json" \
   -e "TREE_VERSIONS=$TREE_VERSIONS" \
   -e "TREE_ART_VERSIONS=$TREE_ART_VERSIONS" \
   -e "POB_COMMIT=$COMMIT" \
