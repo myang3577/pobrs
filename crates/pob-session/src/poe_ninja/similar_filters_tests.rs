@@ -34,7 +34,7 @@ fn tree() -> Result<PassiveTreeData, Box<dyn std::error::Error>> {
 }
 
 fn filters(build: &BuildView) -> Result<SimilarBuildFilters, Box<dyn std::error::Error>> {
-    Ok(SimilarBuildFilters::of(build, &tree()?))
+    Ok(SimilarBuildFilters::of(build, Some(&tree()?)))
 }
 
 fn active(name: &str) -> GemView {
@@ -300,7 +300,7 @@ fn keeps_the_poe2_support_gem_names() -> TestResult {
     )];
     let tree = pob_fixtures::desktop_tree(Game::Poe2)?;
     assert_eq!(
-        SimilarBuildFilters::of(&build, &tree).supports,
+        SimilarBuildFilters::of(&build, Some(&tree)).supports,
         names(&["Brutality"])
     );
     Ok(())
@@ -332,7 +332,7 @@ fn lists_the_allocated_keystones_of_the_tree() -> TestResult {
     ])?;
     let build = build_with(|build| build.allocated_nodes = vec![1, 21, 22])?;
     assert_eq!(
-        SimilarBuildFilters::of(&build, &tree).keystones,
+        SimilarBuildFilters::of(&build, Some(&tree)).keystones,
         names(&["Elemental Overload"])
     );
     Ok(())
@@ -369,8 +369,13 @@ fn uses_timeless_jewel_keystone_names_and_includes_allocated_cluster_keystones()
         }];
     })?;
     assert_eq!(
-        SimilarBuildFilters::of(&build, &tree).keystones,
+        SimilarBuildFilters::of(&build, Some(&tree)).keystones,
         names(&["Divine Flesh", "Zealot's Oath", "Hollow Palm Technique"])
+    );
+    // Without game data there is no tree, so only the cluster jewels give keystones.
+    assert_eq!(
+        SimilarBuildFilters::of(&build, None).keystones,
+        names(&["Hollow Palm Technique"])
     );
     Ok(())
 }

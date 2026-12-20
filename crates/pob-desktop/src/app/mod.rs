@@ -364,6 +364,7 @@ impl DesktopApp {
             HeaderEvent::OpenSaveAs => self.open_save_as_dialog(window, cx),
             HeaderEvent::OpenManageLoadouts => self.open_manage_loadouts(cx),
             HeaderEvent::OpenLoadoutsHelp => self.open_loadouts_help(cx),
+            HeaderEvent::OpenSimilarBuilds => self.open_similar_builds(window, cx),
         }
     }
 
