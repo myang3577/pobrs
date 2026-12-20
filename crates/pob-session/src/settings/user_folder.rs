@@ -70,6 +70,14 @@ impl UserFolder {
         &self.root
     }
 
+    /// Whether `other` is this folder, also through another path to it, such as a link.
+    pub(crate) fn is_same(&self, other: &Self) -> bool {
+        match (self.root.canonicalize(), other.root.canonicalize()) {
+            (Ok(root), Ok(other)) => root == other,
+            _ => self.root == other.root,
+        }
+    }
+
     /// The folder of the saved builds of both games.
     pub(crate) fn builds_dir(&self) -> PathBuf {
         self.root.join("builds")

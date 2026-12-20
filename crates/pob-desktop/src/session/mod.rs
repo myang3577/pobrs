@@ -96,6 +96,9 @@ pub enum SessionEvent {
     BuildReplaced,
     /// The active build was saved.
     Saved,
+    /// The user folder changed. Views of its saved builds, shared items, and shared item sets read
+    /// them again, because the IDs and paths of the old folder can name other entries in it.
+    LibraryChanged,
     /// An import replaced the active build. `evaluated` tells whether it was calculated.
     Imported {
         /// Whether game data calculated the imported build.

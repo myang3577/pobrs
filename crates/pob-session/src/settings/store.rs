@@ -10,7 +10,7 @@ use pob_build::{BuildState, SessionStatus};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
-use super::{RestoreError, UserFolder};
+use super::{LocationFile, RestoreError, UserFolder};
 use crate::{BuildSession, SessionKind};
 
 #[cfg(test)]
@@ -262,11 +262,21 @@ impl BuildSession {
             .ok();
     }
 
-    /// Uses `folder` for the user data of all sessions from now on. The files of the old folder
-    /// stay where they are. The build of each session keeps its content but no longer has a
-    /// saved build, so a save asks for a name in the new folder.
-    pub fn change_user_folder(&self, folder: &UserFolder) {
-        self.library.change_folder(folder, &self.settings);
+    /// Uses `folder` for the user data of all sessions from now on, and records it in `location`
+    /// first, so that the next launch uses it too. The files of the old folder stay where they
+    /// are. The build of each session keeps its content but no longer has a saved build, so a
+    /// save asks for a name in the new folder. Returns `false` and changes nothing when `folder`
+    /// is the current folder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the location file cannot be written. The current folder then stays.
+    pub fn change_user_folder(
+        &self,
+        folder: &UserFolder,
+        location: &LocationFile,
+    ) -> Result<bool, SessionError> {
+        self.library.change_folder(folder, location, &self.settings)
     }
 
     /// The sort mode of the build list.

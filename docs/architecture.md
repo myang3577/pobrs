@@ -67,14 +67,17 @@ flowchart TD
     (both games, in folders), `shared-items/{poe1,poe2}.json`,
     `shared-item-sets/{poe1,poe2}.json`, and `settings.json` (the last build and the build list
     sort). A folder that has this layout is used as is. "Change folder..." in the build list
-    switches every session to another folder and moves no file; the open builds then lose their
-    saved build, because the new folder can have another build at that path. A settings file
+    writes `location.json` first, then switches every session to another folder and moves no
+    file; the open builds then lose their saved build, because the new folder can have another
+    build at that path. Each window then reads the build list, shared items, and shared item sets
+    again. A pick of the current folder changes nothing. A settings file
     that cannot be read is reported, and the app then uses the default settings and does not
     write the file.
   - Upstream import: "Import upstream builds..." copies the builds (with their folders) of
     `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
     or of the folder that the user picks, into `builds/`. It never replaces a build and reports
-    the name clashes. It copies the `<SharedItems>` of the upstream `Settings.xml` into the shared
+    the name clashes. A source folder that contains the user folder or is inside it is not
+    copied. It copies the `<SharedItems>` of the upstream `Settings.xml` into the shared
     items and item sets that the user folder does not have yet. The upstream folders do not
     change.
 - **`crates/pob-mcp`**: The MCP endpoint for agents, without GPUI. Its tools list, open, and close

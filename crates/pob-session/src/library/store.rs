@@ -7,8 +7,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use pob_build::{BuildState, SavedBuildsStore, SavedKind, SharedItemsStore};
 use pob_core::Game;
 
-use crate::settings::UserFolder;
+use crate::SessionError;
 use crate::settings::store::SettingsStore;
+use crate::settings::{LocationFile, UserFolder};
 
 /// Saved builds, shared items, and shared item sets in the user folder. Clones share the same
 /// library.
@@ -117,11 +118,22 @@ impl Library {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Uses `folder` for the user data from now on, with the settings file in it. The files of
-    /// the old folder stay where they are. The build of each open session keeps its content and
-    /// loses its saved build, because the new folder can have another build at that path.
-    pub(crate) fn change_folder(&self, folder: &UserFolder, settings: &SettingsStore) {
+    /// Uses `folder` for the user data from now on, with the settings file in it, and records it
+    /// in `location` first. The files of the old folder stay where they are. The build of each
+    /// open session keeps its content and loses its saved build, because the new folder can have
+    /// another build at that path. Returns `false` and changes nothing when `folder` is the
+    /// current folder.
+    pub(crate) fn change_folder(
+        &self,
+        folder: &UserFolder,
+        location: &LocationFile,
+        settings: &SettingsStore,
+    ) -> Result<bool, SessionError> {
         let mut saved_builds = self.lock_saved_builds();
+        if saved_builds.folder.is_same(folder) {
+            return Ok(false);
+        }
+        location.write(folder)?;
         let mut shared_files = self.lock_shared_files();
         *saved_builds = SavedBuilds::new(folder);
         *shared_files = SharedFiles::new(folder);
@@ -132,6 +144,7 @@ impl Library {
                 state.forget_saved(SavedKind::Build, &name);
             }
         });
+        Ok(true)
     }
 
     /// Adds the build of a new session.

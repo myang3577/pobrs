@@ -116,9 +116,9 @@ pub(crate) fn user_folder_location(cx: &App) -> LocationFile {
     cx.global::<WindowSessions>().location.clone()
 }
 
-/// Reads the build and the status of each window again, for example after a change of the user
-/// folder.
-pub(crate) fn refresh_all(cx: &mut App) {
+/// Makes each window read the user folder and the status of its build again after a change of the
+/// user folder.
+pub(crate) fn reload_libraries(cx: &mut App) {
     let controllers: Vec<_> = cx
         .windows()
         .into_iter()
@@ -126,7 +126,7 @@ pub(crate) fn refresh_all(cx: &mut App) {
         .filter_map(|handle| handle.read(cx).ok().map(|app| app.session().clone()))
         .collect();
     for controller in controllers {
-        controller.update(cx, SessionController::refresh);
+        controller.update(cx, SessionController::reload_library);
     }
 }
 

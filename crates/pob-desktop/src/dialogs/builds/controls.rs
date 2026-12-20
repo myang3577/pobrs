@@ -7,7 +7,7 @@ use rubigo::{Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextI
 
 use super::rules::{GAME_FILTERS, game_filter_label, search_placeholder};
 use super::{BuildsModal, DialogBanner};
-use crate::session::SessionController;
+use crate::session::{SessionController, SessionEvent};
 
 /// The controls of the dialog and their subscriptions.
 pub(super) struct Controls {
@@ -66,6 +66,12 @@ impl Controls {
 
         let subscriptions = vec![
             cx.observe(session, |_, _, cx| cx.notify()),
+            cx.subscribe(session, |this, session, event, cx| {
+                if *event == SessionEvent::LibraryChanged {
+                    let folder = session.read(cx).build_session().library().user_folder();
+                    this.show_user_folder(folder, cx);
+                }
+            }),
             cx.subscribe(&sort_select, |this, _, event: &SelectEvent, cx| {
                 if let SelectEvent::Change(ix) = *event
                     && let Some(&sort) = BuildSort::ALL.get(ix)

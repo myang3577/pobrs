@@ -73,27 +73,36 @@ fn the_location_file_names_the_user_folder() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_folder_change_switches_the_library_and_settings_and_moves_no_file() -> TestResult {
-    let dir = DesktopFixture::new("user_folder_change")?;
-    let first = dir.root().join("first");
-    let second = dir.root().join("second");
+/// A fixture with the user folders `first` and `second`.
+fn two_folders(
+    label: &str,
+) -> Result<(DesktopFixture, UserFolder, UserFolder), Box<dyn std::error::Error>> {
+    let dir = DesktopFixture::new(label)?;
+    let [first, second] = ["first", "second"].map(|name| dir.root().join(name));
     fs::create_dir(&first)?;
     fs::create_dir(&second)?;
-    let sessions = Sessions::new(UserFolder::open(&first)?.root(), AssetStore::default());
+    let (first, second) = (UserFolder::open(&first)?, UserFolder::open(&second)?);
+    Ok((dir, first, second))
+}
+
+#[test]
+fn a_folder_change_switches_the_library_and_settings_and_moves_no_file() -> TestResult {
+    let (dir, first, second) = two_folders("user_folder_change")?;
+    let sessions = Sessions::new(first.root(), AssetStore::default());
     let (_, state) = sessions.open(SessionKind::Window, Game::Poe1);
     let (_, other) = sessions.open(SessionKind::Window, Game::Poe1);
     state.import_build(BUILD)?;
     state.save_build("Alpha")?;
     state.remember_build_sort(BuildSort::Class)?;
 
-    let second = UserFolder::open(&second)?;
-    other.change_user_folder(&second);
+    let location = LocationFile::new(&dir.root().join("app data"));
+    assert!(other.change_user_folder(&second, &location)?);
+    assert_eq!(location.read()?, Some(second.root().to_path_buf()));
     assert_eq!(state.library().user_folder(), second);
     assert_eq!(state.library().builds_dir(), second.builds_dir());
     assert_eq!(state.library().list_saved_builds()?.builds.len(), 0);
     assert_eq!(state.build_sort(), BuildSort::Name);
-    assert!(first.join("builds/Alpha.xml").is_file());
+    assert!(first.builds_dir().join("Alpha.xml").is_file());
 
     // The open build keeps its content but no longer has a saved build.
     let view = state.build_view()?.ok_or("missing view")?;
@@ -103,6 +112,42 @@ fn a_folder_change_switches_the_library_and_settings_and_moves_no_file() -> Test
 
     state.save_build("Beta")?;
     assert!(second.builds_dir().join("Beta.xml").is_file());
-    assert!(!first.join("builds/Beta.xml").exists());
+    assert!(!first.builds_dir().join("Beta.xml").exists());
+    Ok(())
+}
+
+#[test]
+fn picking_the_current_folder_again_changes_nothing() -> TestResult {
+    let dir = DesktopFixture::new("user_folder_same")?;
+    let root = dir.root().join("pobrs");
+    fs::create_dir(&root)?;
+    let sessions = Sessions::new(UserFolder::open(&root)?.root(), AssetStore::default());
+    let (_, state) = sessions.open(SessionKind::Window, Game::Poe1);
+    state.import_build(BUILD)?;
+    state.save_build("Alpha")?;
+
+    // Another path to the same folder is the same folder.
+    let location = LocationFile::new(&dir.root().join("app data"));
+    let same = UserFolder::open(&root.join("builds").join(".."))?;
+    assert!(!state.change_user_folder(&same, &location)?);
+    assert_eq!(location.read()?, None);
+    let view = state.build_view()?.ok_or("missing view")?;
+    assert_eq!(view.session.active_build_name.as_deref(), Some("Alpha"));
+    assert!(!view.session.is_dirty);
+    Ok(())
+}
+
+#[test]
+fn a_location_file_that_cannot_be_written_keeps_the_current_folder() -> TestResult {
+    let (dir, first, second) = two_folders("user_folder_location_error")?;
+    let sessions = Sessions::new(first.root(), AssetStore::default());
+    let (_, state) = sessions.open(SessionKind::Window, Game::Poe1);
+
+    // A file where the app data folder must be makes the write fail.
+    let app_data = dir.root().join("app data");
+    fs::write(&app_data, "")?;
+    let location = LocationFile::new(&app_data);
+    assert!(state.change_user_folder(&second, &location).is_err());
+    assert_eq!(state.library().user_folder(), first);
     Ok(())
 }

@@ -64,15 +64,16 @@ impl BuildsModal {
         let location = windows::user_folder_location(cx);
         let work = move |dir: PathBuf| {
             let folder = UserFolder::open(&dir).map_err(|err| err.to_string())?;
-            session.change_user_folder(&folder);
-            location.write(&folder).map_err(|err| err.to_string())?;
-            Ok(folder)
+            let changed = session
+                .change_user_folder(&folder, &location)
+                .map_err(|err| err.to_string())?;
+            Ok(changed.then_some(folder))
         };
         self.after_prompt(
             prompt,
             work,
             |modal, changed, cx| match changed {
-                Ok(folder) => {
+                Ok(Some(folder)) => {
                     modal.banner = Some(DialogBanner {
                         is_error: false,
                         message: format!(
@@ -81,9 +82,10 @@ impl BuildsModal {
                             folder.root().display()
                         ),
                     });
-                    modal.show_user_folder(folder, cx);
-                    cx.defer(windows::refresh_all);
+                    // Each window, this one too, then shows the new folder.
+                    cx.defer(windows::reload_libraries);
                 }
+                Ok(None) => modal.reload_list(cx),
                 Err(message) => modal.show_error(message),
             },
             cx,
@@ -91,7 +93,7 @@ impl BuildsModal {
     }
 
     /// Shows the builds of `folder` from its top folder.
-    fn show_user_folder(&mut self, folder: UserFolder, cx: &mut Context<Self>) {
+    pub(super) fn show_user_folder(&mut self, folder: UserFolder, cx: &mut Context<Self>) {
         self.user_folder = folder;
         self.query.folder.clear();
         self.selected = None;
