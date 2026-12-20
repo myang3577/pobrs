@@ -165,6 +165,9 @@ pub struct Pin {
     pub commit: String,
     /// Game client build, when the section pins an installed client.
     pub client_build: Option<u32>,
+    /// Exported passive tree versions in upstream order.
+    #[serde(default)]
+    pub trees: Vec<String>,
     #[serde(default)]
     extracted_tables: BTreeSet<ExtractedTable>,
 }

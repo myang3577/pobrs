@@ -251,45 +251,6 @@ pub(crate) fn decode_rgba(
     })
 }
 
-/// Validated uncompressed `DX10` `DDS` 2D texture array ready for parallel per-slice decoding.
-#[cfg(feature = "game-files")]
-pub(crate) struct RawDdsArray {
-    header: DdsHeader,
-    mip0_len: usize,
-    stride: usize,
-    data: Vec<u8>,
-}
-
-#[cfg(feature = "game-files")]
-impl RawDdsArray {
-    /// Decompresses a `.dds.zst` file and validates its `DX10` texture array header and byte size.
-    pub(crate) fn from_zst_file(path: &Path) -> Result<Self, String> {
-        let data = decompress_zst_file(path)?;
-        let (header, mip0_len, stride) =
-            validate_dds_layout(&data).map_err(|err| format!("{}: {err}", path.display()))?;
-        Ok(Self {
-            header,
-            mip0_len,
-            stride,
-            data,
-        })
-    }
-
-    pub(crate) const fn orig_dims(&self) -> (u32, u32) {
-        (self.header.width, self.header.height)
-    }
-
-    pub(crate) const fn slice_count(&self) -> usize {
-        self.header.array_size as usize
-    }
-
-    /// Decodes mip level 0 of `slice_idx` into an `RGBA8` image.
-    pub(crate) fn decode_slice(&self, slice_idx: usize) -> Result<RgbaImage, String> {
-        let mip0 = slice_mip0(&self.data, slice_idx, self.stride, self.mip0_len)?;
-        decode_mip0_slice(self.header, mip0)
-    }
-}
-
 fn validate_dds_layout(data: &[u8]) -> Result<(DdsHeader, usize, usize), String> {
     let header = parse_dds_header(data)?;
     let mip0_len = header

@@ -29,7 +29,7 @@ local function encode_all(tbl, encode)
 	return "[" .. table.concat(parts, ",\n") .. "]"
 end
 
--- Matches `export_assets.lua`: only non-empty PoE 2 `skills[id].icon` strings become skill icons.
+-- Matches the Rust skill encoder: only non-empty PoE 2 `skills[id].icon` strings become icons.
 local function encode_skill_icons()
 	if game ~= "poe2" then
 		return "{}"

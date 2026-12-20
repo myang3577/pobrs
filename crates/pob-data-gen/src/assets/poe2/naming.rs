@@ -1,6 +1,6 @@
 //! `PoE 2` asset atlas naming, downscale policy, and skill-icon matching.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::assets::manifest::SpriteRect;
 
@@ -44,24 +44,36 @@ pub(crate) fn slugify_name(name: &str) -> String {
 }
 
 /// Maps each granted effect id to its exact `gem_icons` key. Matches the icon path exactly, then
-/// ASCII case-insensitively. Skills whose icon is not in any gem icon atlas are dropped.
+/// ASCII case-insensitively. Skills whose icon belongs only to unshown `ActiveSkills` rows are
+/// skipped; any other missing icon fails the export.
 pub(crate) fn resolve_skill_icons(
     skill_icons: &BTreeMap<String, String>,
     gem_icons: &BTreeMap<String, SpriteRect>,
-) -> BTreeMap<String, String> {
+    unshown_icons: &BTreeSet<String>,
+) -> Result<BTreeMap<String, String>, String> {
     let by_lowercase: BTreeMap<String, &String> = gem_icons
         .keys()
         .map(|key| (key.to_ascii_lowercase(), key))
         .collect();
-    skill_icons
-        .iter()
-        .filter_map(|(skill_id, icon)| {
-            let key = if gem_icons.contains_key(icon) {
-                icon
-            } else {
-                by_lowercase.get(&icon.to_ascii_lowercase()).copied()?
-            };
-            Some((skill_id.clone(), key.clone()))
-        })
-        .collect()
+    let mut resolved = BTreeMap::new();
+    let mut missing = Vec::new();
+    for (skill_id, icon) in skill_icons {
+        if let Some(key) = gem_icons
+            .contains_key(icon)
+            .then_some(icon)
+            .or_else(|| by_lowercase.get(&icon.to_ascii_lowercase()).copied())
+        {
+            resolved.insert(skill_id.clone(), key.clone());
+        } else if !unshown_icons.contains(&icon.to_ascii_lowercase()) {
+            missing.push(format!("{skill_id} ({icon})"));
+        }
+    }
+    if !missing.is_empty() {
+        return Err(format!(
+            "PoE 2 skill icons missing from gem_icons ({}): {}",
+            missing.len(),
+            missing.join(", ")
+        ));
+    }
+    Ok(resolved)
 }

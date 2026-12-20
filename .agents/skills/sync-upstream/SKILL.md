@@ -47,7 +47,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    current, report that and stop.
 5. Inspect `git log --stat <pin>..<target>` for each remaining game and classify changes:
    - **Data and assets**: `src/Data/`, `src/TreeData/`, `src/Assets/`, `src/Export/` (gems, items,
-     uniques, passives, timeless LUTs, sprite sheets, and `.dds.zst` atlases).
+     uniques, passives, timeless LUTs, and static visual art). `export_assets.sh` does not read
+     upstream checkouts, so changes in `src/Assets/`, `src/TreeData/legion/`, `src/TreeData/*.png`,
+     or PoE 2 orbit art must be ported by hand (step 3.1).
    - **Tree version bump**: new version directory under `src/TreeData/<version>/tree.lua`.
    - **Engine or rule changes**: `src/Modules/Calc*.lua`, `ModParser.lua`, `Item.lua`,
      `PassiveSpec.lua`, `Data*LookUpTableHelper.lua`, or `src/Classes/TreeTab.lua`.
@@ -87,9 +89,11 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    - PoE 1 `fix_ascendancy_positions.py`. Port changes to anchors and extra nodes to
      `data-src/poe1/tree/ascendancies.toml`. Port changes to tag stripping and group placement to
      `crates/pob-data-gen/src/tree/export/poe1/`.
-   - PoE 2 `src/Export/Scripts/passivetree_ggg.lua`. Port changes to
-     `crates/pob-data-gen/src/tree/export/poe2/`. The exporter reads placement distances from the
-     `Ascendancy` table of the pinned PoE 2 client.
+   - PoE 2 `src/Export/Scripts/passivetree_ggg.lua`. Port tree conversion changes to
+     `crates/pob-data-gen/src/tree/export/poe2/`, and port any `connectionArt`, `tree.assets`, or
+     orbit art changes to `data-src/poe2/tree/connectors.toml` and `data-src/poe2/tree/orbits/`.
+     The tree exporter reads placement distances from the `Ascendancy` table of the pinned PoE 2
+     client.
    - Both games' `src/Classes/PassiveTree.lua`. Port changes to tree conversion to the matching game
      under `crates/pob-data-gen/src/tree/export/`. Update the shared graph code there for
      game-neutral edge rules.
@@ -154,6 +158,18 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
        modifier of `src/Modules/ConfigOptions.lua`, and `src/Data/BossSkills.lua` between
        `<pin>..<target>` and port any hand-written directive changes into
        `data-src/<game>/minions/` and `data-src/<game>/boss_skills.json` before re-exporting.
+   - **Frozen visual assets and PoE 2 orbit art**:
+     - `export_assets.sh` reads only local game installs, GGG `tree_art` tags, `data-src/`, and
+       committed `data/assets/<game>/`. Changes to upstream static art do not come in automatically.
+     - Diff `src/Assets`, `src/TreeData/legion`, `src/TreeData/*.png`, and PoE 2 orbit art
+       (`src/TreeData/<version>/orbits/` plus `connectionArt` and `tree.assets` in
+       `src/Export/Scripts/passivetree_ggg.lua`) between `<pin>..<target>`.
+     - Copy changed frozen files into `data/assets/<game>/` (and changed PoE 2 orbit files into
+       `data-src/poe2/tree/orbits/`).
+     - Update the matching entries in `data/assets/<game>/manifest.json` (for frozen assets) or
+       `data-src/poe2/tree/connectors.toml` (for PoE 2 connectors).
+     - Re-run the asset export (`task export:data` or `tools/data-gen/export_assets.sh`) so
+       game/GGG art is regenerated and `export_hash` is recomputed.
    - **Trade query mods** (`data/trade-<game>.json`):
      - Diff these upstream files between `<pin>..<target>` and port their changes to the Rust
        generator in `crates/pob-data-gen/src/extract/data_files/trade/`:
