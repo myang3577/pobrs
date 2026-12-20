@@ -1,8 +1,9 @@
 //! Commit, clamp, step, and reject tests of the number field.
 
 use gpui::{
-    AppContext, Context, Entity, Focusable, IntoElement, Modifiers, Render, Subscription,
-    TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
+    AppContext, Context, Entity, Focusable, IntoElement, Modifiers, Render, ScrollDelta,
+    ScrollEvent, Subscription, TestAppContext, VisualTestContext, Window, div, point, prelude::*,
+    px,
 };
 use rubigo::{FocusNext, NumberField, NumberFieldEvent};
 
@@ -201,4 +202,30 @@ fn whole_number_field_rejects_fractions_and_negatives(cx: &mut TestAppContext) {
     assert!(!is_invalid(&field, cx));
     assert_eq!(text(&field, cx), "6");
     assert_eq!(commits(&form, cx), [Some(6.)]);
+}
+
+#[gpui::test]
+fn vertical_wheel_steps_focused_or_wheel_step_field(cx: &mut TestAppContext) {
+    let (form, field, cx) = open(cx, |field| field.integer().range(1., 10.).wheel_step());
+    // Blur so we verify wheel_step works even without focus.
+    cx.simulate_click(point(px(300.), px(300.)), Modifiers::default());
+    cx.run_until_parked();
+
+    let wheel = |cx: &mut VisualTestContext, dx: f32, dy: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(40.), px(12.)),
+            delta: ScrollDelta::Lines(point(dx, dy)),
+            ..ScrollEvent::default()
+        });
+        cx.run_until_parked();
+    };
+
+    wheel(cx, 0., 1.);
+    assert_eq!(field.read_with(cx, |field, _| field.value()), Some(6.));
+    wheel(cx, 0., -1.);
+    assert_eq!(field.read_with(cx, |field, _| field.value()), Some(5.));
+    // Horizontal wheel does not step the number.
+    wheel(cx, 3., 0.);
+    assert_eq!(field.read_with(cx, |field, _| field.value()), Some(5.));
+    assert_eq!(commits(&form, cx), [Some(6.), Some(5.)]);
 }

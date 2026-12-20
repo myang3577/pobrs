@@ -32,7 +32,7 @@ pub use label::Label;
 pub use list::{List, ListEvent, ListRowState};
 pub use menu::{ContextMenu, Menu, MenuAction, MenuItem};
 pub use number_field::{NumberField, NumberFieldEvent};
-pub use overlay::{Modal, TextTooltip, ToastId, ToastStack, Toasts, Tooltip};
+pub use overlay::{Modal, TextTooltip, ToastAction, ToastId, ToastStack, Toasts, Tooltip};
 pub use scroll::{
     ScrollArea, ScrollAxes, ScrollAxis, ScrollKeys, Scrollbar, ScrollbarHandle, scroll_x, scroll_y,
 };

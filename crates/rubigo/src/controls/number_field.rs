@@ -1,6 +1,8 @@
+use std::cmp::Ordering;
+
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, Render,
-    SharedString, Subscription, Window, actions, div, prelude::*, px,
+    ScrollEvent, SharedString, Subscription, Window, actions, div, prelude::*, px,
 };
 
 use pob_format::number_locale;
@@ -28,6 +30,12 @@ enum Kind {
     Decimal,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WheelStep {
+    FocusedOnly,
+    Always,
+}
+
 pub(super) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("up", Increment, Some(CONTEXT)),
@@ -46,9 +54,9 @@ pub enum NumberFieldEvent {
 /// A number field on a [`TextInput`]. Create it with
 /// `cx.new(|cx| NumberField::new(Some(value), window, cx))` and render the entity.
 ///
-/// Typed text commits on Enter or when the field loses focus. Up and Down, and the optional step
-/// buttons, commit at once. The number format is applied before clamping to the range. Invalid
-/// text does not commit, and Escape restores the committed value.
+/// Typed text commits on Enter or when the field loses focus. Up and Down, the mouse wheel, and
+/// the optional step buttons commit at once. The number format is applied before clamping to the
+/// range. Invalid text does not commit, and Escape restores the committed value.
 pub struct NumberField {
     input: Entity<TextInput>,
     value: Option<f64>,
@@ -58,6 +66,7 @@ pub struct NumberField {
     step: f64,
     clearable: bool,
     step_buttons: bool,
+    wheel_step: WheelStep,
     size: ControlSize,
     disabled: bool,
     _subscriptions: [Subscription; 2],
@@ -89,6 +98,7 @@ impl NumberField {
             step: 1.,
             clearable: false,
             step_buttons: false,
+            wheel_step: WheelStep::FocusedOnly,
             size: ControlSize::Regular,
             disabled: false,
             _subscriptions: subscriptions,
@@ -142,6 +152,14 @@ impl NumberField {
     #[must_use]
     pub fn step_buttons(mut self) -> Self {
         self.step_buttons = true;
+        self
+    }
+
+    /// Step the value on vertical mouse wheel movement over the field even when not focused.
+    /// Focused number fields always step on vertical wheel movement.
+    #[must_use]
+    pub fn wheel_step(mut self) -> Self {
+        self.wheel_step = WheelStep::Always;
         self
     }
 
@@ -226,6 +244,26 @@ impl NumberField {
         self.input
             .update(cx, |input, cx| input.set_invalid(true, cx));
         false
+    }
+
+    fn on_scroll(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.disabled {
+            return;
+        }
+        if self.wheel_step != WheelStep::Always && !self.input.focus_handle(cx).is_focused(window) {
+            return;
+        }
+        let delta = event.delta.pixel_delta(window.line_height());
+        if delta.y == px(0.) || delta.y.abs() < delta.x.abs() {
+            return;
+        }
+        let direction = match delta.y.partial_cmp(&px(0.)) {
+            Some(Ordering::Greater) => 1.,
+            Some(Ordering::Less) => -1.,
+            _ => return,
+        };
+        self.step_by(direction, cx);
+        cx.stop_propagation();
     }
 
     fn step_by(&mut self, direction: f64, cx: &mut Context<Self>) {
@@ -316,6 +354,7 @@ impl Render for NumberField {
             .gap(theme.border.width)
             .on_action(cx.listener(|this, _: &Increment, _, cx| this.step_by(1., cx)))
             .on_action(cx.listener(|this, _: &Decrement, _, cx| this.step_by(-1., cx)))
+            .on_scroll(cx.listener(Self::on_scroll))
             .child(div().flex_1().min_w_0().child(self.input.clone()))
             .when(self.step_buttons, |field| {
                 field
