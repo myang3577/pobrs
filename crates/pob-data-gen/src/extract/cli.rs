@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use pob_core::Game;
 use serde_json::{Value, json};
 
+use super::costs::extract_costs;
+use super::data_parity::costs::check_costs_parity;
 use super::data_parity::mods::check_mods_parity;
 use super::mods::cli::{read_mods_table, run_export_mods};
 use crate::assets::export::replace_file_atomic;
@@ -13,7 +15,7 @@ use crate::assets::game_files::{GameInstall, convert_spec_lua_to_json};
 use crate::extract::bases::{BasesConfig, BasesSummary, extract_bases};
 use crate::extract::data_parity::{DataParityReport, check_bases_parity};
 use crate::extract::pins::{ExtractedTable, game_pin, parse_pins};
-use crate::game_data::{BaseItemDef, GameDataBundle};
+use crate::game_data::{BaseItemDef, CostDef, GameDataBundle};
 
 fn parse_build(value: &str) -> Result<u32, String> {
     value
@@ -159,6 +161,13 @@ fn merge_extracted_tables(
         }
         replace_json_table(data_path, table.as_str(), &extracted.bases)?;
     }
+    if let Some(client_build) = pin.extracted_build(ExtractedTable::Costs) {
+        let costs = extract_costs(
+            game,
+            &GameInstall::vendored(PathBuf::from(install), client_build),
+        )?;
+        replace_json_table(data_path, ExtractedTable::Costs.as_str(), &costs)?;
+    }
     let bundle = GameDataBundle::from_path(data_path)?;
     if bundle.game != game || bundle.upstream_commit != pin.commit {
         return Err(format!(
@@ -241,6 +250,28 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
             parse_game(game)
                 .and_then(|g| run_data_parity(g, [install, client_build, upstream, ledger, repo])),
         ),
+        [cmd, game, install, client_build, upstream, ledger, repo]
+            if cmd == "data-parity-costs" =>
+        {
+            Some(parse_game(game).and_then(|g| {
+                let extracted = extract_costs(
+                    g,
+                    &GameInstall::vendored(PathBuf::from(install), parse_build(client_build)?),
+                )?;
+                let upstream_bytes = fs::read(upstream)
+                    .map_err(|err| format!("failed to read {upstream}: {err}"))?;
+                let upstream: Vec<CostDef> = serde_json::from_slice(&upstream_bytes)
+                    .map_err(|err| format!("invalid upstream costs in {upstream}: {err}"))?;
+                let report = check_costs_parity(
+                    g,
+                    &extracted,
+                    &upstream,
+                    Path::new(ledger),
+                    Some(Path::new(repo)),
+                )?;
+                Ok(parity_summary(&report))
+            }))
+        }
         _ => None,
     }
 }

@@ -13,6 +13,8 @@ pub enum ExtractedTable {
     Bases,
     /// Item modifier pools and modifier value rules.
     Mods,
+    /// Skill cost resources (`Data/Costs.lua`).
+    Costs,
 }
 
 impl ExtractedTable {
@@ -22,6 +24,7 @@ impl ExtractedTable {
         match self {
             Self::Bases => "bases",
             Self::Mods => "mods",
+            Self::Costs => "costs",
         }
     }
 }

@@ -1,13 +1,13 @@
 //! Compares modifier pool rows and per-line scaling rules with their upstream exports.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use pob_core::Game;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::compare::{FieldDiffs, ItemDiff};
+use super::compare::{ItemDiff, compare_json_rows_with};
 use super::{DataParityReport, check_table_parity};
 use crate::extract::pins::ExtractedTable;
 
@@ -59,58 +59,11 @@ pub(in crate::extract) fn check_mods_parity(
 }
 
 fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff> {
-    let ids: BTreeSet<_> = extracted.keys().chain(upstream.keys()).collect();
-    ids.into_iter()
-        .filter_map(|id| {
-            let (kind, fields) = match (extracted.get(id), upstream.get(id)) {
-                (Some(ext), Some(up)) => ("field_mismatch", diff_fields(ext, up)),
-                (None, Some(up)) => ("missing_in_extracted", row_diff(Value::Null, up.clone())),
-                (Some(ext), None) => ("extra_in_extracted", row_diff(ext.clone(), Value::Null)),
-                (None, None) => return None,
-            };
-            (!fields.is_empty()).then(|| {
-                (
-                    id.clone(),
-                    ItemDiff {
-                        kind: kind.to_owned(),
-                        fields,
-                    },
-                )
-            })
-        })
-        .collect()
+    compare_json_rows_with(extracted, upstream, mod_field_equal)
 }
 
-fn row_diff(extracted: Value, upstream: Value) -> FieldDiffs {
-    FieldDiffs::from([("row".to_owned(), [extracted, upstream])])
-}
-
-fn diff_fields(extracted: &Value, upstream: &Value) -> FieldDiffs {
-    let (Some(extracted_fields), Some(upstream_fields)) =
-        (extracted.as_object(), upstream.as_object())
-    else {
-        return row_diff(extracted.clone(), upstream.clone());
-    };
-    let keys: BTreeSet<_> = extracted_fields
-        .keys()
-        .chain(upstream_fields.keys())
-        .collect();
-    keys.into_iter()
-        .filter_map(|key| {
-            let ext = extracted_fields.get(key);
-            let up = upstream_fields.get(key);
-            let equivalent = ext == up || key == "statOrder" && equal_order(ext, up);
-            (!equivalent).then(|| {
-                (
-                    key.clone(),
-                    [
-                        ext.cloned().unwrap_or(Value::Null),
-                        up.cloned().unwrap_or(Value::Null),
-                    ],
-                )
-            })
-        })
-        .collect()
+fn mod_field_equal(key: &str, ext: Option<&Value>, up: Option<&Value>) -> bool {
+    ext == up || key == "statOrder" && equal_order(ext, up)
 }
 
 fn equal_order(extracted: Option<&Value>, upstream: Option<&Value>) -> bool {
@@ -132,6 +85,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::extract::data_parity::compare::{FieldDiffs, diff_json_fields};
 
     #[test]
     fn compares_fields_by_pool_and_mod_id() {
@@ -151,6 +105,13 @@ mod tests {
             diffs["poe2/mods/ModFlask/FlaskRecovery1"].fields,
             FieldDiffs::from([("level".to_owned(), [json!(8), json!(9)])]),
         );
-        assert!(diff_fields(&json!({"statOrder": [2.0]}), &json!({"statOrder": [2]})).is_empty());
+        assert!(
+            diff_json_fields(
+                &json!({"statOrder": [2.0]}),
+                &json!({"statOrder": [2]}),
+                mod_field_equal,
+            )
+            .is_empty()
+        );
     }
 }
