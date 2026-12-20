@@ -12,6 +12,7 @@ fn unique(name: &str, base: &str, item_type: &str) -> CatalogItem {
     CatalogItem {
         name: name.to_owned(),
         base_name: base.to_owned(),
+        base_id: None,
         item_type: item_type.to_owned(),
         raw: format!("Rarity: UNIQUE\n{name}\n{base}\n+10 to {name} Power"),
         league: None,

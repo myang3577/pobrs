@@ -1,4 +1,5 @@
 mod breakdowns;
+mod sidebar_breakdowns;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -8,7 +9,7 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModQuery, ModQueryResult, ModType};
 use pob_data_gen::display::DisplayData;
 
-use super::sidebar_tests::pairs;
+use super::sidebar::tests::pairs;
 use super::{CalcSectionView, calc_sections};
 use crate::evaluate::{CalcsSkillTarget, UnifiedCalcOutput, calcs_view};
 use crate::tests::game_data;

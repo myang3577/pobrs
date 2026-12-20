@@ -44,6 +44,7 @@ use self::model::{BuildTree, OverlayMarks, TreeData};
 use self::overlay::mastery::MasterySelectorState;
 use self::overlay::power_report::PowerReportState;
 use self::overlay::socket_popover::SocketPopoverState;
+use self::raster::art_cache::TreeArtCache;
 use self::recipe::EmotionIcons;
 use self::role::{ComparedMarks, TreeRole};
 use self::tiles::layer::LayerSlot;
@@ -428,10 +429,11 @@ impl TreeTab {
             cx.notify();
             return;
         };
+        let art_cache = cx.default_global::<TreeArtCache>().clone();
         let task = self
             .session
             .read(cx)
-            .query(move |session| TreeData::load(session, game), cx);
+            .query(move |session| TreeData::load(session, game, &art_cache), cx);
         self.loading = Some(cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |tab, cx| {
@@ -449,6 +451,7 @@ impl TreeTab {
                         tab.refresh_power(cx);
                         tab.sync_compared_marks(cx);
                         tab.bump_base();
+                        tab.warm_art(cx);
                     }
                     Ok(None) => {}
                     Err(err) => tab.session.update(cx, |session, cx| {
@@ -463,9 +466,18 @@ impl TreeTab {
     fn read_build(&mut self, cx: &mut Context<Self>) {
         self.build_revision = self.shown_revision(cx);
         let build = self.shown_build(cx).cloned();
+        let mut new_class = false;
         if let Some(tree) = &mut self.tree {
+            let before = Arc::clone(&tree.build.marks);
             tree.build = BuildTree::new(&tree.data, build.as_ref());
+            let after = &tree.build.marks;
+            // The class and the ascendancy pick the background art.
+            new_class = (&before.class_name, &before.ascendancy_name)
+                != (&after.class_name, &after.ascendancy_name);
             self.search.recompute(Some(&tree.build));
+        }
+        if new_class {
+            self.warm_art(cx);
         }
         self.refresh_power(cx);
         self.refresh_overlay_marks();

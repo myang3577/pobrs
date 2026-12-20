@@ -134,7 +134,7 @@ impl ItemsTab {
             let build = build?;
             let item = build.all_items.iter().find(|item| item.id == id)?;
             let card = build.item_cards.get(&id).cloned();
-            let mut target = PreviewTarget::build_item(id, &item.raw, card, compare);
+            let mut target = PreviewTarget::build_item(item, card, compare);
             if base {
                 target =
                     target.with_base(&item.craft_state.base_name, &item.craft_state.base_lines);
@@ -186,9 +186,16 @@ impl ItemsTab {
     /// The card of the target of `preview`, with its stat changes.
     pub(super) fn preview_card(&self, preview: &ItemPreview, cx: &App) -> Option<ItemCardView> {
         let target = preview.target()?;
-        let mut card = ItemCardView::new(target.raw.clone(), preview.card().cloned())
+        let computed = preview.card().cloned();
+        let art = super::display::active_item_art(
+            &self.session,
+            target.art_source(computed.as_ref()),
+            cx,
+        );
+        let mut card = ItemCardView::new(target.raw.clone(), computed)
             .id("items-hover-card")
             .manifest(self.manifest(cx))
+            .item_art(art)
             .diffs(preview.diffs())
             .skills(preview.skills());
         if let Some((base_name, base_lines)) = &target.base {

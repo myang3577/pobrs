@@ -10,7 +10,7 @@ mod summary;
 mod tree;
 
 use gpui::{
-    Bounds, ClipboardItem, Entity, FocusHandle, Modifiers, Pixels, TestAppContext,
+    Bounds, ClipboardItem, Entity, FocusHandle, Focusable, Modifiers, Pixels, TestAppContext,
     VisualTestContext,
 };
 use pob_fixtures::DesktopFixture;
@@ -137,9 +137,10 @@ impl<'a> CompareTest<'a> {
         self.settle();
     }
 
-    /// Takes the focus from the focused element.
+    /// Moves the focus from the focused element to the shell.
     pub(super) fn blur(&mut self) {
-        self.cx.update(gpui::Window::blur);
+        let shell = self.app.read_with(self.cx, Focusable::focus_handle);
+        self.cx.update(|window, cx| window.focus(&shell, cx));
         self.settle();
     }
 

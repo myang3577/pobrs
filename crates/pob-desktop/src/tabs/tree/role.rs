@@ -17,7 +17,7 @@ use super::interaction::diff::PreviewBuild;
 use super::toolbar::spec_compare::{enrich_compare_only, spec_compare_overlay};
 use crate::session::SessionController;
 use crate::tabs::compare::ComparedBuilds;
-use crate::widgets::passive_tooltip::ComparedSocketState;
+use crate::widgets::passive_tooltip::{ComparedSocketState, JewelCardData};
 
 /// The build of a tree and the tools that it has.
 pub(crate) enum TreeRole {
@@ -303,10 +303,9 @@ impl TreeTab {
         };
         let jewel = socket
             .item_id
-            .and_then(|id| build.jewel_items.iter().find(|item| item.id == id));
-        jewel.map_or(ComparedSocketState::Empty, |item| {
-            let card = build.item_cards.get(&item.id).cloned();
-            ComparedSocketState::Jewel(Box::new((item.clone(), card)))
+            .and_then(|id| JewelCardData::of(self.session.read(cx).build_session(), build, id));
+        jewel.map_or(ComparedSocketState::Empty, |jewel| {
+            ComparedSocketState::Jewel(Box::new(jewel))
         })
     }
 }

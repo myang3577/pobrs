@@ -333,6 +333,7 @@ fn render_tattoo_status<V: 'static>(
 #[cfg(test)]
 mod tests {
     use pob_core::Game;
+    use pob_fixtures::DesktopFixture;
     use pob_session::views::override_views::NodeOverrideView;
     use pob_session::views::tree::TattooView;
     use pob_session::{SessionKind, Sessions};
@@ -358,8 +359,8 @@ mod tests {
         assert_eq!(all.len(), 2);
         assert_eq!(all[0].name, "Honoured Tattoo of the Makanga");
 
-        let dir = std::env::temp_dir().join("pobrs-tattoo-test");
-        let mut build = Sessions::new(&dir, pob_session::assets::AssetStore::default())
+        let dir = DesktopFixture::new("tattoo_test")?;
+        let mut build = Sessions::new(dir.root(), pob_session::assets::AssetStore::default())
             .open(SessionKind::Window, Game::Poe1)
             .1
             .new_build(Game::Poe1)?;

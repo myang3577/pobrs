@@ -5,6 +5,7 @@
 //! [`crate::SessionController::run_edit`], queries via [`crate::SessionController::query`], and
 //! reports errors via [`crate::SessionController::set_error`].
 
+pub mod agent;
 pub mod calcs;
 pub mod compare;
 pub mod config;
@@ -15,12 +16,12 @@ pub mod party;
 pub mod skills;
 /// Shell setup of the colocated interaction tests of the tabs.
 #[cfg(test)]
-#[path = "../../tests/support/keys.rs"]
+#[path = "../../tests/desktop/support/keys.rs"]
 pub(crate) mod test_keys;
 #[cfg(test)]
 pub(crate) mod test_shell;
 #[cfg(test)]
-#[path = "../../tests/support/mod.rs"]
+#[path = "../../tests/desktop/support/app.rs"]
 pub(crate) mod test_support;
 
 /// Identifier of a registered workspace tab.
@@ -34,6 +35,8 @@ pub enum TabId {
     Configuration,
     /// Notes of the build.
     Notes,
+    /// MCP endpoint status, window session ID, and in-memory agent activity log.
+    Agent,
     /// The items: equipment slots, the item pool, the item databases, and the display item.
     Items,
     /// The passive tree.
@@ -52,11 +55,17 @@ pub enum TabId {
 pub type TabRow = &'static [TabId];
 
 impl TabId {
-    /// Tab rows shown in the sidebar tab strip, in upstream `Build.lua` order.
+    /// Tab rows shown in the sidebar tab strip, in upstream `Build.lua` order with Agent after
+    /// Notes.
     #[must_use]
     pub const fn rows() -> &'static [TabRow] {
         &[
-            &[Self::ImportExport, Self::Notes, Self::Configuration],
+            &[
+                Self::ImportExport,
+                Self::Notes,
+                Self::Agent,
+                Self::Configuration,
+            ],
             &[Self::Tree, Self::Skills, Self::Items, Self::Calcs],
             &[Self::Party, Self::Compare],
         ]
@@ -69,6 +78,7 @@ impl TabId {
             Self::ImportExport => "Import/Export Build",
             Self::Configuration => "Configuration",
             Self::Notes => "Notes",
+            Self::Agent => "Agent",
             Self::Tree => "Tree",
             Self::Skills => "Skills",
             Self::Items => "Items",

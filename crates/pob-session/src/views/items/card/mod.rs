@@ -123,7 +123,8 @@ pub struct ItemDisplay {
     pub name: String,
     /// Base type line. Magic and Normal items have one name line only.
     pub base_type: Option<String>,
-    /// Item type line, for example `Ezomyte Body Armour`. Only the `PoE` 2 calculation gives it.
+    /// Item type line, for example `Ezomyte Body Armour` (`PoE` 2) or `Rune Dagger` (`PoE` 1
+    /// weapons). Only the calculation gives it.
     pub type_line: Option<String>,
     /// Influences, for example `Shaper`.
     pub influences: Vec<String>,

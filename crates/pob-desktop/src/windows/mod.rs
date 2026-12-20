@@ -10,11 +10,14 @@ mod motion;
 #[cfg(target_os = "macos")]
 pub(crate) mod native_tabs;
 pub(crate) mod quit;
+mod tree_art;
+#[cfg(test)]
+mod tree_art_tests;
 pub(crate) mod user_folder;
 pub mod welcome;
 pub(crate) mod window_tabs;
 
-pub use agents::serve_agents;
+pub use agents::{McpEndpointStatus, default_endpoint_url, serve_agents};
 pub(crate) use quit::QuitAnswer;
 pub use quit::is_quitting;
 
@@ -66,6 +69,7 @@ pub fn init(
     crash::set_logs_dir(sessions.library().user_folder().logs_dir());
     crash::serve(cx);
     changes::show_agent_changes(&sessions, cx);
+    tree_art::warm_agent_sessions(&sessions, cx);
     motion::sync_reduce_motion(cx);
     crate::key_repeat::init(cx);
     TradeSite::install(trade, cx);

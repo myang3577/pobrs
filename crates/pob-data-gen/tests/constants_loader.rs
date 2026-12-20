@@ -1,31 +1,37 @@
 //! Integration tests for the game constants loader and lookup helpers.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 use pob_core::mod_db::{ModType, StoreState};
 use pob_data_gen::constants::{
     GameConstants, HighPrecisionMod, MonsterTable, SkillStatMapping, register_high_precision_mods,
 };
+use pob_fixtures::DesktopFixture;
 use serde_json::{Value, json};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn constants_path(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("constants-loader-{name}.json"))
+fn constants_path(dir: &Path, name: &str) -> PathBuf {
+    dir.join(format!("constants-loader-{name}.json"))
 }
 
 /// Returns the message of loading `json` as the constants of `game`, if the load fails.
-fn load_error(game: Game, name: &str, json: &Value) -> Result<Option<String>, std::io::Error> {
-    let path = constants_path(&format!("{game}-{name}"));
+fn load_error(
+    dir: &Path,
+    game: Game,
+    name: &str,
+    json: &Value,
+) -> Result<Option<String>, std::io::Error> {
+    let path = constants_path(dir, &format!("{game}-{name}"));
     fs::write(&path, json.to_string())?;
     Ok(GameConstants::from_path(game, &path).err())
 }
 
 /// The JSON of complete constants of `game`.
-fn complete(game: Game) -> Result<Value, Box<dyn std::error::Error>> {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("constants-{game}"));
+fn complete(dir: &Path, game: Game) -> Result<Value, Box<dyn std::error::Error>> {
+    let dir = dir.join(format!("constants-{game}"));
     fs::create_dir_all(&dir)?;
     pob_fixtures::write_data_files(game, &dir)?;
     let text = fs::read_to_string(dir.join(format!("constants-{game}.json")))?;
@@ -34,16 +40,18 @@ fn complete(game: Game) -> Result<Value, Box<dyn std::error::Error>> {
 
 #[test]
 fn every_constant_is_required() -> TestResult {
+    let temp = DesktopFixture::new("constants_required")?;
+    let dir = temp.root();
     for game in [Game::Poe1, Game::Poe2] {
-        let complete = complete(game)?;
-        assert_eq!(load_error(game, "complete", &complete)?, None);
+        let complete = complete(dir, game)?;
+        assert_eq!(load_error(dir, game, "complete", &complete)?, None);
         for (section, entries) in complete.as_object().ok_or("not an object")? {
             let mut partial = complete.clone();
             partial
                 .as_object_mut()
                 .ok_or("not an object")?
                 .remove(section);
-            let message = load_error(game, "section", &partial)?.unwrap_or_default();
+            let message = load_error(dir, game, "section", &partial)?.unwrap_or_default();
             assert!(message.contains(section), "{game} {section}: {message}");
             // The keys of the skill stat map are stats, not constants: the map can lack any.
             if section == "skill_stat_map" {
@@ -55,7 +63,7 @@ fn every_constant_is_required() -> TestResult {
                     .as_object_mut()
                     .ok_or("not an object")?
                     .remove(name);
-                let message = load_error(game, "name", &partial)?.unwrap_or_default();
+                let message = load_error(dir, game, "name", &partial)?.unwrap_or_default();
                 assert!(message.contains(name), "{game} {section}/{name}: {message}");
             }
         }
@@ -65,36 +73,38 @@ fn every_constant_is_required() -> TestResult {
 
 #[test]
 fn rejects_unreadable_and_malformed_files() -> TestResult {
-    let missing = GameConstants::from_path(Game::Poe1, &constants_path("missing"));
+    let temp = DesktopFixture::new("constants_malformed")?;
+    let dir = temp.root();
+    let missing = GameConstants::from_path(Game::Poe1, &constants_path(dir, "missing"));
     assert!(
         missing
             .err()
             .is_some_and(|e| e.contains("failed to read") && e.contains("missing.json"))
     );
-    let malformed = constants_path("malformed");
+    let malformed = constants_path(dir, "malformed");
     fs::write(&malformed, "{")?;
     let err = GameConstants::from_path(Game::Poe1, &malformed)
         .err()
         .unwrap_or_default();
     assert!(err.contains("invalid constants in"), "{err}");
 
-    let mut other_game = complete(Game::Poe1)?;
+    let mut other_game = complete(dir, Game::Poe1)?;
     other_game["game"] = json!("poe2");
-    let err = load_error(Game::Poe1, "other-game", &other_game)?.unwrap_or_default();
+    let err = load_error(dir, Game::Poe1, "other-game", &other_game)?.unwrap_or_default();
     assert!(
         err.contains("contains poe2 constants, not poe1 constants"),
         "{err}"
     );
 
-    let mut empty_table = complete(Game::Poe2)?;
+    let mut empty_table = complete(dir, Game::Poe2)?;
     empty_table["monster_tables"]["monsterArmourTable"] = json!([]);
-    let err = load_error(Game::Poe2, "empty-table", &empty_table)?.unwrap_or_default();
+    let err = load_error(dir, Game::Poe2, "empty-table", &empty_table)?.unwrap_or_default();
     assert!(err.contains("a monster table is empty"), "{err}");
 
-    let mut bad_mod_type = complete(Game::Poe2)?;
+    let mut bad_mod_type = complete(dir, Game::Poe2)?;
     bad_mod_type["high_precision_mods"] =
         json!([{"name": "Odd", "mod_type": "WEIRD", "precision": 1}]);
-    let err = load_error(Game::Poe2, "mod-type", &bad_mod_type)?.unwrap_or_default();
+    let err = load_error(dir, Game::Poe2, "mod-type", &bad_mod_type)?.unwrap_or_default();
     assert!(err.contains("unknown mod type WEIRD on Odd"), "{err}");
     Ok(())
 }
@@ -119,12 +129,14 @@ fn monster_table_clamps_levels() -> TestResult {
 /// Upstream `data.goldRespecPrices` at levels 1, 50, and 100.
 #[test]
 fn gold_respec_price_is_the_upstream_price_of_the_level() -> TestResult {
+    let temp = DesktopFixture::new("constants_gold")?;
+    let dir = temp.root();
     for (game, prices) in [
         (Game::Poe1, [4, 267, 29_119]),
         (Game::Poe2, [15, 1089, 10_129]),
     ] {
-        let path = constants_path(&format!("{game}-gold"));
-        fs::write(&path, complete(game)?.to_string())?;
+        let path = constants_path(dir, &format!("{game}-gold"));
+        fs::write(&path, complete(dir, game)?.to_string())?;
         let constants = GameConstants::from_path(game, &path)?;
         let actual = [1, 50, 100].map(|level| constants.gold_respec_price(level));
         assert_eq!(actual, prices, "{game}");

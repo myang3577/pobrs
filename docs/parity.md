@@ -74,10 +74,10 @@ The check uses these inputs:
 
 It fails in these conditions:
 
-- `pob-parity verify` fails: a build fails to load, parse, calculate, or keep its data on a
-  load-and-save; a base build does not match; a build planner case fails to export or has invalid
-  JSON; a failing corpus build, upstream save, matrix case, variation, or build planner file is not
-  in the ledger; or a ledger entry passes.
+- `pob-parity verify` fails: a build fails to load, parse, calculate, keep its data on a
+  load-and-save, or give the same values in its shown calculation; a base build does not match; a
+  build planner case fails to export or has invalid JSON; a failing corpus build, upstream save,
+  matrix case, variation, or build planner file is not in the ledger; or a ledger entry passes.
 - The ledger has an entry that it did not have when the branch left the local `origin/main`. A
   branch that changes a commit in `docs/upstream-pins.toml` can add entries. The check lists them.
 
@@ -86,7 +86,7 @@ it is a release build that is incremental.
 
 ## Load and Save Check
 
-`pob-parity verify` runs three independent checks on each corpus build:
+`pob-parity verify` runs four independent checks on each corpus build:
 
 1. **Golden stat comparison**: compares calculated output with `<game>/golden/<id>.json`. A mismatch
    caused by an upstream bug can be ledgered under `<game>/builds/<id>` (or
@@ -98,6 +98,10 @@ it is a release build that is incremental.
    caused by an upstream bug can be ledgered under `<game>/saved/<id>` (or
    `<game>/saved/synthetic/<id>`). I/O, XML parse, and calculation errors inside either save check
    are hard failures and cannot be ledgered.
+4. **Shown build check**: calculates the build with `evaluate_shown_build`, which also records
+   the breakdowns, and compares every value with `evaluate_build`, which the golden comparison
+   uses. The shown calculation can only add breakdowns, the config usage, and the lists of the
+   skills that the player cannot pay. A difference is a `pobrs` bug and is **never ledgerable**.
 
 The golden comparison always runs even when the upstream save differs, so a ledgered upstream-save
 difference does not hide a golden stat regression.

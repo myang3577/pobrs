@@ -11,8 +11,8 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, InteractiveElement, IntoElement, ParentElement, Subscription,
-    Task, WeakEntity, div,
+    AnyElement, App, Context, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
+    Subscription, Task, WeakEntity, div,
 };
 use pob_build::{ComparedItem, ItemAffixPreviews, ItemComparison, PreviewStatDelta};
 use pob_core::item::card::ItemCard;
@@ -40,6 +40,8 @@ pub(in crate::tabs::items) enum TooltipOption {
         raw: String,
         /// Computed card of the item.
         card: Option<Box<ItemCard>>,
+        /// Resolved item art asset path.
+        art: Option<SharedString>,
         /// The slot of the drop-down.
         slot: String,
     },
@@ -176,11 +178,14 @@ fn tooltip<V: 'static>(
     let diffs = diffs.unwrap_or_default();
     let theme = Theme::get(cx);
     Some(match option {
-        TooltipOption::Item { raw, card, .. } => ItemCardView::new(raw, card.map(|card| *card))
-            .id("option-item-card")
-            .manifest(manifest)
-            .diffs(diffs)
-            .into_any_element(),
+        TooltipOption::Item { raw, card, art, .. } => {
+            ItemCardView::new(raw, card.map(|card| *card))
+                .id("option-item-card")
+                .manifest(manifest)
+                .item_art(art)
+                .diffs(diffs)
+                .into_any_element()
+        }
         TooltipOption::Modifier { lines, .. } => {
             let deltas: Vec<PreviewStatDelta> = diffs
                 .into_iter()

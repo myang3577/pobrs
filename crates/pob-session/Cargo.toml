@@ -13,6 +13,7 @@ pob-data-gen.workspace = true
 pob-format.workspace = true
 percent-encoding.workspace = true
 pob-trade.workspace = true
+pob-tree-model.workspace = true
 roxmltree.workspace = true
 schemars.workspace = true
 serde.workspace = true

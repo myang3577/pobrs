@@ -165,12 +165,12 @@ impl BuildView {
     }
 }
 
-fn allocated_nodes(doc: &BuildDocument) -> Vec<u32> {
+pub(in crate::views) fn allocated_nodes(doc: &BuildDocument) -> Vec<u32> {
     active_spec(doc).map_or_default(|spec| spec.nodes.clone())
 }
 
 /// The nodes of all three passive tree weapon sets of the active spec (`[set1, set2, set3]`).
-fn all_weapon_set_nodes(doc: &BuildDocument) -> [Vec<u32>; 3] {
+pub(in crate::views) fn all_weapon_set_nodes(doc: &BuildDocument) -> [Vec<u32>; 3] {
     let nodes = |set| {
         active_spec(doc)
             .and_then(|spec| spec.weapon_sets.get(&set))

@@ -1,8 +1,6 @@
 //! Timeless jewel seed finder: catalog, parallel search, and the jewel of a found seed, with a
 //! tiny Lethal Pride lookup table in a temporary directory.
 
-use std::fs;
-
 use pob_core::Game;
 use pob_data_gen::game_data::{
     LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessLuts, TimelessNodeIndex,
@@ -10,7 +8,7 @@ use pob_data_gen::game_data::{
 use serde_json::{Value, json};
 
 use super::*;
-use crate::tests::data_with_tree;
+use crate::tests::{TempDir, data_with_tree};
 use crate::{evaluate_build, passive_tree_annotations};
 
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -222,7 +220,11 @@ fn legion_data() -> LegionData {
 /// and seed 13000 adds `karui_notable_add_strength` to notable 16. Every other seed adds
 /// `karui_notable_add_dexterity`. A Militant Faith table adds `templar_notable_devotion`, but seed
 /// 3000 replaces notable 15 and seed 4000 notable 16 with `templar_notable_zeal`.
-pub(super) fn finder_state(name: &str) -> Result<BuildState, Box<dyn std::error::Error>> {
+/// A build with the finder tables in a new temporary directory `name`, which the drop of the
+/// returned [`TempDir`] removes.
+pub(super) fn finder_state(
+    name: &str,
+) -> Result<(BuildState, TempDir), Box<dyn std::error::Error>> {
     let nodes: Vec<Value> = NODES
         .iter()
         .map(|&(id, name, kind, asc, _, _, stats)| {
@@ -261,8 +263,8 @@ pub(super) fn finder_state(name: &str) -> Result<BuildState, Box<dyn std::error:
             vec![[0, 337], [1, 338]],
         ],
     };
-    let dir = std::env::temp_dir().join(format!("pobrs-finder-{name}-{}", std::process::id()));
-    fs::create_dir_all(&dir)?;
+    let tables = TempDir::new(&format!("finder_{name}"))?;
+    let dir = &tables.0;
     let mut table = vec![2_u8; SEEDS * 2];
     table[2000] = 0;
     table[500] = 0;
@@ -273,11 +275,11 @@ pub(super) fn finder_state(name: &str) -> Result<BuildState, Box<dyn std::error:
     faith[1000] = 0;
     faith[SEEDS + 2000] = 0;
     pob_fixtures::write_timeless_table(&dir.join("MilitantFaith.zip"), &faith)?;
-    game_data.data.timeless = TimelessLuts::new(dir);
+    game_data.data.timeless = TimelessLuts::new(dir.clone());
     let mut state = BuildState::new();
     state.load_game_data(game_data);
     state.import_build(BUILD)?;
-    Ok(state)
+    Ok((state, tables))
 }
 
 pub(super) fn filter(mod_id: &str, min_weight: f64) -> TimelessModFilter {
@@ -362,7 +364,7 @@ fn expected_sockets() -> [TimelessSocketOption; 4] {
 
 #[test]
 fn catalog_lists_types_sockets_and_searchable_mods() -> TestResult {
-    let state = finder_state("catalog")?;
+    let (state, _tables) = finder_state("catalog")?;
     let catalog = state.timeless_finder_catalog(2)?;
     assert_eq!(catalog.jewel_types.len(), 11);
     for legion_type in &catalog.jewel_types[..6] {
@@ -430,7 +432,7 @@ fn catalog_lists_types_sockets_and_searchable_mods() -> TestResult {
 
 #[test]
 fn search_ranks_by_score_then_matches_then_seed() -> TestResult {
-    let state = finder_state("rank")?;
+    let (state, _tables) = finder_state("rank")?;
     let result =
         state.find_timeless_seeds(&request(vec![filter("karui_notable_strength", 0.0)], false))?;
     assert_eq!(result.seeds_scanned, SEEDS);
@@ -461,7 +463,7 @@ fn search_ranks_by_score_then_matches_then_seed() -> TestResult {
 
 #[test]
 fn applied_top_seed_conquers_the_matched_notable() -> TestResult {
-    let mut state = finder_state("apply")?;
+    let (mut state, _tables) = finder_state("apply")?;
     let game_data = state.game_data_shared(Game::Poe1).ok_or("no game data")?;
     let before = evaluate_build(state.active_build_ref()?, &game_data)?;
     let result =

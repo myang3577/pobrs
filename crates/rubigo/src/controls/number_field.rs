@@ -1,6 +1,7 @@
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, Render,
-    SharedString, Subscription, Window, actions, div, prelude::*, px,
+    ScrollDelta, ScrollEvent, SharedString, Subscription, TouchPhase, Window, actions, div,
+    prelude::*, px,
 };
 
 use pob_format::number_locale;
@@ -28,6 +29,15 @@ enum Kind {
     Decimal,
 }
 
+/// Mouse wheel stepping state of a field that has [`NumberField::wheel_step`].
+#[derive(Clone, Copy, Default)]
+struct Wheel {
+    /// Lines of vertical scroll that did not make a full step yet.
+    lines: f32,
+    /// A precise gesture ended, so the following events until the next start are momentum.
+    gesture_ended: bool,
+}
+
 pub(super) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("up", Increment, Some(CONTEXT)),
@@ -46,9 +56,10 @@ pub enum NumberFieldEvent {
 /// A number field on a [`TextInput`]. Create it with
 /// `cx.new(|cx| NumberField::new(Some(value), window, cx))` and render the entity.
 ///
-/// Typed text commits on Enter or when the field loses focus. Up and Down, and the optional step
-/// buttons, commit at once. The number format is applied before clamping to the range. Invalid
-/// text does not commit, and Escape restores the committed value.
+/// Typed text commits on Enter or when the field loses focus. Up and Down, the optional mouse
+/// wheel stepping, and the optional step buttons commit at once. The number format is applied
+/// before clamping to the range. Invalid text does not commit, and Escape restores the committed
+/// value.
 pub struct NumberField {
     input: Entity<TextInput>,
     value: Option<f64>,
@@ -58,6 +69,7 @@ pub struct NumberField {
     step: f64,
     clearable: bool,
     step_buttons: bool,
+    wheel: Option<Wheel>,
     size: ControlSize,
     disabled: bool,
     _subscriptions: [Subscription; 2],
@@ -89,6 +101,7 @@ impl NumberField {
             step: 1.,
             clearable: false,
             step_buttons: false,
+            wheel: None,
             size: ControlSize::Regular,
             disabled: false,
             _subscriptions: subscriptions,
@@ -142,6 +155,15 @@ impl NumberField {
     #[must_use]
     pub fn step_buttons(mut self) -> Self {
         self.step_buttons = true;
+        self
+    }
+
+    /// Step the value on vertical mouse wheel movement over the field, focused or not. Each full
+    /// line of scroll is one step, and trackpad momentum after the fingers lift is ignored. A
+    /// field without this ignores the wheel, so the page scrolls.
+    #[must_use]
+    pub fn wheel_step(mut self) -> Self {
+        self.wheel = Some(Wheel::default());
         self
     }
 
@@ -226,6 +248,54 @@ impl NumberField {
         self.input
             .update(cx, |input, cx| input.set_invalid(true, cx));
         false
+    }
+
+    fn on_scroll(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(wheel) = self.wheel.as_mut() else {
+            return;
+        };
+        if self.disabled {
+            return;
+        }
+        let lines = match event.delta {
+            ScrollDelta::Pixels(delta) => {
+                // GPUI has no momentum phase. macOS sends momentum events after the gesture ends
+                // and before the next one starts, so skip precise events in that gap.
+                match event.touch_phase {
+                    TouchPhase::Started => *wheel = Wheel::default(),
+                    TouchPhase::Ended | TouchPhase::Cancelled => wheel.gesture_ended = true,
+                    TouchPhase::Moved if wheel.gesture_ended => {
+                        cx.stop_propagation();
+                        return;
+                    }
+                    TouchPhase::Moved => {}
+                }
+                if delta.y.abs() < delta.x.abs() {
+                    return;
+                }
+                delta.y / window.line_height()
+            }
+            ScrollDelta::Lines(delta) => {
+                wheel.gesture_ended = false;
+                if delta.y.abs() < delta.x.abs() {
+                    return;
+                }
+                delta.y
+            }
+        };
+        cx.stop_propagation();
+        if lines == 0. {
+            return;
+        }
+        if wheel.lines * lines < 0. {
+            wheel.lines = 0.;
+        }
+        wheel.lines += lines;
+        let steps = wheel.lines.trunc();
+        wheel.lines -= steps;
+        if steps != 0. {
+            self.step_by(f64::from(steps), cx);
+        }
     }
 
     fn step_by(&mut self, direction: f64, cx: &mut Context<Self>) {
@@ -316,6 +386,7 @@ impl Render for NumberField {
             .gap(theme.border.width)
             .on_action(cx.listener(|this, _: &Increment, _, cx| this.step_by(1., cx)))
             .on_action(cx.listener(|this, _: &Decrement, _, cx| this.step_by(-1., cx)))
+            .on_scroll(cx.listener(Self::on_scroll))
             .child(div().flex_1().min_w_0().child(self.input.clone()))
             .when(self.step_buttons, |field| {
                 field

@@ -148,18 +148,22 @@ pub(crate) fn pinch_zoom_factor(delta: f32) -> Option<f64> {
         .then(|| (1.0 + f64::from(delta)).clamp(MIN_PINCH_ZOOM, MAX_PINCH_ZOOM))
 }
 
+/// The smallest and the largest corner of the box of the nodes of `graph`. `None` without
+/// nodes.
+pub(crate) fn node_bounds(graph: &TreeGraph) -> Option<(Point, Point)> {
+    let mut nodes = graph.nodes().iter().map(|node| node.position);
+    let first = nodes.next()?;
+    Some(nodes.fold((first, first), |(min, max), at| {
+        (
+            Point::new(min.x.min(at.x), min.y.min(at.y)),
+            Point::new(max.x.max(at.x), max.y.max(at.y)),
+        )
+    }))
+}
+
 /// The scale at which the tree fills the shorter side of the view with a margin.
 fn base_scale(size: Size, graph: &TreeGraph) -> f64 {
-    let mut nodes = graph.nodes().iter().map(|node| node.position);
-    let span = nodes.next().map_or(1.0, |first| {
-        let (min, max) = nodes.fold((first, first), |(min, max), at| {
-            (
-                Point::new(min.x.min(at.x), min.y.min(at.y)),
-                Point::new(max.x.max(at.x), max.y.max(at.y)),
-            )
-        });
-        (max.x - min.x).min(max.y - min.y)
-    });
+    let span = node_bounds(graph).map_or(1.0, |(min, max)| (max.x - min.x).min(max.y - min.y));
     size.width.min(size.height) / (span.max(1.0) * TREE_MARGIN)
 }
 

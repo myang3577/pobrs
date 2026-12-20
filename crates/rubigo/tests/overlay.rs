@@ -1,13 +1,15 @@
 //! Surfaces over the page: the toast stack (order, title and body, Dismiss, removal by ID) and
 //! button tooltips.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
     Context, IntoElement, Modifiers, Render, Subscription, TestAppContext, VisualTestContext,
     Window, div, point, prelude::*, px,
 };
-use rubigo::{Button, ToastStack, Toasts};
+use rubigo::{Button, ToastAction, ToastStack, Toasts};
 
 /// A page with a toast stack and two buttons with tooltips.
 struct Page {
@@ -133,6 +135,35 @@ fn a_toast_shows_only_in_its_window_and_closes_with_it(cx: &mut TestAppContext) 
     assert!(
         cx.update(|cx| Toasts::messages(closed, cx)).is_empty(),
         "a closed window keeps no toast"
+    );
+}
+
+#[gpui::test]
+fn toast_action_runs_and_dismisses_the_toast(cx: &mut TestAppContext) {
+    let cx = open(cx);
+    let clicked = Rc::new(Cell::new(false));
+    let on_click = Rc::clone(&clicked);
+    cx.update(|window, cx| {
+        Toasts::add_with_action(
+            window.window_handle().window_id(),
+            "Agent: Level 42",
+            ToastAction::new("View", move |_, _| on_click.set(true)),
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    assert_eq!(messages(cx), ["Agent: Level 42"]);
+
+    let action = cx.debug_bounds("toast-action-1");
+    assert!(action.is_some(), "the toast action button shows");
+    if let Some(bounds) = action {
+        cx.simulate_click(bounds.center(), Modifiers::none());
+    }
+    cx.run_until_parked();
+    assert!(clicked.get(), "clicking the action ran its callback");
+    assert!(
+        messages(cx).is_empty(),
+        "clicking the action dismissed the toast"
     );
 }
 

@@ -9,16 +9,18 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription,
-    Window, div, px,
+    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
+    Subscription, Window, div, px,
 };
 use pob_build::ComparedItem;
 use pob_data_gen::assets::GameAssetManifest;
+use pob_session::assets::item_art::ItemArtSource;
 use pob_session::views::items::pool::DISPLAY_ITEM_TIP;
 use rubigo::Theme;
 
 use super::ItemsTab;
 use super::controls::ItemControls;
+use crate::assets::item_art::item_art_asset_path;
 use crate::session::{EditOutcome, SessionController};
 use crate::widgets::context_menu::object_menu;
 use crate::widgets::item_card::{ItemCardView, PreviewTarget};
@@ -35,6 +37,16 @@ pub(super) fn game_manifest(
         .game_asset_manifest(session.active_game())
         .ok()
         .flatten()
+}
+
+/// Resolves the canonical GPUI item art asset path for an item of the active game of `session`.
+pub(super) fn active_item_art(
+    session: &Entity<SessionController>,
+    source: ItemArtSource<'_>,
+    cx: &App,
+) -> Option<SharedString> {
+    let session = session.read(cx);
+    item_art_asset_path(session.build_session(), session.active_game(), source)
 }
 
 /// The controls of the open display item, which last until another item opens.
@@ -121,6 +133,7 @@ impl ItemsTab {
                 compare: true,
                 slot: None,
                 base: None,
+                selected_variant: item.controls.selected_variant,
             })
         });
         let session = self.session.clone();
@@ -183,9 +196,23 @@ impl ItemsTab {
             });
         });
         let tab = cx.entity().downgrade();
-        let card = ItemCardView::new(item.raw.clone(), self.display_preview.card().cloned())
+        let display_card = self.display_preview.card().cloned();
+        let art = active_item_art(
+            &self.session,
+            ItemArtSource {
+                raw: &item.raw,
+                base_name: Some(&item.craft_state.base_name),
+                base_id: display_card
+                    .as_ref()
+                    .and_then(|card| card.base_id.as_deref()),
+                selected_variant: item.controls.selected_variant,
+            },
+            cx,
+        );
+        let card = ItemCardView::new(item.raw.clone(), display_card)
             .id("display-item-card")
             .manifest(self.manifest(cx))
+            .item_art(art)
             .base(
                 item.craft_state.base_name.clone(),
                 item.craft_state.base_lines.clone(),

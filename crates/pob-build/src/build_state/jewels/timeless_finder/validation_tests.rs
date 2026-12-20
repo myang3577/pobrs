@@ -9,7 +9,7 @@ use crate::tests::data_with_tree;
 
 #[test]
 fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
-    let state = finder_state("invalid")?;
+    let (state, _tables) = finder_state("invalid")?;
     let invalid = |change: &dyn Fn(&mut TimelessSeedSearchRequest)| {
         let mut request = request(vec![filter("karui_notable_strength", 0.0)], false);
         change(&mut request);
@@ -44,7 +44,7 @@ fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
 
 #[test]
 fn apply_rejects_invalid_seeds_and_skips_unallocated_sockets() -> TestResult {
-    let mut state = finder_state("apply-invalid")?;
+    let (mut state, _tables) = finder_state("apply-invalid")?;
     let apply = |jewel_type, socket_node_id, seed, conqueror: &str| ApplyTimelessSeedRequest {
         jewel_type,
         socket_node_id,
@@ -106,7 +106,7 @@ fn apply_rejects_invalid_seeds_and_skips_unallocated_sockets() -> TestResult {
 #[test]
 fn without_socket_jewel_the_jewel_only_goes_into_the_item_list() -> TestResult {
     // Upstream sockets a found jewel only with `Socket Jewel` (`socketAllocate`).
-    let mut state = finder_state("apply-no-socket")?;
+    let (mut state, _tables) = finder_state("apply-no-socket")?;
     let applied = state.apply_timeless_seed(&ApplyTimelessSeedRequest {
         jewel_type: 2,
         socket_node_id: 10,
@@ -124,7 +124,7 @@ fn without_socket_jewel_the_jewel_only_goes_into_the_item_list() -> TestResult {
 
 #[test]
 fn a_minimum_weight_must_be_finite_and_at_least_zero() -> TestResult {
-    let state = finder_state("min-weight")?;
+    let (state, _tables) = finder_state("min-weight")?;
     for min_weight in [-1.0, f64::NAN, f64::INFINITY] {
         let search = request(vec![filter("karui_notable_strength", min_weight)], false);
         assert!(state.find_timeless_seeds(&search).is_err(), "{min_weight}");

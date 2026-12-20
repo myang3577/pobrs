@@ -1,5 +1,6 @@
 //! Root desktop shell view: header, sidebar, active workspace area, shortcuts, and close guard.
 
+mod agent;
 mod crash;
 mod dialogs;
 mod guard;
@@ -16,12 +17,12 @@ mod view_shortcuts;
 
 use gpui::{
     App, Context, Div, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Stateful,
-    Subscription, Window, div, prelude::*, px,
+    Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_session::settings::CloseGuard;
 
 use guard::PendingGuard;
-use rubigo::{FocusNext, FocusPrevious, Theme, ToastStack, Toasts};
+use rubigo::{FocusNext, FocusPrevious, Theme, ToastId, ToastStack, Toasts};
 
 use crate::dialogs::builds::DialogBanner;
 use crate::dialogs::host::DialogHost;
@@ -29,6 +30,7 @@ use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::session::{SessionController, SessionEvent};
 use crate::sidebar::{SidebarEvent, SidebarPanel};
 use crate::tabs::TabId;
+use crate::tabs::agent::AgentTab;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
 use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
@@ -58,6 +60,7 @@ pub struct DesktopApp {
     items: Entity<ItemsTab>,
     import: Entity<ImportTab>,
     notes: Entity<NotesTab>,
+    agent: Entity<AgentTab>,
     config: Entity<ConfigTab>,
     calcs: Entity<CalcsTab>,
     party: Entity<PartyTab>,
@@ -77,6 +80,8 @@ pub struct DesktopApp {
     close_guard: CloseGuard,
     /// The title of the window, which names the build and the session.
     window_title: String,
+    /// Active agent change toast and its auto-dismiss timer for this window.
+    agent_toast: Option<(ToastId, Task<()>)>,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -99,6 +104,7 @@ impl DesktopApp {
         let calcs_overlays = cx.new(|cx| CalcsOverlays::new(session.clone(), cx));
         let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays, window, cx));
         let notes = cx.new(|cx| NotesTab::new(session.clone(), window, cx));
+        let agent = cx.new(|cx| AgentTab::new(session.clone(), cx));
         let party = cx.new(|cx| PartyTab::new(session.clone(), window, cx));
         let compare = cx.new(|cx| CompareTab::new(session.clone(), tree.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(session.clone(), window, cx));
@@ -142,7 +148,7 @@ impl DesktopApp {
             cx.observe_global::<Toasts>(|_, cx| cx.notify()),
         ];
         subscriptions.extend(Self::observe_session(&session, window, cx));
-        subscriptions.extend(Self::observe_window(&focus_handle, window, cx));
+        subscriptions.extend(Self::observe_window(window, cx));
 
         Self::guard_window_close(window, cx);
 
@@ -156,6 +162,7 @@ impl DesktopApp {
             items,
             import,
             notes,
+            agent,
             config,
             calcs,
             party,
@@ -172,6 +179,7 @@ impl DesktopApp {
             dialogs: DialogHost::default(),
             close_guard: CloseGuard::default(),
             window_title: String::new(),
+            agent_toast: None,
             focus_handle,
             _subscriptions: subscriptions,
         };
@@ -201,11 +209,7 @@ impl DesktopApp {
 
     /// Keeps the focus in the window and the state of the Ctrl key for a macOS Ctrl+click, and
     /// shows the pending errors when the window is active.
-    fn observe_window(
-        focus_handle: &FocusHandle,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> [Subscription; 3] {
+    fn observe_window(window: &mut Window, cx: &mut Context<Self>) -> [Subscription; 3] {
         [
             cx.observe_global_in::<PendingCrashes>(window, |this, window, cx| {
                 this.take_crash(window, cx);
@@ -214,12 +218,23 @@ impl DesktopApp {
                 crate::widgets::input::pointer::track_activation(window, cx);
                 this.take_crash(window, cx);
             }),
-            cx.on_focus_out(focus_handle, window, |this, _, window, cx| {
-                if window.focused(cx).is_none() {
-                    window.focus(&this.focus_handle, cx);
-                }
-            }),
+            cx.on_focus_lost(window, Self::restore_lost_focus),
         ]
+    }
+
+    /// Without focus, no key context matches and the keys do nothing. Focus the nearest drawn
+    /// ancestor of the lost focus, which keeps an open dialog focused, else the shell. A popup
+    /// that a later frame draws keeps its focus.
+    fn restore_lost_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.focused(cx).is_some() {
+            return;
+        }
+        let target = window
+            .focus_lost_restore_target(cx)
+            .unwrap_or_else(|| self.focus_handle.clone());
+        // GPUI does not redraw for a focus change in this listener; without a redraw, the drawn
+        // frame keeps no focus and misses the next loss.
+        window.defer(cx, move |window, cx| window.focus(&target, cx));
     }
 
     /// The shell root with the listeners of the tabs, the window, and the Ctrl key state.
