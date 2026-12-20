@@ -1,0 +1,246 @@
+//! Compares the tables that replace upstream `Data/*.lua` files with upstream's files, one row per
+//! value that the exports read.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use pob_core::Game;
+use serde_json::{Map, Value};
+
+use super::mods::compare_rows;
+use super::{DataParityReport, check_table_parity};
+use crate::extract::pins::ExtractedTable;
+
+type Rows = BTreeMap<String, Value>;
+
+pub(in crate::extract) fn check_data_file_parity(
+    game: Game,
+    table: ExtractedTable,
+    [extracted, upstream]: [Value; 2],
+    ledger_root: &Path,
+    repository: &Path,
+) -> Result<DataParityReport, String> {
+    let extracted = table_rows(game, table, extracted)?;
+    let upstream = table_rows(game, table, upstream)?;
+    check_table_parity(
+        game,
+        table,
+        [extracted.len(), upstream.len()],
+        compare_rows(&extracted, &upstream),
+        ledger_root,
+        Some(repository),
+    )
+}
+
+/// Splits a table into rows with stable IDs `<game>/<table>/<key>...`.
+fn table_rows(game: Game, table: ExtractedTable, value: Value) -> Result<Rows, String> {
+    let mut rows = TableRows {
+        prefix: format!("{game}/{}", table.as_str()),
+        what: table.as_str(),
+        rows: Rows::new(),
+    };
+    match table {
+        ExtractedTable::Misc => rows.misc(value)?,
+        ExtractedTable::CurrencyNames => {
+            for (key, value) in rows.object(value)? {
+                rows.add(&[&key], value);
+            }
+        }
+        ExtractedTable::CharacterMeleeSkills | ExtractedTable::CharacterSkillDisplayMods => {
+            for (outer, inner) in rows.object(value)? {
+                for (key, value) in rows.object(inner)? {
+                    rows.add(&[&outer, &key], value);
+                }
+            }
+        }
+        ExtractedTable::MasterMods => {
+            for (index, value) in rows.array(value)?.into_iter().enumerate() {
+                rows.add(&[&(index + 1).to_string()], value);
+            }
+        }
+        ExtractedTable::Runes => rows.runes(value)?,
+        ExtractedTable::Viscera => {
+            let mut names = Names::default();
+            for item in rows.array(value)? {
+                let text = item.as_str().ok_or("Viscera item is not text")?;
+                let title = names.unique(text.lines().next().unwrap_or(""));
+                rows.add(&[&title], item);
+            }
+        }
+        ExtractedTable::Bases | ExtractedTable::Mods => {
+            return Err(format!("{} is not a data file table", rows.what));
+        }
+    }
+    Ok(rows.rows)
+}
+
+struct TableRows {
+    prefix: String,
+    what: &'static str,
+    rows: Rows,
+}
+
+impl TableRows {
+    fn add(&mut self, keys: &[&str], value: Value) {
+        let mut id = self.prefix.clone();
+        for key in keys {
+            id.push('/');
+            id.extend(key.chars().flat_map(char::escape_debug));
+        }
+        // The row comparison compares objects field by field.
+        let value = match normalize_numbers(value) {
+            Value::Object(map) => Value::Object(map),
+            other => Value::Object(Map::from_iter([("value".to_owned(), other)])),
+        };
+        self.rows.insert(id, value);
+    }
+
+    /// One row per element of a per-level table, per constant, and per other value.
+    fn misc(&mut self, value: Value) -> Result<(), String> {
+        for (key, value) in self.object(value)? {
+            match value {
+                Value::Array(items) => {
+                    for (index, item) in items.into_iter().enumerate() {
+                        self.add(&[&key, &(index + 1).to_string()], item);
+                    }
+                }
+                Value::Object(map) => {
+                    for (name, item) in map {
+                        self.add(&[&key, &name], item);
+                    }
+                }
+                other => self.add(&[&key], other),
+            }
+        }
+        Ok(())
+    }
+
+    /// One row per rune slot, and one per rune with the order of its slots, which is the order
+    /// of their lines on an item.
+    fn runes(&mut self, value: Value) -> Result<(), String> {
+        let mut names = Names::default();
+        for rune in self.array(value)? {
+            let mut rune = self.object(rune)?;
+            let name = names.unique(rune.get("name").and_then(Value::as_str).unwrap_or(""));
+            let mut order = Vec::new();
+            for slot in self.array(rune.remove("slots").unwrap_or_default())? {
+                let mut slot = self.object(slot)?;
+                let slot_type = slot.remove("slot").unwrap_or_default();
+                let slot_type = slot_type.as_str().unwrap_or("").to_owned();
+                order.push(Value::from(slot_type.clone()));
+                self.add(&[&name, &slot_type], Value::Object(slot));
+            }
+            let order = Map::from_iter([("slots".to_owned(), order.into())]);
+            self.add(&[&name], Value::Object(order));
+        }
+        Ok(())
+    }
+
+    fn object(&self, value: Value) -> Result<Map<String, Value>, String> {
+        match value {
+            Value::Object(map) => Ok(map),
+            // Upstream's JSON encoder writes an empty Lua table as an array.
+            Value::Array(items) if items.is_empty() => Ok(Map::new()),
+            other => Err(format!("{}: expected an object, found {other}", self.what)),
+        }
+    }
+
+    fn array(&self, value: Value) -> Result<Vec<Value>, String> {
+        match value {
+            Value::Array(items) => Ok(items),
+            Value::Object(map) if map.is_empty() => Ok(Vec::new()),
+            other => Err(format!("{}: expected an array, found {other}", self.what)),
+        }
+    }
+}
+
+/// Gives a repeated name the suffix ` [<n>]`, from 2.
+#[derive(Default)]
+struct Names(BTreeMap<String, usize>);
+
+impl Names {
+    fn unique(&mut self, name: &str) -> String {
+        let count = self.0.entry(name.to_owned()).or_default();
+        *count += 1;
+        if *count == 1 {
+            name.to_owned()
+        } else {
+            format!("{name} [{count}]")
+        }
+    }
+}
+
+/// Makes every number a float, so that `5` and `5.0` compare equal.
+fn normalize_numbers(value: Value) -> Value {
+    match value {
+        Value::Number(number) => number.as_f64().map_or(Value::Number(number), Value::from),
+        Value::Array(items) => Value::Array(items.into_iter().map(normalize_numbers).collect()),
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .map(|(key, value)| (key, normalize_numbers(value)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn keys_rows_by_table_entry() -> Result<(), String> {
+        let misc = table_rows(
+            Game::Poe1,
+            ExtractedTable::Misc,
+            json!({"monsterLifeTable": [15, 17], "gameConstants": {"A": 1.5}, "bonus": 3}),
+        )?;
+        assert_eq!(
+            misc.keys().collect::<Vec<_>>(),
+            [
+                "poe1/misc/bonus",
+                "poe1/misc/gameConstants/A",
+                "poe1/misc/monsterLifeTable/1",
+                "poe1/misc/monsterLifeTable/2",
+            ]
+        );
+        assert_eq!(misc["poe1/misc/bonus"], json!({"value": 3.0}));
+
+        let runes = table_rows(
+            Game::Poe2,
+            ExtractedTable::Runes,
+            json!([
+                {"name": "Desert Rune", "slots": [{"slot": "weapon", "lines": ["a"]}]},
+                {"name": "Desert Rune", "slots": []},
+            ]),
+        )?;
+        assert_eq!(
+            runes,
+            Rows::from([
+                (
+                    "poe2/runes/Desert Rune".to_owned(),
+                    json!({"slots": ["weapon"]})
+                ),
+                (
+                    "poe2/runes/Desert Rune/weapon".to_owned(),
+                    json!({"lines": ["a"]})
+                ),
+                (
+                    "poe2/runes/Desert Rune [2]".to_owned(),
+                    json!({"slots": []})
+                ),
+            ])
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn empty_lua_tables_match_empty_objects() -> Result<(), String> {
+        let extracted = table_rows(Game::Poe2, ExtractedTable::CurrencyNames, json!({}))?;
+        let upstream = table_rows(Game::Poe2, ExtractedTable::CurrencyNames, json!([]))?;
+        assert_eq!(extracted, upstream);
+        Ok(())
+    }
+}

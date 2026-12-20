@@ -58,7 +58,7 @@ pub(in crate::extract) fn check_mods_parity(
     )
 }
 
-fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff> {
+pub(super) fn compare_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff> {
     let ids: BTreeSet<_> = extracted.keys().chain(upstream.keys()).collect();
     ids.into_iter()
         .filter_map(|id| {

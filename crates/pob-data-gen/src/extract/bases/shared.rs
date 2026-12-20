@@ -40,7 +40,23 @@ pub struct ExtractedBases {
     pub client_build: u32,
     /// Extracted base items in bundle order (`base_id` for `PoE` 2, `name` for `PoE` 1).
     pub bases: Vec<BaseItemDef>,
+    /// The skills that the implicits of `PoE` 2 bases grant, by item type and implicit line
+    /// (upstream `Data/CharacterSkillDisplayMods.lua`). Empty for `PoE` 1.
+    pub display_skills: DisplaySkills,
 }
+
+/// A skill that an implicit modifier line of a base item grants.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplaySkill {
+    /// Base item ID of the skill gem.
+    pub game_id: String,
+    /// Whether only an item in the off hand grants it.
+    pub off_hand_only: bool,
+}
+
+/// The display skills of each item type, by implicit line (`Grants Skill: <name>`).
+pub type DisplaySkills = BTreeMap<String, BTreeMap<String, DisplaySkill>>;
 
 /// Summary of a base item export.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -438,20 +454,23 @@ pub fn extract_bases_from_files(
     let sections = rules_for_game(game)?;
     let stat_desc = StatDescriptorTable::load(files, game)?;
     let mut item_types = ItemTypeCache::new(files);
-    let bases = match game {
+    let (bases, display_skills) = match game {
         Game::Poe1 => {
             let mut emitter = poe1::Poe1Emitter::load(files, schema, &stat_desc)?;
-            execute_sections(&mut emitter, &mut item_types, &sections)?
+            let bases = execute_sections(&mut emitter, &mut item_types, &sections)?;
+            (bases, DisplaySkills::new())
         }
         Game::Poe2 => {
             let mut emitter = poe2::Poe2Emitter::load(files, schema, &stat_desc)?;
-            execute_sections(&mut emitter, &mut item_types, &sections)?
+            let bases = execute_sections(&mut emitter, &mut item_types, &sections)?;
+            (bases, emitter.display_skills)
         }
     };
     Ok(ExtractedBases {
         game,
         client_build,
         bases,
+        display_skills,
     })
 }
 

@@ -1,0 +1,131 @@
+//! Extracts the game-file tables that replace upstream `Data/*.lua` files read by the exports:
+//! `Misc`, `CurrencyNames`, `CharacterMeleeSkills`, `CharacterSkillDisplayMods`, `ModMaster`,
+//! `ModRunes`, and `Viscera`. Each table has the shape of its upstream file, so the Lua exports
+//! read the extracted JSON in place of the file.
+
+pub(super) mod cli;
+mod currency_names;
+mod master_mods;
+mod melee_skills;
+mod misc;
+mod runes;
+mod viscera;
+
+use pob_core::Game;
+use pob_game_files::DatTable;
+use serde::Serialize;
+use serde_json::Value;
+
+use super::bases::extract_bases_from_files;
+use super::descriptions::csd::StatDescriptorTable;
+use super::descriptions::csd_format::FormatterLookups;
+use super::descriptions::mod_stats::load_item_class_names;
+use super::mods::pools::{DescribedMod, ModExtractor};
+use super::pins::ExtractedTable;
+use crate::assets::game_files::OpenInstall;
+use crate::game_data::RuneDef;
+
+/// The tables of this module, in the order that the export and data parity process them.
+pub(super) const DATA_FILE_TABLES: [ExtractedTable; 7] = [
+    ExtractedTable::Misc,
+    ExtractedTable::CurrencyNames,
+    ExtractedTable::CharacterMeleeSkills,
+    ExtractedTable::CharacterSkillDisplayMods,
+    ExtractedTable::MasterMods,
+    ExtractedTable::Runes,
+    ExtractedTable::Viscera,
+];
+
+/// Extracts `table` of the install's game as JSON in the shape of its upstream `Data/*.lua` file.
+/// Runes have the shape of the game data bundle, which `pob-data-gen` reads from `ModRunes.lua`.
+pub(super) fn extract_table(
+    table: ExtractedTable,
+    install: &OpenInstall,
+    client_build: u32,
+) -> Result<Value, String> {
+    if !table.exists_in(install.game) {
+        return Err(format!("{} has no {} table", install.game, table.as_str()));
+    }
+    match table {
+        ExtractedTable::Misc => json(&misc::extract(install)?),
+        ExtractedTable::CurrencyNames => json(&currency_names::extract(install)?),
+        ExtractedTable::CharacterMeleeSkills => json(&melee_skills::extract(install)?),
+        ExtractedTable::CharacterSkillDisplayMods => json(
+            &extract_bases_from_files(&install.files, &install.schema, install.game, client_build)?
+                .display_skills,
+        ),
+        ExtractedTable::MasterMods => {
+            json(&master_mods::extract(install, &ModText::load(install)?)?)
+        }
+        ExtractedTable::Runes => json(&extract_runes(install)?),
+        ExtractedTable::Viscera => json(&viscera::extract(install, &ModText::load(install)?)?),
+        ExtractedTable::Bases | ExtractedTable::Mods => {
+            Err(format!("{} is not a data file table", table.as_str()))
+        }
+    }
+}
+
+/// Extracts the runes and soul cores of `PoE` 2 in the shape of the game data bundle.
+pub(super) fn extract_runes(install: &OpenInstall) -> Result<Vec<RuneDef>, String> {
+    let descriptors = StatDescriptorTable::load_files(
+        &install.files,
+        install.game,
+        &["Data/StatDescriptions/stat_descriptions.csd"],
+    )?;
+    let lookups = FormatterLookups {
+        item_classes: load_item_class_names(&install.files, &install.schema, install.game)?,
+        ..FormatterLookups::default()
+    };
+    runes::extract(install, &descriptors, &lookups)
+}
+
+fn json(table: &impl Serialize) -> Result<Value, String> {
+    serde_json::to_value(table).map_err(|err| format!("failed to encode table: {err}"))
+}
+
+/// A number as Lua writes it with `tostring`: 14 significant digits. Upstream writes these numbers
+/// into its `Data/*.lua` files.
+fn lua_number(value: f64) -> f64 {
+    format!("{value:.13e}").parse().unwrap_or(value)
+}
+
+/// Mod descriptions as upstream `describeMod` gives them with `stat_descriptions.csd`.
+struct ModText {
+    extractor: ModExtractor,
+    descriptors: StatDescriptorTable,
+}
+
+impl ModText {
+    fn load(install: &OpenInstall) -> Result<Self, String> {
+        let path = match install.game {
+            Game::Poe1 => "Metadata/StatDescriptions/stat_descriptions.csd",
+            Game::Poe2 => "Data/StatDescriptions/stat_descriptions.csd",
+        };
+        Ok(Self {
+            extractor: ModExtractor::load(install.game, &install.files, &install.schema)?,
+            descriptors: StatDescriptorTable::load_files(&install.files, install.game, &[path])?,
+        })
+    }
+
+    const fn mods(&self) -> &DatTable {
+        &self.extractor.mods
+    }
+
+    fn describe(&self, game: Game, index: usize) -> Result<DescribedMod, String> {
+        self.extractor
+            .describe_row(game, index, &self.descriptors)
+            .map_err(|err| format!("Mods row {index}: {err}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rounds_numbers_as_lua_writes_them() {
+        assert_eq!(lua_number(f64::from(4.99_f32)), 4.989_999_771_118_2);
+        assert_eq!(lua_number(1.0 / 3.0), 0.333_333_333_333_33);
+        assert_eq!(lua_number(6.7), 6.7);
+    }
+}
