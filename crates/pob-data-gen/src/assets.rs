@@ -27,4 +27,6 @@ mod shared_files;
 pub use export::{ExportAssetsConfig, ExportSummary, export_assets};
 pub use manifest::{ExtraTreeImage, GameAssetManifest, SpriteRect, TreeSprites, TreeVersionArt};
 #[cfg(feature = "game-files")]
-pub use poe2::POE2_UI_FILES;
+pub use poe1::poe1_ui_files;
+#[cfg(feature = "game-files")]
+pub use poe2::poe2_ui_files;

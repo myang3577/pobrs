@@ -8,7 +8,7 @@ use pob_desktop::{DesktopApp, SessionController, StartupBuild, windows};
 use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
 
-use crate::support::app::{init_app, new_fixture, open_app_window, write_both_games};
+use crate::support::app::{init_app, new_fixture, offline, open_app_window, write_both_games};
 
 /// One open window of the app.
 struct AppWindow {
@@ -59,7 +59,7 @@ fn open_first(
 ) -> Option<(DesktopFixture, Sessions, AppWindow)> {
     let fixture = new_fixture(label)?;
     let data_dir = write_both_games(&fixture);
-    let sessions = init_app(&fixture, data_dir, cx);
+    let sessions = init_app(&fixture, data_dir, offline(), cx);
     let (_, _, visual) = open_app_window(Game::Poe1, StartupBuild::LastBuild, cx);
     let handle = visual.update(|window, _| window.window_handle());
     let first = AppWindow::of(handle, cx)?;

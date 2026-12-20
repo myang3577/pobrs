@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Export visual assets and sprite atlas manifest for a pinned PoB 1 or PoB 2 repository.
-# PoE 2 also reads its gem, monster category, and UI art from the local game install, which must be
-# the `client_build` of `docs/upstream-pins.toml`.
+# It reads the UI images (and the PoE 2 gem and monster category art) from the local game install,
+# which must be the `client_build` of `docs/upstream-pins.toml`.
 # Downloads the GGG passive tree export (`tree_art` tags of `docs/upstream-pins.toml`) that holds
 # the tree sheets of each tagged version, extracts the upstream tree sprite, legion, and PoE 2 DDS
 # coordinate tables via Docker (--network none), then invokes `pob-data-gen export-assets` to copy
@@ -21,12 +21,8 @@ POB_REPO_RAW="${2:-}"
 OUT_DIR_RAW="${3:-}"
 INSTALL="${4:-}"
 
-if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" ]]; then
-  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir> [<Content.ggpk or Steam folder> (poe2)]" >&2
-  exit 2
-fi
-if [[ "$GAME" == "poe2" && -z "$INSTALL" ]]; then
-  echo "ERROR: the PoE 2 asset export needs the game install" >&2
+if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" || -z "$INSTALL" ]]; then
+  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir> <Content.ggpk or Steam folder>" >&2
   exit 2
 fi
 
@@ -90,12 +86,8 @@ docker run --rm \
   "$IMAGE" \
   luajit /tools/export_assets.lua
 
-INSTALL_ARGS=()
-if [[ "$GAME" == "poe2" ]]; then
-  INSTALL_ARGS=(--install "$INSTALL" "$POB_REPO/src/Export/spec.lua" "$(read_pin "$GAME" client_build)")
-fi
-
 "$DATA_GEN_BIN" export-assets "$GAME" "$POB_REPO/src" "$TMP_DIR/$RAW_NAME" "$ASSETS_DIR" \
-  ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"} ${TREE_ART_ARGS[@]+"${TREE_ART_ARGS[@]}"}
+  "$INSTALL" "$POB_REPO/src/Export/spec.lua" "$(read_pin "$GAME" client_build)" \
+  ${TREE_ART_ARGS[@]+"${TREE_ART_ARGS[@]}"}
 
 echo "Wrote $ASSETS_DIR/manifest.json" >&2

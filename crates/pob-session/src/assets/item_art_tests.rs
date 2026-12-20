@@ -134,6 +134,49 @@ fn resolves_base_items_and_single_art_uniques() {
 }
 
 #[test]
+fn unique_names_match_the_game_spelling_of_quotes_diacritics_and_case() {
+    let mut manifest = sample_manifest();
+    for (key, art) in [
+        (
+            "Emperor\u{2019}s Vigilance",
+            "items/Armours/Shields/HighPriestShield.webp",
+        ),
+        (
+            "Mj\u{f6}lner",
+            "items/Weapons/OneHandWeapons/OneHandMaces/Mjolner.webp",
+        ),
+        ("Bound By Destiny", "items/Jewels/BoundByDestiny.webp"),
+    ] {
+        manifest
+            .uniques
+            .insert(key.to_owned(), vec![art.to_owned()]);
+    }
+    let resolve = |name| {
+        resolve_item_art(
+            &manifest,
+            &ItemArtQuery {
+                is_unique: true,
+                name: Some(name),
+                ..ItemArtQuery::default()
+            },
+        )
+    };
+    assert_eq!(
+        resolve("Emperor's Vigilance"),
+        Some("items/Armours/Shields/HighPriestShield.webp")
+    );
+    assert_eq!(
+        resolve("Foulborn Mjolner"),
+        Some("items/Weapons/OneHandWeapons/OneHandMaces/Mjolner.webp")
+    );
+    assert_eq!(
+        resolve("Bound by Destiny"),
+        Some("items/Jewels/BoundByDestiny.webp")
+    );
+    assert_eq!(resolve("Emperors Vigilance"), None);
+}
+
+#[test]
 fn resolves_multi_art_uniques_by_base_variant_text_and_stash_order() {
     let manifest = sample_manifest();
 
@@ -317,5 +360,33 @@ fn asset_store_handles_missing_poe1_manifest_silently_and_caches_poe2() -> TestR
         .ok_or("expected cached PoE 2 item art manifest")?;
     assert!(std::sync::Arc::ptr_eq(&first, &second));
     assert_eq!(first.as_ref(), &manifest);
+    Ok(())
+}
+
+#[test]
+fn unique_art_aliases_resolve_in_the_committed_manifests() -> TestResult {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/assets");
+    for (game, names) in [
+        ("poe1", &["The Goddess Unleashed", "The Broken Elegy"][..]),
+        (
+            "poe2",
+            &["Byrnabas", "Splinter of Lorrata", "The Road Warrior"][..],
+        ),
+    ] {
+        let path = data.join(game).join(ITEM_ART_DIR).join("manifest.json");
+        let manifest: ItemArtManifest = serde_json::from_str(&fs::read_to_string(path)?)?;
+        for name in names {
+            let art = resolve_item_art(
+                &manifest,
+                &ItemArtQuery {
+                    is_unique: true,
+                    name: Some(name),
+                    ..ItemArtQuery::default()
+                },
+            );
+            // No `base_id`, so only a unique-name match returns art.
+            assert!(art.is_some(), "{game} {name} has no unique art");
+        }
+    }
     Ok(())
 }

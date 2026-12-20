@@ -6,7 +6,7 @@ use std::path::Path;
 use pob_game_files::GameFiles;
 
 use super::manifest::ITEM_ART_DIR;
-use crate::assets::game_files::read_texture;
+use crate::assets::game_files::{Texture, read_texture};
 use crate::assets::parallel::par_try_map;
 use crate::assets::poe2::tree::write_lossy_webp;
 
@@ -38,10 +38,18 @@ pub(super) struct WrittenArt {
     pub(super) files: BTreeMap<String, String>,
     /// The art paths that the game files do not hold.
     pub(super) missing: Vec<String>,
+    /// The art paths whose bundle is not downloaded on disk.
+    pub(super) not_downloaded: Vec<String>,
+}
+
+enum ArtWrite {
+    Written(String),
+    Missing,
+    NotDownloaded,
 }
 
 /// Decodes the art of each path on several threads, and writes it under `items_dir` (the
-/// `assets/{game}/items` folder).
+/// `assets/{game}/items` folder). Skips paths that are absent or in a bundle not yet downloaded.
 pub(super) fn write_art(
     files: &GameFiles,
     dds_paths: &[&str],
@@ -53,26 +61,30 @@ pub(super) fn write_art(
     }
     let unique_paths: Vec<(String, &str)> = by_file.into_iter().collect();
     let results = par_try_map(&unique_paths, |_, (_, path)| {
-        let Some(image) = read_texture(files, path)? else {
-            return Ok(None);
+        let image = match read_texture(files, path)? {
+            Texture::Image(image) => image,
+            Texture::Missing => return Ok(ArtWrite::Missing),
+            Texture::NotDownloaded { .. } => return Ok(ArtWrite::NotDownloaded),
         };
         let file = art_file(path);
         let rel = file
             .strip_prefix(&format!("{ITEM_ART_DIR}/"))
             .unwrap_or(&file);
         write_lossy_webp(&items_dir.join(rel), &image)?;
-        Ok(Some(file))
+        Ok(ArtWrite::Written(file))
     })?;
     let mut written = WrittenArt {
         files: BTreeMap::new(),
         missing: Vec::new(),
+        not_downloaded: Vec::new(),
     };
-    for ((key, path), file) in unique_paths.into_iter().zip(results) {
-        match file {
-            Some(file) => {
+    for ((key, path), outcome) in unique_paths.into_iter().zip(results) {
+        match outcome {
+            ArtWrite::Written(file) => {
                 written.files.insert(key, file);
             }
-            None => written.missing.push(path.to_owned()),
+            ArtWrite::Missing => written.missing.push(path.to_owned()),
+            ArtWrite::NotDownloaded => written.not_downloaded.push(path.to_owned()),
         }
     }
     Ok(written)

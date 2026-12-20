@@ -7,7 +7,9 @@ use pob_desktop::actions::{
     SelectWindowTab8, ShowAllTabs, ShowNextTab, ShowPreviousTab,
 };
 
-use crate::support::app::{init_app, new_fixture, open_app_window, open_shell, write_both_games};
+use crate::support::app::{
+    init_app, new_fixture, offline, open_app_window, open_shell, write_both_games,
+};
 
 #[gpui::test]
 fn native_tab_actions_dispatch_on_the_shell(cx: &mut TestAppContext) {
@@ -106,7 +108,7 @@ fn assert_tab_steps(label: &str, steps: &[(usize, &str, usize)], cx: &mut TestAp
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let _ = init_app(&fixture, data_dir, cx);
+    let _ = init_app(&fixture, data_dir, offline(), cx);
     let handles: [_; 3] = std::array::from_fn(|_| {
         let (_, _, visual) = open_app_window(Game::Poe1, StartupBuild::New, cx);
         visual.update(|window, _| window.window_handle())

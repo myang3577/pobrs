@@ -10,7 +10,7 @@ use pob_desktop::dialogs::builds::rules::SelectedRow;
 use pob_desktop::{DesktopApp, StartupBuild};
 use pob_fixtures::DesktopFixture;
 
-use crate::support::app::{init_app, new_fixture, open_app_window, write_both_games};
+use crate::support::app::{init_app, new_fixture, offline, open_app_window, write_both_games};
 use crate::support::keys::press;
 
 /// A window with a new build that has unsaved changes, and the fixture of its data.
@@ -23,7 +23,7 @@ fn open_dirty_window<'a>(
     &'a mut VisualTestContext,
 )> {
     let fixture = new_fixture(label)?;
-    let _ = init_app(&fixture, write_both_games(&fixture), cx);
+    let _ = init_app(&fixture, write_both_games(&fixture), offline(), cx);
     let (app, session, visual) = open_app_window(Game::Poe1, StartupBuild::New, cx);
     session.update(visual, |session, cx| {
         session.run_edit(|session| session.update_notes("Unsaved".to_owned()), cx);

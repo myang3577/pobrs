@@ -6,24 +6,23 @@ mod game_art;
 pub(crate) mod naming;
 pub(crate) mod tree;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 use serde::Deserialize;
 
-pub use self::game_art::POE2_UI_FILES;
-use self::game_art::{read_gem_art, read_monster_categories, write_ui_files};
+pub use self::game_art::poe2_ui_files;
+use self::game_art::{read_gem_art, read_monster_categories};
 use self::naming::{resolve_skill_icons, slugify_name};
 use self::tree::{RawPoe2Tree, TreeArrays, export_poe2_trees};
 use super::dds_atlas::{
     AtlasSpec, DecodedAtlas, SheetFormat, SheetWriteJob, decode_dds_arrays, grid_groups,
     insert_unique_sprites, pack_grid_group, write_sheet_batch,
 };
-use super::export::{copy_file, sorted_dir_images};
 use super::manifest::GameAssetManifest;
 use super::parallel::par_try_map;
-use crate::assets::game_files::{OpenInstall, UiImages};
+use crate::assets::game_files::{OpenInstall, UiImages, export_ui_files};
 
 #[derive(Deserialize)]
 struct RawPoe2Assets {
@@ -43,17 +42,27 @@ enum AtlasTarget {
     Tree(usize),
 }
 
-/// The `PNG` files of the monster category icons, and their `ui_icons` entries.
-type MonsterIcons = (Vec<SheetWriteJob>, Vec<(String, String)>);
+/// The `ui_icons` entries of the UI art, and the `PNG` files of the monster category icons.
+type UiArt = (BTreeMap<String, String>, Vec<SheetWriteJob>);
 
-/// The monster category icons in `ui/monstercategory/`.
-fn monster_icon_jobs(
+/// Writes the UI images of the game and copies the other images of upstream `src/Assets/`, and
+/// returns the files of the monster category icons in `ui/monstercategory/`.
+fn ui_art(
     install: &OpenInstall,
     ui: &UiImages,
+    pob_src: &Path,
     out_dir: &Path,
-) -> Result<MonsterIcons, String> {
+) -> Result<UiArt, String> {
+    let mut ui_icons = BTreeMap::new();
+    export_ui_files(
+        install,
+        ui,
+        &poe2_ui_files(),
+        pob_src,
+        out_dir,
+        &mut ui_icons,
+    )?;
     let mut jobs = Vec::new();
-    let mut ui_icons = Vec::new();
     for (category, image) in read_monster_categories(install, ui)? {
         let slug = slugify_name(&category);
         let rel_path = format!("ui/monstercategory/{slug}.png");
@@ -62,31 +71,9 @@ fn monster_icon_jobs(
             image,
             format: SheetFormat::Png,
         });
-        ui_icons.push((format!("monstercategory/{slug}"), rel_path));
+        ui_icons.insert(format!("monstercategory/{slug}"), rel_path);
     }
-    Ok((jobs, ui_icons))
-}
-
-/// Writes the UI images of the game, and copies the other images of upstream `src/Assets/`.
-fn export_ui_files(
-    install: &OpenInstall,
-    ui: &UiImages,
-    pob_src: &Path,
-    out_dir: &Path,
-    ui_icons: &mut BTreeMap<String, String>,
-) -> Result<(), String> {
-    let ui_dir = out_dir.join("ui");
-    write_ui_files(install, ui, &ui_dir)?;
-    let from_game: BTreeSet<&str> = POE2_UI_FILES.iter().map(|(file, _)| *file).collect();
-    for (src, file_name, _) in sorted_dir_images(&pob_src.join("Assets"))? {
-        if !from_game.contains(file_name.as_str()) {
-            copy_file(&src, &ui_dir.join(&file_name))?;
-        }
-    }
-    for (_, file_name, stem) in sorted_dir_images(&ui_dir)? {
-        ui_icons.insert(stem, format!("ui/{file_name}"));
-    }
-    Ok(())
+    Ok((ui_icons, jobs))
 }
 
 /// Exports all `PoE 2` visual assets and builds the [`GameAssetManifest`].
@@ -145,10 +132,7 @@ pub(crate) fn export_poe2_assets(
         pack_grid_group(&members, &decoded, out_dir)
     })?;
 
-    let mut ui_icons = BTreeMap::new();
-    export_ui_files(install, &ui, pob_src, out_dir, &mut ui_icons)?;
-    let (mut sheet_jobs, monster_icons) = monster_icon_jobs(install, &ui, out_dir)?;
-    ui_icons.extend(monster_icons);
+    let (ui_icons, mut sheet_jobs) = ui_art(install, &ui, pob_src, out_dir)?;
 
     let mut gem_icons = BTreeMap::new();
     let mut gem_backgrounds = BTreeMap::new();

@@ -61,13 +61,25 @@ flowchart TD
 - **`crates/pob-build` trade search** (`pob_build::trade`): the weighted trade searches of
   upstream `TradeQueryGenerator.lua`. A search tests each mod of `data/trade-<game>.json` that rolls
   on the item of the slot, weighs its trade stat by the change of the weighted stats, and rates the
-  listings in the slot.
+  listings in the slot. The unique items of upstream "Other trades" (Megalomaniac, Watcher's Eye,
+  Pearl of Tsoatha, Heart of the Well, Against the Darkness) weigh their own mods or notables.
+  Before the rating, the listings get the anoint, enchantments, eldritch implicits, or augments of
+  the equipped item, keep them, or lose them, as the user chooses.
 - **`crates/pob-trade`**: Client of the trade API of pathofexile.com (`TradeQueryRequests.lua`,
   `TradeQueryRateLimiter.lua`): searches and fetches under the `X-Rate-Limit-*` policies, the
   weight-adjusted search, listings as item text, the trade leagues, and the currency rates. A
   transport trait sends the requests, so that tests answer without the network;
   `pob_session::import::TradeHttps` sends them with the HTTPS transport of build downloads. It
-  sends no login and no user data.
+  sends no login and no user data. The site allows a weighted search only after a login, so a
+  search without one finds the items with 2 of the 15 best weighted mods, and the app rates them.
+  The crate also writes the trade site addresses of Buy Similar, of one listing, and of the seeds
+  of the Timeless Jewel finder.
+- **Trade dialogs** (`pob-desktop/src/dialogs/trade`, on `pob_session::import::trade`): "Trade for
+  these items" of the Items tab, Buy Similar (the display item, the item menus, and the Compare
+  tab), and the trade controls of the Timeless Jewel finder. One app state holds a client of each
+  game, so the rate limits hold for every search, and the leagues, the currency rates, and the
+  last realm, league, and status. The app passes the transport to `windows::init`; the tests pass
+  one without the network.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
   `pob-build` and lets the desktop shell choose how to schedule work. One process can hold many
@@ -289,7 +301,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   network download). The full parity corpus stays in `pobrs-parity`.
 - **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
   stat and the value range per item category of each mod), the pseudo stats of
-  `Data/TradeSiteStats.lua`, and `Data/CurrencyNames.lua`. The trade search loads it on first use.
+  `Data/TradeSiteStats.lua`, and `Data/CurrencyNames.lua`. The `PoE` 1 file also has the group
+  `PearlOfTsoatha`: the support gems of that ring, which upstream makes in code. The trade search
+  loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Game data tables from the game files**: tables listed in `extracted_tables` of
   `docs/upstream-pins.toml` (starting with `bases`) are extracted directly from the local game
@@ -305,6 +319,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `docs/upstream-pins.toml` records the client build of each game (`CFBundleVersion` of the macOS
   app); the export fails when the installed client differs. The table layouts come from
   `src/Export/spec.lua` of the pinned upstream checkout, so the client and the pin must match.
+  Images whose bundle the client has not downloaded yet are skipped and listed in the export
+  summary (`not_downloaded`); game tables remain required.
 - **Timeless jewel tables from the game files**: `task export:timeless` (after `task
   export:data`) generates the PoE 1 timeless jewel tables of `data/timeless/` and their node
   index (`timeless_index` of `game-data-poe1.json`). `pob-data-gen` ports the generator of
@@ -320,11 +336,13 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   and alternate trees) are frozen history and keep the art of the upstream commit: the PoE 1
   sheets and standalone images of `TreeData/`, and the PoE 2 texture arrays. The PoE 2 connector
   art (`*_orbit_*.png`) is upstream's copy: upstream makes it from the game art with a GIMP script.
-- **PoE 2 UI art from the game files**: the PoE 2 asset export reads the gem icons, the gem hover
-  backgrounds, the monster category icons, and the UI images of upstream `src/Assets/` that the
-  game has (`Art/UIImages1.txt`) from the local install, which must be the pinned `client_build`.
-  The other images of `src/Assets/` (the slot icons, the jewel radius rings, and images that
-  upstream resized) and all PoE 1 UI art stay upstream's copies.
+- **UI art from the game files**: the asset export reads the UI images of upstream `src/Assets/`
+  that the game has (`Art/UIImages1.txt`) from the local install, which must be the pinned
+  `client_build`. For PoE 2 it also reads the gem icons, the gem hover backgrounds, and the
+  monster category icons. The other images of `src/Assets/` stay upstream's copies: the slot icons,
+  the jewel radius rings, the images that upstream resized or that differ from the game image (for
+  example the PoE 1 monster category icons), and the PoE 1 ascendancy portraits. The PoE 1 oils,
+  legion sheets, and root `TreeData/` art also stay upstream's copies.
 
 ## Build Files
 
@@ -443,5 +461,5 @@ Implemented:
 
 Not implemented:
 
-- GGG OAuth character import, live trade search with rate limiting, historical passive tree
-  versions, and an auto-updater.
+- GGG OAuth character import, the trade site login, historical passive tree versions, and an
+  auto-updater.

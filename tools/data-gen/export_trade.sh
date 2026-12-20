@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Export the trade search data (trade stats of mods, pseudo stats, currency names) from a pinned
-# PoB repo via Docker.
+# PoB repo via Docker. The PoE 1 export loads the whole application for the stat descriptions.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -46,6 +46,8 @@ docker run --rm \
   -v "$SCRIPT_DIR:/tools:ro" \
   -v "$OUT_DIR:/out:rw" \
   -w /pob/src \
+  -e CI=true \
+  -e 'LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;' \
   -e "POB_GAME=$GAME" \
   -e "POB_COMMIT=$COMMIT" \
   -e "POB_SRC=/pob/src" \

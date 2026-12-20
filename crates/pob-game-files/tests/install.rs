@@ -75,6 +75,26 @@ fn unfinished_update_is_a_clear_error() -> TestResult {
 }
 
 #[test]
+fn block_that_is_not_downloaded_is_a_clear_error() -> TestResult {
+    let dir = temp_dir("unfinished-block")?;
+    // Longer than one block of the synthetic bundle, so that only the last block is zero.
+    let long: Vec<u8> = (1..=255).cycle().take(300).collect();
+    write_install(&dir, Layout::Folder, &[("Art/A.dds", &long)])?;
+    let data = dir.join("Bundles2/Data.bundle.bin");
+    let mut bundle = fs::read(&data)?;
+    let last_block = bundle.len() - (long.len() % 64 + 2);
+    bundle[last_block..].fill(0);
+    fs::write(&data, bundle)?;
+    let err = GameFiles::open(&dir)?.read("Art/A.dds").err();
+    assert!(
+        matches!(&err, Some(Error::UpdateNotFinished(name)) if name == "Bundles2/Data.bundle.bin"),
+        "{err:?}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+    Ok(())
+}
+
+#[test]
 fn reads_a_table_with_the_spec_layout() -> TestResult {
     let column = |name: &str, ty, list| DatColumn {
         name: name.to_owned(),

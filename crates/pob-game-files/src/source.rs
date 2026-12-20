@@ -145,6 +145,6 @@ impl GameFiles {
         let compressed = self
             .source
             .read_range(&bundle_path, span.compressed.clone())?;
-        head.decompress(&span, &compressed, &range)
+        head.decompress(&bundle_path, &span, &compressed, &range)
     }
 }

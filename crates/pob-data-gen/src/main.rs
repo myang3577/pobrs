@@ -303,25 +303,25 @@ fn parse_game_install([install, spec, client_build]: [&str; 3]) -> Result<GameIn
     })
 }
 
-/// Runs `export-assets`. The arguments after the output folder are an optional
-/// `--install <Content.ggpk or Steam folder> <spec.lua> <client-build>` and the tree art.
+/// Runs `export-assets`. The arguments after the game install are the tree art.
 fn run_export_assets(
-    [game_arg, pob_src, raw_json, out_dir]: [&str; 4],
-    rest: &[String],
+    [
+        game_arg,
+        pob_src,
+        raw_json,
+        out_dir,
+        install,
+        spec,
+        client_build,
+    ]: [&str; 7],
+    tree_art: &[String],
     out: &mut impl Write,
 ) -> Result<(), String> {
-    let (install, tree_art) = match rest {
-        [flag, install, spec, client_build, tree_art @ ..] if flag == "--install" => (
-            Some(parse_game_install([install, spec, client_build])?),
-            tree_art,
-        ),
-        tree_art => (None, tree_art),
-    };
     let summary = export_assets(&ExportAssetsConfig {
         game: parse_game(game_arg)?,
         pob_src: PathBuf::from(pob_src),
         raw_json: PathBuf::from(raw_json),
-        install,
+        install: parse_game_install([install, spec, client_build])?,
         tree_art: parse_tree_art(tree_art)?,
         out_dir: PathBuf::from(out_dir),
     })?;
@@ -382,9 +382,29 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             let count = merge_uniques(Path::new(data), Path::new(uniques))?;
             write_json(json!({ "unique_count": count }), out)
         }
-        [cmd, game, pob_src, raw_json, out_dir, rest @ ..] if cmd == "export-assets" => {
-            run_export_assets([game, pob_src, raw_json, out_dir], rest, out)
-        }
+        [
+            cmd,
+            game,
+            pob_src,
+            raw_json,
+            out_dir,
+            install,
+            spec,
+            client_build,
+            tree_art @ ..,
+        ] if cmd == "export-assets" => run_export_assets(
+            [
+                game,
+                pob_src,
+                raw_json,
+                out_dir,
+                install,
+                spec,
+                client_build,
+            ],
+            tree_art,
+            out,
+        ),
         [cmd, game, install, spec, client_build, out_dir] if cmd == "export-item-art" => {
             run_export_item_art([game, install, spec, client_build, out_dir], out)
         }
@@ -408,8 +428,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   merge-extracted-tables <poe1|poe2> <pins.toml> <install> <spec.lua> \
                   <game-data.json> | \
                   merge-uniques <game-data.json> <uniques.json> | export-assets <poe1|poe2> \
-                  <pob-src> <raw-assets.json> <out-assets-dir> [--install <Content.ggpk or Steam \
-                  folder> <spec.lua> <client-build>] [<tree-version>=<ggg-tree-export>...] | \
+                  <pob-src> <raw-assets.json> <out-assets-dir> <Content.ggpk or Steam \
+                  folder> <spec.lua> <client-build> [<tree-version>=<ggg-tree-export>...] | \
                   export-item-art <poe1|poe2> <Content.ggpk or Steam folder> <spec.lua> \
                   <client-build> <out-items-dir> | export-bases <poe1|poe2> <install> <spec.lua> \
                   <client-build> <out-bases.json> | data-parity <poe1|poe2> <install> <spec.lua> \

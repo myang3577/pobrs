@@ -42,18 +42,18 @@ struct RuneControl {
 
 /// A "Socket #N:" row of the passive tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct SocketRow {
-    node_id: u32,
+pub(super) struct SocketRow {
+    pub(super) node_id: u32,
     node_name: String,
-    index: usize,
+    pub(super) index: usize,
 }
 
 /// The controls of the slot column.
 #[derive(Default)]
 pub(super) struct SlotsState {
-    rows: Vec<EquipmentRow>,
+    pub(super) rows: Vec<EquipmentRow>,
     slots: BTreeMap<String, SlotControl>,
-    sockets: Vec<SocketRow>,
+    pub(super) sockets: Vec<SocketRow>,
     socket_controls: BTreeMap<u32, SlotControl>,
     runes: Vec<String>,
     rune_controls: BTreeMap<String, RuneControl>,
