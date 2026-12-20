@@ -216,6 +216,7 @@ pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         tree_versions: vec!["3_29".to_owned(), "3_30".to_owned()],
         frozen_dir,
         install: write_poe1_install(&root.join("poe1_install"))?,
+        skill_icons: None,
         tree_art: BTreeMap::from([("3_30".to_owned(), ggg_export)]),
         out_dir: root.join("out/assets/poe1"),
     })
@@ -319,14 +320,23 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         ascendancy_portraits: BTreeMap::new(),
         gem_icons: BTreeMap::new(),
         gem_backgrounds: BTreeMap::new(),
-        skill_icons: BTreeMap::from([
-            ("ArcPlayer".to_owned(), "art/GEM.dds".to_owned()),
-            ("FireballPlayer".to_owned(), "Art/gem.dds".to_owned()),
-            ("MissingPlayer".to_owned(), "Art/x.dds".to_owned()),
-        ]),
+        // Stale frozen skill icon entry: the export reads raw skill icons from `skill_icons`,
+        // never from the frozen manifest.
+        skill_icons: BTreeMap::from([("StaleFrozenSkill".to_owned(), "Art/gem.dds".to_owned())]),
         export_hash: None,
     };
     write_manifest(&frozen_dir, &frozen_manifest)?;
+
+    let skill_icons_path = root.join("poe2_skill_icons.json");
+    let raw_skill_icons = BTreeMap::from([
+        ("ArcPlayer".to_owned(), "art/GEM.dds".to_owned()),
+        ("FireballPlayer".to_owned(), "Art/gem.dds".to_owned()),
+        // Matches the unshown `[DNT] Test` ActiveSkills row (`Art/test.dds`), which `gem_icons`
+        // omits; `resolve_skill_icons` skips it rather than failing.
+        ("HiddenSpectre".to_owned(), "Art/test.dds".to_owned()),
+    ]);
+    let raw_json = serde_json::to_string_pretty(&raw_skill_icons).map_err(|e| e.to_string())?;
+    write_file(&skill_icons_path, format!("{raw_json}\n").as_bytes())?;
 
     let install = write_poe2_install(&root.join("poe2_install"), &Poe2GameFiles::sample())?;
     Ok(ExportAssetsConfig {
@@ -335,6 +345,7 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         tree_versions: vec!["0_5".to_owned(), "1_0".to_owned()],
         frozen_dir,
         install,
+        skill_icons: Some(skill_icons_path),
         tree_art: BTreeMap::from([("1_0".to_owned(), tree_art_dir)]),
         out_dir: root.join("out/assets/poe2"),
     })

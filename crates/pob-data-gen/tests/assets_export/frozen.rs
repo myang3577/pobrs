@@ -88,7 +88,9 @@ fn in_place_export_never_deletes_frozen_poe2_files_or_manifest_entries() -> Resu
         Some("ui/icon_helmet.png")
     );
     assert!(out.join("ui/icon_helmet.png").is_file());
+    // Skill icons come from the raw `skill_icons` input, never carried forward from frozen.
     assert!(manifest.skill_icons.contains_key("FireballPlayer"));
+    assert!(!manifest.skill_icons.contains_key("StaleFrozenSkill"));
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }

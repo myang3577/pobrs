@@ -42,6 +42,9 @@ pub struct ExportAssetsConfig {
     /// The game install that the UI images (and the `PoE 2` gem and monster category art) come
     /// from.
     pub install: GameInstall,
+    /// Raw `PoE 2` granted-effect icon map (`skill-icons.json` written by
+    /// `prepare-extracted-skills`). Required for `PoE 2`; unused for `PoE 1`.
+    pub skill_icons: Option<PathBuf>,
     /// The GGG passive tree export (`data.json` and `assets/`) of each tree version that takes its
     /// art from one, keyed by version: `grindinggear/skilltree-export` for `PoE 1` and
     /// `grindinggear/poe2-skilltree-export` for `PoE 2`.

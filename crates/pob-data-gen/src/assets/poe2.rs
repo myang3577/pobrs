@@ -7,6 +7,7 @@ pub(crate) mod naming;
 pub(crate) mod tree;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::path::Path;
 
 use pob_core::Game;
@@ -34,11 +35,19 @@ enum AtlasTarget {
 /// The `ui_icons` entries of the UI art, and the `PNG` files of the monster category icons.
 type UiArt = (BTreeMap<String, String>, Vec<SheetWriteJob>);
 
-/// Loads `PoE 2` granted-effect icon paths (`skills[id].icon`).
-///
-/// Reads the committed manifest until the Rust skills encoder provides skill icon paths directly.
-fn load_poe2_skill_icons(frozen: &GameAssetManifest) -> BTreeMap<String, String> {
-    frozen.skill_icons.clone()
+/// Loads `PoE 2` granted-effect icon paths (`skills[id].icon`) from the `skill-icons.json` file
+/// written by `prepare-extracted-skills`.
+fn load_poe2_skill_icons(path: Option<&Path>) -> Result<BTreeMap<String, String>, String> {
+    let path =
+        path.ok_or_else(|| "PoE 2 asset export requires a skill-icons.json path".to_owned())?;
+    let bytes =
+        fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
+    let icons: BTreeMap<String, String> = serde_json::from_slice(&bytes)
+        .map_err(|err| format!("failed to parse {}: {err}", path.display()))?;
+    if icons.is_empty() {
+        return Err(format!("{} has no skill icons", path.display()));
+    }
+    Ok(icons)
 }
 
 /// Writes the UI images of the game, preserves the frozen non-game UI images, and returns the
@@ -140,8 +149,8 @@ pub(crate) fn export_poe2_assets(
     let mut ascendancy_portraits = BTreeMap::new();
     copier.preserve_portraits(frozen, &mut ascendancy_portraits)?;
 
-    let raw_skill_icons = load_poe2_skill_icons(frozen);
-    let skill_icons = resolve_skill_icons(&raw_skill_icons, &gem_icons);
+    let raw_skill_icons = load_poe2_skill_icons(config.skill_icons.as_deref())?;
+    let skill_icons = resolve_skill_icons(&raw_skill_icons, &gem_icons, &gem_art.unshown_icons)?;
 
     Ok(GameAssetManifest {
         game: Game::Poe2,

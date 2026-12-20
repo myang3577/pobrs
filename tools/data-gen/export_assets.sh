@@ -52,7 +52,16 @@ for entry in $TREE_ART; do
   TREE_ART_ARGS+=("$version=$TMP_DIR/tree-art/$version")
 done
 
+# Encode the PoE 2 skill icon paths from the game install and skill templates.
+EXTRA_ARGS=()
+if [[ "$GAME" == "poe2" ]]; then
+  "$DATA_GEN_BIN" prepare-extracted-skills "$GAME" "$PINS_FILE" "$INSTALL" \
+    "$REPO_ROOT/data-src" "$TMP_DIR/skills" >/dev/null
+  EXTRA_ARGS+=("$TMP_DIR/skills/skill-icons.json")
+fi
+
 "$DATA_GEN_BIN" export-assets "$GAME" "$PINS_FILE" "$FROZEN_DIR" "$ASSETS_DIR" \
-  "$INSTALL" ${TREE_ART_ARGS[@]+"${TREE_ART_ARGS[@]}"}
+  "$INSTALL" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
+  ${TREE_ART_ARGS[@]+"${TREE_ART_ARGS[@]}"}
 
 echo "Wrote $ASSETS_DIR/manifest.json" >&2

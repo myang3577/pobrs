@@ -285,3 +285,50 @@ fn poe2_duplicate_sheet_output_paths_are_rejected() -> Result<(), String> {
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }
+
+#[test]
+fn poe2_unknown_skill_icon_fails_without_clobbering_previous_output() -> Result<(), String> {
+    let root = fresh_temp_dir("poe2-missing-skill-icon")?;
+    let config = write_poe2_fixture(&root)?;
+    export_assets(&config)?;
+    let prior_hash = exported_hash(&config.out_dir)?;
+
+    let bad_icons = root.join("bad_skill_icons.json");
+    write_file(
+        &bad_icons,
+        br#"{"ArcPlayer": "Art/gem.dds", "AncestralCryPlayer": "Art/RenamedByPatch.dds"}"#,
+    )?;
+    let mut bad_config = config.clone();
+    bad_config.skill_icons = Some(bad_icons);
+    let err = export_assets(&bad_config)
+        .err()
+        .ok_or("expected missing skill icon error")?;
+    assert!(
+        err.contains("AncestralCryPlayer") && err.contains("Art/RenamedByPatch.dds"),
+        "{err}"
+    );
+    assert_eq!(exported_hash(&config.out_dir)?, prior_hash);
+
+    bad_config.skill_icons = None;
+    let missing_err = export_assets(&bad_config)
+        .err()
+        .ok_or("expected missing skill-icons.json path error")?;
+    assert!(missing_err.contains("skill-icons.json"), "{missing_err}");
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn poe2_frozen_skill_icons_are_not_carried_forward() -> Result<(), String> {
+    let root = fresh_temp_dir("poe2-no-frozen-skill-icons")?;
+    let config = write_poe2_fixture(&root)?;
+    export_assets(&config)?;
+    let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
+    assert!(!manifest.skill_icons.contains_key("StaleFrozenSkill"));
+    assert_eq!(
+        manifest.skill_icons.keys().collect::<Vec<_>>(),
+        ["ArcPlayer", "FireballPlayer"]
+    );
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}

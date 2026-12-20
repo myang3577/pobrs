@@ -223,13 +223,23 @@ fn parse_tree_art(args: &[String]) -> Result<BTreeMap<String, PathBuf>, String> 
     Ok(tree_art)
 }
 
-/// Runs `export-assets`. The arguments after the game install are the tree art.
+/// Runs `export-assets`. For `PoE 2`, the first trailing argument is `<skill-icons.json>` written
+/// by `prepare-extracted-skills`; the remaining trailing arguments are `<version>=<dir>` tree art.
 fn run_export_assets(
     [game_arg, pins_path, frozen_dir, out_dir, install]: [&str; 5],
-    tree_art: &[String],
+    rest: &[String],
     out: &mut impl Write,
 ) -> Result<(), String> {
     let game = parse_game(game_arg)?;
+    let (skill_icons, tree_art) = match game {
+        Game::Poe1 => (None, rest),
+        Game::Poe2 => {
+            let (first, tail) = rest
+                .split_first()
+                .ok_or_else(|| "export-assets poe2 requires <skill-icons.json>".to_owned())?;
+            (Some(PathBuf::from(first)), tail)
+        }
+    };
     let pins_text = fs::read_to_string(pins_path)
         .map_err(|err| format!("failed to read {pins_path}: {err}"))?;
     let pins = parse_pins(&pins_text)?;
@@ -246,6 +256,7 @@ fn run_export_assets(
         tree_versions: pin.trees.clone(),
         frozen_dir: PathBuf::from(frozen_dir),
         install: GameInstall::vendored(PathBuf::from(install), client_build),
+        skill_icons,
         tree_art: parse_tree_art(tree_art)?,
         out_dir: PathBuf::from(out_dir),
     })?;
@@ -283,7 +294,7 @@ const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.js
     <pins.toml> <install> <game-data.json> | build-uniques <poe1|poe2> <data-src> \
     <pins.toml> <install> <tree.json> <mods.json> <extracted-dir> <game-data.json> | \
     export-assets <poe1|poe2> <pins.toml> <frozen-assets-dir> <out-assets-dir> \
-    <Content.ggpk or Steam folder> \
+    <Content.ggpk or Steam folder> [<skill-icons.json> (poe2)] \
     [<tree-version>=<ggg-tree-export>...] | export-item-art <poe1|poe2> \
     <Content.ggpk or Steam folder> <client-build> <out-items-dir> | export-bases \
     <poe1|poe2> <install> <client-build> <out-bases.json> | data-parity \
