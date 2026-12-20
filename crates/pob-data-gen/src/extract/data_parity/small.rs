@@ -9,9 +9,9 @@ use serde_json::{Value, json};
 
 use super::compare::compare_json_rows;
 use super::{DataParityReport, check_table_parity};
-use crate::extract::essence::EssenceTable;
-use crate::extract::liquid_emotions::LiquidEmotionTable;
 use crate::extract::pins::ExtractedTable;
+use crate::extract::small::essence::EssenceTable;
+use crate::extract::small::liquid_emotions::LiquidEmotionTable;
 use crate::game_data::{CostDef, FlavourTextDef};
 
 /// Compares extracted and upstream skill costs by resource name, including list order.

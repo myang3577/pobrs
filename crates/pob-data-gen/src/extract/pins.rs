@@ -49,6 +49,8 @@ pub enum ExtractedTable {
     Legion,
     /// Stat description scopes of skills and the names of value functions.
     StatDescriptions,
+    /// Gems and granted effects (upstream `Data/Gems.lua` and `Data/Skills/*.lua`).
+    Skills,
 }
 
 impl ExtractedTable {
@@ -75,6 +77,7 @@ impl ExtractedTable {
             Self::Tattoos => "tattoos",
             Self::Legion => "legion",
             Self::StatDescriptions => "stat_descriptions",
+            Self::Skills => "skills",
         }
     }
 
@@ -96,7 +99,8 @@ impl ExtractedTable {
             | Self::FlavourText
             | Self::Essence
             | Self::Legion
-            | Self::StatDescriptions => true,
+            | Self::StatDescriptions
+            | Self::Skills => true,
             Self::CharacterMeleeSkills
             | Self::CharacterSkillDisplayMods
             | Self::Runes
@@ -110,7 +114,7 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 19] = [
+    const ALL: [Self; 20] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
@@ -130,6 +134,7 @@ impl ExtractedTable {
         Self::Tattoos,
         Self::Legion,
         Self::StatDescriptions,
+        Self::Skills,
     ];
 }
 
@@ -240,6 +245,6 @@ mod tests {
         for table in ExtractedTable::ALL {
             assert_eq!(ExtractedTable::from_name(table.as_str()), Some(table));
         }
-        assert_eq!(ExtractedTable::from_name("skills"), None);
+        assert_eq!(ExtractedTable::from_name("unknown"), None);
     }
 }
