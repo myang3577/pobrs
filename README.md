@@ -125,6 +125,8 @@ task clean      # remove build artifacts
 - CI: `.github/workflows/ci.yml`
   - `Check and test` runs `repoctl check` and `task test` on macOS. It runs `task build` on pushes
     to `main` and on manual runs.
+  - `Clippy on Windows` runs `cargo clippy` on the whole workspace on Windows, so Windows-only
+    code is checked before release. It runs no tests.
 - Release: `.github/workflows/release.yml`
   - `Build desktop bundle` packages the `pobrs` desktop app with `cargo-packager` (`task package`) on
     macOS (`.app` and `.dmg`) and Windows (NSIS installer), bundling the committed `data/` and
