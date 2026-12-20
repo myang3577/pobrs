@@ -1,13 +1,13 @@
-//! GPUI tests for the builds of both games in the `Saved builds` list: the game filter, the game
+//! GPUI tests for the builds of both games in the Builds home list: the game filter, the game
 //! badge, the sort mode that the user folder remembers, and a change of the user folder.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::SessionController;
-use pob_desktop::dialogs::builds::BuildsModal;
+use pob_desktop::home::builds::BuildsHome;
 use pob_session::settings::{BuildSort, LocationFile, UserFolder};
 
-use super::open_builds_modal;
+use super::open_builds_home;
 use crate::shell::{open_shell, write_both_games};
 use crate::support::app::new_fixture;
 
@@ -28,33 +28,33 @@ fn the_list_filters_by_game_and_remembers_the_sort(cx: &mut TestAppContext) {
     }
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
 
-    let Some(modal) = open_builds_modal(&app, visual) else {
+    let Some(home) = open_builds_home(&app, visual) else {
         return;
     };
-    let paths = |modal: &Entity<BuildsModal>, visual: &mut VisualTestContext| {
-        modal.read_with(visual, |m, _| {
-            m.visible_rows()
+    let paths = |home: &Entity<BuildsHome>, visual: &mut VisualTestContext| {
+        home.read_with(visual, |h, _| {
+            h.visible_rows()
                 .into_iter()
                 .map(|row| (row.path, row.build.and_then(|build| build.game)))
                 .collect::<Vec<_>>()
         })
     };
     assert_eq!(
-        paths(&modal, visual),
+        paths(&home, visual),
         [
             ("A-high".to_owned(), Some(Game::Poe2)),
             ("B-low".to_owned(), Some(Game::Poe1)),
         ]
     );
 
-    modal.update(visual, |m, cx| m.set_game_filter(Some(Game::Poe2), cx));
+    home.update(visual, |h, cx| h.set_game_filter(Some(Game::Poe2), cx));
     assert_eq!(
-        paths(&modal, visual),
+        paths(&home, visual),
         [("A-high".to_owned(), Some(Game::Poe2))]
     );
-    modal.update(visual, |m, cx| {
-        m.set_game_filter(None, cx);
-        m.set_sort(BuildSort::Level, cx);
+    home.update(visual, |h, cx| {
+        h.set_game_filter(None, cx);
+        h.set_sort(BuildSort::Level, cx);
     });
     visual.run_until_parked();
     assert_eq!(
@@ -69,7 +69,7 @@ fn the_list_filters_by_game_and_remembers_the_sort(cx: &mut TestAppContext) {
         "{settings:?}"
     );
 
-    let Some(reopened) = open_builds_modal(&app, visual) else {
+    let Some(reopened) = open_builds_home(&app, visual) else {
         return;
     };
     let names: Vec<String> = paths(&reopened, visual)
@@ -93,12 +93,12 @@ fn an_open_list_shows_the_builds_of_a_new_user_folder(cx: &mut TestAppContext) {
         .and_then(|()| std::fs::write(second.join("builds/New.xml"), POE2_BUILD));
     assert!(written.is_ok(), "{written:?}");
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
-    let Some(modal) = open_builds_modal(&app, visual) else {
+    let Some(home) = open_builds_home(&app, visual) else {
         return;
     };
     let paths = |visual: &mut VisualTestContext| {
-        modal.read_with(visual, |m, _| {
-            m.visible_rows()
+        home.read_with(visual, |h, _| {
+            h.visible_rows()
                 .into_iter()
                 .map(|row| row.path)
                 .collect::<Vec<_>>()

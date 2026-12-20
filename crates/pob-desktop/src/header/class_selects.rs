@@ -211,7 +211,7 @@ impl ClassSelects {
                 el.child(
                     div()
                         .debug_selector(|| "header-bloodline".to_owned())
-                        .w(px(110.))
+                        .w(px(86.))
                         .child(self.bloodline_select.clone()),
                 )
             })

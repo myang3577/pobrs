@@ -2,9 +2,8 @@ use gpui::{Action, Keystroke, SystemWindowTab, SystemWindowTabController, TestAp
 use pob_core::Game;
 use pob_desktop::StartupBuild;
 use pob_desktop::actions::{
-    MergeAllWindows, MoveTabToNewWindow, SelectLastWindowTab, SelectWindowTab1, SelectWindowTab2,
-    SelectWindowTab3, SelectWindowTab4, SelectWindowTab5, SelectWindowTab6, SelectWindowTab7,
-    SelectWindowTab8, ShowAllTabs, ShowNextTab, ShowPreviousTab,
+    MergeAllWindows, MoveTabToNewWindow, SelectAtlasTool, SelectBuildsTool, ShowAllTabs,
+    ShowNextTab, ShowPreviousTab,
 };
 
 use crate::support::app::{
@@ -18,37 +17,19 @@ fn native_tab_actions_dispatch_on_the_shell(cx: &mut TestAppContext) {
     };
     let data_dir = write_both_games(&fixture);
     let (_, _, visual) = open_shell(&fixture, data_dir, cx);
-    let commands: [&dyn Action; 14] = [
+    let commands: [&dyn Action; 5] = [
         &ShowNextTab,
         &ShowPreviousTab,
         &MergeAllWindows,
         &MoveTabToNewWindow,
         &ShowAllTabs,
-        &SelectWindowTab1,
-        &SelectWindowTab2,
-        &SelectWindowTab3,
-        &SelectWindowTab4,
-        &SelectWindowTab5,
-        &SelectWindowTab6,
-        &SelectWindowTab7,
-        &SelectWindowTab8,
-        &SelectLastWindowTab,
     ];
-    let shortcuts: [(&str, &dyn Action); 14] = [
+    let shortcuts: [(&str, &dyn Action); 5] = [
         ("ctrl-tab", &ShowNextTab),
         ("cmd-}", &ShowNextTab),
         ("ctrl-shift-tab", &ShowPreviousTab),
         ("cmd-{", &ShowPreviousTab),
         ("cmd-|", &ShowAllTabs),
-        ("cmd-1", &SelectWindowTab1),
-        ("cmd-2", &SelectWindowTab2),
-        ("cmd-3", &SelectWindowTab3),
-        ("cmd-4", &SelectWindowTab4),
-        ("cmd-5", &SelectWindowTab5),
-        ("cmd-6", &SelectWindowTab6),
-        ("cmd-7", &SelectWindowTab7),
-        ("cmd-8", &SelectWindowTab8),
-        ("cmd-9", &SelectLastWindowTab),
     ];
 
     visual.update(|window, cx| {
@@ -88,17 +69,46 @@ fn native_tab_shortcuts_switch_in_both_directions(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn cmd_number_selects_the_window_tab_of_the_number(cx: &mut TestAppContext) {
-    // Cmd+9 selects the last tab, and a number past the last tab does nothing.
-    let steps = [
-        (2, "cmd-1", 0),
-        (0, "cmd-3", 2),
-        (2, "cmd-2", 1),
-        (1, "cmd-4", 1),
-        (1, "cmd-8", 1),
-        (1, "cmd-9", 2),
-    ];
-    assert_tab_steps("native_tab_numbers", &steps, cx);
+fn numbered_window_tab_bindings_are_removed(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("native_tab_numbers_removed") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (_, _, visual) = open_shell(&fixture, data_dir, cx);
+
+    visual.update(|window, cx| {
+        let keymap = cx.key_bindings();
+        let keymap = keymap.borrow();
+        let contexts = window.context_stack();
+
+        for (key, action) in [
+            ("cmd-1", (&SelectBuildsTool as &dyn Action).name()),
+            ("cmd-2", (&SelectAtlasTool as &dyn Action).name()),
+        ] {
+            let Ok(keystroke) = Keystroke::parse(key) else {
+                unreachable!("invalid test shortcut: {key}");
+            };
+            let (matches, _) = keymap.bindings_for_input(&[keystroke], &contexts);
+            assert_eq!(
+                matches.first().map(|binding| binding.action().name()),
+                Some(action),
+                "{key} switches tools instead of window tabs",
+            );
+        }
+
+        for key in [
+            "cmd-3", "cmd-4", "cmd-5", "cmd-6", "cmd-7", "cmd-8", "cmd-9",
+        ] {
+            let Ok(keystroke) = Keystroke::parse(key) else {
+                unreachable!("invalid test shortcut: {key}");
+            };
+            let (matches, _) = keymap.bindings_for_input(&[keystroke], &contexts);
+            assert!(
+                matches.is_empty(),
+                "{key} must have no window-tab binding, got {matches:?}"
+            );
+        }
+    });
 }
 
 /// Opens a tab group of three windows. For each `(from, key, to)` step, presses `key` in window
@@ -128,32 +138,4 @@ fn assert_tab_steps(label: &str, steps: &[(usize, &str, usize)], cx: &mut TestAp
             "{key}"
         );
     }
-}
-
-#[gpui::test]
-fn cmd_number_in_a_lone_window_keeps_the_app_tab(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("native_tab_numbers_alone") else {
-        return;
-    };
-    let data_dir = write_both_games(&fixture);
-    let (app, _, visual) = open_shell(&fixture, data_dir, cx);
-    let window = visual.update(|window, _| window.window_handle());
-
-    // Cmd+number selects window tabs; Ctrl+number selects no app tab.
-    let before = app.read_with(visual, |app, _| app.active_tab());
-    for key in ["cmd-1", "cmd-2", "cmd-9"] {
-        visual.simulate_keystrokes(key);
-        assert_eq!(
-            app.read_with(visual, |app, _| app.active_tab()),
-            before,
-            "{key}"
-        );
-        assert_eq!(
-            visual.update(|_, cx| cx.active_window()),
-            Some(window),
-            "{key}"
-        );
-    }
-    visual.simulate_keystrokes("ctrl-2");
-    assert_eq!(app.read_with(visual, |app, _| app.active_tab()), before);
 }

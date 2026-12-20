@@ -9,8 +9,9 @@ use gpui::{
     Window, prelude::*,
 };
 
-use super::DesktopApp;
+use super::super::DesktopApp;
 use crate::actions::SHELL_CONTEXT;
+use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::tabs::compare::CompareTab;
 use crate::tabs::items::ITEMS_TAB_CONTEXT;
@@ -18,14 +19,16 @@ use crate::tabs::tree::TreeTab;
 
 impl DesktopApp {
     fn tree_visible(&self) -> bool {
-        self.active_tab == Some(TabId::Tree)
+        self.active_tool == ToolId::Builds
+            && !self.is_builds_home_open()
+            && self.active_tab == Some(TabId::Tree)
     }
 
     /// The key context of the shell root. It adds the Items tab context while that tab shows.
-    pub(super) fn key_context(&self) -> KeyContext {
+    pub(in crate::app) fn key_context(&self) -> KeyContext {
         let mut context = KeyContext::default();
         context.add(SHELL_CONTEXT);
-        if self.active_tab == Some(TabId::Items) {
+        if self.items_visible() {
             context.add(ITEMS_TAB_CONTEXT);
         }
         context
@@ -33,14 +36,20 @@ impl DesktopApp {
 
     /// The passive trees of the Compare tab, while it shows them.
     fn compare_trees(&self, cx: &App) -> Vec<Entity<TreeTab>> {
-        if self.active_tab != Some(TabId::Compare) {
+        if self.active_tool != ToolId::Builds
+            || self.is_builds_home_open()
+            || self.active_tab != Some(TabId::Compare)
+        {
             return Vec::new();
         }
         self.compare.read(cx).shown_trees(cx)
     }
 
     /// The open Tree dialogs, for the shell modal layer.
-    pub(super) fn tree_dialogs(&self, cx: &mut App) -> Vec<AnyElement> {
+    pub(in crate::app) fn tree_dialogs(&self, cx: &mut App) -> Vec<AnyElement> {
+        if self.active_tool != ToolId::Builds || self.is_builds_home_open() {
+            return Vec::new();
+        }
         if self.active_tab == Some(TabId::Compare) {
             return self.compare.update(cx, CompareTab::tree_dialogs);
         }
@@ -51,7 +60,10 @@ impl DesktopApp {
     }
 
     /// Sends the held modifiers to the visible trees, for the Shift trace and the Ctrl clicks.
-    pub(super) fn route_tree_events(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(in crate::app) fn route_tree_events(
+        root: Stateful<Div>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         root.on_modifiers_changed(cx.listener(|this, event: &ModifiersChangedEvent, _, cx| {
             let trees = if this.tree_visible() {
                 vec![this.tree.clone()]

@@ -6,10 +6,9 @@ use std::fs;
 use std::rc::Rc;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use pob_build::SavedKind;
 use pob_core::Game;
 use pob_desktop::actions::CopyObject;
-use pob_desktop::dialogs::builds::rules::SelectedRow;
+use pob_desktop::widgets::document_list::{EntryId, EntryKind};
 use pob_desktop::windows::crash::{self, CrashKind, CrashReport};
 use pob_desktop::{DesktopApp, EditOutcome};
 use pob_fixtures::DesktopFixture;
@@ -126,12 +125,11 @@ fn seed_broken_build(fixture: &DesktopFixture, data_dir: &std::path::Path) {
     assert!(fs::write(file, "not a build").is_ok());
 }
 
-/// The error banner of `Saved builds`, when it is open.
+/// The error banner of the Builds home page, when it is open.
 fn builds_error(app: &Entity<DesktopApp>, visual: &VisualTestContext) -> Option<String> {
-    let modal = app.read_with(visual, |app, _| app.builds_modal())?;
-    modal.read_with(visual, |modal, _| {
-        modal
-            .banner()
+    let home = app.read_with(visual, |app, _| app.builds_home())?;
+    home.read_with(visual, |home, _| {
+        home.banner()
             .filter(|banner| banner.is_error)
             .map(|banner| banner.message.clone())
     })
@@ -175,16 +173,16 @@ fn a_guarded_load_that_fails_returns_to_the_build_list(cx: &mut TestAppContext) 
     });
     visual.run_until_parked();
     app.update_in(visual, |app, window, cx| {
-        app.open_builds_dialog(None, window, cx);
+        app.open_builds_home(None, window, cx);
     });
     visual.run_until_parked();
-    let modal = app.read_with(visual, |app, _| app.builds_modal());
-    assert!(modal.is_some(), "Saved builds opens");
-    if let Some(modal) = modal {
-        modal.update(visual, |modal, cx| {
-            modal.open_row(
-                SelectedRow {
-                    kind: SavedKind::Build,
+    let home = app.read_with(visual, |app, _| app.builds_home());
+    assert!(home.is_some(), "Builds home opens");
+    if let Some(home) = home {
+        home.update(visual, |home, cx| {
+            home.open_row(
+                EntryId {
+                    kind: EntryKind::Document,
                     path: "Broken".to_owned(),
                 },
                 cx,
@@ -199,7 +197,7 @@ fn a_guarded_load_that_fails_returns_to_the_build_list(cx: &mut TestAppContext) 
     let error = builds_error(&app, visual);
     assert!(
         error.is_some(),
-        "Saved builds shows why the build did not load"
+        "the Builds home page shows why the build did not load"
     );
     assert_eq!(
         session.read_with(visual, |s, _| s.error().map(str::to_owned)),

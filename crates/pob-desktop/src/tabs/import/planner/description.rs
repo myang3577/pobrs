@@ -9,7 +9,7 @@ use gpui::{
 use rubigo::Theme;
 
 use super::PlannerSection;
-use crate::widgets::resize_grip::resize_grip_lines;
+use crate::widgets::form::resize_grip::resize_grip_lines;
 
 struct DescriptionDrag {
     start: Cell<Point<Pixels>>,

@@ -9,6 +9,7 @@ mod header;
 mod help;
 mod list_scroll;
 mod loadouts;
+mod rail;
 mod regressions;
 mod sets;
 mod shortcuts;

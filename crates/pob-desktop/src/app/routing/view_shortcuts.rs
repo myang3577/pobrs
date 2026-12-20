@@ -6,21 +6,31 @@
 use gpui::{Context, Focusable, Window};
 use pob_build::{BuildInputKind, check_build_input};
 
-use super::DesktopApp;
+use super::super::DesktopApp;
 use crate::actions::{CopyObject, FocusSearch, PasteObject};
+use crate::home::builds::BuildsHome;
+use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::tabs::items::ItemsTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::TreeTab;
 
 impl DesktopApp {
-    pub(super) fn handle_focus_search(
+    pub(in crate::app) fn handle_focus_search(
         &mut self,
         _: &FocusSearch,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(tab) = self.active_tab.filter(|_| !self.has_open_modal(cx)) else {
+        if self.has_open_modal(cx) || self.active_tool != ToolId::Builds {
+            return;
+        }
+        if let Some((home, _)) = &self.builds_home {
+            let search = home.read(cx).search_focus_handle(cx);
+            window.focus(&search, cx);
+            return;
+        }
+        let Some(tab) = self.active_tab else {
             return;
         };
         let search = match tab {
@@ -41,13 +51,17 @@ impl DesktopApp {
         }
     }
 
-    pub(super) fn handle_copy_object(
+    pub(in crate::app) fn handle_copy_object(
         &mut self,
         _: &CopyObject,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.copy_crash(cx) || self.has_open_modal(cx) {
+        if self.copy_crash(cx) || self.has_open_modal(cx) || self.active_tool != ToolId::Builds {
+            return;
+        }
+        if let Some(home) = self.builds_home() {
+            home.update(cx, BuildsHome::copy_selected);
             return;
         }
         match self.active_tab {
@@ -58,13 +72,21 @@ impl DesktopApp {
         }
     }
 
-    pub(super) fn handle_paste_object(
+    pub(in crate::app) fn handle_paste_object(
         &mut self,
         _: &PasteObject,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.has_open_modal(cx) {
+            return;
+        }
+        if self.active_tool == ToolId::Builds
+            && let Some(home) = self
+                .builds_home()
+                .filter(|home| home.read(cx).has_clipboard())
+        {
+            home.update(cx, |home, cx| home.paste_clipboard(window, cx));
             return;
         }
         let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
@@ -72,7 +94,10 @@ impl DesktopApp {
         };
         let game = self.session.read(cx).active_game();
         if check_build_input(&text, game) != BuildInputKind::Invalid {
-            self.open_import_with(&text, cx);
+            self.open_import_with(&text, window, cx);
+            return;
+        }
+        if self.active_tool != ToolId::Builds || self.is_builds_home_open() {
             return;
         }
         match self.active_tab {
@@ -87,7 +112,8 @@ impl DesktopApp {
     }
 
     /// Opens the Import tab with `code` in its import box and the focus on the box.
-    fn open_import_with(&mut self, code: &str, cx: &mut Context<Self>) {
+    fn open_import_with(&mut self, code: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.select_tool(ToolId::Builds, window, cx);
         self.select_tab(TabId::import_tab(), cx);
         let code_box = self.import.read(cx).code_box().clone();
         code_box.update(cx, |code_box, cx| code_box.set_text(code, cx));
