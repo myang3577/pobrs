@@ -1,6 +1,6 @@
 //! The card lines that come from the database or from the calculated build: database lines,
 //! colored requirements, the class and radius attribute lines of a jewel, cluster jewel nodes,
-//! and the effective stats of flasks, charms, and tinctures.
+//! flavour text, and the effective stats of flasks, charms, and tinctures.
 
 use gpui::{AnyElement, Hsla, IntoElement, ParentElement, Styled, div, px, rgb};
 use pob_core::item::card::CardNode;
@@ -9,7 +9,7 @@ use pob_core::item::requirements::StatState;
 use pob_session::views::items::card::{CardColor, CardText, ItemDisplay};
 use rubigo::Theme;
 
-use super::sections::{VALUE, column, line};
+use super::sections::{CardBlock, VALUE, column, line};
 use crate::widgets::colors;
 
 /// Text size of the effective stats, smaller than the card text as upstream.
@@ -41,7 +41,7 @@ pub(super) fn state_color(state: StatState, theme: &Theme) -> Hsla {
 }
 
 /// The database lines of a card: variant, league, availability, source, and upgrades.
-pub(super) fn database_block(display: &ItemDisplay, theme: &Theme) -> Option<AnyElement> {
+pub(super) fn database_block(display: &ItemDisplay, theme: &Theme) -> Option<CardBlock> {
     let text_line = |text: &CardText| {
         let parts: Vec<(&str, Hsla)> = text
             .iter()
@@ -117,7 +117,7 @@ pub(super) fn radius_line(values: [Option<f64>; 3], theme: &Theme) -> Option<Any
 }
 
 /// The notables or the keystone of a cluster jewel, each with its stats.
-pub(super) fn cluster_block(nodes: &[CardNode], theme: &Theme) -> Option<AnyElement> {
+pub(super) fn cluster_block(nodes: &[CardNode], theme: &Theme) -> Option<CardBlock> {
     let lines = nodes.iter().flat_map(|node| {
         let name = div()
             .w_full()
@@ -136,8 +136,21 @@ pub(super) fn cluster_block(nodes: &[CardNode], theme: &Theme) -> Option<AnyElem
     column(lines.collect())
 }
 
+/// The flavour text of a unique item or of its base, in italics in the unique color.
+pub(super) fn flavour_block(flavour: &[String]) -> Option<AnyElement> {
+    let lines = flavour.iter().map(|text| {
+        div()
+            .w_full()
+            .italic()
+            .text_color(card_color(CardColor::Unique))
+            .child(text.clone())
+            .into_any_element()
+    });
+    column(lines.collect())
+}
+
 /// What the build makes of a flask, charm, or tincture.
-pub(super) fn effective_block(stats: &EffectiveStats, theme: &Theme) -> AnyElement {
+pub(super) fn effective_block(stats: &EffectiveStats, theme: &Theme) -> CardBlock {
     let heading = div()
         .w_full()
         .text_color(theme.colors.text)
@@ -158,12 +171,15 @@ pub(super) fn effective_block(stats: &EffectiveStats, theme: &Theme) -> AnyEleme
             .collect();
         line(&parts, theme.colors.text)
     });
-    div()
-        .w_full()
-        .flex()
-        .flex_col()
-        .text_size(px(EFFECTIVE_TEXT))
-        .child(heading)
-        .children(lines)
-        .into_any_element()
+    CardBlock {
+        lines: 1 + stats.lines.len(),
+        content: div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .text_size(px(EFFECTIVE_TEXT))
+            .child(heading)
+            .children(lines)
+            .into_any_element(),
+    }
 }

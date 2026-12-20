@@ -1,6 +1,7 @@
 //! Single-line [`TextInput`] control built on the shared [`super::control::TextControl`] layer.
 
 mod element;
+mod search;
 
 use std::{borrow::Cow, ops::Range};
 
@@ -22,7 +23,7 @@ use super::offsets::{segment_at, single_line};
 use super::primary;
 use super::replace_text;
 use crate::Theme;
-use crate::controls::{ContextMenu, ControlSize, handle_tab_focus};
+use crate::controls::{ContextMenu, ControlSize, TextTooltip, handle_tab_focus};
 use element::{PaintedLine, text_input_element};
 
 /// A user action on a [`TextInput`].
@@ -46,6 +47,7 @@ pub struct TextInput {
     core: TextCore,
     placeholder: SharedString,
     aria_label: SharedString,
+    tooltip: Option<SharedString>,
     max_chars: Option<usize>,
     size: ControlSize,
     invalid: bool,
@@ -115,6 +117,7 @@ impl TextInput {
             core: TextCore::new(window, cx),
             placeholder: SharedString::default(),
             aria_label: SharedString::default(),
+            tooltip: None,
             max_chars: None,
             size: ControlSize::Regular,
             invalid: false,
@@ -396,6 +399,9 @@ impl Render for TextInput {
         }
 
         let entity = cx.weak_entity();
+        let field = field.when_some(self.tooltip.clone(), |field, text| {
+            field.tooltip(move |_, cx| cx.new(|_| TextTooltip(text.clone())).into())
+        });
         ContextMenu::new(
             "text-input-context-menu",
             field.child(text_input_element(cx.entity())),

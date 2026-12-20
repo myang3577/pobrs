@@ -74,7 +74,7 @@ impl GroupHeaderControls {
                 .compact(cx)
         });
         let group_count_input = group_count_field.read(cx).input().clone();
-        let imbued_input = cx.new(|cx| TextInput::new(window, cx).compact());
+        let imbued_input = cx.new(|cx| TextInput::search(window, cx).compact());
         let imbued_focus = imbued_input.read(cx).focus_handle(cx);
 
         let subscriptions = vec![

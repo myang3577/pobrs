@@ -1,6 +1,6 @@
-//! Decodes upstream `PoE 2` `.dds.zst` texture arrays (`ddsCoords`) and packs their slices into
-//! `PNG` or lossy `WebP` sheets. Arrays that hold versions of the same art, such as the icons of
-//! several tree versions, share their sheets.
+//! Packs texture arrays into `PNG` or lossy `WebP` sheets: the upstream `PoE 2` `.dds.zst` tree
+//! arrays (`ddsCoords`) and the gem art of the game files. Arrays that hold versions of the same
+//! art, such as the icons of several tree versions, share their sheets.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
@@ -13,10 +13,10 @@ use super::atlas::{DEFAULT_MAX_SHEET_DIM, pack_slices_grid, remap_dds_rect};
 use super::dds::{RawDdsArray, RgbaImage, downscale_box, write_png};
 use super::manifest::SpriteRect;
 use super::parallel::par_try_map;
-use super::poe2_naming::{atlas_output_stem, downscale_factor_for};
-use super::poe2_tree::write_lossy_webp;
+use super::poe2::naming::{atlas_output_stem, downscale_factor_for};
+use super::poe2::tree::write_lossy_webp;
 
-/// The position of a sprite in an upstream `ddsCoords` texture array.
+/// The position of a sprite in a texture array (upstream `ddsCoords`).
 #[derive(Deserialize)]
 pub(crate) struct RawDdsCoord {
     /// 1-based slice index into the `.dds.zst` texture array.
@@ -46,15 +46,14 @@ impl SheetFormat {
     }
 }
 
-/// One texture array to decode, and where its sheets go.
+/// One texture array and where its sheets go.
 pub(crate) struct AtlasSpec<'a, T> {
-    pub(crate) dds_path: PathBuf,
+    /// The array name, such as `gem-icons_64_64` or `skills_128_128_BC7.dds.zst`. Its stem names
+    /// the sheets ([`atlas_output_stem`]).
     pub(crate) file_name: &'a str,
     pub(crate) coords: &'a BTreeMap<String, RawDdsCoord>,
     /// Directory of the sheets, relative to the asset directory.
     pub(crate) rel_subdir: String,
-    /// Whether large slices are downscaled ([`downscale_factor_for`]).
-    pub(crate) downscale: bool,
     pub(crate) format: SheetFormat,
     /// What the caller does with the sprites.
     pub(crate) target: T,
@@ -63,7 +62,6 @@ pub(crate) struct AtlasSpec<'a, T> {
 struct SliceJob {
     atlas_idx: usize,
     slice_idx: usize,
-    factor: u32,
 }
 
 /// The decoded slices of one texture array.
@@ -71,6 +69,34 @@ pub(crate) struct DecodedAtlas {
     orig_dims: (u32, u32),
     factor: u32,
     pub(crate) slices: Vec<RgbaImage>,
+}
+
+impl DecodedAtlas {
+    /// The decoded textures of the array `file_name`, which all have one size. Large textures are
+    /// downscaled ([`downscale_factor_for`]).
+    pub(crate) fn from_textures(file_name: &str, textures: Vec<RgbaImage>) -> Result<Self, String> {
+        let first = textures
+            .first()
+            .ok_or_else(|| format!("{file_name} has no texture"))?;
+        let orig_dims = (first.width, first.height);
+        if textures
+            .iter()
+            .any(|texture| (texture.width, texture.height) != orig_dims)
+        {
+            return Err(format!("the textures of {file_name} differ in size"));
+        }
+        let factor = downscale_factor_for(file_name, orig_dims.0, orig_dims.1);
+        let slices = if factor > 1 {
+            par_try_map(&textures, |_, texture| Ok(downscale_box(texture, factor)))?
+        } else {
+            textures
+        };
+        Ok(Self {
+            orig_dims,
+            factor,
+            slices,
+        })
+    }
 }
 
 /// An image file to write.
@@ -87,55 +113,38 @@ pub(crate) struct PackedGroup {
     pub(crate) sprites: Vec<Vec<(String, SpriteRect)>>,
 }
 
-/// Decodes every slice of every texture array, in parallel.
-pub(crate) fn decode_all_atlases<T>(specs: &[AtlasSpec<'_, T>]) -> Result<Vec<DecodedAtlas>, String>
-where
-    T: Sync,
-{
-    let raw_arrays = par_try_map(specs, |_, spec| RawDdsArray::from_zst_file(&spec.dds_path))?;
+/// Decodes every slice of the `.dds.zst` texture array of each path, in parallel, at full size.
+pub(crate) fn decode_dds_arrays(dds_paths: &[&Path]) -> Result<Vec<DecodedAtlas>, String> {
+    let raw_arrays = par_try_map(dds_paths, |_, path| RawDdsArray::from_zst_file(path))?;
 
     let mut slice_jobs = Vec::new();
-    let mut meta = Vec::with_capacity(specs.len());
-    for (atlas_idx, (spec, array)) in specs.iter().zip(&raw_arrays).enumerate() {
+    let mut meta = Vec::with_capacity(dds_paths.len());
+    for (atlas_idx, (path, array)) in dds_paths.iter().zip(&raw_arrays).enumerate() {
         let slice_count = array.slice_count();
         if slice_count == 0 {
-            return Err(format!("{} contains zero slices", spec.dds_path.display()));
+            return Err(format!("{} contains zero slices", path.display()));
         }
-        let orig_dims = array.orig_dims();
-        let factor = if spec.downscale {
-            downscale_factor_for(spec.file_name, orig_dims.0, orig_dims.1)
-        } else {
-            1
-        };
-        meta.push((orig_dims, factor, slice_count));
-        for slice_idx in 0..slice_count {
-            slice_jobs.push(SliceJob {
-                atlas_idx,
-                slice_idx,
-                factor,
-            });
-        }
+        meta.push((array.orig_dims(), slice_count));
+        slice_jobs.extend((0..slice_count).map(|slice_idx| SliceJob {
+            atlas_idx,
+            slice_idx,
+        }));
     }
 
     let decoded_slices = par_try_map(&slice_jobs, |_, job| {
-        let slice = raw_arrays[job.atlas_idx]
+        raw_arrays[job.atlas_idx]
             .decode_slice(job.slice_idx)
-            .map_err(|err| format!("{}: {err}", specs[job.atlas_idx].dds_path.display()))?;
-        Ok(if job.factor > 1 {
-            downscale_box(&slice, job.factor)
-        } else {
-            slice
-        })
+            .map_err(|err| format!("{}: {err}", dds_paths[job.atlas_idx].display()))
     })?;
     drop(raw_arrays);
 
     let mut slice_iter = decoded_slices.into_iter();
-    let mut atlases = Vec::with_capacity(specs.len());
-    for (orig_dims, factor, count) in meta {
+    let mut atlases = Vec::with_capacity(dds_paths.len());
+    for (orig_dims, count) in meta {
         let slices = slice_iter.by_ref().take(count).collect();
         atlases.push(DecodedAtlas {
             orig_dims,
-            factor,
+            factor: 1,
             slices,
         });
     }
@@ -156,15 +165,9 @@ pub(crate) fn checked_slice_index(
 
 /// Groups the arrays whose sheets share a directory and a name stem, such as the
 /// `skills_128_128` arrays of several tree versions. Returns spec indexes, in spec order.
-pub(crate) fn grid_groups<T>(
-    specs: &[AtlasSpec<'_, T>],
-    is_grid: impl Fn(&T) -> bool,
-) -> Vec<Vec<usize>> {
+pub(crate) fn grid_groups<T>(specs: &[AtlasSpec<'_, T>]) -> Vec<Vec<usize>> {
     let mut groups: Vec<((&str, String), Vec<usize>)> = Vec::new();
     for (idx, spec) in specs.iter().enumerate() {
-        if !is_grid(&spec.target) {
-            continue;
-        }
         let key = (spec.rel_subdir.as_str(), atlas_output_stem(spec.file_name));
         match groups.iter_mut().find(|(existing, _)| *existing == key) {
             Some((_, members)) => members.push(idx),

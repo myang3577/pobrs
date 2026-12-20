@@ -461,7 +461,9 @@ fn delete_to_paragraph_end<T: TextControl>(this: &mut T, window: &mut Window, cx
 
 fn copy<T: TextControl>(this: &mut T, cx: &mut Context<T>) {
     let buffer = &this.core().buffer;
-    if !buffer.selected_range.is_empty() {
+    if buffer.selected_range.is_empty() {
+        cx.propagate();
+    } else {
         let selected = buffer.text()[buffer.selected_range.clone()].to_owned();
         cx.write_to_clipboard(ClipboardItem::new_string(selected));
     }

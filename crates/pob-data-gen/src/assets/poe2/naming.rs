@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::manifest::SpriteRect;
+use crate::assets::manifest::SpriteRect;
 
 /// Chooses an integer box-filter downscale factor for a `PoE 2` gem `.dds.zst` atlas.
 ///

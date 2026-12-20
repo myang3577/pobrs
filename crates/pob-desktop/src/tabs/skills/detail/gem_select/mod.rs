@@ -77,7 +77,7 @@ impl GemSelect {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let input = cx.new(|cx| TextInput::new(window, cx).compact().context_menu(false));
+        let input = cx.new(|cx| TextInput::search(window, cx).compact().context_menu(false));
         let focus_handle = input.read(cx).focus_handle(cx);
         let subscriptions = vec![
             cx.subscribe_in(&input, window, |this, input, event, window, cx| {

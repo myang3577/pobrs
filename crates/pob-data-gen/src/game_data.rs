@@ -54,7 +54,7 @@ pub use timeless_abyss::{
 };
 pub use timeless_legion::{LegionLut, legion_seed_range};
 pub use timeless_lut::TimelessLuts;
-pub use uniques::{FoulbornModDef, RareTemplateDef, UniqueItemDef};
+pub use uniques::{FlavourTextDef, FoulbornModDef, RareTemplateDef, UniqueItemDef};
 
 use crate::engine_tables::EngineTables;
 use crate::stat_descriptions::StatDescriptions;
@@ -131,6 +131,7 @@ struct RawGameDataBundle {
     unique_valid_bases: Option<BTreeMap<String, Vec<Vec<String>>>>,
     config_options: Vec<ConfigSection>,
     boss_skills: BTreeMap<String, BossSkillDef>,
+    flavour_text: Vec<FlavourTextDef>,
     costs: Vec<CostDef>,
     stat_descriptions: StatDescriptions,
     mod_scalability: ModScalability,
@@ -211,6 +212,8 @@ pub struct GameDataBundle {
     pub config_options: Vec<ConfigSection>,
     /// Boss skills by the value of the `presetBossSkills` option.
     pub boss_skills: BTreeMap<String, BossSkillDef>,
+    /// Flavour text of the unique items, in upstream order (`Data/FlavourText.lua`).
+    pub flavour_text: Vec<FlavourTextDef>,
     /// Resources of skill costs in upstream order (`Data/Costs.lua`).
     pub costs: Vec<CostDef>,
     /// Stat description scopes of the skills (`Data/StatDescriptions`).
@@ -444,6 +447,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             unique_valid_bases: raw.unique_valid_bases.unwrap_or_default(),
             config_options: raw.config_options,
             boss_skills: raw.boss_skills,
+            flavour_text: raw.flavour_text,
             costs: raw.costs,
             stat_descriptions: raw.stat_descriptions,
             mod_scalability: raw.mod_scalability,

@@ -8,6 +8,7 @@ use std::path::Path;
 use image_webp::WebPDecoder;
 use pob_core::Game;
 use pob_data_gen::assets::export_assets;
+use pob_data_gen::assets::game_files::GameInstall;
 use pob_data_gen::item_art::{ItemArtConfig, ItemArtManifest, export_item_art};
 use pob_game_files::testing::{Layout, datc64, spec_lua, write_install};
 use pob_game_files::{ColumnType, DatColumn, Value};
@@ -165,9 +166,11 @@ fn write_poe1_install(root: &Path) -> Result<ItemArtConfig, String> {
     write_file(&root.join(&spec.0), &spec.1)?;
     Ok(ItemArtConfig {
         game: Game::Poe1,
-        install: install.join("Content.ggpk"),
-        spec: root.join(&spec.0),
-        client_build: CLIENT_BUILD,
+        install: GameInstall {
+            install: install.join("Content.ggpk"),
+            spec: root.join(&spec.0),
+            client_build: CLIENT_BUILD,
+        },
         out_dir: root.join("out/assets/poe1/items"),
     })
 }
@@ -249,10 +252,8 @@ fn exports_base_and_unique_art() -> Result<(), String> {
 #[test]
 fn client_build_must_match_the_pin() -> Result<(), String> {
     let root = fresh_temp_dir("item-art-build")?;
-    let config = ItemArtConfig {
-        client_build: CLIENT_BUILD + 1,
-        ..write_poe1_install(&root)?
-    };
+    let mut config = write_poe1_install(&root)?;
+    config.install.client_build = CLIENT_BUILD + 1;
     let err = export_item_art(&config).err().unwrap_or_default();
     assert!(err.contains("build 333804"), "{err}");
     assert!(!config.out_dir.exists());

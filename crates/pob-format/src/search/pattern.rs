@@ -11,9 +11,12 @@ const MAX_PATTERN_LENGTH: usize = 128;
 /// pattern that backtracks without end cannot stop the search.
 const BACKTRACK_LIMIT: usize = 100_000;
 
-/// A test of one line in lower case.
+/// The test of one search word against one line, without regard to case.
 #[derive(Debug, Clone)]
-pub(super) enum LineTest {
+pub struct LineTest(Test);
+
+#[derive(Debug, Clone)]
+enum Test {
     /// The line contains the text, which is in lower case.
     Text(String),
     /// The pattern matches the line.
@@ -22,15 +25,15 @@ pub(super) enum LineTest {
 
 impl LineTest {
     /// The test that the line contains `text`, without regard to case.
-    pub(super) fn text(text: &str) -> Self {
-        Self::Text(text.to_lowercase())
+    pub(crate) fn text(text: &str) -> Self {
+        Self(Test::Text(text.to_lowercase()))
     }
 
     /// The test of a `/pattern/flags` word. The pattern can look around and refer back to a
     /// group. A pattern that is too long, that repeats a group which already repeats, or that
     /// does not compile matches as text. The search always ignores case. The flags `m` and `s`
     /// apply; `g`, `i`, and `u` change nothing.
-    pub(super) fn pattern(pattern: &str, flags: &str) -> Self {
+    pub(crate) fn pattern(pattern: &str, flags: &str) -> Self {
         if pattern.encode_utf16().count() > MAX_PATTERN_LENGTH || has_nested_quantifier(pattern) {
             return Self::text(pattern);
         }
@@ -41,25 +44,40 @@ impl LineTest {
             .dot_matches_new_line(has_flag('s'))
             .backtrack_limit(BACKTRACK_LIMIT)
             .build()
-            .map_or_else(|_| Self::text(pattern), Self::Pattern)
+            .map_or_else(|_| Self::text(pattern), |regex| Self(Test::Pattern(regex)))
     }
 
-    /// Whether `line`, in lower case, passes the test.
-    pub(super) fn matches(&self, line: &str) -> bool {
-        match self {
-            Self::Text(text) => line.contains(text.as_str()),
-            Self::Pattern(regex) => regex.is_match(line).unwrap_or(false),
+    /// Whether `line` passes the test.
+    #[must_use]
+    pub fn matches(&self, line: &str) -> bool {
+        match &self.0 {
+            Test::Text(text) => contains_ignoring_case(line, text),
+            Test::Pattern(regex) => regex.is_match(line).unwrap_or(false),
         }
     }
 }
 
+/// Whether `line` contains `lower`, which is in lower case, without regard to case. An ASCII
+/// text needs no copy of the line.
+fn contains_ignoring_case(line: &str, lower: &str) -> bool {
+    if !lower.is_ascii() {
+        return line.to_lowercase().contains(lower);
+    }
+    let needle = lower.as_bytes();
+    needle.is_empty()
+        || line
+            .as_bytes()
+            .windows(needle.len())
+            .any(|window| window.eq_ignore_ascii_case(needle))
+}
+
 /// Whether `c` ends a line. An escape does not take it.
-pub(super) fn is_line_terminator(c: char) -> bool {
+fn is_line_terminator(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
 /// The length in bytes of the escape at the start of `rest`, a backslash and one character.
-pub(super) fn escape_len(rest: &str) -> Option<usize> {
+pub(crate) fn escape_len(rest: &str) -> Option<usize> {
     let mut chars = rest.chars();
     if chars.next() != Some('\\') {
         return None;
@@ -138,7 +156,7 @@ fn close_group(groups: &mut Vec<bool>, rest: &str) -> ControlFlow<(), usize> {
 
 /// Whether `pattern` repeats a group that already holds a quantifier, such as `(a+)+`. Such a
 /// pattern is a common mistake that matches far more than the user wants.
-pub(super) fn has_nested_quantifier(pattern: &str) -> bool {
+fn has_nested_quantifier(pattern: &str) -> bool {
     let mut groups: Vec<bool> = Vec::new();
     let mut at = 0;
     while let Some(rest) = pattern.get(at..) {
