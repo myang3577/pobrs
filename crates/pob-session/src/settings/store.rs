@@ -50,7 +50,7 @@ impl BuildSort {
 }
 
 /// Values that the app remembers between launches.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Settings {
     /// Path of the saved build that was open last. `None` when the last build had no saved build.
@@ -60,6 +60,19 @@ pub(crate) struct Settings {
     poe_ninja_leagues: BTreeMap<Game, String>,
     /// Sort mode of the build list.
     build_sort: BuildSort,
+    /// Whether a packaged app checks for updates and downloads them without a request.
+    auto_update: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            last_build: None,
+            poe_ninja_leagues: BTreeMap::new(),
+            build_sort: BuildSort::default(),
+            auto_update: true,
+        }
+    }
 }
 
 /// The settings file of the user folder and an in-memory copy of it.
@@ -220,6 +233,16 @@ impl SettingsStore {
     pub(crate) fn build_sort(&self) -> BuildSort {
         self.lock().settings.build_sort
     }
+
+    /// Whether the app checks for updates and downloads them without a request.
+    pub(crate) fn auto_update(&self) -> bool {
+        self.lock().settings.auto_update
+    }
+
+    /// Remembers whether the app checks for updates and downloads them without a request.
+    pub(crate) fn remember_auto_update(&self, enabled: bool) -> io::Result<()> {
+        self.update(|settings| settings.auto_update = enabled)
+    }
 }
 
 /// Session status and startup errors.
@@ -314,6 +337,27 @@ impl BuildSession {
     pub fn remember_build_sort(&self, sort: BuildSort) -> Result<(), SessionError> {
         self.settings
             .remember_build_sort(sort)
+            .map_err(|source| SessionError::UserFolder {
+                path: self.library.user_folder().settings_file(),
+                source,
+            })
+    }
+
+    /// Whether the app checks for updates and downloads them without a request. The default is
+    /// `true`.
+    #[must_use]
+    pub fn auto_update(&self) -> bool {
+        self.settings.auto_update()
+    }
+
+    /// Remembers whether the app checks for updates and downloads them without a request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the settings file cannot be written.
+    pub fn set_auto_update(&self, enabled: bool) -> Result<(), SessionError> {
+        self.settings
+            .remember_auto_update(enabled)
             .map_err(|source| SessionError::UserFolder {
                 path: self.library.user_folder().settings_file(),
                 source,
