@@ -2,6 +2,11 @@
 # The exporters own the format of the JSON and image files. The notice stays in scope.
 # Gitleaks still scans the bundles.
 
+# cargo-deny passes oozextract (the Oodle decompressor of pob-game-files) because its manifest says
+# MIT. It is a port of the GPL-3.0 ooz decoder, so its license is unclear. The owner accepts it for
+# the export tool only: only the item art export of pob-data-gen (feature game-files) uses
+# pob-game-files, and the app does not link it.
+
 [[licenses]]
 license = "BSD-2-Clause"
 reason = "Required by arrayref, used by tiny-skia to render SVGs through resvg in GPUI."

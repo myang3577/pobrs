@@ -7,10 +7,10 @@ pub mod export;
 mod export_poe1;
 mod export_poe2;
 pub mod manifest;
-mod parallel;
+pub(crate) mod parallel;
 mod png_content;
 mod poe2_naming;
-mod poe2_tree;
+pub(crate) mod poe2_tree;
 mod required;
 mod shared_files;
 

@@ -4,6 +4,7 @@
 mod support;
 
 mod fixtures;
+mod item_art;
 mod poe1;
 mod poe2;
 mod poe2_tree;

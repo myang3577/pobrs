@@ -32,6 +32,7 @@ flowchart TD
     POE1 --> CORE["crates/pob-core (ModDB, XML/share code, graph primitives)"]
     POE2 --> CORE
     DATAGEN["crates/pob-data-gen (upstream Lua -> internal data schema)"] --> CORE
+    DATAGEN -. export only .-> GAMEFILES["crates/pob-game-files (read local game installs)"]
 ```
 
 ### Crate Responsibilities
@@ -107,7 +108,13 @@ flowchart TD
   on each other: the desktop shell gives the tree model the marks of the build.
 - **`crates/pob-data-gen`**: Deterministic offline compiler that reads pinned upstream
   `PathOfBuilding` and `PathOfBuilding-PoE2` Lua `src/Data/` and `src/TreeData/` tables and emits
-  versioned internal data bundles.
+  versioned internal data bundles. With the `game-files` feature, it also exports the item art of
+  a local game install.
+- **`crates/pob-game-files`**: Read-only access to a local game install: the `Content.ggpk` pack or
+  the Steam `Bundles2` folder, the bundle index, Oodle-compressed bundles, and `.datc64` tables
+  with the layouts of upstream `src/Export/spec.lua`. It is game-neutral. Only the export of
+  `pob-data-gen` uses it, so the app does not link its Oodle decompressor (`oozextract`, a port of
+  GPL code with an unclear license).
 - **`crates/pob-fixtures`**: Test data that the tests of several crates share.
 - **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
   stat snapshots, runs `pob-build`, compares outputs under tolerance rules, and produces scorecards.
@@ -189,6 +196,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   development runs, and packages use this copy. Re-export it during a data sync, which uses the
   pinned upstream checkouts, Docker, and Lua. The full parity corpus stays in `pobrs-parity`.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
+- **Item art from the game files**: `task export:game-files` reads the art of base items and
+  uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
+  `manifest.json` keyed by base metadata path and unique name. `client_build` in
+  `docs/upstream-pins.toml` records the client build of each game (`CFBundleVersion` of the macOS
+  app); the export fails when the installed client differs. The table layouts come from
+  `src/Export/spec.lua` of the pinned upstream checkout, so the client and the pin must match.
 
 ## Build Files
 

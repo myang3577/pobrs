@@ -8,6 +8,9 @@ publish.workspace = true
 # The lossy `WebP` encoder of the asset export. `libwebp` is C code, so only the export enables it,
 # and the crates that read the exported data do not compile it.
 webp-encoder = ["dep:webp"]
+# The item art export from a local game install. Its Oodle decompressor (`oozextract`) is a port
+# of GPL code with an unclear license, so only the export enables it and the app does not link it.
+game-files = ["dep:pob-game-files", "webp-encoder"]
 
 [[bin]]
 name = "pob-data-gen"
@@ -21,15 +24,18 @@ image-webp.workspace = true
 png.workspace = true
 pob-core.workspace = true
 pob-format.workspace = true
+pob-game-files = { workspace = true, optional = true }
 ruzstd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 webp = { workspace = true, optional = true }
 
 [dev-dependencies]
-# The tests of the asset export write lossy `WebP` sheets.
-pob-data-gen = { workspace = true, features = ["webp-encoder"] }
+# The tests of the asset export write lossy `WebP` sheets, and the item art tests read synthetic
+# game files.
+pob-data-gen = { workspace = true, features = ["game-files"] }
 pob-fixtures.workspace = true
+pob-game-files = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true
