@@ -292,14 +292,16 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `Data/TradeSiteStats.lua`, and `Data/CurrencyNames.lua`. The trade search loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Game data tables from the game files**: tables listed in `extracted_tables` of
-  `docs/upstream-pins.toml` (`bases` and `mods`) come directly from the local game
-  installs at `client_build` using `pob-game-files` and upstream's `src/Export/spec.lua` layouts
-  (never linked into the app). `task data:parity` compares each extracted table field by field
-  against upstream's Lua export. The ledger in `crates/pob-data-gen/ledger/` records the reason,
-  the item metadata path, modifier pool and ID, or scaling-rule text, and the expected differences
-  in each field. Each difference lists the extracted and upstream values. A registered table with
-  an empty or missing ledger has zero waivers. Adding or changing a waived field requires a change
-  to that game's upstream commit or client build.
+  `docs/upstream-pins.toml` (`bases`, `mods`, and `stat_descriptions`) come directly from the local
+  game installs at `client_build` using `pob-game-files` and upstream's `src/Export/spec.lua`
+  layouts (never linked into the app). `task data:parity` compares each extracted table field by
+  field against upstream's Lua export. The ledger in `crates/pob-data-gen/ledger/` records the
+  reason, the item metadata path, modifier pool and ID, scaling-rule text, or stat description scope
+  and stats, and the expected differences in each field. The stat descriptions have no Lua export:
+  `merge-extracted-tables` extracts the scopes that the skills of the bundle use. Each difference
+  lists the extracted and upstream values. A registered table with an empty or missing ledger has
+  zero waivers. Adding or changing a waived field requires a change to that game's upstream commit
+  or client build.
 - **Item art from the game files**: `task export:game-files` reads the art of base items and
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
   `manifest.json` keyed by base metadata path and unique name. `client_build` in
