@@ -14,10 +14,12 @@ pub fn filter(entries: &[ModBrowserEntry], query: &str) -> Vec<usize> {
     let mut matches = [Vec::new(), Vec::new(), Vec::new()];
     for (index, entry) in entries.iter().enumerate() {
         let text = entry.text.to_lowercase();
-        if text.contains(&query) {
-            matches[0].push(index);
-        } else if search.matches_text(&[&text]) {
-            matches[1].push(index);
+        if search.matches_text(&[&text]) {
+            if !query.is_empty() && text.contains(&query) {
+                matches[0].push(index);
+            } else {
+                matches[1].push(index);
+            }
         } else if one_word && query.len() >= 3 && split_prefix(&text, &query) {
             matches[2].push(index);
         }
@@ -83,5 +85,17 @@ mod tests {
         assert_eq!(filter(&entries, "chance critical"), [1]);
         assert_eq!(filter(&entries, "increased"), [0, 1, 2]);
         assert_eq!(filter(&entries, "nonexistent"), [0_usize; 0]);
+    }
+
+    #[test]
+    fn exclusions_are_not_bypassed_by_raw_substring_ranking() {
+        let entries = entries(&[
+            "-10% to Fire Resistance",
+            "-15 to Total Mana Cost of Non-Channelling Skills",
+            "+50 to maximum Life",
+        ]);
+        assert_eq!(filter(&entries, "-10"), [1, 2]);
+        assert_eq!(filter(&entries, "-15"), [0, 2]);
+        assert_eq!(filter(&entries, "-1"), [2]);
     }
 }
