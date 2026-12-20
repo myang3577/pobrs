@@ -5,6 +5,7 @@ mod browser;
 pub(crate) mod catalog;
 mod custom;
 mod hover;
+mod menu;
 pub(crate) mod option;
 mod preview;
 pub(crate) mod render;
@@ -27,7 +28,7 @@ use self::option::OptionControl;
 use self::preview::Preview;
 use self::row::SectionModel;
 use crate::session::SessionController;
-use crate::widgets::focus_within::FocusWithin;
+use crate::widgets::input::focus_within::FocusWithin;
 use crate::widgets::sets::BuildSetSelector;
 
 /// The longest search of upstream.

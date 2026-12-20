@@ -64,8 +64,11 @@ local function scalar_num(val)
 	return val
 end
 
-local function encode_poe1_sheet(sheet)
-	local resolved = sheet.filename and sheet or sheet[0.3835] or sheet[1]
+-- The sheet of the largest zoom level of a sprite category, as upstream `PassiveTree.lua` picks
+-- it: the last level before 3.19, the 0.3835 level from 3.19, and the sheet itself in
+-- `sprites.lua` and in the legion art.
+local function encode_poe1_sheet(sheet, before_3_19)
+	local resolved = sheet.filename and sheet or (before_3_19 and sheet[#sheet]) or sheet[0.3835] or sheet[1]
 	assert(resolved, "sprite sheet has no known scale")
 	local parts = {}
 	for _, name in ipairs(sorted_keys(resolved.coords)) do
@@ -207,17 +210,44 @@ local function encode_poe2_tree(version)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
+local function file_exists(path)
+	local file = io.open(path, "rb")
+	if file then
+		file:close()
+	end
+	return file ~= nil
+end
+
+-- The art of a PoE 1 tree version. The sprite sheets are in `sprites.lua` from 3.25, in the
+-- `sprites` of `tree.lua` from 3.19, and in the `skillSprites` of `tree.lua` before. The names of
+-- the standalone images in `TreeData/` that upstream draws the frames and backgrounds with are in
+-- the `assets` of `tree.lua` before 3.19, and in `3_19/Assets.lua` from 3.19.
 local function encode_poe1_tree(version)
-	local sprites_data = dofile(pob_src .. "/TreeData/" .. version .. "/sprites.lua")
+	local dir = pob_src .. "/TreeData/" .. version
+	local tree_data = dofile(dir .. "/tree.lua")
+	local major, minor = version:match("^(%d+)_(%d+)")
+	local before_3_19 = tonumber(major) * 100 + tonumber(minor) < 319
+	local art = tree_data
+	if file_exists(dir .. "/sprites.lua") then
+		art = dofile(dir .. "/sprites.lua")
+	end
+	local sheets = art.sprites or art.skillSprites
 	local sprite_parts = {}
-	for _, cat in ipairs(sorted_keys(sprites_data.sprites)) do
-		sprite_parts[#sprite_parts + 1] = str(cat) .. ":" .. encode_poe1_sheet(sprites_data.sprites[cat])
+	for _, cat in ipairs(sorted_keys(sheets)) do
+		sprite_parts[#sprite_parts + 1] = str(cat) .. ":" .. encode_poe1_sheet(sheets[cat], before_3_19)
+	end
+	local assets = tree_data.assets or dofile(pob_src .. "/TreeData/3_19/Assets.lua").assets
+	local asset_names = {}
+	for _, name in ipairs(sorted_keys(assets)) do
+		asset_names[#asset_names + 1] = str(name)
 	end
 	return '{"sprites":{'
 		.. table.concat(sprite_parts, ",")
 		.. '},"extra_images":'
-		.. encode_poe1_extra_images(sprites_data.extraImages)
-		.. "}"
+		.. encode_poe1_extra_images(art.extraImages)
+		.. ',"assets":['
+		.. table.concat(asset_names, ",")
+		.. "]}"
 end
 
 -- Each exported tree version, keyed by version.

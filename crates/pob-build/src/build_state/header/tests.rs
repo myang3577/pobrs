@@ -36,7 +36,7 @@ fn state(auto: bool) -> Result<BuildState, Box<dyn std::error::Error>> {
     state.import_build(&format!(
         "<PathOfBuilding><Build level=\"50\" className=\"Marauder\" bandit=\"Oak\" \
          characterLevelAutoMode=\"{auto}\"/><Tree activeSpec=\"1\">\
-         <Spec classId=\"1\" nodes=\"1,2,3\"/></Tree></PathOfBuilding>"
+         <Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2,3\"/></Tree></PathOfBuilding>"
     ))?;
     Ok(state)
 }

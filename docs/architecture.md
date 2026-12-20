@@ -180,10 +180,19 @@ flowchart TD
     one, and Mod+V pastes where the clipboard fits (`app/view_shortcuts.rs`). A build code or link
     pasted outside a text field opens the Import tab with it. Shift+F10 or the Menu key opens the
     context menu of the focused element (`rubigo::ContextMenu`). Text fields keep their own keys.
+  - A right click opens the context menu of the object under the pointer: a saved build, folder, or
+    empty space in the build list, a passive node or jewel socket, a socket group, a gem, an item
+    (slot, socket, item list, shared item, item card), an item database row, a set manager row, a
+    config option, a sidebar or Calcs stat, and the compared items, trees, and options of the
+    Compare tab. The views build their menus with the
+    shared entries of `widgets::context_menu`. An entry shows the key of its shortcut, a toggle
+    shows a check mark, and a destructive entry comes last in the danger style.
+    "Open wiki page" opens poewiki.net (PoE 1) or poe2wiki.net (PoE 2) as upstream
+    `itemLib.wiki` builds the URL.
   - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
-    (`widgets::pointer`), so Ctrl+click zooms the tree in and allocates in PoE 2 weapon set 1
-    (with Shift), as upstream.
+    (`widgets::input::pointer`), so Ctrl+click zooms the tree in and allocates in PoE 2 weapon set
+    1 (with Shift), as upstream. No context menu opens while Ctrl is down.
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Errors, as upstream `Launch.lua`: the panic hook (`windows::crash`) writes a crash log to
     `logs/` of the user folder, never to `builds/`. Each queued operation and each read of a
@@ -233,11 +242,19 @@ flowchart TD
 Upstream `PathOfBuilding` and `PathOfBuilding-PoE2` contain over 1 GB of Lua tables and historical
 passive trees (`TimelessJewelData` and 40+ historical tree versions).
 
-- **Pinned passive trees**: `docs/upstream-pins.toml` lists the tree versions that exports and
-  releases contain, and the target version of new builds. These are the versions that the parity
-  corpus verifies. A build of another tree version is an error that names the available versions.
-  The Tree tab converts a spec to another of these versions, as upstream `TreeTab:ConvertToVersion`
-  does.
+- **Every passive tree version**: `docs/upstream-pins.toml` lists every upstream tree version
+  (`treeVersionList`, also the ruthless and alternate trees), and the target version of new
+  builds. Exports and releases contain each version with its art, and old trees look as they did
+  upstream. The export converts the older layouts (before 3.10, and the 12 node slots of orbits 2
+  and 3 before 3.17) and the older art (sprites in `tree.lua`, frames as standalone images) to the
+  current schema. `GameData` loads each tree when a build first needs it, as upstream
+  `main:LoadTree` does. Calculations use the current game data on every tree. Trees up to 3.15
+  use the jewel radii from before 3.16 (upstream `data.setJewelRadiiGlobally`), in calculations
+  and in the drawn rings. A spec without a version opens on upstream `defaultTreeVersion` (3.6, or
+  0.1 for `PoE` 2). A build of a tree that the data does not have is an error that names the
+  available versions. The Tree tab shows
+  the old-version notice and converts a spec to another version, as upstream
+  `TreeTab:ConvertToVersion` does.
 - **Complete game data**: If a file, field, or constant is missing, `GameData` fails to load and
   the error names what is missing. The typed constants of `pob-data-gen` list every constant that an
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
@@ -344,6 +361,13 @@ the `pob` and `pob2` URL schemes.
   (`Contents/Resources/data` on macOS, `<install_dir>/data` on Windows, and
   `usr/lib/pobrs/data` on Linux `.deb` and `.AppImage`). The Import/Export tab shows the load
   status and any startup data errors for each game.
+- **Link schemes**: at its first launch and after each update, a packaged app makes itself the
+  handler of `pob://` and `pob2://` links, also when upstream Path of Building is installed. macOS
+  sets the default app in Launch Services and asks the user to confirm. Windows writes the
+  protocol keys under `HKEY_CURRENT_USER\Software\Classes`. Linux runs `xdg-mime default
+  pobrs.desktop` for both `x-scheme-handler` types. `link-handler-version` in the app data
+  directory records the version that claimed them. A failure shows a toast and does not stop the
+  start. `task dev:desktop` does not claim them.
 - **Release workflow**: `.github/workflows/release.yml` packages the GPUI desktop app with the
   committed `data/` on Linux, macOS, and Windows on `v*` tags and manual dispatch.
 

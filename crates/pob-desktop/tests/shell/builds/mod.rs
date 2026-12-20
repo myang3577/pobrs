@@ -2,6 +2,7 @@
 //! quick-save (`Ctrl/Cmd+S`), and guarded unnamed-build saving (`UnsavedChanges` / `SaveAndClose`).
 
 mod keys;
+mod menus;
 mod user_folder;
 
 use gpui::{ClipboardItem, Entity, Modifiers, TestAppContext, VisualTestContext};

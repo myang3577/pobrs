@@ -106,14 +106,6 @@ impl DesktopApp {
         window.focus(&focus_handle, cx);
 
         let mut subscriptions = vec![
-            cx.subscribe_in(&session, window, |this, _, event, window, cx| {
-                this.on_session_event(*event, window, cx);
-            }),
-            cx.observe_in(&session, window, |this, _, window, cx| {
-                this.sync_startup_tab(cx);
-                this.sync_window_title(window, cx);
-                cx.notify();
-            }),
             cx.subscribe_in(&header, window, Self::on_header_event),
             cx.subscribe_in(&sidebar, window, |this, _, event, window, cx| {
                 this.on_sidebar_event(*event, window, cx);
@@ -126,6 +118,9 @@ impl DesktopApp {
                 },
             ),
             cx.subscribe(&tree, |this, _, event, cx| {
+                this.on_tree_event(event, cx);
+            }),
+            cx.subscribe(&compare, |this, _, event, cx| {
                 this.on_tree_event(event, cx);
             }),
             cx.subscribe(&import, |this, _, event: &ImportTabEvent, cx| match event {
@@ -146,6 +141,7 @@ impl DesktopApp {
             cx.observe(&opened_link, |_, _, cx| cx.notify()),
             cx.observe_global::<Toasts>(|_, cx| cx.notify()),
         ];
+        subscriptions.extend(Self::observe_session(&session, window, cx));
         subscriptions.extend(Self::observe_window(&focus_handle, window, cx));
 
         Self::guard_window_close(window, cx);
@@ -185,6 +181,24 @@ impl DesktopApp {
         app
     }
 
+    /// Handles the events of the session and follows its changes.
+    fn observe_session(
+        session: &Entity<SessionController>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> [Subscription; 2] {
+        [
+            cx.subscribe_in(session, window, |this, _, event, window, cx| {
+                this.on_session_event(*event, window, cx);
+            }),
+            cx.observe_in(session, window, |this, _, window, cx| {
+                this.sync_startup_tab(cx);
+                this.sync_window_title(window, cx);
+                cx.notify();
+            }),
+        ]
+    }
+
     /// Keeps the focus in the window and the state of the Ctrl key for a macOS Ctrl+click, and
     /// shows the pending errors when the window is active.
     fn observe_window(
@@ -197,7 +211,7 @@ impl DesktopApp {
                 this.take_crash(window, cx);
             }),
             cx.observe_window_activation(window, |this, window, cx| {
-                crate::widgets::pointer::track_activation(window, cx);
+                crate::widgets::input::pointer::track_activation(window, cx);
                 this.take_crash(window, cx);
             }),
             cx.on_focus_out(focus_handle, window, |this, _, window, cx| {
@@ -215,7 +229,7 @@ impl DesktopApp {
             .key_context(self.key_context())
             .track_focus(&self.focus_handle)
             .on_modifiers_changed(|event, _, cx| {
-                crate::widgets::pointer::track_modifiers(event, cx);
+                crate::widgets::input::pointer::track_modifiers(event, cx);
             });
         let root = Self::route_tree_events(root, cx);
         let root = self.route_items_events(root, cx);
@@ -377,6 +391,11 @@ impl DesktopApp {
             TreeTabEvent::RequestClassChange(pending) => {
                 self.pending_class_change = Some(pending.clone());
                 cx.notify();
+            }
+            TreeTabEvent::EditItem(id) => {
+                self.select_tab(TabId::Items, cx);
+                self.items
+                    .update(cx, |items, cx| items.open_build_item(*id, cx));
             }
         }
     }

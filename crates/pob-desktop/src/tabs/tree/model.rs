@@ -84,7 +84,7 @@ pub(crate) struct TreeData {
     pub(crate) art: Option<Arc<TreeArt>>,
     /// The decoded images of the art.
     pub(crate) pixmaps: Arc<ArtPixmaps>,
-    /// All jewel radii of the game data.
+    /// All jewel radii of the game data on the tree.
     pub(crate) radii: Vec<JewelRadiusDef>,
 }
 
@@ -104,7 +104,12 @@ impl TreeData {
                 .map(|node| (node.id, (node.position.x, node.position.y)));
             let views = tree_node_views(tree, bundle, shown);
             let ascendancies = tree_ascendancies(tree);
-            (graph, views, ascendancies, pob_build::jewel_radii(bundle))
+            (
+                graph,
+                views,
+                ascendancies,
+                pob_build::jewel_radii(bundle, tree),
+            )
         })?;
         let Some((graph, views, ascendancies, radii)) = read else {
             return Ok(None);

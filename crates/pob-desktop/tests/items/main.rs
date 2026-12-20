@@ -6,6 +6,9 @@ mod database;
 mod dialogs;
 mod display;
 mod hover;
+#[path = "../support/menu.rs"]
+mod menu;
+mod menus;
 mod pool;
 mod shared;
 mod shortcuts;
@@ -30,7 +33,7 @@ pub(crate) use support::{new_fixture, open_shell, write_both_games};
 /// A build with 2 rings, a flask, and an unused ring.
 pub(crate) const ITEMS_XML: &str = r#"<PathOfBuilding>
   <Build level="50" className="Marauder" mainSocketGroup="1"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1,2"/></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
 Doom Bite
