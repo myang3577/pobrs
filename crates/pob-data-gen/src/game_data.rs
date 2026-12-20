@@ -46,6 +46,8 @@ pub use skills::{
 };
 pub use tattoos::TattooDef;
 #[cfg(feature = "game-files")]
+pub use timeless::dispatch_timeless_cli;
+#[cfg(feature = "game-files")]
 pub use timeless::tables as timeless_tables;
 pub use timeless::{
     AbyssComponent, AbyssLut, AbyssModifications, LegionData, LegionLut, LegionNodeDef, LegionStat,

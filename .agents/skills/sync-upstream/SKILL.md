@@ -109,9 +109,9 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    ```
 
    It writes into a scratch folder and changes no committed file. Report the `differing_cells` of
-   each table and the `index` differences (`size`, `resized`, `local_ids_changed`) in the sync PR.
-   If it fails because the game tables do not match `legion`, upstream's Legion data or
-   `TIMELESS_ADDITIONS` is behind the client: stop and report it.
+   each table and the `comparison.index` differences (`size`, `resized`, `local_ids_changed`) in
+   the sync PR. Report each entry of `legion_id_mismatches` too: there, upstream's Legion data or
+   `TIMELESS_ADDITIONS` is behind the client, and `task export:timeless` would fail.
 
    Do not run `task export:timeless` in a sync. It replaces the committed tables and index, and
    the parity goldens use upstream's tables. Regenerating needs the owner's decision.

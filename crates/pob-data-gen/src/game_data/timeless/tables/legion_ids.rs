@@ -8,24 +8,21 @@
 use super::alternates::AlternateTables;
 use crate::game_data::{LegionData, LegionNodeDef, TIMELESS_ADDITIONS};
 
-/// The number of mismatched rows that the error names.
+/// The number of mismatched rows that a message names.
 const SHOWN_MISMATCHES: usize = 5;
 
-/// Fails if the number of additions is not [`TIMELESS_ADDITIONS`], or the row ids of the two game
-/// tables differ from the ids of `legion.additions` and `legion.nodes`. The error names the
-/// mismatches of both tables.
-pub(super) fn check_legion_ids(
-    tables: &AlternateTables,
-    legion: &LegionData,
-) -> Result<(), String> {
+/// The mismatches between the game tables and the Legion passives of the bundle, one message per
+/// game table: the number of additions is not [`TIMELESS_ADDITIONS`], or the row ids of a game
+/// table differ from the ids of `legion.additions` or `legion.nodes`. Empty if they match.
+pub(super) fn legion_id_mismatches(tables: &AlternateTables, legion: &LegionData) -> Vec<String> {
     let additions = tables.additions.len();
     if u32::try_from(additions).ok() != Some(TIMELESS_ADDITIONS) {
-        return Err(format!(
+        return vec![format!(
             "AlternatePassiveAdditions has {additions} rows, but the app reads \
              {TIMELESS_ADDITIONS} (TIMELESS_ADDITIONS)"
-        ));
+        )];
     }
-    let additions = check_ids(
+    let additions = table_mismatches(
         "AlternatePassiveAdditions",
         &tables
             .additions
@@ -35,7 +32,7 @@ pub(super) fn check_legion_ids(
         "legion.additions",
         &legion.additions,
     );
-    let passives = check_ids(
+    let passives = table_mismatches(
         "AlternatePassiveSkills",
         &tables
             .passives
@@ -45,16 +42,17 @@ pub(super) fn check_legion_ids(
         "legion.nodes",
         &legion.nodes,
     );
-    match (additions, passives) {
-        (Ok(()), Ok(())) => Ok(()),
-        (Err(err), Ok(())) | (Ok(()), Err(err)) => Err(err),
-        (Err(additions), Err(passives)) => Err(format!("{additions}\n{passives}")),
-    }
+    additions.into_iter().chain(passives).collect()
 }
 
-fn check_ids(table: &str, ids: &[&str], data: &str, defs: &[LegionNodeDef]) -> Result<(), String> {
+fn table_mismatches(
+    table: &str,
+    ids: &[&str],
+    data: &str,
+    defs: &[LegionNodeDef],
+) -> Option<String> {
     if ids.len() != defs.len() {
-        return Err(format!(
+        return Some(format!(
             "{table} has {} rows, but {data} of the game data has {}",
             ids.len(),
             defs.len()
@@ -68,10 +66,10 @@ fn check_ids(table: &str, ids: &[&str], data: &str, defs: &[LegionNodeDef]) -> R
         .map(|(row, (id, def))| format!("row {row} is {id}, not {}", def.id))
         .collect();
     if mismatches.is_empty() {
-        return Ok(());
+        return None;
     }
     let shown = mismatches[..mismatches.len().min(SHOWN_MISMATCHES)].join("; ");
-    Err(format!(
+    Some(format!(
         "{} rows of {table} differ from {data} of the game data: {shown}",
         mismatches.len()
     ))
@@ -79,7 +77,7 @@ fn check_ids(table: &str, ids: &[&str], data: &str, defs: &[LegionNodeDef]) -> R
 
 #[cfg(test)]
 mod tests {
-    use super::check_legion_ids;
+    use super::legion_id_mismatches;
     use crate::game_data::timeless_tables::{
         AlternateAddition, AlternatePassive, AlternateTables, StatRange,
     };
@@ -138,50 +136,50 @@ mod tests {
     #[test]
     fn matching_game_tables_pass() {
         let (tables, legion) = matching();
-        assert_eq!(check_legion_ids(&tables, &legion), Ok(()));
+        assert_eq!(legion_id_mismatches(&tables, &legion), Vec::<String>::new());
     }
 
     #[test]
-    fn a_new_addition_row_fails() {
+    fn a_new_addition_row_is_a_mismatch() {
         let (mut tables, mut legion) = matching();
         let mut extra = tables.additions[0].clone();
         extra.id = "addition_new".to_owned();
         tables.additions.push(extra);
         legion.additions.push(def("addition_new"));
-        assert!(
-            check_legion_ids(&tables, &legion)
-                .is_err_and(|err| err.contains("338 rows") && err.contains("TIMELESS_ADDITIONS"))
-        );
+        let mismatches = legion_id_mismatches(&tables, &legion);
+        assert_eq!(mismatches.len(), 1);
+        assert!(mismatches[0].contains("338 rows") && mismatches[0].contains("TIMELESS_ADDITIONS"));
     }
 
     #[test]
-    fn moved_passive_rows_fail() {
+    fn moved_passive_rows_are_one_mismatch() {
         let (mut tables, legion) = matching();
         tables.passives.swap(0, 1);
-        assert!(check_legion_ids(&tables, &legion).is_err_and(|err| {
-            err.contains("2 rows of AlternatePassiveSkills")
-                && err.contains("row 0 is passive_1, not passive_0")
-        }));
+        let mismatches = legion_id_mismatches(&tables, &legion);
+        assert_eq!(mismatches.len(), 1);
+        assert!(
+            mismatches[0].contains("2 rows of AlternatePassiveSkills")
+                && mismatches[0].contains("row 0 is passive_1, not passive_0")
+        );
     }
 
     #[test]
-    fn a_renamed_addition_or_a_missing_passive_fails() {
+    fn a_renamed_addition_and_a_missing_passive_are_a_mismatch_each() {
         let (mut tables, legion) = matching();
         tables.additions[5].id = "addition_renamed".to_owned();
-        assert!(
-            check_legion_ids(&tables, &legion)
-                .is_err_and(|err| err.contains("row 5 is addition_renamed, not addition_5"))
+        assert_eq!(
+            legion_id_mismatches(&tables, &legion),
+            [
+                "1 rows of AlternatePassiveAdditions differ from legion.additions of the game data: \
+              row 5 is addition_renamed, not addition_5"
+            ]
         );
         tables.passives.pop();
+        let mismatches = legion_id_mismatches(&tables, &legion);
+        assert_eq!(mismatches.len(), 2);
         assert!(
-            check_legion_ids(&tables, &legion)
-                .is_err_and(|err| err.contains("addition_renamed") && err.contains("legion.nodes"))
-        );
-        let (mut tables, legion) = matching();
-        tables.passives.pop();
-        assert!(
-            check_legion_ids(&tables, &legion)
-                .is_err_and(|err| err.contains("1 rows, but legion.nodes of the game data has 2"))
+            mismatches[1].contains("1 rows, but legion.nodes of the game data has 2"),
+            "{mismatches:?}"
         );
     }
 }

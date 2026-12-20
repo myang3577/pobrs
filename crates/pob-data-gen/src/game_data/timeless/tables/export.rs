@@ -1,5 +1,5 @@
-//! Writes the timeless jewel tables of a local game install and a passive tree export into
-//! `data/timeless`. It only reads the install.
+//! Writes the timeless jewel tables of the game tables of a local install and a passive tree
+//! export into `data/timeless`.
 
 use std::fs;
 use std::io::Write;
@@ -12,9 +12,10 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 use super::Generator;
+use super::alternates::AlternateTables;
 use super::commit::{PendingFile, Staging};
 use super::game_tables::read_alternate_tables;
-use super::legion_ids::check_legion_ids;
+use super::legion_ids::legion_id_mismatches;
 use super::local_ids::JEWEL_TYPES;
 use crate::assets::game_files::GameInstall;
 use crate::extract::cli::json_with_table;
@@ -23,8 +24,6 @@ use crate::game_data::{LegionData, TimelessIndex, TimelessLuts};
 /// Configuration of the timeless jewel table export.
 #[derive(Debug, Clone)]
 pub struct TimelessExportConfig {
-    /// The `PoE` 1 game install that the alternate passive tables come from.
-    pub install: GameInstall,
     /// The GGG passive tree export (`data.json`) of the target tree.
     pub tree_json: PathBuf,
     /// The `PoE` 1 game data bundle. The export replaces its `timeless_index`, the node index of
@@ -50,8 +49,6 @@ pub struct TimelessTableSummary {
 /// Summary of a timeless jewel table export.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TimelessExportSummary {
-    /// The build number of the game client.
-    pub client_build: u32,
     /// The number of rows of `AlternatePassiveSkills`.
     pub alternate_passive_count: usize,
     /// The number of rows of `AlternatePassiveAdditions`.
@@ -73,6 +70,44 @@ struct BundleParts {
     timeless_index: TimelessIndex,
     /// The Legion passives that the app reads the table ids with.
     legion: LegionData,
+}
+
+/// The inputs of an export besides the game tables.
+pub(super) struct ExportInputs {
+    tree_json: Vec<u8>,
+    bundle: BundleParts,
+}
+
+impl ExportInputs {
+    /// Reads the tree export and the bundle of `config`.
+    pub(super) fn read(config: &TimelessExportConfig) -> Result<Self, String> {
+        let tree_json = fs::read(&config.tree_json)
+            .map_err(|err| format!("failed to read {}: {err}", config.tree_json.display()))?;
+        let bundle_bytes = fs::read(&config.game_data)
+            .map_err(|err| format!("failed to read {}: {err}", config.game_data.display()))?;
+        let bundle = serde_json::from_slice(&bundle_bytes).map_err(|err| {
+            format!(
+                "no timeless_index or legion in {}: {err}",
+                config.game_data.display()
+            )
+        })?;
+        Ok(Self { tree_json, bundle })
+    }
+
+    /// The mismatches between `tables` and the `legion` passives of the bundle.
+    pub(super) fn legion_id_mismatches(&self, tables: &AlternateTables) -> Vec<String> {
+        legion_id_mismatches(tables, &self.bundle.legion)
+    }
+}
+
+/// Reads `AlternatePassiveSkills` and `AlternatePassiveAdditions` from the `PoE` 1 install. It
+/// only reads the install.
+///
+/// # Errors
+///
+/// Returns an error if the installed client build differs from the pin or a table does not read.
+pub fn read_timeless_game_tables(install: &GameInstall) -> Result<AlternateTables, String> {
+    read_alternate_tables(&install.open(Game::Poe1)?)
 }
 
 fn compress(table: &[u8]) -> Result<Vec<u8>, String> {
@@ -106,31 +141,33 @@ fn write_table(
     })
 }
 
-/// Computes every timeless jewel table and writes it zlib-compressed into a staging folder, then
-/// swaps it into `out_dir` together with the bundle with the new `timeless_index`.
+/// Computes every timeless jewel table of `tables` and writes it zlib-compressed into a staging
+/// folder, then swaps it into `out_dir` together with the bundle with the new `timeless_index`.
 ///
 /// # Errors
 ///
-/// Returns an error if the installed client build differs from the pin, the inputs do not read,
-/// the game tables do not match the `legion` passives of the bundle, or writing fails. On an
-/// error, the earlier tables and bundle stay.
+/// Returns an error if the inputs do not read, `tables` do not match the `legion` passives of the
+/// bundle (the error names each mismatch), or writing fails. On an error, the earlier tables and
+/// bundle stay.
 pub fn export_timeless_tables(
+    tables: &AlternateTables,
     config: &TimelessExportConfig,
 ) -> Result<TimelessExportSummary, String> {
-    let install = config.install.open(Game::Poe1)?;
-    let tables = read_alternate_tables(&install)?;
-    let tree_json = fs::read(&config.tree_json)
-        .map_err(|err| format!("failed to read {}: {err}", config.tree_json.display()))?;
-    let bundle_bytes = fs::read(&config.game_data)
-        .map_err(|err| format!("failed to read {}: {err}", config.game_data.display()))?;
-    let bundle: BundleParts = serde_json::from_slice(&bundle_bytes).map_err(|err| {
-        format!(
-            "no timeless_index or legion in {}: {err}",
-            config.game_data.display()
-        )
-    })?;
-    check_legion_ids(&tables, &bundle.legion)?;
-    let generator = Generator::new(&tree_json, &tables)?;
+    let inputs = ExportInputs::read(config)?;
+    let mismatches = inputs.legion_id_mismatches(tables);
+    if !mismatches.is_empty() {
+        return Err(mismatches.join("\n"));
+    }
+    write_tables(tables, config, &inputs)
+}
+
+/// Computes the tables and swaps them and the bundle into place. It does not check `legion`.
+pub(super) fn write_tables(
+    tables: &AlternateTables,
+    config: &TimelessExportConfig,
+    inputs: &ExportInputs,
+) -> Result<TimelessExportSummary, String> {
+    let generator = Generator::new(&inputs.tree_json, tables)?;
     let staging = Staging::new(&config.out_dir)?;
     let started = Instant::now();
     let vanity = generator.glorious_vanity()?;
@@ -147,11 +184,10 @@ pub fn export_timeless_tables(
     )?;
     let cleanup_warning = staging.swap_in(|| new_bundle.place())?;
     Ok(TimelessExportSummary {
-        client_build: config.install.client_build,
         alternate_passive_count: tables.passives.len(),
         alternate_addition_count: tables.additions.len(),
         node_count: index.size,
-        index_changed: index != bundle.timeless_index,
+        index_changed: index != inputs.bundle.timeless_index,
         tables: summaries,
         cleanup_warning,
     })

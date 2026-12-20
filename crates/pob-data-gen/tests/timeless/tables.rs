@@ -12,7 +12,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// A class start (1), a base jewel socket (10), two notables (20, 21), a small attribute (30), a
 /// small passive (31), a keystone (40), and the start (50) and a notable (51) of an ascendancy.
-const TREE: &str = r#"{"nodes": {
+pub(super) const TREE: &str = r#"{"nodes": {
     "root": {"out": ["1"], "in": []},
     "1": {"skill": 1, "name": "Start", "classStartIndex": 0, "orbit": 0, "in": [], "out": ["21", "50"]},
     "10": {"skill": 10, "name": "Socket", "isJewelSocket": true, "orbit": 0, "in": [], "out": ["20", "30"]},
@@ -31,7 +31,7 @@ const fn range(min: i32, max: i32) -> StatRange {
 
 /// For each jewel type: a keystone replacement, a notable replacement that adds one addition to
 /// those of the jewel type, and a small replacement, then two additions for all but keystones.
-fn tables() -> AlternateTables {
+pub(super) fn tables() -> AlternateTables {
     let mut tables = AlternateTables::default();
     for jewel_type in 1..=11 {
         let first = u32::try_from(tables.passives.len()).unwrap_or_default();

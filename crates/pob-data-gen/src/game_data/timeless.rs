@@ -4,9 +4,14 @@
 mod abyss;
 mod legion;
 mod lut;
-// The generator runs in the export only, like the other readers of the game files.
+// The generator and its commands run in the export only, like the other readers of the game
+// files.
+#[cfg(feature = "game-files")]
+mod cli;
 #[cfg(feature = "game-files")]
 pub mod tables;
+#[cfg(feature = "game-files")]
+pub use cli::dispatch_timeless_cli;
 
 use std::collections::BTreeMap;
 

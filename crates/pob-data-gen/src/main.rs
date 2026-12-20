@@ -292,17 +292,6 @@ fn parse_tree_art(args: &[String]) -> Result<BTreeMap<String, PathBuf>, String> 
     Ok(tree_art)
 }
 
-/// Parses `<Content.ggpk or Steam folder> <spec.lua> <client-build>`.
-fn parse_game_install([install, spec, client_build]: [&str; 3]) -> Result<GameInstall, String> {
-    Ok(GameInstall {
-        install: PathBuf::from(install),
-        spec: PathBuf::from(spec),
-        client_build: client_build
-            .parse()
-            .map_err(|err| format!("invalid client build '{client_build}': {err}"))?,
-    })
-}
-
 /// Runs `export-assets`. The arguments after the game install are the tree art.
 fn run_export_assets(
     [
@@ -321,7 +310,7 @@ fn run_export_assets(
         game: parse_game(game_arg)?,
         pob_src: PathBuf::from(pob_src),
         raw_json: PathBuf::from(raw_json),
-        install: parse_game_install([install, spec, client_build])?,
+        install: GameInstall::parse([install, spec, client_build])?,
         tree_art: parse_tree_art(tree_art)?,
         out_dir: PathBuf::from(out_dir),
     })?;
@@ -337,49 +326,11 @@ fn run_export_item_art(
     use pob_data_gen::item_art::{ItemArtConfig, export_item_art};
     let summary = export_item_art(&ItemArtConfig {
         game: parse_game(game)?,
-        install: parse_game_install([install, spec, client_build])?,
+        install: GameInstall::parse([install, spec, client_build])?,
         out_dir: PathBuf::from(out_dir),
     })?;
     let val =
         serde_json::to_value(summary).map_err(|err| format!("failed to encode summary: {err}"))?;
-    write_json(val, out)
-}
-
-/// Runs `export-timeless <Content.ggpk or Steam folder> <spec.lua> <client-build> <data.json>
-/// <game-data.json> <out-dir>`.
-fn run_export_timeless(
-    [install, spec, client_build, tree_json, game_data, out_dir]: [&str; 6],
-    out: &mut impl Write,
-) -> Result<(), String> {
-    use pob_data_gen::game_data::timeless_tables::{TimelessExportConfig, export_timeless_tables};
-    let summary = export_timeless_tables(&TimelessExportConfig {
-        install: parse_game_install([install, spec, client_build])?,
-        tree_json: PathBuf::from(tree_json),
-        game_data: PathBuf::from(game_data),
-        out_dir: PathBuf::from(out_dir),
-    })?;
-    let val =
-        serde_json::to_value(summary).map_err(|err| format!("failed to encode summary: {err}"))?;
-    write_json(val, out)
-}
-
-/// Runs `compare-timeless <committed-timeless-dir> <committed-game-data.json>
-/// <generated-timeless-dir> <generated-game-data.json>`.
-fn run_compare_timeless(
-    [committed_dir, committed_data, generated_dir, generated_data]: [&str; 4],
-    out: &mut impl Write,
-) -> Result<(), String> {
-    use pob_data_gen::game_data::timeless_tables::{TimelessTableSet, compare_timeless_tables};
-    let set = |tables: &str, game_data: &str| TimelessTableSet {
-        tables: PathBuf::from(tables),
-        game_data: PathBuf::from(game_data),
-    };
-    let comparison = compare_timeless_tables(
-        &set(committed_dir, committed_data),
-        &set(generated_dir, generated_data),
-    )?;
-    let val = serde_json::to_value(comparison)
-        .map_err(|err| format!("failed to encode summary: {err}"))?;
     write_json(val, out)
 }
 
@@ -388,6 +339,9 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         let (summary, failure) = result?;
         write_json(summary, out)?;
         return failure.map_or(Ok(()), Err);
+    }
+    if let Some(summary) = pob_data_gen::game_data::dispatch_timeless_cli(args) {
+        return write_json(summary?, out);
     }
     match args {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
@@ -428,28 +382,6 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, game, install, spec, client_build, out_dir] if cmd == "export-item-art" => {
             run_export_item_art([game, install, spec, client_build, out_dir], out)
         }
-        [
-            cmd,
-            install,
-            spec,
-            client_build,
-            tree_json,
-            game_data,
-            out_dir,
-        ] if cmd == "export-timeless" => run_export_timeless(
-            [install, spec, client_build, tree_json, game_data, out_dir],
-            out,
-        ),
-        [
-            cmd,
-            committed_dir,
-            committed_data,
-            generated_dir,
-            generated_data,
-        ] if cmd == "compare-timeless" => run_compare_timeless(
-            [committed_dir, committed_data, generated_dir, generated_data],
-            out,
-        ),
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
@@ -468,9 +400,9 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   prepare-extracted-mods <poe1|poe2> <pins.toml> <install> <spec.lua> <out-mods.json> | \
                   data-parity-mods <poe1|poe2> <extracted.json> <upstream.json> <ledger-dir> <repo-root> | \
                   export-timeless <Content.ggpk or Steam folder> <spec.lua> <client-build> \
-                  <data.json> <game-data.json> <out-timeless-dir> | compare-timeless \
-                  <committed-timeless-dir> <committed-game-data.json> <generated-timeless-dir> \
-                  <generated-game-data.json>"
+                  <data.json> <game-data.json> <out-timeless-dir> | check-timeless \
+                  <Content.ggpk or Steam folder> <spec.lua> <client-build> <data.json> \
+                  <committed-timeless-dir> <committed-game-data.json> <scratch-dir>"
                 .to_owned(),
         ),
     }

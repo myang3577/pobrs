@@ -9,6 +9,7 @@
 mod abyss;
 mod abyss_walk;
 mod alternates;
+mod check;
 mod commit;
 mod compare;
 mod conquest;
@@ -21,12 +22,14 @@ mod rng;
 mod tree;
 
 pub use alternates::{AlternateAddition, AlternatePassive, AlternateTables, StatRange};
+pub use check::{TimelessCheck, TimelessCheckConfig, check_timeless_tables};
 pub use compare::{
     Change, IndexComparison, TableComparison, TimelessComparison, TimelessTableSet,
     compare_timeless_tables,
 };
 pub use export::{
     TimelessExportConfig, TimelessExportSummary, TimelessTableSummary, export_timeless_tables,
+    read_timeless_game_tables,
 };
 
 use self::alternates::{Alternates, Jewel};
