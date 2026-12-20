@@ -70,10 +70,9 @@ impl Branch {
         let Some((kind, name)) = case.split_once('/') else {
             return false;
         };
-        let table = match kind {
-            "bases" => ExtractedTable::Bases,
-            "mods" => ExtractedTable::Mods,
-            _ => return false,
+        // A matrix case kind that names an extracted table exercises that table.
+        let Some(table) = ExtractedTable::from_name(kind) else {
+            return false;
         };
         let source = |pins: &Pins| pins.get(game).and_then(|pin| pin.extracted_build(table));
         !name.is_empty() && source(&self.pins) != source(&self.base_pins)
