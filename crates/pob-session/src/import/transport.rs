@@ -1,4 +1,5 @@
-//! HTTPS requests to build sites: the system proxy, the TLS roots of the platform, and limits.
+//! HTTPS requests to build sites and to the trade site: the system proxy, the TLS roots of the
+//! platform, and limits.
 
 use std::io::Read;
 use std::time::Duration;
@@ -26,8 +27,10 @@ const USER_AGENT: &str = concat!(
 );
 /// Content type of a POST. Upstream curl sends the build code as form data.
 const FORM_CONTENT_TYPE: &str = "application/x-www-form-urlencoded";
+/// Content type of a POST of JSON, such as a trade search.
+const JSON_CONTENT_TYPE: &str = "application/json";
 
-/// One HTTPS request to a build site.
+/// One HTTPS request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Request<'a> {
     /// Gets the text at the address.
@@ -39,13 +42,20 @@ pub(super) enum Request<'a> {
         /// The data.
         body: &'a str,
     },
+    /// Posts the JSON `body` to `url`.
+    PostJson {
+        /// The address.
+        url: &'a str,
+        /// The JSON text.
+        body: &'a str,
+    },
 }
 
 impl Request<'_> {
     /// The address of the request.
     pub(super) const fn url(&self) -> &str {
         match self {
-            Self::Get(url) | Self::Post { url, .. } => url,
+            Self::Get(url) | Self::Post { url, .. } | Self::PostJson { url, .. } => url,
         }
     }
 }
@@ -53,8 +63,8 @@ impl Request<'_> {
 /// Answer of a site to one request.
 pub(super) struct Answer {
     pub(super) status: u16,
-    /// Address of a redirect.
-    pub(super) location: Option<String>,
+    /// Names and values of the headers.
+    pub(super) headers: Vec<(String, String)>,
     pub(super) body: Box<dyn Read + Send>,
 }
 
@@ -90,16 +100,21 @@ pub(super) fn https_request(
     let response = match request {
         Request::Get(_) => agent.get(url).call(),
         Request::Post { body, .. } => agent.post(url).content_type(FORM_CONTENT_TYPE).send(body),
+        Request::PostJson { body, .. } => {
+            agent.post(url).content_type(JSON_CONTENT_TYPE).send(body)
+        }
     }
     .map_err(request_error)?;
-    let location = response
+    let headers = response
         .headers()
-        .get("location")
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_owned);
+        .iter()
+        .filter_map(|(name, value)| {
+            Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned()))
+        })
+        .collect();
     Ok(Answer {
         status: response.status().as_u16(),
-        location,
+        headers,
         body: Box::new(response.into_body().into_reader()),
     })
 }
