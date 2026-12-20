@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 use pob_build::{MonsterLibrary, MonsterOption};
 use pob_core::Game;
 use pob_data_gen::game_data::MonsterCategory;
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 
 /// Monster categories shown as filter checkboxes for the Specter library.
 pub const MONSTER_CATEGORIES: &[MonsterCategory] = &[

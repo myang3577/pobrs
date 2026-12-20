@@ -1,5 +1,5 @@
 //! The search of the passive tree, as upstream `PassiveTreeView.lua` searches the nodes, in the
-//! syntax of `pob-search`.
+//! syntax of `pob_format::search`.
 //!
 //! A word matches the names and the stat lines. The fields `name:`, `stat:`, and `oil:`,
 //! `emotion:`, or `distilled:` (recipes) limit a word to one field, and `is:` tests a flag:
@@ -11,7 +11,7 @@ mod subject;
 mod tests;
 
 use pob_core::tree_annotations::TimelessNodeAnnotation;
-use pob_search::{SearchQuery, SearchSyntax};
+use pob_format::search::{SearchQuery, SearchSyntax};
 use rustc_hash::FxHashMap;
 
 use self::subject::NodeSubject;

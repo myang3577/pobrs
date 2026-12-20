@@ -7,7 +7,7 @@ publish.workspace = true
 [dependencies]
 pob-build.workspace = true
 pob-core.workspace = true
-pob-search.workspace = true
+pob-format.workspace = true
 pob-data-gen.workspace = true
 rustc-hash.workspace = true
 

@@ -12,7 +12,7 @@ use gpui::{
     UniformListScrollHandle, Window,
 };
 
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 
 use super::list::{TypeAhead, next_enabled_row};
 use super::{ControlSize, TextInput, TextInputEvent};
@@ -39,7 +39,7 @@ enum ClosedTooltip {
 /// Create it with `cx.new(|cx| Select::new(id, entries, cx))` and render the entity.
 /// Supports disabled options, headings, separators, per-option tooltips, and type-to-find. A
 /// select with more than 15 options has a search field at the top of its list, which filters the
-/// options with the search syntax of `pob-search`.
+/// options with the search syntax of `pob_format::search`.
 pub struct Select {
     id: ElementId,
     trigger_focus: FocusHandle,

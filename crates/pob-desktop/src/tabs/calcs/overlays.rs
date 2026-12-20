@@ -10,7 +10,7 @@ use gpui::{
     prelude::*, px,
 };
 use pob_build::{CalcSectionView, CalcsSkillTarget};
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 use pob_session::settings::view_state::ViewStateChange;
 use pob_session::views::calcs_tab::section_width_px;
 use rubigo::{Theme, layers};

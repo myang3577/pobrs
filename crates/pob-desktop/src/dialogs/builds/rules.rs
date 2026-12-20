@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use pob_build::{SavedBuildEntry, SavedBuildList, SavedKind};
 use pob_core::Game;
-use pob_search::{LineTest, SearchQuery, SearchSyntax, Subject};
+use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 use pob_session::settings::BuildSort;
 
 /// Display name of the root saved-builds folder.

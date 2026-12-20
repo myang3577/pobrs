@@ -17,7 +17,7 @@ use gpui::{
 };
 use pob_build::MonsterLibrary;
 use pob_core::Game;
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 use pob_session::settings::view_state::{CalcsSkillView, ViewStateChange};
 use pob_session::views::calcs_tab::{CalcsOptions, CalcsSelection, clamped_group_index};
 use rubigo::{Select, TextInput, TextInputEvent};

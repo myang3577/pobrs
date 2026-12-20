@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use pob_build::{GemOption, GemRankEntry};
 use pob_core::build_xml::{DefaultGemLevel, GemOptions, SupportGemTypes};
 use pob_data_gen::game_data::GemListing;
-use pob_search::{LineTest, SearchQuery, SearchSyntax, Subject};
+use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 
 /// Search rank returned when a gem matches the query, but its name does not start with or
 /// contain the whole query text.
@@ -281,7 +281,7 @@ mod tests {
         GemKindFilter, GemMark, GemMarkDirection, GemMarkKind, GemSort, GemVisibility, NO_MATCH,
         SYNTAX, TAG_RANK, gem_mark, is_listed, offered_gems, order_gems, search_rank,
     };
-    use pob_search::SearchQuery;
+    use pob_format::search::SearchQuery;
 
     fn gem(name: &str, id: &str, is_support: bool, tags: &[&str]) -> GemOption {
         GemOption {

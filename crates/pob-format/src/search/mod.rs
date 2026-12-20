@@ -1,4 +1,4 @@
-//! The search syntax of every search box and long drop-down.
+//! The search syntax of every search field and long drop-down.
 //!
 //! A subject matches when it passes every word; a word matches a line without regard to case.
 //! `|` or `,` separates alternatives, and `(fire|cold) resistance` groups them. A word can be a

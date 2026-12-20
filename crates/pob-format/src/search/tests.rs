@@ -1,6 +1,6 @@
 //! Tests of the search syntax.
 
-use crate::{LineTest, SearchQuery, SearchSyntax, Subject};
+use crate::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 
 /// A row with a name, stat lines, and flags.
 struct Row {

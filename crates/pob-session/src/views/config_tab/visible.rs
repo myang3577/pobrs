@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use pob_build::{ConfigHeadingView, ConfigSectionView};
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 
 use super::{OptionRow, option_rows};
 use crate::BuildView;

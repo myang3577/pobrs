@@ -32,7 +32,7 @@ fn the_search_field_shows_the_search_syntax_while_the_pointer_rests_on_it(cx: &m
     });
     cx.update(|window, _| window.activate_window());
     cx.run_until_parked();
-    let tooltip = format!("tooltip-{}", pob_search::SYNTAX_HELP);
+    let tooltip = format!("tooltip-{}", pob_format::search::SYNTAX_HELP);
     let tooltip: &'static str = Box::leak(tooltip.into_boxed_str());
     let field = cx.debug_bounds("search-form");
     assert!(field.is_some(), "the search field shows");

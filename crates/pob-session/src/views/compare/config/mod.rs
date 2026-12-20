@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use pob_build::{ConfigOptionView, ConfigSectionView};
 use pob_data_gen::game_data::ConfigOptionKind;
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 
 use crate::BuildView;
 use crate::edit::sets::compare::ComparedEdit;

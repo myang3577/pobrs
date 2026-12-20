@@ -1,6 +1,6 @@
 //! The searchable lines and the state of one node.
 
-use pob_search::{LineTest, Subject};
+use pob_format::search::{LineTest, Subject};
 
 use super::SearchContext;
 use crate::layout::{GraphNode, NodeStyle};

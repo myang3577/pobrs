@@ -1,6 +1,6 @@
 //! The tokens of a search query: words, alternative separators, and groups.
 
-use crate::pattern::escape_len;
+use crate::search::pattern::escape_len;
 
 /// A token of a query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

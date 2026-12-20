@@ -11,7 +11,6 @@ pob-build.workspace = true
 pob-core.workspace = true
 pob-data-gen.workspace = true
 pob-format.workspace = true
-pob-search.workspace = true
 pob-trade.workspace = true
 roxmltree.workspace = true
 schemars.workspace = true

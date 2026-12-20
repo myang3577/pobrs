@@ -23,7 +23,7 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 pub use power_stat::PowerStat;
 use search::optional_search;
 pub use search::{anoint_notable_matches, anoint_search};

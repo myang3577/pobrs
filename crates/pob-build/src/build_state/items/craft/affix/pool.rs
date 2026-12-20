@@ -5,10 +5,10 @@ use std::collections::{BTreeMap, HashSet};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
+use pob_format::search::SearchQuery;
 use pob_poe1::item::ParsedItem;
 use pob_poe2::calc::rune_influences;
 use pob_poe2::item::parse_item;
-use pob_search::SearchQuery;
 
 use super::matching::{affix_group_key, affix_slot_limits, analyze_existing_mods};
 use crate::build_state::items::craft::ItemCraftState;
@@ -29,7 +29,8 @@ pub struct AffixQuery {
     pub affix_type: Option<AffixType>,
     /// Restrict results to one source (defaults to the affix pools of the base when `None`).
     pub source: Option<AffixSource>,
-    /// A search query (`pob-search`) matched against affix name, modifier lines, group, or tags.
+    /// A search query (`pob_format::search`) matched against affix name, modifier lines, group,
+    /// or tags.
     pub search: Option<String>,
 }
 

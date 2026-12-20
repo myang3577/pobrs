@@ -6,7 +6,7 @@ use pob_core::Game;
 use pob_core::tree_annotations::TimelessNodeAnnotation;
 use rustc_hash::FxHashMap;
 
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 
 use super::{MatchStep, SYNTAX, SearchContext, matching_nodes, step_match};
 use crate::layout::{GraphNode, NodeStyle};

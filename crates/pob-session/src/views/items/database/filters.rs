@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::Game;
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 
 use super::CatalogItem;
 use super::slot_match::catalog_item_matches_slot;
@@ -201,7 +201,7 @@ pub const fn slot_filters_for_game(game: Game) -> &'static [&'static str] {
 /// The filters of a database.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct DatabaseFilters {
-    /// Search text in the syntax of `pob-search`.
+    /// Search text in the syntax of `pob_format::search`.
     pub query: String,
     /// Where the search looks.
     pub search_mode: SearchMode,

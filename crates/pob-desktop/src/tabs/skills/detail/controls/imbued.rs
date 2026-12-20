@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, App, Context, Entity, IntoElement, KeyDownEvent, MouseButton, ParentElement,
     SharedString, Styled, anchored, deferred, div, point, prelude::*, px,
 };
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 use rubigo::{Button, TextInput, TextInputEvent, Theme};
 
 use super::super::previews::bounds_probe;

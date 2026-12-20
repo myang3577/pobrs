@@ -1,6 +1,6 @@
 //! Passive tree search state and match stepping backed by `pob-tree-model::search`.
 
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 use pob_tree_model::path::locked::locked_nodes;
 use pob_tree_model::search::{MatchStep, SYNTAX, SearchContext, matching_nodes, step_match};
 

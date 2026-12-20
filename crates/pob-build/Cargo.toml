@@ -9,7 +9,6 @@ getrandom = "0.4.3"
 pob-core.workspace = true
 pob-data-gen.workspace = true
 pob-format.workspace = true
-pob-search.workspace = true
 pob-poe1.workspace = true
 pob-poe2.workspace = true
 serde.workspace = true

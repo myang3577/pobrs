@@ -1,7 +1,7 @@
 //! Mod Browser search order.
 
 use pob_build::ModBrowserEntry;
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 
 /// Ranks the entries that contain the whole query text first, then the other entries that match
 /// the search `query`, then the entries that a one-word query matches as a split prefix

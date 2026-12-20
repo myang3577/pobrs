@@ -1,6 +1,6 @@
 //! The search of the anoint notables, with the fields of the passive tree search.
 
-use pob_search::{LineTest, SearchQuery, SearchSyntax, Subject};
+use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 
 /// The fields of the anoint search: `name:`, `stat:`, and `oil:`, `emotion:`, or `distilled:`
 /// for the recipe.

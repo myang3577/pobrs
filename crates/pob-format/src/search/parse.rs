@@ -1,8 +1,8 @@
 //! The parse of the tokens of a query into a tree of tests.
 
-use crate::pattern::LineTest;
-use crate::tokens::{Token, tokens};
-use crate::{SearchSyntax, Subject};
+use crate::search::pattern::LineTest;
+use crate::search::tokens::{Token, tokens};
+use crate::search::{SearchSyntax, Subject};
 
 /// The deepest group. Deeper groups join the group that holds them, so that a query cannot
 /// overflow the stack.

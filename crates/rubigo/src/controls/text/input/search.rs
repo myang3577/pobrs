@@ -6,11 +6,11 @@ use super::TextInput;
 
 impl TextInput {
     /// Create an empty search field. Its tooltip is the help of the search syntax of
-    /// `pob-search`, which every search uses.
+    /// `pob_format::search`, which every search uses.
     pub fn search(window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::new(window, cx)
             .placeholder("Search")
-            .tooltip(pob_search::SYNTAX_HELP)
+            .tooltip(pob_format::search::SYNTAX_HELP)
     }
 
     /// Show `text` in a tooltip while the pointer is on the field.

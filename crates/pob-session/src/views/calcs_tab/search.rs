@@ -1,6 +1,6 @@
 //! The search of the Calcs tab, which marks the labels that match (`CalcsTab:SearchMatch`).
 
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 
 /// Whether a label shows as a search match: never inside a popped-out overlay or for an empty
 /// search.
@@ -11,7 +11,7 @@ pub fn label_matches_search(label: &str, search: &SearchQuery, in_overlay: bool)
 
 #[cfg(test)]
 mod tests {
-    use pob_search::SearchQuery;
+    use pob_format::search::SearchQuery;
 
     use super::label_matches_search;
 

@@ -10,7 +10,7 @@ use gpui::{
     SharedString, Stateful, Window, div, prelude::*, px,
 };
 use pob_build::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView};
-use pob_search::SearchQuery;
+use pob_format::search::SearchQuery;
 use pob_session::views::calcs_tab::{label_matches_search, section_width_px};
 use rubigo::{FocusableRow, TextTooltip, Theme};
 
