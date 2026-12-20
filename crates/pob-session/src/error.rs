@@ -45,9 +45,9 @@ pub enum SessionError {
     /// run.
     #[error("another build replaced the build before the operation ran")]
     BuildReplaced,
-    /// The build session is unavailable.
-    #[error("application session lock poisoned")]
-    SessionUnavailable,
+    /// An internal error (a panic) stopped the operation. The message is that of the panic.
+    #[error("an internal error stopped the operation: {0}")]
+    Internal(String),
     /// The application bundle resource directory is unavailable.
     #[error("the app cannot find its resource directory: {0}")]
     ResourceDirectory(String),

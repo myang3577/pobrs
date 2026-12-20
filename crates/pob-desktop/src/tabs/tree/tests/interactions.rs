@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use gpui::{Focusable, Modifiers, MouseButton, TestAppContext};
+use gpui::{Focusable, Modifiers, MouseButton, TestAppContext, point, px};
 use pob_core::Game;
 
 use super::{
@@ -12,6 +12,7 @@ use super::{
 };
 use crate::tabs::tree::choices::note::wrap_selection;
 use crate::tabs::tree::{ClearPointer, TreeTab};
+use crate::widgets::context_menu::test_support::{entry, run};
 
 #[gpui::test]
 fn hover_loads_stat_diffs_and_refund_marks(cx: &mut TestAppContext) {
@@ -125,7 +126,7 @@ fn poe2_ctrl_shift_click_allocates_into_weapon_sets(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn mastery_selector_and_socket_popover_open_on_expected_clicks(cx: &mut TestAppContext) {
+fn mastery_selector_and_socket_popover_open_from_a_click_and_the_menu(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
         opened.session.update(opened.cx, |session, cx| {
@@ -145,18 +146,19 @@ fn mastery_selector_and_socket_popover_open_on_expected_clicks(cx: &mut TestAppC
             tab.mastery.close();
             cx.notify();
         });
-        click_node(&mut opened, 5, MouseButton::Right, Modifiers::none())?;
-        assert!(
-            !opened
-                .tab
-                .read_with(opened.cx, |tab, _| tab.socket_popover.is_open())
-        );
+        let menu = opened.tab.update(opened.cx, |tab, cx| {
+            tab.node_menu(5, point(px(0.), px(0.)), cx)
+        });
+        assert!(entry(&menu, "Choose jewel...")?.is_disabled());
 
         opened.session.update(opened.cx, |session, cx| {
             session.run_edit(|session| session.allocate_passive_nodes(&[5], 0), cx);
         });
         settle(opened.cx);
+        // The menu of the socket: Unallocate | Choose jewel... | Copy name | Open wiki page.
         click_node(&mut opened, 5, MouseButton::Right, Modifiers::none())?;
+        opened.cx.simulate_keystrokes("down down enter");
+        settle(opened.cx);
         assert!(
             opened
                 .tab
@@ -177,7 +179,7 @@ fn mastery_selector_and_socket_popover_open_on_expected_clicks(cx: &mut TestAppC
 }
 
 #[gpui::test]
-fn poe2_attribute_picker_and_node_note_modal_work(cx: &mut TestAppContext) {
+fn poe2_attribute_picker_and_node_note_modal_from_the_menu_work(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe2, cx)?;
         click_node(&mut opened, 4, MouseButton::Left, Modifiers::none())?;
@@ -191,7 +193,10 @@ fn poe2_attribute_picker_and_node_note_modal_work(cx: &mut TestAppContext) {
             cx.notify();
         });
 
-        click_node(&mut opened, 4, MouseButton::Right, Modifiers::shift())?;
+        let menu = opened.tab.update(opened.cx, |tab, cx| {
+            tab.node_menu(4, point(px(0.), px(0.)), cx)
+        });
+        run(&menu, "Add note...", opened.cx)?;
         assert!(
             opened
                 .tab

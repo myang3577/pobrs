@@ -4,6 +4,7 @@ mod canvas;
 mod ctrl_click;
 mod interactions;
 mod mastery;
+mod menu;
 mod power_report;
 mod shortcuts;
 mod timeless;
@@ -31,11 +32,11 @@ use crate::tabs::test_support::open_app_window;
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// A Tree tab in the desktop shell, as the app shows it.
-pub(super) struct Opened<'a> {
-    pub(super) app: Entity<DesktopApp>,
+pub(in crate::tabs) struct Opened<'a> {
+    pub(in crate::tabs) app: Entity<DesktopApp>,
     pub(super) tab: Entity<TreeTab>,
-    pub(super) session: Entity<SessionController>,
-    pub(super) cx: &'a mut VisualTestContext,
+    pub(in crate::tabs) session: Entity<SessionController>,
+    pub(in crate::tabs) cx: &'a mut VisualTestContext,
     _fixture: DesktopFixture,
 }
 
@@ -184,7 +185,7 @@ pub(super) fn rich_tree(game: Game) -> Result<PassiveTreeData, Box<dyn std::erro
     Ok(serde_json::from_value(raw)?)
 }
 
-pub(super) fn open_rich(
+pub(in crate::tabs) fn open_rich(
     game: Game,
     cx: &mut TestAppContext,
 ) -> Result<Opened<'_>, Box<dyn std::error::Error>> {
@@ -217,6 +218,38 @@ pub(super) fn open_rich_after_startup(
         cx: visual,
         _fixture: fixture,
     })
+}
+
+/// Allocates `path` (ending in a socket), adds `raw` to the build, and sockets it into the last
+/// node of `path`. Returns the added item's ID.
+pub(in crate::tabs) fn socket_jewel(
+    opened: &mut Opened<'_>,
+    path: &'static [u32],
+    raw: &'static str,
+) -> Result<u32, &'static str> {
+    let node_id = *path.last().ok_or("empty socket path")?;
+    opened.session.update(opened.cx, |session, cx| {
+        session.run_edit(move |session| session.allocate_passive_nodes(path, 0), cx);
+        session.run_edit(move |session| session.add_item(raw), cx);
+    });
+    settle(opened.cx);
+    let item_id = opened
+        .session
+        .read_with(opened.cx, |session, _| {
+            session
+                .build()
+                .and_then(|b| b.all_items.first().map(|item| item.id))
+        })
+        .ok_or("the build has no jewel")?;
+    opened.session.update(opened.cx, |session, cx| {
+        let choice = pob_session::edit::tree_choices::TreeChoice::Jewel {
+            node_id,
+            item_id: Some(item_id),
+        };
+        session.make_tree_choice(choice, cx);
+    });
+    settle(opened.cx);
+    Ok(item_id)
 }
 
 pub(super) fn camera(opened: &Opened<'_>) -> Result<Camera, &'static str> {

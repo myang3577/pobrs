@@ -68,6 +68,18 @@ impl SavedBuildsStore {
         &self.dir
     }
 
+    /// The file or directory on disk for an existing saved build or folder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the path is invalid or does not exist.
+    pub fn entry_path(&self, kind: SavedKind, path: &str) -> Result<PathBuf, BuildError> {
+        match kind {
+            SavedKind::Build => self.existing_build(&StorePath::build(path)?),
+            SavedKind::Folder => self.existing_folder(&StorePath::folder(path)?),
+        }
+    }
+
     /// Returns an error if the folder of a path does not exist or is behind a symlink.
     fn require_parents(&self, path: &StorePath) -> Result<(), BuildError> {
         if path

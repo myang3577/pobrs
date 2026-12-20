@@ -57,8 +57,13 @@ skrifa.workspace = true
 tiny-skia.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
+block2.workspace = true
 objc2.workspace = true
 objc2-app-kit.workspace = true
+objc2-foundation.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

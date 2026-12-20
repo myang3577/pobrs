@@ -6,7 +6,7 @@ use gpui::{Context, Window};
 use super::ConfigTab;
 use super::preview::PreviewTarget;
 use super::row::find_option;
-use crate::widgets::focus_within::FocusWithin;
+use crate::widgets::input::focus_within::FocusWithin;
 
 /// The row under the pointer and the list entry that an open list points at.
 #[derive(Default)]

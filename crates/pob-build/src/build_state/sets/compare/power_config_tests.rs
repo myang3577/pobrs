@@ -4,7 +4,7 @@ use pob_core::Game;
 use pob_data_gen::game_data::{ConfigOption, ConfigOptionValue};
 
 use crate::tests::game_data;
-use crate::{BuildState, CancelToken, ComparePowerCategories, ComparePowerCategory};
+use crate::{BuildState, CancelToken, ComparePowerCategories, ComparePowerCategory, WorkProgress};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -46,10 +46,12 @@ fn rows(
     state.load_game_data(game_data);
     state.import_build(&build_xml(own))?;
     state.add_compared_build(&build_xml(other), "Other")?;
-    let report =
-        state
-            .compare_power_snapshot(0)?
-            .compute("PowerCharges", CONFIG, &CancelToken::new())?;
+    let report = state.compare_power_snapshot(0)?.compute(
+        "PowerCharges",
+        CONFIG,
+        &CancelToken::new(),
+        &WorkProgress::new(),
+    )?;
     assert!(
         report
             .rows

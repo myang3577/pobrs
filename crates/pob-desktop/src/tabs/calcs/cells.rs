@@ -16,6 +16,7 @@ use super::popup::{BreakdownPopup, DismissBreakdown};
 use crate::session::SessionController;
 use crate::widgets::breakdown::art::BreakdownArt;
 use crate::widgets::breakdown::bounds_probe;
+use crate::widgets::context_menu::{object_menu, stat_menu};
 use crate::widgets::toggle_button::ToggleButton;
 
 /// The cell whose breakdown is open, and the fetch of that breakdown.
@@ -222,26 +223,42 @@ fn hover_target<V: 'static>(
 }
 
 /// A cell value that opens the breakdown of `cell`: hover previews it, and a click, Enter, or Space
-/// pins it. Assistive technology reads the cell as pressed while it is pinned.
+/// pins it. Assistive technology reads the cell as pressed while it is pinned. Its menu shows the
+/// breakdown and copies `value`.
 pub(super) fn breakdown_button<V: 'static>(
     element_id: SharedString,
     cell: &str,
     content: impl IntoElement,
+    value: String,
     focus: &CellFocus,
     cx: &Context<V>,
     get: fn(&mut V) -> &mut CellFocus,
 ) -> AnyElement {
     let pinned = focus.pinned() == Some(cell);
+    let menu_id = SharedString::from(format!("{element_id}-menu"));
     let (target, bounds) = hover_target(element_id, cell, content, cx, get);
-    let cell = cell.to_owned();
-    target
+    let (cell, menu_cell, menu_bounds) = (cell.to_owned(), cell.to_owned(), Rc::clone(&bounds));
+    let view = cx.entity().downgrade();
+    let button = target
         .toggle_button(pinned)
         .focusable_row(Theme::get(cx))
         .cursor_pointer()
         .on_click(cx.listener(move |view, _, window, cx| {
             get(view).on_click(&cell, bounds.get(), window, cx, get);
-        }))
-        .into_any_element()
+        }));
+    object_menu(menu_id, button, move |_, _| {
+        let (view, cell, bounds) = (view.clone(), menu_cell.clone(), Rc::clone(&menu_bounds));
+        let show = move |window: &mut Window, cx: &mut App| {
+            let _ = view.update(cx, |view, cx| {
+                let focus = get(view);
+                if focus.pinned() != Some(cell.as_str()) {
+                    focus.on_click(&cell, bounds.get(), window, cx, get);
+                }
+            });
+        };
+        stat_menu(Some(show), &value)
+    })
+    .into_any_element()
 }
 
 /// A text that previews the breakdown of `cell` while the pointer is on it.

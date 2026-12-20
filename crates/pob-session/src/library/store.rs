@@ -103,6 +103,16 @@ impl Library {
         self.lock_saved_builds().store.dir().to_path_buf()
     }
 
+    /// The file or directory on disk for an existing saved build or folder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the path is invalid or does not exist.
+    pub fn saved_entry_path(&self, kind: SavedKind, path: &str) -> Result<PathBuf, SessionError> {
+        self.with_saved_builds(|store| store.entry_path(kind, path))
+            .map_err(SessionError::from)
+    }
+
     /// Runs a saved-build operation from path lookup through disk I/O and session updates.
     /// Acquire this lock before any build lock.
     pub(crate) fn with_saved_builds<T>(&self, access: impl FnOnce(&SavedBuildsStore) -> T) -> T {

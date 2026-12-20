@@ -4,7 +4,7 @@
 mod activity;
 mod agents;
 mod builds;
-mod game_version;
+mod crash;
 mod header_controls;
 mod help;
 #[path = "../support/keys.rs"]
@@ -24,7 +24,7 @@ mod windows;
 
 use std::path::Path;
 
-use gpui::{AssetSource, Entity, Keystroke, TestAppContext, VisualTestContext};
+use gpui::{AssetSource, Entity, Keystroke, Modifiers, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::actions::{Redo, Save, ToggleAbout, Undo};
 use pob_desktop::assets::asset_path;
@@ -49,6 +49,17 @@ pub(crate) fn open_dirty_shell<'a>(
     });
     visual.run_until_parked();
     (app, session, visual)
+}
+
+/// Clicks the element `selector`, which must show.
+pub(crate) fn click(visual: &mut VisualTestContext, selector: &'static str) {
+    let _ = visual.refresh();
+    let bounds = visual.debug_bounds(selector);
+    assert!(bounds.is_some(), "{selector} shows");
+    if let Some(bounds) = bounds {
+        visual.simulate_click(bounds.center(), Modifiers::default());
+    }
+    visual.run_until_parked();
 }
 
 /// The action of the first binding of `key` where the focus is.

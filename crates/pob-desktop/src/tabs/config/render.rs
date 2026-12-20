@@ -13,6 +13,7 @@ use super::ConfigTab;
 use super::catalog::Catalog;
 use super::row::{OptionModel, RowModel, SectionModel, section_models, tooltip_lines};
 use crate::widgets::colors;
+use crate::widgets::context_menu::object_menu;
 use crate::widgets::form::muted;
 
 /// Padding of the tab.
@@ -270,7 +271,9 @@ impl ConfigTab {
         } else {
             self.render_field(option, cx)
         };
-        div()
+        let tab = cx.entity().downgrade();
+        let menu_id = id.clone();
+        let row = div()
             .id(SharedString::from(format!("config-option-{id}")))
             .debug_selector(|| format!("config-option-{id}"))
             .relative()
@@ -282,8 +285,13 @@ impl ConfigTab {
                 tab.set_hovered(&id, *hovered, cx);
             }))
             .child(control)
-            .children(self.render_tooltip(option, cx))
-            .into_any_element()
+            .children(self.render_tooltip(option, cx));
+        let menu_key = SharedString::from(format!("config-menu-{menu_id}"));
+        object_menu(menu_key, row, move |_, cx| {
+            tab.update(cx, |tab, cx| tab.option_menu(&menu_id, cx))
+                .unwrap_or_default()
+        })
+        .into_any_element()
     }
 
     fn render_section(&self, section: &SectionModel, open: bool, cx: &Context<Self>) -> Div {

@@ -177,10 +177,12 @@ impl BuildSession {
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, BuildState>, SessionError> {
-        let state = self
-            .state
-            .lock()
-            .map_err(|_| SessionError::SessionUnavailable)?;
+        // An edit that panics returns the build to its state from before the edit, so a
+        // poisoned lock holds the last good build.
+        let state = self.state.lock().unwrap_or_else(|poisoned| {
+            self.state.clear_poison();
+            poisoned.into_inner()
+        });
         if self
             .generation
             .is_some_and(|generation| generation != state.build_generation())

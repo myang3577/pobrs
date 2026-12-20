@@ -6,6 +6,9 @@ mod database;
 mod dialogs;
 mod display;
 mod hover;
+#[path = "../support/menu.rs"]
+mod menu;
+mod menus;
 mod pool;
 mod shared;
 mod shortcuts;

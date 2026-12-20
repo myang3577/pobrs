@@ -7,7 +7,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::write_timeless_table;
 
 const BUNDLE: &str = r#"{
-  "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {}, "stat_descriptions": {"scopes": {}, "value_names": {}}, "costs": [],
+  "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {}, "flavour_text": [], "stat_descriptions": {"scopes": {}, "value_names": {}}, "costs": [],
   "game": "poe1", "upstream_commit": "test",
   "crucible": {"mods": [], "caster_uniques": [], "minion_uniques": []}, "unique_valid_bases": {}, "bases": [], "gems": [], "skills": [],
   "legion": {

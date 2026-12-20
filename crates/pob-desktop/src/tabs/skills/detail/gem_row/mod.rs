@@ -1,5 +1,6 @@
 //! One stateful row of the Skills tab gem table (existing gem or trailing empty add-gem slot).
 
+mod menu;
 mod numeric;
 mod render;
 
@@ -37,7 +38,7 @@ pub(crate) const CORRUPT_COL_W: f32 = 136.0;
 pub(crate) enum GemRowEvent {
     /// Hover/focus support highlight changed on `gem_index`.
     HoverRow { gem_index: usize, active: bool },
-    /// User Shift+Right-clicked a `PoE` 2 gem to edit its `BuildPlanner` note.
+    /// User chose "Add note..." in the menu of a `PoE` 2 gem to edit its `BuildPlanner` note.
     OpenPlannerNote { gem_index: usize, name: String },
 }
 
@@ -268,14 +269,6 @@ impl GemRowControls {
                 if self.gem.is_some() {
                     self.session
                         .update(cx, |session, cx| session.remove_gem(gi, idx, cx));
-                }
-            }
-            GemSelectEvent::OpenPlannerNote => {
-                if let Some(gem) = &self.gem {
-                    cx.emit(GemRowEvent::OpenPlannerNote {
-                        gem_index: idx,
-                        name: gem.name_spec.clone(),
-                    });
                 }
             }
             GemSelectEvent::RowActive(active) => {

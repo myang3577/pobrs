@@ -1,7 +1,9 @@
 //! GPUI interaction tests for `BuildsModal`, `SaveAsModal`, XML file prompts, unnamed build
 //! quick-save (`Ctrl/Cmd+S`), and guarded unnamed-build saving (`UnsavedChanges` / `SaveAndClose`).
 
+mod game_version;
 mod keys;
+mod menus;
 mod user_folder;
 
 use gpui::{ClipboardItem, Entity, Modifiers, TestAppContext, VisualTestContext};
