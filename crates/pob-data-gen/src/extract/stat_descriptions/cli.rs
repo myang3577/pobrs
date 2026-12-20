@@ -77,7 +77,7 @@ fn bundle_skill_scopes(bundle: &[u8]) -> Result<BTreeSet<String>, serde_json::Er
 }
 
 /// Replaces the `stat_descriptions` table of a game data bundle with the scopes that its skills
-/// use, extracted from the game install. Returns the number of scopes.
+/// use, extracted from the game install.
 ///
 /// # Errors
 ///
@@ -86,15 +86,14 @@ pub(in crate::extract) fn merge_stat_descriptions(
     game: Game,
     install: &GameInstall,
     data_path: &Path,
-) -> Result<usize, String> {
+) -> Result<(), String> {
     let bytes = fs::read(data_path)
         .map_err(|err| format!("failed to read {}: {err}", data_path.display()))?;
     let used = bundle_skill_scopes(&bytes)
         .map_err(|err| format!("invalid skills in {}: {err}", data_path.display()))?;
     let open = install.open(game)?;
     let table = extract_stat_descriptions(game, &open.files, &open.schema, &used)?;
-    replace_json_table(data_path, ExtractedTable::StatDescriptions.as_str(), &table)?;
-    Ok(table.scopes.len())
+    replace_json_table(data_path, ExtractedTable::StatDescriptions.as_str(), &table)
 }
 
 #[cfg(test)]

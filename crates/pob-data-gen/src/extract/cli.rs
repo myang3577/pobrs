@@ -175,17 +175,14 @@ fn merge_extracted_tables(
         }
         replace_json_table(data_path, table.as_str(), &extracted.bases)?;
     }
-    // Only the game install exports the stat descriptions.
-    let table = ExtractedTable::StatDescriptions;
-    let client_build = pin
-        .extracted_build(table)
-        .ok_or_else(|| format!("{game} needs '{}' in extracted_tables", table.as_str()))?;
-    let install = GameInstall {
-        install: PathBuf::from(install),
-        spec: PathBuf::from(spec),
-        client_build,
-    };
-    let scope_count = merge_stat_descriptions(game, &install, data_path)?;
+    if let Some(client_build) = pin.extracted_build(ExtractedTable::StatDescriptions) {
+        let install = GameInstall {
+            install: PathBuf::from(install),
+            spec: PathBuf::from(spec),
+            client_build,
+        };
+        merge_stat_descriptions(game, &install, data_path)?;
+    }
     let bundle = GameDataBundle::from_path(data_path)?;
     if bundle.game != game || bundle.upstream_commit != pin.commit {
         return Err(format!(
@@ -193,7 +190,10 @@ fn merge_extracted_tables(
             data_path.display()
         ));
     }
-    Ok(json!({ "base_count": bundle.bases.len(), "scope_count": scope_count }))
+    Ok(json!({
+        "base_count": bundle.bases.len(),
+        "scope_count": bundle.stat_descriptions.scopes.len(),
+    }))
 }
 
 fn read_pins(path: &str) -> Result<std::collections::BTreeMap<String, super::pins::Pin>, String> {
